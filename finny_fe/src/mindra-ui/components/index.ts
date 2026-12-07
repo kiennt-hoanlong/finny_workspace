@@ -13,6 +13,7 @@ export * from './input';
 export * from './lookup';
 export * from './menu';
 export * from './number-input';
+export * from './page-size-select';
 export * from './pagination';
 export * from './popover';
 export * from './record-card';

@@ -1,3 +1,4 @@
+export * from './actions-cell';
 export * from './data-grid';
 export * from './editable-cells';
 export * from './grid-totals';

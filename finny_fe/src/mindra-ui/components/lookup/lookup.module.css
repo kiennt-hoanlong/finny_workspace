@@ -2,12 +2,13 @@
   /* Width of the code column (Figma: 56px). */
   --lookup-code-width: calc(var(--mindra-space-12) + var(--mindra-space-2));
 
-  position: absolute;
-  top: calc(100% + var(--mindra-space-1));
-  left: 0;
-  z-index: 20;
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
   width: max-content;
-  min-width: 100%;
+  min-width: var(--popup-anchor-width, auto);
+  /* Gap to the field (callers may set --popup-gap), read by useAnchoredPosition. */
+  margin: var(--popup-gap, var(--mindra-space-1)) 0 0;
   max-width: min(100vw - 2 * var(--mindra-space-4), var(--mindra-dialog-max-width));
   overflow: hidden;
   padding-block: var(--mindra-space-1);

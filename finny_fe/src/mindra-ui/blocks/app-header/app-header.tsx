@@ -1,4 +1,4 @@
-import { IconButton } from '../../components';
+import { IconButton, Menu, MenuHeader, MenuSeparator } from '../../components';
 import groupStyles from '../../components/input/input-group.module.css';
 import { CalendarIcon, ChevronDownIcon, MenuIcon, SearchIcon } from '../../icons';
 import { cn } from '../../utils';
@@ -60,24 +60,27 @@ export const AppHeader = ({
 );
 
 interface IAppHeaderEntityProps {
-  /** What the button does, e.g. "Chọn pháp nhân". */
+  /** What the button does, e.g. "Chọn đơn vị". */
   label: string;
-  /** Current legal entity. */
+  /** Current accounting entity. */
   name: string;
-  onClick?: () => void;
+  /** Items of Figma "Menu / Đơn vị": a MenuGroup of entities (type="radio"), then actions. */
+  children: ReactNode;
 }
 
-/** Legal entity switcher: the current entity with a chevron. */
-export const AppHeaderEntity = ({ label, name, onClick }: IAppHeaderEntityProps) => (
-  <button
-    aria-label={`${label}: ${name}`}
-    className={styles.entity}
-    onClick={onClick}
-    type="button"
+/** Figma "Entity Switcher": the current entity with a chevron, opening the entity menu. */
+export const AppHeaderEntity = ({ label, name, children }: IAppHeaderEntityProps) => (
+  <Menu
+    className={styles.popup}
+    trigger={
+      <button aria-label={`${label}: ${name}`} className={styles.entity} type="button">
+        <span className={styles.entityName}>{name}</span>
+        <ChevronDownIcon />
+      </button>
+    }
   >
-    <span className={styles.entityName}>{name}</span>
-    <ChevronDownIcon />
-  </button>
+    {children}
+  </Menu>
 );
 
 /** Data year pill, e.g. "Năm dữ liệu 2026". */
@@ -131,16 +134,42 @@ export const AppHeaderSearch = ({ label, value, onChange, onExpand }: IAppHeader
 );
 
 interface IAppHeaderAvatarProps {
-  /** e.g. "NB". */
+  /** e.g. "TA". */
   initials: string;
-  /** e.g. "Tài khoản Nguyễn Bình". */
+  /** Name of the button and its menu, e.g. "Tài khoản Trần An". */
   label: string;
-  onClick?: () => void;
+  /** Profile at the top of the menu, e.g. "Trần An" / "Kế toán trưởng". */
+  name: string;
+  jobTitle?: string;
+  /** Items of Figma "Menu / Tài khoản" below the profile (MenuItem, MenuSeparator). */
+  children: ReactNode;
 }
 
-/** Account button: initials in a primary circle. */
-export const AppHeaderAvatar = ({ initials, label, onClick }: IAppHeaderAvatarProps) => (
-  <button aria-label={label} className={styles.avatar} onClick={onClick} type="button">
-    {initials}
-  </button>
+/**
+ * Figma "Account Trigger": initials in a primary circle, opening Figma "Menu / Tài khoản"
+ * lined up with its right edge; ringed while open.
+ */
+export const AppHeaderAvatar = ({
+  initials,
+  label,
+  name,
+  jobTitle,
+  children,
+}: IAppHeaderAvatarProps) => (
+  <Menu
+    align="end"
+    className={styles.popup}
+    trigger={
+      <button aria-label={label} className={styles.avatar} type="button">
+        {initials}
+      </button>
+    }
+  >
+    <MenuHeader>
+      <span className={styles.profileName}>{name}</span>
+      {jobTitle ? <span className={styles.profileTitle}>{jobTitle}</span> : null}
+    </MenuHeader>
+    <MenuSeparator />
+    {children}
+  </Menu>
 );

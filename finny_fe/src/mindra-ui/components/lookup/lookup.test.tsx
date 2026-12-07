@@ -146,4 +146,39 @@ describe('Lookup', () => {
       expect.anything(),
     ]);
   });
+
+  describe('menu alignment (Figma Align)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Field 160px wide at x = 500; menu 360px wide (Figma Lookup Menu). */
+    const openWithBoxes = async (align?: 'start' | 'end') => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getBox(
+        this: HTMLElement,
+      ) {
+        return this.querySelector('[role="combobox"]')
+          ? new DOMRect(500, 300, 160, 32)
+          : new DOMRect(0, 0, 360, 206);
+      });
+      render(
+        <Lookup
+          align={align}
+          aria-label="TK Nợ"
+          codeLabel="Mã"
+          emptyText="Không có kết quả"
+          nameLabel="Tên"
+          options={ACCOUNTS}
+        />,
+      );
+      await userEvent.click(getInput());
+      return screen.getByRole('listbox').parentElement?.style.left;
+    };
+
+    it('lines the menu up with the left edge of the field by default', async () => {
+      expect(await openWithBoxes()).toBe('500px');
+    });
+
+    it('lines the menu up with the right edge of the field for align="end"', async () => {
+      expect(await openWithBoxes('end')).toBe('300px');
+    });
+  });
 });

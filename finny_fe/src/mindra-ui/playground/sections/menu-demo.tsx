@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Menu, MenuItem, MenuLabel, MenuSeparator, SplitButton } from '../../components';
+import { Button, Menu, MenuGroup, MenuItem, MenuSeparator, SplitButton } from '../../components';
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -57,22 +57,25 @@ const ItemKindsMenu = ({ onSelect }: { onSelect: (item: string) => void }) => {
         In
       </MenuItem>
       <MenuSeparator />
-      <MenuLabel>Cột hiển thị</MenuLabel>
-      {COLUMNS.map((column) => (
-        <MenuItem
-          key={column}
-          checked={shown.includes(column)}
-          type="checkbox"
-          onSelect={() => {
-            setShown(
-              shown.includes(column) ? shown.filter((item) => item !== column) : [...shown, column],
-            );
-            onSelect(`Cột ${column}`);
-          }}
-        >
-          {column}
-        </MenuItem>
-      ))}
+      <MenuGroup label="Cột hiển thị">
+        {COLUMNS.map((column) => (
+          <MenuItem
+            key={column}
+            checked={shown.includes(column)}
+            type="checkbox"
+            onSelect={() => {
+              setShown(
+                shown.includes(column)
+                  ? shown.filter((item) => item !== column)
+                  : [...shown, column],
+              );
+              onSelect(`Cột ${column}`);
+            }}
+          >
+            {column}
+          </MenuItem>
+        ))}
+      </MenuGroup>
       <MenuSeparator />
       <MenuItem icon={<TrashIcon />} onSelect={() => onSelect('Xoá')} variant="destructive">
         Xoá

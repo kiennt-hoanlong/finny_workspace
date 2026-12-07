@@ -1,4 +1,4 @@
-import { use } from 'react';
+import { use, useId } from 'react';
 
 import { CheckIcon } from '../../icons';
 import { cn } from '../../utils';
@@ -60,12 +60,18 @@ export const MenuItem = ({
 /** Line between groups of items. */
 export const MenuSeparator = () => <div className={styles.separator} role="separator" />;
 
-/** Name of the group of items below it, e.g. "Đơn vị kế toán". */
-export const MenuLabel = ({ children }: { children: ReactNode }) => (
-  <div className={styles.groupLabel} role="presentation">
-    {children}
-  </div>
-);
+/** Items under a visible label, e.g. "Đơn vị kế toán"; screen readers name the group by it. */
+export const MenuGroup = ({ label, children }: { label: string; children: ReactNode }) => {
+  const labelId = useId();
+  return (
+    <div aria-labelledby={labelId} role="group">
+      <div className={styles.groupLabel} id={labelId} role="presentation">
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+};
 
 /** Free content at the top of a menu that is not an item, e.g. the account profile. */
 export const MenuHeader = ({ children }: { children: ReactNode }) => (

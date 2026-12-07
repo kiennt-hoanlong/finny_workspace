@@ -5,19 +5,27 @@ import {
   AppHeaderAvatar,
   AppHeaderDataYear,
   AppHeaderEntity,
+  AppHeaderNotifications,
   AppHeaderSearch,
   FormFooter,
   KpiTile,
   Sidebar,
   SidebarDrawer,
 } from '../../blocks';
-import { Button, IconButton, MenuItem } from '../../components';
-import { BellIcon, HelpIcon, SettingsIcon } from '../../icons';
+import { Button, IconButton, MenuGroup, MenuItem, MenuSeparator } from '../../components';
+import {
+  ArrowLeftIcon,
+  BuildingIcon,
+  HelpIcon,
+  LockIcon,
+  SettingsIcon,
+  UsersIcon,
+} from '../../icons';
 import { SIDEBAR_SECTIONS } from '../sample-data';
 import { Section } from './section';
 import styles from './sections.module.css';
 
-import type { TSidebarMode } from '../../blocks';
+import type { IAppHeaderNotification, TSidebarMode } from '../../blocks';
 
 const noop = () => undefined;
 
@@ -28,11 +36,104 @@ const FOOTER_LABELS = {
   saveAndNewMenu: 'Chọn cách cất',
 };
 
+const ENTITIES = ['CÔNG TY HOÀN LONG', 'CÔNG TY TNHH AN PHÁT', 'HỘ KD MINH CHÂU'];
+
+const NOTIFICATIONS: IAppHeaderNotification[] = [
+  {
+    id: 'n1',
+    title: 'Phiếu chi PC00125 chờ duyệt',
+    description: 'Nguyễn Văn Bình gửi đề nghị duyệt 1.850.000 đ',
+    time: '5 phút trước',
+    isUnread: true,
+  },
+  {
+    id: 'n2',
+    title: 'Đã khoá sổ tháng 11/2026',
+    description: 'Kỳ kế toán 11/2026 đã được khoá',
+    time: '2 giờ trước',
+    isUnread: true,
+  },
+  {
+    id: 'n3',
+    title: 'Tham số BHXH thay đổi từ 01/07/2027',
+    description: 'Phiên bản 8,5 % chưa hiệu lực',
+    time: 'Hôm qua',
+  },
+];
+
+const NOTIFICATION_LABELS = {
+  title: 'Thông báo',
+  unreadLabel: 'Chưa đọc',
+  emptyText: 'Không có thông báo mới',
+  markAllReadLabel: 'Đánh dấu đã đọc',
+  viewAllLabel: 'Xem tất cả thông báo',
+};
+
+/** Figma "Notification Trigger" with the sample notifications; marking them read clears the dot. */
+const HeaderNotifications = () => {
+  const [notifications, setNotifications] = useState(NOTIFICATIONS);
+  return (
+    <AppHeaderNotifications
+      {...NOTIFICATION_LABELS}
+      label="Thông báo"
+      notifications={notifications}
+      onNotificationClick={noop}
+      onViewAll={noop}
+      onMarkAllRead={() =>
+        setNotifications(notifications.map((item) => ({ ...item, isUnread: false })))
+      }
+    />
+  );
+};
+
+/** Figma "Entity Switcher" with "Menu / Đơn vị". */
+const HeaderEntity = () => {
+  const [entity, setEntity] = useState(ENTITIES[0] ?? '');
+  return (
+    <AppHeaderEntity label="Chọn đơn vị" name={entity}>
+      <MenuGroup label="Đơn vị kế toán">
+        {ENTITIES.map((name) => (
+          <MenuItem
+            key={name}
+            checked={name === entity}
+            icon={<BuildingIcon />}
+            onSelect={() => setEntity(name)}
+            type="radio"
+          >
+            {name}
+          </MenuItem>
+        ))}
+      </MenuGroup>
+      <MenuSeparator />
+      <MenuItem icon={<SettingsIcon />} onSelect={noop}>
+        Quản lý đơn vị
+      </MenuItem>
+    </AppHeaderEntity>
+  );
+};
+
+/** Figma "Account Trigger" with "Menu / Tài khoản". */
+const HeaderAccount = () => (
+  <AppHeaderAvatar initials="TA" jobTitle="Kế toán trưởng" label="Tài khoản Trần An" name="Trần An">
+    <MenuItem icon={<UsersIcon />} onSelect={noop}>
+      Hồ sơ cá nhân
+    </MenuItem>
+    <MenuItem icon={<LockIcon />} onSelect={noop}>
+      Đổi mật khẩu
+    </MenuItem>
+    <MenuItem icon={<SettingsIcon />} onSelect={noop}>
+      Cài đặt
+    </MenuItem>
+    <MenuSeparator />
+    <MenuItem icon={<ArrowLeftIcon />} onSelect={noop}>
+      Đăng xuất
+    </MenuItem>
+  </AppHeaderAvatar>
+);
+
 const HeaderActions = () => (
   <>
-    <IconButton aria-label="Thông báo" variant="ghost">
-      <BellIcon />
-    </IconButton>
+    <HeaderNotifications />
     <IconButton aria-label="Trợ giúp" variant="ghost">
       <HelpIcon />
     </IconButton>
@@ -51,12 +152,12 @@ export const BlocksSection = () => {
     <Section title="Blocks">
       <div className={styles.appFrame}>
         <AppHeader
-          account={<AppHeaderAvatar initials="NB" label="Tài khoản Nguyễn Bình" />}
+          account={<HeaderAccount />}
           actions={<HeaderActions />}
           brand="Finny"
           className={styles.appHeader}
           dataYear={<AppHeaderDataYear>Năm dữ liệu 2026</AppHeaderDataYear>}
-          entity={<AppHeaderEntity label="Chọn pháp nhân" name="Công ty TNHH Hoàn Long" />}
+          entity={<HeaderEntity />}
           menuLabel={mode === 'expanded' ? 'Thu gọn menu' : 'Mở rộng menu'}
           onMenuClick={() => setMode(mode === 'expanded' ? 'collapsed' : 'expanded')}
           search={<AppHeaderSearch label="Tìm kiếm" onExpand={noop} />}
@@ -95,6 +196,13 @@ export const BlocksSection = () => {
         <Button onClick={() => setIsDrawerOpen(true)} variant="outline">
           Mở menu dạng ngăn kéo (Mobile)
         </Button>
+        <AppHeaderNotifications
+          {...NOTIFICATION_LABELS}
+          label="Thông báo (không có thông báo)"
+          notifications={[]}
+          onMarkAllRead={noop}
+          onViewAll={noop}
+        />
       </div>
       <SidebarDrawer label="Menu" onOpenChange={setIsDrawerOpen} open={isDrawerOpen}>
         <Sidebar

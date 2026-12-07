@@ -25,7 +25,7 @@ user_story:
     - "C4. Lookup có prop căn menu: Start (mép trái ô) và End (mép phải ô), dùng chung cơ chế định vị với Menu"
     - "C5. App Header: bấm tên đơn vị (Entity Switcher) mở menu đơn vị có nhãn nhóm và dấu check ở đơn vị đang chọn; chọn đơn vị gọi callback"
     - "C6. App Header: bấm avatar (Account Trigger) mở menu tài khoản gồm khối hồ sơ (tên, chức danh) và các mục do developer truyền vào; khi mở avatar có viền ring"
-    - "C7. App Header: nút chuông (Notification Trigger) có chấm đỏ khi còn thông báo chưa đọc; bấm mở Popover Thông báo gồm tiêu đề, link 'Đánh dấu đã đọc', danh sách (chấm xanh cho thông báo chưa đọc) và link 'Xem tất cả thông báo'; khi mở nút có nền accent; danh sách rỗng hiện câu truyền qua prop; Esc hoặc bấm ra ngoài thì đóng và trả focus về nút"
+    - "C7. App Header: nút chuông (Notification Trigger) có chấm đỏ khi còn thông báo chưa đọc; bấm mở Popover Thông báo gồm tiêu đề, link 'Đánh dấu đã đọc', danh sách (chấm xanh cho thông báo chưa đọc) và link 'Xem tất cả thông báo'; khi mở nút có nền accent; danh sách rỗng hiện câu truyền qua prop; Esc thì đóng và trả focus về nút, bấm ra ngoài thì đóng (focus ở chỗ vừa bấm)"
     # D. Lịch chọn ngày
     - "D1. Calendar hiển thị như Figma: tiêu đề tháng ('Tháng 12, 2026'), nút tháng trước và tháng sau, hàng thứ T2…CN, lưới ngày ô 32px; tuần bắt đầu từ Thứ 2; tháng cần 6 hàng thì hiện đủ 6 hàng"
     - "D2. Ngày đang chọn tô primary, hôm nay tô accent, ngày thuộc tháng trước/sau hiện chữ muted và bấm vào thì chọn ngày đó; bấm nút tháng trước/sau đổi tháng đang xem; bấm một ngày gọi onValueChange với ngày ISO YYYY-MM-DD"
@@ -93,7 +93,7 @@ user_story:
 
 # US-006 Bổ sung theo bản Ready for dev
 
-**Status:** in_progress (mốc 2/4 xong: phần A, B, C1)
+**Status:** in_progress (mốc 3/4 xong: phần A, B, C)
 **Lane:** normal
 
 ## Product Contract

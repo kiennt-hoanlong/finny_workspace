@@ -1,11 +1,13 @@
 import { cn } from '../../utils';
 import styles from './lookup.module.css';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import type { ILookupOption } from './lookup-view';
 
 interface ILookupMenuProps {
+  /** The panel, positioned next to the field by useAnchoredPosition. */
+  ref: Ref<HTMLDivElement>;
   listboxId: string;
   options: ILookupOption[];
   activeIndex: number;
@@ -21,6 +23,7 @@ interface ILookupMenuProps {
 
 /** Figma "Lookup Menu": Mã | Tên header, the highlighted row in accent. */
 export const LookupMenu = ({
+  ref,
   listboxId,
   options,
   activeIndex,
@@ -32,7 +35,7 @@ export const LookupMenu = ({
   onActivate,
   onSelect,
 }: ILookupMenuProps) => (
-  <div className={styles.popup}>
+  <div ref={ref} className={styles.popup}>
     <div aria-hidden="true" className={cn(styles.row, styles.header)}>
       <span>{codeLabel}</span>
       <span>{nameLabel}</span>

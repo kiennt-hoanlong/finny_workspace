@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
-import { useControllableState } from '../../hooks';
+import { useAnchoredPosition, useControllableState } from '../../hooks';
 import { ChevronDownIcon } from '../../icons';
 import { cn } from '../../utils';
 import groupStyles from '../input/input-group.module.css';
@@ -9,6 +9,7 @@ import { getNextActiveIndex, getVisibleOptions } from './lookup-view';
 
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
 
+import type { TPopupAlign } from '../../utils';
 import type { ILookupOption, TLookupFilter } from './lookup-view';
 
 type TLookupProps = Omit<
@@ -30,6 +31,8 @@ type TLookupProps = Omit<
   onQueryChange?: (query: string) => void;
   /** Defaults to: code starts with the query, or name contains it (accents ignored). */
   filterOption?: TLookupFilter;
+  /** Edge of the field the menu lines up with (Figma Align): `start` (default) or `end`. */
+  align?: TPopupAlign;
 };
 
 /**
@@ -49,6 +52,7 @@ export const Lookup = ({
   loadingText,
   onQueryChange,
   filterOption,
+  align = 'start',
   className,
   onBlur,
   onClick,
@@ -60,6 +64,9 @@ export const Lookup = ({
   const [query, setQuery] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useAnchoredPosition({ isOpen, anchorRef: fieldRef, popupRef: menuRef, side: 'bottom', align });
 
   const selected = options.find((option) => option.value === current);
   const visible = getVisibleOptions(options, query, filterOption);
@@ -112,7 +119,7 @@ export const Lookup = ({
   const status = isLoading ? loadingText : visible.length === 0 && emptyText;
 
   return (
-    <div className={cn(groupStyles.group, className)}>
+    <div ref={fieldRef} className={cn(groupStyles.group, className)}>
       <input
         aria-activedescendant={activeOption ? getOptionId(activeIndex) : undefined}
         aria-autocomplete="list"
@@ -143,6 +150,7 @@ export const Lookup = ({
       <ChevronDownIcon className={groupStyles.adornment} />
       {isOpen ? (
         <LookupMenu
+          ref={menuRef}
           activeIndex={activeIndex}
           codeLabel={codeLabel}
           getOptionId={getOptionId}

@@ -52,7 +52,8 @@ describe('Pagination', () => {
     const { onPageChange, onPageSizeChange } = renderPagination(2);
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     await userEvent.click(screen.getByRole('button', { name: 'Trang cuối' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Số dòng/trang' }), '100');
+    await userEvent.click(screen.getByRole('button', { name: 'Số dòng/trang: 50' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: '100' }));
     expect([onPageChange.mock.calls, onPageSizeChange.mock.calls]).toEqual([[[3], [3]], [[100]]]);
   });
 

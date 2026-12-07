@@ -11,7 +11,7 @@ trình duyệt trong Date Input. Không thêm dependency.
 In scope:
 - Token `warning-strong` (snapshot + CSS sinh lại)
 - CSS Hover/Pressed của Button, Icon Button, Tabs Trigger, Tab Line; prop `tooltip` của Icon Button
-- Hook định vị và đóng popup dùng chung; component `Menu`, `MenuItem`, `MenuSeparator`, `MenuLabel`, `Popover`
+- Hook định vị và đóng popup dùng chung; component `Menu`, `MenuItem`, `MenuSeparator`, `MenuGroup`, `Popover`
 - Split Button có menu; `GridActionsCell`; `PageSizeSelect` trong Pagination; Lookup `align`
 - App Header: Entity Switcher và Account Trigger có menu; `AppHeaderNotifications` (Notification Trigger + Popover Thông báo)
 - `Calendar`; Date Input mở Calendar
@@ -60,11 +60,11 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
   - Test: TC-H08, TC-E01, TC-E02; unit: bảng case cho `getPopupPosition` (bottom/top × start/end, lật khi thiếu chỗ, kẹp mép phải)
   - Files: `src/mindra-ui/utils/popup-position.ts` (+ test), `src/mindra-ui/hooks/use-anchored-position.ts`, `src/mindra-ui/hooks/index.ts`, `src/mindra-ui/utils/index.ts`
 
-- [x] **B2 — `Menu`, `MenuItem`, `MenuSeparator`, `MenuLabel` (giao diện)**
+- [x] **B2 — `Menu`, `MenuItem`, `MenuSeparator`, `MenuGroup` (giao diện)**
   - Approach: thư mục `components/menu/`.
     - `Menu`: props `trigger` (một ReactElement, được clone thêm `aria-haspopup="menu"`, `aria-expanded`, `aria-controls`, `onClick`, `onKeyDown`, `ref`; handler gốc của trigger vẫn chạy), `side`, `align`, `label` (tên menu), `children`.
     - `MenuItem`: `children`, `icon?`, `variant: 'default' | 'destructive'`, `disabled?`, `onSelect?`; `checked?: boolean` + `type?: 'checkbox' | 'radio'` → role `menuitemcheckbox`/`menuitemradio` kèm `aria-checked` và icon check.
-    - `MenuSeparator` (role separator, khung 9px + line 1px `border`), `MenuLabel` (xs medium muted, không focus được), `MenuHeader` (nội dung tự do không focus được, dùng cho khối hồ sơ tài khoản).
+    - `MenuSeparator` (role separator, khung 9px + line 1px `border`), `MenuGroup` (nhãn xs medium muted, `role="group"` + `aria-labelledby`), `MenuHeader` (nội dung tự do không focus được, dùng cho khối hồ sơ tài khoản).
     - CSS theo Figma `112:349…112:367`: item 32px, padding 6/8, gap 8, `radius-md`; hover/focus nền `accent` chữ `accent-foreground`; destructive chữ `destructive`, hover nền `color-mix(destructive 10%)`. Khung: padding 4, nền `popover`, viền `border`, `radius-md`, `shadow-md`.
   - Test: TC-H06, TC-H09, TC-H19, TC-E11
   - Files: `src/mindra-ui/components/menu/{menu.tsx,menu-item.tsx,menu.module.css,menu-context.ts,index.ts}`, `src/mindra-ui/components/index.ts`
@@ -94,33 +94,34 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
   - Thêm khi làm: Figma State=Open/Hover tô cả nút (primary 90% / accent), menu căn mép phải cả nhóm, cách 4px. `FormFooter` đang dùng `onSaveAndNewMenu` nên đổi sang `saveAndNewMenu` (MenuItem, menu mở lên vì thanh nằm ở đáy).
   - Files thêm: `src/mindra-ui/blocks/form-footer/{form-footer.tsx,form-footer.test.tsx}`
 
-- [ ] **C2 — Ô Actions của lưới**
+- [x] **C2 — Ô Actions của lưới**
   - Approach: `GridActionsCell` (`label` vd "Xem", `menuLabel` vd "Hành động dòng PC00125", `children` là MenuItem): `<td>` loại `actions` chứa nút ghost "label ▾" làm trigger Menu (align `end` hoặc `start` theo Figma `113:512`). Ô ở State=Open: `td:has([aria-expanded='true'])` nền `accent`. Callback kèm dòng do caller gắn vào `onSelect` của từng MenuItem.
   - Test: TC-H09, TC-E02, TC-E03
   - Files: `src/mindra-ui/components/data-grid/{actions-cell.tsx,data-grid.module.css,actions-cell.test.tsx,index.ts}`
 
-- [ ] **C3 — Page Size Select trong Pagination**
+- [x] **C3 — Page Size Select trong Pagination**
   - Approach: `components/page-size-select/`: props `value`, `options: number[]`, `onValueChange`, `id`, `aria-labelledby`. Trigger là `<button>` dáng ô nhập 72×32 (dùng `input-group.module.css` + chevron), Menu `side="top"`, các mục `type="radio"` có `checked` cho giá trị đang chọn; viền `ring` khi `[aria-expanded='true']` (Figma `113:563`, `113:571`, menu `112:447`). Pagination thay `Select` bằng `PageSizeSelect`; nhãn "Số dòng" nối qua `aria-labelledby` (nhãn + giá trị).
   - Test: TC-H10, TC-H19
   - Files: `src/mindra-ui/components/page-size-select/*`, `src/mindra-ui/components/pagination/{pagination.tsx,pagination.test.tsx}`
 
-- [ ] **C4 — Lookup align**
+- [x] **C4 — Lookup align**
   - Approach: prop `align?: 'start' | 'end'` (mặc định start). `LookupMenu` bỏ `position: absolute`, dùng `useAnchoredPosition` (anchor = khung ô, `side="bottom"`, có tự lật). Giữ nguyên logic combobox, đóng khi blur như cũ.
   - Test: TC-H11, TC-E02; RTL: các test Lookup cũ vẫn pass
   - Files: `src/mindra-ui/components/lookup/{lookup.tsx,lookup-menu.tsx,lookup.module.css,lookup.test.tsx}`
 
-- [ ] **C5 — Entity Switcher**
-  - Từ review mốc 2: bọc các mục dưới `MenuLabel` bằng `role="group"` + `aria-labelledby` để trình đọc màn hình gắn nhãn nhóm.
-  - Approach: `AppHeaderEntity` thay `onClick` bằng `children` (MenuLabel + MenuItem `type="radio"` + MenuSeparator…) và dùng nút hiện có làm trigger Menu (`align="start"`); trạng thái Open theo Figma `114:537`.
+- [x] **C5 — Entity Switcher**
+  - Từ review mốc 2: bọc các mục dưới nhãn nhóm bằng `role="group"` + `aria-labelledby` để trình đọc màn hình gắn nhãn nhóm.
+  - Approach: `AppHeaderEntity` thay `onClick` bằng `children` (MenuGroup + MenuItem `type="radio"` + MenuSeparator…) và dùng nút hiện có làm trigger Menu (`align="start"`); trạng thái Open theo Figma `114:537`.
   - Test: TC-H12, TC-H19
   - Files: `src/mindra-ui/blocks/app-header/{app-header.tsx,app-header.module.css,app-header.test.tsx}`
 
-- [ ] **C6 — Account Trigger**
-  - Approach: `AppHeaderAvatar` thay `onClick` bằng `name`, `role` (khối hồ sơ trong `MenuHeader`) và `children` (các mục); Menu `align="end"`; viền `ring` khi mở (Figma `114:574`, menu `112:505`).
+- [x] **C6 — Account Trigger**
+  - Approach: `AppHeaderAvatar` thay `onClick` bằng `name`, `jobTitle` (khối hồ sơ trong `MenuHeader`) và `children` (các mục); Menu `align="end"`; viền `ring` khi mở (Figma `114:574`, menu `112:505`).
   - Test: TC-H13, TC-E01
   - Files: như C5
 
-- [ ] **C7 — Notification Trigger + Popover Thông báo**
+- [x] **C7 — Notification Trigger + Popover Thông báo**
+  - Thêm khi làm (mốc 3): popup trong App Header cách trigger 8px (Figma) qua biến `--popup-gap` (mặc định 4px) — Menu, Popover, Lookup đều đọc biến này. `MenuGroup` (`role="group"` + `aria-labelledby`, review mốc 2 M4) thay cho nhãn nhóm đơn lẻ. `Menu` có thêm prop `label` khi tên menu khác tên nút (Page Size Select: nút "Số dòng/trang: 50", menu "Số dòng/trang"). Chấm chưa đọc của chuông vẽ bằng `::after` theo `data-unread`; mỗi thông báo chưa đọc có chấm `role="img"` đọc `unreadLabel`; danh sách dài cuộn trong popover (cao tối đa 320px).
   - Approach: `AppHeaderNotifications`: props `label` (tên nút), `title`, `markAllLabel`, `onMarkAllRead`, `notifications: { id, title, time, isUnread }[]`, `onNotificationClick?`, `emptyText`, `viewAllLabel`, `onViewAll`. Trigger: IconButton ghost chuông + chấm `destructive` 8px viền `background` khi có mục `isUnread`; Open nền `accent` (Figma `114:606`, `114:610`). Nội dung trong `Popover` 320px theo Figma `112:541`: header (title sm semibold + nút link xs medium `primary`), danh sách (chấm `primary` 8px cho chưa đọc), footer link `primary`; rỗng thì hiện `emptyText`.
   - Test: TC-H14, TC-E05, TC-E06
   - Files: `src/mindra-ui/blocks/app-header/{app-header-notifications.tsx,app-header-notifications.module.css,app-header-notifications.test.tsx,index.ts}`

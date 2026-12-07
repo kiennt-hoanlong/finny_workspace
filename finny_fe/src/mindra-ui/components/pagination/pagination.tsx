@@ -8,7 +8,7 @@ import {
 } from '../../icons';
 import { cn } from '../../utils';
 import { IconButton } from '../icon-button';
-import { Select, SelectOption } from '../select';
+import { PageSizeSelect } from '../page-size-select';
 import styles from './pagination.module.css';
 
 import type { ReactNode } from 'react';
@@ -67,17 +67,13 @@ export const Pagination = ({
         <label className={styles.muted} htmlFor={pageSizeId}>
           {labels.pageSize}
         </label>
-        <Select
+        <PageSizeSelect
           id={pageSizeId}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
+          label={labels.pageSize}
+          onValueChange={onPageSizeChange}
+          options={pageSizeOptions}
           value={pageSize}
-        >
-          {pageSizeOptions.map((size) => (
-            <SelectOption key={size} value={size}>
-              {size}
-            </SelectOption>
-          ))}
-        </Select>
+        />
         <span className={styles.range}>{rangeText}</span>
         <IconButton
           aria-label={labels.first}

@@ -138,4 +138,30 @@ describe('Playground', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sao chép chứng từ' }));
     expect(within(demo).getByRole('status')).toHaveTextContent('Sao chép chứng từ');
   });
+
+  it('logs the row action chosen in the voucher list', async () => {
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Xem PC00125' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Xoá' }));
+    expect(screen.getByRole('status', { name: 'Log danh sách phiếu chi' })).toHaveTextContent(
+      'Xoá PC00125',
+    );
+  });
+
+  it('switches the entity from the sample header', async () => {
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Chọn đơn vị: CÔNG TY HOÀN LONG' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'CÔNG TY TNHH AN PHÁT' }));
+    expect(
+      screen.getByRole('button', { name: 'Chọn đơn vị: CÔNG TY TNHH AN PHÁT' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the notifications from the sample header', async () => {
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+    expect(screen.getByRole('dialog', { name: 'Thông báo' })).toHaveTextContent(
+      'Phiếu chi PC00125 chờ duyệt',
+    );
+  });
 });

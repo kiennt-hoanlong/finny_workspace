@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from '.';
+import { Menu, MenuGroup, MenuItem, MenuSeparator } from '.';
+import { getCssDeclarations, readCss } from '../../testing';
 
 const renderMenu = () => {
   const onSelect = vi.fn<(name: string) => void>();
@@ -15,12 +16,13 @@ const renderMenu = () => {
           </button>
         }
       >
-        <MenuLabel>Chứng từ</MenuLabel>
-        <MenuItem onSelect={() => onSelect('Sửa')}>Sửa</MenuItem>
-        <MenuItem disabled onSelect={() => onSelect('Ghi sổ')}>
-          Ghi sổ
-        </MenuItem>
-        <MenuItem onSelect={() => onSelect('Sao chép')}>Sao chép</MenuItem>
+        <MenuGroup label="Chứng từ">
+          <MenuItem onSelect={() => onSelect('Sửa')}>Sửa</MenuItem>
+          <MenuItem disabled onSelect={() => onSelect('Ghi sổ')}>
+            Ghi sổ
+          </MenuItem>
+          <MenuItem onSelect={() => onSelect('Sao chép')}>Sao chép</MenuItem>
+        </MenuGroup>
         <MenuSeparator />
         <MenuItem onSelect={() => onSelect('Xoá')} variant="destructive">
           Xoá
@@ -167,7 +169,25 @@ describe('Menu', () => {
     });
   });
 
+  it('can be named apart from its trigger', async () => {
+    render(
+      <Menu label="Số dòng/trang" trigger={<button type="button">50</button>}>
+        <MenuItem>20</MenuItem>
+      </Menu>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '50' }));
+    expect(screen.getByRole('menu', { name: 'Số dòng/trang' })).toBeInTheDocument();
+  });
+
   describe('items', () => {
+    it('names a group of items by its label', async () => {
+      const { trigger } = renderMenu();
+      await userEvent.click(trigger);
+      expect(
+        within(screen.getByRole('group', { name: 'Chứng từ' })).getAllByRole('menuitem'),
+      ).toHaveLength(3);
+    });
+
     it('has a separator', async () => {
       const { trigger } = renderMenu();
       await userEvent.click(trigger);
@@ -205,5 +225,12 @@ describe('Menu', () => {
         'true',
       );
     });
+  });
+
+  it('keeps 4px from its trigger unless the caller sets --popup-gap', () => {
+    const css = readCss('components/menu/menu.module.css');
+    expect(getCssDeclarations(css, '.menu').margin).toBe(
+      'var(--popup-gap, var(--mindra-space-1)) 0 0',
+    );
   });
 });

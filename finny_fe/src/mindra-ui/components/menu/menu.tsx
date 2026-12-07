@@ -24,7 +24,7 @@ interface IMenuTriggerProps {
 interface IMenuProps {
   /** One button that opens the menu; it also names the menu. Its own ref is replaced. */
   trigger: ReactElement<IMenuTriggerProps>;
-  /** MenuItem, MenuSeparator, MenuLabel, MenuHeader. */
+  /** MenuItem, MenuSeparator, MenuGroup, MenuHeader. */
   children: ReactNode;
   /** `bottom` by default; flips when there is no room. */
   side?: TPopupSide;
@@ -32,7 +32,9 @@ interface IMenuProps {
   align?: TPopupAlign;
   /** Element the menu lines up with, the trigger by default (Split Button: the whole group). */
   anchorRef?: RefObject<HTMLElement | null>;
-  /** Extra class of the menu panel, e.g. a width. */
+  /** Name of the menu when it differs from the trigger's, e.g. "Số dòng/trang". */
+  label?: string;
+  /** Extra class of the menu panel, e.g. a width or a gap. */
   className?: string;
 }
 
@@ -68,6 +70,7 @@ export const Menu = ({
   side = 'bottom',
   align = 'start',
   anchorRef,
+  label,
   className,
 }: IMenuProps) => {
   const menuId = useId();
@@ -125,7 +128,8 @@ export const Menu = ({
         <MenuContext value={{ close: () => close(true) }}>
           <div
             ref={menuRef}
-            aria-labelledby={triggerId}
+            aria-label={label}
+            aria-labelledby={label === undefined ? triggerId : undefined}
             className={cn(styles.menu, className)}
             id={menuId}
             onKeyDown={handleMenuKeyDown}

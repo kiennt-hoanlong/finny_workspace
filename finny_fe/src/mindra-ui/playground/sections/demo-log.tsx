@@ -8,8 +8,8 @@ export const useDemoLog = () => {
   return [entry, setEntry] as const;
 };
 
-export const DemoLog = ({ entry }: { entry: string }) => (
-  <p className={styles.demoLog} role="status">
+export const DemoLog = ({ entry, label }: { entry: string; label?: string }) => (
+  <p aria-label={label} className={styles.demoLog} role="status">
     Log: {entry || '—'}
   </p>
 );

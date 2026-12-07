@@ -1,0 +1,29 @@
+/* Figma "Page Size Select": 72×32, the input look. */
+.trigger {
+  composes: input from '../input/input.module.css';
+  cursor: pointer;
+}
+
+/* `button.` outranks the composed .input (width: 100%) whatever order the sheets load in. */
+button.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  width: calc(var(--mindra-space-12) + var(--mindra-space-6));
+  padding-inline: var(--mindra-space-2);
+}
+
+.trigger[aria-expanded='true'] {
+  border-color: var(--mindra-ring);
+}
+
+.value {
+  flex: 1;
+  text-align: start;
+}
+
+.trigger svg {
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
