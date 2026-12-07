@@ -5,6 +5,9 @@
 #   JWT_ACCESS_SECRET=<>= 32 chars>     JWT_REFRESH_SECRET=<>= 32 chars, different>
 #   MAIL_HOST=<smtp host>  MAIL_USER / MAIL_PASS / MAIL_PORT (587) / MAIL_SECURE / MAIL_FROM
 #   optional: IMAGE_TAG (default latest), LOG_LEVEL
+#   TRUST_PROXY=172.16.0.0/12,192.168.0.0/16   (Docker bridge ranges) once the reverse proxy in front
+#     of fe overwrites X-Forwarded-For with the client address, as nginx/nginx.conf does. Until then
+#     leave it unset: every user shares one rate-limit bucket, but nobody can forge an address.
 #   docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
 # No Mailpit here: production sends real mail through the SMTP set in .env.
 services:
@@ -48,6 +51,7 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,6 +66,7 @@ services:
     environment:
       API_URL: http://be:4000/api/v1
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     depends_on:
       - be
     ports:

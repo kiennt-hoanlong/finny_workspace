@@ -164,3 +164,55 @@ describe('/api/backend/*', () => {
     expect(response.status).toBe(404);
   });
 });
+
+describe("the browser's address on every backend call", () => {
+  // vitest.config.ts sets TRUST_PROXY=10.0.0.0/8: a peer in that range plays nginx.
+  const PROXY = '10.0.0.2';
+  const BROWSER = '203.0.113.10';
+  const FORGED = { 'x-forwarded-for': '198.51.100.66', 'x-real-ip': '198.51.100.66' };
+
+  /** Sends the request as if it arrived on a socket whose peer is `remoteAddress`. */
+  const sendFrom = async (
+    remoteAddress: string,
+    headers: Record<string, string>,
+    { method, path, backendPath }: { method: string; path: string; backendPath: string },
+  ): Promise<string | null> => {
+    let forwardedFor: string | null = null;
+    server.use(
+      http.all(`${API}${backendPath}`, ({ request }) => {
+        forwardedFor = request.headers.get('x-forwarded-for');
+        return HttpResponse.json({}, { status: 401 });
+      }),
+    );
+    await app.request(
+      path,
+      {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          cookie: 'access_token=a-1; refresh_token=r-1',
+          ...headers,
+        },
+        body: method === 'GET' ? undefined : JSON.stringify(credentials),
+      },
+      { incoming: { socket: { remoteAddress } } },
+    );
+    return forwardedFor;
+  };
+
+  describe.each([
+    { method: 'POST', path: '/api/auth/login', backendPath: '/auth/login' },
+    { method: 'POST', path: '/api/auth/refresh', backendPath: '/auth/refresh' },
+    { method: 'POST', path: '/api/auth/logout', backendPath: '/auth/logout' },
+    { method: 'GET', path: '/api/backend/things', backendPath: '/things' },
+    { method: 'POST', path: '/api/backend/things', backendPath: '/things' },
+  ])('$method $path', (route) => {
+    it('forwards the address nginx reports', async () => {
+      expect(await sendFrom(PROXY, { 'x-forwarded-for': BROWSER }, route)).toBe(BROWSER);
+    });
+
+    it('forwards the socket address and drops forged headers when there is no proxy', async () => {
+      expect(await sendFrom(BROWSER, FORGED, route)).toBe(BROWSER);
+    });
+  });
+});

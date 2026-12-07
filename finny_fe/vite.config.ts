@@ -11,9 +11,10 @@ const apiDevServer = (): Plugin => ({
   name: 'finny-api-dev-server',
   apply: 'serve',
   configureServer(server) {
-    const listener = getRequestListener(async (request) => {
+    // `env` carries the Node request, which the server reads the browser's address from.
+    const listener = getRequestListener(async (request, env) => {
       const { createApp } = await server.ssrLoadModule('/server/app.ts');
-      return createApp().fetch(request);
+      return createApp().fetch(request, env);
     });
     server.middlewares.use((request, response, next) => {
       if (request.url?.startsWith('/api/')) {

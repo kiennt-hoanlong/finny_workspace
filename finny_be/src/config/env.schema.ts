@@ -1,4 +1,25 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
+
+const splitList = (value: string): string[] =>
+  value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+/** One IP address or CIDR range. A zero-length prefix (everyone) is rejected on purpose. */
+const isAddressOrRange = (entry: string): boolean => {
+  const [address = '', prefix, ...rest] = entry.split('/');
+  const version = isIP(address);
+  if (version === 0 || address.includes('%') || rest.length > 0) {
+    return false;
+  }
+  if (prefix === undefined) {
+    return true;
+  }
+  const bits = Number(prefix);
+  return /^\d{1,3}$/.test(prefix) && bits >= 1 && bits <= (version === 4 ? 32 : 128);
+};
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -20,6 +41,15 @@ export const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   CORS_ORIGINS: z.string().default(''),
+  // Reverse proxies (the frontend server) allowed to name the client in X-Forwarded-For.
+  // Addresses only: a hop count or `true` would let any caller of this port forge its address.
+  TRUST_PROXY: z
+    .string()
+    .default('')
+    .refine((value) => splitList(value).every(isAddressOrRange), {
+      error: 'must be a comma-separated list of IP addresses or CIDR ranges (prefix 1 or longer)',
+    })
+    .transform(splitList),
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),

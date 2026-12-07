@@ -6,6 +6,7 @@ import { backendLoginSchema, loginSchema } from '@/features/auth/schemas';
 import { readResponse } from '@/lib/http';
 
 import { isJsonRequest, relayResponse, requestBackend } from './backend-request';
+import { getClientIp } from './client-ip';
 import { composeAuthCookies, composeClearedAuthCookies } from './session-cookies';
 import { refreshTokens } from './token-refresh';
 
@@ -33,6 +34,7 @@ authRoutes.post('/login', async (context) => {
   const upstream = await requestBackend(AUTH_ENDPOINTS.login, {
     method: 'POST',
     body: JSON.stringify(input.data),
+    clientIp: getClientIp(context),
   });
   if (!upstream.ok) return relayResponse(upstream);
 
@@ -47,7 +49,13 @@ authRoutes.post('/login', async (context) => {
 /** Revokes the refresh token at the backend (best effort), then always clears the cookies. */
 authRoutes.post('/logout', async (context) => {
   const accessToken = getCookie(context, ACCESS_TOKEN_COOKIE);
-  if (accessToken) await requestBackend(AUTH_ENDPOINTS.logout, { method: 'POST', accessToken });
+  if (accessToken) {
+    await requestBackend(AUTH_ENDPOINTS.logout, {
+      method: 'POST',
+      accessToken,
+      clientIp: getClientIp(context),
+    });
+  }
 
   setCookies(context, composeClearedAuthCookies());
   return context.body(null, 204);
@@ -56,7 +64,7 @@ authRoutes.post('/logout', async (context) => {
 /** Rotates the session: the backend's refresh token is single-use, so both cookies are replaced. */
 authRoutes.post('/refresh', async (context) => {
   const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);
-  const tokens = refreshToken ? await refreshTokens(refreshToken) : null;
+  const tokens = refreshToken ? await refreshTokens(refreshToken, getClientIp(context)) : null;
 
   setCookies(context, tokens ? composeAuthCookies(tokens) : composeClearedAuthCookies());
   return context.body(null, tokens ? 204 : 401);

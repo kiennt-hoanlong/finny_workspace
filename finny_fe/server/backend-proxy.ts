@@ -3,6 +3,7 @@ import { getCookie } from 'hono/cookie';
 import { ACCESS_TOKEN_COOKIE, AUTH_ENDPOINTS, BACKEND_PROXY_PATH } from '@/features/auth/config';
 
 import { isJsonRequest, relayResponse, requestBackend } from './backend-request';
+import { getClientIp } from './client-ip';
 
 import type { Context } from 'hono';
 
@@ -28,7 +29,8 @@ const isForwardable = (path: string): boolean =>
 
 /**
  * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
- * access cookie. A 401 is returned as-is; the browser client refreshes once and retries.
+ * access cookie and the browser's address. A 401 is returned as-is; the browser client refreshes
+ * once and retries.
  */
 export const forwardToBackend = async (context: Context): Promise<Response> => {
   const { pathname, search } = new URL(context.req.url);
@@ -43,6 +45,7 @@ export const forwardToBackend = async (context: Context): Promise<Response> => {
     method,
     body: isMutation ? await context.req.text() : undefined,
     accessToken: getCookie(context, ACCESS_TOKEN_COOKIE),
+    clientIp: getClientIp(context),
   });
   return relayResponse(upstream);
 };

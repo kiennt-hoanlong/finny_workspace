@@ -1,8 +1,8 @@
 import { AUTH_ENDPOINTS } from '@/features/auth/config';
 import { tokenPairSchema } from '@/features/auth/schemas';
-import { readResponse, withJsonHeaders } from '@/lib/http';
+import { readResponse } from '@/lib/http';
 
-import { env } from './env';
+import { requestBackend } from './backend-request';
 
 import type { ITokenPair } from '@finny/shared';
 
@@ -10,12 +10,15 @@ import type { ITokenPair } from '@finny/shared';
  * Refresh used by `POST /api/auth/refresh`. The backend rotates the
  * refresh token, so the returned pair must replace both cookies. `null` = rejected or unreachable.
  */
-export const refreshTokens = async (refreshToken: string): Promise<ITokenPair | null> => {
+export const refreshTokens = async (
+  refreshToken: string,
+  clientIp: string | undefined,
+): Promise<ITokenPair | null> => {
   try {
-    const response = await fetch(`${env.API_URL}${AUTH_ENDPOINTS.refresh}`, {
+    const response = await requestBackend(AUTH_ENDPOINTS.refresh, {
       method: 'POST',
-      headers: withJsonHeaders(),
       body: JSON.stringify({ refreshToken }),
+      clientIp,
     });
     const parsed = tokenPairSchema.safeParse(await readResponse<unknown>(response));
     return parsed.success ? parsed.data : null;
