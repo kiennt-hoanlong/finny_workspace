@@ -35,3 +35,24 @@ pnpm --filter finny-be test:e2e
 - Frontend: import theo một chiều `pages → features → components → lib`. Dùng feature qua `@/features/<tên>`. `server/` chỉ lấy `@/lib/<file>` và `@/features/<tên>/schemas` từ `src/`.
 - Chữ hiện cho người dùng nằm trong file locale của mọi ngôn ngữ. Style dùng CSS Modules, repo không có Tailwind.
 - Comment và commit bằng tiếng Anh (Conventional Commits). README và mô tả PR bằng tiếng Việt.
+
+## Quy tắc cứng cho code React (`finny_fe/src`)
+
+Chi tiết và lý do nằm ở mục 4 của [docs/conventions.md](docs/conventions.md). Phần lớn bảng dưới đã có lint hoặc test chặn. Khi rule báo lỗi thì sửa code: không thêm `eslint-disable`, `@ts-expect-error`, không nới giới hạn trong `eslint.config.mjs`.
+
+Trước khi khai báo hằng số, hàm định dạng, component hay kiểu mới, tìm trong `@finny/shared`, `@mindra-ui`, `@/components/common`, `src/lib` và feature đang sửa. Có rồi thì dùng, không viết bản thứ hai.
+
+| Không viết | Viết |
+| --- | --- |
+| `role === 'ADMIN'`, `case 'DRAFT':` | `EUserRole.Admin`, `EProductStatus.Draft` của `@finny/shared` |
+| chữ trong JSX, `placeholder="Tìm"`, chuỗi tiếng Việt trong code | `t('...')`, khoá thêm vào file locale của mọi ngôn ngữ |
+| `useState` cho từng field của form | react-hook-form với schema zod trong `schemas.ts` |
+| `useState` cùng `useEffect` để giữ một giá trị tính được | tính ngay khi render, phép tính nặng thì `useMemo` |
+| chép dữ liệu server vào Zustand hay `useState`; Zustand cho state một màn | TanStack Query giữ dữ liệu server; `useState` cho state của một component |
+| `queryKey: ['products', ...]` ngoài `queries.ts` | key factory: `productKeys.list(filter)` |
+| `fetch(...)` hay `apiClient(...)` trong component hoặc hook | hàm trong `api.ts` của feature |
+| `as any`, `as unknown as X`, `a ?? b ?? c ?? '-'` | sửa kiểu hoặc schema zod |
+| mã màu `#22C55E`, `rgb(...)` trong code hoặc CSS | `var(--mindra-*)` |
+| `alert()`, `confirm()`, `catch {}` | `Dialog` của mindra-ui; lỗi đọc từ `error` của hook rồi hiện ra |
+| `{(() => { ... })()}` trong JSX, ternary lồng nhau, component khai báo trong component | tính phía trên `return`, hoặc tách component |
+| page trên 300 dòng, component trên 200 dòng, `hooks.ts` trên 150 dòng | tách component con hoặc hook |

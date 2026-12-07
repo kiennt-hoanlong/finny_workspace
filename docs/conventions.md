@@ -1,6 +1,6 @@
 # Quy ước code Finny
 
-Tài liệu này ghi các quy ước áp dụng cho cả repo: đặt tên, hợp đồng API, luồng xử lý ở backend và frontend. Mục nào có ghi **(lint)** thì ESLint đã kiểm, vi phạm sẽ làm `pnpm lint` và CI đỏ. Các mục còn lại do người review kiểm.
+Tài liệu này ghi các quy ước áp dụng cho cả repo: đặt tên, hợp đồng API, luồng xử lý ở backend và frontend. Mục nào có ghi **(lint)** thì ESLint đã kiểm, vi phạm sẽ làm `pnpm lint` và CI đỏ. Mục ghi **(test)** do một test kiểm. Các mục còn lại do người review kiểm.
 
 Cách chạy và cấu trúc thư mục của từng app nằm trong README của app đó: [backend](../finny_be/README.md), [frontend](../finny_fe/README.md), [gói dùng chung](../packages/shared/README.md). Deploy, sao lưu và quy tắc cho migration: [operations.md](operations.md).
 
@@ -136,7 +136,7 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 page / component → hooks.ts → queries.ts → api.ts → apiClient (lib) → /api/* (server/) → backend
 ```
 
-Component không gọi `fetch` và không gọi `apiClient` trực tiếp.
+Component và hook không gọi `fetch` hay `apiClient` trực tiếp. Chỉ `api.ts` của feature được import `apiClient` và `bffClient`, và chỉ `src/lib` được gọi `fetch` **(lint)**. Nhờ vậy path của backend chỉ nằm trong `api.ts`. Path mà `server/` cũng dùng thì khai ở `lib/endpoints.ts`.
 
 ### Các tầng và chiều import (lint)
 
@@ -168,12 +168,85 @@ Import chỉ được trỏ từ trái sang phải. Ngoài ra:
 
 - **Response nào cũng được kiểm bằng schema.** `apiClient(path, schema)` trả dữ liệu đã qua schema. Response sai hình dạng ném `ApiContractError`. Schema viết kèm `satisfies z.ZodType<Kiểu>` để luôn khớp với kiểu trong `@finny/shared`.
 - **Lỗi.** Rẽ nhánh bằng `hasErrorCode(error, EApiErrorCode.X)`, rồi đổi sang khoá i18n. Không hiện `error.message`. Feature chỉ viết câu cho mã lỗi nghiệp vụ của mình. Các lỗi còn lại (hết thời gian chờ, mất mạng, rate limit, không có quyền, hệ thống gián đoạn) lấy khoá từ `getErrorTextKey(error)`, câu nằm ở `common:error.*`. Lỗi làm hỏng cả trang thì để nó rơi vào `RouteError`.
-- **Chữ hiện cho người dùng** nằm trong `src/i18n/locales/<locale>/<namespace>.json`, đủ ở mọi locale. `pnpm i18n:check` kiểm việc này.
-- **State.** Dữ liệu từ server dùng TanStack Query, state trên URL dùng nuqs, state giao diện dùng chung dùng Zustand, form dùng react-hook-form với zod.
-- **Style** viết bằng CSS Modules và biến `--mindra-*`. Repo không cài Tailwind, nên class kiểu `text-muted-foreground` không có tác dụng.
+- **Không nuốt lỗi.** `catch` rỗng bị chặn **(lint)**, và `catch` chỉ để ghi log cũng không được. Lỗi của query và mutation đọc từ `error` của hook rồi hiện cho người dùng. Chỗ nào cố ý bỏ qua lỗi thì comment nói rõ vì sao, như `getSessionUser`.
+- **Không dùng `alert`, `confirm`, `prompt` của trình duyệt (lint).** Hỏi lại người dùng bằng `Dialog` của mindra-ui. Báo lỗi bằng `FieldError`, `Callout` hoặc `ErrorState`.
+- **Chữ hiện cho người dùng** nằm trong `src/i18n/locales/<locale>/<namespace>.json`, đủ ở mọi locale. `pnpm i18n:check` kiểm việc này. Không viết chữ thẳng vào code **(lint)**: ESLint chặn chữ trong JSX, chữ trong các thuộc tính người dùng đọc được (`placeholder`, `title`, `alt`, `label`, `aria-label`) và mọi chuỗi có dấu tiếng Việt.
+- **State và form** có mục riêng bên dưới: [State](#state), [Form](#form).
+- **Style** viết bằng CSS Modules và biến `--mindra-*`. Repo không cài Tailwind, nên class kiểu `text-muted-foreground` không có tác dụng. Không viết mã màu, xem [Kiểu và giá trị](#kiểu-và-giá-trị).
 - **Guard ở router** (`RequireAuth`, `GuestOnly`) chỉ để người dùng khỏi vào trang họ không dùng được. Backend mới là nơi kiểm quyền.
-- **Định dạng số và tiền** đi qua một hàm chung, ví dụ `formatPrice`. Không tự nối ký hiệu tiền tệ vào chuỗi.
+- **Định dạng số và tiền** đi qua một hàm chung, ví dụ `formatPrice`. Không tự nối ký hiệu tiền tệ vào chuỗi. Một việc chỉ có một hàm và một tên: đã có `formatPrice` thì không thêm `formatCurrency` hay `formatMoney`.
 - **Thời gian chờ và gửi lại.** `apiClient` huỷ request sau `REQUEST_TIMEOUT_MS` và ném lỗi tên `TimeoutError`. Query (đọc) được TanStack Query thử lại tối đa 2 lần khi gặp lỗi mạng hoặc 5xx. Mutation (ghi) không được tự thử lại: không đặt `retry` cho `useMutation`. Người dùng bấm lại là một lệnh mới. Trường hợp duy nhất `apiClient` tự gửi lại một request là sau 401 và refresh thành công: backend đã từ chối request đó trước khi làm gì.
+
+### Trước khi viết code mới: tìm cái đã có
+
+| Sắp viết | Tìm trước ở | Không làm |
+| --- | --- | --- |
+| Hằng số, giới hạn | `@finny/shared`, `src/constants`, `config.ts` và `api.ts` của feature | khai báo lại cùng một giá trị ở file khác |
+| Hàm định dạng | `format.ts` của feature, `src/lib` | gọi `Intl.NumberFormat` hay nối chuỗi trong component; bọc hàm có sẵn dưới một tên khác |
+| Kiểm tra dữ liệu nhập | `schemas.ts` của feature, `src/lib/schemas.ts` | viết regex hay `if` kiểm tra trong component |
+| Component | `@mindra-ui`, `@/components/common`, `components/` của feature | viết component trùng việc hoặc trùng tên với cái đã có |
+| Kiểu, enum | `@finny/shared`, `types.ts` của feature | khai báo lại kiểu đã có |
+
+Code mới đặt ở đâu:
+
+- Component chỉ một feature dùng: `features/<tên>/components/`. Dùng ở từ hai feature hoặc hai trang trở lên: `components/common/`. Nút, ô nhập, dialog và các thành phần cơ bản khác lấy từ `@mindra-ui`, không viết lại.
+- Hàm thuần (không JSX, không hook): `format.ts` của feature, hoặc `src/lib` khi nhiều feature dùng.
+
+### Viết component
+
+- **Độ dài file (lint).** Page tối đa 300 dòng, component 200 dòng, `hooks.ts` và file `use-*.ts` 150 dòng. Một hàm trong `src/lib` hoặc `format.ts` tối đa 30 dòng. Dòng trống và comment không tính. File vượt giới hạn thì tách ra.
+- **`return` đọc như mục lục.** Nhìn `return` của một page hay một component lớn là biết màn hình gồm những phần nào. Mỗi phần là một component con hoặc một hàm `renderXxx()`, không phải vài trăm dòng JSX liền nhau.
+- **Khi nào tách thành component riêng.** Khi khối JSX dài hơn 50 dòng, hoặc được dùng ở từ hai nơi, hoặc có state hay hook riêng. Khối ngắn không có state riêng thì để hàm `renderXxx()` trong component là đủ.
+- **Không khai báo component bên trong component khác (lint).** React tạo lại component đó ở mỗi lần render và state của nó mất. Đưa nó ra ngoài, cùng file hoặc file riêng.
+- **Không gọi hàm tại chỗ trong JSX (lint)** kiểu `{(() => { ... })()}`, và **không lồng toán tử ba ngôi (lint)**. Tính giá trị phía trên `return`, hoặc tách component.
+- **Tên component nói nó hiện cái gì:** `ProductRow`, `LoginForm`. Không đặt tên chung chung như `Row`, `Item`, `Section`, `Data`, `Result`, `Handler`.
+
+```tsx
+// Sai: logic nằm trong JSX
+return <div>{(() => { const canEdit = isOwner && !isLocked; return canEdit ? <EditButton /> : null; })()}</div>;
+
+// Đúng: tính trước, JSX chỉ còn bố cục
+const canEdit = isOwner && !isLocked;
+return <div>{canEdit ? <EditButton /> : null}</div>;
+```
+
+### Form
+
+- Form dùng react-hook-form với `zodResolver`. Không giữ từng field bằng `useState`, không kiểm tra dữ liệu bằng `if` trong hàm submit.
+- Schema của form nằm trong `features/<tên>/schemas.ts`, kiểu của form suy ra bằng `z.infer`. Form tạo và form sửa dùng chung schema. Viết kèm `satisfies z.ZodType<Kiểu>` để dữ liệu form luôn là body hợp lệ cho backend.
+- Câu báo lỗi trong schema là khoá i18n (`validation.min`), component dịch khi hiện. Giới hạn độ dài lấy từ `@finny/shared` để hai bên dùng cùng một số.
+
+### State
+
+| Loại state | Nơi giữ | Ví dụ |
+| --- | --- | --- |
+| Dữ liệu từ server | TanStack Query | danh sách sản phẩm, người đang đăng nhập |
+| Bộ lọc, trang, từ khoá tìm kiếm | URL, qua nuqs (`search-params.ts`) | `page`, `q` |
+| State giao diện dùng ở nhiều màn | Zustand (`store.ts`) | `viewMode` |
+| Dữ liệu đang nhập | react-hook-form | form tạo sản phẩm |
+| State của riêng một component | `useState` | dialog đang mở, tab đang chọn |
+
+- Không dùng Zustand cho state chỉ một màn dùng.
+- Không chép dữ liệu server sang Zustand hay `useState`. Query là nơi duy nhất giữ dữ liệu đó. Chép ra chỗ thứ hai thì hai chỗ sẽ lệch nhau.
+- Giá trị tính được từ props hoặc state thì tính ngay khi render: `const total = price * quantity`. Không dùng `useState` cùng `useEffect` để giữ nó **(lint)**. Phép tính nặng thì bọc `useMemo`.
+- `useEffect`, `useMemo` và `useCallback` khai đủ dependency **(lint)**.
+- Query key lấy từ key factory trong `queries.ts`, ví dụ `productKeys.list(filter)`. Không viết mảng key ở file khác **(lint)**: lệch một chữ là `invalidateQueries` không còn tìm thấy query.
+- Tham số của route đọc bằng `useParams()` và xử lý trường hợp thiếu, không ép kiểu `as string`. Query string đọc qua parser của nuqs, không tự đọc `URLSearchParams` trong component.
+
+### Kiểu và giá trị
+
+- **So sánh giá trị nghiệp vụ bằng hằng số (lint).** Viết `role === EUserRole.Admin`, không viết `role === 'ADMIN'`. Khi giá trị đổi ở `@finny/shared`, chỗ dùng hằng số đổi theo, còn chuỗi viết tay phải tìm từng chỗ.
+- **Trường có enum thì kiểu là enum.** `status: EProductStatus`, không `status: string`.
+- **Không ép kiểu để trình biên dịch im.** `as any` và `as unknown as X` bị chặn **(lint)**. Kiểu không khớp nghĩa là kiểu hoặc schema đang sai: sửa ở đó.
+- **Không đoán field bằng chuỗi fallback** kiểu `order.a ?? order.b ?? order.c ?? '-'`. Response đã qua schema nên mỗi dữ liệu nằm ở đúng một field. Backend trả không nhất quán thì sửa hợp đồng, không che ở frontend.
+- **Số có nghĩa nghiệp vụ là hằng số có tên:** `PRODUCT_PAGE_SIZE`, `REQUEST_TIMEOUT_MS`, `PRODUCT_NAME_MAX_LENGTH`. Không viết thẳng `5` hay `20_000` vào chỗ dùng.
+- **Không viết mã màu.** Chuỗi màu (`#22C55E`, `rgb(...)`, `hsl(...)`) trong `.ts` và `.tsx` bị chặn **(lint)**, trong CSS của app cũng vậy **(test)**. Dùng `var(--mindra-*)`: token đổi theo theme Light và Dark, màu viết tay thì không. Thiếu tông màu thì thêm vào Figma rồi sinh lại token theo [README của mindra-ui](../finny_fe/src/mindra-ui/README.md).
+
+### Khi lint hoặc test báo lỗi
+
+- Sửa code cho đúng rule. Không thêm `eslint-disable` hay `@ts-expect-error`, và không nới giới hạn trong `eslint.config.mjs` để cho qua.
+- Rule chặn nhầm một trường hợp hợp lệ thì sửa rule trong `eslint.config.mjs`, thêm ca đó vào `scripts/eslint-conventions.test.ts`, và nêu trong mô tả PR.
+- Một lệnh đỏ vì lỗi có sẵn, không do thay đổi của mình, thì ghi rõ trong báo cáo hoặc mô tả PR. Không lờ đi.
 
 ### Server của frontend (`server/`)
 
