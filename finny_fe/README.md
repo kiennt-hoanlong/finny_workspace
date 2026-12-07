@@ -6,9 +6,9 @@ React 19 + Vite · React Router · TypeScript strict · CSS Modules · mindra-ui
 
 ```bash
 nvm use                      # Node 24+
-npm install
+pnpm install                 # installs the whole workspace (pnpm 12: `corepack enable`)
 cp .env.example .env.local   # point API_URL at your backend (incl. /api/v1)
-npm run dev                  # http://localhost:3000 (UI and /api/* in one process)
+pnpm dev                     # http://localhost:3000 (UI and /api/* in one process)
 ```
 
 ## Scripts
@@ -39,6 +39,8 @@ src/
   lib/                          # api-client, query-client
   providers/                    # QueryClient + i18n
 ```
+
+Types and limits shared with the backend (response envelope, `EProductStatus`, `IProduct`, length limits) come from `@finny/shared` ([`packages/shared`](../packages/shared)). Vite compiles its source directly: no build step.
 
 Design tokens and the reset come from `@mindra-ui/styles/index.css`, loaded once in `main.tsx`.
 
@@ -72,12 +74,13 @@ Locale: `NEXT_LOCALE` cookie → browser languages → default (`vi`). Switching
 ## Adding a page
 
 1. Add the component under `src/pages/` and its route in `src/router.tsx` (inside `RequireAuth` if protected).
-2. Add a namespace to `LIST_NS_I18N`, a JSON file per locale and its import in `i18n/resources.ts`, then run `npm run i18n:check`.
+2. Add a namespace to `LIST_NS_I18N`, a JSON file per locale and its import in `i18n/resources.ts`, then run `pnpm i18n:check`.
 
 ## Docker
 
 ```bash
-docker build -t finny_fe .
+# From the repository root: the lockfile and packages/shared live there.
+docker build -f finny_fe/Dockerfile -t finny_fe .
 docker run -p 3000:3000 -e API_URL=https://api.example.com/api/v1 finny_fe
 ```
 

@@ -3,20 +3,22 @@
 NestJS + TypeScript + PostgreSQL.
 
 ## Yêu cầu
-- Node 22+ (xem `.nvmrc`)
-- pnpm 12 (`corepack enable` hoặc `npm i -g pnpm`)
+- Node 24+ (xem `.nvmrc` ở thư mục gốc)
+- pnpm 12 (`corepack enable`, xem [README gốc](../README.md))
 
 ## Bắt đầu
 ```bash
 cp .env.example .env
 docker compose up -d        # chạy ở thư mục gốc monorepo: Postgres + Redis + Mailpit (mail: http://localhost:8025)
-pnpm install
+pnpm install                # cài cả workspace, build packages/shared lần đầu
 pnpm db:deploy              # áp migration
 pnpm db:seed                # tạo admin (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD), sản phẩm mẫu nếu SEED_SAMPLE_PRODUCTS=true
 pnpm start:dev
 ```
 - API: `http://localhost:4000/api/v1/...` (health: `/api/health`)
 - Swagger: `http://localhost:4000/docs` (tắt ở production)
+
+Backend dùng bản đã build của [`packages/shared`](../packages/shared) (kiểu dữ liệu và hằng số chung với frontend). `pnpm start:dev` build lại gói đó trước khi chạy. Với các lệnh khác (`pnpm test`, `pnpm type-check`...), sau khi sửa gói đó hoặc `git pull` có thay đổi trong đó, chạy `pnpm --filter @finny/shared build` trước.
 
 ## Scripts
 | Lệnh | Mô tả |

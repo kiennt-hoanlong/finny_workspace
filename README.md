@@ -1,25 +1,33 @@
 # Finny workspace
 
-Monorepo gồm backend và frontend của Finny.
+Monorepo gồm backend, frontend và gói dùng chung của Finny, quản lý bằng **pnpm workspace**: một `pnpm-lock.yaml` ở thư mục gốc cho tất cả.
 
-| Thư mục | Mô tả | Package manager | Node |
-| --- | --- | --- | --- |
-| [`finny_be/`](finny_be) | Backend NestJS + Prisma + Redis | pnpm | 22 |
-| [`finny_fe/`](finny_fe) | Frontend React (Vite) + server Node nhỏ cho `/api/*` | npm | 24 |
+| Thư mục | Mô tả |
+| --- | --- |
+| [`finny_be/`](finny_be) | Backend NestJS + Prisma + Redis |
+| [`finny_fe/`](finny_fe) | Frontend React (Vite) + server Node nhỏ cho `/api/*` |
+| [`packages/shared/`](packages/shared) | `@finny/shared`: kiểu dữ liệu và hằng số mà backend và frontend dùng chung |
 
-Mỗi thư mục là một project độc lập (có `package.json`, lockfile, ESLint, Prettier, Dockerfile riêng). Xem README trong từng thư mục để biết cách chạy.
+Mỗi app vẫn có `package.json`, ESLint, Prettier và Dockerfile riêng. Xem README trong từng thư mục để biết cách chạy.
+
+## Yêu cầu
+
+- Node 24+ (xem `.nvmrc`).
+- pnpm 12. Chạy `corepack enable` một lần, sau đó lệnh `pnpm` tự dùng đúng phiên bản ghi ở `packageManager` trong `package.json`. Nếu máy đang có pnpm 10 cài toàn cục (ví dụ qua Homebrew) thì bản đó không tự chuyển sang bản 12 được: nâng nó lên, hoặc gõ `corepack pnpm ...` thay cho `pnpm ...`.
 
 ## Làm việc trong workspace
 
 ```bash
-npm install                         # root: cài husky + commitlint (git hooks)
-(cd finny_be && pnpm install)
-(cd finny_fe && npm install)
+pnpm install                        # cài cả workspace, bật git hooks, build packages/shared lần đầu
+pnpm --filter finny-be start:dev    # hoặc: cd finny_be && pnpm start:dev
+pnpm --filter finny_fe dev          # hoặc: cd finny_fe && pnpm dev
 ```
 
+- **Gói dùng chung** ([`packages/shared`](packages/shared)): frontend đọc thẳng mã nguồn, backend đọc bản đã build. Sau khi sửa gói này, hoặc `git pull` có thay đổi trong đó, chạy `pnpm --filter @finny/shared build` để backend thấy bản mới (`pnpm start:dev` của backend tự làm việc này trước khi chạy).
+- **Thêm dependency:** chạy trong thư mục của app (`cd finny_fe && pnpm add <tên>`), lockfile ở thư mục gốc tự cập nhật. Package nào cần chạy script lúc cài thì khai trong `allowBuilds` của `pnpm-workspace.yaml`.
 - **Git hooks** (`.husky/`): `pre-commit` chạy `lint-staged` của package có file staged; `commit-msg` chạy commitlint (`<type>(<scope>): <subject>`).
-- **CI** (`.github/workflows/be-ci.yml`, `fe-ci.yml`): chỉ chạy khi file của package tương ứng thay đổi.
+- **CI** (`.github/workflows/be-ci.yml`, `fe-ci.yml`): chạy khi file của app tương ứng thay đổi. Thay đổi ở `packages/shared`, lockfile hoặc `package.json` gốc thì chạy cả hai.
 - **Deploy dev** (`deploy-dev.yml`): push vào `develop` thì chạy CI, build image của app có thay đổi rồi deploy lên máy dev. Các bước nằm trong `_build-images.yml` và `_deploy.yml`.
 - **Release:** backend dùng tag `be-vX.Y.Z` (`be-release.yml`, bước deploy production còn là placeholder). Frontend chưa có workflow release.
-- **Docker image:** môi trường dev dùng `<IMAGE_PREFIX>finny_be` và `<IMAGE_PREFIX>finny_fe` trên Artifact Registry; release backend đẩy lên `ghcr.io/<owner>/<repo>/be`.
+- **Docker image:** build từ thư mục gốc, vì lockfile và `packages/shared` nằm ở đó: `docker build -f finny_be/Dockerfile .` (tương tự với `finny_fe`). Môi trường dev dùng `<IMAGE_PREFIX>finny_be` và `<IMAGE_PREFIX>finny_fe` trên Artifact Registry; release backend đẩy lên `ghcr.io/<owner>/<repo>/be`.
 - **`.claude/`, `harness.db`, `chrome-profile/`:** công cụ cục bộ, không commit.

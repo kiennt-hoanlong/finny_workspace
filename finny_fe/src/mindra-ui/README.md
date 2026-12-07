@@ -66,7 +66,7 @@ Every Figma variable becomes a CSS variable named after its path, prefixed with 
 ## Sync with Figma
 
 1. Export the Figma data again into `figma/variables.json`, `figma/styles.json` and `figma/icons.json`, in the same shape.
-2. Run `npm run ui:tokens` and `npm run ui:icons`.
+2. Run `pnpm ui:tokens` and `pnpm ui:icons`.
 3. Run the tests: they fail if a generated file was edited by hand or not regenerated.
 
 Never edit `styles/tokens/*`, `styles/typography.css` or the generated icon files by hand.
@@ -78,7 +78,7 @@ Icons are decorative by default (`aria-hidden="true"`). When an icon carries mea
 
 ## Playground
 
-`npm run ui:dev` → http://localhost:3100. It is a separate Vite app: no route of the host app, not in its build.
+`pnpm ui:dev` → http://localhost:3100. It is a separate Vite app: no route of the host app, not in its build.
 
 ## Boundary
 
@@ -91,4 +91,4 @@ ESLint (`eslint.config.mjs`, `project/mindra-ui-*` blocks) enforces:
 Known gap: `no-restricted-imports` does not see dynamic `import('…')`; do not use dynamic imports of packages
 inside the library.
 
-`npm run ui:type-check` checks the library alone, with no knowledge of the app's `@/` alias.
+`pnpm ui:type-check` checks the library alone, with no knowledge of the app's `@/` alias.

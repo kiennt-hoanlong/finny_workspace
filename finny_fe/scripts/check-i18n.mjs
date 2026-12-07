@@ -1,6 +1,6 @@
 /**
  * Verifies every locale has the same translation keys for every namespace.
- * Usage: npm run i18n:check  (exit 1 when a file or key is missing)
+ * Usage: pnpm i18n:check  (exit 1 when a file or key is missing)
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';

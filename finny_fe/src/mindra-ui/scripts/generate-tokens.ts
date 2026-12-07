@@ -1,6 +1,6 @@
 /**
  * Regenerates styles/tokens/*.css and styles/typography.css from the Figma snapshot.
- * Run: npm run ui:tokens (node strips the types itself, no build step).
+ * Run: pnpm ui:tokens (node strips the types itself, no build step).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
