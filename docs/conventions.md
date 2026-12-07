@@ -30,7 +30,7 @@ Mọi response đi qua một trong hai hình dạng, khai ở `packages/shared/s
 - **`code`** (`EApiErrorCode`, khai ở `packages/shared/src/api-error.ts`) là thứ để code rẽ nhánh. Không rẽ nhánh theo `message`, và hạn chế rẽ theo `statusCode`: nhiều quy tắc dùng chung một status.
 - **`message`** là tiếng Anh, dành cho log và lập trình viên. Frontend không hiện nó cho người dùng mà đổi `code` sang khoá i18n.
 - **Thêm một lỗi nghiệp vụ mới:** thêm mã vào `EApiErrorCode`, ném `AppException` với mã đó ở backend, rồi thêm câu thông báo ở frontend.
-- **`requestId`:** server của frontend sinh một id cho mỗi request, gửi sang backend qua header `x-request-id` và trả về trình duyệt cùng header đó. Backend ghi log và trả lỗi theo đúng id này, nên một id tìm được log ở cả hai server.
+- **`requestId`:** server của frontend sinh một id cho mỗi request, gửi sang backend qua header `x-request-id` (`REQUEST_ID_HEADER` trong `@finny/shared`) và trả về trình duyệt cùng header đó. Backend ghi log và trả lỗi theo đúng id này, nên một id tìm được log ở cả hai server. Trang lỗi của frontend hiện id này để người dùng gửi kèm khi báo lỗi.
 
 ## 3. Backend (`finny_be`)
 
@@ -92,6 +92,23 @@ Với `prisma.serializable`:
 - Mọi lời gọi ra ngoài process (SMTP, HTTP tới dịch vụ khác) phải có thời gian chờ. Thư viện thường không đặt sẵn, như nodemailer.
 - Hết thời gian chờ không có nghĩa là bên kia chưa làm. Không tự gửi lại một lệnh ghi, trừ khi lệnh đó có khoá idempotency.
 
+- Mỗi dịch vụ ngoài có một service riêng trong thư mục của nó, như `mail/MailService`. Module nghiệp vụ gọi service đó và không import SDK của dịch vụ. Nhờ vậy test thay được cả dịch vụ bằng `overrideProvider` (test e2e đang thay `MailService`), và đổi nhà cung cấp chỉ sửa một chỗ. Chỉ tách interface khi có bản cài thứ hai thật sự, ví dụ lưu file trên đĩa và trên cloud.
+
+### Khi một module lớn lên
+
+Mặc định mỗi module có một controller và một service. Tách khi gặp một trong các dấu hiệu sau, không tách sẵn:
+
+| Dấu hiệu | Tách thế nào | Ví dụ trong repo |
+| --- | --- | --- |
+| Một nhóm hàm có dependency và dữ liệu riêng, phần còn lại của service không dùng tới | service riêng theo việc nó làm, cùng module | `LoginAttemptsService` và `RegistrationOtpService` tách khỏi `AuthService` |
+| Một bảng chỉ được phép đọc ghi qua một cửa | service riêng giữ bảng đó; module riêng nếu nhiều module khác cần | `UserCredentialsService`, `SessionsModule` |
+| Controller phục vụ hai nhóm người dùng với quyền khác nhau (khách hàng và admin) | hai controller: `x.controller.ts` và `admin-x.controller.ts`, `@Roles` đặt ở cấp class như `UsersController` | chưa có |
+| Phép tính nghiệp vụ không đọc ghi gì (tính phí, kiểm điều kiện, chuyển trạng thái) | hàm thuần trong `x.rules.ts`, có test riêng không cần mock | chưa có |
+| Service vượt khoảng 300 dòng | tìm một trong các dấu hiệu trên; nếu không có thì tách theo use case (`create-order.service.ts`) | chưa có |
+
+- Module khác chỉ dùng service mà module này export. Không import file bên trong module khác, không tự truy vấn bảng của module khác.
+- Hai module cần gọi lẫn nhau là dấu hiệu ranh giới sai: gom phần chung thành module thứ ba (như `SessionsModule` cho `AuthModule` và `UsersModule`), không dùng `forwardRef`.
+
 ### Test
 
 | Loại | Đặt ở đâu | Dùng cho |
@@ -150,7 +167,7 @@ Import chỉ được trỏ từ trái sang phải. Ngoài ra:
 ### Quy tắc
 
 - **Response nào cũng được kiểm bằng schema.** `apiClient(path, schema)` trả dữ liệu đã qua schema. Response sai hình dạng ném `ApiContractError`. Schema viết kèm `satisfies z.ZodType<Kiểu>` để luôn khớp với kiểu trong `@finny/shared`.
-- **Lỗi.** Rẽ nhánh bằng `hasErrorCode(error, EApiErrorCode.X)`, rồi đổi sang khoá i18n. Không hiện `error.message`.
+- **Lỗi.** Rẽ nhánh bằng `hasErrorCode(error, EApiErrorCode.X)`, rồi đổi sang khoá i18n. Không hiện `error.message`. Feature chỉ viết câu cho mã lỗi nghiệp vụ của mình. Các lỗi còn lại (hết thời gian chờ, mất mạng, rate limit, không có quyền, hệ thống gián đoạn) lấy khoá từ `getErrorTextKey(error)`, câu nằm ở `common:error.*`. Lỗi làm hỏng cả trang thì để nó rơi vào `RouteError`.
 - **Chữ hiện cho người dùng** nằm trong `src/i18n/locales/<locale>/<namespace>.json`, đủ ở mọi locale. `pnpm i18n:check` kiểm việc này.
 - **State.** Dữ liệu từ server dùng TanStack Query, state trên URL dùng nuqs, state giao diện dùng chung dùng Zustand, form dùng react-hook-form với zod.
 - **Style** viết bằng CSS Modules và biến `--mindra-*`. Repo không cài Tailwind, nên class kiểu `text-muted-foreground` không có tác dụng.
