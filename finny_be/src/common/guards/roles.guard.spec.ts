@@ -1,9 +1,9 @@
+import { EUserRole } from '@finny/shared';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role } from '@prisma/client';
 import { RolesGuard } from './roles.guard';
 
-const contextFor = (user?: { role: Role }): ExecutionContext =>
+const contextFor = (user?: { role: EUserRole }): ExecutionContext =>
   ({
     getHandler: () => undefined,
     getClass: () => undefined,
@@ -16,12 +16,14 @@ describe('RolesGuard', () => {
 
   it('allows when no role is required', () => {
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(undefined);
-    expect(guard.canActivate(contextFor({ role: Role.USER }))).toBe(true);
+    expect(guard.canActivate(contextFor({ role: EUserRole.User }))).toBe(true);
   });
 
   it('allows a matching role and rejects others', () => {
-    jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue([Role.ADMIN]);
-    expect(guard.canActivate(contextFor({ role: Role.ADMIN }))).toBe(true);
-    expect(() => guard.canActivate(contextFor({ role: Role.USER }))).toThrow(ForbiddenException);
+    jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue([EUserRole.Admin]);
+    expect(guard.canActivate(contextFor({ role: EUserRole.Admin }))).toBe(true);
+    expect(() => guard.canActivate(contextFor({ role: EUserRole.User }))).toThrow(
+      ForbiddenException,
+    );
   });
 });

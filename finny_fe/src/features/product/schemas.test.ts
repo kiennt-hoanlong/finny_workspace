@@ -1,5 +1,6 @@
+import { EProductStatus } from '@finny/shared';
+
 import { createProductSchema, productFilterSchema } from './schemas';
-import { EProductStatus } from './types';
 
 describe('createProductSchema', () => {
   it('accepts a valid product', () => {

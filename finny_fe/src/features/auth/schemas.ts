@@ -1,10 +1,11 @@
+import { EUserRole, PASSWORD_MIN_LENGTH } from '@finny/shared';
 import { z } from 'zod';
 
-export const MIN_PASSWORD_LENGTH = 8;
+import type { ILoginResponse, TAuthUser } from './types';
 
 export const loginSchema = z.object({
   email: z.email({ error: 'validation.email' }),
-  password: z.string().min(MIN_PASSWORD_LENGTH, { error: 'validation.min' }),
+  password: z.string().min(PASSWORD_MIN_LENGTH, { error: 'validation.min' }),
 });
 
 export type TLoginInput = z.infer<typeof loginSchema>;
@@ -14,12 +15,9 @@ export const authUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
-  role: z.string(),
-});
+  role: z.enum(EUserRole),
+}) satisfies z.ZodType<TAuthUser>;
 
-export const tokenPairSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-});
-
-export const backendLoginSchema = tokenPairSchema.extend({ user: authUserSchema });
+export const loginResponseSchema = z.object({
+  user: authUserSchema,
+}) satisfies z.ZodType<ILoginResponse>;

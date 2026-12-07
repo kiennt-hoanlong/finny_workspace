@@ -1,15 +1,20 @@
 import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import compression from 'compression';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { TEnv } from './config/env.schema';
 
-export function configureApp(app: INestApplication): void {
+export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<TEnv, true>>(ConfigService);
 
   app.useLogger(app.get(Logger));
+  // `req.ip` keys the rate limits. Behind the frontend server it must be the browser's address,
+  // which that server sends in X-Forwarded-For; from any other peer the header is ignored.
+  const trustedProxies = config.get('TRUST_PROXY', { infer: true });
+  app.set('trust proxy', trustedProxies.length > 0 ? trustedProxies : false);
   app.use(helmet());
   app.use(compression());
 

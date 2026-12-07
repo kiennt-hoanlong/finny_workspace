@@ -1,6 +1,6 @@
 /**
  * Regenerates icons/<name>-icon.tsx and icons/index.ts from figma/icons.json.
- * Run: npm run ui:icons (node strips the types itself, no build step).
+ * Run: pnpm ui:icons (node strips the types itself, no build step).
  */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';

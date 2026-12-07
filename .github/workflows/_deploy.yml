@@ -1,15 +1,18 @@
 name: _Deploy
 
 # Reusable: validates the settings, writes .env on the VM, starts the infra stack (Postgres, Redis),
-# moves the changed apps to the new image tag and restarts what changed. Migrations run when the
-# be container starts (see finny_be/Dockerfile).
+# backs up the database, moves the changed apps to the new image tag and restarts what changed.
+# Migrations run when the be container starts (see finny_be/Dockerfile).
+#
+# When the health check fails, the previous image tags and .env are put back and the run fails.
+# That does not undo a migration, a compose file or an nginx config: see docs/operations.md.
 #
 # The caller passes `secrets: inherit` and owns the concurrency group. GitHub Environment settings:
 #   secrets     SERVER_HOST, SERVER_USER, SERVER_SSH_KEY (environment or repository level)
 #               POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
 #               optional MAIL_HOST, MAIL_USER, MAIL_PASS
 #   variables   IMAGE_PREFIX (ends with "/"), optional DEPLOY_PATH (default: app), LOG_LEVEL,
-#               MAIL_PORT, MAIL_SECURE, MAIL_FROM
+#               MAIL_PORT, MAIL_SECURE, MAIL_FROM, TRUST_PROXY (see the compose file)
 # One-time on the VM: `docker login` to the registry with a read-only account and SERVER_USER able
 # to run docker without sudo. With an nginx service: <DEPLOY_PATH>/certs/server.{crt,key}, ports 80/443.
 on:
@@ -84,6 +87,7 @@ jobs:
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_PASS: ${{ secrets.MAIL_PASS }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
+          TRUST_PROXY: ${{ vars.TRUST_PROXY }}
           INFRA_NETWORK: finny-${{ inputs.environment }}-net
         run: |
           errors=()
@@ -104,7 +108,8 @@ jobs:
             errors+=("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ")
 
           env_keys=(IMAGE_PREFIX POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET INFRA_NETWORK
-            PGDATA_VOLUME LOG_LEVEL MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASS MAIL_FROM)
+            PGDATA_VOLUME LOG_LEVEL MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASS MAIL_FROM
+            TRUST_PROXY)
           for name in "${env_keys[@]}"; do
             # Values are written single-quoted, which Compose reads literally.
             if [[ "${!name}" == *"'"* || "${!name}" == *$'\n'* ]]; then
@@ -171,6 +176,8 @@ jobs:
           mv .env.new .env
           chmod 600 .env .env.prev 2>/dev/null || chmod 600 .env
           touch tags.env
+          # What runs now, to go back to if the new version does not come up. Empty on a first deploy.
+          cp -p tags.env tags.env.prev
 
           # This script arrives on stdin (bash -s). Commands that read stdin, such as `compose exec`,
           # would swallow the rest of it and end the run early with success, so they get /dev/null.
@@ -230,6 +237,19 @@ jobs:
             echo "renamed the database and role findy to finny"
           fi
 
+          # The backend migrates the database when it starts, and a migration cannot be rolled back
+          # with the image. So the data is dumped first; a failed dump stops the deploy here, before
+          # anything changed. Nothing to dump on a first deploy.
+          if [ -s tags.env.prev ]; then
+            if ! bash infra/backup-postgres.sh "$env_name" pre-deploy </dev/null; then
+              # The apps still run with the previous .env: put it back, so that this directory
+              # describes what is running when the next deploy starts.
+              if [ -f .env.prev ]; then cp -p .env.prev .env; fi
+              echo "::error::The database backup failed, so nothing was deployed."
+              exit 1
+            fi
+          fi
+
           for svc in "${services[@]}"; do
             key="$(tr '[:lower:]' '[:upper:]' <<< "$svc")_TAG"
             { grep -v "^${key}=" tags.env || true; echo "${key}=${image_tag}"; } > tags.env.tmp
@@ -246,17 +266,40 @@ jobs:
           healthy() {
             for url in "${urls[@]}"; do curl -fsSk "$url" >/dev/null 2>&1 || return 1; done
           }
-          for _ in $(seq 1 45); do
-            if healthy; then
-              echo "all health checks passed; tags: $(paste -sd ' ' tags.env)"
-              docker image prune -f >/dev/null
-              exit 0
-            fi
-            sleep 2
-          done
+          # Up to 90 seconds for every URL to answer 2xx.
+          wait_healthy() {
+            for _ in $(seq 1 45); do
+              if healthy; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          if wait_healthy; then
+            echo "all health checks passed; tags: $(paste -sd ' ' tags.env)"
+            docker image prune -f >/dev/null
+            exit 0
+          fi
           infra ps
           app ps
           app logs --tail 50
           echo "services did not become healthy" >&2
+
+          # Back to what ran before this deploy: its image tags and its .env. The database keeps any
+          # migration the new backend applied, and the compose file and nginx config stay the new ones.
+          if [ ! -s tags.env.prev ]; then
+            echo "::error::Deploy failed. This was the first deploy, so there is no version to go back to."
+            exit 1
+          fi
+          echo "rolling back to: $(paste -sd ' ' tags.env.prev)" >&2
+          cp -p tags.env.prev tags.env
+          if [ -f .env.prev ]; then cp -p .env.prev .env; fi
+          app up -d --remove-orphans
+          if wait_healthy; then
+            echo "::error::Deploy failed and was rolled back: the previous version is running again."
+          else
+            app ps
+            app logs --tail 50
+            echo "::error::Deploy failed, and the previous version is not healthy either. The VM needs a look."
+          fi
           exit 1
           REMOTE

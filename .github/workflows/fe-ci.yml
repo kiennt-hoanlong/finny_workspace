@@ -5,11 +5,23 @@ on:
   pull_request:
     paths:
       - 'finny_fe/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.nvmrc'
+      - '.dockerignore'
       - '.github/workflows/fe-*.yml'
   push:
     branches: [main]
     paths:
       - 'finny_fe/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.nvmrc'
+      - '.dockerignore'
       - '.github/workflows/fe-*.yml'
   workflow_call:
 
@@ -21,20 +33,41 @@ defaults:
     working-directory: finny_fe
 
 jobs:
+  # Known vulnerabilities in what ships: the production dependencies of the whole workspace.
+  # An advisory that cannot be fixed yet goes to `auditConfig.ignoreGhsas` in pnpm-workspace.yaml,
+  # with the reason next to it.
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          # Nothing is installed here, so there is no pnpm store for setup-node to cache: its
+          # automatic caching would fail the job when it finds the path missing.
+          package-manager-cache: false
+      - run: pnpm audit --prod --audit-level high
+
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # The pnpm version comes from "packageManager" in the root package.json.
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
-          node-version-file: finny_fe/.nvmrc
-          cache: npm
-          cache-dependency-path: finny_fe/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run prettier
-      - run: npm run type-check
-      - run: npm run ui:type-check
-      - run: npm run i18n:check
-      - run: npm run test:ci
-      - run: npm run build
+          node-version-file: .nvmrc
+          cache: pnpm
+      # packages/shared needs no build here: the frontend compiles its source.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter finny_fe...
+      - run: pnpm lint
+      - run: pnpm prettier
+      - run: pnpm type-check
+      - run: pnpm ui:type-check
+      - run: pnpm i18n:check
+      - run: pnpm test:ci
+      - run: pnpm build

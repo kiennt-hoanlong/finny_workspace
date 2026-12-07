@@ -13,17 +13,34 @@ enum Role {
 }
 
 model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  name            String
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  role            Role      @default(USER)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  sessions        Session[]
+
+  @@map("users")
+}
+
+/// One login on one device. A row exists for as long as the session is valid: logging out,
+/// changing the user's password or role, or deleting the user removes it, and the access tokens
+/// issued for it stop working at once.
+model Session {
   id               String   @id @default(uuid())
-  email            String   @unique
-  name             String
-  passwordHash     String
-  refreshTokenHash String?
-  emailVerifiedAt  DateTime?
-  role             Role     @default(USER)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the one refresh token the session accepts next. Read only by SessionsService.
+  refreshTokenHash String
+  expiresAt        DateTime
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  @@map("users")
+  @@index([userId])
+  @@map("sessions")
 }
 
 enum ProductStatus {

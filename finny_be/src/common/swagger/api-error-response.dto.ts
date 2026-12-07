@@ -1,0 +1,32 @@
+import { EApiErrorCode, IApiErrorResponse } from '@finny/shared';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+/** `IApiErrorResponse` as a class, so Swagger can describe it. */
+export class ApiErrorResponseDto implements IApiErrorResponse {
+  @ApiProperty({ enum: [false] })
+  success!: false;
+
+  @ApiProperty({ example: 404 })
+  statusCode!: number;
+
+  @ApiProperty({ enum: EApiErrorCode, description: 'What went wrong, for code to branch on' })
+  code!: EApiErrorCode;
+
+  @ApiProperty({ description: 'English text for logs and developers' })
+  message!: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'One entry per rejected field' })
+  errors?: string[];
+
+  @ApiPropertyOptional({ description: 'On a 429 that knows when it ends' })
+  retryAfterSeconds?: number;
+
+  @ApiProperty()
+  path!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  timestamp!: string;
+
+  @ApiPropertyOptional()
+  requestId?: string;
+}

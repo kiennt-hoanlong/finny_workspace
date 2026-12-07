@@ -20,4 +20,31 @@ describe('validateEnv', () => {
     );
     expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
   });
+
+  it('refuses one secret for both tokens: a refresh token would pass as an access token', () => {
+    expect(() => validateEnv({ ...valid, JWT_REFRESH_SECRET: valid.JWT_ACCESS_SECRET })).toThrow(
+      /JWT_REFRESH_SECRET: must differ from JWT_ACCESS_SECRET/,
+    );
+  });
+
+  it('trusts no proxy by default and reads TRUST_PROXY as a list of addresses and ranges', () => {
+    expect(validateEnv(valid).TRUST_PROXY).toEqual([]);
+    expect(validateEnv({ ...valid, TRUST_PROXY: '' }).TRUST_PROXY).toEqual([]);
+    expect(
+      validateEnv({ ...valid, TRUST_PROXY: '172.16.0.0/12, 10.1.2.3,fd00::/8' }).TRUST_PROXY,
+    ).toEqual(['172.16.0.0/12', '10.1.2.3', 'fd00::/8']);
+  });
+
+  it.each([
+    'true',
+    '1',
+    'loopback',
+    '0.0.0.0/0',
+    '::/0',
+    '10.0.0.0/33',
+    '10.0.0.0/8/8',
+    'fe.local',
+  ])('rejects TRUST_PROXY=%s (it would trust every caller or is not an address)', (value) => {
+    expect(() => validateEnv({ ...valid, TRUST_PROXY: value })).toThrow(/TRUST_PROXY/);
+  });
 });

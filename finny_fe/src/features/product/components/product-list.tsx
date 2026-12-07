@@ -6,6 +6,7 @@ import { Button, Card, CardAction, CardDescription, CardHeader, CardTitle } from
 import { useProductFilter, useProductsQuery } from '../hooks';
 import { useProductUiStore } from '../store';
 import styles from './product-list.module.css';
+import { ProductPrice } from './product-price';
 import { ProductStatusBadge } from './product-status-badge';
 
 export const ProductList = () => {
@@ -22,7 +23,7 @@ export const ProductList = () => {
     void setFilter({ page: nextPage });
   };
 
-  if (data.items.length === 0) return <p className="text-muted-foreground">{t('list.empty')}</p>;
+  if (data.items.length === 0) return <p className={styles.empty}>{t('list.empty')}</p>;
 
   return (
     <div aria-busy={isFetching} className={styles.wrapper}>
@@ -36,7 +37,9 @@ export const ProductList = () => {
                     {product.name}
                   </Link>
                 </CardTitle>
-                <CardDescription>${product.price}</CardDescription>
+                <CardDescription>
+                  <ProductPrice value={product.price} />
+                </CardDescription>
                 <CardAction>
                   <ProductStatusBadge status={product.status} />
                 </CardAction>

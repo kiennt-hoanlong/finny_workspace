@@ -5,14 +5,18 @@ import { login, logout } from './api';
 import { getSafeRedirectPath, LOGIN_PATH } from './config';
 import { authKeys, sessionOptions } from './queries';
 
+import type { EUserRole } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { IAuthUser } from './types';
+import type { TAuthUser } from './types';
 
 export const useSessionQuery = () => useQuery(sessionOptions);
 
+/** Whether the signed-in user has `role`. `false` for a guest and while the session loads. */
+export const useHasRole = (role: EUserRole): boolean => useSessionQuery().data?.role === role;
+
 /** Publishes the new session to mounted observers and drops everything the old one had cached. */
-const setSession = (queryClient: QueryClient, user: IAuthUser | null): void => {
+const setSession = (queryClient: QueryClient, user: TAuthUser | null): void => {
   queryClient.setQueryData(authKeys.session, user);
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.session[0] });
 };

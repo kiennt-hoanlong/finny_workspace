@@ -1,8 +1,8 @@
-// Import from the types file, not the feature barrel: jest.setup loads this before any
-// test-level jest.mock(), so pulling in components here would bypass those mocks.
-import { EProductStatus } from '@/features/product/types';
+import { EProductStatus } from '@finny/shared';
 
-import type { IPaginatedResponse, IProduct } from '@/features/product/types';
+import type { IProduct } from '@finny/shared';
+
+import type { IPaginatedResponse } from '@/lib';
 
 export const productFixture: IProduct = {
   id: 'p-1',

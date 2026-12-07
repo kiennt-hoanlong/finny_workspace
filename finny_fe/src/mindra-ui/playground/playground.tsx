@@ -16,7 +16,7 @@ import {
 
 const view = getPlaygroundView();
 
-/** Dev-only page listing every mindra-ui token and icon. Run with `npm run ui:dev`. */
+/** Dev-only page listing every mindra-ui token and icon. Run with `pnpm ui:dev`. */
 export const Playground = () => (
   <div className={styles.page}>
     <header className={styles.header}>

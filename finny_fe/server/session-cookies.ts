@@ -1,13 +1,14 @@
-import {
-  ACCESS_TOKEN_COOKIE,
-  ACCESS_TOKEN_FALLBACK_TTL,
-  REFRESH_TOKEN_COOKIE,
-  REFRESH_TOKEN_FALLBACK_TTL,
-} from '@/features/auth/config';
-
 import { env } from './env';
 
-import type { ITokenPair } from '@/features/auth/types';
+import type { ITokenPair } from '@finny/shared';
+
+/** Cookies holding the tokens. Only this server reads them: they are httpOnly. */
+export const ACCESS_TOKEN_COOKIE = 'access_token';
+export const REFRESH_TOKEN_COOKIE = 'refresh_token';
+
+/** Cookie lifetimes (seconds) used when a token's `exp` cannot be read. */
+const ACCESS_TOKEN_FALLBACK_TTL = 15 * 60;
+const REFRESH_TOKEN_FALLBACK_TTL = 7 * 24 * 60 * 60;
 
 export interface IAuthCookie {
   name: string;

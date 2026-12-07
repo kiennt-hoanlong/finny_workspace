@@ -1,5 +1,10 @@
+import {
+  EProductStatus,
+  ICreateProductInput,
+  PRODUCT_NAME_MAX_LENGTH,
+  PRODUCT_NAME_MIN_LENGTH,
+} from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ProductStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
@@ -15,12 +20,12 @@ import {
 /** Largest value of the `Decimal(12, 2)` column. */
 const MAX_PRICE = 9_999_999_999.99;
 
-export class CreateProductDto {
-  @ApiProperty({ minLength: 2, maxLength: 100 })
+export class CreateProductDto implements ICreateProductInput {
+  @ApiProperty({ minLength: PRODUCT_NAME_MIN_LENGTH, maxLength: PRODUCT_NAME_MAX_LENGTH })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
-  @MinLength(2)
-  @MaxLength(100)
+  @MinLength(PRODUCT_NAME_MIN_LENGTH)
+  @MaxLength(PRODUCT_NAME_MAX_LENGTH)
   name!: string;
 
   @ApiProperty({ example: 12.5 })
@@ -29,8 +34,8 @@ export class CreateProductDto {
   @Max(MAX_PRICE)
   price!: number;
 
-  @ApiPropertyOptional({ enum: ProductStatus, default: ProductStatus.DRAFT })
+  @ApiPropertyOptional({ enum: EProductStatus, default: EProductStatus.Draft })
   @IsOptional()
-  @IsEnum(ProductStatus)
-  status?: ProductStatus;
+  @IsEnum(EProductStatus)
+  status?: EProductStatus;
 }

@@ -1,15 +1,13 @@
+import { IProduct } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Product, ProductStatus } from '@prisma/client';
+import { Prisma, Product } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ProductQueryDto } from './dto/product-query.dto';
 
-export interface IProductView {
-  id: string;
-  name: string;
-  price: number;
-  status: ProductStatus;
+/** `IProduct` before it is written as JSON, where `createdAt` becomes a string. */
+export interface IProductView extends Omit<IProduct, 'createdAt'> {
   createdAt: Date;
 }
 

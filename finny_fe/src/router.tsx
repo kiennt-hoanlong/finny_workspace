@@ -1,4 +1,6 @@
-import { ListSkeleton } from '@/components/common';
+import { EUserRole } from '@finny/shared';
+
+import { ForbiddenState, ListSkeleton } from '@/components/common';
 import { GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
 import {
   HomePage,
@@ -25,7 +27,13 @@ export const routes: RouteObject[] = [
           { element: <GuestOnly />, children: [{ path: LOGIN_PATH, element: <LoginPage /> }] },
           { path: 'products', element: <ProductsPage /> },
           {
-            element: <RequireAuth fallback={<ListSkeleton rows={3} />} />,
+            element: (
+              <RequireAuth
+                fallback={<ListSkeleton rows={3} />}
+                forbidden={<ForbiddenState />}
+                role={EUserRole.Admin}
+              />
+            ),
             children: [{ path: 'products/new', element: <NewProductPage /> }],
           },
           { path: 'products/:id', element: <ProductDetailPage /> },

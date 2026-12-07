@@ -1,9 +1,15 @@
+import {
+  EApiErrorCode,
+  EProductStatus,
+  PRODUCT_NAME_MAX_LENGTH,
+  PRODUCT_NAME_MIN_LENGTH,
+} from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { isApiError } from '@/lib';
+import { getErrorTextKey, hasErrorCode } from '@/lib';
 import {
   Button,
   Field,
@@ -15,16 +21,13 @@ import {
   SelectOption,
 } from '@mindra-ui';
 
-import { PRODUCT_TEXT_MAX_LENGTH } from '../api';
 import { useCreateProductMutation } from '../hooks';
 import { createProductSchema } from '../schemas';
-import { EProductStatus } from '../types';
 import styles from './create-product-form.module.css';
 
-import type { TCreateProductInput } from '../schemas';
-import type { IProduct } from '../types';
+import type { IProduct } from '@finny/shared';
 
-const MIN_NAME_LENGTH = 2;
+import type { TCreateProductInput } from '../schemas';
 
 export const CreateProductForm = () => {
   const { t } = useTranslation(['product', 'common']);
@@ -48,7 +51,7 @@ export const CreateProductForm = () => {
   };
 
   const getErrorText = (message?: string): string =>
-    message ? t(message, { ns: 'common', count: MIN_NAME_LENGTH }) : '';
+    message ? t(message, { ns: 'common', count: PRODUCT_NAME_MIN_LENGTH }) : '';
 
   return (
     <form noValidate className={styles.form} onSubmit={handleSubmit(handleCreateProduct)}>
@@ -58,7 +61,7 @@ export const CreateProductForm = () => {
           <Input
             aria-invalid={Boolean(errors.name)}
             id="product-name"
-            maxLength={PRODUCT_TEXT_MAX_LENGTH}
+            maxLength={PRODUCT_NAME_MAX_LENGTH}
             {...register('name')}
           />
           {errors.name ? <FieldError>{getErrorText(errors.name.message)}</FieldError> : null}
@@ -85,7 +88,11 @@ export const CreateProductForm = () => {
           </Select>
         </Field>
         {error ? (
-          <FieldError>{t(isApiError(error, 403) ? 'form.forbidden' : 'form.error')}</FieldError>
+          <FieldError>
+            {hasErrorCode(error, EApiErrorCode.Forbidden)
+              ? t('form.forbidden')
+              : t(getErrorTextKey(error), { ns: 'common' })}
+          </FieldError>
         ) : null}
         <Button disabled={isPending} type="submit">
           {isPending ? t('form.submitting') : t('form.submit')}

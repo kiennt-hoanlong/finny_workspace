@@ -26,7 +26,6 @@
     "status": "Status",
     "submit": "Save",
     "submitting": "Saving…",
-    "error": "Could not save the product",
     "forbidden": "Only administrators can add products"
   }
 }

@@ -1,7 +1,7 @@
+import { IApiResponse } from '@finny/shared';
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 import { PaginatedResult } from '../dto/paginated-result';
-import { IApiResponse } from '../interfaces/api-response.interface';
 
 @Injectable()
 export class ResponseInterceptor<T> implements NestInterceptor<T, IApiResponse<unknown>> {

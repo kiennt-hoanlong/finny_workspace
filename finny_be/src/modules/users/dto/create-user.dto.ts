@@ -1,11 +1,11 @@
-import { StrongPassword } from '../../../common/decorators/strong-password.decorator';
+import { EUserRole } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Role } from '@prisma/client';
-import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { EmailField } from '../../../common/decorators/email-field.decorator';
+import { StrongPassword } from '../../../common/decorators/strong-password.decorator';
 
 export class CreateUserDto {
-  @ApiProperty({ example: 'user@example.com' })
-  @IsEmail()
+  @EmailField()
   email!: string;
 
   @StrongPassword()
@@ -17,8 +17,8 @@ export class CreateUserDto {
   @MaxLength(100)
   name!: string;
 
-  @ApiPropertyOptional({ enum: Role })
+  @ApiPropertyOptional({ enum: EUserRole, default: EUserRole.User })
   @IsOptional()
-  @IsEnum(Role)
-  role?: Role;
+  @IsEnum(EUserRole)
+  role?: EUserRole;
 }

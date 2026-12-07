@@ -51,7 +51,9 @@ jobs:
           password: ${{ secrets.GCP_SA_KEY }}
       - uses: docker/build-push-action@v6
         with:
-          context: finny_${{ matrix.app }}
+          # The repository root: the lockfile and packages/shared belong to the workspace.
+          context: .
+          file: finny_${{ matrix.app }}/Dockerfile
           push: true
           tags: |
             ${{ vars.IMAGE_PREFIX }}finny_${{ matrix.app }}:${{ inputs.channel_tag }}

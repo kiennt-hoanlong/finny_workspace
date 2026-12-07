@@ -1,18 +1,10 @@
-export class ApiError extends Error {
-  public readonly status: number;
+import { REQUEST_ID_HEADER } from '@finny/shared';
 
-  public readonly body: unknown;
+import { ApiContractError } from './api-contract-error';
+import { ApiError } from './api-error';
 
-  constructor(status: number, message: string, body: unknown = null) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.body = body;
-  }
-}
-
-export const isApiError = (error: unknown, status?: number): error is ApiError =>
-  error instanceof ApiError && (status === undefined || error.status === status);
+import type { IApiResponse } from '@finny/shared';
+import type { z } from 'zod';
 
 const parseBody = async (response: Response): Promise<unknown> => {
   const text = await response.text();
@@ -24,8 +16,8 @@ const parseBody = async (response: Response): Promise<unknown> => {
   }
 };
 
-/** The backend wraps every success in `{ success: true, data, meta? }` (`meta` = paginated list). */
-const isEnvelope = (body: unknown): body is { success: true; data: unknown; meta?: unknown } =>
+/** The backend wraps every success in `IApiResponse` (`meta` is set on a paginated list). */
+const isEnvelope = (body: unknown): body is IApiResponse<unknown> =>
   typeof body === 'object' &&
   body !== null &&
   'success' in body &&
@@ -37,11 +29,27 @@ const unwrap = (body: unknown): unknown => {
   return body.meta === undefined ? body.data : { items: body.data, meta: body.meta };
 };
 
-/** Parses a backend response (unwrapping its envelope) or throws ApiError with status and body. */
-export const readResponse = async <TResponse>(response: Response): Promise<TResponse> => {
+/**
+ * Reads a response: the body without its success envelope, or an ApiError. The result is
+ * external data and still unchecked, hence `unknown`: parse it, or use `readResponseAs`.
+ */
+export const readResponse = async (response: Response): Promise<unknown> => {
   const body = await parseBody(response);
-  if (!response.ok) throw new ApiError(response.status, response.statusText, body);
-  return unwrap(body) as TResponse;
+  if (!response.ok) {
+    const requestId = response.headers.get(REQUEST_ID_HEADER);
+    throw new ApiError(response.status, response.statusText, body, requestId);
+  }
+  return unwrap(body);
+};
+
+/** `readResponse`, then the check against `schema`. Fields the schema does not list are dropped. */
+export const readResponseAs = async <TSchema extends z.ZodType>(
+  response: Response,
+  schema: TSchema,
+): Promise<z.output<TSchema>> => {
+  const parsed = schema.safeParse(await readResponse(response));
+  if (!parsed.success) throw new ApiContractError(parsed.error);
+  return parsed.data;
 };
 
 export const withJsonHeaders = (init?: RequestInit): Headers => {

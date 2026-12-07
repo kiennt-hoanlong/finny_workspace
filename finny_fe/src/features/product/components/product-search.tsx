@@ -1,8 +1,8 @@
+import { PRODUCT_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Input } from '@mindra-ui';
 
-import { PRODUCT_TEXT_MAX_LENGTH } from '../api';
 import { useProductFilter } from '../hooks';
 import styles from './product-search.module.css';
 
@@ -14,7 +14,7 @@ export const ProductSearch = () => {
     <Input
       aria-label={t('list.search')}
       className={styles.search}
-      maxLength={PRODUCT_TEXT_MAX_LENGTH}
+      maxLength={PRODUCT_SEARCH_MAX_LENGTH}
       placeholder={t('list.search')}
       type="search"
       value={q}

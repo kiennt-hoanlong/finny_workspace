@@ -38,7 +38,9 @@ services:
 
   be:
     profiles: [app]
-    build: ./finny_be
+    build:
+      context: .
+      dockerfile: finny_be/Dockerfile
     image: ${IMAGE_PREFIX:-}finny_be:${IMAGE_TAG:-latest}
     depends_on:
       postgres:
@@ -59,7 +61,9 @@ services:
 
   fe:
     profiles: [app]
-    build: ./finny_fe
+    build:
+      context: .
+      dockerfile: finny_fe/Dockerfile
     image: ${IMAGE_PREFIX:-}finny_fe:${IMAGE_TAG:-latest}
     depends_on:
       - be

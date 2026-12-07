@@ -1,20 +1,19 @@
 name: Setup backend
-description: Cài pnpm, Node, dependencies và sinh Prisma client cho finny_be
+description: Cài pnpm, Node, dependencies của finny_be, build packages/shared và sinh Prisma client
 
 runs:
   using: composite
   steps:
+    # Phiên bản pnpm lấy từ "packageManager" trong package.json ở thư mục gốc.
     - uses: pnpm/action-setup@v4
-      with:
-        package_json_file: finny_be/package.json
     - uses: actions/setup-node@v4
       with:
-        node-version-file: finny_be/.nvmrc
+        node-version-file: .nvmrc
         cache: pnpm
-        cache-dependency-path: finny_be/pnpm-lock.yaml
-    - run: pnpm install --frozen-lockfile --ignore-scripts
+    - run: pnpm install --frozen-lockfile --ignore-scripts --filter finny-be...
       shell: bash
-      working-directory: finny_be
-    - run: pnpm prisma:generate
+    # finny_be đọc bản đã build (dist) của packages/shared; --ignore-scripts bỏ qua bước build tự động.
+    - run: pnpm --filter @finny/shared build
       shell: bash
-      working-directory: finny_be
+    - run: pnpm --filter finny-be prisma:generate
+      shell: bash

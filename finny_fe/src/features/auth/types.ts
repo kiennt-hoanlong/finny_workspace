@@ -1,19 +1,16 @@
-/** User as returned by the backend's GET /auth/me (and the login response). */
-export interface IAuthUser {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
+import type { IUser } from '@finny/shared';
+
+/** The signed-in user, as far as the browser needs it (login response and GET /auth/me). */
+export type TAuthUser = Pick<IUser, 'id' | 'name' | 'email' | 'role'>;
 
 /** What the browser gets back from login: tokens stay in httpOnly cookies. */
 export interface ILoginResponse {
-  user: IAuthUser;
+  user: TAuthUser;
 }
 
-export interface ITokenPair {
-  accessToken: string;
-  refreshToken: string;
-}
-
-export type TAuthError = 'auth.invalidInput' | 'auth.invalidCredentials';
+export type TAuthError =
+  | 'auth.invalidCredentials'
+  | 'auth.invalidInput'
+  | 'auth.locked'
+  | 'auth.rateLimited'
+  | 'auth.unavailable';
