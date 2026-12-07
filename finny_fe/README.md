@@ -1,6 +1,6 @@
 # Finny (frontend)
 
-React 19 + Vite · React Router · TypeScript strict · CSS Modules (no UI library) · TanStack Query · Zustand · nuqs · react-hook-form + zod · i18next · Hono (BFF server) · Vitest + RTL + MSW.
+React 19 + Vite · React Router · TypeScript strict · CSS Modules · mindra-ui (internal UI library) · TanStack Query · Zustand · nuqs · react-hook-form + zod · i18next · Hono (BFF server) · Vitest + RTL + MSW.
 
 ## Getting started
 
@@ -13,14 +13,16 @@ npm run dev                  # http://localhost:3000 (UI and /api/* in one proce
 
 ## Scripts
 
-| Script                               | Purpose                                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `dev` / `build` / `start`            | Vite dev server, production build (`dist/client` + `dist/server`), production server |
-| `lint` / `lint:fix`                  | ESLint, zero warnings allowed                                                        |
-| `prettier` / `prettier:fix`          | Check / write formatting                                                             |
-| `type-check`                         | `tsc --noEmit`                                                                       |
-| `test` / `test:ci` / `test:coverage` | Vitest (watch / single run / coverage)                                               |
-| `i18n:check`                         | Every locale has the same keys for every namespace                                   |
+| Script                               | Purpose                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start`            | Vite dev server, production build (`dist/client` + `dist/server`), production server              |
+| `lint` / `lint:fix`                  | ESLint, zero warnings allowed                                                                     |
+| `prettier` / `prettier:fix`          | Check / write formatting                                                                          |
+| `type-check`                         | `tsc --noEmit`                                                                                    |
+| `test` / `test:ci` / `test:coverage` | Vitest (watch / single run / coverage)                                                            |
+| `i18n:check`                         | Every locale has the same keys for every namespace                                                |
+| `ui:type-check` / `ui:dev`           | mindra-ui: type-check on its own, token and icon playground                                       |
+| `ui:tokens` / `ui:icons`             | mindra-ui: regenerate tokens / icons from the Figma snapshot ([details](src/mindra-ui/README.md)) |
 
 ## Structure
 
@@ -30,14 +32,15 @@ src/
   main.tsx, router.tsx          # entry and routes
   pages/                        # one component per route
   components/common/            # header, locale switcher, page title, error / not-found states
-  components/ui/                # own primitives, one CSS Module each
+  mindra-ui/                    # internal UI library: tokens, icons, components, blocks (import via @mindra-ui)
   features/auth/                # contract, session query, guards, login / logout
   features/product/             # types, schemas, api, queries, hooks, store, components
   i18n/                         # config, locale detection, locales/<locale>/<ns>.json
   lib/                          # api-client, query-client
   providers/                    # QueryClient + i18n
-  globals.css                   # design tokens and reset
 ```
+
+Design tokens and the reset come from `@mindra-ui/styles/index.css`, loaded once in `main.tsx`.
 
 ## State management
 
@@ -47,8 +50,6 @@ src/
 | URL state (filter, page) | nuqs                  | `features/<name>/search-params.ts`       |
 | Global UI state          | Zustand               | `features/<name>/store.ts`               |
 | Forms                    | react-hook-form + zod | `features/<name>/schemas.ts`             |
-
-Full conventions: [.claude/rules/react.md](../.claude/rules/react.md).
 
 ## Auth (backend Bearer JWT, kept in httpOnly cookies by this app)
 

@@ -18,7 +18,8 @@ npm install                         # root: cài husky + commitlint (git hooks)
 ```
 
 - **Git hooks** (`.husky/`): `pre-commit` chạy `lint-staged` của package có file staged; `commit-msg` chạy commitlint (`<type>(<scope>): <subject>`).
-- **CI/CD** (`.github/workflows/`): `be-*.yml` và `fe-*.yml`, chỉ chạy khi file của package tương ứng thay đổi.
-- **Tag release:** backend `be-vX.Y.Z`, frontend `fe-vX.Y.Z`.
-- **Docker image:** `ghcr.io/<owner>/<repo>/be` và `.../fe`.
+- **CI** (`.github/workflows/be-ci.yml`, `fe-ci.yml`): chỉ chạy khi file của package tương ứng thay đổi.
+- **Deploy dev** (`deploy-dev.yml`): push vào `develop` thì chạy CI, build image của app có thay đổi rồi deploy lên máy dev. Các bước nằm trong `_build-images.yml` và `_deploy.yml`.
+- **Release:** backend dùng tag `be-vX.Y.Z` (`be-release.yml`, bước deploy production còn là placeholder). Frontend chưa có workflow release.
+- **Docker image:** môi trường dev dùng `<IMAGE_PREFIX>finny_be` và `<IMAGE_PREFIX>finny_fe` trên Artifact Registry; release backend đẩy lên `ghcr.io/<owner>/<repo>/be`.
 - **`.claude/`, `harness.db`, `chrome-profile/`:** công cụ cục bộ, không commit.

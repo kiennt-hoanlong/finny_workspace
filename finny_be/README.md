@@ -35,12 +35,14 @@ pnpm start:dev
 ## Cấu trúc thư mục
 ```
 src/
-  main.ts, app.module.ts
-  config/          # schema và load biến môi trường
-  common/          # filters, interceptors, guards, decorators, pipes, dto dùng chung
+  main.ts, app.setup.ts, app.module.ts
+  config/          # schema và kiểm tra biến môi trường
+  common/          # filters, interceptors, guards, decorators, exceptions, dto dùng chung
   database/        # PrismaService, DatabaseModule
+  redis/           # Redis client dùng chung
+  mail/            # MailService (gửi mã OTP)
+  modules/         # mỗi tính năng một module (auth, users, products, health)
 prisma/            # schema.prisma, migrations, seed.ts
-  modules/         # mỗi tính năng một module (users, auth, health, ...)
 ```
 Mỗi module trong `modules/<tên>/` gồm: `*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`, `*.spec.ts`.
 
@@ -64,24 +66,24 @@ Dùng Conventional Commits (`feat:`, `fix:`, `chore:` ...), được kiểm tra 
 
 ## Quy trình nhánh và CI/CD
 ```
-feature/* ─PR→ develop ─PR→ main ─(tag vX.Y.Z tạo tay)→ production
+feature/* ─PR→ develop ─PR→ main ─(tag be-vX.Y.Z tạo tay)→ production
 ```
-| Sự kiện | Kết quả |
-|---|---|
-| PR vào `develop` / `main` | chạy CI (lint, test, build) |
-| Merge vào `develop` | CI + build image + tự deploy staging |
-| Merge vào `main` | chỉ chạy CI, không deploy |
-| Push tag `vX.Y.Z` | kiểm tra tag thuộc `main`, build image, deploy production (cần duyệt), tạo GitHub Release |
+| Sự kiện | Workflow | Kết quả |
+|---|---|---|
+| PR vào `develop` / `main` | `be-ci.yml` | chạy CI (lint, test, build) |
+| Merge vào `develop` | `deploy-dev.yml` | CI + build image + tự deploy lên máy dev |
+| Merge vào `main` | `be-ci.yml` | chỉ chạy CI, không deploy |
+| Push tag `be-vX.Y.Z` | `be-release.yml` | kiểm tra tag thuộc `main`, build image, deploy production (cần duyệt), tạo GitHub Release |
 
 Release:
 ```bash
 git checkout main && git pull
-git tag v1.0.0 && git push origin v1.0.0
+git tag be-v1.0.0 && git push origin be-v1.0.0
 ```
 Hotfix: nhánh từ `main` → PR vào `main` → tag. Sau đó merge ngược `main` vào `develop` bằng tay.
 
 ### Cấu hình GitHub cần làm tay
 - Branch protection cho `develop` và `main`: bắt buộc PR, CI xanh, ≥1 review.
-- Tag protection cho `v*`: chỉ maintainer được tạo tag.
-- Environments: `staging` (không cần duyệt), `production` (Required reviewers) kèm secrets riêng.
-- Bước deploy trong `deploy-staging.yml` và `release.yml` hiện là placeholder (TODO).
+- Tag protection cho `be-v*`: chỉ maintainer được tạo tag.
+- Environments: `dev` (không cần duyệt; danh sách secrets và variables ghi ở đầu `_deploy.yml`), `production` (Required reviewers) kèm secrets riêng.
+- Bước deploy production trong `be-release.yml` hiện là placeholder (TODO). Deploy dev đã chạy thật.
