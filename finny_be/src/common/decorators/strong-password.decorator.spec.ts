@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { RegisterDto } from '../../modules/auth/dto/auth.dto';
+import { RegisterDto } from '../../modules/auth/dto/register.dto';
 import { CreateUserDto } from '../../modules/users/dto/create-user.dto';
 import { UpdateUserDto } from '../../modules/users/dto/update-user.dto';
 

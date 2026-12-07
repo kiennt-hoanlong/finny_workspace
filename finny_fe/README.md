@@ -36,9 +36,11 @@ src/
   features/auth/                # contract, session query, guards, login / logout
   features/product/             # types, schemas, api, queries, hooks, store, components
   i18n/                         # config, locale detection, locales/<locale>/<ns>.json
-  lib/                          # api-client, query-client
+  lib/                          # api-client, errors, endpoints, response schemas, query-client
   providers/                    # QueryClient + i18n
 ```
+
+Imports go one way, and ESLint enforces it: `pages, router → features → components → lib, i18n`. A feature is used through its entry (`@/features/auth`), and `server/` takes from `src/` only `@/lib/<file>` and `@/features/<name>/schemas`. The full rules are in [docs/conventions.md](../docs/conventions.md).
 
 Types and limits shared with the backend (response envelope, `EProductStatus`, `IProduct`, length limits) come from `@finny/shared` ([`packages/shared`](../packages/shared)). Vite compiles its source directly: no build step.
 
@@ -62,19 +64,27 @@ The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. 
 | Login     | `POST /api/auth/login` → backend login, tokens stored in **httpOnly** cookies (Max-Age = token lifetime), returns `{ user }` |
 | API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry       |
 | Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                              |
-| Guards    | `<RequireAuth>` and `<GuestOnly>` in `router.tsx`. They are UX only; the backend authorizes every call                       |
+| Guards    | `<RequireAuth>` (optionally `role={EUserRole.Admin}`) and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes     |
 | Logout    | `POST /api/auth/logout` → backend revokes the refresh token (best effort), cookies are cleared                               |
 
 CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`).
+
+## Responses and errors
+
+Every response is checked against a zod schema: `apiClient(path, schema)` returns what the schema describes, and a response of another shape throws `ApiContractError`.
+
+A failed call throws `ApiError`. Branch on its `code` (`EApiErrorCode` from `@finny/shared`) with `hasErrorCode(error, EApiErrorCode.Forbidden)`, then show an i18n key; `error.message` is English text for logs. The backend and this app's server answer errors in the same shape (`IApiErrorResponse`), and a body without a code gets the code its status implies.
+
+Each request gets an id in `server/request-context.ts`. It goes to the backend and back to the browser as `x-request-id`, and the backend repeats it in its error bodies and logs: one id finds the lines of both servers.
 
 ## Client address (backend rate limits)
 
 The backend rate-limits per client address, but the only client it ever sees is this server. So every backend call (`server/backend-request.ts`) carries the browser's address in `X-Forwarded-For`, found by `server/client-ip.ts`:
 
-| Setup                                                  | `TRUST_PROXY`                | Address sent to the backend                                               |
-| ------------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------- |
-| Browser connects directly (`npm run dev`, `npm start`) | empty (default)              | The socket address. An `X-Forwarded-For` sent by the browser is ignored   |
-| Behind nginx (`docker-compose.dev.yml`)                | the proxy's IP or CIDR range | The address the proxy reports in `X-Forwarded-For` (same rule as Express) |
+| Setup                                                | `TRUST_PROXY`                | Address sent to the backend                                               |
+| ---------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| Browser connects directly (`pnpm dev`, `pnpm start`) | empty (default)              | The socket address. An `X-Forwarded-For` sent by the browser is ignored   |
+| Behind nginx (`docker-compose.dev.yml`)              | the proxy's IP or CIDR range | The address the proxy reports in `X-Forwarded-For` (same rule as Express) |
 
 `TRUST_PROXY` is a comma-separated list of IP addresses or CIDR ranges. A trusted proxy must overwrite `X-Forwarded-For` or append to it (`nginx/nginx.conf` overwrites); one that passes the header through untouched lets clients forge their address. The backend has its own `TRUST_PROXY`, which must include this server.
 

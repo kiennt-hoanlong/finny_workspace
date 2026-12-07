@@ -5,6 +5,7 @@ import Redis from 'ioredis';
 import { TEnv } from '../../config/env.schema';
 import { REDIS_CLIENT } from '../../redis/redis.constants';
 
+/** Counts failed logins per email address. Callers pass the address already normalised. */
 @Injectable()
 export class LoginAttemptsService {
   constructor(
@@ -51,6 +52,6 @@ export class LoginAttemptsService {
   }
 
   private hash(email: string): string {
-    return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+    return createHash('sha256').update(email).digest('hex');
   }
 }

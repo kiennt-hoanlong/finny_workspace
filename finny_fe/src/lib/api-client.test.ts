@@ -1,22 +1,69 @@
+import { EApiErrorCode } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
+import { z } from 'zod';
 
 import { server } from '@/test-utils/msw';
 
 import { apiClient, bffClient } from './api-client';
-import { ApiError } from './http';
+import { ApiContractError } from './api-contract-error';
+import { ApiError } from './api-error';
+import { paginatedSchema } from './schemas';
+
+const pongSchema = z.object({ pong: z.boolean() });
+const okSchema = z.object({ ok: z.boolean() });
+const thingSchema = z.object({ id: z.number() });
 
 describe('apiClient', () => {
-  it('returns the parsed JSON body', async () => {
-    server.use(http.get('*/ping', () => HttpResponse.json({ pong: true })));
-    await expect(apiClient('/ping')).resolves.toEqual({ pong: true });
+  it('returns the body the schema describes, without fields it does not list', async () => {
+    server.use(http.get('*/ping', () => HttpResponse.json({ pong: true, internal: 'x' })));
+    await expect(apiClient('/ping', pongSchema)).resolves.toEqual({ pong: true });
   });
 
-  it('throws ApiError with status and body on failure', async () => {
-    server.use(http.get('*/ping', () => HttpResponse.json({ error: 'NOPE' }, { status: 418 })));
-    await expect(apiClient('/ping')).rejects.toMatchObject({
+  it('throws ApiContractError when the body is not what the schema describes', async () => {
+    server.use(http.get('*/ping', () => HttpResponse.json({ pong: 'yes' })));
+    await expect(apiClient('/ping', pongSchema)).rejects.toBeInstanceOf(ApiContractError);
+  });
+
+  it('throws ApiError with the status, the code and the body on failure', async () => {
+    const body = { code: EApiErrorCode.EmailTaken, message: 'Email already in use' };
+    server.use(http.get('*/ping', () => HttpResponse.json(body, { status: 409 })));
+    await expect(apiClient('/ping', pongSchema)).rejects.toMatchObject({
       constructor: ApiError,
-      status: 418,
-      body: { error: 'NOPE' },
+      status: 409,
+      code: EApiErrorCode.EmailTaken,
+      body,
+    });
+  });
+
+  it.each([
+    ['a body without a code', {}],
+    ['a code this app does not know', { code: 'SOMETHING_NEW' }],
+    ['a body that is not JSON', '<html>Bad gateway</html>'],
+  ])('takes the code from the status for %s', async (_case, body) => {
+    server.use(
+      http.get('*/ping', () =>
+        typeof body === 'string'
+          ? HttpResponse.text(body, { status: 403 })
+          : HttpResponse.json(body, { status: 403 }),
+      ),
+    );
+    await expect(apiClient('/ping', pongSchema)).rejects.toMatchObject({
+      code: EApiErrorCode.Forbidden,
+    });
+  });
+
+  it('keeps how long a 429 asks to wait', async () => {
+    server.use(
+      http.get('*/ping', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 120 },
+          { status: 429 },
+        ),
+      ),
+    );
+    await expect(apiClient('/ping', pongSchema)).rejects.toMatchObject({
+      code: EApiErrorCode.LoginLocked,
+      retryAfterSeconds: 120,
     });
   });
 
@@ -31,7 +78,7 @@ describe('apiClient', () => {
       }),
       http.post('*/api/auth/refresh', () => new HttpResponse(null, { status: 204 })),
     );
-    await expect(apiClient('/me-data')).resolves.toEqual({ ok: true });
+    await expect(apiClient('/me-data', okSchema)).resolves.toEqual({ ok: true });
   });
 
   it('surfaces 401 when the refresh fails', async () => {
@@ -39,7 +86,10 @@ describe('apiClient', () => {
       http.get('*/me-data', () => HttpResponse.json({}, { status: 401 })),
       http.post('*/api/auth/refresh', () => HttpResponse.json({}, { status: 401 })),
     );
-    await expect(apiClient('/me-data')).rejects.toMatchObject({ status: 401 });
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject({
+      status: 401,
+      code: EApiErrorCode.Unauthenticated,
+    });
   });
 
   it('shares one refresh between concurrent 401s', async () => {
@@ -55,7 +105,7 @@ describe('apiClient', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    await Promise.all([apiClient('/me-data'), apiClient('/me-data')]);
+    await Promise.all([apiClient('/me-data', okSchema), apiClient('/me-data', okSchema)]);
     expect(refreshCalls).toBe(1);
   });
 
@@ -69,7 +119,7 @@ describe('apiClient', () => {
       }),
     );
     await expect(
-      bffClient('/api/auth/login', { method: 'POST', body: '{}' }),
+      bffClient('/api/auth/login', okSchema, { method: 'POST', body: '{}' }),
     ).rejects.toMatchObject({
       status: 401,
     });
@@ -82,7 +132,7 @@ describe('apiClient', () => {
         HttpResponse.json({ success: true, data: [{ id: 1 }] }),
       ),
     );
-    await expect(apiClient('/things')).resolves.toEqual([{ id: 1 }]);
+    await expect(apiClient('/things', z.array(thingSchema))).resolves.toEqual([{ id: 1 }]);
   });
 
   it('keeps the pagination meta of a list response', async () => {
@@ -92,6 +142,9 @@ describe('apiClient', () => {
         HttpResponse.json({ success: true, data: [{ id: 1 }], meta }),
       ),
     );
-    await expect(apiClient('/paged')).resolves.toEqual({ items: [{ id: 1 }], meta });
+    await expect(apiClient('/paged', paginatedSchema(thingSchema))).resolves.toEqual({
+      items: [{ id: 1 }],
+      meta,
+    });
   });
 });

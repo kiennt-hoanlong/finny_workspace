@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 
-import { BACKEND_PROXY_PATH } from '@/features/auth/config';
+import { BACKEND_PROXY_PATH } from '@/lib/endpoints';
 
 import { authRoutes } from './auth-routes';
 import { forwardToBackend } from './backend-proxy';
+import { assignRequestId, respondWithError } from './request-context';
+
+import type { IAppEnv } from './request-context';
 
 export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -13,9 +16,10 @@ export const SECURITY_HEADERS = {
 } as const;
 
 /** The `/api/*` surface the browser talks to. Static files are added in main.ts. */
-export const createApp = (): Hono => {
-  const app = new Hono();
+export const createApp = (): Hono<IAppEnv> => {
+  const app = new Hono<IAppEnv>();
 
+  app.use(assignRequestId);
   app.use(async (context, next) => {
     await next();
     Object.entries(SECURITY_HEADERS).forEach(([name, value]) => context.header(name, value));
@@ -24,7 +28,7 @@ export const createApp = (): Hono => {
   app.get('/api/health', (context) => context.json({ status: 'ok', uptime: process.uptime() }));
   app.route('/api/auth', authRoutes);
   app.all(`${BACKEND_PROXY_PATH}/*`, forwardToBackend);
-  app.all('/api/*', (context) => context.body(null, 404));
+  app.all('/api/*', (context) => respondWithError(context, 404, 'Not found'));
 
   return app;
 };

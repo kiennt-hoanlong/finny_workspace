@@ -1,4 +1,4 @@
-import { PASSWORD_MIN_LENGTH } from '@finny/shared';
+import { EApiErrorCode, PASSWORD_MIN_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -14,8 +14,36 @@ import { loginSchema } from '../schemas';
 import type { TLoginInput } from '../schemas';
 import type { TAuthError } from '../types';
 
-const getAuthError = (error: unknown): TAuthError =>
-  isApiError(error, 401) ? 'auth.invalidCredentials' : 'auth.invalidInput';
+const SECONDS_PER_MINUTE = 60;
+
+/** The message for each reason a login is refused. Any other failure is "try again". */
+const AUTH_ERROR_BY_CODE: Partial<Record<EApiErrorCode, TAuthError>> = {
+  [EApiErrorCode.InvalidCredentials]: 'auth.invalidCredentials',
+  [EApiErrorCode.Unauthenticated]: 'auth.invalidCredentials',
+  [EApiErrorCode.LoginLocked]: 'auth.rateLimited',
+  [EApiErrorCode.RateLimited]: 'auth.rateLimited',
+  [EApiErrorCode.ValidationFailed]: 'auth.invalidInput',
+  [EApiErrorCode.BadRequest]: 'auth.invalidInput',
+};
+
+interface IAuthErrorText {
+  key: TAuthError;
+  /** How long to wait, for `auth.locked`. */
+  minutes?: number;
+}
+
+const getAuthError = (error: unknown): IAuthErrorText => {
+  // Not an answer from the server at all: the network or this app's server is down.
+  if (!isApiError(error)) return { key: 'auth.unavailable' };
+  // A lockout that says when it ends: tell the visitor how long to wait.
+  if (error.code === EApiErrorCode.LoginLocked && error.retryAfterSeconds !== undefined) {
+    return {
+      key: 'auth.locked',
+      minutes: Math.ceil(error.retryAfterSeconds / SECONDS_PER_MINUTE),
+    };
+  }
+  return { key: AUTH_ERROR_BY_CODE[error.code] ?? 'auth.unavailable' };
+};
 
 /** After login, returns to ?next= when present. */
 export const LoginForm = () => {
@@ -35,6 +63,7 @@ export const LoginForm = () => {
   const handleLogin = (values: TLoginInput): void => mutate(values);
   const getErrorText = (message?: string): string =>
     message ? t(message, { count: PASSWORD_MIN_LENGTH }) : '';
+  const authError = error ? getAuthError(error) : null;
 
   return (
     <form noValidate onSubmit={handleSubmit(handleLogin)}>
@@ -63,7 +92,9 @@ export const LoginForm = () => {
             <FieldError>{getErrorText(errors.password.message)}</FieldError>
           ) : null}
         </Field>
-        {error ? <FieldError>{t(getAuthError(error))}</FieldError> : null}
+        {authError ? (
+          <FieldError>{t(authError.key, { minutes: authError.minutes })}</FieldError>
+        ) : null}
         <Button disabled={isPending} type="submit">
           {isPending ? t('auth.submitting') : t('auth.submit')}
         </Button>

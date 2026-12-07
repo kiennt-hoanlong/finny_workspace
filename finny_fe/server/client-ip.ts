@@ -2,8 +2,7 @@ import { BlockList, isIP, isIPv4 } from 'node:net';
 
 import { env } from './env';
 
-import type { HttpBindings } from '@hono/node-server';
-import type { Context } from 'hono';
+import type { TAppContext } from './request-context';
 
 const MAPPED_IPV4_PREFIX = '::ffff:';
 
@@ -58,5 +57,5 @@ export const createClientIpResolver = (trustedProxies: string[]) => {
 const resolveClientIp = createClientIpResolver(env.TRUST_PROXY);
 
 /** The browser's address for this request; `undefined` when there is no socket (unit tests). */
-export const getClientIp = (context: Context<{ Bindings?: Partial<HttpBindings> }>) =>
+export const getClientIp = (context: TAppContext) =>
   resolveClientIp(context.env?.incoming?.socket.remoteAddress, context.req.raw.headers);

@@ -5,6 +5,7 @@ NestJS + TypeScript + PostgreSQL.
 ## Yêu cầu
 - Node 24+ (xem `.nvmrc` ở thư mục gốc)
 - pnpm 12 (`corepack enable`, xem [README gốc](../README.md))
+- Redis 7 trở lên: bộ đếm đăng nhập sai và OTP dùng `EXPIRE ... NX` (docker compose của repo đã dùng `redis:7-alpine`)
 
 ## Bắt đầu
 ```bash
@@ -58,10 +59,36 @@ Mỗi module trong `modules/<tên>/` gồm: `*.module.ts`, `*.controller.ts`, `*
 | `POST /api/v1/products` `{ name, price, status? }` | ADMIN |
 | `GET /api/health` | public |
 
-Đăng ký theo 2 bước: `register/request-otp` `{ email }` gửi mã OTP 6 số qua mail (email đã đăng ký thì trả 409), rồi `register` `{ email, password, name, otp }` mới tạo tài khoản và trả token. OTP hạn 10 phút, dùng một lần, tối đa 5 lần nhập sai, gửi lại cách nhau 60 giây. Cấu hình SMTP bằng `MAIL_*`.
+Đăng ký theo 2 bước: `register/request-otp` `{ email }` gửi mã OTP 6 số qua mail (email đã đăng ký thì trả 409), rồi `register` `{ email, password, name, otp }` mới tạo tài khoản và trả token. Mặc định OTP hạn 10 phút, dùng một lần, tối đa 5 lần nhập sai, gửi lại cách nhau 60 giây; đổi bằng `OTP_TTL_MINUTES`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS`. Cấu hình SMTP bằng `MAIL_*`.
 
-Mặc định mọi route cần JWT; dùng `@Public()` để mở và `@Roles(Role.ADMIN)` để giới hạn quyền.
-Response thành công: `{ success, data, meta? }`; lỗi: `{ success: false, statusCode, message, errors?, path, timestamp, requestId }`.
+Mặc định mọi route cần JWT; dùng `@Public()` để mở và `@Roles(EUserRole.Admin)` để giới hạn quyền.
+
+Quy tắc của `/api/v1/users`:
+- Response chỉ gồm `id`, `email`, `name`, `role`, `emailVerifiedAt`, `createdAt`, `updatedAt`.
+- Đổi mật khẩu hoặc đổi quyền của một user thì refresh token của user đó bị thu hồi. Access token đã cấp vẫn dùng được đến khi hết hạn (`JWT_ACCESS_EXPIRES_IN`).
+- Không tự xoá chính mình (`CANNOT_DELETE_SELF`), không xoá hay hạ quyền admin cuối cùng (`LAST_ADMIN`).
+
+## Response và mã lỗi
+Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, statusCode, code, message, errors?, retryAfterSeconds?, path, timestamp, requestId }`.
+
+`code` cho biết lý do, để phía gọi rẽ nhánh. Danh sách đầy đủ ở `EApiErrorCode` trong [`packages/shared/src/api-error.ts`](../packages/shared/src/api-error.ts).
+
+| `code` | Status | Khi nào |
+|---|---|---|
+| `VALIDATION_FAILED` | 400 | body hoặc query sai; `errors` liệt kê từng trường |
+| `INVALID_CREDENTIALS` | 401 | sai email hoặc mật khẩu |
+| `INVALID_REFRESH_TOKEN` | 401 | refresh token sai, đã dùng hoặc đã bị thu hồi |
+| `LOGIN_LOCKED` | 429 | đăng nhập sai quá nhiều lần; `retryAfterSeconds` cho biết còn bao lâu |
+| `RATE_LIMITED` | 429 | vượt rate limit |
+| `EMAIL_TAKEN` | 409 | email đã có tài khoản |
+| `OTP_INVALID` | 400 | mã OTP sai hoặc hết hạn |
+| `OTP_COOLDOWN` | 429 | xin gửi lại OTP quá sớm |
+| `CANNOT_DELETE_SELF`, `LAST_ADMIN` | 409 | xem quy tắc của `/users` ở trên |
+| `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UPSTREAM_UNAVAILABLE`, `INTERNAL_ERROR` | theo status | lỗi không có mã riêng nhận mã theo status |
+
+`requestId` lấy từ header `x-request-id` nếu phía gọi gửi (server của frontend luôn gửi), nên một id tìm được log ở cả hai server.
+
+Quy ước viết code (luồng controller → service, cách ném lỗi, DTO, Swagger): xem [docs/conventions.md](../docs/conventions.md).
 
 ## Rate limit và IP của client
 Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login`, `register` và `register/request-otp` là `AUTH_THROTTLE_LIMIT` request mỗi phút.

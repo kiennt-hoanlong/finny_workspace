@@ -1,7 +1,7 @@
-import { PASSWORD_MIN_LENGTH } from '@finny/shared';
+import { EUserRole, PASSWORD_MIN_LENGTH } from '@finny/shared';
 import { z } from 'zod';
 
-import type { ITokenPair } from '@finny/shared';
+import type { ILoginResponse, TAuthUser } from './types';
 
 export const loginSchema = z.object({
   email: z.email({ error: 'validation.email' }),
@@ -15,12 +15,9 @@ export const authUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
-  role: z.string(),
-});
+  role: z.enum(EUserRole),
+}) satisfies z.ZodType<TAuthUser>;
 
-export const tokenPairSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-}) satisfies z.ZodType<ITokenPair>;
-
-export const backendLoginSchema = tokenPairSchema.extend({ user: authUserSchema });
+export const loginResponseSchema = z.object({
+  user: authUserSchema,
+}) satisfies z.ZodType<ILoginResponse>;

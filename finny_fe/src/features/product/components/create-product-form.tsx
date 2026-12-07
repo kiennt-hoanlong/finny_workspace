@@ -1,10 +1,15 @@
-import { EProductStatus, PRODUCT_NAME_MAX_LENGTH, PRODUCT_NAME_MIN_LENGTH } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EProductStatus,
+  PRODUCT_NAME_MAX_LENGTH,
+  PRODUCT_NAME_MIN_LENGTH,
+} from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { isApiError } from '@/lib';
+import { hasErrorCode } from '@/lib';
 import {
   Button,
   Field,
@@ -83,7 +88,9 @@ export const CreateProductForm = () => {
           </Select>
         </Field>
         {error ? (
-          <FieldError>{t(isApiError(error, 403) ? 'form.forbidden' : 'form.error')}</FieldError>
+          <FieldError>
+            {t(hasErrorCode(error, EApiErrorCode.Forbidden) ? 'form.forbidden' : 'form.error')}
+          </FieldError>
         ) : null}
         <Button disabled={isPending} type="submit">
           {isPending ? t('form.submitting') : t('form.submit')}

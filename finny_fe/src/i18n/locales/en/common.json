@@ -27,7 +27,14 @@
     "logout": "Log out",
     "signedInAs": "Hi, {{name}}",
     "invalidCredentials": "Incorrect email or password",
-    "invalidInput": "Invalid login details"
+    "invalidInput": "Invalid login details",
+    "locked": "Too many failed attempts. Try again in {{minutes}} min.",
+    "rateLimited": "Too many attempts. Please try again later.",
+    "unavailable": "Can't log in right now. Please try again."
+  },
+  "forbidden": {
+    "title": "You don't have access to this page",
+    "back": "Back to home"
   },
   "validation": {
     "required": "This field is required",

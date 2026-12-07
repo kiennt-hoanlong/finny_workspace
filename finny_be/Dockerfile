@@ -39,7 +39,7 @@ COPY finny_be/prisma ./finny_be/prisma
 COPY finny_be/package.json ./finny_be/
 WORKDIR /app/finny_be
 USER node
-EXPOSE 3000
+EXPOSE 4000
 # Apply pending migrations first; `exec` replaces the shell so node receives SIGTERM directly.
 # If a migration fails the container exits and `restart: always` retries it.
 CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node dist/main"]

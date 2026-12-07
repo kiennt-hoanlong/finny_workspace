@@ -5,7 +5,9 @@ Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend v
 | File                  | Nội dung                                                                               |
 | --------------------- | -------------------------------------------------------------------------------------- |
 | `src/api-response.ts` | `IApiResponse`, `IApiErrorResponse`, `IPaginationMeta`                                 |
-| `src/auth.ts`         | `ITokenPair`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`                             |
+| `src/api-error.ts`    | `EApiErrorCode` (mã lỗi), `isApiErrorCode`, `apiErrorCodeForStatus`                    |
+| `src/auth.ts`         | `ITokenPair`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, `normalizeEmail`           |
+| `src/user.ts`         | `EUserRole`, `IUser`                                                                   |
 | `src/product.ts`      | `EProductStatus`, `IProduct`, `ICreateProductInput`, giới hạn độ dài tên và ô tìm kiếm |
 
 ## Hai bên dùng thế nào
@@ -18,7 +20,8 @@ Cả hai import từ `@finny/shared`. Trường `exports` trong `package.json` q
 ## Quy ước
 
 - Chỉ đưa vào đây thứ mà **cả hai bên** cùng dùng. Thứ chỉ một bên cần thì để ở bên đó.
-- Gói không có dependency lúc chạy (không NestJS, React, zod): chỉ có kiểu và hằng số.
+- Gói không có dependency lúc chạy (không NestJS, React, zod): chỉ có kiểu, hằng số và vài hàm thuần không phụ thuộc gì (như `normalizeEmail`).
+- Thêm một mã lỗi: thêm vào `EApiErrorCode`. Backend ném mã đó bằng `AppException`, frontend đổi nó sang câu thông báo. Xem [docs/conventions.md](../../docs/conventions.md).
 - Enum viết dạng object `as const` như `EProductStatus`, không dùng `enum` của TypeScript. Kiểu của nó là union các giá trị nên so được với enum mà Prisma sinh ra: thêm giá trị ở một bên mà quên bên kia thì `pnpm type-check` của backend báo lỗi.
 - Ngày giờ là `string` (ISO 8601), đúng như JSON trả về.
 

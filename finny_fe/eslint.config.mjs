@@ -50,6 +50,7 @@ const projectRules = {
     '@typescript-eslint/naming-convention': [
       'error',
       { selector: 'interface', format: ['PascalCase'], prefix: ['I'] },
+      { selector: 'typeAlias', format: ['PascalCase'], prefix: ['T'] },
       { selector: 'enum', format: ['PascalCase'], prefix: ['E'] },
     ],
   },
@@ -166,8 +167,26 @@ const mindraUiTooling = [
 const MINDRA_UI_CONSUMER_MESSAGE =
   'Import mindra-ui through its public entry `@mindra-ui` (or `@mindra-ui/styles/*`).';
 
-const mindraUiConsumers = {
-  name: 'project/mindra-ui-consumers',
+const mindraUiConsumerPatterns = [
+  { regex: '^@mindra-ui/(?!styles/)', message: MINDRA_UI_CONSUMER_MESSAGE },
+  { regex: '^\\.{1,2}/(?:.*/)?mindra-ui(?:/|$)', message: MINDRA_UI_CONSUMER_MESSAGE },
+  { group: ['@/mindra-ui', '@/mindra-ui/*'], message: MINDRA_UI_CONSUMER_MESSAGE },
+];
+
+/**
+ * The app's layers (docs/conventions.md). An import may only point down this list:
+ *   pages, router → features → components → lib, i18n, constants
+ * A feature is used through its entry (`@/features/<name>`), never through a file inside it.
+ */
+const LAYERS_MESSAGE =
+  'Imports go one way: pages → features → components → lib / i18n (docs/conventions.md).';
+const FEATURE_ENTRY_MESSAGE =
+  'Import a feature through its entry (`@/features/<name>`); inside the feature use relative paths.';
+const SERVER_IMPORTS_MESSAGE =
+  'server/ may take from src/ only `@/lib/<file>` and `@/features/<name>/schemas`: anything else pulls browser code into the Node bundle.';
+
+const appBoundaries = {
+  name: 'project/app-boundaries',
   files: ['src/**/*.{ts,tsx}', 'server/**/*.ts', 'scripts/**/*.ts'],
   ignores: ['src/mindra-ui/**'],
   rules: {
@@ -175,9 +194,8 @@ const mindraUiConsumers = {
       'error',
       {
         patterns: [
-          { regex: '^@mindra-ui/(?!styles/)', message: MINDRA_UI_CONSUMER_MESSAGE },
-          { regex: '^\\.{1,2}/(?:.*/)?mindra-ui(?:/|$)', message: MINDRA_UI_CONSUMER_MESSAGE },
-          { group: ['@/mindra-ui', '@/mindra-ui/*'], message: MINDRA_UI_CONSUMER_MESSAGE },
+          ...mindraUiConsumerPatterns,
+          { regex: '^@/features/[^/]+/.+', message: FEATURE_ENTRY_MESSAGE },
         ],
       },
     ],
@@ -191,6 +209,48 @@ const mindraUiConsumers = {
             except: ['./index.ts', './styles'],
             message: MINDRA_UI_CONSUMER_MESSAGE,
           },
+          {
+            target: ['./src/lib', './src/i18n', './src/constants'],
+            from: [
+              './src/components',
+              './src/features',
+              './src/pages',
+              './src/providers',
+              './src/router.tsx',
+            ],
+            message: LAYERS_MESSAGE,
+          },
+          {
+            target: './src/components',
+            from: ['./src/features', './src/pages', './src/providers', './src/router.tsx'],
+            message: LAYERS_MESSAGE,
+          },
+          {
+            target: './src/features',
+            from: ['./src/components', './src/pages', './src/providers', './src/router.tsx'],
+            message: LAYERS_MESSAGE,
+          },
+        ],
+      },
+    ],
+  },
+};
+
+/** After `appBoundaries`, whose `no-restricted-imports` it replaces for the server. */
+const serverBoundary = {
+  name: 'project/server-boundary',
+  files: ['server/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          ...mindraUiConsumerPatterns,
+          {
+            regex: '^@/(?!lib/[^/]+$|features/[^/]+/schemas$|test-utils(?:/|$))',
+            message: SERVER_IMPORTS_MESSAGE,
+          },
+          { regex: '^(?:\\.\\./)+src(?:/|$)', message: SERVER_IMPORTS_MESSAGE },
         ],
       },
     ],
@@ -209,6 +269,7 @@ export default defineConfig([
   nodeScripts,
   mindraUiBoundary,
   ...mindraUiTooling,
-  mindraUiConsumers,
+  appBoundaries,
+  serverBoundary,
   prettierConfig,
 ]);

@@ -27,7 +27,14 @@
     "logout": "Đăng xuất",
     "signedInAs": "Xin chào, {{name}}",
     "invalidCredentials": "Email hoặc mật khẩu không đúng",
-    "invalidInput": "Thông tin đăng nhập không hợp lệ"
+    "invalidInput": "Thông tin đăng nhập không hợp lệ",
+    "locked": "Bạn nhập sai quá nhiều lần. Thử lại sau {{minutes}} phút.",
+    "rateLimited": "Bạn thử quá nhiều lần. Vui lòng thử lại sau.",
+    "unavailable": "Chưa đăng nhập được lúc này. Vui lòng thử lại."
+  },
+  "forbidden": {
+    "title": "Bạn không có quyền xem trang này",
+    "back": "Về trang chủ"
   },
   "validation": {
     "required": "Trường này là bắt buộc",

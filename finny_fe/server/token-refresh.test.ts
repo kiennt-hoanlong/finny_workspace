@@ -7,7 +7,7 @@ import { refreshTokens } from './token-refresh';
 
 vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 
-const CLIENT_IP = '203.0.113.10';
+const ORIGIN = { clientIp: '203.0.113.10', requestId: 'req-1' };
 const REFRESH_URL = `${process.env.API_URL}/auth/refresh`;
 
 describe('refreshTokens', () => {
@@ -23,36 +23,39 @@ describe('refreshTokens', () => {
           : HttpResponse.json({}, { status: 401 });
       }),
     );
-    await expect(refreshTokens('r-1', CLIENT_IP)).resolves.toEqual({
+    await expect(refreshTokens('r-1', ORIGIN)).resolves.toEqual({
       accessToken: 'new-a',
       refreshToken: 'new-r',
     });
   });
 
-  it("sends the browser's address, so the backend does not rate-limit by this server", async () => {
-    let forwardedFor: string | null = null;
+  it("sends the browser's address and the request id, so the backend rate-limits and logs by them", async () => {
+    let seen: { forwardedFor: string | null; requestId: string | null } | null = null;
     server.use(
       http.post(REFRESH_URL, ({ request }) => {
-        forwardedFor = request.headers.get('x-forwarded-for');
+        seen = {
+          forwardedFor: request.headers.get('x-forwarded-for'),
+          requestId: request.headers.get('x-request-id'),
+        };
         return HttpResponse.json({}, { status: 401 });
       }),
     );
-    await refreshTokens('r-1', CLIENT_IP);
-    expect(forwardedFor).toBe(CLIENT_IP);
+    await refreshTokens('r-1', ORIGIN);
+    expect(seen).toEqual({ forwardedFor: ORIGIN.clientIp, requestId: ORIGIN.requestId });
   });
 
   it('returns null for a rejected refresh token', async () => {
     server.use(http.post(REFRESH_URL, () => HttpResponse.json({}, { status: 401 })));
-    await expect(refreshTokens('revoked', CLIENT_IP)).resolves.toBeNull();
+    await expect(refreshTokens('revoked', ORIGIN)).resolves.toBeNull();
   });
 
   it('returns null for an unexpected response shape', async () => {
     server.use(http.post(REFRESH_URL, () => HttpResponse.json({ success: true, data: {} })));
-    await expect(refreshTokens('r-1', CLIENT_IP)).resolves.toBeNull();
+    await expect(refreshTokens('r-1', ORIGIN)).resolves.toBeNull();
   });
 
   it('returns null when the backend is unreachable', async () => {
     server.use(http.post(REFRESH_URL, () => HttpResponse.error()));
-    await expect(refreshTokens('r-1', CLIENT_IP)).resolves.toBeNull();
+    await expect(refreshTokens('r-1', ORIGIN)).resolves.toBeNull();
   });
 });

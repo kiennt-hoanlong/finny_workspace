@@ -5,13 +5,15 @@ import { serveStatic } from '@hono/node-server/serve-static';
 
 import type { Hono } from 'hono';
 
+import type { IAppEnv } from './request-context';
+
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 /**
  * Serves the Vite build. Hashed files under /assets are cached forever and 404 when missing;
  * any other unknown path gets index.html so the client router can render it.
  */
-export const addStaticRoutes = (app: Hono, root: string): void => {
+export const addStaticRoutes = (app: Hono<IAppEnv>, root: string): void => {
   app.use(
     '/assets/*',
     serveStatic({

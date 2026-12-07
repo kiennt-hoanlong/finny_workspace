@@ -1,6 +1,7 @@
-import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from '@/features/auth/config';
+import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
+import { readResponseAs, withJsonHeaders } from './http';
 
-import { readResponse, withJsonHeaders } from './http';
+import type { z } from 'zod';
 
 const send = async (url: string, init?: RequestInit): Promise<Response> =>
   fetch(url, { ...init, headers: withJsonHeaders(init), credentials: 'same-origin' });
@@ -24,21 +25,28 @@ const refreshSession = async (): Promise<boolean> => {
   return refreshInFlight;
 };
 
-/** Browser → this app's own server (login, logout). No refresh-and-retry. */
-export const bffClient = async <TResponse>(url: string, init?: RequestInit): Promise<TResponse> =>
-  readResponse<TResponse>(await send(url, init));
+/**
+ * Browser → this app's own server (login, logout). No refresh-and-retry.
+ * The response is checked against `schema`, like every response: it is external data.
+ */
+export const bffClient = async <TSchema extends z.ZodType>(
+  url: string,
+  schema: TSchema,
+  init?: RequestInit,
+): Promise<z.output<TSchema>> => readResponseAs(await send(url, init), schema);
 
 /**
  * Browser → backend, through the same-origin pass-through (`/api/backend/*`), which adds the
  * `Authorization: Bearer` header from the httpOnly cookie. On 401 it refreshes the session
  * once and retries, so an expired access token is invisible to callers.
  */
-export const apiClient = async <TResponse>(
+export const apiClient = async <TSchema extends z.ZodType>(
   path: string,
+  schema: TSchema,
   init?: RequestInit,
-): Promise<TResponse> => {
+): Promise<z.output<TSchema>> => {
   const url = `${BACKEND_PROXY_PATH}${path}`;
   let response = await send(url, init);
   if (response.status === 401 && (await refreshSession())) response = await send(url, init);
-  return readResponse<TResponse>(response);
+  return readResponseAs(response, schema);
 };

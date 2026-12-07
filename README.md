@@ -10,6 +10,8 @@ Monorepo gồm backend, frontend và gói dùng chung của Finny, quản lý b�
 
 Mỗi app vẫn có `package.json`, ESLint, Prettier và Dockerfile riêng. Xem README trong từng thư mục để biết cách chạy.
 
+Quy ước viết code (đặt tên, hợp đồng API, luồng xử lý ở backend và frontend): [docs/conventions.md](docs/conventions.md).
+
 ## Yêu cầu
 
 - Node 24+ (xem `.nvmrc`).

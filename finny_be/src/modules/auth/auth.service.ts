@@ -1,21 +1,31 @@
 import { randomUUID } from 'node:crypto';
-import { ITokenPair } from '@finny/shared';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { EApiErrorCode, ITokenPair } from '@finny/shared';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { User } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { AppException } from '../../common/exceptions/app.exception';
 import { TooManyLoginAttemptsException } from '../../common/exceptions/too-many-login-attempts.exception';
-import { IJwtPayload } from '../../common/interfaces/auth-user.interface';
+import { IAuthUser, IJwtPayload } from '../../common/interfaces/auth-user.interface';
 import { TEnv } from '../../config/env.schema';
-import { TSafeUser, UsersService } from '../users/users.service';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { UserCredentialsService } from '../users/user-credentials.service';
+import { IUserView } from '../users/user.view';
+import { UsersService } from '../users/users.service';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import { RegistrationOtpService } from './registration-otp.service';
 
 export interface IAuthResult extends ITokenPair {
-  user: TSafeUser;
+  user: IUserView;
 }
+
+const invalidRefreshToken = (): AppException =>
+  new AppException(
+    HttpStatus.UNAUTHORIZED,
+    EApiErrorCode.InvalidRefreshToken,
+    'Invalid refresh token',
+  );
 
 @Injectable()
 export class AuthService {
@@ -23,6 +33,7 @@ export class AuthService {
 
   constructor(
     private readonly usersService: UsersService,
+    private readonly credentials: UserCredentialsService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService<TEnv, true>,
     private readonly loginAttempts: LoginAttemptsService,
@@ -48,19 +59,27 @@ export class AuthService {
     if (lockedFor > 0) {
       throw new TooManyLoginAttemptsException(lockedFor);
     }
-    const user = await this.usersService.findByEmail(dto.email);
+    const found = await this.credentials.findByEmail(dto.email);
     // Always run one argon2 verification so unknown emails take as long as real ones.
-    const passwordHash = user?.passwordHash ?? (await this.dummyHash);
+    const passwordHash = found?.passwordHash ?? (await this.dummyHash);
     const passwordValid = await argon2.verify(passwordHash, dto.password);
-    if (!user || !passwordValid) {
+    if (!found || !passwordValid) {
       const newLock = await this.loginAttempts.registerFailure(dto.email);
       if (newLock > 0) {
         throw new TooManyLoginAttemptsException(newLock);
       }
-      throw new UnauthorizedException('Invalid credentials');
+      throw new AppException(
+        HttpStatus.UNAUTHORIZED,
+        EApiErrorCode.InvalidCredentials,
+        'Invalid credentials',
+      );
     }
     await this.loginAttempts.reset(dto.email);
-    return { user: this.usersService.toSafe(user), ...(await this.issueTokens(user)) };
+    const [user, tokens] = await Promise.all([
+      this.usersService.findOne(found.id),
+      this.issueTokens(found),
+    ]);
+    return { user, ...tokens };
   }
 
   async refresh(refreshToken: string): Promise<ITokenPair> {
@@ -70,25 +89,26 @@ export class AuthService {
         secret: this.config.get('JWT_REFRESH_SECRET', { infer: true }),
       });
     } catch {
-      throw new UnauthorizedException('Invalid refresh token');
+      throw invalidRefreshToken();
     }
 
-    const user = await this.usersService.findById(payload.sub);
-    if (!user?.refreshTokenHash || !(await argon2.verify(user.refreshTokenHash, refreshToken))) {
-      throw new UnauthorizedException('Invalid refresh token');
+    const found = await this.credentials.findById(payload.sub);
+    if (!found?.refreshTokenHash || !(await argon2.verify(found.refreshTokenHash, refreshToken))) {
+      throw invalidRefreshToken();
     }
-    return this.issueTokens(user);
+    return this.issueTokens(found);
   }
 
   logout(userId: string): Promise<void> {
-    return this.usersService.setRefreshToken(userId, null);
+    return this.credentials.setRefreshTokenHash(userId, null);
   }
 
-  me(userId: string): Promise<TSafeUser> {
+  me(userId: string): Promise<IUserView> {
     return this.usersService.findOne(userId);
   }
 
-  private async issueTokens(user: Pick<User, 'id' | 'email' | 'role'>): Promise<ITokenPair> {
+  /** Signs a new pair and makes its refresh token the only one accepted for this user. */
+  private async issueTokens(user: IAuthUser): Promise<ITokenPair> {
     const payload: IJwtPayload = { sub: user.id, email: user.email, role: user.role };
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
@@ -101,7 +121,7 @@ export class AuthService {
         expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN', { infer: true }),
       }),
     ]);
-    await this.usersService.setRefreshToken(user.id, refreshToken);
+    await this.credentials.setRefreshTokenHash(user.id, await argon2.hash(refreshToken));
     return { accessToken, refreshToken };
   }
 }

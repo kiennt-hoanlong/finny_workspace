@@ -1,10 +1,16 @@
-import { AUTH_ENDPOINTS } from '@/features/auth/config';
-import { tokenPairSchema } from '@/features/auth/schemas';
+import { AUTH_ENDPOINTS } from '@/lib/endpoints';
 import { readResponse } from '@/lib/http';
 
 import { requestBackend } from './backend-request';
+import { tokenPairSchema } from './backend-schemas';
 
 import type { ITokenPair } from '@finny/shared';
+
+/** Where the refresh comes from: the backend rate-limits by the address and logs under the id. */
+interface IRefreshOrigin {
+  clientIp: string | undefined;
+  requestId: string;
+}
 
 /**
  * Refresh used by `POST /api/auth/refresh`. The backend rotates the
@@ -12,15 +18,15 @@ import type { ITokenPair } from '@finny/shared';
  */
 export const refreshTokens = async (
   refreshToken: string,
-  clientIp: string | undefined,
+  origin: IRefreshOrigin,
 ): Promise<ITokenPair | null> => {
   try {
     const response = await requestBackend(AUTH_ENDPOINTS.refresh, {
       method: 'POST',
       body: JSON.stringify({ refreshToken }),
-      clientIp,
+      ...origin,
     });
-    const parsed = tokenPairSchema.safeParse(await readResponse<unknown>(response));
+    const parsed = tokenPairSchema.safeParse(await readResponse(response));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
