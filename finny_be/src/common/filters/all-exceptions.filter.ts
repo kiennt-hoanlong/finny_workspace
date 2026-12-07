@@ -1,3 +1,4 @@
+import { IApiErrorResponse } from '@finny/shared';
 import {
   ArgumentsHost,
   Catch,
@@ -9,7 +10,6 @@ import {
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
-import { IApiErrorResponse } from '../interfaces/api-response.interface';
 
 interface IResolvedError {
   statusCode: number;

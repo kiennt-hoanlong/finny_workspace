@@ -1,4 +1,4 @@
-import { IPaginationMeta } from '../interfaces/api-response.interface';
+import { IPaginationMeta } from '@finny/shared';
 import { PaginationQueryDto } from './pagination-query.dto';
 
 export class PaginatedResult<T> {

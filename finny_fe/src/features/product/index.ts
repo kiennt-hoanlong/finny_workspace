@@ -5,4 +5,4 @@ export * from './queries';
 export * from './schemas';
 export * from './search-params';
 export * from './store';
-export * from './types';
+export type * from './types';

@@ -1,11 +1,13 @@
+import { PRODUCT_SEARCH_MAX_LENGTH } from '@finny/shared';
+
 import { apiClient } from '@/lib';
 
-import type { TCreateProductInput } from './schemas';
-import type { IPaginatedResponse, IProduct, IProductFilter } from './types';
+import type { IProduct } from '@finny/shared';
 
-/** Limits shared with the backend DTOs. */
+import type { TCreateProductInput } from './schemas';
+import type { IPaginatedResponse, IProductFilter } from './types';
+
 export const PRODUCT_PAGE_SIZE = 5;
-export const PRODUCT_TEXT_MAX_LENGTH = 100;
 
 export const getProducts = async ({
   page,
@@ -15,7 +17,7 @@ export const getProducts = async ({
   const query = new URLSearchParams({
     page: String(Math.max(page, 1)),
     limit: String(PRODUCT_PAGE_SIZE),
-    q: q.slice(0, PRODUCT_TEXT_MAX_LENGTH),
+    q: q.slice(0, PRODUCT_SEARCH_MAX_LENGTH),
   });
   return apiClient(`/products?${query.toString()}`);
 };

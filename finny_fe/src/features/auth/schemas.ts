@@ -1,10 +1,11 @@
+import { PASSWORD_MIN_LENGTH } from '@finny/shared';
 import { z } from 'zod';
 
-export const MIN_PASSWORD_LENGTH = 8;
+import type { ITokenPair } from '@finny/shared';
 
 export const loginSchema = z.object({
   email: z.email({ error: 'validation.email' }),
-  password: z.string().min(MIN_PASSWORD_LENGTH, { error: 'validation.min' }),
+  password: z.string().min(PASSWORD_MIN_LENGTH, { error: 'validation.min' }),
 });
 
 export type TLoginInput = z.infer<typeof loginSchema>;
@@ -20,6 +21,6 @@ export const authUserSchema = z.object({
 export const tokenPairSchema = z.object({
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1),
-});
+}) satisfies z.ZodType<ITokenPair>;
 
 export const backendLoginSchema = tokenPairSchema.extend({ user: authUserSchema });

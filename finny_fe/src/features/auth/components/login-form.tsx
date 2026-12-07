@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,7 @@ import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@mindr
 
 import { AFTER_LOGIN_PATH } from '../config';
 import { useLoginMutation } from '../hooks';
-import { loginSchema, MIN_PASSWORD_LENGTH } from '../schemas';
+import { loginSchema } from '../schemas';
 
 import type { TLoginInput } from '../schemas';
 import type { TAuthError } from '../types';
@@ -33,7 +34,7 @@ export const LoginForm = () => {
 
   const handleLogin = (values: TLoginInput): void => mutate(values);
   const getErrorText = (message?: string): string =>
-    message ? t(message, { count: MIN_PASSWORD_LENGTH }) : '';
+    message ? t(message, { count: PASSWORD_MIN_LENGTH }) : '';
 
   return (
     <form noValidate onSubmit={handleSubmit(handleLogin)}>

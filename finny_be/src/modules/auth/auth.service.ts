@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ITokenPair } from '@finny/shared';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -11,11 +12,6 @@ import { TSafeUser, UsersService } from '../users/users.service';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import { RegistrationOtpService } from './registration-otp.service';
-
-export interface ITokenPair {
-  accessToken: string;
-  refreshToken: string;
-}
 
 export interface IAuthResult extends ITokenPair {
   user: TSafeUser;

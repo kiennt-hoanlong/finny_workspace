@@ -7,7 +7,7 @@ import {
 
 import { env } from './env';
 
-import type { ITokenPair } from '@/features/auth/types';
+import type { ITokenPair } from '@finny/shared';
 
 export interface IAuthCookie {
   name: string;

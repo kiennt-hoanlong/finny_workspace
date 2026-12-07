@@ -4,7 +4,7 @@ import { readResponse, withJsonHeaders } from '@/lib/http';
 
 import { env } from './env';
 
-import type { ITokenPair } from '@/features/auth/types';
+import type { ITokenPair } from '@finny/shared';
 
 /**
  * Refresh used by `POST /api/auth/refresh`. The backend rotates the

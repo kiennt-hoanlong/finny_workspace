@@ -11,9 +11,4 @@ export interface ILoginResponse {
   user: IAuthUser;
 }
 
-export interface ITokenPair {
-  accessToken: string;
-  refreshToken: string;
-}
-
 export type TAuthError = 'auth.invalidInput' | 'auth.invalidCredentials';

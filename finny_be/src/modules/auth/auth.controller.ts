@@ -1,3 +1,4 @@
+import { ITokenPair } from '@finny/shared';
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -6,7 +7,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { TSafeUser } from '../users/users.service';
 import { AUTH_THROTTLE } from './auth-throttle';
-import { AuthService, IAuthResult, ITokenPair } from './auth.service';
+import { AuthService, IAuthResult } from './auth.service';
 import { LoginDto, RefreshTokenDto, RegisterDto, RequestOtpDto } from './dto/auth.dto';
 
 @ApiTags('auth')

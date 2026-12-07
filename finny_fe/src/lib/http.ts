@@ -1,3 +1,5 @@
+import type { IApiResponse } from '@finny/shared';
+
 export class ApiError extends Error {
   public readonly status: number;
 
@@ -24,8 +26,8 @@ const parseBody = async (response: Response): Promise<unknown> => {
   }
 };
 
-/** The backend wraps every success in `{ success: true, data, meta? }` (`meta` = paginated list). */
-const isEnvelope = (body: unknown): body is { success: true; data: unknown; meta?: unknown } =>
+/** The backend wraps every success in `IApiResponse` (`meta` is set on a paginated list). */
+const isEnvelope = (body: unknown): body is IApiResponse<unknown> =>
   typeof body === 'object' &&
   body !== null &&
   'success' in body &&
