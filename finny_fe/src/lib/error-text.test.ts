@@ -1,0 +1,47 @@
+import { EApiErrorCode } from '@finny/shared';
+import { z } from 'zod';
+
+import { ApiContractError } from './api-contract-error';
+import { ApiError } from './api-error';
+import { getErrorTextKey } from './error-text';
+
+const apiError = (status: number, code?: EApiErrorCode): ApiError =>
+  new ApiError(status, 'English text for logs', code ? { code } : null);
+
+const contractError = (): ApiContractError => {
+  const parsed = z.object({ id: z.number() }).safeParse({});
+  if (parsed.success) throw new Error('the sample must not match the schema');
+  return new ApiContractError(parsed.error);
+};
+
+describe('getErrorTextKey', () => {
+  it.each([
+    ['a request this app gave up on', new DOMException('too long', 'TimeoutError')],
+    ["a 504 from this app's server, which gave up on the backend", apiError(504)],
+  ])('warns that the action may have gone through after %s', (_case, error) => {
+    expect(getErrorTextKey(error)).toBe('error.timeout');
+  });
+
+  it('says the server could not be reached when fetch got no response at all', () => {
+    expect(getErrorTextKey(new TypeError('Failed to fetch'))).toBe('error.network');
+  });
+
+  it.each([
+    ['a rate limit', apiError(429), 'error.rateLimited'],
+    ['a refusal', apiError(403), 'error.forbidden'],
+    ['a backend that is down', apiError(502), 'error.unavailable'],
+    ['a backend that is restarting', apiError(503), 'error.unavailable'],
+  ])('has words for %s', (_case, error, key) => {
+    expect(getErrorTextKey(error)).toBe(key);
+  });
+
+  it.each([
+    ['a business rule the feature did not map', apiError(409, EApiErrorCode.EmailTaken)],
+    ['a server error', apiError(500)],
+    ['a response of the wrong shape', contractError()],
+    ['a request the caller cancelled', new DOMException('cancelled', 'AbortError')],
+    ['something that is not an error', 'oops'],
+  ])('falls back to the general message for %s', (_case, error) => {
+    expect(getErrorTextKey(error)).toBe('error.unexpected');
+  });
+});

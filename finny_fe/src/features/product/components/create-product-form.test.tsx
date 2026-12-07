@@ -33,4 +33,26 @@ describe('CreateProductForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Only administrators can add products')).toBeInTheDocument();
   });
+
+  it('warns that the product may have been saved when the request ran out of time', async () => {
+    server.use(http.post('*/products', () => HttpResponse.json({}, { status: 504 })));
+    renderWithProviders(<CreateProductForm />);
+    await userEvent.type(screen.getByLabelText('Product name'), 'Coffee');
+    await userEvent.clear(screen.getByLabelText('Price'));
+    await userEvent.type(screen.getByLabelText('Price'), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(/Your action may have gone through: check before you try again/),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to the general message for a failure it has no words for', async () => {
+    server.use(http.post('*/products', () => HttpResponse.json({}, { status: 500 })));
+    renderWithProviders(<CreateProductForm />);
+    await userEvent.type(screen.getByLabelText('Product name'), 'Coffee');
+    await userEvent.clear(screen.getByLabelText('Price'));
+    await userEvent.type(screen.getByLabelText('Price'), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+  });
 });

@@ -67,6 +67,39 @@ describe('apiClient', () => {
     });
   });
 
+  it('keeps the request id of a failed response, from its body', async () => {
+    const body = { code: EApiErrorCode.Internal, requestId: 'id-in-the-body' };
+    server.use(
+      http.get('*/ping', () =>
+        HttpResponse.json(body, { status: 500, headers: { 'x-request-id': 'id-in-the-header' } }),
+      ),
+    );
+    await expect(apiClient('/ping', pongSchema)).rejects.toMatchObject({
+      requestId: 'id-in-the-body',
+    });
+  });
+
+  it('takes the request id from the header when the body is not in the error shape', async () => {
+    server.use(
+      http.get('*/ping', () =>
+        HttpResponse.text('<html>Bad gateway</html>', {
+          status: 502,
+          headers: { 'x-request-id': 'id-in-the-header' },
+        }),
+      ),
+    );
+    await expect(apiClient('/ping', pongSchema)).rejects.toMatchObject({
+      requestId: 'id-in-the-header',
+    });
+  });
+
+  it('has no request id when the response names none', async () => {
+    server.use(http.get('*/ping', () => HttpResponse.json({}, { status: 500 })));
+    const error: unknown = await apiClient('/ping', pongSchema).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).requestId).toBeUndefined();
+  });
+
   describe('a request that gets no answer', () => {
     const neverAnswers = http.get('*/ping', async () => {
       await delay('infinite');

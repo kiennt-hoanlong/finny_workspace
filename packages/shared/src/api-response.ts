@@ -1,5 +1,11 @@
 import type { EApiErrorCode } from './api-error';
 
+/**
+ * Header that carries the id of a request: the frontend's server sends it to the backend, and
+ * both answer with it. The same id is in `IApiErrorResponse.requestId` and in the logs.
+ */
+export const REQUEST_ID_HEADER = 'x-request-id';
+
 /** Pagination block of a list response. */
 export interface IPaginationMeta {
   page: number;

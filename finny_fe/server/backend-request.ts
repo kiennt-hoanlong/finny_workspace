@@ -1,8 +1,10 @@
+import { REQUEST_ID_HEADER } from '@finny/shared';
+
 import { withJsonHeaders } from '@/lib/http';
 
 import { env } from './env';
 import { logger } from './logger';
-import { composeErrorBody, REQUEST_ID_HEADER } from './request-context';
+import { composeErrorBody } from './request-context';
 
 const BAD_GATEWAY = 502;
 const GATEWAY_TIMEOUT = 504;

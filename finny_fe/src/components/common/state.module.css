@@ -9,3 +9,11 @@
   font-size: 1.25rem;
   font-weight: 600;
 }
+
+.detail {
+  color: var(--mindra-muted-foreground);
+  font-size: 0.875rem;
+  /* A request id is one long word. */
+  overflow-wrap: anywhere;
+  user-select: all;
+}

@@ -4,7 +4,7 @@ Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend v
 
 | File                  | Nội dung                                                                               |
 | --------------------- | -------------------------------------------------------------------------------------- |
-| `src/api-response.ts` | `IApiResponse`, `IApiErrorResponse`, `IPaginationMeta`                                 |
+| `src/api-response.ts` | `IApiResponse`, `IApiErrorResponse`, `IPaginationMeta`, `REQUEST_ID_HEADER`            |
 | `src/api-error.ts`    | `EApiErrorCode` (mã lỗi), `isApiErrorCode`, `apiErrorCodeForStatus`                    |
 | `src/auth.ts`         | `ITokenPair`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, `normalizeEmail`           |
 | `src/user.ts`         | `EUserRole`, `IUser`                                                                   |

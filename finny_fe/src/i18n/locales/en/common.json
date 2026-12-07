@@ -11,7 +11,14 @@
   },
   "error": {
     "title": "Something went wrong",
-    "retry": "Try again"
+    "retry": "Try again",
+    "requestId": "Request ID: {{id}}",
+    "timeout": "The server took too long to answer. Your action may have gone through: check before you try again.",
+    "network": "Could not reach the server. Check your connection and try again.",
+    "rateLimited": "Too many requests. Please try again in a few minutes.",
+    "forbidden": "You do not have permission to do this.",
+    "unavailable": "The service is temporarily unavailable. Please try again later.",
+    "unexpected": "Something went wrong. Please try again."
   },
   "notFound": {
     "title": "Page not found",

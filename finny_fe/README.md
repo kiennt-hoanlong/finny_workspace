@@ -75,7 +75,9 @@ Every response is checked against a zod schema: `apiClient(path, schema)` return
 
 A failed call throws `ApiError`. Branch on its `code` (`EApiErrorCode` from `@finny/shared`) with `hasErrorCode(error, EApiErrorCode.Forbidden)`, then show an i18n key; `error.message` is English text for logs. The backend and this app's server answer errors in the same shape (`IApiErrorResponse`), and a body without a code gets the code its status implies.
 
-Each request gets an id in `server/request-context.ts`. It goes to the backend and back to the browser as `x-request-id`, and the backend repeats it in its error bodies and logs: one id finds the lines of both servers.
+A feature has words only for the codes of its own business rules. For every other failure (a timeout, no network, a rate limit, a refusal, an outage) `getErrorTextKey(error)` in `src/lib/error-text.ts` gives a key of `common:error.*`. The timeout text warns that the action may have gone through, because a write is never sent again.
+
+Each request gets an id in `server/request-context.ts`. It goes to the backend and back to the browser as `x-request-id`, and the backend repeats it in its error bodies and logs: one id finds the lines of both servers. `ApiError.requestId` keeps it, and the error screen (`RouteError`) shows it for the user to quote in a report.
 
 ## Timeouts and retries
 

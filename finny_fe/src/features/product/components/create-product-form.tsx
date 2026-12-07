@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { hasErrorCode } from '@/lib';
+import { getErrorTextKey, hasErrorCode } from '@/lib';
 import {
   Button,
   Field,
@@ -89,7 +89,9 @@ export const CreateProductForm = () => {
         </Field>
         {error ? (
           <FieldError>
-            {t(hasErrorCode(error, EApiErrorCode.Forbidden) ? 'form.forbidden' : 'form.error')}
+            {hasErrorCode(error, EApiErrorCode.Forbidden)
+              ? t('form.forbidden')
+              : t(getErrorTextKey(error), { ns: 'common' })}
           </FieldError>
         ) : null}
         <Button disabled={isPending} type="submit">

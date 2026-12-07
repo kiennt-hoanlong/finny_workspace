@@ -1,3 +1,5 @@
+import { REQUEST_ID_HEADER } from '@finny/shared';
+
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
 
@@ -33,7 +35,10 @@ const unwrap = (body: unknown): unknown => {
  */
 export const readResponse = async (response: Response): Promise<unknown> => {
   const body = await parseBody(response);
-  if (!response.ok) throw new ApiError(response.status, response.statusText, body);
+  if (!response.ok) {
+    const requestId = response.headers.get(REQUEST_ID_HEADER);
+    throw new ApiError(response.status, response.statusText, body, requestId);
+  }
   return unwrap(body);
 };
 

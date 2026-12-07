@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import { apiErrorCodeForStatus } from '@finny/shared';
+import { apiErrorCodeForStatus, REQUEST_ID_HEADER } from '@finny/shared';
 
 import type { EApiErrorCode, IApiErrorResponse } from '@finny/shared';
 import type { HttpBindings } from '@hono/node-server';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-
-export const REQUEST_ID_HEADER = 'x-request-id';
 
 export interface IAppEnv {
   /** Missing in unit tests, which call the app without a socket. */

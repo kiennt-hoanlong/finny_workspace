@@ -26,7 +26,6 @@
     "status": "Trạng thái",
     "submit": "Lưu",
     "submitting": "Đang lưu…",
-    "error": "Không lưu được sản phẩm",
     "forbidden": "Chỉ quản trị viên mới được thêm sản phẩm"
   }
 }

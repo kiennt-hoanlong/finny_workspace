@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { REQUEST_ID_HEADER } from '@finny/shared';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -27,9 +28,9 @@ import { RedisModule } from './redis/redis.module';
           pinoHttp: {
             level: config.get('LOG_LEVEL', { infer: true }),
             genReqId: (req, res) => {
-              const header = req.headers['x-request-id'];
+              const header = req.headers[REQUEST_ID_HEADER];
               const id = typeof header === 'string' && header ? header : randomUUID();
-              res.setHeader('x-request-id', id);
+              res.setHeader(REQUEST_ID_HEADER, id);
               return id;
             },
             redact: ['req.headers.authorization', 'req.headers.cookie'],

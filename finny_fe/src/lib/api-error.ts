@@ -22,7 +22,13 @@ export class ApiError extends Error {
 
   public readonly body: unknown;
 
-  constructor(status: number, message: string, body: unknown = null) {
+  /**
+   * The id both servers logged this request under, for the user to quote in a report. From the
+   * body, or from the response header when the body is not ours (a proxy's error page).
+   */
+  public readonly requestId: string | undefined;
+
+  constructor(status: number, message: string, body: unknown = null, requestId?: string | null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -31,6 +37,8 @@ export class ApiError extends Error {
     this.code = isApiErrorCode(code) ? code : apiErrorCodeForStatus(status);
     const retryAfterSeconds = readField(body, 'retryAfterSeconds');
     this.retryAfterSeconds = typeof retryAfterSeconds === 'number' ? retryAfterSeconds : undefined;
+    const ownRequestId = readField(body, 'requestId');
+    this.requestId = typeof ownRequestId === 'string' ? ownRequestId : (requestId ?? undefined);
   }
 }
 
