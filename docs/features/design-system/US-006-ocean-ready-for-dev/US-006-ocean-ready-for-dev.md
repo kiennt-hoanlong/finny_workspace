@@ -85,15 +85,17 @@ user_story:
       why_it_matters: "Thư viện không có i18n; chữ mặc định sẽ là tiếng Việt."
       best_guess: "Mặc định tiếng Việt (T2…CN, 'Tháng 12, 2026'), đổi được qua props."
       answered: non-blocking
+      answer: "2026-12-07: làm theo best guess (user duyệt spec và plan không đổi điểm này)."
     - question: "Lịch có cần chọn nhanh tháng/năm (bấm tiêu đề để ra danh sách tháng, năm) không? Figma chỉ có nút tháng trước/sau."
       why_it_matters: "Nhập chứng từ năm cũ phải bấm nhiều lần; chế độ chọn năm là thêm phạm vi chưa có thiết kế."
       best_guess: "Chưa làm; dùng Shift+PageUp/PageDown để đổi năm, và vẫn gõ ngày trực tiếp được."
       answered: non-blocking
+      answer: "2026-12-07: làm theo best guess (user duyệt spec và plan không đổi điểm này)."
 ---
 
 # US-006 Bổ sung theo bản Ready for dev
 
-**Status:** in_progress (mốc 3/4 xong: phần A, B, C)
+**Status:** in_progress (đủ 4 mốc A–E, chờ /release)
 **Lane:** normal
 
 ## Product Contract
@@ -145,6 +147,8 @@ Bổ sung sau khi validate.
 4. **(non-blocking) Tên thứ và tiêu đề tháng của Calendar có cần đổi ngôn ngữ không?**
    Why it matters: Thư viện không có i18n; chữ mặc định sẽ là tiếng Việt.
    Best guess: Mặc định tiếng Việt (T2…CN, 'Tháng 12, 2026'), đổi được qua props.
+   **Answer (2026-12-07):** làm theo best guess (user duyệt spec và plan không đổi điểm này).
 5. **(non-blocking) Có cần chọn nhanh tháng/năm bằng cách bấm tiêu đề không? Figma chỉ có nút tháng trước/sau.**
    Why it matters: Nhập chứng từ năm cũ phải bấm nhiều lần; chế độ chọn năm là thêm phạm vi chưa có thiết kế.
    Best guess: Chưa làm; dùng Shift+PageUp/PageDown để đổi năm, và vẫn gõ ngày trực tiếp được.
+   **Answer (2026-12-07):** làm theo best guess (user duyệt spec và plan không đổi điểm này).

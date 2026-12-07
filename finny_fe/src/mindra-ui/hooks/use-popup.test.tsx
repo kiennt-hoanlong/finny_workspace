@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -56,5 +58,29 @@ describe('usePopup', () => {
       null,
       screen.getByRole('button', { name: 'Mở' }),
     ]);
+  });
+
+  it('can give the focus back to another element than the trigger (a Date Input field)', async () => {
+    const FieldHarness = () => {
+      const returnFocusRef = useRef<HTMLInputElement>(null);
+      const { triggerRef, popupRef, isOpen, open } = usePopup<true>({
+        side: 'bottom',
+        align: 'end',
+        returnFocusRef,
+      });
+      return (
+        <div ref={triggerRef as RefObject<HTMLDivElement>}>
+          <input ref={returnFocusRef} aria-label="Ngày" />
+          <button onClick={() => open(true)} type="button">
+            Lịch
+          </button>
+          {isOpen ? <div ref={popupRef}>Lịch mở</div> : null}
+        </div>
+      );
+    };
+    render(<FieldHarness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Lịch' }));
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Ngày' }));
   });
 });

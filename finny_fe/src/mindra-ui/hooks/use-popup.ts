@@ -12,6 +12,8 @@ interface IPopupOptions {
   align: TPopupAlign;
   /** Element the popup lines up with, the trigger by default. */
   anchorRef?: RefObject<HTMLElement | null>;
+  /** Element that gets the focus back on close, the trigger by default (Date Input: the field). */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -19,7 +21,7 @@ interface IPopupOptions {
  * next to the anchor, closing on Escape (focus back to the trigger) or on a press outside.
  * `TOpenState` is what an open popup remembers, e.g. which menu item gets the focus.
  */
-export const usePopup = <TOpenState>({ side, align, anchorRef }: IPopupOptions) => {
+export const usePopup = <TOpenState>({ side, align, anchorRef, returnFocusRef }: IPopupOptions) => {
   const triggerRef = useRef<HTMLElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [openState, setOpenState] = useState<TOpenState | null>(null);
@@ -27,7 +29,7 @@ export const usePopup = <TOpenState>({ side, align, anchorRef }: IPopupOptions) 
 
   const close = (shouldFocusTrigger: boolean) => {
     setOpenState(null);
-    if (shouldFocusTrigger) triggerRef.current?.focus();
+    if (shouldFocusTrigger) (returnFocusRef ?? triggerRef).current?.focus();
   };
 
   useAnchoredPosition({ isOpen, anchorRef: anchorRef ?? triggerRef, popupRef, side, align });

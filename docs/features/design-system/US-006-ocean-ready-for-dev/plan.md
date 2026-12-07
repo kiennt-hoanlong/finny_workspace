@@ -128,24 +128,25 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
 
 ### D. Lịch chọn ngày
 
-- [ ] **D1 + D2 — Calendar hiển thị và chọn bằng chuột**
+- [x] **D1 + D2 — Calendar hiển thị và chọn bằng chuột**
   - Approach: `components/calendar/`.
     - `calendar-month.ts` hàm thuần trên ngày ISO (tính bằng `Date.UTC`, không phụ thuộc múi giờ): `getMonthWeeks(year, month)` → 4–6 tuần, mỗi tuần 7 ngày bắt đầu Thứ 2, gồm ngày tháng trước/sau; `addDays`, `addMonths` (kẹp về ngày cuối tháng), `addYears`, `startOfWeek`, `endOfWeek`, `getTodayIso()`.
     - `Calendar`: props `value`, `defaultMonth`, `onValueChange`, `min`, `max`, nhãn có mặc định tiếng Việt (`weekdayLabels`, `formatMonthTitle`, `formatDayLabel`, `previousMonthLabel`, `nextMonthLabel`). Header: 2 IconButton outline 28px + tiêu đề sm medium; bảng ngày role `grid`. CSS theo Figma `95:214` (padding 12, gap 8, ô 32px, gap 2, chọn `primary`, hôm nay `accent`, ngoài tháng `muted-foreground`).
   - Test: TC-H15, TC-E07; unit: lưới tháng (8/2026 sáu hàng, 2/2026, 2/2028 nhuận), thêm tháng kẹp ngày cuối
   - Files: `src/mindra-ui/components/calendar/{calendar.tsx,calendar-month.ts,calendar.module.css,index.ts}` (+ test)
 
-- [ ] **D3 — Bàn phím và ARIA của Calendar**
+- [x] **D3 — Bàn phím và ARIA của Calendar**
   - Approach: roving tabindex trên nút ngày; hàm thuần `getNextFocusDate(date, key, shiftKey)` cho mũi tên, Home/End, PageUp/PageDown, Shift+PageUp/PageDown; đổi tháng đang xem khi focus ra khỏi tháng. Ô có `aria-label` đọc đủ ngày (vd "Thứ Ba, 15 tháng 12, 2026"), `aria-selected`, `aria-current="date"`.
   - Test: TC-H16, TC-E08, TC-H19; unit: `getNextFocusDate`; RTL: chuỗi phím, Enter gọi onValueChange
   - Files: như D1
 
-- [ ] **D4 — Calendar độc lập, min/max**
+- [x] **D4 — Calendar độc lập, min/max**
   - Approach: ngày ngoài [min, max] `disabled` (bấm không gọi gì); điều hướng phím kẹp vào khoảng.
   - Test: TC-E09
   - Files: như D1
 
-- [ ] **D5 + D6 — Date Input mở Calendar**
+- [x] **D5 + D6 — Date Input mở Calendar**
+  - Thêm khi làm (mốc 4): Figma State=Open căn lịch theo **mép phải** ô (x = -90), cách 4px. `usePopup` có `returnFocusRef` (focus về ô, không về nút icon); `PopoverPanel` tách từ `Popover` cho popup không có trigger riêng. Calendar 250×262 đúng Figma (khoảng cách 8px dưới hàng thứ). Date Input nhận thêm `min`, `max`, `calendarLabels`.
   - Từ review mốc 2: Popover chưa có `isOpen`/`onOpenChange` và `returnFocusRef`; thêm ở bước này (TDD).
   - Approach: bỏ input date ẩn và `showPicker()` (xoá `.picker`). Icon lịch là trigger của `Popover` chứa `Calendar` (`isOpen` điều khiển từ Date Input); Alt+ArrowDown trên ô cũng mở. Khi mở focus vào ngày đang chọn hoặc hôm nay; ô hợp lệ → tháng của giá trị, ô lỗi → tháng hiện tại. Chọn ngày: `setDraft(null)`, commit ISO, đóng, focus về ô. Esc/bấm ngoài: đóng không đổi giá trị, Esc trả focus về ô (khác mặc định của Popover nên truyền `returnFocusRef`). State=Open: CSS theo Figma `95:2253`. Gõ tay giữ nguyên.
   - Test: TC-H17, TC-H18, TC-E10, TC-R01, TC-R02, TC-R03
@@ -153,12 +154,12 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
 
 ### E. Playground và tài liệu
 
-- [ ] **E1 — Playground**
+- [x] **E1 — Playground**
   - Approach: thêm/đổi demo kèm log callback: Button và Icon Button (trạng thái, tooltip), Tabs; Menu đủ loại mục (có mục disabled, hai mục cùng chữ cái đầu); Split Button Down/Up và disabled; lưới danh sách có cột "Xem ▾" và một mục bị khoá, khung có thanh cuộn; Pagination; Lookup start/end; App Header đủ 3 trigger (có và không có thông báo); Calendar (min/max); form chứng từ mẫu dùng Date Input mở lịch.
   - Test: tất cả TC browser
   - Files: `src/mindra-ui/playground/sections/{components-section.tsx,component-demos.tsx,blocks-section.tsx,list-grid-demo.tsx,form-demo.tsx,voucher-demo.tsx}`, `src/mindra-ui/playground/sample-data.ts`
 
-- [ ] **Tài liệu**
+- [x] **Tài liệu**
   - Approach: README thư viện thêm Menu, Popover, Calendar, PageSizeSelect, GridActionsCell, AppHeaderNotifications và API đổi của SplitButton, AppHeaderEntity, AppHeaderAvatar, DateInput, IconButton; cập nhật `index.md` của group.
   - Files: `src/mindra-ui/README.md`, `docs/features/design-system/index.md`
 

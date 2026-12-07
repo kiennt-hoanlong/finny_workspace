@@ -1,0 +1,88 @@
+/* Figma "Calendar" (250×262): padding 12, gap 8, 32px days. */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  width: max-content;
+  padding: var(--mindra-space-3);
+  color: var(--mindra-popover-foreground);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.grid {
+  border-collapse: separate;
+  /* 2px between the weeks, none between the days. */
+  border-spacing: 0 var(--mindra-space-0-5);
+  margin: calc(-1 * var(--mindra-space-0-5)) 0;
+  outline: none;
+}
+
+.weekday {
+  width: var(--mindra-space-8);
+  /* 24px label row, then the 8px gap above the days (2px of it come from border-spacing). */
+  height: calc(var(--mindra-space-6) + var(--mindra-space-1-5));
+  padding: var(--mindra-space-1) 0 0;
+  vertical-align: top;
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-xs);
+  text-align: center;
+}
+
+.day {
+  width: var(--mindra-space-8);
+  height: var(--mindra-space-8);
+  padding: 0;
+  border-radius: var(--mindra-radius-md);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.day:hover {
+  background: var(--mindra-accent);
+}
+
+.day:focus-visible {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: calc(-1 * var(--mindra-border-width-2));
+}
+
+.outside {
+  color: var(--mindra-muted-foreground);
+}
+
+.today {
+  background: var(--mindra-accent);
+  color: var(--mindra-accent-foreground);
+  font-weight: var(--mindra-font-weight-medium);
+}
+
+.selected,
+.selected:hover {
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+  font-weight: var(--mindra-font-weight-medium);
+}
+
+.day[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.day[aria-disabled='true']:not(.today, .selected):hover {
+  background: transparent;
+}

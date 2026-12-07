@@ -4,7 +4,7 @@ import { usePopup } from '../../hooks';
 import { cn } from '../../utils';
 import styles from './popover.module.css';
 
-import type { MouseEvent, ReactElement, ReactNode, Ref } from 'react';
+import type { MouseEvent, ReactElement, ReactNode, Ref, RefObject } from 'react';
 
 import type { TPopupAlign, TPopupSide } from '../../utils';
 
@@ -29,6 +29,42 @@ interface IPopoverProps {
   className?: string;
 }
 
+interface IPopoverPanelProps {
+  /** Positioned by usePopup (useAnchoredPosition). */
+  ref: RefObject<HTMLDivElement | null>;
+  id: string;
+  /** Name of the dialog. */
+  label: string;
+  className?: string;
+  children: ReactNode;
+}
+
+/**
+ * The open panel of a popover: a non-modal dialog that takes the focus when it appears.
+ * For popups opened by something else than a single trigger (the Date Input calendar).
+ */
+export const PopoverPanel = ({ ref, id, label, className, children }: IPopoverPanelProps) => {
+  // Content that focuses itself (a calendar day) runs its effects first and keeps the focus.
+  // This runs before the panel is positioned: never scroll the page to its first place.
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+  }, [ref]);
+
+  return (
+    <div
+      ref={ref}
+      aria-label={label}
+      className={cn(styles.popover, className)}
+      id={id}
+      role="dialog"
+      tabIndex={-1}
+    >
+      {children}
+    </div>
+  );
+};
+
 /**
  * Popover: a non-modal dialog opened from a button (Figma "Popover / Thông báo", the
  * Calendar). The focus moves into it; Escape or a press outside closes it.
@@ -44,12 +80,6 @@ export const Popover = ({
   const dialogId = useId();
   const { triggerRef, popupRef: dialogRef, isOpen, open, close } = usePopup<true>({ side, align });
 
-  // Content that focuses itself (a calendar day) runs its effects first and keeps the focus.
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (isOpen && dialog && !dialog.contains(document.activeElement)) dialog.focus();
-  }, [isOpen, dialogRef]);
-
   return (
     <>
       {cloneElement(trigger, {
@@ -64,16 +94,9 @@ export const Popover = ({
         },
       })}
       {isOpen ? (
-        <div
-          ref={dialogRef}
-          aria-label={label}
-          className={cn(styles.popover, className)}
-          id={dialogId}
-          role="dialog"
-          tabIndex={-1}
-        >
+        <PopoverPanel ref={dialogRef} className={className} id={dialogId} label={label}>
           {children}
-        </div>
+        </PopoverPanel>
       ) : null}
     </>
   );

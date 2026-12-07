@@ -164,4 +164,30 @@ describe('Playground', () => {
       'Phiếu chi PC00125 chờ duyệt',
     );
   });
+
+  it('logs the day picked in the calendar demo', async () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Calendar demo' });
+    const [grid] = within(demo).getAllByRole('grid');
+    if (!grid) throw new Error('No calendar in the demo');
+    await userEvent.click(within(grid).getByRole('gridcell', { name: /, 20 tháng 12, 2026/ }));
+    expect(within(demo).getByRole('status')).toHaveTextContent('2026-12-20');
+  });
+
+  it('logs the date picked in the Date Input demo', async () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Date Input demo' });
+    await userEvent.click(
+      within(demo).getByRole('button', { name: 'Chọn ngày chứng từ (có sẵn)' }),
+    );
+    const calendar = screen.getByRole('dialog', { name: 'Chọn ngày chứng từ (có sẵn)' });
+    await userEvent.click(within(calendar).getByRole('gridcell', { name: /, 20 tháng 12, 2026/ }));
+    expect(within(demo).getByRole('status')).toHaveTextContent('2026-12-20');
+  });
+
+  it('has a disabled Date Input', () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Date Input demo' });
+    expect(within(demo).getByRole('button', { name: 'Chọn ngày (khoá)' })).toBeDisabled();
+  });
 });
