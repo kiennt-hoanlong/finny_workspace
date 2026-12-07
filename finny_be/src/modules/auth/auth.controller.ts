@@ -5,10 +5,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { TSafeUser } from '../users/users.service';
+import { AUTH_THROTTLE } from './auth-throttle';
 import { AuthService, IAuthResult, ITokenPair } from './auth.service';
 import { LoginDto, RefreshTokenDto, RegisterDto, RequestOtpDto } from './dto/auth.dto';
-
-const AUTH_THROTTLE_LIMIT = Number(process.env.AUTH_THROTTLE_LIMIT ?? 10);
 
 @ApiTags('auth')
 @Controller('auth')
@@ -16,7 +15,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Throttle({ default: { limit: AUTH_THROTTLE_LIMIT, ttl: 60_000 } })
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('register/request-otp')
   requestOtp(@Body() dto: RequestOtpDto): Promise<void> {
@@ -24,14 +23,14 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: AUTH_THROTTLE_LIMIT, ttl: 60_000 } })
+  @Throttle(AUTH_THROTTLE)
   @Post('register')
   register(@Body() dto: RegisterDto): Promise<IAuthResult> {
     return this.authService.register(dto);
   }
 
   @Public()
-  @Throttle({ default: { limit: AUTH_THROTTLE_LIMIT, ttl: 60_000 } })
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @Post('login')
   login(@Body() dto: LoginDto): Promise<IAuthResult> {
