@@ -11,7 +11,6 @@ import { cn } from '../../utils';
 import { Button } from '../button';
 import { IconButton } from '../icon-button';
 import groupStyles from '../input/input-group.module.css';
-import { Tooltip } from '../tooltip';
 import styles from './grid-toolbar.module.css';
 
 import type { ReactNode } from 'react';
@@ -88,11 +87,9 @@ export const GridToolbar = ({
       <div className={styles.actions}>
         {actions.map(({ key, Icon, onClick }) =>
           onClick ? (
-            <Tooltip key={key} content={labels[key]}>
-              <IconButton aria-label={labels[key]} onClick={onClick} variant="ghost">
-                <Icon />
-              </IconButton>
-            </Tooltip>
+            <IconButton key={key} onClick={onClick} tooltip={labels[key]} variant="ghost">
+              <Icon />
+            </IconButton>
           ) : null,
         )}
         {onAdd ? (

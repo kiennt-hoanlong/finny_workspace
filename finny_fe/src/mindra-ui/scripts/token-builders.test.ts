@@ -37,7 +37,7 @@ describe('token CSS generated from the Figma snapshot', () => {
       ).length,
       layout: getBlockDeclarations(getFile('tokens/layout.css'), ':root').size,
       component: getBlockDeclarations(getFile('tokens/component.css'), ':root').size,
-    }).toEqual({ primitives: 82, color: 41, dimension: 42, layout: 13, component: 49 });
+    }).toEqual({ primitives: 82, color: 42, dimension: 42, layout: 13, component: 49 });
   });
 
   it('names variables with the --mindra- prefix and the Figma path', () => {
@@ -103,10 +103,18 @@ describe('token CSS generated from the Figma snapshot', () => {
       primary: dark.get('--mindra-primary'),
       border: dark.get('--mindra-border'),
     }).toEqual({
-      count: 41,
+      count: 42,
       primary: 'var(--mindra-color-brand-400)',
       border: 'var(--mindra-color-white-a10)',
     });
+  });
+
+  it('maps warning-strong to amber/700 in Light and amber/400 in Dark', () => {
+    const css = getFile('tokens/color.css');
+    expect([
+      getBlockDeclarations(css, ':root').get('--mindra-warning-strong'),
+      getBlockDeclarations(css, "[data-theme='dark']").get('--mindra-warning-strong'),
+    ]).toEqual(['var(--mindra-color-amber-700)', 'var(--mindra-color-amber-400)']);
   });
 
   it('follows prefers-color-scheme: dark unless data-theme="light" is set', () => {
@@ -115,7 +123,7 @@ describe('token CSS generated from the Figma snapshot', () => {
       "@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light'])",
     );
     expect([osDark.size, osDark.get('--mindra-background')]).toEqual([
-      41,
+      42,
       'var(--mindra-color-neutral-950)',
     ]);
   });

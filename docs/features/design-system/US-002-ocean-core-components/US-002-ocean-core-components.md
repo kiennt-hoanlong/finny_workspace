@@ -9,7 +9,7 @@ user_story:
   acceptance_criteria:
     - "Button có đủ 6 variant (Default, Secondary, Outline, Ghost, Destructive, Link) × 3 size (sm 28px, md 32px, lg 36px), hiện được icon trước label, trạng thái disabled mờ và không bấm được; mặc định type=button; có helper để link hiển thị giống button"
     - "Icon Button có 3 variant (Default, Outline, Ghost) × 2 size (sm, md), chỉ chứa icon; TypeScript báo lỗi nếu thiếu aria-label"
-    - "Split Button (Default, Outline): bấm phần chính gọi hành động chính; bấm mũi tên mở danh sách lựa chọn; dùng được bằng bàn phím (Enter/Space mở, mũi tên Lên/Xuống di chuyển, Enter chọn, Esc đóng và trả focus về nút)"
+    - "Split Button (Default, Outline): bấm phần chính gọi hành động chính; bấm mũi tên mở danh sách lựa chọn; dùng được bằng bàn phím (Enter/Space mở, mũi tên Lên/Xuống di chuyển, Enter chọn, Esc đóng và trả focus về nút) — phần menu chuyển sang US-006-ocean-ready-for-dev (2026-12-07)"
     - "Input hiển thị đúng 4 trạng thái Default, Focus, Error, Disabled của Figma; trạng thái Error bật khi aria-invalid=true; hiện được icon đầu ô"
     - "Checkbox có Unchecked, Checked, Indeterminate; bấm vào label cũng đổi trạng thái; dùng input checkbox gốc nên Space bật/tắt và trình đọc màn hình đọc đúng trạng thái"
     - "Switch có Off, On; role=switch với aria-checked đúng; Space bật/tắt"

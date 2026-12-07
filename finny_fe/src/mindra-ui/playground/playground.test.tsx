@@ -13,7 +13,7 @@ describe('Playground', () => {
 
   it.each([
     ['Primitives', 82],
-    ['Semantic colors', 41],
+    ['Semantic colors', 42],
     ['Spacing', 15],
     ['Radius', 6],
     ['Border width', 4],

@@ -23,9 +23,8 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Tooltip,
 } from '../../components';
-import { PlusIcon, RefreshIcon } from '../../icons';
+import { PlusIcon, PrinterIcon, RefreshIcon } from '../../icons';
 import styles from './sections.module.css';
 
 import type { TTabsVariant } from '../../components';
@@ -111,11 +110,15 @@ export const NavigationDemo = () => (
     <TabsDemo variant="block" />
     <TabsDemo variant="line" />
     <div className={styles.demoRow}>
-      <Tooltip content="Làm mới danh sách">
-        <IconButton aria-label="Làm mới" variant="outline">
-          <RefreshIcon />
-        </IconButton>
-      </Tooltip>
+      <IconButton tooltip="Làm mới danh sách" variant="outline">
+        <RefreshIcon />
+      </IconButton>
+      <IconButton tooltip="In chứng từ" variant="ghost">
+        <PrinterIcon />
+      </IconButton>
+      <IconButton tooltip="Thêm dòng">
+        <PlusIcon />
+      </IconButton>
     </div>
   </div>
 );

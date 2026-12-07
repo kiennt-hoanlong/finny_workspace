@@ -22,6 +22,10 @@
   cursor: not-allowed;
 }
 
+.trigger[aria-selected='false']:not(:disabled):hover {
+  color: var(--mindra-foreground);
+}
+
 /* block: Figma "Tabs" */
 
 .block {

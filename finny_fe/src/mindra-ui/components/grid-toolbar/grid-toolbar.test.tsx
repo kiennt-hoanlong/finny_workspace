@@ -33,4 +33,9 @@ describe('GridToolbar', () => {
       screen.queryByRole('button', { name: 'Lọc' }),
     ]).toEqual([1, 1, null]);
   });
+
+  it('names each icon action once, by its tooltip, without repeating it as a description', () => {
+    render(<GridToolbar labels={LABELS} onRefresh={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Làm mới' })).not.toHaveAccessibleDescription();
+  });
 });

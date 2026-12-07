@@ -828,6 +828,18 @@
           }
         },
         {
+          "name": "warning-strong",
+          "type": "COLOR",
+          "values": {
+            "Light": {
+              "alias": "color/amber/700"
+            },
+            "Dark": {
+              "alias": "color/amber/400"
+            }
+          }
+        },
+        {
           "name": "info",
           "type": "COLOR",
           "values": {
