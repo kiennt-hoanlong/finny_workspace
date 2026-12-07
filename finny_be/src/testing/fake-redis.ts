@@ -11,6 +11,7 @@ interface IEntry {
 export interface IFakeRedisMulti {
   incr(key: string): IFakeRedisMulti;
   expire(key: string, seconds: number, mode?: string): IFakeRedisMulti;
+  ttl(key: string): IFakeRedisMulti;
   hset(key: string, fields: Record<string, TArgument>): IFakeRedisMulti;
   hget(key: string, field: string): IFakeRedisMulti;
   hincrby(key: string, field: string, increment: number): IFakeRedisMulti;
@@ -60,6 +61,10 @@ export class FakeRedis {
     return reply(() => this.runDel(keys));
   }
 
+  expire(key: string, seconds: number, mode?: string): Promise<number> {
+    return reply(() => this.runExpire(key, seconds, mode));
+  }
+
   hget(key: string, field: string): Promise<string | null> {
     return reply(() => this.runHget(key, field));
   }
@@ -77,6 +82,7 @@ export class FakeRedis {
     const transaction: IFakeRedisMulti = {
       incr: (key) => queue(() => this.runIncr(key)),
       expire: (key, seconds, mode) => queue(() => this.runExpire(key, seconds, mode)),
+      ttl: (key) => queue(() => this.runTtl(key)),
       hset: (key, fields) => queue(() => this.runHset(key, fields)),
       hget: (key, field) => queue(() => this.runHget(key, field)),
       hincrby: (key, field, increment) => queue(() => this.runHincrby(key, field, increment)),

@@ -1,18 +1,42 @@
 import { EApiErrorCode, EUserRole } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AppException } from '../../common/exceptions/app.exception';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { SessionsService } from '../sessions/sessions.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { IUserView, USER_VIEW_SELECT } from './user.view';
 
+/**
+ * Keeps the system from losing its last administrator. It reads the other administrators and the
+ * caller then writes, so it only holds inside `prisma.serializable`: there, of two administrators
+ * demoting each other at the same instant, one is refused.
+ */
+const assertAnotherAdminExists = async (
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<void> => {
+  const others = await tx.user.count({ where: { role: EUserRole.Admin, id: { not: id } } });
+  if (others === 0) {
+    throw new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.LastAdmin,
+      'The last administrator cannot be removed or demoted',
+    );
+  }
+};
+
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessions: SessionsService,
+  ) {}
 
   async create(dto: CreateUserDto): Promise<IUserView> {
     try {
@@ -62,22 +86,28 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<IUserView> {
-    const current = await this.findOne(id);
     const { password, ...rest } = dto;
-    const roleChanges = dto.role !== undefined && dto.role !== current.role;
-    if (roleChanges && current.role === EUserRole.Admin) {
-      await this.assertAnotherAdminExists(id);
-    }
-    return this.prisma.user.update({
-      where: { id },
-      data: {
-        ...rest,
-        ...(password === undefined ? {} : { passwordHash: await argon2.hash(password) }),
-        // A new password or role ends the sessions opened with the old one: no refresh token of
-        // theirs is accepted again. An access token already issued lives until it expires.
-        ...(password === undefined && !roleChanges ? {} : { refreshTokenHash: null }),
-      },
-      select: USER_VIEW_SELECT,
+    // Hashed before the transaction: it is slow, and the transaction may run more than once.
+    const passwordHash = password === undefined ? undefined : await argon2.hash(password);
+    return this.prisma.serializable(async (tx) => {
+      const current = await tx.user.findUnique({ where: { id }, select: { role: true } });
+      if (!current) {
+        throw new NotFoundException('User not found');
+      }
+      const roleChanges = dto.role !== undefined && dto.role !== current.role;
+      if (roleChanges && current.role === EUserRole.Admin) {
+        await assertAnotherAdminExists(tx, id);
+      }
+      // A new password or role ends the sessions opened with the old one, in the same transaction:
+      // their access tokens are refused from the next request on.
+      if (passwordHash !== undefined || roleChanges) {
+        await this.sessions.endAllOf(id, tx);
+      }
+      return tx.user.update({
+        where: { id },
+        data: { ...rest, ...(passwordHash === undefined ? {} : { passwordHash }) },
+        select: USER_VIEW_SELECT,
+      });
     });
   }
 
@@ -89,28 +119,16 @@ export class UsersService {
         'You cannot delete your own account',
       );
     }
-    const target = await this.findOne(id);
-    if (target.role === EUserRole.Admin) {
-      await this.assertAnotherAdminExists(id);
-    }
-    await this.prisma.user.delete({ where: { id } });
-  }
-
-  /**
-   * Keeps the system from losing its last administrator. Checked before the write and not in
-   * one statement with it, so two administrators demoting each other at the same instant can
-   * still both pass.
-   */
-  private async assertAnotherAdminExists(id: string): Promise<void> {
-    const others = await this.prisma.user.count({
-      where: { role: EUserRole.Admin, id: { not: id } },
+    await this.prisma.serializable(async (tx) => {
+      const target = await tx.user.findUnique({ where: { id }, select: { role: true } });
+      if (!target) {
+        throw new NotFoundException('User not found');
+      }
+      if (target.role === EUserRole.Admin) {
+        await assertAnotherAdminExists(tx, id);
+      }
+      // The user's sessions go with the row (ON DELETE CASCADE).
+      await tx.user.delete({ where: { id } });
     });
-    if (others === 0) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        EApiErrorCode.LastAdmin,
-        'The last administrator cannot be removed or demoted',
-      );
-    }
   }
 }

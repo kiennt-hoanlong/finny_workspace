@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { EApiErrorCode, ITokenPair } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -6,8 +6,9 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { AppException } from '../../common/exceptions/app.exception';
 import { TooManyLoginAttemptsException } from '../../common/exceptions/too-many-login-attempts.exception';
-import { IAuthUser, IJwtPayload } from '../../common/interfaces/auth-user.interface';
+import { IJwtPayload } from '../../common/interfaces/auth-user.interface';
 import { TEnv } from '../../config/env.schema';
+import { SessionsService } from '../sessions/sessions.service';
 import { UserCredentialsService } from '../users/user-credentials.service';
 import { IUserView } from '../users/user.view';
 import { UsersService } from '../users/users.service';
@@ -27,6 +28,17 @@ const invalidRefreshToken = (): AppException =>
     'Invalid refresh token',
   );
 
+/**
+ * What the sessions table keeps of a refresh token. The token is long and random, so a plain
+ * SHA-256 is enough: there is nothing to guess, unlike a password.
+ */
+const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
+
+const isSameHash = (left: string, right: string): boolean => {
+  const [a, b] = [Buffer.from(left, 'hex'), Buffer.from(right, 'hex')];
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
 @Injectable()
 export class AuthService {
   private readonly dummyHash = argon2.hash(randomUUID());
@@ -34,6 +46,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly credentials: UserCredentialsService,
+    private readonly sessions: SessionsService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService<TEnv, true>,
     private readonly loginAttempts: LoginAttemptsService,
@@ -51,22 +64,22 @@ export class AuthService {
       password: dto.password,
       name: dto.name,
     });
-    return { user, ...(await this.issueTokens(user)) };
+    return { user, ...(await this.openSession(user.id)) };
   }
 
   async login(dto: LoginDto): Promise<IAuthResult> {
-    const lockedFor = await this.loginAttempts.getLockSeconds(dto.email);
-    if (lockedFor > 0) {
-      throw new TooManyLoginAttemptsException(lockedFor);
+    // Taken before the password is looked at, so a burst of guesses cannot outrun the limit.
+    const attempt = await this.loginAttempts.begin(dto.email);
+    if (attempt.lockedFor > 0) {
+      throw new TooManyLoginAttemptsException(attempt.lockedFor);
     }
     const found = await this.credentials.findByEmail(dto.email);
     // Always run one argon2 verification so unknown emails take as long as real ones.
     const passwordHash = found?.passwordHash ?? (await this.dummyHash);
     const passwordValid = await argon2.verify(passwordHash, dto.password);
     if (!found || !passwordValid) {
-      const newLock = await this.loginAttempts.registerFailure(dto.email);
-      if (newLock > 0) {
-        throw new TooManyLoginAttemptsException(newLock);
+      if (attempt.locksOnFailure > 0) {
+        throw new TooManyLoginAttemptsException(attempt.locksOnFailure);
       }
       throw new AppException(
         HttpStatus.UNAUTHORIZED,
@@ -77,39 +90,75 @@ export class AuthService {
     await this.loginAttempts.reset(dto.email);
     const [user, tokens] = await Promise.all([
       this.usersService.findOne(found.id),
-      this.issueTokens(found),
+      this.openSession(found.id),
     ]);
     return { user, ...tokens };
   }
 
+  /**
+   * Exchanges a refresh token for a new pair. Each token works once: the session then accepts
+   * only the one handed out here.
+   */
   async refresh(refreshToken: string): Promise<ITokenPair> {
-    let payload: IJwtPayload;
+    let payload: Partial<IJwtPayload>;
     try {
-      payload = await this.jwtService.verifyAsync<IJwtPayload>(refreshToken, {
+      payload = await this.jwtService.verifyAsync<Partial<IJwtPayload>>(refreshToken, {
         secret: this.config.get('JWT_REFRESH_SECRET', { infer: true }),
       });
     } catch {
       throw invalidRefreshToken();
     }
-
-    const found = await this.credentials.findById(payload.sub);
-    if (!found?.refreshTokenHash || !(await argon2.verify(found.refreshTokenHash, refreshToken))) {
+    const sessionId = payload.sid;
+    const session =
+      typeof sessionId === 'string' ? await this.sessions.findForRefresh(sessionId) : null;
+    if (typeof sessionId !== 'string' || !session) {
       throw invalidRefreshToken();
     }
-    return this.issueTokens(found);
+
+    const presented = hashToken(refreshToken);
+    if (!isSameHash(session.refreshTokenHash, presented)) {
+      // A token of this session that was exchanged before: it leaked, or a client kept an old
+      // copy. Nobody can tell which, so the session ends for whoever holds a token of it.
+      await this.sessions.end(sessionId);
+      throw invalidRefreshToken();
+    }
+
+    const tokens = await this.signTokens(session.user.id, sessionId);
+    const rotated = await this.sessions.rotate(sessionId, {
+      from: presented,
+      to: hashToken(tokens.refreshToken),
+      expiresAt: this.expiryOf(tokens.refreshToken),
+    });
+    if (!rotated) {
+      // Two requests exchanged the same token at the same moment; the other one's pair stands.
+      throw invalidRefreshToken();
+    }
+    return tokens;
   }
 
-  logout(userId: string): Promise<void> {
-    return this.credentials.setRefreshTokenHash(userId, null);
+  /** Ends the session the caller's access token belongs to; other devices stay signed in. */
+  logout(sessionId: string): Promise<void> {
+    return this.sessions.end(sessionId);
   }
 
   me(userId: string): Promise<IUserView> {
     return this.usersService.findOne(userId);
   }
 
-  /** Signs a new pair and makes its refresh token the only one accepted for this user. */
-  private async issueTokens(user: IAuthUser): Promise<ITokenPair> {
-    const payload: IJwtPayload = { sub: user.id, email: user.email, role: user.role };
+  private async openSession(userId: string): Promise<ITokenPair> {
+    const id = randomUUID();
+    const tokens = await this.signTokens(userId, id);
+    await this.sessions.start({
+      id,
+      userId,
+      refreshTokenHash: hashToken(tokens.refreshToken),
+      expiresAt: this.expiryOf(tokens.refreshToken),
+    });
+    return tokens;
+  }
+
+  private async signTokens(userId: string, sessionId: string): Promise<ITokenPair> {
+    const payload: IJwtPayload = { sub: userId, sid: sessionId };
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.config.get('JWT_ACCESS_SECRET', { infer: true }),
@@ -117,11 +166,17 @@ export class AuthService {
       }),
       this.jwtService.signAsync(payload, {
         secret: this.config.get('JWT_REFRESH_SECRET', { infer: true }),
+        // Makes two tokens signed in the same second differ, so each has its own hash.
         jwtid: randomUUID(),
         expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN', { infer: true }),
       }),
     ]);
-    await this.credentials.setRefreshTokenHash(user.id, await argon2.hash(refreshToken));
     return { accessToken, refreshToken };
+  }
+
+  /** The session lives as long as its newest refresh token. */
+  private expiryOf(refreshToken: string): Date {
+    const { exp } = this.jwtService.decode<{ exp: number }>(refreshToken);
+    return new Date(exp * 1000);
   }
 }

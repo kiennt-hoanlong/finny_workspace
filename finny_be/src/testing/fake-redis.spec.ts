@@ -60,6 +60,39 @@ describe('FakeRedis', () => {
     expect(await redis.ttl('counter')).toBe(60);
   });
 
+  it('ttl inside a transaction sees what the commands before it did', async () => {
+    const takeTry = (): ReturnType<FakeRedis['multi']> =>
+      redis.multi().incr('counter').expire('counter', 60, 'NX').ttl('counter');
+
+    expect(await takeTry().exec()).toEqual([
+      [null, 1],
+      [null, 1],
+      [null, 60],
+    ]);
+
+    advance(20);
+    expect(await takeTry().exec()).toEqual([
+      [null, 2],
+      [null, 0],
+      [null, 40],
+    ]);
+  });
+
+  it('expire outside a transaction moves the deadline of a live key and answers 0 for one that is gone', async () => {
+    await redis.set('key', '1', 'EX', 60);
+    advance(50);
+
+    expect(await redis.expire('key', 60)).toBe(1);
+    expect(await redis.ttl('key')).toBe(60);
+    expect(await redis.expire('key', 600, 'NX')).toBe(0);
+    expect(await redis.ttl('key')).toBe(60);
+    expect(await redis.expire('missing', 60)).toBe(0);
+
+    advance(60);
+    expect(await redis.expire('key', 60)).toBe(0);
+    expect(await redis.ttl('key')).toBe(-2);
+  });
+
   it('exec runs nothing before it is called and answers one [error, result] pair per command', async () => {
     await redis.multi().hset('hash', { field: 'text' }).exec();
     const transaction = redis.multi().incr('hash').set('other', '1').del('other', 'missing');

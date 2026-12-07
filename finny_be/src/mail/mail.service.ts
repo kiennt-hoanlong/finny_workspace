@@ -10,6 +10,12 @@ export interface IMailMessage {
   html: string;
 }
 
+/**
+ * nodemailer waits up to minutes for a mail server by default. A request that sends a mail must
+ * not hang that long on one that does not answer: after this, sending fails.
+ */
+const SMTP_TIMEOUT_MS = 10_000;
+
 @Injectable()
 export class MailService {
   private readonly transporter: Transporter;
@@ -23,6 +29,9 @@ export class MailService {
       host: config.get('MAIL_HOST', { infer: true }),
       port: config.get('MAIL_PORT', { infer: true }),
       secure: config.get('MAIL_SECURE', { infer: true }),
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
       ...(user && pass ? { auth: { user, pass } } : {}),
     });
   }

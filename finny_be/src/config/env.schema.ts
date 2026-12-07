@@ -21,7 +21,7 @@ const isAddressOrRange = (entry: string): boolean => {
   return /^\d{1,3}$/.test(prefix) && bits >= 1 && bits <= (version === 4 ? 32 : 128);
 };
 
-export const envSchema = z.object({
+const envShape = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -58,6 +58,15 @@ export const envSchema = z.object({
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(10),
+});
+
+// Access and refresh tokens carry the same claims: the secret is all that tells them apart.
+const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
+  env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET;
+
+export const envSchema = envShape.refine(hasDistinctJwtSecrets, {
+  path: ['JWT_REFRESH_SECRET'],
+  error: 'must differ from JWT_ACCESS_SECRET',
 });
 
 export type TEnv = z.infer<typeof envSchema>;

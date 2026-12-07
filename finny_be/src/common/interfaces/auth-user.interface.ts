@@ -1,17 +1,21 @@
 import { EUserRole } from '@finny/shared';
 
 /**
- * The caller, as read from the access token. `role` is what it was when the token was issued:
- * a role change takes effect when that token expires (JWT_ACCESS_EXPIRES_IN).
+ * The caller of a request. Read from the database through the session named in the access token
+ * (`SessionsService.findUser`), so the role is the current one and a session that has ended is
+ * refused at once.
  */
 export interface IAuthUser {
   id: string;
   email: string;
   role: EUserRole;
+  /** The session the access token belongs to: what logging out ends. */
+  sessionId: string;
 }
 
+/** Claims of both tokens. Who the user is and what they may do is looked up, not carried. */
 export interface IJwtPayload {
   sub: string;
-  email: string;
-  role: EUserRole;
+  /** Session id. */
+  sid: string;
 }

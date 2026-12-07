@@ -62,11 +62,11 @@ export class AuthController {
 
   @ApiBearerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'The refresh token is no longer accepted' })
+  @ApiNoContentResponse({ description: 'The session has ended: its tokens are refused' })
   @ApiErrors(HttpStatus.UNAUTHORIZED)
   @Post('logout')
   logout(@CurrentUser() user: IAuthUser): Promise<void> {
-    return this.authService.logout(user.id);
+    return this.authService.logout(user.sessionId);
   }
 
   @ApiBearerAuth()
