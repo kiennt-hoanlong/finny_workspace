@@ -5,11 +5,12 @@
   "description": "Finny backend",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "build": "nest build",
     "start": "nest start",
+    "prestart:dev": "pnpm --filter @finny/shared build",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
@@ -26,6 +27,7 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@finny/shared": "workspace:*",
     "@nest-lab/throttler-storage-redis": "^1.2.0",
     "@nestjs/common": "^11.2.12",
     "@nestjs/config": "^4.0.4",
@@ -96,7 +98,6 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   },
-  "packageManager": "pnpm@12.25.1",
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
   }

@@ -1,0 +1,15 @@
+packages:
+  - finny_be
+  - finny_fe
+  - packages/*
+
+# Dependencies that may run their install scripts. Everything else is installed without them.
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': true
+  argon2: true
+  # Only copies the browser service worker, which this repo does not use (tests run msw/node).
+  msw: false
+  prisma: true

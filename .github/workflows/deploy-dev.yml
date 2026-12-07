@@ -3,8 +3,9 @@
 #   be-ci.yml / fe-ci.yml    lint, type-check, unit tests, build
 #   _build-images.yml        build and push images tagged `dev` and the commit SHA
 #   _deploy.yml              validate settings, write .env, start infra, update apps, health check
-# Only changed apps are tested, built and restarted. A change to the compose files, nginx or
-# infra/ redeploys without building. A manual run (workflow_dispatch) rebuilds and redeploys all.
+# Only changed apps are tested, built and restarted; packages/shared and the workspace files
+# (lockfile, root package.json) count as a change to both. A change to the compose files, nginx
+# or infra/ redeploys without building. A manual run (workflow_dispatch) rebuilds and redeploys all.
 #
 # Settings: see _deploy.yml (GitHub Environment `dev`) and _build-images.yml (GCP_SA_KEY).
 name: Deploy dev
@@ -15,6 +16,12 @@ on:
     paths:
       - 'finny_be/**'
       - 'finny_fe/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.nvmrc'
+      - '.dockerignore'
       - 'docker-compose.dev.yml'
       - 'infra/**'
       - 'nginx/**'
@@ -52,10 +59,22 @@ jobs:
           filters: |
             be:
               - 'finny_be/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - '.dockerignore'
               - '.github/actions/setup-be/**'
               - '.github/workflows/be-ci.yml'
             fe:
               - 'finny_fe/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - '.dockerignore'
               - '.github/workflows/fe-ci.yml'
             nginx:
               - 'nginx/**'
