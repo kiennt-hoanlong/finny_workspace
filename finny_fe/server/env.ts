@@ -25,6 +25,9 @@ const envSchema = z.object({
   // Backend base URL incl. prefix and version, e.g. http://localhost:4000/api/v1.
   // Only this server talks to the backend (Authorization: Bearer); the browser never does.
   API_URL: z.url(),
+  // How long one call to the backend may take before this server answers 504. Keep it above the
+  // backend's slowest route and below the browser's own limit (REQUEST_TIMEOUT_MS in api-client).
+  BACKEND_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
   // Reverse proxies in front of this server (nginx) whose X-Forwarded-For names the browser.
   // Empty: trust none and use the socket address (right when browsers connect directly).
   TRUST_PROXY: z

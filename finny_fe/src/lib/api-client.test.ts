@@ -1,10 +1,10 @@
 import { EApiErrorCode } from '@finny/shared';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { z } from 'zod';
 
 import { server } from '@/test-utils/msw';
 
-import { apiClient, bffClient } from './api-client';
+import { apiClient, bffClient, REQUEST_TIMEOUT_MS } from './api-client';
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
 import { paginatedSchema } from './schemas';
@@ -64,6 +64,55 @@ describe('apiClient', () => {
     await expect(apiClient('/ping', pongSchema)).rejects.toMatchObject({
       code: EApiErrorCode.LoginLocked,
       retryAfterSeconds: 120,
+    });
+  });
+
+  describe('a request that gets no answer', () => {
+    const neverAnswers = http.get('*/ping', async () => {
+      await delay('infinite');
+      return HttpResponse.json({ pong: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is aborted after REQUEST_TIMEOUT_MS and rejects with a TimeoutError', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      server.use(neverAnswers);
+
+      const outcome = apiClient('/ping', pongSchema).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+
+      await expect(outcome).resolves.toMatchObject({ name: 'TimeoutError' });
+    });
+
+    it('is still waiting just before REQUEST_TIMEOUT_MS', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      server.use(neverAnswers);
+      let settled = false;
+
+      const outcome = apiClient('/ping', pongSchema)
+        .catch(() => undefined)
+        .finally(() => {
+          settled = true;
+        });
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await outcome;
+      expect(settled).toBe(true);
+    });
+
+    it("ends when the caller's own signal is aborted", async () => {
+      server.use(neverAnswers);
+      const controller = new AbortController();
+
+      const outcome = apiClient('/ping', pongSchema, { signal: controller.signal });
+      controller.abort();
+
+      await expect(outcome).rejects.toMatchObject({ name: 'AbortError' });
     });
   });
 

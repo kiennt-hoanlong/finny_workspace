@@ -3,8 +3,39 @@ import { readResponseAs, withJsonHeaders } from './http';
 
 import type { z } from 'zod';
 
-const send = async (url: string, init?: RequestInit): Promise<Response> =>
-  fetch(url, { ...init, headers: withJsonHeaders(init), credentials: 'same-origin' });
+/**
+ * How long the browser waits for this app's server. Above the server's own wait for the backend
+ * (BACKEND_TIMEOUT_MS), so that its 504 arrives before this gives up.
+ */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
+/**
+ * Every request ends: after REQUEST_TIMEOUT_MS it is aborted and rejects with a `TimeoutError`
+ * (a `DOMException`). A write that timed out may still have been carried out, so nothing here
+ * sends it again; a query is retried by the query client like any other failure.
+ */
+const send = async (url: string, init?: RequestInit): Promise<Response> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The request took too long', 'TimeoutError'));
+  }, REQUEST_TIMEOUT_MS);
+  // A caller's own signal (a query that was cancelled) still ends the request.
+  const caller = init?.signal;
+  const abortWithCaller = (): void => controller.abort(caller?.reason);
+  if (caller?.aborted) abortWithCaller();
+  caller?.addEventListener('abort', abortWithCaller, { once: true });
+  try {
+    return await fetch(url, {
+      ...init,
+      headers: withJsonHeaders(init),
+      credentials: 'same-origin',
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener('abort', abortWithCaller);
+  }
+};
 
 let refreshInFlight: Promise<boolean> | null = null;
 

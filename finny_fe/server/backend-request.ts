@@ -5,6 +5,11 @@ import { logger } from './logger';
 import { composeErrorBody, REQUEST_ID_HEADER } from './request-context';
 
 const BAD_GATEWAY = 502;
+const GATEWAY_TIMEOUT = 504;
+
+/** What `AbortSignal.timeout` rejects a fetch with. */
+const isTimeout = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'TimeoutError';
 
 export const NOT_JSON_MESSAGE = 'Content-Type must be application/json';
 
@@ -21,7 +26,11 @@ interface IBackendRequestInit extends RequestInit {
 
 /**
  * Server → backend call with the Bearer token, the browser's address and the request id. Every
- * call to the backend goes through here. Unreachable backend → 502 in the backend's error shape.
+ * call to the backend goes through here. Unreachable backend → 502, no answer within
+ * BACKEND_TIMEOUT_MS → 504, both in the backend's error shape.
+ *
+ * A 504 does not say whether the backend carried the request out: it may still finish it. So a
+ * write that timed out is never sent again from here.
  */
 export const requestBackend = async (
   path: string,
@@ -35,18 +44,25 @@ export const requestBackend = async (
   else headers.delete('X-Forwarded-For');
   headers.set(REQUEST_ID_HEADER, requestId);
   try {
-    return await fetch(`${env.API_URL}${path}`, { ...requestInit, headers, cache: 'no-store' });
+    return await fetch(`${env.API_URL}${path}`, {
+      ...requestInit,
+      headers,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(env.BACKEND_TIMEOUT_MS),
+    });
   } catch (error) {
-    logger.error({ err: error, requestId }, 'backend.unreachable');
+    const timedOut = isTimeout(error);
+    logger.error({ err: error, requestId }, timedOut ? 'backend.timeout' : 'backend.unreachable');
+    const statusCode = timedOut ? GATEWAY_TIMEOUT : BAD_GATEWAY;
     const [pathname = path] = path.split('?');
     return Response.json(
       composeErrorBody({
-        statusCode: BAD_GATEWAY,
-        message: 'Bad gateway',
+        statusCode,
+        message: timedOut ? 'Gateway timeout' : 'Bad gateway',
         path: pathname,
         requestId,
       }),
-      { status: BAD_GATEWAY },
+      { status: statusCode },
     );
   }
 };

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { EApiErrorCode } from '@finny/shared';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import { server } from '@/test-utils/msw';
 
@@ -201,6 +201,21 @@ describe('/api/backend/*', () => {
     });
   });
 
+  it('answers 504 in the error shape when the backend does not answer in time', async () => {
+    server.use(
+      http.get(`${API}/things`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    const response = await app.request('/api/backend/things');
+    await expectErrorBody(response, {
+      statusCode: 504,
+      code: EApiErrorCode.UpstreamUnavailable,
+      path: '/things',
+    });
+  });
+
   it.each(['/api/backend/auth/login', '/api/backend/AUTH/login', '/api/backend/%61uth/refresh'])(
     'does not expose the session endpoints of the backend (%s)',
     async (path) => {
@@ -224,6 +239,25 @@ describe('/api/backend/*', () => {
       statusCode: 404,
       code: EApiErrorCode.NotFound,
       path: '/api/nope',
+    });
+  });
+});
+
+describe('an error inside this server', () => {
+  it('answers 500 in the error shape and keeps the cause to the log', async () => {
+    const broken = createApp();
+    broken.get('/boom', () => {
+      throw new Error('connection string postgres://secret');
+    });
+
+    const response = await broken.request('/boom');
+
+    const text = await response.clone().text();
+    expect(text).not.toContain('secret');
+    await expectErrorBody(response, {
+      statusCode: 500,
+      code: EApiErrorCode.Internal,
+      path: '/boom',
     });
   });
 });
