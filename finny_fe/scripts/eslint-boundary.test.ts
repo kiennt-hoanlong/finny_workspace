@@ -31,6 +31,11 @@ describe('mindra-ui import boundary', () => {
         "import { cn } from '../../lib/utils';",
       ],
       ['its own public alias', 'src/mindra-ui/tmp.ts', "import { PlusIcon } from '@mindra-ui';"],
+      [
+        'an app alias in a test',
+        'src/mindra-ui/icons/tmp.test.tsx',
+        "import { cn } from '@/lib/utils';",
+      ],
     ])('rejects %s', async (_case, filePath, code) => {
       expect(await getBoundaryErrors(filePath, code)).not.toEqual([]);
     });

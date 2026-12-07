@@ -32,6 +32,13 @@ describe('LocaleSwitcher', () => {
     expect(screen.getByRole('button', { name: 'en' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('names the group in the current language', async () => {
+    renderSwitcher();
+    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'vi' }));
+    expect(await screen.findByRole('group', { name: 'Ngôn ngữ' })).toBeInTheDocument();
+  });
+
   it('switches the UI language in place', async () => {
     renderSwitcher();
     await userEvent.click(screen.getByRole('button', { name: 'vi' }));

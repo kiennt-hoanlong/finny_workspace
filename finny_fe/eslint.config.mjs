@@ -65,9 +65,11 @@ const typedRules = {
   },
 };
 
+const TEST_FILES = ['**/*.test.ts', '**/*.test.tsx', 'src/test-utils/**'];
+
 const testRules = {
   name: 'project/tests',
-  files: ['**/*.test.ts', '**/*.test.tsx', 'vitest.setup.ts', '__mocks__/**', 'src/test-utils/**'],
+  files: [...TEST_FILES, 'vitest.setup.ts', '__mocks__/**'],
   rules: {
     'import-x/no-extraneous-dependencies': ['error', { devDependencies: true }],
   },
@@ -185,20 +187,26 @@ const FEATURE_ENTRY_MESSAGE =
 const SERVER_IMPORTS_MESSAGE =
   'server/ may take from src/ only `@/lib/<file>` and `@/features/<name>/schemas`: anything else pulls browser code into the Node bundle.';
 
+const API_CLIENT_MESSAGE =
+  'Only `api.ts` of a feature calls the API client: components and hooks go through hooks.ts → queries.ts → api.ts.';
+
+const appImportPatterns = [
+  ...mindraUiConsumerPatterns,
+  { regex: '^@/features/[^/]+/.+', message: FEATURE_ENTRY_MESSAGE },
+];
+
+const apiClientPaths = ['@/lib', '@/lib/api-client'].map((name) => ({
+  name,
+  importNames: ['apiClient', 'bffClient'],
+  message: API_CLIENT_MESSAGE,
+}));
+
 const appBoundaries = {
   name: 'project/app-boundaries',
   files: ['src/**/*.{ts,tsx}', 'server/**/*.ts', 'scripts/**/*.ts'],
   ignores: ['src/mindra-ui/**'],
   rules: {
-    'no-restricted-imports': [
-      'error',
-      {
-        patterns: [
-          ...mindraUiConsumerPatterns,
-          { regex: '^@/features/[^/]+/.+', message: FEATURE_ENTRY_MESSAGE },
-        ],
-      },
-    ],
+    'no-restricted-imports': ['error', { paths: apiClientPaths, patterns: appImportPatterns }],
     'import-x/no-restricted-paths': [
       'error',
       {
@@ -236,6 +244,14 @@ const appBoundaries = {
   },
 };
 
+/** After `appBoundaries`: the files that may import the API client. */
+const apiClientUsers = {
+  name: 'project/api-client-users',
+  files: ['src/features/*/api.ts', ...TEST_FILES],
+  ignores: appBoundaries.ignores,
+  rules: { 'no-restricted-imports': ['error', { patterns: appImportPatterns }] },
+};
+
 /** After `appBoundaries`, whose `no-restricted-imports` it replaces for the server. */
 const serverBoundary = {
   name: 'project/server-boundary',
@@ -257,6 +273,137 @@ const serverBoundary = {
   },
 };
 
+/**
+ * How app code is written (docs/conventions.md, section 4). Each rule here has a line in that
+ * document. mindra-ui and the tests are left out: the library has its own rules, and a
+ * test states literal text and values on purpose.
+ */
+const APP_SOURCE = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: ['src/mindra-ui/**', ...TEST_FILES],
+};
+
+/** A rule set again replaces its options, so the options the presets gave it are repeated. */
+const presetOptions = (ruleName) => {
+  const preset = [...jsConfig, ...reactConfig, ...typescriptConfig].findLast(
+    (config) => config.rules?.[ruleName],
+  );
+  return preset.rules[ruleName].slice(1);
+};
+
+const withMessage = (message, ...selectors) => selectors.map((selector) => ({ selector, message }));
+
+const CONSTANT_VALUE = '/^[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)*$/';
+// `element.tagName === 'INPUT'` and `method === 'POST'` are not constants of the app.
+const DOM_OR_HTTP_NAME = '/^(?:tagName|nodeName|method)$/';
+// A hex color or a color function, alone or inside a longer value such as `1px solid #ccc`.
+const COLOR_VALUE =
+  '/(?:^|[\\s:(,])(?:#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\\w-])|(?:rgb|hsl)a?\\()/';
+// Latin letters with diacritics, which covers Vietnamese.
+const ACCENTED_TEXT = '/[\\u00C0-\\u1EF9]/';
+const TEXT_ATTRIBUTE = '/^(?:placeholder|title|alt|label|aria-label|aria-description)$/';
+
+const conventionSyntax = {
+  inlineFunctionInJsx: withMessage(
+    'No function called in place inside JSX: compute the value above `return`, or extract a component.',
+    'JSXExpressionContainer CallExpression > :matches(ArrowFunctionExpression, FunctionExpression).callee',
+  ),
+  constantAsText: withMessage(
+    'Compare with the constant (EUserRole.Admin, EProductStatus.Draft, EApiErrorCode.X of @finny/shared), not with its text.',
+    `BinaryExpression[operator=/^[!=]==?$/]:not([left.property.name=${DOM_OR_HTTP_NAME}]):not([left.name=${DOM_OR_HTTP_NAME}]) > Literal[value=${CONSTANT_VALUE}]`,
+    `SwitchCase > Literal.test[value=${CONSTANT_VALUE}]`,
+  ),
+  color: withMessage(
+    'No color written in code: style in a CSS Module with the --mindra-* tokens.',
+    `Literal[value=${COLOR_VALUE}]`,
+    `TemplateElement[value.raw=${COLOR_VALUE}]`,
+  ),
+  hardcodedText: withMessage(
+    'Text shown to the user comes from the locale files through t().',
+    `Literal[value=${ACCENTED_TEXT}]`,
+    `TemplateElement[value.raw=${ACCENTED_TEXT}]`,
+    `JSXAttribute[name.name=${TEXT_ATTRIBUTE}] > Literal`,
+    // `{isOpen ? 'Close' : 'Open'}`, which react/jsx-no-literals lets through.
+    ':matches(JSXElement, JSXFragment) > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=/[A-Za-z]/]',
+  ),
+  castThroughUnknown: withMessage(
+    'A cast through `unknown` hides a wrong type: fix the type or the zod schema.',
+    'TSAsExpression > TSAsExpression',
+  ),
+  queryKey: withMessage(
+    'Query keys come from the key factory in `queries.ts` of the feature.',
+    'Property[key.name="queryKey"] > ArrayExpression.value',
+  ),
+  fetch: withMessage(
+    'Only src/lib calls fetch: everything else goes through `api.ts` and the API client.',
+    'CallExpression[callee.name="fetch"]',
+    'CallExpression[callee.property.name="fetch"]',
+  ),
+};
+
+/** `no-restricted-syntax` with every convention, minus the ones a kind of file is the home of. */
+const restrictedSyntax = (...allowed) => [
+  'error',
+  ...presetOptions('no-restricted-syntax'),
+  ...Object.entries(conventionSyntax)
+    .filter(([name]) => !allowed.includes(name))
+    .flatMap(([, selectors]) => selectors),
+];
+
+const maxLines = (max) => ['error', { max, skipBlankLines: true, skipComments: true }];
+
+const reactConventions = [
+  {
+    name: 'project/react-conventions',
+    ...APP_SOURCE,
+    rules: {
+      // The browser dialogs cannot be styled, translated or tested: use the mindra-ui Dialog.
+      'no-alert': 'error',
+      'react/jsx-no-literals': [
+        'error',
+        { noStrings: true, ignoreProps: true, allowedStrings: [':', '/', '·', '–', '(', ')'] },
+      ],
+      'no-restricted-syntax': restrictedSyntax(),
+    },
+  },
+  {
+    name: 'project/react-conventions-lib',
+    files: ['src/lib/**/*.ts'],
+    ignores: APP_SOURCE.ignores,
+    rules: { 'no-restricted-syntax': restrictedSyntax('fetch') },
+  },
+  {
+    name: 'project/react-conventions-queries',
+    files: ['src/features/*/queries.ts'],
+    rules: { 'no-restricted-syntax': restrictedSyntax('queryKey') },
+  },
+  // File lengths. A file over its limit is split, not exempted.
+  {
+    name: 'project/length-component',
+    files: ['src/**/*.tsx'],
+    ignores: APP_SOURCE.ignores,
+    rules: { 'max-lines': maxLines(200) },
+  },
+  {
+    name: 'project/length-page',
+    files: ['src/pages/**/*.tsx'],
+    ignores: APP_SOURCE.ignores,
+    rules: { 'max-lines': maxLines(300) },
+  },
+  {
+    name: 'project/length-hooks',
+    files: ['src/**/hooks.ts', 'src/**/use-*.{ts,tsx}'],
+    ignores: APP_SOURCE.ignores,
+    rules: { 'max-lines': maxLines(150) },
+  },
+  {
+    name: 'project/length-pure-function',
+    files: ['src/lib/**/*.ts', 'src/features/*/format.ts'],
+    ignores: APP_SOURCE.ignores,
+    rules: { 'max-lines-per-function': maxLines(30) },
+  },
+];
+
 export default defineConfig([
   globalIgnores(['dist/**', 'coverage/**', '.claude/**']),
   ...jsConfig,
@@ -270,6 +417,8 @@ export default defineConfig([
   mindraUiBoundary,
   ...mindraUiTooling,
   appBoundaries,
+  apiClientUsers,
   serverBoundary,
+  ...reactConventions,
   prettierConfig,
 ]);

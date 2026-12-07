@@ -42,6 +42,8 @@ src/
 
 Imports go one way, and ESLint enforces it: `pages, router → features → components → lib, i18n`. A feature is used through its entry (`@/features/auth`), and `server/` takes from `src/` only `@/lib/<file>` and `@/features/<name>/schemas`. The full rules are in [docs/conventions.md](../docs/conventions.md).
 
+The same document says how components, forms, state, text and colors are written (section 4). ESLint checks most of it (`project/react-conventions` in `eslint.config.mjs`): `scripts/eslint-conventions.test.ts` shows each rule on an example, and `scripts/mindra-ui-adoption.test.ts` checks the CSS of the app.
+
 Types and limits shared with the backend (response envelope, `EProductStatus`, `IProduct`, length limits) come from `@finny/shared` ([`packages/shared`](../packages/shared)). Vite compiles its source directly: no build step.
 
 Design tokens and the reset come from `@mindra-ui/styles/index.css`, loaded once in `main.tsx`.

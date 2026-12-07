@@ -25,6 +25,7 @@
     "back": "Back to home"
   },
   "loading": "Loading…",
+  "language": "Language",
   "auth": {
     "title": "Log in",
     "email": "Email",

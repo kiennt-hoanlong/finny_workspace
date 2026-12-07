@@ -28,6 +28,9 @@ const readPackage = (): { dependencies: Record<string, string> } => {
   return { dependencies: Object.fromEntries(Object.entries(dependencies)) };
 };
 
+/** A hex color or a color function in the value of a declaration. `color-mix()` of tokens is fine. */
+const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
+
 describe('app styles use mindra-ui', () => {
   it('only reads --mindra-* tokens or variables declared in the same file', () => {
     const foreign = appCssFiles.flatMap((file) => {
@@ -46,6 +49,17 @@ describe('app styles use mindra-ui', () => {
       /:root\s*\{/.test(readFileSync(file, 'utf8')),
     );
     expect(globalTokens.map((file) => path.relative(root, file))).toEqual([]);
+  });
+
+  it('writes no color by hand: a color is always a --mindra-* token', () => {
+    const colors = appCssFiles.flatMap((file) => {
+      const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      return [...css.matchAll(/:\s*([^;{}]+)[;}]/g)]
+        .map(([, value = '']) => value.trim())
+        .filter((value) => COLOR_LITERAL.test(value))
+        .map((value) => `${path.relative(root, file)}: ${value}`);
+    });
+    expect(colors).toEqual([]);
   });
 
   it('loads Inter and Roboto Mono instead of Geist', () => {
