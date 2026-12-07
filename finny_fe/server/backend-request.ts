@@ -5,14 +5,29 @@ import { logger } from './logger';
 
 const BAD_GATEWAY = 502;
 
-/** Server → backend call with the Bearer token. Unreachable backend → generic 502. */
+interface IBackendRequestInit extends RequestInit {
+  accessToken?: string;
+  /**
+   * The browser's address (`getClientIp`). The backend rate-limits by it, so it is required:
+   * a call without it would count against this server's own address, shared by every user.
+   */
+  clientIp: string | undefined;
+}
+
+/**
+ * Server → backend call with the Bearer token and the browser's address. Every call to the
+ * backend goes through here. Unreachable backend → generic 502.
+ */
 export const requestBackend = async (
   path: string,
-  init: RequestInit & { accessToken?: string } = {},
+  init: IBackendRequestInit,
 ): Promise<Response> => {
-  const { accessToken, ...requestInit } = init;
+  const { accessToken, clientIp, ...requestInit } = init;
   const headers = withJsonHeaders(requestInit);
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  // Set, never appended or copied from the browser: the backend trusts this header from us.
+  if (clientIp) headers.set('X-Forwarded-For', clientIp);
+  else headers.delete('X-Forwarded-For');
   try {
     return await fetch(`${env.API_URL}${path}`, { ...requestInit, headers, cache: 'no-store' });
   } catch (error) {

@@ -64,6 +64,17 @@ The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. 
 
 CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`).
 
+## Client address (backend rate limits)
+
+The backend rate-limits per client address, but the only client it ever sees is this server. So every backend call (`server/backend-request.ts`) carries the browser's address in `X-Forwarded-For`, found by `server/client-ip.ts`:
+
+| Setup                                                  | `TRUST_PROXY`                | Address sent to the backend                                               |
+| ------------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------- |
+| Browser connects directly (`npm run dev`, `npm start`) | empty (default)              | The socket address. An `X-Forwarded-For` sent by the browser is ignored   |
+| Behind nginx (`docker-compose.dev.yml`)                | the proxy's IP or CIDR range | The address the proxy reports in `X-Forwarded-For` (same rule as Express) |
+
+`TRUST_PROXY` is a comma-separated list of IP addresses or CIDR ranges. A trusted proxy must overwrite `X-Forwarded-For` or append to it (`nginx/nginx.conf` overwrites); one that passes the header through untouched lets clients forge their address. The backend has its own `TRUST_PROXY`, which must include this server.
+
 ## i18n (no locale in the URL)
 
 Locale: `NEXT_LOCALE` cookie → browser languages → default (`vi`). Switching happens in place.

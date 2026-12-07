@@ -5,6 +5,11 @@
 #   tags.env   image tag per app (BE_TAG, FE_TAG); only the apps that changed get a new tag
 # Manual commands on the VM, from the deploy folder:
 #   docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env ps
+#
+# Client address for the backend rate limits: nginx reports the browser's address to fe, fe passes
+# it on to be. TRUST_PROXY names the peers each app believes: by default the ranges Docker gives to
+# bridge networks, because container addresses change on every deploy. Override it in the GitHub
+# Environment (variable TRUST_PROXY) when the Docker daemon on the VM uses other address pools.
 services:
   mailpit:
     image: axllent/mailpit
@@ -26,6 +31,8 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
     networks: [default, infra]
     ports:
       - '127.0.0.1:4000:4000'
@@ -36,6 +43,8 @@ services:
     environment:
       API_URL: http://be:4000/api/v1
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Believes X-Forwarded-For from nginx, which overwrites it (see nginx/nginx.conf).
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
     depends_on:
       - be
     ports:

@@ -17,8 +17,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts', 'scripts/**/*.test.ts'],
-    // A fake backend host served by MSW.
-    env: { API_URL: 'http://backend.test' },
+    // A fake backend host served by MSW; a socket peer in 10.0.0.0/8 plays the reverse proxy.
+    env: { API_URL: 'http://backend.test', TRUST_PROXY: '10.0.0.0/8' },
     coverage: {
       include: ['src/**/*.{ts,tsx}', 'server/**/*.ts'],
       exclude: ['**/index.ts', 'src/test-utils/**'],
