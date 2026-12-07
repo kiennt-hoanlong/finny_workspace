@@ -53,14 +53,14 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
 
 ### B. Popup và Menu dùng chung
 
-- [ ] **B1 — Định vị popup (hướng, căn, tự lật, không bị cắt)**
+- [x] **B1 — Định vị popup (hướng, căn, tự lật, không bị cắt)**
   - Approach:
     - `utils/popup-position.ts`: hàm thuần `getPopupPosition({ anchor, popup, viewport, side, align, offset })` → `{ top, left, side }`. `side`: `bottom | top`; `align`: `start | end`. Không đủ chỗ ở `side` mà bên kia đủ thì lật; sau đó kẹp `left` vào trong viewport.
     - `hooks/use-anchored-position.ts`: khi mở, trong `useLayoutEffect` đo nút và popup, ghi thẳng `top/left` vào `style` của popup (`position: fixed`, không setState, không loop render) và `data-side` để CSS biết hướng thực tế; cập nhật lại khi cuộn (listener capture) và resize, gỡ khi đóng.
   - Test: TC-H08, TC-E01, TC-E02; unit: bảng case cho `getPopupPosition` (bottom/top × start/end, lật khi thiếu chỗ, kẹp mép phải)
   - Files: `src/mindra-ui/utils/popup-position.ts` (+ test), `src/mindra-ui/hooks/use-anchored-position.ts`, `src/mindra-ui/hooks/index.ts`, `src/mindra-ui/utils/index.ts`
 
-- [ ] **B2 — `Menu`, `MenuItem`, `MenuSeparator`, `MenuLabel` (giao diện)**
+- [x] **B2 — `Menu`, `MenuItem`, `MenuSeparator`, `MenuLabel` (giao diện)**
   - Approach: thư mục `components/menu/`.
     - `Menu`: props `trigger` (một ReactElement, được clone thêm `aria-haspopup="menu"`, `aria-expanded`, `aria-controls`, `onClick`, `onKeyDown`, `ref`; handler gốc của trigger vẫn chạy), `side`, `align`, `label` (tên menu), `children`.
     - `MenuItem`: `children`, `icon?`, `variant: 'default' | 'destructive'`, `disabled?`, `onSelect?`; `checked?: boolean` + `type?: 'checkbox' | 'radio'` → role `menuitemcheckbox`/`menuitemradio` kèm `aria-checked` và icon check.
@@ -69,27 +69,30 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
   - Test: TC-H06, TC-H09, TC-H19, TC-E11
   - Files: `src/mindra-ui/components/menu/{menu.tsx,menu-item.tsx,menu.module.css,menu-context.ts,index.ts}`, `src/mindra-ui/components/index.ts`
 
-- [ ] **B3 + B4 — Bàn phím và ARIA của Menu**
+- [x] **B3 + B4 — Bàn phím và ARIA của Menu**
   - Approach: theo WAI-ARIA Menu Button. Focus thật di chuyển vào mục (roving: chỉ mục đang trỏ `tabIndex=0`). Hàm thuần trong `components/menu/menu-navigation.ts`: `getNextEnabledIndex(items, from, step)` (bỏ qua disabled, vòng), `findTypeaheadIndex(labels, from, char)` (so sánh không dấu bằng `normalizeSearchText` có sẵn, lặp vòng khi gõ lại cùng chữ). Trigger: Enter/Space/ArrowDown → mở + mục đầu; ArrowUp → mở + mục cuối. Trong menu: ArrowUp/Down, Home/End, chữ cái, Enter/Space chọn, Esc đóng + focus trigger, Tab đóng (không chặn Tab để focus đi tiếp). Mục đăng ký qua context theo thứ tự render.
   - Test: TC-H07, TC-E03, TC-E04, TC-H19; unit: hàm điều hướng; RTL: chuỗi phím trên trigger và trong menu, role/aria-expanded
   - Files: `src/mindra-ui/components/menu/menu-navigation.ts` (+ test), `menu.test.tsx`
 
-- [ ] **B5 — Chọn mục và đóng khi bấm ra ngoài**
+- [x] **B5 — Chọn mục và đóng khi bấm ra ngoài**
   - Approach: `hooks/use-dismiss.ts`: khi mở, lắng nghe `pointerdown` trên document (bỏ qua trong trigger và popup) và `keydown` Esc → `onDismiss`. Menu: chọn mục gọi `onSelect` rồi đóng và trả focus về trigger; mục disabled không gọi gì và không đóng.
   - Test: TC-H06, TC-E05; RTL: bấm ngoài đóng, không gọi onSelect
   - Files: `src/mindra-ui/hooks/use-dismiss.ts` (+ test), `src/mindra-ui/components/menu/menu.tsx`
+  - Thêm khi làm: hook `usePopup` gom phần chung của Menu và Popover (ref, trạng thái mở, định vị, đóng); `useDismiss` dùng `useEffectEvent` (React 19.2+).
 
-- [ ] **Popover dùng chung** (nền cho C7 và D5)
+- [x] **Popover dùng chung** (nền cho C7 và D5)
   - Approach: `components/popover/`: `Popover` với `trigger` (clone giống Menu, `aria-haspopup="dialog"`, `aria-expanded`), `isOpen`/`onOpenChange` tuỳ chọn để điều khiển từ ngoài, `side`, `align`, `label`; nội dung role `dialog` không modal, dùng `useAnchoredPosition` + `useDismiss`, Esc trả focus về trigger. Khung giống Menu (nền popover, viền, radius-md, shadow-md), padding do nội dung quyết định.
   - Test: TC-H14, TC-E05
   - Files: `src/mindra-ui/components/popover/{popover.tsx,popover.module.css,popover.test.tsx,index.ts}`
 
 ### C. Các nơi dùng menu và popover
 
-- [ ] **C1 — Split Button có menu**
+- [x] **C1 — Split Button có menu**
   - Approach: thay `onMenuClick`/`isMenuOpen` bằng `menu: ReactNode` (các `MenuItem`) và `menuSide: 'down' | 'up'` (map sang `side` bottom/top), `menuLabel` giữ làm tên phần mũi tên. Phần mũi tên là trigger của `Menu`, căn `start` theo mép trái cả nhóm (anchor = root của Split Button). Trạng thái Open: CSS `[aria-expanded='true']` theo Figma `113:443`, `113:481`. Xoá prop cũ, cập nhật test.
   - Test: TC-H06, TC-H07, TC-H08, TC-R02
   - Files: `src/mindra-ui/components/split-button/{split-button.tsx,split-button.module.css,split-button.test.tsx}`
+  - Thêm khi làm: Figma State=Open/Hover tô cả nút (primary 90% / accent), menu căn mép phải cả nhóm, cách 4px. `FormFooter` đang dùng `onSaveAndNewMenu` nên đổi sang `saveAndNewMenu` (MenuItem, menu mở lên vì thanh nằm ở đáy).
+  - Files thêm: `src/mindra-ui/blocks/form-footer/{form-footer.tsx,form-footer.test.tsx}`
 
 - [ ] **C2 — Ô Actions của lưới**
   - Approach: `GridActionsCell` (`label` vd "Xem", `menuLabel` vd "Hành động dòng PC00125", `children` là MenuItem): `<td>` loại `actions` chứa nút ghost "label ▾" làm trigger Menu (align `end` hoặc `start` theo Figma `113:512`). Ô ở State=Open: `td:has([aria-expanded='true'])` nền `accent`. Callback kèm dòng do caller gắn vào `onSelect` của từng MenuItem.
@@ -107,6 +110,7 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
   - Files: `src/mindra-ui/components/lookup/{lookup.tsx,lookup-menu.tsx,lookup.module.css,lookup.test.tsx}`
 
 - [ ] **C5 — Entity Switcher**
+  - Từ review mốc 2: bọc các mục dưới `MenuLabel` bằng `role="group"` + `aria-labelledby` để trình đọc màn hình gắn nhãn nhóm.
   - Approach: `AppHeaderEntity` thay `onClick` bằng `children` (MenuLabel + MenuItem `type="radio"` + MenuSeparator…) và dùng nút hiện có làm trigger Menu (`align="start"`); trạng thái Open theo Figma `114:537`.
   - Test: TC-H12, TC-H19
   - Files: `src/mindra-ui/blocks/app-header/{app-header.tsx,app-header.module.css,app-header.test.tsx}`
@@ -141,6 +145,7 @@ Thứ tự: A → B → C → D → E. Trước mỗi phần, đọc chi tiết 
   - Files: như D1
 
 - [ ] **D5 + D6 — Date Input mở Calendar**
+  - Từ review mốc 2: Popover chưa có `isOpen`/`onOpenChange` và `returnFocusRef`; thêm ở bước này (TDD).
   - Approach: bỏ input date ẩn và `showPicker()` (xoá `.picker`). Icon lịch là trigger của `Popover` chứa `Calendar` (`isOpen` điều khiển từ Date Input); Alt+ArrowDown trên ô cũng mở. Khi mở focus vào ngày đang chọn hoặc hôm nay; ô hợp lệ → tháng của giá trị, ô lỗi → tháng hiện tại. Chọn ngày: `setDraft(null)`, commit ISO, đóng, focus về ô. Esc/bấm ngoài: đóng không đổi giá trị, Esc trả focus về ô (khác mặc định của Popover nên truyền `returnFocusRef`). State=Open: CSS theo Figma `95:2253`. Gõ tay giữ nguyên.
   - Test: TC-H17, TC-H18, TC-E10, TC-R01, TC-R02, TC-R03
   - Files: `src/mindra-ui/components/date-input/{date-input.tsx,date-input.module.css,date-input.test.tsx}`

@@ -37,7 +37,7 @@ user_story:
     - "E1. Playground có mục cho mọi trạng thái và component ở trên, kèm form chứng từ mẫu (Date Input mở lịch) và lưới mẫu dùng menu thật"
   steps:
     - "Kế toán rê chuột rồi nhấn nút Lưu và thấy nút đổi màu ở cả hai trạng thái"
-    - "Kế toán bấm mũi tên của nút 'Tạo chứng từ', dùng mũi tên Xuống chọn 'Phiếu chi', Enter"
+    - "Kế toán bấm mũi tên của nút 'Chi tiền', dùng mũi tên Xuống chọn 'Sao chép chứng từ', Enter"
     - "Kế toán bấm 'Xem' ở một dòng trong lưới và chọn 'Xoá' trong menu hành động dòng"
     - "Kế toán đổi số dòng mỗi trang từ 20 sang 50 ở thanh phân trang"
     - "Kế toán đổi đơn vị kế toán, mở menu tài khoản, mở danh sách thông báo từ App Header"
@@ -93,7 +93,7 @@ user_story:
 
 # US-006 Bổ sung theo bản Ready for dev
 
-**Status:** in_progress (mốc 1/4 xong: phần A)
+**Status:** in_progress (mốc 2/4 xong: phần A, B, C1)
 **Lane:** normal
 
 ## Product Contract

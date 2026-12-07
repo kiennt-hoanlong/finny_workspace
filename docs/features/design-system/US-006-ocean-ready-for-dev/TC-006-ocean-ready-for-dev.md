@@ -1,5 +1,5 @@
 Last run: PENDING
-Last synced: 2026-12-07
+Last synced: 2026-12-07 (H06 chỉnh theo Figma 113:443: menu căn mép phải)
 
 <!-- Mode: Mixed — Browser (playground của thư viện) và Integration (lệnh npm: test, lint, type-check, build) -->
 
@@ -81,11 +81,11 @@ hiện dưới mỗi demo.
 - test-result-note: ""
 
 **Steps:**
-1. Mục Split Button (Menu=Down): bấm phần nhãn "Phiếu chi".
+1. Mục "Menu, Split Button": bấm phần nhãn "Chi tiền" (Menu=Down).
 2. Bấm phần mũi tên.
-3. Rê chuột qua các mục, bấm "Phiếu thu".
+3. Rê chuột qua các mục, bấm "Sao chép chứng từ".
 
-**Expected result:** Bước 1: log ghi hành động chính, không mở menu. Bước 2: menu "Tạo chứng từ" mở ngay dưới nút, căn mép trái, phần mũi tên ở trạng thái Open (Figma `113:443`). Mục đang rê tô nền `accent`. Bước 3: log ghi "Phiếu thu", menu đóng.
+**Expected result:** Bước 1: log ghi hành động chính, không mở menu. Bước 2: menu "Tạo chứng từ" (Lập từ hoá đơn, Sao chép chứng từ, đường ngăn, Nhập khẩu từ Excel) mở dưới nút, cách 4px, mép phải menu trùng mép phải cả nút; cả nút giữ màu hover (State=Open, Figma `113:443`). Mục đang rê tô nền `accent`. Bước 3: log ghi "Sao chép chứng từ", menu đóng.
 
 ---
 

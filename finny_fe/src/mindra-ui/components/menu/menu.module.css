@@ -1,0 +1,89 @@
+/* Figma "Menu / …": panel of Menu Items */
+.menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: var(--popup-anchor-width, auto);
+  max-width: calc(100vw - 2 * var(--mindra-space-4));
+  /* Gap to the trigger, read by useAnchoredPosition. */
+  margin: var(--mindra-space-1) 0 0;
+  padding: var(--mindra-space-1);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-popover);
+  box-shadow: var(--mindra-shadow-md);
+  color: var(--mindra-popover-foreground);
+  outline: none;
+}
+
+/* Figma "Menu Item" */
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  width: 100%;
+  min-height: var(--mindra-space-8);
+  padding: var(--mindra-space-1-5) var(--mindra-space-2);
+  border: 0;
+  border-radius: var(--mindra-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-regular);
+  line-height: var(--mindra-font-line-height-sm);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+}
+
+.item svg {
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
+/* Pointer and keyboard share one highlight: hovering an item focuses it. */
+.item:focus {
+  background: var(--mindra-accent);
+  color: var(--mindra-accent-foreground);
+}
+
+.destructive,
+.destructive:focus {
+  color: var(--mindra-destructive);
+}
+
+.destructive:focus {
+  background: color-mix(in oklch, var(--mindra-destructive) 10%, transparent);
+}
+
+.item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.label {
+  flex: 1;
+}
+
+.separator {
+  height: var(--mindra-border-width-1);
+  margin-block: var(--mindra-space-1);
+  background: var(--mindra-border);
+}
+
+.groupLabel {
+  padding: var(--mindra-space-1-5) var(--mindra-space-2);
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-xs);
+}
+
+.header {
+  padding: var(--mindra-space-1-5) var(--mindra-space-2);
+}

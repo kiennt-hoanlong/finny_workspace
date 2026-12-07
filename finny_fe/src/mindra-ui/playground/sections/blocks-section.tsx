@@ -11,7 +11,7 @@ import {
   Sidebar,
   SidebarDrawer,
 } from '../../blocks';
-import { Button, IconButton } from '../../components';
+import { Button, IconButton, MenuItem } from '../../components';
 import { BellIcon, HelpIcon, SettingsIcon } from '../../icons';
 import { SIDEBAR_SECTIONS } from '../sample-data';
 import { Section } from './section';
@@ -82,7 +82,12 @@ export const BlocksSection = () => {
             onCancel={noop}
             onSave={noop}
             onSaveAndNew={noop}
-            onSaveAndNewMenu={noop}
+            saveAndNewMenu={
+              <>
+                <MenuItem onSelect={noop}>Cất và in</MenuItem>
+                <MenuItem onSelect={noop}>Cất và đóng</MenuItem>
+              </>
+            }
           />
         </main>
       </div>

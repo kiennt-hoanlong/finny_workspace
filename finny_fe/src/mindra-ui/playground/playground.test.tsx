@@ -128,4 +128,14 @@ describe('Playground', () => {
     await user.click(screen.getByRole('button', { name: 'Dark theme' }));
     expect([afterDark, document.documentElement.dataset.theme]).toEqual(['dark', 'light']);
   });
+
+  it('logs the item chosen from the Split Button menu', async () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Menu demo' });
+    const [arrow] = within(demo).getAllByRole('button', { name: 'Tạo chứng từ khác' });
+    if (!arrow) throw new Error('No Split Button in the menu demo');
+    await userEvent.click(arrow);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sao chép chứng từ' }));
+    expect(within(demo).getByRole('status')).toHaveTextContent('Sao chép chứng từ');
+  });
 });

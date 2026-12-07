@@ -17,7 +17,6 @@ import {
   ICON_BUTTON_SIZES,
   ICON_BUTTON_VARIANTS,
   IconButton,
-  SplitButton,
   Switch,
   Tabs,
   TabsContent,
@@ -50,14 +49,6 @@ export const ButtonDemo = () => (
           </IconButton>
         )),
       )}
-      <SplitButton menuLabel="Chọn loại phiếu chi">
-        <PlusIcon />
-        Chi tiền
-      </SplitButton>
-      <SplitButton menuLabel="Chọn loại phiếu thu" variant="outline">
-        <PlusIcon />
-        Thu tiền
-      </SplitButton>
     </div>
   </div>
 );

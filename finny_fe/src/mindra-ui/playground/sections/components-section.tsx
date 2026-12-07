@@ -2,6 +2,7 @@ import { ButtonDemo, ChoiceDemo, FeedbackDemo, NavigationDemo } from './componen
 import { EntryGridDemo } from './entry-grid-demo';
 import { FormDemo } from './form-demo';
 import { ListGridDemo } from './list-grid-demo';
+import { MenuDemo } from './menu-demo';
 import { Section } from './section';
 import { TreeGridDemo } from './tree-grid-demo';
 import { VoucherDemo } from './voucher-demo';
@@ -11,6 +12,8 @@ export const ComponentsSection = () => (
   <Section title="Components">
     <h3 className="mindra-text-sm-semibold">Buttons</h3>
     <ButtonDemo />
+    <h3 className="mindra-text-sm-semibold">Menu, Split Button</h3>
+    <MenuDemo />
     <h3 className="mindra-text-sm-semibold">Form</h3>
     <FormDemo />
     <h3 className="mindra-text-sm-semibold">Entry inputs (voucher form)</h3>

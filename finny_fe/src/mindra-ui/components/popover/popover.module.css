@@ -1,0 +1,15 @@
+/* Panel of the Figma "Popover / …" components; the content sets width and padding. */
+.popover {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--mindra-space-4));
+  /* Gap to the trigger, read by useAnchoredPosition. */
+  margin: var(--mindra-space-1) 0 0;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-popover);
+  box-shadow: var(--mindra-shadow-md);
+  color: var(--mindra-popover-foreground);
+  outline: none;
+}
