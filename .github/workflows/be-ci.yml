@@ -57,6 +57,62 @@ jobs:
       - uses: ./.github/actions/setup-be
       - run: pnpm test:cov
 
+  # Postgres and Redis on the ports of docker-compose.test.yml, so the suite needs no settings here.
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: finny
+          POSTGRES_PASSWORD: finny
+          POSTGRES_DB: finny_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U finny -d finny_test"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 56379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://finny:finny@localhost:55432/finny_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-be
+      # The backend container runs `prisma migrate deploy` before it starts: a migration that fails
+      # here would keep the next deploy from coming up.
+      - name: Apply every migration to an empty database
+        run: pnpm db:deploy
+      # Fails when schema.prisma was edited without a migration, or a migration was edited by hand
+      # and no longer gives the schema.
+      - name: Check that the migrations give exactly schema.prisma
+        run: >-
+          pnpm exec prisma migrate diff --from-url "$DATABASE_URL"
+          --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: End-to-end tests against Postgres and Redis
+        run: pnpm test:e2e
+
+  # Known vulnerabilities in what ships: the production dependencies of the whole workspace.
+  # An advisory that cannot be fixed yet goes to `auditConfig.ignoreGhsas` in pnpm-workspace.yaml,
+  # with the reason next to it.
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod --audit-level high
+
   build:
     runs-on: ubuntu-latest
     steps:

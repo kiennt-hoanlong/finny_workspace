@@ -65,7 +65,7 @@ The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. 
 | API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry       |
 | Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                              |
 | Guards    | `<RequireAuth>` (optionally `role={EUserRole.Admin}`) and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes     |
-| Logout    | `POST /api/auth/logout` → backend revokes the refresh token (best effort), cookies are cleared                               |
+| Logout    | `POST /api/auth/logout` → backend ends the session (best effort), cookies are cleared                                        |
 
 CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`).
 
@@ -76,6 +76,17 @@ Every response is checked against a zod schema: `apiClient(path, schema)` return
 A failed call throws `ApiError`. Branch on its `code` (`EApiErrorCode` from `@finny/shared`) with `hasErrorCode(error, EApiErrorCode.Forbidden)`, then show an i18n key; `error.message` is English text for logs. The backend and this app's server answer errors in the same shape (`IApiErrorResponse`), and a body without a code gets the code its status implies.
 
 Each request gets an id in `server/request-context.ts`. It goes to the backend and back to the browser as `x-request-id`, and the backend repeats it in its error bodies and logs: one id finds the lines of both servers.
+
+## Timeouts and retries
+
+| Call                      | Limit                                              | When it runs out                                                      |
+| ------------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| Browser → this server     | `REQUEST_TIMEOUT_MS` in `src/lib/api-client.ts`    | The request is aborted and rejects with a `TimeoutError`              |
+| This server → the backend | `BACKEND_TIMEOUT_MS` (default 15000), `server/env` | The browser gets a 504 in the error shape; the call is not sent again |
+
+The server's limit is the shorter one, so the browser normally sees the 504 rather than its own timeout.
+
+Queries are retried by TanStack Query up to twice on a network error or a 5xx (`src/lib/query-client.ts`). Mutations are never retried: a write that timed out may still have happened, so leave `retry` unset on `useMutation`. The one request `apiClient` sends again by itself is the one that got a 401 and then a successful refresh, which the backend refused before doing anything.
 
 ## Client address (backend rate limits)
 

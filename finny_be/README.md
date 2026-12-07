@@ -30,6 +30,7 @@ Backend dùng bản đã build của [`packages/shared`](../packages/shared) (ki
 | `pnpm prettier` / `pnpm prettier:fix` | Prettier |
 | `pnpm type-check` | kiểm tra kiểu |
 | `pnpm test` / `pnpm test:cov` | unit test |
+| `pnpm test:e2e` | test e2e trên Postgres và Redis thật (xem [Test](#test)) |
 | `pnpm db:migrate` | tạo và áp migration (dev) |
 | `pnpm db:deploy` | áp migration (CI/production) |
 | `pnpm db:seed` | seed admin |
@@ -44,10 +45,25 @@ src/
   database/        # PrismaService, DatabaseModule
   redis/           # Redis client dùng chung
   mail/            # MailService (gửi mã OTP)
-  modules/         # mỗi tính năng một module (auth, users, products, health)
+  modules/         # mỗi tính năng một module (auth, sessions, users, products, health)
+  testing/         # FakeRedis cho unit test
 prisma/            # schema.prisma, migrations, seed.ts
+test/              # test e2e (*.e2e-spec.ts) và phần dựng app trong support/
 ```
 Mỗi module trong `modules/<tên>/` gồm: `*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`, `*.spec.ts`.
+
+## Test
+| Loại | Lệnh | Cần gì |
+|---|---|---|
+| Unit (`src/**/*.spec.ts`) | `pnpm test` | không cần database hay Redis |
+| E2E (`test/*.e2e-spec.ts`) | `pnpm test:e2e` | stack test đang chạy |
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait   # ở thư mục gốc: Postgres :55432, Redis :56379
+pnpm test:e2e                                            # tự áp migration trước khi chạy
+docker compose -f docker-compose.test.yml down
+```
+Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Chúng không đọc `.env`: địa chỉ database và Redis cố định theo `docker-compose.test.yml` (đổi bằng `E2E_DATABASE_URL`, `E2E_REDIS_URL`), và từ chối chạy nếu tên database không kết thúc bằng `_test`. Stack test giữ dữ liệu trong RAM, mỗi lần `up` là một database trống.
 
 ## API chính
 | Endpoint | Quyền |
@@ -63,10 +79,17 @@ Mỗi module trong `modules/<tên>/` gồm: `*.module.ts`, `*.controller.ts`, `*
 
 Mặc định mọi route cần JWT; dùng `@Public()` để mở và `@Roles(EUserRole.Admin)` để giới hạn quyền.
 
+### Phiên đăng nhập
+- Mỗi lần đăng nhập tạo một phiên (bảng `sessions`), nên một tài khoản đăng nhập được trên nhiều thiết bị và đăng xuất ở thiết bị này không ảnh hưởng thiết bị khác.
+- Mỗi request có JWT đều tra phiên trong database. Phiên bị xoá là access token của nó hết dùng được ngay, không chờ hết hạn, và quyền (`role`) luôn là quyền hiện tại của user.
+- Refresh token dùng một lần: `refresh` trả cặp token mới và token cũ hết hiệu lực. Gửi lại một refresh token đã dùng thì phiên đó bị kết thúc (`INVALID_REFRESH_TOKEN`), vì token có thể đã lộ. Hai lệnh refresh cùng một token thì nhiều nhất một lệnh thành công; phía gọi phải tự xếp hàng các lần refresh (frontend làm việc này trong `api-client.ts`).
+- Phiên hết hạn theo `JWT_REFRESH_EXPIRES_IN` kể từ lần refresh gần nhất. Phiên đã hết hạn của một user được dọn khi user đó đăng nhập lại.
+- Đăng nhập sai `LOGIN_MAX_ATTEMPTS` lần thì email đó bị khoá `LOGIN_LOCK_MINUTES` phút (`LOGIN_LOCKED`). Lượt thử được trừ trước khi kiểm mật khẩu, nên gửi dồn nhiều request cùng lúc cũng không thử được quá số lần cho phép.
+
 Quy tắc của `/api/v1/users`:
 - Response chỉ gồm `id`, `email`, `name`, `role`, `emailVerifiedAt`, `createdAt`, `updatedAt`.
-- Đổi mật khẩu hoặc đổi quyền của một user thì refresh token của user đó bị thu hồi. Access token đã cấp vẫn dùng được đến khi hết hạn (`JWT_ACCESS_EXPIRES_IN`).
-- Không tự xoá chính mình (`CANNOT_DELETE_SELF`), không xoá hay hạ quyền admin cuối cùng (`LAST_ADMIN`).
+- Đổi mật khẩu, đổi quyền hoặc xoá một user thì mọi phiên của user đó kết thúc ngay, cả access token đã cấp.
+- Không tự xoá chính mình (`CANNOT_DELETE_SELF`), không xoá hay hạ quyền admin cuối cùng (`LAST_ADMIN`). Quy tắc admin cuối cùng chạy trong transaction serializable, nên hai lệnh hạ quyền hai admin cuối đến cùng lúc thì một lệnh bị từ chối.
 
 ## Response và mã lỗi
 Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, statusCode, code, message, errors?, retryAfterSeconds?, path, timestamp, requestId }`.
@@ -112,7 +135,7 @@ feature/* ─PR→ develop ─PR→ main ─(tag be-vX.Y.Z tạo tay)→ product
 ```
 | Sự kiện | Workflow | Kết quả |
 |---|---|---|
-| PR vào `develop` / `main` | `be-ci.yml` | chạy CI (lint, test, build) |
+| PR vào `develop` / `main` | `be-ci.yml` | chạy CI (lint, unit test, migration + test e2e, audit, build) |
 | Merge vào `develop` | `deploy-dev.yml` | CI + build image + tự deploy lên máy dev |
 | Merge vào `main` | `be-ci.yml` | chỉ chạy CI, không deploy |
 | Push tag `be-vX.Y.Z` | `be-release.yml` | kiểm tra tag thuộc `main`, build image, deploy production (cần duyệt), tạo GitHub Release |
@@ -129,3 +152,5 @@ Hotfix: nhánh từ `main` → PR vào `main` → tag. Sau đó merge ngược `
 - Tag protection cho `be-v*`: chỉ maintainer được tạo tag.
 - Environments: `dev` (không cần duyệt; danh sách secrets và variables ghi ở đầu `_deploy.yml`), `production` (Required reviewers) kèm secrets riêng.
 - Bước deploy production trong `be-release.yml` hiện là placeholder (TODO). Deploy dev đã chạy thật.
+
+Deploy tự sao lưu database trước khi đổi bản và tự quay về bản trước khi health check không qua. Chi tiết, cách khôi phục và quy tắc cho migration: [docs/operations.md](../docs/operations.md).

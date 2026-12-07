@@ -2,7 +2,7 @@
 
 Tài liệu này ghi các quy ước áp dụng cho cả repo: đặt tên, hợp đồng API, luồng xử lý ở backend và frontend. Mục nào có ghi **(lint)** thì ESLint đã kiểm, vi phạm sẽ làm `pnpm lint` và CI đỏ. Các mục còn lại do người review kiểm.
 
-Cách chạy và cấu trúc thư mục của từng app nằm trong README của app đó: [backend](../finny_be/README.md), [frontend](../finny_fe/README.md), [gói dùng chung](../packages/shared/README.md).
+Cách chạy và cấu trúc thư mục của từng app nằm trong README của app đó: [backend](../finny_be/README.md), [frontend](../finny_fe/README.md), [gói dùng chung](../packages/shared/README.md). Deploy, sao lưu và quy tắc cho migration: [operations.md](operations.md).
 
 ## 1. Quy ước chung
 
@@ -51,9 +51,8 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 ### Quy tắc
 
 - **Chỉ trả cột đã chọn.** Service trả một "view" với `select` liệt kê từng cột, ví dụ `USER_VIEW_SELECT` trong `modules/users/user.view.ts`. Cột mới thêm vào bảng sẽ không tự lộ ra API.
-- **Dữ liệu bí mật có một cửa.** `passwordHash` và `refreshTokenHash` chỉ được đọc qua `UserCredentialsService`. Module khác cần dữ liệu của `users` thì gọi service mà `UsersModule` export, không tự truy vấn bảng `user`.
+- **Dữ liệu bí mật có một cửa.** `passwordHash` chỉ được đọc qua `UserCredentialsService`, bảng `sessions` chỉ được đọc và ghi qua `SessionsService`. Module khác cần dữ liệu của `users` thì gọi service mà `UsersModule` export, không tự truy vấn bảng `user`.
 - **Lỗi.** Quy tắc nghiệp vụ ném `AppException(status, code, message)`. Lỗi HTTP thông thường (không tìm thấy, thiếu quyền) ném exception có sẵn của Nest; filter tự gán `code` theo status.
-- **Trùng dữ liệu.** Để unique index của database quyết định rồi bắt lỗi bằng `isUniqueViolation`. Không kiểm tra trước rồi mới ghi: hai request cùng lúc sẽ cùng lọt.
 - **Email** khai bằng `@EmailField()` trong DTO. Decorator này chuẩn hoá (bỏ khoảng trắng, chữ thường) ngay ở biên, nên service không chuẩn hoá lại.
 - **Mỗi DTO một file** trong `dto/`. DTO trả về (`*-response.dto.ts`) chỉ để khai Swagger.
 - **Swagger.** Route nào trả body cũng có `@ApiEnvelope(Model)` (thêm `{ paginated: true }` cho danh sách) và `@ApiErrors(...)` cho các status lỗi nó có thể trả.
@@ -61,7 +60,48 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 - **Biến môi trường** khai trong `config/env.schema.ts` và `.env.example`, đọc qua `ConfigService<TEnv, true>`. Không đọc `process.env` trong code nghiệp vụ.
 - **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/` không import từ `modules/`. File test được miễn.
 - **Thứ tự import (lint).** Thư viện của Node, rồi package ngoài, rồi file trong repo từ xa đến gần (`../..` trước `./`), mỗi nhóm xếp theo bảng chữ cái.
-- **Test** đặt cạnh file được test, tên `*.spec.ts`.
+
+### Ghi dữ liệu khi nhiều request đến cùng lúc
+
+"Đọc, kiểm tra, rồi ghi" bằng ba câu lệnh rời nhau là sai: hai request cùng đọc trước khi request kia ghi thì cả hai cùng qua bước kiểm tra. Chọn một trong các cách sau, theo thứ tự ưu tiên:
+
+| Tình huống | Cách làm | Ví dụ trong repo |
+| --- | --- | --- |
+| Không được trùng | để unique index quyết định, bắt lỗi bằng `isUniqueViolation` | email của user |
+| Đổi trạng thái, hoặc thứ chỉ dùng được một lần | một câu `updateMany` có điều kiện ở `where`, rồi xem `count` | `SessionsService.rotate` |
+| Bộ đếm, giới hạn số lần (Redis) | tăng trước rồi mới xét kết quả (`INCR`), không `GET` rồi `SET` | `LoginAttemptsService.begin` |
+| Quy tắc phụ thuộc nhiều dòng | `prisma.serializable(async (tx) => { ... })` | "admin cuối cùng" trong `UsersService` |
+
+Với `prisma.serializable`:
+
+- Trong callback chỉ dùng `tx`, không dùng `this.prisma`: truy vấn đi ngoài transaction sẽ không được bảo vệ.
+- Callback có thể chạy lại vài lần khi database báo xung đột, nên nó chỉ đọc và ghi database. Gửi mail, ghi Redis, hash mật khẩu đặt ngoài callback.
+- Hai việc phải cùng thành công hoặc cùng thất bại thì đặt chung một transaction. Service khác nhận `tx` qua tham số, như `SessionsService.endAllOf(userId, tx)`.
+
+**Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index, và lần thứ hai trả lại kết quả của lần đầu.
+
+### Phiên đăng nhập
+
+- Mỗi lần đăng nhập tạo một dòng trong `sessions`. Phiên còn hiệu lực khi dòng đó còn. Access token và refresh token đều mang id của phiên (`sid`).
+- Mỗi request có JWT đều tra phiên trong database (`JwtStrategy`). Vì vậy xoá dòng là thu hồi ngay, và `request.user.role` luôn là quyền hiện tại. Không đọc quyền từ token.
+- Muốn đăng xuất một user ở mọi nơi (đổi mật khẩu, đổi quyền, khoá tài khoản): gọi `SessionsService.endAllOf` trong cùng transaction với thay đổi đó.
+- Refresh token dùng một lần. Gửi lại token cũ được coi là token đã lộ và kết thúc phiên đó.
+
+### Gọi ra ngoài
+
+- Mọi lời gọi ra ngoài process (SMTP, HTTP tới dịch vụ khác) phải có thời gian chờ. Thư viện thường không đặt sẵn, như nodemailer.
+- Hết thời gian chờ không có nghĩa là bên kia chưa làm. Không tự gửi lại một lệnh ghi, trừ khi lệnh đó có khoá idempotency.
+
+### Test
+
+| Loại | Đặt ở đâu | Dùng cho |
+| --- | --- | --- |
+| Unit | cạnh file được test, `*.spec.ts`. Chạy bằng `pnpm test` | logic của một service, với Prisma giả và `FakeRedis` |
+| E2E | `finny_be/test/*.e2e-spec.ts`. Chạy bằng `pnpm test:e2e` | hành vi qua HTTP trên Postgres và Redis thật: phân quyền, phiên, transaction, request đồng thời |
+
+- Quy tắc nào dựa vào database hoặc Redis để đúng (unique, transaction, `updateMany` có điều kiện, bộ đếm) thì phải có test e2e. Bản giả không tái hiện được xung đột giữa hai request.
+- Test e2e dựng `AppModule` thật, chỉ thay `MailService`. Mỗi test tự tạo dữ liệu với email riêng (`uniqueEmail`), không dựa vào thứ tự chạy và không xoá Redis.
+- Response trong test e2e được đọc qua schema zod trong `test/support/schemas.ts`, nên response lệch hợp đồng làm test đỏ.
 
 ### Thêm một endpoint
 
@@ -69,7 +109,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 2. Viết DTO vào và DTO trả về trong `modules/<tên>/dto/`.
 3. Viết hàm ở service, trả view có `select`. Lỗi nghiệp vụ dùng `AppException`.
 4. Thêm route ở controller với `@ApiEnvelope`, `@ApiErrors` và phân quyền.
-5. Viết test cho service.
+5. Viết test cho service. Thêm test e2e nếu endpoint có quy tắc phân quyền hoặc quy tắc ghi đồng thời.
 
 ## 4. Frontend (`finny_fe`)
 
@@ -116,10 +156,11 @@ Import chỉ được trỏ từ trái sang phải. Ngoài ra:
 - **Style** viết bằng CSS Modules và biến `--mindra-*`. Repo không cài Tailwind, nên class kiểu `text-muted-foreground` không có tác dụng.
 - **Guard ở router** (`RequireAuth`, `GuestOnly`) chỉ để người dùng khỏi vào trang họ không dùng được. Backend mới là nơi kiểm quyền.
 - **Định dạng số và tiền** đi qua một hàm chung, ví dụ `formatPrice`. Không tự nối ký hiệu tiền tệ vào chuỗi.
+- **Thời gian chờ và gửi lại.** `apiClient` huỷ request sau `REQUEST_TIMEOUT_MS` và ném lỗi tên `TimeoutError`. Query (đọc) được TanStack Query thử lại tối đa 2 lần khi gặp lỗi mạng hoặc 5xx. Mutation (ghi) không được tự thử lại: không đặt `retry` cho `useMutation`. Người dùng bấm lại là một lệnh mới. Trường hợp duy nhất `apiClient` tự gửi lại một request là sau 401 và refresh thành công: backend đã từ chối request đó trước khi làm gì.
 
 ### Server của frontend (`server/`)
 
-- Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id.
+- Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id, và đặt thời gian chờ `BACKEND_TIMEOUT_MS`. Quá thời gian thì trả 504, không gọi lại.
 - Lỗi do chính server này trả dùng `respondWithError`, để trình duyệt đọc mọi lỗi theo cùng một hình dạng. Lỗi của backend được chuyển tiếp nguyên vẹn.
 - Token chỉ nằm trong cookie httpOnly và trong `server/`. Không trả token về trình duyệt.
 
