@@ -172,8 +172,10 @@ jobs:
           chmod 600 .env .env.prev 2>/dev/null || chmod 600 .env
           touch tags.env
 
-          app() { docker compose -f "$compose_file" --env-file .env --env-file tags.env "$@"; }
-          infra() { docker compose -p "finny-infra-$env_name" -f infra/docker-compose.yml --env-file .env "$@"; }
+          # This script arrives on stdin (bash -s). Commands that read stdin, such as `compose exec`,
+          # would swallow the rest of it and end the run early with success, so they get /dev/null.
+          app() { docker compose -f "$compose_file" --env-file .env --env-file tags.env "$@" </dev/null; }
+          infra() { docker compose -p "finny-infra-$env_name" -f infra/docker-compose.yml --env-file .env "$@" </dev/null; }
           project=$(app config | sed -n 's/^name: //p' | head -n 1)
 
           if app config --services | grep -qx nginx; then
