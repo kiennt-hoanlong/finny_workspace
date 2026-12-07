@@ -1,7 +1,7 @@
 {
-  "name": "findy-workspace",
+  "name": "finny-workspace",
   "private": true,
-  "description": "Findy monorepo: findy_be (NestJS) + findy_fe (React + Vite)",
+  "description": "Finny monorepo: finny_be (NestJS) + finny_fe (React + Vite)",
   "scripts": {
     "prepare": "husky"
   },

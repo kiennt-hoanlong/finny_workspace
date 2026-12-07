@@ -4,13 +4,13 @@ on:
   pull_request:
     branches: [develop, main]
     paths:
-      - 'findy_be/**'
+      - 'finny_be/**'
       - '.github/actions/setup-be/**'
       - '.github/workflows/be-ci.yml'
   push:
     branches: [main]
     paths:
-      - 'findy_be/**'
+      - 'finny_be/**'
       - '.github/actions/setup-be/**'
       - '.github/workflows/be-ci.yml'
   workflow_call:
@@ -24,7 +24,7 @@ permissions:
 
 defaults:
   run:
-    working-directory: findy_be
+    working-directory: finny_be
 
 jobs:
   lint:
@@ -52,7 +52,7 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
-          context: findy_be
+          context: finny_be
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max

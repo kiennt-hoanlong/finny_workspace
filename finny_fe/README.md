@@ -1,0 +1,87 @@
+# Finny (frontend)
+
+React 19 + Vite · React Router · TypeScript strict · CSS Modules (no UI library) · TanStack Query · Zustand · nuqs · react-hook-form + zod · i18next · Hono (BFF server) · Vitest + RTL + MSW.
+
+## Getting started
+
+```bash
+nvm use                      # Node 24+
+npm install
+cp .env.example .env.local   # point API_URL at your backend (incl. /api/v1)
+npm run dev                  # http://localhost:3000 (UI and /api/* in one process)
+```
+
+## Scripts
+
+| Script                               | Purpose                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `dev` / `build` / `start`            | Vite dev server, production build (`dist/client` + `dist/server`), production server |
+| `lint` / `lint:fix`                  | ESLint, zero warnings allowed                                                        |
+| `prettier` / `prettier:fix`          | Check / write formatting                                                             |
+| `type-check`                         | `tsc --noEmit`                                                                       |
+| `test` / `test:ci` / `test:coverage` | Vitest (watch / single run / coverage)                                               |
+| `i18n:check`                         | Every locale has the same keys for every namespace                                   |
+
+## Structure
+
+```
+server/                         # /api/*: session cookies, Bearer pass-through, health; static files in production
+src/
+  main.tsx, router.tsx          # entry and routes
+  pages/                        # one component per route
+  components/common/            # header, locale switcher, page title, error / not-found states
+  components/ui/                # own primitives, one CSS Module each
+  features/auth/                # contract, session query, guards, login / logout
+  features/product/             # types, schemas, api, queries, hooks, store, components
+  i18n/                         # config, locale detection, locales/<locale>/<ns>.json
+  lib/                          # api-client, query-client
+  providers/                    # QueryClient + i18n
+  globals.css                   # design tokens and reset
+```
+
+## State management
+
+| State                    | Tool                  | Where                                    |
+| ------------------------ | --------------------- | ---------------------------------------- |
+| Server data              | TanStack Query        | `features/<name>/queries.ts`, `hooks.ts` |
+| URL state (filter, page) | nuqs                  | `features/<name>/search-params.ts`       |
+| Global UI state          | Zustand               | `features/<name>/store.ts`               |
+| Forms                    | react-hook-form + zod | `features/<name>/schemas.ts`             |
+
+Full conventions: [.claude/rules/react.md](../.claude/rules/react.md).
+
+## Auth (backend Bearer JWT, kept in httpOnly cookies by this app)
+
+The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. Only `server/` talks to it; the browser calls this app's `/api/*`, so tokens never reach client JS.
+
+| Step      | What happens                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Login     | `POST /api/auth/login` → backend login, tokens stored in **httpOnly** cookies (Max-Age = token lifetime), returns `{ user }` |
+| API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry       |
+| Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                              |
+| Guards    | `<RequireAuth>` and `<GuestOnly>` in `router.tsx`. They are UX only; the backend authorizes every call                       |
+| Logout    | `POST /api/auth/logout` → backend revokes the refresh token (best effort), cookies are cleared                               |
+
+CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`).
+
+## i18n (no locale in the URL)
+
+Locale: `NEXT_LOCALE` cookie → browser languages → default (`vi`). Switching happens in place.
+
+## Adding a page
+
+1. Add the component under `src/pages/` and its route in `src/router.tsx` (inside `RequireAuth` if protected).
+2. Add a namespace to `LIST_NS_I18N`, a JSON file per locale and its import in `i18n/resources.ts`, then run `npm run i18n:check`.
+
+## Docker
+
+```bash
+docker build -t finny_fe .
+docker run -p 3000:3000 -e API_URL=https://api.example.com/api/v1 finny_fe
+```
+
+The server is bundled with its dependencies, so the image has no `node_modules`. Health check: `/api/health`.
+
+## Commits
+
+Conventional commits are enforced by commitlint: `feat(product): add filter by status`. Husky runs ESLint + Prettier on staged files.

@@ -2,7 +2,7 @@ name: _Deploy
 
 # Reusable: validates the settings, writes .env on the VM, starts the infra stack (Postgres, Redis),
 # moves the changed apps to the new image tag and restarts what changed. Migrations run when the
-# be container starts (see findy_be/Dockerfile).
+# be container starts (see finny_be/Dockerfile).
 #
 # The caller passes `secrets: inherit` and owns the concurrency group. GitHub Environment settings:
 #   secrets     SERVER_HOST, SERVER_USER, SERVER_SSH_KEY (environment or repository level)
@@ -47,7 +47,7 @@ on:
         type: string
         default: ''
       pgdata_volume:
-        description: Docker volume that holds the Postgres data (default findy-<environment>-pgdata)
+        description: Docker volume that holds the Postgres data (default finny-<environment>-pgdata)
         required: false
         type: string
         default: ''
@@ -65,7 +65,7 @@ jobs:
       SERVER_USER: ${{ secrets.SERVER_USER }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'app' }}
       COMPOSE_FILE_NAME: ${{ inputs.compose_file }}
-      PGDATA_VOLUME: ${{ inputs.pgdata_volume || format('findy-{0}-pgdata', inputs.environment) }}
+      PGDATA_VOLUME: ${{ inputs.pgdata_volume || format('finny-{0}-pgdata', inputs.environment) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -84,7 +84,7 @@ jobs:
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_PASS: ${{ secrets.MAIL_PASS }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
-          INFRA_NETWORK: findy-${{ inputs.environment }}-net
+          INFRA_NETWORK: finny-${{ inputs.environment }}-net
         run: |
           errors=()
           for name in SERVER_HOST SERVER_USER SERVER_SSH_KEY IMAGE_PREFIX \
@@ -173,7 +173,7 @@ jobs:
           touch tags.env
 
           app() { docker compose -f "$compose_file" --env-file .env --env-file tags.env "$@"; }
-          infra() { docker compose -p "findy-infra-$env_name" -f infra/docker-compose.yml --env-file .env "$@"; }
+          infra() { docker compose -p "finny-infra-$env_name" -f infra/docker-compose.yml --env-file .env "$@"; }
           project=$(app config | sed -n 's/^name: //p' | head -n 1)
 
           if app config --services | grep -qx nginx; then
@@ -190,25 +190,43 @@ jobs:
             docker volume create "$pgdata" >/dev/null
           fi
 
-          # One-time move: Postgres and Redis used to run inside the app stack. Back up and stop them
-          # before the infra stack opens the same data volume (two servers on one data dir corrupt it).
-          for svc in postgres redis; do
-            id=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
-              --filter "label=com.docker.compose.service=$svc")
-            [ -n "$id" ] || continue
-            if [ "$svc" = postgres ] && [ -n "$(docker ps -q --filter "id=$id")" ]; then
-              mkdir -p backups
-              dump="backups/pre-infra-$(date +%Y%m%d%H%M%S).dump"
-              (umask 077; docker exec "$id" pg_dump -U findy -Fc findy > "$dump")
-              echo "backed up the database to $PWD/$dump"
-            fi
-            docker stop -t 30 "$id" >/dev/null
-            docker rm "$id" >/dev/null
-            echo "removed the old $svc container from the app stack"
+          # One-time moves: Postgres and Redis used to run inside the app stack, then in the Compose
+          # project findy-infra-<env> (before the rename to finny). Back up and stop them before the
+          # infra stack opens the same data volume (two servers on one data dir corrupt it).
+          old_infra="findy-infra-$env_name"
+          for old in "$project" "$old_infra"; do
+            for svc in postgres redis; do
+              id=$(docker ps -aq --filter "label=com.docker.compose.project=$old" \
+                --filter "label=com.docker.compose.service=$svc")
+              [ -n "$id" ] || continue
+              if [ "$svc" = postgres ] && [ -n "$(docker ps -q --filter "id=$id")" ]; then
+                mkdir -p backups
+                dump="backups/pre-move-$(date +%Y%m%d%H%M%S).dump"
+                # The old container's own user and database name, whatever they were.
+                (umask 077; docker exec "$id" sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$dump")
+                echo "backed up the database to $PWD/$dump"
+              fi
+              docker stop -t 30 "$id" >/dev/null
+              docker rm "$id" >/dev/null
+              echo "removed the old $svc container of project $old"
+            done
           done
 
           # No-op when nothing changed; recreates only the services whose settings changed.
           infra up -d --wait
+
+          # One-time rename of the database and its owner role from findy to finny; the data stays.
+          # POSTGRES_USER/POSTGRES_DB only apply to an empty volume, so an existing one keeps the old
+          # names. A role cannot rename itself, hence the short-lived helper role. Local connections
+          # inside the container need no password.
+          if infra exec -T postgres psql -U findy -d postgres -tAc 'select 1' >/dev/null 2>&1; then
+            sql() { infra exec -T postgres psql -v ON_ERROR_STOP=1 -q -U "$1" -d postgres -c "$2"; }
+            sql findy 'CREATE ROLE finny_rename SUPERUSER LOGIN'
+            sql finny_rename 'ALTER DATABASE findy RENAME TO finny'
+            sql finny_rename 'ALTER ROLE findy RENAME TO finny'
+            sql finny 'DROP ROLE finny_rename'
+            echo "renamed the database and role findy to finny"
+          fi
 
           for svc in "${services[@]}"; do
             key="$(tr '[:lower:]' '[:upper:]' <<< "$svc")_TAG"
@@ -220,6 +238,8 @@ jobs:
           app up -d --remove-orphans
           # A changed nginx.conf alone does not recreate the container.
           if ((${#recreate[@]})); then app up -d --force-recreate --no-deps "${recreate[@]}"; fi
+          # The network of the old infra project, unused once be joined the new one.
+          docker network rm "findy-$env_name-net" >/dev/null 2>&1 || true
 
           healthy() {
             for url in "${urls[@]}"; do curl -fsSk "$url" >/dev/null 2>&1 || return 1; done

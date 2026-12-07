@@ -13,8 +13,8 @@ on:
   push:
     branches: [develop]
     paths:
-      - 'findy_be/**'
-      - 'findy_fe/**'
+      - 'finny_be/**'
+      - 'finny_fe/**'
       - 'docker-compose.dev.yml'
       - 'infra/**'
       - 'nginx/**'
@@ -51,11 +51,11 @@ jobs:
         with:
           filters: |
             be:
-              - 'findy_be/**'
+              - 'finny_be/**'
               - '.github/actions/setup-be/**'
               - '.github/workflows/be-ci.yml'
             fe:
-              - 'findy_fe/**'
+              - 'finny_fe/**'
               - '.github/workflows/fe-ci.yml'
             nginx:
               - 'nginx/**'

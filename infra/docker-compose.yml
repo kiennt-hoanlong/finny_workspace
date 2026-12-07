@@ -1,6 +1,6 @@
 # Data services of one environment on a VM: Postgres and Redis, in their own Compose project.
 # _deploy.yml starts this stack before the apps, so deploying an app never restarts the database:
-#   docker compose -p findy-infra-<env> -f infra/docker-compose.yml --env-file .env up -d --wait
+#   docker compose -p finny-infra-<env> -f infra/docker-compose.yml --env-file .env up -d --wait
 # The apps reach `postgres` and `redis` over the network INFRA_NETWORK. Variables come from the
 # .env that _deploy.yml writes: POSTGRES_PASSWORD, INFRA_NETWORK and PGDATA_VOLUME (an existing
 # volume; _deploy.yml creates it when missing). Nothing here is published on a host port.
@@ -11,15 +11,15 @@ services:
     image: postgres:17-alpine
     restart: always
     environment:
-      POSTGRES_USER: findy
+      POSTGRES_USER: finny
       # Only used when the data volume is empty; changing it later needs ALTER USER in the database.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: findy
+      POSTGRES_DB: finny
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks: [infra]
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U findy']
+      test: ['CMD-SHELL', 'pg_isready -U finny']
       interval: 5s
       timeout: 3s
       retries: 10

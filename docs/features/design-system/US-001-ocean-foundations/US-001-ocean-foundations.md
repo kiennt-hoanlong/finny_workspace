@@ -4,7 +4,7 @@ user_story:
   group: design-system
   title: "Nền tảng thư viện Ocean: tokens, typography, icons và chuyển app sang theme Ocean"
   goal: "Developer có bộ tokens, typography và icons khớp 1:1 với Figma để dựng mọi component sau này; người dùng thấy app mang giao diện Ocean thống nhất với thiết kế."
-  actor: "Developer frontend (dùng thư viện) và người dùng cuối của findy_fe (thấy giao diện)"
+  actor: "Developer frontend (dùng thư viện) và người dùng cuối của finny_fe (thấy giao diện)"
   status: DONE
   acceptance_criteria:
     - "Mọi CSS variable của 5 collection Figma có mặt dưới dạng --mindra-* theo quy tắc đặt tên của library contract, đủ số lượng: Primitives 82, Color 41, Dimension 42, Layout 13, Component 49; giá trị khớp Figma (màu hex, kích thước px quy ra rem theo gốc 16px)"
@@ -33,12 +33,12 @@ user_story:
       - "Figma variable collections: Primitives VariableCollectionId:1:2 (82, mode Value), Color 1:3 (41, Light/Dark), Dimension 1:4 (42), Layout 1:5 (13, Mobile/Tablet/Desktop), Component 1:6 (49)"
       - "Figma: 20 local text styles (text/{xs,sm,base,lg,xl}/{regular,medium,semibold}, heading/{display,h1,h2,h3}, code/sm) đều bind variable; 5 effect styles shadow/xs..xl"
       - "Figma: frame Icons id 2:2 chứa 53 component Icon/* (vd 2:3 Icon/plus, 16:73 Icon/banknote, 35:220 Icon/play)"
-      - "findy_fe/src/globals.css: tokens hiện tại không prefix (--primary, --radius…), font Geist, class .dark"
-      - "findy_fe/src/components/ui/*.module.css dùng var(--primary), var(--border), var(--radius)…"
-      - "findy_fe/package.json: @fontsource-variable/geist, @fontsource-variable/geist-mono; chưa có Inter/Roboto Mono"
-      - "findy_fe/vite.config.ts + tsconfig.json: chỉ có alias @/* → src/*"
-      - "findy_fe/eslint.config.mjs: chưa có no-restricted-imports cho ranh giới"
-      - "findy_fe/vite.config.ts: config build app (client + SSR server), playground cần config riêng để không lẫn vào"
+      - "finny_fe/src/globals.css: tokens hiện tại không prefix (--primary, --radius…), font Geist, class .dark"
+      - "finny_fe/src/components/ui/*.module.css dùng var(--primary), var(--border), var(--radius)…"
+      - "finny_fe/package.json: @fontsource-variable/geist, @fontsource-variable/geist-mono; chưa có Inter/Roboto Mono"
+      - "finny_fe/vite.config.ts + tsconfig.json: chỉ có alias @/* → src/*"
+      - "finny_fe/eslint.config.mjs: chưa có no-restricted-imports cho ranh giới"
+      - "finny_fe/vite.config.ts: config build app (client + SSR server), playground cần config riêng để không lẫn vào"
     gaps:
       - "Thêm @fontsource-variable/inter và @fontsource-variable/roboto-mono, bỏ Geist"
       - "Thêm alias @mindra-ui vào tsconfig.json và vite.config.ts"
@@ -71,7 +71,7 @@ user_story:
 
 ## Product Contract
 
-Sau story này `findy_fe/src/mindra-ui/` tồn tại với tokens, typography, shadow, icons và base styles khớp Figma. Ranh giới
+Sau story này `finny_fe/src/mindra-ui/` tồn tại với tokens, typography, shadow, icons và base styles khớp Figma. Ranh giới
 thư viện được lint giữ. App dùng theme Ocean thay cho theme Geist/xám hiện tại. Component cũ trong
 `src/components/ui/` tạm thời vẫn còn nhưng đã chuyển sang biến `--mindra-*` (sẽ bị thay ở US-002).
 
@@ -109,7 +109,7 @@ Xem library contract ở [design-system/index.md](../index.md).
 
 ## Harness Delta
 
-- Backlog: chạy local cần backend ở cổng 4000 nhưng `findy_be/.env` đặt `PORT=3000` (trùng frontend); máy không có pnpm — phải dùng `npx` với binary local.
+- Backlog: chạy local cần backend ở cổng 4000 nhưng `finny_be/.env` đặt `PORT=3000` (trùng frontend); máy không có pnpm — phải dùng `npx` với binary local.
 
 ## Evidence
 

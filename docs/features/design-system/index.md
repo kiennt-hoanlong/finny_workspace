@@ -1,8 +1,8 @@
 # Design system — mindra-ui (Ocean)
 
-Initiative: build thư viện UI nội bộ **mindra-ui** (design system Ocean) trong `findy_fe/src/mindra-ui/` từ Figma design system
+Initiative: build thư viện UI nội bộ **mindra-ui** (design system Ocean) trong `finny_fe/src/mindra-ui/` từ Figma design system
 **[DS] Kế toán — Ocean** (fileKey `7PUbmoUj7hNky7AcbRKt8d`, trang `Components` id `0:1`), thay hẳn bộ UI hiện tại
-(`findy_fe/src/components/ui/`, font Geist, tokens trong `findy_fe/src/globals.css`).
+(`finny_fe/src/components/ui/`, font Geist, tokens trong `finny_fe/src/globals.css`).
 
 Harness intake id: `1` (new_initiative, lane normal).
 

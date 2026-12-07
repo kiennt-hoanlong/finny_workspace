@@ -1,20 +1,20 @@
 name: Setup backend
-description: Cài pnpm, Node, dependencies và sinh Prisma client cho findy_be
+description: Cài pnpm, Node, dependencies và sinh Prisma client cho finny_be
 
 runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@v4
       with:
-        package_json_file: findy_be/package.json
+        package_json_file: finny_be/package.json
     - uses: actions/setup-node@v4
       with:
-        node-version-file: findy_be/.nvmrc
+        node-version-file: finny_be/.nvmrc
         cache: pnpm
-        cache-dependency-path: findy_be/pnpm-lock.yaml
+        cache-dependency-path: finny_be/pnpm-lock.yaml
     - run: pnpm install --frozen-lockfile --ignore-scripts
       shell: bash
-      working-directory: findy_be
+      working-directory: finny_be
     - run: pnpm prisma:generate
       shell: bash
-      working-directory: findy_be
+      working-directory: finny_be

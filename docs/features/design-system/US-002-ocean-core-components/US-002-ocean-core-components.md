@@ -4,7 +4,7 @@ user_story:
   group: design-system
   title: "Component cốt lõi Ocean và chuyển toàn bộ app sang dùng, xoá bộ UI cũ"
   goal: "Developer dựng màn hình bằng các component cốt lõi khớp Figma; người dùng thấy mọi nút, ô nhập, thẻ, nhãn… của app đúng thiết kế Ocean và dùng được bằng bàn phím."
-  actor: "Developer frontend và người dùng cuối của findy_fe"
+  actor: "Developer frontend và người dùng cuối của finny_fe"
   status: DRAFT
   acceptance_criteria:
     - "Button có đủ 6 variant (Default, Secondary, Outline, Ghost, Destructive, Link) × 3 size (sm 28px, md 32px, lg 36px), hiện được icon trước label, trạng thái disabled mờ và không bấm được; mặc định type=button; có helper để link hiển thị giống button"
@@ -35,7 +35,7 @@ user_story:
     evidence:
       - "Figma component sets: Button 2:121 (Variant×Size, 18), Icon Button 2:140 (6), Split Button 16:428 (2), Input 2:157 (4 states), Checkbox 2:180 (3), Switch 2:185 (2), Badge 2:172 (7), Tooltip 2:186, Tabs Trigger 2:192 + Tabs 2:193, Tab Line 3:178, Card 2:200, Dialog 2:205, Field 3:173 (Vertical/Horizontal, Required, Control swap), Callout 35:281 (4 tones)"
       - "Figma Component tokens: button/*, input/*, card/*, badge/*, dialog/*, checkbox/*, switch/*, tabs/*, tooltip/* (collection 1:6)"
-      - "findy_fe/src/components/ui/: badge, button, button-variants, card, field, icons, input, label, native-select, skeleton"
+      - "finny_fe/src/components/ui/: badge, button, button-variants, card, field, icons, input, label, native-select, skeleton"
       - "16 file import @/components/ui: src/components/common/{error-state,list-skeleton,locale-switcher,not-found-state}.tsx, src/features/auth/components/{login-form,logout-button,user-menu}.tsx, src/features/product/components/{create-product-form,product-list,product-search,product-status-badge,view-mode-toggle}.tsx, src/pages/{home-page,login-page,product-detail-page,products-page}.tsx"
       - "create-product-form.tsx dùng NativeSelect/NativeSelectOption; list-skeleton.tsx và product-detail-page.tsx dùng Skeleton; user-menu, not-found-state, home-page, products-page, product-detail-page dùng buttonVariants cho Link"
     gaps:

@@ -1,0 +1,38 @@
+{
+  "nav": {
+    "home": "Home",
+    "products": "Products",
+    "login": "Log in"
+  },
+  "home": {
+    "title": "Finny",
+    "description": "App Router, Cache Components, TanStack Query, Zustand, i18next.",
+    "cta": "Browse sample products"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "retry": "Try again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to home"
+  },
+  "loading": "Loading…",
+  "auth": {
+    "title": "Log in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Log in",
+    "submitting": "Logging in…",
+    "logout": "Log out",
+    "signedInAs": "Hi, {{name}}",
+    "invalidCredentials": "Incorrect email or password",
+    "invalidInput": "Invalid login details"
+  },
+  "validation": {
+    "required": "This field is required",
+    "email": "Invalid email address",
+    "min": "At least {{count}} characters",
+    "positive": "Must be greater than 0"
+  }
+}

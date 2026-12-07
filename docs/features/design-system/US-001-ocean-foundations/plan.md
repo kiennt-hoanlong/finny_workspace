@@ -2,7 +2,7 @@
 
 ## Goal
 
-Tạo `findy_fe/src/mindra-ui/` với tokens, typography, shadow, icons, base styles và playground khớp Figma; ranh giới thư viện
+Tạo `finny_fe/src/mindra-ui/` với tokens, typography, shadow, icons, base styles và playground khớp Figma; ranh giới thư viện
 được lint giữ. App bỏ theme Geist/xám, dùng theme Ocean.
 
 ## Scope
@@ -126,7 +126,7 @@ Out of scope:
 
 > Cập nhật trong Work (2026-12-04):
 > - Script sinh viết bằng **TypeScript** (`scripts/*.ts`), Node ≥ 24 chạy trực tiếp (type stripping), import tương đối có đuôi `.ts` (`allowImportingTsExtensions`; lint `import-x/extensions: always` riêng cho `scripts/`). Thay cho `.mjs` trong bản plan đầu.
-> - Test token/icon nằm cạnh builder: `scripts/token-builders.test.ts`, `scripts/icon-builders.test.ts`. Test cấp app (`scripts/eslint-boundary.test.ts`, `scripts/mindra-ui-adoption.test.ts`) nằm ở `findy_fe/scripts/`.
+> - Test token/icon nằm cạnh builder: `scripts/token-builders.test.ts`, `scripts/icon-builders.test.ts`. Test cấp app (`scripts/eslint-boundary.test.ts`, `scripts/mindra-ui-adoption.test.ts`) nằm ở `finny_fe/scripts/`.
 > - Thêm `icons/icon-list.ts` (sinh tự động, không export ra public API) để playground và test duyệt đủ 53 icon, vì lint cấm namespace import.
 > - Playground dùng `playground/playground-view.ts` (logic thuần, có unit test) đọc trực tiếp snapshot Figma; dùng lại `parseFigmaSnapshot`, `getCollection`, `toTypographyClass` từ `token-builders.ts`.
 > - Bo góc của component cũ map sang token component (`--mindra-button-radius`, `--mindra-input-radius`, `--mindra-card-radius`).

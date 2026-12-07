@@ -1,5 +1,5 @@
 # Run each package's own lint-staged (config lives in the package) only when it has staged files.
-for pkg in findy_be findy_fe; do
+for pkg in finny_be finny_fe; do
   if ! git diff --cached --quiet -- "$pkg"; then
     (cd "$pkg" && npx --no -- lint-staged) || exit 1
   fi

@@ -25,12 +25,12 @@ user_story:
     evidence:
       - "Figma: Sidebar Item 16:129 (State × Mode), Sidebar 16:289 (Mode; 'Thêm nhanh, Hay dùng, Phân hệ'; Tablet dùng Collapsed), App Header 16:387 (Size Desktop/Tablet/Mobile; danh sách vùng trong mô tả), KPI Tile 16:409 (Tone Income/Expense/Balance), Form Footer 16:462 (Size Desktop/Mobile; 'nền tối: Hủy bên trái; Cất, Cất và Thêm bên phải')"
       - "Figma Color: sidebar, sidebar-foreground, sidebar-primary, sidebar-accent, sidebar-border, sidebar-ring (collection 1:3)"
-      - "findy_fe/src/pages/root-layout.tsx + src/components/common/site-header.tsx: layout hiện tại của app (không đổi trong story này)"
+      - "finny_fe/src/pages/root-layout.tsx + src/components/common/site-header.tsx: layout hiện tại của app (không đổi trong story này)"
     gaps: []
     last_verified: 2026-12-04
   notes: "Phụ thuộc US-001 và US-002 (Button, Icon Button, Split Button, Tooltip, Input)."
   open_questions_for_po:
-    - question: "App findy_fe có chuyển layout hiện tại (SiteHeader) sang App Header + Sidebar của Ocean không, và nếu có thì trong initiative này hay sau?"
+    - question: "App finny_fe có chuyển layout hiện tại (SiteHeader) sang App Header + Sidebar của Ocean không, và nếu có thì trong initiative này hay sau?"
       why_it_matters: "Nếu chuyển thì phải quyết định menu thật (các phân hệ nào), pháp nhân và năm dữ liệu lấy từ đâu — đều là nghiệp vụ chưa có trong app."
       best_guess: "Không chuyển trong initiative này; block chỉ có trong thư viện và playground. Chuyển layout là story riêng khi có nghiệp vụ."
       answered: non-blocking

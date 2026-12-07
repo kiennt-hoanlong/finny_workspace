@@ -4,12 +4,12 @@ name: FE CI
 on:
   pull_request:
     paths:
-      - 'findy_fe/**'
+      - 'finny_fe/**'
       - '.github/workflows/fe-*.yml'
   push:
     branches: [main]
     paths:
-      - 'findy_fe/**'
+      - 'finny_fe/**'
       - '.github/workflows/fe-*.yml'
   workflow_call:
 
@@ -18,7 +18,7 @@ permissions:
 
 defaults:
   run:
-    working-directory: findy_fe
+    working-directory: finny_fe
 
 jobs:
   quality:
@@ -27,9 +27,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version-file: findy_fe/.nvmrc
+          node-version-file: finny_fe/.nvmrc
           cache: npm
-          cache-dependency-path: findy_fe/package-lock.json
+          cache-dependency-path: finny_fe/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run prettier

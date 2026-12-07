@@ -1,6 +1,6 @@
 # Production on a GCP VM: same layout as docker-compose.dev.yml (pulls images, runs its own Postgres/Redis).
 # Only one env file is needed on the VM, next to this file: `.env` (read by Compose):
-#   IMAGE_PREFIX=asia-southeast1-docker.pkg.dev/<PROJECT_ID>/findy/     (ends with "/")
+#   IMAGE_PREFIX=asia-southeast1-docker.pkg.dev/<PROJECT_ID>/finny/     (ends with "/")
 #   POSTGRES_PASSWORD=<letters and digits only>
 #   JWT_ACCESS_SECRET=<>= 32 chars>     JWT_REFRESH_SECRET=<>= 32 chars, different>
 #   MAIL_HOST=<smtp host>  MAIL_USER / MAIL_PASS / MAIL_PORT (587) / MAIL_SECURE / MAIL_FROM
@@ -12,13 +12,13 @@ services:
     image: postgres:17-alpine
     restart: always
     environment:
-      POSTGRES_USER: findy
+      POSTGRES_USER: finny
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: findy
+      POSTGRES_DB: finny
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U findy']
+      test: ['CMD-SHELL', 'pg_isready -U finny']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -33,18 +33,18 @@ services:
       retries: 10
 
   be:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}findy_be:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_be:${IMAGE_TAG:-latest}
     restart: always
     environment:
       PORT: 4000
-      DATABASE_URL: postgresql://findy:${POSTGRES_PASSWORD}@postgres:5432/findy?schema=public
+      DATABASE_URL: postgresql://finny:${POSTGRES_PASSWORD}@postgres:5432/finny?schema=public
       REDIS_URL: redis://redis:6379/0
       MAIL_HOST: ${MAIL_HOST:?set MAIL_HOST in .env}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_SECURE: ${MAIL_SECURE:-false}
       MAIL_USER: ${MAIL_USER:-}
       MAIL_PASS: ${MAIL_PASS:-}
-      MAIL_FROM: ${MAIL_FROM:-Findy <no-reply@findy.local>}
+      MAIL_FROM: ${MAIL_FROM:-Finny <no-reply@finny.local>}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -57,7 +57,7 @@ services:
       - '127.0.0.1:4000:4000'
 
   fe:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}findy_fe:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_fe:${IMAGE_TAG:-latest}
     restart: always
     environment:
       API_URL: http://be:4000/api/v1

@@ -51,10 +51,10 @@ jobs:
           password: ${{ secrets.GCP_SA_KEY }}
       - uses: docker/build-push-action@v6
         with:
-          context: findy_${{ matrix.app }}
+          context: finny_${{ matrix.app }}
           push: true
           tags: |
-            ${{ vars.IMAGE_PREFIX }}findy_${{ matrix.app }}:${{ inputs.channel_tag }}
-            ${{ vars.IMAGE_PREFIX }}findy_${{ matrix.app }}:${{ inputs.image_tag }}
+            ${{ vars.IMAGE_PREFIX }}finny_${{ matrix.app }}:${{ inputs.channel_tag }}
+            ${{ vars.IMAGE_PREFIX }}finny_${{ matrix.app }}:${{ inputs.image_tag }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}

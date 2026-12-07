@@ -13,16 +13,16 @@ services:
       - '127.0.0.1:8025:8025'
 
   be:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}findy_be:${BE_TAG:-dev}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_be:${BE_TAG:-dev}
     restart: always
     # The image applies migrations at start and exits on failure; restart retries until Postgres answers.
     environment:
       PORT: 4000
-      DATABASE_URL: postgresql://findy:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/findy?schema=public
+      DATABASE_URL: postgresql://finny:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/finny?schema=public
       REDIS_URL: redis://redis:6379/0
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
-      MAIL_FROM: ${MAIL_FROM:-Findy <no-reply@findy.local>}
+      MAIL_FROM: ${MAIL_FROM:-Finny <no-reply@finny.local>}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -31,7 +31,7 @@ services:
       - '127.0.0.1:4000:4000'
 
   fe:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}findy_fe:${FE_TAG:-dev}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_fe:${FE_TAG:-dev}
     restart: always
     environment:
       API_URL: http://be:4000/api/v1

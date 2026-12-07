@@ -4,7 +4,7 @@ Last synced: 2026-12-04
 <!-- Mode: Mixed — Browser (app + playground của thư viện) và Integration (lệnh npm: test, lint, type-check, build) -->
 
 Giá trị tham chiếu lấy từ Figma "[DS] Kế toán — Ocean" (fileKey `7PUbmoUj7hNky7AcbRKt8d`). Chạy app bằng `npm run dev`
-(http://localhost:3000), chạy playground bằng `npm run ui:dev`, tất cả trong `findy_fe/`.
+(http://localhost:3000), chạy playground bằng `npm run ui:dev`, tất cả trong `finny_fe/`.
 
 ## HAPPY
 
