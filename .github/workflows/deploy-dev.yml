@@ -3,9 +3,11 @@
 #   be-ci.yml / fe-ci.yml    lint, type-check, unit tests, build
 #   _build-images.yml        build and push images tagged `dev` and the commit SHA
 #   _deploy.yml              validate settings, write .env, start infra, update apps, health check
-# Only changed apps are tested, built and restarted; packages/shared and the workspace files
-# (lockfile, root package.json) count as a change to both. A change to the compose files, nginx
-# or infra/ redeploys without building. A manual run (workflow_dispatch) rebuilds and redeploys all.
+# Only changed apps are tested, built and restarted. "Changed" means different from the commit of
+# the last run of this workflow that succeeded, which is what the server runs. packages/shared and
+# the workspace files (lockfile, root package.json) count as a change to both. A change to the
+# compose files, nginx or infra/ redeploys without building. A manual run (workflow_dispatch)
+# rebuilds and redeploys all.
 #
 # Settings: see _deploy.yml (GitHub Environment `dev`) and _build-images.yml (GCP_SA_KEY).
 name: Deploy dev
@@ -44,6 +46,10 @@ permissions:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    # `actions: read` lets the step `base` list the earlier runs of this workflow.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       be: ${{ steps.pick.outputs.be }}
       fe: ${{ steps.pick.outputs.fe }}
@@ -52,10 +58,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         if: github.event_name == 'push'
+      # The apps on the server come from the last run of this workflow that succeeded, so its
+      # commit is the base of the comparison. A push that follows a failed run, or a run that a
+      # newer push replaced while it waited (see `concurrency`), then also rebuilds what that run
+      # left out. Without `base` the filter compares with the default branch, which finds nothing
+      # to build once develop and main are the same commit.
+      - id: base
+        if: github.event_name == 'push'
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/deploy-dev.yml/runs
+          PUSHED_FROM: ${{ github.event.before }}
+        run: |
+          deployed=$(gh api "$RUNS?branch=develop&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty')
+          echo "sha=${deployed:-$PUSHED_FROM}" >> "$GITHUB_OUTPUT"
+          echo "last successful deploy: ${deployed:-none, comparing with the commit before the push}"
       - uses: dorny/paths-filter@v3
         id: filter
         if: github.event_name == 'push'
         with:
+          base: ${{ steps.base.outputs.sha }}
           filters: |
             be:
               - 'finny_be/**'

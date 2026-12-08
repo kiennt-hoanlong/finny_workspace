@@ -14,6 +14,8 @@ Push vào `develop` chạy `deploy-dev.yml`: CI của app có thay đổi, build
 4. Ghi tag mới vào `tags.env`, kéo image, `docker compose up -d`. Container backend chạy `prisma migrate deploy` rồi mới khởi động app.
 5. Gọi các URL health trong tối đa 90 giây.
 
+App "có thay đổi" là app có file khác với commit của lần chạy `deploy-dev.yml` thành công gần nhất, tức là bản đang chạy trên máy chủ. Vì vậy lần push sau một lần deploy hỏng sẽ build lại cả phần mà lần hỏng chưa đưa lên. App không có thay đổi thì giữ nguyên image đang chạy. Chạy tay workflow (`workflow_dispatch`) thì build và deploy lại cả hai app.
+
 Thư mục deploy trên máy chủ là `~/<DEPLOY_PATH>`, mặc định `~/app`. Các lệnh bên dưới chạy trong thư mục đó.
 
 ## 2. Khi deploy hỏng
