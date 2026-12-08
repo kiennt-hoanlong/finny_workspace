@@ -12,6 +12,7 @@ export * from './menu-demo';
 export * from './icon-section';
 export * from './scale-sections';
 export * from './section';
+export * from './select-demo';
 export * from './style-sections';
 export * from './theme-toggle';
 export * from './tree-grid-demo';

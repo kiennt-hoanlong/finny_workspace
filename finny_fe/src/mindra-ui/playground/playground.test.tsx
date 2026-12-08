@@ -204,6 +204,44 @@ describe('Playground', () => {
     });
   });
 
+  describe('Select demo', () => {
+    const getDemo = () => screen.getByRole('group', { name: 'Select demo' });
+
+    it('logs the value picked in a Select', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Trạng thái' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Đã ghi sổ' }));
+      expect(within(getDemo()).getByRole('status')).toHaveTextContent('Trạng thái: posted');
+    });
+
+    it('has a Select with a disabled option', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Loại chứng từ' }));
+      expect(screen.getByRole('option', { name: 'Giấy báo nợ (khoá)' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
+    it('has a Select with a long list', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Kỳ kế toán' }));
+      expect(screen.getAllByRole('option')).toHaveLength(12);
+    });
+
+    it('has an invalid Select', () => {
+      render(<Playground />);
+      expect(
+        within(getDemo()).getByRole('combobox', { name: 'Tài khoản ngân hàng' }),
+      ).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('has a disabled Select', () => {
+      render(<Playground />);
+      expect(within(getDemo()).getByRole('combobox', { name: 'Đơn vị tính' })).toBeDisabled();
+    });
+  });
+
   it('logs the day picked in the calendar demo', async () => {
     render(<Playground />);
     const demo = screen.getByRole('group', { name: 'Calendar demo' });

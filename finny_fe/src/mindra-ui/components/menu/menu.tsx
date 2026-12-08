@@ -1,9 +1,9 @@
 import { cloneElement, useId, useLayoutEffect } from 'react';
 
 import { usePopup } from '../../hooks';
-import { cn } from '../../utils';
+import { cn, findTypeaheadIndex } from '../../utils';
 import { MenuContext } from './menu-context';
-import { findTypeaheadIndex, getWrappedIndex } from './menu-navigation';
+import { getWrappedIndex } from './menu-navigation';
 import styles from './menu.module.css';
 
 import type { KeyboardEvent, MouseEvent, ReactElement, ReactNode, Ref, RefObject } from 'react';

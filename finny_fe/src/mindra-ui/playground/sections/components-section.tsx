@@ -6,6 +6,7 @@ import { FormDemo } from './form-demo';
 import { ListGridDemo } from './list-grid-demo';
 import { MenuDemo } from './menu-demo';
 import { Section } from './section';
+import { SelectDemo } from './select-demo';
 import { TreeGridDemo } from './tree-grid-demo';
 import { VoucherDemo } from './voucher-demo';
 
@@ -18,6 +19,8 @@ export const ComponentsSection = () => (
     <MenuDemo />
     <h3 className="mindra-text-sm-semibold">Form</h3>
     <FormDemo />
+    <h3 className="mindra-text-sm-semibold">Select</h3>
+    <SelectDemo />
     <h3 className="mindra-text-sm-semibold">Entry inputs (voucher form)</h3>
     <VoucherDemo />
     <h3 className="mindra-text-sm-semibold">Date Input with the calendar</h3>

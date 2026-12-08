@@ -104,6 +104,32 @@ handlers to it; the trigger's own handlers still run.
   popups use 8px).
 - Single-choice lists use `type="radio"` items, on/off lists `type="checkbox"`.
 
+## Select
+
+`Select` is written like a native `<select>` and opens its own list (WAI-ARIA select-only combobox, Figma
+"Menu / Số dòng" look) instead of the browser one.
+
+```tsx
+<FieldLabel htmlFor="status">Trạng thái</FieldLabel>
+<Select id="status" {...register('status')}>
+  <SelectOption value="draft">Chưa ghi sổ</SelectOption>
+  <SelectOption disabled value="locked">Đã khoá</SelectOption>
+</Select>
+```
+
+- `name`, `value` / `defaultValue`, `onChange`, `onBlur` and `ref` reach a hidden native `<select>`, so form
+  submit, form reset and react-hook-form `register` (including `setValue` / `reset`) keep working.
+- `id`, `disabled`, `aria-invalid`, `aria-label`, `aria-labelledby` and `aria-describedby` go to the field.
+- Other props stay on the hidden `<select>`: `onFocus`, `onKeyDown`, `onClick` never run there and `required`
+  would point the browser bubble at an invisible element, so validate with the form rules (zod) instead.
+- The field shows the option the form sends, like a native select: empty when code sets a value no option has
+  (e.g. a react-hook-form default of `''`), the first enabled option after the options change or with a
+  controlled `value` that matches none.
+- The field is as wide as its longest option; the list is at least as wide as the field and scrolls after about
+  8 options.
+- Keyboard: Enter, Space, Arrow Up / Down or Alt+Arrow Down open at the selected option; arrows, Home / End and
+  typing a letter move; Enter or Space picks; Escape or Tab close without a change.
+
 ## Dates
 
 Days are ISO strings (`YYYY-MM-DD`) everywhere; the calendar arithmetic runs in UTC so no time zone shifts a day,
