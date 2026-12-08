@@ -22,12 +22,18 @@ import {
   UsersIcon,
 } from '../../icons';
 import { SIDEBAR_SECTIONS } from '../sample-data';
+import { DemoLog, useDemoLog } from './demo-log';
 import { Section } from './section';
 import styles from './sections.module.css';
 
 import type { IAppHeaderNotification, TSidebarMode } from '../../blocks';
 
 const noop = () => undefined;
+
+interface IHeaderDemoProps {
+  /** Writes the callback the header demo received to the App Header log. */
+  onLog: (entry: string) => void;
+}
 
 const FOOTER_LABELS = {
   cancel: 'Huỷ',
@@ -70,25 +76,35 @@ const NOTIFICATION_LABELS = {
 };
 
 /** Figma "Notification Trigger" with the sample notifications; marking them read clears the dot. */
-const HeaderNotifications = () => {
+const HeaderNotifications = ({ onLog }: IHeaderDemoProps) => {
   const [notifications, setNotifications] = useState(NOTIFICATIONS);
+  const handleMarkAllRead = () => {
+    setNotifications(notifications.map((item) => ({ ...item, isUnread: false })));
+    onLog('Thông báo: đánh dấu đã đọc');
+  };
+  const handleNotificationClick = (id: string) => {
+    const notification = notifications.find((item) => item.id === id);
+    onLog(`Thông báo: ${notification?.title ?? id}`);
+  };
   return (
     <AppHeaderNotifications
       {...NOTIFICATION_LABELS}
       label="Thông báo"
       notifications={notifications}
-      onNotificationClick={noop}
-      onViewAll={noop}
-      onMarkAllRead={() =>
-        setNotifications(notifications.map((item) => ({ ...item, isUnread: false })))
-      }
+      onMarkAllRead={handleMarkAllRead}
+      onNotificationClick={handleNotificationClick}
+      onViewAll={() => onLog('Thông báo: xem tất cả')}
     />
   );
 };
 
 /** Figma "Entity Switcher" with "Menu / Đơn vị". */
-const HeaderEntity = () => {
+const HeaderEntity = ({ onLog }: IHeaderDemoProps) => {
   const [entity, setEntity] = useState(ENTITIES[0] ?? '');
+  const handleSelectEntity = (name: string) => {
+    setEntity(name);
+    onLog(`Đơn vị: ${name}`);
+  };
   return (
     <AppHeaderEntity label="Chọn đơn vị" name={entity}>
       <MenuGroup label="Đơn vị kế toán">
@@ -97,7 +113,7 @@ const HeaderEntity = () => {
             key={name}
             checked={name === entity}
             icon={<BuildingIcon />}
-            onSelect={() => setEntity(name)}
+            onSelect={() => handleSelectEntity(name)}
             type="radio"
           >
             {name}
@@ -105,7 +121,7 @@ const HeaderEntity = () => {
         ))}
       </MenuGroup>
       <MenuSeparator />
-      <MenuItem icon={<SettingsIcon />} onSelect={noop}>
+      <MenuItem icon={<SettingsIcon />} onSelect={() => onLog('Quản lý đơn vị')}>
         Quản lý đơn vị
       </MenuItem>
     </AppHeaderEntity>
@@ -113,27 +129,27 @@ const HeaderEntity = () => {
 };
 
 /** Figma "Account Trigger" with "Menu / Tài khoản". */
-const HeaderAccount = () => (
+const HeaderAccount = ({ onLog }: IHeaderDemoProps) => (
   <AppHeaderAvatar initials="TA" jobTitle="Kế toán trưởng" label="Tài khoản Trần An" name="Trần An">
-    <MenuItem icon={<UsersIcon />} onSelect={noop}>
+    <MenuItem icon={<UsersIcon />} onSelect={() => onLog('Tài khoản: Hồ sơ cá nhân')}>
       Hồ sơ cá nhân
     </MenuItem>
-    <MenuItem icon={<LockIcon />} onSelect={noop}>
+    <MenuItem icon={<LockIcon />} onSelect={() => onLog('Tài khoản: Đổi mật khẩu')}>
       Đổi mật khẩu
     </MenuItem>
-    <MenuItem icon={<SettingsIcon />} onSelect={noop}>
+    <MenuItem icon={<SettingsIcon />} onSelect={() => onLog('Tài khoản: Cài đặt')}>
       Cài đặt
     </MenuItem>
     <MenuSeparator />
-    <MenuItem icon={<ArrowLeftIcon />} onSelect={noop}>
+    <MenuItem icon={<ArrowLeftIcon />} onSelect={() => onLog('Tài khoản: Đăng xuất')}>
       Đăng xuất
     </MenuItem>
   </AppHeaderAvatar>
 );
 
-const HeaderActions = () => (
+const HeaderActions = ({ onLog }: IHeaderDemoProps) => (
   <>
-    <HeaderNotifications />
+    <HeaderNotifications onLog={onLog} />
     <IconButton aria-label="Trợ giúp" variant="ghost">
       <HelpIcon />
     </IconButton>
@@ -147,17 +163,18 @@ const HeaderActions = () => (
 export const BlocksSection = () => {
   const [mode, setMode] = useState<TSidebarMode>('expanded');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [headerLog, setHeaderLog] = useDemoLog();
 
   return (
     <Section title="Blocks">
       <div className={styles.appFrame}>
         <AppHeader
-          account={<HeaderAccount />}
-          actions={<HeaderActions />}
+          account={<HeaderAccount onLog={setHeaderLog} />}
+          actions={<HeaderActions onLog={setHeaderLog} />}
           brand="Finny"
           className={styles.appHeader}
           dataYear={<AppHeaderDataYear>Năm dữ liệu 2026</AppHeaderDataYear>}
-          entity={<HeaderEntity />}
+          entity={<HeaderEntity onLog={setHeaderLog} />}
           menuLabel={mode === 'expanded' ? 'Thu gọn menu' : 'Mở rộng menu'}
           onMenuClick={() => setMode(mode === 'expanded' ? 'collapsed' : 'expanded')}
           search={<AppHeaderSearch label="Tìm kiếm" onExpand={noop} />}
@@ -192,6 +209,7 @@ export const BlocksSection = () => {
           />
         </main>
       </div>
+      <DemoLog entry={headerLog} label="Log App Header" />
       <div className={styles.demoRow}>
         <Button onClick={() => setIsDrawerOpen(true)} variant="outline">
           Mở menu dạng ngăn kéo (Mobile)

@@ -165,6 +165,45 @@ describe('Playground', () => {
     );
   });
 
+  describe('App Header log', () => {
+    const getHeaderLog = () => screen.getByRole('status', { name: 'Log App Header' });
+
+    it('logs the entity chosen in the sample header', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Chọn đơn vị: CÔNG TY HOÀN LONG' }));
+      await userEvent.click(screen.getByRole('menuitemradio', { name: 'CÔNG TY TNHH AN PHÁT' }));
+      expect(getHeaderLog()).toHaveTextContent('Đơn vị: CÔNG TY TNHH AN PHÁT');
+    });
+
+    it('logs the item chosen in the account menu', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Tài khoản Trần An' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Đổi mật khẩu' }));
+      expect(getHeaderLog()).toHaveTextContent('Tài khoản: Đổi mật khẩu');
+    });
+
+    it('logs marking the notifications read', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã đọc' }));
+      expect(getHeaderLog()).toHaveTextContent('Thông báo: đánh dấu đã đọc');
+    });
+
+    it('logs opening all notifications', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Xem tất cả thông báo' }));
+      expect(getHeaderLog()).toHaveTextContent('Thông báo: xem tất cả');
+    });
+
+    it('logs the notification clicked', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      await userEvent.click(screen.getByRole('button', { name: /Phiếu chi PC00125 chờ duyệt/ }));
+      expect(getHeaderLog()).toHaveTextContent('Thông báo: Phiếu chi PC00125 chờ duyệt');
+    });
+  });
+
   it('logs the day picked in the calendar demo', async () => {
     render(<Playground />);
     const demo = screen.getByRole('group', { name: 'Calendar demo' });
