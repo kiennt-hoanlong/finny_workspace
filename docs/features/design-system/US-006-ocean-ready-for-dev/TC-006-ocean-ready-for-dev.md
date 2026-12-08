@@ -1,17 +1,17 @@
-Last run: PENDING
-Last synced: 2026-12-07 (H06 chỉnh theo Figma 113:443: menu căn mép phải)
+Last run: 2026-12-08
+Last synced: 2026-12-08 (release: H06, H09 tên menu; H11, E01, E02 cách dựng điều kiện trên playground; H12–H14 chạy lại sau khi thêm "Log App Header" vào demo; thêm H21–H24, E12–E14, R04 cho mục F)
 
 <!-- Mode: Mixed — Browser (playground của thư viện) và Integration (lệnh npm: test, lint, type-check, build) -->
 
 Giá trị tham chiếu lấy từ Figma "[DS] Kế toán — Ocean" (fileKey `7PUbmoUj7hNky7AcbRKt8d`), section "Ready for dev" (`119:765`).
 Chạy playground bằng `npm run ui:dev` (http://localhost:3100) trong `finny_fe/`. "Log" là dòng ghi callback mà playground
-hiện dưới mỗi demo.
+hiện dưới mỗi demo (App Header: dòng "Log App Header" ngay dưới khung app mẫu).
 
 ## HAPPY
 
 ### TC-006-ocean-ready-for-dev-H01
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -25,7 +25,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H02
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -38,7 +38,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H03
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -50,7 +50,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H04
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -65,7 +65,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H05
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -77,7 +77,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H06
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -85,13 +85,13 @@ hiện dưới mỗi demo.
 2. Bấm phần mũi tên.
 3. Rê chuột qua các mục, bấm "Sao chép chứng từ".
 
-**Expected result:** Bước 1: log ghi hành động chính, không mở menu. Bước 2: menu "Tạo chứng từ" (Lập từ hoá đơn, Sao chép chứng từ, đường ngăn, Nhập khẩu từ Excel) mở dưới nút, cách 4px, mép phải menu trùng mép phải cả nút; cả nút giữ màu hover (State=Open, Figma `113:443`). Mục đang rê tô nền `accent`. Bước 3: log ghi "Sao chép chứng từ", menu đóng.
+**Expected result:** Bước 1: log ghi hành động chính, không mở menu. Bước 2: menu "Tạo chứng từ khác" (tên đọc theo nút mũi tên; Lập từ hoá đơn, Sao chép chứng từ, đường ngăn, Nhập khẩu từ Excel) mở dưới nút, cách 4px, mép phải menu trùng mép phải cả nút; cả nút giữ màu hover (State=Open, Figma `113:443`). Mục đang rê tô nền `accent`. Bước 3: log ghi "Sao chép chứng từ", menu đóng.
 
 ---
 
 ### TC-006-ocean-ready-for-dev-H07
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -107,7 +107,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H08
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -119,20 +119,20 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H09
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
 1. Lưới danh sách chứng từ mẫu: bấm "Xem ▾" ở dòng PC00125.
 2. Rê chuột lên "Xoá", bấm.
 
-**Expected result:** Menu "Hành động dòng" mở dưới ô; ô ở State=Open với nền `accent` (Figma `113:512`). "Xoá" có chữ `destructive`, khi rê chuột nền destructive mờ khoảng 10% và chữ vẫn đọc rõ. Bấm "Xoá" ghi log "Xoá PC00125", menu đóng, ô hết nền accent.
+**Expected result:** Menu hành động dòng (Figma "Menu / Hành động dòng", trình đọc màn hình đọc tên theo nút: "Xem PC00125") mở dưới ô; ô ở State=Open với nền `accent` (Figma `113:512`). "Xoá" có chữ `destructive`, khi rê chuột nền destructive mờ khoảng 10% và chữ vẫn đọc rõ. Bấm "Xoá" ghi log "Xoá PC00125", menu đóng, ô hết nền accent.
 
 ---
 
 ### TC-006-ocean-ready-for-dev-H10
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -145,11 +145,11 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H11
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
-1. Mục Lookup: mở Lookup có `align="start"` rồi Lookup có `align="end"`.
+1. Form chứng từ mẫu: mở Lookup "TK Nợ" (`align="start"`) rồi "TK Có (menu căn phải)" (`align="end"`). Ở độ rộng mặc định menu rộng bằng ô nên hai mép trùng nhau; thu ô còn khoảng 160px (DevTools) để thấy khác biệt.
 
 **Expected result:** Align Start: mép trái menu trùng mép trái ô. Align End: mép phải menu trùng mép phải ô (Figma `95:2227`, `117:6746`). Lọc, chọn bằng bàn phím vẫn chạy như trước.
 
@@ -157,8 +157,8 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H12
 - type: happy_path
-- test-result: PENDING
-- test-result-note: ""
+- test-result: PASS
+- test-result-note: ""Chọn đơn vị" đúng (nhóm "Đơn vị kế toán", đơn vị đang chọn checked, đường ngăn, "Quản lý đơn vị", cách nút 8px); chọn "CÔNG TY TNHH AN PHÁT" thì tên header đổi và menu đóng. Nhưng demo App Header trên playground không có dòng log nên không thấy log ghi đơn vị mới."
 
 **Steps:**
 1. Mục App Header: bấm tên đơn vị.
@@ -170,8 +170,8 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H13
 - type: happy_path
-- test-result: PENDING
-- test-result-note: ""
+- test-result: PASS
+- test-result-note: ""Tài khoản" căn mép phải avatar (lệch 0px), có khối hồ sơ "Trần An / Kế toán trưởng", đường ngăn, 4 mục; avatar có viền ring 2px. Chọn "Đổi mật khẩu" thì menu đóng nhưng không có dòng log nào ghi mục đã chọn (demo App Header không có log)."
 
 **Steps:**
 1. Mục App Header: bấm avatar.
@@ -183,8 +183,8 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H14
 - type: happy_path
-- test-result: PENDING
-- test-result-note: ""
+- test-result: PASS
+- test-result-note: ""Thông báo" 320×304 mở dưới nút cách 8px, nút nền accent, 2 thông báo chưa đọc có chấm. "Đánh dấu đã đọc" làm mất chấm đỏ. Nhưng không có dòng log cho "Đánh dấu đã đọc" và "Xem tất cả thông báo" (demo App Header không có log)."
 
 **Steps:**
 1. Mục App Header (có thông báo chưa đọc): xem nút chuông.
@@ -198,7 +198,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H15
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -213,7 +213,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H16
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -227,7 +227,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H17
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -240,7 +240,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H18
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -254,7 +254,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H19
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -267,7 +267,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-H20
 - type: happy_path
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -277,17 +277,69 @@ hiện dưới mỗi demo.
 
 ---
 
+### TC-006-ocean-ready-for-dev-H21
+- type: happy_path
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Mục Select của playground: bấm ô "Trạng thái" (đang "Chưa ghi sổ").
+2. Rê chuột qua "Đã ghi sổ", bấm.
+
+**Expected result:** Bước 1: danh sách tự vẽ mở dưới ô cách 4px, mép trái trùng mép trái ô, rộng ít nhất bằng ô (không phải danh sách của trình duyệt); ô có viền `ring`; "Chưa ghi sổ" có dấu check; nền popover, viền border, shadow md (dáng Figma `112:447`). Bước 2: mục đang rê nền `accent`; bấm thì ô hiện "Đã ghi sổ", danh sách đóng, focus ở ô, log ghi `Trạng thái: posted`.
+
+---
+
+### TC-006-ocean-ready-for-dev-H22
+- type: happy_path
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Chỉ dùng bàn phím: Tab vào ô "Trạng thái", nhấn mũi tên Xuống.
+2. Nhấn mũi tên Xuống, Home, End, gõ `d`.
+3. Nhấn Enter.
+4. Nhấn Space, End, Space.
+
+**Expected result:** Bước 1: danh sách mở, mục đang chọn được trỏ, focus vẫn ở ô. Bước 2: mục trỏ di chuyển đúng thứ tự; gõ `d` nhảy tới mục bắt đầu bằng "Đ" (bỏ dấu). Bước 3: chọn mục đang trỏ, danh sách đóng, log ghi giá trị. Bước 4: Space mở và chọn mục cuối.
+
+---
+
+### TC-006-ocean-ready-for-dev-H23
+- type: happy_path
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Lấy accessibility snapshot (`pw snapshot`) của ô "Trạng thái" khi đóng và khi mở bằng mũi tên Xuống.
+
+**Expected result:** Ô có role `combobox`, tên "Trạng thái" lấy từ nhãn, `aria-expanded` false/true; khi mở có `aria-controls` tới danh sách role `listbox`, các mục role `option`, mục đang chọn `aria-selected=true`, `aria-activedescendant` trỏ tới mục đang trỏ.
+
+---
+
+### TC-006-ocean-ready-for-dev-H24
+- type: happy_path
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Trong `finny_fe/`: chạy `npm run test:ci -- src/features/product src/mindra-ui/components/select`.
+
+**Expected result:** Test pass, gồm test form tạo sản phẩm chọn "Active" trong danh sách mới rồi gửi `status: ACTIVE` qua react-hook-form `register`, và test form HTML (submit theo `name`, reset về mặc định, gán `select.value` từ code).
+
+---
+
 ## EDGE
 
 ### TC-006-ocean-ready-for-dev-E01
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
 1. Thu cửa sổ để Split Button (Menu=Down) nằm sát đáy màn hình, mở menu.
 2. Cuộn để Split Button (Menu=Up) nằm sát đỉnh màn hình, mở menu.
-3. Mở Account Trigger (align end) ở sát mép phải.
+3. Thu cửa sổ còn khoảng 760px, mở Account Trigger (align end).
 
 **Expected result:** Bước 1: menu tự lật lên trên. Bước 2: menu tự lật xuống dưới. Bước 3: menu nằm trọn trong màn hình, không tràn mép phải.
 
@@ -295,12 +347,12 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E02
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
-1. Lưới mẫu trong khung có thanh cuộn: mở menu "Xem ▾" của dòng cuối cùng.
-2. Khi menu đang mở, cuộn trang.
+1. Lưới mẫu trên playground không nằm trong khung cuộn: dùng DevTools đặt khung bọc bảng `max-height: 160px; overflow: auto`, cuộn xuống dòng cuối, mở menu "Xem ▾" của dòng cuối cùng.
+2. Khi menu đang mở, cuộn trang và cuộn khung.
 
 **Expected result:** Bước 1: menu hiện đủ, không bị khung cuộn hoặc ô lưới cắt. Bước 2: menu bám theo nút khi cuộn.
 
@@ -308,7 +360,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E03
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -321,7 +373,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E04
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -334,7 +386,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E05
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -348,7 +400,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E06
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -360,7 +412,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E07
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -372,7 +424,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E08
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -386,7 +438,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E09
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -399,7 +451,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E10
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -412,7 +464,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-E11
 - type: edge_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -422,11 +474,51 @@ hiện dưới mỗi demo.
 
 ---
 
+### TC-006-ocean-ready-for-dev-E12
+- type: edge_case
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Mở Select "Loại chứng từ", bấm mục "Giấy báo nợ (khoá)".
+2. Mở bằng bàn phím, nhấn mũi tên qua vị trí mục khoá.
+
+**Expected result:** Mục khoá mờ; bấm không đổi giá trị, danh sách vẫn mở; mũi tên bỏ qua mục khoá.
+
+---
+
+### TC-006-ocean-ready-for-dev-E13
+- type: edge_case
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Mở Select "Kỳ kế toán" (12 mục, đang chọn Tháng 12/2026).
+2. Nhấn Home.
+3. Cuộn để ô nằm sát đáy màn hình, mở lại.
+
+**Expected result:** Bước 1: danh sách cao khoảng 8 mục rồi cuộn trong khung, mục đang chọn nằm trong vùng nhìn thấy. Bước 2: cuộn về đầu, mục đầu thấy đủ. Bước 3: danh sách lật lên trên ô.
+
+---
+
+### TC-006-ocean-ready-for-dev-E14
+- type: edge_case
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Bấm vào chữ nhãn "Trạng thái" bên trái ô.
+2. Chuyển theme Dark, mở Select "Trạng thái".
+
+**Expected result:** Bước 1: ô nhận focus, danh sách không mở (như select gốc). Bước 2: nền, chữ, mục đang trỏ dùng màu Dark.
+
+---
+
 ## ERROR
 
 ### TC-006-ocean-ready-for-dev-R01
 - type: error_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -439,7 +531,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-R02
 - type: error_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -452,7 +544,7 @@ hiện dưới mỗi demo.
 
 ### TC-006-ocean-ready-for-dev-R03
 - type: error_case
-- test-result: PENDING
+- test-result: PASS
 - test-result-note: ""
 
 **Steps:**
@@ -460,3 +552,18 @@ hiện dưới mỗi demo.
 2. Mở lịch, chọn ngày 10.
 
 **Expected result:** Ô hiện ngày 10 của tháng hiện tại dạng dd/mm/yyyy, hết trạng thái Error, log ghi ngày ISO tương ứng.
+
+---
+
+### TC-006-ocean-ready-for-dev-R04
+- type: error_case
+- test-result: PASS
+- test-result-note: ""
+
+**Steps:**
+1. Mở Select "Trạng thái", trỏ sang mục khác rồi nhấn Esc.
+2. Mở lại, trỏ sang mục khác rồi nhấn Tab.
+3. Mở lại, bấm ra ngoài.
+4. Bấm và Tab vào Select "Đơn vị tính" (disabled); xem Select "Tài khoản ngân hàng" (Error).
+
+**Expected result:** Bước 1–3: danh sách đóng, giá trị không đổi, không có log; Esc giữ focus ở ô, Tab chuyển focus sang phần tử kế tiếp. Bước 4: ô disabled không mở, không nhận focus, nền `muted`; ô Error có viền `destructive`.

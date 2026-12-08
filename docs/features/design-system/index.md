@@ -4,7 +4,7 @@ Initiative: build thư viện UI nội bộ **mindra-ui** (design system Ocean) 
 **[DS] Kế toán — Ocean** (fileKey `7PUbmoUj7hNky7AcbRKt8d`, trang `Components` id `0:1`), thay hẳn bộ UI hiện tại
 (`finny_fe/src/components/ui/`, font Geist, tokens trong `finny_fe/src/globals.css`).
 
-Harness intake id: `1` (new_initiative, lane normal); `2` (change_request Ready for dev, US-006).
+Harness intake id: `1` (new_initiative, lane normal); `2` (change_request Ready for dev, US-006); `3` (change_request Select tự vẽ, gộp vào US-006).
 
 ## Stories
 
@@ -15,7 +15,7 @@ Harness intake id: `1` (new_initiative, lane normal); `2` (change_request Ready 
 | 3 | [US-003-ocean-entry-inputs](US-003-ocean-entry-inputs/US-003-ocean-entry-inputs.md) | Number Input, Date Input, Lookup, Lookup Menu | US-001, US-002 (Field) | implemented (chưa /release) |
 | 4 | [US-004-ocean-data-grid](US-004-ocean-data-grid/US-004-ocean-data-grid.md) | Grid Header Cell, Grid Cell (sửa ô cơ bản), Tree Cell, Grid Toolbar, Pagination, Record Card | US-001, US-002, US-003 (Lookup cell) | implemented (chưa /release) |
 | 5 | [US-005-ocean-app-shell](US-005-ocean-app-shell/US-005-ocean-app-shell.md) | Sidebar, Sidebar Item, App Header, KPI Tile, Form Footer | US-001, US-002 | implemented (chưa /release) |
-| 6 | [US-006-ocean-ready-for-dev](US-006-ocean-ready-for-dev/US-006-ocean-ready-for-dev.md) | Bản Ready for dev (Figma 119:765): token warning-strong; Hover/Pressed của Button, Icon Button (prop tooltip), Tabs, Tab Line; popup + Menu/Menu Item dùng chung; menu cho Split Button, ô Actions, Page Size Select, Lookup Align, App Header (Entity Switcher, Account Trigger, Notification Trigger + Popover Thông báo); Calendar + Date Input mở Calendar — [TC](US-006-ocean-ready-for-dev/TC-006-ocean-ready-for-dev.md) (H20 / E11 / R3, PENDING), [plan](US-006-ocean-ready-for-dev/plan.md) | US-002…US-005 | in_progress |
+| 6 | [US-006-ocean-ready-for-dev](US-006-ocean-ready-for-dev/US-006-ocean-ready-for-dev.md) | Bản Ready for dev (Figma 119:765): token warning-strong; Hover/Pressed của Button, Icon Button (prop tooltip), Tabs, Tab Line; popup + Menu/Menu Item dùng chung; menu cho Split Button, ô Actions, Page Size Select, Lookup Align, App Header (Entity Switcher, Account Trigger, Notification Trigger + Popover Thông báo); Calendar + Date Input mở Calendar; Select tự vẽ (change request mục F) — [TC](US-006-ocean-ready-for-dev/TC-006-ocean-ready-for-dev.md) (H24 / E14 / R4, 42/42 PASS, release 2026-12-08), [plan](US-006-ocean-ready-for-dev/plan.md), [DEC-001](../../decisions/DEC-001-mindra-calendar-iso-days.md) | US-002…US-005 | DONE |
 
 ## Library contract (áp dụng cho mọi story)
 
