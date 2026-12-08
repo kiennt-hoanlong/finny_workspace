@@ -1,0 +1,12 @@
+# One file for both images: they are built from the repository root.
+.git
+.github
+.husky
+.claude
+docs
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env*
+!**/.env.example

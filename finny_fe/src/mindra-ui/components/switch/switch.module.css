@@ -1,0 +1,57 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: var(--mindra-switch-width);
+  height: var(--mindra-switch-height);
+}
+
+/* The real input covers the track: it takes the clicks, the focus and the form value. */
+.input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--mindra-space-0-5);
+  border-radius: var(--mindra-radius-full);
+  background: var(--mindra-input);
+  transition: background-color 0.15s;
+}
+
+.thumb {
+  width: calc(var(--mindra-switch-height) - 2 * var(--mindra-space-0-5));
+  height: calc(var(--mindra-switch-height) - 2 * var(--mindra-space-0-5));
+  border-radius: var(--mindra-radius-full);
+  background: var(--mindra-background);
+  transition: translate 0.15s;
+}
+
+.input:checked + .track {
+  background: var(--mindra-primary);
+}
+
+.input:checked + .track .thumb {
+  translate: calc(var(--mindra-switch-width) - var(--mindra-switch-height)) 0;
+}
+
+.input:focus-visible + .track {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.input:disabled + .track {
+  opacity: 0.5;
+}

@@ -1,0 +1,27 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+  background: var(--mindra-background);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.muted {
+  color: var(--mindra-muted-foreground);
+}
+
+.range {
+  color: var(--mindra-foreground);
+  font-weight: var(--mindra-font-weight-medium);
+}

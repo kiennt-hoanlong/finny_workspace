@@ -1,0 +1,111 @@
+.button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mindra-button-gap);
+  border: var(--mindra-button-border-width) solid transparent;
+  border-radius: var(--mindra-button-radius);
+  font-weight: var(--mindra-button-font-weight);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.button:disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.button svg {
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
+/* Sizes */
+
+.sm {
+  height: var(--mindra-button-height-sm);
+  padding-inline: var(--mindra-button-padding-x-sm);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.md {
+  height: var(--mindra-button-height-md);
+  padding-inline: var(--mindra-button-padding-x-md);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.lg {
+  height: var(--mindra-button-height-lg);
+  padding-inline: var(--mindra-button-padding-x-lg);
+  font-size: var(--mindra-font-size-base);
+  line-height: var(--mindra-font-line-height-base);
+}
+
+/* Variants */
+
+.default {
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+  box-shadow: var(--mindra-button-shadow);
+}
+
+.default:hover {
+  background: color-mix(in oklch, var(--mindra-primary) 90%, transparent);
+}
+
+.secondary {
+  background: var(--mindra-secondary);
+  color: var(--mindra-secondary-foreground);
+  box-shadow: var(--mindra-button-shadow);
+}
+
+.secondary:hover {
+  background: color-mix(in oklch, var(--mindra-secondary), var(--mindra-foreground) 5%);
+}
+
+.outline {
+  border-color: var(--mindra-input);
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+  box-shadow: var(--mindra-button-shadow);
+}
+
+.outline:hover,
+.ghost:hover {
+  background: var(--mindra-accent);
+  color: var(--mindra-accent-foreground);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--mindra-foreground);
+}
+
+.destructive {
+  background: var(--mindra-destructive);
+  color: var(--mindra-destructive-foreground);
+  box-shadow: var(--mindra-button-shadow);
+}
+
+.destructive:hover {
+  background: color-mix(in oklch, var(--mindra-destructive) 90%, transparent);
+}
+
+.link {
+  background: transparent;
+  color: var(--mindra-primary);
+  text-underline-offset: var(--mindra-space-1);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

@@ -1,0 +1,46 @@
+.dialog {
+  width: calc(100% - 2 * var(--mindra-space-4));
+  max-width: var(--mindra-dialog-max-width);
+  margin: auto;
+  padding: var(--mindra-dialog-padding);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-dialog-radius);
+  background: var(--mindra-popover);
+  color: var(--mindra-popover-foreground);
+  box-shadow: var(--mindra-dialog-shadow);
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-dialog-gap);
+}
+
+.dialog::backdrop {
+  background: var(--mindra-overlay);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+}
+
+.title {
+  font-size: var(--mindra-font-size-lg);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-lg);
+}
+
+.description {
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}

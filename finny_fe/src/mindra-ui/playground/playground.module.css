@@ -1,0 +1,23 @@
+.page {
+  max-width: var(--mindra-container-max-width);
+  margin-inline: auto;
+  padding-inline: var(--mindra-container-padding);
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-4);
+  padding-block: var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-background);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+}

@@ -1,0 +1,42 @@
+import { EApiErrorCode } from '@finny/shared';
+
+import { isApiError } from './api-error';
+
+/** Keys of the `common` namespace: what to tell the user about a failure no feature explains. */
+export type TErrorTextKey =
+  | 'error.timeout'
+  | 'error.network'
+  | 'error.rateLimited'
+  | 'error.forbidden'
+  | 'error.unavailable'
+  | 'error.unexpected';
+
+const GATEWAY_TIMEOUT = 504;
+
+const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
+  [EApiErrorCode.RateLimited]: 'error.rateLimited',
+  [EApiErrorCode.Forbidden]: 'error.forbidden',
+  [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
+};
+
+/** By name, not by class: a DOMException is not an `Error` in every environment. */
+const isNamed = (error: unknown, name: string): boolean =>
+  typeof error === 'object' && error !== null && 'name' in error && error.name === name;
+
+/**
+ * The message for a failure that the feature has no words of its own for. A feature maps the
+ * codes of its business rules and leaves the rest to this.
+ *
+ * A request that ran out of time, here or between this app's server and the backend, may still
+ * have been carried out: `error.timeout` says so, because nothing sends a write again.
+ */
+export const getErrorTextKey = (error: unknown): TErrorTextKey => {
+  if (isApiError(error)) {
+    if (error.status === GATEWAY_TIMEOUT) return 'error.timeout';
+    return TEXT_BY_CODE[error.code] ?? 'error.unexpected';
+  }
+  if (isNamed(error, 'TimeoutError')) return 'error.timeout';
+  // What fetch rejects with when no response came at all.
+  if (error instanceof TypeError) return 'error.network';
+  return 'error.unexpected';
+};

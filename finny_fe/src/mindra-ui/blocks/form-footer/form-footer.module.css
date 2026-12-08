@@ -1,0 +1,49 @@
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  background: var(--mindra-sidebar);
+}
+
+/* Mobile: Huỷ, Cất, Cất và thêm share the width. */
+.footer > *,
+.actions > * {
+  flex: 1;
+}
+
+.actions {
+  display: contents;
+}
+
+.desktopOnly {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .footer {
+    justify-content: space-between;
+    padding-inline: var(--mindra-space-6);
+  }
+
+  .footer > *,
+  .actions > * {
+    flex: none;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--mindra-space-2);
+  }
+
+  .desktopOnly {
+    display: inline-flex;
+  }
+
+  .mobileOnly {
+    display: none;
+  }
+}

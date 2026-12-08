@@ -1,0 +1,24 @@
+packages:
+  - finny_be
+  - finny_fe
+  - packages/*
+
+# Dependencies that may run their install scripts. Everything else is installed without them.
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': true
+  argon2: true
+  # Only copies the browser service worker, which this repo does not use (tests run msw/node).
+  msw: false
+  prisma: true
+
+# Versions forced on dependencies of dependencies, to get a security fix their parent does not
+# take yet. Each entry names the advisory and when it can go. `pnpm audit` in CI finds new ones;
+# an advisory with no fixed version goes to `auditConfig.ignoreGhsas` here instead, with the reason.
+overrides:
+  # GHSA-ggr8-5vv4-36mx and GHSA-7589-6fvf-x4pw: @prisma/config 6.19.3 pins both exactly.
+  # Remove when a Prisma upgrade brings versions outside these ranges.
+  deepmerge-ts@<8.0.0: ^8.0.0
+  effect@<=3.22.0: ^3.22.1

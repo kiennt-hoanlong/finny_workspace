@@ -1,0 +1,53 @@
+{
+  "nav": {
+    "home": "Trang chủ",
+    "products": "Sản phẩm",
+    "login": "Đăng nhập"
+  },
+  "home": {
+    "title": "Finny",
+    "description": "App Router, Cache Components, TanStack Query, Zustand, i18next.",
+    "cta": "Xem sản phẩm mẫu"
+  },
+  "error": {
+    "title": "Đã có lỗi xảy ra",
+    "retry": "Thử lại",
+    "requestId": "Mã yêu cầu: {{id}}",
+    "timeout": "Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.",
+    "network": "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
+    "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+    "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+    "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
+    "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại."
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "back": "Về trang chủ"
+  },
+  "loading": "Đang tải…",
+  "language": "Ngôn ngữ",
+  "auth": {
+    "title": "Đăng nhập",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "submit": "Đăng nhập",
+    "submitting": "Đang đăng nhập…",
+    "logout": "Đăng xuất",
+    "signedInAs": "Xin chào, {{name}}",
+    "invalidCredentials": "Email hoặc mật khẩu không đúng",
+    "invalidInput": "Thông tin đăng nhập không hợp lệ",
+    "locked": "Bạn nhập sai quá nhiều lần. Thử lại sau {{minutes}} phút.",
+    "rateLimited": "Bạn thử quá nhiều lần. Vui lòng thử lại sau.",
+    "unavailable": "Chưa đăng nhập được lúc này. Vui lòng thử lại."
+  },
+  "forbidden": {
+    "title": "Bạn không có quyền xem trang này",
+    "back": "Về trang chủ"
+  },
+  "validation": {
+    "required": "Trường này là bắt buộc",
+    "email": "Email không hợp lệ",
+    "min": "Tối thiểu {{count}} ký tự",
+    "positive": "Giá trị phải lớn hơn 0"
+  }
+}

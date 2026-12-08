@@ -1,0 +1,13 @@
+.drawer {
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--mindra-sidebar);
+  box-shadow: var(--mindra-shadow-xl);
+}
+
+.drawer::backdrop {
+  background: var(--mindra-overlay);
+}

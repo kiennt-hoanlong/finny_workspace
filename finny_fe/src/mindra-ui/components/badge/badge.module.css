@@ -1,0 +1,50 @@
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: fit-content;
+  /* The 1px border is drawn inside the Figma padding, so every variant keeps the same height. */
+  padding: calc(var(--mindra-badge-padding-y) - var(--mindra-border-width-1))
+    calc(var(--mindra-badge-padding-x) - var(--mindra-border-width-1));
+  border: var(--mindra-border-width-1) solid transparent;
+  border-radius: var(--mindra-badge-radius);
+  font-size: var(--mindra-badge-font-size);
+  font-weight: var(--mindra-badge-font-weight);
+  line-height: var(--mindra-font-line-height-xs);
+  white-space: nowrap;
+}
+
+.default {
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+}
+
+.secondary {
+  background: var(--mindra-secondary);
+  color: var(--mindra-secondary-foreground);
+}
+
+.outline {
+  border-color: var(--mindra-border);
+  color: var(--mindra-foreground);
+}
+
+.destructive {
+  background: var(--mindra-destructive);
+  color: var(--mindra-destructive-foreground);
+}
+
+.success {
+  background: var(--mindra-success);
+  color: var(--mindra-success-foreground);
+}
+
+.warning {
+  background: var(--mindra-warning);
+  color: var(--mindra-warning-foreground);
+}
+
+.info {
+  background: var(--mindra-info);
+  color: var(--mindra-info-foreground);
+}

@@ -1,0 +1,40 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-card);
+  color: var(--mindra-card-foreground);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.top,
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.amount {
+  font-weight: var(--mindra-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

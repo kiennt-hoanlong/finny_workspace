@@ -1,0 +1,70 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  height: var(--mindra-button-height-md);
+  overflow: hidden;
+  border: var(--mindra-button-border-width) solid transparent;
+  border-radius: var(--mindra-button-radius);
+  box-shadow: var(--mindra-button-shadow);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-button-font-weight);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.default {
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+}
+
+.outline {
+  border-color: var(--mindra-input);
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+}
+
+.main,
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.main {
+  gap: var(--mindra-button-gap);
+  padding-inline: var(--mindra-button-padding-x-md);
+  white-space: nowrap;
+}
+
+.more {
+  width: var(--mindra-button-height-md);
+}
+
+.main:hover,
+.more:hover {
+  background: color-mix(in oklch, currentcolor 10%, transparent);
+}
+
+.main:disabled,
+.more:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.main svg,
+.more svg {
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
+.divider {
+  width: var(--mindra-border-width-1);
+  height: var(--mindra-font-line-height-sm);
+  background: currentcolor;
+}

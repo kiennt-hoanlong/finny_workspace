@@ -1,0 +1,45 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-card-gap);
+  padding: var(--mindra-card-padding);
+  border: var(--mindra-card-border-width) solid var(--mindra-border);
+  border-radius: var(--mindra-card-radius);
+  background: var(--mindra-card);
+  color: var(--mindra-card-foreground);
+  box-shadow: var(--mindra-card-shadow);
+}
+
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--mindra-space-1-5) var(--mindra-space-2);
+}
+
+.header > * {
+  grid-column: 1;
+}
+
+.header > .action {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: end;
+}
+
+.title {
+  font-size: var(--mindra-font-size-base);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-base);
+}
+
+.description {
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.content {
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}

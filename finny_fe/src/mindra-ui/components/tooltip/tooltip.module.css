@@ -1,0 +1,30 @@
+.root {
+  display: inline-flex;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  padding: var(--mindra-tooltip-padding-y) var(--mindra-tooltip-padding-x);
+  border-radius: var(--mindra-tooltip-radius);
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+  font-size: var(--mindra-font-size-xs);
+  font-weight: var(--mindra-font-weight-regular);
+  line-height: var(--mindra-font-line-height-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* top / left come from the trigger position (inline style); the gap is added here. */
+.top {
+  translate: -50% calc(-100% - var(--mindra-space-1-5));
+}
+
+.right {
+  translate: var(--mindra-space-2) -50%;
+}
+
+.tooltip[hidden] {
+  display: none;
+}

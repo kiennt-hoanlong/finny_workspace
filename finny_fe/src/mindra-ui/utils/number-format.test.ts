@@ -1,0 +1,30 @@
+import { formatVnNumber, parseVnNumber, sanitizeNumberText } from './number-format';
+
+describe('Vietnamese number format', () => {
+  it('groups thousands with dots and uses a comma for decimals', () => {
+    expect([formatVnNumber(1250000, 0), formatVnNumber(1250.5, 2)]).toEqual([
+      '1.250.000',
+      '1.250,50',
+    ]);
+  });
+
+  it('reads back what it prints, and nothing for an empty field', () => {
+    expect([
+      parseVnNumber('1.250.000', { fractionDigits: 0, allowNegative: false }),
+      parseVnNumber('1.250,5', { fractionDigits: 2, allowNegative: false }),
+      parseVnNumber('', { fractionDigits: 0, allowNegative: false }),
+      parseVnNumber('-', { fractionDigits: 0, allowNegative: true }),
+    ]).toEqual([1250000, 1250.5, null, null]);
+  });
+
+  it('drops characters that cannot be part of the number', () => {
+    expect([
+      sanitizeNumberText('12a3', { fractionDigits: 0, allowNegative: false }),
+      sanitizeNumberText('-5', { fractionDigits: 0, allowNegative: false }),
+      sanitizeNumberText('-5', { fractionDigits: 0, allowNegative: true }),
+      sanitizeNumberText('1,5', { fractionDigits: 0, allowNegative: false }),
+      sanitizeNumberText('1,234,5', { fractionDigits: 2, allowNegative: false }),
+      sanitizeNumberText('3-4', { fractionDigits: 0, allowNegative: true }),
+    ]).toEqual(['123', '5', '-5', '15', '1,23', '34']);
+  });
+});

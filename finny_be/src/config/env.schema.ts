@@ -1,0 +1,83 @@
+import { isIP } from 'node:net';
+import { z } from 'zod';
+
+const splitList = (value: string): string[] =>
+  value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+/** One IP address or CIDR range. A zero-length prefix (everyone) is rejected on purpose. */
+const isAddressOrRange = (entry: string): boolean => {
+  const [address = '', prefix, ...rest] = entry.split('/');
+  const version = isIP(address);
+  if (version === 0 || address.includes('%') || rest.length > 0) {
+    return false;
+  }
+  if (prefix === undefined) {
+    return true;
+  }
+  const bits = Number(prefix);
+  return /^\d{1,3}$/.test(prefix) && bits >= 1 && bits <= (version === 4 ? 32 : 128);
+};
+
+const envShape = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().min(1),
+  MAIL_HOST: z.string().default('localhost'),
+  MAIL_PORT: z.coerce.number().int().positive().default(1025),
+  MAIL_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  MAIL_USER: z.string().optional(),
+  MAIL_PASS: z.string().optional(),
+  MAIL_FROM: z.string().default('Finny <no-reply@finny.local>'),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  JWT_REFRESH_SECRET: z.string().min(32),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  CORS_ORIGINS: z.string().default(''),
+  // Reverse proxies (the frontend server) allowed to name the client in X-Forwarded-For.
+  // Addresses only: a hop count or `true` would let any caller of this port forge its address.
+  TRUST_PROXY: z
+    .string()
+    .default('')
+    .refine((value) => splitList(value).every(isAddressOrRange), {
+      error: 'must be a comma-separated list of IP addresses or CIDR ranges (prefix 1 or longer)',
+    })
+    .transform(splitList),
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
+  OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
+  AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(10),
+});
+
+// Access and refresh tokens carry the same claims: the secret is all that tells them apart.
+const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
+  env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET;
+
+export const envSchema = envShape.refine(hasDistinctJwtSecrets, {
+  path: ['JWT_REFRESH_SECRET'],
+  error: 'must differ from JWT_ACCESS_SECRET',
+});
+
+export type TEnv = z.infer<typeof envSchema>;
+
+export function validateEnv(config: Record<string, unknown>): TEnv {
+  const result = envSchema.safeParse(config);
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment variables: ${details}`);
+  }
+  return result.data;
+}

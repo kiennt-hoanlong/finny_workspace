@@ -1,0 +1,60 @@
+.tile {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-lg);
+  background: var(--mindra-card);
+  color: var(--mindra-card-foreground);
+}
+
+.income {
+  --kpi-tone: var(--mindra-success);
+  --kpi-tone-foreground: var(--mindra-success-foreground);
+}
+
+.expense {
+  --kpi-tone: var(--mindra-destructive);
+  --kpi-tone-foreground: var(--mindra-destructive-foreground);
+}
+
+.balance {
+  --kpi-tone: var(--mindra-primary);
+  --kpi-tone-foreground: var(--mindra-primary-foreground);
+}
+
+.iconCircle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--mindra-space-8);
+  height: var(--mindra-space-8);
+  border-radius: var(--mindra-radius-full);
+  background: var(--kpi-tone);
+  color: var(--kpi-tone-foreground);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.label {
+  overflow: hidden;
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  font-size: var(--mindra-font-size-lg);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-lg);
+  font-variant-numeric: tabular-nums;
+}

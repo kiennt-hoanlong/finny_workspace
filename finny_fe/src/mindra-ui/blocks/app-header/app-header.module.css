@@ -1,0 +1,127 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-3);
+  height: var(--mindra-space-12);
+  padding-inline: var(--mindra-space-2);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+}
+
+.start,
+.end {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.start {
+  gap: var(--mindra-space-2);
+}
+
+.end {
+  flex-shrink: 0;
+  gap: var(--mindra-space-1);
+}
+
+.brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  font-size: var(--mindra-font-size-base);
+  font-weight: var(--mindra-font-weight-bold);
+}
+
+.entity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-sm);
+  cursor: pointer;
+}
+
+.entityName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entity svg {
+  flex-shrink: 0;
+}
+
+.dataYear {
+  display: none;
+}
+
+.yearPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  padding: var(--mindra-space-1) var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-full);
+  background: transparent;
+  color: inherit;
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.searchBox {
+  display: none;
+}
+
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--mindra-space-8);
+  height: var(--mindra-space-8);
+  border: 0;
+  border-radius: var(--mindra-radius-full);
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+  font-size: var(--mindra-font-size-xs);
+  font-weight: var(--mindra-font-weight-semibold);
+  cursor: pointer;
+}
+
+/* Tablet: data year shows, wider padding. */
+@media (min-width: 768px) {
+  .header {
+    padding-inline: var(--mindra-space-4);
+  }
+
+  .start {
+    gap: var(--mindra-space-3);
+  }
+
+  .dataYear {
+    display: block;
+  }
+}
+
+/* Desktop: the search box replaces the search button. Figma: 260px. */
+@media (min-width: 1280px) {
+  .searchBox {
+    display: flex;
+    width: calc(var(--mindra-space-24) * 2 + var(--mindra-space-16) + var(--mindra-space-1));
+  }
+
+  .searchButton {
+    display: none;
+  }
+}

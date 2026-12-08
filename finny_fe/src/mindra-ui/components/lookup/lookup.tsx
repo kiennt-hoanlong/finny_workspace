@@ -1,0 +1,160 @@
+import { useEffect, useId, useState } from 'react';
+
+import { useControllableState } from '../../hooks';
+import { ChevronDownIcon } from '../../icons';
+import { cn } from '../../utils';
+import groupStyles from '../input/input-group.module.css';
+import { LookupMenu } from './lookup-menu';
+import { getNextActiveIndex, getVisibleOptions } from './lookup-view';
+
+import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+
+import type { ILookupOption, TLookupFilter } from './lookup-view';
+
+type TLookupProps = Omit<
+  ComponentProps<'input'>,
+  'value' | 'defaultValue' | 'onChange' | 'role' | 'type'
+> & {
+  options: ILookupOption[];
+  /** `value` of the selected option, or null. */
+  value?: string | null;
+  defaultValue?: string | null;
+  onValueChange?: (value: string | null, option?: ILookupOption) => void;
+  /** Column headers of the menu, e.g. "Mã" and "Tên". */
+  codeLabel: string;
+  nameLabel: string;
+  emptyText: ReactNode;
+  /** Set while the caller loads options for the typed query (server search). */
+  isLoading?: boolean;
+  loadingText?: ReactNode;
+  onQueryChange?: (query: string) => void;
+  /** Defaults to: code starts with the query, or name contains it (accents ignored). */
+  filterOption?: TLookupFilter;
+};
+
+/**
+ * Figma "Lookup": pick a code (account, partner, warehouse…) by typing or with the keyboard.
+ * WAI-ARIA combobox: the focus stays in the field, rows are announced through
+ * aria-activedescendant.
+ */
+export const Lookup = ({
+  options,
+  value,
+  defaultValue = null,
+  onValueChange,
+  codeLabel,
+  nameLabel,
+  emptyText,
+  isLoading = false,
+  loadingText,
+  onQueryChange,
+  filterOption,
+  className,
+  onBlur,
+  onClick,
+  onKeyDown,
+  ...props
+}: TLookupProps) => {
+  const listboxId = useId();
+  const [current, setCurrent] = useControllableState({ value, defaultValue });
+  const [query, setQuery] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const selected = options.find((option) => option.value === current);
+  const visible = getVisibleOptions(options, query, filterOption);
+  const getOptionId = (index: number) => `${listboxId}-option-${index}`;
+  const activeOption = isOpen ? visible[activeIndex] : undefined;
+
+  useEffect(() => {
+    if (isOpen)
+      document.getElementById(getOptionId(activeIndex))?.scrollIntoView({ block: 'nearest' });
+  });
+
+  const close = () => {
+    setIsOpen(false);
+    setQuery(null);
+  };
+
+  const open = () => {
+    const selectedIndex = visible.findIndex((option) => option.value === current);
+    setActiveIndex(Math.max(selectedIndex, 0));
+    setIsOpen(true);
+  };
+
+  const select = (option: ILookupOption) => {
+    setCurrent(option.value);
+    onValueChange?.(option.value, option);
+    close();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!isOpen) open();
+      else
+        setActiveIndex(
+          getNextActiveIndex(activeIndex, event.key === 'ArrowDown' ? 1 : -1, visible.length),
+        );
+    } else if (event.key === 'Enter' && activeOption) {
+      event.preventDefault();
+      select(activeOption);
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      close();
+    } else if (event.key === 'Tab') {
+      close();
+    }
+    // The caller runs after the lookup and can skip keys it handled (event.defaultPrevented).
+    onKeyDown?.(event);
+  };
+
+  const status = isLoading ? loadingText : visible.length === 0 && emptyText;
+
+  return (
+    <div className={cn(groupStyles.group, className)}>
+      <input
+        aria-activedescendant={activeOption ? getOptionId(activeIndex) : undefined}
+        aria-autocomplete="list"
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-expanded={isOpen}
+        autoComplete="off"
+        className={groupStyles.control}
+        onKeyDown={handleKeyDown}
+        role="combobox"
+        value={query ?? selected?.code ?? ''}
+        onBlur={(event) => {
+          close();
+          onBlur?.(event);
+        }}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveIndex(0);
+          setIsOpen(true);
+          onQueryChange?.(event.target.value);
+        }}
+        onClick={(event) => {
+          // Opens only: clicking again must not throw away what is being typed.
+          if (!isOpen) open();
+          onClick?.(event);
+        }}
+        {...props}
+      />
+      <ChevronDownIcon className={groupStyles.adornment} />
+      {isOpen ? (
+        <LookupMenu
+          activeIndex={activeIndex}
+          codeLabel={codeLabel}
+          getOptionId={getOptionId}
+          listboxId={listboxId}
+          nameLabel={nameLabel}
+          onActivate={setActiveIndex}
+          onSelect={select}
+          options={isLoading ? [] : visible}
+          selectedValue={current}
+          status={status}
+        />
+      ) : null}
+    </div>
+  );
+};

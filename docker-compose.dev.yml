@@ -1,35 +1,16 @@
-# Dev environment on a GCP VM: pulls the `dev` images, runs its own Postgres/Redis/Mailpit.
-# Only one env file is needed on the VM, next to this file: `.env` (read by Compose):
-#   IMAGE_PREFIX=asia-southeast1-docker.pkg.dev/<PROJECT_ID>/findy/     (ends with "/")
-#   POSTGRES_PASSWORD=<letters and digits only>
-#   JWT_ACCESS_SECRET=<>= 32 chars>     JWT_REFRESH_SECRET=<>= 32 chars, different>
-#   optional: IMAGE_TAG (default dev), MAIL_FROM, LOG_LEVEL
-#   docker compose -f docker-compose.dev.yml pull && docker compose -f docker-compose.dev.yml up -d
+# Dev environment on a GCP VM: the apps (be, fe), Mailpit and nginx. Postgres and Redis run in their
+# own stack (infra/docker-compose.yml) and are reached over the external network INFRA_NETWORK.
+# Deployed by .github/workflows/deploy-dev.yml, which keeps two env files next to this file:
+#   .env       rewritten from the GitHub Environment `dev` on every deploy; do not edit it on the VM
+#   tags.env   image tag per app (BE_TAG, FE_TAG); only the apps that changed get a new tag
+# Manual commands on the VM, from the deploy folder:
+#   docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env ps
+#
+# Client address for the backend rate limits: nginx reports the browser's address to fe, fe passes
+# it on to be. TRUST_PROXY names the peers each app believes: by default the ranges Docker gives to
+# bridge networks, because container addresses change on every deploy. Override it in the GitHub
+# Environment (variable TRUST_PROXY) when the Docker daemon on the VM uses other address pools.
 services:
-  postgres:
-    image: postgres:17-alpine
-    restart: always
-    environment:
-      POSTGRES_USER: findy
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: findy
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U findy']
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    restart: always
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   mailpit:
     image: axllent/mailpit
     restart: always
@@ -37,36 +18,54 @@ services:
       - '127.0.0.1:8025:8025'
 
   be:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}findy_be:${IMAGE_TAG:-dev}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_be:${BE_TAG:-dev}
     restart: always
+    # The image applies migrations at start and exits on failure; restart retries until Postgres answers.
     environment:
       PORT: 4000
-      DATABASE_URL: postgresql://findy:${POSTGRES_PASSWORD}@postgres:5432/findy?schema=public
+      DATABASE_URL: postgresql://finny:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/finny?schema=public
       REDIS_URL: redis://redis:6379/0
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
-      MAIL_FROM: ${MAIL_FROM:-Findy <no-reply@findy.local>}
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
+      MAIL_FROM: ${MAIL_FROM:-Finny <no-reply@finny.local>}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
+    networks: [default, infra]
     ports:
       - '127.0.0.1:4000:4000'
 
   fe:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}findy_fe:${IMAGE_TAG:-dev}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_fe:${FE_TAG:-dev}
     restart: always
     environment:
       API_URL: http://be:4000/api/v1
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Believes X-Forwarded-For from nginx, which overwrites it (see nginx/nginx.conf).
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
     depends_on:
       - be
     ports:
       - '127.0.0.1:3000:3000'
 
-volumes:
-  pgdata:
+  # The only service open to the internet. Needs ./certs/server.{crt,key} on the VM:
+  #   openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout certs/server.key \
+  #     -out certs/server.crt -subj "/CN=<IP>" -addext "subjectAltName=IP:<IP>"
+  nginx:
+    image: nginx:1.28-alpine
+    restart: always
+    depends_on:
+      - fe
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+
+networks:
+  infra:
+    external: true
+    name: ${INFRA_NETWORK:?set INFRA_NETWORK}

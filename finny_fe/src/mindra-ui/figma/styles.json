@@ -1,0 +1,237 @@
+{
+  "source": "Figma \"[DS] Kế toán — Ocean\"",
+  "fileKey": "7PUbmoUj7hNky7AcbRKt8d",
+  "exportedAt": "2026-12-04",
+  "textStyles": [
+    {
+      "name": "text/xs/regular",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/xs",
+      "lineHeight": "font/line-height/xs",
+      "fontWeight": "font/weight/regular"
+    },
+    {
+      "name": "text/xs/medium",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/xs",
+      "lineHeight": "font/line-height/xs",
+      "fontWeight": "font/weight/medium"
+    },
+    {
+      "name": "text/xs/semibold",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/xs",
+      "lineHeight": "font/line-height/xs",
+      "fontWeight": "font/weight/semibold"
+    },
+    {
+      "name": "text/sm/regular",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/sm",
+      "lineHeight": "font/line-height/sm",
+      "fontWeight": "font/weight/regular"
+    },
+    {
+      "name": "text/sm/medium",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/sm",
+      "lineHeight": "font/line-height/sm",
+      "fontWeight": "font/weight/medium"
+    },
+    {
+      "name": "text/sm/semibold",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/sm",
+      "lineHeight": "font/line-height/sm",
+      "fontWeight": "font/weight/semibold"
+    },
+    {
+      "name": "text/base/regular",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/base",
+      "lineHeight": "font/line-height/base",
+      "fontWeight": "font/weight/regular"
+    },
+    {
+      "name": "text/base/medium",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/base",
+      "lineHeight": "font/line-height/base",
+      "fontWeight": "font/weight/medium"
+    },
+    {
+      "name": "text/base/semibold",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/base",
+      "lineHeight": "font/line-height/base",
+      "fontWeight": "font/weight/semibold"
+    },
+    {
+      "name": "text/lg/regular",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/lg",
+      "lineHeight": "font/line-height/lg",
+      "fontWeight": "font/weight/regular"
+    },
+    {
+      "name": "text/lg/medium",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/lg",
+      "lineHeight": "font/line-height/lg",
+      "fontWeight": "font/weight/medium"
+    },
+    {
+      "name": "text/lg/semibold",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/lg",
+      "lineHeight": "font/line-height/lg",
+      "fontWeight": "font/weight/semibold"
+    },
+    {
+      "name": "text/xl/regular",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/xl",
+      "lineHeight": "font/line-height/xl",
+      "fontWeight": "font/weight/regular"
+    },
+    {
+      "name": "text/xl/medium",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/xl",
+      "lineHeight": "font/line-height/xl",
+      "fontWeight": "font/weight/medium"
+    },
+    {
+      "name": "text/xl/semibold",
+      "fontFamily": "font/family/sans",
+      "fontSize": "font/size/xl",
+      "lineHeight": "font/line-height/xl",
+      "fontWeight": "font/weight/semibold"
+    },
+    {
+      "name": "heading/display",
+      "fontFamily": "font/family/heading",
+      "fontSize": "heading/display-size",
+      "lineHeight": "heading/display-line-height",
+      "fontWeight": "font/weight/bold"
+    },
+    {
+      "name": "heading/h1",
+      "fontFamily": "font/family/heading",
+      "fontSize": "heading/h1-size",
+      "lineHeight": "heading/h1-line-height",
+      "fontWeight": "font/weight/bold"
+    },
+    {
+      "name": "heading/h2",
+      "fontFamily": "font/family/heading",
+      "fontSize": "heading/h2-size",
+      "lineHeight": "heading/h2-line-height",
+      "fontWeight": "font/weight/bold"
+    },
+    {
+      "name": "heading/h3",
+      "fontFamily": "font/family/heading",
+      "fontSize": "heading/h3-size",
+      "lineHeight": "heading/h3-line-height",
+      "fontWeight": "font/weight/semibold"
+    },
+    {
+      "name": "code/sm",
+      "fontFamily": "font/family/mono",
+      "fontSize": "font/size/sm",
+      "lineHeight": "font/line-height/sm",
+      "fontWeight": "font/weight/regular"
+    }
+  ],
+  "effectStyles": [
+    {
+      "name": "shadow/xs",
+      "shadows": [
+        {
+          "x": 0,
+          "y": 1,
+          "blur": 2,
+          "spread": 0,
+          "color": "#0000000d"
+        }
+      ]
+    },
+    {
+      "name": "shadow/sm",
+      "shadows": [
+        {
+          "x": 0,
+          "y": 1,
+          "blur": 3,
+          "spread": 0,
+          "color": "#0000001a"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "blur": 2,
+          "spread": -1,
+          "color": "#0000001a"
+        }
+      ]
+    },
+    {
+      "name": "shadow/md",
+      "shadows": [
+        {
+          "x": 0,
+          "y": 4,
+          "blur": 6,
+          "spread": -1,
+          "color": "#0000001a"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "blur": 4,
+          "spread": -2,
+          "color": "#0000001a"
+        }
+      ]
+    },
+    {
+      "name": "shadow/lg",
+      "shadows": [
+        {
+          "x": 0,
+          "y": 10,
+          "blur": 15,
+          "spread": -3,
+          "color": "#0000001a"
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "blur": 6,
+          "spread": -4,
+          "color": "#0000001a"
+        }
+      ]
+    },
+    {
+      "name": "shadow/xl",
+      "shadows": [
+        {
+          "x": 0,
+          "y": 20,
+          "blur": 25,
+          "spread": -5,
+          "color": "#0000001a"
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "blur": 10,
+          "spread": -6,
+          "color": "#0000001a"
+        }
+      ]
+    }
+  ]
+}

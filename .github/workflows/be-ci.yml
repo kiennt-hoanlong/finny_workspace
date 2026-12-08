@@ -4,13 +4,25 @@ on:
   pull_request:
     branches: [develop, main]
     paths:
-      - 'findy_be/**'
+      - 'finny_be/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.nvmrc'
+      - '.dockerignore'
       - '.github/actions/setup-be/**'
       - '.github/workflows/be-ci.yml'
   push:
     branches: [main]
     paths:
-      - 'findy_be/**'
+      - 'finny_be/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.nvmrc'
+      - '.dockerignore'
       - '.github/actions/setup-be/**'
       - '.github/workflows/be-ci.yml'
   workflow_call:
@@ -24,7 +36,7 @@ permissions:
 
 defaults:
   run:
-    working-directory: findy_be
+    working-directory: finny_be
 
 jobs:
   lint:
@@ -35,6 +47,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm prettier
       - run: pnpm type-check
+      - name: Lint packages/shared
+        run: pnpm --filter @finny/shared lint && pnpm --filter @finny/shared prettier
 
   test-unit:
     runs-on: ubuntu-latest
@@ -43,39 +57,61 @@ jobs:
       - uses: ./.github/actions/setup-be
       - run: pnpm test:cov
 
-  test-e2e:
+  # Postgres and Redis on the ports of docker-compose.test.yml, so the suite needs no settings here.
+  integration:
     runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: findy
-          POSTGRES_PASSWORD: findy
-          POSTGRES_DB: findy_test
+          POSTGRES_USER: finny
+          POSTGRES_PASSWORD: finny
+          POSTGRES_DB: finny_test
         ports:
-          - 5432:5432
+          - 55432:5432
         options: >-
-          --health-cmd "pg_isready -U findy"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
+          --health-cmd "pg_isready -U finny -d finny_test"
+          --health-interval 2s --health-timeout 3s --health-retries 20
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          - 56379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
+          --health-interval 2s --health-timeout 3s --health-retries 20
     env:
-      REDIS_URL: redis://localhost:6379/1
-      DATABASE_URL: postgresql://findy:findy@localhost:5432/findy_test?schema=public
+      DATABASE_URL: postgresql://finny:finny@localhost:55432/finny_test?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-be
-      - run: pnpm db:deploy
-      - run: pnpm test:e2e
+      # The backend container runs `prisma migrate deploy` before it starts: a migration that fails
+      # here would keep the next deploy from coming up.
+      - name: Apply every migration to an empty database
+        run: pnpm db:deploy
+      # Fails when schema.prisma was edited without a migration, or a migration was edited by hand
+      # and no longer gives the schema.
+      - name: Check that the migrations give exactly schema.prisma
+        run: >-
+          pnpm exec prisma migrate diff --from-url "$DATABASE_URL"
+          --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: End-to-end tests against Postgres and Redis
+        run: pnpm test:e2e
+
+  # Known vulnerabilities in what ships: the production dependencies of the whole workspace.
+  # An advisory that cannot be fixed yet goes to `auditConfig.ignoreGhsas` in pnpm-workspace.yaml,
+  # with the reason next to it.
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod --audit-level high
 
   build:
     runs-on: ubuntu-latest
@@ -86,7 +122,8 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
-          context: findy_be
+          context: .
+          file: finny_be/Dockerfile
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max

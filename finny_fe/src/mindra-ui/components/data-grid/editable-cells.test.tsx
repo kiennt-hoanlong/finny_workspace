@@ -1,0 +1,110 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { GridLookupEditCell, GridNumberEditCell, GridTextEditCell } from './editable-cells';
+
+import type { ReactNode } from 'react';
+
+const InTable = ({ children }: { children: ReactNode }) => (
+  <table>
+    <tbody>
+      <tr>{children}</tr>
+    </tbody>
+  </table>
+);
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+describe('editable grid cells', () => {
+  it('edits on click, saves on Enter and keeps the focus on the cell', async () => {
+    const onCommit = vi.fn();
+    render(
+      <InTable>
+        <GridTextEditCell label="Diễn giải" onCommit={onCommit} value="Giấy in A4" />
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Diễn giải/ }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Diễn giải' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Diễn giải' }), 'Bút bi{Enter}');
+    expect([onCommit.mock.calls, document.activeElement?.tagName]).toEqual([
+      [['Bút bi']],
+      'BUTTON',
+    ]);
+  });
+
+  it('cancels on Escape without saving', async () => {
+    const onCommit = vi.fn();
+    render(
+      <InTable>
+        <GridTextEditCell label="Diễn giải" onCommit={onCommit} value="Giấy in A4" />
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Diễn giải/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Diễn giải' }), ' đỏ{Escape}');
+    expect([
+      onCommit.mock.calls,
+      screen.getByRole('button', { name: /Diễn giải/ }).textContent,
+    ]).toEqual([[], 'Giấy in A4']);
+  });
+
+  it('opens with F2 from the keyboard and saves when the focus leaves', async () => {
+    const onCommit = vi.fn();
+    render(
+      <InTable>
+        <GridNumberEditCell label="Số tiền" onCommit={onCommit} value={850000} />
+      </InTable>,
+    );
+    screen.getByRole('button', { name: /Số tiền/ }).focus();
+    await userEvent.keyboard('{F2}');
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Số tiền' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Số tiền' }), '900000');
+    await userEvent.tab();
+    expect(onCommit).toHaveBeenCalledWith(900000);
+  });
+
+  it('selects the current text when editing starts, so typing replaces it', async () => {
+    render(
+      <InTable>
+        <GridTextEditCell label="Diễn giải" onCommit={vi.fn()} value="Giấy in A4" />
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Diễn giải/ }));
+    const editor = screen.getByRole<HTMLInputElement>('textbox', { name: 'Diễn giải' });
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([0, 'Giấy in A4'.length]);
+  });
+
+  it('shows numbers formatted vi-VN when not editing', () => {
+    render(
+      <InTable>
+        <GridNumberEditCell label="Số tiền" onCommit={vi.fn()} value={1200000} />
+      </InTable>,
+    );
+    expect(screen.getByRole('button', { name: /Số tiền/ })).toHaveTextContent('1.200.000');
+  });
+
+  it('saves the account picked in the lookup cell', async () => {
+    const onCommit = vi.fn();
+    render(
+      <InTable>
+        <GridLookupEditCell
+          codeLabel="Mã"
+          emptyText="Không có"
+          label="TK Nợ"
+          nameLabel="Tên"
+          onCommit={onCommit}
+          value="6422"
+          options={[
+            { value: '6422', code: '6422', name: 'Chi phí quản lý' },
+            { value: '1111', code: '1111', name: 'Tiền Việt Nam' },
+          ]}
+        />
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /TK Nợ/ }));
+    await userEvent.clear(screen.getByRole('combobox', { name: 'TK Nợ' }));
+    await userEvent.type(screen.getByRole('combobox', { name: 'TK Nợ' }), '1111{ArrowDown}{Enter}');
+    expect(onCommit.mock.calls).toEqual([['1111']]);
+  });
+});

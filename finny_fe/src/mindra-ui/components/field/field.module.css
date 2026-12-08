@@ -1,0 +1,41 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-5);
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+  width: 100%;
+}
+
+.horizontal {
+  display: grid;
+  grid-template-columns: calc(var(--mindra-space-24) + var(--mindra-space-6)) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--mindra-space-3);
+}
+
+.horizontal > :not(label) {
+  grid-column: 2;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  width: fit-content;
+  color: var(--mindra-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.error {
+  color: var(--mindra-destructive);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}

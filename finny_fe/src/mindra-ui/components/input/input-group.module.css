@@ -1,0 +1,70 @@
+/* Input look on a wrapper, for fields with an icon or button inside (Date Input, Lookup). */
+.group {
+  composes: input from './input.module.css';
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.group:focus-within {
+  border-color: var(--mindra-ring);
+}
+
+.group:has(.control:focus-visible) {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+.group:has(.control[aria-invalid='true']) {
+  border-color: var(--mindra-destructive);
+}
+
+.group:has(.control:disabled) {
+  background: var(--mindra-muted);
+  box-shadow: none;
+  color: var(--mindra-muted-foreground);
+}
+
+.control {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.control::placeholder {
+  color: var(--mindra-muted-foreground);
+}
+
+.control:disabled {
+  cursor: not-allowed;
+}
+
+.adornment {
+  flex-shrink: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.adornmentButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-muted-foreground);
+  cursor: pointer;
+}
+
+.adornmentButton:hover {
+  color: var(--mindra-foreground);
+}
+
+.adornmentButton:disabled {
+  cursor: not-allowed;
+}

@@ -1,0 +1,192 @@
+import { HttpStatus, INestApplication } from '@nestjs/common';
+import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
+import {
+  DocumentBuilder,
+  getSchemaPath,
+  OpenAPIObject,
+  OperationObject,
+  ReferenceObject,
+  SchemaObject,
+  SwaggerModule,
+} from '@nestjs/swagger';
+import { Test } from '@nestjs/testing';
+import { ApiErrorResponseDto } from './common/swagger/api-error-response.dto';
+import { PaginationMetaDto } from './common/swagger/pagination-meta.dto';
+import { AuthController } from './modules/auth/auth.controller';
+import { AuthService } from './modules/auth/auth.service';
+import { ProductsController } from './modules/products/products.controller';
+import { ProductsService } from './modules/products/products.service';
+import { UsersController } from './modules/users/users.controller';
+import { UsersService } from './modules/users/users.service';
+
+const CONTROLLERS = [AuthController, UsersController, ProductsController];
+const SERVICES = [AuthService, UsersService, ProductsService];
+const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+
+/** The routes that return a `PaginatedResult`. */
+const LIST_ROUTES = ['GET /users', 'GET /products'];
+
+type TSchema = SchemaObject | ReferenceObject;
+
+interface IRoute {
+  /** As a failure names it: `PATCH /users/{id}`. */
+  name: string;
+  operation: OperationObject;
+  /** The status Nest sends when the handler returns: `@HttpCode`, or 201 for a POST, or 200. */
+  answersWith: number;
+}
+
+const isReference = (schema: TSchema | undefined): schema is ReferenceObject =>
+  schema !== undefined && '$ref' in schema;
+
+const statusesOf = (route: IRoute): number[] => Object.keys(route.operation.responses).map(Number);
+
+const bodyOf = (route: IRoute, status: number): TSchema | undefined => {
+  const response = route.operation.responses[String(status)];
+  return response && !('$ref' in response)
+    ? response.content?.['application/json']?.schema
+    : undefined;
+};
+
+const documentsAnArray = (route: IRoute): boolean => {
+  const body = bodyOf(route, route.answersWith);
+  const data = isReference(body) ? undefined : body?.properties?.data;
+  return !isReference(data) && data?.type === 'array';
+};
+
+/** One entry per route, so a failure shows the route that breaks the rule and how. */
+const byRoute = <T>(routes: IRoute[], pick: (route: IRoute) => T): Record<string, T> =>
+  Object.fromEntries(routes.map((route) => [route.name, pick(route)]));
+
+const model = { $ref: expect.stringContaining('#/components/schemas/') as unknown };
+const success = { type: 'boolean', enum: [true] };
+/** What `ResponseInterceptor` sends for a value... */
+const ENVELOPE = {
+  type: 'object',
+  required: ['success', 'data'],
+  properties: { success, data: model },
+};
+/** ...and for a `PaginatedResult`. */
+const PAGE = {
+  type: 'object',
+  required: ['success', 'data', 'meta'],
+  properties: {
+    success,
+    data: { type: 'array', items: model },
+    meta: { $ref: getSchemaPath(PaginationMetaDto) },
+  },
+};
+
+/**
+ * The OpenAPI document is what the frontend types its calls against. A route added without
+ * `@ApiEnvelope` (or `@ApiNoContentResponse` for a 204) documents no body at all and fails here.
+ */
+describe('OpenAPI document', () => {
+  let app: INestApplication;
+  let document: OpenAPIObject;
+  let routes: IRoute[];
+
+  const answersWith = (operationId: string, verb: string): number => {
+    const [controllerName, handlerName = ''] = operationId.split('.');
+    const controller = CONTROLLERS.find((candidate) => candidate.name === controllerName);
+    const handler: unknown = controller && Reflect.get(controller.prototype, handlerName);
+    if (typeof handler !== 'function') {
+      throw new Error(`Operation ${operationId} has no handler on a known controller`);
+    }
+    const declared = Reflect.getMetadata(HTTP_CODE_METADATA, handler) as number | undefined;
+    return declared ?? (verb === 'post' ? HttpStatus.CREATED : HttpStatus.OK);
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: CONTROLLERS,
+      providers: SERVICES.map((service) => ({ provide: service, useValue: {} })),
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+    document = SwaggerModule.createDocument(app, new DocumentBuilder().build(), {
+      // Names the handler behind each operation, so the status it answers with can be read.
+      operationIdFactory: (controllerKey, methodKey) => `${controllerKey}.${methodKey}`,
+    });
+    routes = Object.entries(document.paths).flatMap(([path, item]) =>
+      VERBS.flatMap((verb) => {
+        const operation = item[verb];
+        return operation
+          ? [
+              {
+                name: `${verb.toUpperCase()} ${path}`,
+                operation,
+                answersWith: answersWith(operation.operationId ?? '', verb),
+              },
+            ]
+          : [];
+      }),
+    );
+  });
+
+  afterAll(() => app.close());
+
+  it('covers the routes of the auth, users and products controllers', () => {
+    expect(routes.map((route) => route.name)).toEqual(
+      expect.arrayContaining([...LIST_ROUTES, 'POST /auth/login', 'DELETE /users/{id}']),
+    );
+  });
+
+  it('documents one success response per route, under the status the route answers with', () => {
+    const documented = byRoute(routes, (route) =>
+      statusesOf(route).filter((status) => status >= 200 && status < 300),
+    );
+
+    expect(documented).toEqual(byRoute(routes, (route) => [route.answersWith]));
+  });
+
+  it('documents every body as { success, data }, and a list as a page with meta', () => {
+    const withBody = routes.filter(
+      (route) => route.answersWith !== (HttpStatus.NO_CONTENT as number),
+    );
+    // A list is documented as a whole page. The two list routes have to be one.
+    const isPage = (route: IRoute): boolean =>
+      LIST_ROUTES.includes(route.name) || documentsAnArray(route);
+
+    const documented = byRoute(withBody, (route) => bodyOf(route, route.answersWith));
+
+    expect(documented).toEqual(byRoute(withBody, (route) => (isPage(route) ? PAGE : ENVELOPE)));
+  });
+
+  it('documents no body for the routes that answer 204', () => {
+    const withoutBody = routes.filter(
+      (route) => route.answersWith === (HttpStatus.NO_CONTENT as number),
+    );
+
+    expect(byRoute(withoutBody, (route) => bodyOf(route, HttpStatus.NO_CONTENT))).toEqual(
+      byRoute(withoutBody, () => undefined),
+    );
+    expect(withoutBody.map((route) => route.name)).toContain('POST /auth/logout');
+  });
+
+  it('documents at least one error per route, and every error with the shared error body', () => {
+    const errorsOf = (route: IRoute): number[] =>
+      statusesOf(route).filter((status) => status >= 400);
+
+    expect(
+      routes.filter((route) => errorsOf(route).length === 0).map((route) => route.name),
+    ).toEqual([]);
+    expect(
+      byRoute(routes, (route) => errorsOf(route).map((status) => bodyOf(route, status))),
+    ).toEqual(
+      byRoute(routes, (route) =>
+        errorsOf(route).map(() => ({ $ref: getSchemaPath(ApiErrorResponseDto) })),
+      ),
+    );
+  });
+
+  it('describes every model a response or a request refers to', () => {
+    const described = Object.keys(document.components?.schemas ?? {});
+    const referred = [
+      ...JSON.stringify(document.paths).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g),
+    ].map((match) => match[1]);
+
+    expect(referred).not.toHaveLength(0);
+    expect(referred.filter((name) => !described.includes(name ?? ''))).toEqual([]);
+  });
+});

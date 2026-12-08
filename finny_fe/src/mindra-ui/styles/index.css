@@ -1,0 +1,8 @@
+/* mindra-ui stylesheet entry: import once at the app entry. Fonts are loaded by the app. */
+@import './tokens/primitives.css';
+@import './tokens/color.css';
+@import './tokens/dimension.css';
+@import './tokens/layout.css';
+@import './tokens/component.css';
+@import './typography.css';
+@import './base.css';

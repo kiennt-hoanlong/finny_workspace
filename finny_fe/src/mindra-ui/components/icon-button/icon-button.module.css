@@ -1,0 +1,10 @@
+/* Two classes so the square sizing wins over the padding of the button sizes. */
+.iconButton.sm {
+  width: var(--mindra-button-height-sm);
+  padding-inline: 0;
+}
+
+.iconButton.md {
+  width: var(--mindra-button-height-md);
+  padding-inline: 0;
+}

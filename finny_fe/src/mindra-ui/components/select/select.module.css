@@ -1,0 +1,25 @@
+.wrapper {
+  position: relative;
+  width: fit-content;
+}
+
+.select {
+  composes: input from '../input/input.module.css';
+  padding-right: calc(var(--mindra-input-padding-x) * 2 + var(--mindra-grid-icon-size));
+  appearance: none;
+  cursor: pointer;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  right: var(--mindra-input-padding-x);
+  translate: 0 -50%;
+  color: var(--mindra-muted-foreground);
+  pointer-events: none;
+}
+
+.option {
+  background: Canvas;
+  color: CanvasText;
+}

@@ -1,0 +1,142 @@
+# push develop → CI of the changed apps → build them → push Artifact Registry → deploy to the dev VM.
+# This file only orchestrates; the steps live in the reusable workflows:
+#   be-ci.yml / fe-ci.yml    lint, type-check, unit tests, build
+#   _build-images.yml        build and push images tagged `dev` and the commit SHA
+#   _deploy.yml              validate settings, write .env, start infra, update apps, health check
+# Only changed apps are tested, built and restarted; packages/shared and the workspace files
+# (lockfile, root package.json) count as a change to both. A change to the compose files, nginx
+# or infra/ redeploys without building. A manual run (workflow_dispatch) rebuilds and redeploys all.
+#
+# Settings: see _deploy.yml (GitHub Environment `dev`) and _build-images.yml (GCP_SA_KEY).
+name: Deploy dev
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'finny_be/**'
+      - 'finny_fe/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.nvmrc'
+      - '.dockerignore'
+      - 'docker-compose.dev.yml'
+      - 'infra/**'
+      - 'nginx/**'
+      - '.github/actions/setup-be/**'
+      - '.github/workflows/deploy-dev.yml'
+      - '.github/workflows/_build-images.yml'
+      - '.github/workflows/_deploy.yml'
+      - '.github/workflows/be-ci.yml'
+      - '.github/workflows/fe-ci.yml'
+  workflow_dispatch:
+
+# One deploy at a time; never cancel a running one.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      be: ${{ steps.pick.outputs.be }}
+      fe: ${{ steps.pick.outputs.fe }}
+      services: ${{ steps.pick.outputs.services }}
+      recreate: ${{ steps.pick.outputs.recreate }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'push'
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            be:
+              - 'finny_be/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - '.dockerignore'
+              - '.github/actions/setup-be/**'
+              - '.github/workflows/be-ci.yml'
+            fe:
+              - 'finny_fe/**'
+              - 'packages/shared/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - '.dockerignore'
+              - '.github/workflows/fe-ci.yml'
+            nginx:
+              - 'nginx/**'
+      - id: pick
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          BE: ${{ steps.filter.outputs.be }}
+          FE: ${{ steps.filter.outputs.fe }}
+          NGINX: ${{ steps.filter.outputs.nginx }}
+        run: |
+          if [ "$MANUAL" = true ]; then BE=true FE=true NGINX=true; fi
+          services=$(jq -nc --arg be "$BE" --arg fe "$FE" \
+            '[if $be == "true" then "be" else empty end, if $fe == "true" then "fe" else empty end]')
+          recreate=""
+          if [ "$NGINX" = true ]; then recreate=nginx; fi
+          {
+            echo "be=${BE:-false}"
+            echo "fe=${FE:-false}"
+            echo "services=$services"
+            echo "recreate=$recreate"
+          } >> "$GITHUB_OUTPUT"
+          echo "apps to build: $services; force-recreate: ${recreate:-none}"
+
+  be-ci:
+    needs: changes
+    if: needs.changes.outputs.be == 'true'
+    uses: ./.github/workflows/be-ci.yml
+
+  fe-ci:
+    needs: changes
+    if: needs.changes.outputs.fe == 'true'
+    uses: ./.github/workflows/fe-ci.yml
+
+  build:
+    needs: [changes, be-ci, fe-ci]
+    # Skipped CI jobs are fine; a failed one stops the run.
+    if: >-
+      always() && !cancelled() && !contains(needs.*.result, 'failure')
+      && github.ref == 'refs/heads/develop' && needs.changes.outputs.services != '[]'
+    uses: ./.github/workflows/_build-images.yml
+    with:
+      environment: dev
+      image_tag: ${{ github.sha }}
+      channel_tag: dev
+      services: ${{ needs.changes.outputs.services }}
+    secrets: inherit
+
+  deploy:
+    needs: [changes, be-ci, fe-ci, build]
+    if: >-
+      always() && !cancelled() && !contains(needs.*.result, 'failure')
+      && github.ref == 'refs/heads/develop'
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: dev
+      compose_file: docker-compose.dev.yml
+      extra_files: nginx
+      image_tag: ${{ github.sha }}
+      services: ${{ needs.changes.outputs.services }}
+      recreate: ${{ needs.changes.outputs.recreate }}
+      health_urls: http://127.0.0.1:4000/api/health https://127.0.0.1/api/health
+      # The volume the dev database has used since the first deploy (Compose project `app`,
+      # named after DEPLOY_PATH). Keep it, or the infra stack starts with an empty database.
+      pgdata_volume: app_pgdata
+    secrets: inherit

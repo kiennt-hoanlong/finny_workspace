@@ -1,4 +1,4 @@
-# Findy monorepo, LOCAL development. `docker compose up -d` starts the shared infra for local development
+# Finny monorepo, LOCAL development. `docker compose up -d` starts the shared infra for local development
 # (run BE/FE on the host). `docker compose --profile app up --build` also runs both apps.
 # Push to Artifact Registry: set IMAGE_PREFIX and IMAGE_TAG (`dev` for docker-compose.dev.yml,
 # `latest` for docker-compose.prod.yml), then
@@ -7,15 +7,15 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: findy
-      POSTGRES_PASSWORD: findy
-      POSTGRES_DB: findy
+      POSTGRES_USER: finny
+      POSTGRES_PASSWORD: finny
+      POSTGRES_DB: finny
     ports:
       - '5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U findy']
+      test: ['CMD-SHELL', 'pg_isready -U finny']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -38,8 +38,10 @@ services:
 
   be:
     profiles: [app]
-    build: ./findy_be
-    image: ${IMAGE_PREFIX:-}findy_be:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: finny_be/Dockerfile
+    image: ${IMAGE_PREFIX:-}finny_be:${IMAGE_TAG:-latest}
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,7 +51,7 @@ services:
       - '4000:4000'
     environment:
       PORT: 4000
-      DATABASE_URL: postgresql://findy:findy@postgres:5432/findy?schema=public
+      DATABASE_URL: postgresql://finny:finny@postgres:5432/finny?schema=public
       REDIS_URL: redis://redis:6379/0
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
@@ -59,8 +61,10 @@ services:
 
   fe:
     profiles: [app]
-    build: ./findy_fe
-    image: ${IMAGE_PREFIX:-}findy_fe:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: finny_fe/Dockerfile
+    image: ${IMAGE_PREFIX:-}finny_fe:${IMAGE_TAG:-latest}
     depends_on:
       - be
     ports:

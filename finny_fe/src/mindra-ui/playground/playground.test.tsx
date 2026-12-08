@@ -1,0 +1,131 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { Playground } from './playground';
+
+const getItems = (regionName: string) =>
+  within(screen.getByRole('region', { name: regionName })).getAllByRole('listitem');
+
+describe('Playground', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+  });
+
+  it.each([
+    ['Primitives', 82],
+    ['Semantic colors', 41],
+    ['Spacing', 15],
+    ['Radius', 6],
+    ['Border width', 4],
+    ['Typography', 20],
+    ['Shadows', 5],
+    ['Icons', 53],
+  ])('shows every token of the %s section', (section, count) => {
+    render(<Playground />);
+    expect(getItems(section)).toHaveLength(count);
+  });
+
+  it('paints semantic swatches with the token so overriding a primitive repaints them', () => {
+    render(<Playground />);
+    const [lightSwatch] = within(screen.getByRole('listitem', { name: 'primary' })).getAllByRole(
+      'img',
+    );
+    // jsdom cannot compute var() inside the background shorthand, so read the declared style.
+    expect(lightSwatch).toHaveAttribute('style', 'background: var(--mindra-primary);');
+  });
+
+  it('shows Light and Dark swatches side by side', () => {
+    render(<Playground />);
+    const row = screen.getByRole('listitem', { name: 'primary' });
+    expect(within(row).getByText('#0f6396')).toBeInTheDocument();
+    expect(within(row).getByText('#73bbf2')).toBeInTheDocument();
+  });
+
+  it('shows every Button variant and size in the Components section', () => {
+    render(<Playground />);
+    const components = screen.getByRole('region', { name: 'Components' });
+    expect(within(components).getAllByRole('button', { name: /^Button / })).toHaveLength(18);
+  });
+
+  it('opens the sample dialog from the Components section', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Mở dialog' }));
+    expect(screen.getByRole('dialog', { name: 'Xoá chứng từ?' })).toBeInTheDocument();
+  });
+
+  it('shows a sample voucher form built from the entry inputs', () => {
+    render(<Playground />);
+    const components = screen.getByRole('region', { name: 'Components' });
+    expect([
+      within(components).getByRole('combobox', { name: 'Đối tượng' }),
+      within(components).getByRole('textbox', { name: 'Ngày hạch toán' }),
+      within(components).getByRole('textbox', { name: 'Số tiền' }),
+    ]).toHaveLength(3);
+  });
+
+  it('shows a voucher list grid with its toolbar and pagination', () => {
+    render(<Playground />);
+    const components = screen.getByRole('region', { name: 'Components' });
+    expect([
+      within(components).getByRole('table', { name: 'Danh sách phiếu chi' }),
+      within(components).getByRole('searchbox', { name: 'Tìm chứng từ' }),
+      within(components).getByRole('button', { name: 'Trang sau' }),
+    ]).toHaveLength(3);
+  });
+
+  it('updates the total when an amount of the voucher lines is edited', async () => {
+    render(<Playground />);
+    const lines = screen.getByRole('table', { name: 'Hạch toán' });
+    await userEvent.click(within(lines).getByRole('button', { name: 'Số tiền: 850.000' }));
+    const amount = within(lines).getByRole('textbox', { name: 'Số tiền' });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '900000{Enter}');
+    expect(within(lines).getByText('2.500.000')).toBeInTheDocument();
+  });
+
+  it('opens a branch of the chart of accounts', async () => {
+    render(<Playground />);
+    const accounts = screen.getByRole('table', { name: 'Hệ thống tài khoản' });
+    const before = within(accounts).getAllByRole('row').length;
+    await userEvent.click(within(accounts).getByRole('button', { name: 'Tài khoản 112' }));
+    expect(within(accounts).getAllByRole('row').length).toBeGreaterThan(before);
+  });
+
+  it('shows a sample app frame with header, sidebar, KPI tiles and form footer', () => {
+    render(<Playground />);
+    const blocks = screen.getByRole('region', { name: 'Blocks' });
+    expect([
+      within(blocks).getByRole('banner').isConnected,
+      within(blocks).getByRole('navigation', { name: 'Phân hệ' }).isConnected,
+      within(blocks).getAllByRole('group', { name: /^Tổng/ }).length,
+      within(blocks).getByRole('button', { name: 'Huỷ' }).isConnected,
+    ]).toEqual([true, true, 3, true]);
+  });
+
+  it('collapses the sample sidebar from the header menu button', async () => {
+    render(<Playground />);
+    const blocks = screen.getByRole('region', { name: 'Blocks' });
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Thu gọn menu' }));
+    expect(within(blocks).getByRole('link', { name: 'Tiền mặt' }).textContent).toBe('');
+  });
+
+  it('labels each icon with its component name', () => {
+    render(<Playground />);
+    expect(screen.getByText('BanknoteIcon')).toBeInTheDocument();
+  });
+
+  it('switches the page theme with the theme button', async () => {
+    const user = userEvent.setup();
+    render(<Playground />);
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }));
+    const afterDark = document.documentElement.dataset.theme;
+    await user.click(screen.getByRole('button', { name: 'Dark theme' }));
+    expect([afterDark, document.documentElement.dataset.theme]).toEqual(['dark', 'light']);
+  });
+});

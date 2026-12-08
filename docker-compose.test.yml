@@ -1,0 +1,34 @@
+# Finny, TEST stack: the Postgres and Redis that `pnpm --filter finny-be test:e2e` runs against.
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   docker compose -f docker-compose.test.yml down
+# Ports differ from docker-compose.yml on purpose: the tests can never reach the development
+# database, nor a Redis that already listens on 6379 on the machine. Data lives in memory (tmpfs),
+# so every `up` starts empty. CI starts the same two services on the same ports (be-ci.yml).
+name: finny-test
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: finny
+      POSTGRES_PASSWORD: finny
+      POSTGRES_DB: finny_test
+    ports:
+      - '127.0.0.1:55432:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U finny -d finny_test']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '127.0.0.1:56379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 20

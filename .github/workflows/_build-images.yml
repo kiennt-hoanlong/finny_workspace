@@ -1,0 +1,62 @@
+name: _Build images
+
+# Reusable: builds the given apps and pushes them to Artifact Registry.
+# The caller passes `secrets: inherit`. The GitHub Environment named by `environment` provides
+# variable IMAGE_PREFIX (ends with "/"); the registry key is secret GCP_SA_KEY.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment that holds IMAGE_PREFIX (dev | production)
+        required: true
+        type: string
+      image_tag:
+        description: Immutable tag, usually the commit SHA
+        required: true
+        type: string
+      channel_tag:
+        description: Moving tag of the environment, e.g. dev
+        required: true
+        type: string
+      services:
+        description: JSON array of the apps to build
+        required: false
+        type: string
+        default: '["be","fe"]'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    strategy:
+      matrix:
+        app: ${{ fromJSON(inputs.services) }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check IMAGE_PREFIX
+        id: prefix
+        env:
+          IMAGE_PREFIX: ${{ vars.IMAGE_PREFIX }}
+        run: |
+          [[ "$IMAGE_PREFIX" == */ ]] || { echo "IMAGE_PREFIX must be set and end with '/'"; exit 1; }
+          echo "registry=${IMAGE_PREFIX%%/*}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ steps.prefix.outputs.registry }}
+          username: _json_key
+          password: ${{ secrets.GCP_SA_KEY }}
+      - uses: docker/build-push-action@v6
+        with:
+          # The repository root: the lockfile and packages/shared belong to the workspace.
+          context: .
+          file: finny_${{ matrix.app }}/Dockerfile
+          push: true
+          tags: |
+            ${{ vars.IMAGE_PREFIX }}finny_${{ matrix.app }}:${{ inputs.channel_tag }}
+            ${{ vars.IMAGE_PREFIX }}finny_${{ matrix.app }}:${{ inputs.image_tag }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}

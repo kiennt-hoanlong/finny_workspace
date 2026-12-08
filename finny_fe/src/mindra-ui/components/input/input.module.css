@@ -1,0 +1,39 @@
+.input {
+  width: 100%;
+  min-width: 0;
+  height: var(--mindra-input-height);
+  padding-inline: var(--mindra-input-padding-x);
+  border: var(--mindra-input-border-width) solid var(--mindra-input);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+  box-shadow: var(--mindra-input-shadow);
+  font-size: var(--mindra-input-font-size);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.input::placeholder {
+  color: var(--mindra-muted-foreground);
+}
+
+.input:focus-visible {
+  border-color: var(--mindra-ring);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--mindra-destructive);
+}
+
+.input:disabled {
+  background: var(--mindra-muted);
+  box-shadow: none;
+  color: var(--mindra-muted-foreground);
+  cursor: not-allowed;
+}
+
+/* Below 16px, iOS Safari zooms the page on focus: keep 16px on Mobile. */
+@media (width < 768px) {
+  .input {
+    font-size: var(--mindra-font-size-lg);
+  }
+}

@@ -1,9 +1,13 @@
 {
-  "name": "findy-workspace",
+  "name": "finny-workspace",
   "private": true,
-  "description": "Findy monorepo: findy_be (NestJS) + findy_fe (React + Vite)",
+  "description": "Finny monorepo: finny_be (NestJS) + finny_fe (React + Vite) + packages/shared",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky && pnpm --filter @finny/shared build"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

@@ -1,0 +1,31 @@
+import { ButtonDemo, ChoiceDemo, FeedbackDemo, NavigationDemo } from './component-demos';
+import { EntryGridDemo } from './entry-grid-demo';
+import { FormDemo } from './form-demo';
+import { ListGridDemo } from './list-grid-demo';
+import { Section } from './section';
+import { TreeGridDemo } from './tree-grid-demo';
+import { VoucherDemo } from './voucher-demo';
+
+/** Every mindra-ui component with its Figma variants and states. */
+export const ComponentsSection = () => (
+  <Section title="Components">
+    <h3 className="mindra-text-sm-semibold">Buttons</h3>
+    <ButtonDemo />
+    <h3 className="mindra-text-sm-semibold">Form</h3>
+    <FormDemo />
+    <h3 className="mindra-text-sm-semibold">Entry inputs (voucher form)</h3>
+    <VoucherDemo />
+    <h3 className="mindra-text-sm-semibold">Data grid: list, toolbar, pagination</h3>
+    <ListGridDemo />
+    <h3 className="mindra-text-sm-semibold">Data grid: editable voucher lines</h3>
+    <EntryGridDemo />
+    <h3 className="mindra-text-sm-semibold">Data grid: tree</h3>
+    <TreeGridDemo />
+    <h3 className="mindra-text-sm-semibold">Checkbox, Switch, Badge</h3>
+    <ChoiceDemo />
+    <h3 className="mindra-text-sm-semibold">Tabs, Tooltip</h3>
+    <NavigationDemo />
+    <h3 className="mindra-text-sm-semibold">Callout, Dialog</h3>
+    <FeedbackDemo />
+  </Section>
+);

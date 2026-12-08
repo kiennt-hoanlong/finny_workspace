@@ -1,0 +1,70 @@
+.popup {
+  /* Width of the code column (Figma: 56px). */
+  --lookup-code-width: calc(var(--mindra-space-12) + var(--mindra-space-2));
+
+  position: absolute;
+  top: calc(100% + var(--mindra-space-1));
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(100vw - 2 * var(--mindra-space-4), var(--mindra-dialog-max-width));
+  overflow: hidden;
+  padding-block: var(--mindra-space-1);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-popover);
+  box-shadow: var(--mindra-shadow-md);
+  color: var(--mindra-popover-foreground);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--lookup-code-width) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mindra-space-3);
+  padding-inline: var(--mindra-grid-cell-padding-x);
+}
+
+.header {
+  height: var(--mindra-grid-header-height);
+  background: var(--mindra-table-header);
+  color: var(--mindra-foreground);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.listbox {
+  max-height: calc(var(--mindra-grid-row-height) * 8);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  height: var(--mindra-grid-row-height);
+  cursor: pointer;
+}
+
+.active {
+  background: var(--mindra-accent);
+  color: var(--mindra-accent-foreground);
+}
+
+.code {
+  font-weight: var(--mindra-font-weight-medium);
+}
+
+.code,
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  padding: var(--mindra-space-2) var(--mindra-grid-cell-padding-x);
+  color: var(--mindra-muted-foreground);
+}

@@ -1,0 +1,43 @@
+.root {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--mindra-checkbox-size);
+  height: var(--mindra-checkbox-size);
+}
+
+.input {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: var(--mindra-border-width-1) solid var(--mindra-muted-foreground);
+  border-radius: var(--mindra-checkbox-radius);
+  background: var(--mindra-background);
+  cursor: pointer;
+  appearance: none;
+}
+
+.input:checked,
+.input:indeterminate {
+  border-color: var(--mindra-primary);
+  background: var(--mindra-primary);
+}
+
+.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.check,
+.minus {
+  display: none;
+  grid-area: 1 / 1;
+  color: var(--mindra-primary-foreground);
+  pointer-events: none;
+}
+
+.input:checked:not(:indeterminate) ~ .check,
+.input:indeterminate ~ .minus {
+  display: block;
+}

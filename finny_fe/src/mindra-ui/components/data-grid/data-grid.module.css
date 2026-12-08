@@ -1,0 +1,166 @@
+.frame {
+  width: 100%;
+}
+
+.table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: var(--mindra-grid-font-size);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+/* Header and cells: Figma "Grid Header Cell" and "Grid Cell". */
+
+.headerCell,
+.cell {
+  height: var(--mindra-grid-row-height);
+  padding-inline: var(--mindra-grid-cell-padding-x);
+  border-right: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.headerCell:last-child,
+.cell:last-child {
+  border-right: 0;
+}
+
+.headerCell {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--mindra-grid-header-height);
+  background: var(--mindra-table-header);
+  color: var(--mindra-foreground);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.cell {
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+  transition: background-color 0.1s;
+}
+
+.row:hover > .cell {
+  background: var(--mindra-accent);
+}
+
+.selected > .cell,
+.selected:hover > .cell {
+  background: var(--mindra-selection);
+}
+
+.number,
+.total {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkbox {
+  width: calc(var(--mindra-checkbox-size) + 2 * var(--mindra-grid-cell-padding-x));
+  text-align: center;
+}
+
+.checkbox > * {
+  vertical-align: middle;
+}
+
+.link a {
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-medium);
+  text-decoration: none;
+}
+
+.link a:hover {
+  text-decoration: underline;
+}
+
+.actions {
+  width: 1%;
+}
+
+.total,
+.row:hover > .total {
+  background: var(--mindra-table-header);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+/* Editable cells: Figma "Focus" state = the cell being edited. */
+
+.editable {
+  position: relative;
+  padding: 0;
+}
+
+.display {
+  width: 100%;
+  height: var(--mindra-grid-row-height);
+  padding-inline: var(--mindra-grid-cell-padding-x);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: text;
+}
+
+.editing,
+.row:hover > .editing {
+  background: var(--mindra-background);
+  box-shadow: inset 0 0 0 var(--mindra-border-width-2) var(--mindra-ring);
+}
+
+/* Two classes: the editor loses its own field frame inside the cell. */
+.cellEditor.cellEditor {
+  height: var(--mindra-grid-row-height);
+  padding-inline: var(--mindra-grid-cell-padding-x);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Tree cells: Figma "Tree Cell". */
+
+.treeNode {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  padding-left: calc(var(--tree-level, 0) * var(--mindra-space-4));
+}
+
+.treeToggle,
+.treeToggleSpace {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
+.treeToggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-muted-foreground);
+  cursor: pointer;
+}
+
+.treeValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.treeBranch {
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.treeLock {
+  display: inline-flex;
+  color: var(--mindra-muted-foreground);
+}

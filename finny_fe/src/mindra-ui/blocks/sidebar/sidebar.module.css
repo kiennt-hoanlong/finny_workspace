@@ -1,0 +1,139 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  height: 100%;
+  overflow-y: auto;
+  background: var(--mindra-sidebar);
+  color: var(--mindra-sidebar-foreground);
+}
+
+/* Figma: 220px wide expanded, 64px collapsed. */
+.sidebar.expanded {
+  width: calc(var(--mindra-space-24) * 2 + var(--mindra-space-6) + var(--mindra-space-1));
+  padding: var(--mindra-space-4);
+}
+
+.sidebar.collapsed {
+  align-items: center;
+  width: var(--mindra-space-16);
+  padding: var(--mindra-space-4) var(--mindra-space-3);
+}
+
+.quickAdd {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mindra-space-1-5);
+  height: var(--mindra-button-height-md);
+  border: var(--mindra-border-width-1) solid var(--mindra-sidebar-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-sidebar-accent);
+  color: var(--mindra-sidebar-accent-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  cursor: pointer;
+}
+
+.quickAdd.expanded {
+  width: 100%;
+}
+
+.quickAdd.collapsed {
+  width: var(--mindra-space-10);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--mindra-space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-sidebar-foreground);
+  font-size: var(--mindra-font-size-xs);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-xs);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.separator {
+  width: 100%;
+  margin-block: var(--mindra-space-2);
+  border: 0;
+  border-top: var(--mindra-border-width-1) solid var(--mindra-sidebar-border);
+}
+
+.empty {
+  padding: var(--mindra-space-2);
+  border: var(--mindra-border-width-1) solid var(--mindra-sidebar-border);
+  border-radius: var(--mindra-radius-md);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+/* Figma "Sidebar Item" */
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  /* Figma: 36px. */
+  height: calc(var(--mindra-space-8) + var(--mindra-space-1));
+  border-radius: var(--mindra-radius-md);
+  color: var(--mindra-sidebar-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+  text-decoration: none;
+}
+
+.item.expanded {
+  padding-inline: var(--mindra-space-3);
+}
+
+.item.collapsed {
+  justify-content: center;
+  width: var(--mindra-space-10);
+}
+
+.item svg {
+  flex-shrink: 0;
+}
+
+.item:hover {
+  background: var(--mindra-sidebar-accent);
+  color: var(--mindra-sidebar-accent-foreground);
+}
+
+.item:focus-visible,
+.quickAdd:focus-visible,
+.sectionToggle:focus-visible {
+  outline-color: color-mix(in oklch, var(--mindra-sidebar-ring) 70%, transparent);
+}
+
+.item.active {
+  background: var(--mindra-sidebar-primary);
+  color: var(--mindra-sidebar-primary-foreground);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

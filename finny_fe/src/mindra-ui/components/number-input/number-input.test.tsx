@@ -1,0 +1,55 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { NumberInput } from './number-input';
+
+const getAmount = () => screen.getByRole('textbox', { name: 'Số tiền' });
+
+describe('NumberInput', () => {
+  it('formats the amount in vi-VN when the field loses focus', async () => {
+    const onValueChange = vi.fn();
+    render(<NumberInput aria-label="Số tiền" onValueChange={onValueChange} />);
+    await userEvent.type(getAmount(), '1250000');
+    await userEvent.tab();
+    expect([getAmount(), onValueChange.mock.lastCall]).toEqual([
+      expect.objectContaining({ value: '1.250.000' }),
+      [1250000],
+    ]);
+  });
+
+  it('ignores letters and, by default, the minus sign', async () => {
+    render(<NumberInput aria-label="Số tiền" />);
+    await userEvent.type(getAmount(), '-12ab3');
+    expect(getAmount()).toHaveValue('123');
+  });
+
+  it('accepts negative amounts and decimals when allowed', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <NumberInput
+        allowNegative
+        aria-label="Số tiền"
+        fractionDigits={2}
+        onValueChange={onValueChange}
+      />,
+    );
+    await userEvent.type(getAmount(), '-1250,5');
+    await userEvent.tab();
+    expect([getAmount(), onValueChange.mock.lastCall]).toEqual([
+      expect.objectContaining({ value: '-1.250,50' }),
+      [-1250.5],
+    ]);
+  });
+
+  it('reports an empty field as null', async () => {
+    const onValueChange = vi.fn();
+    render(<NumberInput aria-label="Số tiền" defaultValue={5} onValueChange={onValueChange} />);
+    await userEvent.clear(getAmount());
+    expect(onValueChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('shows the controlled value formatted', () => {
+    render(<NumberInput aria-label="Số tiền" value={850000} />);
+    expect(getAmount()).toHaveValue('850.000');
+  });
+});

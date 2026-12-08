@@ -1,0 +1,63 @@
+.list {
+  display: flex;
+  align-items: center;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* block: Figma "Tabs" */
+
+.block {
+  display: inline-flex;
+  height: var(--mindra-tabs-list-height);
+  padding: var(--mindra-space-0-5);
+  border-radius: var(--mindra-tabs-list-radius);
+  background: var(--mindra-muted);
+}
+
+.block > .trigger {
+  height: 100%;
+  padding: var(--mindra-space-1) var(--mindra-space-3);
+  border-radius: var(--mindra-tabs-trigger-radius);
+}
+
+.block > .trigger[aria-selected='true'] {
+  background: var(--mindra-background);
+  box-shadow: var(--mindra-shadow-xs);
+  color: var(--mindra-foreground);
+}
+
+/* line: Figma "Tab Line" */
+
+.line {
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.line > .trigger {
+  margin-bottom: calc(-1 * var(--mindra-border-width-1));
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+  border-bottom: var(--mindra-border-width-2) solid transparent;
+}
+
+.line > .trigger[aria-selected='true'] {
+  border-bottom-color: var(--mindra-primary);
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-semibold);
+}

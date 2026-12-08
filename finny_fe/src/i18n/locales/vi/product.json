@@ -1,0 +1,31 @@
+{
+  "list": {
+    "title": "Sản phẩm",
+    "search": "Tìm sản phẩm",
+    "empty": "Không có sản phẩm nào",
+    "create": "Thêm sản phẩm",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {{page}} / {{total}}",
+    "viewGrid": "Dạng lưới",
+    "viewList": "Dạng danh sách"
+  },
+  "detail": {
+    "price": "Giá",
+    "status": "Trạng thái",
+    "back": "Quay lại danh sách"
+  },
+  "status": {
+    "ACTIVE": "Đang bán",
+    "DRAFT": "Nháp"
+  },
+  "form": {
+    "title": "Thêm sản phẩm",
+    "name": "Tên sản phẩm",
+    "price": "Giá",
+    "status": "Trạng thái",
+    "submit": "Lưu",
+    "submitting": "Đang lưu…",
+    "forbidden": "Chỉ quản trị viên mới được thêm sản phẩm"
+  }
+}

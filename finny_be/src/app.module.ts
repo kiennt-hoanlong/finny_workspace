@@ -1,0 +1,66 @@
+import { randomUUID } from 'node:crypto';
+import { REQUEST_ID_HEADER } from '@finny/shared';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
+import Redis from 'ioredis';
+import { LoggerModule } from 'nestjs-pino';
+import { CommonModule } from './common/common.module';
+import { TEnv, validateEnv } from './config/env.schema';
+import { DatabaseModule } from './database/database.module';
+import { MailModule } from './mail/mail.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { HealthModule } from './modules/health/health.module';
+import { ProductsModule } from './modules/products/products.module';
+import { UsersModule } from './modules/users/users.module';
+import { REDIS_CLIENT } from './redis/redis.constants';
+import { RedisModule } from './redis/redis.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<TEnv, true>) => {
+        const isDev = config.get('NODE_ENV', { infer: true }) === 'development';
+        return {
+          pinoHttp: {
+            level: config.get('LOG_LEVEL', { infer: true }),
+            genReqId: (req, res) => {
+              const header = req.headers[REQUEST_ID_HEADER];
+              const id = typeof header === 'string' && header ? header : randomUUID();
+              res.setHeader(REQUEST_ID_HEADER, id);
+              return id;
+            },
+            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            ...(isDev
+              ? { transport: { target: 'pino-pretty', options: { singleLine: true } } }
+              : {}),
+          },
+        };
+      },
+    }),
+    RedisModule,
+    MailModule,
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService, REDIS_CLIENT],
+      useFactory: (config: ConfigService<TEnv, true>, redis: Redis) => ({
+        throttlers: [
+          {
+            ttl: config.get('THROTTLE_TTL_MS', { infer: true }),
+            limit: config.get('THROTTLE_LIMIT', { infer: true }),
+          },
+        ],
+        storage: new ThrottlerStorageRedisService(redis),
+      }),
+    }),
+    DatabaseModule,
+    CommonModule,
+    HealthModule,
+    UsersModule,
+    AuthModule,
+    ProductsModule,
+  ],
+})
+export class AppModule {}
