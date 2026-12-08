@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tasky": {
+      "type": "http",
+      "url": "https://tasky-hl.duckdns.org/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${TASKY_TOKEN}"
+      }
+    }
+  }
+}
