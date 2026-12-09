@@ -1,4 +1,7 @@
 .main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   max-width: 64rem;
   margin-inline: auto;
   padding: 2rem 1.5rem;
@@ -40,17 +43,6 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.loginCard {
-  width: 100%;
-  max-width: 24rem;
-  margin: 2.5rem auto 0;
-}
-
-.cardHeading {
-  font-size: 1.25rem;
-  font-weight: 600;
 }
 
 .detailSkeleton {

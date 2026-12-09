@@ -1,4 +1,4 @@
-import { EPartnerKind, EPartnerStatus, EProductStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerStatus, EProductStatus, EUserRole } from '@finny/shared';
 
 import type { IPartner, IPartnerDuplicateGroup, IPartnerGroup, IProduct } from '@finny/shared';
 
@@ -82,4 +82,13 @@ export const partnerDuplicatePageFixture: IPaginatedResponse<IPartnerDuplicateGr
     },
   ],
   meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+};
+
+export const sessionUserFixture = {
+  id: 'u-1',
+  name: 'Demo User',
+  email: 'demo@example.com',
+  role: EUserRole.User,
+  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoàn Long' },
+  mustChangePassword: false,
 };

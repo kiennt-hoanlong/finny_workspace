@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { server } from '@/test-utils/msw';
 
-import { apiClient, bffClient, REQUEST_TIMEOUT_MS } from './api-client';
+import { apiClient, bffClient, onSessionEnd, REQUEST_TIMEOUT_MS } from './api-client';
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
 import { paginatedSchema } from './schemas';
@@ -172,6 +172,43 @@ describe('apiClient', () => {
       status: 401,
       code: EApiErrorCode.Unauthenticated,
     });
+  });
+
+  it('announces the end of the session when the 401 stays after the refresh attempt', async () => {
+    const listener = vi.fn();
+    const stopListening = onSessionEnd(listener);
+    server.use(
+      http.get('*/me-data', () => HttpResponse.json({}, { status: 401 })),
+      http.post('*/api/auth/refresh', () => HttpResponse.json({}, { status: 401 })),
+    );
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    stopListening();
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not announce the end of the session for a refreshed session or a refused login', async () => {
+    const listener = vi.fn();
+    const stopListening = onSessionEnd(listener);
+    let isRefreshed = false;
+    server.use(
+      http.get('*/me-data', () =>
+        isRefreshed ? HttpResponse.json({ ok: true }) : HttpResponse.json({}, { status: 401 }),
+      ),
+      http.post('*/api/auth/refresh', () => {
+        isRefreshed = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post('*/api/auth/login', () => HttpResponse.json({}, { status: 401 })),
+    );
+    await apiClient('/me-data', okSchema);
+    await expect(
+      bffClient('/api/auth/login', okSchema, { method: 'POST', body: '{}' }),
+    ).rejects.toMatchObject({ status: 401 });
+    stopListening();
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('shares one refresh between concurrent 401s', async () => {

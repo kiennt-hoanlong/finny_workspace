@@ -1,12 +1,9 @@
 import { EUserRole } from '@finny/shared';
 
 import { ForbiddenState, ListSkeleton } from '@/components/common';
-import { GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
-import { PARTNERS_PATH } from '@/features/partner';
+import { CHANGE_PASSWORD_PATH, GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
 import {
-  AppLayout,
-  EditPartnerPage,
-  GuestLayout,
+  ChangePasswordPage,
   HomePage,
   LoginPage,
   NewPartnerPage,
@@ -29,6 +26,11 @@ import type { RouteObject } from 'react-router';
  */
 export const routes: RouteObject[] = [
   {
+    element: <GuestOnly />,
+    errorElement: <RouteError />,
+    children: [{ path: LOGIN_PATH, element: <LoginPage /> }],
+  },
+  {
     element: <RootLayout />,
     // Last resort, for a failure of the frames themselves.
     errorElement: <RouteError />,
@@ -36,15 +38,17 @@ export const routes: RouteObject[] = [
       {
         element: <GuestOnly />,
         children: [
+          { index: true, element: <HomePage /> },
+          { path: 'products', element: <ProductsPage /> },
           {
             element: <GuestLayout />,
             children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
           },
-        ],
-      },
-      {
-        element: <RequireAuth />,
-        children: [
+          {
+            element: <RequireAuth fallback={<ListSkeleton rows={3} />} />,
+            children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
+          },
+          { path: 'products/:id', element: <ProductDetailPage /> },
           {
             element: <AppLayout />,
             children: [

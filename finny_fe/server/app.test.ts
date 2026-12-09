@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, ELoginNotice } from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
 
 import { server } from '@/test-utils/msw';
@@ -10,7 +10,14 @@ vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 
 const app = createApp();
 const API = process.env.API_URL;
-const user = { id: 'u-1', name: 'Demo', email: 'demo@example.com', role: 'USER' };
+const user = {
+  id: 'u-1',
+  name: 'Demo',
+  email: 'demo@example.com',
+  role: 'USER',
+  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoan Long' },
+  mustChangePassword: false,
+};
 const credentials = { email: user.email, password: 'password123' };
 
 const post = (
@@ -50,19 +57,25 @@ describe('GET /api/health', () => {
 });
 
 describe('POST /api/auth/login', () => {
-  it('stores the tokens in httpOnly cookies and returns only the user', async () => {
+  it('stores the tokens in httpOnly cookies and returns only the user and the notice', async () => {
+    const notice = { code: ELoginNotice.DefaultCompanyInactive, defaultCompanyName: 'Mindra' };
     server.use(
       http.post(`${API}/auth/login`, () =>
         HttpResponse.json({
           success: true,
-          data: { user: { ...user, createdAt: 'x' }, accessToken: 'a-1', refreshToken: 'r-1' },
+          data: {
+            user: { ...user, createdAt: 'x' },
+            notice,
+            accessToken: 'a-1',
+            refreshToken: 'r-1',
+          },
         }),
       ),
     );
     const response = await post('/api/auth/login', { body: credentials });
     expect({ status: response.status, body: await response.json() }).toEqual({
       status: 200,
-      body: { user },
+      body: { user, notice },
     });
     expect(response.headers.getSetCookie()).toEqual([
       expect.stringMatching(/^access_token=a-1;.*HttpOnly/i),
@@ -70,24 +83,56 @@ describe('POST /api/auth/login', () => {
     ]);
   });
 
-  it('relays a backend lockout with its body, Retry-After and no cookies', async () => {
-    const lockout = { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 60 };
-    server.use(
-      http.post(`${API}/auth/login`, () =>
-        HttpResponse.json(lockout, { status: 429, headers: { 'retry-after': '60' } }),
-      ),
-    );
+  it.each([EApiErrorCode.LoginLocked, EApiErrorCode.LoginLockStarted])(
+    'relays the backend lockout %s with its body, Retry-After and no cookies',
+    async (code) => {
+      const lockout = { code, retryAfterSeconds: 60 };
+      server.use(
+        http.post(`${API}/auth/login`, () =>
+          HttpResponse.json(lockout, { status: 429, headers: { 'retry-after': '60' } }),
+        ),
+      );
+      const response = await post('/api/auth/login', { body: credentials });
+      expect({
+        status: response.status,
+        retryAfter: response.headers.get('retry-after'),
+        cookies: getCookiePairs(response),
+        body: await response.json(),
+      }).toEqual({ status: 429, retryAfter: '60', cookies: [], body: lockout });
+    },
+  );
+
+  it('relays a refused account with its code and no cookies', async () => {
+    const refusal = { code: EApiErrorCode.AccountLockedAdministrator };
+    server.use(http.post(`${API}/auth/login`, () => HttpResponse.json(refusal, { status: 403 })));
     const response = await post('/api/auth/login', { body: credentials });
     expect({
       status: response.status,
-      retryAfter: response.headers.get('retry-after'),
       cookies: getCookiePairs(response),
       body: await response.json(),
-    }).toEqual({ status: 429, retryAfter: '60', cookies: [], body: lockout });
+    }).toEqual({ status: 403, cookies: [], body: refusal });
   });
 
-  it('rejects invalid input before calling the backend', async () => {
-    const response = await post('/api/auth/login', { body: { email: 'nope', password: 'x' } });
+  it('passes a malformed email and a short password on, trimmed, for the backend to answer', async () => {
+    let receivedBody: unknown = null;
+    server.use(
+      http.post(`${API}/auth/login`, async ({ request }) => {
+        receivedBody = await request.json();
+        return HttpResponse.json({ code: EApiErrorCode.InvalidCredentials }, { status: 401 });
+      }),
+    );
+    const response = await post('/api/auth/login', { body: { email: ' nope ', password: 'x' } });
+    expect(response.status).toBe(401);
+    expect(receivedBody).toEqual({ email: 'nope', password: 'x' });
+  });
+
+  it.each([
+    ['an empty password', { email: user.email, password: '' }],
+    ['an email of spaces', { email: '   ', password: 'password123' }],
+    ['a missing field', { email: user.email }],
+    ['a password that is not text', { email: user.email, password: 12345678 }],
+  ])('rejects %s before calling the backend', async (_case, body) => {
+    const response = await post('/api/auth/login', { body });
     await expectErrorBody(response, {
       statusCode: 400,
       code: EApiErrorCode.ValidationFailed,
@@ -160,6 +205,34 @@ describe('POST /api/auth/logout', () => {
       status: 204,
       authorization: 'Bearer a-1',
     });
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+  });
+
+  // The access cookie lives 15 minutes and a session 30 without a request: in between, only the
+  // refresh cookie is left, and the session still has to end at the backend.
+  it.each([
+    ['the access cookie is gone', 'refresh_token=r-1'],
+    ['the backend refuses the access token', 'access_token=a-old; refresh_token=r-1'],
+  ])('ends the session through a refreshed token when %s', async (_case, cookie) => {
+    const loggedOutWith: (string | null)[] = [];
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { accessToken: 'a-new', refreshToken: 'r-new' },
+        }),
+      ),
+      http.post(`${API}/auth/logout`, ({ request }) => {
+        const authorization = request.headers.get('authorization');
+        loggedOutWith.push(authorization);
+        return new HttpResponse(null, { status: authorization === 'Bearer a-new' ? 204 : 401 });
+      }),
+    );
+
+    const response = await post('/api/auth/logout', { cookie });
+
+    expect(response.status).toBe(204);
+    expect(loggedOutWith.at(-1)).toBe('Bearer a-new');
     expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
   });
 });

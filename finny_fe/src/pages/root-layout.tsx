@@ -1,9 +1,21 @@
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v8';
 import { Outlet } from 'react-router';
 
-/** Above both frames: guests get `GuestLayout`, signed-in users `AppLayout`. */
-export const RootLayout = () => (
-  <NuqsAdapter>
-    <Outlet />
-  </NuqsAdapter>
-);
+import { SiteHeader } from '@/components/common';
+import { LoginNotice, UserMenu, useSessionEndRedirect } from '@/features/auth';
+
+import styles from './pages.module.css';
+
+export const RootLayout = () => {
+  useSessionEndRedirect();
+
+  return (
+    <NuqsAdapter>
+      <SiteHeader actions={<UserMenu />} />
+      <main className={styles.main}>
+        <LoginNotice />
+        <Outlet />
+      </main>
+    </NuqsAdapter>
+  );
+};

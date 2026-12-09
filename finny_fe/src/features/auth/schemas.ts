@@ -1,14 +1,26 @@
-import { EUserRole, PASSWORD_MIN_LENGTH } from '@finny/shared';
+import { ELoginNotice, EUserRole } from '@finny/shared';
 import { z } from 'zod';
+
+import type { ILoginNotice, IWorkingCompany } from '@finny/shared';
 
 import type { ILoginResponse, TAuthUser } from './types';
 
+/**
+ * Only "filled in" is checked, here and on this app's server: a malformed email is answered by
+ * the backend exactly like a wrong password, so nothing tells an attacker which one it was.
+ */
 export const loginSchema = z.object({
-  email: z.email({ error: 'validation.email' }),
-  password: z.string().min(PASSWORD_MIN_LENGTH, { error: 'validation.min' }),
+  email: z.string().trim().min(1, { error: 'auth.emailRequired' }),
+  password: z.string().min(1, { error: 'auth.passwordRequired' }),
 });
 
 export type TLoginInput = z.infer<typeof loginSchema>;
+
+const workingCompanySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+}) satisfies z.ZodType<IWorkingCompany>;
 
 /** Backend responses are external data: parse them, keep only the fields we use. */
 export const authUserSchema = z.object({
@@ -16,8 +28,19 @@ export const authUserSchema = z.object({
   name: z.string(),
   email: z.string(),
   role: z.enum(EUserRole),
+  activeCompany: workingCompanySchema.nullable(),
+  mustChangePassword: z.boolean(),
 }) satisfies z.ZodType<TAuthUser>;
+
+export const loginNoticeSchema = z.object({
+  code: z.enum(ELoginNotice),
+  defaultCompanyName: z.string().nullable(),
+}) satisfies z.ZodType<ILoginNotice>;
 
 export const loginResponseSchema = z.object({
   user: authUserSchema,
+  notice: loginNoticeSchema.nullable(),
 }) satisfies z.ZodType<ILoginResponse>;
+
+/** The router navigation state of the page a login opens. */
+export const loginLandingStateSchema = z.object({ loginNotice: loginNoticeSchema });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { authUserSchema } from '@/features/auth/schemas';
+import { authUserSchema, loginNoticeSchema } from '@/features/auth/schemas';
 
 import type { ITokenPair } from '@finny/shared';
 
@@ -10,5 +10,8 @@ export const tokenPairSchema = z.object({
   refreshToken: z.string().min(1),
 }) satisfies z.ZodType<ITokenPair>;
 
-/** What the backend answers on login: the token pair and the user. */
-export const backendLoginSchema = tokenPairSchema.extend({ user: authUserSchema });
+/** What the backend answers on login: the token pair, the user and why the company differs. */
+export const backendLoginSchema = tokenPairSchema.extend({
+  user: authUserSchema,
+  notice: loginNoticeSchema.nullable(),
+});
