@@ -24,6 +24,8 @@ const SETTINGS: Readonly<Record<string, string>> = {
   TRUST_PROXY: '127.0.0.1',
   LOGIN_MAX_ATTEMPTS: '5',
   LOGIN_LOCK_MINUTES: '15',
+  // A failed notice is sent again after this long; the suite cannot wait five minutes.
+  NOTIFICATION_RETRY_SECONDS: '1',
   // Every request of the suite comes from 127.0.0.1: the rate limits must not be what a test meets.
   THROTTLE_TTL_MS: '60000',
   THROTTLE_LIMIT: '1000000',

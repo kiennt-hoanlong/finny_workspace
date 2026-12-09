@@ -9,6 +9,7 @@ import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { TUserCredentials, UserCredentialsService } from '../users/user-credentials.service';
 import { UsersService } from '../users/users.service';
@@ -87,6 +88,7 @@ describe('AuthService', () => {
     isAdministrator: jest.fn(),
   };
   const permissions = { findHeld: jest.fn() };
+  const notifications = { record: jest.fn(), dispatch: jest.fn(), hasRecent: jest.fn() };
   const auditLog = { record: jest.fn() };
   const verify = jest.mocked(argon2.verify);
   let service: AuthService;
@@ -113,8 +115,9 @@ describe('AuthService', () => {
     workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice: null });
     workingCompany.findRoleCompanyIds.mockResolvedValue([]);
     workingCompany.isAdministrator.mockResolvedValue(false);
-    tx.notificationOutbox.count.mockResolvedValue(0);
     permissions.findHeld.mockResolvedValue(['FIN-01.view']);
+    notifications.record.mockResolvedValue('notice-1');
+    notifications.hasRecent.mockResolvedValue(false);
     service = new AuthService(
       prisma as unknown as PrismaService,
       users as unknown as UsersService,
@@ -130,6 +133,8 @@ describe('AuthService', () => {
         attempts as unknown as LoginAttemptsService,
         workingCompany as unknown as WorkingCompanyService,
         auditLog as unknown as AuditLogService,
+        notifications as unknown as NotificationsService,
+        { get: () => 5 } as unknown as ConfigService<TEnv, true>,
       ),
       permissions as unknown as PermissionsService,
       auditLog as unknown as AuditLogService,
@@ -221,16 +226,20 @@ describe('AuthService', () => {
             after: { email: EMAIL, ip: IP, lockedUntil: LOCK_END.toISOString() },
           }),
         );
-        expect(tx.notificationOutbox.create).toHaveBeenCalledTimes(1);
+        expect(notifications.record).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({ recipientUserId: account.id }),
+        );
+        expect(notifications.dispatch).toHaveBeenCalledWith('notice-1');
       });
 
       it('queues no second notice within the hour', async () => {
-        tx.notificationOutbox.count.mockResolvedValue(1);
+        notifications.hasRecent.mockResolvedValue(true);
 
         await login().catch(() => undefined);
 
         expect(auditLog.record).toHaveBeenCalledTimes(1);
-        expect(tx.notificationOutbox.create).not.toHaveBeenCalled();
+        expect(notifications.record).not.toHaveBeenCalled();
       });
 
       it('notifies nobody for an email without an account', async () => {
@@ -238,8 +247,8 @@ describe('AuthService', () => {
 
         await expect(codeOf(login())).resolves.toBe(EApiErrorCode.LoginLockStarted);
 
-        expect(tx.notificationOutbox.count).not.toHaveBeenCalled();
-        expect(tx.notificationOutbox.create).not.toHaveBeenCalled();
+        expect(notifications.hasRecent).not.toHaveBeenCalled();
+        expect(notifications.record).not.toHaveBeenCalled();
       });
 
       it('answers like any wrong password when another try locked the pair first', async () => {

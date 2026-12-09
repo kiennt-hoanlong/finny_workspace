@@ -85,6 +85,12 @@ export class UsersService {
     return user;
   }
 
+  /** Where a notice to this user goes; `null` when there is no such user. */
+  async findEmail(id: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({ where: { id }, select: { email: true } });
+    return user?.email ?? null;
+  }
+
   async update(id: string, dto: UpdateUserDto): Promise<IUserView> {
     const { password, ...rest } = dto;
     // Hashed before the transaction: it is slow, and the transaction may run more than once.

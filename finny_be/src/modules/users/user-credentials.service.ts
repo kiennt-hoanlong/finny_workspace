@@ -30,6 +30,31 @@ export class UserCredentialsService {
   }
 
   /**
+   * Replaces the password by a temporary one, only while nobody has ever signed in with the
+   * account and it is not locked. Answers the end the previous temporary password had, for the
+   * audit line; `null` when the account no longer qualifies, and then nothing was changed. The
+   * row is locked first, so two of these at the same moment each see what the other left.
+   */
+  async setFirstTemporaryPassword(
+    tx: Prisma.TransactionClient,
+    id: string,
+    { passwordHash, validUntil }: { passwordHash: string; validUntil: Date },
+  ): Promise<{ previousValidUntil: Date | null } | null> {
+    const [untouched] = await tx.$queryRaw<{ tempPasswordUntil: Date | null }[]>`
+      SELECT "tempPasswordUntil" FROM "users"
+      WHERE "id" = ${id} AND "lastLoginAt" IS NULL AND "status" = 'ACTIVE'
+      FOR UPDATE`;
+    if (!untouched) {
+      return null;
+    }
+    await tx.user.update({
+      where: { id },
+      data: { passwordHash, mustChangePassword: true, tempPasswordUntil: validUntil },
+    });
+    return { previousValidUntil: untouched.tempPasswordUntil };
+  }
+
+  /**
    * Stamps the login, in the transaction that opens the session, only if the account is still
    * the one whose password was checked. `false`: the password was replaced or the account locked
    * while the check ran, and the login must not go through.

@@ -23,6 +23,8 @@ enum UserStatus {
   LOCKED
 }
 
+// `lastLoginAt`, `status` and `tempPasswordUntil` are named in raw SQL
+// (UserCredentialsService.setFirstTemporaryPassword): rename them there too.
 model User {
   id                 String     @id @default(uuid())
   email              String     @unique

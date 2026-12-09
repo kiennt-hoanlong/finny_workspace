@@ -17,6 +17,8 @@ export interface ITestApp {
   prisma: PrismaService;
   /** Every mail the application sent, oldest first. Nothing leaves the process. */
   outbox: IMailMessage[];
+  /** Addresses the mail server refuses for now: sending to one of them fails. */
+  refusedAddresses: Set<string>;
   /** A provider of the running application, to call a service without going through HTTP. */
   get<T>(provider: Type<T>): T;
   close(): Promise<void>;
@@ -29,6 +31,7 @@ export interface ITestApp {
  */
 export const startApp = async (): Promise<ITestApp> => {
   const outbox: IMailMessage[] = [];
+  const refusedAddresses = new Set<string>();
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
     controllers: [ProbeController],
@@ -36,6 +39,9 @@ export const startApp = async (): Promise<ITestApp> => {
     .overrideProvider(MailService)
     .useValue({
       send: (message: IMailMessage): Promise<void> => {
+        if (refusedAddresses.has(message.to)) {
+          return Promise.reject(new Error('The mail server refused the message'));
+        }
         outbox.push(message);
         return Promise.resolve();
       },
@@ -54,6 +60,7 @@ export const startApp = async (): Promise<ITestApp> => {
     root: createApi(url),
     prisma,
     outbox,
+    refusedAddresses,
     get: (provider) => app.get(provider),
     close: () => app.close(),
   };

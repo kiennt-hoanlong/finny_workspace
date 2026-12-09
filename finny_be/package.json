@@ -25,6 +25,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
+    "setup": "node dist/setup.js",
     "db:studio": "prisma studio"
   },
   "dependencies": {

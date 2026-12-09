@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
@@ -21,6 +22,7 @@ import { WorkingCompanyService } from './working-company.service';
     SessionsModule,
     AuditLogModule,
     AccessControlModule,
+    NotificationsModule,
     PassportModule,
     JwtModule.register({}),
   ],

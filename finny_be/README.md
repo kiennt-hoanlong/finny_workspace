@@ -83,6 +83,10 @@ Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /use
 
 Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 
+### Cài đặt ban đầu và email thông báo
+- `node dist/setup.js --data <tệp>` tạo dữ liệu ban đầu của FIN-01 (công ty, phòng ban, tài khoản, vai trò, ma trận quyền) và gửi mật khẩu tạm. Chạy tay một lần trên server; cách chạy ở [docs/operations.md](../docs/operations.md) mục 8.
+- Email bảo mật và thông báo kiểm soát được gửi ngay sau khi thay đổi đã lưu (`NotificationsService`); bảng `notification_outbox` ghi trạng thái từng tin. Mật khẩu tạm chỉ có trong email, không lưu và không gửi lại.
+
 ### Phân quyền
 - Giới hạn một route bằng `@RequirePermission(module, action)`: một ô của ma trận quyền. Danh mục ô nằm ở `PERMISSION_CATALOGUE` trong `@finny/shared` và được đồng bộ vào bảng `permissions` mỗi lần khởi động. Việc đồng bộ chỉ thêm ô, không xóa: gỡ một ô khỏi database phải làm bằng migration.
 - Quyền của người gọi là tổng các ô đang bật của những vai trò người đó giữ tại pháp nhân đang làm việc của phiên. Quyền được đọc lại ở mỗi request, nên đổi ma trận có hiệu lực ngay. Việc khác Xem trên một phân hệ cần thêm ô Xem của phân hệ đó.
