@@ -1,9 +1,23 @@
 import { http, HttpResponse } from 'msw';
 
-import { productFixture, productPageFixture } from './fixtures';
+import {
+  partnerFixture,
+  partnerGroupFixture,
+  partnerGroupPageFixture,
+  partnerPageFixture,
+  productFixture,
+  productPageFixture,
+} from './fixtures';
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
   http.get('*/products', () => HttpResponse.json(productPageFixture)),
   http.post('*/products', () => HttpResponse.json(productFixture, { status: 201 })),
+  http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
+  http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
+  http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
+  http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
+  http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
+  http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
 ];
