@@ -4,6 +4,7 @@ const valid = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379/0',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
+  PII_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
 };
 
@@ -19,6 +20,16 @@ describe('validateEnv', () => {
       /JWT_ACCESS_SECRET/,
     );
     expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
+    expect(() => validateEnv({ ...valid, PII_ENCRYPTION_KEY: 'c2hvcnQ=' })).toThrow(
+      /PII_ENCRYPTION_KEY: must be 32 bytes encoded in base64/,
+    );
+    // 32 bytes once decoded, but only because the decoder skips what is not base64.
+    expect(() =>
+      validateEnv({ ...valid, PII_ENCRYPTION_KEY: `!!${valid.PII_ENCRYPTION_KEY}` }),
+    ).toThrow(/PII_ENCRYPTION_KEY/);
+    expect(() => validateEnv({ ...valid, PII_ENCRYPTION_KEY: undefined })).toThrow(
+      /PII_ENCRYPTION_KEY/,
+    );
   });
 
   it('refuses one secret for both tokens: a refresh token would pass as an access token', () => {

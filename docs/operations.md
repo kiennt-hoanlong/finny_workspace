@@ -111,3 +111,12 @@ docker compose -f docker-compose.test.yml down
 ```
 
 Khi job `audit` đỏ: nâng dependency lên bản đã vá. Nếu bản vá chưa có, hoặc lỗ hổng nằm trong một gói không chạy ở production, ghi mã GHSA vào `auditConfig.ignoreGhsas` trong `pnpm-workspace.yaml` kèm lý do và điều kiện gỡ ra.
+
+## 7. Khóa mã hóa dữ liệu cá nhân
+
+Backend mã hóa dữ liệu cá nhân (CCCD, mã số thuế, số sổ BHXH, số tài khoản nhận lương) trước khi lưu, bằng khóa trong biến `PII_ENCRYPTION_KEY`. Thiếu biến này hoặc sai định dạng thì backend không khởi động, và `_deploy.yml` dừng trước khi đụng tới máy chủ.
+
+- **Tạo khóa:** `openssl rand -base64 32`, mỗi môi trường một khóa riêng. Lưu vào secret `PII_ENCRYPTION_KEY` của GitHub Environment.
+- **Mất khóa là mất dữ liệu.** File sao lưu database chỉ chứa bản đã mã hóa. Giữ một bản của khóa ở nơi khác với `backups/` và khác với máy chủ.
+- **Không đổi khóa khi đã có dữ liệu.** Giá trị đã lưu ghi kèm phiên bản khóa (`v1:`), nhưng backend hiện chỉ biết một khóa: đổi giá trị của secret làm mọi dữ liệu đã mã hóa không đọc được nữa. Đổi khóa cần một bản backend đọc được cả khóa cũ lẫn khóa mới và một lần mã hóa lại.
+- **Khôi phục database** (mục 4) phải dùng đúng khóa của thời điểm sao lưu.

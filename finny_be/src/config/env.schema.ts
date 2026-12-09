@@ -40,6 +40,12 @@ const envShape = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  // Encrypts personal data at rest: 32 random bytes in base64 (`openssl rand -base64 32`).
+  // Losing it loses the data, and changing it makes what is stored unreadable.
+  PII_ENCRYPTION_KEY: z
+    .string()
+    // The decoder skips what is not base64, so the text itself is checked too.
+    .regex(/^[A-Za-z0-9+/]{43}=$/, { error: 'must be 32 bytes encoded in base64' }),
   CORS_ORIGINS: z.string().default(''),
   // Reverse proxies (the frontend server) allowed to name the client in X-Forwarded-For.
   // Addresses only: a hop count or `true` would let any caller of this port forge its address.
