@@ -1,4 +1,4 @@
-import { ELoginNotice, EUserRole } from '@finny/shared';
+import { ELoginNotice, EUserRole, LOGIN_PASSWORD_MAX_LENGTH } from '@finny/shared';
 import { z } from 'zod';
 
 import type { ILoginNotice, IWorkingCompany } from '@finny/shared';
@@ -16,11 +16,20 @@ export const loginSchema = z.object({
 
 export type TLoginInput = z.infer<typeof loginSchema>;
 
-const workingCompanySchema = z.object({
+export const workingCompanySchema = z.object({
   id: z.string(),
   code: z.string(),
   name: z.string(),
+  isActive: z.boolean(),
 }) satisfies z.ZodType<IWorkingCompany>;
+
+export const workingCompaniesSchema = z.array(workingCompanySchema);
+
+export const confirmPasswordSchema = z.object({
+  password: z.string().min(1).max(LOGIN_PASSWORD_MAX_LENGTH),
+});
+
+export type TConfirmPasswordInput = z.infer<typeof confirmPasswordSchema>;
 
 /** Backend responses are external data: parse them, keep only the fields we use. */
 export const authUserSchema = z.object({
@@ -30,6 +39,7 @@ export const authUserSchema = z.object({
   role: z.enum(EUserRole),
   activeCompany: workingCompanySchema.nullable(),
   mustChangePassword: z.boolean(),
+  permissions: z.array(z.string()),
 }) satisfies z.ZodType<TAuthUser>;
 
 export const loginNoticeSchema = z.object({

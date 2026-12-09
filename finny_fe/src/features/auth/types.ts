@@ -1,5 +1,7 @@
 import type { ILoginNotice, ISessionState, IUser } from '@finny/shared';
 
+import type { TErrorTextKey } from '@/lib';
+
 /** The signed-in user, as far as the browser needs it (login response and GET /auth/me). */
 export type TAuthUser = Pick<IUser, 'id' | 'name' | 'email' | 'role'> & ISessionState;
 
@@ -23,4 +25,19 @@ export type TLoginErrorKey =
 export interface ILoginErrorText {
   key: TLoginErrorKey;
   lockedUntil?: Date;
+}
+
+export interface IPasswordConfirmationErrorText {
+  key: 'auth.confirmPassword.wrong' | 'auth.locked' | TErrorTextKey;
+  lockedUntil?: Date;
+}
+
+/** What `usePasswordConfirmation` hands to `ConfirmPasswordDialog`. */
+export interface IConfirmPasswordDialogProps {
+  isOpen: boolean;
+  error: unknown;
+  isPending: boolean;
+  attemptedAt: number;
+  onCancel: () => void;
+  onConfirm: (password: string) => void;
 }

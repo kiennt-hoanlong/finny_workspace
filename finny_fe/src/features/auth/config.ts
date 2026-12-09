@@ -1,5 +1,4 @@
-import { APP_PATHS } from '@/constants';
-
+export const HOME_PATH = '/';
 export const LOGIN_PATH = '/login';
 export const AFTER_LOGIN_PATH = '/products';
 export const CHANGE_PASSWORD_PATH = '/change-password';

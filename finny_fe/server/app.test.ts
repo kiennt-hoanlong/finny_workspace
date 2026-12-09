@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { EApiErrorCode, ELoginNotice } from '@finny/shared';
+import {
+  CONFIRM_PASSWORD_HEADER,
+  EApiErrorCode,
+  ELoginNotice,
+  WORKING_COMPANY_HEADER,
+} from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
 
 import { server } from '@/test-utils/msw';
@@ -10,13 +15,15 @@ vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 
 const app = createApp();
 const API = process.env.API_URL;
+const COMPANY_ID = '0b9f4a52-6c1d-4e7a-9a3b-2f5d8c7e1a90';
 const user = {
   id: 'u-1',
   name: 'Demo',
   email: 'demo@example.com',
   role: 'USER',
-  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoan Long' },
+  activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', isActive: true },
   mustChangePassword: false,
+  permissions: ['FIN-01.view'],
 };
 const credentials = { email: user.email, password: 'password123' };
 
@@ -296,6 +303,86 @@ describe('/api/backend/*', () => {
       expect(response.status).toBe(404);
     },
   );
+
+  it('forwards the working company and the confirmation password of a write', async () => {
+    let seen: Record<string, string | null> = {};
+    server.use(
+      http.post(`${API}/things`, ({ request }) => {
+        seen = {
+          company: request.headers.get(WORKING_COMPANY_HEADER),
+          password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+        };
+        return HttpResponse.json({ success: true, data: {} });
+      }),
+    );
+    const response = await app.request('/api/backend/things', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        [WORKING_COMPANY_HEADER]: COMPANY_ID,
+        [CONFIRM_PASSWORD_HEADER]: 'password123',
+      },
+      body: '{}',
+    });
+    expect({ status: response.status, seen }).toEqual({
+      status: 200,
+      seen: { company: COMPANY_ID, password: 'password123' },
+    });
+  });
+
+  it('sends neither header when the browser sent none', async () => {
+    let seen: Record<string, string | null> = {};
+    server.use(
+      http.post(`${API}/things`, ({ request }) => {
+        seen = {
+          company: request.headers.get(WORKING_COMPANY_HEADER),
+          password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+        };
+        return HttpResponse.json({ success: true, data: {} });
+      }),
+    );
+    await post('/api/backend/things');
+    expect(seen).toEqual({ company: null, password: null });
+  });
+
+  it.each([
+    ['a working company that is not an id', { [WORKING_COMPANY_HEADER]: 'HL; drop' }],
+    [
+      'a confirmation password longer than any password',
+      { [CONFIRM_PASSWORD_HEADER]: 'x'.repeat(129) },
+    ],
+  ])('rejects %s before calling the backend', async (_case, headers) => {
+    const response = await app.request('/api/backend/things', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: '{}',
+    });
+    await expectErrorBody(response, {
+      statusCode: 400,
+      code: EApiErrorCode.ValidationFailed,
+      path: '/api/backend/things',
+    });
+  });
+
+  it('lets the browser read its companies and switch the working company', async () => {
+    server.use(
+      http.get(`${API}/auth/companies`, () => HttpResponse.json({ success: true, data: [] })),
+      http.post(`${API}/auth/active-company`, () =>
+        HttpResponse.json({ success: true, data: user }),
+      ),
+    );
+    const list = await app.request('/api/backend/auth/companies');
+    const change = await post('/api/backend/auth/active-company', {
+      body: { companyId: COMPANY_ID },
+    });
+    expect([list.status, change.status]).toEqual([200, 200]);
+  });
+
+  it('keeps the two company routes to their own method', async () => {
+    const list = await post('/api/backend/auth/companies');
+    const change = await app.request('/api/backend/auth/active-company');
+    expect([list.status, change.status]).toEqual([404, 404]);
+  });
 
   it('rejects non-JSON mutations (CSRF guard)', async () => {
     const response = await post('/api/backend/things', { contentType: 'text/plain' });

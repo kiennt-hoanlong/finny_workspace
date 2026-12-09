@@ -30,7 +30,8 @@ export const useHasRole = (role: EUserRole): boolean => useSessionQuery().data?.
 /** Publishes the new session to mounted observers and drops everything the old one had cached. */
 const setSession = (queryClient: QueryClient, user: TAuthUser | null): void => {
   queryClient.setQueryData(authKeys.session, user);
-  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.session[0] });
+  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] });
+  queryClient.removeQueries({ queryKey: authKeys.companies });
 };
 
 /**

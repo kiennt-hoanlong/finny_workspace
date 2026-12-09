@@ -14,8 +14,9 @@ const user = {
   name: 'Demo',
   email: 'demo@example.com',
   role: EUserRole.User,
-  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoan Long' },
+  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoan Long', isActive: true },
   mustChangePassword: false,
+  permissions: [],
 };
 
 const signInAs = (role: EUserRole, mustChangePassword = false): void => {

@@ -38,7 +38,8 @@
     "rateLimited": "Too many requests. Please try again in a few minutes.",
     "forbidden": "You do not have permission to do this.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
-    "unexpected": "Something went wrong. Please try again."
+    "unexpected": "Something went wrong. Please try again.",
+    "workingCompanyChanged": "The working company was changed in another tab. Please reload the page"
   },
   "notFound": {
     "title": "Page not found",
@@ -84,6 +85,15 @@
       "tagline": "In-house accounting for the companies of Hoàn Long",
       "description": "One account for every company you have a role in. Switch companies right from the top of the page.",
       "copyright": "© 2027 Hoàn Long"
+    },
+    "confirmPassword": {
+      "title": "Confirm with your password",
+      "description": "Enter your current password to continue.",
+      "password": "Password",
+      "wrong": "Incorrect password. Please enter your password again",
+      "cancel": "Cancel",
+      "submit": "Confirm",
+      "submitting": "Checking…"
     }
   },
   "forbidden": {
@@ -94,5 +104,19 @@
     "required": "This field is required",
     "min": "At least {{count}} characters",
     "positive": "Must be greater than 0"
+  },
+  "company": {
+    "switch": "Switch working company",
+    "menuLabel": "Company",
+    "inactive": "Inactive",
+    "inactiveNotice": "{{company}} is inactive. You can view its data but not change it",
+    "noRole": "You no longer have access to this company. Please choose another one",
+    "noScreens": "Your role at {{company}} has no screens in this release yet. You can still use My profile and Link Lark account",
+    "unsaved": {
+      "title": "Unsaved data will be lost. Switch company anyway?",
+      "description": "Switching to {{company}} discards your unsaved changes.",
+      "stay": "Stay",
+      "confirm": "Switch company"
+    }
   }
 }

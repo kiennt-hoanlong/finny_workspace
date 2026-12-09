@@ -1,0 +1,18 @@
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}

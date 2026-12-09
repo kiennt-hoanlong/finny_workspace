@@ -8,7 +8,7 @@ import { LoginNotice } from './login-notice';
 
 import type { ILoginNotice, IWorkingCompany } from '@finny/shared';
 
-const HOAN_LONG = { id: 'c-1', code: 'HL', name: 'Hoàn Long' };
+const HOAN_LONG = { id: 'c-1', code: 'HL', name: 'Hoàn Long', isActive: true };
 
 const renderLandingPage = (notice: ILoginNotice | null, activeCompany: IWorkingCompany | null) => {
   server.use(

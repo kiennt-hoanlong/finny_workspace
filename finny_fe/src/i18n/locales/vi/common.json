@@ -38,7 +38,8 @@
     "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     "forbidden": "Bạn không có quyền thực hiện thao tác này.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
-    "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại."
+    "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -84,6 +85,15 @@
       "tagline": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",
       "description": "Một tài khoản cho mọi pháp nhân bạn được giao vai trò. Chuyển pháp nhân ngay trên đầu trang.",
       "copyright": "© 2027 Hoàn Long"
+    },
+    "confirmPassword": {
+      "title": "Xác nhận bằng mật khẩu",
+      "description": "Hãy nhập mật khẩu đang dùng của bạn để tiếp tục.",
+      "password": "Mật khẩu",
+      "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
+      "cancel": "Hủy",
+      "submit": "Xác nhận",
+      "submitting": "Đang kiểm tra…"
     }
   },
   "forbidden": {
@@ -94,5 +104,19 @@
     "required": "Trường này là bắt buộc",
     "min": "Tối thiểu {{count}} ký tự",
     "positive": "Giá trị phải lớn hơn 0"
+  },
+  "company": {
+    "switch": "Chuyển pháp nhân làm việc",
+    "menuLabel": "Pháp nhân",
+    "inactive": "Đang ngừng hoạt động",
+    "inactiveNotice": "{{company}} đang ngừng hoạt động. Bạn chỉ xem được, không ghi được",
+    "noRole": "Bạn không còn quyền làm việc ở pháp nhân này. Hãy chọn pháp nhân khác",
+    "noScreens": "Vai trò của bạn tại {{company}} chưa có màn hình nào ở bản hiện tại. Bạn vẫn dùng được trang Hồ sơ của tôi và mục Liên kết tài khoản Lark",
+    "unsaved": {
+      "title": "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?",
+      "description": "Chuyển sang {{company}} sẽ bỏ các thay đổi chưa lưu.",
+      "stay": "Ở lại",
+      "confirm": "Chuyển pháp nhân"
+    }
   }
 }

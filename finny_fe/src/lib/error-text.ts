@@ -8,6 +8,7 @@ export type TErrorTextKey =
   | 'error.network'
   | 'error.rateLimited'
   | 'error.forbidden'
+  | 'error.workingCompanyChanged'
   | 'error.unavailable'
   | 'error.unexpected';
 
@@ -16,6 +17,9 @@ const GATEWAY_TIMEOUT = 504;
 const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.RateLimited]: 'error.rateLimited',
   [EApiErrorCode.Forbidden]: 'error.forbidden',
+  [EApiErrorCode.PermissionDenied]: 'error.forbidden',
+  [EApiErrorCode.CompanyInactive]: 'error.forbidden',
+  [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
 };
 

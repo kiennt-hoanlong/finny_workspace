@@ -1,5 +1,6 @@
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
 import { readResponseAs, withJsonHeaders } from './http';
+import { withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
 
@@ -85,7 +86,8 @@ export const bffClient = async <TSchema extends z.ZodType>(
  * Browser → backend, through the same-origin pass-through (`/api/backend/*`), which adds the
  * `Authorization: Bearer` header from the httpOnly cookie. On 401 it refreshes the session
  * once and retries, so an expired access token is invisible to callers. A 401 that remains is
- * also announced to the `onSessionEnd` listeners.
+ * also announced to the `onSessionEnd` listeners. A write carries the working company of this
+ * tab (`setWorkingCompanyReader`).
  */
 export const apiClient = async <TSchema extends z.ZodType>(
   path: string,
@@ -93,8 +95,9 @@ export const apiClient = async <TSchema extends z.ZodType>(
   init?: RequestInit,
 ): Promise<z.output<TSchema>> => {
   const url = `${BACKEND_PROXY_PATH}${path}`;
-  let response = await send(url, init);
-  if (response.status === 401 && (await refreshSession())) response = await send(url, init);
+  const request = withWorkingCompany(init);
+  let response = await send(url, request);
+  if (response.status === 401 && (await refreshSession())) response = await send(url, request);
   if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
   return readResponseAs(response, schema);
 };

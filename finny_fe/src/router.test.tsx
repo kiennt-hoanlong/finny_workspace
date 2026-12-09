@@ -1,4 +1,4 @@
-import { ELoginNotice } from '@finny/shared';
+import { ELoginNotice, WORKING_COMPANY_HEADER } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,7 +7,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
-import { server, sessionUserFixture } from '@/test-utils';
+import { hoanLongFixture, mindraFixture, server, sessionUserFixture } from '@/test-utils';
 
 import { routes } from './router';
 
@@ -164,5 +164,57 @@ describe('a session that ended (6a)', () => {
     const { router } = renderApp('/');
     expect(await screen.findByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('the working company in the app shell', () => {
+  it('shows the company in the top bar and the 6b message to a user whose roles open no screen', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [] });
+    renderApp('/');
+    expect(await screen.findByText('HL · Hoàn Long')).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Vai trò của bạn tại Hoàn Long chưa có màn hình nào ở bản hiện tại\./),
+    ).toBeInTheDocument();
+    const menu = within(screen.getByRole('navigation'));
+    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Trang chủ',
+      'Sản phẩm',
+    ]);
+  });
+
+  it('sends the company of this tab with a write, and the new one after a switch (H04)', async () => {
+    const companies: (string | null)[] = [];
+    beSignedIn({ ...sessionUserFixture, role: 'ADMIN' });
+    server.use(
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([hoanLongFixture, mindraFixture]),
+      ),
+      http.post('*/api/backend/auth/active-company', () =>
+        HttpResponse.json({ ...sessionUserFixture, role: 'ADMIN', activeCompany: mindraFixture }),
+      ),
+      http.post('*/api/backend/products', ({ request }) => {
+        companies.push(request.headers.get(WORKING_COMPANY_HEADER));
+        return HttpResponse.json({}, { status: 500 });
+      }),
+    );
+    const { router } = renderApp('/products/new');
+    const save = async (): Promise<void> => {
+      await userEvent.type(await screen.findByLabelText('Tên sản phẩm'), 'Coffee');
+      await userEvent.clear(screen.getByLabelText('Giá'));
+      await userEvent.type(screen.getByLabelText('Giá'), '12');
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled());
+    };
+    await save();
+
+    await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Chuyển pháp nhân' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByRole('button', { name: /MDR · Mindra/ })).toBeInTheDocument();
+
+    await router.navigate('/products/new');
+    await save();
+    expect(companies).toEqual([hoanLongFixture.id, mindraFixture.id]);
   });
 });

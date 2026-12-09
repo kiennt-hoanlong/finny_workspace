@@ -1,7 +1,14 @@
 import { EPartnerKind, EPartnerStatus, EProductStatus, EUserRole } from '@finny/shared';
 
-import type { IPartner, IPartnerDuplicateGroup, IPartnerGroup, IProduct } from '@finny/shared';
+import type {
+  IPartner,
+  IPartnerDuplicateGroup,
+  IPartnerGroup,
+  IProduct,
+  IWorkingCompany,
+} from '@finny/shared';
 
+import type { TAuthUser } from '@/features/auth';
 import type { IPaginatedResponse } from '@/lib';
 
 export const productFixture: IProduct = {
@@ -84,11 +91,26 @@ export const partnerDuplicatePageFixture: IPaginatedResponse<IPartnerDuplicateGr
   meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
 };
 
-export const sessionUserFixture = {
+export const hoanLongFixture: IWorkingCompany = {
+  id: 'c-1',
+  code: 'HL',
+  name: 'Hoàn Long',
+  isActive: true,
+};
+
+export const mindraFixture: IWorkingCompany = {
+  id: 'c-2',
+  code: 'MDR',
+  name: 'Mindra',
+  isActive: true,
+};
+
+export const sessionUserFixture: TAuthUser = {
   id: 'u-1',
   name: 'Demo User',
   email: 'demo@example.com',
   role: EUserRole.User,
-  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoàn Long' },
+  activeCompany: hoanLongFixture,
   mustChangePassword: false,
+  permissions: [],
 };

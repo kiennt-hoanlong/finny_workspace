@@ -19,6 +19,7 @@ const signInWith = (mustChangePassword: boolean): void => {
         role: EUserRole.User,
         activeCompany: null,
         mustChangePassword,
+        permissions: [],
       }),
     ),
   );
