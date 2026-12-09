@@ -9,8 +9,8 @@ datasource db {
 
 // Some constraints Prisma cannot describe live only in the SQL of the migration that creates them:
 // partial and expression unique indexes (one root company, one pending payroll request per
-// employee, role display names unique ignoring case) and CHECK constraints. Look there before
-// relying on, or changing, the rules of these tables.
+// employee, one pending code change per partner, role display names unique ignoring case) and
+// CHECK constraints. Look there before relying on, or changing, the rules of these tables.
 
 enum Role {
   USER
@@ -62,6 +62,12 @@ model User {
   employees                 Employee[]
   payrollRequestsSubmitted  PayrollAccountRequest[]   @relation("PayrollRequestSubmittedBy")
   payrollRequestsDecided    PayrollAccountRequest[]   @relation("PayrollRequestDecidedBy")
+
+  // FIN-03
+  partnersCreated            Partner[]                   @relation("PartnerCreatedBy")
+  partnersUpdated            Partner[]                   @relation("PartnerUpdatedBy")
+  partnerCodeChanges         PartnerCodeChange[]
+  partnerCodeChangeApprovals PartnerCodeChangeApproval[]
 
   @@map("users")
 }
@@ -197,6 +203,10 @@ model Company {
   employees                Employee[]
   payrollRequestsToApprove PayrollAccountRequest[]
 
+  // FIN-03
+  internalPartner            Partner?
+  partnerCodeChangesToDecide PartnerCodeChange[]
+
   @@map("companies")
 }
 
@@ -309,6 +319,9 @@ model Bank {
   employees              Employee[]
   payrollRequestsFromOld PayrollAccountRequest[] @relation("PayrollRequestOldBank")
   payrollRequestsToNew   PayrollAccountRequest[] @relation("PayrollRequestNewBank")
+
+  // FIN-03
+  partnerAccounts PartnerBankAccount[]
 
   @@map("banks")
 }
@@ -476,4 +489,169 @@ model Product {
 
   @@index([createdAt])
   @@map("products")
+}
+
+// ===================================================================================
+// FIN-03: partner directory
+// ===================================================================================
+
+enum PartnerKind {
+  ORGANIZATION
+  INDIVIDUAL
+}
+
+enum PartnerStatus {
+  ACTIVE
+  /// Kept for old vouchers, no longer offered when a new one is written.
+  INACTIVE
+  /// A duplicate that was merged into another partner: read-only from then on.
+  MERGED
+}
+
+/// A customer or a supplier. One directory, shared by every company: no company column here.
+model Partner {
+  id         String        @id @default(uuid())
+  /// Unique in the whole directory. After creation it changes only when a PartnerCodeChange is
+  /// approved.
+  code       String        @unique
+  name       String
+  kind       PartnerKind   @default(ORGANIZATION)
+  /// One partner can be both: receivables and payables of the same party are offset later.
+  isCustomer Boolean       @default(false)
+  isSupplier Boolean       @default(false)
+  /// Not unique: two rows with one tax code is how a duplicate is found before a merge.
+  taxCode    String?
+  address    String?
+  phone      String?
+  email      String?
+  note       String?
+  status     PartnerStatus @default(ACTIVE)
+
+  /// Set when the partner is one of our own companies: what makes a transaction with it an
+  /// internal one.
+  internalCompanyId String?  @unique
+  internalCompany   Company? @relation(fields: [internalCompanyId], references: [id], onDelete: Restrict)
+
+  /// Set exactly when status is MERGED (CHECK constraint): the partner that replaced this one.
+  /// Always the final partner, never a chain, so one join resolves it.
+  mergedIntoId String?
+  mergedInto   Partner?  @relation("PartnerMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom   Partner[] @relation("PartnerMergedInto")
+
+  createdById String
+  createdBy   User     @relation("PartnerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById String
+  updatedBy   User     @relation("PartnerUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  groups       PartnerGroupMember[]
+  bankAccounts PartnerBankAccount[]
+  codeChanges  PartnerCodeChange[]
+
+  @@index([taxCode])
+  @@index([mergedIntoId])
+  @@map("partners")
+}
+
+model PartnerGroup {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members PartnerGroupMember[]
+
+  @@map("partner_groups")
+}
+
+/// A partner can be in several groups.
+model PartnerGroupMember {
+  partnerId String
+  partner   Partner      @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     PartnerGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  createdAt DateTime     @default(now())
+
+  @@id([partnerId, groupId])
+  @@index([groupId])
+  @@map("partner_group_members")
+}
+
+model PartnerBankAccount {
+  id            String   @id @default(uuid())
+  partnerId     String
+  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  bankId        String
+  bank          Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  accountNo     String
+  branch        String?
+  /// Only when the account is not in the partner's own name.
+  accountHolder String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([partnerId, bankId, accountNo])
+  @@index([bankId])
+  @@map("partner_bank_accounts")
+}
+
+enum PartnerCodeChangeStatus {
+  PENDING
+  /// Both approvals are in and the partner carries the new code.
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+/// A request to change a partner's code. Rows are never deleted: they are the history of the code.
+/// At most one PENDING request per partner (partial unique index in SQL).
+model PartnerCodeChange {
+  id                String                  @id @default(uuid())
+  partnerId         String
+  partner           Partner                 @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  oldCode           String
+  newCode           String
+  reason            String
+  /// The company whose chief accountant and CEO decide, fixed at submission.
+  approverCompanyId String
+  approverCompany   Company                 @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
+  status            PartnerCodeChangeStatus @default(PENDING)
+  submittedById     String
+  submittedBy       User                    @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  submittedAt       DateTime                @default(now())
+  /// When the request left PENDING.
+  closedAt          DateTime?
+
+  approvals PartnerCodeChangeApproval[]
+
+  @@index([partnerId])
+  @@index([approverCompanyId, status])
+  @@map("partner_code_changes")
+}
+
+enum PartnerCodeChangeDecision {
+  APPROVED
+  REJECTED
+}
+
+/// One decision on a request, by one of the two roles the rule names.
+model PartnerCodeChangeApproval {
+  id           String                    @id @default(uuid())
+  changeId     String
+  change       PartnerCodeChange         @relation(fields: [changeId], references: [id], onDelete: Restrict)
+  /// CHIEF_ACCOUNTANT or CEO (CHECK constraint).
+  approverRole CompanyRole
+  decision     PartnerCodeChangeDecision
+  /// Set exactly when `decision` is REJECTED (CHECK constraint).
+  rejectReason String?
+  decidedById  String
+  decidedBy    User                      @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt    DateTime                  @default(now())
+
+  // One decision per role: a second click hits this index.
+  @@unique([changeId, approverRole])
+  @@map("partner_code_change_approvals")
 }
