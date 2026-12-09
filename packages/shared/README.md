@@ -2,13 +2,14 @@
 
 Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend và frontend: hình dạng response, giới hạn validate, enum. Viết một lần ở đây để hai bên không lệch nhau.
 
-| File                  | Nội dung                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `src/api-response.ts` | `IApiResponse`, `IApiErrorResponse`, `IPaginationMeta`, `REQUEST_ID_HEADER`            |
-| `src/api-error.ts`    | `EApiErrorCode` (mã lỗi), `isApiErrorCode`, `apiErrorCodeForStatus`                    |
-| `src/auth.ts`         | `ITokenPair`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, `normalizeEmail`           |
-| `src/user.ts`         | `EUserRole`, `IUser`                                                                   |
-| `src/product.ts`      | `EProductStatus`, `IProduct`, `ICreateProductInput`, giới hạn độ dài tên và ô tìm kiếm |
+| File                  | Nội dung                                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/api-response.ts` | `IApiResponse`, `IApiErrorResponse`, `IPaginationMeta`, `REQUEST_ID_HEADER`                                                                              |
+| `src/api-error.ts`    | `EApiErrorCode` (mã lỗi), `isApiErrorCode`, `apiErrorCodeForStatus`                                                                                      |
+| `src/auth.ts`         | `ITokenPair`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, `normalizeEmail`                                                                             |
+| `src/user.ts`         | `EUserRole`, `IUser`                                                                                                                                     |
+| `src/product.ts`      | `EProductStatus`, `IProduct`, `ICreateProductInput`, giới hạn độ dài tên và ô tìm kiếm                                                                   |
+| `src/partner.ts`      | Danh bạ đối tác (FIN-03): enum `EPartner*`, `IPartner`, `IPartnerGroup`, các input và query, giới hạn độ dài, `normalizePartnerCode`, `normalizeTaxCode` |
 
 ## Hai bên dùng thế nào
 
