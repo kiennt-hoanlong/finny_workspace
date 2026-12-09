@@ -99,6 +99,35 @@
   cursor: pointer;
 }
 
+.avatar[aria-expanded='true'] {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+}
+
+/* Menus and popovers of the header sit 8px below their trigger (Figma). */
+.popup {
+  --popup-gap: var(--mindra-space-2);
+}
+
+/* Profile block of Figma "Menu / Tài khoản" */
+.profileName,
+.profileTitle {
+  display: block;
+}
+
+.profileName {
+  color: var(--mindra-popover-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+.profileTitle {
+  margin-top: var(--mindra-space-0-5);
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+}
+
 /* Tablet: data year shows, wider padding. */
 @media (min-width: 768px) {
   .header {

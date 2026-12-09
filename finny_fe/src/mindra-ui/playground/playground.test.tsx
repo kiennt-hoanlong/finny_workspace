@@ -13,7 +13,7 @@ describe('Playground', () => {
 
   it.each([
     ['Primitives', 82],
-    ['Semantic colors', 41],
+    ['Semantic colors', 42],
     ['Spacing', 15],
     ['Radius', 6],
     ['Border width', 4],
@@ -127,5 +127,144 @@ describe('Playground', () => {
     const afterDark = document.documentElement.dataset.theme;
     await user.click(screen.getByRole('button', { name: 'Dark theme' }));
     expect([afterDark, document.documentElement.dataset.theme]).toEqual(['dark', 'light']);
+  });
+
+  it('logs the item chosen from the Split Button menu', async () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Menu demo' });
+    const [arrow] = within(demo).getAllByRole('button', { name: 'Tạo chứng từ khác' });
+    if (!arrow) throw new Error('No Split Button in the menu demo');
+    await userEvent.click(arrow);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sao chép chứng từ' }));
+    expect(within(demo).getByRole('status')).toHaveTextContent('Sao chép chứng từ');
+  });
+
+  it('logs the row action chosen in the voucher list', async () => {
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Xem PC00125' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Xoá' }));
+    expect(screen.getByRole('status', { name: 'Log danh sách phiếu chi' })).toHaveTextContent(
+      'Xoá PC00125',
+    );
+  });
+
+  it('switches the entity from the sample header', async () => {
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Chọn đơn vị: CÔNG TY HOÀN LONG' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'CÔNG TY TNHH AN PHÁT' }));
+    expect(
+      screen.getByRole('button', { name: 'Chọn đơn vị: CÔNG TY TNHH AN PHÁT' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the notifications from the sample header', async () => {
+    render(<Playground />);
+    await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+    expect(screen.getByRole('dialog', { name: 'Thông báo' })).toHaveTextContent(
+      'Phiếu chi PC00125 chờ duyệt',
+    );
+  });
+
+  describe('App Header log', () => {
+    const getHeaderLog = () => screen.getByRole('status', { name: 'Log App Header' });
+
+    it('logs the entity chosen in the sample header', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Chọn đơn vị: CÔNG TY HOÀN LONG' }));
+      await userEvent.click(screen.getByRole('menuitemradio', { name: 'CÔNG TY TNHH AN PHÁT' }));
+      expect(getHeaderLog()).toHaveTextContent('Đơn vị: CÔNG TY TNHH AN PHÁT');
+    });
+
+    it('logs the item chosen in the account menu', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Tài khoản Trần An' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Đổi mật khẩu' }));
+      expect(getHeaderLog()).toHaveTextContent('Tài khoản: Đổi mật khẩu');
+    });
+
+    it('logs marking the notifications read', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã đọc' }));
+      expect(getHeaderLog()).toHaveTextContent('Thông báo: đánh dấu đã đọc');
+    });
+
+    it('logs opening all notifications', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Xem tất cả thông báo' }));
+      expect(getHeaderLog()).toHaveTextContent('Thông báo: xem tất cả');
+    });
+
+    it('logs the notification clicked', async () => {
+      render(<Playground />);
+      await userEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      await userEvent.click(screen.getByRole('button', { name: /Phiếu chi PC00125 chờ duyệt/ }));
+      expect(getHeaderLog()).toHaveTextContent('Thông báo: Phiếu chi PC00125 chờ duyệt');
+    });
+  });
+
+  describe('Select demo', () => {
+    const getDemo = () => screen.getByRole('group', { name: 'Select demo' });
+
+    it('logs the value picked in a Select', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Trạng thái' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Đã ghi sổ' }));
+      expect(within(getDemo()).getByRole('status')).toHaveTextContent('Trạng thái: posted');
+    });
+
+    it('has a Select with a disabled option', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Loại chứng từ' }));
+      expect(screen.getByRole('option', { name: 'Giấy báo nợ (khoá)' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
+    it('has a Select with a long list', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Kỳ kế toán' }));
+      expect(screen.getAllByRole('option')).toHaveLength(12);
+    });
+
+    it('has an invalid Select', () => {
+      render(<Playground />);
+      expect(
+        within(getDemo()).getByRole('combobox', { name: 'Tài khoản ngân hàng' }),
+      ).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('has a disabled Select', () => {
+      render(<Playground />);
+      expect(within(getDemo()).getByRole('combobox', { name: 'Đơn vị tính' })).toBeDisabled();
+    });
+  });
+
+  it('logs the day picked in the calendar demo', async () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Calendar demo' });
+    const [grid] = within(demo).getAllByRole('grid');
+    if (!grid) throw new Error('No calendar in the demo');
+    await userEvent.click(within(grid).getByRole('gridcell', { name: /, 20 tháng 12, 2026/ }));
+    expect(within(demo).getByRole('status')).toHaveTextContent('2026-12-20');
+  });
+
+  it('logs the date picked in the Date Input demo', async () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Date Input demo' });
+    await userEvent.click(
+      within(demo).getByRole('button', { name: 'Chọn ngày chứng từ (có sẵn)' }),
+    );
+    const calendar = screen.getByRole('dialog', { name: 'Chọn ngày chứng từ (có sẵn)' });
+    await userEvent.click(within(calendar).getByRole('gridcell', { name: /, 20 tháng 12, 2026/ }));
+    expect(within(demo).getByRole('status')).toHaveTextContent('2026-12-20');
+  });
+
+  it('has a disabled Date Input', () => {
+    render(<Playground />);
+    const demo = screen.getByRole('group', { name: 'Date Input demo' });
+    expect(within(demo).getByRole('button', { name: 'Chọn ngày (khoá)' })).toBeDisabled();
   });
 });

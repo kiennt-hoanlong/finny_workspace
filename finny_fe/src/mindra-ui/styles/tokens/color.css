@@ -23,6 +23,7 @@
   --mindra-success-foreground: var(--mindra-color-white);
   --mindra-warning: var(--mindra-color-amber-500);
   --mindra-warning-foreground: var(--mindra-color-amber-950);
+  --mindra-warning-strong: var(--mindra-color-amber-700);
   --mindra-info: var(--mindra-color-blue-600);
   --mindra-info-foreground: var(--mindra-color-white);
   --mindra-border: var(--mindra-color-neutral-200);
@@ -68,6 +69,7 @@
   --mindra-success-foreground: var(--mindra-color-green-950);
   --mindra-warning: var(--mindra-color-amber-400);
   --mindra-warning-foreground: var(--mindra-color-amber-950);
+  --mindra-warning-strong: var(--mindra-color-amber-400);
   --mindra-info: var(--mindra-color-blue-400);
   --mindra-info-foreground: var(--mindra-color-blue-950);
   --mindra-border: var(--mindra-color-white-a10);
@@ -114,6 +116,7 @@
     --mindra-success-foreground: var(--mindra-color-green-950);
     --mindra-warning: var(--mindra-color-amber-400);
     --mindra-warning-foreground: var(--mindra-color-amber-950);
+    --mindra-warning-strong: var(--mindra-color-amber-400);
     --mindra-info: var(--mindra-color-blue-400);
     --mindra-info-foreground: var(--mindra-color-blue-950);
     --mindra-border: var(--mindra-color-white-a10);

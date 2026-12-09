@@ -62,6 +62,10 @@
   background: color-mix(in oklch, var(--mindra-primary) 90%, transparent);
 }
 
+.default:active {
+  background: color-mix(in oklch, var(--mindra-primary) 80%, transparent);
+}
+
 .secondary {
   background: var(--mindra-secondary);
   color: var(--mindra-secondary-foreground);
@@ -69,7 +73,11 @@
 }
 
 .secondary:hover {
-  background: color-mix(in oklch, var(--mindra-secondary), var(--mindra-foreground) 5%);
+  background: color-mix(in oklch, var(--mindra-secondary) 80%, transparent);
+}
+
+.secondary:active {
+  background: color-mix(in oklch, var(--mindra-secondary) 70%, transparent);
 }
 
 .outline {
@@ -80,7 +88,9 @@
 }
 
 .outline:hover,
-.ghost:hover {
+.outline:active,
+.ghost:hover,
+.ghost:active {
   background: var(--mindra-accent);
   color: var(--mindra-accent-foreground);
 }
@@ -100,12 +110,11 @@
   background: color-mix(in oklch, var(--mindra-destructive) 90%, transparent);
 }
 
+.destructive:active {
+  background: color-mix(in oklch, var(--mindra-destructive) 80%, transparent);
+}
+
 .link {
   background: transparent;
   color: var(--mindra-primary);
-  text-underline-offset: var(--mindra-space-1);
-}
-
-.link:hover {
-  text-decoration: underline;
 }

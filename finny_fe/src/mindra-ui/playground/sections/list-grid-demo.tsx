@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import {
   Badge,
-  Button,
   DataGrid,
   getPageRange,
+  GridActionsCell,
   GridBody,
   GridCell,
   GridCheckboxCell,
@@ -14,13 +14,24 @@ import {
   GridHeaderCell,
   GridRow,
   GridToolbar,
+  MenuItem,
+  MenuSeparator,
   Pagination,
   RecordCard,
   sumBy,
   useRowSelection,
 } from '../../components';
+import {
+  CheckCircleIcon,
+  CopyIcon,
+  FileTextIcon,
+  HistoryIcon,
+  PencilIcon,
+  TrashIcon,
+} from '../../icons';
 import { formatVnNumber, normalizeSearchText } from '../../utils';
 import { VOUCHERS } from '../sample-data';
+import { DemoLog, useDemoLog } from './demo-log';
 import styles from './sections.module.css';
 
 const TOOLBAR_LABELS = {
@@ -46,13 +57,14 @@ const noop = () => undefined;
 /** Voucher list (Figma "Danh sách phiếu chi"): toolbar, selectable rows, total, pagination. */
 export const ListGridDemo = () => {
   const [search, setSearch] = useState('');
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(20);
   const needle = normalizeSearchText(search);
   const rows = VOUCHERS.filter((voucher) =>
     normalizeSearchText(`${voucher.number} ${voucher.description}`).includes(needle),
   );
   const selection = useRowSelection(rows.map((voucher) => voucher.id));
   const range = getPageRange(1, pageSize, rows.length);
+  const [entry, log] = useDemoLog();
 
   return (
     <div className={styles.demoGrid}>
@@ -104,11 +116,42 @@ export const ListGridDemo = () => {
                     {voucher.isPosted ? 'Đã ghi sổ' : 'Chưa ghi sổ'}
                   </Badge>
                 </GridCell>
-                <GridCell type="actions">
-                  <Button size="sm" variant="link">
+                <GridActionsCell label="Xem" menuLabel={`Xem ${voucher.number}`}>
+                  <MenuItem icon={<FileTextIcon />} onSelect={() => log(`Xem ${voucher.number}`)}>
                     Xem
-                  </Button>
-                </GridCell>
+                  </MenuItem>
+                  <MenuItem
+                    disabled={voucher.isPosted}
+                    icon={<PencilIcon />}
+                    onSelect={() => log(`Sửa ${voucher.number}`)}
+                  >
+                    Sửa
+                  </MenuItem>
+                  <MenuItem icon={<CopyIcon />} onSelect={() => log(`Nhân bản ${voucher.number}`)}>
+                    Nhân bản
+                  </MenuItem>
+                  <MenuItem
+                    disabled={voucher.isPosted}
+                    icon={<CheckCircleIcon />}
+                    onSelect={() => log(`Ghi sổ ${voucher.number}`)}
+                  >
+                    Ghi sổ
+                  </MenuItem>
+                  <MenuItem
+                    icon={<HistoryIcon />}
+                    onSelect={() => log(`Lịch sử ${voucher.number}`)}
+                  >
+                    Lịch sử
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    icon={<TrashIcon />}
+                    onSelect={() => log(`Xoá ${voucher.number}`)}
+                    variant="destructive"
+                  >
+                    Xoá
+                  </MenuItem>
+                </GridActionsCell>
               </GridRow>
             ))}
           </GridBody>
@@ -130,14 +173,18 @@ export const ListGridDemo = () => {
         <Pagination
           labels={PAGINATION_LABELS}
           onPageChange={noop}
-          onPageSizeChange={setPageSize}
           page={1}
           pageCount={1}
           pageSize={pageSize}
-          pageSizeOptions={[20, 50, 100]}
+          pageSizeOptions={[20, 50, 100, 200]}
           rangeText={`${range.from} – ${range.to}`}
           totalText={`Tổng số: ${rows.length}`}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            log(`pageSize = ${size}`);
+          }}
         />
+        <DemoLog entry={entry} label="Log danh sách phiếu chi" />
       </div>
       <h4 className="mindra-text-xs-semibold">Record Card (Mobile)</h4>
       <div className={styles.recordCards}>

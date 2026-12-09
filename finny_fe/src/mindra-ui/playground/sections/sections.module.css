@@ -230,3 +230,19 @@
   background: var(--mindra-background);
   color: var(--mindra-muted-foreground);
 }
+
+.demoLog {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  font-family: var(--mindra-font-family-mono);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+}
+
+/* A calendar shown on the page, framed like its popover. */
+.demoCalendar {
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-popover);
+  box-shadow: var(--mindra-shadow-md);
+}

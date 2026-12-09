@@ -28,6 +28,18 @@ export const VoucherDemo = () => (
       />
     </Field>
     <Field orientation="horizontal">
+      <FieldLabel htmlFor="voucher-credit-account">TK Có (menu căn phải)</FieldLabel>
+      <Lookup
+        align="end"
+        codeLabel="Mã"
+        emptyText="Không có kết quả"
+        id="voucher-credit-account"
+        nameLabel="Tên"
+        options={ACCOUNTS}
+        placeholder="Chọn tài khoản"
+      />
+    </Field>
+    <Field orientation="horizontal">
       <FieldLabel htmlFor="voucher-posting-date">Ngày hạch toán</FieldLabel>
       <DateInput
         defaultValue="2026-12-06"

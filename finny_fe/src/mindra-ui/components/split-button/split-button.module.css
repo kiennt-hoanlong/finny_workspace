@@ -22,6 +22,17 @@
   color: var(--mindra-foreground);
 }
 
+/* Hover and Open (menu showing) color the whole button, as in Figma. */
+.default:not(:has(:disabled)):hover,
+.default:has([aria-expanded='true']) {
+  background: color-mix(in oklch, var(--mindra-primary) 90%, transparent);
+}
+
+.outline:not(:has(:disabled)):hover,
+.outline:has([aria-expanded='true']) {
+  background: var(--mindra-accent);
+}
+
 .main,
 .more {
   display: inline-flex;
@@ -43,11 +54,6 @@
 
 .more {
   width: var(--mindra-button-height-md);
-}
-
-.main:hover,
-.more:hover {
-  background: color-mix(in oklch, currentcolor 10%, transparent);
 }
 
 .main:disabled,

@@ -11,7 +11,7 @@ user_story:
     - "Number Input có prop số chữ số thập phân (mặc định 0) và prop cho phép số âm (mặc định không); ký tự không hợp lệ bị bỏ qua"
     - "Number Input hiển thị đúng 4 trạng thái Default, Focus, Error, Disabled của Figma"
     - "Date Input nhận gõ theo dd/mm/yyyy, tự chèn dấu /; ngày không tồn tại (vd 31/02/2026) chuyển sang trạng thái Error; trả giá trị ISO YYYY-MM-DD (hoặc null) qua onValueChange"
-    - "Bấm icon lịch của Date Input mở bộ chọn ngày của trình duyệt; chọn xong ô hiển thị dd/mm/yyyy"
+    - "Bấm icon lịch của Date Input mở bộ chọn ngày của trình duyệt; chọn xong ô hiển thị dd/mm/yyyy — thay bằng Calendar ở US-006-ocean-ready-for-dev (2026-12-07)"
     - "Date Input hiển thị đúng 3 trạng thái Default, Focus, Disabled của Figma"
     - "Lookup là combobox: gõ để lọc danh sách theo mã hoặc tên, không phân biệt hoa thường và dấu tiếng Việt (gõ 'tien mat' ra 'Tiền mặt')"
     - "Lookup Menu hiển thị 2 cột Mã | Tên như Figma; dòng đang chọn tô màu accent"

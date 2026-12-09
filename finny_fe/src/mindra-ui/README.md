@@ -14,15 +14,18 @@ mindra-ui/
 ├── scripts/        generators (Node ≥ 24 runs the .ts files directly)
 ├── styles/         index.css (entry), tokens/*.css and typography.css (generated), base.css
 ├── icons/          icon.tsx (base) + one generated file per Figma icon
-├── components/     Button (+ buttonVariants), IconButton, SplitButton, Input, NumberInput, DateInput,
-│                   Lookup, Select, Field (vertical / horizontal), Checkbox, Switch, Badge, Card,
-│                   Tabs (block / line), Tooltip, Dialog, Callout, Skeleton,
-│                   DataGrid (cells, editable cells, tree cell, row selection, totals),
+├── components/     Button (+ buttonVariants), IconButton (+ tooltip), SplitButton (+ menu), Input,
+│                   NumberInput, DateInput (+ Calendar), Calendar, Lookup (align start / end), Select,
+│                   Field (vertical / horizontal), Checkbox, Switch, Badge, Card, Tabs (block / line),
+│                   Tooltip, Dialog, Callout, Skeleton, Menu (+ MenuItem, MenuGroup, MenuSeparator,
+│                   MenuHeader), Popover (+ PopoverPanel), PageSizeSelect,
+│                   DataGrid (cells, actions cell, editable cells, tree cell, row selection, totals),
 │                   GridToolbar, Pagination, RecordCard
-├── blocks/         app shell: Sidebar (+ SidebarItem, SidebarDrawer), AppHeader (+ entity, data year,
-│                   search, avatar), KpiTile, FormFooter — router-agnostic (linkComponent)
-├── hooks/          useControllableState
-├── utils/          cn, vi-VN number and date format, accent-insensitive search
+├── blocks/         app shell: Sidebar (+ SidebarItem, SidebarDrawer), AppHeader (+ entity menu, data year,
+│                   search, account menu, notifications), KpiTile, FormFooter — router-agnostic (linkComponent)
+├── hooks/          useControllableState; popups: usePopup, useAnchoredPosition, useDismiss
+├── utils/          cn, vi-VN number and date format, accent-insensitive search, getPopupPosition
+├── testing/        test helpers only (reads CSS sources in tests; may use node:*), never exported
 └── playground/     dev-only page listing every token and icon (its own Vite app)
 ```
 
@@ -70,6 +73,75 @@ Every Figma variable becomes a CSS variable named after its path, prefixed with 
 3. Run the tests: they fail if a generated file was edited by hand or not regenerated.
 
 Never edit `styles/tokens/*`, `styles/typography.css` or the generated icon files by hand.
+
+## Menus and popovers
+
+`Menu` (WAI-ARIA menu button) and `Popover` (non-modal dialog) take one `trigger` element and add the ARIA and
+handlers to it; the trigger's own handlers still run.
+
+```tsx
+<Menu align="end" trigger={<Button variant="outline">Hành động</Button>}>
+  <MenuItem icon={<PencilIcon />} onSelect={edit}>
+    Sửa
+  </MenuItem>
+  <MenuGroup label="Cột hiển thị">
+    <MenuItem checked={isShown} onSelect={toggle} type="checkbox">
+      Diễn giải
+    </MenuItem>
+  </MenuGroup>
+  <MenuSeparator />
+  <MenuItem onSelect={remove} variant="destructive">
+    Xoá
+  </MenuItem>
+</Menu>
+```
+
+- Popups are `position: fixed` next to their anchor (`side` bottom / top, `align` start / end), flip when there
+  is no room, stay inside the viewport and follow scrolling, so no scrolling container or grid cell clips them.
+- Escape or a press outside closes them; Escape gives the focus back to the trigger and does not close a
+  `Dialog` around them.
+- The gap to the trigger is 4px; set `--popup-gap` in a class passed as `className` to change it (App Header
+  popups use 8px).
+- Single-choice lists use `type="radio"` items, on/off lists `type="checkbox"`.
+
+## Select
+
+`Select` is written like a native `<select>` and opens its own list (WAI-ARIA select-only combobox, Figma
+"Menu / Số dòng" look) instead of the browser one.
+
+```tsx
+<FieldLabel htmlFor="status">Trạng thái</FieldLabel>
+<Select id="status" {...register('status')}>
+  <SelectOption value="draft">Chưa ghi sổ</SelectOption>
+  <SelectOption disabled value="locked">Đã khoá</SelectOption>
+</Select>
+```
+
+- `name`, `value` / `defaultValue`, `onChange`, `onBlur` and `ref` reach a hidden native `<select>`, so form
+  submit, form reset and react-hook-form `register` (including `setValue` / `reset`) keep working.
+- `id`, `disabled`, `aria-invalid`, `aria-label`, `aria-labelledby` and `aria-describedby` go to the field.
+- Other props stay on the hidden `<select>`: `onFocus`, `onKeyDown`, `onClick` never run there and `required`
+  would point the browser bubble at an invisible element, so validate with the form rules (zod) instead.
+- The field shows the option the form sends, like a native select: empty when code sets a value no option has
+  (e.g. a react-hook-form default of `''`), the first enabled option after the options change or with a
+  controlled `value` that matches none.
+- The field is as wide as its longest option; the list is at least as wide as the field and scrolls after about
+  8 options.
+- Keyboard: Enter, Space, Arrow Up / Down or Alt+Arrow Down open at the selected option; arrows, Home / End and
+  typing a letter move; Enter or Space picks; Escape or Tab close without a change.
+
+## Dates
+
+Days are ISO strings (`YYYY-MM-DD`) everywhere; the calendar arithmetic runs in UTC so no time zone shifts a day,
+and "today" is the user's local day (`getTodayIso()`).
+
+- `DateInput`: typed as dd/mm/yyyy, reported as ISO through `onValueChange`. The calendar button or Alt+Arrow Down
+  opens the `Calendar` under the field; picking a day fills the field and gives it the focus back. `min` / `max`
+  only lock days in the calendar: validate typed dates with the form's rules. `calendarLabels` overrides the
+  calendar texts.
+- `Calendar`: `value`, `onValueChange`, `min`, `max`, `today`, `autoFocus`. Weeks start on Monday; texts are
+  Vietnamese by default (`T2` … `CN`, "Tháng 12, 2026", day names read as "Thứ Ba, 15 tháng 12, 2026") and can be
+  replaced with `weekdayLabels`, `formatMonthTitle`, `formatDayLabel`, `previousMonthLabel`, `nextMonthLabel`.
 
 ## Icons
 

@@ -156,10 +156,11 @@ const mindraUiTooling = [
       'import-x/no-extraneous-dependencies': ['error', { devDependencies: true }],
     },
   },
-  // Last, so tests anywhere in the library (playground, scripts) may use the test tooling.
+  // Last, so tests anywhere in the library (playground, scripts) and the shared test helpers
+  // (src/mindra-ui/testing) may use the test tooling.
   {
     name: 'project/mindra-ui-tests',
-    files: ['src/mindra-ui/**/*.test.{ts,tsx}'],
+    files: ['src/mindra-ui/**/*.test.{ts,tsx}', 'src/mindra-ui/testing/**/*.ts'],
     rules: {
       'no-restricted-imports': mindraUiImports(['vitest', '@testing-library/[\\w-]+', 'node:\\w+']),
     },

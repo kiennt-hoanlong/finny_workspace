@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { renderWithProviders, server } from '@/test-utils';
+import { productFixture, renderWithProviders, server } from '@/test-utils';
 
 import { CreateProductForm } from './create-product-form';
 
@@ -22,6 +22,25 @@ describe('CreateProductForm', () => {
     await userEvent.type(screen.getByLabelText('Price'), '12');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/products/p-1'));
+  });
+
+  it('sends the status picked in the status list', async () => {
+    let sentBody: unknown;
+    server.use(
+      http.post('*/products', async ({ request }) => {
+        sentBody = await request.json();
+        return HttpResponse.json(productFixture, { status: 201 });
+      }),
+    );
+    const { router } = renderWithProviders(<CreateProductForm />);
+    await userEvent.type(screen.getByLabelText('Product name'), 'Coffee');
+    await userEvent.clear(screen.getByLabelText('Price'));
+    await userEvent.type(screen.getByLabelText('Price'), '12');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Active' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/products/p-1'));
+    expect(sentBody).toMatchObject({ status: 'ACTIVE' });
   });
 
   it('explains that only administrators can create', async () => {

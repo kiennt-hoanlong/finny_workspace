@@ -15,6 +15,7 @@ import type {
 /** Props the tooltip adds to its trigger; the trigger's own handlers still run. */
 interface ITooltipTriggerProps {
   'aria-describedby'?: string;
+  'aria-labelledby'?: string;
   onMouseEnter?: (event: MouseEvent<HTMLElement>) => void;
   onMouseLeave?: (event: MouseEvent<HTMLElement>) => void;
   onFocus?: (event: FocusEvent<HTMLElement>) => void;
@@ -26,6 +27,11 @@ interface ITooltipProps {
   content: ReactNode;
   /** `top` by default; `right` beside the trigger (collapsed sidebar). */
   side?: 'top' | 'right';
+  /**
+   * `description` by default. `label` makes the tooltip the trigger's name, for icon-only
+   * buttons that have no other name; the name is then not read a second time as a description.
+   */
+  as?: 'description' | 'label';
   /** One focusable element, e.g. an IconButton. */
   children: ReactElement<ITooltipTriggerProps>;
 }
@@ -42,17 +48,19 @@ const getAnchor = (trigger: HTMLElement, side: 'top' | 'right'): CSSProperties =
 };
 
 /** Figma "Tooltip": short hint above its trigger, on hover or keyboard focus. Esc hides it. */
-export const Tooltip = ({ content, side = 'top', children }: ITooltipProps) => {
+export const Tooltip = ({ content, side = 'top', as = 'description', children }: ITooltipProps) => {
   const id = useId();
   const [anchor, setAnchor] = useState<CSSProperties | null>(null);
   const trigger = children.props;
+  // Joined with the ids the trigger already points to, so its own label or hint stays.
+  const relation = as === 'label' ? 'aria-labelledby' : 'aria-describedby';
   const show = (element: HTMLElement) => setAnchor(getAnchor(element, side));
   const hide = () => setAnchor(null);
 
   return (
     <span className={styles.root}>
       {cloneElement(children, {
-        'aria-describedby': id,
+        [relation]: cn(trigger[relation], id),
         onMouseEnter: (event: MouseEvent<HTMLElement>) => {
           trigger.onMouseEnter?.(event);
           show(event.currentTarget);

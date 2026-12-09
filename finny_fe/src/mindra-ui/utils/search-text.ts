@@ -22,3 +22,13 @@ export const matchesCodeOrName = (item: ICodeNameItem, query: string): boolean =
     normalizeSearchText(item.name).includes(needle)
   );
 };
+
+/**
+ * Typeahead: the next item after `from` whose label starts with `letter` (accents and case
+ * ignored), wrapping around; `from` itself when none does.
+ */
+export const findTypeaheadIndex = (labels: string[], from: number, letter: string): number => {
+  const needle = normalizeSearchText(letter);
+  const order = labels.map((_, offset) => (from + 1 + offset) % labels.length);
+  return order.find((index) => normalizeSearchText(labels[index] ?? '').startsWith(needle)) ?? from;
+};

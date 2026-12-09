@@ -1,9 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { getCssDeclarations, readCss } from '../../testing';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 
 import type { TTabsVariant } from './tabs';
+
+const css = readCss('components/tabs/tabs.module.css');
 
 const renderTabs = (variant: TTabsVariant = 'block') =>
   render(
@@ -52,5 +55,13 @@ describe('Tabs', () => {
   it('keeps only the selected tab in the Tab order', () => {
     renderTabs();
     expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+  });
+});
+
+describe('Tabs hover (Figma Ready for dev)', () => {
+  it('turns an unselected, enabled tab foreground on hover', () => {
+    expect(
+      getCssDeclarations(css, ".trigger[aria-selected='false']:not(:disabled):hover").color,
+    ).toBe('var(--mindra-foreground)');
   });
 });

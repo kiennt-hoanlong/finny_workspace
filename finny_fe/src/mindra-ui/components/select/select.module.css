@@ -1,25 +1,107 @@
+/* The field and the invisible sizer share one grid cell: the field takes the sizer's width. */
 .wrapper {
   position: relative;
+  display: inline-grid;
   width: fit-content;
 }
 
-.select {
+/* Native <select> kept for forms only: out of sight, out of the tab order. */
+.native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Figma "Input" look, as the native select had. */
+.trigger {
   composes: input from '../input/input.module.css';
-  padding-right: calc(var(--mindra-input-padding-x) * 2 + var(--mindra-grid-icon-size));
-  appearance: none;
+  grid-area: 1 / 1;
   cursor: pointer;
 }
 
-.icon {
-  position: absolute;
-  top: 50%;
-  right: var(--mindra-input-padding-x);
-  translate: 0 -50%;
+/* `button.` outranks the composed .input whatever order the sheets load in. */
+button.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  text-align: start;
+}
+
+.trigger[aria-expanded='true'] {
+  border-color: var(--mindra-ring);
+}
+
+.value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trigger svg {
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
   color: var(--mindra-muted-foreground);
-  pointer-events: none;
+}
+
+/* Every label stacked, zero height: its width is the widest label plus the field padding. */
+.sizer {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  height: 0;
+  padding-inline: calc(var(--mindra-input-padding-x) + var(--mindra-input-border-width))
+    calc(
+      var(--mindra-input-padding-x) + var(--mindra-space-2) + var(--mindra-grid-icon-size) +
+        var(--mindra-input-border-width)
+    );
+  overflow: hidden;
+  visibility: hidden;
+  font-size: var(--mindra-input-font-size);
+  line-height: var(--mindra-font-line-height-sm);
+  white-space: nowrap;
+}
+
+/* Figma "Menu / Số dòng" panel; long lists scroll after about 8 options. */
+.listbox {
+  composes: menu from '../menu/menu.module.css';
+  max-height: calc(
+    var(--mindra-space-8) * 8 + var(--mindra-space-2) + 2 * var(--mindra-border-width-1)
+  );
+  overflow-y: auto;
+  /* Scrolling an option into view keeps the panel padding around it. */
+  scroll-padding-block: var(--mindra-space-1);
 }
 
 .option {
-  background: Canvas;
-  color: CanvasText;
+  composes: item from '../menu/menu.module.css';
+  flex-shrink: 0;
+}
+
+/* Pointer and keyboard share one highlight, the active option. */
+.option.active {
+  background: var(--mindra-accent);
+  color: var(--mindra-accent-foreground);
+}
+
+.option[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.label {
+  flex: 1;
+}
+
+/* Below 16px, iOS Safari zooms the page on focus: same 16px as the Input on Mobile. */
+@media (width < 768px) {
+  .sizer {
+    font-size: var(--mindra-font-size-lg);
+  }
 }

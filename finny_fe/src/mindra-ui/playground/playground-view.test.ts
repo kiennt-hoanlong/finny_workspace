@@ -34,7 +34,7 @@ describe('playground view built from the Figma snapshot', () => {
       primary: find('primary'),
       borderDark: find('border')?.dark,
     }).toEqual({
-      count: 41,
+      count: 42,
       primary: { name: 'primary', cssVar: '--mindra-primary', light: '#0f6396', dark: '#73bbf2' },
       borderDark: '#ffffff1a',
     });

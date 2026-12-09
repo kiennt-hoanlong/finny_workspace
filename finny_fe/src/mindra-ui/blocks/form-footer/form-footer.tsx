@@ -2,11 +2,13 @@ import { Button, SplitButton } from '../../components';
 import { cn } from '../../utils';
 import styles from './form-footer.module.css';
 
+import type { ReactNode } from 'react';
+
 export interface IFormFooterLabels {
   cancel: string;
   save: string;
   saveAndNew: string;
-  /** Name of the arrow next to "Cất và thêm", when onSaveAndNewMenu is given. */
+  /** Name of the arrow next to "Cất và thêm" and of its menu, when saveAndNewMenu is given. */
   saveAndNewMenu?: string;
 }
 
@@ -15,8 +17,8 @@ interface IFormFooterProps {
   onCancel: () => void;
   onSave: () => void;
   onSaveAndNew: () => void;
-  /** Arrow of "Cất và thêm" (Desktop): the caller opens its own menu. */
-  onSaveAndNewMenu?: () => void;
+  /** MenuItem elements of the arrow next to "Cất và thêm" (Desktop); the menu opens upwards. */
+  saveAndNewMenu?: ReactNode;
   /** Disables every action while the voucher is being saved. */
   isSaving?: boolean;
   className?: string;
@@ -31,11 +33,11 @@ export const FormFooter = ({
   onCancel,
   onSave,
   onSaveAndNew,
-  onSaveAndNewMenu,
+  saveAndNewMenu,
   isSaving = false,
   className,
 }: IFormFooterProps) => {
-  const hasMenu = Boolean(onSaveAndNewMenu && labels.saveAndNewMenu);
+  const hasMenu = Boolean(saveAndNewMenu && labels.saveAndNewMenu);
   return (
     <footer className={cn(styles.footer, className)}>
       <Button disabled={isSaving} onClick={onCancel} variant="outline">
@@ -49,9 +51,10 @@ export const FormFooter = ({
           <SplitButton
             className={styles.desktopOnly}
             disabled={isSaving}
+            menu={saveAndNewMenu}
             menuLabel={labels.saveAndNewMenu ?? ''}
+            menuSide="up"
             onClick={onSaveAndNew}
-            onMenuClick={onSaveAndNewMenu}
           >
             {labels.saveAndNew}
           </SplitButton>

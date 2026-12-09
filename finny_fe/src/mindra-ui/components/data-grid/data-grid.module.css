@@ -82,6 +82,33 @@
   width: 1%;
 }
 
+/* Also on a selected row under the pointer: the menu lives inside the row, keeping it :hover. */
+.actions:has([aria-expanded='true']),
+.selected:hover > .actions:has([aria-expanded='true']) {
+  background: var(--mindra-accent);
+}
+
+/* "Xem ▾" of Figma Grid Cell Type=Actions */
+.actionsTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-primary);
+  font: inherit;
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+  cursor: pointer;
+}
+
+.actionsTrigger svg {
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
 .total,
 .row:hover > .total {
   background: var(--mindra-table-header);

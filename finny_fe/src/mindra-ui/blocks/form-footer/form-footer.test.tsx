@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { MenuItem } from '../../components';
 import { FormFooter } from './form-footer';
 
 const LABELS = {
@@ -21,18 +22,19 @@ describe('FormFooter', () => {
   });
 
   it('offers the save options menu next to "Cất và thêm" when given', async () => {
-    const onSaveAndNewMenu = vi.fn();
+    const onSaveAndPrint = vi.fn();
     render(
       <FormFooter
         labels={LABELS}
         onCancel={vi.fn()}
         onSave={vi.fn()}
         onSaveAndNew={vi.fn()}
-        onSaveAndNewMenu={onSaveAndNewMenu}
+        saveAndNewMenu={<MenuItem onSelect={onSaveAndPrint}>Cất và in</MenuItem>}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Chọn cách cất' }));
-    expect(onSaveAndNewMenu).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cất và in' }));
+    expect(onSaveAndPrint).toHaveBeenCalledTimes(1);
   });
 
   it('blocks every action while saving', () => {

@@ -1,4 +1,4 @@
-import { matchesCodeOrName, normalizeSearchText } from './search-text';
+import { findTypeaheadIndex, matchesCodeOrName, normalizeSearchText } from './search-text';
 
 describe('search text', () => {
   it('ignores case and Vietnamese accents, including đ', () => {
@@ -14,5 +14,29 @@ describe('search text', () => {
       matchesCodeOrName(option, 'viet nam'),
       matchesCodeOrName(option, 'tien mat'),
     ]).toEqual([true, false, false, true, false]);
+  });
+});
+
+describe('findTypeaheadIndex', () => {
+  const LABELS = ['Sửa', 'Sao chép', 'In', 'Xoá'];
+
+  it('jumps to the next item starting with the typed letter, accents ignored', () => {
+    expect([findTypeaheadIndex(LABELS, 0, 'x'), findTypeaheadIndex(LABELS, 0, 'X')]).toEqual([
+      3, 3,
+    ]);
+  });
+
+  it('cycles through the items that share the letter', () => {
+    expect([findTypeaheadIndex(LABELS, 0, 's'), findTypeaheadIndex(LABELS, 1, 's')]).toEqual([
+      1, 0,
+    ]);
+  });
+
+  it('matches đ when d is typed', () => {
+    expect(findTypeaheadIndex(['Mở', 'Đóng'], 0, 'd')).toBe(1);
+  });
+
+  it('stays put when no item starts with the letter', () => {
+    expect(findTypeaheadIndex(LABELS, 2, 'z')).toBe(2);
   });
 });
