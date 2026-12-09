@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { renderWithProviders, server } from '@/test-utils';
+import { productFixture, renderWithProviders, server } from '@/test-utils';
 
 import { CreateProductForm } from './create-product-form';
 
@@ -29,7 +29,7 @@ describe('CreateProductForm', () => {
     server.use(
       http.post('*/products', async ({ request }) => {
         sentBody = await request.json();
-        return HttpResponse.json({ id: 'p-1' }, { status: 201 });
+        return HttpResponse.json(productFixture, { status: 201 });
       }),
     );
     const { router } = renderWithProviders(<CreateProductForm />);
