@@ -1,0 +1,49 @@
+/* Fixed layout: the header cells give the columns their width and a long name ends with an
+   ellipsis. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The card around the table draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Tablet (Figma 191:1034): 100px, 120px, 120px; the name takes the rest. */
+.code {
+  width: 6.25rem;
+}
+
+.taxCode,
+.status {
+  width: 7.5rem;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* Desktop (Figma 191:858): 110px, 140px for tax code, role and phone, 130px. */
+@media (width >= 80rem) {
+  .code {
+    width: 6.875rem;
+  }
+
+  .taxCode,
+  .wideOnly {
+    width: 8.75rem;
+  }
+
+  .wideOnly {
+    display: table-cell;
+  }
+
+  .status {
+    width: 8.125rem;
+  }
+}

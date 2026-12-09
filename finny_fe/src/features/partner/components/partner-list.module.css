@@ -1,0 +1,44 @@
+/* The table runs edge to edge in the design. `clip`, unlike `hidden`, keeps the sticky header
+   of the grid working against the page. */
+.card {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.count {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* A phone (Figma 191:1119) gets one item per partner and no search hint; wider screens get the
+   grid. */
+.hint,
+.table {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .hint,
+  .table {
+    display: block;
+  }
+
+  .cards {
+    display: none;
+  }
+}
