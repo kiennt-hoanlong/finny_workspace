@@ -7,40 +7,458 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Some constraints Prisma cannot describe live only in the SQL of the migration that creates them:
+// partial and expression unique indexes (one root company, one pending payroll request per
+// employee, role display names unique ignoring case) and CHECK constraints. Look there before
+// relying on, or changing, the rules of these tables.
+
 enum Role {
   USER
   ADMIN
 }
 
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
 model User {
-  id              String    @id @default(uuid())
-  email           String    @unique
-  name            String
-  passwordHash    String
-  emailVerifiedAt DateTime?
-  role            Role      @default(USER)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  sessions        Session[]
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  name               String
+  phone              String?
+  passwordHash       String
+  emailVerifiedAt    DateTime?
+  role               Role       @default(USER)
+  status             UserStatus @default(ACTIVE)
+  lockedAt           DateTime?
+  /// Empty when the system locked the account, as it does when the employee resigns.
+  lockedById         String?
+  lockedBy           User?      @relation("UserLockedBy", fields: [lockedById], references: [id], onDelete: Restrict)
+  /// Set with a temporary password: every screen but "change password" is refused until then.
+  mustChangePassword Boolean    @default(false)
+  /// A temporary password stops working after this moment.
+  tempPasswordUntil  DateTime?
+  /// The company a login opens in.
+  defaultCompanyId   String?
+  defaultCompany     Company?   @relation("UserDefaultCompany", fields: [defaultCompanyId], references: [id], onDelete: Restrict)
+  lastLoginAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  sessions                  Session[]                 @relation("SessionOwner")
+  sessionsEnded             Session[]                 @relation("SessionEndedBy")
+  usersLocked               User[]                    @relation("UserLockedBy")
+  loginAttempts             LoginAttempt[]
+  emailHistory              UserEmailHistory[]        @relation("EmailHistoryOwner")
+  emailChangesMade          UserEmailHistory[]        @relation("EmailHistoryChangedBy")
+  companyRoles              UserCompanyRole[]         @relation("RoleHolder")
+  companyRolesAssigned      UserCompanyRole[]         @relation("RoleAssignedBy")
+  rolesUpdated              CompanyRoleDefinition[]
+  rolePermissionsUpdated    RolePermission[]
+  chiefAccountantOf         Company[]                 @relation("CompanyChiefAccountant")
+  legalRepOf                Company[]                 @relation("CompanyLegalRep")
+  dualRoleEvidencesUploaded CompanyDualRoleEvidence[]
+  employees                 Employee[]
+  payrollRequestsSubmitted  PayrollAccountRequest[]   @relation("PayrollRequestSubmittedBy")
+  payrollRequestsDecided    PayrollAccountRequest[]   @relation("PayrollRequestDecidedBy")
 
   @@map("users")
+}
+
+enum SessionEndReason {
+  LOGOUT
+  ENDED_BY_SELF
+  ENDED_BY_ADMIN
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+  ACCOUNT_LOCKED
+  EMAIL_CHANGED
+  ROLE_CHANGED
+  COMPANY_DEACTIVATED
+  REFRESH_REUSED
 }
 
 /// One login on one device. A row exists for as long as the session is valid: logging out,
 /// changing the user's password or role, or deleting the user removes it, and the access tokens
 /// issued for it stop working at once.
 model Session {
-  id               String   @id @default(uuid())
+  id               String            @id @default(uuid())
   userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User              @relation("SessionOwner", fields: [userId], references: [id], onDelete: Cascade)
   /// SHA-256 of the one refresh token the session accepts next. Read only by SessionsService.
   refreshTokenHash String
+  /// The company the user is working in. Its permissions are the ones that apply.
+  activeCompanyId  String?
+  activeCompany    Company?          @relation(fields: [activeCompanyId], references: [id], onDelete: Restrict)
+  /// Nullable because the previous backend opens sessions without it.
+  ip               String?           @db.Inet
+  userAgent        String?
+  lastActivityAt   DateTime          @default(now())
   expiresAt        DateTime
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  /// Ending a session in place keeps it for the session history screen. Set `expiresAt` to the
+  /// same moment: the previous backend only reads `expiresAt`, so a rollback cannot revive it.
+  endedAt          DateTime?
+  endedById        String?
+  endedBy          User?             @relation("SessionEndedBy", fields: [endedById], references: [id], onDelete: Restrict)
+  endReason        SessionEndReason?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@index([userId])
+  @@index([activeCompanyId])
+  @@index([createdAt])
   @@map("sessions")
+}
+
+enum LoginResult {
+  SUCCESS
+  FAILED
+}
+
+enum LoginFailureReason {
+  WRONG_PASSWORD
+  UNKNOWN_EMAIL
+  INVALID_EMAIL
+  TEMP_LOCKED
+  ACCOUNT_LOCKED
+  TEMP_PASSWORD_EXPIRED
+}
+
+/// Every press of "log in", successful or not. Append only.
+model LoginAttempt {
+  id            String              @id @default(uuid())
+  attemptedAt   DateTime            @default(now())
+  /// What was typed, also when no account has it.
+  emailInput    String?
+  userId        String?
+  user          User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  result        LoginResult
+  /// Set exactly when `result` is FAILED (CHECK constraint).
+  failureReason LoginFailureReason?
+  ip            String              @db.Inet
+
+  @@index([attemptedAt])
+  @@index([userId, attemptedAt])
+  @@map("login_attempts")
+}
+
+/// The addresses an account used before, so a security alert reaches every address of the last
+/// 90 days.
+model UserEmailHistory {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation("EmailHistoryOwner", fields: [userId], references: [id], onDelete: Restrict)
+  email       String
+  usedUntil   DateTime
+  changedById String
+  changedBy   User     @relation("EmailHistoryChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([userId, usedUntil])
+  @@map("user_email_history")
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// A legal entity. Never deleted, only made INACTIVE. The one company without a parent is the
+/// root (Hoàn Long); a unique index keeps it the only one.
+model Company {
+  id                String        @id @default(uuid())
+  code              String        @unique
+  name              String
+  shortName         String?
+  taxCode           String?       @unique
+  address           String?
+  parentCompanyId   String?
+  parentCompany     Company?      @relation("CompanyParent", fields: [parentCompanyId], references: [id], onDelete: Restrict)
+  /// Share the parent owns, as a fraction from 0 to 1.
+  ownershipRatio    Decimal?      @db.Decimal(5, 4)
+  currency          String        @default("VND") @db.Char(3)
+  accountingRegime  String        @default("TT99")
+  chiefAccountantId String?
+  chiefAccountant   User?         @relation("CompanyChiefAccountant", fields: [chiefAccountantId], references: [id], onDelete: Restrict)
+  legalRepId        String?
+  legalRep          User?         @relation("CompanyLegalRep", fields: [legalRepId], references: [id], onDelete: Restrict)
+  /// One person may hold roles that are normally kept apart. Needs an evidence file.
+  allowDualRoles    Boolean       @default(false)
+  status            CompanyStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  subsidiaries             Company[]                 @relation("CompanyParent")
+  defaultForUsers          User[]                    @relation("UserDefaultCompany")
+  activeSessions           Session[]
+  userRoles                UserCompanyRole[]
+  dualRoleEvidences        CompanyDualRoleEvidence[]
+  departments              Department[]
+  employees                Employee[]
+  payrollRequestsToApprove PayrollAccountRequest[]
+
+  @@map("companies")
+}
+
+enum CompanyRole {
+  REQUESTER
+  ACCOUNTANT
+  CHIEF_ACCOUNTANT
+  MANAGER
+  CEO
+  COMPANY_ADMIN
+  REPORT_VIEWER
+  CASHIER
+  HR
+}
+
+/// The nine fixed roles, inserted by the migration. Code checks hard rules against `code`; an
+/// administrator may only rename them. `displayName` is unique ignoring case (index in SQL).
+model CompanyRoleDefinition {
+  code        CompanyRole @id
+  displayName String
+  description String?
+  sortOrder   Int
+  /// Bumped on every save of the role's permission cells. A save that read an older version is
+  /// refused, so two administrators cannot overwrite each other.
+  version     Int         @default(0)
+  updatedById String?
+  updatedBy   User?       @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt   DateTime    @updatedAt
+
+  permissions RolePermission[]
+  holders     UserCompanyRole[]
+
+  @@map("roles")
+}
+
+/// One cell of the permission matrix: a module × action pair that exists, e.g. `FIN-13.post`.
+/// Synced from the catalogue in @finny/shared; never edited on screen.
+model Permission {
+  code      String @id
+  module    String
+  action    String
+  sortOrder Int
+
+  roles RolePermission[]
+
+  @@unique([module, action])
+  @@map("permissions")
+}
+
+/// A row is a cell switched on. Shared by every company.
+model RolePermission {
+  role           CompanyRole
+  roleDefinition CompanyRoleDefinition @relation(fields: [role], references: [code], onDelete: Restrict)
+  permissionCode String
+  permission     Permission            @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+  /// Empty for the cells the system seeded.
+  updatedById    String?
+  updatedBy      User?                 @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt      DateTime              @updatedAt
+
+  @@id([role, permissionCode])
+  @@index([permissionCode])
+  @@map("role_permissions")
+}
+
+/// Who holds which role in which company. Assigning or removing one ends the user's sessions.
+model UserCompanyRole {
+  userId         String
+  user           User                  @relation("RoleHolder", fields: [userId], references: [id], onDelete: Restrict)
+  companyId      String
+  company        Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  role           CompanyRole
+  roleDefinition CompanyRoleDefinition @relation(fields: [role], references: [code], onDelete: Restrict)
+  /// Empty when the system assigned it: the seed, the creator of a company, the recovery command.
+  assignedById   String?
+  assignedBy     User?                 @relation("RoleAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedAt     DateTime              @default(now())
+
+  @@id([userId, companyId, role])
+  @@index([companyId, role])
+  @@map("user_company_roles")
+}
+
+/// The document that allows dual roles in a company. The review screen warns when the newest one
+/// is older than 12 months.
+model CompanyDualRoleEvidence {
+  id           String   @id @default(uuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// Where the file storage keeps it.
+  fileKey      String
+  fileName     String
+  sizeBytes    Int
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedAt   DateTime @default(now())
+
+  @@index([companyId, uploadedAt])
+  @@map("company_dual_role_evidences")
+}
+
+/// Banks an employee can be paid into. Kept minimal until FIN-03 owns the catalogue.
+model Bank {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees              Employee[]
+  payrollRequestsFromOld PayrollAccountRequest[] @relation("PayrollRequestOldBank")
+  payrollRequestsToNew   PayrollAccountRequest[] @relation("PayrollRequestNewBank")
+
+  @@map("banks")
+}
+
+enum DepartmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// A department tree inside one company. Composite foreign keys keep the parent and the head in
+/// the same company.
+model Department {
+  id         String           @id @default(uuid())
+  companyId  String
+  company    Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code       String
+  name       String
+  parentId   String?
+  parent     Department?      @relation("DepartmentParent", fields: [companyId, parentId], references: [companyId, id], onDelete: Restrict)
+  /// The head, by account. The foreign key goes to `employees (companyId, userId)`, so the head
+  /// must have an employee record in this company.
+  headUserId String?
+  head       Employee?        @relation("DepartmentHead", fields: [companyId, headUserId], references: [companyId, userId], onDelete: Restrict)
+  status     DepartmentStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  children  Department[] @relation("DepartmentParent")
+  employees Employee[]   @relation("EmployeeDepartment")
+
+  @@unique([companyId, code])
+  // Target of the composite foreign keys that stay inside one company.
+  @@unique([companyId, id])
+  @@index([companyId, parentId])
+  @@index([companyId, headUserId])
+  @@map("departments")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  RESIGNED
+}
+
+/// An employee record, one per company: a person working for two companies has two. Linked to at
+/// most one account per company.
+///
+/// `citizenId`, `personalTaxCode`, `socialInsuranceNo` and `bankAccountNo` hold ciphertext written
+/// by the application, never the plain value.
+model Employee {
+  id                String         @id @default(uuid())
+  companyId         String
+  company           Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code              String
+  fullName          String
+  userId            String?
+  user              User?          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  departmentId      String
+  department        Department     @relation("EmployeeDepartment", fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
+  jobTitle          String?
+  managerId         String?
+  manager           Employee?      @relation("EmployeeManager", fields: [companyId, managerId], references: [companyId, id], onDelete: Restrict)
+  citizenId         String?
+  personalTaxCode   String?
+  socialInsuranceNo String?
+  bankId            String?
+  bank              Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  bankAccountNo     String?
+  bankAccountHolder String?
+  hireDate          DateTime?      @db.Date
+  resignationDate   DateTime?      @db.Date
+  status            EmployeeStatus @default(ACTIVE)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  reports                Employee[]              @relation("EmployeeManager")
+  headOf                 Department[]            @relation("DepartmentHead")
+  payrollAccountRequests PayrollAccountRequest[]
+
+  @@unique([companyId, code])
+  @@unique([companyId, userId])
+  // Target of the composite foreign keys that stay inside one company.
+  @@unique([companyId, id])
+  @@index([companyId, departmentId])
+  @@index([companyId, managerId])
+  @@index([userId])
+  @@map("employees")
+}
+
+enum PayrollAccountRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+/// A request to change where an employee is paid. `old*` is the account at submission time, so
+/// approval can tell whether it changed in between. At most one PENDING request per employee
+/// (partial unique index in SQL). The account numbers hold ciphertext, like `Employee`.
+model PayrollAccountRequest {
+  id                String                      @id @default(uuid())
+  employeeId        String
+  employee          Employee                    @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  oldBankId         String?
+  oldBank           Bank?                       @relation("PayrollRequestOldBank", fields: [oldBankId], references: [id], onDelete: Restrict)
+  oldAccountNo      String?
+  oldHolder         String?
+  newBankId         String
+  newBank           Bank                        @relation("PayrollRequestNewBank", fields: [newBankId], references: [id], onDelete: Restrict)
+  newAccountNo      String
+  newHolder         String
+  reason            String
+  /// Who may approve, fixed at submission.
+  approverRole      CompanyRole
+  approverCompanyId String
+  approverCompany   Company                     @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
+  status            PayrollAccountRequestStatus @default(PENDING)
+  submittedById     String
+  submittedBy       User                        @relation("PayrollRequestSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  submittedAt       DateTime                    @default(now())
+  decidedById       String?
+  decidedBy         User?                       @relation("PayrollRequestDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt         DateTime?
+  rejectReason      String?
+
+  @@index([employeeId])
+  @@index([approverCompanyId, status])
+  @@map("payroll_account_requests")
+}
+
+enum OutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// Control notifications, written in the same transaction as the change they report and sent
+/// later by a background worker: a serializable transaction must not call out.
+model NotificationOutbox {
+  id               String       @id @default(uuid())
+  kind             String
+  payload          Json
+  recipientUserIds String[]
+  status           OutboxStatus @default(PENDING)
+  attempts         Int          @default(0)
+  lastError        String?
+  createdAt        DateTime     @default(now())
+  sentAt           DateTime?
+
+  @@index([status, createdAt])
+  @@map("notification_outbox")
 }
 
 enum ProductStatus {
