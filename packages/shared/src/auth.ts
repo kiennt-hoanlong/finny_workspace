@@ -1,8 +1,10 @@
+import type { IUser } from './user';
+
 /** Password length the API accepts. */
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 
-/** Returned by login, register and refresh. */
+/** Returned by login and refresh. */
 export interface ITokenPair {
   accessToken: string;
   refreshToken: string;
@@ -13,3 +15,42 @@ export interface ITokenPair {
  * system; code past that point assumes it has been applied.
  */
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+export const EMAIL_MAX_LENGTH = 254;
+
+/** Only the length is checked at login; the composition rules apply when a password is set. */
+export const LOGIN_PASSWORD_MAX_LENGTH = 128;
+
+export interface IWorkingCompany {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** Why a login did not open in the user's default company. */
+export const ELoginNotice = {
+  NoActiveRole: 'NO_ACTIVE_ROLE',
+  Resigned: 'RESIGNED',
+  DefaultCompanyInactive: 'DEFAULT_COMPANY_INACTIVE',
+  NoRoleAtDefaultCompany: 'NO_ROLE_AT_DEFAULT_COMPANY',
+} as const;
+
+export type ELoginNotice = (typeof ELoginNotice)[keyof typeof ELoginNotice];
+
+export interface ILoginNotice {
+  code: ELoginNotice;
+  defaultCompanyName: string | null;
+}
+
+export interface ISessionState {
+  activeCompany: IWorkingCompany | null;
+  mustChangePassword: boolean;
+}
+
+/** The answer of `GET /auth/me` and the `user` of a login. */
+export type TSessionUser = IUser & ISessionState;
+
+export interface ILoginResult extends ITokenPair {
+  user: TSessionUser;
+  notice: ILoginNotice | null;
+}

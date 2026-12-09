@@ -2,14 +2,17 @@ import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from './app.exception';
 
+type TLockCode = typeof EApiErrorCode.LoginLocked | typeof EApiErrorCode.LoginLockStarted;
+
+/** The pair of email and IP address is locked until `lockedUntil` (FIN-01 QT-05). */
 export class TooManyLoginAttemptsException extends AppException {
-  constructor(retryAfterSeconds: number) {
-    const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  constructor(code: TLockCode, lockedUntil: Date) {
+    const seconds = Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 1000));
     super(
       HttpStatus.TOO_MANY_REQUESTS,
-      EApiErrorCode.LoginLocked,
-      `Too many failed login attempts. Please try again in ${minutes} minute${minutes > 1 ? 's' : ''}.`,
-      retryAfterSeconds,
+      code,
+      'Too many failed login attempts. Please try again later.',
+      seconds,
     );
   }
 }

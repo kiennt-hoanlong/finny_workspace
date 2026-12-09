@@ -152,7 +152,7 @@ describe('OpenAPI document', () => {
 
   it('covers the routes of every controller', () => {
     expect(routes.map((route) => route.name)).toEqual(
-      expect.arrayContaining([...LIST_ROUTES, 'POST /auth/login', 'DELETE /users/{id}']),
+      expect.arrayContaining([...LIST_ROUTES, 'POST /auth/login', 'PATCH /users/{id}']),
     );
   });
 

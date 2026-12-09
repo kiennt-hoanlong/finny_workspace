@@ -1,14 +1,17 @@
 import {
+  ELoginNotice,
   EPartnerKind,
   EPartnerStatus,
   EUserRole,
   ICodedRef,
+  ILoginResult,
   IPaginationMeta,
   IPartner,
   IPartnerDuplicateGroup,
   IPartnerGroup,
   ITokenPair,
   IUser,
+  TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -31,7 +34,17 @@ export const userSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IUser>;
 
-export const authResultSchema = tokenPairSchema.extend({ user: userSchema });
+export const sessionUserSchema = userSchema.extend({
+  activeCompany: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
+  mustChangePassword: z.boolean(),
+}) satisfies z.ZodType<TSessionUser>;
+
+export const loginResultSchema = tokenPairSchema.extend({
+  user: sessionUserSchema,
+  notice: z
+    .strictObject({ code: z.enum(ELoginNotice), defaultCompanyName: z.string().nullable() })
+    .nullable(),
+}) satisfies z.ZodType<ILoginResult>;
 
 /** `meta` of a page, next to `data` in the body. */
 export const pageMetaSchema = z.strictObject({

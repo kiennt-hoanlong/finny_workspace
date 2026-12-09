@@ -4,32 +4,31 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { IAuditContext } from '../interfaces/audit-context.interface';
 import { IAuthUser } from '../interfaces/auth-user.interface';
 
-/** The longest trace id the audit log stores. */
-const TRACE_ID_MAX_LENGTH = 64;
-
-/** What of a request the audit log needs. `id` is the request id set by the logger. */
+/** What of a request the audit log needs. */
 export interface IAuditRequest {
   user?: IAuthUser;
   ip?: string;
-  id?: unknown;
   headers: { 'user-agent'?: string };
+  /** Kept on the request so that everything recorded for it shares one id. */
+  auditTraceId?: string;
 }
 
-export const composeAuditContext = (request: IAuditRequest): IAuditContext => ({
-  source: EAuditSource.User,
-  actorId: request.user?.id ?? null,
-  // A session does not carry the company the user works in yet.
-  companyId: null,
-  ip: request.ip ?? null,
-  userAgent: request.headers['user-agent'] ?? null,
-  // The request id may come from the caller (`x-request-id`). One that cannot be stored is replaced,
-  // so the lines of one operation always share an id.
-  traceId:
-    typeof request.id === 'string' && request.id !== '' && request.id.length <= TRACE_ID_MAX_LENGTH
-      ? request.id
-      : randomUUID(),
-  runBy: null,
-});
+/**
+ * The trace id is made here, never taken from `x-request-id`: a caller could otherwise give
+ * unrelated operations the same id (FIN-21 QT-02).
+ */
+export const composeAuditContext = (request: IAuditRequest): IAuditContext => {
+  request.auditTraceId ??= randomUUID();
+  return {
+    source: EAuditSource.User,
+    actorId: request.user?.id ?? null,
+    companyId: request.user?.activeCompanyId ?? null,
+    ip: request.ip ?? null,
+    userAgent: request.headers['user-agent'] ?? null,
+    traceId: request.auditTraceId,
+    runBy: null,
+  };
+};
 
 /** For what runs without a request: a scheduled job, the setup, an administration command. */
 export const composeSystemAuditContext = (

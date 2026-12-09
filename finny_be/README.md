@@ -5,7 +5,7 @@ NestJS + TypeScript + PostgreSQL.
 ## Yêu cầu
 - Node 24+ (xem `.nvmrc` ở thư mục gốc)
 - pnpm 12 (`corepack enable`, xem [README gốc](../README.md))
-- Redis 7 trở lên: bộ đếm đăng nhập sai và OTP dùng `EXPIRE ... NX` (docker compose của repo đã dùng `redis:7-alpine`)
+- Redis 7 trở lên, cho bộ đếm rate limit (docker compose của repo đã dùng `redis:7-alpine`)
 
 ## Bắt đầu
 ```bash
@@ -44,9 +44,8 @@ src/
   common/          # filters, interceptors, guards, decorators, exceptions, dto dùng chung
   database/        # PrismaService, DatabaseModule
   redis/           # Redis client dùng chung
-  mail/            # MailService (gửi mã OTP)
+  mail/            # MailService (gửi email)
   modules/         # mỗi tính năng một module (auth, sessions, users, products, partners, health)
-  testing/         # FakeRedis cho unit test
 prisma/            # schema.prisma, migrations, seed.ts
 test/              # test e2e (*.e2e-spec.ts) và phần dựng app trong support/
 ```
@@ -68,9 +67,9 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 ## API chính
 | Endpoint | Quyền |
 |---|---|
-| `POST /api/v1/auth/register/request-otp`, `/register`, `/login`, `/refresh` | public |
+| `POST /api/v1/auth/login`, `/refresh` | public |
 | `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập |
-| `/api/v1/users` (CRUD, phân trang `?page=&limit=`) | ADMIN |
+| `/api/v1/users` (tạo, xem, sửa; phân trang `?page=&limit=`) | ADMIN |
 | `GET /api/v1/products?page=&limit=&q=`, `GET /api/v1/products/:id` | public |
 | `POST /api/v1/products` `{ name, price, status? }` | ADMIN |
 | `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
@@ -79,21 +78,30 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `GET /api/v1/partner-groups?page=&limit=&q=&isActive=`, `POST /api/v1/partner-groups`, `PATCH /api/v1/partner-groups/:id` | đã đăng nhập |
 | `GET /api/health` | public |
 
-Đăng ký theo 2 bước: `register/request-otp` `{ email }` gửi mã OTP 6 số qua mail (email đã đăng ký thì trả 409), rồi `register` `{ email, password, name, otp }` mới tạo tài khoản và trả token. Mặc định OTP hạn 10 phút, dùng một lần, tối đa 5 lần nhập sai, gửi lại cách nhau 60 giây; đổi bằng `OTP_TTL_MINUTES`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS`. Cấu hình SMTP bằng `MAIL_*`.
+Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /users`), tài khoản đầu tiên đến từ seed. Không có route xoá người dùng, vì nhật ký truy cập giữ tham chiếu tới người đã thao tác.
 
 Mặc định mọi route cần JWT; dùng `@Public()` để mở và `@Roles(EUserRole.Admin)` để giới hạn quyền.
 
 ### Phiên đăng nhập
 - Mỗi lần đăng nhập tạo một phiên (bảng `sessions`), nên một tài khoản đăng nhập được trên nhiều thiết bị và đăng xuất ở thiết bị này không ảnh hưởng thiết bị khác.
-- Mỗi request có JWT đều tra phiên trong database. Phiên bị xoá là access token của nó hết dùng được ngay, không chờ hết hạn, và quyền (`role`) luôn là quyền hiện tại của user.
+- Mỗi request có JWT đều tra phiên trong database. Phiên đã kết thúc là access token của nó hết dùng được ngay, không chờ hết hạn, và quyền (`role`) luôn là quyền hiện tại của user.
 - Refresh token dùng một lần: `refresh` trả cặp token mới và token cũ hết hiệu lực. Gửi lại một refresh token đã dùng thì phiên đó bị kết thúc (`INVALID_REFRESH_TOKEN`), vì token có thể đã lộ. Hai lệnh refresh cùng một token thì nhiều nhất một lệnh thành công; phía gọi phải tự xếp hàng các lần refresh (frontend làm việc này trong `api-client.ts`).
-- Phiên hết hạn theo `JWT_REFRESH_EXPIRES_IN` kể từ lần refresh gần nhất. Phiên đã hết hạn của một user được dọn khi user đó đăng nhập lại.
-- Đăng nhập sai `LOGIN_MAX_ATTEMPTS` lần thì email đó bị khoá `LOGIN_LOCK_MINUTES` phút (`LOGIN_LOCKED`). Lượt thử được trừ trước khi kiểm mật khẩu, nên gửi dồn nhiều request cùng lúc cũng không thử được quá số lần cho phép.
+- Phiên hết hạn sau `SESSION_MAX_HOURS` giờ kể từ lúc đăng nhập, hoặc sau `SESSION_IDLE_MINUTES` phút không có request, tuỳ mốc nào tới trước. Đổi refresh token không kéo dài phiên.
+- Phiên kết thúc tại chỗ (`endedAt`, `endReason`), không bị xoá, để màn hình rà soát phiên xem lại được.
+- Khi đăng nhập, phiên nhận pháp nhân đang làm việc: pháp nhân mặc định của người dùng, hoặc pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò. Người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân.
+- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/logout`).
+
+### Đăng nhập sai và khoá tạm
+- Số lần sai được đếm theo cặp email và địa chỉ IP, trong bảng `login_failure_counters`, kể cả email không có tài khoản. Bộ đếm không tự hết hạn; nó về 0 khi đăng nhập thành công từ IP đó hoặc khi hết thời gian khoá.
+- Sai `LOGIN_MAX_ATTEMPTS` lần liên tiếp thì cặp đó bị khoá `LOGIN_LOCK_MINUTES` phút. Lần sai gây khoá trả `LOGIN_LOCK_STARTED`, các lần sau trả `LOGIN_LOCKED`; cả hai kèm `retryAfterSeconds`.
+- Lượt thử được giữ chỗ trước khi kiểm mật khẩu, nên gửi dồn nhiều request cùng lúc cũng không thử được quá số lần cho phép.
+- Mỗi lần thử ghi một dòng vào `login_attempts`. Email sai dạng hoặc dài quá 254 ký tự được ghi là "không hợp lệ" và trả lời giống sai mật khẩu.
+- Lần khoá được lưu cùng một dòng nhật ký Khóa tạm và một tin báo chủ tài khoản trong `notification_outbox` (nhiều nhất một tin mỗi giờ cho một tài khoản).
 
 Quy tắc của `/api/v1/users`:
 - Response chỉ gồm `id`, `email`, `name`, `role`, `emailVerifiedAt`, `createdAt`, `updatedAt`.
-- Đổi mật khẩu, đổi quyền hoặc xoá một user thì mọi phiên của user đó kết thúc ngay, cả access token đã cấp.
-- Không tự xoá chính mình (`CANNOT_DELETE_SELF`), không xoá hay hạ quyền admin cuối cùng (`LAST_ADMIN`). Quy tắc admin cuối cùng chạy trong transaction serializable, nên hai lệnh hạ quyền hai admin cuối đến cùng lúc thì một lệnh bị từ chối.
+- Đổi mật khẩu hoặc đổi quyền một user thì mọi phiên của user đó kết thúc ngay, cả access token đã cấp.
+- Không hạ quyền admin cuối cùng (`LAST_ADMIN`). Quy tắc admin cuối cùng chạy trong transaction serializable, nên hai lệnh hạ quyền hai admin cuối đến cùng lúc thì một lệnh bị từ chối.
 
 ## Response và mã lỗi
 Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, statusCode, code, message, errors?, retryAfterSeconds?, path, timestamp, requestId }`.
@@ -105,20 +113,20 @@ Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, status
 | `VALIDATION_FAILED` | 400 | body hoặc query sai; `errors` liệt kê từng trường |
 | `INVALID_CREDENTIALS` | 401 | sai email hoặc mật khẩu |
 | `INVALID_REFRESH_TOKEN` | 401 | refresh token sai, đã dùng hoặc đã bị thu hồi |
-| `LOGIN_LOCKED` | 429 | đăng nhập sai quá nhiều lần; `retryAfterSeconds` cho biết còn bao lâu |
+| `LOGIN_LOCK_STARTED`, `LOGIN_LOCKED` | 429 | lần sai vừa gây khoá tạm, và các lần thử trong lúc khoá; `retryAfterSeconds` cho biết còn bao lâu |
+| `ACCOUNT_LOCKED`, `TEMPORARY_PASSWORD_EXPIRED` (và bản `_ADMINISTRATOR`) | 403 | mật khẩu đúng nhưng tài khoản đã khoá, hoặc mật khẩu tạm quá hạn |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | đang dùng mật khẩu tạm, phải đổi mật khẩu trước |
 | `RATE_LIMITED` | 429 | vượt rate limit |
 | `EMAIL_TAKEN` | 409 | email đã có tài khoản |
-| `OTP_INVALID` | 400 | mã OTP sai hoặc hết hạn |
-| `OTP_COOLDOWN` | 429 | xin gửi lại OTP quá sớm |
-| `CANNOT_DELETE_SELF`, `LAST_ADMIN` | 409 | xem quy tắc của `/users` ở trên |
+| `LAST_ADMIN` | 409 | xem quy tắc của `/users` ở trên |
 | `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UPSTREAM_UNAVAILABLE`, `INTERNAL_ERROR` | theo status | lỗi không có mã riêng nhận mã theo status |
 
-`requestId` lấy từ header `x-request-id` nếu phía gọi gửi (server của frontend luôn gửi), nên một id tìm được log ở cả hai server.
+`requestId` lấy từ header `x-request-id` nếu phía gọi gửi (server của frontend luôn gửi), nên một id tìm được log ở cả hai server. Mã truy vết trên dòng nhật ký truy cập thì khác: backend tự sinh cho mỗi request, không lấy từ header.
 
 Quy ước viết code (luồng controller → service, cách ném lỗi, DTO, Swagger): xem [docs/conventions.md](../docs/conventions.md).
 
 ## Rate limit và IP của client
-Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login`, `register` và `register/request-otp` là `AUTH_THROTTLE_LIMIT` request mỗi phút.
+Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login` là `AUTH_THROTTLE_LIMIT` request mỗi phút.
 
 Trình duyệt không gọi backend trực tiếp mà đi qua server của frontend (`finny_fe/server`). Server đó gửi IP của trình duyệt trong header `X-Forwarded-For`. Backend chỉ tin header này khi kết nối đến từ một địa chỉ nằm trong `TRUST_PROXY` (danh sách IP hoặc dải CIDR, cách nhau bằng dấu phẩy). Từ nguồn khác, header bị bỏ qua và backend dùng địa chỉ của chính kết nối.
 

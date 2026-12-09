@@ -17,11 +17,16 @@ export const EApiErrorCode = {
 
   InvalidCredentials: 'INVALID_CREDENTIALS',
   LoginLocked: 'LOGIN_LOCKED',
+  /** The wrong password that started the lock; later tries get `LoginLocked`. */
+  LoginLockStarted: 'LOGIN_LOCK_STARTED',
+  // The four below are only answered when the password was right, so they reveal nothing.
+  AccountLocked: 'ACCOUNT_LOCKED',
+  AccountLockedAdministrator: 'ACCOUNT_LOCKED_ADMINISTRATOR',
+  TemporaryPasswordExpired: 'TEMPORARY_PASSWORD_EXPIRED',
+  TemporaryPasswordExpiredAdministrator: 'TEMPORARY_PASSWORD_EXPIRED_ADMINISTRATOR',
+  PasswordChangeRequired: 'PASSWORD_CHANGE_REQUIRED',
   InvalidRefreshToken: 'INVALID_REFRESH_TOKEN',
   EmailTaken: 'EMAIL_TAKEN',
-  OtpInvalid: 'OTP_INVALID',
-  OtpCooldown: 'OTP_COOLDOWN',
-  CannotDeleteSelf: 'CANNOT_DELETE_SELF',
   LastAdmin: 'LAST_ADMIN',
 
   // FIN-03 partner directory.

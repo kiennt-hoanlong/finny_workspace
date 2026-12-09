@@ -1,6 +1,6 @@
 import { EApiErrorCode, EUserRole } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, SessionEndReason } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
@@ -101,34 +101,17 @@ export class UsersService {
       // A new password or role ends the sessions opened with the old one, in the same transaction:
       // their access tokens are refused from the next request on.
       if (passwordHash !== undefined || roleChanges) {
-        await this.sessions.endAllOf(id, tx);
+        const reason =
+          passwordHash === undefined
+            ? SessionEndReason.ROLE_CHANGED
+            : SessionEndReason.PASSWORD_RESET;
+        await this.sessions.endAllOf(id, { reason }, tx);
       }
       return tx.user.update({
         where: { id },
         data: { ...rest, ...(passwordHash === undefined ? {} : { passwordHash }) },
         select: USER_VIEW_SELECT,
       });
-    });
-  }
-
-  async remove(id: string, actorId: string): Promise<void> {
-    if (id === actorId) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        EApiErrorCode.CannotDeleteSelf,
-        'You cannot delete your own account',
-      );
-    }
-    await this.prisma.serializable(async (tx) => {
-      const target = await tx.user.findUnique({ where: { id }, select: { role: true } });
-      if (!target) {
-        throw new NotFoundException('User not found');
-      }
-      if (target.role === EUserRole.Admin) {
-        await assertAnotherAdminExists(tx, id);
-      }
-      // The user's sessions go with the row (ON DELETE CASCADE).
-      await tx.user.delete({ where: { id } });
     });
   }
 }

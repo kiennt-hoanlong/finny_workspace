@@ -18,18 +18,39 @@ export const assertTestDatabase = (url: string | undefined): void => {
   }
 };
 
+/** The nine fixed roles, as the migration inserts them: emptying `users` takes them along. */
+const ROLES = [
+  ['REQUESTER', 'Người lập phiếu'],
+  ['ACCOUNTANT', 'Kế toán'],
+  ['CHIEF_ACCOUNTANT', 'Kế toán trưởng'],
+  ['MANAGER', 'Quản lý'],
+  ['CEO', 'Tổng giám đốc'],
+  ['COMPANY_ADMIN', 'Quản trị'],
+  ['REPORT_VIEWER', 'Xem báo cáo'],
+  ['CASHIER', 'Thủ quỹ'],
+  ['HR', 'Nhân sự'],
+] as const;
+
 /**
  * Empties every table the application writes to. CASCADE takes along every table that points to
- * one of these: sessions, companies and the audit log with their users, partners with the users
- * who wrote them. The audit log then starts again from line 1.
+ * one of these: sessions, companies, roles and the audit log with their users, partners with the
+ * users who wrote them. The audit log then starts again from line 1 and the fixed roles are put
+ * back.
  */
 export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
   assertTestDatabase(process.env.DATABASE_URL);
   await prisma.$transaction([
     // The audit log refuses to be emptied; only a test database is ever asked to.
     prisma.$executeRaw`ALTER TABLE "audit_logs" DISABLE TRIGGER "audit_logs_no_truncate"`,
-    prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups", "audit_logs" RESTART IDENTITY CASCADE`,
+    prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox" RESTART IDENTITY CASCADE`,
     prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
     prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
+    prisma.companyRoleDefinition.createMany({
+      data: ROLES.map(([code, displayName], index) => ({
+        code,
+        displayName,
+        sortOrder: index + 1,
+      })),
+    }),
   ]);
 };

@@ -39,7 +39,10 @@ const envShape = z.object({
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_SECRET: z.string().min(32),
-  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  // A refresh token outliving its session is harmless: the session row decides.
+  JWT_REFRESH_EXPIRES_IN: z.string().default('12h'),
+  SESSION_MAX_HOURS: z.coerce.number().int().positive().default(12),
+  SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
   // Encrypts personal data at rest: 32 random bytes in base64 (`openssl rand -base64 32`).
   // Losing it loses the data, and changing it makes what is stored unreadable.
   PII_ENCRYPTION_KEY: z
@@ -58,9 +61,6 @@ const envShape = z.object({
     .transform(splitList),
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
-  OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),
-  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
-  OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(10),

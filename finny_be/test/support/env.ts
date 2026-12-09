@@ -14,16 +14,16 @@ const SETTINGS: Readonly<Record<string, string>> = {
   JWT_ACCESS_SECRET: 'e2e-access-secret-0123456789-abcdefghij',
   JWT_ACCESS_EXPIRES_IN: '15m',
   JWT_REFRESH_SECRET: 'e2e-refresh-secret-0123456789-abcdefghij',
-  JWT_REFRESH_EXPIRES_IN: '7d',
+  JWT_REFRESH_EXPIRES_IN: '12h',
+  SESSION_MAX_HOURS: '12',
+  SESSION_IDLE_MINUTES: '30',
   // 32 bytes in base64. A fixed test key: nothing real is ever encrypted with it.
   PII_ENCRYPTION_KEY: 'ZTJlLXBpaS1rZXktMDEyMzQ1Njc4OS1hYmNkZWZnaGk=',
   CORS_ORIGINS: '',
-  TRUST_PROXY: '',
-  LOGIN_MAX_ATTEMPTS: '3',
+  // The suite is the only caller, so it may name the client address (`ip` of a request).
+  TRUST_PROXY: '127.0.0.1',
+  LOGIN_MAX_ATTEMPTS: '5',
   LOGIN_LOCK_MINUTES: '15',
-  OTP_TTL_MINUTES: '10',
-  OTP_RESEND_COOLDOWN_SECONDS: '60',
-  OTP_MAX_ATTEMPTS: '5',
   // Every request of the suite comes from 127.0.0.1: the rate limits must not be what a test meets.
   THROTTLE_TTL_MS: '60000',
   THROTTLE_LIMIT: '1000000',

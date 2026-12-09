@@ -95,14 +95,14 @@ describe('AllExceptionsFilter', () => {
       const { status, body, headers } = answerTo(
         new AppException(
           HttpStatus.TOO_MANY_REQUESTS,
-          EApiErrorCode.OtpCooldown,
+          EApiErrorCode.LoginLocked,
           'Please wait 42 seconds',
           42,
         ),
       );
 
       expect(status).toBe(429);
-      expect(body).toMatchObject({ code: EApiErrorCode.OtpCooldown, retryAfterSeconds: 42 });
+      expect(body).toMatchObject({ code: EApiErrorCode.LoginLocked, retryAfterSeconds: 42 });
       expect(headers['retry-after']).toBe('42');
     });
   });
@@ -269,7 +269,7 @@ describe('AllExceptionsFilter behind the real ValidationPipe and ThrottlerGuard'
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'not-an-email', password: '' }),
+      body: JSON.stringify({ email: '   ', password: '' }),
     });
     const body = (await response.json()) as IApiErrorResponse;
 

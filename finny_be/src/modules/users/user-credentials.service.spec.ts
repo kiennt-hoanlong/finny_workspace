@@ -1,19 +1,30 @@
-import { EUserRole } from '@finny/shared';
+import { Prisma, UserStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { TUserCredentials, UserCredentialsService } from './user-credentials.service';
 
+const EMAIL = 'ada@example.com';
 const stored: TUserCredentials = {
   id: 'user-1',
-  email: 'ada@example.com',
-  role: EUserRole.User,
   passwordHash: 'stored-password-hash',
+  status: UserStatus.ACTIVE,
+  mustChangePassword: false,
+  tempPasswordUntil: null,
+  defaultCompanyId: null,
 };
 
 /** All a login needs. No other column of the row is read. */
-const CREDENTIAL_COLUMNS = { id: true, email: true, role: true, passwordHash: true };
+const CREDENTIAL_COLUMNS = {
+  id: true,
+  passwordHash: true,
+  status: true,
+  mustChangePassword: true,
+  tempPasswordUntil: true,
+  defaultCompanyId: true,
+};
 
 describe('UserCredentialsService', () => {
-  const prisma = { user: { findUnique: jest.fn(), count: jest.fn() } };
+  const prisma = { user: { findUnique: jest.fn() } };
+  const tx = { user: { updateMany: jest.fn() } };
   const service = new UserCredentialsService(prisma as unknown as PrismaService);
 
   beforeEach(() => {
@@ -24,9 +35,9 @@ describe('UserCredentialsService', () => {
     it('reads only the credential columns of the one row', async () => {
       prisma.user.findUnique.mockResolvedValue(stored);
 
-      await expect(service.findByEmail(stored.email)).resolves.toBe(stored);
+      await expect(service.findByEmail(EMAIL)).resolves.toBe(stored);
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
-        where: { email: stored.email },
+        where: { email: EMAIL },
         select: CREDENTIAL_COLUMNS,
       });
     });
@@ -38,15 +49,20 @@ describe('UserCredentialsService', () => {
     });
   });
 
-  describe('emailExists', () => {
+  describe('confirmSignIn', () => {
     it.each([
-      [true, 'an address that has an account', 1],
-      [false, 'an address nobody registered', 0],
-    ])('answers %s for %s', async (expected, _case, matches) => {
-      prisma.user.count.mockResolvedValue(matches);
+      [true, 'the account is still the one that was checked', 1],
+      [false, 'the password was replaced or the account locked meanwhile', 0],
+    ])('answers %s when %s', async (expected, _case, count) => {
+      tx.user.updateMany.mockResolvedValue({ count });
 
-      await expect(service.emailExists(stored.email)).resolves.toBe(expected);
-      expect(prisma.user.count).toHaveBeenCalledWith({ where: { email: stored.email } });
+      await expect(
+        service.confirmSignIn(tx as unknown as Prisma.TransactionClient, stored),
+      ).resolves.toBe(expected);
+      expect(tx.user.updateMany).toHaveBeenCalledWith({
+        where: { id: stored.id, passwordHash: stored.passwordHash, status: UserStatus.ACTIVE },
+        data: { lastLoginAt: expect.any(Date) as Date },
+      });
     });
   });
 });

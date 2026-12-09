@@ -5,7 +5,7 @@ import * as argon2 from 'argon2';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AppException } from '../../common/exceptions/app.exception';
 import { PrismaService } from '../../database/prisma.service';
-import { SessionsService } from '../sessions/sessions.service';
+import { ISessionEnd, SessionsService } from '../sessions/sessions.service';
 import { IUserView, USER_VIEW_SELECT } from './user.view';
 import { UsersService } from './users.service';
 
@@ -70,7 +70,9 @@ describe('UsersService', () => {
     user: { findUnique: jest.fn(), count: jest.fn(), update: jest.fn(), delete: jest.fn() },
   };
   const txClient = tx as unknown as Prisma.TransactionClient;
-  const sessions = { endAllOf: jest.fn<Promise<void>, [string, Prisma.TransactionClient?]>() };
+  const sessions = {
+    endAllOf: jest.fn<Promise<void>, [string, ISessionEnd, Prisma.TransactionClient?]>(),
+  };
   const service = new UsersService(
     prisma as unknown as PrismaService,
     sessions as unknown as SessionsService,
@@ -214,7 +216,8 @@ describe('UsersService', () => {
 
   describe('update', () => {
     /** The sessions the update ended: whose they were and on which client. */
-    const endedSessions = (): [string, Prisma.TransactionClient?][] => sessions.endAllOf.mock.calls;
+    const endedSessions = (): [string, ISessionEnd, Prisma.TransactionClient?][] =>
+      sessions.endAllOf.mock.calls;
 
     it('stores a new password as a hash and ends the sessions of the user in the same transaction', async () => {
       await expect(service.update(user.id, { password: 'N3wPassword' })).resolves.toBe(user);
@@ -229,7 +232,7 @@ describe('UsersService', () => {
       // not at all. On any other client a failed update would still have signed the user out.
       expect(endedSessions()).toHaveLength(1);
       expect(endedSessions()[0]?.[0]).toBe(user.id);
-      expect(endedSessions()[0]?.[1]).toBe(txClient);
+      expect(endedSessions()[0]?.[2]).toBe(txClient);
       expect(JSON.stringify(tx.user.update.mock.calls)).not.toContain('N3wPassword');
       expectOnlyTheTransactionWasUsed();
     });
@@ -242,7 +245,7 @@ describe('UsersService', () => {
       );
       expect(endedSessions()).toHaveLength(1);
       expect(endedSessions()[0]?.[0]).toBe(user.id);
-      expect(endedSessions()[0]?.[1]).toBe(txClient);
+      expect(endedSessions()[0]?.[2]).toBe(txClient);
       expectOnlyTheTransactionWasUsed();
     });
 
@@ -295,7 +298,7 @@ describe('UsersService', () => {
       );
       expect(endedSessions()).toHaveLength(1);
       expect(endedSessions()[0]?.[0]).toBe(admin.id);
-      expect(endedSessions()[0]?.[1]).toBe(txClient);
+      expect(endedSessions()[0]?.[2]).toBe(txClient);
     });
 
     it('answers NotFound for an id that has no user and writes nothing', async () => {
@@ -336,64 +339,6 @@ describe('UsersService', () => {
       prisma.serializable.mockRejectedValue(collision);
 
       await expect(service.update(user.id, { role: EUserRole.Admin })).rejects.toBe(collision);
-    });
-  });
-
-  describe('remove', () => {
-    it('refuses to delete your own account before it goes to the database at all', async () => {
-      await expect(refusalOf(service.remove(admin.id, admin.id))).resolves.toEqual({
-        code: EApiErrorCode.CannotDeleteSelf,
-        status: HttpStatus.CONFLICT,
-      });
-
-      expect(prisma.serializable).not.toHaveBeenCalled();
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-      for (const query of [...Object.values(prisma.user), ...Object.values(tx.user)]) {
-        expect(query).not.toHaveBeenCalled();
-      }
-    });
-
-    it('refuses to delete the last admin before it writes anything', async () => {
-      targetIs(admin);
-      otherAdmins(0);
-
-      await expect(refusalOf(service.remove(admin.id, 'someone-else'))).resolves.toEqual(lastAdmin);
-
-      expect(tx.user.count).toHaveBeenCalledWith({
-        where: { role: EUserRole.Admin, id: { not: admin.id } },
-      });
-      expectNoWrite();
-      expectOnlyTheTransactionWasUsed();
-    });
-
-    it('deletes an admin while another admin remains', async () => {
-      targetIs(admin);
-      otherAdmins(1);
-
-      await service.remove(admin.id, 'another-admin');
-
-      expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: admin.id } });
-      expectOnlyTheTransactionWasUsed();
-    });
-
-    it('deletes a normal user even when no admin would be left to count', async () => {
-      otherAdmins(0);
-
-      await service.remove(user.id, admin.id);
-
-      expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: user.id } });
-      expectOnlyTheTransactionWasUsed();
-    });
-
-    it('answers NotFound for an id that has no user and deletes nothing', async () => {
-      targetIs(null);
-
-      await expect(service.remove('missing', admin.id)).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(tx.user.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'missing' } }),
-      );
-      expectNoWrite();
     });
   });
 });

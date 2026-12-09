@@ -13,6 +13,9 @@ interface IRequestOptions {
   /** Access token sent as `Authorization: Bearer`. */
   token?: string;
   body?: unknown;
+  /** Sent as `X-Forwarded-For`. */
+  ip?: string;
+  headers?: Record<string, string>;
 }
 
 const replySchema = z.looseObject({ data: z.unknown().optional(), code: z.string().optional() });
@@ -29,13 +32,15 @@ export const createApi = (baseUrl: string): IApi => {
   const request = async (
     method: string,
     path: string,
-    { token, body }: IRequestOptions = {},
+    { token, body, ip, headers }: IRequestOptions = {},
   ): Promise<IReply> => {
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(ip ? { 'X-Forwarded-For': ip } : {}),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

@@ -151,6 +151,21 @@ model LoginAttempt {
   @@map("login_attempts")
 }
 
+/// Wrong passwords in a row for one pair of email and IP address. A try is counted before its
+/// password is checked, so tries that arrive together cannot all get through. A row never expires:
+/// the gap between two wrong passwords has no limit.
+model LoginFailureCounter {
+  /// SHA-256 of the normalised email, so emails no account has are counted too.
+  emailHash   String    @db.Char(64)
+  ip          String    @db.Inet
+  attempts    Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@id([emailHash, ip])
+  @@map("login_failure_counters")
+}
+
 /// The addresses an account used before, so a security alert reaches every address of the last
 /// 90 days.
 model UserEmailHistory {
