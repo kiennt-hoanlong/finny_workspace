@@ -56,7 +56,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 - **Email** khai bằng `@EmailField()` trong DTO. Decorator này chuẩn hoá (bỏ khoảng trắng, chữ thường) ngay ở biên, nên service không chuẩn hoá lại.
 - **Mỗi DTO một file** trong `dto/`. DTO trả về (`*-response.dto.ts`) chỉ để khai Swagger.
 - **Swagger.** Route nào trả body cũng có `@ApiEnvelope(Model)` (thêm `{ paginated: true }` cho danh sách) và `@ApiErrors(...)` cho các status lỗi nó có thể trả.
-- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route, `@Roles(EUserRole.Admin)` giới hạn quyền.
+- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Việc nhạy cảm gắn thêm `@ConfirmPassword()`. `@Roles` là cách cũ, chỉ còn ở module sản phẩm mẫu.
 - **Biến môi trường** khai trong `config/env.schema.ts` và `.env.example`, đọc qua `ConfigService<TEnv, true>`. Không đọc `process.env` trong code nghiệp vụ.
 - **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/` không import từ `modules/`. File test được miễn.
 - **Thứ tự import (lint).** Thư viện của Node, rồi package ngoài, rồi file trong repo từ xa đến gần (`../..` trước `./`), mỗi nhóm xếp theo bảng chữ cái.
@@ -112,7 +112,7 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 | --- | --- | --- |
 | Một nhóm hàm có dependency và dữ liệu riêng, phần còn lại của service không dùng tới | service riêng theo việc nó làm, cùng module | `LoginAttemptsService` và `WorkingCompanyService` tách khỏi `AuthService` |
 | Một bảng chỉ được phép đọc ghi qua một cửa | service riêng giữ bảng đó; module riêng nếu nhiều module khác cần | `UserCredentialsService`, `SessionsModule` |
-| Controller phục vụ hai nhóm người dùng với quyền khác nhau (khách hàng và admin) | hai controller: `x.controller.ts` và `admin-x.controller.ts`, `@Roles` đặt ở cấp class như `UsersController` | chưa có |
+| Controller phục vụ hai nhóm người dùng với quyền khác nhau (khách hàng và admin) | hai controller: `x.controller.ts` và `admin-x.controller.ts`, `@RequirePermission` đặt ở từng route như `UsersController` | chưa có |
 | Phép tính nghiệp vụ không đọc ghi gì (tính phí, kiểm điều kiện, chuyển trạng thái) | hàm thuần trong `x.rules.ts`, có test riêng không cần mock | chưa có |
 | Service vượt khoảng 300 dòng | tìm một trong các dấu hiệu trên; nếu không có thì tách theo use case (`create-order.service.ts`) | chưa có |
 
