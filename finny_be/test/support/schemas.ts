@@ -1,4 +1,14 @@
-import { EUserRole, ITokenPair, IUser } from '@finny/shared';
+import {
+  EPartnerKind,
+  EPartnerStatus,
+  EUserRole,
+  ICodedRef,
+  IPaginationMeta,
+  IPartner,
+  IPartnerGroup,
+  ITokenPair,
+  IUser,
+} from '@finny/shared';
 import { z } from 'zod';
 
 /**
@@ -21,3 +31,47 @@ export const userSchema = z.strictObject({
 }) satisfies z.ZodType<IUser>;
 
 export const authResultSchema = tokenPairSchema.extend({ user: userSchema });
+
+/** `meta` of a page, next to `data` in the body. */
+export const pageMetaSchema = z.strictObject({
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IPaginationMeta>;
+
+const codedRefSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+}) satisfies z.ZodType<ICodedRef>;
+
+export const partnerSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  kind: z.enum([EPartnerKind.Organization, EPartnerKind.Individual]),
+  isCustomer: z.boolean(),
+  isSupplier: z.boolean(),
+  taxCode: z.string().nullable(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.email().nullable(),
+  note: z.string().nullable(),
+  status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
+  internalCompany: codedRefSchema.nullable(),
+  mergedInto: codedRefSchema.nullable(),
+  groups: z.array(codedRefSchema),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartner>;
+
+export const partnerGroupSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  isActive: z.boolean(),
+  partnerCount: z.number().int().nonnegative(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartnerGroup>;

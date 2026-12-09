@@ -1,0 +1,62 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { CreatePartnerDto } from './dto/create-partner.dto';
+import { PartnerQueryDto } from './dto/partner-query.dto';
+import { PartnerResponseDto } from './dto/partner-response.dto';
+import { UpdatePartnerDto } from './dto/update-partner.dto';
+import { IPartnerView } from './partner.view';
+import { PartnersService } from './partners.service';
+
+/** Any signed-in user, until the FIN-01 permissions arrive (P0-T18). */
+@ApiTags('partners')
+@ApiBearerAuth()
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@Controller('partners')
+export class PartnersController {
+  constructor(private readonly partnersService: PartnersService) {}
+
+  @ApiEnvelope(PartnerResponseDto, { paginated: true })
+  @Get()
+  findAll(@Query() query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
+    return this.partnersService.findAll(query);
+  }
+
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @Get(':id')
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerView> {
+    return this.partnersService.findOne(id);
+  }
+
+  @ApiEnvelope(PartnerResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.CONFLICT)
+  @Post()
+  create(@Body() dto: CreatePartnerDto, @CurrentUser() actor: IAuthUser): Promise<IPartnerView> {
+    return this.partnersService.create(dto, actor.id);
+  }
+
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @Patch(':id')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePartnerDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerView> {
+    return this.partnersService.update(id, dto, actor.id);
+  }
+}

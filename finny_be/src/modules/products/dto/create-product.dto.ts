@@ -16,13 +16,14 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { trimText } from '../../../common/dto/transforms';
 
 /** Largest value of the `Decimal(12, 2)` column. */
 const MAX_PRICE = 9_999_999_999.99;
 
 export class CreateProductDto implements ICreateProductInput {
   @ApiProperty({ minLength: PRODUCT_NAME_MIN_LENGTH, maxLength: PRODUCT_NAME_MAX_LENGTH })
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trimText)
   @IsString()
   @MinLength(PRODUCT_NAME_MIN_LENGTH)
   @MaxLength(PRODUCT_NAME_MAX_LENGTH)

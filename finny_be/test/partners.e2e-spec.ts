@@ -1,0 +1,425 @@
+import { randomUUID } from 'node:crypto';
+import {
+  EApiErrorCode,
+  EPartnerKind,
+  EPartnerStatus,
+  IPartner,
+  IPartnerGroup,
+} from '@finny/shared';
+import { z } from 'zod';
+import { AppException } from '../src/common/exceptions/app.exception';
+import { PartnerGroupsService } from '../src/modules/partners/partner-groups.service';
+import { PartnersService } from '../src/modules/partners/partners.service';
+import { IActor, register } from './support/actors';
+import { IReply } from './support/api';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import { pageMetaSchema, partnerGroupSchema, partnerSchema } from './support/schemas';
+
+/** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
+const ROUNDS = 5;
+
+describe('partner directory', () => {
+  let app: ITestApp;
+  let actor: IActor;
+
+  const get = (path: string): Promise<IReply> => app.api.get(path, { token: actor.accessToken });
+  const post = (path: string, body: object): Promise<IReply> =>
+    app.api.post(path, { token: actor.accessToken, body });
+  const patch = (path: string, body: object): Promise<IReply> =>
+    app.api.patch(path, { token: actor.accessToken, body });
+
+  const createGroup = async (code: string, name = `Nhóm ${code}`): Promise<IPartnerGroup> => {
+    const reply = await post('/partner-groups', { code, name });
+    expect(reply.status).toBe(201);
+    return partnerGroupSchema.parse(reply.data);
+  };
+
+  const createPartner = async (body: object): Promise<IPartner> => {
+    const reply = await post('/partners', body);
+    expect(reply.status).toBe(201);
+    return partnerSchema.parse(reply.data);
+  };
+
+  /** The codes of one page of `GET /partners`, in its order, and the total of every page. */
+  const listPartners = async (query: string): Promise<{ codes: string[]; total: number }> => {
+    const reply = await get(`/partners${query}`);
+    expect(reply.status).toBe(200);
+    return {
+      codes: z
+        .array(partnerSchema)
+        .parse(reply.data)
+        .map(({ code }) => code),
+      total: z.object({ meta: pageMetaSchema }).parse(reply.body).meta.total,
+    };
+  };
+
+  const listGroups = async (query: string): Promise<IPartnerGroup[]> => {
+    const reply = await get(`/partner-groups${query}`);
+    expect(reply.status).toBe(200);
+    return z.array(partnerGroupSchema).parse(reply.data);
+  };
+
+  beforeAll(async () => {
+    app = await startApp();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    actor = await register(app);
+  });
+
+  afterAll(() => app.close());
+
+  it('answers only a signed-in user', async () => {
+    const replies = await Promise.all([
+      app.api.get('/partners'),
+      app.api.post('/partners', { body: { code: 'NCC0001', name: 'An Phát' } }),
+      app.api.get('/partner-groups'),
+    ]);
+
+    expect(replies.map((reply) => reply.status)).toEqual([401, 401, 401]);
+  });
+
+  describe('partners', () => {
+    // P0-S1 of the FIN-03 plan.
+    it('creates a supplier in a group, lists it, and refuses its code a second time', async () => {
+      const vpp = await createGroup('VPP', 'Văn phòng phẩm');
+
+      const created = await createPartner({
+        code: 'NCC0001',
+        name: 'Công ty TNHH Giấy An Phát',
+        taxCode: '0101234567',
+        isSupplier: true,
+        groupIds: [vpp.id],
+      });
+      const again = await post('/partners', { code: ' ncc0001 ', name: 'Tên khác' });
+
+      expect(created).toMatchObject({
+        code: 'NCC0001',
+        kind: EPartnerKind.Organization,
+        isCustomer: false,
+        isSupplier: true,
+        status: EPartnerStatus.Active,
+        internalCompany: null,
+        mergedInto: null,
+        groups: [{ id: vpp.id, code: 'VPP', name: 'Văn phòng phẩm' }],
+      });
+      expect(again.status).toBe(409);
+      expect(again.code).toBe(EApiErrorCode.PartnerCodeTaken);
+      await expect(listPartners('')).resolves.toEqual({ codes: ['NCC0001'], total: 1 });
+      expect(partnerSchema.parse((await get(`/partners/${created.id}`)).data)).toEqual(created);
+    });
+
+    it('stores codes in upper case, and blank text as none', async () => {
+      const partner = await createPartner({
+        code: '  kh-01 ',
+        name: '  Nguyễn Văn An ',
+        kind: EPartnerKind.Individual,
+        taxCode: ' 0101234567-001 ',
+        address: '   ',
+        email: ' Ke.Toan@AnPhat.VN ',
+        phone: null,
+      });
+
+      expect(partner).toMatchObject({
+        code: 'KH-01',
+        name: 'Nguyễn Văn An',
+        kind: EPartnerKind.Individual,
+        taxCode: '0101234567-001',
+        address: null,
+        email: 'ke.toan@anphat.vn',
+        phone: null,
+        note: null,
+        groups: [],
+      });
+    });
+
+    const someId = randomUUID();
+    it.each([
+      ['a code with a space', { code: 'NCC 01' }],
+      ['a code with an accent', { code: 'ĐỐI-TÁC' }],
+      ['a code that is too long', { code: 'N'.repeat(21) }],
+      ['a blank name', { name: '   ' }],
+      ['a null kind', { kind: null }],
+      ['a group id that is not a uuid', { groupIds: ['VPP'] }],
+      ['the same group twice', { groupIds: [someId, someId] }],
+      ['a status, which only an update or a merge sets', { status: EPartnerStatus.Inactive }],
+    ])('refuses %s', async (_case, change) => {
+      const reply = await post('/partners', { code: 'NCC0001', name: 'An Phát', ...change });
+
+      expect(reply.status).toBe(400);
+      expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
+    it('lets one of two creates with the same code through, never both', async () => {
+      const partners = app.get(PartnersService);
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const outcomes = await Promise.allSettled([
+          partners.create({ code: `NCC${round}`, name: 'An Phát' }, actor.user.id),
+          partners.create({ code: `NCC${round}`, name: 'An Phát' }, actor.user.id),
+        ]);
+
+        expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
+        const refused = outcomes.find((outcome) => outcome.status === 'rejected');
+        expect(refused?.reason).toBeInstanceOf(AppException);
+        expect((refused?.reason as AppException).code).toBe(EApiErrorCode.PartnerCodeTaken);
+      }
+      await expect(app.prisma.partner.count()).resolves.toBe(ROUNDS);
+    });
+
+    it('refuses a group that does not exist or is inactive', async () => {
+      const closed = await createGroup('CU');
+      await patch(`/partner-groups/${closed.id}`, { isActive: false });
+
+      const replies = [
+        await post('/partners', { code: 'NCC0001', name: 'An Phát', groupIds: [closed.id] }),
+        await post('/partners', { code: 'NCC0002', name: 'An Phát', groupIds: [randomUUID()] }),
+      ];
+
+      expect(replies.map((reply) => [reply.status, reply.code])).toEqual([
+        [400, EApiErrorCode.PartnerGroupUnavailable],
+        [400, EApiErrorCode.PartnerGroupUnavailable],
+      ]);
+      await expect(app.prisma.partner.count()).resolves.toBe(0);
+    });
+
+    it('finds partners by part of the code, the name or the tax code, and filters them', async () => {
+      const vpp = await createGroup('VPP');
+      await createPartner({
+        code: 'NCC0001',
+        name: 'Công ty TNHH Giấy An Phát',
+        taxCode: '0101234567',
+        isSupplier: true,
+        groupIds: [vpp.id],
+      });
+      await createPartner({
+        code: 'KH0001',
+        name: 'Nguyễn Văn Bình',
+        kind: EPartnerKind.Individual,
+        isCustomer: true,
+      });
+      const closed = await createPartner({
+        code: 'KH0002',
+        name: 'Cửa hàng Giảm 50%',
+        isCustomer: true,
+      });
+      await patch(`/partners/${closed.id}`, { status: EPartnerStatus.Inactive });
+      const codes = async (query: string): Promise<string[]> => (await listPartners(query)).codes;
+
+      await expect(listPartners('')).resolves.toEqual({
+        codes: ['KH0001', 'KH0002', 'NCC0001'],
+        total: 3,
+      });
+      await expect(codes('?q=kh00')).resolves.toEqual(['KH0001', 'KH0002']);
+      await expect(codes(`?q=${encodeURIComponent('an phát')}`)).resolves.toEqual(['NCC0001']);
+      await expect(codes('?q=01234')).resolves.toEqual(['NCC0001']);
+      // `%` is looked for as it is, not as "anything".
+      await expect(codes(`?q=${encodeURIComponent('%')}`)).resolves.toEqual(['KH0002']);
+      await expect(codes('?taxCode=0101234567')).resolves.toEqual(['NCC0001']);
+      await expect(codes('?taxCode=010123456')).resolves.toEqual([]);
+      await expect(codes(`?kind=${EPartnerKind.Individual}`)).resolves.toEqual(['KH0001']);
+      await expect(codes(`?status=${EPartnerStatus.Inactive}`)).resolves.toEqual(['KH0002']);
+      await expect(codes('?isCustomer=true')).resolves.toEqual(['KH0001', 'KH0002']);
+      await expect(codes('?isSupplier=false')).resolves.toEqual(['KH0001', 'KH0002']);
+      await expect(codes(`?groupId=${vpp.id}`)).resolves.toEqual(['NCC0001']);
+      await expect(listPartners('?limit=1&page=2')).resolves.toEqual({
+        codes: ['KH0002'],
+        total: 3,
+      });
+      expect((await get('/partners?isCustomer=yes')).code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
+    it('changes every field but the code', async () => {
+      const [vpp, daily] = [await createGroup('VPP'), await createGroup('DAILY', 'Đại lý')];
+      const partner = await createPartner({
+        code: 'NCC0001',
+        name: 'An Phát',
+        taxCode: '0101234567',
+        groupIds: [vpp.id],
+      });
+
+      const changed = await patch(`/partners/${partner.id}`, {
+        name: 'Công ty TNHH Giấy An Phát',
+        kind: EPartnerKind.Individual,
+        isCustomer: true,
+        taxCode: null,
+        note: 'Giao hàng thứ Hai',
+        groupIds: [daily.id],
+        status: EPartnerStatus.Inactive,
+      });
+      const refused = [
+        await patch(`/partners/${partner.id}`, { code: 'NCC0002' }),
+        await patch(`/partners/${partner.id}`, { status: EPartnerStatus.Merged }),
+        await patch(`/partners/${partner.id}`, { name: null }),
+      ];
+
+      expect(changed.status).toBe(200);
+      expect(partnerSchema.parse(changed.data)).toMatchObject({
+        code: 'NCC0001',
+        name: 'Công ty TNHH Giấy An Phát',
+        kind: EPartnerKind.Individual,
+        isCustomer: true,
+        isSupplier: false,
+        taxCode: null,
+        note: 'Giao hàng thứ Hai',
+        status: EPartnerStatus.Inactive,
+        groups: [{ id: daily.id, code: 'DAILY', name: 'Đại lý' }],
+      });
+      expect(refused.map((reply) => reply.code)).toEqual([
+        EApiErrorCode.ValidationFailed,
+        EApiErrorCode.ValidationFailed,
+        EApiErrorCode.ValidationFailed,
+      ]);
+      expect((await patch(`/partners/${randomUUID()}`, { name: 'X' })).status).toBe(404);
+      expect((await get(`/partners/${randomUUID()}`)).status).toBe(404);
+      expect((await get('/partners/NCC0001')).status).toBe(400);
+    });
+
+    it('refuses any change to a merged partner', async () => {
+      const kept = await createPartner({ code: 'KH0007', name: 'An Phát' });
+      const duplicate = await createPartner({ code: 'KH0012', name: 'An Phat' });
+      // P0-T09 merges through the API; here the row is set by hand, to test this rule alone.
+      await app.prisma.partner.update({
+        where: { id: duplicate.id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+      });
+
+      const reply = await patch(`/partners/${duplicate.id}`, { name: 'Tên mới' });
+
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.PartnerMerged);
+      expect(partnerSchema.parse((await get(`/partners/${duplicate.id}`)).data)).toMatchObject({
+        name: 'An Phat',
+        status: EPartnerStatus.Merged,
+        mergedInto: { id: kept.id, code: 'KH0007', name: 'An Phát' },
+      });
+    });
+
+    it('keeps a partner in a group made inactive, but puts it in no new inactive group', async () => {
+      const [vpp, cu] = [await createGroup('VPP'), await createGroup('CU')];
+      const partner = await createPartner({ code: 'NCC0001', name: 'An Phát', groupIds: [vpp.id] });
+      await patch(`/partner-groups/${vpp.id}`, { isActive: false });
+      await patch(`/partner-groups/${cu.id}`, { isActive: false });
+
+      const kept = await patch(`/partners/${partner.id}`, {
+        name: 'Giấy An Phát',
+        groupIds: [vpp.id],
+      });
+      const joined = await patch(`/partners/${partner.id}`, { groupIds: [vpp.id, cu.id] });
+
+      expect(kept.status).toBe(200);
+      expect(partnerSchema.parse(kept.data).groups.map(({ code }) => code)).toEqual(['VPP']);
+      expect(joined.code).toBe(EApiErrorCode.PartnerGroupUnavailable);
+    });
+
+    it('puts one partner in several groups, in the order of their codes', async () => {
+      const [zz, aa] = [await createGroup('ZZ'), await createGroup('AA')];
+
+      const partner = await createPartner({
+        code: 'NCC0001',
+        name: 'An Phát',
+        groupIds: [zz.id, aa.id],
+      });
+
+      expect(partner.groups.map(({ code }) => code)).toEqual(['AA', 'ZZ']);
+      expect((await listGroups('')).map((group) => [group.code, group.partnerCount])).toEqual([
+        ['AA', 1],
+        ['ZZ', 1],
+      ]);
+    });
+
+    // P0-S2 of the FIN-03 plan.
+    it('marks a partner as one of our companies, one partner per company', async () => {
+      const mindra = await app.prisma.company.create({
+        data: { code: 'MINDRA', name: 'Công ty Mindra' },
+      });
+
+      const internal = await createPartner({
+        code: 'NB-MINDRA',
+        name: 'Mindra',
+        internalCompanyId: mindra.id,
+      });
+      const second = await post('/partners', {
+        code: 'NB-MINDRA-2',
+        name: 'Mindra 2',
+        internalCompanyId: mindra.id,
+      });
+      const unknown = await post('/partners', {
+        code: 'NB-X',
+        name: 'Không rõ',
+        internalCompanyId: randomUUID(),
+      });
+
+      expect(internal.internalCompany).toEqual({
+        id: mindra.id,
+        code: 'MINDRA',
+        name: 'Công ty Mindra',
+      });
+      expect([second.status, second.code]).toEqual([409, EApiErrorCode.PartnerCompanyTaken]);
+      expect([unknown.status, unknown.code]).toEqual([400, EApiErrorCode.BadRequest]);
+
+      // The company goes to another partner only once the first one lets it go.
+      const other = await createPartner({ code: 'NB-MINDRA-2', name: 'Mindra 2' });
+      const taken = await patch(`/partners/${other.id}`, { internalCompanyId: mindra.id });
+      await patch(`/partners/${internal.id}`, { internalCompanyId: null });
+      const moved = await patch(`/partners/${other.id}`, { internalCompanyId: mindra.id });
+
+      expect(taken.code).toBe(EApiErrorCode.PartnerCompanyTaken);
+      expect(partnerSchema.parse(moved.data).internalCompany?.code).toBe('MINDRA');
+    });
+  });
+
+  describe('partner groups', () => {
+    it('creates, finds and changes groups, and takes each code once', async () => {
+      const vpp = await createGroup(' vpp ', ' Văn phòng phẩm ');
+      await createGroup('DAILY', 'Đại lý');
+
+      const again = await post('/partner-groups', { code: 'VPP', name: 'Nhóm khác' });
+      const changed = await patch(`/partner-groups/${vpp.id}`, {
+        code: 'VPP-HN',
+        name: 'Văn phòng phẩm Hà Nội',
+        isActive: false,
+      });
+      const taken = await patch(`/partner-groups/${vpp.id}`, { code: 'daily' });
+      const nulled = await patch(`/partner-groups/${vpp.id}`, { name: null });
+
+      expect(vpp).toMatchObject({
+        code: 'VPP',
+        name: 'Văn phòng phẩm',
+        isActive: true,
+        partnerCount: 0,
+      });
+      expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerGroupCodeTaken]);
+      expect(partnerGroupSchema.parse(changed.data)).toMatchObject({
+        code: 'VPP-HN',
+        name: 'Văn phòng phẩm Hà Nội',
+        isActive: false,
+      });
+      expect(taken.code).toBe(EApiErrorCode.PartnerGroupCodeTaken);
+      expect(nulled.code).toBe(EApiErrorCode.ValidationFailed);
+      expect((await patch(`/partner-groups/${randomUUID()}`, { name: 'X' })).status).toBe(404);
+      const codes = async (query: string): Promise<string[]> =>
+        (await listGroups(query)).map(({ code }) => code);
+      await expect(codes('')).resolves.toEqual(['DAILY', 'VPP-HN']);
+      await expect(codes('?isActive=true')).resolves.toEqual(['DAILY']);
+      await expect(codes('?q=vpp')).resolves.toEqual(['VPP-HN']);
+      await expect(codes(`?q=${encodeURIComponent('lý')}`)).resolves.toEqual(['DAILY']);
+    });
+
+    it('lets one of two creates with the same code through, never both', async () => {
+      const groups = app.get(PartnerGroupsService);
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const outcomes = await Promise.allSettled([
+          groups.create({ code: `G${round}`, name: 'Nhóm' }),
+          groups.create({ code: `G${round}`, name: 'Nhóm' }),
+        ]);
+
+        expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
+        const refused = outcomes.find((outcome) => outcome.status === 'rejected');
+        expect((refused?.reason as AppException).code).toBe(EApiErrorCode.PartnerGroupCodeTaken);
+      }
+      await expect(app.prisma.partnerGroup.count()).resolves.toBe(ROUNDS);
+    });
+  });
+});

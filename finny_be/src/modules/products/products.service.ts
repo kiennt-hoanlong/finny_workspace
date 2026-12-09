@@ -2,6 +2,7 @@ import { IProduct } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Product } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ProductQueryDto } from './dto/product-query.dto';
@@ -19,9 +20,6 @@ const toView = ({ id, name, price, status, createdAt }: Product): IProductView =
   status,
   createdAt,
 });
-
-/** `contains` becomes LIKE, and Prisma leaves its wildcards in place: match them literally. */
-const escapeLikePattern = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
 export class ProductsService {
