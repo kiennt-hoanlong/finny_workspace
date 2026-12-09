@@ -18,8 +18,11 @@ export const assertTestDatabase = (url: string | undefined): void => {
   }
 };
 
-/** Empties every table the application writes to. Sessions go with their users. */
+/**
+ * Empties every table the application writes to. CASCADE takes along every table that points to
+ * one of these: sessions and companies with their users, partners with the users who wrote them.
+ */
 export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
   assertTestDatabase(process.env.DATABASE_URL);
-  await prisma.$executeRaw`TRUNCATE TABLE "users", "products" RESTART IDENTITY CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups" RESTART IDENTITY CASCADE`;
 };

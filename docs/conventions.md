@@ -16,7 +16,7 @@ Cách chạy và cấu trúc thư mục của từng app nằm trong README củ
 | Comment và commit | tiếng Anh. Commit theo Conventional Commits, commitlint kiểm |
 | README, mô tả PR | tiếng Việt |
 
-Backend không import `Role` và `ProductStatus` từ `@prisma/client` **(lint)**. Dùng `EUserRole` và `EProductStatus` của `@finny/shared`: kiểu của chúng khớp với enum Prisma sinh ra, nên hai bên lệch nhau thì `pnpm type-check` báo.
+Backend không import từ `@prisma/client` các enum đã có bản trong `@finny/shared` (`Role`, `ProductStatus`, các enum `Partner*`) **(lint)**. Dùng `EUserRole`, `EProductStatus`, `EPartnerKind`... của `@finny/shared`: kiểu của chúng khớp với enum Prisma sinh ra, nên hai bên lệch nhau thì `pnpm type-check` báo.
 
 ## 2. Hợp đồng API
 

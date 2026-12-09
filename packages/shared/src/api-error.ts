@@ -23,6 +23,28 @@ export const EApiErrorCode = {
   OtpCooldown: 'OTP_COOLDOWN',
   CannotDeleteSelf: 'CANNOT_DELETE_SELF',
   LastAdmin: 'LAST_ADMIN',
+
+  // FIN-03 partner directory.
+  /** Another partner already has this code. */
+  PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
+  /** Another partner is already marked as this company. */
+  PartnerCompanyTaken: 'PARTNER_COMPANY_TAKEN',
+  /** Another group already has this code. */
+  PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
+  /** A group sent in `groupIds` does not exist or is inactive. */
+  PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
+  /** The partner was merged into another one and can no longer change. */
+  PartnerMerged: 'PARTNER_MERGED',
+  /** The two partners cannot be merged (same partner, already merged, ...). */
+  PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
+  /** At least one row of an import is wrong: nothing was written. */
+  PartnerImportInvalid: 'PARTNER_IMPORT_INVALID',
+  /** The partner already has a code change waiting for approval. */
+  PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
+  /** The request is closed, or this role has already decided on it. */
+  PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',
+  /** The partner already has this account at this bank. */
+  PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

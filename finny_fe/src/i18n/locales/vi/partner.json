@@ -1,0 +1,50 @@
+{
+  "list": {
+    "title": "Danh bạ đối tác",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "subtitle": "dùng chung mọi pháp nhân",
+    "import": "Nhập từ Excel",
+    "create": "Thêm đối tác",
+    "more": "Thao tác khác",
+    "taxCodeValue": "MST {{value}}",
+    "search": "Tìm đối tác",
+    "searchHint": "Tìm trong mã, tên, mã số thuế",
+    "count_one": "{{total}} đối tác",
+    "count_other": "{{total}} đối tác",
+    "matchCount_one": "{{total}} đối tác khớp \"{{q}}\"",
+    "matchCount_other": "{{total}} đối tác khớp \"{{q}}\"",
+    "footer": "{{from}}–{{to}} / {{total}} · {{pageSize}} dòng mỗi trang · sắp theo mã tăng dần",
+    "pagination": "Chuyển trang",
+    "page": "Trang {{page}} / {{total}}",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "empty": "Chưa có đối tác nào đang dùng",
+    "noMatch": "Không có đối tác khớp từ khoá và bộ lọc",
+    "clearFilters": "Xoá bộ lọc",
+    "column": {
+      "code": "Mã",
+      "name": "Tên",
+      "taxCode": "Mã số thuế",
+      "role": "Vai trò",
+      "phone": "Điện thoại",
+      "status": "Trạng thái"
+    },
+    "filter": {
+      "role": "Vai trò",
+      "roleValue": "Vai trò: {{value}}",
+      "status": "Trạng thái",
+      "statusValue": "Trạng thái: {{value}}",
+      "all": "Tất cả"
+    }
+  },
+  "role": {
+    "customer": "Khách hàng",
+    "supplier": "Nhà cung cấp"
+  },
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng",
+    "MERGED": "Đã gộp"
+  }
+}

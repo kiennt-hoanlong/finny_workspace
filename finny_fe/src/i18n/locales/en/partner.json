@@ -1,0 +1,50 @@
+{
+  "list": {
+    "title": "Partner directory",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "subtitle": "shared by every legal entity",
+    "import": "Import from Excel",
+    "create": "Add partner",
+    "more": "More actions",
+    "taxCodeValue": "Tax code {{value}}",
+    "search": "Search partners",
+    "searchHint": "Searches code, name and tax code",
+    "count_one": "{{total}} partner",
+    "count_other": "{{total}} partners",
+    "matchCount_one": "{{total}} partner matches \"{{q}}\"",
+    "matchCount_other": "{{total}} partners match \"{{q}}\"",
+    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · sorted by code",
+    "pagination": "Pages",
+    "page": "Page {{page}} of {{total}}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "empty": "No partner in use yet",
+    "noMatch": "No partner matches the search and filters",
+    "clearFilters": "Clear filters",
+    "column": {
+      "code": "Code",
+      "name": "Name",
+      "taxCode": "Tax code",
+      "role": "Role",
+      "phone": "Phone",
+      "status": "Status"
+    },
+    "filter": {
+      "role": "Role",
+      "roleValue": "Role: {{value}}",
+      "status": "Status",
+      "statusValue": "Status: {{value}}",
+      "all": "All"
+    }
+  },
+  "role": {
+    "customer": "Customer",
+    "supplier": "Supplier"
+  },
+  "status": {
+    "ACTIVE": "In use",
+    "INACTIVE": "Inactive",
+    "MERGED": "Merged"
+  }
+}

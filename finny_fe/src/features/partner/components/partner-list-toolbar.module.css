@@ -1,0 +1,30 @@
+/* A phone (Figma 191:1103) stacks the search box and the filters at full width. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+/* A Select fits its text by default, so it does not stretch with the column. */
+.toolbar .filter {
+  width: 100%;
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  /* 320px on a desktop, the room the filters leave on a tablet (Figma 191:1013). */
+  .search {
+    flex: 1 1 10rem;
+    max-width: 20rem;
+  }
+
+  .toolbar .filter {
+    flex: 0 0 13.75rem;
+    width: auto;
+  }
+}

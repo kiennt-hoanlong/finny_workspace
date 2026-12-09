@@ -1,0 +1,99 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Nhập từ Excel" for a "…"
+   menu and gives "Thêm đối tác" a row of its own under the subtitle. */
+.header {
+  display: grid;
+  grid-template-areas:
+    'crumbs crumbs'
+    'title more'
+    'subtitle subtitle'
+    'create create';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mindra-space-3) var(--mindra-space-2);
+}
+
+.breadcrumb {
+  display: flex;
+  grid-area: crumbs;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  margin-inline-end: var(--mindra-space-1-5);
+  content: '›' / '';
+}
+
+.title {
+  grid-area: title;
+  margin: 0;
+}
+
+.import {
+  grid-area: import;
+}
+
+.more {
+  grid-area: more;
+}
+
+.create {
+  grid-area: create;
+}
+
+.subtitle {
+  grid-area: subtitle;
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+@media (width < 48rem) {
+  /* Figma 387:50804: a phone shows only the way back to the catalog. */
+  .crumb[aria-current] {
+    display: none;
+  }
+
+  .crumb:first-child::before {
+    margin-inline-end: var(--mindra-space-1);
+    content: '‹' / '';
+  }
+
+  .import {
+    display: none;
+  }
+
+  /* Figma 191:1098: the large button size. */
+  .header .create {
+    height: var(--mindra-button-height-lg);
+    padding-inline: var(--mindra-button-padding-x-lg);
+    font-size: var(--mindra-font-size-base);
+    line-height: var(--mindra-font-line-height-base);
+  }
+}
+
+@media (width >= 48rem) {
+  .page {
+    gap: var(--mindra-space-4);
+  }
+
+  .header {
+    grid-template-areas:
+      'crumbs crumbs crumbs'
+      'title import create'
+      'subtitle subtitle subtitle';
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: var(--mindra-space-4);
+  }
+
+  .more {
+    display: none;
+  }
+}

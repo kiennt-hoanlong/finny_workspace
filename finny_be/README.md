@@ -45,7 +45,7 @@ src/
   database/        # PrismaService, DatabaseModule
   redis/           # Redis client dùng chung
   mail/            # MailService (gửi mã OTP)
-  modules/         # mỗi tính năng một module (auth, sessions, users, products, health)
+  modules/         # mỗi tính năng một module (auth, sessions, users, products, partners, health)
   testing/         # FakeRedis cho unit test
 prisma/            # schema.prisma, migrations, seed.ts
 test/              # test e2e (*.e2e-spec.ts) và phần dựng app trong support/
@@ -73,6 +73,9 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `/api/v1/users` (CRUD, phân trang `?page=&limit=`) | ADMIN |
 | `GET /api/v1/products?page=&limit=&q=`, `GET /api/v1/products/:id` | public |
 | `POST /api/v1/products` `{ name, price, status? }` | ADMIN |
+| `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
+| `POST /api/v1/partners`, `PATCH /api/v1/partners/:id` (không sửa mã, không sửa đối tác đã gộp) | đã đăng nhập |
+| `GET /api/v1/partner-groups?page=&limit=&q=&isActive=`, `POST /api/v1/partner-groups`, `PATCH /api/v1/partner-groups/:id` | đã đăng nhập |
 | `GET /api/health` | public |
 
 Đăng ký theo 2 bước: `register/request-otp` `{ email }` gửi mã OTP 6 số qua mail (email đã đăng ký thì trả 409), rồi `register` `{ email, password, name, otp }` mới tạo tài khoản và trả token. Mặc định OTP hạn 10 phút, dùng một lần, tối đa 5 lần nhập sai, gửi lại cách nhau 60 giây; đổi bằng `OTP_TTL_MINUTES`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS`. Cấu hình SMTP bằng `MAIL_*`.

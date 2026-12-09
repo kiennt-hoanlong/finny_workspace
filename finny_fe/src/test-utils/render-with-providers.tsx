@@ -15,6 +15,11 @@ import type { TLocale } from '@/i18n';
 interface IRenderOptions {
   locale?: TLocale;
   searchParams?: string;
+  /**
+   * Keep what the app writes to the search params, as a browser does. Off, they stay
+   * `searchParams` and a state the app sets through nuqs falls back to them.
+   */
+  hasUrlMemory?: boolean;
   /** Location the in-memory router starts at. */
   route?: string;
 }
@@ -22,7 +27,7 @@ interface IRenderOptions {
 /** `ui` is mounted on every path; navigation is observed through `router.state.location`. */
 export const renderWithProviders = (
   ui: ReactElement,
-  { locale = 'en', searchParams = '', route = '/' }: IRenderOptions = {},
+  { locale = 'en', searchParams = '', hasUrlMemory = false, route = '/' }: IRenderOptions = {},
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -32,7 +37,7 @@ export const renderWithProviders = (
   const result: RenderResult = render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider locale={locale}>
-        <NuqsTestingAdapter searchParams={searchParams}>
+        <NuqsTestingAdapter hasMemory={hasUrlMemory} searchParams={searchParams}>
           <Suspense fallback={<p>loading</p>}>
             <RouterProvider router={router} />
           </Suspense>

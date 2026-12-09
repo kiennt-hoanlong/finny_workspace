@@ -1,6 +1,6 @@
-import { EProductStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerStatus, EProductStatus } from '@finny/shared';
 
-import type { IProduct } from '@finny/shared';
+import type { IPartner, IPartnerGroup, IProduct } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
@@ -15,4 +15,57 @@ export const productFixture: IProduct = {
 export const productPageFixture: IPaginatedResponse<IProduct> = {
   items: [productFixture, { ...productFixture, id: 'p-2', name: 'Sample product 2' }],
   meta: { page: 1, limit: 5, total: 2, totalPages: 1 },
+};
+
+export const partnerGroupFixture: IPartnerGroup = {
+  id: 'pg-1',
+  code: 'VPP',
+  name: 'Office supplies',
+  isActive: true,
+  partnerCount: 1,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+export const partnerGroupPageFixture: IPaginatedResponse<IPartnerGroup> = {
+  items: [partnerGroupFixture],
+  meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+};
+
+/** A supplier in one group: the shape `GET /partners/:id` answers with. */
+export const partnerFixture: IPartner = {
+  id: 'pt-1',
+  code: 'NCC0001',
+  name: 'An Phat Paper Co., Ltd',
+  kind: EPartnerKind.Organization,
+  isCustomer: false,
+  isSupplier: true,
+  taxCode: '0101234567',
+  address: null,
+  phone: null,
+  email: null,
+  note: null,
+  status: EPartnerStatus.Active,
+  internalCompany: null,
+  mergedInto: null,
+  groups: [{ id: partnerGroupFixture.id, code: partnerGroupFixture.code, name: 'Office supplies' }],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+export const partnerPageFixture: IPaginatedResponse<IPartner> = {
+  items: [
+    partnerFixture,
+    {
+      ...partnerFixture,
+      id: 'pt-2',
+      code: 'KH0001',
+      name: 'Binh Minh Trading',
+      isCustomer: true,
+      isSupplier: false,
+      taxCode: null,
+      groups: [],
+    },
+  ],
+  meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
 };

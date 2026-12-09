@@ -1,0 +1,189 @@
+/**
+ * FIN-03 partner directory: the values and shapes the backend and the frontend both use.
+ *
+ * Enums are const objects, not TS enums: their type is the union of the values, so it is checked
+ * against the enums Prisma generates on the backend. A value added on one side only stops the build.
+ */
+
+export const EPartnerKind = {
+  Organization: 'ORGANIZATION',
+  Individual: 'INDIVIDUAL',
+} as const;
+
+export type EPartnerKind = (typeof EPartnerKind)[keyof typeof EPartnerKind];
+
+export const EPartnerStatus = {
+  Active: 'ACTIVE',
+  /** Kept for old vouchers, no longer offered when a new one is written. */
+  Inactive: 'INACTIVE',
+  /** A duplicate merged into another partner: read-only from then on. */
+  Merged: 'MERGED',
+} as const;
+
+export type EPartnerStatus = (typeof EPartnerStatus)[keyof typeof EPartnerStatus];
+
+/** The statuses a user sets by hand. `MERGED` is reached only through a merge. */
+export const PARTNER_EDITABLE_STATUSES = [EPartnerStatus.Active, EPartnerStatus.Inactive] as const;
+
+export type TPartnerEditableStatus = (typeof PARTNER_EDITABLE_STATUSES)[number];
+
+export const EPartnerCodeChangeStatus = {
+  Pending: 'PENDING',
+  /** Both approvals are in and the partner carries the new code. */
+  Approved: 'APPROVED',
+  Rejected: 'REJECTED',
+  Withdrawn: 'WITHDRAWN',
+} as const;
+
+export type EPartnerCodeChangeStatus =
+  (typeof EPartnerCodeChangeStatus)[keyof typeof EPartnerCodeChangeStatus];
+
+export const EPartnerCodeChangeDecision = {
+  Approved: 'APPROVED',
+  Rejected: 'REJECTED',
+} as const;
+
+export type EPartnerCodeChangeDecision =
+  (typeof EPartnerCodeChangeDecision)[keyof typeof EPartnerCodeChangeDecision];
+
+// The columns are TEXT: these limits are the application's, the same in forms and in the API.
+export const PARTNER_CODE_MAX_LENGTH = 20;
+export const PARTNER_NAME_MAX_LENGTH = 255;
+export const PARTNER_TAX_CODE_MAX_LENGTH = 20;
+export const PARTNER_ADDRESS_MAX_LENGTH = 500;
+export const PARTNER_PHONE_MAX_LENGTH = 30;
+export const PARTNER_NOTE_MAX_LENGTH = 1000;
+/** Longest search text (`q`) the list endpoints accept. */
+export const PARTNER_SEARCH_MAX_LENGTH = 100;
+/** Groups one partner can be in. */
+export const PARTNER_GROUPS_MAX = 20;
+export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
+export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
+
+/**
+ * What a partner or group code may hold once normalised: letters, digits, dot, dash and
+ * underscore, starting with a letter or a digit.
+ */
+export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
+
+/**
+ * The stored form of a partner or group code: trimmed and in upper case, so `ncc0001` and
+ * `NCC0001` are one code (Q13 of the FIN-03 plan). Apply it before checking the pattern.
+ */
+export const normalizePartnerCode = (value: string): string => value.trim().toUpperCase();
+
+/** A normalised tax code: digits, letters and dashes (`0101234567`, `0101234567-001`). */
+export const PARTNER_TAX_CODE_PATTERN = /^[0-9A-Z-]+$/;
+
+/** The stored form of a tax code, so one written in lower case still finds its duplicate. */
+export const normalizeTaxCode = (value: string): string => value.trim().toUpperCase();
+
+/** What a list or a link needs of a related record. */
+export interface ICodedRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** A partner as the API returns it. JSON has no date type: dates are ISO 8601 strings. */
+export interface IPartner {
+  id: string;
+  code: string;
+  name: string;
+  kind: EPartnerKind;
+  isCustomer: boolean;
+  isSupplier: boolean;
+  taxCode: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  note: string | null;
+  status: EPartnerStatus;
+  /** Set when the partner is one of our own companies: transactions with it are internal. */
+  internalCompany: ICodedRef | null;
+  /** Set exactly when `status` is `MERGED`: the partner that replaced this one. */
+  mergedInto: ICodedRef | null;
+  /** In the order of their codes. */
+  groups: ICodedRef[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Body of `POST /partners`. A text field left out, empty or `null` is stored as "none".
+ * `kind` defaults to `ORGANIZATION`, `isCustomer` and `isSupplier` to `false`.
+ */
+export interface ICreatePartnerInput {
+  code: string;
+  name: string;
+  kind?: EPartnerKind;
+  isCustomer?: boolean;
+  isSupplier?: boolean;
+  taxCode?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  note?: string | null;
+  /** Active groups only. */
+  groupIds?: string[];
+  /** At most one partner per company. */
+  internalCompanyId?: string | null;
+}
+
+/**
+ * Body of `PATCH /partners/:id`. A field left out keeps its value, `null` clears a text field, and
+ * `groupIds` replaces the groups. The code is not here: it changes only through an approved code
+ * change. A merged partner cannot be edited.
+ */
+export interface IUpdatePartnerInput extends Partial<Omit<ICreatePartnerInput, 'code'>> {
+  status?: TPartnerEditableStatus;
+}
+
+/** Query of `GET /partners`. Results are in the order of their codes. */
+export interface IPartnerListQuery {
+  page?: number;
+  limit?: number;
+  /** Part of the code, the name or the tax code, case ignored. */
+  q?: string;
+  /** A whole tax code, normalised: how a form finds partners that already carry it. */
+  taxCode?: string;
+  kind?: EPartnerKind;
+  /** Left out: every status, merged partners included. */
+  status?: EPartnerStatus;
+  isCustomer?: boolean;
+  isSupplier?: boolean;
+  groupId?: string;
+}
+
+export interface IPartnerGroup {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  /** Partners in the group, whatever their status. */
+  partnerCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Body of `POST /partner-groups`. */
+export interface ICreatePartnerGroupInput {
+  code: string;
+  name: string;
+}
+
+/** Body of `PATCH /partner-groups/:id`. An inactive group keeps its partners but takes no new one. */
+export interface IUpdatePartnerGroupInput {
+  code?: string;
+  name?: string;
+  isActive?: boolean;
+}
+
+/** Query of `GET /partner-groups`. Results are in the order of their codes. */
+export interface IPartnerGroupListQuery {
+  page?: number;
+  limit?: number;
+  /** Part of the code or the name, case ignored. */
+  q?: string;
+  isActive?: boolean;
+}

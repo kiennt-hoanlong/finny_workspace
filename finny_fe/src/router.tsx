@@ -7,6 +7,7 @@ import {
   LoginPage,
   NewProductPage,
   NotFoundPage,
+  PartnersPage,
   ProductDetailPage,
   ProductsPage,
   RootLayout,
@@ -37,6 +38,11 @@ export const routes: RouteObject[] = [
             children: [{ path: 'products/new', element: <NewProductPage /> }],
           },
           { path: 'products/:id', element: <ProductDetailPage /> },
+          {
+            // The partner API answers signed-in users only.
+            element: <RequireAuth fallback={<ListSkeleton rows={3} />} />,
+            children: [{ path: 'partners', element: <PartnersPage /> }],
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

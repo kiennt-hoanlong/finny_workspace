@@ -14,17 +14,33 @@ import { ApiErrorResponseDto } from './common/swagger/api-error-response.dto';
 import { PaginationMetaDto } from './common/swagger/pagination-meta.dto';
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
+import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
+import { PartnerGroupsService } from './modules/partners/partner-groups.service';
+import { PartnersController } from './modules/partners/partners.controller';
+import { PartnersService } from './modules/partners/partners.service';
 import { ProductsController } from './modules/products/products.controller';
 import { ProductsService } from './modules/products/products.service';
 import { UsersController } from './modules/users/users.controller';
 import { UsersService } from './modules/users/users.service';
 
-const CONTROLLERS = [AuthController, UsersController, ProductsController];
-const SERVICES = [AuthService, UsersService, ProductsService];
+const CONTROLLERS = [
+  AuthController,
+  UsersController,
+  ProductsController,
+  PartnersController,
+  PartnerGroupsController,
+];
+const SERVICES = [
+  AuthService,
+  UsersService,
+  ProductsService,
+  PartnersService,
+  PartnerGroupsService,
+];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** The routes that return a `PaginatedResult`. */
-const LIST_ROUTES = ['GET /users', 'GET /products'];
+const LIST_ROUTES = ['GET /users', 'GET /products', 'GET /partners', 'GET /partner-groups'];
 
 type TSchema = SchemaObject | ReferenceObject;
 
@@ -126,7 +142,7 @@ describe('OpenAPI document', () => {
 
   afterAll(() => app.close());
 
-  it('covers the routes of the auth, users and products controllers', () => {
+  it('covers the routes of every controller', () => {
     expect(routes.map((route) => route.name)).toEqual(
       expect.arrayContaining([...LIST_ROUTES, 'POST /auth/login', 'DELETE /users/{id}']),
     );
@@ -144,7 +160,7 @@ describe('OpenAPI document', () => {
     const withBody = routes.filter(
       (route) => route.answersWith !== (HttpStatus.NO_CONTENT as number),
     );
-    // A list is documented as a whole page. The two list routes have to be one.
+    // A list is documented as a whole page. The list routes have to be one.
     const isPage = (route: IRoute): boolean =>
       LIST_ROUTES.includes(route.name) || documentsAnArray(route);
 
