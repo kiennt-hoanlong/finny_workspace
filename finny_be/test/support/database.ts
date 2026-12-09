@@ -20,9 +20,16 @@ export const assertTestDatabase = (url: string | undefined): void => {
 
 /**
  * Empties every table the application writes to. CASCADE takes along every table that points to
- * one of these: sessions and companies with their users, partners with the users who wrote them.
+ * one of these: sessions, companies and the audit log with their users, partners with the users
+ * who wrote them. The audit log then starts again from line 1.
  */
 export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
   assertTestDatabase(process.env.DATABASE_URL);
-  await prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups" RESTART IDENTITY CASCADE`;
+  await prisma.$transaction([
+    // The audit log refuses to be emptied; only a test database is ever asked to.
+    prisma.$executeRaw`ALTER TABLE "audit_logs" DISABLE TRIGGER "audit_logs_no_truncate"`,
+    prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups", "audit_logs" RESTART IDENTITY CASCADE`,
+    prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
+    prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
+  ]);
 };

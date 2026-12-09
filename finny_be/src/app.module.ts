@@ -10,6 +10,7 @@ import { CommonModule } from './common/common.module';
 import { TEnv, validateEnv } from './config/env.schema';
 import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
+import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
@@ -63,6 +64,7 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     ProductsModule,
     PartnersModule,
+    AuditLogModule,
   ],
 })
 export class AppModule {}

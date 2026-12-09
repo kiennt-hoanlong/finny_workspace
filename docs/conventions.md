@@ -87,6 +87,16 @@ Với `prisma.serializable`:
 - Muốn đăng xuất một user ở mọi nơi (đổi mật khẩu, đổi quyền, khoá tài khoản): gọi `SessionsService.endAllOf` trong cùng transaction với thay đổi đó.
 - Refresh token dùng một lần. Gửi lại token cũ được coi là token đã lộ và kết thúc phiên đó.
 
+### Nhật ký truy cập
+
+- Mọi thay đổi dữ liệu ghi một dòng nhật ký cho mỗi bản ghi bị tác động, bằng `AuditLogService.record(tx, context, entries)` **trong chính transaction của thay đổi đó**. Hàm bắt buộc nhận `tx`, nên thay đổi và dòng nhật ký cùng được lưu hoặc cùng không.
+- `context` lấy ở controller bằng `@AuditContext()` rồi truyền xuống service; việc chạy không có request dùng `composeSystemAuditContext(source)`.
+- `before`, `after` là bản ghi theo tên trường kỹ thuật. Service tự bỏ mật khẩu, token và tự mã hóa dữ liệu cá nhân; nơi gọi không che, không lọc. Dữ liệu cá nhân truyền vào là **giá trị gốc**, không phải bản đã mã hóa đọc từ database (nếu không sẽ bị mã hóa hai lần). Trường bí mật mới thì thêm tên vào `SECRET_FIELDS` trong `audit-log.rules.ts`.
+- Gọi `record` **sau** các lệnh ghi dữ liệu của transaction, là lệnh cuối: nó giữ khóa dòng đếm của nhật ký tới khi transaction kết thúc, ghi tiếp bảng khác sau đó có thể gây deadlock với transaction khác.
+- Thao tác bị từ chối vì thiếu quyền, khóa cứng, người cuối cùng, cặp vai trò cấm hoặc Được kiêm nhiệm: gọi `recordRejection` trước khi ném lỗi, **ngoài mọi transaction** (nó tự mở transaction riêng; gọi trong transaction đang ghi nhật ký sẽ tự chờ chính mình, gọi trong `prisma.serializable` có thể ghi nhiều dòng).
+- Bảng `audit_logs` chỉ ghi thêm (trigger của database từ chối `UPDATE`, `DELETE`, `TRUNCATE`) và chỉ `AuditLogService` ghi vào. Thao tác hoặc loại đối tượng mới thêm vào `packages/shared/src/audit-log.ts`.
+- Dữ liệu cá nhân lưu ở bảng nào cũng mã hóa bằng `PiiCipherService`; danh sách trường ở `PERSONAL_DATA_FIELDS`.
+
 ### Gọi ra ngoài
 
 - Mọi lời gọi ra ngoài process (SMTP, HTTP tới dịch vụ khác) phải có thời gian chờ. Thư viện thường không đặt sẵn, như nodemailer.

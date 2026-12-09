@@ -9,8 +9,9 @@ datasource db {
 
 // Some constraints Prisma cannot describe live only in the SQL of the migration that creates them:
 // partial and expression unique indexes (one root company, one pending payroll request per
-// employee, one pending code change per partner, role display names unique ignoring case) and
-// CHECK constraints. Look there before relying on, or changing, the rules of these tables.
+// employee, one pending code change per partner, role display names unique ignoring case), CHECK
+// constraints, and the trigger that keeps the audit log append only. Look there before relying
+// on, or changing, the rules of these tables.
 
 enum Role {
   USER
@@ -62,6 +63,7 @@ model User {
   employees                 Employee[]
   payrollRequestsSubmitted  PayrollAccountRequest[]   @relation("PayrollRequestSubmittedBy")
   payrollRequestsDecided    PayrollAccountRequest[]   @relation("PayrollRequestDecidedBy")
+  auditLogs                 AuditLog[]
 
   // FIN-03
   partnersCreated            Partner[]                   @relation("PartnerCreatedBy")
@@ -202,6 +204,7 @@ model Company {
   departments              Department[]
   employees                Employee[]
   payrollRequestsToApprove PayrollAccountRequest[]
+  auditLogs                AuditLog[]
 
   // FIN-03
   internalPartner            Partner?
@@ -472,6 +475,70 @@ model NotificationOutbox {
 
   @@index([status, createdAt])
   @@map("notification_outbox")
+}
+
+enum AuditSource {
+  USER
+  SETUP
+  SCHEDULE
+  ADMIN_COMMAND
+  BACKUP_RESTORE
+}
+
+/// One line of the audit log (FIN-21 table 4.1): who did what to which record, with the values
+/// before and after. Written only by AuditLogService, in the transaction of the change it records.
+/// Append only: a trigger in the migration refuses UPDATE and DELETE.
+///
+/// `seq` has no gaps and `hash` chains each line to the one before it, so a line changed or removed
+/// behind the application's back is found. Personal data inside `before` and `after` is encrypted.
+model AuditLog {
+  /// Given by AuditLogService from `audit_log_head`, not by a sequence: a sequence skips numbers
+  /// when a transaction rolls back.
+  seq               Int         @id
+  occurredAt        DateTime
+  /// Empty for data shared by every company.
+  companyId         String?
+  company           Company?    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// For changes to a user account: the companies that user held a role in just before.
+  relatedCompanyIds String[]
+  /// Empty when the system acted on its own.
+  actorId           String?
+  actor             User?       @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  /// Who ran an administration command, and under which signed document.
+  runBy             String?
+  /// A value of EAuditAction in @finny/shared. Text, because the list grows with each release.
+  action            String      @db.VarChar(50)
+  module            String?     @db.VarChar(20)
+  /// A value of EAuditObjectType in @finny/shared.
+  objectType        String      @db.VarChar(63)
+  /// No foreign key: the line outlives the record it is about.
+  objectId          String?
+  before            Json?
+  after             Json?
+  /// Text, not inet: the hash covers it, so it must read back exactly as it was written.
+  ip                String?
+  userAgent         String?
+  /// Shared by the lines one operation produced.
+  traceId           String?     @db.VarChar(64)
+  source            AuditSource
+  hash              String      @db.Char(64)
+
+  @@index([objectType, objectId, seq])
+  @@index([companyId, occurredAt])
+  @@index([actorId, occurredAt])
+  @@index([traceId])
+  @@map("audit_logs")
+}
+
+/// The single row that hands out the next `seq` of the audit log and remembers the last hash.
+/// Every write locks it, so lines are numbered and chained one at a time.
+model AuditLogHead {
+  id       Int    @id @default(1)
+  lastSeq  Int    @default(0)
+  /// Empty before the first line.
+  lastHash String @default("") @db.VarChar(64)
+
+  @@map("audit_log_head")
 }
 
 enum ProductStatus {
