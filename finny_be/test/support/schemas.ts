@@ -5,6 +5,7 @@ import {
   ICodedRef,
   IPaginationMeta,
   IPartner,
+  IPartnerDuplicateGroup,
   IPartnerGroup,
   ITokenPair,
   IUser,
@@ -65,6 +66,11 @@ export const partnerSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartner>;
+
+export const partnerDuplicateGroupSchema = z.strictObject({
+  taxCode: z.string(),
+  partners: z.array(partnerSchema).min(2),
+}) satisfies z.ZodType<IPartnerDuplicateGroup>;
 
 export const partnerGroupSchema = z.strictObject({
   id: z.uuid(),

@@ -1,6 +1,6 @@
 import { EPartnerKind, EPartnerStatus, EProductStatus } from '@finny/shared';
 
-import type { IPartner, IPartnerGroup, IProduct } from '@finny/shared';
+import type { IPartner, IPartnerDuplicateGroup, IPartnerGroup, IProduct } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
@@ -68,4 +68,18 @@ export const partnerPageFixture: IPaginatedResponse<IPartner> = {
     },
   ],
   meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
+};
+
+/** `partnerFixture` entered a second time under another code, with the same tax code. */
+export const partnerDuplicatePageFixture: IPaginatedResponse<IPartnerDuplicateGroup> = {
+  items: [
+    {
+      taxCode: '0101234567',
+      partners: [
+        partnerFixture,
+        { ...partnerFixture, id: 'pt-3', code: 'NCC0007', name: 'An Phat Paper', groups: [] },
+      ],
+    },
+  ],
+  meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
 };
