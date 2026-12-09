@@ -1,10 +1,17 @@
 import { IWorkingCompany } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { CompanyRole, CompanyStatus, Prisma } from '@prisma/client';
+import { Company, CompanyRole, CompanyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { chooseWorkingCompany, IWorkingCompanyChoice } from './auth.rules';
 
-const COMPANY_SELECT = { id: true, code: true, name: true } as const;
+const COMPANY_SELECT = { id: true, code: true, name: true, status: true } as const;
+
+type TCompanyRow = Pick<Company, keyof typeof COMPANY_SELECT>;
+
+const toWorkingCompany = ({ status, ...company }: TCompanyRow): IWorkingCompany => ({
+  ...company,
+  isActive: status === CompanyStatus.ACTIVE,
+});
 
 /** Reads what the rules in `auth.rules` need about a user's companies, roles and employee records. */
 @Injectable()
@@ -28,19 +35,31 @@ export class WorkingCompanyService {
         ? null
         : await tx.company.findUnique({
             where: { id: defaultCompanyId },
-            select: { ...COMPANY_SELECT, status: true },
+            select: COMPANY_SELECT,
           });
     return chooseWorkingCompany({
       employeeStatuses: employees.map((employee) => employee.status),
-      activeCompanies,
-      defaultCompany,
+      activeCompanies: activeCompanies.map(toWorkingCompany),
+      defaultCompany: defaultCompany && toWorkingCompany(defaultCompany),
     });
   }
 
-  findById(id: string | null): Promise<IWorkingCompany | null> {
-    return id === null
-      ? Promise.resolve(null)
-      : this.prisma.company.findUnique({ where: { id }, select: COMPANY_SELECT });
+  async findById(id: string | null): Promise<IWorkingCompany | null> {
+    if (id === null) {
+      return null;
+    }
+    const company = await this.prisma.company.findUnique({ where: { id }, select: COMPANY_SELECT });
+    return company && toWorkingCompany(company);
+  }
+
+  /** The companies a user may work in: every one they hold a role at, inactive or not (QT-08 a). */
+  async findSelectable(userId: string): Promise<IWorkingCompany[]> {
+    const companies = await this.prisma.company.findMany({
+      where: { userRoles: { some: { userId } } },
+      orderBy: { code: 'asc' },
+      select: COMPANY_SELECT,
+    });
+    return companies.map(toWorkingCompany);
   }
 
   /** Every company the user holds a role at, for the audit line of a change to the account. */

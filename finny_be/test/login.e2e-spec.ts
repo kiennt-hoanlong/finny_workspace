@@ -17,6 +17,7 @@ import {
   grantRole,
   ISignInOptions,
   PASSWORD,
+  registerAdmin,
   signIn,
   uniqueEmail,
 } from './support/actors';
@@ -622,8 +623,7 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
 
   describe('a password changed while a login with the old one is under way', () => {
     it('E13 leaves no open session behind, whichever of the two finishes first', async () => {
-      const administrator = await userAtWork({ role: 'ADMIN' });
-      const { accessToken } = tokenPairSchema.parse((await login(administrator.email)).data);
+      const administrator = await registerAdmin(app);
       // Several rounds: one lucky ordering must not be what makes this pass.
       for (let round = 1; round <= 8; round += 1) {
         const user = await userAtWork();
@@ -631,10 +631,14 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
         await Promise.all([
           login(user.email),
           app.api.patch(`/users/${user.id}`, {
-            token: accessToken,
+            token: administrator.accessToken,
+            companyId: administrator.user.activeCompany?.id,
             body: { password: `N3w-passw0rd-${round}` },
           }),
         ]);
+        // The change itself has to go through, or the race is not run at all.
+        const stored = await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+        expect(stored.passwordHash).not.toBe(user.passwordHash);
 
         const open = await app.prisma.session.count({ where: { userId: user.id, endedAt: null } });
         expect(open).toBe(0);

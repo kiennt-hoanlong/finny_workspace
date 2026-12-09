@@ -7,6 +7,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { TUserCredentials, UserCredentialsService } from '../users/user-credentials.service';
@@ -14,6 +15,7 @@ import { UsersService } from '../users/users.service';
 import { INVALID_EMAIL_MARK } from './auth.rules';
 import { AuthService } from './auth.service';
 import { LoginAttemptsService } from './login-attempts.service';
+import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
 
 jest.mock('argon2', () => ({ hash: jest.fn(), verify: jest.fn() }));
@@ -39,7 +41,7 @@ const account: TUserCredentials = {
   tempPasswordUntil: null,
   defaultCompanyId: 'company-1',
 };
-const company = { id: 'company-1', code: 'MDR', name: 'Mindra' };
+const company = { id: 'company-1', code: 'MDR', name: 'Mindra', isActive: true };
 const view = { id: account.id, email: EMAIL, name: 'QC' };
 
 const codeOf = async (work: Promise<unknown>): Promise<unknown> => {
@@ -68,6 +70,7 @@ describe('AuthService', () => {
     end: jest.fn(),
     findForRefresh: jest.fn(),
     rotate: jest.fn(),
+    switchCompany: jest.fn(),
   };
   const jwt = { signAsync: jest.fn(), verifyAsync: jest.fn() };
   const attempts = {
@@ -83,6 +86,7 @@ describe('AuthService', () => {
     findRoleCompanyIds: jest.fn(),
     isAdministrator: jest.fn(),
   };
+  const permissions = { findHeld: jest.fn() };
   const auditLog = { record: jest.fn() };
   const verify = jest.mocked(argon2.verify);
   let service: AuthService;
@@ -110,6 +114,7 @@ describe('AuthService', () => {
     workingCompany.findRoleCompanyIds.mockResolvedValue([]);
     workingCompany.isAdministrator.mockResolvedValue(false);
     tx.notificationOutbox.count.mockResolvedValue(0);
+    permissions.findHeld.mockResolvedValue(['FIN-01.view']);
     service = new AuthService(
       prisma as unknown as PrismaService,
       users as unknown as UsersService,
@@ -119,6 +124,14 @@ describe('AuthService', () => {
       { get: () => 'setting' } as unknown as ConfigService<TEnv, true>,
       attempts as unknown as LoginAttemptsService,
       workingCompany as unknown as WorkingCompanyService,
+      // The real one, on the same fakes: locking is part of what a login does.
+      new TemporaryLockService(
+        prisma as unknown as PrismaService,
+        attempts as unknown as LoginAttemptsService,
+        workingCompany as unknown as WorkingCompanyService,
+        auditLog as unknown as AuditLogService,
+      ),
+      permissions as unknown as PermissionsService,
       auditLog as unknown as AuditLogService,
     );
   });
@@ -318,7 +331,12 @@ describe('AuthService', () => {
         workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice });
 
         await expect(login()).resolves.toEqual({
-          user: { ...view, activeCompany: company, mustChangePassword: false },
+          user: {
+            ...view,
+            activeCompany: company,
+            permissions: ['FIN-01.view'],
+            mustChangePassword: false,
+          },
           notice,
           accessToken: 'access',
           refreshToken: 'refresh',
@@ -384,6 +402,38 @@ describe('AuthService', () => {
     expect(sessions.end).toHaveBeenCalledWith('session-1', {
       reason: SessionEndReason.LOGOUT,
       endedById: account.id,
+    });
+  });
+
+  describe('switching the working company', () => {
+    const caller = {
+      id: account.id,
+      email: EMAIL,
+      role: 'USER' as const,
+      sessionId: 'session-1',
+      mustChangePassword: false,
+      activeCompanyId: 'company-0',
+    };
+
+    it('answers the session as it is at the new company', async () => {
+      sessions.switchCompany.mockResolvedValue(true);
+      workingCompany.findById.mockResolvedValue(company);
+
+      await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
+        activeCompany: company,
+        permissions: ['FIN-01.view'],
+      });
+      expect(sessions.switchCompany).toHaveBeenCalledWith('session-1', account.id, company.id);
+      expect(permissions.findHeld).toHaveBeenCalledWith(account.id, company.id);
+    });
+
+    it('refuses when the session did not move: the user holds no role there', async () => {
+      sessions.switchCompany.mockResolvedValue(false);
+
+      await expect(codeOf(service.switchCompany(caller, company.id))).resolves.toBe(
+        EApiErrorCode.NoRoleAtCompany,
+      );
+      expect(users.findOne).not.toHaveBeenCalled();
     });
   });
 });

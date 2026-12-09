@@ -1,18 +1,39 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AccessGuard } from './guards/access.guard';
 import { LoginAttemptsService } from './login-attempts.service';
+import { PasswordConfirmationService } from './password-confirmation.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
 
 @Module({
-  imports: [UsersModule, SessionsModule, AuditLogModule, PassportModule, JwtModule.register({})],
+  imports: [
+    UsersModule,
+    SessionsModule,
+    AuditLogModule,
+    AccessControlModule,
+    PassportModule,
+    JwtModule.register({}),
+  ],
   controllers: [AuthController],
-  providers: [AuthService, LoginAttemptsService, WorkingCompanyService, JwtStrategy],
+  providers: [
+    AuthService,
+    LoginAttemptsService,
+    WorkingCompanyService,
+    TemporaryLockService,
+    PasswordConfirmationService,
+    JwtStrategy,
+    // Registered here, after the guards of CommonModule: it needs the user the JWT guard sets.
+    { provide: APP_GUARD, useClass: AccessGuard },
+  ],
 })
 export class AuthModule {}

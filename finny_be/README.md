@@ -69,7 +69,8 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 |---|---|
 | `POST /api/v1/auth/login`, `/refresh` | public |
 | `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập |
-| `/api/v1/users` (tạo, xem, sửa; phân trang `?page=&limit=`) | ADMIN |
+| `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
+| `/api/v1/users` (tạo, xem, sửa; phân trang `?page=&limit=`) | ô quyền FIN-01 |
 | `GET /api/v1/products?page=&limit=&q=`, `GET /api/v1/products/:id` | public |
 | `POST /api/v1/products` `{ name, price, status? }` | ADMIN |
 | `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
@@ -80,7 +81,16 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 
 Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /users`), tài khoản đầu tiên đến từ seed. Không có route xoá người dùng, vì nhật ký truy cập giữ tham chiếu tới người đã thao tác.
 
-Mặc định mọi route cần JWT; dùng `@Public()` để mở và `@Roles(EUserRole.Admin)` để giới hạn quyền.
+Mặc định mọi route cần JWT; dùng `@Public()` để mở.
+
+### Phân quyền
+- Giới hạn một route bằng `@RequirePermission(module, action)`: một ô của ma trận quyền. Danh mục ô nằm ở `PERMISSION_CATALOGUE` trong `@finny/shared` và được đồng bộ vào bảng `permissions` mỗi lần khởi động. Việc đồng bộ chỉ thêm ô, không xóa: gỡ một ô khỏi database phải làm bằng migration.
+- Quyền của người gọi là tổng các ô đang bật của những vai trò người đó giữ tại pháp nhân đang làm việc của phiên. Quyền được đọc lại ở mỗi request, nên đổi ma trận có hiệu lực ngay. Việc khác Xem trên một phân hệ cần thêm ô Xem của phân hệ đó.
+- Thiếu quyền trả `PERMISSION_DENIED` và ghi một dòng nhật ký Bị từ chối.
+- Request ghi tới route có ô quyền phải gửi header `x-company-id` là pháp nhân lúc mở biểu mẫu. Khác pháp nhân của phiên thì trả `WORKING_COMPANY_CHANGED`; pháp nhân đang ngừng hoạt động thì trả `COMPANY_INACTIVE`.
+- `POST /auth/active-company` đổi pháp nhân đang làm việc của phiên, chỉ khi người dùng còn vai trò ở đó (`NO_ROLE_AT_COMPANY` nếu không).
+- Việc nhạy cảm gắn `@ConfirmPassword()`: người gọi gửi mật khẩu của chính mình trong header `x-confirm-password`, mã hóa phần trăm (`encodeConfirmPassword` trong `@finny/shared`, tức `encodeURIComponent`) vì header không chứa được ký tự có dấu. Sai thì trả `PASSWORD_CONFIRMATION_WRONG` và được đếm chung với đăng nhập sai.
+- `@Roles(EUserRole.Admin)` là cách cũ, chỉ còn ở các route sản phẩm mẫu.
 
 ### Phiên đăng nhập
 - Mỗi lần đăng nhập tạo một phiên (bảng `sessions`), nên một tài khoản đăng nhập được trên nhiều thiết bị và đăng xuất ở thiết bị này không ảnh hưởng thiết bị khác.
@@ -116,6 +126,9 @@ Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, status
 | `LOGIN_LOCK_STARTED`, `LOGIN_LOCKED` | 429 | lần sai vừa gây khoá tạm, và các lần thử trong lúc khoá; `retryAfterSeconds` cho biết còn bao lâu |
 | `ACCOUNT_LOCKED`, `TEMPORARY_PASSWORD_EXPIRED` (và bản `_ADMINISTRATOR`) | 403 | mật khẩu đúng nhưng tài khoản đã khoá, hoặc mật khẩu tạm quá hạn |
 | `PASSWORD_CHANGE_REQUIRED` | 403 | đang dùng mật khẩu tạm, phải đổi mật khẩu trước |
+| `PERMISSION_DENIED`, `COMPANY_INACTIVE` | 403 | thiếu ô quyền; ghi vào pháp nhân đang ngừng hoạt động |
+| `NO_ROLE_AT_COMPANY`, `WORKING_COMPANY_CHANGED` | 409 | chuyển sang pháp nhân không có vai trò; request ghi mang pháp nhân khác pháp nhân của phiên |
+| `PASSWORD_CONFIRMATION_REQUIRED`, `PASSWORD_CONFIRMATION_WRONG` | 403 | việc nhạy cảm thiếu mật khẩu hỏi lại, hoặc mật khẩu sai |
 | `RATE_LIMITED` | 429 | vượt rate limit |
 | `EMAIL_TAKEN` | 409 | email đã có tài khoản |
 | `LAST_ADMIN` | 409 | xem quy tắc của `/users` ở trên |

@@ -88,6 +88,22 @@ describe('SessionsService', () => {
     await expect(service.rotate(SESSION_ID, 'old', 'new')).resolves.toBe(false);
   });
 
+  it('moves a live session to a company only while its owner holds a role there', async () => {
+    await expect(service.switchCompany(SESSION_ID, 'user-1', 'company-2')).resolves.toBe(true);
+
+    expect(prisma.session.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: SESSION_ID,
+        userId: 'user-1',
+        endedAt: null,
+        user: { companyRoles: { some: { companyId: 'company-2' } } },
+      },
+      data: { activeCompanyId: 'company-2' },
+    });
+    prisma.session.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.switchCompany(SESSION_ID, 'user-1', 'company-2')).resolves.toBe(false);
+  });
+
   it('ends a session in place, with who and why, and only once', async () => {
     await service.end(SESSION_ID, { reason: SessionEndReason.LOGOUT, endedById: 'user-1' });
 

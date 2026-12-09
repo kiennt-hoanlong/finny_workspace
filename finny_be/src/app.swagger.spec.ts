@@ -49,6 +49,8 @@ const LIST_ROUTES = [
   'GET /partners/duplicates',
   'GET /partner-groups',
 ];
+/** Short lists that are answered whole, without paging. */
+const PLAIN_LIST_ROUTES = ['GET /auth/companies'];
 
 type TSchema = SchemaObject | ReferenceObject;
 
@@ -99,6 +101,11 @@ const PAGE = {
     data: { type: 'array', items: model },
     meta: { $ref: getSchemaPath(PaginationMetaDto) },
   },
+};
+
+const PLAIN_LIST = {
+  ...ENVELOPE,
+  properties: { success, data: { type: 'array', items: model } },
 };
 
 /**
@@ -171,10 +178,16 @@ describe('OpenAPI document', () => {
     // A list is documented as a whole page. The list routes have to be one.
     const isPage = (route: IRoute): boolean =>
       LIST_ROUTES.includes(route.name) || documentsAnArray(route);
+    const shapeOf = (route: IRoute): object => {
+      if (PLAIN_LIST_ROUTES.includes(route.name)) {
+        return PLAIN_LIST;
+      }
+      return isPage(route) ? PAGE : ENVELOPE;
+    };
 
     const documented = byRoute(withBody, (route) => bodyOf(route, route.answersWith));
 
-    expect(documented).toEqual(byRoute(withBody, (route) => (isPage(route) ? PAGE : ENVELOPE)));
+    expect(documented).toEqual(byRoute(withBody, shapeOf));
   });
 
   it('documents no body for the routes that answer 204', () => {

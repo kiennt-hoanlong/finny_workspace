@@ -1,10 +1,9 @@
 import { ELoginNotice } from '@finny/shared';
-import { CompanyStatus, EmployeeStatus } from '@prisma/client';
+import { EmployeeStatus } from '@prisma/client';
 import { chooseWorkingCompany, INVALID_EMAIL_MARK, readLoginEmail } from './auth.rules';
 
-const mindra = { id: 'c-mindra', code: 'MDR', name: 'Mindra' };
-const hoanLong = { id: 'c-hl', code: 'HL', name: 'Hoàn Long' };
-const asDefault = (status: CompanyStatus = CompanyStatus.ACTIVE) => ({ ...mindra, status });
+const mindra = { id: 'c-mindra', code: 'MDR', name: 'Mindra', isActive: true };
+const hoanLong = { id: 'c-hl', code: 'HL', name: 'Hoàn Long', isActive: true };
 
 describe('readLoginEmail', () => {
   it('normalises a well-formed email and stores it', () => {
@@ -36,7 +35,7 @@ describe('chooseWorkingCompany', () => {
     chooseWorkingCompany({
       employeeStatuses: [],
       activeCompanies: [hoanLong, mindra],
-      defaultCompany: asDefault(),
+      defaultCompany: mindra,
       ...input,
     });
 
@@ -50,7 +49,7 @@ describe('chooseWorkingCompany', () => {
 
   it('says the default company is inactive', () => {
     expect(
-      choose({ activeCompanies: [hoanLong], defaultCompany: asDefault(CompanyStatus.INACTIVE) }),
+      choose({ activeCompanies: [hoanLong], defaultCompany: { ...mindra, isActive: false } }),
     ).toEqual({
       activeCompany: hoanLong,
       notice: { code: ELoginNotice.DefaultCompanyInactive, defaultCompanyName: 'Mindra' },

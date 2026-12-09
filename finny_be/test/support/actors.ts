@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { EUserRole, ILoginResult } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  EPermissionAction,
+  EUserRole,
+  ILoginResult,
+  IWorkingCompany,
+} from '@finny/shared';
 import { CompanyRole, CompanyStatus, EmployeeStatus, Prisma, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { IReply } from './api';
@@ -55,20 +62,52 @@ export const register = async (
   return { ...loginResultSchema.parse(reply.data), password: PASSWORD };
 };
 
-export const registerAdmin = (app: ITestApp): Promise<IActor> =>
-  register(app, { role: EUserRole.Admin });
+/** Switches cells of the permission matrix on for a role (the matrix is shared by every company). */
+export const allow = async (
+  app: ITestApp,
+  role: CompanyRole,
+  cells: readonly [EAuditModule, EPermissionAction][],
+): Promise<void> => {
+  await app.prisma.rolePermission.createMany({
+    data: cells.map(([module, action]) => ({
+      role,
+      permissionCode: composePermissionCode(module, action),
+    })),
+    skipDuplicates: true,
+  });
+};
+
+const USER_ADMINISTRATION = [
+  EPermissionAction.View,
+  EPermissionAction.Create,
+  EPermissionAction.Update,
+  EPermissionAction.Delete,
+].map((action): [EAuditModule, EPermissionAction] => [EAuditModule.Fin01, action]);
+
+/**
+ * Someone who may administer users: holds the administrator role at a company, with the FIN-01
+ * cells switched on. Keeps the old ADMIN role too, which the sample product routes still check.
+ */
+export const registerAdmin = async (app: ITestApp): Promise<IActor> => {
+  const company = await createCompany(app);
+  const user = await createUser(app, { role: EUserRole.Admin, defaultCompanyId: company.id });
+  await grantRole(app, user.id, company.id, CompanyRole.COMPANY_ADMIN);
+  await allow(app, CompanyRole.COMPANY_ADMIN, USER_ADMINISTRATION);
+  const reply = await signIn(app, user.email);
+  return { ...loginResultSchema.parse(reply.data), password: PASSWORD };
+};
 
 let companySerial = 0;
 
 export const createCompany = (
   app: ITestApp,
   data: Partial<Prisma.CompanyUncheckedCreateInput> = {},
-): Promise<{ id: string; code: string; name: string }> => {
+): Promise<IWorkingCompany> => {
   companySerial += 1;
   // Only one company may have no parent, so every later one hangs under the first.
   return app.prisma.$transaction(async (tx) => {
     const root = await tx.company.findFirst({ where: { parentCompanyId: null } });
-    return tx.company.create({
+    const { status, ...company } = await tx.company.create({
       data: {
         code: `C${String(companySerial).padStart(4, '0')}`,
         name: `Company ${companySerial}`,
@@ -76,8 +115,9 @@ export const createCompany = (
         parentCompanyId: root?.id ?? null,
         ...data,
       },
-      select: { id: true, code: true, name: true },
+      select: { id: true, code: true, name: true, status: true },
     });
+    return { ...company, isActive: status === CompanyStatus.ACTIVE };
   });
 };
 

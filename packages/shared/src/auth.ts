@@ -25,6 +25,7 @@ export interface IWorkingCompany {
   id: string;
   code: string;
   name: string;
+  isActive: boolean;
 }
 
 /** Why a login did not open in the user's default company. */
@@ -45,6 +46,7 @@ export interface ILoginNotice {
 export interface ISessionState {
   activeCompany: IWorkingCompany | null;
   mustChangePassword: boolean;
+  permissions: string[];
 }
 
 /** The answer of `GET /auth/me` and the `user` of a login. */

@@ -2,11 +2,11 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
-  EAuditModule,
   EAuditObjectType,
   ILoginNotice,
   ISessionState,
   ITokenPair,
+  IWorkingCompany,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -19,6 +19,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser, IJwtPayload } from '../../common/interfaces/auth-user.interface';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { TUserCredentials, UserCredentialsService } from '../users/user-credentials.service';
@@ -26,7 +27,8 @@ import { IUserView } from '../users/user.view';
 import { UsersService } from '../users/users.service';
 import { ILoginEmail, readLoginEmail } from './auth.rules';
 import { LoginDto } from './dto/login.dto';
-import { ILock, LoginAttemptsService } from './login-attempts.service';
+import { ILock, LoginAttemptsService, UNKNOWN_IP } from './login-attempts.service';
+import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
 
 export type TSessionUserView = IUserView & ISessionState;
@@ -35,13 +37,6 @@ export interface ILoginView extends ITokenPair {
   user: TSessionUserView;
   notice: ILoginNotice | null;
 }
-
-export const TEMP_LOCK_NOTICE_KIND = 'TEMP_LOCK';
-
-/** An account gets at most one temporary-lock notice in this long (FIN-01 QT-05 b). */
-const NOTICE_INTERVAL_MS = 60 * 60 * 1000;
-
-const UNKNOWN_IP = '0.0.0.0';
 
 type TRefusalCodes = readonly [EApiErrorCode, EApiErrorCode];
 
@@ -105,6 +100,8 @@ export class AuthService {
     private readonly config: ConfigService<TEnv, true>,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly workingCompany: WorkingCompanyService,
+    private readonly temporaryLock: TemporaryLockService,
+    private readonly permissions: PermissionsService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -128,7 +125,7 @@ export class AuthService {
     }
     if (attempt.isOverLimit) {
       await this.recordFailure(tryContext, LoginFailureReason.TEMP_LOCKED);
-      throw this.lockedError(await this.startLock(tryContext));
+      throw this.temporaryLock.toError(await this.startLock(tryContext));
     }
 
     // Always run one argon2 verification so unknown emails take as long as real ones.
@@ -137,7 +134,7 @@ export class AuthService {
     if (!found || !isPasswordRight) {
       await this.recordFailure(tryContext, this.wrongCredentialsReason(email, found));
       const lock = attempt.isLast ? await this.startLock(tryContext) : null;
-      throw lock?.isStarter ? this.lockedError(lock) : invalidCredentials();
+      throw lock?.isStarter ? this.temporaryLock.toError(lock) : invalidCredentials();
     }
 
     if (found.status === UserStatus.LOCKED) {
@@ -209,19 +206,32 @@ export class AuthService {
   }
 
   async me(user: IAuthUser): Promise<TSessionUserView> {
-    const [view, activeCompany] = await Promise.all([
+    const [view, activeCompany, permissions] = await Promise.all([
       this.usersService.findOne(user.id),
       this.workingCompany.findById(user.activeCompanyId),
+      this.permissions.findHeld(user.id, user.activeCompanyId),
     ]);
-    return { ...view, activeCompany, mustChangePassword: user.mustChangePassword };
+    return { ...view, activeCompany, permissions, mustChangePassword: user.mustChangePassword };
   }
 
-  private lockedError(lock: ILock | null): AppException {
-    // No lock left: a login from this pair went through meanwhile. The caller simply tries again.
-    return new TooManyLoginAttemptsException(
-      lock?.isStarter ? EApiErrorCode.LoginLockStarted : EApiErrorCode.LoginLocked,
-      lock?.lockedUntil ?? new Date(),
-    );
+  findSelectableCompanies(user: IAuthUser): Promise<IWorkingCompany[]> {
+    return this.workingCompany.findSelectable(user.id);
+  }
+
+  /** FIN-01 UC 4.3: the session moves only while the user holds a role at the company (3a). */
+  async switchCompany(user: IAuthUser, companyId: string): Promise<TSessionUserView> {
+    if (!(await this.sessions.switchCompany(user.sessionId, user.id, companyId))) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        EApiErrorCode.NoRoleAtCompany,
+        'You no longer hold a role at this company',
+      );
+    }
+    return this.me({ ...user, activeCompanyId: companyId });
+  }
+
+  private startLock({ email, ...target }: ILoginTryContext): Promise<ILock | null> {
+    return this.temporaryLock.start({ ...target, email: email.stored });
   }
 
   private wrongCredentialsReason(
@@ -259,60 +269,6 @@ export class AuthService {
       isAdministrator ? administratorCode : code,
       'This account cannot sign in',
     );
-  }
-
-  /**
-   * Locks the pair once it is at the limit. The lock, its audit line and the notice to the account
-   * owner are saved together, by the one try that started the lock.
-   */
-  private startLock({
-    email,
-    emailHash,
-    ip,
-    userId,
-    audit,
-  }: ILoginTryContext): Promise<ILock | null> {
-    return this.prisma.serializable(async (tx) => {
-      const lock = await this.loginAttempts.lock(tx, emailHash, ip);
-      if (!lock?.isStarter) {
-        return lock;
-      }
-      const lockedUntil = lock.lockedUntil.toISOString();
-      await this.auditLog.record(
-        tx,
-        // The system locks, not the person typing.
-        { ...audit, actorId: null, companyId: null },
-        {
-          action: EAuditAction.TempLock,
-          objectType: EAuditObjectType.User,
-          module: EAuditModule.Fin01,
-          objectId: userId,
-          companyId: null,
-          relatedCompanyIds:
-            userId === null ? [] : await this.workingCompany.findRoleCompanyIds(tx, userId),
-          after: { email: email.stored, ip, lockedUntil },
-        },
-      );
-      if (userId !== null) {
-        const recentNotices = await tx.notificationOutbox.count({
-          where: {
-            kind: TEMP_LOCK_NOTICE_KIND,
-            recipientUserIds: { has: userId },
-            createdAt: { gt: new Date(Date.now() - NOTICE_INTERVAL_MS) },
-          },
-        });
-        if (recentNotices === 0) {
-          await tx.notificationOutbox.create({
-            data: {
-              kind: TEMP_LOCK_NOTICE_KIND,
-              recipientUserIds: [userId],
-              payload: { email: email.stored, ip, lockedUntil },
-            },
-          });
-        }
-      }
-      return lock;
-    });
   }
 
   /**
@@ -355,11 +311,16 @@ export class AuthService {
     if (!choice) {
       return null;
     }
-    const user = await this.usersService.findOne(found.id);
+    const activeCompanyId = choice.activeCompany?.id ?? null;
+    const [user, permissions] = await Promise.all([
+      this.usersService.findOne(found.id),
+      this.permissions.findHeld(found.id, activeCompanyId),
+    ]);
     return {
       user: {
         ...user,
         activeCompany: choice.activeCompany,
+        permissions,
         mustChangePassword: found.mustChangePassword,
       },
       notice: choice.notice,

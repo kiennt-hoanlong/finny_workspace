@@ -16,7 +16,11 @@ describe('user administration', () => {
   const refresh = (actor: IActor): Promise<IReply> =>
     app.api.post('/auth/refresh', { body: { refreshToken: actor.refreshToken } });
   const patchUser = (admin: IActor, id: string, body: object): Promise<IReply> =>
-    app.api.patch(`/users/${id}`, { token: admin.accessToken, body });
+    app.api.patch(`/users/${id}`, {
+      token: admin.accessToken,
+      companyId: admin.user.activeCompany?.id,
+      body,
+    });
   const countAdmins = (): Promise<number> =>
     app.prisma.user.count({ where: { role: EUserRole.Admin } });
 
@@ -63,19 +67,6 @@ describe('user administration', () => {
       const reply = await me(user);
       expect(reply.status).toBe(200);
       expect(reply.data).toMatchObject({ name: 'Renamed' });
-    });
-
-    it('applies a new role to the requests of sessions opened after it', async () => {
-      const admin = await registerAdmin(app);
-      const user = await register(app);
-      await patchUser(admin, user.user.id, { role: EUserRole.Admin });
-
-      const login = await app.api.post('/auth/login', {
-        body: { email: user.user.email, password: PASSWORD },
-      });
-
-      const { accessToken } = login.data as { accessToken: string };
-      expect((await app.api.get('/users', { token: accessToken })).status).toBe(200);
     });
   });
 

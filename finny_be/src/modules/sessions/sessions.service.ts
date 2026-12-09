@@ -101,6 +101,18 @@ export class SessionsService {
     return count === 1;
   }
 
+  /**
+   * Moves a live session to another company, in one statement that only matches while the user
+   * holds a role there. `false`: no role (any more), or the session has ended.
+   */
+  async switchCompany(id: string, userId: string, companyId: string): Promise<boolean> {
+    const { count } = await this.prisma.session.updateMany({
+      where: { id, userId, endedAt: null, user: { companyRoles: { some: { companyId } } } },
+      data: { activeCompanyId: companyId },
+    });
+    return count === 1;
+  }
+
   /** Ends one session in place. Not an error when it has already ended. */
   async end(id: string, end: ISessionEnd): Promise<void> {
     await this.endWhere(this.prisma, { id }, end);

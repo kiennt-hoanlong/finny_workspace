@@ -1,3 +1,8 @@
+import {
+  CONFIRM_PASSWORD_HEADER,
+  encodeConfirmPassword,
+  WORKING_COMPANY_HEADER,
+} from '@finny/shared';
 import { z } from 'zod';
 
 export interface IReply {
@@ -15,6 +20,8 @@ interface IRequestOptions {
   body?: unknown;
   /** Sent as `X-Forwarded-For`. */
   ip?: string;
+  companyId?: string;
+  confirmPassword?: string;
   headers?: Record<string, string>;
 }
 
@@ -32,7 +39,7 @@ export const createApi = (baseUrl: string): IApi => {
   const request = async (
     method: string,
     path: string,
-    { token, body, ip, headers }: IRequestOptions = {},
+    { token, body, ip, companyId, confirmPassword, headers }: IRequestOptions = {},
   ): Promise<IReply> => {
     const response = await fetch(`${baseUrl}${path}`, {
       method,
@@ -40,6 +47,10 @@ export const createApi = (baseUrl: string): IApi => {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(ip ? { 'X-Forwarded-For': ip } : {}),
+        ...(companyId ? { [WORKING_COMPANY_HEADER]: companyId } : {}),
+        ...(confirmPassword === undefined
+          ? {}
+          : { [CONFIRM_PASSWORD_HEADER]: encodeConfirmPassword(confirmPassword) }),
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),

@@ -5,7 +5,7 @@ import {
   IWorkingCompany,
   normalizeEmail,
 } from '@finny/shared';
-import { CompanyStatus, EmployeeStatus } from '@prisma/client';
+import { EmployeeStatus } from '@prisma/client';
 import { isEmail } from 'class-validator';
 
 /** What a login attempt stores in place of an input that is not an email (FIN-01 QT-06 b). */
@@ -28,7 +28,7 @@ export interface IWorkingCompanyInput {
   employeeStatuses: EmployeeStatus[];
   /** Ordered by code: the first one is the fallback. */
   activeCompanies: IWorkingCompany[];
-  defaultCompany: (IWorkingCompany & { status: CompanyStatus }) | null;
+  defaultCompany: IWorkingCompany | null;
 }
 
 export interface IWorkingCompanyChoice {
@@ -70,10 +70,9 @@ export const chooseWorkingCompany = ({
   return {
     activeCompany: first,
     notice: {
-      code:
-        defaultCompany.status === CompanyStatus.INACTIVE
-          ? ELoginNotice.DefaultCompanyInactive
-          : ELoginNotice.NoRoleAtDefaultCompany,
+      code: defaultCompany.isActive
+        ? ELoginNotice.NoRoleAtDefaultCompany
+        : ELoginNotice.DefaultCompanyInactive,
       defaultCompanyName: defaultCompany.name,
     },
   };

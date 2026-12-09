@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { REQUEST_ID_HEADER } from '@finny/shared';
+import { CONFIRM_PASSWORD_HEADER, REQUEST_ID_HEADER } from '@finny/shared';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -35,7 +35,11 @@ import { RedisModule } from './redis/redis.module';
               res.setHeader(REQUEST_ID_HEADER, id);
               return id;
             },
-            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            redact: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              `req.headers["${CONFIRM_PASSWORD_HEADER}"]`,
+            ],
             ...(isDev
               ? { transport: { target: 'pino-pretty', options: { singleLine: true } } }
               : {}),

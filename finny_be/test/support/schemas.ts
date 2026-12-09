@@ -11,6 +11,7 @@ import {
   IPartnerGroup,
   ITokenPair,
   IUser,
+  IWorkingCompany,
   TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -34,9 +35,17 @@ export const userSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IUser>;
 
+export const workingCompanySchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  isActive: z.boolean(),
+}) satisfies z.ZodType<IWorkingCompany>;
+
 export const sessionUserSchema = userSchema.extend({
-  activeCompany: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
+  activeCompany: workingCompanySchema.nullable(),
   mustChangePassword: z.boolean(),
+  permissions: z.array(z.string()),
 }) satisfies z.ZodType<TSessionUser>;
 
 export const loginResultSchema = tokenPairSchema.extend({

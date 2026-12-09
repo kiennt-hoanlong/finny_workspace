@@ -5,6 +5,9 @@ import { LoginFailureReason, LoginResult, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 
+/** What stands in for the address when the socket gave none; the columns cannot be empty. */
+export const UNKNOWN_IP = '0.0.0.0';
+
 export interface ILoginTry {
   lockedUntil: Date | null;
   /** A wrong password on this try locks the pair. */

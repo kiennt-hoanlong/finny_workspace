@@ -11,7 +11,7 @@ export class TokenPairResponseDto implements ITokenPair {
   refreshToken!: string;
 }
 
-class WorkingCompanyResponseDto implements IWorkingCompany {
+export class WorkingCompanyResponseDto implements IWorkingCompany {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -20,6 +20,9 @@ class WorkingCompanyResponseDto implements IWorkingCompany {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty()
+  isActive!: boolean;
 }
 
 export class SessionUserResponseDto extends UserResponseDto implements TSessionUserView {
@@ -28,6 +31,9 @@ export class SessionUserResponseDto extends UserResponseDto implements TSessionU
 
   @ApiProperty()
   mustChangePassword!: boolean;
+
+  @ApiProperty({ type: [String], example: ['FIN-01.view'] })
+  permissions!: string[];
 }
 
 class LoginNoticeResponseDto implements ILoginNotice {

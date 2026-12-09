@@ -1,4 +1,4 @@
-import { ITokenPair } from '@finny/shared';
+import { ITokenPair, IWorkingCompany } from '@finny/shared';
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -15,9 +15,11 @@ import {
   LoginResultResponseDto,
   SessionUserResponseDto,
   TokenPairResponseDto,
+  WorkingCompanyResponseDto,
 } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { SwitchCompanyDto } from './dto/switch-company.dto';
 
 @ApiTags('auth')
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.TOO_MANY_REQUESTS)
@@ -61,5 +63,25 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: IAuthUser): Promise<TSessionUserView> {
     return this.authService.me(user);
+  }
+
+  @ApiBearerAuth()
+  @ApiEnvelope(WorkingCompanyResponseDto, { isArray: true })
+  @ApiErrors(HttpStatus.UNAUTHORIZED)
+  @Get('companies')
+  companies(@CurrentUser() user: IAuthUser): Promise<IWorkingCompany[]> {
+    return this.authService.findSelectableCompanies(user);
+  }
+
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(SessionUserResponseDto)
+  @ApiErrors(HttpStatus.UNAUTHORIZED, HttpStatus.CONFLICT)
+  @Post('active-company')
+  switchCompany(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: SwitchCompanyDto,
+  ): Promise<TSessionUserView> {
+    return this.authService.switchCompany(user, dto.companyId);
   }
 }

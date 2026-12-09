@@ -7,6 +7,7 @@ import { PrismaService } from '../../src/database/prisma.service';
 import { IMailMessage, MailService } from '../../src/mail/mail.service';
 import { createApi, IApi } from './api';
 import { resetDatabase } from './database';
+import { ProbeController } from './probe.controller';
 
 export interface ITestApp {
   /** Calls under `/api/v1`. */
@@ -28,7 +29,10 @@ export interface ITestApp {
  */
 export const startApp = async (): Promise<ITestApp> => {
   const outbox: IMailMessage[] = [];
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule],
+    controllers: [ProbeController],
+  })
     .overrideProvider(MailService)
     .useValue({
       send: (message: IMailMessage): Promise<void> => {
