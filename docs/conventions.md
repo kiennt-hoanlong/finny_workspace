@@ -69,7 +69,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 | --- | --- | --- |
 | Không được trùng | để unique index quyết định, bắt lỗi bằng `isUniqueViolation` | email của user |
 | Đổi trạng thái, hoặc thứ chỉ dùng được một lần | một câu `updateMany` có điều kiện ở `where`, rồi xem `count` | `SessionsService.rotate` |
-| Bộ đếm, giới hạn số lần (Redis) | tăng trước rồi mới xét kết quả (`INCR`), không `GET` rồi `SET` | `LoginAttemptsService.begin` |
+| Bộ đếm, giới hạn số lần | tăng trước rồi mới xét kết quả, trong một câu lệnh (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, hoặc `INCR` của Redis), không đọc rồi ghi | `LoginAttemptsService.begin` |
 | Quy tắc phụ thuộc nhiều dòng | `prisma.serializable(async (tx) => { ... })` | "admin cuối cùng" trong `UsersService` |
 
 Với `prisma.serializable`:
@@ -110,7 +110,7 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 
 | Dấu hiệu | Tách thế nào | Ví dụ trong repo |
 | --- | --- | --- |
-| Một nhóm hàm có dependency và dữ liệu riêng, phần còn lại của service không dùng tới | service riêng theo việc nó làm, cùng module | `LoginAttemptsService` và `RegistrationOtpService` tách khỏi `AuthService` |
+| Một nhóm hàm có dependency và dữ liệu riêng, phần còn lại của service không dùng tới | service riêng theo việc nó làm, cùng module | `LoginAttemptsService` và `WorkingCompanyService` tách khỏi `AuthService` |
 | Một bảng chỉ được phép đọc ghi qua một cửa | service riêng giữ bảng đó; module riêng nếu nhiều module khác cần | `UserCredentialsService`, `SessionsModule` |
 | Controller phục vụ hai nhóm người dùng với quyền khác nhau (khách hàng và admin) | hai controller: `x.controller.ts` và `admin-x.controller.ts`, `@Roles` đặt ở cấp class như `UsersController` | chưa có |
 | Phép tính nghiệp vụ không đọc ghi gì (tính phí, kiểm điều kiện, chuyển trạng thái) | hàm thuần trong `x.rules.ts`, có test riêng không cần mock | chưa có |
@@ -123,7 +123,7 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 
 | Loại | Đặt ở đâu | Dùng cho |
 | --- | --- | --- |
-| Unit | cạnh file được test, `*.spec.ts`. Chạy bằng `pnpm test` | logic của một service, với Prisma giả và `FakeRedis` |
+| Unit | cạnh file được test, `*.spec.ts`. Chạy bằng `pnpm test` | logic của một service, với Prisma giả |
 | E2E | `finny_be/test/*.e2e-spec.ts`. Chạy bằng `pnpm test:e2e` | hành vi qua HTTP trên Postgres và Redis thật: phân quyền, phiên, transaction, request đồng thời |
 
 - Quy tắc nào dựa vào database hoặc Redis để đúng (unique, transaction, `updateMany` có điều kiện, bộ đếm) thì phải có test e2e. Bản giả không tái hiện được xung đột giữa hai request.
