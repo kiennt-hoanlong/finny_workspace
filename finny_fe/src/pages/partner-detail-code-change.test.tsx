@@ -161,7 +161,8 @@ describe('"Đổi mã" on the partner page', () => {
       mergedInto: { id: 'pt-9', code: 'DT00125', name: 'Công ty CP In Hoa Sen Mới' },
     });
 
-    expect(await screen.findByText('Đối tác này đã gộp vào đối tác khác')).toBeInTheDocument();
+    // The notice's full sentence (UC 4.3 1a names the partner kept) is checked by its own tests.
+    expect(await screen.findByText(/^Đối tác này đã gộp vào/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Đổi mã' })).not.toBeInTheDocument();
   });
 });
