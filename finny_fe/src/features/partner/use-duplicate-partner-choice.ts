@@ -51,8 +51,11 @@ interface IDuplicatePartnerChoiceOptions {
   duplicates: IPartnerDuplicates | null;
   /** "Dùng đối tác này" went through: nothing was created, the user goes on with this partner. */
   onUsedExisting: (partner: Pick<IPartner, 'id'>) => void;
-  /** "Không phải, tạo mới", once QT-22 d is answered where it asks. */
-  onCreateNew: () => void;
+  /**
+   * "Không phải, tạo mới", once QT-22 d is answered where it asks. `change` holds what that answer
+   * takes off the form: the mark of a company of the group.
+   */
+  onCreateNew: (change?: Pick<TPartnerFormInput, 'internalCompanyId'>) => void;
 }
 
 /** QT-22 d: the tax code typed is the one of a company of the group. */
@@ -122,11 +125,14 @@ export const useDuplicatePartnerChoice = ({
     setPrompt({ kind: 'internal', partner: internal.partner });
   };
 
-  /** "Tạo mới" of QT-22 d, or "Dùng lại" of QT-22 g: the partner is used again, then used. */
+  /**
+   * "Tạo mới" of QT-22 d: the new partner is created, not marked as a company of the group, as the
+   * question said. Or "Dùng lại" of QT-22 g: the partner is used again, then used.
+   */
   const confirmPrompt = (): void => {
     if (prompt?.kind === 'internal') {
       setPrompt(null);
-      onCreateNew();
+      onCreateNew({ internalCompanyId: null });
       return;
     }
     if (!prompt) return;

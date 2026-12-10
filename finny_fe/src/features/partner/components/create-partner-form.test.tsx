@@ -921,17 +921,42 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies).toEqual([expect.objectContaining({ notDuplicateOfIds: ['pt-141'] })]);
   });
 
+  it('creates the partner unmarked on "Create" of QT-22 d, though the form marked it', async () => {
+    const requests = answerPartners([internalDuplicateSuggestionFixture]);
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await pickInternalCompany('Mindra Co., Ltd');
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
+    const prompt = await screen.findByRole('dialog', { name: INTERNAL_PROMPT });
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Create' }));
+
+    // As the question said: the new partner is not a company of the group.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+    expect(requests.bodies).toEqual([
+      expect.objectContaining({ internalCompanyId: null, notDuplicateOfIds: ['pt-141'] }),
+    ]);
+  });
+
   it('asks nothing more of a company of the group that matched another way', async () => {
     const requests = answerPartners([
       { ...internalDuplicateSuggestionFixture, signals: [EPartnerDuplicateSignal.SameName] },
     ]);
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
-    const dialog = await saveIntoDialog();
+    await fillSupplier();
+    await pickInternalCompany('Mindra Co., Ltd');
+    await save();
+    const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
 
+    // No question was asked: the company the form picked stays.
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
-    expect(requests.bodies).toEqual([expect.objectContaining({ notDuplicateOfIds: ['pt-141'] })]);
+    expect(requests.bodies).toEqual([
+      expect.objectContaining({ internalCompanyId: 'co-mindra', notDuplicateOfIds: ['pt-141'] }),
+    ]);
   });
 
   it('uses a partner not in use again first, for whoever may (QT-22 g)', async () => {

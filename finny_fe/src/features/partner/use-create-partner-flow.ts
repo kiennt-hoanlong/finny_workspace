@@ -49,13 +49,15 @@ export const useCreatePartnerFlow = ({
 
   /**
    * "Không phải, tạo mới": the new partner is none of those offered (QT-22 e, f). Each pair is
-   * remembered for an accountant, or waits as a merge suggestion for one.
+   * remembered for an accountant, or waits as a merge suggestion for one. `change` overrides the
+   * form: "Tạo mới" of QT-22 d creates the partner without the mark of a company of the group.
    */
-  const createAnyway = (): void => {
+  const createAnyway = (change?: Pick<TPartnerFormInput, 'internalCompanyId'>): void => {
     if (!duplicates) return;
     search.reset();
     create({
       ...duplicates.input,
+      ...change,
       notDuplicateOfIds: duplicates.suggestions.map(({ partner }) => partner.id),
     });
   };
