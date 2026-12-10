@@ -22,6 +22,7 @@ import {
   loginResultSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerListItemSchema,
   partnerSchema,
 } from './support/schemas';
 
@@ -268,7 +269,7 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const found = await get('/partners?q=KH0007', accountant);
     expect(
       z
-        .array(partnerSchema)
+        .array(partnerListItemSchema)
         .parse(found.data)
         .map(({ id }) => id),
     ).toEqual([partner.id]);

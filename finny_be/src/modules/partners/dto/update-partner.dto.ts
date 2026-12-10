@@ -4,7 +4,7 @@ import {
   TPartnerEditableStatus,
 } from '@finny/shared';
 import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { IsIn, IsISO8601 } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { CreatePartnerDto } from './create-partner.dto';
 
@@ -30,4 +30,14 @@ export class UpdatePartnerDto
   @OptionalNotNull()
   @IsIn(PARTNER_EDITABLE_STATUSES)
   status?: TPartnerEditableStatus;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'The updatedAt the page read. Someone saved the record since: 409 CHANGED_SINCE_READ, ' +
+      'nothing saved. Left out: no check.',
+  })
+  @OptionalNotNull()
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string;
 }

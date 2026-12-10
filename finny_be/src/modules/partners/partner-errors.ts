@@ -2,6 +2,29 @@ import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
+/**
+ * "Hai người sửa cùng lúc" (FIN-03 mục 6): the record is no longer as the page read it, by the
+ * `updatedAt` the page sent back. `undefined`: the page sent none, so nothing is checked. `null`:
+ * the page read no record, as a company that had saved no setting. Called inside the serializable
+ * transaction that writes, so a save in between makes one of the two fail and retry.
+ */
+export const assertUnchangedSince = (
+  updatedAt: Date | null,
+  expectedUpdatedAt: string | null | undefined,
+): void => {
+  if (expectedUpdatedAt === undefined) {
+    return;
+  }
+  const expected = expectedUpdatedAt === null ? null : new Date(expectedUpdatedAt).getTime();
+  if ((updatedAt?.getTime() ?? null) !== expected) {
+    throw new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.ChangedSinceRead,
+      'Someone saved the record after the page read it',
+    );
+  }
+};
+
 /** A merged partner is read-only: what it had now belongs to the partner kept. */
 export const partnerMergedError = (): AppException =>
   new AppException(

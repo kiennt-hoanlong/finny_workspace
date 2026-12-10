@@ -15,7 +15,7 @@ import {
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
   maskAccountOf,
 } from './partner-bank-account.view';
-import { partnerMergedError } from './partner-errors';
+import { assertUnchangedSince, partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
 const accountNotFound = (): NotFoundException => new NotFoundException('Bank account not found');
@@ -158,7 +158,7 @@ export class PartnerBankAccountsService {
   async update(
     partnerId: string,
     accountId: string,
-    { isDefault, isActive, ...fields }: UpdatePartnerBankAccountDto,
+    { isDefault, isActive, expectedUpdatedAt, ...fields }: UpdatePartnerBankAccountDto,
     context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     try {
@@ -167,11 +167,12 @@ export class PartnerBankAccountsService {
         const before = await this.audit.readAccounts(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
-          select: { isDefault: true, isActive: true },
+          select: { isDefault: true, isActive: true, updatedAt: true },
         });
         if (!current) {
           throw accountNotFound();
         }
+        assertUnchangedSince(current.updatedAt, expectedUpdatedAt);
         const nextIsActive = isActive ?? current.isActive;
         if (isDefault === true && !nextIsActive) {
           throw new AppException(
