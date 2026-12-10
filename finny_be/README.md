@@ -13,7 +13,7 @@ cp .env.example .env
 docker compose up -d        # chạy ở thư mục gốc monorepo: Postgres + Redis + Mailpit (mail: http://localhost:8025)
 pnpm install                # cài cả workspace, build packages/shared lần đầu
 pnpm db:deploy              # áp migration
-pnpm db:seed                # tạo admin (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD), sản phẩm mẫu nếu SEED_SAMPLE_PRODUCTS=true
+pnpm db:seed                # tạo admin (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD)
 pnpm start:dev
 ```
 - API: `http://localhost:4000/api/v1/...` (health: `/api/health`)
@@ -45,7 +45,7 @@ src/
   database/        # PrismaService, DatabaseModule
   redis/           # Redis client dùng chung
   mail/            # MailService (gửi email)
-  modules/         # mỗi tính năng một module (auth, sessions, users, products, partners, health)
+  modules/         # mỗi tính năng một module (auth, sessions, users, partners, health)
 prisma/            # schema.prisma, migrations, seed.ts
 test/              # test e2e (*.e2e-spec.ts) và phần dựng app trong support/
 ```
@@ -71,8 +71,6 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập |
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
 | `/api/v1/users` (tạo, xem, sửa; phân trang `?page=&limit=`) | ô quyền FIN-01 |
-| `GET /api/v1/products?page=&limit=&q=`, `GET /api/v1/products/:id` | public |
-| `POST /api/v1/products` `{ name, price, status? }` | ADMIN |
 | `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
 | `POST /api/v1/partners`, `PATCH /api/v1/partners/:id` (không sửa mã, không sửa đối tác đã gộp) | đã đăng nhập |
 | `GET /api/v1/partners/duplicates?page=&limit=` (các mã số thuế có từ hai đối tác chưa gộp trở lên), `POST /api/v1/partners/:id/merge` (gộp `sourceIds` vào đối tác `:id`) | đã đăng nhập |
@@ -94,7 +92,6 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Request ghi tới route có ô quyền phải gửi header `x-company-id` là pháp nhân lúc mở biểu mẫu. Khác pháp nhân của phiên thì trả `WORKING_COMPANY_CHANGED`; pháp nhân đang ngừng hoạt động thì trả `COMPANY_INACTIVE`.
 - `POST /auth/active-company` đổi pháp nhân đang làm việc của phiên, chỉ khi người dùng còn vai trò ở đó (`NO_ROLE_AT_COMPANY` nếu không).
 - Việc nhạy cảm gắn `@ConfirmPassword()`: người gọi gửi mật khẩu của chính mình trong header `x-confirm-password`, mã hóa phần trăm (`encodeConfirmPassword` trong `@finny/shared`, tức `encodeURIComponent`) vì header không chứa được ký tự có dấu. Sai thì trả `PASSWORD_CONFIRMATION_WRONG` và được đếm chung với đăng nhập sai.
-- `@Roles(EUserRole.Admin)` là cách cũ, chỉ còn ở các route sản phẩm mẫu.
 
 ### Phiên đăng nhập
 - Mỗi lần đăng nhập tạo một phiên (bảng `sessions`), nên một tài khoản đăng nhập được trên nhiều thiết bị và đăng xuất ở thiết bị này không ảnh hưởng thiết bị khác.

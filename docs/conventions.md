@@ -9,14 +9,14 @@ Cách chạy và cấu trúc thư mục của từng app nằm trong README củ
 | Việc | Quy ước |
 | --- | --- |
 | Tên kiểu | `interface` bắt đầu bằng `I`, `type` bằng `T`, enum bằng `E` **(lint)** |
-| Tên file | kebab-case, kèm vai trò khi có: `users.service.ts`, `login.dto.ts`, `product-list.tsx` |
+| Tên file | kebab-case, kèm vai trò khi có: `users.service.ts`, `login.dto.ts`, `partner-table.tsx` |
 | Enum | object `as const` đặt trong `@finny/shared`, không dùng `enum` của TypeScript |
 | Kiểu và hằng số hai bên cùng dùng | đặt trong [`packages/shared`](../packages/shared). Thứ chỉ một bên dùng thì để ở bên đó |
 | `any`, `console`, `@ts-ignore` | không dùng **(lint)** |
 | Comment và commit | tiếng Anh. Commit theo Conventional Commits, commitlint kiểm |
 | README, mô tả PR | tiếng Việt |
 
-Backend không import từ `@prisma/client` các enum đã có bản trong `@finny/shared` (`Role`, `ProductStatus`, các enum `Partner*`) **(lint)**. Dùng `EUserRole`, `EProductStatus`, `EPartnerKind`... của `@finny/shared`: kiểu của chúng khớp với enum Prisma sinh ra, nên hai bên lệch nhau thì `pnpm type-check` báo.
+Backend không import từ `@prisma/client` các enum đã có bản trong `@finny/shared` (`Role`, các enum `Partner*`) **(lint)**. Dùng `EUserRole`, `EPartnerKind`, `EPartnerStatus`... của `@finny/shared`: kiểu của chúng khớp với enum Prisma sinh ra, nên hai bên lệch nhau thì `pnpm type-check` báo.
 
 ## 2. Hợp đồng API
 
@@ -56,7 +56,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 - **Email** khai bằng `@EmailField()` trong DTO. Decorator này chuẩn hoá (bỏ khoảng trắng, chữ thường) ngay ở biên, nên service không chuẩn hoá lại.
 - **Mỗi DTO một file** trong `dto/`. DTO trả về (`*-response.dto.ts`) chỉ để khai Swagger.
 - **Swagger.** Route nào trả body cũng có `@ApiEnvelope(Model)` (thêm `{ paginated: true }` cho danh sách) và `@ApiErrors(...)` cho các status lỗi nó có thể trả.
-- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Việc nhạy cảm gắn thêm `@ConfirmPassword()`. `@Roles` là cách cũ, chỉ còn ở module sản phẩm mẫu.
+- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Việc nhạy cảm gắn thêm `@ConfirmPassword()`.
 - **Biến môi trường** khai trong `config/env.schema.ts` và `.env.example`, đọc qua `ConfigService<TEnv, true>`. Không đọc `process.env` trong code nghiệp vụ.
 - **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/` không import từ `modules/`. File test được miễn.
 - **Thứ tự import (lint).** Thư viện của Node, rồi package ngoài, rồi file trong repo từ xa đến gần (`../..` trước `./`), mỗi nhóm xếp theo bảng chữ cái.
@@ -157,7 +157,7 @@ pages, router  →  features  →  components  →  lib, i18n, constants
 Import chỉ được trỏ từ trái sang phải. Ngoài ra:
 
 - Dùng một feature qua cửa của nó: `@/features/auth`, không phải `@/features/auth/hooks`. Bên trong feature thì import bằng đường dẫn tương đối.
-- Feature không import `components/`. Khi feature cần hiện một thành phần chung, nơi dùng truyền vào qua props, như `fallback` và `forbidden` của `RequireAuth`.
+- Feature không import `components/`. Khi feature cần hiện một thành phần chung, nơi dùng truyền vào qua props, như `loading` và `renderError` của `PartnerList`.
 - `mindra-ui` chỉ được import qua `@mindra-ui`.
 - `server/` chỉ được lấy từ `src/` hai thứ: `@/lib/<file>` và `@/features/<tên>/schemas`. Lấy thứ khác sẽ kéo code của trình duyệt vào bản build Node.
 
@@ -209,7 +209,7 @@ Code mới đặt ở đâu:
 - **Khi nào tách thành component riêng.** Khi khối JSX dài hơn 50 dòng, hoặc được dùng ở từ hai nơi, hoặc có state hay hook riêng. Khối ngắn không có state riêng thì để hàm `renderXxx()` trong component là đủ.
 - **Không khai báo component bên trong component khác (lint).** React tạo lại component đó ở mỗi lần render và state của nó mất. Đưa nó ra ngoài, cùng file hoặc file riêng.
 - **Không gọi hàm tại chỗ trong JSX (lint)** kiểu `{(() => { ... })()}`, và **không lồng toán tử ba ngôi (lint)**. Tính giá trị phía trên `return`, hoặc tách component.
-- **Tên component nói nó hiện cái gì:** `ProductRow`, `LoginForm`. Không đặt tên chung chung như `Row`, `Item`, `Section`, `Data`, `Result`, `Handler`.
+- **Tên component nói nó hiện cái gì:** `PartnerTable`, `LoginForm`. Không đặt tên chung chung như `Row`, `Item`, `Section`, `Data`, `Result`, `Handler`.
 
 ```tsx
 // Sai: logic nằm trong JSX
@@ -230,26 +230,26 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 
 | Loại state | Nơi giữ | Ví dụ |
 | --- | --- | --- |
-| Dữ liệu từ server | TanStack Query | danh sách sản phẩm, người đang đăng nhập |
+| Dữ liệu từ server | TanStack Query | danh sách đối tác, người đang đăng nhập |
 | Bộ lọc, trang, từ khoá tìm kiếm | URL, qua nuqs (`search-params.ts`) | `page`, `q` |
 | State giao diện dùng ở nhiều màn | Zustand (`store.ts`) | `viewMode` |
-| Dữ liệu đang nhập | react-hook-form | form tạo sản phẩm |
+| Dữ liệu đang nhập | react-hook-form | form tạo đối tác |
 | State của riêng một component | `useState` | dialog đang mở, tab đang chọn |
 
 - Không dùng Zustand cho state chỉ một màn dùng.
 - Không chép dữ liệu server sang Zustand hay `useState`. Query là nơi duy nhất giữ dữ liệu đó. Chép ra chỗ thứ hai thì hai chỗ sẽ lệch nhau.
 - Giá trị tính được từ props hoặc state thì tính ngay khi render: `const total = price * quantity`. Không dùng `useState` cùng `useEffect` để giữ nó **(lint)**. Phép tính nặng thì bọc `useMemo`.
 - `useEffect`, `useMemo` và `useCallback` khai đủ dependency **(lint)**.
-- Query key lấy từ key factory trong `queries.ts`, ví dụ `productKeys.list(filter)`. Không viết mảng key ở file khác **(lint)**: lệch một chữ là `invalidateQueries` không còn tìm thấy query.
+- Query key lấy từ key factory trong `queries.ts`, ví dụ `partnerKeys.list(filter)`. Không viết mảng key ở file khác **(lint)**: lệch một chữ là `invalidateQueries` không còn tìm thấy query.
 - Tham số của route đọc bằng `useParams()` và xử lý trường hợp thiếu, không ép kiểu `as string`. Query string đọc qua parser của nuqs, không tự đọc `URLSearchParams` trong component.
 
 ### Kiểu và giá trị
 
 - **So sánh giá trị nghiệp vụ bằng hằng số (lint).** Viết `role === EUserRole.Admin`, không viết `role === 'ADMIN'`. Khi giá trị đổi ở `@finny/shared`, chỗ dùng hằng số đổi theo, còn chuỗi viết tay phải tìm từng chỗ.
-- **Trường có enum thì kiểu là enum.** `status: EProductStatus`, không `status: string`.
+- **Trường có enum thì kiểu là enum.** `status: EPartnerStatus`, không `status: string`.
 - **Không ép kiểu để trình biên dịch im.** `as any` và `as unknown as X` bị chặn **(lint)**. Kiểu không khớp nghĩa là kiểu hoặc schema đang sai: sửa ở đó.
 - **Không đoán field bằng chuỗi fallback** kiểu `order.a ?? order.b ?? order.c ?? '-'`. Response đã qua schema nên mỗi dữ liệu nằm ở đúng một field. Backend trả không nhất quán thì sửa hợp đồng, không che ở frontend.
-- **Số có nghĩa nghiệp vụ là hằng số có tên:** `PRODUCT_PAGE_SIZE`, `REQUEST_TIMEOUT_MS`, `PRODUCT_NAME_MAX_LENGTH`. Không viết thẳng `5` hay `20_000` vào chỗ dùng.
+- **Số có nghĩa nghiệp vụ là hằng số có tên:** `PARTNER_LIST_PAGE_SIZE`, `REQUEST_TIMEOUT_MS`, `PARTNER_NAME_MAX_LENGTH`. Không viết thẳng `5` hay `20_000` vào chỗ dùng.
 - **Không viết mã màu.** Chuỗi màu (`#22C55E`, `rgb(...)`, `hsl(...)`) trong `.ts` và `.tsx` bị chặn **(lint)**, trong CSS của app cũng vậy **(test)**. Dùng `var(--mindra-*)`: token đổi theo theme Light và Dark, màu viết tay thì không. Thiếu tông màu thì thêm vào Figma rồi sinh lại token theo [README của mindra-ui](../finny_fe/src/mindra-ui/README.md).
 
 ### Khi lint hoặc test báo lỗi

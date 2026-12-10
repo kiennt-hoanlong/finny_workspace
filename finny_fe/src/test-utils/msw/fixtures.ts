@@ -12,7 +12,6 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
-  EProductStatus,
   EUserRole,
 } from '@finny/shared';
 
@@ -28,25 +27,11 @@ import type {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
-  IProduct,
   IWorkingCompany,
 } from '@finny/shared';
 
 import type { TAuthUser } from '@/features/auth';
 import type { IPaginatedResponse } from '@/lib';
-
-export const productFixture: IProduct = {
-  id: 'p-1',
-  name: 'Sample product 1',
-  price: 10,
-  status: EProductStatus.Active,
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
-export const productPageFixture: IPaginatedResponse<IProduct> = {
-  items: [productFixture, { ...productFixture, id: 'p-2', name: 'Sample product 2' }],
-  meta: { page: 1, limit: 5, total: 2, totalPages: 1 },
-};
 
 export const partnerGroupFixture: IPartnerGroup = {
   id: 'pg-1',

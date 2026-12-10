@@ -9,5 +9,4 @@ export * from './partner-duplicate';
 export * from './partner-import';
 export * from './partner-merge-suggestion';
 export * from './permission';
-export * from './product';
 export * from './user';

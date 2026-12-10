@@ -24,15 +24,12 @@ import { PartnerMergeSuggestionsController } from './modules/partners/partner-me
 import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
-import { ProductsController } from './modules/products/products.controller';
-import { ProductsService } from './modules/products/products.service';
 import { UsersController } from './modules/users/users.controller';
 import { UsersService } from './modules/users/users.service';
 
 const CONTROLLERS = [
   AuthController,
   UsersController,
-  ProductsController,
   PartnersController,
   PartnerGroupsController,
   PartnerBankAccountsController,
@@ -42,7 +39,6 @@ const CONTROLLERS = [
 const SERVICES = [
   AuthService,
   UsersService,
-  ProductsService,
   PartnersService,
   PartnerGroupsService,
   PartnerBankAccountsService,
@@ -54,7 +50,6 @@ const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 /** The routes that return a `PaginatedResult`. */
 const LIST_ROUTES = [
   'GET /users',
-  'GET /products',
   'GET /partners',
   'GET /partner-merge-suggestions',
   'GET /partner-groups',

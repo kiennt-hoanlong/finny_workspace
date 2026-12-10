@@ -96,7 +96,7 @@ describe('AppSidebar', () => {
 
   it('marks nothing on a page outside the modules', () => {
     renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, {
-      route: '/products',
+      route: '/change-password',
     });
     expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
   });

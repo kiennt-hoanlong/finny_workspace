@@ -6,12 +6,11 @@ import tseslint from 'typescript-eslint';
 
 /** The conventions below are described in docs/conventions.md at the repository root. */
 const SHARED_ENUM_MESSAGE =
-  'Use the enum of @finny/shared (EUserRole, EProductStatus, EPartnerKind, ...): the frontend reads the same values.';
+  'Use the enum of @finny/shared (EUserRole, EPartnerKind, EPartnerStatus, ...): the frontend reads the same values.';
 const sharedEnums = {
   name: '@prisma/client',
   importNames: [
     'Role',
-    'ProductStatus',
     'PartnerKind',
     'PartnerStatus',
     'PartnerCodeChangeStatus',
