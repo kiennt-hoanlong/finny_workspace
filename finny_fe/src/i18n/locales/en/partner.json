@@ -57,6 +57,7 @@
     "name": "Partner name",
     "shortName": "Short name",
     "taxCode": "Tax code",
+    "identityNo": "ID number",
     "roles": "Roles",
     "address": "Address",
     "email": "Email",

@@ -57,6 +57,7 @@
     "name": "Tên đối tác",
     "shortName": "Tên viết tắt",
     "taxCode": "Mã số thuế",
+    "identityNo": "Số giấy tờ",
     "roles": "Tư cách",
     "address": "Địa chỉ",
     "email": "Email",

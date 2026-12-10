@@ -19,8 +19,14 @@ interface IPartnerMergeSideCardProps {
   side: IPartnerMergeSide;
   /** Names the balance line of a partner with nothing open: the company the user works in. */
   workingCompanyName: string | null;
-  /** Red rows: what differs from the partner kept, on the partner merged away (2a and 2c). */
+  /**
+   * Shows the row "Số giấy tờ" when either partner is a person, an organization having no ID
+   * number: set alike on both cards, so that the two list the same rows side by side.
+   */
+  showsIdentityNo: boolean;
+  /** Red rows: what differs from the partner kept, on the partner merged away (2a, 2b and 2c). */
   isTaxCodeMismatch: boolean;
+  isIdentityNoMismatch: boolean;
   isInternalCompanyMismatch: boolean;
   /** Which of the two partners to keep, while the suggestion waits. */
   keepOption?: ReactNode;
@@ -42,7 +48,9 @@ const toLines = (value: string | null): string[] => (value ? [value] : []);
 export const PartnerMergeSideCard = ({
   side: { partner, bankAccounts, balances },
   workingCompanyName,
+  showsIdentityNo,
   isTaxCodeMismatch,
+  isIdentityNoMismatch,
   isInternalCompanyMismatch,
   keepOption,
 }: IPartnerMergeSideCardProps) => {
@@ -68,8 +76,19 @@ export const PartnerMergeSideCard = ({
             lines: [t('merge.compare.nothing')],
           },
         ];
+  // As the API sends it, masked for a person (QT-34).
+  const identityNoRows: IPartnerMergeSideRow[] = showsIdentityNo
+    ? [
+        {
+          label: t('field.identityNo'),
+          lines: toLines(partner.identityNo),
+          isMismatch: isIdentityNoMismatch,
+        },
+      ]
+    : [];
   const rows: IPartnerMergeSideRow[] = [
     { label: t('field.taxCode'), lines: toLines(partner.taxCode), isMismatch: isTaxCodeMismatch },
+    ...identityNoRows,
     { label: t('field.roles'), lines: toLines(formatPartnerRoles(partner, t)) },
     {
       label: t('field.internalCompany'),

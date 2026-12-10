@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { EPartnerIdentityField, EPartnerMergeSuggestionStatus } from '@finny/shared';
+import { EPartnerIdentityField, EPartnerKind, EPartnerMergeSuggestionStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { PageTitle } from '@/components/common';
@@ -58,6 +58,11 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
   const isPending = status === EPartnerMergeSuggestionStatus.Pending;
   const kept = first.partner.id === keepId ? first : second;
   const mergedAway = kept === first ? second : first;
+  // An organization has no ID number: the row shows on both cards once either partner is a
+  // person, so that the two list the same rows side by side.
+  const showsIdentityNo =
+    first.partner.kind === EPartnerKind.Individual ||
+    second.partner.kind === EPartnerKind.Individual;
   // Once decided, the outcome says what happened: the choice, the impact and the warnings go.
   const isBlocked = isPending && isBlockedByInternalCompany;
   const showsWaiting = isPending && !viewer.canDecide;
@@ -76,6 +81,8 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
     const isMergedAway = isPending && side === mergedAway;
     const isTaxCodeMismatch =
       isMergedAway && identityMismatches.includes(EPartnerIdentityField.TaxCode);
+    const isIdentityNoMismatch =
+      isMergedAway && identityMismatches.includes(EPartnerIdentityField.IdentityNo);
     const isInternalCompanyMismatch = isMergedAway && isBlockedByInternalCompany;
     // A command on its way holds the choice too: the merge sent names the partner it keeps.
     const keepOption = isPending ? (
@@ -91,9 +98,11 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
 
     return (
       <PartnerMergeSideCard
+        isIdentityNoMismatch={isIdentityNoMismatch}
         isInternalCompanyMismatch={isInternalCompanyMismatch}
         isTaxCodeMismatch={isTaxCodeMismatch}
         keepOption={keepOption}
+        showsIdentityNo={showsIdentityNo}
         side={side}
         workingCompanyName={workingCompanyName}
       />

@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerIdentityField } from '@finny/shared';
+import { EApiErrorCode, EPartnerIdentityField, EPartnerKind } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -23,7 +23,7 @@ import {
 import { PartnerMergeSuggestionPage } from './partner-merge-suggestion-page';
 import { RouteError } from './route-error';
 
-import type { IPartnerMergeSuggestion } from '@finny/shared';
+import type { IPartner, IPartnerMergeSide, IPartnerMergeSuggestion } from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 
@@ -421,29 +421,175 @@ describe('PartnerMergeSuggestionPage', () => {
     expect(within(getCard('Xác nhận')).getByLabelText('Nội dung xác minh')).toBeInTheDocument();
   });
 
-  it.each([
-    {
-      fields: [EPartnerIdentityField.IdentityNo],
-      title:
-        'Hai đối tác có số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp',
-      isTaxCodeMarked: false,
-    },
-    {
-      fields: [EPartnerIdentityField.TaxCode, EPartnerIdentityField.IdentityNo],
-      title:
-        'Hai đối tác có mã số thuế và số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp',
-      isTaxCodeMarked: true,
-    },
-  ])('names the identity fields that differ: $fields (UC 4.9, 2b)', async (mismatch) => {
-    answerSuggestion({
-      ...partnerMergeSuggestionMismatchFixture,
-      identityMismatches: mismatch.fields,
-    });
-    await openSuggestion('pms-2');
+  describe('the row "Số giấy tờ" (UC 4.9, 2b)', () => {
+    const ID_NUMBER = 'Số giấy tờ';
 
-    expect(screen.getByRole('alert')).toHaveTextContent(mismatch.title);
-    // The partners have no ID number to show, so only a differing tax code is marked.
-    expect(isMarked(getCard('DT00136 In Hoa Sen'), 'Mã số thuế')).toBe(mismatch.isTaxCodeMarked);
+    /** The labels of the rows of `card`, in order. */
+    const getLabelsOf = (card: HTMLElement) =>
+      within(card)
+        .getAllByRole('term')
+        .map((term) => term.textContent);
+
+    /**
+     * `side` recorded as a person, with their numbers as the API sends them to this page: all but
+     * the last 4 characters masked (QT-34).
+     */
+    const asPerson = (
+      side: IPartnerMergeSide,
+      numbers: Pick<IPartner, 'taxCode' | 'identityNo'>,
+    ): IPartnerMergeSide => ({
+      ...side,
+      partner: { ...side.partner, ...numbers, kind: EPartnerKind.Individual },
+    });
+
+    // Both partners of pms-1 have the tax code 0101234567.
+    const minhAnAsPerson = asPerson(partnerMergeSuggestionFixture.first, {
+      taxCode: '******4567',
+      identityNo: '********1234',
+    });
+    const vatTuAsPerson = asPerson(partnerMergeSuggestionFixture.second, {
+      taxCode: '******4567',
+      identityNo: '********5678',
+    });
+
+    /** pms-1 between two people whose ID numbers differ: DT00131 is the one merged away. */
+    const twoPeople: IPartnerMergeSuggestion = {
+      ...partnerMergeSuggestionFixture,
+      first: minhAnAsPerson,
+      second: vatTuAsPerson,
+      identityMismatches: [EPartnerIdentityField.IdentityNo],
+    };
+
+    it('leaves it out for two organizations, which have no ID number', async () => {
+      await openSuggestion('pms-1');
+
+      expect(getLabelsOf(getCard('DT00131 Cty Minh An'))).not.toContain(ID_NUMBER);
+      expect(getLabelsOf(getCard('DT00125 Công ty TNHH Vật tư Minh An'))).not.toContain(ID_NUMBER);
+    });
+
+    it.each([
+      {
+        person: 'DT00131',
+        suggestion: { ...partnerMergeSuggestionFixture, first: minhAnAsPerson },
+        shown: { minhAn: '********1234', vatTu: 'Chưa có' },
+      },
+      {
+        person: 'DT00125',
+        suggestion: { ...partnerMergeSuggestionFixture, second: vatTuAsPerson },
+        shown: { minhAn: 'Chưa có', vatTu: '********5678' },
+      },
+      {
+        person: 'DT00131, with no ID number',
+        suggestion: {
+          ...partnerMergeSuggestionFixture,
+          first: asPerson(partnerMergeSuggestionFixture.first, {
+            taxCode: '******4567',
+            identityNo: null,
+          }),
+        },
+        shown: { minhAn: 'Chưa có', vatTu: 'Chưa có' },
+      },
+    ])(
+      'shows it on both cards, after the tax code, once one partner is a person: $person',
+      async ({ suggestion, shown }) => {
+        answerSuggestion(suggestion);
+        const { container } = await openSuggestion('pms-1');
+
+        const minhAn = getCard('DT00131 Cty Minh An');
+        const vatTu = getCard('DT00125 Công ty TNHH Vật tư Minh An');
+        // The same rows side by side.
+        const rows = [
+          'Mã số thuế',
+          ID_NUMBER,
+          'Tư cách',
+          'Công ty trong nhóm',
+          'Địa chỉ',
+          'Tài khoản ngân hàng',
+          'Công nợ hiện tại tại Hoàn Long',
+        ];
+        expect(getLabelsOf(minhAn)).toEqual(rows);
+        expect(getLabelsOf(vatTu)).toEqual(rows);
+        // As the API sends it, masked (QT-34).
+        expect(getValueOf(minhAn, ID_NUMBER)).toBe(shown.minhAn);
+        expect(getValueOf(vatTu, ID_NUMBER)).toBe(shown.vatTu);
+        // No number differs: DT00131, merged away, has nothing marked.
+        expect(container.querySelector('[data-mismatch]')).toBeNull();
+      },
+    );
+
+    it.each([
+      {
+        fields: [EPartnerIdentityField.TaxCode],
+        // One person recorded twice: under a tax code of 10 digits, and under the 12 of their ID
+        // number, which serve as their tax code since 01/07/2025 (QT-04 c).
+        vatTu: { taxCode: '********1234', identityNo: '********1234' },
+        title: TAX_CODE_WARNING,
+        isTaxCodeMarked: true,
+        isIdentityNoMarked: false,
+      },
+      {
+        fields: [EPartnerIdentityField.IdentityNo],
+        vatTu: { taxCode: '******4567', identityNo: '********5678' },
+        title:
+          'Hai đối tác có số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp',
+        isTaxCodeMarked: false,
+        isIdentityNoMarked: true,
+      },
+      {
+        fields: [EPartnerIdentityField.TaxCode, EPartnerIdentityField.IdentityNo],
+        vatTu: { taxCode: '******8901', identityNo: '********5678' },
+        title:
+          'Hai đối tác có mã số thuế và số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp',
+        isTaxCodeMarked: true,
+        isIdentityNoMarked: true,
+      },
+    ])(
+      'names and marks only the numbers that differ between two people: $fields (UC 4.9, 2a, 2b)',
+      async (mismatch) => {
+        answerSuggestion({
+          ...partnerMergeSuggestionFixture,
+          first: minhAnAsPerson,
+          second: asPerson(partnerMergeSuggestionFixture.second, mismatch.vatTu),
+          identityMismatches: mismatch.fields,
+        });
+        await openSuggestion('pms-1');
+
+        expect(screen.getByRole('alert')).toHaveTextContent(mismatch.title);
+        // On DT00131 only, the partner merged away.
+        const minhAn = getCard('DT00131 Cty Minh An');
+        expect(isMarked(minhAn, 'Mã số thuế')).toBe(mismatch.isTaxCodeMarked);
+        expect(isMarked(minhAn, ID_NUMBER)).toBe(mismatch.isIdentityNoMarked);
+        const vatTu = getCard('DT00125 Công ty TNHH Vật tư Minh An');
+        expect(isMarked(vatTu, 'Mã số thuế')).toBe(false);
+        expect(isMarked(vatTu, ID_NUMBER)).toBe(false);
+      },
+    );
+
+    it('marks the differing ID number on the person merged away, whichever it is', async () => {
+      answerSuggestion(twoPeople);
+      await openSuggestion('pms-1');
+      const minhAn = getCard('DT00131 Cty Minh An');
+      const vatTu = getCard('DT00125 Công ty TNHH Vật tư Minh An');
+
+      expect(isMarked(minhAn, ID_NUMBER)).toBe(true);
+      expect(isMarked(vatTu, ID_NUMBER)).toBe(false);
+      // Their tax codes are the same.
+      expect(isMarked(minhAn, 'Mã số thuế')).toBe(false);
+
+      await userEvent.click(within(minhAn).getByText(CHOOSE_KEEP));
+
+      expect(isMarked(minhAn, ID_NUMBER)).toBe(false);
+      expect(getValueOf(vatTu, ID_NUMBER)).toBe('********5678');
+      expect(isMarked(vatTu, ID_NUMBER)).toBe(true);
+    });
+
+    it('marks no ID number once the suggestion is decided', async () => {
+      answerSuggestion(toRejectedSuggestion(twoPeople, 'Hai người khác nhau, chỉ trùng tên'));
+      const { container } = await openSuggestion('pms-1');
+
+      expect(getValueOf(getCard('DT00131 Cty Minh An'), ID_NUMBER)).toBe('********1234');
+      expect(container.querySelector('[data-mismatch]')).toBeNull();
+    });
   });
 
   it('shows every bank account and every balance line the API sends (QT-11.1 b, c)', async () => {
