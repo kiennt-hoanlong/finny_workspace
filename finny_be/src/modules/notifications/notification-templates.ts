@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
   ENotificationKind,
+  IPasswordChangedNotice,
   ITemporaryLockNotice,
   ITemporaryPasswordReissuedNotice,
 } from './notification-kinds';
@@ -60,6 +61,11 @@ const composeReissuedMail = (notice: ITemporaryPasswordReissuedNotice): TMailCon
   text: `${notice.actor} vừa cấp lại mật khẩu tạm trên tài khoản của ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
 });
 
+const composePasswordChangedMail = (notice: IPasswordChangedNotice): TMailContent => ({
+  subject: 'Finny: mật khẩu đã đổi',
+  text: `Mật khẩu Finny của bạn vừa được đổi lúc ${formatDateTime(new Date(notice.at))}. Nếu không phải bạn đổi, hãy báo ngay Tổng giám đốc`,
+});
+
 const isoMoment = z.iso.datetime();
 
 // What the database holds of a notice is read back as unknown JSON.
@@ -77,6 +83,10 @@ const reissuedNoticeSchema = z.object({
   at: isoMoment,
 }) satisfies z.ZodType<ITemporaryPasswordReissuedNotice>;
 
+const passwordChangedNoticeSchema = z.object({
+  at: isoMoment,
+}) satisfies z.ZodType<IPasswordChangedNotice>;
+
 /**
  * The mail of a notice that is sent from what the database holds of it. Throws for a kind that
  * is never stored (a temporary password) and for a payload that does not fit its kind.
@@ -87,6 +97,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
       return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
     case ENotificationKind.TemporaryPasswordReissued:
       return composeReissuedMail(reissuedNoticeSchema.parse(payload));
+    case ENotificationKind.PasswordChanged:
+      return composePasswordChangedMail(passwordChangedNoticeSchema.parse(payload));
     default:
       throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

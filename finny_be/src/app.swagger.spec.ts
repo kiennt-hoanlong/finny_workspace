@@ -23,12 +23,15 @@ import {
   PartnerCodeChangesController,
 } from './modules/partners/partner-code-changes.controller';
 import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
+import { PasswordChangeService } from './modules/auth/password-change.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
 import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
+import { ProfileController } from './modules/profile/profile.controller';
+import { ProfileService } from './modules/profile/profile.service';
 import { UsersController } from './modules/users/users.controller';
 import { UsersService } from './modules/users/users.service';
 
@@ -42,6 +45,7 @@ const CONTROLLERS = [
   PartnerCodeChangeRequestsController,
   PartnerCodeChangesController,
   BanksController,
+  ProfileController,
 ];
 const SERVICES = [
   AuthService,
@@ -52,6 +56,8 @@ const SERVICES = [
   PartnerMergeSuggestionsService,
   PartnerCodeChangesService,
   BanksService,
+  PasswordChangeService,
+  ProfileService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 

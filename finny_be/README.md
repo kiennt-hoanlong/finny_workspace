@@ -70,6 +70,8 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `POST /api/v1/auth/login`, `/refresh` | public |
 | `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập |
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
+| `POST /api/v1/auth/change-password` `{ currentPassword, newPassword }` | đã đăng nhập, kể cả bằng mật khẩu tạm. Đổi xong thì mọi phiên kết thúc |
+| `GET /api/v1/me/profile`, `PATCH /api/v1/me/profile` `{ phone, defaultCompanyId }`, `DELETE /api/v1/me/sessions/:id` | đã đăng nhập, không cần ô quyền nào |
 | `/api/v1/users` (tạo, xem, sửa; phân trang `?page=&limit=`) | ô quyền FIN-01 |
 | `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
 | `POST /api/v1/partners`, `PATCH /api/v1/partners/:id` (không sửa mã, không sửa đối tác đã gộp) | đã đăng nhập |
@@ -100,7 +102,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Phiên hết hạn sau `SESSION_MAX_HOURS` giờ kể từ lúc đăng nhập, hoặc sau `SESSION_IDLE_MINUTES` phút không có request, tuỳ mốc nào tới trước. Đổi refresh token không kéo dài phiên.
 - Phiên kết thúc tại chỗ (`endedAt`, `endReason`), không bị xoá, để màn hình rà soát phiên xem lại được.
 - Khi đăng nhập, phiên nhận pháp nhân đang làm việc: pháp nhân mặc định của người dùng, hoặc pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò. Người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân.
-- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/logout`).
+- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/logout`, `/auth/change-password`).
 
 ### Đăng nhập sai và khoá tạm
 - Số lần sai được đếm theo cặp email và địa chỉ IP, trong bảng `login_failure_counters`, kể cả email không có tài khoản. Bộ đếm không tự hết hạn; nó về 0 khi đăng nhập thành công từ IP đó hoặc khi hết thời gian khoá.

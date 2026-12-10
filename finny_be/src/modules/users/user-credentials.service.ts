@@ -55,6 +55,22 @@ export class UserCredentialsService {
   }
 
   /**
+   * Sets the password the owner chose, only while the stored one is still the one that was
+   * checked. `false`: it was replaced meanwhile, and nothing changed.
+   */
+  async replacePassword(
+    tx: Prisma.TransactionClient,
+    { id, passwordHash }: Pick<TUserCredentials, 'id' | 'passwordHash'>,
+    newPasswordHash: string,
+  ): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: { id, passwordHash },
+      data: { passwordHash: newPasswordHash, mustChangePassword: false, tempPasswordUntil: null },
+    });
+    return count === 1;
+  }
+
+  /**
    * Stamps the login, in the transaction that opens the session, only if the account is still
    * the one whose password was checked. `false`: the password was replaced or the account locked
    * while the check ran, and the login must not go through.

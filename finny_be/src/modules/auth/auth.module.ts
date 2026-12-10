@@ -11,6 +11,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AccessGuard } from './guards/access.guard';
 import { LoginAttemptsService } from './login-attempts.service';
+import { PasswordChangeService } from './password-change.service';
 import { PasswordConfirmationService } from './password-confirmation.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { TemporaryLockService } from './temporary-lock.service';
@@ -33,9 +34,11 @@ import { WorkingCompanyService } from './working-company.service';
     WorkingCompanyService,
     TemporaryLockService,
     PasswordConfirmationService,
+    PasswordChangeService,
     JwtStrategy,
     // Registered here, after the guards of CommonModule: it needs the user the JWT guard sets.
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
+  exports: [WorkingCompanyService],
 })
 export class AuthModule {}

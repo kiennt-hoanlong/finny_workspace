@@ -50,6 +50,13 @@ describe('notification templates', () => {
     });
   });
 
+  it('words the notice of a changed password as Bảng 3.3d does', () => {
+    expect(composeStoredMail(ENotificationKind.PasswordChanged, { at: AT.toISOString() })).toEqual({
+      subject: 'Finny: mật khẩu đã đổi',
+      text: 'Mật khẩu Finny của bạn vừa được đổi lúc 09:15 05/01/2027. Nếu không phải bạn đổi, hãy báo ngay Tổng giám đốc',
+    });
+  });
+
   it('never composes a temporary password mail from what is stored', () => {
     expect(() =>
       composeStoredMail(ENotificationKind.TemporaryPassword, { note: 'Đã gửi mật khẩu tạm' }),

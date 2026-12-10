@@ -36,7 +36,8 @@ describe.each([
     );
   });
 
-  it('rejects passwords longer than 72 characters', async () => {
-    expect(await passwordErrors(cls, 'a1'.repeat(37))).not.toEqual([]);
+  it('accepts 128 characters and rejects 129 (FIN-01 QT-03 a)', async () => {
+    expect(await passwordErrors(cls, 'a1'.repeat(64))).toEqual([]);
+    expect(await passwordErrors(cls, `${'a1'.repeat(64)}a`)).not.toEqual([]);
   });
 });

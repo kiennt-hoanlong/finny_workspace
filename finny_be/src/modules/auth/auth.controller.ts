@@ -17,15 +17,20 @@ import {
   TokenPairResponseDto,
   WorkingCompanyResponseDto,
 } from './dto/auth-response.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { SwitchCompanyDto } from './dto/switch-company.dto';
+import { PasswordChangeService } from './password-change.service';
 
 @ApiTags('auth')
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.TOO_MANY_REQUESTS)
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly passwordChange: PasswordChangeService,
+  ) {}
 
   @Public()
   @Throttle(AUTH_THROTTLE)
@@ -54,6 +59,20 @@ export class AuthController {
   @Post('logout')
   logout(@CurrentUser() user: IAuthUser): Promise<void> {
     return this.authService.logout(user);
+  }
+
+  @ApiBearerAuth()
+  @AllowTemporaryPassword()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The password is changed and every session has ended' })
+  @ApiErrors(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
+  @Post('change-password')
+  changePassword(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: ChangePasswordDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<void> {
+    return this.passwordChange.change(user, dto, audit);
   }
 
   @ApiBearerAuth()

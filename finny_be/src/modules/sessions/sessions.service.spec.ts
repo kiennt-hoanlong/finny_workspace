@@ -119,7 +119,7 @@ describe('SessionsService', () => {
   });
 
   it('ends every open session of a user on the client of the change that causes it', async () => {
-    const tx = { session: { updateMany: jest.fn() } };
+    const tx = { session: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) } };
 
     await service.endAllOf(
       'user-1',

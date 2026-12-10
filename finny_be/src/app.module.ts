@@ -15,6 +15,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
+import { ProfileModule } from './modules/profile/profile.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UsersModule } from './modules/users/users.module';
 import { REDIS_CLIENT } from './redis/redis.constants';
@@ -69,6 +70,7 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     PartnersModule,
     BanksModule,
+    ProfileModule,
     AuditLogModule,
     SetupModule,
   ],

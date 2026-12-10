@@ -24,6 +24,15 @@ export interface ISessionEnd {
   endedById?: string | null;
 }
 
+export interface IOpenSession {
+  id: string;
+  ip: string | null;
+  userAgent: string | null;
+  startedAt: Date;
+  /** The session ends here at the latest, however active it stays. */
+  endsBy: Date;
+}
+
 type TOwnerRow = Pick<
   IAuthUser,
   'id' | 'email' | 'role' | 'mustChangePassword' | 'activeCompanyId'
@@ -113,6 +122,31 @@ export class SessionsService {
     return count === 1;
   }
 
+  /** The live sessions of a user, oldest first. */
+  async findOpenOf(userId: string): Promise<IOpenSession[]> {
+    const sessions = await this.prisma.session.findMany({
+      where: { userId, endedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, ip: true, userAgent: true, createdAt: true },
+    });
+    return sessions.map(({ createdAt, ...session }) => ({
+      ...session,
+      startedAt: createdAt,
+      endsBy: new Date(createdAt.getTime() + this.maxSeconds * 1000),
+    }));
+  }
+
+  /** Ends one live session, only if it is this user's. `false`: there is no such session. */
+  async endOneOf(
+    userId: string,
+    id: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const ended = await this.endWhere(client, { id, userId, expiresAt: { gt: new Date() } }, end);
+    return ended === 1;
+  }
+
   /** Ends one session in place. Not an error when it has already ended. */
   async end(id: string, end: ISessionEnd): Promise<void> {
     await this.endWhere(this.prisma, { id }, end);
@@ -134,12 +168,13 @@ export class SessionsService {
     client: Prisma.TransactionClient,
     where: Prisma.SessionWhereInput,
     { reason, endedById = null }: ISessionEnd,
-  ): Promise<void> {
+  ): Promise<number> {
     const now = new Date();
-    await client.session.updateMany({
+    const { count } = await client.session.updateMany({
       where: { ...where, endedAt: null },
       // `expiresAt` moves too: the previous backend only reads that column.
       data: { endedAt: now, expiresAt: now, endReason: reason, endedById },
     });
+    return count;
   }
 }

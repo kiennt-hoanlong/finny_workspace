@@ -31,6 +31,12 @@ export const EApiErrorCode = {
   CompanyInactive: 'COMPANY_INACTIVE',
   PasswordConfirmationRequired: 'PASSWORD_CONFIRMATION_REQUIRED',
   PasswordConfirmationWrong: 'PASSWORD_CONFIRMATION_WRONG',
+  CurrentPasswordWrong: 'CURRENT_PASSWORD_WRONG',
+  NewPasswordSameAsCurrent: 'NEW_PASSWORD_SAME_AS_CURRENT',
+  DefaultCompanyNotAllowed: 'DEFAULT_COMPANY_NOT_ALLOWED',
+  SessionNotFound: 'SESSION_NOT_FOUND',
+  /** The session in use ends by logging out, not from the list of sessions. */
+  CannotEndCurrentSession: 'CANNOT_END_CURRENT_SESSION',
   InvalidRefreshToken: 'INVALID_REFRESH_TOKEN',
   EmailTaken: 'EMAIL_TAKEN',
   LastAdmin: 'LAST_ADMIN',
