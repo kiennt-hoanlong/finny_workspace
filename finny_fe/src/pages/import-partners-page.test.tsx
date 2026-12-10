@@ -14,7 +14,7 @@ import {
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import writeXlsxFile from 'write-excel-file/browser';
 
@@ -638,18 +638,28 @@ describe('ImportPartnersPage, switching the company', () => {
 
   afterEach(() => {
     stopRecording();
+    vi.useRealTimers();
   });
 
   /**
    * The switch moves the session to Mindra, where the user holds `atMindra` on FIN-03. Returns
-   * each request sent once the server has switched.
+   * each request sent once the server has switched. `whileAnswering` runs once the server has
+   * switched, while its answer is still on its way back.
    */
-  const recordAfterSwitch = (atMindra: EPermissionAction[]): string[] => {
+  const recordAfterSwitch = (
+    atMindra: EPermissionAction[],
+    whileAnswering?: () => void,
+  ): string[] => {
     const asked: string[] = [];
     let isSwitched = false;
     server.use(
-      http.post('*/api/backend/auth/active-company', () => {
+      http.post('*/api/backend/auth/active-company', async () => {
         isSwitched = true;
+        if (whileAnswering) {
+          whileAnswering();
+          // Long enough, in real time, for whatever the page sends meanwhile to reach the server.
+          await delay(50);
+        }
         return HttpResponse.json({
           ...sessionUserFixture,
           permissions: atMindra.map((action) => composePermissionCode(EAuditModule.Fin03, action)),
@@ -730,6 +740,26 @@ describe('ImportPartnersPage, switching the company', () => {
 
     // Mindra opens no catalog for this user: each read sent there once the switch is answered
     // would be refused and logged.
+    expect(askedAfterSwitch).toEqual([]);
+    expect(checks).toEqual([]);
+  });
+
+  it('reads nothing at Mindra when the poll of a running import falls due while the switch is answered (FIN-01 NFR 11)', async () => {
+    // Only the polls are faked, and they move on with real time too, so `waitFor` checks again.
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] });
+    answerImports([runningImport('pi-9', 'DanhBa-moi.xlsx')]);
+    const checks = recordScreenChecks();
+    const askedAfterSwitch = recordAfterSwitch([], () => {
+      vi.advanceTimersByTime(PARTNER_IMPORT_POLL_MS);
+    });
+    const { queryClient } = renderPageWithSwitch();
+    expect(await screen.findByRole('heading', { name: 'Import DanhBa-moi.xlsx' })).toBeVisible();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    await switchToMindra(queryClient);
+
+    // The server already works at Mindra, where this user holds no FIN-03 cell: a read of the
+    // import sent now would be refused and logged there.
     expect(askedAfterSwitch).toEqual([]);
     expect(checks).toEqual([]);
   });

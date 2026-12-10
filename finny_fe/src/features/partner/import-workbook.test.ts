@@ -78,14 +78,15 @@ describe('buildPartnerImportTemplate', () => {
         line.startsWith(`Mã đối tác | Mã đang dùng bên MISA, tối đa ${PARTNER_CODE_MAX_LENGTH}`),
       ),
     ).toBe(true);
-    // Groups are matched case and all, and only active ones take a new partner.
-    expect(
-      lines?.some(
-        (line) =>
-          line.includes('gõ đúng như trong danh mục, kể cả chữ hoa và chữ thường') &&
-          line.includes(`tối đa ${PARTNER_GROUPS_MAX} nhóm`),
-      ),
-    ).toBe(true);
+    // A group code is matched in any case (Q13): the guide does not ask for the case of the catalog.
+    const groupLine = lines?.find((line) => line.startsWith('Nhóm | '));
+    expect(groupLine).toContain(`Mã nhóm đối tác đang dùng, như trong danh mục.`);
+    expect(groupLine).toContain(`tối đa ${PARTNER_GROUPS_MAX} nhóm`);
+    expect(groupLine).not.toMatch(/chữ hoa|chữ thường/);
+    // The file takes no account at "Ngân hàng nước ngoài" (Q39), though the bank picker offers it.
+    expect(lines?.find((line) => line.startsWith('Ngân hàng | '))).toContain(
+      'Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác',
+    );
   });
 
   it('wraps the long guide of a column in its cell', () => {
