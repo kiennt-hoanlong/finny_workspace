@@ -12,6 +12,7 @@ import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BanksModule } from './modules/banks/banks.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ProductsModule } from './modules/products/products.module';
@@ -69,6 +70,7 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     ProductsModule,
     PartnersModule,
+    BanksModule,
     AuditLogModule,
     SetupModule,
   ],

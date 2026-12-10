@@ -4,15 +4,18 @@ import {
   EPartnerSource,
   EPartnerStatus,
   EUserRole,
+  IBank,
   ICodedRef,
   ILoginResult,
   IPaginationMeta,
   IPartner,
+  IPartnerBankAccount,
   IPartnerDuplicateGroup,
   IPartnerGroup,
   ITokenPair,
   IUser,
   IWorkingCompany,
+  PARTNER_BANK_ACCOUNT_NO_PATTERN,
   TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -109,3 +112,21 @@ export const partnerGroupSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerGroup>;
+
+export const bankSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string().min(1),
+  name: z.string().min(1),
+}) satisfies z.ZodType<IBank>;
+
+export const partnerBankAccountSchema = z.strictObject({
+  id: z.uuid(),
+  bank: codedRefSchema,
+  accountNo: z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
+  accountHolder: z.string().nullable(),
+  branch: z.string().nullable(),
+  isDefault: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartnerBankAccount>;
