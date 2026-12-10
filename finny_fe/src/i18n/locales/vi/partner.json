@@ -289,6 +289,20 @@
       "reasonRequired": "Chưa nhập lý do từ chối. Hãy nhập lý do",
       "cancel": "Hủy",
       "save": "Lưu"
+    },
+    "suggest": {
+      "open": "Đề xuất gộp",
+      "title": "Đề xuất gộp {{code}} {{name}}",
+      "description": "Chọn đối tác thứ hai. Đề xuất chờ kế toán xác nhận rồi mới gộp.",
+      "hint": "Tìm theo mã, mã cũ, tên, tên viết tắt, tên gọi khác, mã số thuế. Đối tác Đã gộp không hiện",
+      "noResult": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác",
+      "taxCodeValue": "Mã số thuế {{value}}",
+      "samePartner": "Hai đối tác trùng nhau. Hãy chọn một đối tác khác",
+      "submit": "Tạo đề xuất"
+    },
+    "existing": {
+      "canDecide": "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó",
+      "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận"
     }
   }
 }

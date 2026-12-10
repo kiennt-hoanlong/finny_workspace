@@ -100,11 +100,15 @@ export const formatPartnerMergeAliases = (aliases: string[], t: TTranslate): str
 export const formatCompanyNames = (companies: Pick<ICodedRef, 'name'>[]): string =>
   companies.map(({ name }) => name).join(', ');
 
-/** A command of the compare page: "Xác nhận gộp", or "Không phải một đối tượng". */
-export type TPartnerMergeCommand = 'confirm' | 'reject';
+/**
+ * A merge command: "Tạo đề xuất" of design 4.9, then "Xác nhận gộp" or "Không phải một đối
+ * tượng" of the compare page.
+ */
+export type TPartnerMergeCommand = 'create' | 'confirm' | 'reject';
 
-/** What to tell the user about a command of the compare page that failed. */
+/** What to tell the user about a merge command that failed. */
 export type TPartnerMergeErrorKey =
+  | 'partner:merge.suggest.samePartner'
   | 'partner:merge.confirm.codeMismatch'
   | 'partner:merge.confirm.verificationRequired'
   | 'partner:merge.confirm.blocked'
@@ -124,8 +128,15 @@ const CHANGED_BY_OTHERS: TPartnerMergeErrorKeyByCode = {
   [EApiErrorCode.NotFound]: 'partner:merge.changedByOthers',
 };
 
-/** The rules of UC 4.9 the server checks a command against, in the words of exceptions 2c to 3c. */
+/**
+ * The rules of UC 4.9 the server checks a command against, in the words of exceptions 1a and 2c
+ * to 3c. A pair a user puts together may be one partner twice (1a).
+ */
 const MERGE_ERROR_BY_COMMAND: Record<TPartnerMergeCommand, TPartnerMergeErrorKeyByCode> = {
+  create: {
+    ...CHANGED_BY_OTHERS,
+    [EApiErrorCode.PartnerMergeSamePartner]: 'partner:merge.suggest.samePartner',
+  },
   confirm: {
     ...CHANGED_BY_OTHERS,
     [EApiErrorCode.PartnerMergeCodeMismatch]: 'partner:merge.confirm.codeMismatch',
@@ -136,9 +147,9 @@ const MERGE_ERROR_BY_COMMAND: Record<TPartnerMergeCommand, TPartnerMergeErrorKey
 };
 
 /**
- * Why a command of the compare page failed, as a key of `t`: the merge rules in the words of UC
- * 4.9, the rest in the words the whole app uses (`common:error.*`). `codeMismatch` names the code
- * to type: pass it `{ code }`.
+ * Why a merge command failed, as a key of `t`: the merge rules in the words of UC 4.9, the rest in
+ * the words the whole app uses (`common:error.*`). `codeMismatch` names the code to type: pass it
+ * `{ code }`.
  */
 export const getPartnerMergeErrorKey = (
   error: unknown,
@@ -163,6 +174,23 @@ export const formatPartnerRoles = (
   [isCustomer ? t('role.customer') : '', isSupplier ? t('role.supplier') : '']
     .filter(Boolean)
     .join(', ');
+
+/**
+ * Second line of the partner picked as the other half of a merge (design 4.9): its tax code, its
+ * roles and its status, "Mã số thuế 0101234567 · Nhà cung cấp · Đang dùng", leaving out what the
+ * partner does not have.
+ */
+export const formatPartnerMergeCandidate = (
+  partner: Pick<IPartner, 'taxCode' | 'isCustomer' | 'isSupplier' | 'status'>,
+  t: TTranslate,
+): string =>
+  [
+    partner.taxCode ? t('merge.suggest.taxCodeValue', { value: partner.taxCode }) : '',
+    formatPartnerRoles(partner, t),
+    t(`status.${partner.status}`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /**
  * Second line of a partner on a phone (Figma 191:1125): tax code, roles and phone, leaving out

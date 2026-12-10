@@ -1,0 +1,19 @@
+/* Design 4.9 Bước 2 (Figma 739:109430): 640px wide, and 16px under the buttons. */
+dialog.dialog {
+  max-width: 40rem;
+  padding-bottom: var(--mindra-space-4);
+}
+
+/* The header, the body and the footer of "Không phải một đối tượng", a dialog of the same
+   design: the rule under the description edge to edge, the buttons stacked on a phone. */
+.header {
+  composes: header from './partner-merge-reject-dialog.module.css';
+}
+
+.body {
+  composes: body from './partner-merge-reject-dialog.module.css';
+}
+
+.footer {
+  composes: footer from './partner-merge-reject-dialog.module.css';
+}

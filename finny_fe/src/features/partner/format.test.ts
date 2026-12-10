@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EPartnerDuplicateSignal,
   EPartnerMergeSuggestionOrigin,
+  EPartnerStatus,
 } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
@@ -15,6 +16,7 @@ import {
   formatPartnerLabel,
   formatPartnerMergeAliases,
   formatPartnerMergeBasis,
+  formatPartnerMergeCandidate,
   formatPartnerRoles,
   formatPartnerSummary,
   formatVoucherCounts,
@@ -184,6 +186,26 @@ describe('formatPartnerRoles', () => {
   });
 });
 
+describe('formatPartnerMergeCandidate', () => {
+  it('joins tax code, roles and status as design 4.9 writes them', () => {
+    expect(formatPartnerMergeCandidate(partnerFixture, t)).toBe(
+      'Mã số thuế 0101234567 · Nhà cung cấp · Đang dùng',
+    );
+    expect(
+      formatPartnerMergeCandidate(
+        { ...partnerFixture, isCustomer: true, status: EPartnerStatus.Inactive },
+        tEn,
+      ),
+    ).toBe('Tax code 0101234567 · Customer, Supplier · Inactive');
+  });
+
+  it('leaves out what the partner does not have, but always says its status', () => {
+    expect(
+      formatPartnerMergeCandidate({ ...partnerFixture, taxCode: null, isSupplier: false }, t),
+    ).toBe('Đang dùng');
+  });
+});
+
 describe('formatPartnerSummary', () => {
   it('joins tax code, roles and phone as in the design', () => {
     expect(formatPartnerSummary({ ...partnerFixture, phone: '0243 123 4567' }, t)).toBe(
@@ -273,9 +295,40 @@ describe('getPartnerMergeErrorKey', () => {
     );
   });
 
+  it.each([
+    [EApiErrorCode.PartnerMergeSamePartner, 'partner:merge.suggest.samePartner'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+  ])('words %s in the terms of UC 4.9 when a suggestion is refused', (code, key) => {
+    expect(getPartnerMergeErrorKey(refusal(code), 'create')).toBe(key);
+  });
+
+  it('words the other failures of a suggestion as the whole app does, 4a included', () => {
+    // Nothing is merged yet: the words of 4a are the merge's own.
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'create')).toBe(
+      'common:error.unexpected',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'create')).toBe(
+      'common:error.forbidden',
+    );
+    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'create')).toBe(
+      'common:error.timeout',
+    );
+    expect(getPartnerMergeErrorKey(new TypeError('Failed to fetch'), 'create')).toBe(
+      'common:error.network',
+    );
+  });
+
   it('keeps the rules of a merge to the merge', () => {
     // A rejection is not checked against them: a refusal that names one is unexpected.
     expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'reject')).toBe(
+      'common:error.unexpected',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'create')).toBe(
+      'common:error.unexpected',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'reject')).toBe(
       'common:error.unexpected',
     );
   });
@@ -291,6 +344,12 @@ describe('getPartnerMergeErrorKey', () => {
     ).toBe('Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã DT00131');
     expect(t(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject'))).toBe(
       'Bạn không có quyền thực hiện thao tác này.',
+    );
+    expect(
+      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create')),
+    ).toBe('Hai đối tác trùng nhau. Hãy chọn một đối tác khác');
+    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMerged, 409), 'create'))).toBe(
+      'Someone else changed this data. Reload the page',
     );
   });
 });

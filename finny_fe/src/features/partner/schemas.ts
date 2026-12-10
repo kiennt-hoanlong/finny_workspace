@@ -42,6 +42,7 @@ import type {
   IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
   ICreatePartnerInput,
+  ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
   IPartnerBankAccount,
@@ -469,3 +470,36 @@ export type TPartnerMergeConfirmValues = z.input<TPartnerMergeConfirmSchema>;
 
 /** What a valid "Xác nhận" card produces; the page adds the partner kept. */
 export type TPartnerMergeConfirmInput = z.output<TPartnerMergeConfirmSchema>;
+
+/**
+ * The dialog "Đề xuất gộp" of design 4.9 Bước 2, opened on the page of `firstPartnerId`: the
+ * partner to pair it with. That partner itself is refused as soon as it is picked (exception 1a).
+ * A valid pick makes the body of the create request.
+ */
+export const createPartnerMergeSuggestSchema = (firstPartnerId: string) =>
+  z
+    .object({
+      secondPartnerId: z
+        .string()
+        .min(1, { error: REQUIRED })
+        .refine((id) => id !== firstPartnerId, { error: 'partner:merge.suggest.samePartner' }),
+    })
+    .transform(({ secondPartnerId }) => ({
+      firstPartnerId,
+      secondPartnerId,
+    })) satisfies z.ZodType<ICreatePartnerMergeSuggestionInput>;
+
+/** What the dialog "Đề xuất gộp" holds: the id of the partner picked, `''` before a pick. */
+export type TPartnerMergeSuggestValues = z.input<
+  ReturnType<typeof createPartnerMergeSuggestSchema>
+>;
+
+/**
+ * The router navigation state of a compare page opened by "Tạo đề xuất" when the pair already had
+ * a suggestion waiting (exception 1d): that suggestion opens instead of a new one.
+ */
+export const partnerMergeLandingStateSchema = z.object({
+  mergeSuggestionNotice: z.literal('existing'),
+});
+
+export type TPartnerMergeLandingState = z.infer<typeof partnerMergeLandingStateSchema>;

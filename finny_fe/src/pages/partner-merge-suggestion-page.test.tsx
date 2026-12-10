@@ -1105,4 +1105,70 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(bodies).toHaveLength(1);
     });
   });
+
+  describe('opened by "Tạo đề xuất" for a pair already waiting (S2-T8, UC 4.9 1d)', () => {
+    const EXISTING = { mergeSuggestionNotice: 'existing' };
+    const EXISTING_TO_DECIDE = 'Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó';
+    const EXISTING_TO_WAIT = 'Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận';
+
+    /**
+     * The compare page as the dialog "Đề xuất gộp" opens it, from the page of DT00131: the
+     * router carries what the dialog found out.
+     */
+    const openFromSuggestDialog = async (id: string, state: unknown) => {
+      const result = renderWithProviders(
+        <Routes>
+          <Route element={<p>DT00131 Cty Minh An</p>} path="catalogs/partners/:id" />
+          <Route
+            element={<PartnerMergeSuggestionPage />}
+            path="catalogs/partners/merge-suggestions/:suggestionId"
+          />
+        </Routes>,
+        { route: '/catalogs/partners/pt-131', locale: 'vi', errorElement: <RouteError /> },
+      );
+      await act(async () => {
+        await result.router.navigate(`${SUGGESTIONS_PATH}/${id}`, { state });
+      });
+      await waitFor(() => expect(screen.getAllByText(BALANCE_AT_HOAN_LONG.vi)).toHaveLength(2));
+      return result;
+    };
+
+    it('tells an accountant to decide on the suggestion that was waiting, first', async () => {
+      await openFromSuggestDialog('pms-1', EXISTING);
+
+      const [notice] = screen.getAllByRole('status');
+      expect(notice?.textContent).toBe(EXISTING_TO_DECIDE);
+      expect(screen.queryByText(EXISTING_TO_WAIT)).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Xác nhận' })).toBeInTheDocument();
+    });
+
+    it('tells someone who cannot decide that it waits for an accountant, above S3', async () => {
+      answerSuggestion(partnerMergeSuggestionSeenByOtherFixture);
+      await openFromSuggestDialog('pms-1', EXISTING);
+
+      const [notice, waiting, ...others] = screen.getAllByRole('status');
+      expect(notice?.textContent).toBe(EXISTING_TO_WAIT);
+      expect(waiting).toHaveTextContent('Đề xuất đang chờ kế toán xác nhận');
+      expect(others).toEqual([]);
+      expect(screen.queryByText(EXISTING_TO_DECIDE)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a suggestion made just now', null],
+      ['another state', { mergeSuggestionNotice: 'created' }],
+    ])('says nothing of it for %s', async (_case, state) => {
+      await openFromSuggestDialog('pms-1', state);
+
+      expect(screen.queryByText(EXISTING_TO_DECIDE)).not.toBeInTheDocument();
+      expect(screen.queryByText(EXISTING_TO_WAIT)).not.toBeInTheDocument();
+    });
+
+    it('says nothing of it once the suggestion is decided', async () => {
+      await openFromSuggestDialog('pms-4', EXISTING);
+
+      expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+      expect(screen.queryByText(EXISTING_TO_DECIDE)).not.toBeInTheDocument();
+      expect(screen.queryByText(EXISTING_TO_WAIT)).not.toBeInTheDocument();
+    });
+  });
 });

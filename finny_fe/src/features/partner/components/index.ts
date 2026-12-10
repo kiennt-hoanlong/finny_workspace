@@ -14,6 +14,7 @@ export * from './partner-merge-keep-option';
 export * from './partner-merge-outcome';
 export * from './partner-merge-reject-dialog';
 export * from './partner-merge-side-card';
+export * from './partner-merge-suggest-dialog';
 export * from './partner-merge-suggestion-header';
 export * from './partner-merge-suggestion-list';
 export * from './partner-merge-suggestion-status-badge';

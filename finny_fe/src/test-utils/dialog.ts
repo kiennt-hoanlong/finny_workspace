@@ -1,5 +1,7 @@
 const cancelOpenDialogOnEscape = (event: KeyboardEvent): void => {
-  if (event.key !== 'Escape') return;
+  // A browser does not cancel a modal dialog for an Escape whose keydown was prevented, e.g. by a
+  // Lookup closing its list.
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
   document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel', { cancelable: true }));
 };
 

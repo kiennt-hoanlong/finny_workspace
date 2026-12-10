@@ -289,6 +289,20 @@
       "reasonRequired": "Enter the reason for rejecting",
       "cancel": "Cancel",
       "save": "Save"
+    },
+    "suggest": {
+      "open": "Suggest merge",
+      "title": "Suggest merging {{code}} {{name}}",
+      "description": "Choose the second partner. The suggestion waits for an accountant to confirm it before anything is merged.",
+      "hint": "Search by code, old code, name, short name, other name or tax code. Merged partners are not shown",
+      "noResult": "No matching partner. Try other keywords",
+      "taxCodeValue": "Tax code {{value}}",
+      "samePartner": "These are the same partner. Choose another partner",
+      "submit": "Create suggestion"
+    },
+    "existing": {
+      "canDecide": "This pair already has a merge suggestion waiting for confirmation. Please handle that suggestion",
+      "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm"
     }
   }
 }

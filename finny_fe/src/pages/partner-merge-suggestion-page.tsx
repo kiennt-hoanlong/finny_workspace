@@ -17,6 +17,7 @@ import {
   PartnerMergeSideCard,
   PartnerMergeSuggestionHeader,
   usePartnerMergeDecision,
+  usePartnerMergeLandingNotice,
 } from '@/features/partner';
 import { focusOnMount } from '@/lib';
 import { Callout } from '@mindra-ui';
@@ -66,6 +67,9 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
   // asks for it (3b) finds its box.
   const showsIdentityMismatch = showsImpact && identityMismatches.length > 0;
   const decide = usePartnerMergeDecision({ suggestion, keepPartnerId: keepId });
+  // "Tạo đề xuất" found the pair already waiting (1d): this is that suggestion, not a new one.
+  const isLandingOnExisting = usePartnerMergeLandingNotice();
+  const showsExisting = isPending && isLandingOnExisting;
 
   const renderSide = (side: IPartnerMergeSide) => {
     // Only the partner merged away is marked, and only while the merge can still happen.
@@ -105,6 +109,12 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
       {/* A command failed, and the suggestion read again has no card to say so in. */}
       {decide.pageError ? (
         <Callout ref={focusOnMount} tabIndex={-1} title={decide.pageError} tone="destructive" />
+      ) : null}
+      {showsExisting ? (
+        <Callout
+          title={viewer.canDecide ? t('merge.existing.canDecide') : t('merge.existing.waiting')}
+          tone="info"
+        />
       ) : null}
       <PartnerMergeOutcome
         isDecidedHere={decide.isDecidedHere}

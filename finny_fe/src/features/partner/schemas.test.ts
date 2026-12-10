@@ -1,6 +1,6 @@
 import { EPartnerKind } from '@finny/shared';
 
-import { partnerFormSchema } from './schemas';
+import { createPartnerMergeSuggestSchema, partnerFormSchema } from './schemas';
 
 import type { TPartnerFormValues } from './schemas';
 
@@ -90,5 +90,27 @@ describe('partnerFormSchema', () => {
       isCustomer: 'partner:form.error.roleRequired',
       taxCode: 'partner:form.error.taxCodeRequired',
     });
+  });
+});
+
+describe('createPartnerMergeSuggestSchema', () => {
+  const schema = createPartnerMergeSuggestSchema('pt-131');
+
+  /** The messages of a pick, as the dialog shows them. */
+  const getPickMessages = (secondPartnerId: string): string[] => {
+    const result = schema.safeParse({ secondPartnerId });
+    return result.success ? [] : result.error.issues.map((issue) => issue.message);
+  };
+
+  it('pairs the partner of the page with the one picked: the body of a create request', () => {
+    expect(schema.parse({ secondPartnerId: 'pt-125' })).toEqual({
+      firstPartnerId: 'pt-131',
+      secondPartnerId: 'pt-125',
+    });
+  });
+
+  it('asks for a partner, and refuses the partner of the page itself (1a)', () => {
+    expect(getPickMessages('')).toEqual(['common:validation.required']);
+    expect(getPickMessages('pt-131')).toEqual(['partner:merge.suggest.samePartner']);
   });
 });
