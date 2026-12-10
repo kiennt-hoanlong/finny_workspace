@@ -103,13 +103,19 @@ describe('partner bank accounts', () => {
     expect(replies.map(({ status }) => status)).toEqual([401, 401, 401]);
   });
 
-  it('lists the bank catalogue in the order of the bank names', () => {
-    const names = banks.map(({ name }) => name);
+  it('lists the bank catalogue with full names and SWIFT codes, in the order of the short names (QT-31)', () => {
+    const shortNames = banks.map(({ shortName }) => shortName);
 
-    expect(bankOf(banks, 'VCB').name).toBe('Vietcombank');
-    expect(bankOf(banks, 'ICB').name).toBe('VietinBank');
-    expect(names).toEqual(
-      names.toSorted((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' })),
+    expect(banks).toHaveLength(70);
+    expect(bankOf(banks, 'VCB')).toMatchObject({
+      name: 'Ngân hàng TMCP Ngoại Thương Việt Nam',
+      shortName: 'Vietcombank',
+      swiftCode: 'BFTVVNVX',
+    });
+    expect(bankOf(banks, 'ICB')).toMatchObject({ shortName: 'VietinBank', swiftCode: 'ICBVVNVX' });
+    expect(bankOf(banks, 'VBSP').swiftCode).toBeNull();
+    expect(shortNames).toEqual(
+      shortNames.toSorted((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' })),
     );
   });
 
@@ -123,11 +129,11 @@ describe('partner bank accounts', () => {
     ];
 
     expect(account).toMatchObject({
-      bank: { code: 'VCB', name: 'Vietcombank' },
+      bank: { code: 'VCB', shortName: 'Vietcombank' },
       accountNo: '0011004567890',
       accountHolder: 'CONG TY AN PHAT',
       branch: null,
-      isDefault: false,
+      isDefault: true,
       isActive: true,
     });
     expect(again.map(({ status, code }) => [status, code])).toEqual([
@@ -145,8 +151,8 @@ describe('partner bank accounts', () => {
     await addAccount(partner, '0011004567890', { bankId: bankOf(banks, 'ACB').id });
     await addAccount(other, '0011004567890');
 
-    expect(await numbersOf(partner)).toEqual(['0011004567890', '0011004567890']);
-    expect(await numbersOf(other)).toEqual(['0011004567890']);
+    expect(await numbersOf(partner)).toEqual(['0011004567890*', '0011004567890']);
+    expect(await numbersOf(other)).toEqual(['0011004567890*']);
   });
 
   it.each([
@@ -180,27 +186,31 @@ describe('partner bank accounts', () => {
     expect(await listAccounts(partner)).toEqual([]);
   });
 
-  it('keeps one default account: a new default takes the flag from the old one', async () => {
+  it('makes the first account the default, and moves the flag to the account made the default (QT-07 a, b)', async () => {
     const partner = await createPartner('NCC0001');
-    const first = await addAccount(partner, '1000000001');
-    await addAccount(partner, '1000000002', { isDefault: true });
+    const first = await addAccount(partner, '1000000001', { isDefault: false });
+    const second = await addAccount(partner, '1000000002');
     await addAccount(partner, '1000000003', { isDefault: true });
     const before = await numbersOf(partner);
 
-    const reply = await patch(accountPath(partner, first), { isDefault: true });
+    const reply = await patch(accountPath(partner, second), { isDefault: true });
 
-    expect(first.isDefault).toBe(false);
+    expect([first.isDefault, second.isDefault]).toEqual([true, false]);
     expect(before).toEqual(['1000000003*', '1000000001', '1000000002']);
     expect(reply.status).toBe(200);
-    expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000002', '1000000003']);
+    expect(await numbersOf(partner)).toEqual(['1000000002*', '1000000001', '1000000003']);
   });
 
-  it('drops the default flag of an account made inactive, and makes no inactive account the default', async () => {
+  it('hands the flag of the default account made inactive to the active account added first, and makes no inactive account the default (QT-07 c)', async () => {
     const partner = await createPartner('NCC0001');
-    const account = await addAccount(partner, '0011004567890', { isDefault: true });
+    const account = await addAccount(partner, '1000000001');
+    const skipped = await addAccount(partner, '1000000002');
+    await patch(accountPath(partner, skipped), { isActive: false });
+    await addAccount(partner, '1000000003');
     const path = accountPath(partner, account);
 
     const stopped = await patch(path, { isActive: false });
+    const handedOn = await numbersOf(partner);
     const refused = [
       await patch(path, { isDefault: true }),
       await patch(path, { isDefault: true, isActive: false }),
@@ -211,6 +221,7 @@ describe('partner bank accounts', () => {
       isActive: false,
       isDefault: false,
     });
+    expect(handedOn).toEqual(['1000000003*', '1000000001', '1000000002']);
     expect(refused.map(({ status, code }) => [status, code])).toEqual([
       [409, EApiErrorCode.PartnerBankAccountInactive],
       [409, EApiErrorCode.PartnerBankAccountInactive],
@@ -219,6 +230,25 @@ describe('partner bank accounts', () => {
       isActive: true,
       isDefault: true,
     });
+    expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000002', '1000000003']);
+  });
+
+  it('leaves no default when no account is active, and lets the default flag be taken off (QT-07 d, QT-27.2 d)', async () => {
+    const partner = await createPartner('NCC0001');
+    const only = await addAccount(partner, '1000000001');
+    const path = accountPath(partner, only);
+
+    await patch(path, { isActive: false });
+    const noneActive = await numbersOf(partner);
+    await patch(path, { isActive: true });
+    const activeAgain = await numbersOf(partner);
+    await patch(path, { isDefault: true });
+    const unflagged = await patch(path, { isDefault: false });
+
+    expect(noneActive).toEqual(['1000000001']);
+    expect(activeAgain).toEqual(['1000000001']);
+    expect(partnerBankAccountSchema.parse(unflagged.data).isDefault).toBe(false);
+    expect(await numbersOf(partner)).toEqual(['1000000001']);
   });
 
   it('changes the holder and the branch, never the bank or the number', async () => {
@@ -246,17 +276,19 @@ describe('partner bank accounts', () => {
     );
   });
 
-  it('removes an account, and leaves no default behind when it was the default', async () => {
+  it('removes an account, and hands the flag of the default account removed on (QT-07 c)', async () => {
     const partner = await createPartner('NCC0001');
-    await addAccount(partner, '1000000001');
-    const gone = await addAccount(partner, '1000000002', { isDefault: true });
+    const gone = await addAccount(partner, '1000000001');
+    const skipped = await addAccount(partner, '1000000002');
+    await patch(accountPath(partner, skipped), { isActive: false });
+    await addAccount(partner, '1000000003');
 
     const reply = await remove(accountPath(partner, gone));
     const again = await remove(accountPath(partner, gone));
 
     expect(reply.status).toBe(204);
     expect([again.status, again.code]).toEqual([404, EApiErrorCode.NotFound]);
-    expect(await numbersOf(partner)).toEqual(['1000000001']);
+    expect(await numbersOf(partner)).toEqual(['1000000003*', '1000000002']);
   });
 
   it('answers 404 for an unknown partner, and for the account of another partner', async () => {
@@ -293,13 +325,18 @@ describe('partner bank accounts', () => {
     expect(refused.map(({ status, code }) => [status, code])).toEqual(
       refused.map(() => [409, EApiErrorCode.PartnerMerged]),
     );
-    expect(await numbersOf(merged)).toEqual(['0011004567890', '0022004567890']);
-    // The partner kept takes copies, and an account the source had stopped using stays stopped.
+    expect(await numbersOf(merged)).toEqual(['0011004567890*', '0022004567890']);
+    // The partner kept takes copies, none of them the default, even though it had no account
+    // (QT-07 b); an account the source had stopped using stays stopped.
     expect(
-      (await listAccounts(kept)).map(({ accountNo, isActive }) => [accountNo, isActive]),
+      (await listAccounts(kept)).map(({ accountNo, isActive, isDefault }) => [
+        accountNo,
+        isActive,
+        isDefault,
+      ]),
     ).toEqual([
-      ['0011004567890', true],
-      ['0022004567890', false],
+      ['0011004567890', true, false],
+      ['0022004567890', false, false],
     ]);
   });
 
