@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { formatDateTime } from '@/lib';
+import { formatVnDateTime } from '@/lib';
 import {
   mindraFixture,
   renderWithProviders,
@@ -83,7 +83,7 @@ describe('UserList', () => {
     expect(cells.getByText('Bộ phận QC')).toBeInTheDocument();
     expect(cells.getByText('Quản lý, Người lập phiếu')).toBeInTheDocument();
     expect(
-      cells.getByText(formatDateTime(new Date('2027-01-12T01:02:00.000Z'))),
+      cells.getByText(formatVnDateTime(new Date('2027-01-12T01:02:00.000Z'))),
     ).toBeInTheDocument();
     expect(cells.getByText('Đang hoạt động')).toBeInTheDocument();
     expect(requests[0]?.get('limit')).toBe('50');

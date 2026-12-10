@@ -1,6 +1,6 @@
 import { EApiErrorCode, ESessionDevice } from '@finny/shared';
 
-import { formatDateTime, getErrorTextKey, isApiError } from '@/lib';
+import { formatVnDateTime, getErrorTextKey, isApiError } from '@/lib';
 
 import type { IMyProfile, IProfileSession, IUpdateMyProfileInput } from '@finny/shared';
 
@@ -19,8 +19,8 @@ export const formatSessionDevice = (
   browser: IProfileSession['browser'],
 ): string => (browser ? `${deviceLabel} · ${browser}` : deviceLabel);
 
-/** A moment the API sends as an ISO string, as `dd/MM/yyyy HH:mm` in the browser's time zone. */
-export const formatProfileTime = (iso: string): string => formatDateTime(new Date(iso));
+/** A moment the API sends as an ISO string, as `dd/MM/yyyy HH:mm` in Vietnam time. */
+export const formatProfileTime = (iso: string): string => formatVnDateTime(new Date(iso));
 
 export const toProfileFormValues = ({
   phone,

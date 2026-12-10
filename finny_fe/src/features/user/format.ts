@@ -1,6 +1,6 @@
 import { EApiErrorCode, EUserStandingKind } from '@finny/shared';
 
-import { formatDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
 
 import type {
   ICreatedUser,
@@ -26,13 +26,13 @@ const LIST_SEPARATOR = ', ';
 export const formatUserRoles = (roles: IUserRoleLabel[]): string =>
   roles.map(({ roleName }) => roleName).join(LIST_SEPARATOR);
 
-/** A moment of the API as `dd/MM/yyyy HH:mm`; empty when there is none. */
+/** A moment of the API as `dd/MM/yyyy HH:mm` in Vietnam time; empty when there is none. */
 export const formatUserTime = (iso: string | null): string =>
-  iso ? formatDateTime(new Date(iso)) : '';
+  iso ? formatVnDateTime(new Date(iso)) : '';
 
 /** When a temporary password stops working, as the messages write it: `HH:mm dd/MM/yyyy`. */
 export const formatValidUntil = (iso: string): string => {
-  const [day, time] = formatDateTime(new Date(iso)).split(' ');
+  const [day, time] = formatVnDateTime(new Date(iso)).split(' ');
   return `${time} ${day}`;
 };
 

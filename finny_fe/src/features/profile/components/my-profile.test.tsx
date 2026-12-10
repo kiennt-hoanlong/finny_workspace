@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { formatDateTime } from '@/lib';
+import { formatVnDateTime } from '@/lib';
 import { mindraFixture, myProfileFixture, renderWithProviders, server } from '@/test-utils';
 
 import { MyProfile } from './my-profile';
@@ -83,7 +83,7 @@ describe('MyProfile', () => {
     expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(
       'MDR · Mindra',
     );
-    const previousLogin = formatDateTime(new Date('2027-01-08T10:42:00.000Z'));
+    const previousLogin = formatVnDateTime(new Date('2027-01-08T10:42:00.000Z'));
     expect(previousLogin).toMatch(/^\d{2}\/01\/2027 \d{2}:42$/);
     expect(screen.getByLabelText('Lần đăng nhập gần nhất')).toHaveValue(previousLogin);
   });
@@ -134,7 +134,7 @@ describe('MyProfile', () => {
 
   it('lists the open sessions and marks the one in use (H04)', async () => {
     await renderProfile();
-    const time = (iso: string): string => formatDateTime(new Date(iso));
+    const time = (iso: string): string => formatVnDateTime(new Date(iso));
     expect(getCellTexts('Các phiên đang mở của mình')).toEqual([
       ['Thiết bị', 'Địa chỉ IP', 'Thời điểm bắt đầu', 'Hết hạn chậm nhất', 'Thao tác'],
       [

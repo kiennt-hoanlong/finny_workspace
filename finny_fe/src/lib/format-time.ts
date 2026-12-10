@@ -29,16 +29,3 @@ export const formatVnDate = (date: Date): string => VN_DATE.format(date);
  */
 export const formatVnDateTime = (date: Date): string =>
   `${formatVnDate(date)} ${formatClockTime(date, 'vi', VN_TIME_ZONE)}`;
-/** The time of day as `HH:mm` on the 24-hour clock, in the browser's time zone: `09:20`. */
-export const formatClockTime = (date: Date, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
-    date,
-  );
-
-const pad = (value: number): string => String(value).padStart(2, '0');
-
-/** A moment as `dd/MM/yyyy HH:mm` in the browser's time zone, whatever the language: `08/01/2027 17:42`. */
-export const formatDateTime = (date: Date): string => {
-  const day = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
-  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};

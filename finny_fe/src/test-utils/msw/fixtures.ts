@@ -481,6 +481,9 @@ export const partnerCodeChangeFullPreviewFixture: IPartnerCodeChangePreview = {
   steps: [
     { role: ECompanyRole.ChiefAccountant, company: hoanLongRef, skipReason: null },
     { role: ECompanyRole.Ceo, company: hoanLongRef, skipReason: null },
+  ],
+};
+
 /** A department head at Mindra with two roles there, signed in on a computer and a phone. */
 export const myProfileFixture: IMyProfile = {
   email: 'qc@mindra.vn',

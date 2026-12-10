@@ -14,6 +14,7 @@ import { ApiErrorResponseDto } from './common/swagger/api-error-response.dto';
 import { PaginationMetaDto } from './common/swagger/pagination-meta.dto';
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
+import { PasswordChangeService } from './modules/auth/password-change.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
@@ -23,7 +24,6 @@ import {
   PartnerCodeChangesController,
 } from './modules/partners/partner-code-changes.controller';
 import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
-import { PasswordChangeService } from './modules/auth/password-change.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
 import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';

@@ -9,7 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { formatDateTime } from '@/lib';
+import { formatVnDateTime } from '@/lib';
 import {
   mindraFixture,
   renderWithProviders,
@@ -116,7 +116,7 @@ describe('UserDetail', () => {
       'Phòng ban tại Mindra',
       'Bộ phận QC',
       'Lần đăng nhập gần nhất',
-      formatDateTime(new Date('2027-01-12T01:02:00.000Z')),
+      formatVnDateTime(new Date('2027-01-12T01:02:00.000Z')),
     ]);
     expect(
       within(info).getByText('Tài khoản không xóa được. Hãy khóa tài khoản nếu không dùng nữa'),
