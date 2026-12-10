@@ -505,6 +505,20 @@ model NotificationOutbox {
   @@map("notification_outbox")
 }
 
+/// A job the system runs on its own once a day ("Hệ thống tự làm"). The row keeps the run due
+/// last, so a run missed while the system was down is made up when it starts, and only one
+/// backend makes each run: it claims the row with a conditional update.
+model ScheduledJob {
+  name         String    @id
+  /// When the run claimed last was due.
+  scheduledFor DateTime?
+  startedAt    DateTime?
+  /// Empty while that run goes on, or when it failed or stopped with its process.
+  finishedAt   DateTime?
+
+  @@map("scheduled_jobs")
+}
+
 enum AuditSource {
   USER
   SETUP

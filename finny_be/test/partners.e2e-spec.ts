@@ -9,6 +9,7 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 import { AppException } from '../src/common/exceptions/app.exception';
+import { IAuthUser } from '../src/common/interfaces/auth-user.interface';
 import { CreatePartnerDto } from '../src/modules/partners/dto/create-partner.dto';
 import { PartnerGroupsService } from '../src/modules/partners/partner-groups.service';
 import { PartnersService } from '../src/modules/partners/partners.service';
@@ -177,6 +178,14 @@ describe('partner directory', () => {
 
     it('lets one of two creates with the same code through, never both', async () => {
       const partners = app.get(PartnersService);
+      const caller: IAuthUser = {
+        id: actor.user.id,
+        email: actor.user.email,
+        role: actor.user.role,
+        mustChangePassword: false,
+        activeCompanyId: null,
+        sessionId: randomUUID(),
+      };
       const anPhat = (round: number): CreatePartnerDto => ({
         code: `NCC${round}`,
         name: 'An Phát',
@@ -185,8 +194,8 @@ describe('partner directory', () => {
       });
       for (let round = 1; round <= ROUNDS; round += 1) {
         const outcomes = await Promise.allSettled([
-          partners.create(anPhat(round), actor.user.id),
-          partners.create(anPhat(round), actor.user.id),
+          partners.create(anPhat(round), caller),
+          partners.create(anPhat(round), caller),
         ]);
 
         expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);

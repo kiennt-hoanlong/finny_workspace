@@ -1,8 +1,12 @@
-import { EPartnerDuplicateSignal } from '@finny/shared';
+import {
+  EPartnerDuplicateSignal,
+  EPartnerMergeSuggestionOrigin,
+  EPartnerMergeSuggestionStatus,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { isWithin, toEmailKey, toPartnerMatchName, toPhoneKey } from './partner-match.rules';
 
-/** What QT-21 compares of a partner being typed in: a row of an import, for now. */
+/** What QT-21 compares of a partner being typed in: on the form, or in a row of an import. */
 export interface IDuplicateProbe {
   name: string;
   taxCode: string | null;
@@ -21,6 +25,20 @@ export interface IStoredSuggestion {
   signals: EPartnerDuplicateSignal[];
   matchedMergedId: string | null;
 }
+
+/** What `findSharedSignals` reads of a partner, and whether it was merged since. */
+export const PARTNER_MATCH_SELECT = {
+  id: true,
+  mergedIntoId: true,
+  name: true,
+  aliases: { select: { name: true } },
+  taxCode: true,
+  identityNo: true,
+  internalCompanyId: true,
+  phone: true,
+  email: true,
+  bankAccounts: { select: { accountNo: true } },
+} as const satisfies Prisma.PartnerSelect;
 
 const SIGNAL_ORDER: readonly EPartnerDuplicateSignal[] = Object.values(EPartnerDuplicateSignal);
 
@@ -174,13 +192,44 @@ export const findDuplicateSuggestions = async (
   });
   const codes = new Map(shownPartners.map(({ id, code }) => [id, code]));
   const codeOf = ({ partnerId }: IStoredSuggestion): string => codes.get(partnerId) ?? '';
-  // Codes are stored in upper case: compared as they are, the order does not hang on a locale.
-  const byCode = (first: string, second: string): number =>
-    Number(first > second) - Number(first < second);
+  // QT-21 e: codes in the order Excel sorts them, in any case: DT00002 before KH-01.
   return [...shown.values()].sort(
     (first, second) =>
       strength(first.signals[0]) - strength(second.signals[0]) ||
       second.signals.length - first.signals.length ||
-      byCode(codeOf(first), codeOf(second)),
+      codeOf(first).localeCompare(codeOf(second), 'en', { sensitivity: 'base' }),
   );
+};
+
+/**
+ * "Không phải, tạo mới" beside suggestions, written in the transaction that created `partnerId`.
+ * An accountant's choice remembers each pair (QT-22 e): its suggestion is rejected by them at
+ * once, without a reason. Anyone else's leaves a suggestion waiting for each pair (f).
+ */
+export const saveCreatedDespiteHint = async (
+  tx: Prisma.TransactionClient,
+  partnerId: string,
+  suggestions: readonly Pick<IStoredSuggestion, 'partnerId' | 'signals'>[],
+  actor: { id: string; isAccountant: boolean },
+): Promise<void> => {
+  if (suggestions.length === 0) {
+    return;
+  }
+  const remembered = actor.isAccountant
+    ? {
+        status: EPartnerMergeSuggestionStatus.Rejected,
+        decidedById: actor.id,
+        decidedAt: new Date(),
+      }
+    : {};
+  await tx.partnerMergeSuggestion.createMany({
+    data: suggestions.map(({ partnerId: suggestedId, signals }) => ({
+      firstPartnerId: partnerId,
+      secondPartnerId: suggestedId,
+      signals,
+      origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint,
+      createdById: actor.id,
+      ...remembered,
+    })),
+  });
 };

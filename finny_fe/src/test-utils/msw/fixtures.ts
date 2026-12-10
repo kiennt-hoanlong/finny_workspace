@@ -23,6 +23,7 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerCodeChangeStep,
+  IPartnerDuplicateSuggestion,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -221,6 +222,23 @@ export const partnerImportSkippedRowFixture: IPartnerImportRow = {
 };
 
 /** Row 5 of the example: the tax code of DT00125, and a name close to its name. */
+/** "Có phải là …?" for "Cty Minh An" with the tax code of DT00125 (QT-21 d). */
+export const partnerDuplicateSuggestionFixtures: IPartnerDuplicateSuggestion[] = [
+  {
+    partner: {
+      id: 'pt-125',
+      code: 'DT00125',
+      name: 'Công ty TNHH Vật tư Minh An',
+      taxCode: '0101234567',
+      address: '12 Láng Hạ, Đống Đa, Hà Nội',
+      status: EPartnerStatus.Active,
+      isInternal: false,
+    },
+    signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
+    matchedMerged: null,
+  },
+];
+
 export const partnerImportPendingRowFixture: IPartnerImportRow = {
   ...partnerImportErrorRowFixture,
   id: 'pir-5',
@@ -234,21 +252,7 @@ export const partnerImportPendingRowFixture: IPartnerImportRow = {
     [EPartnerImportColumn.TaxCode]: '0101234567',
     [EPartnerImportColumn.IsSupplier]: 'x',
   },
-  suggestions: [
-    {
-      partner: {
-        id: 'pt-125',
-        code: 'DT00125',
-        name: 'Công ty TNHH Vật tư Minh An',
-        taxCode: '0101234567',
-        address: '12 Láng Hạ, Đống Đa, Hà Nội',
-        status: EPartnerStatus.Active,
-        isInternal: false,
-      },
-      signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
-      matchedMerged: null,
-    },
-  ],
+  suggestions: partnerDuplicateSuggestionFixtures,
 };
 
 /** What `GET /partner-imports/:id/rows` lists of the example: rows 3, 4 and 5. */

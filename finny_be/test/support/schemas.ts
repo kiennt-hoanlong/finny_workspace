@@ -26,6 +26,7 @@ import {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerDuplicateSuggestion,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -274,6 +275,17 @@ export const partnerCodeChangePreviewSchema = z.strictObject({
   ),
 }) satisfies z.ZodType<IPartnerCodeChangePreview>;
 
+export const partnerDuplicateSuggestionSchema = z.strictObject({
+  partner: codedRefSchema.extend({
+    taxCode: z.string().nullable(),
+    address: z.string().nullable(),
+    status: partnerSchema.shape.status,
+    isInternal: z.boolean(),
+  }),
+  signals: z.array(z.enum(EPartnerDuplicateSignal)).nonempty(),
+  matchedMerged: codedRefSchema.nullable(),
+}) satisfies z.ZodType<IPartnerDuplicateSuggestion>;
+
 export const partnerImportSchema = z.strictObject({
   id: z.uuid(),
   source: z.enum(EPartnerImportSource),
@@ -307,18 +319,7 @@ export const partnerImportRowSchema = z.strictObject({
   cells: z.partialRecord(z.enum(EPartnerImportColumn), z.string()),
   partner: codedRefSchema.nullable(),
   isCodeAssigned: z.boolean(),
-  suggestions: z.array(
-    z.strictObject({
-      partner: codedRefSchema.extend({
-        taxCode: z.string().nullable(),
-        address: z.string().nullable(),
-        status: partnerSchema.shape.status,
-        isInternal: z.boolean(),
-      }),
-      signals: z.array(z.enum(EPartnerDuplicateSignal)),
-      matchedMerged: codedRefSchema.nullable(),
-    }),
-  ),
+  suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

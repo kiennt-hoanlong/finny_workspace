@@ -6,6 +6,7 @@ import {
   bankFixture,
   internalCompanyFixture,
   partnerBankAccountFixture,
+  partnerDuplicateSuggestionFixtures,
   partnerFixture,
   partnerGroupPageFixture,
   partnerPageFixture,
@@ -17,6 +18,7 @@ import {
   createPartner,
   createPartnerBankAccount,
   deletePartnerBankAccount,
+  findPartnerDuplicates,
   getBanks,
   getInternalCompanies,
   getPartnerBankAccounts,
@@ -96,6 +98,29 @@ describe('partner api', () => {
     await updatePartner({ id: partnerFixture.id, input: { name: 'Renamed', taxCode: null } });
 
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Renamed', taxCode: null } });
+  });
+
+  it('asks for the duplicates of the form with a POST, numbers in the body', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('*/partners/duplicate-suggestions', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(partnerDuplicateSuggestionFixtures);
+      }),
+    );
+
+    const suggestions = await findPartnerDuplicates({
+      name: 'Cty Minh An',
+      kind: EPartnerKind.Organization,
+      taxCode: '0101234567',
+    });
+
+    expect(suggestions).toEqual(partnerDuplicateSuggestionFixtures);
+    expect(sent).toEqual({
+      name: 'Cty Minh An',
+      kind: EPartnerKind.Organization,
+      taxCode: '0101234567',
+    });
   });
 
   it('passes on the code of a refused write', async () => {

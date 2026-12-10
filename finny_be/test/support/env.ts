@@ -26,6 +26,8 @@ const SETTINGS: Readonly<Record<string, string>> = {
   LOGIN_LOCK_MINUTES: '15',
   // A failed notice is sent again after this long; the suite cannot wait five minutes.
   NOTIFICATION_RETRY_SECONDS: '1',
+  // A test runs a daily job itself; one starting on its own would change what the test sees.
+  SCHEDULED_JOBS_ENABLED: 'false',
   // Every request of the suite comes from 127.0.0.1: the rate limits must not be what a test meets.
   THROTTLE_TTL_MS: '60000',
   THROTTLE_LIMIT: '1000000',

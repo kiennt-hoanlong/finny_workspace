@@ -24,6 +24,7 @@ import {
   PartnerCodeChangesController,
 } from './modules/partners/partner-code-changes.controller';
 import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
+import { PartnerDuplicateHintsService } from './modules/partners/partner-duplicate-hints.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
 import {
@@ -61,6 +62,7 @@ const SERVICES = [
   PartnerMergeSuggestionsService,
   PartnerCodeChangesService,
   PartnerImportsService,
+  PartnerDuplicateHintsService,
   BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -83,6 +85,7 @@ const PLAIN_LIST_ROUTES = [
   'GET /partners/{id}/bank-accounts',
   'GET /partner-imports/{id}/error-rows',
   'GET /internal-companies',
+  'POST /partners/duplicate-suggestions',
 ];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
 const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];

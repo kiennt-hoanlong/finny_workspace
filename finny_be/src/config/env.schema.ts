@@ -63,6 +63,12 @@ const envShape = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
   // A notice that could not be sent is tried again after this long (FIN-04 QT-28.1: 5 minutes).
   NOTIFICATION_RETRY_SECONDS: z.coerce.number().int().positive().default(300),
+  // The daily jobs (the duplicate scan at 01:00, the code change reminder at 08:00). Off in the
+  // e2e suite, which runs them itself: a scan of its own would change what a test sees.
+  SCHEDULED_JOBS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(10),

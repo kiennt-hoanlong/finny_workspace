@@ -171,13 +171,22 @@ export class SuggestionReader {
    * Reads the partners the suggestions name, and those they were merged into since the rows were
    * checked: a merge moves a partner's rows to the partner kept, so that one is shown (QT-21 f).
    */
-  static async load(
+  static load(
     db: Prisma.TransactionClient,
     rows: readonly { suggestions: Prisma.JsonValue }[],
   ): Promise<SuggestionReader> {
-    const ids = new Set(
-      rows.flatMap(({ suggestions }) => toStoredSuggestions(suggestions).map((s) => s.partnerId)),
+    return SuggestionReader.loadFor(
+      db,
+      rows.map(({ suggestions }) => toStoredSuggestions(suggestions)),
     );
+  }
+
+  /** As `load`, for suggestions just found rather than kept by rows. */
+  static async loadFor(
+    db: Prisma.TransactionClient,
+    lists: readonly (readonly IStoredSuggestion[])[],
+  ): Promise<SuggestionReader> {
+    const ids = new Set(lists.flatMap((list) => list.map(({ partnerId }) => partnerId)));
     const found = await db.partner.findMany({
       where: { id: { in: [...ids] } },
       select: DUPLICATE_CANDIDATE_SELECT,
@@ -194,10 +203,15 @@ export class SuggestionReader {
     );
   }
 
-  /** The suggestions as they are shown, a partner once, strongest first as they were found. */
+  /** The suggestions a row keeps, as they are shown. */
   read(value: Prisma.JsonValue): IPartnerDuplicateSuggestion[] {
+    return this.show(toStoredSuggestions(value));
+  }
+
+  /** The suggestions as they are shown, a partner once, strongest first as they were found. */
+  show(stored: readonly IStoredSuggestion[]): IPartnerDuplicateSuggestion[] {
     const shown = new Map<string, IPartnerDuplicateSuggestion>();
-    for (const { partnerId, signals, matchedMergedId } of toStoredSuggestions(value)) {
+    for (const { partnerId, signals, matchedMergedId } of stored) {
       const suggested = this.partners.get(partnerId);
       const partner = suggested?.mergedIntoId
         ? this.partners.get(suggested.mergedIntoId)

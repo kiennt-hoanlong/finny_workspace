@@ -3,8 +3,6 @@ import {
   EPartnerImportColumn,
   EPartnerImportRowAction,
   EPartnerImportRowReason,
-  EPartnerMergeSuggestionOrigin,
-  EPartnerMergeSuggestionStatus,
   EPartnerStatus,
   IPartnerImportRow,
   normalizePartnerNameKey,
@@ -29,6 +27,7 @@ import {
   PartnerImportRowQueryDto,
 } from './dto/partner-import-query.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
+import { saveCreatedDespiteHint } from './partner-duplicates';
 import { partnerMergedError } from './partner-errors';
 import {
   checkRowAgainstDirectory,
@@ -397,17 +396,12 @@ export class PartnerImportsService {
       importedOutcome(partner.id, entry.code === null),
       decision,
     );
-    const remembered = await isAccountant(tx, actor);
-    await tx.partnerMergeSuggestion.createMany({
-      data: shown.map(({ partner: suggested, signals }) => ({
-        firstPartnerId: partner.id,
-        secondPartnerId: suggested.id,
-        signals,
-        origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint,
-        createdById: actor.id,
-        ...(remembered ? { status: EPartnerMergeSuggestionStatus.Rejected, ...decision } : {}),
-      })),
-    });
+    await saveCreatedDespiteHint(
+      tx,
+      partner.id,
+      shown.map(({ partner: suggested, signals }) => ({ partnerId: suggested.id, signals })),
+      { id: actor.id, isAccountant: await isAccountant(tx, actor) },
+    );
   }
 
   /** The row's choice, written only while the row waits. */

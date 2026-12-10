@@ -11,10 +11,11 @@ import { CreatePartnerDto } from './create-partner.dto';
 /**
  * Every field may be left out, and keeps its value then. `null` still meets the validators
  * (`skipNullProperties: false`), so it clears only the fields that have a "none".
- * The code is not here: it changes only through an approved code change.
+ * The code is not here: it changes only through an approved code change. Nor is
+ * `notDuplicateOfIds`: an edit is scanned for duplicates once it is saved (QT-23 b).
  */
 export class UpdatePartnerDto
-  extends PartialType(OmitType(CreatePartnerDto, ['code'] as const), {
+  extends PartialType(OmitType(CreatePartnerDto, ['code', 'notDuplicateOfIds'] as const), {
     skipNullProperties: false,
   })
   implements IUpdatePartnerInput

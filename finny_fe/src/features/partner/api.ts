@@ -10,6 +10,7 @@ import {
   partnerBankAccountSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerDuplicateSuggestionListSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
   partnerImportPageSchema,
@@ -37,10 +38,12 @@ import type {
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
+  IFindPartnerDuplicatesInput,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerDuplicateSuggestion,
   IPartnerGroup,
   IPartnerGroupListQuery,
   IPartnerImport,
@@ -101,8 +104,24 @@ export const getPartners = async (
 export const getPartnerById = async (id: string): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema);
 
+/**
+ * "Lưu" on the "Thêm đối tác" form: `notDuplicateOfIds` names the suggestions the user answered
+ * "Không phải, tạo mới" to (QT-22 e, f).
+ */
 export const createPartner = async (input: ICreatePartnerInput): Promise<IPartner> =>
   apiClient('/partners', partnerSchema, { method: 'POST', body: JSON.stringify(input) });
+
+/**
+ * "Có phải là …?" (QT-21): the partners the form's partner may be, strongest first, at most
+ * `PARTNER_DUPLICATE_SUGGESTIONS_MAX`. A read sent as POST, so ID numbers stay out of the address.
+ */
+export const findPartnerDuplicates = async (
+  input: IFindPartnerDuplicatesInput,
+): Promise<IPartnerDuplicateSuggestion[]> =>
+  apiClient('/partners/duplicate-suggestions', partnerDuplicateSuggestionListSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 
 /** A field left out keeps its value; `groupIds` replaces the groups. The code never changes here. */
 export const updatePartner = async ({

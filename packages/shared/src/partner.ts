@@ -258,8 +258,14 @@ export interface ICreatePartnerInput {
   note?: string | null;
   /** Active groups only. */
   groupIds?: string[];
-  /** At most one partner per company. */
+  /** One of our companies, an active one; several partners may stand for one (QT-06 b). */
   internalCompanyId?: string | null;
+  /**
+   * "Không phải, tạo mới" (QT-22 e, f): the partners `POST /partners/duplicate-suggestions` offered
+   * that the user said this one is not. Each pair is remembered when an accountant of the working
+   * company creates the partner; otherwise each is left as a merge suggestion waiting.
+   */
+  notDuplicateOfIds?: string[];
 }
 
 /**
@@ -267,7 +273,9 @@ export interface ICreatePartnerInput {
  * `groupIds` replaces the groups. The code is not here: it changes only through an approved code
  * change. A merged partner cannot be edited.
  */
-export interface IUpdatePartnerInput extends Partial<Omit<ICreatePartnerInput, 'code'>> {
+export interface IUpdatePartnerInput extends Partial<
+  Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds'>
+> {
   status?: TPartnerEditableStatus;
 }
 

@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EPartnerIdentityField,
+  EPartnerKind,
   EPartnerStatus,
   normalizePartnerNameKey,
 } from '@finny/shared';
@@ -43,12 +44,15 @@ export interface IMergeCandidate {
   code: string;
   name: string;
   status: EPartnerStatus;
+  kind: EPartnerKind;
   createdAt: Date;
   internalCompanyId: string | null;
   isCustomer: boolean;
   isSupplier: boolean;
   shortName: string | null;
   taxCode: string | null;
+  /** Individuals only. */
+  identityNo: string | null;
   address: string | null;
   email: string | null;
   phone: string | null;
@@ -64,7 +68,7 @@ export interface IMergeCandidate {
 /** What the partner kept takes from the partner merged: only what it lacks, each once. */
 export interface IMergePlan {
   /** The empty fields it fills, and the roles of both (QT-13.3 d, e). */
-  fill: Partial<Pick<IMergeCandidate, TFilledField | 'isCustomer' | 'isSupplier'>>;
+  fill: Partial<Pick<IMergeCandidate, TFilledField | 'identityNo' | 'isCustomer' | 'isSupplier'>>;
   groupIds: string[];
   /** Never the default account, even for a partner kept that has none (QT-07 b, QT-13.3 b). */
   bankAccounts: IMergeBankAccount[];
@@ -78,14 +82,17 @@ export interface IMergeConfirmation {
   verificationNote: string | null;
 }
 
-/** QT-13.2 a: both partners have the field, with different values. */
+const differs = (first: string | null, second: string | null): boolean =>
+  first !== null && second !== null && first !== second;
+
+/** QT-13.2 a: the fields both partners have, with different values. */
 export const findIdentityMismatches = (
-  first: Pick<IMergeCandidate, 'taxCode'>,
-  second: Pick<IMergeCandidate, 'taxCode'>,
-): EPartnerIdentityField[] =>
-  first.taxCode !== null && second.taxCode !== null && first.taxCode !== second.taxCode
-    ? [EPartnerIdentityField.TaxCode]
-    : [];
+  first: Pick<IMergeCandidate, 'taxCode' | 'identityNo'>,
+  second: Pick<IMergeCandidate, 'taxCode' | 'identityNo'>,
+): EPartnerIdentityField[] => [
+  ...(differs(first.taxCode, second.taxCode) ? [EPartnerIdentityField.TaxCode] : []),
+  ...(differs(first.identityNo, second.identityNo) ? [EPartnerIdentityField.IdentityNo] : []),
+];
 
 /** QT-13.1 b: two partners marked as different companies, or one marked and one not. */
 export const isBlockedByInternalCompany = (
@@ -151,7 +158,7 @@ export const findMergeRefusal = (
     return new AppException(
       HttpStatus.BAD_REQUEST,
       EApiErrorCode.PartnerMergeVerificationRequired,
-      'The two partners have different tax codes: a verification note is needed',
+      'The two partners have different tax codes or ID numbers: a verification note is needed',
     );
   }
   if (typedCode !== merged.code) {
@@ -172,6 +179,10 @@ const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMerge
     if (kept[field] === null && merged[field] !== null) {
       Object.assign(fill, { [field]: merged[field] });
     }
+  }
+  // Table 4.2 field 16: only an individual keeps an ID number.
+  if (kept.kind === EPartnerKind.Individual && kept.identityNo === null && merged.identityNo) {
+    fill.identityNo = merged.identityNo;
   }
   if (!kept.isCustomer && merged.isCustomer) {
     fill.isCustomer = true;

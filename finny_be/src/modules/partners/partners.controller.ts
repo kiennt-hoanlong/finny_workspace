@@ -1,3 +1,4 @@
+import { IPartnerDuplicateSuggestion } from '@finny/shared';
 import {
   Body,
   Controller,
@@ -17,9 +18,12 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
+import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
+import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { PartnerResponseDto } from './dto/partner-response.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
+import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { IPartnerView } from './partner.view';
 import { PartnersService } from './partners.service';
 
@@ -29,7 +33,10 @@ import { PartnersService } from './partners.service';
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
 @Controller('partners')
 export class PartnersController {
-  constructor(private readonly partnersService: PartnersService) {}
+  constructor(
+    private readonly partnersService: PartnersService,
+    private readonly duplicateHints: PartnerDuplicateHintsService,
+  ) {}
 
   @ApiEnvelope(PartnerResponseDto, { paginated: true })
   @Get()
@@ -48,7 +55,18 @@ export class PartnersController {
   @ApiErrors(HttpStatus.CONFLICT)
   @Post()
   create(@Body() dto: CreatePartnerDto, @CurrentUser() actor: IAuthUser): Promise<IPartnerView> {
-    return this.partnersService.create(dto, actor.id);
+    return this.partnersService.create(dto, actor);
+  }
+
+  /**
+   * "Có phải là …?" (QT-21): asked by the "Thêm đối tác" form before it saves. A read, sent as a
+   * body so that ID numbers stay out of addresses and their logs.
+   */
+  @ApiEnvelope(PartnerDuplicateSuggestionResponseDto, { isArray: true })
+  @HttpCode(HttpStatus.OK)
+  @Post('duplicate-suggestions')
+  findDuplicates(@Body() dto: FindPartnerDuplicatesDto): Promise<IPartnerDuplicateSuggestion[]> {
+    return this.duplicateHints.find(dto);
   }
 
   @ApiEnvelope(PartnerResponseDto)

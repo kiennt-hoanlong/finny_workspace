@@ -5,6 +5,7 @@ import {
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_DUPLICATE_SUGGESTIONS_MAX,
   PARTNER_GROUPS_MAX,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
@@ -183,4 +184,20 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   @IsOptional()
   @IsUUID('all')
   internalCompanyId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    maxItems: PARTNER_DUPLICATE_SUGGESTIONS_MAX,
+    description:
+      '"Không phải, tạo mới" (QT-22 e, f): the partners POST /partners/duplicate-suggestions ' +
+      'offered that this one is not. An accountant of the working company remembers each pair; ' +
+      'anyone else leaves a merge suggestion waiting for each.',
+  })
+  @OptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(PARTNER_DUPLICATE_SUGGESTIONS_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  notDuplicateOfIds?: string[];
 }

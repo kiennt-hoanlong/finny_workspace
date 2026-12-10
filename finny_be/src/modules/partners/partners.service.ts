@@ -9,10 +9,11 @@ import {
   normalizePartnerNameKey,
   partnerTaxCodeProblem,
 } from '@finny/shared';
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CompanyStatus, Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
@@ -21,6 +22,8 @@ import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
+import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
+import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
 import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
 
@@ -149,7 +152,7 @@ const assertCompanyTakesPartners = async (
 };
 
 /** The fields of `POST /partners` as they are stored, `code` left for the caller to decide. */
-export type TNewPartnerFields = Omit<CreatePartnerDto, 'code' | 'groupIds'>;
+export type TNewPartnerFields = Omit<CreatePartnerDto, 'code' | 'groupIds' | 'notDuplicateOfIds'>;
 
 /**
  * Writes a new partner under every rule of a partner the API takes, in the caller's transaction:
@@ -218,7 +221,13 @@ const assertGroupsTakeMembers = async (
 
 @Injectable()
 export class PartnersService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(PartnersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly duplicateHints: PartnerDuplicateHintsService,
+    private readonly duplicateScan: PartnerDuplicateScanService,
+  ) {}
 
   async findAll(query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
     const where = toWhere(query);
@@ -259,11 +268,12 @@ export class PartnersService {
    * The unique index decides a taken code, so two requests for one code cannot both succeed; an
    * old code is read first (QT-01). Without a code the partner is given the next one (QT-02), and
    * tries again when a partner saved at the same moment took it. Serializable because the groups
-   * and the company are read before the partner is written.
+   * and the company are read before the partner is written. The answer to the duplicate dialog is
+   * written with the partner (QT-22 e, f).
    */
   async create(
-    { code, groupIds = [], ...fields }: CreatePartnerDto,
-    actorId: string,
+    { code, groupIds = [], notDuplicateOfIds = [], ...fields }: CreatePartnerDto,
+    actor: IAuthUser,
   ): Promise<IPartnerView> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -271,7 +281,7 @@ export class PartnersService {
           if (code && (await isPartnerCodeTaken(tx, code))) {
             throw partnerCodeTakenError();
           }
-          return insertPartner(
+          const partner = await insertPartner(
             tx,
             {
               code: code || (await nextPartnerAutoCode(tx)),
@@ -279,8 +289,10 @@ export class PartnersService {
               fields,
               source: EPartnerSource.Manual,
             },
-            actorId,
+            actor.id,
           );
+          await this.duplicateHints.saveNotDuplicateOf(tx, partner.id, notDuplicateOfIds, actor);
+          return partner;
         });
       } catch (error) {
         const codeGivenWasTaken = !code && uniqueViolationFields(error).includes('code');
@@ -293,9 +305,28 @@ export class PartnersService {
 
   /**
    * Serializable: the write depends on the status and the groups read just before it, and a
-   * merge running at the same time must not be undone by it.
+   * merge running at the same time must not be undone by it. Once saved, the partner is scanned
+   * for duplicates (QT-23 b).
    */
-  async update(
+  async update(id: string, dto: UpdatePartnerDto, actorId: string): Promise<IPartnerView> {
+    const partner = await this.write(id, dto, actorId);
+    await this.scanAfterEdit(id);
+    return partner;
+  }
+
+  /** A failed scan leaves the edit saved: the nightly scan finds the pairs instead. */
+  private async scanAfterEdit(id: string): Promise<void> {
+    try {
+      await this.duplicateScan.scanPartner(id);
+    } catch (error) {
+      this.logger.error(
+        `The duplicate scan after an edit of partner ${id} failed`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  private async write(
     id: string,
     { groupIds, ...fields }: UpdatePartnerDto,
     actorId: string,

@@ -32,8 +32,6 @@ import {
 import { findMergeRefusal, planMerge } from './partner-merge.rules';
 import { ACCOUNTANT_ROLES } from './partner-roles';
 
-/** QT-19 f: who confirms or rejects a suggestion at the working company. */
-
 const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 
 /** What the rules of `partner-match.rules.ts` and `partner-merge.rules.ts` read of a partner. */
@@ -42,6 +40,7 @@ const MERGE_CANDIDATE_SELECT = {
   code: true,
   name: true,
   status: true,
+  kind: true,
   createdAt: true,
   internalCompanyId: true,
   isCustomer: true,

@@ -159,7 +159,7 @@ const partnerImportCellsSchema = z.partialRecord(
   z.string(),
 ) satisfies z.ZodType<TPartnerImportCells>;
 
-const partnerDuplicateSuggestionSchema = z.object({
+export const partnerDuplicateSuggestionSchema = z.object({
   partner: codedRefSchema.extend({
     taxCode: z.string().nullable(),
     address: z.string().nullable(),
@@ -169,6 +169,8 @@ const partnerDuplicateSuggestionSchema = z.object({
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
   matchedMerged: codedRefSchema.nullable(),
 }) satisfies z.ZodType<IPartnerDuplicateSuggestion>;
+
+export const partnerDuplicateSuggestionListSchema = z.array(partnerDuplicateSuggestionSchema);
 
 export const partnerImportRowSchema = z.object({
   id: z.string(),
