@@ -2,7 +2,7 @@
 
 Đặc tả nguồn: [docs/product/release-0/fin-01/](../../product/release-0/fin-01/README.md) (use case, quy tắc, [sơ đồ use case](../../product/release-0/fin-01/use-cases.md), [biểu đồ tuần tự](../../product/release-0/fin-01/sequences.md)).
 
-Harness intake id: `5` (US-01), `6` (US-02), `7` (US-03), `8` (US-04); đều là spec_slice, lane high_risk. Quyết định: [DEC-002](../../decisions/DEC-002-audit-log-counter-row-and-pii-encryption.md).
+Harness intake id: `5` (US-01), `6` (US-02), `7` (US-03), `8` (US-04), `9` (US-05); đều là spec_slice, lane high_risk. Quyết định: [DEC-002](../../decisions/DEC-002-audit-log-counter-row-and-pii-encryption.md).
 
 ## Stories
 
@@ -14,7 +14,7 @@ Mỗi story ứng với một task Tasky ở Sprint 20 (dự án FINY).
 | 2 | [US-02-dang-nhap-va-dang-xuat](US-02-dang-nhap-va-dang-xuat/US-02-dang-nhap-va-dang-xuat.md) · [TC](US-02-dang-nhap-va-dang-xuat/TC-02-dang-nhap-va-dang-xuat.md) (43 case, 43 PASS) · [plan](US-02-dang-nhap-va-dang-xuat/plan.md) | TASK-1131 | Đăng nhập, đăng xuất, phiên, lượt đăng nhập, khóa tạm (UC 4.1) | US-01 | DONE |
 | 3 | [US-03-kiem-quyen-va-chuyen-phap-nhan](US-03-kiem-quyen-va-chuyen-phap-nhan/US-03-kiem-quyen-va-chuyen-phap-nhan.md) · [TC](US-03-kiem-quyen-va-chuyen-phap-nhan/TC-03-kiem-quyen-va-chuyen-phap-nhan.md) (28 case, 28 PASS) · [plan](US-03-kiem-quyen-va-chuyen-phap-nhan/plan.md) | TASK-1132 | Kiểm quyền theo pháp nhân, chuyển pháp nhân làm việc (UC 4.3, biểu đồ 2 và 4) | US-02 | DONE |
 | 4 | [US-04-cai-dat-ban-dau-va-thong-bao](US-04-cai-dat-ban-dau-va-thong-bao/US-04-cai-dat-ban-dau-va-thong-bao.md) · [TC](US-04-cai-dat-ban-dau-va-thong-bao/TC-04-cai-dat-ban-dau-va-thong-bao.md) (28 case, 28 PASS) · [plan](US-04-cai-dat-ban-dau-va-thong-bao/plan.md) | TASK-1133 | Cài đặt ban đầu, thông báo và email bảo mật (QT-46, QT-47, biểu đồ 20) | US-03 | DONE |
-| 5 | US-05 (chưa viết) | TASK-1134 | Đổi mật khẩu và Hồ sơ của tôi (UC 4.2, biểu đồ 3 và 11) | US-02 | — |
+| 5 | [US-05-doi-mat-khau-va-ho-so-cua-toi](US-05-doi-mat-khau-va-ho-so-cua-toi/US-05-doi-mat-khau-va-ho-so-cua-toi.md) · [TC](US-05-doi-mat-khau-va-ho-so-cua-toi/TC-05-doi-mat-khau-va-ho-so-cua-toi.md) (26 case, 26 PASS) · [plan](US-05-doi-mat-khau-va-ho-so-cua-toi/plan.md) | TASK-1134 | Đổi mật khẩu và Hồ sơ của tôi (UC 4.2, biểu đồ 3 và 11) | US-02 | DONE |
 | 6 | US-06 (chưa viết) | TASK-1135 | Quản lý người dùng: thêm, sửa, khóa, mở khóa (UC 4.4, 4.5, biểu đồ 5, 6, 12) | US-03, US-04 | — |
 | 7 | US-07 (chưa viết) | TASK-1136 | Khai báo pháp nhân và phòng ban (UC 4.6, 4.7, biểu đồ 13 đến 15) | US-03 | — |
 | 8 | US-08 (chưa viết) | TASK-1137 | Gán vai trò, ma trận quyền, rà soát quyền và phiên (UC 4.9 đến 4.12, biểu đồ 7, 8, 18, 19) | US-06, US-07 | — |

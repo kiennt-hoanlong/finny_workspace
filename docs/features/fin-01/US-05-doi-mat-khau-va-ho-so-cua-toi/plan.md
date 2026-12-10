@@ -1,0 +1,25 @@
+# Plan: Đổi mật khẩu và Hồ sơ của tôi
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Dùng chung: độ dài mật khẩu 8 đến 128, kiểu dữ liệu của hồ sơ và phiên, mã lỗi mới (mật khẩu hiện tại sai, mật khẩu mới trùng cũ, pháp nhân mặc định không hợp lệ) | E01 | `packages/shared/src/auth.ts`, `profile.ts` mới, `api-error.ts` |
+| 2 | Đổi mật khẩu: kiểm mật khẩu hiện tại (đếm chung với đăng nhập sai), lưu, nhật ký, email, kết thúc mọi phiên, trong một lần lưu | H01, H03, E02 đến E04, R01 đến R03, R05 | `finny_be/src/modules/auth/password-change.service.ts` mới, `auth.controller.ts`, `password-confirmation.service.ts` |
+| 3 | Mẫu email "mật khẩu đã đổi" | H01 | `modules/notifications/notification-templates.ts`, `notification-kinds.ts` |
+| 4 | Hồ sơ của tôi: đọc hồ sơ, lần đăng nhập trước, phòng ban, vai trò, phiên đang mở | H04 đến H06, H09 | `modules/profile/*` mới |
+| 5 | Sửa số điện thoại và pháp nhân mặc định, có nhật ký | H07, E05, E06, R07, R08 | `modules/profile/*`, `modules/users/users.service.ts` |
+| 6 | Kết thúc một phiên khác của mình, có nhật ký | H08, R09, R10 | `modules/profile/*`, `modules/sessions/sessions.service.ts` |
+| 7 | Server của frontend: cho phép các route mới đi qua | H01, H04 | `finny_fe/server/backend-proxy.ts` |
+| 8 | Trang đổi mật khẩu theo Figma 382:732: ba ô, câu báo từng nhánh, câu báo 1a, về trang đăng nhập sau khi đổi; xử lý mã lỗi phải đổi mật khẩu | H01 đến H03, R01 đến R06 | `finny_fe/src/features/auth/*`, `pages/change-password-page.tsx` |
+| 9 | Trang Hồ sơ của tôi: các khối chỉ xem, biểu mẫu sửa, danh sách phiên và hộp xác nhận kết thúc phiên; mục trong menu tài khoản | H04 đến H08, E05, R07 | `finny_fe/src/features/profile/*` mới, `pages/profile-page.tsx` mới, locale `vi` và `en` |
+| 10 | Server của frontend chuyển tiếp chuỗi trình duyệt của người dùng tới backend ở mọi lời gọi, để phiên và nhật ký ghi đúng thiết bị | H10 | `finny_fe/server/backend-request.ts` |
+| 11 | Cập nhật tài liệu | — | `finny_be/README.md`, `.claude/rules/security-backend.md` |
+
+## Quyết định kỹ thuật
+
+- **Không làm danh sách mật khẩu phổ biến** (chủ dự án chốt ngày 2026-12-09). Đây là chỗ lệch đặc tả QT-03 b, cần báo BA. Phần còn lại của chính sách theo đặc tả: 8 đến 128 ký tự, có cả chữ và số, khác mật khẩu đang dùng.
+- **Mật khẩu chỉ được thay khi mật khẩu vừa kiểm còn nguyên** (một lệnh ghi có điều kiện), nên hai lần đổi cùng lúc không ghi đè lên nhau, và lần đăng nhập đang kiểm mật khẩu cũ không mở được phiên.
+- **Hai lần nhập mật khẩu mới được so ở màn hình**; máy chủ chỉ nhận một giá trị.
+- **Kết thúc phiên đang dùng không đi qua đường "kết thúc phiên khác"**: việc đó là Đăng xuất.
+- **Loại thiết bị của một phiên suy từ chuỗi trình duyệt** thành Điện thoại, Máy tính bảng hoặc Máy tính, kèm tên trình duyệt.
+- **Đổi mật khẩu trong một phiên đã mở không xét hạn 24 giờ của mật khẩu tạm**: hạn đó chặn ở bước đăng nhập. Cần BA xác nhận.
+- **Khóa cứng của vai trò Quản trị (QT-31.5, QT-31.6) không làm ở story này** (chủ dự án chốt): guard phân quyền hiện chỉ cộng ô quyền theo vai trò.
