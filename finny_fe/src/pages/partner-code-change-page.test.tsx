@@ -1,4 +1,10 @@
-import { EApiErrorCode, ECompanyRole } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  ECompanyRole,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -11,6 +17,7 @@ import {
   partnerCodeChangeMergedFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
@@ -20,6 +27,19 @@ import { PartnerCodeChangePage } from './partner-code-change-page';
 import type { IPartnerCodeChange } from '@finny/shared';
 
 const REJECT_REASON = 'Mã DT00210 đã dành cho nhóm khách hàng xuất khẩu';
+const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+
+/**
+ * Lets the viewer see the partner directory. Opening, approving and withdrawing a request need no
+ * cell of FIN-03 (Q21), so the default viewer has none.
+ */
+const allowViewingPartners = (): void => {
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] }),
+    ),
+  );
+};
 
 /** The page on the path the router gives it, in the words of design 4.10. */
 const renderAt = (id: string) =>
@@ -66,6 +86,7 @@ afterEach(() => {
 describe('PartnerCodeChangePage', () => {
   it('shows a waiting request to its sender as design 4.10 draws it', async () => {
     stubViewportWidth(1440);
+    allowViewingPartners();
     renderAt('pcc-1');
 
     expect(
@@ -351,6 +372,7 @@ describe('PartnerCodeChangePage', () => {
   });
 
   it('says where the partner went when a merge rejected the request (UC 4.10 6a)', async () => {
+    allowViewingPartners();
     renderAt('pcc-6');
 
     expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã gộp vào DT00125');
@@ -372,6 +394,23 @@ describe('PartnerCodeChangePage', () => {
     expect(getStatus()).toHaveTextContent('Bị từ chối');
     expect(screen.queryByRole('link', { name: /DT00126/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('lets an approver without the View cell of FIN-03 decide, with no way into the directory', async () => {
+    renderAt('pcc-2');
+
+    expect(
+      await screen.findByRole('region', { name: 'Duyệt bước kế toán trưởng' }),
+    ).toBeInTheDocument();
+    // UC 4.1 4b: the partner pages would turn this viewer away.
+    expect(screen.queryByRole('navigation', { name: 'Đường dẫn' })).not.toBeInTheDocument();
+  });
+
+  it('names the partner a merge kept, with no link, to a viewer without the View cell', async () => {
+    renderAt('pcc-6');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã gộp vào DT00125');
+    expect(screen.queryByRole('link', { name: /DT00125/ })).not.toBeInTheDocument();
   });
 
   it.each([

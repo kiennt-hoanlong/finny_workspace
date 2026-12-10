@@ -1,11 +1,14 @@
 import {
   EApiErrorCode,
+  EAuditModule,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
+  EPermissionAction,
 } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { usePermission } from '@/features/access';
 import { hasErrorCode } from '@/lib';
 import { Callout } from '@mindra-ui';
 
@@ -61,18 +64,22 @@ const PartnerCodeChangeMisaReminder = ({ change }: IPartnerCodeChangeNoticeProps
  * Why a request was rejected. A request whose partner was merged (UC 4.10 6a) or deleted (QT-12)
  * meanwhile is rejected by nobody; otherwise the step that was rejected carries the reason. A
  * tablet has no "Ghi chú" column, so the reason is told here on every screen. The page of a
- * deleted partner no longer opens, so nothing links to it.
+ * deleted partner no longer opens, so nothing links to it; nor does the partner a merge kept
+ * link for a viewer without the View cell of FIN-03, whom its page would turn away.
  */
 const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) => {
   const { t } = useTranslation('partner');
+  const canViewPartners = usePermission(EAuditModule.Fin03, EPermissionAction.View);
   const { mergedInto } = change;
 
   if (mergedInto) {
     return (
       <Callout title={t('codeChange.notice.merged', { code: mergedInto.code })} tone="info">
-        <Link className={styles.link} to={getPartnerPath(mergedInto.id)}>
-          {t('detail.mergedLink', { code: mergedInto.code, name: mergedInto.name })}
-        </Link>
+        {canViewPartners ? (
+          <Link className={styles.link} to={getPartnerPath(mergedInto.id)}>
+            {t('detail.mergedLink', { code: mergedInto.code, name: mergedInto.name })}
+          </Link>
+        ) : null}
       </Callout>
     );
   }
