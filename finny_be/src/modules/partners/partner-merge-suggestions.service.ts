@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   ECompanyRole,
+  ECompanyStatus,
   EPartnerCodeChangeStatus,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
@@ -8,7 +9,7 @@ import {
   ICodedRef,
 } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { CompanyStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -379,7 +380,7 @@ export class PartnerMergeSuggestionsService {
       }),
     ]);
     return (
-      company && { hasRole: roles > 0, isCompanyActive: company.status === CompanyStatus.ACTIVE }
+      company && { hasRole: roles > 0, isCompanyActive: company.status === ECompanyStatus.Active }
     );
   }
 
