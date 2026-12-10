@@ -1,0 +1,68 @@
+/* Design 4.2 (Figma 383:23708): rows 16px apart; a phone stacks every field. */
+.fields,
+.checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+}
+
+/* A Select fits its text by default: in the form it fills its column like the text boxes. */
+.fields .select {
+  width: 100%;
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers, so the star
+   has an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+/* Title of a group of checkboxes: set like a field label, star included. */
+.groupTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  width: fit-content;
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* A group of checkboxes under one title, e.g. "Tư cách". */
+.checkGroup {
+  gap: var(--mindra-space-2);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  width: fit-content;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+/* From a tablet up: two columns, and the check groups side by side in three. */
+@media (width >= 48rem) {
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  .checks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

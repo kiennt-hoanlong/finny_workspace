@@ -1,0 +1,37 @@
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. As an
+   inline block it takes neither the color nor the underline of a link it sits in. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+/* A phone shows only the way back (designs 4.2 and 4.3, Mobile). */
+@media (width < 48rem) {
+  .crumb:not(.back) {
+    display: none;
+  }
+
+  .crumb.back::before {
+    margin-inline-end: var(--mindra-space-1);
+    color: inherit;
+    content: '‹' / '';
+  }
+}

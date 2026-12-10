@@ -1,0 +1,8 @@
+.link {
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-medium);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

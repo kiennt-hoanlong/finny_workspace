@@ -1,0 +1,91 @@
+/* A phone (design 4.3, Mobile): the code, the status and "…" on one line, the name under them.
+   The title spans both lines and shares the columns, so the status sits right after the code. */
+.header {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
+}
+
+.title {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: subgrid;
+  grid-row: 1 / span 2;
+  grid-column: 1 / -1;
+  align-items: center;
+  margin: 0;
+}
+
+.code {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.name {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--mindra-muted-foreground);
+  font-weight: var(--mindra-font-weight-regular);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-flex;
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.actions {
+  display: flex;
+  grid-row: 1;
+  grid-column: 4;
+  gap: var(--mindra-space-2);
+}
+
+.button {
+  display: none;
+}
+
+/* From a tablet up the code and the name share a line, and the actions keep to the right. */
+@media (width >= 48rem) {
+  .header {
+    display: flex;
+    gap: var(--mindra-space-2);
+  }
+
+  .title {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .name {
+    color: inherit;
+    font-weight: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .status {
+    flex-shrink: 0;
+  }
+
+  .actions {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+  }
+}
+
+/* A desktop has room for each action as a button. */
+@media (width >= 80rem) {
+  .header .button {
+    display: inline-flex;
+  }
+
+  .more {
+    display: none;
+  }
+}

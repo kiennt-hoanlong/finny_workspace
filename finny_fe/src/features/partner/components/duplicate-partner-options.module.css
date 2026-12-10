@@ -1,0 +1,102 @@
+/* The highlight shows the pick; the radio button stays out of sight. */
+.radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A phone (design 4.2, Mobile) gets one card per partner; wider screens get the grid. */
+.grid {
+  display: none;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-muted);
+  cursor: pointer;
+}
+
+.picked {
+  border-color: var(--mindra-primary);
+  background: var(--mindra-selection);
+}
+
+.summary {
+  color: var(--mindra-muted-foreground);
+}
+
+.card:has(.radio:focus-visible),
+.option:has(.radio:focus-visible) {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+@media (width >= 48rem) {
+  .cards {
+    display: none;
+  }
+
+  /* Fixed layout: the header cells give the columns their width and a long name ends with an
+     ellipsis. The frame draws the outer edge, so the last row needs none. */
+  .grid {
+    display: block;
+    border: var(--mindra-border-width-1) solid var(--mindra-border);
+    border-radius: var(--mindra-radius-md);
+    overflow: clip;
+  }
+
+  .grid table {
+    table-layout: fixed;
+  }
+
+  .grid td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .grid tbody tr:last-child > td {
+    border-bottom: 0;
+  }
+
+  .option {
+    cursor: pointer;
+  }
+
+  /* Tablet: 100px for the code, 130px for the tax code; the name takes the rest. */
+  .code {
+    width: 6.25rem;
+  }
+
+  .taxCode {
+    width: 8.125rem;
+  }
+
+  .address {
+    display: none;
+  }
+}
+
+/* Desktop adds the address, 220px. */
+@media (width >= 80rem) {
+  .address {
+    display: table-cell;
+    width: 13.75rem;
+  }
+}
