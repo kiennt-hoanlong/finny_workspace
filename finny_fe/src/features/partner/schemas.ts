@@ -13,6 +13,7 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
   isMaskedPartnerNumber,
@@ -65,9 +66,11 @@ import type {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
+  IPartnerSearchMatch,
   IRejectPartnerMergeSuggestionInput,
   IUpdatePartnerBankAccountInput,
   IUserRef,
@@ -111,7 +114,19 @@ export const partnerSchema = z.object({
   updatedAt: z.string(),
 }) satisfies z.ZodType<IPartner>;
 
-export const partnerPageSchema = paginatedSchema(partnerSchema);
+const partnerSearchMatchSchema = z.object({
+  field: z.enum(EPartnerSearchMatchField),
+  value: z.string(),
+  bankName: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerSearchMatch>;
+
+/** A row of `GET /partners`: the partner, and why a search found it (UC 4.1 bước 3, 3b, 3c). */
+export const partnerListItemSchema = partnerSchema.extend({
+  // The backend of the release before answers without it.
+  searchMatches: z.array(partnerSearchMatchSchema).default([]),
+}) satisfies z.ZodType<IPartnerListItem>;
+
+export const partnerPageSchema = paginatedSchema(partnerListItemSchema);
 
 /** `GET /internal-companies`: the active companies a partner can stand for (QT-06). */
 export const internalCompanyListSchema = z.array(codedRefSchema);
@@ -605,6 +620,8 @@ const partnerCompanySettingValuesSchema = z.object({
 export const partnerCompanySettingSchema = z.object({
   company: codedRefSchema,
   saved: partnerCompanySettingValuesSchema.nullable(),
+  // The backend of the release before answers without it.
+  updatedAt: z.string().nullable().default(null),
   applied: partnerCompanySettingValuesSchema.extend({
     receivableAccountCode: z.string(),
     payableAccountCode: z.string(),

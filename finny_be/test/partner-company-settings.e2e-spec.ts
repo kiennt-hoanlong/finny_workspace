@@ -32,6 +32,7 @@ const valuesSchema = z.strictObject({
 const settingSchema = z.strictObject({
   company: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }),
   saved: valuesSchema.nullable(),
+  updatedAt: z.iso.datetime().nullable(),
   applied: valuesSchema.extend({
     receivableAccountCode: z.string(),
     payableAccountCode: z.string(),
@@ -129,6 +130,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     expect(reply.status).toBe(200);
     expect(settingSchema.parse(reply.data)).toEqual({
       company: { id: mindra.id, code: 'MD', name: 'Công ty Mindra' },
+      updatedAt: expect.any(String) as string,
       saved: {
         receivableAccountCode: '1311',
         payableAccountCode: null,
@@ -165,6 +167,35 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     expect(lines.map(({ action, companyId, actorId }) => [action, companyId, actorId])).toEqual([
       [EAuditAction.Create, mindra.id, director.user.id],
       [EAuditAction.Delete, mindra.id, director.user.id],
+    ]);
+  });
+
+  it('saves nothing over a setting someone saved after the page read it (FIN-03 mục 6)', async () => {
+    const [read] = await settingsOf(accountant);
+    expect(read).toMatchObject({ saved: null, updatedAt: null });
+
+    const first = await put(accountant, hoanLong, { creditLimit: '1000', expectedUpdatedAt: null });
+    const second = await put(accountant, hoanLong, {
+      creditLimit: '2000',
+      expectedUpdatedAt: read?.updatedAt ?? null,
+    });
+
+    expect(first.status).toBe(200);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    const saved = settingSchema.parse(first.data);
+    expect(saved.saved?.creditLimit).toBe('1000');
+    const emptied = await put(accountant, hoanLong, { expectedUpdatedAt: saved.updatedAt });
+    expect(settingSchema.parse(emptied.data)).toMatchObject({ saved: null, updatedAt: null });
+    // The row was removed since the page read it.
+    const again = await put(accountant, hoanLong, {
+      creditLimit: '3000',
+      expectedUpdatedAt: saved.updatedAt,
+    });
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    // Left out, nothing is checked.
+    expect((await put(accountant, hoanLong, { creditLimit: '4000' })).status).toBe(200);
+    await expect(settingsOf(accountant)).resolves.toMatchObject([
+      { saved: { creditLimit: '4000' }, updatedAt: expect.any(String) as string },
     ]);
   });
 

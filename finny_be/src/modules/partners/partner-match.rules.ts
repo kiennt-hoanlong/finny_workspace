@@ -22,6 +22,16 @@ export const toPartnerMatchName = (value: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/**
+ * QT-22 b: a name the partner already carries, so it is not kept again as an alias: its "tên chuẩn
+ * hóa" is that of one of `names`, the partner's name and aliases. A name of legal-form words alone
+ * names no one, so it is never kept either.
+ */
+export const carriesName = (names: readonly string[], name: string): boolean => {
+  const matchName = toPartnerMatchName(name);
+  return matchName === '' || names.some((other) => toPartnerMatchName(other) === matchName);
+};
+
 /** Two match names are close when one lies whole inside the other, word by word (mục 1). */
 export const isWithin = (inner: string, outer: string): boolean =>
   ` ${outer} `.includes(` ${inner} `);

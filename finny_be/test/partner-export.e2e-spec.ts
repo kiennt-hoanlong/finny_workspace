@@ -12,7 +12,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
-import { partnerGroupSchema, partnerSchema } from './support/schemas';
+import { partnerGroupSchema, partnerListItemSchema, partnerSchema } from './support/schemas';
 
 const exportRowSchema = z.strictObject({
   code: z.string(),
@@ -116,7 +116,7 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
     // The list shows the same partners under the same filter.
     const listed = await app.api.get(`/partners?${JANUARY}`, as(accountant));
     expect(
-      partnerSchema
+      partnerListItemSchema
         .array()
         .parse(listed.data)
         .map(({ code }) => code),

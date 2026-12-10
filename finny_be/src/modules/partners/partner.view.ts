@@ -1,10 +1,15 @@
-import { EPartnerKind, IPartner, maskPartnerNumber } from '@finny/shared';
+import { EPartnerKind, IPartner, IPartnerListItem, maskPartnerNumber } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /** `IPartner` before it is written as JSON, where the dates become strings. */
 export interface IPartnerView extends Omit<IPartner, 'createdAt' | 'updatedAt'> {
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** `IPartnerListItem` before it is written as JSON. */
+export interface IPartnerListItemView extends IPartnerView {
+  searchMatches: IPartnerListItem['searchMatches'];
 }
 
 const CODED_REF_SELECT = { id: true, code: true, name: true } as const;

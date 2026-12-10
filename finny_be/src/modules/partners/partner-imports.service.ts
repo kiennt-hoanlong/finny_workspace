@@ -58,7 +58,7 @@ import {
   toPartnerImportRowView,
   toPartnerImportView,
 } from './partner-import.view';
-import { toPartnerMatchName } from './partner-match.rules';
+import { carriesName } from './partner-match.rules';
 import { isAccountant } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -381,11 +381,7 @@ export class PartnerImportsService {
       await this.audit.partnerChanged(tx, context, partner.id, before);
     }
     const name = toImportCells(row.cells)[EPartnerImportColumn.Name]?.trim() ?? '';
-    const matchName = toPartnerMatchName(name);
-    const carried = [partner.name, ...partner.aliases.map((alias) => alias.name)].map(
-      toPartnerMatchName,
-    );
-    if (matchName !== '' && !carried.includes(matchName)) {
+    if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
       const nameKey = normalizePartnerNameKey(name);
       const { count } = await tx.partnerAlias.createMany({
         data: [{ partnerId: partner.id, name, nameKey, createdById: decision.decidedById }],

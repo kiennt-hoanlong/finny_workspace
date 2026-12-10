@@ -22,6 +22,7 @@ import {
   createPartnerMergeSuggestionResultSchema,
   partnerCodeChangeSchema,
   partnerGroupSchema,
+  partnerListItemSchema,
   partnerSchema,
 } from './support/schemas';
 
@@ -85,6 +86,11 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
       accountHolder: 'NGUYEN VAN AN',
     });
     expect(account.status).toBe(201);
+    const setting = await app.api.put(`/partners/${minhAn.id}/company-settings/${hoanLong.id}`, {
+      ...as(accountant),
+      body: { creditLimit: '500000000' },
+    });
+    expect(setting.status).toBe(200);
     const suggest = async (other: IPartner): Promise<string> => {
       const reply = await post('/partner-merge-suggestions', {
         firstPartnerId: minhAn.id,
@@ -114,7 +120,7 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
     expect((await app.api.get(`/partners/${minhAn.id}`, as(accountant))).status).toBe(404);
     const listed = await app.api.get('/partners?limit=50', as(accountant));
     expect(
-      partnerSchema
+      partnerListItemSchema
         .array()
         .parse(listed.data)
         .map(({ code }) => code),
@@ -124,11 +130,12 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
     expect(
       await Promise.all([
         prisma.partnerBankAccount.count({ where }),
+        prisma.partnerCompanySetting.count({ where }),
         prisma.partnerAlias.count({ where }),
         prisma.partnerGroupMember.count({ where }),
         prisma.partnerMergeSuggestion.count(),
       ]),
-    ).toEqual([0, 0, 0, 0]);
+    ).toEqual([0, 0, 0, 0, 0]);
     // The row holds the code, without the contact details.
     const row = await prisma.partner.findUniqueOrThrow({ where: { id: minhAn.id } });
     expect(row).toMatchObject({
