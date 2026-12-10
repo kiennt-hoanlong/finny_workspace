@@ -1,4 +1,8 @@
-import { EPartnerKind } from '@finny/shared';
+import {
+  EPartnerKind,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
+} from '@finny/shared';
 
 import { partnerFormSchema } from './schemas';
 
@@ -7,6 +11,7 @@ import type { TPartnerFormValues } from './schemas';
 const VALUES: TPartnerFormValues = {
   code: 'NCC0001',
   name: 'Công ty TNHH Giấy An Phát',
+  shortName: '',
   kind: EPartnerKind.Organization,
   isCustomer: false,
   isSupplier: true,
@@ -14,6 +19,8 @@ const VALUES: TPartnerFormValues = {
   address: '',
   phone: '',
   email: '',
+  contactName: '',
+  creditDays: '0',
 };
 
 /** The first message of each field, as the form shows them. */
@@ -31,14 +38,17 @@ describe('partnerFormSchema', () => {
       ...VALUES,
       code: ' ncc0001 ',
       name: '  Công ty TNHH Giấy An Phát ',
+      shortName: ' Giấy An Phát ',
       taxCode: ' 0101234567-a ',
       address: '  12 Láng Hạ ',
       email: ' ketoan@anphat.vn ',
+      creditDays: ' 30 ',
     });
 
     expect(input).toEqual({
       code: 'NCC0001',
       name: 'Công ty TNHH Giấy An Phát',
+      shortName: 'Giấy An Phát',
       kind: EPartnerKind.Organization,
       isCustomer: false,
       isSupplier: true,
@@ -46,6 +56,33 @@ describe('partnerFormSchema', () => {
       address: '12 Láng Hạ',
       phone: null,
       email: 'ketoan@anphat.vn',
+      contactName: null,
+      creditDays: 30,
+    });
+  });
+
+  it('reads the credit days as whole days, an empty box as 0', () => {
+    expect(partnerFormSchema.parse({ ...VALUES, creditDays: '' }).creditDays).toBe(0);
+    expect(partnerFormSchema.parse({ ...VALUES, creditDays: '045' }).creditDays).toBe(45);
+    expect(partnerFormSchema.parse({ ...VALUES, creditDays: '999' }).creditDays).toBe(999);
+  });
+
+  it.each(['-1', '1.5', '1 000', '30 ngày', '1000'])('refuses %j credit days', (creditDays) => {
+    expect(getMessages({ ...VALUES, creditDays })).toEqual({
+      creditDays: 'partner:form.error.creditDays',
+    });
+  });
+
+  it('keeps the short name and the contact person within their limits', () => {
+    expect(
+      getMessages({
+        ...VALUES,
+        shortName: 'x'.repeat(PARTNER_SHORT_NAME_MAX_LENGTH + 1),
+        contactName: 'x'.repeat(PARTNER_CONTACT_NAME_MAX_LENGTH + 1),
+      }),
+    ).toEqual({
+      shortName: 'partner:form.error.tooLong',
+      contactName: 'partner:form.error.tooLong',
     });
   });
 
@@ -85,10 +122,13 @@ describe('partnerFormSchema', () => {
   });
 
   it('reports every field in one go, the cross-field rules included', () => {
-    expect(getMessages({ ...VALUES, name: '', isSupplier: false, taxCode: '' })).toEqual({
+    expect(
+      getMessages({ ...VALUES, name: '', isSupplier: false, taxCode: '', creditDays: '-5' }),
+    ).toEqual({
       name: 'common:validation.required',
       isCustomer: 'partner:form.error.roleRequired',
       taxCode: 'partner:form.error.taxCodeRequired',
+      creditDays: 'partner:form.error.creditDays',
     });
   });
 });

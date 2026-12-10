@@ -32,6 +32,11 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* A number sits at the right of its box, e.g. the credit days. */
+.number {
+  text-align: end;
+}
+
 /* A group of checkboxes under one title, e.g. "Tư cách". */
 .checkGroup {
   gap: var(--mindra-space-2);

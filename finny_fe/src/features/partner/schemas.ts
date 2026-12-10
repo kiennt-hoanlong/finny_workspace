@@ -7,8 +7,11 @@ import {
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_CREDIT_DAYS_MAX,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_TAX_CODE_PATTERN,
 } from '@finny/shared';
@@ -98,6 +101,8 @@ export const partnerGroupPageSchema = paginatedSchema(partnerGroupSchema);
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';
 const TOO_LONG = 'partner:form.error.tooLong';
+/** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
+const CREDIT_DAYS = 'partner:form.error.creditDays';
 
 /** A text box that may stay empty: blank means "none", which the backend stores as `null`. */
 const optionalText = (maxLength: number) =>
@@ -125,6 +130,7 @@ export const partnerFormSchema = z
       .trim()
       .min(1, { error: REQUIRED })
       .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
+    shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
     kind: z.enum(EPartnerKind),
     isCustomer: z.boolean(),
     isSupplier: z.boolean(),
@@ -145,6 +151,14 @@ export const partnerFormSchema = z
         error: 'common:validation.email',
       })
       .transform((value) => value || null),
+    contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
+    // Whole days typed in a text box. An empty box is 0, the backend's default.
+    creditDays: z
+      .string()
+      .trim()
+      .regex(/^\d*$/, { error: CREDIT_DAYS })
+      .transform((value) => Number(value))
+      .pipe(z.number().max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })),
   })
   // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
   .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {

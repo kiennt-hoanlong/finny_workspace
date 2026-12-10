@@ -45,6 +45,22 @@ const answerPartners = (matches: IPartner[] = []) => {
   return requests;
 };
 
+/**
+ * Answers `POST /partners/:id/aliases` with the partner carrying the new name, or with `failure`,
+ * and keeps the partner id and the body of every request.
+ */
+const answerAliases = (failure?: Response) => {
+  const requests: { id: unknown; body: unknown }[] = [];
+  server.use(
+    http.post('*/partners/:id/aliases', async ({ request, params }) => {
+      const body = (await request.json()) as { name: string };
+      requests.push({ id: params.id, body });
+      return failure ?? HttpResponse.json({ ...existingPartner, aliases: [body.name] });
+    }),
+  );
+  return requests;
+};
+
 /** Fills in a supplier the schema accepts. */
 const fillSupplier = async ({ code = 'ncc0001', taxCode = '0101234567' } = {}) => {
   await userEvent.type(screen.getByLabelText('Partner code'), code);
@@ -113,8 +129,49 @@ describe('CreatePartnerForm', () => {
         address: null,
         phone: null,
         email: null,
+        shortName: null,
+        contactName: null,
+        creditDays: 0,
       },
     ]);
+  });
+
+  it('sends the short name, the contact person and the credit days (P0-T06.8)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    const creditDays = screen.getByLabelText('Default credit days');
+    expect(creditDays).toHaveValue('0');
+
+    await fillSupplier();
+    await userEvent.type(screen.getByLabelText('Short name'), ' An Phat ');
+    await userEvent.type(screen.getByLabelText('Contact person'), 'Ms Lan');
+    await userEvent.clear(creditDays);
+    await userEvent.type(creditDays, '45');
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({
+      shortName: 'An Phat',
+      contactName: 'Ms Lan',
+      creditDays: 45,
+    });
+  });
+
+  it('takes the credit days in whole days only', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    const creditDays = screen.getByLabelText('Default credit days');
+    await userEvent.clear(creditDays);
+    await userEvent.type(creditDays, '1.5');
+    await save();
+
+    expect(
+      await screen.findByText('Credit days are a whole number from 0 to 999'),
+    ).toBeInTheDocument();
+    expect(creditDays).toBeInvalid();
+    expect(requests).toEqual({ lookups: [], bodies: [] });
   });
 
   it('says at the code field that another partner has the code (P0-T06-S1)', async () => {
@@ -139,6 +196,7 @@ describe('CreatePartnerForm', () => {
 
   it('asks before creating a partner whose tax code another one has (P0-T06-S2)', async () => {
     const requests = answerPartners([existingPartner]);
+    const aliases = answerAliases();
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     await fillSupplier();
@@ -147,6 +205,10 @@ describe('CreatePartnerForm', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Is it DT00125 Minh An Materials Co., Ltd?',
     });
+    expect(dialog).toHaveAccessibleDescription(
+      'The tax code you typed belongs to an existing partner. Use that partner and no new one ' +
+        'is created; the name "An Phat Paper Co., Ltd" is kept as another name of it.',
+    );
     const row = within(within(dialog).getByRole('table')).getByRole('row', { selected: true });
     expect(within(row).getByText('DT00125')).toBeInTheDocument();
     expect(within(row).getByText('12 Lang Ha, Dong Da, Ha Noi')).toBeInTheDocument();
@@ -156,7 +218,46 @@ describe('CreatePartnerForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(aliases).toEqual([{ id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } }]);
     expect(requests.bodies).toEqual([]);
+  });
+
+  it('saves no name the partner already goes by (P0-T06-S2)', async () => {
+    answerPartners([{ ...existingPartner, aliases: ['an phat  paper co., ltd'] }]);
+    const aliases = answerAliases();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleDescription(
+      'The tax code you typed belongs to an existing partner. Use that partner and no new one ' +
+        'is created.',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(aliases).toEqual([]);
+  });
+
+  it('stays in the dialog and says why the partner could not be used', async () => {
+    answerPartners([existingPartner]);
+    answerAliases(HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }));
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('This partner could not be used');
+    expect(alert).toHaveTextContent(
+      'This partner was merged into another one and can no longer be used',
+    );
+    expect(router.state.location.pathname).toBe('/');
+    expect(within(dialog).getByRole('button', { name: 'Use this partner' })).toBeEnabled();
   });
 
   it('creates the partner anyway on "No, create a new one" (P0-T06-S2)', async () => {

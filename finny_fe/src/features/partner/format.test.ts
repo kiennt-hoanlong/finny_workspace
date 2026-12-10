@@ -1,7 +1,7 @@
 import { createI18n } from '@/i18n';
 import { partnerFixture } from '@/test-utils';
 
-import { formatPartnerRoles, formatPartnerSummary } from './format';
+import { formatPartnerRoles, formatPartnerSummary, isNewPartnerName } from './format';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 
@@ -32,5 +32,18 @@ describe('formatPartnerSummary', () => {
     expect(
       formatPartnerSummary({ ...partnerFixture, isSupplier: false, taxCode: null, phone: null }, t),
     ).toBe('');
+  });
+});
+
+describe('isNewPartnerName', () => {
+  const partner = { name: 'Công ty TNHH Vật tư Minh An', aliases: ['Cty Minh An'] };
+
+  it('knows the name and the other names, case and spaces aside', () => {
+    expect(isNewPartnerName(partner, ' công ty tnhh  VẬT TƯ Minh An ')).toBe(false);
+    expect(isNewPartnerName(partner, 'CTY MINH AN')).toBe(false);
+  });
+
+  it('tells a name the partner does not go by yet', () => {
+    expect(isNewPartnerName(partner, 'Minh An Materials')).toBe(true);
   });
 });

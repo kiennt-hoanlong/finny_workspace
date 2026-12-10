@@ -31,6 +31,9 @@ describe('EditPartnerForm', () => {
       address: '12 Lang Ha, Dong Da, Ha Noi',
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
+      shortName: 'An Phat',
+      contactName: 'Ms Lan',
+      creditDays: 30,
     };
     renderWithProviders(<EditPartnerForm partner={partner} />);
 
@@ -48,6 +51,9 @@ describe('EditPartnerForm', () => {
     expect(screen.getByLabelText('Address')).toHaveValue('12 Lang Ha, Dong Da, Ha Noi');
     expect(screen.getByLabelText('Email')).toHaveValue('ketoan@anphat.test');
     expect(screen.getByLabelText('Phone')).toHaveValue('0243 123 4567');
+    expect(screen.getByLabelText('Short name')).toHaveValue('An Phat');
+    expect(screen.getByLabelText('Contact person')).toHaveValue('Ms Lan');
+    expect(screen.getByLabelText('Default credit days')).toHaveValue('30');
   });
 
   it('saves the fields of the form, never the code, and goes back to the partner', async () => {
@@ -58,6 +64,10 @@ describe('EditPartnerForm', () => {
     await userEvent.clear(name);
     await userEvent.type(name, '  An Phat Paper JSC ');
     await userEvent.type(screen.getByLabelText('Phone'), '0243 123 4567');
+    await userEvent.type(screen.getByLabelText('Contact person'), 'Ms Lan');
+    const creditDays = screen.getByLabelText('Default credit days');
+    await userEvent.clear(creditDays);
+    await userEvent.type(creditDays, '30');
     await save();
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
@@ -73,6 +83,9 @@ describe('EditPartnerForm', () => {
           address: null,
           phone: '0243 123 4567',
           email: null,
+          shortName: null,
+          contactName: 'Ms Lan',
+          creditDays: 30,
         },
       },
     ]);

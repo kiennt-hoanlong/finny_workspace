@@ -4,8 +4,11 @@ import {
   EPartnerKind,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_CREDIT_DAYS_MAX,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
 } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
@@ -27,7 +30,7 @@ interface IPartnerFormFieldsProps {
 
 /**
  * Fields of design 4.2, in the order of the design: the grid places them, so a field added
- * later (short name, contact...) takes its place without moving the others by hand.
+ * later takes its place without moving the others by hand.
  */
 export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProps) => {
   const { t } = useTranslation(['partner', 'common']);
@@ -39,8 +42,9 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
   } = form;
   const kind = useWatch({ control, name: 'kind' });
 
-  /** Messages of the schema are i18n keys. */
-  const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
+  /** Messages of the schema are i18n keys; `max` fills the limit a message names. */
+  const getErrorText = (message?: string, max?: number): string | undefined =>
+    message ? t(message, { max }) : undefined;
 
   return (
     <div className={styles.fields}>
@@ -85,6 +89,15 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         label={t('field.name')}
         maxLength={PARTNER_NAME_MAX_LENGTH}
         {...register('name')}
+      />
+      <PartnerTextField
+        autoComplete="off"
+        error={getErrorText(errors.shortName?.message)}
+        id={`${id}-short-name`}
+        label={t('field.shortName')}
+        maxLength={PARTNER_SHORT_NAME_MAX_LENGTH}
+        placeholder={t('form.shortNamePlaceholder')}
+        {...register('shortName')}
       />
       <PartnerTextField
         autoComplete="off"
@@ -152,6 +165,24 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         placeholder={t('form.phonePlaceholder')}
         type="tel"
         {...register('phone')}
+      />
+      <PartnerTextField
+        autoComplete="off"
+        error={getErrorText(errors.contactName?.message)}
+        id={`${id}-contact-name`}
+        label={t('field.contactName')}
+        maxLength={PARTNER_CONTACT_NAME_MAX_LENGTH}
+        placeholder={t('form.contactNamePlaceholder')}
+        {...register('contactName')}
+      />
+      <PartnerTextField
+        autoComplete="off"
+        className={styles.number}
+        error={getErrorText(errors.creditDays?.message, PARTNER_CREDIT_DAYS_MAX)}
+        id={`${id}-credit-days`}
+        inputMode="numeric"
+        label={t('field.creditDays')}
+        {...register('creditDays')}
       />
     </div>
   );
