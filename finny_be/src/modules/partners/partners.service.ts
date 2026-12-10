@@ -392,7 +392,13 @@ export class PartnersService {
    * written with the partner (QT-22 e, f).
    */
   async create(
-    { code, groupIds = [], notDuplicateOfIds = [], ...fields }: CreatePartnerDto,
+    {
+      code,
+      groupIds = [],
+      notDuplicateOfIds = [],
+      source = EPartnerSource.Manual,
+      ...fields
+    }: CreatePartnerDto,
     actor: IAuthUser,
     context: IAuditContext,
   ): Promise<IPartnerView> {
@@ -408,7 +414,7 @@ export class PartnersService {
               code: code || (await nextPartnerAutoCode(tx)),
               groupIds,
               fields,
-              source: EPartnerSource.Manual,
+              source,
             },
             actor.id,
           );
@@ -732,6 +738,7 @@ export class PartnersService {
         where: { id, ...LIVE_PARTNER },
         select: {
           identityNo: true,
+          otherIdentityNos: true,
           taxCode: true,
           bankAccounts: {
             select: { id: true, accountNo: true },
@@ -746,7 +753,7 @@ export class PartnersService {
         tx,
         context,
         partnerAuditEntry(EAuditAction.Reveal, EAuditObjectType.Partner, id, {
-          after: { fields: ['identityNo', 'taxCode', 'accountNo'] },
+          after: { fields: ['identityNo', 'otherIdentityNos', 'taxCode', 'accountNo'] },
         }),
       );
       return partner;

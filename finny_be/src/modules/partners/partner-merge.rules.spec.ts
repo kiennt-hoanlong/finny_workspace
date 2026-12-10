@@ -25,6 +25,7 @@ const candidate = (code: string, change: Partial<IMergeCandidate> = {}): IMergeC
   shortName: null,
   taxCode: null,
   identityNo: null,
+  otherIdentityNos: [],
   address: null,
   email: null,
   phone: null,
@@ -35,6 +36,7 @@ const candidate = (code: string, change: Partial<IMergeCandidate> = {}): IMergeC
   aliases: [],
   groups: [],
   bankAccounts: [],
+  companySettings: [],
   ...change,
 });
 

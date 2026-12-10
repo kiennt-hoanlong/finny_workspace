@@ -20,7 +20,12 @@ import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
 import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
 import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
 import { RejectPartnerMergeSuggestionDto } from './dto/reject-partner-merge-suggestion.dto';
-import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
+import {
+  PARTNER_COMPANY_SETTING_AUDIT_SELECT,
+  PartnerAuditService,
+  partnerAuditEntry,
+  toSettingAuditValues,
+} from './partner-audit.service';
 import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
@@ -58,6 +63,7 @@ const MERGE_CANDIDATE_SELECT = {
   shortName: true,
   taxCode: true,
   identityNo: true,
+  otherIdentityNos: true,
   address: true,
   email: true,
   phone: true,
@@ -69,6 +75,16 @@ const MERGE_CANDIDATE_SELECT = {
   groups: { select: { groupId: true, group: { select: { isActive: true } } } },
   bankAccounts: {
     select: { bankId: true, accountNo: true, branch: true, accountHolder: true, isActive: true },
+  },
+  companySettings: {
+    select: {
+      companyId: true,
+      receivableAccountCode: true,
+      payableAccountCode: true,
+      creditLimit: true,
+      receivableCreditDays: true,
+      payableCreditDays: true,
+    },
   },
 } as const satisfies Prisma.PartnerSelect;
 
@@ -261,6 +277,10 @@ export class PartnerMergeSuggestionsService {
         data: plan.aliases.map((alias) => ({ ...alias, partnerId: keptId, createdById: actor.id })),
         skipDuplicates: true,
       });
+      // QT-13.3 a, b: the settings of the companies that set none for the partner kept.
+      await tx.partnerCompanySetting.createMany({
+        data: plan.companySettings.map((setting) => ({ ...setting, partnerId: keptId })),
+      });
       // QT-13.5: a partner merged earlier into this one now points at the partner kept.
       await tx.partner.updateMany({
         where: { mergedIntoId: mergedId },
@@ -322,8 +342,26 @@ export class PartnerMergeSuggestionsService {
         where: { partnerId: keptId, id: { notIn: [...aliasIdsBefore] } },
         select: { id: true, name: true },
       });
+      const settingsAdded = await tx.partnerCompanySetting.findMany({
+        where: {
+          partnerId: keptId,
+          companyId: { in: plan.companySettings.map(({ companyId }) => companyId) },
+        },
+        select: { id: true, ...PARTNER_COMPANY_SETTING_AUDIT_SELECT },
+      });
       const { Partner, PartnerAlias, PartnerCodeChange, PartnerMergeSuggestion } = EAuditObjectType;
       await this.audit.record(tx, context, [
+        ...settingsAdded.map(({ id: settingId, ...setting }) =>
+          partnerAuditEntry(
+            EAuditAction.Create,
+            EAuditObjectType.PartnerCompanySetting,
+            settingId,
+            {
+              companyId: setting.companyId,
+              after: toSettingAuditValues(setting),
+            },
+          ),
+        ),
         ...aliasesAdded.map((alias) =>
           partnerAuditEntry(EAuditAction.Create, PartnerAlias, alias.id, {
             after: { partnerId: keptId, name: alias.name },

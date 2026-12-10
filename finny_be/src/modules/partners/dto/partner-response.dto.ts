@@ -48,6 +48,13 @@ export class PartnerResponseDto implements IPartnerView {
   })
   identityNo!: string | null;
 
+  @ApiProperty({
+    type: [String],
+    description:
+      'Số giấy tờ khác (QT-13.3 f): ID numbers of partners merged into this one. Masked for a person.',
+  })
+  otherIdentityNos!: string[];
+
   @ApiProperty({ type: String, nullable: true })
   address!: string | null;
 

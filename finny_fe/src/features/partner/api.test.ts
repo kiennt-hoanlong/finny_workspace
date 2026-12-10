@@ -6,6 +6,7 @@ import {
   bankFixture,
   internalCompanyFixture,
   partnerBankAccountFixture,
+  partnerCompanySettingFixture,
   partnerDuplicateSuggestionFixtures,
   partnerExportRowFixture,
   partnerFixture,
@@ -26,12 +27,14 @@ import {
   getInternalCompanies,
   getPartnerBankAccounts,
   getPartnerById,
+  getPartnerCompanySettings,
   getPartnerGroups,
   getPartners,
   removePartnerAlias,
   revealPartnerNumbers,
   updatePartner,
   updatePartnerBankAccount,
+  updatePartnerCompanySetting,
 } from './api';
 
 /** Answers the next GET to `path` with `body`, and keeps the query string it was sent with. */
@@ -221,6 +224,36 @@ describe('partner api', () => {
     expect(rows).toEqual([partnerExportRowFixture]);
   });
 
+  it('reads the rows of "Thiết lập theo pháp nhân", and saves one company by a PUT', async () => {
+    let sent: { method: string; path: string; body: unknown } | undefined;
+    server.use(
+      http.put('*/partners/:id/company-settings/:companyId', async ({ request }) => {
+        sent = {
+          method: request.method,
+          path: new URL(request.url).pathname,
+          body: await request.json(),
+        };
+        return HttpResponse.json(partnerCompanySettingFixture);
+      }),
+    );
+
+    expect(await getPartnerCompanySettings(partnerFixture.id)).toEqual([
+      partnerCompanySettingFixture,
+    ]);
+    const saved = await updatePartnerCompanySetting({
+      partnerId: partnerFixture.id,
+      companyId: partnerCompanySettingFixture.company.id,
+      input: { receivableAccountCode: '1311', receivableCreditDays: 45 },
+    });
+
+    expect(sent).toEqual({
+      method: 'PUT',
+      path: `/api/backend/partners/${partnerFixture.id}/company-settings/${partnerCompanySettingFixture.company.id}`,
+      body: { receivableAccountCode: '1311', receivableCreditDays: 45 },
+    });
+    expect(saved).toEqual(partnerCompanySettingFixture);
+  });
+
   it('reveals the numbers of the partner it names, by a POST', async () => {
     let method: string | undefined;
     server.use(
@@ -228,6 +261,7 @@ describe('partner api', () => {
         method = request.method;
         return HttpResponse.json({
           identityNo: '001090012345',
+          otherIdentityNos: [],
           taxCode: null,
           bankAccounts: [{ id: partnerBankAccountFixture.id, accountNo: '0011004567890' }],
         });

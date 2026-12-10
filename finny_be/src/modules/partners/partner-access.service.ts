@@ -45,13 +45,17 @@ export class PartnerAccessService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** For a cell that depends on what the request asks, such as a change of status (QT-19 e). */
+  /**
+   * For a cell that depends on what the request asks, such as a change of status (QT-19 e). At the
+   * working company, or at `companyId` for a row of "Thiết lập theo pháp nhân" (QT-19 b).
+   */
   async assert(
     request: TPartnerAccessRequest,
     user: IAuthUser,
     action: EPermissionAction,
+    companyId: string | null = user.activeCompanyId,
   ): Promise<void> {
-    const held = await this.permissions.findHeld(user.id, user.activeCompanyId);
+    const held = await this.permissions.findHeld(user.id, companyId);
     if (!hasPermission(held, EAuditModule.Fin03, action)) {
       return this.refuse(request, action, EAuditRejectionReason.MissingPermission);
     }

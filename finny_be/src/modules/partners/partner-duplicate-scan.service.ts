@@ -15,7 +15,7 @@ import {
   pairKey,
 } from './partner-duplicate-pairs';
 import { PARTNER_MATCH_SELECT, PartnerNameIndex } from './partner-duplicates';
-import { toEmailKey, toPhoneKey } from './partner-match.rules';
+import { identityNosOf, toEmailKey, toPhoneKey } from './partner-match.rules';
 import { LIVE_PARTNER } from './partner-scope';
 
 const { Pending, Rejected } = EPartnerMergeSuggestionStatus;
@@ -113,8 +113,12 @@ export class PartnerDuplicateScanService implements OnModuleInit {
     if (partner.internalCompanyId !== null) {
       shared.push({ internalCompanyId: partner.internalCompanyId });
     }
-    if (partner.identityNo !== null) {
-      shared.push({ identityNo: partner.identityNo });
+    const identityNos = identityNosOf(partner);
+    if (identityNos.length > 0) {
+      shared.push(
+        { identityNo: { in: identityNos } },
+        { otherIdentityNos: { hasSome: identityNos } },
+      );
     }
     if (partner.bankAccounts.length > 0) {
       const accountNos = partner.bankAccounts.map(({ accountNo }) => accountNo);

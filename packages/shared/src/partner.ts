@@ -54,6 +54,8 @@ export const EPartnerSource = {
   Manual: 'MANUAL',
   /** Created by an Excel import. */
   Excel: 'EXCEL',
+  /** "Tạo nhanh": created from the partner picker of a voucher (UC 4.4). */
+  QuickCreate: 'QUICK_CREATE',
 } as const;
 
 export type EPartnerSource = (typeof EPartnerSource)[keyof typeof EPartnerSource];
@@ -78,6 +80,33 @@ export const PARTNER_SEARCH_MAX_LENGTH = 100;
 export const PARTNER_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** QT-36: the partners one export holds at most; past it, the filters are to be narrowed. */
 export const PARTNER_EXPORT_MAX_ROWS = 20_000;
+
+/** QT-10: the account of what a partner owes, where its company sets none. */
+export const PARTNER_DEFAULT_RECEIVABLE_ACCOUNT = '131';
+/** QT-10: the account of what is owed to a partner, where its company sets none. */
+export const PARTNER_DEFAULT_PAYABLE_ACCOUNT = '331';
+/** UC 4.7 3a: 131, or an account under it such as 1311. */
+export const PARTNER_RECEIVABLE_ACCOUNT_PATTERN = /^131\d{0,7}$/;
+/** UC 4.7 3b: 331, or an account under it such as 3311. */
+export const PARTNER_PAYABLE_ACCOUNT_PATTERN = /^331\d{0,7}$/;
+/** UC 4.7 Bảng 4.7 field 4: đồng, 0 or more, at most 2 decimals. */
+export const PARTNER_CREDIT_LIMIT_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
+
+/**
+ * QT-33 a: the roles a partner created on a journal line is given beforehand, by the account of
+ * the line. `null`: none, the user chooses. The user may change them (QT-33 c).
+ */
+export const partnerRolesForAccount = (
+  accountCode: string,
+): { isCustomer: boolean; isSupplier: boolean } | null => {
+  if (PARTNER_RECEIVABLE_ACCOUNT_PATTERN.test(accountCode)) {
+    return { isCustomer: true, isSupplier: false };
+  }
+  if (PARTNER_PAYABLE_ACCOUNT_PATTERN.test(accountCode)) {
+    return { isCustomer: false, isSupplier: true };
+  }
+  return null;
+};
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
@@ -209,6 +238,11 @@ export interface IPartner {
   taxCode: string | null;
   /** Số giấy tờ: an individual's ID card or passport number; always `null` for an organization. */
   identityNo: string | null;
+  /**
+   * Số giấy tờ khác (QT-13.3 f): the ID numbers of partners merged into this one that differ from
+   * its own. Compared like its own for duplicates; a person's are masked like it (QT-34).
+   */
+  otherIdentityNos: string[];
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -234,6 +268,9 @@ export interface IPartner {
   updatedAt: string;
 }
 
+/** Where `POST /partners` is sent from: the partner form, or the picker of a voucher. */
+export type TPartnerFormSource = typeof EPartnerSource.Manual | typeof EPartnerSource.QuickCreate;
+
 /**
  * Body of `POST /partners`. A text field left out, empty or `null` is stored as "none".
  * `kind` defaults to `ORGANIZATION`, `isCustomer`, `isSupplier` and `isForeign` to `false`; at
@@ -252,6 +289,8 @@ export interface ICreatePartnerInput {
   taxCode?: string | null;
   /** Individuals only: an organization's is not kept. */
   identityNo?: string | null;
+  /** "Tạo nhanh" on a voucher (UC 4.4), else the partner form. Left out: the form. */
+  source?: TPartnerFormSource;
   address?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -278,7 +317,7 @@ export interface ICreatePartnerInput {
  * change. A merged partner cannot be edited.
  */
 export interface IUpdatePartnerInput extends Partial<
-  Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds'>
+  Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds' | 'source'>
 > {
   status?: TPartnerEditableStatus;
 }
@@ -349,6 +388,7 @@ export interface IAddPartnerAliasInput {
  */
 export interface IPartnerRevealedNumbers {
   identityNo: string | null;
+  otherIdentityNos: string[];
   taxCode: string | null;
   bankAccounts: { id: string; accountNo: string }[];
 }
@@ -431,4 +471,42 @@ export interface IPartnerGroupListQuery {
   /** Part of the code or the name, case ignored. */
   q?: string;
   isActive?: boolean;
+}
+
+/** The values a company sets for a partner (UC 4.7, Bảng 4.7). `null`: the default applies. */
+export interface IPartnerCompanySettingValues {
+  /** `PARTNER_RECEIVABLE_ACCOUNT_PATTERN`. */
+  receivableAccountCode: string | null;
+  /** `PARTNER_PAYABLE_ACCOUNT_PATTERN`. */
+  payableAccountCode: string | null;
+  /** Đồng, as a decimal string: `PARTNER_CREDIT_LIMIT_PATTERN`. */
+  creditLimit: string | null;
+  /** Whole numbers from 0 to `PARTNER_CREDIT_DAYS_MAX`. */
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
+}
+
+/**
+ * What applies to a partner at a company (QT-09, QT-10): each saved value, else 131 or 331, the
+ * partner's default credit days, and no limit.
+ */
+export interface IPartnerAppliedSetting extends IPartnerCompanySettingValues {
+  receivableAccountCode: string;
+  payableAccountCode: string;
+}
+
+/** Body of `PUT /partners/:id/company-settings/:companyId`: a field left out is `null`. */
+export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingValues>;
+
+/**
+ * A row of "Thiết lập theo pháp nhân" on the partner page (UC 4.3 step 2, UC 4.7): one per
+ * company where the caller may see the directory, in the order of the codes.
+ */
+export interface IPartnerCompanySetting {
+  company: ICodedRef;
+  /** What the company saved; `null` when it saved nothing, shown "mặc định". */
+  saved: IPartnerCompanySettingValues | null;
+  applied: IPartnerAppliedSetting;
+  /** "Sửa": the Update cell at that company (QT-19 b), an active company, a partner not merged. */
+  canUpdate: boolean;
 }

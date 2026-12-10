@@ -35,6 +35,7 @@ export const PARTNER_MATCH_SELECT = {
   aliases: { select: { name: true } },
   taxCode: true,
   identityNo: true,
+  otherIdentityNos: true,
   internalCompanyId: true,
   phone: true,
   email: true,
@@ -118,7 +119,10 @@ const findBySignal = async (
   }
   if (probe.identityNo) {
     const rows = await tx.partner.findMany({
-      where: { identityNo: probe.identityNo },
+      // QT-13.3 f: a number taken from a partner merged counts like the partner's own.
+      where: {
+        OR: [{ identityNo: probe.identityNo }, { otherIdentityNos: { has: probe.identityNo } }],
+      },
       select: { id: true },
     });
     found.push([EPartnerDuplicateSignal.IdentityNo, ids(rows)]);

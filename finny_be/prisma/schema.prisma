@@ -233,6 +233,7 @@ model Company {
   internalPartners           Partner[]
   partnerCodeChangesToDecide PartnerCodeChange[]
   partnerCodeChangeDecisions PartnerCodeChangeApproval[]
+  partnerSettings            PartnerCompanySetting[]
 
   @@map("companies")
 }
@@ -625,6 +626,8 @@ enum PartnerSource {
   MANUAL
   /// Created by an Excel import.
   EXCEL
+  /// "Tạo nhanh": created from the partner picker of a voucher (UC 4.4).
+  QUICK_CREATE
 }
 
 /// A customer or a supplier. One directory, shared by every company: no company column here.
@@ -647,6 +650,9 @@ model Partner {
   /// Số giấy tờ: an individual's ID card or passport number, a signal of a duplicate (QT-21).
   /// Kept for individuals only: the API clears it for an organization.
   identityNo           String?
+  /// Số giấy tờ khác (QT-13.3 f): the ID numbers of partners merged into this one that differ
+  /// from its own. Compared like its own for duplicates.
+  otherIdentityNos     String[]      @default([])
   address              String?
   phone                String?
   email                String?
@@ -683,10 +689,12 @@ model Partner {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  groups       PartnerGroupMember[]
-  bankAccounts PartnerBankAccount[]
-  codeChanges  PartnerCodeChange[]  @relation("PartnerCodeChanges")
-  aliases      PartnerAlias[]
+  groups          PartnerGroupMember[]
+  bankAccounts    PartnerBankAccount[]
+  codeChanges     PartnerCodeChange[]     @relation("PartnerCodeChanges")
+  aliases         PartnerAlias[]
+  /// UC 4.7: what each company sets for the partner.
+  companySettings PartnerCompanySetting[]
 
   mergeSuggestionsAsFirst  PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionFirst")
   mergeSuggestionsAsSecond PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionSecond")
@@ -700,6 +708,30 @@ model Partner {
   @@index([internalCompanyId])
   @@index([mergedIntoId])
   @@map("partners")
+}
+
+/// UC 4.7: what one company sets for a partner (Bảng 4.7). A field left empty takes the default
+/// (QT-09, QT-10). Values are never negative (CHECK).
+model PartnerCompanySetting {
+  id                    String   @id @default(uuid())
+  partnerId             String
+  partner               Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  companyId             String
+  company               Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// 131 or an account under it; empty: 131. Applies to vouchers posted after it is saved.
+  receivableAccountCode String?
+  /// 331 or an account under it; empty: 331.
+  payableAccountCode    String?
+  /// Đồng; empty: no limit.
+  creditLimit           Decimal? @db.Decimal(18, 2)
+  receivableCreditDays  Int?
+  payableCreditDays     Int?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([partnerId, companyId])
+  @@index([companyId])
+  @@map("partner_company_settings")
 }
 
 model PartnerGroup {

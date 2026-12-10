@@ -108,6 +108,7 @@ export const partnerSchema = z.strictObject({
   isForeign: z.boolean(),
   taxCode: z.string().nullable(),
   identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.email().nullable(),

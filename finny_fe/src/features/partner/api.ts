@@ -11,6 +11,8 @@ import {
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerCompanySettingListSchema,
+  partnerCompanySettingSchema,
   partnerDuplicateSuggestionListSchema,
   partnerExportRowListSchema,
   partnerGroupPageSchema,
@@ -46,6 +48,7 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCompanySetting,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
   IPartnerGroup,
@@ -77,6 +80,7 @@ import type {
   ICreatePartnerBankAccountVariables,
   IPartnerBankAccountRef,
   IUpdatePartnerBankAccountVariables,
+  IUpdatePartnerCompanySettingVariables,
   IUpdateVariables,
 } from './types';
 
@@ -245,6 +249,27 @@ export const updatePartnerBankAccount = async ({
 
 export const deletePartnerBankAccount = async (account: IPartnerBankAccountRef): Promise<void> =>
   apiClient(bankAccountPath(account), emptyResponseSchema, { method: 'DELETE' });
+
+const companySettingsPath = (partnerId: string): string =>
+  `/partners/${encodeURIComponent(partnerId)}/company-settings`;
+
+/** "Thiết lập theo pháp nhân": a row per company where the user may see the directory. */
+export const getPartnerCompanySettings = async (
+  partnerId: string,
+): Promise<IPartnerCompanySetting[]> =>
+  apiClient(companySettingsPath(partnerId), partnerCompanySettingListSchema);
+
+/** UC 4.7 "Lưu": a field left empty takes the default; every field empty, all of them. */
+export const updatePartnerCompanySetting = async ({
+  partnerId,
+  companyId,
+  input,
+}: IUpdatePartnerCompanySettingVariables): Promise<IPartnerCompanySetting> =>
+  apiClient(
+    `${companySettingsPath(partnerId)}/${encodeURIComponent(companyId)}`,
+    partnerCompanySettingSchema,
+    { method: 'PUT', body: JSON.stringify(input) },
+  );
 
 const importPath = (id: string): string => `/partner-imports/${encodeURIComponent(id)}`;
 

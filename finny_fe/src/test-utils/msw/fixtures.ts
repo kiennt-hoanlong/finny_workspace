@@ -23,6 +23,7 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerCodeChangeStep,
+  IPartnerCompanySetting,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
   IPartnerGroup,
@@ -64,6 +65,7 @@ export const partnerFixture: IPartner = {
   isForeign: false,
   taxCode: '0101234567',
   identityNo: null,
+  otherIdentityNos: [],
   address: null,
   phone: null,
   email: null,
@@ -494,6 +496,7 @@ export const partnerCodeChangeFullPreviewFixture: IPartnerCodeChangePreview = {
 /** "Hiện" on `partnerFixture`: its numbers in full. */
 export const partnerRevealedNumbersFixture: IPartnerRevealedNumbers = {
   identityNo: null,
+  otherIdentityNos: [],
   taxCode: partnerFixture.taxCode,
   bankAccounts: [
     { id: partnerBankAccountFixture.id, accountNo: partnerBankAccountFixture.accountNo },
@@ -512,4 +515,18 @@ export const partnerExportRowFixture: IPartnerExportRow = {
   isCustomer: partnerFixture.isCustomer,
   isSupplier: partnerFixture.isSupplier,
   groups: partnerFixture.groups,
+};
+
+/** "Thiết lập theo pháp nhân" of `partnerFixture` at Hoàn Long: nothing saved, the defaults. */
+export const partnerCompanySettingFixture: IPartnerCompanySetting = {
+  company: { id: hoanLongFixture.id, code: hoanLongFixture.code, name: hoanLongFixture.name },
+  saved: null,
+  applied: {
+    receivableAccountCode: '131',
+    payableAccountCode: '331',
+    creditLimit: null,
+    receivableCreditDays: partnerFixture.receivableCreditDays,
+    payableCreditDays: partnerFixture.payableCreditDays,
+  },
+  canUpdate: true,
 };

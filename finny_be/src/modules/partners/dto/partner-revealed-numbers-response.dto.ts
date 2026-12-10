@@ -14,6 +14,9 @@ export class PartnerRevealedNumbersResponseDto implements IPartnerRevealedNumber
   @ApiProperty({ type: String, nullable: true, example: '001090012345' })
   identityNo!: string | null;
 
+  @ApiProperty({ type: [String], example: ['B1234567'] })
+  otherIdentityNos!: string[];
+
   @ApiProperty({ type: String, nullable: true, example: '8001234567' })
   taxCode!: string | null;
 

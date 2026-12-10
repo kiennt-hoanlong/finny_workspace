@@ -15,6 +15,8 @@ import {
   PartnerCodeChangesController,
 } from './partner-code-changes.controller';
 import { PartnerCodeChangesService } from './partner-code-changes.service';
+import { PartnerCompanySettingsController } from './partner-company-settings.controller';
+import { PartnerCompanySettingsService } from './partner-company-settings.service';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
@@ -38,6 +40,7 @@ import { PartnersService } from './partners.service';
     PartnersController,
     PartnerGroupsController,
     PartnerBankAccountsController,
+    PartnerCompanySettingsController,
     PartnerMergeSuggestionsController,
     PartnerCodeChangeRequestsController,
     PartnerCodeChangesController,
@@ -49,6 +52,7 @@ import { PartnersService } from './partners.service';
     PartnersService,
     PartnerGroupsService,
     PartnerBankAccountsService,
+    PartnerCompanySettingsService,
     PartnerMergeSuggestionsService,
     PartnerCodeChangesService,
     PartnerCodeChangeNoticesService,

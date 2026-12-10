@@ -15,9 +15,12 @@ import { CreatePartnerDto } from './create-partner.dto';
  * `notDuplicateOfIds`: an edit is scanned for duplicates once it is saved (QT-23 b).
  */
 export class UpdatePartnerDto
-  extends PartialType(OmitType(CreatePartnerDto, ['code', 'notDuplicateOfIds'] as const), {
-    skipNullProperties: false,
-  })
+  extends PartialType(
+    OmitType(CreatePartnerDto, ['code', 'notDuplicateOfIds', 'source'] as const),
+    {
+      skipNullProperties: false,
+    },
+  )
   implements IUpdatePartnerInput
 {
   @ApiPropertyOptional({

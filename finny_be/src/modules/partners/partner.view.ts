@@ -22,6 +22,7 @@ export const PARTNER_VIEW_SELECT = {
   isForeign: true,
   taxCode: true,
   identityNo: true,
+  otherIdentityNos: true,
   address: true,
   phone: true,
   email: true,
@@ -56,6 +57,9 @@ export const toPartnerView = ({ aliases, groups, ...partner }: TPartnerRow): IPa
   taxCode: partner.taxCode === null ? null : maskPersonNumber(partner.kind, partner.taxCode),
   identityNo:
     partner.identityNo === null ? null : maskPersonNumber(partner.kind, partner.identityNo),
+  otherIdentityNos: partner.otherIdentityNos.map((identityNo) =>
+    maskPersonNumber(partner.kind, identityNo),
+  ),
   aliases: aliases.map(({ name }) => name),
   groups: groups.map(({ group }) => group),
 });

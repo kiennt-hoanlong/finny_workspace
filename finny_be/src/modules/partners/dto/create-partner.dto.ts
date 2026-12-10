@@ -1,5 +1,6 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   ICreatePartnerInput,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
@@ -14,6 +15,7 @@ import {
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
+  TPartnerFormSource,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -23,6 +25,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -184,6 +187,14 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   @IsOptional()
   @IsUUID('all')
   internalCompanyId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: [EPartnerSource.Manual, EPartnerSource.QuickCreate],
+    description: '`QUICK_CREATE`: "Tạo nhanh" on a voucher (UC 4.4). Left out: the partner form.',
+  })
+  @IsOptional()
+  @IsIn([EPartnerSource.Manual, EPartnerSource.QuickCreate])
+  source?: TPartnerFormSource;
 
   @ApiPropertyOptional({
     type: [String],

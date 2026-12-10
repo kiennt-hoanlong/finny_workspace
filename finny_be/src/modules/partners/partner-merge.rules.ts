@@ -6,8 +6,10 @@ import {
   normalizePartnerNameKey,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { partnerMergedError } from './partner-errors';
+import { identityNosOf } from './partner-match.rules';
 
 export interface IMergeMembership {
   groupId: string;
@@ -53,6 +55,8 @@ export interface IMergeCandidate {
   taxCode: string | null;
   /** Individuals only. */
   identityNo: string | null;
+  /** QT-13.3 f: the ID numbers of partners merged into it before. */
+  otherIdentityNos: string[];
   address: string | null;
   email: string | null;
   phone: string | null;
@@ -63,17 +67,36 @@ export interface IMergeCandidate {
   aliases: { name: string }[];
   groups: IMergeMembership[];
   bankAccounts: IMergeBankAccount[];
+  /** UC 4.7: what each company set for it. */
+  companySettings: IMergeCompanySetting[];
+}
+
+/** What one company set for a partner of the pair (UC 4.7), as it is copied. */
+export interface IMergeCompanySetting {
+  companyId: string;
+  receivableAccountCode: string | null;
+  payableAccountCode: string | null;
+  creditLimit: Prisma.Decimal | null;
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
 }
 
 /** What the partner kept takes from the partner merged: only what it lacks, each once. */
 export interface IMergePlan {
   /** The empty fields it fills, and the roles of both (QT-13.3 d, e). */
-  fill: Partial<Pick<IMergeCandidate, TFilledField | 'identityNo' | 'isCustomer' | 'isSupplier'>>;
+  fill: Partial<
+    Pick<
+      IMergeCandidate,
+      TFilledField | 'identityNo' | 'otherIdentityNos' | 'isCustomer' | 'isSupplier'
+    >
+  >;
   groupIds: string[];
   /** Never the default account, even for a partner kept that has none (QT-07 b, QT-13.3 b). */
   bankAccounts: IMergeBankAccount[];
   /** The names of the partner merged it does not carry yet, as aliases (QT-14 d). */
   aliases: { name: string; nameKey: string }[];
+  /** The settings of the companies that set none for it yet (QT-13.3 a, b). */
+  companySettings: IMergeCompanySetting[];
 }
 
 /** What the accountant sends to confirm. */
@@ -181,8 +204,16 @@ const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMerge
     }
   }
   // Table 4.2 field 16: only an individual keeps an ID number.
-  if (kept.kind === EPartnerKind.Individual && kept.identityNo === null && merged.identityNo) {
-    fill.identityNo = merged.identityNo;
+  if (kept.kind === EPartnerKind.Individual) {
+    if (kept.identityNo === null && merged.identityNo) {
+      fill.identityNo = merged.identityNo;
+    }
+    // QT-13.3 f: a number of the partner merged that differs is kept as another one.
+    const held = new Set(identityNosOf({ ...kept, ...fill }));
+    const added = [...new Set(identityNosOf(merged))].filter((number) => !held.has(number));
+    if (added.length > 0) {
+      fill.otherIdentityNos = [...kept.otherIdentityNos, ...added];
+    }
   }
   if (!kept.isCustomer && merged.isCustomer) {
     fill.isCustomer = true;
@@ -201,6 +232,7 @@ const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMerge
 export const planMerge = (kept: IMergeCandidate, merged: IMergeCandidate): IMergePlan => {
   const groupIds = new Set(kept.groups.map(({ groupId }) => groupId));
   const accounts = new Set(kept.bankAccounts.map(accountKey));
+  const settingCompanyIds = new Set(kept.companySettings.map(({ companyId }) => companyId));
   return {
     fill: fillEmptyFields(kept, merged),
     groupIds: merged.groups
@@ -208,5 +240,8 @@ export const planMerge = (kept: IMergeCandidate, merged: IMergeCandidate): IMerg
       .map(({ groupId }) => groupId),
     bankAccounts: merged.bankAccounts.filter((account) => !accounts.has(accountKey(account))),
     aliases: findAliasesAdded(kept, merged),
+    companySettings: merged.companySettings.filter(
+      ({ companyId }) => !settingCompanyIds.has(companyId),
+    ),
   };
 };

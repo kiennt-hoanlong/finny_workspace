@@ -63,6 +63,8 @@ export const EAuditObjectType = {
   PartnerImport: 'PARTNER_IMPORT',
   /** FIN-03: a suggestion that two partners are one (UC 4.9). */
   PartnerMergeSuggestion: 'PARTNER_MERGE_SUGGESTION',
+  /** FIN-03: what one company sets for a partner (UC 4.7). */
+  PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
 } as const;
@@ -107,7 +109,8 @@ export const PERSONAL_DATA_FIELDS: readonly string[] = [
   'bankAccountNo',
   'oldAccountNo',
   'newAccountNo',
-  // FIN-03 QT-34: a partner's ID number and its bank account numbers.
+  // FIN-03 QT-34: a partner's ID numbers and its bank account numbers.
   'identityNo',
+  'otherIdentityNos',
   'accountNo',
 ];

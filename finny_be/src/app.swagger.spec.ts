@@ -85,6 +85,7 @@ const PLAIN_LIST_ROUTES = [
   'GET /auth/companies',
   'GET /banks',
   'GET /partners/{id}/bank-accounts',
+  'GET /partners/{id}/company-settings',
   'GET /partner-imports/{id}/error-rows',
   'GET /internal-companies',
   'POST /partners/duplicate-suggestions',

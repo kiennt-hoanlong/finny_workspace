@@ -28,6 +28,7 @@ const PARTNER_AUDIT_SELECT = {
   isForeign: true,
   taxCode: true,
   identityNo: true,
+  otherIdentityNos: true,
   address: true,
   phone: true,
   email: true,
@@ -51,6 +52,30 @@ const BANK_ACCOUNT_AUDIT_SELECT = {
   isDefault: true,
   isActive: true,
 } as const satisfies Prisma.PartnerBankAccountSelect;
+
+/** What the log keeps of what a company sets for a partner (UC 4.7). */
+export const PARTNER_COMPANY_SETTING_AUDIT_SELECT = {
+  partnerId: true,
+  companyId: true,
+  receivableAccountCode: true,
+  payableAccountCode: true,
+  creditLimit: true,
+  receivableCreditDays: true,
+  payableCreditDays: true,
+} as const satisfies Prisma.PartnerCompanySettingSelect;
+
+type TSettingAuditRow = Prisma.PartnerCompanySettingGetPayload<{
+  select: typeof PARTNER_COMPANY_SETTING_AUDIT_SELECT;
+}>;
+
+/** The limit as text, so the log keeps and compares it exactly. */
+export const toSettingAuditValues = ({
+  creditLimit,
+  ...setting
+}: TSettingAuditRow): TAuditValues => ({
+  ...setting,
+  creditLimit: creditLimit === null ? null : creditLimit.toString(),
+});
 
 /**
  * A person's tax code is personal data, logged encrypted under the name FIN-21 gives it

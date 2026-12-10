@@ -13,6 +13,7 @@ import {
   partnerCodeChangePreviewFixture,
   partnerCodeChangeRejectedFixture,
   partnerCodeChangeWithdrawnFixture,
+  partnerCompanySettingFixture,
   partnerDuplicateSuggestionFixtures,
   partnerExportRowFixture,
   partnerFixture,
@@ -68,6 +69,12 @@ export const handlers = [
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
+  http.get('*/partners/:id/company-settings', () =>
+    HttpResponse.json([partnerCompanySettingFixture]),
+  ),
+  http.put('*/partners/:id/company-settings/:companyId', () =>
+    HttpResponse.json(partnerCompanySettingFixture),
+  ),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
     HttpResponse.json(partnerBankAccountFixture, { status: 201 }),

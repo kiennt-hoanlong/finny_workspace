@@ -2,6 +2,7 @@ import { EPartnerDuplicateSignal } from '@finny/shared';
 import { PartnerNameIndex } from './partner-duplicates';
 import {
   findSharedSignals,
+  identityNosOf,
   IMatchablePartner,
   toEmailKey,
   toPhoneKey,
@@ -36,8 +37,8 @@ const keysOf = (partner: IScannedPartner): string[] => {
   if (partner.internalCompanyId !== null) {
     keys.push(`company:${partner.internalCompanyId}`);
   }
-  if (partner.identityNo !== null) {
-    keys.push(`id:${partner.identityNo}`);
+  for (const identityNo of identityNosOf(partner)) {
+    keys.push(`id:${identityNo}`);
   }
   const phone = partner.phone === null ? '' : toPhoneKey(partner.phone);
   if (phone !== '') {

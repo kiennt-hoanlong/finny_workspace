@@ -38,6 +38,8 @@ export interface IMatchablePartner {
   aliases: readonly { name: string }[];
   taxCode: string | null;
   identityNo: string | null;
+  /** QT-13.3 f: the ID numbers of partners merged into it, compared like its own. */
+  otherIdentityNos?: readonly string[];
   /** "Công ty trong nhóm": two partners of one company count as one tax code (QT-06 c). */
   internalCompanyId: string | null;
   phone: string | null;
@@ -62,6 +64,13 @@ const sameKey = (
   return key !== '' && key === toKey(second);
 };
 
+/** Its own ID number and those it took from partners merged into it (QT-13.3 f). */
+export const identityNosOf = ({
+  identityNo,
+  otherIdentityNos = [],
+}: Pick<IMatchablePartner, 'identityNo' | 'otherIdentityNos'>): string[] =>
+  identityNo === null ? [...otherIdentityNos] : [identityNo, ...otherIdentityNos];
+
 /**
  * The QT-21 b signals two partners share, strongest first. A pair with a name in common is not
  * also called close. Two partners of one company of the group share the tax code (QT-06 c).
@@ -77,7 +86,8 @@ export const findSharedSignals = (
   ) {
     signals.push(EPartnerDuplicateSignal.TaxCode);
   }
-  if (sameKey(first.identityNo, second.identityNo, (value) => value)) {
+  const firstIdentityNos = identityNosOf(first);
+  if (identityNosOf(second).some((identityNo) => firstIdentityNos.includes(identityNo))) {
     signals.push(EPartnerDuplicateSignal.IdentityNo);
   }
   const accounts = new Set(first.bankAccounts.map(({ accountNo }) => accountNo));

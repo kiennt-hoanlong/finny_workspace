@@ -17,6 +17,7 @@ import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/s
 
 const revealedSchema = z.strictObject({
   identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
   taxCode: z.string().nullable(),
   bankAccounts: z.array(z.strictObject({ id: z.uuid(), accountNo: z.string() })),
 });
