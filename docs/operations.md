@@ -8,11 +8,12 @@ Hiện chỉ có môi trường `dev` được deploy tự động. Bước depl
 
 Push vào `develop` chạy `deploy-dev.yml`: CI của app có thay đổi, build image, rồi gọi `_deploy.yml`. Trên máy chủ, `_deploy.yml` làm lần lượt:
 
-1. Ghi `.env` mới, giữ bản cũ thành `.env.prev`. Chép `tags.env` (tag image đang chạy) thành `tags.env.prev`.
-2. Khởi động Postgres và Redis (stack `finny-infra-<env>`). Stack này tách khỏi app nên deploy app không khởi động lại database.
-3. **Sao lưu database** bằng `infra/backup-postgres.sh <env> pre-deploy`. Sao lưu hỏng thì dừng ở đây, chưa có gì thay đổi.
-4. Ghi tag mới vào `tags.env`, kéo image, `docker compose up -d`. Container backend chạy `prisma migrate deploy` rồi mới khởi động app.
-5. Gọi các URL health trong tối đa 90 giây.
+1. Ghi `.env` mới, giữ bản cũ thành `.env.prev`. Sửa `tags.env` cho khớp với tag image mà container của từng app đang chạy (một lần deploy dừng giữa chừng có thể để lại tag của bản chưa từng chạy), rồi chép thành `tags.env.prev`.
+2. **Xoá image cũ của app** và in dung lượng đĩa vào log, xem [mục 10](#10-image-cũ-và-dung-lượng-đĩa).
+3. Khởi động Postgres và Redis (stack `finny-infra-<env>`). Stack này tách khỏi app nên deploy app không khởi động lại database.
+4. **Sao lưu database** bằng `infra/backup-postgres.sh <env> pre-deploy`. Sao lưu hỏng thì dừng ở đây, chưa container nào bị thay.
+5. Ghi tag mới vào `tags.env`, kéo image, `docker compose up -d`. Kéo image hỏng thì cũng dừng ở đây, chưa container nào bị thay. Container backend chạy `prisma migrate deploy` rồi mới khởi động app.
+6. Gọi các URL health trong tối đa 90 giây.
 
 App "có thay đổi" là app có file khác với commit của lần chạy `deploy-dev.yml` thành công gần nhất, tức là bản đang chạy trên máy chủ. Vì vậy lần push sau một lần deploy hỏng sẽ build lại cả phần mà lần hỏng chưa đưa lên. App không có thay đổi thì giữ nguyên image đang chạy. Chạy tay workflow (`workflow_dispatch`) thì build và deploy lại cả hai app.
 
@@ -27,7 +28,8 @@ Nếu sau 90 giây health check vẫn chưa qua, workflow tự quay về bản t
 | `Deploy failed and was rolled back` | bản trước đang chạy lại | sửa lỗi rồi deploy lại |
 | `the previous version is not healthy either` | bản trước cũng không lên được | vào máy chủ xem log, thường do migration (xem dưới) |
 | `This was the first deploy` | chưa có bản nào để quay về | xem log của container |
-| `The database backup failed, so nothing was deployed` | chưa có gì thay đổi | xem lỗi của `pg_dump` ngay phía trên |
+| `The database backup failed, so nothing was deployed` | chưa container nào bị thay | xem lỗi của `pg_dump` ngay phía trên |
+| `The new images could not be pulled, so nothing was deployed` | chưa container nào bị thay; `.env` và `tags.env` đã về bản đang chạy | xem lỗi của `docker compose pull` ngay phía trên. `no space left on device` là đĩa đầy: xem [mục 10](#10-image-cũ-và-dung-lượng-đĩa) |
 
 Rollback trả lại **tag image** và **`.env`** của bản trước. Nó không trả lại:
 
@@ -155,3 +157,28 @@ Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đ�
 
 - Tin lỗi được tự gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS` (mặc định 5 phút), rồi giữ `FAILED`.
 - Các lần gửi lại được hẹn giờ trong bộ nhớ: backend khởi động lại thì tin đang chờ gửi lại ở nguyên trạng thái `FAILED`, và tin vừa lưu mà chưa kịp gửi ở lại `PENDING`. Sau một lần backend dừng đột ngột, kiểm hai trạng thái này.
+
+## 10. Image cũ và dung lượng đĩa
+
+Mỗi lần deploy kéo image của app về dưới một tag mới (mã commit). Image của các lần deploy trước phải được xoá, không thì đĩa máy chủ đầy dần và `docker compose pull` báo `no space left on device`.
+
+Đầu mỗi lần deploy, trước khi kéo image mới, `_deploy.yml` chạy hai lệnh xoá:
+
+- `docker image rm <image>:<tag>` cho từng tag cũ của hai image app, `<IMAGE_PREFIX>finny_be` và `<IMAGE_PREFIX>finny_fe`. Mỗi app giữ lại tối đa ba bản: bản đang chạy (đích của rollback), bản chạy ngay trước nó, và bản sắp deploy. Lệnh không dùng `-f`: image mà một container còn dùng thì Docker không xoá, và log ghi `could not remove the old image`.
+- `docker image prune -f`: xoá image không còn tag nào.
+
+Deploy không xoá image nào khác (`nginx`, `mailpit`, `postgres`, `redis`, image của stack khác trên cùng máy), không xoá container, volume hay file trong `backups/`.
+
+"Bản chạy ngay trước" đọc từ `tags.env.prev` của lần deploy gần nhất. Lần đó dừng giữa chừng thì không biết được bản này, và chỉ bản đang chạy cùng bản sắp deploy được giữ.
+
+Dọn xong, log có nhóm `Disk usage on the VM` (kết quả `df -h` và `docker system df`). Còn dưới 1024 MiB trống thì có thêm cảnh báo `The VM is low on disk space`. Deploy vẫn chạy tiếp, vì chưa kéo thì chưa biết image mới cần bao nhiêu chỗ; kéo hỏng thì không container nào bị thay ([mục 2](#2-khi-deploy-hỏng)).
+
+**Cần một bản đã bị xoá khỏi máy chủ:** image vẫn nằm trên Artifact Registry. Ghi tag (mã commit) của bản đó vào `tags.env` rồi chạy `app up -d`, với hàm `app` ở [mục 4](#4-khôi-phục-database); Docker tự kéo image về.
+
+**Kéo image vẫn báo hết chỗ sau khi đã dọn:** thứ chiếm đĩa không phải image của app. Deploy không dọn log của container (hai file compose không đặt giới hạn cho log), image và volume của stack khác, hay log của hệ điều hành. Xem trên máy chủ:
+
+```bash
+df -h /
+docker system df -v                                             # dung lượng từng image, container, volume
+sudo du -xh --max-depth=1 /var/lib /var/log | sort -h | tail -n 15
+```
