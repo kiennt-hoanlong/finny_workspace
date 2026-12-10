@@ -1,4 +1,4 @@
-import { EPartnerKind, EPartnerStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -128,13 +128,15 @@ describe('PartnerDetailHeader', () => {
 });
 
 describe('PartnerInfoCard', () => {
-  it('shows what the partner has, in the order of the design (P0-T06-S3)', () => {
+  it('shows what the partner has, in the order of the design (P0-T06-S3, P0-T21-S4)', () => {
     const partner: IPartner = {
       ...partnerFixture,
+      shortName: 'An Phat',
       isCustomer: true,
       address: '12 Lang Ha, Dong Da, Ha Noi',
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
+      aliases: ['An Phat Group', 'Giay An Phat'],
     };
     renderWithProviders(<PartnerInfoCard partner={partner} />);
 
@@ -146,6 +148,7 @@ describe('PartnerInfoCard', () => {
     ).toEqual([
       'Partner code',
       'Partner name',
+      'Short name',
       'Partner type',
       'Tax code',
       'Roles',
@@ -153,9 +156,11 @@ describe('PartnerInfoCard', () => {
       'Address',
       'Email',
       'Phone',
+      'Other names',
     ]);
     expect(getValueOf('Partner code')).toBe('NCC0001');
     expect(getValueOf('Partner name')).toBe('An Phat Paper Co., Ltd');
+    expect(getValueOf('Short name')).toBe('An Phat');
     expect(getValueOf('Partner type')).toBe('Organization');
     expect(getValueOf('Tax code')).toBe('0101234567');
     expect(getValueOf('Roles')).toBe('Customer, Supplier');
@@ -163,6 +168,19 @@ describe('PartnerInfoCard', () => {
     expect(getValueOf('Address')).toBe('12 Lang Ha, Dong Da, Ha Noi');
     expect(getValueOf('Email')).toBe('ketoan@anphat.test');
     expect(getValueOf('Phone')).toBe('0243 123 4567');
+    expect(getValueOf('Other names')).toBe('An Phat Group, Giay An Phat');
+  });
+
+  it('tells in its header how the partner came into the directory (P0-T21-S4)', () => {
+    const { unmount } = renderWithProviders(<PartnerInfoCard partner={partnerFixture} />);
+
+    expect(screen.getByText('Source: Manual entry')).toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(
+      <PartnerInfoCard partner={{ ...partnerFixture, source: EPartnerSource.Excel }} />,
+    );
+    expect(screen.getByText('Source: Excel import')).toBeInTheDocument();
   });
 
   it('says "None" where the partner has nothing', () => {
@@ -174,12 +192,14 @@ describe('PartnerInfoCard', () => {
     };
     renderWithProviders(<PartnerInfoCard partner={partner} />);
 
+    expect(getValueOf('Short name')).toBe('None');
     expect(getValueOf('Partner type')).toBe('Individual');
     expect(getValueOf('Tax code')).toBe('None');
     expect(getValueOf('Roles')).toBe('None');
     expect(getValueOf('Address')).toBe('None');
     expect(getValueOf('Email')).toBe('None');
     expect(getValueOf('Phone')).toBe('None');
+    expect(getValueOf('Other names')).toBe('None');
   });
 
   it('names the company of the group a partner stands for', () => {

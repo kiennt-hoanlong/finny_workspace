@@ -46,16 +46,22 @@
     "ORGANIZATION": "Tổ chức",
     "INDIVIDUAL": "Cá nhân"
   },
+  "source": {
+    "MANUAL": "Nhập tay",
+    "EXCEL": "Nhập Excel"
+  },
   "field": {
     "code": "Mã đối tác",
     "kind": "Loại đối tác",
     "name": "Tên đối tác",
+    "shortName": "Tên viết tắt",
     "taxCode": "Mã số thuế",
     "roles": "Tư cách",
     "address": "Địa chỉ",
     "email": "Email",
     "phone": "Điện thoại",
-    "internalCompany": "Công ty trong nhóm"
+    "internalCompany": "Công ty trong nhóm",
+    "aliases": "Tên gọi khác"
   },
   "form": {
     "createTitle": "Thêm đối tác",
@@ -98,6 +104,7 @@
   "detail": {
     "edit": "Sửa",
     "infoTitle": "Thông tin chung",
+    "source": "Nguồn tạo: {{source}}",
     "notInternal": "Không",
     "none": "Chưa có",
     "mergedTitle": "Đối tác này đã gộp vào đối tác khác",

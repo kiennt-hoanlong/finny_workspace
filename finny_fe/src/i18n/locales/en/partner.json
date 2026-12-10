@@ -46,16 +46,22 @@
     "ORGANIZATION": "Organization",
     "INDIVIDUAL": "Individual"
   },
+  "source": {
+    "MANUAL": "Manual entry",
+    "EXCEL": "Excel import"
+  },
   "field": {
     "code": "Partner code",
     "kind": "Partner type",
     "name": "Partner name",
+    "shortName": "Short name",
     "taxCode": "Tax code",
     "roles": "Roles",
     "address": "Address",
     "email": "Email",
     "phone": "Phone",
-    "internalCompany": "Group company"
+    "internalCompany": "Group company",
+    "aliases": "Other names"
   },
   "form": {
     "createTitle": "Add partner",
@@ -98,6 +104,7 @@
   "detail": {
     "edit": "Edit",
     "infoTitle": "General information",
+    "source": "Source: {{source}}",
     "notInternal": "No",
     "none": "None",
     "mergedTitle": "This partner was merged into another one",
