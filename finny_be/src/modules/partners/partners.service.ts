@@ -719,11 +719,7 @@ export class PartnersService {
         },
         after: null,
       });
-      return Promise.all(
-        waitingChanges.map((change) =>
-          this.codeChangeNotices.recordRejected(tx, change, PARTNER_DELETED_REASON),
-        ),
-      );
+      return this.codeChangeNotices.recordRejected(tx, waitingChanges, PARTNER_DELETED_REASON);
     });
     this.codeChangeNotices.dispatch(noticeIds);
   }

@@ -28,8 +28,10 @@ import {
   PartnerImportsController,
 } from './partner-imports.controller';
 import { PartnerImportsService } from './partner-imports.service';
+import { PartnerLinksService } from './partner-links.service';
 import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
+import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { PartnersController } from './partners.controller';
 import { PartnersService } from './partners.service';
 
@@ -58,6 +60,8 @@ import { PartnersService } from './partners.service';
     PartnerCodeChangeNoticesService,
     PartnerCodeChangeRemindersService,
     PartnerControlNoticesService,
+    PartnerMisaRemindersService,
+    PartnerLinksService,
     PartnerAuditService,
     PartnerImportsService,
     PartnerImportRunner,

@@ -26,7 +26,10 @@ import {
   RejectPartnerCodeChangeDto,
 } from './dto/decide-partner-code-change.dto';
 import { PartnerAuditService, partnerAuditEntry, TAuditValues } from './partner-audit.service';
-import { PartnerCodeChangeNoticesService } from './partner-code-change-notices.service';
+import {
+  ICodeChangeNoticeSubject,
+  PartnerCodeChangeNoticesService,
+} from './partner-code-change-notices.service';
 import {
   areCodeChangeStepsDone,
   findCodeChangeViewerRights,
@@ -49,6 +52,7 @@ import {
 import { isPartnerCodeTaken } from './partner-codes';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
+import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { LIVE_PARTNER } from './partner-scope';
 
 const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
@@ -134,6 +138,7 @@ export class PartnerCodeChangesService {
     private readonly prisma: PrismaService,
     private readonly notices: PartnerCodeChangeNoticesService,
     private readonly controlNotices: PartnerControlNoticesService,
+    private readonly misaReminders: PartnerMisaRemindersService,
     private readonly audit: PartnerAuditService,
   ) {}
 
@@ -268,7 +273,15 @@ export class PartnerCodeChangesService {
             submitterRoles: change.submitterRoles,
           }),
         );
-        return { id: change.id, noticeIds: await this.tellWaitingStep(tx, change) };
+        const { deciders } = await this.loadDeciders(tx);
+        const noticeIds = await this.tellWaitingStep(
+          tx,
+          change,
+          toCodeChangeFacts(change),
+          deciders,
+          change.submittedAt,
+        );
+        return { id: change.id, noticeIds };
       });
     } catch (error) {
       throw isUniqueViolation(error) ? pendingError() : error;
@@ -414,7 +427,7 @@ export class PartnerCodeChangesService {
             ),
           );
           // UC 4.10 4a: the submitter learns the outcome.
-          return [await this.notices.recordRejected(tx, row, rejectReason)];
+          return this.notices.recordRejected(tx, [row], rejectReason);
         }
         const decision = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
         const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, decision] };
@@ -433,11 +446,7 @@ export class PartnerCodeChangesService {
         if (isDone) {
           return this.applyNewCode(tx, row, actor.id, decidedAt, context);
         }
-        return this.notices.recordTurn(
-          tx,
-          row,
-          findWaitingStepDeciderIds(decided, after, deciders),
-        );
+        return this.tellWaitingStep(tx, row, decided, deciders, decidedAt);
       });
     } catch (error) {
       throw toDecideError(error);
@@ -446,19 +455,34 @@ export class PartnerCodeChangesService {
   }
 
   /**
-   * QT-24.4 c: tells those who may decide the step that waits now. Returns the notices, to send
-   * once the transaction is saved.
+   * QT-24.4 c: tells those who may decide the step that waits now, which came up at `toldAt`, and
+   * keeps the turn. Returns the notices, to send once the transaction is saved.
    */
-  async tellWaitingStep(tx: TClient, row: TCodeChangeRow): Promise<string[]> {
-    const { deciders } = await this.loadDeciders(tx);
-    const facts = toCodeChangeFacts(row);
+  async tellWaitingStep(
+    tx: TClient,
+    change: ICodeChangeNoticeSubject,
+    facts: ICodeChangeFacts,
+    deciders: ICodeChangeDeciders,
+    toldAt: Date,
+  ): Promise<string[]> {
     const steps = resolveCodeChangeSteps(facts, deciders);
-    return this.notices.recordTurn(tx, row, findWaitingStepDeciderIds(facts, steps, deciders));
+    const waiting = steps.find(({ status }) => status === EPartnerCodeChangeStepStatus.Waiting);
+    // A request that waits has one step waiting; one that does not has nobody to tell.
+    if (!waiting) {
+      return [];
+    }
+    return this.notices.recordTurn(
+      tx,
+      change,
+      { role: waiting.role, companyId: waiting.companyId, toldAt },
+      findWaitingStepDeciderIds(facts, steps, deciders),
+    );
   }
 
   /**
    * UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). Returns
-   * the control notices to every CEO (QT-32 b), to send once the transaction is saved.
+   * the control notices to every CEO (QT-32 b) and the reminder to change the code in MISA too
+   * (QT-25 d), to send once the transaction is saved.
    */
   private async applyNewCode(
     tx: TClient,
@@ -476,17 +500,14 @@ export class PartnerCodeChangesService {
       where: { id: row.partner.id },
       data: { code: row.newCode, updatedById: actorId },
     });
+    // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
+    const misaCompanyIds = [row.approverCompanyId];
     await tx.partnerCodeChange.update({
       where: { id: row.id },
-      data: {
-        status: Approved,
-        closedAt: decidedAt,
-        // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
-        misaCompanyIds: [row.approverCompanyId],
-      },
+      data: { status: Approved, closedAt: decidedAt, misaCompanyIds },
     });
     await this.audit.partnerChanged(tx, context, row.partner.id, before);
-    return this.controlNotices.recordCodeChanged(tx, {
+    const controlIds = await this.controlNotices.recordCodeChanged(tx, {
       actorId,
       changedAt: decidedAt,
       oldCode: row.oldCode,
@@ -494,6 +515,14 @@ export class PartnerCodeChangesService {
       partnerName: row.partner.name,
       companyName: row.approverCompany.name,
     });
+    const misaIds = await this.misaReminders.recordCodeChange(tx, {
+      changeId: row.id,
+      companyIds: misaCompanyIds,
+      oldCode: row.oldCode,
+      newCode: row.newCode,
+      submittedById: row.submittedById,
+    });
+    return [...controlIds, ...misaIds];
   }
 
   private async present(row: TCodeChangeRow, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {

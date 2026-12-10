@@ -1,5 +1,9 @@
 import { ECompanyRole } from '@finny/shared';
-import { chooseControlRecipients, IRoleHeld } from './notification-recipients.rules';
+import {
+  chooseControlRecipients,
+  chooseRoleRecipients,
+  IRoleHeld,
+} from './notification-recipients.rules';
 
 const HL = 'company-hl';
 const MDR = 'company-mdr';
@@ -74,5 +78,49 @@ describe('chooseControlRecipients', () => {
     expect(choose([{ companyId: HL, role: ECompanyRole.Ceo }], [[HL, [CEO_HL]]], CEO_HL)).toEqual(
       [],
     );
+  });
+});
+
+describe('chooseRoleRecipients', () => {
+  const KTT = 'chief-accountant';
+  const KTT_MDR = 'chief-accountant-mdr';
+
+  const choose = (
+    companyIds: string[],
+    holders: [string, string[]][],
+    directors: [string, string[]][] = [
+      [HL, [CEO_HL]],
+      [MDR, [CEO_MDR]],
+    ],
+  ): string[] =>
+    chooseRoleRecipients({
+      companyIds,
+      holdersByCompany: new Map(holders),
+      directorsByCompany: new Map(directors),
+      rootCompanyId: HL,
+    });
+
+  it('tells every holder of the role at each company, once a person (FIN-04 QT-44 a)', () => {
+    expect(
+      choose(
+        [HL, MDR],
+        [
+          [HL, [KTT]],
+          [MDR, [KTT, KTT_MDR]],
+        ],
+      ),
+    ).toEqual([KTT, KTT_MDR]);
+  });
+
+  it('tells the director of a company with nobody left in the role (QT-44 c)', () => {
+    expect(choose([MDR], [[HL, [KTT]]])).toEqual([CEO_MDR]);
+  });
+
+  it('tells the director of the root company when the company has none (QT-35 b)', () => {
+    expect(choose([MDR], [], [[HL, [CEO_HL]]])).toEqual([CEO_HL]);
+  });
+
+  it('tells nobody when nobody holds the role and no director is left', () => {
+    expect(choose([MDR], [], [])).toEqual([]);
   });
 });

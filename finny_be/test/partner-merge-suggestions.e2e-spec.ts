@@ -16,8 +16,9 @@ import {
   PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus } from '@prisma/client';
+import { CompanyRole, CompanyStatus, UserStatus } from '@prisma/client';
 import { z } from 'zod';
+import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -321,6 +322,79 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
       mergedIntoId: kept.id,
     });
     expect(change.closedAt).toBeInstanceOf(Date);
+  });
+
+  it('reminds the chief accountant to merge in MISA too, once, and tells a locked submitter nothing (QT-13.7 c, QT-24.1 e)', async () => {
+    const chief = await signInAt(hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+    const ceo = await signInAt(hoanLong, CompanyRole.CEO);
+    const kept = await createPartner('DT00125', 'Công ty TNHH Vật tư Minh An');
+    const merged = await createPartner('DT00131', 'Cty Minh An');
+    const older = await createPartner('DT00141', 'Minh An cũ');
+    const sendCodeChange = (partner: IPartner, submittedById: string) =>
+      app.prisma.partnerCodeChange.create({
+        data: {
+          partnerId: partner.id,
+          oldCode: partner.code,
+          newCode: `${partner.code}-MOI`,
+          reason: 'Chuẩn hoá mã theo tên viết tắt',
+          approverCompanyId: hoanLong.id,
+          submittedById,
+        },
+      });
+    await sendCodeChange(merged, requester.id);
+    await sendCodeChange(older, accountant.id);
+    await app.prisma.user.update({
+      where: { id: requester.id },
+      data: { status: UserStatus.LOCKED },
+    });
+    const misaReminders = () =>
+      app.prisma.notificationOutbox.findMany({
+        where: { kind: ENotificationKind.PartnerMergeMisaReminder },
+        orderBy: { createdAt: 'asc' },
+      });
+    const rejectedNotices = () =>
+      app.prisma.notificationOutbox.findMany({
+        where: { kind: ENotificationKind.PartnerCodeChangeRejected },
+      });
+    const first = (await suggest(merged, kept)).suggestion;
+
+    expect((await confirm(first, { keepPartnerId: kept.id, typedCode: 'DT00131' })).status).toBe(
+      200,
+    );
+
+    await expect(misaReminders()).resolves.toMatchObject([
+      {
+        recipientUserIds: [chief.id],
+        payload: {
+          companyNames: ['Công ty Hoàn Long'],
+          mergedCode: 'DT00131',
+          keptCode: 'DT00125',
+          link: `https://finny.test/catalogs/partners/merge-suggestions/${first.id}`,
+        },
+      },
+    ]);
+    await expect(rejectedNotices()).resolves.toEqual([]);
+
+    // With no chief accountant left, the CEO of the company (FIN-04 QT-44 c); an active submitter
+    // is told of the request rejected.
+    await app.prisma.user.update({ where: { id: chief.id }, data: { status: UserStatus.LOCKED } });
+    const second = (await suggest(older, kept)).suggestion;
+
+    expect((await confirm(second, { keepPartnerId: kept.id, typedCode: 'DT00141' })).status).toBe(
+      200,
+    );
+
+    const reminded = await misaReminders();
+    expect(reminded.map(({ recipientUserIds }) => recipientUserIds)).toEqual([
+      [chief.id],
+      [ceo.id],
+    ]);
+    await expect(rejectedNotices()).resolves.toMatchObject([
+      {
+        recipientUserIds: [accountant.id],
+        payload: { oldCode: 'DT00141', reason: 'Đối tác đã gộp vào DT00125' },
+      },
+    ]);
   });
 
   it('blocks a pair that differs in its internal company, which is still rejected and suggested again (QT-13.1, QT-23)', async () => {

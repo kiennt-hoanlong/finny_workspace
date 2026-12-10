@@ -214,3 +214,10 @@ export interface IConfirmPartnerMergeInput {
 export interface IRejectPartnerMergeSuggestionInput {
   reason: string;
 }
+
+/**
+ * The page of a suggestion in the web application, which notices of a merge link to (QT-13.7). It
+ * follows the router of finny_fe: `catalogs/partners/merge-suggestions/:suggestionId`.
+ */
+export const partnerMergeSuggestionPagePath = (suggestionId: string): string =>
+  `/catalogs/partners/merge-suggestions/${encodeURIComponent(suggestionId)}`;

@@ -43,7 +43,8 @@ import {
   toMergeSuggestionSummaryView,
   toMergeSuggestionView,
 } from './partner-merge-suggestion.view';
-import { findMergeRefusal, planMerge } from './partner-merge.rules';
+import { findIdentityMismatches, findMergeRefusal, planMerge } from './partner-merge.rules';
+import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { ACCOUNTANT_ROLES } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -130,6 +131,7 @@ export class PartnerMergeSuggestionsService {
     private readonly prisma: PrismaService,
     private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
     private readonly controlNotices: PartnerControlNoticesService,
+    private readonly misaReminders: PartnerMisaRemindersService,
     private readonly audit: PartnerAuditService,
   ) {}
 
@@ -291,6 +293,8 @@ export class PartnerMergeSuggestionsService {
         data: { status: EPartnerStatus.Merged, mergedIntoId: keptId },
       });
       const decidedAt = new Date();
+      // QT-13.7 c: no company has vouchers or balances with either yet, so the working one.
+      const misaCompanyIds = [companyId];
       // QT-13.6 a: nobody rejects them; the partner kept names the reason, and their submitters
       // are told it.
       const waitingChanges = await tx.partnerCodeChange.findMany({
@@ -316,8 +320,7 @@ export class PartnerMergeSuggestionsService {
           // Release 0 has no vouchers yet (QT-13.3 a).
           movedVoucherCount: 0,
           mergedPartnerSnapshot: snapshot,
-          // QT-13.7 c: no company has vouchers or balances with either yet, so the working one.
-          misaCompanyIds: [companyId],
+          misaCompanyIds,
         },
       });
       // QT-13.6 b: the other suggestions waiting with the partner merged.
@@ -396,20 +399,30 @@ export class PartnerMergeSuggestionsService {
           },
         }),
       ]);
-      const rejectedIds = await Promise.all(
-        waitingChanges.map((change) =>
-          this.codeChangeNotices.recordRejected(tx, change, `Đối tác đã gộp vào ${kept.code}`),
-        ),
+      const rejectedIds = await this.codeChangeNotices.recordRejected(
+        tx,
+        waitingChanges,
+        `Đối tác đã gộp vào ${kept.code}`,
       );
-      // QT-32 b, d: every CEO learns of the merge, with the accounts moved.
+      // QT-32 b, d: every CEO learns of the merge, with the accounts moved; a merge of differing
+      // identities marked apart (QT-13.7 b).
       const controlIds = await this.controlNotices.recordMerged(tx, {
+        suggestionId: id,
         actorId: actor.id,
         mergedAt: decidedAt,
         merged: { code: merged.code, name: merged.name },
         kept: { code: kept.code, name: kept.name },
         movedAccounts: plan.bankAccounts,
+        isIdentityMismatch: findIdentityMismatches(kept, merged).length > 0,
       });
-      return [...rejectedIds, ...controlIds];
+      // QT-13.7 c: once, to the chief accountants of the companies it names.
+      const misaIds = await this.misaReminders.recordMerge(tx, {
+        suggestionId: id,
+        companyIds: misaCompanyIds,
+        mergedCode: merged.code,
+        keptCode: kept.code,
+      });
+      return [...rejectedIds, ...controlIds, ...misaIds];
     });
     // Every notice is sent alike, once the merge is saved.
     this.controlNotices.dispatch(noticeIds);
