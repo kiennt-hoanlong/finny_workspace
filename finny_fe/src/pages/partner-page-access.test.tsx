@@ -1,5 +1,5 @@
-import { EApiErrorCode, EPermissionAction } from '@finny/shared';
-import { screen } from '@testing-library/react';
+import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -17,27 +17,70 @@ import {
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
 import { PartnerDetailPage } from './partner-detail-page';
+import { PartnerPagesLayout } from './partner-pages-layout';
+import { PartnersPage } from './partners-page';
 import { RouteError } from './route-error';
 
-const NO_ACCESS = "You don't have access to this page";
+import type { IScreenCheckInput } from '@finny/shared';
+
+const NO_ACCESS = 'You do not have permission to do this. Contact your administrator';
 
 /**
- * The partner pages under the guard and the error boundary the router gives them: a page shows
+ * The partner pages under the guards and the error boundary the router gives them: a page shows
  * once the session, and with it the cells of the user, is read.
  */
 const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
       <Route element={<RequireAuth />}>
-        <Route element={<NewPartnerPage />} path="catalogs/partners/new" />
-        <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
-        <Route element={<EditPartnerPage />} path="catalogs/partners/:id/edit" />
+        <Route element={<PartnerPagesLayout />} path="catalogs/partners">
+          <Route index element={<PartnersPage />} />
+          <Route element={<NewPartnerPage />} path="new" />
+          <Route element={<PartnerDetailPage />} path=":id" />
+          <Route element={<EditPartnerPage />} path=":id/edit" />
+        </Route>
       </Route>
     </Routes>,
     { route, errorElement: <RouteError /> },
   );
 
 const findNoAccess = async () => screen.findByRole('heading', { name: NO_ACCESS });
+
+/** The refusals the pages report for the server to log (FIN-01 NFR 11), refused as it would. */
+const recordScreenChecks = (): IScreenCheckInput[] => {
+  const checks: IScreenCheckInput[] = [];
+  server.use(
+    http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+      checks.push((await request.json()) as IScreenCheckInput);
+      return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+    }),
+  );
+  return checks;
+};
+
+describe('the pages of the directory for a user without View (UC 4.1 4b)', () => {
+  it.each([
+    '/catalogs/partners',
+    '/catalogs/partners/new',
+    '/catalogs/partners/pt-1',
+    '/catalogs/partners/pt-1/edit',
+  ])('refuses %s, reads no partner, and has the server log it once', async (route) => {
+    const readPartners = vi.fn(() => HttpResponse.json(partnerFixture));
+    server.use(http.get('*/partners', readPartners), http.get('*/partners/:id', readPartners));
+    const checks = recordScreenChecks();
+    signInWith([]);
+    renderAt(route);
+
+    expect(await findNoAccess()).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    await waitFor(() => {
+      expect(checks).toEqual([
+        { module: EAuditModule.Fin03, action: EPermissionAction.View, path: route },
+      ]);
+    });
+    expect(readPartners).not.toHaveBeenCalled();
+  });
+});
 
 describe('"Thêm đối tác" for the cells of the user (QT-19 c)', () => {
   it('opens for a user with Create on FIN-03', async () => {
@@ -51,6 +94,7 @@ describe('"Thêm đối tác" for the cells of the user (QT-19 c)', () => {
   });
 
   it('is closed to a user without Create, whatever else they hold', async () => {
+    const checks = recordScreenChecks();
     signInWith(
       fin03Cells(EPermissionAction.Update, EPermissionAction.Delete, EPermissionAction.Export),
     );
@@ -59,6 +103,15 @@ describe('"Thêm đối tác" for the cells of the user (QT-19 c)', () => {
     expect(await findNoAccess()).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('region', { name: 'Partner details' })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.Create,
+          path: '/catalogs/partners/new',
+        },
+      ]);
+    });
   });
 
   it('still opens while the working company is inactive: only the cell decides', async () => {
@@ -85,11 +138,21 @@ describe('"Sửa đối tác" for the cells of the user (QT-19 d)', () => {
   it('is closed to a user without Update, and does not read the partner', async () => {
     const readPartner = vi.fn(() => HttpResponse.json(partnerFixture));
     server.use(http.get('*/partners/:id', readPartner));
+    const checks = recordScreenChecks();
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
     renderAt('/catalogs/partners/pt-1/edit');
 
     expect(await findNoAccess()).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.Update,
+          path: '/catalogs/partners/pt-1/edit',
+        },
+      ]);
+    });
     expect(readPartner).not.toHaveBeenCalled();
   });
 

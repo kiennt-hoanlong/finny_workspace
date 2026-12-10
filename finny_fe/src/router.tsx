@@ -10,6 +10,7 @@ import {
   NewPartnerPage,
   NotFoundPage,
   PartnerDetailPage,
+  PartnerPagesLayout,
   PartnersPage,
   RootLayout,
   RouteError,
@@ -46,6 +47,8 @@ export const routes: RouteObject[] = [
                   { index: true, element: <HomePage /> },
                   {
                     path: PARTNERS_PATH,
+                    // Every page of the directory needs View on FIN-03 (QT-19 a).
+                    element: <PartnerPagesLayout />,
                     children: [
                       { index: true, element: <PartnersPage /> },
                       { path: 'new', element: <NewPartnerPage /> },

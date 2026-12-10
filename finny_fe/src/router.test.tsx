@@ -173,10 +173,11 @@ describe('the frames', () => {
 describe('login and what follows it', () => {
   it('shows the login notice once, on the page the login opens', async () => {
     beGuest();
-    acceptLoginOf(sessionUserFixture, {
-      code: ELoginNotice.NoRoleAtDefaultCompany,
-      defaultCompanyName: 'Mindra',
-    });
+    // With View on FIN-03, so that the partner list opens after the notice.
+    acceptLoginOf(
+      { ...sessionUserFixture, permissions: [VIEW_PARTNERS] },
+      { code: ELoginNotice.NoRoleAtDefaultCompany, defaultCompanyName: 'Mindra' },
+    );
     const { router } = renderApp('/login');
     await logIn();
 
