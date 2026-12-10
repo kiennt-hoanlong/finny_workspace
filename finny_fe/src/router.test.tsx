@@ -370,4 +370,45 @@ describe('the working company in the app frame', () => {
     await save(2);
     expect(companies).toEqual([hoanLongFixture.id, mindraFixture.id]);
   });
+
+  it('reads nothing of the page left at the new company after a switch (FIN-01 NFR 11)', async () => {
+    const readsAfterSwitch: string[] = [];
+    let isSwitched = false;
+    const user = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+    beSignedIn(user);
+    server.use(
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([hoanLongFixture, mindraFixture]),
+      ),
+      http.post('*/api/backend/auth/active-company', () => {
+        isSwitched = true;
+        return HttpResponse.json({ ...user, permissions: [], activeCompany: mindraFixture });
+      }),
+    );
+    const recordRead = ({ request }: { request: Request }): void => {
+      const { pathname } = new URL(request.url);
+      if (isSwitched && request.method === 'GET' && pathname.includes('/partner')) {
+        readsAfterSwitch.push(pathname);
+      }
+    };
+    server.events.on('request:start', recordRead);
+    try {
+      const { router, queryClient } = renderApp('/catalogs/partners');
+      expect((await screen.findAllByText('An Phat Paper Co., Ltd')).length).toBeGreaterThan(0);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
+      await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+
+      // Mindra opens no catalog for this user: a read sent there would be refused and logged.
+      expect(readsAfterSwitch).toEqual([]);
+    } finally {
+      server.events.removeListener('request:start', recordRead);
+    }
+  });
 });
