@@ -15,6 +15,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole, CompanyStatus, UserStatus } from '@prisma/client';
 import { z } from 'zod';
+import { ScheduledJobsService } from '../src/common/jobs/scheduled-jobs.service';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import {
   ICodeChangeReminderRun,
@@ -344,6 +345,56 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
       { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Kế toán trưởng 2' },
     ]);
     expect(await moves()).toHaveLength(2);
+  });
+
+  it('tells of a step that moved by itself within minutes, and reminds nobody then (QT-24.4 c)', async () => {
+    const sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', accountant);
+    await app.prisma.notificationOutbox.deleteMany();
+    // On the sixth day a reminder is due: the run every few minutes leaves it to 08:00.
+    const sixthDay = await daysAfterSending(sent, 6);
+    expect(await reminders.tellMoves(sixthDay)).toEqual(ran(0, 0));
+
+    await app.prisma.user.updateMany({
+      where: { id: { in: [chiefAccountant.id, secondChiefAccountant.id] } },
+      data: { status: UserStatus.LOCKED },
+    });
+    expect(await reminders.tellMoves(sixthDay)).toEqual(ran(0, 0, 1));
+    expect(await reminders.tellMoves(sixthDay)).toEqual(ran(0, 0));
+
+    expect(await notices()).toEqual([
+      { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Tổng giám đốc' },
+    ]);
+    expect(await moves()).toHaveLength(1);
+    expect(await app.prisma.partnerCodeChangeReminder.count()).toBe(0);
+  });
+
+  it('looks for the moves every 5 minutes, once in each step of 5 minutes', async () => {
+    const jobs = app.get(ScheduledJobsService);
+    let runs = 0;
+    jobs.register({
+      name: 'e2e-every-5-minutes',
+      at: { everyMinutes: 5 },
+      run: () => {
+        runs += 1;
+        return Promise.resolve();
+      },
+    });
+    const movesRun = () =>
+      app.prisma.scheduledJob.findUnique({ where: { name: 'partner-code-change-step-moves' } });
+
+    // 10:06 in Vietnam, two backends at once.
+    const at1006 = new Date('2026-12-11T03:06:00Z');
+    await Promise.all([jobs.runDueJobs(at1006), jobs.runDueJobs(at1006)]);
+    expect(runs).toBe(1);
+    expect(await movesRun()).toMatchObject({ scheduledFor: new Date('2026-12-11T03:05:00Z') });
+    await jobs.runDueJobs(new Date('2026-12-11T03:09:59Z'));
+    expect(runs).toBe(1);
+    await jobs.runDueJobs(new Date('2026-12-11T03:10:00Z'));
+    expect(runs).toBe(2);
+    expect(await movesRun()).toMatchObject({
+      scheduledFor: new Date('2026-12-11T03:10:00Z'),
+      finishedAt: expect.any(Date) as unknown,
+    });
   });
 
   it('tells the CEO of Hoàn Long once that the CEO step passed to them when the company has no CEO left (UC 4.10 5c)', async () => {
