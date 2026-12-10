@@ -100,6 +100,8 @@ export const useUserActions = (user: IUserDetail, arrivalNotices: IUserNotice[])
   return {
     notices,
     showNotices: setNotices,
+    /** Shows one notice and reads the account again: its roles and sessions changed. */
+    report: (notice: IUserNotice) => finish([notice]),
     reissue,
     unlock,
     emergencyLock,

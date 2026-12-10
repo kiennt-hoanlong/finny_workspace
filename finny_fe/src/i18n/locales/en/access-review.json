@@ -1,0 +1,139 @@
+{
+  "admin": "Administration",
+  "breadcrumb": "Breadcrumb",
+  "pagination": {
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page",
+    "total": "Total: {{total}}"
+  },
+  "review": {
+    "title": "Access review",
+    "description": "Each row is one role assignment. Click a row to open the user page and change the roles.",
+    "print": "Print",
+    "filter": {
+      "all": "All",
+      "company": "Company",
+      "companyValue": "Company: {{value}}",
+      "role": "Role",
+      "roleValue": "Role: {{value}}",
+      "accountStatus": "Account status",
+      "accountStatusValue": "Account status: {{value}}",
+      "onlyAttention": "Only rows that need attention"
+    },
+    "attention": {
+      "title": "Rows that need attention",
+      "count": "{{count}} rows",
+      "empty": "Nothing needs attention",
+      "emptyHint": "Clear \"Only rows that need attention\" to see every role assignment."
+    },
+    "column": {
+      "user": "User",
+      "accountStatus": "Account status",
+      "company": "Company",
+      "role": "Role",
+      "notes": "Needs attention",
+      "assignedBy": "Assigned by",
+      "assignedAt": "Assigned on"
+    },
+    "accountStatus": {
+      "ACTIVE": "Active",
+      "LOCKED": "Locked"
+    },
+    "note": {
+      "NO_EMPLOYEE_RECORD": "Account not linked to an employee record",
+      "DUAL_ROLE_NOT_REVIEWED": "Dual roles allowed, not reviewed",
+      "INACTIVE_90_DAYS": "No login for 90 days",
+      "DUAL_ROLE": "Dual roles",
+      "LOCKED_WITH_ROLES": "Locked account still holds roles",
+      "RESIGNED_WITH_ROLES": "Resigned employee still holds roles",
+      "RESIGNED_ACCOUNT_OPEN": "Resigned employee, account still open",
+      "MISSING_CITIZEN_ID": "Record has no citizen ID number"
+    }
+  },
+  "sessions": {
+    "title": "Login sessions",
+    "tabs": "Sessions and login attempts",
+    "sessionsTab": "Login sessions",
+    "attemptsTab": "Login attempts",
+    "sessionsDescription": "A session expires 12 hours after login or after 30 minutes without activity, whichever comes first. Session data is kept for 1 year.",
+    "attemptsDescription": "Login attempts are read only: they cannot be edited or deleted. Data is kept for 2 years.",
+    "filter": {
+      "all": "All",
+      "state": "Status",
+      "stateValue": "Status: {{value}}"
+    },
+    "column": {
+      "user": "User",
+      "device": "Device",
+      "ip": "IP address",
+      "company": "Company",
+      "startedAt": "Started",
+      "lastActivityAt": "Last activity",
+      "endsBy": "Expires by",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "state": {
+      "OPEN": "Open",
+      "EXPIRED": "Expired",
+      "ENDED": "Ended"
+    },
+    "device": {
+      "PHONE": "Phone",
+      "TABLET": "Tablet",
+      "COMPUTER": "Computer"
+    },
+    "you": "{{name}} (you)",
+    "noCompany": "Not chosen",
+    "summary": "{{company}} · IP {{ip}} · started {{startedAt}} · expires {{endsBy}}",
+    "summaryWithoutIp": "{{company}} · started {{startedAt}} · expires {{endsBy}}",
+    "empty": "No open sessions",
+    "end": "End",
+    "endMenu": "End the session of {{name}}",
+    "endSession": "End this session",
+    "ended": "Ended {{count}} login session(s)",
+    "endedDetail": "The session of {{name}} on {{device}} ended at {{time}}.",
+    "notFound": "This session had already ended",
+    "endOwn": {
+      "title": "End the session in use",
+      "question": "You will be logged out. Continue?",
+      "cancel": "Cancel",
+      "confirm": "Continue"
+    }
+  },
+  "attempts": {
+    "email": "Search by email",
+    "from": "From",
+    "to": "To",
+    "pickDate": "Pick a date",
+    "resultValue": "Result: {{value}}",
+    "all": "All",
+    "notice": "Attempts with an email that has no account show as \"không hợp lệ\" (invalid)",
+    "noticeDetail": "Only people with View on Administration at Hoàn Long see these attempts.",
+    "column": {
+      "attemptedAt": "Time",
+      "email": "Email entered",
+      "user": "User",
+      "result": "Result",
+      "failureReason": "Failure reason",
+      "ip": "IP address"
+    },
+    "resultLabel": {
+      "SUCCESS": "Succeeded",
+      "FAILED": "Failed"
+    },
+    "reason": {
+      "WRONG_PASSWORD": "Wrong password",
+      "UNKNOWN_EMAIL": "Email has no account",
+      "INVALID_EMAIL": "Invalid email",
+      "TEMP_LOCKED": "Temporarily locked",
+      "ACCOUNT_LOCKED": "Account locked",
+      "TEMP_PASSWORD_EXPIRED": "Temporary password expired"
+    },
+    "empty": "No login attempts in the selected date range",
+    "ip": "IP {{ip}}"
+  }
+}

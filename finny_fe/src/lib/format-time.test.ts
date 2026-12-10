@@ -1,4 +1,10 @@
-import { formatClockTime, formatVnDate, formatVnDateTime } from './format-time';
+import {
+  formatClockTime,
+  formatVnDate,
+  formatVnDateTime,
+  formatVnDateTimeSeconds,
+  formatVnTime,
+} from './format-time';
 
 describe('formatClockTime', () => {
   it.each(['vi', 'en'])('writes the local time as HH:mm on the 24-hour clock in %s', (locale) => {
@@ -20,5 +26,14 @@ describe('formatVnDate and formatVnDateTime', () => {
     expect(formatVnDate(new Date('2027-01-15T16:59:00.000Z'))).toBe('15/01/2027');
     expect(formatVnDate(new Date('2027-01-15T17:00:00.000Z'))).toBe('16/01/2027');
     expect(formatVnDateTime(new Date('2027-01-05T02:00:00.000Z'))).toBe('05/01/2027 09:00');
+  });
+});
+
+describe('formatVnTime and formatVnDateTimeSeconds', () => {
+  it('write the time of day, then the moment to the second, in Vietnam time', () => {
+    expect(formatVnTime(new Date('2027-01-12T02:02:00.000Z'))).toBe('09:02');
+    expect(formatVnDateTimeSeconds(new Date('2027-01-12T02:05:41.000Z'))).toBe(
+      '12/01/2027 09:05:41',
+    );
   });
 });

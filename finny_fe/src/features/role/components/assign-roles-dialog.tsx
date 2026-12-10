@@ -1,0 +1,162 @@
+import { useState } from 'react';
+
+import { EApiErrorCode, ERoleOptionBlock, isImmediateNoticeRole } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import { OwnPasswordField, PasswordConfirmationError } from '@/features/auth';
+import { hasErrorCode } from '@/lib';
+import {
+  Button,
+  Callout,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@mindra-ui';
+
+import {
+  findDualRolePair,
+  formatRoleDate,
+  getErrorMentions,
+  hasErrorText,
+  joinNames,
+} from '../format';
+import { useAssignRoles } from '../hooks';
+import { assignRolesFormSchema } from '../schemas';
+import styles from './company-roles.module.css';
+import { DualRoleDialog } from './dual-role-dialog';
+
+import type { ICompanyRoles, IRoleOption, IUserDetail } from '@finny/shared';
+
+import type { TAssignRolesForm } from '../schemas';
+import type { IAssignRolesVariables, IRoleNotice } from '../types';
+
+interface IAssignRolesDialogProps {
+  block: ICompanyRoles;
+  user: IUserDetail;
+  onClose: () => void;
+  onNotice: (notice: IRoleNotice) => void;
+}
+
+const EMPTY_FORM: TAssignRolesForm = { roles: [], password: '' };
+
+/**
+ * "Gán vai trò" at one company (FIN-01 UC 4.9, steps 2 to 4; Figma 739:104866): the nine roles,
+ * greyed with why where they cannot be chosen, the hint of step 2, the caller's password when a
+ * role of the seven is chosen (QT-03b), the frame of 3i, and the question of 3d.
+ */
+export const AssignRolesDialog = ({ block, user, onClose, onNotice }: IAssignRolesDialogProps) => {
+  const { t } = useTranslation('role');
+  const form = useForm<TAssignRolesForm>({
+    resolver: zodResolver(assignRolesFormSchema),
+    defaultValues: EMPTY_FORM,
+  });
+  const [roles, password] = useWatch({ control: form.control, name: ['roles', 'password'] });
+  const [dismissed, setDismissed] = useState<unknown>(null);
+  const nameOf = (role: string): string =>
+    block.options.find((option) => option.role === role)?.name ?? role;
+  const assign = useAssignRoles((variables) => {
+    onNotice({
+      tone: 'success',
+      text: t('assign.done', {
+        roles: joinNames(variables.roles.map(nameOf)),
+        name: user.name,
+        company: block.companyName,
+      }),
+      detail: t('assign.doneDetail'),
+    });
+    onClose();
+  });
+  const needsPassword = roles.some(isImmediateNoticeRole);
+  const pair = assign.error === dismissed ? null : findDualRolePair(assign.error, block.options);
+  const isResigned = hasErrorCode(assign.error, EApiErrorCode.RoleHolderResigned);
+  const send = (values: TAssignRolesForm, isDualRoleConfirmed?: boolean): void => {
+    const variables: IAssignRolesVariables = {
+      userId: user.id,
+      companyId: block.companyId,
+      roles: values.roles,
+      isDualRoleConfirmed,
+    };
+    assign.submit(variables, needsPassword ? values.password : '');
+  };
+
+  const renderError = () => {
+    if (isResigned) {
+      const [date = '', company = block.companyName] = getErrorMentions(assign.error);
+      return (
+        <Callout
+          className={styles.wrap}
+          title={t('assign.resigned', { name: user.name, date: formatRoleDate(date), company })}
+          tone="destructive"
+        >
+          {t('assign.notSaved')}
+        </Callout>
+      );
+    }
+    if (!hasErrorText(assign.error)) return null;
+    return <PasswordConfirmationError attemptedAt={assign.attemptedAt} error={assign.error} />;
+  };
+
+  const renderOption = ({ role, name, block: why }: IRoleOption) => (
+    <label key={role} className={cn(styles.option, why !== null && styles.optionBlocked)}>
+      {why === null ? (
+        <Checkbox value={role} {...form.register('roles')} />
+      ) : (
+        <Checkbox disabled readOnly checked={why === ERoleOptionBlock.Assigned} />
+      )}
+      <span className={styles.optionText}>
+        <span className="mindra-text-sm-medium">{name}</span>
+        {why === null ? null : (
+          <span className={cn(styles.muted, 'mindra-text-xs-regular')}>
+            {t(`assign.block.${why}`)}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <form
+        noValidate
+        className={styles.dialogForm}
+        onSubmit={form.handleSubmit((values) => send(values))}
+      >
+        <DialogHeader>
+          <DialogTitle>{t('assign.title', { company: block.companyName })}</DialogTitle>
+          <DialogDescription className={styles.wrap}>
+            {t('assign.subtitle', { name: user.name, email: user.email })}
+          </DialogDescription>
+        </DialogHeader>
+        {renderError()}
+        <fieldset aria-label={t('assign.roles')} className={styles.options}>
+          {block.options.map(renderOption)}
+        </fieldset>
+        <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{t('assign.hint')}</p>
+        {needsPassword ? <OwnPasswordField registration={form.register('password')} /> : null}
+        <DialogFooter className={styles.footer}>
+          <Button onClick={onClose} type="button" variant="outline">
+            {t('assign.cancel')}
+          </Button>
+          <Button
+            disabled={assign.isPending || roles.length === 0 || (needsPassword && password === '')}
+            type="submit"
+          >
+            {t('assign.save')}
+          </Button>
+        </DialogFooter>
+      </form>
+      <DualRoleDialog
+        isPending={assign.isPending}
+        onCancel={() => setDismissed(assign.error)}
+        onConfirm={() => send(form.getValues(), true)}
+        pair={pair}
+      />
+    </Dialog>
+  );
+};

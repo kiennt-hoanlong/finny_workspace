@@ -1,0 +1,221 @@
+/* Pages of FIN-01 UC 4.12: "Rà soát quyền" (Figma 736:300616) and "Phiên đăng nhập" (736:309190). */
+
+/* Breadcrumb "Quản trị › …". The separator is decoration: screen readers skip it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.muted {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* Filters: a phone stacks them at full width (Figma 736:301024). */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.toolbar .filter {
+  width: 100%;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  cursor: pointer;
+}
+
+.print {
+  margin-inline-start: auto;
+}
+
+.notice {
+  flex-basis: 100%;
+}
+
+/* The table runs edge to edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.listCard {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardHeading {
+  margin: 0;
+}
+
+.count {
+  margin-inline-start: auto;
+  color: var(--mindra-muted-foreground);
+}
+
+/* 3a (Figma 739:108402): icon, sentence and hint centred in the card. */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-10) var(--mindra-space-4);
+  text-align: center;
+}
+
+.emptyState p {
+  margin: 0;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.table {
+  display: none;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.nameLink,
+.cardLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.nameLink:hover,
+.cardLink:hover {
+  text-decoration: underline;
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardItem {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--mindra-foreground);
+  overflow-wrap: anywhere;
+}
+
+.cardSummary {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.pagination {
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.endButton {
+  flex-shrink: 0;
+}
+
+@media (width < 48rem) {
+  .cardItem:last-child {
+    border-bottom: 0;
+  }
+
+  /* A phone shows only the way back to "Quản trị". */
+  .crumb:not(:first-child) {
+    display: none;
+  }
+
+  .crumb:first-child::before {
+    margin-inline-end: var(--mindra-space-1);
+    content: '‹' / '';
+  }
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .toolbar .filter {
+    flex: 0 0 13.75rem;
+    width: auto;
+  }
+
+  .toolbar .search {
+    flex: 1 1 10rem;
+    max-width: 14rem;
+  }
+
+  .table {
+    display: block;
+  }
+
+  .cards {
+    display: none;
+  }
+}
+
+@media (width < 80rem) {
+  .wideOnly {
+    display: none;
+  }
+}
+
+.toolbar .dateFilter {
+  width: 100%;
+}
+
+@media (width >= 48rem) {
+  .toolbar .dateFilter {
+    flex: 0 0 10rem;
+    width: auto;
+  }
+}

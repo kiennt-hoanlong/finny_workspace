@@ -8,3 +8,4 @@ export * from './user-menu';
 export * from './company-switcher';
 export * from './confirm-password-dialog';
 export * from './working-company-notice';
+export * from './password-action-dialog';

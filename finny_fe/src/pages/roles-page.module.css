@@ -1,0 +1,41 @@
+/* "Vai trò và quyền" (FIN-01 UC 4.11; Figma 736:299744). */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.intro {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  align-items: start;
+}
+
+/* Figma 736:299744: the roles beside the matrix; a tablet and a phone stack them (736:300154). */
+@media (width >= 64rem) {
+  .columns {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 3fr);
+  }
+}

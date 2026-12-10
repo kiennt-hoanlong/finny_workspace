@@ -1,7 +1,10 @@
 import {
+  composePermissionCode,
   CONFIRM_PASSWORD_HEADER,
   EApiErrorCode,
+  EAuditModule,
   ELastHolderKind,
+  EPermissionAction,
   EUserAccountStatus,
   EUserStandingKind,
 } from '@finny/shared';
@@ -46,11 +49,15 @@ const AccountPage = () => {
 };
 
 /** Shows the page of `user`; a later call of the returned function changes what the API answers. */
-const renderAccount = async (user: IUserDetail = userDetailFixture, state?: unknown) => {
+const renderAccount = async (
+  user: IUserDetail = userDetailFixture,
+  state?: unknown,
+  permissions: string[] = [],
+) => {
   let current = user;
   server.use(
     http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture }),
+      HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture, permissions }),
     ),
     http.get('*/api/backend/users/:id', () => HttpResponse.json(current)),
   );
@@ -122,7 +129,7 @@ describe('UserDetail', () => {
       within(info).getByText('Tài khoản không xóa được. Hãy khóa tài khoản nếu không dùng nữa'),
     ).toBeInTheDocument();
     const roles = within(screen.getByRole('region', { name: 'Vai trò theo pháp nhân' }));
-    expect(roles.getByText('Quản lý')).toBeInTheDocument();
+    expect(await roles.findByText('Quản lý')).toBeInTheDocument();
     expect(screen.getAllByRole('region')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /xóa/i })).not.toBeInTheDocument();
   });
@@ -132,8 +139,10 @@ describe('UserDetail', () => {
       withActions({ canEdit: true, canUnlock: true }, { status: EUserAccountStatus.Locked }),
     );
     expect(actionNames()).toEqual(['Sửa', 'Mở khóa']);
-    expect(screen.getByRole('region', { name: 'Vai trò theo pháp nhân' })).toHaveTextContent(
-      'Quản lý',
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Vai trò theo pháp nhân' })).toHaveTextContent(
+        'Quản lý',
+      ),
     );
   });
 
@@ -143,6 +152,7 @@ describe('UserDetail', () => {
   });
 
   it('says so for an account without a role, a default company or the other details', async () => {
+    server.use(http.get('*/api/backend/users/:id/company-roles', () => HttpResponse.json([])));
     await renderAccount({
       ...userDetailFixture,
       roles: [],
@@ -152,7 +162,7 @@ describe('UserDetail', () => {
       phone: null,
       lastLoginAt: null,
     });
-    expect(screen.getByText('Chưa có vai trò ở pháp nhân nào')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có vai trò ở pháp nhân nào')).toBeInTheDocument();
     expect(screen.getByText('Chọn sau khi gán vai trò')).toBeInTheDocument();
     expect(screen.getAllByText('—')).toHaveLength(3);
   });
@@ -360,6 +370,36 @@ describe('UserDetail', () => {
       ).toBeInTheDocument();
       await waitFor(() => expect(actionNames()).toEqual(['Mở khóa']));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('end all sessions (FIN-01 UC 4.12, K1d)', () => {
+    const ADMIN = [EPermissionAction.View, EPermissionAction.Update].map((action) =>
+      composePermissionCode(EAuditModule.Fin01, action),
+    );
+
+    it('asks with the number of open sessions, then says how many ended (H29)', async () => {
+      const passwords = answerAction('sessions/end', () => HttpResponse.json({ endedCount: 2 }));
+      await renderAccount(userDetailFixture, undefined, ADMIN);
+      await userEvent.click(await screen.findByRole('button', { name: 'Kết thúc tất cả phiên' }));
+
+      const dialog = screen.getByRole('dialog', { name: 'Kết thúc tất cả phiên' });
+      expect(dialog).toHaveTextContent(`Kết thúc 2 phiên đang mở của ${NAME}?`);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc' }));
+
+      expect(await screen.findByText('Đã kết thúc 2 phiên đăng nhập')).toBeInTheDocument();
+      expect(passwords).toEqual([null]);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('is not offered without the Update cell, on the own page or without a session (K1b)', async () => {
+      await renderAccount();
+      expect(actionNames()).not.toContain('Kết thúc tất cả phiên');
+    });
+
+    it('is not offered on the own page, which has no design yet (K1c)', async () => {
+      await renderAccount({ ...userDetailFixture, isSelf: true }, undefined, ADMIN);
+      expect(actionNames()).not.toContain('Kết thúc tất cả phiên');
     });
   });
 

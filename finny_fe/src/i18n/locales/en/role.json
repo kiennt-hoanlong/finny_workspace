@@ -1,0 +1,123 @@
+{
+  "module": {
+    "FIN-01": "System administration",
+    "FIN-01-HR": "Employees and departments",
+    "FIN-02": "Accounting catalogues",
+    "FIN-03": "Partner directory",
+    "FIN-04": "System connections",
+    "FIN-13": "Entries and ledger",
+    "FIN-21": "Log and audit"
+  },
+  "action": {
+    "view": "View",
+    "create": "Create",
+    "update": "Edit",
+    "delete": "Delete",
+    "post": "Post",
+    "unpost": "Unpost",
+    "reopen": "Reopen",
+    "export": "Export data",
+    "lock_period": "Lock period",
+    "change_policy": "Change policy",
+    "confirm_difference": "Confirm difference"
+  },
+  "companyRoles": {
+    "title": "Roles by company",
+    "empty": "No role at any company yet",
+    "company": "{{code}} · {{name}}",
+    "dualRoleMark": "Marked for dual roles",
+    "column": {
+      "role": "Role",
+      "note": "Note",
+      "assignedBy": "Assigned by",
+      "assignedAt": "Assigned on",
+      "actions": "Actions"
+    },
+    "reportViewerNote": "Report viewer: whole company",
+    "headNote": "Head of {{departments}}",
+    "reportViewerTitle": "View only, no editing",
+    "reportViewerText": "Choosing which departments to view comes in a later release.",
+    "remove": "Remove",
+    "removeLabel": "Remove the role {{role}}",
+    "assign": "Assign roles",
+    "selfAssign": "You cannot assign roles to yourself. Ask another administrator"
+  },
+  "assign": {
+    "title": "Assign roles at {{company}}",
+    "subtitle": "{{name}} · {{email}}",
+    "roles": "Roles",
+    "hint": "Roles do not expire. When an outsider has finished their work, lock their account on this page",
+    "block": {
+      "ASSIGNED": "Assigned",
+      "FORBIDDEN_PAIR": "Forbidden pair of roles",
+      "CEO": "Not assigned on screen"
+    },
+    "cancel": "Cancel",
+    "save": "Save",
+    "resigned": "{{name}} has a resignation date of {{date}} at {{company}}. Cancel the resignation date or wait until this person works again before assigning roles",
+    "notSaved": "No role was saved.",
+    "done": "Assigned the role {{roles}} to {{name}} at {{company}}",
+    "doneDetail": "This person has been signed out on every device; the next sign-in uses the new roles.",
+    "dualRole": {
+      "title": "Dual roles allowed",
+      "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. Assign anyway?",
+      "cancel": "Cancel",
+      "confirm": "Assign anyway"
+    }
+  },
+  "remove": {
+    "title": "Remove role",
+    "question": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
+    "submit": "Remove",
+    "done": "Removed the role {{role}} of {{name}} at {{company}}"
+  },
+  "endSessions": {
+    "action": "End all sessions",
+    "question": "End the {{count}} open sessions of {{name}}?",
+    "cancel": "Cancel",
+    "submit": "End",
+    "done": "Ended {{count}} sessions"
+  },
+  "matrix": {
+    "title": "Roles and permissions",
+    "unsaved": "{{count}} unsaved cells",
+    "intro": "Nine fixed roles, shared by every company. Holders are counted at {{company}}, leaving out locked accounts.",
+    "roles": "Roles",
+    "holders": "{{count}} people",
+    "summary": "{{description}} · {{count}} holders",
+    "editing": "{{summary}} · editing",
+    "module": "Module",
+    "cell": "{{action}}, {{module}}",
+    "locked": "Hard lock",
+    "legend": "Checkbox cell: click to switch on or off. Cell with a lock: hard lock, cannot be clicked. Shaded cell: changed, not saved. Grey cell: the module has no such action.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saved": "Updated the permissions of the role {{role}}: {{on}} on, {{off}} off",
+    "hardLock": {
+      "ADMINISTRATOR_NO_ACCOUNTING": "The administrator role neither sees nor edits accounting figures",
+      "POSTING_ACCOUNTANTS_ONLY": "Only the Accountant and Chief accountant roles may post, unpost and lock periods",
+      "USER_ADMINISTRATION_ADMINISTRATOR_ONLY": "Only the administrator role manages users, roles and companies",
+      "ADMINISTRATOR_ALWAYS_ON": "Administrators always need this permission to reach the administration screens",
+      "DIRECTOR_ALWAYS_ON": "The CEO always sees the access review, the books and the log",
+      "ADMINISTRATOR_NO_HR_WRITE": "Administrators do not write departments or employee records"
+    },
+    "preview": {
+      "title": "Save the permissions of the role {{role}}",
+      "description": "The permission matrix is shared by every company.",
+      "on": "Will switch on ({{count}})",
+      "off": "Will switch off ({{count}})",
+      "affected": "Users affected",
+      "affectedValue": "{{count}} active people, every company",
+      "cell": "{{module}} › {{action}}",
+      "notice": "Switching on a cell of {{modules}} sends a control notice to the CEO of every company at once",
+      "noticeDetail": "This change goes into the month-end report.",
+      "submit": "Save"
+    },
+    "leave": {
+      "title": "Unsaved changes will be lost. Leave anyway?",
+      "description": "{{count}} permission cells of the role {{role}} are not saved.",
+      "stay": "Stay",
+      "confirm": "Leave page"
+    }
+  }
+}

@@ -106,7 +106,9 @@
       "wrong": "Incorrect password. Please enter your password again",
       "cancel": "Cancel",
       "submit": "Confirm",
-      "submitting": "Checking…"
+      "submitting": "Checking…",
+      "ownPassword": "Your password",
+      "hint": "Enter your password again to confirm"
     }
   },
   "forbidden": {
@@ -152,6 +154,18 @@
       "departments": {
         "title": "Departments",
         "description": "Department tree and heads of each legal entity"
+      },
+      "roles": {
+        "title": "Roles and permissions",
+        "description": "The nine fixed roles and the permission matrix shared by every company"
+      },
+      "accessReview": {
+        "title": "Permission review",
+        "description": "Who holds which role at which company, and the rows that need attention"
+      },
+      "sessions": {
+        "title": "Login sessions",
+        "description": "Open sessions and login attempts; end a suspicious session"
       }
     }
   },
@@ -161,7 +175,10 @@
     "tab": {
       "users": "Users",
       "companies": "Legal entities",
-      "departments": "Departments"
+      "departments": "Departments",
+      "roles": "Roles and permissions",
+      "accessReview": "Permission review",
+      "sessions": "Login sessions"
     }
   }
 }

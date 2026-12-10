@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { PasswordActionDialog } from '@/features/auth';
 import { hasErrorCode } from '@/lib';
 import { Button, cn, IconButton, Menu, MenuItem, MoreHorizontalIcon } from '@mindra-ui';
 
 import { composeEmergencyLockQuestion } from '../format';
+import { useEndSessions } from '../use-end-sessions';
 import { EditUserDialog } from './edit-user-dialog';
+import { EndSessionsDialog } from './end-sessions-dialog';
 import { LockUserDialog } from './lock-user-dialog';
-import { PasswordActionDialog } from './password-action-dialog';
 import { UnlockRefusal } from './unlock-refusal';
 import styles from './user.module.css';
 
@@ -42,10 +44,12 @@ const TABLET_BUTTONS = 2;
  */
 export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) => {
   const { t } = useTranslation('user');
+  const { t: tRole } = useTranslation('role');
   const { id, name, email } = user;
   const can = user.actions;
   const { reissue, lock, unlock, removeTempLock, emergencyLock } = actions;
   const [isEditing, setIsEditing] = useState(false);
+  const endSessions = useEndSessions(user, actions.showNotices);
 
   const offered: (IAccountAction | false)[] = [
     can.canEdit && {
@@ -71,6 +75,12 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
       label: t('action.unlock'),
       variant: 'default',
       run: () => unlock.ask(id),
+    },
+    endSessions.canEnd && {
+      id: 'endSessions',
+      label: tRole('endSessions.action'),
+      variant: 'outline',
+      run: endSessions.ask,
     },
     can.canLock && { id: 'lock', label: t('action.lock'), variant: 'destructive', run: lock.ask },
     can.canEmergencyLock && {
@@ -134,6 +144,13 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
         isPending={lock.isPending}
         onCancel={lock.cancel}
         onConfirm={lock.confirm}
+        user={user}
+      />
+      <EndSessionsDialog
+        isOpen={endSessions.isAsked}
+        isPending={endSessions.isPending}
+        onCancel={endSessions.cancel}
+        onConfirm={endSessions.confirm}
         user={user}
       />
       <PasswordActionDialog

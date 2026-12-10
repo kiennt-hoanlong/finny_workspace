@@ -83,8 +83,6 @@
     "lastLogin": "Last login",
     "none": "—",
     "cannotDelete": "An account cannot be deleted. Lock it when it is no longer used",
-    "rolesTitle": "Roles by company",
-    "noRoles": "No role at any company yet",
     "department": "Department at {{company}}",
     "defaultCompanyLater": "Chosen after a role is given",
     "actions": "Account actions",
@@ -100,8 +98,7 @@
     "removeTempLock": "Remove temporary lock",
     "emergencyLock": "Emergency lock",
     "cancel": "Cancel",
-    "stale": "The account has changed, so this could not be done. The page now shows the latest details",
-    "passwordHint": "Enter your password again to confirm"
+    "stale": "The account has changed, so this could not be done. The page now shows the latest details"
   },
   "reissue": {
     "confirm": "A new temporary password, valid for 24 hours, will be sent to {{email}}. The password this person uses now stops working.",

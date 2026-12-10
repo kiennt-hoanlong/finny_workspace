@@ -106,7 +106,9 @@
       "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
       "cancel": "Hủy",
       "submit": "Xác nhận",
-      "submitting": "Đang kiểm tra…"
+      "submitting": "Đang kiểm tra…",
+      "ownPassword": "Mật khẩu của bạn",
+      "hint": "Nhập lại mật khẩu của bạn để xác nhận"
     }
   },
   "forbidden": {
@@ -152,6 +154,18 @@
       "departments": {
         "title": "Phòng ban",
         "description": "Cây phòng ban và trưởng phòng của từng pháp nhân"
+      },
+      "roles": {
+        "title": "Vai trò và quyền",
+        "description": "Chín vai trò cố định và ma trận quyền dùng chung cho mọi pháp nhân"
+      },
+      "accessReview": {
+        "title": "Rà soát quyền",
+        "description": "Ai giữ vai trò gì ở pháp nhân nào, các dòng cần chú ý"
+      },
+      "sessions": {
+        "title": "Phiên đăng nhập",
+        "description": "Các phiên đang mở và các lượt đăng nhập, kết thúc phiên đáng ngờ"
       }
     }
   },
@@ -161,7 +175,10 @@
     "tab": {
       "users": "Người dùng",
       "companies": "Pháp nhân",
-      "departments": "Phòng ban"
+      "departments": "Phòng ban",
+      "roles": "Vai trò và quyền",
+      "accessReview": "Rà soát quyền",
+      "sessions": "Phiên đăng nhập"
     }
   }
 }

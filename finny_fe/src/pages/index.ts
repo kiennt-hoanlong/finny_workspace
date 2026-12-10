@@ -1,3 +1,4 @@
+export * from './access-review-page';
 export * from './app-layout';
 export * from './change-password-page';
 export * from './companies-page';
@@ -11,8 +12,10 @@ export * from './not-found-page';
 export * from './partner-detail-page';
 export * from './partners-page';
 export * from './profile-page';
+export * from './roles-page';
 export * from './root-layout';
 export * from './route-error';
+export * from './sessions-page';
 export * from './system-page';
 export * from './user-detail-page';
 export * from './users-page';

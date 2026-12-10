@@ -75,7 +75,7 @@ describe('getVisibleSystemSections', () => {
           },
         ];
 
-  it('holds only the tiles whose screen exists: users, companies and departments', () => {
+  it('holds only the tiles whose screen exists, FIN-01 ones included', () => {
     expect(
       SYSTEM_SECTIONS.map(({ id, tiles }) => [id, tiles.map((tile) => [tile.id, tile.path])]),
     ).toEqual([
@@ -85,13 +85,22 @@ describe('getVisibleSystemSections', () => {
           ['users', '/system/users'],
           ['companies', '/system/companies'],
           ['departments', '/system/departments'],
+          ['roles', '/system/roles'],
+          ['accessReview', '/system/access-review'],
+          ['sessions', '/system/sessions'],
         ],
       ],
     ]);
   });
 
   it('shows a tile only with View on its module (QT-33)', () => {
-    expect(tileIds([view(EAuditModule.Fin01)])).toEqual(['users', 'companies']);
+    expect(tileIds([view(EAuditModule.Fin01)])).toEqual([
+      'users',
+      'companies',
+      'roles',
+      'accessReview',
+      'sessions',
+    ]);
     expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
     expect(tileIds([view(EAuditModule.Fin21)])).toEqual([]);
     expect(tileIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
@@ -118,6 +127,9 @@ describe('getVisibleAdminTabs', () => {
       'users',
       'companies',
       'departments',
+      'roles',
+      'accessReview',
+      'sessions',
     ]);
     expect(tabIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
     expect(tabIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(

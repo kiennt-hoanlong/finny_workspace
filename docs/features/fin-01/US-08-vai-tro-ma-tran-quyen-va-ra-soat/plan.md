@@ -49,7 +49,6 @@ Rà soát quyền và Phiên đăng nhập (đối chiếu Figma 736:300616, 739
 - Ghi chú "Được kiêm nhiệm · giữ quỹ TM-HL": API chưa trả tên nguồn tiền, chỉ hiện "Được kiêm nhiệm". Ghi chú thứ chín "Người giữ quỹ không còn đủ điều kiện" (bước 3) chưa có trong `EAttentionNote`.
 - Khoảng ngày ở tab Lượt đăng nhập: Figma vẽ một ô khoảng ngày; mindra-ui chưa có ô chọn khoảng ngày nên đang dùng hai ô Từ ngày, Đến ngày.
 - Màu nhãn "Hết hạn" của phiên: chưa vẽ, đang dùng màu xám như "Đã kết thúc".
-- Thanh tab Quản trị (Người dùng … Phiên đăng nhập) và ô chọn "Quản trị › …" trên tablet, điện thoại: chưa dựng (mục 17), trang chỉ có breadcrumb.
 - Hộp thông tin ở tab Lượt đăng nhập ghi "Lượt của email không có tài khoản hiện là "không hợp lệ"" theo Figma, nhưng QT-06 b nói chữ "không hợp lệ" là cho chuỗi không phải email. Cần PO chốt câu.
 - Câu 4a (tắt ô Xem khi hàng còn quyền khác): Figma không có chỗ hiện câu; ô Xem chỉ giữ nguyên khi bấm.
 - Câu 4f (bật ô kế toán cho vai trò mình đang giữ) và câu "dữ liệu đã đổi" khi lưu ma trận (E05): chưa có khung; máy chủ từ chối, hộp tóm tắt không báo gì.

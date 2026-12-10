@@ -46,8 +46,15 @@ import {
   toMergedSuggestion,
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
+import {
+  companyRolesFixture,
+  composeRoleMatrixFixture,
+  roleMatrixPageFixture,
+  roleMatrixPreviewFixture,
+} from './role-fixtures';
 
 import type {
+  ECompanyRole,
   IConfirmPartnerMergeInput,
   IPartnerMergeSuggestion,
   IRejectPartnerMergeSuggestionInput,
@@ -186,6 +193,14 @@ export const handlers = [
   // Before `*/users/:id`, which would take `filters` for an id.
   http.get('*/api/backend/users/filters', () => HttpResponse.json(userFiltersFixture)),
   http.get('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
+  http.get('*/api/backend/users/:id/company-roles', () => HttpResponse.json([companyRolesFixture])),
+  http.get('*/api/backend/roles', () => HttpResponse.json(roleMatrixPageFixture)),
+  http.get<{ role: ECompanyRole }>('*/api/backend/roles/:role/matrix', ({ params }) =>
+    HttpResponse.json(composeRoleMatrixFixture(params.role)),
+  ),
+  http.post('*/api/backend/roles/:role/matrix/preview', () =>
+    HttpResponse.json(roleMatrixPreviewFixture),
+  ),
   http.post('*/api/backend/users', () => HttpResponse.json(createdUserFixture, { status: 201 })),
   http.patch('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
   http.post('*/api/backend/users/:id/temporary-password', issueTemporaryPassword),

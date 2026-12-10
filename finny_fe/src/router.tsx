@@ -11,6 +11,7 @@ import { DEPARTMENTS_PATH } from '@/features/department';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
+  AccessReviewPage,
   AppLayout,
   ChangePasswordPage,
   CompaniesPage,
@@ -24,8 +25,10 @@ import {
   PartnerDetailPage,
   PartnersPage,
   ProfilePage,
+  RolesPage,
   RootLayout,
   RouteError,
+  SessionsPage,
   SystemPage,
   UserDetailPage,
   UsersPage,
@@ -86,6 +89,10 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
+                  // FIN-01 UC 4.11 and 4.12.
+                  { path: APP_PATHS.roles, element: <RolesPage /> },
+                  { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
+                  { path: APP_PATHS.sessions, element: <SessionsPage /> },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
                   // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                   { path: PROFILE_PATH, element: <ProfilePage /> },

@@ -1,0 +1,108 @@
+import {
+  EAssignBlock,
+  EAuditModule,
+  ECompanyRole,
+  EHardLock,
+  EPermissionAction,
+  ERoleOptionBlock,
+  isImmediateNoticeRole,
+  LOGIN_PASSWORD_MAX_LENGTH,
+} from '@finny/shared';
+import { z } from 'zod';
+
+import type {
+  IAssignedRole,
+  ICompanyRoles,
+  IRoleCellChange,
+  IRoleMatrix,
+  IRoleMatrixCell,
+  IRoleMatrixPage,
+  IRoleMatrixPreview,
+  IRoleMatrixSaved,
+  IRoleOption,
+  IRoleSummary,
+} from '@finny/shared';
+
+const assignedRoleSchema = z.object({
+  role: z.enum(ECompanyRole),
+  name: z.string(),
+  assignedByName: z.string().nullable(),
+  assignedAt: z.string(),
+  headOfDepartmentNames: z.array(z.string()),
+  canRemove: z.boolean(),
+}) satisfies z.ZodType<IAssignedRole>;
+
+const roleOptionSchema = z.object({
+  role: z.enum(ECompanyRole),
+  name: z.string(),
+  block: z.enum(ERoleOptionBlock).nullable(),
+}) satisfies z.ZodType<IRoleOption>;
+
+export const companyRolesListSchema = z.array(
+  z.object({
+    companyId: z.string(),
+    companyCode: z.string(),
+    companyName: z.string(),
+    isCompanyActive: z.boolean(),
+    isDualRoleAllowed: z.boolean(),
+    roles: z.array(assignedRoleSchema),
+    options: z.array(roleOptionSchema),
+    assignBlock: z.enum(EAssignBlock).nullable(),
+  }) satisfies z.ZodType<ICompanyRoles>,
+);
+
+export const endedSessionsSchema = z.object({ endedCount: z.number() });
+
+const roleSummarySchema = z.object({
+  role: z.enum(ECompanyRole),
+  name: z.string(),
+  description: z.string().nullable(),
+  holderCount: z.number(),
+}) satisfies z.ZodType<IRoleSummary>;
+
+export const roleMatrixPageSchema = z.object({
+  roles: z.array(roleSummarySchema),
+  canEdit: z.boolean(),
+}) satisfies z.ZodType<IRoleMatrixPage>;
+
+const cellChangeSchema = z.object({
+  module: z.enum(EAuditModule),
+  action: z.enum(EPermissionAction),
+  isOn: z.boolean(),
+}) satisfies z.ZodType<IRoleCellChange>;
+
+export const roleMatrixSchema = z.object({
+  role: z.enum(ECompanyRole),
+  version: z.number(),
+  cells: z.array(
+    cellChangeSchema.extend({
+      hardLock: z.enum(EHardLock).nullable(),
+    }) satisfies z.ZodType<IRoleMatrixCell>,
+  ),
+}) satisfies z.ZodType<IRoleMatrix>;
+
+export const roleMatrixPreviewSchema = z.object({
+  switchedOn: z.array(cellChangeSchema),
+  switchedOff: z.array(cellChangeSchema),
+  affectedUserCount: z.number(),
+}) satisfies z.ZodType<IRoleMatrixPreview>;
+
+export const roleMatrixSavedSchema = z.object({
+  switchedOnCount: z.number(),
+  switchedOffCount: z.number(),
+}) satisfies z.ZodType<IRoleMatrixSaved>;
+
+/**
+ * The "Gán vai trò" dialog: at least one role (E15), and the caller's password when one of them
+ * is told to the directors at once (QT-03b).
+ */
+export const assignRolesFormSchema = z
+  .object({
+    roles: z.array(z.enum(ECompanyRole)).min(1),
+    password: z.string().max(LOGIN_PASSWORD_MAX_LENGTH),
+  })
+  .refine(({ roles, password }) => password !== '' || !roles.some(isImmediateNoticeRole), {
+    path: ['password'],
+  });
+
+export type TAssignRolesForm = z.infer<typeof assignRolesFormSchema>;

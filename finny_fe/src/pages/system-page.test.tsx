@@ -34,7 +34,7 @@ describe('SystemPage', () => {
       screen.getByText('Quản trị · Mindra · mục bạn thấy tùy vai trò tại pháp nhân đang làm việc'),
     ).toBeInTheDocument();
     const section = screen.getByRole('region', { name: 'Người dùng và phân quyền' });
-    expect(within(section).getByText('2 mục')).toBeInTheDocument();
+    expect(within(section).getByText('5 mục')).toBeInTheDocument();
     const [users, companies] = within(section).getAllByRole('listitem');
     expect(users).toHaveTextContent(
       'Người dùngTài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân',
@@ -61,11 +61,11 @@ describe('SystemPage', () => {
     );
   });
 
-  it('shows the three built tiles, whatever else the user may view', async () => {
+  it('shows the six built tiles, whatever else the user may view', async () => {
     await renderPage(Object.values(EAuditModule).map(view));
 
     await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
     expect(screen.getAllByRole('region')).toHaveLength(1);
   });
 

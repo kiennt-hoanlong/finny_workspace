@@ -52,6 +52,9 @@ describe('AdminTabs', () => {
         ['Người dùng', '/system/users'],
         ['Pháp nhân', '/system/companies'],
         ['Phòng ban', '/system/departments'],
+        ['Vai trò và quyền', '/system/roles'],
+        ['Rà soát quyền', '/system/access-review'],
+        ['Phiên đăng nhập', '/system/sessions'],
       ]);
       expect(within(bar).getByRole('link', { current: 'page' })).toHaveTextContent('Pháp nhân');
     });

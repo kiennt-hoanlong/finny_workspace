@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { ProfileRoles } from '@/features/profile';
+import { CompanyRolesSection } from '@/features/role';
 import { formatClockTime } from '@/lib';
 import { Callout, cn } from '@mindra-ui';
 
@@ -18,8 +18,9 @@ import type { IUserDetail } from '@finny/shared';
 
 /**
  * The account page (FIN-01 UC 4.5; Figma 736:330071): name, status and the actions, the
- * temporary locks in force, the result of the last action, then the account's details and
- * roles. The roles stay on the page of a locked account (QT-10).
+ * temporary locks in force, the result of the last action, then the account's details and its
+ * roles by company (UC 4.9; Figma 739:104622). The roles stay on the page of a locked account
+ * (QT-10).
  */
 export const UserDetail = ({ user }: { user: IUserDetail }) => {
   const { t, i18n } = useTranslation('user');
@@ -58,11 +59,7 @@ export const UserDetail = ({ user }: { user: IUserDetail }) => {
         </Callout>
       ))}
       <UserInfoCard user={user} />
-      <ProfileRoles
-        emptyText={t('detail.noRoles')}
-        roles={user.roles}
-        title={t('detail.rolesTitle')}
-      />
+      <CompanyRolesSection onNotice={actions.report} user={user} />
     </div>
   );
 };

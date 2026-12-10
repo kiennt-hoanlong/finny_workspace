@@ -83,8 +83,6 @@
     "lastLogin": "Lần đăng nhập gần nhất",
     "none": "—",
     "cannotDelete": "Tài khoản không xóa được. Hãy khóa tài khoản nếu không dùng nữa",
-    "rolesTitle": "Vai trò theo pháp nhân",
-    "noRoles": "Chưa có vai trò ở pháp nhân nào",
     "department": "Phòng ban tại {{company}}",
     "defaultCompanyLater": "Chọn sau khi gán vai trò",
     "actions": "Thao tác trên tài khoản",
@@ -100,8 +98,7 @@
     "removeTempLock": "Gỡ khóa tạm",
     "emergencyLock": "Khóa khẩn",
     "cancel": "Hủy",
-    "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại",
-    "passwordHint": "Nhập lại mật khẩu của bạn để xác nhận"
+    "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại"
   },
   "reissue": {
     "confirm": "Gửi mật khẩu tạm mới tới {{email}}, hạn dùng 24 giờ. Mật khẩu đang dùng của người này hết hiệu lực.",

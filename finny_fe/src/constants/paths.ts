@@ -22,4 +22,7 @@ export const APP_PATHS = {
   users: '/system/users',
   companies: '/system/companies',
   departments: '/system/departments',
+  roles: '/system/roles',
+  accessReview: '/system/access-review',
+  sessions: '/system/sessions',
 } as const;
