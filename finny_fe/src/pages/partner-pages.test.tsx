@@ -9,10 +9,11 @@ import { partnerFixture, renderWithProviders, server } from '@/test-utils';
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
 import { PartnerDetailPage } from './partner-detail-page';
+import { RouteError } from './route-error';
 
 import type { IPartner } from '@finny/shared';
 
-/** The three pages on the paths the router gives them. */
+/** The three pages on the paths, and under the error boundary, that the router gives them. */
 const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
@@ -21,7 +22,7 @@ const renderAt = (route: string) =>
       <Route element={<PartnerDetailPage />} path="partners/:id" />
       <Route element={<EditPartnerPage />} path="partners/:id/edit" />
     </Routes>,
-    { route },
+    { route, errorElement: <RouteError /> },
   );
 
 const answerPartner = (partner: IPartner): void => {
@@ -114,6 +115,35 @@ describe('PartnerDetailPage', () => {
     renderAt('/partners/nope');
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
+  });
+
+  describe('when the server fails', () => {
+    beforeEach(() => {
+      // React Router reports what the boundary caught; that is the point of this test.
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    // "Try again" of `RouteError` reloads the page (`navigate(0)`). The in-memory router of
+    // the tests does not reload, so the test stops at the button.
+    it('leaves the failure to the error boundary, with its request id (P0-T21-S2)', async () => {
+      const answer = vi.fn(() =>
+        HttpResponse.json(
+          { code: EApiErrorCode.Internal, message: 'boom', requestId: 'req-42' },
+          { status: 500 },
+        ),
+      );
+      server.use(http.get('*/partners/:id', answer));
+      renderAt('/partners/pt-1');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+      expect(screen.getByText('Request ID: req-42')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(answer).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

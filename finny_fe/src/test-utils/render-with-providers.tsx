@@ -22,17 +22,27 @@ interface IRenderOptions {
   hasUrlMemory?: boolean;
   /** Location the in-memory router starts at. */
   route?: string;
+  /** Shown in place of a page that throws, as the app's router shows `RouteError`. */
+  errorElement?: ReactElement;
 }
 
 /** `ui` is mounted on every path; navigation is observed through `router.state.location`. */
 export const renderWithProviders = (
   ui: ReactElement,
-  { locale = 'en', searchParams = '', hasUrlMemory = false, route = '/' }: IRenderOptions = {},
+  {
+    locale = 'en',
+    searchParams = '',
+    hasUrlMemory = false,
+    route = '/',
+    errorElement,
+  }: IRenderOptions = {},
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const router = createMemoryRouter([{ path: '*', element: ui }], { initialEntries: [route] });
+  const router = createMemoryRouter([{ path: '*', element: ui, errorElement }], {
+    initialEntries: [route],
+  });
 
   const result: RenderResult = render(
     <QueryClientProvider client={queryClient}>
