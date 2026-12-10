@@ -25,6 +25,7 @@ import {
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
   partnerPageFixture,
+  partnerRevealedNumbersFixture,
   sessionUserFixture,
 } from './fixtures';
 import {
@@ -64,6 +65,7 @@ export const handlers = [
   http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
     HttpResponse.json(partnerBankAccountFixture, { status: 201 }),

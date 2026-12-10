@@ -51,6 +51,7 @@ import type {
   IPartnerImportRow,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerRevealedNumbers,
   IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
@@ -119,6 +120,13 @@ export const partnerBankAccountSchema = z.object({
 }) satisfies z.ZodType<IPartnerBankAccount>;
 
 export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
+
+/** QT-34 b: "Hiện", the numbers a person's partner shows masked, in full. */
+export const partnerRevealedNumbersSchema = z.object({
+  identityNo: z.string().nullable(),
+  taxCode: z.string().nullable(),
+  bankAccounts: z.array(z.object({ id: z.string(), accountNo: z.string() })),
+}) satisfies z.ZodType<IPartnerRevealedNumbers>;
 
 export const partnerGroupSchema = z.object({
   id: z.string(),

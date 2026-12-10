@@ -1,5 +1,5 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { IPartnerDuplicateSuggestion } from '@finny/shared';
+import { IPartnerDuplicateSuggestion, IPartnerRevealedNumbers } from '@finny/shared';
 import { Req } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import {
@@ -29,6 +29,7 @@ import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { PartnerResponseDto } from './dto/partner-response.dto';
+import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import {
@@ -168,5 +169,18 @@ export class PartnersController {
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
     return this.partnersService.remove(id, actor.id, context);
+  }
+
+  /** QT-34 b: "Hiện". The Update cell; an administrator never. Each reveal is logged. */
+  @ApiEnvelope(PartnerRevealedNumbersResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Post(':id/reveal')
+  reveal(
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerRevealedNumbers> {
+    return this.partnersService.reveal(id, context);
   }
 }

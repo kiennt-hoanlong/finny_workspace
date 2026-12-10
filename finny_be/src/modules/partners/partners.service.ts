@@ -10,6 +10,7 @@ import {
   EPartnerStatus,
   EPartnerTaxCodeProblem,
   ICodedRef,
+  IPartnerRevealedNumbers,
   normalizePartnerNameKey,
   partnerTaxCodeProblem,
 } from '@finny/shared';
@@ -27,7 +28,8 @@ import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
-import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
+import { auditTaxCode, PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
+import { PARTNER_BANK_ACCOUNT_ORDER } from './partner-bank-account.view';
 import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
@@ -609,7 +611,7 @@ export class PartnersService {
           ...(partner.kind === EPartnerKind.Individual ? { taxCode: null } : {}),
         },
       });
-      const { aliases, bankAccounts, groups, ...fields } = partner;
+      const { aliases, bankAccounts, groups, taxCode, ...fields } = partner;
       // The requests closed with it, as a person rejecting them would leave them.
       await this.audit.record(
         tx,
@@ -630,6 +632,7 @@ export class PartnersService {
         companyId: null,
         before: {
           ...fields,
+          ...auditTaxCode(fields.kind, taxCode),
           aliases: aliases.map(({ name }) => name),
           bankAccounts,
           groupIds: groups.map(({ groupId }) => groupId),
@@ -643,5 +646,36 @@ export class PartnersService {
       );
     });
     this.codeChangeNotices.dispatch(noticeIds);
+  }
+
+  /**
+   * QT-34 b: "Hiện", for the Update cell; an administrator never (the guard). Each reveal is a
+   * line of the log, without the numbers it showed.
+   */
+  async reveal(id: string, context: IAuditContext): Promise<IPartnerRevealedNumbers> {
+    return this.prisma.$transaction(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id, ...LIVE_PARTNER },
+        select: {
+          identityNo: true,
+          taxCode: true,
+          bankAccounts: {
+            select: { id: true, accountNo: true },
+            orderBy: PARTNER_BANK_ACCOUNT_ORDER,
+          },
+        },
+      });
+      if (!partner) {
+        throw new NotFoundException('Partner not found');
+      }
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Reveal, EAuditObjectType.Partner, id, {
+          after: { fields: ['identityNo', 'taxCode', 'accountNo'] },
+        }),
+      );
+      return partner;
+    });
   }
 }

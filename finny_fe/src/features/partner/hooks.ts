@@ -7,6 +7,7 @@ import {
   createPartnerGroup,
   deletePartner,
   removePartnerAlias,
+  revealPartnerNumbers,
   updatePartner,
   updatePartnerGroup,
 } from './api';
@@ -110,6 +111,10 @@ export const useDeletePartnerMutation = () => {
     },
   });
 };
+
+/** "Hiện": the numbers stay in the component that asked, never in the cache. */
+export const useRevealPartnerNumbersMutation = () =>
+  useMutation({ mutationFn: revealPartnerNumbers });
 
 export const useCreatePartnerGroupMutation = () => {
   const queryClient = useQueryClient();

@@ -23,6 +23,7 @@ import {
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
   partnerPageSchema,
+  partnerRevealedNumbersSchema,
   partnerSchema,
   pendingPartnerCodeChangeSchema,
 } from './schemas';
@@ -58,6 +59,7 @@ import type {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
+  IPartnerRevealedNumbers,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
@@ -164,6 +166,15 @@ export const removePartnerAlias = async ({
  */
 export const deletePartner = async (id: string): Promise<void> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, emptyResponseSchema, { method: 'DELETE' });
+
+/**
+ * QT-34 b: "Hiện" on the partner page, for the Update cell. Each call is a line of the audit log,
+ * so it is sent on a click, never to fill a page.
+ */
+export const revealPartnerNumbers = async (id: string): Promise<IPartnerRevealedNumbers> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/reveal`, partnerRevealedNumbersSchema, {
+    method: 'POST',
+  });
 
 export const getPartnerGroups = async (
   filter: IPartnerGroupListQuery,

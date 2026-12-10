@@ -28,6 +28,7 @@ import type {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerRevealedNumbers,
   IWorkingCompany,
 } from '@finny/shared';
 
@@ -486,5 +487,14 @@ export const partnerCodeChangeFullPreviewFixture: IPartnerCodeChangePreview = {
   steps: [
     { role: ECompanyRole.ChiefAccountant, company: hoanLongRef, skipReason: null },
     { role: ECompanyRole.Ceo, company: hoanLongRef, skipReason: null },
+  ],
+};
+
+/** "Hiện" on `partnerFixture`: its numbers in full. */
+export const partnerRevealedNumbersFixture: IPartnerRevealedNumbers = {
+  identityNo: null,
+  taxCode: partnerFixture.taxCode,
+  bankAccounts: [
+    { id: partnerBankAccountFixture.id, accountNo: partnerBankAccountFixture.accountNo },
   ],
 };

@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerKind, EPartnerStatus } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -13,6 +13,7 @@ import {
   PARTNER_BANK_ACCOUNT_ADDED_ORDER,
   PARTNER_BANK_ACCOUNT_ORDER,
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
+  maskAccountOf,
 } from './partner-bank-account.view';
 import { partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
@@ -44,14 +45,17 @@ const toAccountWriteError = (error: unknown): unknown => {
   return error;
 };
 
-/** An account is written only on a partner that exists and was not merged away. */
+/**
+ * An account is written only on a partner that exists and was not merged away. Returns its kind,
+ * which decides how the account is shown (QT-34).
+ */
 const assertPartnerTakesChanges = async (
   tx: Prisma.TransactionClient,
   partnerId: string,
-): Promise<void> => {
+): Promise<EPartnerKind> => {
   const partner = await tx.partner.findUnique({
     where: { id: partnerId, ...LIVE_PARTNER },
-    select: { status: true },
+    select: { status: true, kind: true },
   });
   if (!partner) {
     throw new NotFoundException('Partner not found');
@@ -59,6 +63,7 @@ const assertPartnerTakesChanges = async (
   if (partner.status === EPartnerStatus.Merged) {
     throw partnerMergedError();
   }
+  return partner.kind;
 };
 
 /** The default flag leaves the account that had it (QT-07 a). */
@@ -96,6 +101,7 @@ export class PartnerBankAccountsService {
     const partner = await this.prisma.partner.findUnique({
       where: { id: partnerId, ...LIVE_PARTNER },
       select: {
+        kind: true,
         bankAccounts: {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
           orderBy: PARTNER_BANK_ACCOUNT_ORDER,
@@ -105,7 +111,7 @@ export class PartnerBankAccountsService {
     if (!partner) {
       throw new NotFoundException('Partner not found');
     }
-    return partner.bankAccounts;
+    return partner.bankAccounts.map((account) => maskAccountOf(partner.kind, account));
   }
 
   /**
@@ -122,7 +128,7 @@ export class PartnerBankAccountsService {
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
-        await assertPartnerTakesChanges(tx, partnerId);
+        const kind = await assertPartnerTakesChanges(tx, partnerId);
         const before = await this.audit.readAccounts(tx, partnerId);
         const anyAccount = await tx.partnerBankAccount.findFirst({
           where: { partnerId },
@@ -137,7 +143,7 @@ export class PartnerBankAccountsService {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return created;
+        return maskAccountOf(kind, created);
       });
     } catch (error) {
       throw toAccountWriteError(error);
@@ -157,7 +163,7 @@ export class PartnerBankAccountsService {
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
-        await assertPartnerTakesChanges(tx, partnerId);
+        const kind = await assertPartnerTakesChanges(tx, partnerId);
         const before = await this.audit.readAccounts(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
@@ -187,7 +193,7 @@ export class PartnerBankAccountsService {
           await handDefaultOn(tx, partnerId);
         }
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return updated;
+        return maskAccountOf(kind, updated);
       });
     } catch (error) {
       throw toAccountWriteError(error);

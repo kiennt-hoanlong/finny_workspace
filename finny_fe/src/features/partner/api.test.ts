@@ -27,6 +27,7 @@ import {
   getPartnerGroups,
   getPartners,
   removePartnerAlias,
+  revealPartnerNumbers,
   updatePartner,
   updatePartnerBankAccount,
 } from './api';
@@ -192,6 +193,28 @@ describe('partner api', () => {
         path: expect.stringMatching(new RegExp(`/partners/${partnerFixture.id}$`)),
         body: null,
       },
+    ]);
+  });
+
+  it('reveals the numbers of the partner it names, by a POST', async () => {
+    let method: string | undefined;
+    server.use(
+      http.post('*/partners/:id/reveal', ({ request }) => {
+        method = request.method;
+        return HttpResponse.json({
+          identityNo: '001090012345',
+          taxCode: null,
+          bankAccounts: [{ id: partnerBankAccountFixture.id, accountNo: '0011004567890' }],
+        });
+      }),
+    );
+
+    const numbers = await revealPartnerNumbers(partnerFixture.id);
+
+    expect(method).toBe('POST');
+    expect(numbers.identityNo).toBe('001090012345');
+    expect(numbers.bankAccounts).toEqual([
+      { id: partnerBankAccountFixture.id, accountNo: '0011004567890' },
     ]);
   });
 

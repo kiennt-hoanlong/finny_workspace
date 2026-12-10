@@ -314,6 +314,16 @@ export interface IAddPartnerAliasInput {
  * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
  * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
  */
+/**
+ * QT-34 b: "Hiện" on the partner page, the numbers a person's partner shows masked, in full. Each
+ * reveal is logged; an administrator never gets them.
+ */
+export interface IPartnerRevealedNumbers {
+  identityNo: string | null;
+  taxCode: string | null;
+  bankAccounts: { id: string; accountNo: string }[];
+}
+
 export interface IRemovePartnerAliasInput {
   name: string;
 }

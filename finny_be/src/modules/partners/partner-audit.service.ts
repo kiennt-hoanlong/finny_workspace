@@ -1,4 +1,10 @@
-import { EAuditAction, EAuditModule, EAuditObjectType, EAuditSource } from '@finny/shared';
+import {
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EAuditSource,
+  EPartnerKind,
+} from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -45,6 +51,13 @@ const BANK_ACCOUNT_AUDIT_SELECT = {
   isDefault: true,
   isActive: true,
 } as const satisfies Prisma.PartnerBankAccountSelect;
+
+/**
+ * A person's tax code is personal data, logged encrypted under the name FIN-21 gives it
+ * (QT-34); an organization's is logged as it is.
+ */
+export const auditTaxCode = (kind: EPartnerKind, taxCode: string | null): TAuditValues =>
+  kind === EPartnerKind.Individual ? { personalTaxCode: taxCode } : { taxCode };
 
 /** The fields whose value changed, before and after; `null` when none did. */
 export const diffAuditValues = (
@@ -106,11 +119,15 @@ export class PartnerAuditService {
   }
 
   async readPartner(tx: TClient, id: string): Promise<TAuditValues> {
-    const { groups, ...fields } = await tx.partner.findUniqueOrThrow({
+    const { groups, taxCode, ...fields } = await tx.partner.findUniqueOrThrow({
       where: { id },
       select: PARTNER_AUDIT_SELECT,
     });
-    return { ...fields, groupIds: groups.map(({ groupId }) => groupId) };
+    return {
+      ...fields,
+      ...auditTaxCode(fields.kind, taxCode),
+      groupIds: groups.map(({ groupId }) => groupId),
+    };
   }
 
   /** "Thêm": the partner as it was saved, with the account an import gives it. */
