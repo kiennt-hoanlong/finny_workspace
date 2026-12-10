@@ -54,6 +54,25 @@ const NestedHarness = ({
   );
 };
 
+type TPopupName = 'outer' | 'first' | 'second';
+
+const popupNames: TPopupName[] = ['outer', 'first', 'second'];
+
+/** One of several popups that the test opens and closes in any order. */
+const NamedPopup = ({
+  name,
+  isOpen,
+  onDismiss,
+}: {
+  name: TPopupName;
+  isOpen: boolean;
+  onDismiss: (popup: TPopupName, reason: TDismissReason) => void;
+}) => {
+  const popupRef = useRef<HTMLDivElement>(null);
+  useDismiss({ isOpen, refs: [popupRef], onDismiss: (reason) => onDismiss(name, reason) });
+  return <div ref={popupRef} />;
+};
+
 describe('useDismiss', () => {
   it('dismisses on a pointer press outside the trigger and the popup', () => {
     const onDismiss = vi.fn();
@@ -100,6 +119,22 @@ describe('useDismiss', () => {
       ['inner', 'escape'],
       ['outer', 'escape'],
     ]);
+  });
+
+  it('leaves Escape to the popup opened last when one under it closes first', () => {
+    const onDismiss = vi.fn();
+    const renderOpen = (...open: TPopupName[]) =>
+      popupNames.map((name) => (
+        <NamedPopup key={name} isOpen={open.includes(name)} name={name} onDismiss={onDismiss} />
+      ));
+    const { rerender } = render(renderOpen('outer'));
+    rerender(renderOpen('outer', 'first'));
+    rerender(renderOpen('outer', 'first', 'second'));
+    // Two calendars of one panel: a press inside the second one closes the first one.
+    rerender(renderOpen('outer', 'second'));
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onDismiss.mock.calls).toEqual([['second', 'escape']]);
   });
 
   it('does nothing while closed', () => {

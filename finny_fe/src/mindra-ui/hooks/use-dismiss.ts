@@ -46,6 +46,8 @@ export const useDismiss = ({ isOpen, refs, onDismiss }: IDismissOptions) => {
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      // This popup may close under another one (a press inside the second Date Input calendar
+      // of a panel closes the first one): removing the top one would leave Escape to nobody.
       openPopups.splice(openPopups.indexOf(popup), 1);
       document.removeEventListener('pointerdown', handlePointerDown, true);
       document.removeEventListener('keydown', handleKeyDown);
