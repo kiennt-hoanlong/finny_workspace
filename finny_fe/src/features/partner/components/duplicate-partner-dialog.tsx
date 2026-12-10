@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
@@ -28,6 +28,8 @@ interface IDuplicatePartnerDialogProps {
   isBusy: boolean;
   /** Translated reason "Dùng đối tác này" did not go through. */
   errorText?: string;
+  /** The partner `errorText` is about: the reason shows only while that partner is picked. */
+  errorPartnerId?: string;
   /** "Dùng đối tác này": nothing is created, the user goes on with the partner picked. */
   onUseExisting: (partner: IPartner) => void;
   /** "Không phải, tạo mới". */
@@ -55,6 +57,7 @@ export const DuplicatePartnerDialog = ({
   typedName,
   isBusy,
   errorText,
+  errorPartnerId,
   onUseExisting,
   onCreateNew,
   onDismiss,
@@ -62,6 +65,18 @@ export const DuplicatePartnerDialog = ({
   const { t } = useTranslation('partner');
   const [selectedId, setSelectedId] = useState<string>();
   const selected = matches.find(({ id }) => id === selectedId) ?? matches[0];
+
+  // The request cannot be called back, so the dialog waits for it. Escape is held back before the
+  // browser makes it a request to close: Chromium lets a page refuse only a couple of those in a
+  // row (close watchers), then closes the dialog anyway, behind React's back.
+  useEffect(() => {
+    if (!isBusy) return undefined;
+    const holdEscape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') event.preventDefault();
+    };
+    document.addEventListener('keydown', holdEscape, true);
+    return () => document.removeEventListener('keydown', holdEscape, true);
+  }, [isBusy]);
 
   if (!selected) return null;
 
@@ -73,10 +88,12 @@ export const DuplicatePartnerDialog = ({
   const handleUseExisting = (): void => {
     onUseExisting(selected);
   };
-  // The request cannot be called back: Escape waits for it like the buttons do.
+  // Any other request to close waits for the request too, like the buttons do.
   const handleOpenChange = (): void => {
     if (!isBusy) onDismiss();
   };
+  // A reason is about the partner the request was for, not about another one picked since.
+  const shownErrorText = errorPartnerId === selected.id ? errorText : undefined;
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
@@ -89,14 +106,15 @@ export const DuplicatePartnerDialog = ({
         <DialogDescription>{t(descriptionKey, { name: typedName })}</DialogDescription>
       </DialogHeader>
       <DuplicatePartnerOptions
+        disabled={isBusy}
         matches={matches}
         onSelect={setSelectedId}
         selectedId={selected.id}
       />
       <p className={cn(styles.basis, 'mindra-text-xs-regular')}>{t('duplicate.basis')}</p>
-      {errorText ? (
+      {shownErrorText ? (
         <Callout className={styles.error} title={t('duplicate.useFailed')} tone="destructive">
-          {errorText}
+          {shownErrorText}
         </Callout>
       ) : null}
       <DialogFooter className={styles.footer}>

@@ -96,9 +96,9 @@
   "duplicate": {
     "title": "Is it {{code}} {{name}}?",
     "titleMany": "{{total}} partners already have this tax code",
-    "description": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created; the name \"{{name}}\" is kept as another name of it.",
+    "description": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created; the name \"{{name}}\" is kept as another name for it.",
     "descriptionKnownName": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created.",
-    "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one; the name \"{{name}}\" is kept as another name of the partner picked.",
+    "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one; the name \"{{name}}\" is kept as another name for the partner you pick.",
     "descriptionManyKnownName": "Pick the partner to use. Using an existing partner creates no new one.",
     "matches": "Partners with this tax code",
     "select": "Select {{code}}",

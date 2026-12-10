@@ -53,6 +53,7 @@ export const CreatePartnerForm = () => {
       />
       {flow.duplicates ? (
         <DuplicatePartnerDialog
+          errorPartnerId={flow.aliasPartnerId}
           errorText={getAliasErrorText()}
           isBusy={flow.isAddingAlias}
           matches={flow.duplicates.matches}

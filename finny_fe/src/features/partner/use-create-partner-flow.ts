@@ -115,5 +115,7 @@ export const useCreatePartnerFlow = ({
     isAddingAlias: aliasAddition.isPending,
     error: check.error ?? saveError,
     aliasError: aliasAddition.error,
+    /** The partner the last "Dùng đối tác này" was sent for. */
+    aliasPartnerId: aliasAddition.variables?.id,
   };
 };
