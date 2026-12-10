@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EPartnerDuplicateSignal,
+  EPartnerKind,
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
@@ -22,7 +23,7 @@ import {
 
 import { CreatePartnerForm } from './create-partner-form';
 
-import type { IPartnerDuplicateSuggestion } from '@finny/shared';
+import type { IPartner, IPartnerDuplicateSuggestion } from '@finny/shared';
 
 /** P0-T06-S2: the partner that looks like the one typed on the form (QT-21). */
 const existingSuggestion: IPartnerDuplicateSuggestion = {
@@ -86,13 +87,15 @@ interface IAliasAnswers {
   failure?: () => Response;
   /** Every answer waits for this. */
   hold?: Promise<void>;
+  /** What the partner answered holds in place of the fields of `partnerFixture`. */
+  partner?: Partial<IPartner>;
 }
 
 /**
  * Answers `POST /partners/:id/aliases` with the partner of that id carrying the new name, and keeps
  * the partner id and the body of every request.
  */
-const answerAliases = ({ failure, hold }: IAliasAnswers = {}) => {
+const answerAliases = ({ failure, hold, partner }: IAliasAnswers = {}) => {
   const requests: { id: unknown; body: unknown }[] = [];
   server.use(
     http.post('*/partners/:id/aliases', async ({ request, params }) => {
@@ -100,7 +103,12 @@ const answerAliases = ({ failure, hold }: IAliasAnswers = {}) => {
       requests.push({ id: params.id, body });
       await hold;
       if (failure) return failure();
-      return HttpResponse.json({ ...partnerFixture, id: params.id, aliases: [body.name] });
+      return HttpResponse.json({
+        ...partnerFixture,
+        ...partner,
+        id: params.id,
+        aliases: [body.name],
+      });
     }),
   );
   return requests;
@@ -108,7 +116,7 @@ const answerAliases = ({ failure, hold }: IAliasAnswers = {}) => {
 
 /** QT-22 g: the partner not in use, as the backend gives it back once it is in use again. */
 const { partner: inactivePartner } = inactiveDuplicateSuggestionFixture;
-const reactivatedPartner = {
+const reactivatedPartner: IPartner = {
   ...partnerFixture,
   id: inactivePartner.id,
   code: inactivePartner.code,
@@ -117,25 +125,62 @@ const reactivatedPartner = {
 };
 
 /**
- * Answers "Dùng lại" (`PATCH /partners/:id`), or refuses it with `failure`, and the alias that
- * follows it; keeps every request of the two, in the order they came.
+ * Answers "Dùng lại" (`PATCH /partners/:id`) with `partner`, or refuses it with `failure`, and the
+ * alias that follows it; keeps every request of the two, in the order they came. A "Bổ sung" that
+ * follows is a `PATCH` too, kept in the same order.
  */
-const answerReactivation = ({ failure }: Pick<IAliasAnswers, 'failure'> = {}) => {
+const answerReactivation = ({
+  failure,
+  partner = reactivatedPartner,
+}: Pick<IAliasAnswers, 'failure'> & { partner?: IPartner } = {}) => {
   const requests: { method: string; id: unknown; body: unknown }[] = [];
   server.use(
     http.patch('*/partners/:id', async ({ request, params }) => {
       requests.push({ method: 'PATCH', id: params.id, body: await request.json() });
       if (failure) return failure();
-      return HttpResponse.json(reactivatedPartner);
+      return HttpResponse.json(partner);
     }),
     http.post('*/partners/:id/aliases', async ({ request, params }) => {
       const body = (await request.json()) as { name: string };
       requests.push({ method: 'POST', id: params.id, body });
-      return HttpResponse.json({ ...reactivatedPartner, aliases: [body.name] });
+      return HttpResponse.json({ ...partner, aliases: [body.name] });
     }),
   );
   return requests;
 };
+
+/** QT-22 c: when the server last saved the partner used, as the answer to its new name says. */
+const READ_AT = '2026-12-09T08:30:00.000Z';
+
+/** DT00125 as the server answers the name kept for it: it has no tax code yet (QT-22 c). */
+const partnerWithoutTaxCode: Partial<IPartner> = {
+  code: existingSuggestion.partner.code,
+  name: existingSuggestion.partner.name,
+  taxCode: null,
+  address: existingSuggestion.partner.address,
+  updatedAt: READ_AT,
+};
+
+/**
+ * Answers "Bổ sung" (`PATCH /partners/:id`) with the partner, or refuses it with `failure`; keeps
+ * the body of every request.
+ */
+const answerSupplement = ({ failure, hold }: Omit<IAliasAnswers, 'partner'> = {}) => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch('*/partners/:id', async ({ request, params }) => {
+      bodies.push(await request.json());
+      await hold;
+      if (failure) return failure();
+      return HttpResponse.json({ ...partnerFixture, ...partnerWithoutTaxCode, id: params.id });
+    }),
+  );
+  return bodies;
+};
+
+/** A refusal of the backend with `code`. */
+const refusal = (code: EApiErrorCode, status: number) => () =>
+  HttpResponse.json({ code }, { status });
 
 /**
  * Picks a partner in the dialog by its radio button: in the table of a wide screen, where the row
@@ -189,6 +234,16 @@ const INTERNAL_PROMPT =
   'This tax code belongs to DT00141, a group company. The new partner will not be marked as a ' +
   'group company. Create it anyway?';
 const REACTIVATE_PROMPT = 'Partner DT00140 is inactive. Use it again?';
+const SUPPLEMENT_TITLE = 'Fill in the missing details?';
+/** An address typed on the form, which the partner used may lack (QT-22 c). */
+const TYPED_ADDRESS = '8 Trang Tien, Hoan Kiem, Ha Noi';
+
+/** Uses the partner the "Có phải là …?" dialog offers, and gives the question of QT-22 c. */
+const saveIntoSupplementQuestion = async () => {
+  const dialog = await saveIntoDialog();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+  return screen.findByRole('dialog', { name: SUPPLEMENT_TITLE });
+};
 
 beforeAll(stubModalDialogs);
 
@@ -657,7 +712,7 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies).toEqual([]);
   });
 
-  it('saves no name the partner already goes by (P0-T06-S2)', async () => {
+  it('says no name is kept when the partner goes by it, and leaves that to the backend (P0-T06-S2)', async () => {
     answerPartners([sameNameSuggestion]);
     const aliases = answerAliases();
     const { router } = renderWithProviders(<CreatePartnerForm />);
@@ -670,7 +725,9 @@ describe('CreatePartnerForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-126'));
-    expect(aliases).toEqual([]);
+    // Sent all the same: the backend saves no name the partner goes by (QT-22 b), and answers
+    // with the partner, which the question of QT-22 c reads.
+    expect(aliases).toEqual([{ id: 'pt-126', body: { name: 'An Phat Paper Co., Ltd' } }]);
   });
 
   it('stays in the dialog and says why the partner could not be used', async () => {
@@ -811,7 +868,8 @@ describe('CreatePartnerForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-126'));
-    expect(aliases).toEqual([]);
+    // The backend keeps the name as nothing new (QT-22 b).
+    expect(aliases).toEqual([{ id: 'pt-126', body: { name: 'An Phat Paper Co., Ltd' } }]);
   });
 
   it('saves the name for the partner picked when only another one goes by it', async () => {
@@ -1011,9 +1069,10 @@ describe('CreatePartnerForm', () => {
   });
 
   it('sends nothing for a partner not in use that the user may not use again (QT-22 g)', async () => {
-    signInWith(fin03Cells(EPermissionAction.Create));
+    // Update without Delete: QT-22 g stops it before the question of QT-22 c, which never comes.
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
     const requests = answerPartners([inactiveDuplicateSuggestionFixture, existingSuggestion]);
-    const sent = answerReactivation();
+    const sent = answerReactivation({ partner: { ...reactivatedPartner, taxCode: null } });
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
@@ -1025,12 +1084,298 @@ describe('CreatePartnerForm', () => {
       'Partner DT00140 is inactive. Ask an accountant to make it active again',
     );
     expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    expect(screen.queryByRole('dialog', { name: SUPPLEMENT_TITLE })).not.toBeInTheDocument();
     expect(sent).toEqual([]);
     expect(requests.bodies).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
     // The message is about DT00140: it goes with another pick.
     await pick(dialog, 'DT00125');
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the name typed as another name for a user with Create alone, and asks nothing more (QT-22 b, c)', async () => {
+    // UC 4.2, Kiểm thêm 2: the partner lacks the address typed, but only Update may fill it in.
+    signInWith(fin03Cells(EPermissionAction.Create));
+    const requests = answerPartners([
+      { ...existingSuggestion, partner: { ...existingSuggestion.partner, address: null } },
+    ]);
+    const aliases = answerAliases({
+      partner: { ...partnerWithoutTaxCode, taxCode: '0101234567', address: null },
+    });
+    const supplements = answerSupplement();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await userEvent.type(screen.getByLabelText('Address'), TYPED_ADDRESS);
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(aliases).toEqual([{ id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } }]);
+    expect(screen.queryByRole('dialog', { name: SUPPLEMENT_TITLE })).not.toBeInTheDocument();
+    expect(supplements).toEqual([]);
+    expect(requests.bodies).toEqual([]);
+  });
+
+  it('asks a user with Update to fill in the tax code the partner lacks, and sends it alone with the time the partner was read (QT-22 c)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([
+      {
+        ...existingSuggestion,
+        partner: { ...existingSuggestion.partner, taxCode: null },
+        signals: [EPartnerDuplicateSignal.SimilarName],
+      },
+    ]);
+    const aliases = answerAliases({ partner: partnerWithoutTaxCode });
+    const supplements = answerSupplement();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    // The name is kept first; the dialog closes under the question (Figma 4.2, bước 3 · 5e).
+    const question = await screen.findByRole('dialog', { name: SUPPLEMENT_TITLE });
+    expect(dialog).not.toBeInTheDocument();
+    expect(aliases).toEqual([{ id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } }]);
+    expect(question).toHaveAccessibleDescription(
+      'DT00125 Minh An Materials Co., Ltd has no tax code. Press Fill in to add tax code ' +
+        '0101234567 to this partner; the name "An Phat Paper Co., Ltd" is kept as another name ' +
+        'for it.',
+    );
+    expect(
+      within(question)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Skip', 'Fill in']);
+    expect(router.state.location.pathname).toBe('/');
+
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    // Nothing but the field asked, and the version read: Update is all the server asks for.
+    expect(supplements).toStrictEqual([{ taxCode: '0101234567', expectedUpdatedAt: READ_AT }]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      answer: '"Skip"',
+      give: async (question: HTMLElement) =>
+        userEvent.click(within(question).getByRole('button', { name: 'Skip' })),
+    },
+    // The question has no "Hủy" to go back to: the name is kept already.
+    { answer: 'Escape', give: async () => userEvent.keyboard('{Escape}') },
+  ])('opens the partner on $answer, and sends no PATCH', async ({ give }) => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    const aliases = answerAliases({ partner: partnerWithoutTaxCode });
+    const supplements = answerSupplement();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const question = await saveIntoSupplementQuestion();
+    await give(question);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(supplements).toEqual([]);
+    expect(aliases).toEqual([{ id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } }]);
+  });
+
+  it('asks nothing when the partner has the tax code and the address already', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    answerAliases({ partner: { ...partnerWithoutTaxCode, taxCode: '0109876543' } });
+    const supplements = answerSupplement();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await userEvent.type(screen.getByLabelText('Address'), TYPED_ADDRESS);
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(screen.queryByRole('dialog', { name: SUPPLEMENT_TITLE })).not.toBeInTheDocument();
+    expect(supplements).toEqual([]);
+  });
+
+  it('fills in the address alone and leaves out a tax code the kind of the partner refuses', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    // A person: a branch's tax code is not one of theirs (QT-04 c), the backend would refuse it.
+    answerAliases({
+      partner: { ...partnerWithoutTaxCode, kind: EPartnerKind.Individual, address: null },
+    });
+    const supplements = answerSupplement();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier({ taxCode: '0101234567-001' });
+    await userEvent.type(screen.getByLabelText('Address'), TYPED_ADDRESS);
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const question = await screen.findByRole('dialog', { name: SUPPLEMENT_TITLE });
+    expect(question).toHaveAccessibleDescription(
+      `DT00125 Minh An Materials Co., Ltd has no address. Press Fill in to add the address ` +
+        `"${TYPED_ADDRESS}" to this partner; the name "An Phat Paper Co., Ltd" is kept as ` +
+        'another name for it.',
+    );
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(supplements).toStrictEqual([{ address: TYPED_ADDRESS, expectedUpdatedAt: READ_AT }]);
+  });
+
+  it("words the question without the name when it is the partner's own (QT-22 b, c)", async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([sameNameSuggestion]);
+    answerAliases({
+      partner: {
+        code: sameNameSuggestion.partner.code,
+        name: sameNameSuggestion.partner.name,
+        taxCode: null,
+        address: null,
+        updatedAt: READ_AT,
+      },
+    });
+    const supplements = answerSupplement();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await userEvent.type(screen.getByLabelText('Address'), TYPED_ADDRESS);
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    const question = await screen.findByRole('dialog', { name: SUPPLEMENT_TITLE });
+    expect(question).toHaveAccessibleDescription(
+      'DT00126 AN PHAT PAPER CO., LTD has no tax code or address. Press Fill in to add tax code ' +
+        `0101234567 and the address "${TYPED_ADDRESS}" to this partner.`,
+    );
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    await waitFor(() => expect(supplements).toHaveLength(1));
+    expect(supplements[0]).toStrictEqual({
+      taxCode: '0101234567',
+      address: TYPED_ADDRESS,
+      expectedUpdatedAt: READ_AT,
+    });
+  });
+
+  it('says someone else changed the partner since (409 CHANGED_SINCE_READ): nothing saved, "Fill in" stays off, "Skip" opens the partner', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    answerAliases({ partner: partnerWithoutTaxCode });
+    const supplements = answerSupplement({
+      failure: refusal(EApiErrorCode.ChangedSinceRead, 409),
+    });
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const question = await saveIntoSupplementQuestion();
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    const alert = await within(question).findByRole('alert');
+    expect(alert).toHaveTextContent('The details were not filled in');
+    expect(alert).toHaveTextContent('Someone else changed this data. Reload the page');
+    // The same version would be refused again.
+    expect(within(question).getByRole('button', { name: 'Fill in' })).toBeDisabled();
+    expect(router.state.location.pathname).toBe('/');
+
+    // The partner's page reads it anew.
+    await userEvent.click(within(question).getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(supplements).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      refused: 'a refused Update cell (403)',
+      failure: refusal(EApiErrorCode.PermissionDenied, 403),
+      text: 'You do not have permission to do this.',
+    },
+    {
+      refused: 'a merged partner (PARTNER_MERGED)',
+      failure: refusal(EApiErrorCode.PartnerMerged, 409),
+      text: 'This partner was merged into another one and can no longer change',
+    },
+  ])('shows $refused in the question, which stays open', async ({ failure, text }) => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    answerAliases({ partner: partnerWithoutTaxCode });
+    answerSupplement({ failure });
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const question = await saveIntoSupplementQuestion();
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    const alert = await within(question).findByRole('alert');
+    expect(alert).toHaveTextContent('The details were not filled in');
+    expect(alert).toHaveTextContent(text);
+    expect(within(question).getByRole('button', { name: 'Fill in' })).toBeEnabled();
+    expect(within(question).getByRole('button', { name: 'Skip' })).toBeEnabled();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('holds both buttons and Escape while "Fill in" is sent', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+    answerPartners([existingSuggestion]);
+    answerAliases({ partner: partnerWithoutTaxCode });
+    const answer = Promise.withResolvers<undefined>();
+    const supplements = answerSupplement({ hold: answer.promise });
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const question = await saveIntoSupplementQuestion();
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    expect(await within(question).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(within(question).getByRole('button', { name: 'Skip' })).toBeDisabled();
+    // Held back before the browser makes it a request to close the dialog.
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBe(question);
+    expect(router.state.location.pathname).toBe('/');
+
+    answer.resolve(undefined);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(supplements).toHaveLength(1);
+  });
+
+  it('uses a partner not in use again, keeps the name, then asks to fill in (QT-22 g, then c)', async () => {
+    signInWith(
+      fin03Cells(EPermissionAction.Create, EPermissionAction.Delete, EPermissionAction.Update),
+    );
+    answerPartners([
+      { ...inactiveDuplicateSuggestionFixture, partner: { ...inactivePartner, taxCode: null } },
+    ]);
+    // In use again, saved at READ_AT: the version the answer to the name gives too.
+    const sent = answerReactivation({
+      partner: { ...reactivatedPartner, taxCode: null, updatedAt: READ_AT },
+    });
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    const dialog = await saveIntoDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    const prompt = await screen.findByRole('dialog', { name: REACTIVATE_PROMPT });
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Use again' }));
+
+    const question = await screen.findByRole('dialog', { name: SUPPLEMENT_TITLE });
+    expect(prompt).not.toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toEqual([question]);
+    await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-140'));
+    // Two changes apart: one body with both would need the Delete and the Update cells.
+    expect(sent).toEqual([
+      { method: 'PATCH', id: 'pt-140', body: { status: 'ACTIVE' } },
+      { method: 'POST', id: 'pt-140', body: { name: 'An Phat Paper Co., Ltd' } },
+      {
+        method: 'PATCH',
+        id: 'pt-140',
+        body: { taxCode: '0101234567', expectedUpdatedAt: READ_AT },
+      },
+    ]);
   });
 
   it('creates nothing when the search fails, and says why', async () => {

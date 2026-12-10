@@ -12,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
-import { isNewPartnerName } from './format';
 import { useAddPartnerAliasMutation, useUpdatePartnerMutation } from './hooks';
 
 import type {
@@ -49,8 +48,11 @@ export interface IDuplicatePartnerChoiceError {
 interface IDuplicatePartnerChoiceOptions {
   /** What the dialog offers; `null` while it is closed. */
   duplicates: IPartnerDuplicates | null;
-  /** "Dùng đối tác này" went through: nothing was created, the user goes on with this partner. */
-  onUsedExisting: (partner: Pick<IPartner, 'id'>) => void;
+  /**
+   * "Dùng đối tác này" went through: nothing was created, the name typed is kept. The partner is
+   * the one the server answered the name with, so it holds the version the server saved last.
+   */
+  onUsedExisting: (partner: IPartner) => void;
   /**
    * "Không phải, tạo mới", once QT-22 d is answered where it asks. `change` holds what that answer
    * takes off the form: the mark of a company of the group.
@@ -63,10 +65,12 @@ const isInternalTaxCodeMatch = ({ partner, signals }: IPartnerDuplicateSuggestio
   partner.isInternal && signals.includes(EPartnerDuplicateSignal.TaxCode);
 
 /**
- * The answers of the "Có phải là …?" dialog that ask first or take more than one request (QT-22):
- * "Dùng đối tác này" saves the name typed as another name of the partner picked (b), and first
- * uses a partner not in use again, which only the Delete cell may do (g); "Không phải, tạo mới"
- * asks first when a company of the group has the tax code (d).
+ * The answers of the "Có phải là …?" dialog that ask first or take more than one request (QT-22).
+ * "Dùng đối tác này" saves the name typed as another name of the partner picked (b), which the
+ * Create cell allows, as it allows the form. A partner not in use is used again first, which only
+ * the Delete cell may do (g). What the partner lacks is asked after, of the Update cell (c): see
+ * `usePartnerSupplement`. "Không phải, tạo mới" asks first when a company of the group has the tax
+ * code (d).
  */
 export const useDuplicatePartnerChoice = ({
   duplicates,
@@ -88,25 +92,27 @@ export const useDuplicatePartnerChoice = ({
     reactivation.reset();
   };
 
+  // The question of "Dùng lại" goes too: nothing stays open under what comes next.
+  const finish = (partner: IPartner): void => {
+    setPrompt(null);
+    onUsedExisting(partner);
+  };
+
   /**
-   * QT-22 b: the name typed becomes another name of the partner, unless it is already one of its
-   * names. A partner offered lists no other names: the backend saves one it has as nothing new.
+   * QT-22 b: the name typed becomes another name of the partner. Sent even for a name the partner
+   * goes by, which the backend does not save again: it answers with the partner either way, and
+   * that is the version QT-22 c fills in.
    */
-  const goOnWith = (partner: Pick<IPartner, 'id' | 'name' | 'aliases'>): void => {
+  const goOnWith = ({ id }: Pick<IPartner, 'id'>): void => {
     if (!duplicates) return;
-    const { name } = duplicates.input;
-    if (!isNewPartnerName(partner, name)) {
-      onUsedExisting(partner);
-      return;
-    }
-    aliasAddition.mutate({ id: partner.id, input: { name } }, { onSuccess: onUsedExisting });
+    aliasAddition.mutate({ id, input: { name: duplicates.input.name } }, { onSuccess: finish });
   };
 
   /** "Dùng đối tác này" on the partner picked. */
   const chooseExisting = ({ partner }: IPartnerDuplicateSuggestion): void => {
     reset();
     if (partner.status !== EPartnerStatus.Inactive) {
-      goOnWith({ ...partner, aliases: [] });
+      goOnWith(partner);
     } else if (canReactivate) {
       setPrompt({ kind: 'reactivate', partner });
     } else {

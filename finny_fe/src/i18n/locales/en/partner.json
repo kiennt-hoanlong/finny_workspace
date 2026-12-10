@@ -184,6 +184,22 @@
       "blocked": "Partner {{code}} is inactive. Ask an accountant to make it active again"
     }
   },
+  "supplement": {
+    "title": "Fill in the missing details?",
+    "description": {
+      "taxCode": "{{code}} {{name}} has no tax code. Press Fill in to add tax code {{taxCode}} to this partner; the name \"{{typedName}}\" is kept as another name for it.",
+      "address": "{{code}} {{name}} has no address. Press Fill in to add the address \"{{address}}\" to this partner; the name \"{{typedName}}\" is kept as another name for it.",
+      "both": "{{code}} {{name}} has no tax code or address. Press Fill in to add tax code {{taxCode}} and the address \"{{address}}\" to this partner; the name \"{{typedName}}\" is kept as another name for it."
+    },
+    "descriptionKnownName": {
+      "taxCode": "{{code}} {{name}} has no tax code. Press Fill in to add tax code {{taxCode}} to this partner.",
+      "address": "{{code}} {{name}} has no address. Press Fill in to add the address \"{{address}}\" to this partner.",
+      "both": "{{code}} {{name}} has no tax code or address. Press Fill in to add tax code {{taxCode}} and the address \"{{address}}\" to this partner."
+    },
+    "skip": "Skip",
+    "confirm": "Fill in",
+    "failed": "The details were not filled in"
+  },
   "detail": {
     "edit": "Edit",
     "deactivate": "Stop using",

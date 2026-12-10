@@ -33,6 +33,7 @@ import {
   isNewPartnerName,
   toFindPartnerDuplicatesInput,
   toPartnerFormValues,
+  toPartnerSupplementInput,
   toUpdatePartnerInput,
 } from './format';
 
@@ -456,6 +457,73 @@ describe('isNewPartnerName', () => {
 
   it('tells a name the partner does not go by yet', () => {
     expect(isNewPartnerName(partner, 'Minh An Materials')).toBe(true);
+  });
+});
+
+describe('toPartnerSupplementInput', () => {
+  /** An organization in Vietnam saved without a tax code or an address. */
+  const lacking = { ...partnerFixture, taxCode: null, address: null };
+  const typed = { taxCode: '0101234567', address: '12 Lang Ha, Dong Da, Ha Noi' };
+
+  it('fills in the tax code and the address the partner lacks, and nothing else (QT-22 c)', () => {
+    expect(toPartnerSupplementInput(lacking, typed)).toStrictEqual(typed);
+  });
+
+  it('asks only for what the partner lacks', () => {
+    expect(
+      toPartnerSupplementInput({ ...lacking, address: '5 Kim Ma, Ba Dinh, Ha Noi' }, typed),
+    ).toStrictEqual({ taxCode: '0101234567' });
+    expect(toPartnerSupplementInput({ ...lacking, taxCode: '0109876543' }, typed)).toStrictEqual({
+      address: '12 Lang Ha, Dong Da, Ha Noi',
+    });
+    // A person's tax code comes masked: the partner has one, so it is never asked.
+    expect(
+      toPartnerSupplementInput({ ...individualPartnerFixture, address: null }, typed),
+    ).toStrictEqual({ address: '12 Lang Ha, Dong Da, Ha Noi' });
+  });
+
+  it('asks nothing of a partner that has both, or when the form typed neither', () => {
+    expect(
+      toPartnerSupplementInput({ ...partnerFixture, address: '5 Kim Ma, Ba Dinh, Ha Noi' }, typed),
+    ).toStrictEqual({});
+    expect(toPartnerSupplementInput(lacking, { taxCode: null, address: null })).toStrictEqual({});
+  });
+
+  it.each([
+    {
+      partner: 'an organization in Vietnam',
+      kind: EPartnerKind.Organization,
+      isForeign: false,
+      taxCode: '0101234567-001',
+    },
+    {
+      partner: 'an individual in Vietnam',
+      kind: EPartnerKind.Individual,
+      isForeign: false,
+      taxCode: '001090012345',
+    },
+    {
+      partner: 'a foreign partner',
+      kind: EPartnerKind.Organization,
+      isForeign: true,
+      taxCode: 'GB 123/456',
+    },
+  ])('takes $taxCode, which fits $partner (QT-04)', ({ kind, isForeign, taxCode }) => {
+    expect(
+      toPartnerSupplementInput({ ...lacking, kind, isForeign }, { taxCode, address: null }),
+    ).toStrictEqual({ taxCode });
+  });
+
+  it('leaves out a tax code the kind of the partner refuses, and still fills the address', () => {
+    expect(
+      toPartnerSupplementInput(
+        { ...lacking, kind: EPartnerKind.Individual },
+        { ...typed, taxCode: '0101234567-001' },
+      ),
+    ).toStrictEqual({ address: '12 Lang Ha, Dong Da, Ha Noi' });
+    expect(
+      toPartnerSupplementInput(lacking, { taxCode: 'GB 123/456', address: null }),
+    ).toStrictEqual({});
   });
 });
 
