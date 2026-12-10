@@ -1,6 +1,6 @@
 import { EUserRole } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
@@ -77,6 +77,25 @@ describe('routes', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+  });
+
+  it('opens a partner inside the frame, with its links under the catalogs', async () => {
+    signIn();
+    renderApp('/catalogs/partners/pt-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+    const breadcrumb = screen.getByRole('navigation', { name: 'Đường dẫn' });
+    expect(within(breadcrumb).getByRole('link', { name: 'Danh bạ đối tác' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners',
+    );
+    expect(screen.getByRole('link', { name: 'Sửa' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/pt-1/edit',
+    );
   });
 
   it('keeps the side menu and the header when a page fails', async () => {
