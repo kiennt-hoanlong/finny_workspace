@@ -7,6 +7,7 @@ export * from './schemas';
 export * from './use-partner-bank-accounts';
 export * from './use-partner-code-changes';
 export * from './use-partner-company-settings';
+export * from './use-partner-export';
 export * from './use-partner-imports';
 export * from './use-partner-merge-suggestions';
 export type * from './types';

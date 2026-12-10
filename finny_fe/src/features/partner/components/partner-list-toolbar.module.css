@@ -27,4 +27,9 @@
     flex: 0 0 13.75rem;
     width: auto;
   }
+
+  /* "Ngày tạo: 01/01/2027 – 31/01/2027" is 300px wide (design 4.1 step 2). */
+  .created {
+    flex: 0 0 18.75rem;
+  }
 }

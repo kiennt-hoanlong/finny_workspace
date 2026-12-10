@@ -7,6 +7,8 @@
     "import": "Nhập từ Excel",
     "create": "Thêm đối tác",
     "more": "Thao tác khác",
+    "export": "Xuất ra Excel",
+    "exporting": "Đang xuất…",
     "taxCodeValue": "MST {{value}}",
     "search": "Tìm đối tác",
     "searchHint": "Tìm trong mã, tên, mã số thuế",
@@ -35,8 +37,36 @@
       "roleValue": "Vai trò: {{value}}",
       "status": "Trạng thái",
       "statusValue": "Trạng thái: {{value}}",
+      "created": "Ngày tạo",
+      "createdValue": "Ngày tạo: {{value}}",
+      "createdRange": "{{from}} – {{to}}",
+      "createdSince": "từ {{from}}",
+      "createdUntil": "đến {{to}}",
+      "createdFrom": "Từ ngày",
+      "createdTo": "Đến ngày",
+      "pickFrom": "Chọn ngày bắt đầu",
+      "pickTo": "Chọn ngày kết thúc",
+      "clearCreated": "Bỏ lọc ngày",
       "all": "Tất cả"
     }
+  },
+  "export": {
+    "sheet": "Đối tác",
+    "fileName": "DanhBaDoiTac-MISA-{{day}}.xlsx",
+    "column": {
+      "code": "Mã đối tác",
+      "name": "Tên đối tác",
+      "kind": "Loại đối tác",
+      "taxCode": "Mã số thuế",
+      "address": "Địa chỉ",
+      "phone": "Điện thoại",
+      "email": "Email",
+      "isCustomer": "Là khách hàng",
+      "isSupplier": "Là nhà cung cấp",
+      "groups": "Nhóm"
+    },
+    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại",
+    "fileFailed": "Không tạo được tệp. Hãy thử lại"
   },
   "role": {
     "customer": "Khách hàng",

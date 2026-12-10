@@ -1,0 +1,56 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { partnerExportRowFixture, renderWithProviders, server } from '@/test-utils';
+
+import { usePartnerExport } from './use-partner-export';
+
+import type { Sheet } from 'write-excel-file/browser';
+
+const writer = vi.hoisted(() => {
+  const toFile = vi.fn<(fileName: string) => Promise<void>>(() => Promise.resolve());
+  const writeXlsxFile = vi.fn<(sheets: Sheet<Blob>[]) => { toFile: typeof toFile }>(() => ({
+    toFile,
+  }));
+  return { toFile, writeXlsxFile };
+});
+
+vi.mock('write-excel-file/browser', () => ({ default: writer.writeXlsxFile }));
+
+/** A second click that lands before the button is disabled: two starts in one event. */
+const DoubleStart = () => {
+  const { start, isExporting } = usePartnerExport();
+  return (
+    <button
+      disabled={isExporting}
+      type="button"
+      onClick={() => {
+        start();
+        start();
+      }}
+    >
+      Export twice
+    </button>
+  );
+};
+
+describe('usePartnerExport', () => {
+  it('asks for one file when started twice at once, and keeps no row once it is saved', async () => {
+    let requests = 0;
+    server.use(
+      http.post('*/partners/export', () => {
+        requests += 1;
+        return HttpResponse.json([partnerExportRowFixture]);
+      }),
+    );
+    const { queryClient } = renderWithProviders(<DoubleStart />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export twice' }));
+
+    await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
+    expect(requests).toBe(1);
+    // Up to 20 000 rows: the mutation that brought them leaves the cache with the file saved.
+    await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
+  });
+});

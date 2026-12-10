@@ -7,6 +7,8 @@
     "import": "Import from Excel",
     "create": "Add partner",
     "more": "More actions",
+    "export": "Export to Excel",
+    "exporting": "Exporting…",
     "taxCodeValue": "Tax code {{value}}",
     "search": "Search partners",
     "searchHint": "Searches code, name and tax code",
@@ -35,8 +37,36 @@
       "roleValue": "Role: {{value}}",
       "status": "Status",
       "statusValue": "Status: {{value}}",
+      "created": "Created",
+      "createdValue": "Created: {{value}}",
+      "createdRange": "{{from}} – {{to}}",
+      "createdSince": "from {{from}}",
+      "createdUntil": "until {{to}}",
+      "createdFrom": "From",
+      "createdTo": "To",
+      "pickFrom": "Pick the first day",
+      "pickTo": "Pick the last day",
+      "clearCreated": "Clear dates",
       "all": "All"
     }
+  },
+  "export": {
+    "sheet": "Partners",
+    "fileName": "Partner-directory-MISA-{{day}}.xlsx",
+    "column": {
+      "code": "Partner code",
+      "name": "Partner name",
+      "kind": "Partner type",
+      "taxCode": "Tax code",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Email",
+      "isCustomer": "Is a customer",
+      "isSupplier": "Is a supplier",
+      "groups": "Groups"
+    },
+    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again",
+    "fileFailed": "The file could not be created. Try again"
   },
   "role": {
     "customer": "Customer",

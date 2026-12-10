@@ -1,5 +1,5 @@
 import { EPartnerStatus } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -79,5 +79,57 @@ describe('PartnerListToolbar', () => {
 
     await chooseOption('Status', 'Status: Inactive');
     await waitFor(() => expect(requests.at(-1)?.get('status')).toBe(EPartnerStatus.Inactive));
+  });
+});
+
+describe('PartnerListToolbar, "Ngày tạo"', () => {
+  const openCreated = async (name: string) => {
+    await userEvent.click(await screen.findByRole('button', { name }));
+    return within(screen.getByRole('dialog', { name: 'Created' }));
+  };
+
+  it('filters from one day to another, from the first page', async () => {
+    const requests = renderDirectory('?page=3');
+    await screen.findByText(partnerFixture.code);
+
+    const panel = await openCreated('Created: All');
+    await userEvent.type(panel.getByLabelText('From'), '01012027');
+    await userEvent.type(panel.getByLabelText('To'), '31012027');
+
+    await waitFor(() => expect(requests.at(-1)?.get('createdTo')).toBe('2027-01-31'));
+    expect(requests.at(-1)?.get('createdFrom')).toBe('2027-01-01');
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(
+      screen.getByRole('button', { name: 'Created: 01/01/2027 – 31/01/2027' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the days of the URL, and clears them', async () => {
+    const requests = renderDirectory('?createdFrom=2027-01-01&createdTo=2027-01-31&page=2');
+
+    const panel = await openCreated('Created: 01/01/2027 – 31/01/2027');
+    expect(panel.getByLabelText('From')).toHaveValue('01/01/2027');
+    expect(panel.getByLabelText('To')).toHaveValue('31/01/2027');
+    expect(requests[0]?.get('createdFrom')).toBe('2027-01-01');
+
+    await userEvent.click(panel.getByRole('button', { name: 'Clear dates' }));
+
+    await waitFor(() => expect(requests.at(-1)?.has('createdFrom')).toBe(false));
+    expect(requests.at(-1)?.has('createdTo')).toBe(false);
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(screen.getByRole('button', { name: 'Created: All' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['?createdFrom=2027-01-01', 'Created: from 01/01/2027', ['2027-01-01', null]],
+    ['?createdTo=2027-01-31', 'Created: until 31/01/2027', [null, '2027-01-31']],
+    // A day that does not exist, as in an address edited by hand, filters nothing.
+    ['?createdFrom=2027-02-30', 'Created: All', [null, null]],
+  ])('reads %s as "%s"', async (searchParams, name, days) => {
+    const requests = renderDirectory(searchParams);
+
+    expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect([requests[0]?.get('createdFrom'), requests[0]?.get('createdTo')]).toEqual(days);
   });
 });

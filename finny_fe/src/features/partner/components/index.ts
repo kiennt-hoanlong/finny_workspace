@@ -3,6 +3,7 @@ export * from './edit-partner-form';
 export * from './partner-bank-account-card';
 export * from './partner-breadcrumb';
 export * from './partner-detail-header';
+export * from './partner-export-button';
 export * from './partner-info-card';
 export * from './partner-list';
 export * from './partner-list-more-menu';
