@@ -1,21 +1,30 @@
+import { useState } from 'react';
+
 import { EApiErrorCode, EPartnerMergeSuggestionStatus } from '@finny/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import { hasErrorCode } from '@/lib';
 import {
+  partnerFixture,
   partnerMergeSuggestionClosedBySystemFixture,
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionPageFixture,
+  partnerMergeSuggestionRejectedFixture,
+  partnerPageFixture,
   renderWithProviders,
   server,
+  toMergeSuggestionSummary,
 } from '@/test-utils';
 
+import { usePartnerQuery, usePartnersQuery } from './hooks';
 import { usePendingPartnerCodeChangeQuery } from './use-partner-code-changes';
 import {
   useConfirmPartnerMergeMutation,
+  useCreatePartnerMergeSuggestionMutation,
   usePartnerMergeSuggestionPendingCountQuery,
   usePartnerMergeSuggestionQuery,
+  usePartnerMergeSuggestionsQuery,
 } from './use-partner-merge-suggestions';
 
 import type { JsonBodyType } from 'msw';
@@ -75,6 +84,46 @@ const ConfirmProbe = () => {
   );
 };
 
+/** The list with its status filter, as the page of suggestions holds it. */
+const ListProbe = () => {
+  const [status, setStatus] = useState<EPartnerMergeSuggestionStatus>(
+    EPartnerMergeSuggestionStatus.Pending,
+  );
+  const suggestions = usePartnerMergeSuggestionsQuery({ status });
+  const onClick = () => setStatus(EPartnerMergeSuggestionStatus.Rejected);
+  return (
+    <>
+      <p>{suggestions.data?.items.map((item) => item.status).join(', ')}</p>
+      <p>{suggestions.isPlaceholderData ? 'previous page' : ''}</p>
+      <button onClick={onClick} type="button">
+        rejected
+      </button>
+    </>
+  );
+};
+
+/** "Đề xuất gộp" on the page of the first partner, with the picker of the second open. */
+const CreateProbe = () => {
+  const picker = usePartnersQuery({ isMerged: false });
+  const viewed = usePartnerQuery(first.partner.id);
+  const pending = usePartnerMergeSuggestionPendingCountQuery();
+  const create = useCreatePartnerMergeSuggestionMutation();
+  const onClick = () =>
+    create.mutate({ firstPartnerId: first.partner.id, secondPartnerId: second.partner.id });
+  const isRead = picker.isSuccess && viewed.isSuccess && pending.isSuccess;
+  return (
+    <>
+      <p>{isRead ? 'read' : ''}</p>
+      <button onClick={onClick} type="button">
+        suggest
+      </button>
+      <p role="alert">
+        {hasErrorCode(create.error, EApiErrorCode.PartnerMerged) ? 'merged meanwhile' : ''}
+      </p>
+    </>
+  );
+};
+
 describe('partner merge suggestion hooks', () => {
   it('shows the merge, then reads the other suggestions and the partners again', async () => {
     const listReads = countGets('*/partner-merge-suggestions', partnerMergeSuggestionPageFixture);
@@ -110,5 +159,51 @@ describe('partner merge suggestion hooks', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('decided');
     await waitFor(() => expect(suggestionReads(id)).toBe(2));
+  });
+
+  it('keeps the page shown while another status is read', async () => {
+    server.use(
+      http.get('*/partner-merge-suggestions', async ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status');
+        if (status !== EPartnerMergeSuggestionStatus.Rejected) {
+          return undefined;
+        }
+        await delay(100);
+        return HttpResponse.json({
+          ...partnerMergeSuggestionPageFixture,
+          items: [toMergeSuggestionSummary(partnerMergeSuggestionRejectedFixture)],
+        });
+      }),
+    );
+
+    renderWithProviders(<ListProbe />);
+    const shown = await screen.findByText(/^PENDING/);
+    fireEvent.click(screen.getByRole('button', { name: 'rejected' }));
+
+    expect(await screen.findByText('previous page')).toBeInTheDocument();
+    expect(shown).toHaveTextContent(EPartnerMergeSuggestionStatus.Pending);
+    expect(await screen.findByText(EPartnerMergeSuggestionStatus.Rejected)).toBeInTheDocument();
+  });
+
+  it('reads both partners and the picker again when a partner was merged meanwhile', async () => {
+    const pickerReads = countGets('*/partners', partnerPageFixture);
+    const viewedReads = countGets('*/partners/:id', partnerFixture);
+    const listReads = countGets('*/partner-merge-suggestions', partnerMergeSuggestionPageFixture);
+    server.use(
+      http.post('*/partner-merge-suggestions', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }),
+      ),
+    );
+
+    renderWithProviders(<CreateProbe />);
+    await screen.findByText('read');
+    fireEvent.click(screen.getByRole('button', { name: 'suggest' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('merged meanwhile');
+    await waitFor(() => {
+      expect(pickerReads()).toBe(2);
+      expect(viewedReads()).toBe(2);
+      expect(listReads()).toBe(2);
+    });
   });
 });

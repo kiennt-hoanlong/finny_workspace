@@ -1,5 +1,13 @@
-import { EPartnerMergeSuggestionStatus } from '@finny/shared';
-import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { EApiErrorCode, EPartnerMergeSuggestionStatus } from '@finny/shared';
+import {
+  hashKey,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+
+import { hasErrorCode } from '@/lib';
 
 import {
   confirmPartnerMerge,
@@ -17,9 +25,9 @@ import {
 import type { IPartnerMergeSuggestion, IPartnerMergeSuggestionListQuery } from '@finny/shared';
 import type { QueryKey } from '@tanstack/react-query';
 
-/** "Đề xuất gộp", oldest first. */
+/** "Đề xuất gộp", oldest first. The page shown stays while another status or page is read. */
 export const usePartnerMergeSuggestionsQuery = (filter: IPartnerMergeSuggestionListQuery) =>
-  useQuery(partnerMergeSuggestionListOptions(filter));
+  useQuery({ ...partnerMergeSuggestionListOptions(filter), placeholderData: keepPreviousData });
 
 /** The N of "Đề xuất gộp (N)": the suggestions waiting. */
 export const usePartnerMergeSuggestionPendingCountQuery = () =>
@@ -37,15 +45,35 @@ export const usePartnerMergeSuggestionQuery = (id: string) =>
 
 /**
  * "Đề xuất gộp" on a partner's page: `data.suggestion.id` is the page to open, and
- * `data.isExisting` tells a pair that was already waiting (UC 4.9 1d).
+ * `data.isExisting` tells a pair that was already waiting (UC 4.9 1d). The lists are read again
+ * even without an answer. A partner merged or deleted meanwhile (`PARTNER_MERGED`, `NOT_FOUND`)
+ * has both partners and the picker's list read again, so the next choice does not offer it.
  */
 export const useCreatePartnerMergeSuggestionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPartnerMergeSuggestion,
-    onSuccess: async ({ suggestion }) => {
+    onSuccess: ({ suggestion }) => {
       queryClient.setQueryData(partnerMergeSuggestionKeys.detail(suggestion.id), suggestion);
-      await queryClient.invalidateQueries({ queryKey: partnerMergeSuggestionKeys.lists() });
+    },
+    onSettled: async (_created, error, { firstPartnerId, secondPartnerId }) => {
+      const isPartnerGone = hasErrorCode(
+        error,
+        EApiErrorCode.PartnerMerged,
+        EApiErrorCode.NotFound,
+      );
+      const partners = isPartnerGone
+        ? [
+            partnerKeys.lists(),
+            partnerKeys.detail(firstPartnerId),
+            partnerKeys.detail(secondPartnerId),
+          ]
+        : [];
+      await Promise.all(
+        [partnerMergeSuggestionKeys.lists(), ...partners].map(async (queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
     },
   });
 };
