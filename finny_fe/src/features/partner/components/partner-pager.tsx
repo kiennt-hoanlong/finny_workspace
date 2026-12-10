@@ -49,7 +49,8 @@ export const PartnerPager = ({ meta, onPageChange, label, className }: IPartnerP
       >
         {t('list.previous')}
       </Button>
-      <span className="mindra-text-xs-regular">
+      {/* The button keeps the focus: a screen reader hears the new page from here (WCAG 4.1.3). */}
+      <span className="mindra-text-xs-regular" role="status">
         {t('list.page', { page: meta.page, total: pageCount })}
       </span>
       <Button
