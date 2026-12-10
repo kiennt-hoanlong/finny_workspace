@@ -100,7 +100,7 @@ describe('CreatePartnerForm', () => {
     await fillSupplier();
     await save();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/partners/pt-1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
     expect(requests.lookups.map((query) => query.get('taxCode'))).toEqual(['0101234567']);
     expect(requests.bodies).toEqual([
       {
@@ -155,7 +155,7 @@ describe('CreatePartnerForm', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/partners/pt-125'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
     expect(requests.bodies).toEqual([]);
   });
 
@@ -167,7 +167,7 @@ describe('CreatePartnerForm', () => {
     await save();
     await userEvent.click(await screen.findByRole('button', { name: 'No, create a new one' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/partners/pt-1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(requests.bodies).toHaveLength(1);
     expect(requests.bodies[0]).toMatchObject({ code: 'NCC0001', taxCode: '0101234567' });
@@ -196,7 +196,7 @@ describe('CreatePartnerForm', () => {
     await fillSupplier();
     await save();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/partners/pt-1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
     expect(requests.bodies).toHaveLength(1);
   });
 
@@ -228,6 +228,9 @@ describe('CreatePartnerForm', () => {
 
   it('leads back to the list on "Cancel"', () => {
     renderWithProviders(<CreatePartnerForm />);
-    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/partners');
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners',
+    );
   });
 });

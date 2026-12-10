@@ -1,10 +1,11 @@
-/**
- * Where the partner pages live. They move under the catalog module together with the list page
- * when the app shell lands (FIN-03 plan, P0-T05.8): only `PARTNERS_PATH` changes then.
- */
-export const PARTNERS_PATH = '/partners';
+import { APP_PATHS } from '@/constants';
+
+/** Where the partner pages live: under the catalog module, so the side menu marks that module. */
+export const PARTNERS_PATH = APP_PATHS.partners;
 
 export const NEW_PARTNER_PATH = `${PARTNERS_PATH}/new`;
+
+export const IMPORT_PARTNERS_PATH = `${PARTNERS_PATH}/import`;
 
 export const getPartnerPath = (id: string): string => `${PARTNERS_PATH}/${encodeURIComponent(id)}`;
 

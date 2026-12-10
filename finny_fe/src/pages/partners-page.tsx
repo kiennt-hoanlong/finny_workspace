@@ -2,7 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
-import { PartnerList, PartnerListMoreMenu, PartnerListToolbar } from '@/features/partner';
+import {
+  IMPORT_PARTNERS_PATH,
+  NEW_PARTNER_PATH,
+  PartnerList,
+  PartnerListMoreMenu,
+  PartnerListToolbar,
+} from '@/features/partner';
 import { buttonVariants, cn } from '@mindra-ui';
 
 import styles from './partners-page.module.css';
@@ -31,14 +37,14 @@ export const PartnersPage = () => {
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
         <Link
           className={buttonVariants({ variant: 'outline', className: styles.import })}
-          to="/partners/import"
+          to={IMPORT_PARTNERS_PATH}
         >
           {t('list.import')}
         </Link>
         <div className={styles.more}>
           <PartnerListMoreMenu />
         </div>
-        <Link className={buttonVariants({ className: styles.create })} to="/partners/new">
+        <Link className={buttonVariants({ className: styles.create })} to={NEW_PARTNER_PATH}>
           {t('list.create')}
         </Link>
         <p className={cn(styles.subtitle, 'mindra-text-sm-regular')}>{t('list.subtitle')}</p>

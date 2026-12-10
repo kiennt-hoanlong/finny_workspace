@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
+import { getPartnerPath } from '../config';
 import { formatPartnerRoles } from '../format';
 import { PartnerStatusBadge } from './partner-status-badge';
 import styles from './partner-table.module.css';
@@ -37,7 +38,7 @@ export const PartnerTable = ({ partners, className }: IPartnerTableProps) => {
         {partners.map((partner) => (
           <GridRow key={partner.id}>
             <GridCell type="link">
-              <Link to={`/partners/${partner.id}`}>{partner.code}</Link>
+              <Link to={getPartnerPath(partner.id)}>{partner.code}</Link>
             </GridCell>
             <GridCell title={partner.name}>{partner.name}</GridCell>
             <GridCell>{partner.taxCode}</GridCell>
