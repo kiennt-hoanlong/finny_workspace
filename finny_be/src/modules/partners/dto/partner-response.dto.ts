@@ -45,6 +45,12 @@ export class PartnerResponseDto implements IPartnerView {
   email!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
+  contactName!: string | null;
+
+  @ApiProperty({ description: 'Days the partner has to pay, unless a company sets its own term.' })
+  creditDays!: number;
+
+  @ApiProperty({ type: String, nullable: true })
   note!: string | null;
 
   @ApiProperty({ enum: EPartnerStatus })

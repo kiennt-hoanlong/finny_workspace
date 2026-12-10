@@ -83,6 +83,8 @@ export const partnerSchema = z.strictObject({
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.email().nullable(),
+  contactName: z.string().nullable(),
+  creditDays: z.number().int().nonnegative(),
   note: z.string().nullable(),
   status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
   source: z.enum([EPartnerSource.Manual, EPartnerSource.Excel]),
