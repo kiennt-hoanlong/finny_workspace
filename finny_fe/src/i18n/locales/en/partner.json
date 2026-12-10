@@ -150,13 +150,15 @@
     "takenDescription": "Check the bank and the account number",
     "saveFailed": "The account was not saved",
     "deleteTitle": "Delete account {{account}}?",
-    "deleteDescription": "The account will no longer be on this partner's list.",
+    "deleteDescription": "It cannot be brought back.",
+    "deleteDefaultDescription": "It cannot be brought back. This is the default account: once it is deleted, the partner has no default account until another one is made the default.",
     "deleting": "Deleting…",
     "deleteFailed": "The account was not deleted",
     "error": {
       "accountNoFormat": "An account number has 6 to 20 digits",
       "merged": "This partner was merged into another one, so its accounts cannot change",
-      "inactive": "An inactive account cannot be the default"
+      "inactive": "An inactive account cannot be the default",
+      "notFound": "This account is no longer on the partner's list"
     }
   },
   "status": {

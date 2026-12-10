@@ -46,20 +46,33 @@ interface IWrite {
   body?: unknown;
 }
 
+/** The backend's order: the default first, then the oldest, then by number. */
+const byBackendOrder = (a: IPartnerBankAccount, b: IPartnerBankAccount): number =>
+  Number(b.isDefault) - Number(a.isDefault) ||
+  a.createdAt.localeCompare(b.createdAt) ||
+  a.accountNo.localeCompare(b.accountNo) ||
+  a.id.localeCompare(b.id);
+
+const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+
 /**
- * The partner's accounts kept as the backend keeps them: a bank and number taken twice is a
- * 409, one default at most, and an account taken out of use is no longer the default (C6).
- * Every write is kept, with its body.
+ * The partner's accounts kept as the backend keeps them and in its order: a bank and number
+ * taken twice is a 409, one default at most, an account taken out of use is no longer the
+ * default and cannot be made it (C6), and an account that is gone is a 404. Every write is
+ * kept, with its body.
  */
 const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   let accounts = initial;
   const writes: IWrite[] = [];
   const withDefault = (accountId: string) =>
     accounts.map((account) => ({ ...account, isDefault: account.id === accountId }));
+  const findAccount = (accountId: string) => accounts.find(({ id }) => id === accountId);
 
   server.use(
     http.get('*/banks', () => HttpResponse.json(banks)),
-    http.get('*/partners/:id/bank-accounts', () => HttpResponse.json(accounts)),
+    http.get('*/partners/:id/bank-accounts', () =>
+      HttpResponse.json([...accounts].sort(byBackendOrder)),
+    ),
     http.post('*/partners/:id/bank-accounts', async ({ request }) => {
       const body = (await request.json()) as ICreatePartnerBankAccountInput;
       writes.push({ method: 'POST', body });
@@ -80,22 +93,31 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       };
       accounts = [...accounts, created];
       if (body.isDefault) accounts = withDefault(created.id);
-      return HttpResponse.json(created, { status: 201 });
+      return HttpResponse.json(findAccount(created.id), { status: 201 });
     }),
     http.patch('*/partners/:id/bank-accounts/:accountId', async ({ request, params }) => {
       const body = (await request.json()) as IUpdatePartnerBankAccountInput;
       const accountId = String(params.accountId);
       writes.push({ method: 'PATCH', accountId, body });
+      const stored = findAccount(accountId);
+      if (!stored) return notFound();
+      if (body.isDefault === true && !(body.isActive ?? stored.isActive)) {
+        return HttpResponse.json(
+          { code: EApiErrorCode.PartnerBankAccountInactive },
+          { status: 409 },
+        );
+      }
       const change = body.isActive === false ? { ...body, isDefault: false } : body;
       accounts = accounts.map((account) =>
         account.id === accountId ? { ...account, ...change } : account,
       );
       if (body.isDefault) accounts = withDefault(accountId);
-      return HttpResponse.json(accounts.find(({ id }) => id === accountId));
+      return HttpResponse.json(findAccount(accountId));
     }),
     http.delete('*/partners/:id/bank-accounts/:accountId', ({ params }) => {
       const accountId = String(params.accountId);
       writes.push({ method: 'DELETE', accountId });
+      if (!findAccount(accountId)) return notFound();
       accounts = accounts.filter(({ id }) => id !== accountId);
       return new HttpResponse(null, { status: 204 });
     }),
@@ -113,6 +135,12 @@ const cellTexts = (row: HTMLElement) =>
   within(row)
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
+
+const bankColumn = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => cellTexts(row)[0]);
 
 /** Opens the menu of a row: "Sửa ▾" on a desktop, "…" below it. */
 const openMenu = async (name: string) =>
@@ -247,6 +275,21 @@ describe('PartnerBankAccountCard', () => {
     expect(await findRow('Vietcombank')).toBeInTheDocument();
   });
 
+  it('keeps the accounts on screen when reading them again fails', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await findRow('Techcombank');
+    server.use(
+      http.get('*/partners/:id/bank-accounts', () => HttpResponse.json({}, { status: 500 })),
+    );
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(bankColumn()).toEqual(['Vietcombank', 'Techcombank']);
+  });
+
   it('only reads the accounts of a merged partner', async () => {
     serveAccounts([partnerBankAccountFixture]);
     stubViewportWidth(1440);
@@ -319,6 +362,7 @@ describe('PartnerBankAccountCard', () => {
 
     await save(dialog);
     expect(await within(dialog).findAllByText('This field is required')).toHaveLength(3);
+    expect(within(dialog).getByRole('combobox', { name: 'Bank' })).toHaveFocus();
 
     await fillAccount(dialog, { number: '12345' });
     await save(dialog);
@@ -353,6 +397,7 @@ describe('PartnerBankAccountCard', () => {
     const techcombankRow = await findRow('Techcombank');
     await waitFor(() => expect(cellTexts(techcombankRow)[4]).toBe('Yes'));
     expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('');
+    expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']);
     expect(writes).toEqual([{ method: 'PATCH', accountId: 'pba-2', body: { isDefault: true } }]);
   });
 
@@ -424,14 +469,19 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${VCB}`, 'Delete');
-    let dialog = await screen.findByRole('dialog', { name: `Delete account ${VCB}?` });
+    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    let dialog = await screen.findByRole('dialog', { name: `Delete account ${TCB}?` });
+    expect(dialog).toHaveAccessibleDescription('It cannot be brought back.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitForDialogToClose();
     expect(writes).toEqual([]);
 
+    // The default goes with its account, and the question says so.
     await chooseFromMenu(`Edit ${VCB}`, 'Delete');
     dialog = await screen.findByRole('dialog', { name: `Delete account ${VCB}?` });
+    expect(dialog).toHaveAccessibleDescription(
+      'It cannot be brought back. This is the default account: once it is deleted, the partner has no default account until another one is made the default.',
+    );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     await waitForDialogToClose();
@@ -440,9 +490,50 @@ describe('PartnerBankAccountCard', () => {
     );
     expect(screen.getByRole('row', { name: /Techcombank/ })).toBeInTheDocument();
     expect(writes).toEqual([{ method: 'DELETE', accountId: 'pba-1' }]);
+    // The row took its button with it: the focus goes to "Add account", not to the page.
+    expect(screen.getByRole('button', { name: 'Add account' })).toHaveFocus();
   });
 
-  it('says why a change from the menu failed', async () => {
+  it('takes an account deleted elsewhere as deleted', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    server.use(http.delete('*/partners/:id/bank-accounts/:accountId', notFound));
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    const dialog = await screen.findByRole('dialog', { name: `Delete account ${TCB}?` });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    await waitForDialogToClose();
+    expect(screen.getByRole('button', { name: 'Add account' })).toHaveFocus();
+  });
+
+  it.each([
+    [
+      EApiErrorCode.PartnerMerged,
+      409,
+      'This partner was merged into another one, so its accounts cannot change',
+    ],
+    [EApiErrorCode.PartnerBankAccountInactive, 409, 'An inactive account cannot be the default'],
+    [EApiErrorCode.NotFound, 404, "This account is no longer on the partner's list"],
+  ])('says why a change from the menu failed: %s', async (code, status, reason) => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    server.use(
+      http.patch('*/partners/:id/bank-accounts/:accountId', () =>
+        HttpResponse.json({ code }, { status }),
+      ),
+    );
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not updated');
+    expect(callout).toHaveTextContent(reason);
+  });
+
+  it('clears a failed menu choice once a dialog opens', async () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
       http.patch('*/partners/:id/bank-accounts/:accountId', () =>
@@ -453,11 +544,9 @@ describe('PartnerBankAccountCard', () => {
     renderCard();
 
     await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    expect(await screen.findByText('The account was not updated')).toBeInTheDocument();
+    await openAddDialog();
 
-    const callout = await screen.findByRole('alert');
-    expect(callout).toHaveTextContent('The account was not updated');
-    expect(callout).toHaveTextContent(
-      'This partner was merged into another one, so its accounts cannot change',
-    );
+    expect(screen.queryByText('The account was not updated')).not.toBeInTheDocument();
   });
 });

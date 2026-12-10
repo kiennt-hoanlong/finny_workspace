@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { EPartnerStatus } from '@finny/shared';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Callout } from '@mindra-ui';
@@ -29,6 +30,7 @@ interface IPartnerBankAccountCardProps {
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
   const update = useUpdatePartnerBankAccountMutation();
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
@@ -40,14 +42,34 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   ): void => {
     update.mutate({ partnerId: partner.id, accountId: account.id, input });
   };
+  // A dialog starts another task: the failure of an earlier menu choice is old news by then.
+  const clearUpdateError = (): void => {
+    if (update.isError) update.reset();
+  };
+  const handleAdd = (): void => {
+    clearUpdateError();
+    setIsAdding(true);
+  };
+  // The row went, and with it the button the dialog would give the focus back to. Once the
+  // dialog has closed, "Thêm tài khoản" takes the focus instead of the page.
+  const handleDeleted = (): void => {
+    flushSync(() => setDeleting(null));
+    addButtonRef.current?.focus();
+  };
   const rowActions: IPartnerBankAccountRowActions = {
     isBusy: update.isPending,
-    onEdit: setEditing,
+    onEdit: (account) => {
+      clearUpdateError();
+      setEditing(account);
+    },
     onUpdate: handleUpdate,
-    onDelete: setDeleting,
+    onDelete: (account) => {
+      clearUpdateError();
+      setDeleting(account);
+    },
   };
   const addButton = (
-    <Button onClick={() => setIsAdding(true)} size="sm" variant="outline">
+    <Button ref={addButtonRef} onClick={handleAdd} size="sm" variant="outline">
       {t('bank.add')}
     </Button>
   );
@@ -82,6 +104,7 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         <DeletePartnerBankAccountDialog
           account={deleting}
           onClose={() => setDeleting(null)}
+          onDeleted={handleDeleted}
           partnerId={partner.id}
         />
       ) : null}

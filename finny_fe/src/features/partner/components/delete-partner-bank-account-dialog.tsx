@@ -1,5 +1,7 @@
+import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { hasErrorCode } from '@/lib';
 import {
   Button,
   Callout,
@@ -20,26 +22,45 @@ interface IDeletePartnerBankAccountDialogProps {
   partnerId: string;
   account: IPartnerBankAccount;
   onClose: () => void;
+  /** The account is gone: deleted now, or already. */
+  onDeleted: () => void;
 }
 
-/** "Xóa" of an account's menu (P0-T17-S3): the account goes only once the user confirms. */
+/**
+ * "Xóa" of an account's menu (P0-T17-S3): the account goes only once the user confirms, and for
+ * good, since the backend keeps no deleted account.
+ */
 export const DeletePartnerBankAccountDialog = ({
   partnerId,
   account,
   onClose,
+  onDeleted,
 }: IDeletePartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
   const deletion = useDeletePartnerBankAccountMutation();
 
   const handleDelete = (): void => {
-    deletion.mutate({ partnerId, accountId: account.id }, { onSuccess: onClose });
+    deletion.mutate(
+      { partnerId, accountId: account.id },
+      {
+        onSuccess: onDeleted,
+        // Deleted elsewhere, or by a try that ran out of time: what the user asked for is done.
+        onError: (error) => {
+          if (hasErrorCode(error, EApiErrorCode.NotFound)) onDeleted();
+        },
+      },
+    );
   };
+
+  const description = account.isDefault
+    ? t('bank.deleteDefaultDescription')
+    : t('bank.deleteDescription');
 
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogHeader>
         <DialogTitle>{t('bank.deleteTitle', { account: formatBankAccount(account) })}</DialogTitle>
-        <DialogDescription>{t('bank.deleteDescription')}</DialogDescription>
+        <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       {deletion.isError ? (
         <Callout title={t('bank.deleteFailed')} tone="destructive">

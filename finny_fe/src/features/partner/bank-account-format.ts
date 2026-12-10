@@ -35,5 +35,7 @@ export const getBankAccountErrorText = (error: unknown, t: TTranslate): string =
   if (hasErrorCode(error, EApiErrorCode.PartnerBankAccountInactive)) {
     return t('bank.error.inactive');
   }
+  // Deleted elsewhere: trying again cannot help, so the common "try again" does not fit.
+  if (hasErrorCode(error, EApiErrorCode.NotFound)) return t('bank.error.notFound');
   return t(getErrorTextKey(error), { ns: 'common' });
 };

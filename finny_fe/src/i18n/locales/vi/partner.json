@@ -150,13 +150,15 @@
     "takenDescription": "Hãy kiểm tra lại ngân hàng và số tài khoản",
     "saveFailed": "Chưa lưu được tài khoản",
     "deleteTitle": "Xóa tài khoản {{account}}?",
-    "deleteDescription": "Tài khoản sẽ không còn trong danh sách của đối tác này.",
+    "deleteDescription": "Không lấy lại được.",
+    "deleteDefaultDescription": "Không lấy lại được. Đây là tài khoản mặc định: xoá rồi thì đối tác không còn tài khoản mặc định cho tới khi đặt tài khoản khác.",
     "deleting": "Đang xoá…",
     "deleteFailed": "Chưa xoá được tài khoản",
     "error": {
       "accountNoFormat": "Số tài khoản phải gồm 6 đến 20 chữ số",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được tài khoản",
-      "inactive": "Tài khoản đang ngừng dùng không đặt làm mặc định được"
+      "inactive": "Tài khoản đang ngừng dùng không đặt làm mặc định được",
+      "notFound": "Tài khoản này không còn trong danh sách của đối tác"
     }
   },
   "status": {
