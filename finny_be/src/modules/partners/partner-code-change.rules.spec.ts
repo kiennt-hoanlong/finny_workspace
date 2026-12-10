@@ -6,13 +6,16 @@ import {
 } from '@finny/shared';
 import {
   areCodeChangeStepsDone,
+  checkCodeChangeTurn,
   decideCodeChangeReminder,
   findCodeChangeViewerRights,
+  findWaitingSince,
   findWaitingStepDeciderIds,
   ICodeChangeDeciders,
   ICodeChangeDecision,
   ICodeChangeFacts,
   ICodeChangeStepState,
+  ICodeChangeTurn,
   IStepRoleHolder,
   resolveCodeChangeSteps,
 } from './partner-code-change.rules';
@@ -449,5 +452,72 @@ describe('findCodeChangeViewerRights', () => {
 
     expect(rightsOf('ke-toan', closed)).toEqual({ canWithdraw: false, decidableRole: null });
     expect(rightsOf('ktt-hl', closed)).toEqual({ canWithdraw: false, decidableRole: null });
+  });
+});
+
+describe('checkCodeChangeTurn (QT-24.2 b, e, QT-24.4 c)', () => {
+  const told = (role: TPartnerCodeChangeStepRole, companyId = HOAN_LONG) => ({ role, companyId });
+  const without = (...userIds: string[]): ICodeChangeDeciders =>
+    deciders(FULL.holders.filter(({ userId }) => !userIds.includes(userId)));
+  const check = (
+    lastTold: ReturnType<typeof told> | null,
+    change: ICodeChangeFacts,
+    now: ICodeChangeDeciders = FULL,
+  ) => checkCodeChangeTurn(lastTold, resolveCodeChangeSteps(change, now));
+
+  it('finds nothing new while the step told last waits, or once nothing waits', () => {
+    expect(check(told(ChiefAccountant), facts())).toBe('TOLD');
+    expect(check(told(ChiefAccountant), facts({ isPending: false }))).toBe('TOLD');
+  });
+
+  it('finds the chief accountant step passed to the CEO when its only holder is locked', () => {
+    expect(check(told(ChiefAccountant), facts(), without('ktt-hl'))).toBe('MOVED');
+  });
+
+  it('finds the CEO step moved to another company when its CEO left (UC 4.10 5c)', () => {
+    const approved = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
+
+    expect(check(told(Ceo), approved)).toBe('TOLD');
+    expect(check(told(Ceo), approved, without('tgd-hl'))).toBe('MOVED');
+  });
+
+  it('finds the chief accountant step back once a holder is active again', () => {
+    expect(check(told(Ceo), facts())).toBe('MOVED');
+  });
+
+  it('keeps without telling a step nobody was told of here, or one a decision brought up', () => {
+    expect(check(null, facts())).toBe('KEEP');
+    expect(
+      check(told(ChiefAccountant), facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] })),
+    ).toBe('KEEP');
+    expect(check(told(ChiefAccountant), facts({ isChiefAccountantPassedOn: true }))).toBe('KEEP');
+  });
+});
+
+describe('findWaitingSince (QT-24.4 d)', () => {
+  const day = (n: number): Date => new Date(Date.UTC(2027, 0, 1 + n));
+  const turn = (
+    role: TPartnerCodeChangeStepRole,
+    toldOn: number,
+    companyId = HOAN_LONG,
+  ): ICodeChangeTurn => ({ role, companyId, toldAt: day(toldOn) });
+
+  it('counts from when the step came up', () => {
+    expect(findWaitingSince([turn(ChiefAccountant, 0)], ChiefAccountant)).toEqual(day(0));
+    expect(findWaitingSince([turn(ChiefAccountant, 0), turn(Ceo, 5)], Ceo)).toEqual(day(5));
+  });
+
+  it('keeps counting when the CEO step moves to another company', () => {
+    const turns = [turn(ChiefAccountant, 0), turn(Ceo, 3, MINDRA), turn(Ceo, 8)];
+
+    expect(findWaitingSince(turns, Ceo)).toEqual(day(3));
+  });
+
+  it('starts over when the step comes back after the other one waited', () => {
+    const turns = [turn(ChiefAccountant, 0), turn(Ceo, 6), turn(ChiefAccountant, 9)];
+
+    expect(findWaitingSince(turns, ChiefAccountant)).toEqual(day(9));
+    expect(findWaitingSince(turns, Ceo)).toBeNull();
+    expect(findWaitingSince([], ChiefAccountant)).toBeNull();
   });
 });

@@ -13,6 +13,16 @@ import {
   partnerSchema,
 } from './support/schemas';
 
+/** Mails go out after the request answers. */
+const waitFor = async (isDone: () => boolean): Promise<void> => {
+  for (let round = 0; round < 80 && !isDone(); round += 1) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+  }
+  expect(isDone()).toBe(true);
+};
+
 describe('FIN-03 QT-32: the control notices to every CEO', () => {
   let app: ITestApp;
   let hoanLong: IWorkingCompany;
@@ -115,6 +125,63 @@ describe('FIN-03 QT-32: the control notices to every CEO', () => {
     });
     // QT-32 c: never a full account number.
     expect(JSON.stringify(notices)).not.toContain('19033344447890');
+  });
+
+  it('marks a merge of differing tax codes apart, with its link and never the note (QT-13.7 b, c)', async () => {
+    const createWithTaxCode = async (code: string, name: string, taxCode: string) => {
+      const reply = await post('/partners', partnerBody({ code, name, taxCode }));
+      expect(reply.status).toBe(201);
+      return partnerSchema.parse(reply.data);
+    };
+    const kept = await createWithTaxCode('DT00125', 'Cty Sao Mai', '0101234567');
+    const merged = await createWithTaxCode('DT00131', 'Cty Sao Mai Hà Nội', '0109999999');
+    const suggested = await post('/partner-merge-suggestions', {
+      firstPartnerId: merged.id,
+      secondPartnerId: kept.id,
+    });
+    const { suggestion } = createPartnerMergeSuggestionResultSchema.parse(suggested.data);
+    app.outbox.length = 0;
+
+    const reply = await post(`/partner-merge-suggestions/${suggestion.id}/confirm`, {
+      keepPartnerId: kept.id,
+      typedCode: 'DT00131',
+      verificationNote: 'Gọi 0901234567, xác nhận cùng một công ty',
+    });
+
+    expect(reply.status).toBe(200);
+    const link = `https://finny.test/catalogs/partners/merge-suggestions/${suggestion.id}`;
+    const notices = await controlNotices(ENotificationKind.PartnerMergedControl);
+    expect(notices.map(({ to }) => to)).toEqual([['Giám đốc Mindra'], ['Tổng giám đốc Hoàn Long']]);
+    expect(notices.map(({ payload }) => payload)).toMatchObject([
+      { identityMismatch: { link } },
+      { identityMismatch: { link } },
+    ]);
+    const subject = 'Finny: thông báo kiểm soát, gộp đối tác [LỆCH DANH TÍNH]';
+    await waitFor(() => app.outbox.filter((mail) => mail.subject === subject).length === 2);
+    const mails = app.outbox.filter((mail) => mail.subject === subject);
+    mails.forEach((mail) => {
+      expect(mail.text.split('\n')[0]).toBe(`LỆCH DANH TÍNH. Có nội dung xác minh: ${link}`);
+      expect(mail.html).toContain(
+        `<p style="color:red;font-weight:bold">LỆCH DANH TÍNH. Có nội dung xác minh: ${link}</p>`,
+      );
+    });
+    // QT-32 c: the note is read in Finny alone, and no number is in a notice.
+    const sent = JSON.stringify([notices, mails]);
+    ['Gọi 0901234567', '0101234567', '0109999999'].forEach((secret) => {
+      expect(sent).not.toContain(secret);
+    });
+    // The chief accountant role has nobody at Hoàn Long: its CEO is reminded of MISA (FIN-04 QT-44).
+    await expect(controlNotices(ENotificationKind.PartnerMergeMisaReminder)).resolves.toEqual([
+      {
+        to: ['Tổng giám đốc Hoàn Long'],
+        payload: {
+          companyNames: ['Công ty Hoàn Long'],
+          mergedCode: 'DT00131',
+          keptCode: 'DT00125',
+          link,
+        },
+      },
+    ]);
   });
 
   it('tells every CEO of a code change when it takes effect, not before (b)', async () => {

@@ -6,6 +6,7 @@ import {
   IPartnerMergedControlNotice,
 } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PartnerLinksService } from './partner-links.service';
 
 type TControlKind =
   | typeof ENotificationKind.PartnerMergedControl
@@ -20,11 +21,15 @@ export interface IMovedAccount {
 }
 
 export interface IMergedControlFacts {
+  /** The suggestion confirmed: its page shows the merge, and its verification note. */
+  suggestionId: string;
   actorId: string;
   mergedAt: Date;
   merged: IPartnerMergedControlNotice['merged'];
   kept: IPartnerMergedControlNotice['kept'];
   movedAccounts: readonly IMovedAccount[];
+  /** The two partners had different tax codes or ID numbers (QT-13.2 a). */
+  isIdentityMismatch: boolean;
 }
 
 export interface ICodeChangedControlFacts {
@@ -48,9 +53,16 @@ const lastDigits = (accountNo: string): string => accountNo.slice(-4);
  */
 @Injectable()
 export class PartnerControlNoticesService {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly links: PartnerLinksService,
+  ) {}
 
-  /** QT-32 d: "Đã gộp DT00131 vào DT00125", and each account moved by its bank and last digits. */
+  /**
+   * QT-32 d: "Đã gộp DT00131 vào DT00125", and each account moved by its bank and last digits. A
+   * merge of differing identities is marked, with the link to its page and never its note
+   * (QT-13.7 b).
+   */
   async recordMerged(tx: Prisma.TransactionClient, facts: IMergedControlFacts): Promise<string[]> {
     const banks = await tx.bank.findMany({
       where: { id: { in: facts.movedAccounts.map(({ bankId }) => bankId) } },
@@ -66,6 +78,9 @@ export class PartnerControlNoticesService {
         bank: foreignBankName ?? bankNames.get(bankId) ?? '',
         lastDigits: lastDigits(accountNo),
       })),
+      identityMismatch: facts.isIdentityMismatch
+        ? { link: this.links.mergeSuggestion(facts.suggestionId) }
+        : null,
     });
   }
 

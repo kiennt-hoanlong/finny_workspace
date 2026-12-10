@@ -112,6 +112,83 @@ describe('notification templates', () => {
     });
   });
 
+  it('marks a merge of differing identities apart, with a link and never the note (QT-13.7 b)', () => {
+    const link = 'https://finny.example/catalogs/partners/merge-suggestions/s-1';
+    const notice = {
+      actorName: 'Kế toán Hoàn Long',
+      mergedAt: AT.toISOString(),
+      merged: { code: 'DT00131', name: 'Cty Sao Mai HN' },
+      kept: { code: 'DT00125', name: 'Cty Sao Mai' },
+      movedAccounts: [{ bank: 'Vietcombank', lastDigits: '7890' }],
+      identityMismatch: { link },
+    };
+
+    const content = composeStoredMail(ENotificationKind.PartnerMergedControl, notice);
+
+    expect(content).toEqual({
+      subject: 'Finny: thông báo kiểm soát, gộp đối tác [LỆCH DANH TÍNH]',
+      alert: `LỆCH DANH TÍNH. Có nội dung xác minh: ${link}`,
+      text:
+        'Đã gộp DT00131 vào DT00125 (Cty Sao Mai). Đối tác bị gộp: Cty Sao Mai HN. ' +
+        'Người xác nhận: Kế toán Hoàn Long, lúc 09:15 05/01/2027\n' +
+        'Tài khoản ngân hàng chuyển sang:\nVietcombank, số cuối 7890',
+    });
+    const message = toMailMessage('ceo@hoanlong.vn', content);
+    expect(message.text.split('\n')[0]).toBe(`LỆCH DANH TÍNH. Có nội dung xác minh: ${link}`);
+    expect(message.html).toBe(
+      `<p style="color:red;font-weight:bold">LỆCH DANH TÍNH. Có nội dung xác minh: ${link}</p>` +
+        '<p>Đã gộp DT00131 vào DT00125 (Cty Sao Mai). Đối tác bị gộp: Cty Sao Mai HN. ' +
+        'Người xác nhận: Kế toán Hoàn Long, lúc 09:15 05/01/2027<br>' +
+        'Tài khoản ngân hàng chuyển sang:<br>Vietcombank, số cuối 7890</p>',
+    );
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergedControl, {
+        ...notice,
+        identityMismatch: { link: null },
+      }).alert,
+    ).toBe('LỆCH DANH TÍNH. Có nội dung xác minh');
+    // A merge without the mark, and a notice stored before the mark existed, read as before.
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergedControl, {
+        ...notice,
+        identityMismatch: null,
+      }),
+    ).not.toHaveProperty('alert');
+  });
+
+  it('words the reminders to do the same in MISA as QT-13.7 c and QT-25 d do', () => {
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergeMisaReminder, {
+        companyNames: ['Hoàn Long'],
+        mergedCode: 'DT00131',
+        keptCode: 'DT00125',
+        link: 'https://finny.example/catalogs/partners/merge-suggestions/s-1',
+      }),
+    ).toEqual({
+      subject: 'Finny: nhắc gộp đối tác bên MISA',
+      text: 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125: https://finny.example/catalogs/partners/merge-suggestions/s-1',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangeMisaReminder, {
+        companyNames: ['Hoàn Long', 'Mindra'],
+        oldCode: 'NCC-07',
+        newCode: 'NCC-VE',
+        link: null,
+      }),
+    ).toEqual({
+      subject: 'Finny: nhắc đổi mã đối tác bên MISA',
+      text: 'Nhớ đổi mã này bên MISA của Hoàn Long, Mindra: NCC-07 thành NCC-VE',
+    });
+    expect(() =>
+      composeStoredMail(ENotificationKind.PartnerCodeChangeMisaReminder, {
+        companyNames: [],
+        oldCode: 'NCC-07',
+        newCode: 'NCC-VE',
+        link: null,
+      }),
+    ).toThrow();
+  });
+
   it('words the control notice of a reissued temporary password as Bảng 3.3a does', () => {
     expect(
       composeStoredMail(ENotificationKind.TemporaryPasswordReissued, {

@@ -324,3 +324,58 @@ export const decideCodeChangeReminder = ({
   }
   return { kind: 'REMIND', seq: remindersSent + 1, waitedDays: today - vietnamDay(waitingSince) };
 };
+
+/** A step its deciders were told of, as the request keeps its turns. */
+export interface ICodeChangeTurn {
+  role: TPartnerCodeChangeStepRole;
+  companyId: string;
+  /** When the step came up. */
+  toldAt: Date;
+}
+
+/**
+ * What the 08:00 run makes of the step that waits, against the step its deciders were told of last:
+ * - `TOLD`: the same step, or none waits.
+ * - `MOVED`: the step moved by itself, because who holds its role changed: the chief accountant
+ *   step to the CEO step once no chief accountant is left but the submitter (QT-24.2 e), the CEO
+ *   step to another company once its own has no CEO left (QT-24.2 b, UC 4.10 5c), or back when a
+ *   holder is active again. Its deciders are told, and the move logged, once (QT-24.4 c).
+ * - `KEEP`: the turn is kept without telling anybody. A request sent before Finny kept turns, or a
+ *   step that a decision or a pass-on brought up in a backend that did not keep them: whoever made
+ *   it told its deciders then.
+ */
+export const checkCodeChangeTurn = (
+  lastTold: Pick<ICodeChangeTurn, 'role' | 'companyId'> | null,
+  steps: readonly ICodeChangeStepState[],
+): 'TOLD' | 'MOVED' | 'KEEP' => {
+  const waiting = steps.find(({ status }) => status === Waiting);
+  if (!waiting) {
+    return 'TOLD';
+  }
+  if (lastTold === null) {
+    return 'KEEP';
+  }
+  if (lastTold.role === waiting.role && lastTold.companyId === waiting.companyId) {
+    return 'TOLD';
+  }
+  const chiefAccountantStep = steps.find(({ role }) => role === ChiefAccountant);
+  const isBroughtUp =
+    lastTold.role === ChiefAccountant &&
+    waiting.role === Ceo &&
+    (chiefAccountantStep?.status === Approved || chiefAccountantStep?.skipReason === RemindedTwice);
+  return isBroughtUp ? 'KEEP' : 'MOVED';
+};
+
+/**
+ * When the step of `role` came up, for its reminders (QT-24.4 d): the first of the turns of that
+ * role told since the last turn of the other role. A move between companies keeps the step, and
+ * its days; a step that came back after the other one waited starts over. `null` without a turn.
+ */
+export const findWaitingSince = (
+  turns: readonly ICodeChangeTurn[],
+  role: TPartnerCodeChangeStepRole,
+): Date | null =>
+  turns.reduce<Date | null>(
+    (since, turn) => (turn.role === role ? (since ?? turn.toldAt) : null),
+    null,
+  );
