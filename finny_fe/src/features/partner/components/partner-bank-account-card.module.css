@@ -118,3 +118,12 @@
 .summary {
   color: var(--mindra-muted-foreground);
 }
+
+/* How to change a number (QT-27.2 b), under the accounts at every width. The last row or item
+   draws no bottom line, so this line draws its own above. */
+.hint {
+  margin: 0;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+  color: var(--mindra-muted-foreground);
+}

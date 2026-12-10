@@ -586,19 +586,20 @@ export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
 /**
  * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
- * stores it; the holder is required, as the design marks it.
+ * stores it; the holder is required, as the design marks it. A required field left empty is
+ * named in its message (UC 4.5, 3b), as the partner form names its own.
  */
 export const partnerBankAccountFormSchema = z.object({
-  bankId: z.string().min(1, { error: REQUIRED }),
+  bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),
   accountNo: z
     .string()
     .overwrite(normalizeBankAccountNo)
-    .min(1, { error: REQUIRED })
+    .min(1, { error: 'partner:bank.error.accountNoRequired' })
     .regex(PARTNER_BANK_ACCOUNT_NO_PATTERN, { error: 'partner:bank.error.accountNoFormat' }),
   accountHolder: z
     .string()
     .trim()
-    .min(1, { error: REQUIRED })
+    .min(1, { error: 'partner:bank.error.accountHolderRequired' })
     .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
   branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
   isDefault: z.boolean(),
