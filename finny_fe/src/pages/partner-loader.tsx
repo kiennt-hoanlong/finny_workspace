@@ -16,7 +16,7 @@ interface IPartnerLoaderProps {
   children: (partner: IPartner) => ReactNode;
 }
 
-/** Loads the partner of a `partners/:id` route for the pages under it. */
+/** Loads the partner of a `catalogs/partners/:id` route for the pages under it. */
 export const PartnerLoader = ({ children }: IPartnerLoaderProps) => {
   const { id = '' } = useParams();
   const { data: partner, error, isPending } = usePartnerQuery(id);

@@ -68,14 +68,15 @@ describe('routes', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
-  it('opens the partner list inside the frame', async () => {
+  it('opens the partner list inside the frame, under the catalogs', async () => {
     signIn();
-    renderApp('/partners');
+    renderApp('/catalogs/partners');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
   it('keeps the side menu and the header when a page fails', async () => {

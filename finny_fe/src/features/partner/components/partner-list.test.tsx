@@ -47,7 +47,7 @@ describe('PartnerList', () => {
     renderList();
 
     const code = await screen.findByRole('link', { name: partnerFixture.code });
-    expect(code).toHaveAttribute('href', `/partners/${partnerFixture.id}`);
+    expect(code).toHaveAttribute('href', `/catalogs/partners/${partnerFixture.id}`);
     const row = code.closest('tr');
     expect(row).not.toBeNull();
     const cells = within(row as HTMLElement);

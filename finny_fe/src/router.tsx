@@ -2,6 +2,7 @@ import { EUserRole } from '@finny/shared';
 
 import { ForbiddenState, ListSkeleton } from '@/components/common';
 import { GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
+import { PARTNERS_PATH } from '@/features/partner';
 import {
   AppLayout,
   EditPartnerPage,
@@ -64,11 +65,15 @@ export const routes: RouteObject[] = [
                     children: [{ path: 'products/new', element: <NewProductPage /> }],
                   },
                   { path: 'products/:id', element: <ProductDetailPage /> },
-                  // They move to `APP_PATHS.partners` with `PARTNERS_PATH` (FIN-03 plan, P0-T05.8).
-                  { path: 'partners', element: <PartnersPage /> },
-                  { path: 'partners/new', element: <NewPartnerPage /> },
-                  { path: 'partners/:id', element: <PartnerDetailPage /> },
-                  { path: 'partners/:id/edit', element: <EditPartnerPage /> },
+                  {
+                    path: PARTNERS_PATH,
+                    children: [
+                      { index: true, element: <PartnersPage /> },
+                      { path: 'new', element: <NewPartnerPage /> },
+                      { path: ':id', element: <PartnerDetailPage /> },
+                      { path: ':id/edit', element: <EditPartnerPage /> },
+                    ],
+                  },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },
