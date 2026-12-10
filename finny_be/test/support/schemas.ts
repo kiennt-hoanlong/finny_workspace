@@ -117,7 +117,7 @@ export const partnerSchema = z.strictObject({
   payableCreditDays: z.number().int().nonnegative().nullable(),
   note: z.string().nullable(),
   status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
-  source: z.enum([EPartnerSource.Manual, EPartnerSource.Excel]),
+  source: z.enum(EPartnerSource),
   internalCompany: codedRefSchema.nullable(),
   mergedInto: codedRefSchema.nullable(),
   groups: z.array(codedRefSchema),
@@ -149,7 +149,11 @@ export const bankSchema = z.strictObject({
 export const partnerBankAccountSchema = z.strictObject({
   id: z.uuid(),
   bank: bankSchema,
-  accountNo: z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
+  // The account of a person comes back masked but for its last 4 digits (QT-34 a).
+  accountNo: z.union([
+    z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
+    z.string().regex(/^\*{2,16}\d{4}$/),
+  ]),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),
   isDefault: z.boolean(),

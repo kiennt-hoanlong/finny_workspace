@@ -7,6 +7,7 @@ import {
   EPartnerStatus,
   IPartner,
   IPartnerGroup,
+  IWorkingCompany,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
@@ -28,6 +29,8 @@ const ROUNDS = 5;
 
 describe('partner directory', () => {
   let app: ITestApp;
+  /** The company the actor works at, the first of the group. */
+  let home: IWorkingCompany;
   /** An accountant: the role that holds the whole row of FIN-03 (QT-19). */
   let actor: ICompanyActor;
 
@@ -75,7 +78,8 @@ describe('partner directory', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     await allowPartnerDirectory(app);
-    actor = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
+    home = await createCompany(app);
+    actor = await registerAt(app, home, [CompanyRole.ACCOUNTANT]);
   });
 
   afterAll(() => app.close());
@@ -141,8 +145,9 @@ describe('partner directory', () => {
         aliases: [],
         kind: EPartnerKind.Individual,
         isForeign: false,
-        taxCode: '001085012345',
-        identityNo: '001085012345',
+        // The numbers of a person come back masked (QT-34 a); the full ones are stored.
+        taxCode: '********2345',
+        identityNo: '********2345',
         address: null,
         email: 'ke.toan@anphat.vn',
         phone: null,
@@ -153,6 +158,12 @@ describe('partner directory', () => {
         source: EPartnerSource.Manual,
         groups: [],
       });
+      await expect(
+        app.prisma.partner.findUniqueOrThrow({
+          where: { id: partner.id },
+          select: { taxCode: true, identityNo: true },
+        }),
+      ).resolves.toEqual({ taxCode: '001085012345', identityNo: '001085012345' });
     });
 
     const someId = randomUUID();
@@ -216,8 +227,14 @@ describe('partner directory', () => {
       await patch(`/partner-groups/${closed.id}`, { isActive: false });
 
       const replies = [
-        await post('/partners', { code: 'NCC0001', name: 'An Phát', groupIds: [closed.id] }),
-        await post('/partners', { code: 'NCC0002', name: 'An Phát', groupIds: [randomUUID()] }),
+        await post(
+          '/partners',
+          partnerBody({ code: 'NCC0001', name: 'An Phát', groupIds: [closed.id] }),
+        ),
+        await post(
+          '/partners',
+          partnerBody({ code: 'NCC0002', name: 'An Phát', groupIds: [randomUUID()] }),
+        ),
       ];
 
       expect(replies.map((reply) => [reply.status, reply.code])).toEqual([
@@ -274,9 +291,7 @@ describe('partner directory', () => {
     });
 
     it('finds partners by short name and alias, and filters our companies and the source', async () => {
-      const mindra = await app.prisma.company.create({
-        data: { code: 'MINDRA', name: 'Công ty Mindra' },
-      });
+      const mindra = await createCompany(app, { code: 'MINDRA', name: 'Công ty Mindra' });
       const minhAn = await createPartner({
         code: 'NCC0001',
         name: 'Công ty TNHH Vật tư Minh An',
@@ -449,11 +464,11 @@ describe('partner directory', () => {
 
     // P0-S2 of the FIN-03 plan.
     it('marks partners as one of our active companies, several for one company', async () => {
-      const mindra = await app.prisma.company.create({
-        data: { code: 'MINDRA', name: 'Công ty Mindra' },
-      });
-      const closed = await app.prisma.company.create({
-        data: { code: 'CLOSED', name: 'Công ty đã ngừng', status: 'INACTIVE' },
+      const mindra = await createCompany(app, { code: 'MINDRA', name: 'Công ty Mindra' });
+      const closed = await createCompany(app, {
+        code: 'CLOSED',
+        name: 'Công ty đã ngừng',
+        status: 'INACTIVE',
       });
 
       const internal = await createPartner({
@@ -468,8 +483,14 @@ describe('partner directory', () => {
         internalCompanyId: mindra.id,
       });
       const refused = [
-        await post('/partners', partnerBody({ code: 'NB-X', internalCompanyId: randomUUID() })),
-        await post('/partners', partnerBody({ code: 'NB-Y', internalCompanyId: closed.id })),
+        await post(
+          '/partners',
+          partnerBody({ code: 'NB-X', name: 'Không rõ', internalCompanyId: randomUUID() }),
+        ),
+        await post(
+          '/partners',
+          partnerBody({ code: 'NB-Y', name: 'Đã ngừng', internalCompanyId: closed.id }),
+        ),
         await patch(`/partners/${second.id}`, { internalCompanyId: closed.id }),
       ];
       const companies = await get('/internal-companies');
@@ -485,8 +506,11 @@ describe('partner directory', () => {
         [400, EApiErrorCode.PartnerCompanyUnavailable],
         [400, EApiErrorCode.PartnerCompanyUnavailable],
       ]);
-      // Only the active companies are offered.
-      expect(companies.data).toEqual([{ id: mindra.id, code: 'MINDRA', name: 'Công ty Mindra' }]);
+      // Only the active companies are offered, in the order of their codes.
+      expect(companies.data).toEqual([
+        { id: home.id, code: home.code, name: home.name },
+        { id: mindra.id, code: 'MINDRA', name: 'Công ty Mindra' },
+      ]);
 
       // A company that stops keeps its partners, which stay editable.
       await app.prisma.company.update({ where: { id: mindra.id }, data: { status: 'INACTIVE' } });
@@ -504,7 +528,7 @@ describe('partner directory', () => {
       await createPartner({ code: 'DT0019', name: 'Bốn chữ số: không theo dạng' });
       const renamed = await createPartner({ code: 'DT00140', name: 'Đổi mã' });
       // An approved code change keeps the old code, which is never given again (QT-02 c).
-      const company = await app.prisma.company.create({ data: { code: 'HL', name: 'Hoàn Long' } });
+      const company = await createCompany(app, { code: 'HL', name: 'Hoàn Long' });
       await app.prisma.partner.update({ where: { id: renamed.id }, data: { code: 'NB-140' } });
       await app.prisma.partnerCodeChange.create({
         data: {
@@ -630,6 +654,11 @@ describe('partner directory', () => {
         identityNo: '001085012345',
       });
 
+      // The number of a person comes back masked (QT-34 a); the full one is stored.
+      const stored = await app.prisma.partner.findUniqueOrThrow({
+        where: { id: person.id },
+        select: { identityNo: true },
+      });
       const becameCompany = await patch(`/partners/${person.id}`, {
         kind: EPartnerKind.Organization,
         taxCode: '0101234567',
@@ -638,7 +667,8 @@ describe('partner directory', () => {
         identityNo: '001085012345',
       });
 
-      expect(person.identityNo).toBe('C1234567');
+      expect(person.identityNo).toBe('****4567');
+      expect(stored).toEqual({ identityNo: 'C1234567' });
       expect(company.identityNo).toBeNull();
       expect(partnerSchema.parse(becameCompany.data).identityNo).toBeNull();
       expect(partnerSchema.parse(companyGivenOne.data).identityNo).toBeNull();

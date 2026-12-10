@@ -287,8 +287,15 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   }, 120_000);
 
   it('gives a row without a code the next DT code, and its bank account as the default one', async () => {
-    const bank = await app.prisma.bank.create({
-      data: { code: 'VCB', name: 'Ngân hàng TMCP Ngoại Thương Việt Nam', shortName: 'Vietcombank' },
+    // A migration loads the banks; the row is made here only if that list ever leaves it out.
+    const bank = await app.prisma.bank.upsert({
+      where: { code: 'VCB' },
+      update: {},
+      create: {
+        code: 'VCB',
+        name: 'Ngân hàng TMCP Ngoại Thương Việt Nam',
+        shortName: 'Vietcombank',
+      },
     });
     const done = await runImport([
       {
