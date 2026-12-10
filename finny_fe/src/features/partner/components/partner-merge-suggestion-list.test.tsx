@@ -271,6 +271,26 @@ describe('PartnerMergeSuggestionList', () => {
     await waitFor(() => expect(urls.at(-1)).toBe(''));
   });
 
+  it('tells a screen reader how many suggestions the status chosen finds, none included', async () => {
+    server.use(
+      http.get('*/partner-merge-suggestions', ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status');
+        const isRejected = status === EPartnerMergeSuggestionStatus.Rejected;
+        return HttpResponse.json(isRejected ? emptyPage : waitingPage);
+      }),
+    );
+    renderSuggestions();
+    expect(await screen.findByRole('status')).toHaveTextContent('3 suggestions');
+
+    await chooseStatus('Rejected');
+
+    // The focus stays on the filter: the count is said where it changes, in the same heading.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('0 suggestions'));
+    expect(screen.getByRole('heading', { name: '0 suggestions' })).toContainElement(
+      screen.getByRole('status'),
+    );
+  });
+
   it('goes back to the first page when the status changes', async () => {
     const requests = answerSuggestions(waitingPage);
     const { urls } = renderSuggestions({ searchParams: '?page=2' });

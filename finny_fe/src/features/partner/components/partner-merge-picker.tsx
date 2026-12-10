@@ -120,6 +120,7 @@ export const PartnerMergePicker = ({
           aria-required
           aria-describedby={hintId}
           aria-invalid={Boolean(error)}
+          className={styles.lookup}
           codeLabel={t('list.column.code')}
           emptyText={emptyText}
           filterOption={isListed}

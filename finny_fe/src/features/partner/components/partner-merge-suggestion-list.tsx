@@ -70,7 +70,11 @@ export const PartnerMergeSuggestionList = ({
       <Card aria-busy={query.isFetching} className={styles.card}>
         <div className={styles.header}>
           <h2 className={cn(styles.count, 'mindra-text-base-semibold')}>
-            {t('merge.list.count', { count: meta.total, total: formatVnNumber(meta.total, 0) })}
+            {/* The filter keeps the focus: a screen reader hears from here how many suggestions
+                it found. Only the count: the hint beside it would be read again at each change. */}
+            <span role="status">
+              {t('merge.list.count', { count: meta.total, total: formatVnNumber(meta.total, 0) })}
+            </span>
           </h2>
           <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('merge.list.deciderHint')}</p>
         </div>

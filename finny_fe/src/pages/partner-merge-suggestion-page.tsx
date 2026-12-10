@@ -9,6 +9,7 @@ import {
   PARTNER_MERGE_SUGGESTIONS_PATH,
   PartnerBreadcrumb,
   PartnerMergeConfirmCard,
+  PartnerMergeErrorCallout,
   PartnerMergeIdentityCallout,
   PartnerMergeImpactCard,
   PartnerMergeKeepOption,
@@ -19,7 +20,6 @@ import {
   usePartnerMergeDecision,
   usePartnerMergeLandingNotice,
 } from '@/features/partner';
-import { focusOnMount } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import { PartnerMergeSuggestionLoader } from './partner-merge-suggestion-loader';
@@ -77,9 +77,10 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
     const isTaxCodeMismatch =
       isMergedAway && identityMismatches.includes(EPartnerIdentityField.TaxCode);
     const isInternalCompanyMismatch = isMergedAway && isBlockedByInternalCompany;
+    // A command on its way holds the choice too: the merge sent names the partner it keeps.
     const keepOption = isPending ? (
       <PartnerMergeKeepOption
-        isDisabled={!viewer.canDecide}
+        isDisabled={!viewer.canDecide || decide.isDeciding}
         isKept={side === kept}
         isSuggested={side.partner.id === suggestedKeepId}
         name={radioName}
@@ -107,9 +108,7 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
       />
       <PartnerMergeSuggestionHeader suggestion={suggestion} />
       {/* A command failed, and the suggestion read again has no card to say so in. */}
-      {decide.pageError ? (
-        <Callout ref={focusOnMount} tabIndex={-1} title={decide.pageError} tone="destructive" />
-      ) : null}
+      {decide.pageError ? <PartnerMergeErrorCallout title={decide.pageError} /> : null}
       {showsExisting ? (
         <Callout
           title={viewer.canDecide ? t('merge.existing.canDecide') : t('merge.existing.waiting')}

@@ -4,10 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { focusOnMount } from '@/lib';
 import {
   Button,
-  Callout,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -17,6 +15,7 @@ import {
 
 import { createPartnerMergeSuggestSchema } from '../schemas';
 import { usePartnerMergeSuggestCreation } from '../use-partner-merge-suggest-creation';
+import { PartnerMergeErrorCallout } from './partner-merge-error-callout';
 import { PartnerMergePicker } from './partner-merge-picker';
 import styles from './partner-merge-suggest-dialog.module.css';
 
@@ -90,9 +89,7 @@ export const PartnerMergeSuggestDialog = ({
         />
         {/* "Tạo đề xuất" is held while sending, so the focus would fall back to the dialog: the
             failure takes it. */}
-        {creation.error ? (
-          <Callout ref={focusOnMount} tabIndex={-1} title={creation.error} tone="destructive" />
-        ) : null}
+        {creation.error ? <PartnerMergeErrorCallout title={creation.error} /> : null}
       </form>
       <DialogFooter className={styles.footer}>
         {/* Not held while sending: Escape cannot be held either, so both ways out behave the

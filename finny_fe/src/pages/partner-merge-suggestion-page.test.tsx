@@ -139,6 +139,14 @@ const handleCommand = (
 const refusal = (code: EApiErrorCode, status: number) => () =>
   HttpResponse.json({ code, message: 'Refused' }, { status });
 
+/**
+ * The frame around the failure `alert` has the focus, not the alert itself: a screen reader reads
+ * the alert once.
+ */
+const expectFocusAround = (alert: HTMLElement): void => {
+  expect(alert.parentElement).toHaveFocus();
+};
+
 const CODE_LABEL = 'Type the code of the partner being merged to confirm';
 
 /** Types `code` in the card "Confirm", then clicks "Confirm merge". */
@@ -753,7 +761,7 @@ describe('PartnerMergeSuggestionPage', () => {
       const card = getCard('Confirm');
       const failure = await within(card).findByRole('alert');
       expect(failure).toHaveTextContent('The merge failed and nothing changed. Try again');
-      expect(failure).toHaveFocus();
+      expectFocusAround(failure);
       expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('DT00131');
       expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeEnabled();
       expect(within(card).getByRole('button', { name: 'Not the same party' })).toBeEnabled();
@@ -789,7 +797,7 @@ describe('PartnerMergeSuggestionPage', () => {
 
       const failure = await screen.findByRole('alert');
       expect(failure).toHaveTextContent(CHANGED_BY_OTHERS);
-      expect(failure).toHaveFocus();
+      expectFocusAround(failure);
       expect(screen.getByText('Merged')).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent(
         'Merged DT00131 into DT00125, moved 0 unposted vouchers',
@@ -810,7 +818,7 @@ describe('PartnerMergeSuggestionPage', () => {
 
       const failure = await screen.findByRole('alert');
       expect(failure).toHaveTextContent('You do not have permission to do this.');
-      expect(failure).toHaveFocus();
+      expectFocusAround(failure);
       expect(screen.queryByRole('button', { name: 'Confirm merge' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Not the same party' })).not.toBeInTheDocument();
       expect(screen.getByText('Pending')).toBeInTheDocument();
@@ -902,6 +910,37 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByText('Merged')).toBeInTheDocument();
       expect(bodies).toHaveLength(1);
     });
+
+    it('holds the partner kept while the merge is on its way, and keeps the code typed', async () => {
+      const gate = createGate();
+      const bodies = handleCommand('confirm', {
+        answer: refusal(EApiErrorCode.Internal, 500),
+        gate: gate.promise,
+      });
+      await openSuggestion('pms-1', 'en');
+      await confirmWith('DT00131');
+      expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
+      const minhAn = getCard('DT00131 Cty Minh An');
+      const vatTu = getCard('DT00125 Công ty TNHH Vật tư Minh An');
+      expect(within(minhAn).getByRole('radio')).toBeDisabled();
+      expect(within(vatTu).getByRole('radio')).toBeDisabled();
+
+      await userEvent.click(within(minhAn).getByText('Keep this partner'));
+
+      // The page still tells of the merge sent: DT00131 into DT00125.
+      expect(within(vatTu).getByRole('radio')).toBeChecked();
+      expect(
+        getValueOf(getCard('When the merge is confirmed'), 'Other names added to DT00125'),
+      ).toBe('Cty Minh An');
+      expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('DT00131');
+      gate.open();
+      expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(
+        'The merge failed and nothing changed. Try again',
+      );
+      expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('DT00131');
+      expect(within(minhAn).getByRole('radio')).toBeEnabled();
+      expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-125', typedCode: 'DT00131' }]);
+    });
   });
 
   describe('rejecting the suggestion (P0-T10.6)', () => {
@@ -967,7 +1006,7 @@ describe('PartnerMergeSuggestionPage', () => {
       const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
       const failure = await within(dialog).findByRole('alert');
       expect(failure).toHaveTextContent(UNEXPECTED);
-      expect(failure).toHaveFocus();
+      expectFocusAround(failure);
       // Told once, where it happened: the card behind the dialog does not say it too.
       expect(within(getCard('Confirm')).queryByRole('alert')).not.toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -992,7 +1031,7 @@ describe('PartnerMergeSuggestionPage', () => {
       gate.open();
       const failure = await within(card).findByRole('alert');
       expect(failure).toHaveTextContent(UNEXPECTED);
-      expect(failure).toHaveFocus();
+      expectFocusAround(failure);
       expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeEnabled();
       expect(within(card).getByRole('button', { name: 'Not the same party' })).toBeEnabled();
     });
@@ -1063,7 +1102,7 @@ describe('PartnerMergeSuggestionPage', () => {
 
       const failure = await screen.findByRole('alert');
       expect(failure).toHaveTextContent(CHANGED_BY_OTHERS);
-      expect(failure).toHaveFocus();
+      expectFocusAround(failure);
       expect(isDialogOpen()).toBe(false);
       expect(screen.getByText('Merged')).toBeInTheDocument();
     });
@@ -1102,6 +1141,26 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
       gate.open();
       expect(await screen.findByText('Rejected')).toBeInTheDocument();
+      expect(bodies).toHaveLength(1);
+    });
+
+    it('opens no dialog on a click right after the merge is sent', async () => {
+      const gate = createGate();
+      const bodies = handleCommand('confirm', { gate: gate.promise });
+      await openSuggestion('pms-1', 'en');
+      await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
+
+      // The second click lands before the page learns that the merge is on its way, while "Not the
+      // same party" is still free.
+      await userEvent.setup().pointer([
+        { keys: '[MouseLeft]', target: screen.getByRole('button', { name: 'Confirm merge' }) },
+        { keys: '[MouseLeft]', target: screen.getByRole('button', { name: 'Not the same party' }) },
+      ]);
+
+      expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
+      expect(isDialogOpen()).toBe(false);
+      gate.open();
+      expect(await screen.findByText('Merged')).toBeInTheDocument();
       expect(bodies).toHaveLength(1);
     });
   });

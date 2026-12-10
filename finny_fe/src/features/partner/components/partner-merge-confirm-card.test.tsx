@@ -248,6 +248,7 @@ describe('PartnerMergeConfirmCard', () => {
     await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 
-    expect(await screen.findByRole('alert')).toHaveFocus();
+    // The frame around the alert, not the alert: a screen reader reads the alert once.
+    expect((await screen.findByRole('alert')).parentElement).toHaveFocus();
   });
 });

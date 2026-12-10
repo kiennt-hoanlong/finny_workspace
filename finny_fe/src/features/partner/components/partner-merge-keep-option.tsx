@@ -16,7 +16,10 @@ interface IPartnerMergeKeepOptionProps {
   isKept: boolean;
   /** The partner the system chose to keep: the kept option says why it was chosen. */
   isSuggested: boolean;
-  /** A user who cannot decide sees the choice as it stands and cannot change it. */
+  /**
+   * A user who cannot decide sees the choice as it stands and cannot change it; nor can anyone
+   * while a command is on its way.
+   */
   isDisabled: boolean;
   onKeep: (partnerId: string) => void;
 }

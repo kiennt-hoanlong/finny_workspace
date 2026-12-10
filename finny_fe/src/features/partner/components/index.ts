@@ -8,6 +8,7 @@ export * from './partner-list';
 export * from './partner-list-more-menu';
 export * from './partner-list-toolbar';
 export * from './partner-merge-confirm-card';
+export * from './partner-merge-error-callout';
 export * from './partner-merge-identity-callout';
 export * from './partner-merge-impact-card';
 export * from './partner-merge-keep-option';

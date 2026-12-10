@@ -4,10 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { focusOnMount } from '@/lib';
 import {
   Button,
-  Callout,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -16,6 +14,7 @@ import {
 } from '@mindra-ui';
 
 import { partnerMergeRejectSchema } from '../schemas';
+import { PartnerMergeErrorCallout } from './partner-merge-error-callout';
 import styles from './partner-merge-reject-dialog.module.css';
 import { PartnerTextField } from './partner-text-field';
 
@@ -76,9 +75,7 @@ export const PartnerMergeRejectDialog = ({
         />
         {/* "Lưu" is held while saving, so the focus would fall back to the dialog: the failure
             takes it. */}
-        {error ? (
-          <Callout ref={focusOnMount} tabIndex={-1} title={error} tone="destructive" />
-        ) : null}
+        {error ? <PartnerMergeErrorCallout title={error} /> : null}
       </form>
       <DialogFooter className={styles.footer}>
         {/* Not held while saving: Escape cannot be held either (the browser closes a modal

@@ -122,6 +122,7 @@ describe('PartnerMergeRejectDialog', () => {
     await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByRole('alert')).toHaveFocus();
+    // The frame around the alert, not the alert: a screen reader reads the alert once.
+    expect((await screen.findByRole('alert')).parentElement).toHaveFocus();
   });
 });

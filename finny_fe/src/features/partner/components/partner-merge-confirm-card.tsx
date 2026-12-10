@@ -4,11 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { focusOnMount } from '@/lib';
-import { Button, Callout, cn } from '@mindra-ui';
+import { Button, cn } from '@mindra-ui';
 
 import { createPartnerMergeConfirmSchema } from '../schemas';
 import styles from './partner-merge-confirm-card.module.css';
+import { PartnerMergeErrorCallout } from './partner-merge-error-callout';
 import { PartnerSectionCard } from './partner-section-card';
 import { PartnerTextField } from './partner-text-field';
 
@@ -106,9 +106,7 @@ export const PartnerMergeConfirmCard = ({
         </p>
         {/* The button just clicked is held, so the focus would fall back to the page: the
             failure takes it, and comes into view with it. */}
-        {error ? (
-          <Callout ref={focusOnMount} tabIndex={-1} title={error} tone="destructive" />
-        ) : null}
+        {error ? <PartnerMergeErrorCallout title={error} /> : null}
         <div className={styles.actions}>
           <Button disabled={isHeld} onClick={onReject} type="button" variant="outline">
             {t('merge.reject.open')}

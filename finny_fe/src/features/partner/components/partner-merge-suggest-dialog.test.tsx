@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { EApiErrorCode } from '@finny/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,6 +14,7 @@ import {
 } from '@/test-utils';
 
 import { partnerKeys, partnerMergeSuggestionKeys } from '../queries';
+import pickerStyles from './partner-merge-picker.module.css';
 import { PartnerMergeSuggestDialog } from './partner-merge-suggest-dialog';
 
 import type { IPartner } from '@finny/shared';
@@ -142,6 +146,27 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(last?.get('isMerged')).toBe('false');
     expect(last?.get('limit')).toBe('20');
     expect(last?.has('status')).toBe(false);
+  });
+
+  it('widens the code column of the list, so that each row shows its whole code', async () => {
+    answerSearch();
+    renderDialog();
+
+    await userEvent.click(getField());
+
+    const listbox = await screen.findByRole('listbox');
+    // jsdom lays nothing out and reads no CSS: the lookup carries the class, the list inside it
+    // takes the width from there, and the stylesheet gives the class the width.
+    const widthClass = pickerStyles.lookup;
+    if (!widthClass) throw new Error('The picker has no class for its lookup');
+    const lookup = getField().parentElement;
+    expect(lookup).toHaveClass(widthClass);
+    expect(lookup).toContainElement(listbox);
+    const css = readFileSync(
+      path.join(import.meta.dirname, 'partner-merge-picker.module.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\.lookup\s*\{[^}]*--lookup-code-width\s*:/);
   });
 
   it('lists what the server found by tax code, though no code or name holds the text', async () => {
@@ -305,8 +330,9 @@ describe('PartnerMergeSuggestDialog', () => {
 
     await userEvent.click(submit);
 
-    // jsdom leaves the focus on a button it disables: the failure has to take it from there.
-    expect(await screen.findByRole('alert')).toHaveFocus();
+    // jsdom leaves the focus on a button it disables: the failure has to take it from there. The
+    // frame around the alert takes it, not the alert: a screen reader reads the alert once.
+    expect((await screen.findByRole('alert')).parentElement).toHaveFocus();
     expect(submit).not.toHaveFocus();
   });
 
@@ -324,6 +350,25 @@ describe('PartnerMergeSuggestDialog', () => {
 
     expect(screen.getByText('DT00128 · Minh An Hà Nội')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not bring the failure of a pair back once its partner is picked again', async () => {
+    const bodies = handleCreate(refusal(EApiErrorCode.Forbidden, 403));
+    answerSearch(() => [second, first, third]);
+    renderDialog();
+    await pick('DT00125');
+    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You do not have permission to do this.',
+    );
+    await pick('DT00128');
+
+    await pick('DT00125');
+
+    // A new pick, though of the same pair: nothing is sent for it yet, so no failure tells of it.
+    expect(getField()).toHaveValue('DT00125');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
   });
 
   it('keeps the failure when the partner picked is taken again: the pair is the same', async () => {
@@ -510,8 +555,10 @@ describe('PartnerMergeSuggestDialog', () => {
       await userEvent.type(getField(), 'minh');
       await screen.findByRole('option', { name: /DT00125/ });
 
-      await userEvent.clear(getField());
-      await userEvent.keyboard('{Enter}');
+      // In one go: user-event yields between two steps, and a run slow enough to let the pause in
+      // typing end meanwhile would bring back the rows of every partner, for Enter to take one.
+      fireEvent.change(getField(), { target: { value: '' } });
+      fireEvent.keyDown(getField(), { key: 'Enter' });
 
       expect(getField()).toHaveAttribute('aria-expanded', 'true');
       expect(getField()).toHaveValue('');
