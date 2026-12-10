@@ -181,5 +181,9 @@ export const handlers = [
     },
   ),
   http.get('*/api/backend/auth/me', () => HttpResponse.json(sessionUserFixture)),
+  // A page asks only when the session lacks its cell, so the server refuses it as well.
+  http.post('*/api/backend/access/screen-checks', () =>
+    HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+  ),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];

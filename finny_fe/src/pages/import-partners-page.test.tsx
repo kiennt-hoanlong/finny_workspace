@@ -499,7 +499,9 @@ describe('ImportPartnersPage, who may use it', () => {
     renderPage();
 
     expect(
-      await screen.findByRole('heading', { name: "You don't have access to this page" }),
+      await screen.findByRole('heading', {
+        name: 'You do not have permission to do this. Contact your administrator',
+      }),
     ).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Import from Excel' })).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toContain('Import from Excel'));
