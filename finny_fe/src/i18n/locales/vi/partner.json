@@ -106,6 +106,7 @@
   "form": {
     "createTitle": "Thêm đối tác",
     "editTitle": "Sửa đối tác",
+    "administratorRefused": "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán",
     "cardTitle": "Thông tin đối tác",
     "requiredNote": "Dấu * là trường bắt buộc",
     "codeHint": "Có thể gõ mã đang dùng bên MISA, tối đa {{max}} ký tự",

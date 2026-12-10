@@ -24,4 +24,5 @@ export * from './use-partner-merge-suggest-action';
 export * from './use-partner-merge-suggestion-list';
 export * from './use-partner-merge-suggestions';
 export * from './use-partner-status-action';
+export * from './use-partner-write-refusal';
 export type * from './types';

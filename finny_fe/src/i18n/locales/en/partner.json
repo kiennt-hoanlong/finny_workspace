@@ -106,6 +106,7 @@
   "form": {
     "createTitle": "Add partner",
     "editTitle": "Edit partner",
+    "administratorRefused": "Users with the Administrator role cannot add, edit or delete partners. Ask an accountant",
     "cardTitle": "Partner details",
     "requiredNote": "Fields marked * are required",
     "codeHint": "You may type the code used in MISA, up to {{max}} characters",
