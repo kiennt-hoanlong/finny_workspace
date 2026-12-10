@@ -157,6 +157,7 @@ export const partnerImportFixture: IPartnerImport = {
   createdBy: { id: 'u-1', name: 'Kế toán trưởng' },
   status: EPartnerImportStatus.Completed,
   totalRows: 5,
+  lastRowNumber: 5,
   importedCount: 2,
   errorCount: 1,
   skippedCount: 1,
@@ -165,7 +166,7 @@ export const partnerImportFixture: IPartnerImport = {
   hasSourceFile: false,
 };
 
-/** UC 4.6 3a: an import that stopped at row 3 of 8. */
+/** UC 4.6 3a: an import of 8 rows that stopped at row 3; two empty rows put the last at 10. */
 export const partnerImportFailedFixture: IPartnerImport = {
   ...partnerImportFixture,
   id: 'pi-2',
@@ -173,6 +174,7 @@ export const partnerImportFailedFixture: IPartnerImport = {
   createdAt: '2027-01-06T03:30:00.000Z',
   status: EPartnerImportStatus.Failed,
   totalRows: 8,
+  lastRowNumber: 10,
   importedCount: 2,
   errorCount: 0,
   skippedCount: 0,

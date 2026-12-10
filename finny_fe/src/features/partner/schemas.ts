@@ -144,6 +144,7 @@ export const partnerImportSchema = z.object({
   createdBy: userRefSchema.nullable(),
   status: z.enum(EPartnerImportStatus),
   totalRows: z.number(),
+  lastRowNumber: z.number(),
   importedCount: z.number(),
   errorCount: z.number(),
   skippedCount: z.number(),

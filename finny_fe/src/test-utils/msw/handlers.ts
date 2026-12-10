@@ -25,6 +25,7 @@ import {
   partnerPageFixture,
   productFixture,
   productPageFixture,
+  sessionUserFixture,
 } from './fixtures';
 import {
   partnerMergeSuggestionFixture,
@@ -164,5 +165,6 @@ export const handlers = [
       return decideSuggestion(params.id, (suggestion) => toRejectedSuggestion(suggestion, reason));
     },
   ),
+  http.get('*/api/backend/auth/me', () => HttpResponse.json(sessionUserFixture)),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];

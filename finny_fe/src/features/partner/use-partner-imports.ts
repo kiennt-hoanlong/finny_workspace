@@ -1,13 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createPartnerImport, resolvePartnerImportRow } from './api';
+import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow } from './api';
 import {
   isPartnerImportRunning,
   partnerImportAssignedCodeListOptions,
   partnerImportDetailOptions,
-  partnerImportErrorRowsOptions,
   partnerImportKeys,
   partnerImportListOptions,
   partnerImportPendingRowListOptions,
@@ -23,26 +22,50 @@ import type {
   IPartnerImportRowQuery,
 } from '@finny/shared';
 
-/** The imports, newest first; read again while one of them runs. */
-export const usePartnerImportsQuery = (filter: IPartnerImportListQuery) =>
-  useQuery(partnerImportListOptions(filter));
+/**
+ * Once an import that `shown` had running stops, reads again what it wrote: the imports and
+ * their rows, the rows waiting for a choice and the partners. Two queries that see the same stop
+ * share the reads.
+ */
+const useReadAgainWhenImportsStop = (shown: readonly IPartnerImport[] | undefined): void => {
+  const queryClient = useQueryClient();
+  const running = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (shown === undefined) {
+      return;
+    }
+    const hasStopped = shown.some(
+      (item) => running.current.has(item.id) && !isPartnerImportRunning(item),
+    );
+    running.current = new Set(shown.filter(isPartnerImportRunning).map(({ id }) => id));
+    if (hasStopped) {
+      void queryClient.invalidateQueries(
+        { queryKey: partnerImportKeys.all },
+        { cancelRefetch: false },
+      );
+      void queryClient.invalidateQueries(
+        { queryKey: partnerKeys.lists() },
+        { cancelRefetch: false },
+      );
+    }
+  }, [shown, queryClient]);
+};
 
 /**
- * One import, read again while it runs. When it stops, what it wrote is read again: the imports,
- * the rows waiting for a choice and the partners.
+ * The imports, newest first, read again while one of them runs. One that stops is handled even
+ * when no page shows it on its own.
  */
+export const usePartnerImportsQuery = (filter: IPartnerImportListQuery) => {
+  const query = useQuery(partnerImportListOptions(filter));
+  useReadAgainWhenImportsStop(query.data?.items);
+  return query;
+};
+
+/** One import, read again while it runs. */
 export const usePartnerImportQuery = (id: string | undefined) => {
-  const queryClient = useQueryClient();
   const query = useQuery({ ...partnerImportDetailOptions(id ?? ''), enabled: id !== undefined });
-  const isRunning = query.data !== undefined && isPartnerImportRunning(query.data);
-  const last = useRef({ id, isRunning });
-  useEffect(() => {
-    if (last.current.id === id && last.current.isRunning && !isRunning) {
-      void queryClient.invalidateQueries({ queryKey: partnerImportKeys.all });
-      void queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
-    }
-    last.current = { id, isRunning };
-  }, [id, isRunning, queryClient]);
+  const shown = useMemo(() => (query.data === undefined ? undefined : [query.data]), [query.data]);
+  useReadAgainWhenImportsStop(shown);
   return query;
 };
 
@@ -69,23 +92,22 @@ export const usePartnerImportAssignedCodesQuery = (
     enabled: isFinished(partnerImport),
   });
 
-/** "Tải tệp lỗi": reads the rows of the error file when the button is pressed. */
-export const usePartnerImportErrorRowsMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => queryClient.query(partnerImportErrorRowsOptions(id)),
-  });
-};
+/** "Tải tệp lỗi": reads the rows of the error file afresh each time the button is pressed. */
+export const usePartnerImportErrorRowsMutation = () =>
+  useMutation({ mutationFn: getPartnerImportErrorRows });
 
-/** "Tải lên": the new import is cached as it came, and the list is read again. */
+/**
+ * "Tải lên": the new import is cached as it came. The list is read again even without an answer:
+ * after a timeout or a 5xx the import may have been saved all the same.
+ */
 export const useCreatePartnerImportMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPartnerImport,
-    onSuccess: async (created) => {
+    onSuccess: (created) => {
       queryClient.setQueryData(partnerImportKeys.detail(created.id), created);
-      await queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() });
     },
+    onSettled: async () => queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() }),
   });
 };
 

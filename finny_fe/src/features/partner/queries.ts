@@ -11,7 +11,6 @@ import {
   getPartnerGroups,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
-  getPartnerImportErrorRows,
   getPartnerImportPendingRows,
   getPartnerImportRows,
   getPartnerImports,
@@ -102,7 +101,6 @@ export const partnerImportKeys = {
     [...partnerImportKeys.detail(id), 'rows', filter] as const,
   assignedCodes: (id: string, filter: IPartnerImportAssignedCodeQuery) =>
     [...partnerImportKeys.detail(id), 'assigned-codes', filter] as const,
-  errorRows: (id: string) => [...partnerImportKeys.detail(id), 'error-rows'] as const,
   pendingRows: () => [...partnerImportKeys.all, 'pending-rows'] as const,
   pendingRowList: (filter: IPartnerImportPendingRowQuery) =>
     [...partnerImportKeys.pendingRows(), filter] as const,
@@ -139,12 +137,6 @@ export const partnerImportAssignedCodeListOptions = (
   queryOptions({
     queryKey: partnerImportKeys.assignedCodes(id, filter),
     queryFn: async () => getPartnerImportAssignedCodes(id, filter),
-  });
-
-export const partnerImportErrorRowsOptions = (id: string) =>
-  queryOptions({
-    queryKey: partnerImportKeys.errorRows(id),
-    queryFn: async () => getPartnerImportErrorRows(id),
   });
 
 export const partnerImportPendingRowListOptions = (filter: IPartnerImportPendingRowQuery) =>

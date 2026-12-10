@@ -81,7 +81,10 @@ export const EPartnerImportColumn = {
   PayableCreditDays: 'payableCreditDays',
   /** Số giấy tờ: individuals only. */
   IdentityNo: 'identityNo',
-  /** Group codes, separated by commas (QT-35 d). */
+  /**
+   * Group codes, separated by commas (QT-35 d). Each code is trimmed and counted once, empty
+   * pieces are left out, and a code is matched as the catalogue writes it, case included.
+   */
   GroupCodes: 'groupCodes',
   Note: 'note',
   /** The short name of a bank of the catalogue, "Vietcombank" (QT-28 c). */
@@ -114,6 +117,8 @@ export interface IPartnerImportListQuery {
   page?: number;
   limit?: number;
   source?: EPartnerImportSource;
+  /** `true`: only the imports with rows waiting for a choice, the filter of "Dòng chờ chọn". */
+  hasPending?: boolean;
 }
 
 /** One import ("lượt nhập"). */
@@ -128,13 +133,19 @@ export interface IPartnerImport {
   /** "Người tải". `null` when the system started it: a scheduled sync ("Hệ thống"). */
   createdBy: IUserRef | null;
   status: EPartnerImportStatus;
+  /** The rows sent: empty rows are left out. */
   totalRows: number;
+  /**
+   * The number of the last row sent. Rows keep their number in the file, so this can be more
+   * than `totalRows`; "Dừng ở dòng 37 của 120" counts to it.
+   */
+  lastRowNumber: number;
   /** "Thành công": rows Imported. The counts move as rows are processed and decided. */
   importedCount: number;
   errorCount: number;
   skippedCount: number;
   pendingCount: number;
-  /** A failed import: the number of the row it stopped at ("Dừng ở dòng 3 của 8"). */
+  /** A failed import: the number of the row it stopped at, out of `lastRowNumber`. */
   failedAtRowNumber: number | null;
   /** The file as uploaded can be downloaded again ("Tải tệp gốc"). Not kept yet: always false. */
   hasSourceFile: boolean;
@@ -156,6 +167,10 @@ export const EPartnerImportRowReason = {
   InvalidBankAccountNo: 'INVALID_BANK_ACCOUNT_NO',
   /** Lỗi: `value` is a group code the catalogue does not have (QT-35 e). */
   GroupNotFound: 'GROUP_NOT_FOUND',
+  /** Lỗi: `value` is the code of an inactive group, which keeps its partners but takes no new one. */
+  GroupInactive: 'GROUP_INACTIVE',
+  /** Lỗi: the row names more than `PARTNER_GROUPS_MAX` groups. */
+  TooManyGroups: 'TOO_MANY_GROUPS',
   /** Lỗi: `column` is longer than the field may be. */
   TooLong: 'TOO_LONG',
   /** Lỗi: `column` holds text the field cannot take, such as a word that is not yes or no. */
@@ -179,7 +194,10 @@ export interface IPartnerImportRowReasonDetail {
   code: EPartnerImportRowReason;
   /** The column at fault: `REQUIRED`, `TOO_LONG`, `INVALID_VALUE`. */
   column: EPartnerImportColumn | null;
-  /** `GROUP_NOT_FOUND`: the group code; `USED_EXISTING`: a partner code; `SKIPPED_BY_USER`: the reason. */
+  /**
+   * `GROUP_NOT_FOUND`, `GROUP_INACTIVE`: the group code; `USED_EXISTING`: a partner code;
+   * `SKIPPED_BY_USER`: the reason.
+   */
   value: string | null;
 }
 
