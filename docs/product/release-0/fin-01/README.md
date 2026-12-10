@@ -1,6 +1,8 @@
-# FIN-01 Quản trị hệ thống và phân quyền (v2.5)
+# FIN-01 Quản trị hệ thống và phân quyền (v2.5, cập nhật một phần lên v2.39)
 
 Mục lục tra cứu của phân hệ. Mỗi use case một file; mở đúng file cần, không đọc cả thư mục.
+
+Ngày 2026-12-10 đã cập nhật lên v2.39: use case 4.1 đến 4.5; trong `rules.md` các dòng QT-06, QT-08, QT-29, QT-46.7, QT-47.2 và dòng Bảng 3.3a về Tổng giám đốc; NFR 8 và 19 trong `examples-and-nfr.md`. Phần còn lại vẫn theo bản cũ (khoảng v2.22).
 
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)

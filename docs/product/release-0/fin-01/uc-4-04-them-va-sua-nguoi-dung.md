@@ -1,6 +1,6 @@
 # FIN-01 UC 4.4 Thêm và sửa người dùng
 
-> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.4 Thêm và sửa người dùng
 
@@ -88,7 +88,7 @@
 **Luồng thêm mới**
 
 1. Quản trị viên bấm "Thêm người dùng". Hệ thống mở biểu mẫu theo Bảng 4.4. Biểu mẫu không có ô phòng ban (QT-19).
-2. Quản trị viên nhập email, họ và tên, số điện thoại. Ô **pháp nhân mặc định** để trống cho tới khi người đó được gán vai trò đầu tiên (QT-08).
+2. Quản trị viên nhập email, họ và tên, số điện thoại. Ô **pháp nhân mặc định** để trống. Ở lần gán vai trò đầu tiên, hệ thống tự điền pháp nhân của lần gán đó vào ô này (QT-08).
 3. Quản trị viên bấm "Lưu". Hệ thống kiểm tra dữ liệu (các bước 3a đến 3d), báo mọi trường sai cùng một lần.
 4. Hệ thống tạo tài khoản, gửi mật khẩu tạm theo QT-04, ghi **nhật ký truy cập**, và **gửi ngay** **thông báo kiểm soát** cho **Tổng giám đốc** của Hoàn Long (QT-02, Bảng 3.3a).
 5. Hệ thống hiện "Đã tạo tài khoản Trưởng bộ phận QC. Mật khẩu tạm đã gửi tới qc@mindra.vn, hạn dùng đến 09:15 05/01/2027".
@@ -102,7 +102,7 @@
 
 **Luồng cấp lại mật khẩu tạm**
 
-1. Quản trị viên bấm "Cấp mật khẩu tạm" ở trang chi tiết, xác nhận và nhập lại mật khẩu của mình (QT-03b).
+1. Quản trị viên bấm "Cấp mật khẩu tạm" ở trang chi tiết. Hệ thống hỏi "Cấp mật khẩu tạm mới cho Trưởng bộ phận QC? Mật khẩu tạm gửi tới qc@mindra.vn và mọi phiên của người này kết thúc". Quản trị viên xác nhận và nhập lại mật khẩu của mình (QT-03b).
 2. Hệ thống gửi mật khẩu tạm mới theo QT-04, gỡ **khóa tạm** nếu có, đặt số lần sai về 0, kết thúc mọi phiên của người đó (QT-07), ghi nhật ký truy cập. Người được cấp lại đang giữ một trong bảy vai trò ở danh sách Gửi ngay thì Tổng giám đốc nhận ngay thông báo kiểm soát. Đang giữ vai trò Tổng giám đốc thì Tổng giám đốc kia nhận (QT-04, Bảng 3.3a).
 3. Hệ thống hiện "Đã gửi mật khẩu tạm mới tới qc@mindra.vn, hạn dùng đến 09:15 05/01/2027".
 
@@ -135,7 +135,7 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | STT | Trường dữ liệu | Mô tả | Kiểu, độ dài, định dạng | Bắt buộc | Ví dụ |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Email | Tên đăng nhập (QT-01) | Chữ, tối đa 254 ký tự, dạng email. | Có | qc@mindra.vn |
-| 2 | Họ và tên | Hiện trên **chứng từ**, **lượt duyệt**, nhật ký truy cập. <br>Hồ sơ nhân viên đã nối tài khoản luôn lấy họ tên này (QT-21l). | Chữ, tối đa 200 ký tự | Có | Trưởng bộ phận QC |
+| 2 | Họ và tên | Hiện trên **chứng từ**, **lượt duyệt**, nhật ký truy cập. <br>Hồ sơ nhân viên đã nối tài khoản luôn lấy họ tên này (QT-21l). <br>Đổi họ tên chỉ đổi chỗ hiện tên hiện tại (danh sách, hồ sơ đã nối, ô chọn người). Chứng từ, lượt duyệt, dòng nhật ký đã ghi giữ họ tên lúc ghi. | Chữ, tối đa 200 ký tự | Có | Trưởng bộ phận QC |
 | 3 | Số điện thoại | Để liên hệ. <br>Chủ tài khoản tự sửa được ở "Hồ sơ của tôi" | Chữ số và dấu cách, tối đa 30 ký tự. | Không | 0912 345 678 |
-| 4 | Pháp nhân mặc định | **Pháp nhân** chọn sẵn khi đăng nhập (QT-08). <br>Để trống khi tạo, chỉ chọn trong các pháp nhân người đó có vai trò. | Chọn từ danh sách pháp nhân | Không | Mindra |
+| 4 | Pháp nhân mặc định | **Pháp nhân** chọn sẵn khi đăng nhập (QT-08). <br>Để trống khi tạo; ở lần gán vai trò đầu tiên hệ thống tự điền pháp nhân của lần gán đó. Chỉ chọn trong các pháp nhân người đó có vai trò. Người dùng đổi được ở Hồ sơ của tôi, quản trị viên đổi được ở biểu mẫu Sửa. | Chọn từ danh sách pháp nhân | Không | Mindra |
 

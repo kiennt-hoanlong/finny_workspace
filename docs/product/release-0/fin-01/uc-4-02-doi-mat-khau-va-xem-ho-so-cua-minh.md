@@ -1,6 +1,6 @@
 # FIN-01 UC 4.2 Đổi mật khẩu và xem hồ sơ của mình
 
-> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.2 Đổi mật khẩu và xem hồ sơ của mình
 
@@ -97,7 +97,7 @@
 
 **Luồng đổi mật khẩu**
 
-1. Người dùng bấm "Đổi mật khẩu", nhập mật khẩu hiện tại, mật khẩu mới và nhập lại mật khẩu mới.
+1. Người dùng bấm "Đổi mật khẩu", nhập mật khẩu hiện tại, mật khẩu mới và nhập lại mật khẩu mới, rồi bấm "Lưu".
 2. Hệ thống kiểm tra mật khẩu hiện tại và mật khẩu mới theo QT-03.
 3. Hệ thống lưu mật khẩu mới, bỏ trạng thái phải đổi mật khẩu, ghi nhật ký truy cập, gửi email bảo mật cho chủ tài khoản (QT-46.5).
 4. Hệ thống kết thúc mọi phiên của người dùng, kể cả phiên đang dùng (QT-07), hiện "Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới" và đưa về màn hình đăng nhập.
@@ -106,18 +106,19 @@
 
 Số 1a đến 2f theo bước của luồng đổi mật khẩu; số bắt đầu bằng H theo luồng xem hồ sơ.
 
-1. 1a. Đang phải đổi mật khẩu mà người dùng mở màn hình khác: hệ thống đưa về màn hình đổi mật khẩu và hiện "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục" (QT-04).
+1. 1a. Đang phải đổi mật khẩu mà người dùng mở màn hình khác: hệ thống đưa về màn hình đổi mật khẩu và hiện "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục" (QT-04). Màn hình đổi mật khẩu lần đầu có nút "Đăng xuất" để thoát mà không đổi. Bấm nút này thì hệ thống kết thúc phiên và về màn hình đăng nhập, mật khẩu tạm giữ nguyên. Người dùng vẫn bị buộc đổi mật khẩu ở lần đăng nhập sau, miễn là mật khẩu tạm còn hạn; hết hạn thì xử lý như 4.1, bước 3e.
 2. 2a. Mật khẩu hiện tại không khớp: hiện "Mật khẩu hiện tại không đúng. Hãy nhập lại", không lưu. Lần sai này được đếm vào số lần sai của QT-05, theo **địa chỉ IP** của phiên. Lần sai thứ 5 liên tiếp thì email bị **khóa tạm** với địa chỉ IP đó (4.1, bước 3b) và hiện "Tài khoản đang bị khóa tạm đến 09:20. Hãy thử lại sau". Phiên đang dùng và phiên trên thiết bị khác giữ nguyên, nhưng màn hình này bị chặn từ địa chỉ IP đó tới hết khóa tạm, không kiểm tra mật khẩu (QT-05).
 3. H3a. Số điện thoại có ký tự khác chữ số và dấu cách, hoặc dài quá 30 ký tự: hiện "Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự", không lưu.
 4. 2b. Mật khẩu mới không đạt QT-03: hiện "Mật khẩu chưa đạt yêu cầu. Hãy dùng từ 8 đến 128 ký tự, gồm cả chữ và số", không lưu. Mật khẩu mới nằm trong **danh sách mật khẩu phổ biến**: hiện "Mật khẩu này quá phổ biến, dễ bị đoán. Hãy chọn mật khẩu khác", không lưu.
 5. 2c. Hai lần nhập mật khẩu mới khác nhau: hiện "Mật khẩu nhập lại không khớp. Hãy nhập lại", không lưu.
 6. 2d. Mật khẩu mới trùng mật khẩu hiện tại: hiện "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác", không lưu.
 7. 2e. Bỏ trống một trong ba ô mật khẩu: đánh dấu đỏ ô trống, hiện "Chưa nhập Mật khẩu mới. Hãy nhập đủ ba ô mật khẩu", không lưu, không đếm vào số lần sai.
-8. 2f. **Hỏi lại mật khẩu** trước một việc nhạy cảm (QT-03b) mà mật khẩu nhập không đúng: hiện "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn", không lưu việc đang làm; lần sai được đếm như 2a, lần sai thứ 5 liên tiếp cũng xử lý như 2a. Cặp email và địa chỉ IP của phiên đang khóa tạm thì hộp hỏi lại không kiểm tra mật khẩu, hiện câu khóa tạm như 2a và không lưu việc đang làm (QT-05). Bỏ trống ô mật khẩu thì nút "Xác nhận" không bấm được.
+8. 2f. **Hỏi lại mật khẩu** trước một việc nhạy cảm (QT-03b) mà mật khẩu nhập không đúng: hiện "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn", không lưu việc đang làm; lần sai được đếm như 2a, lần sai thứ 5 liên tiếp cũng xử lý như 2a. Cặp email và địa chỉ IP của phiên đang khóa tạm thì hộp hỏi lại không kiểm tra mật khẩu, hiện câu khóa tạm như 2a và không lưu việc đang làm (QT-05). Bỏ trống ô mật khẩu thì nút "Xác nhận" không bấm được. Hộp có nút "Xác nhận" và "Hủy"; bấm "Hủy" thì không lưu việc đang làm, giữ dữ liệu trên biểu mẫu.
 9. H1a. Hồ sơ chưa có tài khoản nhận lương: phần tài khoản nhận lương hiện "Chưa có tài khoản nhận lương. Hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự" (QT-44.2). Trang không có nút sửa tài khoản nhận lương. Hai trường hợp thay câu này, chỉ hiện ngày, không hiện số:
    - Có đề nghị Chờ duyệt: "Đề nghị nhập tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt".
    - Đề nghị gần nhất bị từ chối và chưa có đề nghị mới: "Đề nghị ngày 02/01/2027 bị từ chối. Lý do: Sai tên chủ tài khoản. Hãy liên hệ bộ phận Nhân sự".
 10. H1b. Hồ sơ đã có tài khoản nhận lương và có đề nghị đổi: dưới tài khoản đang dùng hiện câu như H1a. Đề nghị Chờ duyệt thì câu là "Đề nghị đổi tài khoản nhận lương gửi ngày 02/01/2027 đang chờ duyệt"; đề nghị bỏ thì chữ "đổi" thay bằng "bỏ". Đề nghị bị từ chối thì câu như H1a.
+11. H1c. Người dùng không có hồ sơ nhân viên ở pháp nhân nào (ví dụ kiểm toán viên, 4.4): bảng Hồ sơ nhân viên hiện "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty"; phần Tài khoản nhận lương và Dữ liệu cá nhân không hiện.
 
 **Kiểm thêm khi nghiệm thu**
 
