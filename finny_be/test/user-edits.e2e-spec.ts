@@ -762,7 +762,7 @@ describe('FIN-01 UC 4.4: editing a user and reissuing a temporary password', () 
       expect((await reload(admin)).mustChangePassword).toBe(false);
     });
 
-    it('answers 404 for an account outside the working company, and for one that does not exist', async () => {
+    it('answers 404 for a change to an account outside the working company, and for one that does not exist', async () => {
       const replies = [
         await reissue(qt, ceo.id, PASSWORD),
         await reissue(qt, '6f0c4b06-6f0e-4b53-9d0c-2f5b7a1f8f11', PASSWORD),
@@ -773,11 +773,16 @@ describe('FIN-01 UC 4.4: editing a user and reissuing a temporary password', () 
           defaultCompanyId: null,
           updatedAt: ceo.updatedAt.toISOString(),
         }),
-        await getDetail(qt, ceo.id),
       ];
 
-      expect(replies.map((reply) => reply.status)).toEqual([404, 404, 404, 404]);
+      expect(replies.map((reply) => reply.status)).toEqual([404, 404, 404]);
       expect((await reload(ceo)).name).toBe(ceo.name);
+      // The page itself opens read-only: the director holds a role at Hoàn Long, where the
+      // administrator holds the View cell (US-08, H24); no action is offered from Mindra.
+      const page = await getDetail(qt, ceo.id);
+      expect(page.status).toBe(200);
+      const { actions } = userDetailSchema.parse(page.data);
+      expect(Object.values(actions).every((isAllowed) => !isAllowed)).toBe(true);
     });
   });
 });
