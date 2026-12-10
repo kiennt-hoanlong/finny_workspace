@@ -1,36 +1,53 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 
-import { getVisibleNavigation, NAVIGATION_ITEMS } from './navigation';
+import { SIDEBAR_MODULES } from '@/constants';
 
-import type { INavigationItem } from './types';
+import { getVisibleModules } from './navigation';
 
-const MENU: INavigationItem[] = [
-  { path: '/', labelKey: 'nav.home' },
-  { path: '/partners', labelKey: 'nav.products', module: EAuditModule.Fin03 },
-  { path: '/users', labelKey: 'nav.products', module: EAuditModule.Fin01 },
-];
+import type { ISidebarModule } from '@/constants';
 
-const pathsFor = (permissions: string[]): string[] =>
-  getVisibleNavigation(MENU, permissions).map(({ path }) => path);
+const [OVERVIEW, CATALOGS, SYSTEM] = ['overview', 'catalogs', 'system'].map((id) =>
+  SIDEBAR_MODULES.find((entry) => entry.id === id),
+);
+const MENU = [OVERVIEW, CATALOGS, SYSTEM].filter(
+  (entry): entry is ISidebarModule => entry !== undefined,
+);
 
-describe('getVisibleNavigation', () => {
+const view = (module: EAuditModule): string =>
+  composePermissionCode(module, EPermissionAction.View);
+
+const idsFor = (permissions: string[], modules: readonly ISidebarModule[] = MENU): string[] =>
+  getVisibleModules(modules, permissions).map(({ id }) => id);
+
+describe('getVisibleModules', () => {
   it('follows the permissions held at the working company (H05)', () => {
-    const atHoanLong = [composePermissionCode(EAuditModule.Fin03, EPermissionAction.View)];
+    const atHoanLong = [view(EAuditModule.Fin03)];
     const atMindra: string[] = [];
-    expect(pathsFor(atHoanLong)).toEqual(['/', '/partners']);
-    expect(pathsFor(atMindra)).toEqual(['/']);
-    expect(pathsFor(atHoanLong)).toEqual(['/', '/partners']);
+    expect(idsFor(atHoanLong)).toEqual(['overview', 'catalogs']);
+    expect(idsFor(atMindra)).toEqual(['overview']);
+    expect(idsFor(atHoanLong)).toEqual(['overview', 'catalogs']);
   });
 
   it('does not open a module for a permission other than View', () => {
     const createOnly = [composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create)];
-    expect(pathsFor(createOnly)).toEqual(['/']);
+    expect(idsFor(createOnly)).toEqual(['overview']);
   });
 
-  it('keeps the screens that need no permission for a user who holds none', () => {
-    expect(getVisibleNavigation(NAVIGATION_ITEMS, []).map(({ path }) => path)).toEqual([
-      '/',
-      '/products',
-    ]);
+  it.each([EAuditModule.Fin01, EAuditModule.Fin01Hr, EAuditModule.Fin21])(
+    'opens the system module for View on %s alone',
+    (module) => {
+      expect(idsFor([view(module)])).toEqual(['overview', 'system']);
+    },
+  );
+
+  it('keeps the entries that need no permission for a user who holds none', () => {
+    const open = SIDEBAR_MODULES.filter(({ id }) => id !== 'catalogs' && id !== 'system');
+    expect(idsFor([], SIDEBAR_MODULES)).toEqual(open.map(({ id }) => id));
+    expect(open).toHaveLength(SIDEBAR_MODULES.length - 2);
+  });
+
+  it('keeps the order of the menu for a user who may open everything', () => {
+    const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin21)];
+    expect(idsFor(all, SIDEBAR_MODULES)).toEqual(SIDEBAR_MODULES.map(({ id }) => id));
   });
 });

@@ -1,6 +1,7 @@
-export const HOME_PATH = '/';
+import { APP_PATHS } from '@/constants';
+
 export const LOGIN_PATH = '/login';
-export const AFTER_LOGIN_PATH = '/products';
+export const AFTER_LOGIN_PATH = APP_PATHS.overview;
 export const CHANGE_PASSWORD_PATH = '/change-password';
 
 export const LOGIN_REASON_PARAM = 'reason';

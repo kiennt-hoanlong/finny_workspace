@@ -2,8 +2,11 @@ import { EUserRole } from '@finny/shared';
 
 import { ForbiddenState, ListSkeleton } from '@/components/common';
 import { CHANGE_PASSWORD_PATH, GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
+import { PARTNERS_PATH } from '@/features/partner';
 import {
+  AppLayout,
   ChangePasswordPage,
+  EditPartnerPage,
   HomePage,
   LoginPage,
   NewPartnerPage,
@@ -20,16 +23,12 @@ import {
 import type { RouteObject } from 'react-router';
 
 /**
- * Guests only reach the login page. Every other page needs a signed-in user and sits in
- * `AppLayout`, under the path of its module from `APP_PATHS` (e.g. `catalogs/partners`), so the
- * side menu marks that module. No locale in URLs: the language comes from a cookie / the browser.
+ * Guests only reach the login page, a full-screen page of its own. Every other page needs a
+ * signed-in user and sits in `AppLayout`, under the path of its module from `APP_PATHS` (e.g.
+ * `catalogs/partners`), so the side menu marks that module. No locale in URLs: the language
+ * comes from a cookie / the browser.
  */
 export const routes: RouteObject[] = [
-  {
-    element: <GuestOnly />,
-    errorElement: <RouteError />,
-    children: [{ path: LOGIN_PATH, element: <LoginPage /> }],
-  },
   {
     element: <RootLayout />,
     // Last resort, for a failure of the frames themselves.
@@ -37,18 +36,11 @@ export const routes: RouteObject[] = [
     children: [
       {
         element: <GuestOnly />,
+        children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
+      },
+      {
+        element: <RequireAuth />,
         children: [
-          { index: true, element: <HomePage /> },
-          { path: 'products', element: <ProductsPage /> },
-          {
-            element: <GuestLayout />,
-            children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
-          },
-          {
-            element: <RequireAuth fallback={<ListSkeleton rows={3} />} />,
-            children: [{ path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> }],
-          },
-          { path: 'products/:id', element: <ProductDetailPage /> },
           {
             element: <AppLayout />,
             children: [
@@ -78,6 +70,7 @@ export const routes: RouteObject[] = [
                       { path: ':id/edit', element: <EditPartnerPage /> },
                     ],
                   },
+                  { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

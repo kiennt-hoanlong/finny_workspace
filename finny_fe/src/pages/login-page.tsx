@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { PageTitle } from '@/components/common';
+import { LocaleSwitcher, PageTitle } from '@/components/common';
 import { APP_NAME } from '@/constants';
 import { LoginForm } from '@/features/auth';
 
@@ -21,6 +21,9 @@ export const LoginPage = () => {
         <p className={styles.copyright}>{t('auth.brand.copyright')}</p>
       </aside>
       <main className={styles.formArea}>
+        <div className={styles.locale}>
+          <LocaleSwitcher />
+        </div>
         <div className={styles.form}>
           <p className={styles.formBrand}>{APP_NAME}</p>
           <div className={styles.heading}>

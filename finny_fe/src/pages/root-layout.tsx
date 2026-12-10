@@ -1,34 +1,19 @@
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v8';
-import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router';
 
-import { SiteHeader } from '@/components/common';
-import { useNavigation } from '@/features/access';
-import {
-  CompanySwitcher,
-  LoginNotice,
-  UserMenu,
-  useSessionEndRedirect,
-  useWorkingCompanyHeader,
-  WorkingCompanyNotice,
-} from '@/features/auth';
+import { useSessionEndRedirect, useWorkingCompanyHeader } from '@/features/auth';
 
-import styles from './pages.module.css';
-
+/**
+ * Above every page: guests get the login page, signed-in users `AppLayout`. What must hold on
+ * all of them lives here: the redirect when the session ends and the working company of writes.
+ */
 export const RootLayout = () => {
-  const { t } = useTranslation('common');
   useSessionEndRedirect();
   useWorkingCompanyHeader();
-  const links = useNavigation().map(({ path, labelKey }) => ({ path, label: t(labelKey) }));
 
   return (
     <NuqsAdapter>
-      <SiteHeader actions={<UserMenu />} entity={<CompanySwitcher />} links={links} />
-      <main className={styles.main}>
-        <LoginNotice />
-        <WorkingCompanyNotice />
-        <Outlet />
-      </main>
+      <Outlet />
     </NuqsAdapter>
   );
 };

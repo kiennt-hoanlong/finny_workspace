@@ -44,11 +44,19 @@
 }
 
 .formArea {
+  position: relative;
   display: flex;
   flex: 1;
   justify-content: center;
   min-width: 0;
   padding: var(--mindra-space-12) var(--mindra-space-4);
+}
+
+/* The page has no header: the language switch sits in the corner of the form area. */
+.locale {
+  position: absolute;
+  top: var(--mindra-space-3);
+  inset-inline-end: var(--mindra-space-4);
 }
 
 .form {

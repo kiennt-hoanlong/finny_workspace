@@ -29,7 +29,7 @@ const renderLogin = () => {
   const router = createMemoryRouter(
     [
       { element: <GuestOnly />, children: [{ path: '/login', element: <p>login page</p> }] },
-      { path: '/products', element: <p>products page</p> },
+      { path: '/', element: <p>home page</p> },
       { path: '/reports', element: <p>reports page</p> },
       { path: '/change-password', element: <p>change password page</p> },
     ],

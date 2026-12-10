@@ -5,7 +5,8 @@ import { Outlet, useLocation } from 'react-router';
 
 import { AppSidebar, LocaleSwitcher } from '@/components/common';
 import { APP_NAME } from '@/constants';
-import { UserMenu } from '@/features/auth';
+import { useSidebarModules } from '@/features/access';
+import { CompanySwitcher, LoginNotice, UserMenu, WorkingCompanyNotice } from '@/features/auth';
 import { AppHeader, BREAKPOINT_QUERIES, SidebarDrawer, useMediaQuery } from '@mindra-ui';
 
 import styles from './app-layout.module.css';
@@ -15,11 +16,13 @@ import type { TSidebarMode } from '@mindra-ui';
 /**
  * Frame of every signed-in page (Figma app frame): the sidebar at full height, then the header
  * above the page. The sidebar starts expanded on Desktop and collapsed on Tablet; on Mobile the
- * header's menu button opens it as a drawer.
+ * header's menu button opens it as a drawer. It lists the modules the user may open at the
+ * working company. Above the page go the notices of the login and of the working company.
  */
 export const AppLayout = () => {
   const { t } = useTranslation('common');
   const location = useLocation();
+  const modules = useSidebarModules();
   const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
   const [chosenMode, setChosenMode] = useState<TSidebarMode>();
@@ -35,6 +38,7 @@ export const AppLayout = () => {
         <AppSidebar
           className={styles.sidebar}
           mode={mode}
+          modules={modules}
           onToggleMode={() => setChosenMode(mode === 'expanded' ? 'collapsed' : 'expanded')}
         />
       ) : null}
@@ -43,10 +47,13 @@ export const AppLayout = () => {
           account={<UserMenu />}
           actions={<LocaleSwitcher />}
           brand={APP_NAME}
+          entity={<CompanySwitcher />}
           menuLabel={t('sidebar.open')}
           onMenuClick={isTablet ? undefined : () => setDrawerLocationKey(location.key)}
         />
         <main className={styles.main}>
+          <LoginNotice />
+          <WorkingCompanyNotice />
           <Outlet />
         </main>
       </div>
@@ -55,7 +62,7 @@ export const AppLayout = () => {
         onOpenChange={(open) => setDrawerLocationKey(open ? location.key : undefined)}
         open={isDrawerOpen}
       >
-        <AppSidebar mode="expanded" />
+        <AppSidebar mode="expanded" modules={modules} />
       </SidebarDrawer>
     </div>
   );

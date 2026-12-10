@@ -58,7 +58,7 @@
     "submitting": "Đang đăng nhập…",
     "forgotPassword": "Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm",
     "logout": "Đăng xuất",
-    "signedInAs": "Xin chào, {{name}}",
+    "account": "Tài khoản {{name}}",
     "emailRequired": "Chưa nhập Email. Hãy nhập đủ email và mật khẩu",
     "passwordRequired": "Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu",
     "invalidCredentials": "Email hoặc mật khẩu không đúng. Hãy nhập lại",
@@ -102,6 +102,7 @@
   },
   "validation": {
     "required": "Trường này là bắt buộc",
+    "email": "Email không hợp lệ",
     "min": "Tối thiểu {{count}} ký tự",
     "positive": "Giá trị phải lớn hơn 0"
   },

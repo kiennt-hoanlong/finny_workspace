@@ -58,7 +58,7 @@
     "submitting": "Logging in…",
     "forgotPassword": "Forgot your password? Ask an administrator for a new temporary password",
     "logout": "Log out",
-    "signedInAs": "Hi, {{name}}",
+    "account": "{{name}}'s account",
     "emailRequired": "Email is missing. Enter both your email and your password",
     "passwordRequired": "Password is missing. Enter both your email and your password",
     "invalidCredentials": "Incorrect email or password. Please try again",
@@ -102,6 +102,7 @@
   },
   "validation": {
     "required": "This field is required",
+    "email": "Invalid email address",
     "min": "At least {{count}} characters",
     "positive": "Must be greater than 0"
   },

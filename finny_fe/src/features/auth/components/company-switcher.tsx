@@ -14,7 +14,7 @@ import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import type { IWorkingCompany } from '@finny/shared';
 
 /**
- * The working company in the top bar (FIN-01 UC 4.3). A user with a role at several companies
+ * The working company in the header (the `entity` slot of `AppHeader`) (FIN-01 UC 4.3). A user with a role at several companies
  * picks another one here; with a single company the name is plain text (1a).
  */
 export const CompanySwitcher = () => {

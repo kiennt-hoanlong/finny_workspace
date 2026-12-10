@@ -5,7 +5,11 @@
   min-width: 0;
 }
 
+/* Same text as the trigger of `AppHeaderEntity`, cut short when the header runs out of room. */
 .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--mindra-font-size-sm);
   font-weight: var(--mindra-font-weight-semibold);
   line-height: var(--mindra-font-line-height-sm);

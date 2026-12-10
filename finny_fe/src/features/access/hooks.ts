@@ -1,12 +1,13 @@
 import { hasPermission } from '@finny/shared';
 
+import { SIDEBAR_MODULES } from '@/constants';
 import { useSessionQuery } from '@/features/auth';
 
-import { getVisibleNavigation, NAVIGATION_ITEMS } from './navigation';
+import { getVisibleModules } from './navigation';
 
 import type { EAuditModule, EPermissionAction } from '@finny/shared';
 
-import type { INavigationItem } from './types';
+import type { ISidebarModule } from '@/constants';
 
 /**
  * Whether the user holds the permission at the working company. `false` for a guest and while
@@ -21,5 +22,6 @@ export const useWritePermission = (module: EAuditModule, action: EPermissionActi
   return usePermission(module, action) && isCompanyActive;
 };
 
-export const useNavigation = (): INavigationItem[] =>
-  getVisibleNavigation(NAVIGATION_ITEMS, useSessionQuery().data?.permissions ?? []);
+/** The entries of the side menu for the user at the working company; it follows a switch. */
+export const useSidebarModules = (): ISidebarModule[] =>
+  getVisibleModules(SIDEBAR_MODULES, useSessionQuery().data?.permissions ?? []);

@@ -1,4 +1,11 @@
-import { ELoginNotice, WORKING_COMPANY_HEADER } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  ELoginNotice,
+  EPermissionAction,
+  EUserRole,
+  WORKING_COMPANY_HEADER,
+} from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,16 +14,26 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
-import { hoanLongFixture, mindraFixture, server, sessionUserFixture } from '@/test-utils';
+import {
+  hoanLongFixture,
+  mindraFixture,
+  server,
+  sessionUserFixture,
+  stubViewportWidth,
+} from '@/test-utils';
 
 import { routes } from './router';
 
 import type { ILoginNotice } from '@finny/shared';
 
 const SESSION_ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
+const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
+const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
 const renderApp = (route: string) => {
+  // Desktop: the side menu is on the page, not in the drawer.
+  stubViewportWidth(1440);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -57,6 +74,84 @@ const logIn = async (): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 };
 
+/** Opens the account menu of the header and returns it. */
+const openAccountMenu = async (): Promise<HTMLElement> => {
+  await userEvent.click(await screen.findByRole('button', { name: ACCOUNT }));
+  return screen.getByRole('menu', { name: ACCOUNT });
+};
+
+const sideMenuLabels = (): (string | null)[] =>
+  within(screen.getByRole('navigation', { name: 'Menu chính' }))
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('the frames', () => {
+  it('sends a guest to the login page, which has no side menu', async () => {
+    beGuest();
+    const { router } = renderApp('/catalogs/partners');
+
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toBe('?next=%2Fcatalogs%2Fpartners');
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+  });
+
+  it('lets a guest switch the language on the login page', async () => {
+    beGuest();
+    renderApp('/login');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'en' }));
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  });
+
+  it('takes a signed-in user from the login page to the overview', async () => {
+    beSignedIn();
+    const { router } = renderApp('/login');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByRole('link', { current: 'page' })).toHaveAccessibleName('Tổng quan');
+  });
+
+  it('shows an unknown page inside the frame, under its module', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/no-such-page');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Không tìm thấy trang' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+  });
+
+  it('opens the partner list inside the frame, under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+  });
+
+  it('keeps the side menu and the header when a page fails', async () => {
+    // React Router reports what the boundary caught.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    beSignedIn();
+    server.use(http.get('*/products', () => HttpResponse.json({}, { status: 500 })));
+    renderApp('/products');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Đã có lỗi xảy ra');
+    expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Finny');
+  });
+});
+
 describe('login and what follows it', () => {
   it('shows the login notice once, on the page the login opens', async () => {
     beGuest();
@@ -69,20 +164,22 @@ describe('login and what follows it', () => {
 
     const notice = 'Bạn không còn vai trò ở Mindra nên đang làm việc ở Hoàn Long';
     expect(await screen.findByText(notice)).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/products');
+    expect(router.state.location.pathname).toBe('/');
 
-    await userEvent.click(screen.getByRole('link', { name: 'Trang chủ' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await userEvent.click(screen.getByRole('link', { name: 'Xem sản phẩm mẫu' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/products'));
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
   });
 
   it('opens the page without a notice when the login has none', async () => {
     beGuest();
-    acceptLoginOf(sessionUserFixture, null);
+    // With a permission, so that the home page has no "no screens" notice of its own.
+    acceptLoginOf({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] }, null);
     const { router } = renderApp('/login');
     await logIn();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/products'));
+    expect(await screen.findByRole('heading', { name: 'Finny' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -94,9 +191,9 @@ describe('login and what follows it', () => {
 
     expect(await screen.findByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/change-password');
-    expect(
-      within(screen.getByRole('main')).getByRole('button', { name: 'Đăng xuất' }),
-    ).toBeInTheDocument();
+    // The way out for a user who will not change it now: the logout of the account menu.
+    const menu = await openAccountMenu();
+    expect(within(menu).getByRole('menuitem', { name: 'Đăng xuất' })).toBeEnabled();
   });
 
   it('returns to the login page, without a session message, on logout', async () => {
@@ -108,7 +205,8 @@ describe('login and what follows it', () => {
       }),
     );
     const { router } = renderApp('/');
-    await userEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+    const menu = await openAccountMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
 
     expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
     expect(router.state.location).toMatchObject({ pathname: '/login', search: '' });
@@ -120,11 +218,11 @@ describe('a session that ended (6a)', () => {
   it('sends a signed-in user whose request is answered 401 to the login page with the message', async () => {
     beSignedIn();
     const { router } = renderApp('/products?q=pen');
-    expect(await screen.findByText('Xin chào, Demo User')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: ACCOUNT })).toBeInTheDocument();
 
     beGuest();
     server.use(http.get('*/api/backend/products', unauthenticated));
-    await userEvent.type(screen.getByRole('searchbox'), 'x');
+    await userEvent.type(await screen.findByRole('searchbox'), 'x');
 
     expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
@@ -158,39 +256,68 @@ describe('a session that ended (6a)', () => {
     expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
   });
 
-  it('leaves a visitor on a public page alone when a request is answered 401', async () => {
+  it('sends a visitor who opens the overview to the login page, without the message', async () => {
     beGuest();
-    server.use(http.get('*/api/backend/products', unauthenticated));
     const { router } = renderApp('/');
-    expect(await screen.findByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: '/login', search: '?next=%2F' });
+    expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
   });
 });
 
-describe('the working company in the app shell', () => {
-  it('shows the company in the top bar and the 6b message to a user whose roles open no screen', async () => {
+describe('a temporary password (FIN-01 UC 4.2, 1a)', () => {
+  const TEMPORARY = 'Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi dùng tiếp Finny.';
+  const temporaryUser = { ...sessionUserFixture, mustChangePassword: true };
+
+  it.each(['/', '/products', '/products/new', '/catalogs/partners', '/catalogs/no-such-page'])(
+    'sends a user who opens %s to the change-password page with the notice',
+    async (route) => {
+      beSignedIn(temporaryUser);
+      const { router } = renderApp(route);
+
+      expect(await screen.findByText(TEMPORARY)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/change-password');
+    },
+  );
+});
+
+describe('the working company in the app frame', () => {
+  it('shows the company in the header and the 6b message to a user whose roles open no screen', async () => {
     beSignedIn({ ...sessionUserFixture, permissions: [] });
     renderApp('/');
     expect(await screen.findByText('HL · Hoàn Long')).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('HL · Hoàn Long');
     expect(
       screen.getByText(/^Vai trò của bạn tại Hoàn Long chưa có màn hình nào ở bản hiện tại\./),
     ).toBeInTheDocument();
-    const menu = within(screen.getByRole('navigation'));
-    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Trang chủ',
-      'Sản phẩm',
-    ]);
+    const labels = sideMenuLabels();
+    expect(labels).toContain('Tổng quan');
+    expect(labels).not.toContain('Danh mục');
+    expect(labels).not.toContain('Hệ thống');
+  });
+
+  it('lists in the side menu the modules the permissions at the working company open', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: 'Danh mục' })).toHaveAttribute(
+      'href',
+      '/catalogs',
+    );
+    expect(sideMenuLabels()).not.toContain('Hệ thống');
+    expect(screen.queryByText(/chưa có màn hình nào/)).not.toBeInTheDocument();
   });
 
   it('sends the company of this tab with a write, and the new one after a switch (H04)', async () => {
     const companies: (string | null)[] = [];
-    beSignedIn({ ...sessionUserFixture, role: 'ADMIN' });
+    const admin = { ...sessionUserFixture, role: EUserRole.Admin, permissions: [VIEW_PARTNERS] };
+    beSignedIn(admin);
     server.use(
       http.get('*/api/backend/auth/companies', () =>
         HttpResponse.json([hoanLongFixture, mindraFixture]),
       ),
       http.post('*/api/backend/auth/active-company', () =>
-        HttpResponse.json({ ...sessionUserFixture, role: 'ADMIN', activeCompany: mindraFixture }),
+        HttpResponse.json({ ...admin, permissions: [], activeCompany: mindraFixture }),
       ),
       http.post('*/api/backend/products', ({ request }) => {
         companies.push(request.headers.get(WORKING_COMPANY_HEADER));
@@ -206,12 +333,15 @@ describe('the working company in the app shell', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled());
     };
     await save();
+    expect(sideMenuLabels()).toContain('Danh mục');
 
     await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Chuyển pháp nhân' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByRole('button', { name: /MDR · Mindra/ })).toBeInTheDocument();
+    // The roles at Mindra open no catalog: the side menu follows the switch.
+    expect(sideMenuLabels()).not.toContain('Danh mục');
 
     await router.navigate('/products/new');
     await save();

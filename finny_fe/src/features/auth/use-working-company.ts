@@ -3,10 +3,10 @@ import { useEffect } from 'react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
+import { APP_PATHS } from '@/constants';
 import { setWorkingCompanyReader } from '@/lib';
 
 import { switchWorkingCompany } from './api';
-import { HOME_PATH } from './config';
 import { authKeys, sessionOptions, workingCompaniesOptions } from './queries';
 
 /** Makes every write of this tab carry the working company its session cache holds. */
@@ -38,7 +38,7 @@ export const useSwitchCompanyMutation = () => {
     mutationFn: switchWorkingCompany,
     onSuccess: async (user) => {
       queryClient.setQueryData(authKeys.session, user);
-      await navigate(HOME_PATH);
+      await navigate(APP_PATHS.overview);
       await Promise.all([
         queryClient.resetQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] }),
         queryClient.invalidateQueries({ queryKey: authKeys.companies }),
