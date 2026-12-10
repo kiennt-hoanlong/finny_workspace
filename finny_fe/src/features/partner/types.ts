@@ -43,6 +43,11 @@ export type TPartnerDetailAction = {
   buttonFrom: keyof typeof BREAKPOINT_QUERIES;
   /** Red, as "Xóa" is. */
   isDestructive?: boolean;
+  /**
+   * Shown greyed out and does nothing, e.g. "Đổi mã" while a code change waits for approval
+   * (UC 4.10, exception 3c). Its button is a disabled `<button>` even when the action has `to`.
+   */
+  isDisabled?: boolean;
 } & ({ to: string } | { onSelect: () => void });
 
 /**

@@ -55,6 +55,7 @@ export const PartnerDetailActions = ({ actions }: IPartnerDetailActionsProps) =>
           {folded.map((action) => (
             <MenuItem
               key={action.id}
+              disabled={action.isDisabled}
               onSelect={() => handleSelect(action)}
               variant={action.isDestructive ? 'destructive' : 'default'}
             >
@@ -65,12 +66,18 @@ export const PartnerDetailActions = ({ actions }: IPartnerDetailActionsProps) =>
       ) : null}
       {buttons.map((action) => {
         const variant = action.isDestructive ? 'destructive' : 'outline';
-        return 'to' in action ? (
+        // A link cannot be disabled, so a disabled action is a button whatever it leads to.
+        return 'to' in action && !action.isDisabled ? (
           <Link key={action.id} className={buttonVariants({ variant })} to={action.to}>
             {action.label}
           </Link>
         ) : (
-          <Button key={action.id} onClick={action.onSelect} variant={variant}>
+          <Button
+            key={action.id}
+            disabled={action.isDisabled}
+            onClick={() => handleSelect(action)}
+            variant={variant}
+          >
             {action.label}
           </Button>
         );

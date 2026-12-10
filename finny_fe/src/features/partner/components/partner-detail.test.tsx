@@ -34,6 +34,28 @@ const makeOtherActions = () => {
   return { actions, changeCode, remove };
 };
 
+/** "Đổi mã" while a code change waits (UC 4.10, 3c), and an action that leads elsewhere. */
+const makeDisabledActions = () => {
+  const changeCode = vi.fn();
+  const actions: TPartnerDetailAction[] = [
+    {
+      id: 'change-code',
+      label: 'Change code',
+      buttonFrom: 'desktop',
+      isDisabled: true,
+      onSelect: changeCode,
+    },
+    {
+      id: 'suggest-merge',
+      label: 'Suggest merge',
+      buttonFrom: 'desktop',
+      isDisabled: true,
+      to: '/catalogs/partners/merge-suggestions',
+    },
+  ];
+  return { actions, changeCode };
+};
+
 const getMenuItemNames = (): (string | null)[] =>
   screen.getAllByRole('menuitem').map((item) => item.textContent);
 
@@ -123,6 +145,42 @@ describe('PartnerDetailHeader', () => {
       await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
       expect(remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a disabled action as a disabled button on a desktop, even one with a link', async () => {
+      stubViewportWidth(1440);
+      const { actions, changeCode } = makeDisabledActions();
+      const { router } = renderWithProviders(
+        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
+      );
+
+      expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Suggest merge' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Suggest merge' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Change code' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Change code' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Suggest merge' }));
+
+      expect(changeCode).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/');
+    });
+
+    it('greys out a disabled action in "…" and runs nothing from it', async () => {
+      stubViewportWidth(375);
+      const { actions, changeCode } = makeDisabledActions();
+      const { router } = renderWithProviders(
+        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeEnabled();
+      expect(screen.getByRole('menuitem', { name: 'Change code' })).toBeDisabled();
+      expect(screen.getByRole('menuitem', { name: 'Suggest merge' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change code' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Suggest merge' }));
+
+      expect(changeCode).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/');
     });
   });
 });
