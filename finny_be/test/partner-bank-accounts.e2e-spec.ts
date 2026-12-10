@@ -6,15 +6,16 @@ import {
   IPartner,
   IPartnerBankAccount,
 } from '@finny/shared';
+import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
 import { AppException } from '../src/common/exceptions/app.exception';
 import { PartnerBankAccountsService } from '../src/modules/partners/partner-bank-accounts.service';
-import { IActor, register } from './support/actors';
+import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { mergeThroughSuggestion } from './support/merge';
-import { partnerBody } from './support/partners';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -30,16 +31,17 @@ const bankOf = (banks: IBank[], code: string): IBank => {
 
 describe('partner bank accounts', () => {
   let app: ITestApp;
-  let actor: IActor;
+  /** An accountant: the role that holds the whole row of FIN-03 (QT-19). */
+  let actor: ICompanyActor;
   let banks: IBank[];
 
   const get = (path: string): Promise<IReply> => app.api.get(path, { token: actor.accessToken });
   const post = (path: string, body: object): Promise<IReply> =>
-    app.api.post(path, { token: actor.accessToken, body });
+    app.api.post(path, { token: actor.accessToken, companyId: actor.companyId, body });
   const patch = (path: string, body: object): Promise<IReply> =>
-    app.api.patch(path, { token: actor.accessToken, body });
+    app.api.patch(path, { token: actor.accessToken, companyId: actor.companyId, body });
   const remove = (path: string): Promise<IReply> =>
-    app.api.delete(path, { token: actor.accessToken });
+    app.api.delete(path, { token: actor.accessToken, companyId: actor.companyId });
 
   const accountsPath = ({ id }: IPartner): string => `/partners/${id}/bank-accounts`;
   const accountPath = (partner: IPartner, { id }: IPartnerBankAccount): string =>
@@ -90,7 +92,8 @@ describe('partner bank accounts', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
-    actor = await register(app);
+    await allowPartnerDirectory(app);
+    actor = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
     banks = z.array(bankSchema).parse((await get('/banks')).data);
   });
 

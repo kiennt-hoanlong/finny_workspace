@@ -62,6 +62,8 @@ export const EAuditRejectionReason = {
   LastHolder: 'LAST_HOLDER',
   ForbiddenRolePair: 'FORBIDDEN_ROLE_PAIR',
   DualRolesNotAllowed: 'DUAL_ROLES_NOT_ALLOWED',
+  /** FIN-03 §1: an administrator at any company does not create, edit or delete partners. */
+  AdministratorRole: 'ADMINISTRATOR_ROLE',
 } as const;
 
 export type EAuditRejectionReason =

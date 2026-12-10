@@ -1,8 +1,10 @@
 import {
+  ECompanyRole,
   EPartnerDuplicateSignal,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
+  EPermissionAction,
   IPartner,
   IWorkingCompany,
 } from '@finny/shared';
@@ -14,7 +16,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { partnerBody } from './support/partners';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
   partnerDuplicateSuggestionSchema,
@@ -27,6 +29,8 @@ const { Pending, Rejected } = EPartnerMergeSuggestionStatus;
 interface ISignedIn {
   id: string;
   token: string;
+  /** The working company, sent with each write (FIN-01 QT-08 d). */
+  companyId: string;
 }
 
 describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => {
@@ -42,11 +46,11 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     const user = await createUser(app, { defaultCompanyId: company.id, name: `Người ${role}` });
     await grantRole(app, user.id, company.id, role);
     const session = loginResultSchema.parse((await signIn(app, user.email)).data);
-    return { id: user.id, token: session.accessToken };
+    return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
   const post = (path: string, body: object, as: ISignedIn = clerk): Promise<IReply> =>
-    app.api.post(path, { token: as.token, body });
+    app.api.post(path, { token: as.token, companyId: as.companyId, body });
 
   const createPartner = async (
     code: string | null,
@@ -83,6 +87,10 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    // A requester who may add and edit partners: someone not an accountant (QT-22 f).
+    await allowPartnerDirectory(app, {
+      [ECompanyRole.Requester]: [EPermissionAction.Create, EPermissionAction.Update],
+    });
     hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
     accountant = await signInAt(hoanLong, CompanyRole.ACCOUNTANT);
     clerk = await signInAt(hoanLong, CompanyRole.REQUESTER);
@@ -250,6 +258,7 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
 
     const reply = await app.api.patch(`/partners/${later.id}`, {
       token: clerk.token,
+      companyId: clerk.companyId,
       body: { taxCode: '0101234567' },
     });
 

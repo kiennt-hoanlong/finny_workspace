@@ -84,8 +84,8 @@ interface IDecision {
 }
 
 /**
- * UC 4.6: imports of partners from Excel. Any signed-in user imports and chooses, until the
- * FIN-01 permissions arrive (P0-T18). The rows are checked by `PartnerImportRunner`.
+ * UC 4.6: imports of partners from Excel; the controllers check who may (QT-19 c). The rows are
+ * checked by `PartnerImportRunner`.
  */
 @Injectable()
 export class PartnerImportsService {

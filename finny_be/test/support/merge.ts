@@ -1,8 +1,9 @@
 import { IPartner } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
-import { createCompany, createUser, grantRole, signIn } from './actors';
+import { createCompany, registerAt } from './actors';
 import { ITestApp } from './app';
-import { createPartnerMergeSuggestionResultSchema, loginResultSchema } from './schemas';
+import { allowPartnerDirectory } from './partners';
+import { createPartnerMergeSuggestionResultSchema } from './schemas';
 
 /**
  * Merges `merged` into `kept` as UC 4.9 does: a suggestion, confirmed by an accountant of a
@@ -13,17 +14,19 @@ export const mergeThroughSuggestion = async (
   kept: IPartner,
   merged: IPartner,
 ): Promise<void> => {
-  const company = await createCompany(app);
-  const user = await createUser(app, { defaultCompanyId: company.id });
-  await grantRole(app, user.id, company.id, CompanyRole.ACCOUNTANT);
-  const { accessToken: token } = loginResultSchema.parse((await signIn(app, user.email)).data);
+  await allowPartnerDirectory(app);
+  const { accessToken: token, companyId } = await registerAt(app, await createCompany(app), [
+    CompanyRole.ACCOUNTANT,
+  ]);
   const created = await app.api.post('/partner-merge-suggestions', {
     token,
+    companyId,
     body: { firstPartnerId: merged.id, secondPartnerId: kept.id },
   });
   const { suggestion } = createPartnerMergeSuggestionResultSchema.parse(created.data);
   const reply = await app.api.post(`/partner-merge-suggestions/${suggestion.id}/confirm`, {
     token,
+    companyId,
     body: { keepPartnerId: kept.id, typedCode: merged.code },
   });
   if (reply.status !== 200) {

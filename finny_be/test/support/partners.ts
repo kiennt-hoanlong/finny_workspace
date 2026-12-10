@@ -1,4 +1,12 @@
-import { EPartnerKind } from '@finny/shared';
+import {
+  composePermissionCode,
+  DEFAULT_ROLE_PERMISSIONS,
+  EAuditModule,
+  ECompanyRole,
+  EPartnerKind,
+  EPermissionAction,
+} from '@finny/shared';
+import { ITestApp } from './app';
 
 /**
  * The body of `POST /partners` with what the rules of a partner need and the test is not about:
@@ -12,3 +20,25 @@ export const partnerBody = (body: Record<string, unknown>): Record<string, unkno
     : { isForeign: true }),
   ...body,
 });
+
+type TExtraCells = Partial<Record<ECompanyRole, readonly EPermissionAction[]>>;
+
+/**
+ * Switches on the cells of FIN-03 that the setup gives (FIN-01 Bảng 4.11c): the whole row for an
+ * accountant and a chief accountant, View for a requester, a manager, a CEO and a report viewer.
+ * `extra` adds cells a test needs, such as a requester who may add partners.
+ */
+export const allowPartnerDirectory = async (
+  app: ITestApp,
+  extra: TExtraCells = {},
+): Promise<void> => {
+  const roles = Object.keys(DEFAULT_ROLE_PERMISSIONS) as ECompanyRole[];
+  await app.prisma.rolePermission.createMany({
+    data: roles.flatMap((role) =>
+      [...(DEFAULT_ROLE_PERMISSIONS[role][EAuditModule.Fin03] ?? []), ...(extra[role] ?? [])].map(
+        (action) => ({ role, permissionCode: composePermissionCode(EAuditModule.Fin03, action) }),
+      ),
+    ),
+    skipDuplicates: true,
+  });
+};

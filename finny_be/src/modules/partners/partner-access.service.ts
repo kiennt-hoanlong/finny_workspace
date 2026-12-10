@@ -1,0 +1,121 @@
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EAuditRejectionReason,
+  EPermissionAction,
+  hasPermission,
+} from '@finny/shared';
+import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { CompanyRole } from '@prisma/client';
+import {
+  composeAuditContext,
+  IAuditRequest,
+} from '../../common/decorators/audit-context.decorator';
+import {
+  IRequiredPermission,
+  PERMISSION_KEY,
+} from '../../common/decorators/require-permission.decorator';
+import { AppException } from '../../common/exceptions/app.exception';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+
+const { Create, Update, Delete } = EPermissionAction;
+
+/** The cells of FIN-03 that change the directory. */
+const WRITE_ACTIONS: ReadonlySet<EPermissionAction> = new Set([Create, Update, Delete]);
+
+/** What of a request a refusal is logged with. */
+export type TPartnerAccessRequest = IAuditRequest & { originalUrl: string };
+
+/**
+ * Who may do what on the directory (QT-19). The cell of the matrix at the company the session
+ * works in, as `AccessGuard` checks it, and one rule of FIN-03 on top: someone who holds the
+ * administrator role at any company does not create, edit or delete partners, even with another
+ * role that holds the cell (FIN-03 §1).
+ */
+@Injectable()
+export class PartnerAccessService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissions: PermissionsService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  /** For a cell that depends on what the request asks, such as a change of status (QT-19 e). */
+  async assert(
+    request: TPartnerAccessRequest,
+    user: IAuthUser,
+    action: EPermissionAction,
+  ): Promise<void> {
+    const held = await this.permissions.findHeld(user.id, user.activeCompanyId);
+    if (!hasPermission(held, EAuditModule.Fin03, action)) {
+      return this.refuse(request, action, EAuditRejectionReason.MissingPermission);
+    }
+    await this.assertNotAdministrator(request, user, action);
+  }
+
+  /** The rule of FIN-03 §1, for a route whose cell `AccessGuard` has already checked. */
+  async assertNotAdministrator(
+    request: TPartnerAccessRequest,
+    user: IAuthUser,
+    action: EPermissionAction,
+  ): Promise<void> {
+    if (!WRITE_ACTIONS.has(action)) {
+      return;
+    }
+    const administratorRoles = await this.prisma.userCompanyRole.count({
+      where: { userId: user.id, role: CompanyRole.COMPANY_ADMIN },
+    });
+    if (administratorRoles > 0) {
+      await this.refuse(request, action, EAuditRejectionReason.AdministratorRole);
+    }
+  }
+
+  private async refuse(
+    request: TPartnerAccessRequest,
+    action: EPermissionAction,
+    reason: EAuditRejectionReason,
+  ): Promise<never> {
+    await this.auditLog.recordRejection(composeAuditContext(request), {
+      path: request.originalUrl.split('?')[0] ?? request.originalUrl,
+      attempted: composePermissionCode(EAuditModule.Fin03, action),
+      reason,
+      module: EAuditModule.Fin03,
+    });
+    throw new AppException(
+      HttpStatus.FORBIDDEN,
+      EApiErrorCode.PermissionDenied,
+      'You do not have permission to do this',
+    );
+  }
+}
+
+/**
+ * Put on every controller of FIN-03. It runs after `AccessGuard`, which has checked the cell a
+ * route names, and adds the administrator rule to a route that changes the directory.
+ */
+@Injectable()
+export class PartnerAccessGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly access: PartnerAccessService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const required = this.reflector.getAllAndOverride<IRequiredPermission | undefined>(
+      PERMISSION_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    const request = context
+      .switchToHttp()
+      .getRequest<TPartnerAccessRequest & { user?: IAuthUser }>();
+    if (required?.module === EAuditModule.Fin03 && request.user) {
+      await this.access.assertNotAdministrator(request, request.user, required.action);
+    }
+    return true;
+  }
+}

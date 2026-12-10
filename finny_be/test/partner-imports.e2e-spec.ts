@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  ECompanyRole,
   EPartnerDuplicateSignal,
   EPartnerImportColumn,
   EPartnerImportRowAction,
@@ -12,6 +13,7 @@ import {
   EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
+  EPermissionAction,
   IPartner,
   IPartnerImport,
   IPartnerImportRow,
@@ -27,7 +29,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { partnerBody } from './support/partners';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
   pageMetaSchema,
@@ -48,6 +50,8 @@ const { Code, Name, Kind, TaxCode, IsCustomer, IsSupplier, IdentityNo, Note } =
 interface ISignedIn {
   id: string;
   token: string;
+  /** The working company, sent with each write (FIN-01 QT-08 d). */
+  companyId: string;
 }
 
 const pause = (milliseconds: number): Promise<void> =>
@@ -97,13 +101,13 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const user = await createUser(app, { defaultCompanyId: company.id, name: `Người ${role}` });
     await grantRole(app, user.id, company.id, role);
     const session = loginResultSchema.parse((await signIn(app, user.email)).data);
-    return { id: user.id, token: session.accessToken };
+    return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
   const get = (path: string, as: ISignedIn = clerk): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn = clerk): Promise<IReply> =>
-    app.api.post(path, { token: as.token, body });
+    app.api.post(path, { token: as.token, companyId: as.companyId, body });
 
   const createPartner = async (
     code: string,
@@ -175,6 +179,8 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    // A requester who may import: the choice of someone not an accountant (QT-22 f).
+    await allowPartnerDirectory(app, { [ECompanyRole.Requester]: [EPermissionAction.Create] });
     hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
     accountant = await signInAt(hoanLong, CompanyRole.ACCOUNTANT);
     clerk = await signInAt(hoanLong, CompanyRole.REQUESTER);
@@ -452,11 +458,15 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(notSuggested.status).toBe(400);
     expect(refused.status).toBe(409);
     expect(refused.code).toBe(EApiErrorCode.PartnerInactive);
-    const used = await resolve(waiting, {
+    const again = {
       action: EPartnerImportRowAction.UseExisting,
       partnerId: minhAn.id,
       reactivate: true,
-    });
+    };
+    // Using it again needs the Delete cell, which the requester lacks (QT-19 e).
+    const notAllowed = await resolve(waiting, again);
+    expect([notAllowed.status, notAllowed.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+    const used = await resolve(waiting, again, accountant);
     expect(used.status).toBe(200);
     expect(partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data).status).toBe(
       EPartnerStatus.Active,

@@ -1,3 +1,6 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { UseGuards } from '@nestjs/common';
+import { Req } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -11,24 +14,42 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { PartnerBankAccountResponseDto } from './dto/partner-bank-account-response.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
+import {
+  PartnerAccessGuard,
+  PartnerAccessService,
+  TPartnerAccessRequest,
+} from './partner-access.service';
 import { IPartnerBankAccountView } from './partner-bank-account.view';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
 
-/** Any signed-in user, until the FIN-01 permissions arrive (P0-T18). */
+/** Adding and editing need the Update cell of FIN-03; deactivating and deleting, Delete (QT-19). */
 @ApiTags('partners')
 @ApiBearerAuth()
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@ApiErrors(
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+  HttpStatus.TOO_MANY_REQUESTS,
+)
+@UseGuards(PartnerAccessGuard)
 @Controller('partners/:id/bank-accounts')
 export class PartnerBankAccountsController {
-  constructor(private readonly bankAccountsService: PartnerBankAccountsService) {}
+  constructor(
+    private readonly bankAccountsService: PartnerBankAccountsService,
+    private readonly access: PartnerAccessService,
+  ) {}
 
   /** The default account first, then the others in the order they were added. */
   @ApiEnvelope(PartnerBankAccountResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get()
   findAll(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerBankAccountView[]> {
     return this.bankAccountsService.findAll(id);
@@ -36,6 +57,7 @@ export class PartnerBankAccountsController {
 
   @ApiEnvelope(PartnerBankAccountResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post()
   create(
     @Param('id', ParseUUIDPipe) id: string,
@@ -46,18 +68,29 @@ export class PartnerBankAccountsController {
 
   @ApiEnvelope(PartnerBankAccountResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Patch(':accountId')
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('accountId', ParseUUIDPipe) accountId: string,
     @Body() dto: UpdatePartnerBankAccountDto,
+    @CurrentUser() actor: IAuthUser,
+    @Req() request: TPartnerAccessRequest,
   ): Promise<IPartnerBankAccountView> {
+    const { isActive, ...fields } = dto;
+    if (isActive !== undefined) {
+      await this.access.assert(request, actor, EPermissionAction.Delete);
+    }
+    if (isActive === undefined || Object.keys(fields).length > 0) {
+      await this.access.assert(request, actor, EPermissionAction.Update);
+    }
     return this.bankAccountsService.update(id, accountId, dto);
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The account is gone; a default account leaves no default' })
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Delete)
   @Delete(':accountId')
   remove(
     @Param('id', ParseUUIDPipe) id: string,

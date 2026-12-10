@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ScheduledJobsModule } from '../../common/jobs/scheduled-jobs.module';
+import { AccessControlModule } from '../access-control/access-control.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 import { InternalCompaniesController } from './internal-companies.controller';
+import { PartnerAccessService } from './partner-access.service';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
 import {
@@ -25,7 +28,7 @@ import { PartnersService } from './partners.service';
 
 /** FIN-03: the partner directory shared by both companies. */
 @Module({
-  imports: [ScheduledJobsModule],
+  imports: [ScheduledJobsModule, AccessControlModule, AuditLogModule],
   controllers: [
     PartnersController,
     PartnerGroupsController,
@@ -47,6 +50,7 @@ import { PartnersService } from './partners.service';
     PartnerImportRunner,
     PartnerDuplicateHintsService,
     PartnerDuplicateScanService,
+    PartnerAccessService,
   ],
 })
 export class PartnersModule {}

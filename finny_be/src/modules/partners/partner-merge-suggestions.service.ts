@@ -95,9 +95,8 @@ interface IDecideAccess {
 }
 
 /**
- * UC 4.9: merge suggestions, one pair of partners each. Anyone signed in lists, reads and suggests,
- * until the FIN-01 permissions arrive (P0-T18). Only an accountant or chief accountant of the
- * working company confirms or rejects (QT-19 f).
+ * UC 4.9: merge suggestions, one pair of partners each. The controller checks the cells of FIN-03;
+ * only an accountant or chief accountant of the working company confirms or rejects (QT-19 f).
  */
 @Injectable()
 export class PartnerMergeSuggestionsService {

@@ -1,4 +1,7 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { IPartnerImportRow } from '@finny/shared';
+import { Req } from '@nestjs/common';
+import { UseGuards } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -12,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -27,23 +31,35 @@ import {
   PartnerImportRowResponseDto,
 } from './dto/partner-import-response.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
+import {
+  PartnerAccessGuard,
+  PartnerAccessService,
+  TPartnerAccessRequest,
+} from './partner-access.service';
 import { IPartnerImportPendingRowView, IPartnerImportView } from './partner-import.view';
 import { PartnerImportsService } from './partner-imports.service';
 
 /**
- * UC 4.6. Any signed-in user imports, reads and chooses, until the FIN-01 permissions arrive
- * (P0-T18). The body of `POST /partner-imports` may be large: see `PARTNER_IMPORT_MAX_BODY_BYTES`.
+ * UC 4.6. Importing and choosing for a waiting row need the Create cell of FIN-03 (QT-19 c). The
+ * body of `POST /partner-imports` may be large: see `PARTNER_IMPORT_MAX_BODY_BYTES`.
  */
 @ApiTags('partner-imports')
 @ApiBearerAuth()
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@ApiErrors(
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+  HttpStatus.TOO_MANY_REQUESTS,
+)
+@UseGuards(PartnerAccessGuard)
 @Controller('partner-imports')
 export class PartnerImportsController {
   constructor(private readonly imports: PartnerImportsService) {}
 
   /** Answers at once, the import waiting: read it again until it is COMPLETED or FAILED. */
   @ApiEnvelope(PartnerImportResponseDto, { status: HttpStatus.CREATED })
-  @ApiErrors(HttpStatus.PAYLOAD_TOO_LARGE)
+  @ApiErrors(HttpStatus.PAYLOAD_TOO_LARGE, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post()
   create(
     @Body() dto: CreatePartnerImportDto,
@@ -53,6 +69,7 @@ export class PartnerImportsController {
   }
 
   @ApiEnvelope(PartnerImportResponseDto, { paginated: true })
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get()
   findAll(@Query() query: PartnerImportQueryDto): Promise<PaginatedResult<IPartnerImportView>> {
     return this.imports.findAll(query);
@@ -60,6 +77,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerImportView> {
     return this.imports.findOne(id);
@@ -67,6 +85,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id/rows')
   findRows(
     @Param('id', ParseUUIDPipe) id: string,
@@ -77,6 +96,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id/assigned-codes')
   findAssignedCodes(
     @Param('id', ParseUUIDPipe) id: string,
@@ -88,6 +108,7 @@ export class PartnerImportsController {
   /** Not paged: an import has at most 5000 rows. */
   @ApiEnvelope(PartnerImportRowResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id/error-rows')
   findErrorRows(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerImportRow[]> {
     return this.imports.findErrorRows(id);
@@ -97,12 +118,22 @@ export class PartnerImportsController {
 /** UC 4.6 step 6: the "Dòng chờ chọn" tab and its three buttons. */
 @ApiTags('partner-imports')
 @ApiBearerAuth()
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@ApiErrors(
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+  HttpStatus.TOO_MANY_REQUESTS,
+)
+@UseGuards(PartnerAccessGuard)
 @Controller('partner-import-rows')
 export class PartnerImportRowsController {
-  constructor(private readonly imports: PartnerImportsService) {}
+  constructor(
+    private readonly imports: PartnerImportsService,
+    private readonly access: PartnerAccessService,
+  ) {}
 
   @ApiEnvelope(PartnerImportPendingRowResponseDto, { paginated: true })
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get('pending')
   findPending(
     @Query() query: PartnerImportPendingRowQueryDto,
@@ -110,16 +141,24 @@ export class PartnerImportRowsController {
     return this.imports.findPendingRows(query);
   }
 
-  /** Answers with the row decided. 409 when it no longer waits, or its partner is inactive. */
+  /**
+   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive.
+   * `reactivate` also needs the Delete cell: only that cell makes a partner active again (QT-22 g).
+   */
   @ApiEnvelope(PartnerImportRowResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post(':id/resolve')
-  resolve(
+  async resolve(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ResolvePartnerImportRowDto,
     @CurrentUser() actor: IAuthUser,
+    @Req() request: TPartnerAccessRequest,
   ): Promise<IPartnerImportRow> {
+    if (dto.reactivate === true) {
+      await this.access.assert(request, actor, EPermissionAction.Delete);
+    }
     return this.imports.resolve(id, dto, actor);
   }
 }

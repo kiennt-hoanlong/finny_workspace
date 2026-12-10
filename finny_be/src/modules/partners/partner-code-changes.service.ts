@@ -97,9 +97,9 @@ const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]
     .map(({ id }) => id);
 
 /**
- * UC 4.10: code change requests. Anyone signed in reads them and sends one for a partner at their
- * working company, until the FIN-01 permissions arrive (P0-T18). The steps are decided by role,
- * not by permission (QT-24.2 c): `partner-code-change.rules.ts` says who decides which.
+ * UC 4.10: code change requests. Anyone signed in reads one (QT-24.2 f); sending one for a partner
+ * at the working company needs the Update cell, which the controller checks. The steps are decided
+ * by role, not by permission (QT-24.2 c): `partner-code-change.rules.ts` says who decides which.
  *
  * Every command runs in a serializable transaction that reads the request and who holds the roles,
  * then writes: of two people deciding the same step at once, or of a decision and a withdrawal,

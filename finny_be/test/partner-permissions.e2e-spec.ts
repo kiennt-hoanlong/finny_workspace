@@ -1,0 +1,230 @@
+import { randomUUID } from 'node:crypto';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditRejectionReason,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+  IPartner,
+  IPartnerBankAccount,
+  IPartnerGroup,
+  IWorkingCompany,
+} from '@finny/shared';
+import { CompanyRole } from '@prisma/client';
+import { z } from 'zod';
+import { createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
+import { IReply } from './support/api';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
+import {
+  bankSchema,
+  partnerBankAccountSchema,
+  partnerGroupSchema,
+  partnerSchema,
+} from './support/schemas';
+
+const { Update } = EPermissionAction;
+
+type TCall = [method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object];
+
+describe('FIN-03 QT-19: who may do what on the directory', () => {
+  let app: ITestApp;
+  let hoanLong: IWorkingCompany;
+  let accountant: ICompanyActor;
+  let partner: IPartner;
+  let group: IPartnerGroup;
+  let account: IPartnerBankAccount;
+
+  const call = (as: ICompanyActor, [method, path, body]: TCall): Promise<IReply> =>
+    app.api[method](path, { token: as.accessToken, companyId: as.companyId, body });
+
+  const statusesOf = async (as: ICompanyActor, calls: TCall[]): Promise<number[]> => {
+    const replies: IReply[] = [];
+    for (const each of calls) {
+      replies.push(await call(as, each));
+    }
+    return replies.map(({ status }) => status);
+  };
+
+  const rejections = () =>
+    app.prisma.auditLog.findMany({
+      where: { action: EAuditAction.Rejected, module: EAuditModule.Fin03 },
+      select: { actorId: true, companyId: true, after: true },
+      orderBy: { seq: 'asc' },
+    });
+
+  beforeAll(async () => {
+    app = await startApp();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    // A requester whose role may edit, but not deactivate (QT-19 d, e).
+    await allowPartnerDirectory(app, { [ECompanyRole.Requester]: [Update] });
+    hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
+    accountant = await registerAt(app, hoanLong, [CompanyRole.ACCOUNTANT]);
+    const created = await call(accountant, [
+      'post',
+      '/partners',
+      partnerBody({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An', taxCode: '0101234567' }),
+    ]);
+    partner = partnerSchema.parse(created.data);
+    group = partnerGroupSchema.parse(
+      (await call(accountant, ['post', '/partner-groups', { code: 'VPP', name: 'Văn phòng phẩm' }]))
+        .data,
+    );
+    const [bank] = bankSchema.array().parse((await call(accountant, ['get', '/banks'])).data);
+    account = partnerBankAccountSchema.parse(
+      (
+        await call(accountant, [
+          'post',
+          `/partners/${partner.id}/bank-accounts`,
+          { bankId: bank?.id, accountNo: '0011004567890', accountHolder: 'MINH AN' },
+        ])
+      ).data,
+    );
+  });
+
+  afterAll(() => app.close());
+
+  it('shows nothing of the directory to a role without its View cell', async () => {
+    const cashier = await registerAt(app, hoanLong, [CompanyRole.CASHIER]);
+
+    const statuses = await statusesOf(cashier, [
+      ['get', '/partners'],
+      ['get', `/partners/${partner.id}`],
+      ['get', '/partner-groups'],
+      ['get', `/partners/${partner.id}/bank-accounts`],
+      ['get', '/internal-companies'],
+      ['get', '/partner-imports'],
+      ['get', '/partner-import-rows/pending'],
+      ['get', '/partner-merge-suggestions'],
+      ['get', `/partners/${partner.id}/code-changes/pending`],
+      ['get', '/partner-code-changes/preview'],
+    ]);
+
+    expect(statuses).toEqual(Array(10).fill(403));
+  });
+
+  it('lets a role with View only read, and refuses each write with the cell it needs (QT-19 c to e)', async () => {
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    const writes: TCall[] = [
+      ['post', '/partners', partnerBody({ code: null, name: 'Mới' })],
+      ['post', '/partners/duplicate-suggestions', { name: 'Minh An' }],
+      ['patch', `/partners/${partner.id}`, { name: 'Tên mới' }],
+      ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }],
+      ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }],
+      ['patch', `/partner-groups/${group.id}`, { name: 'Văn phòng' }],
+      ['post', `/partners/${partner.id}/bank-accounts`, { accountNo: '1', accountHolder: 'A' }],
+      ['delete', `/partners/${partner.id}/bank-accounts/${account.id}`],
+      ['post', `/partners/${partner.id}/code-changes`, { newCode: 'NCC-01', reason: 'Khớp MISA' }],
+      ['post', '/partner-imports', { fileName: 'DanhBa.xlsx', rows: [] }],
+      ['post', `/partner-import-rows/${randomUUID()}/resolve`, { action: 'SKIP' }],
+      [
+        'post',
+        '/partner-merge-suggestions',
+        { firstPartnerId: partner.id, secondPartnerId: randomUUID() },
+      ],
+    ];
+
+    const reads = await statusesOf(manager, [
+      ['get', '/partners'],
+      ['get', `/partners/${partner.id}`],
+      ['get', '/partner-groups'],
+      ['get', `/partners/${partner.id}/bank-accounts`],
+      ['get', '/internal-companies'],
+      ['get', '/partner-merge-suggestions'],
+    ]);
+    const refused = await statusesOf(manager, writes);
+
+    expect(reads).toEqual(Array(6).fill(200));
+    expect(refused).toEqual(Array(writes.length).fill(403));
+    const logged = await rejections();
+    expect(logged).toHaveLength(writes.length);
+    expect(logged[0]).toEqual({
+      actorId: manager.user.id,
+      companyId: hoanLong.id,
+      after: {
+        path: '/api/v1/partners',
+        attempted: 'FIN-03.create',
+        reason: EAuditRejectionReason.MissingPermission,
+      },
+    });
+  });
+
+  it('needs the Delete cell to deactivate or use again, the Update cell to edit (QT-19 d, e)', async () => {
+    const requester = await registerAt(app, hoanLong, [CompanyRole.REQUESTER]);
+    const accountPath = `/partners/${partner.id}/bank-accounts/${account.id}`;
+
+    const edited = await call(requester, ['patch', `/partners/${partner.id}`, { name: 'Minh An' }]);
+    const deactivate: TCall = [
+      'patch',
+      `/partners/${partner.id}`,
+      { status: EPartnerStatus.Inactive },
+    ];
+    const refused = [
+      await call(requester, deactivate),
+      await call(requester, ['patch', accountPath, { isActive: false }]),
+      await call(requester, ['delete', accountPath]),
+    ];
+    const renamedAccount = await call(requester, ['patch', accountPath, { branch: 'Hà Nội' }]);
+    const deactivated = await call(accountant, deactivate);
+
+    expect(edited.status).toBe(200);
+    expect(refused.map(({ status, code }) => [status, code])).toEqual(
+      Array(3).fill([403, EApiErrorCode.PermissionDenied]),
+    );
+    expect(renamedAccount.status).toBe(200);
+    expect(deactivated.status).toBe(200);
+    expect(partnerSchema.parse(deactivated.data).status).toBe(EPartnerStatus.Inactive);
+  });
+
+  it('refuses an administrator any write, even with the accountant role at the working company', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const both = await registerAt(app, hoanLong, [CompanyRole.ACCOUNTANT]);
+    await grantRole(app, both.user.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+
+    const read = await call(both, ['get', '/partners']);
+    const created = await call(both, [
+      'post',
+      '/partners',
+      partnerBody({ code: null, name: 'Mới' }),
+    ]);
+    const edited = await call(both, ['patch', `/partners/${partner.id}`, { name: 'Minh An' }]);
+
+    expect(read.status).toBe(200);
+    expect([created.status, created.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+    expect(edited.status).toBe(403);
+    expect(await rejections()).toMatchObject([
+      { after: { attempted: 'FIN-03.create', reason: EAuditRejectionReason.AdministratorRole } },
+      { after: { attempted: 'FIN-03.update', reason: EAuditRejectionReason.AdministratorRole } },
+    ]);
+  });
+
+  it('refuses a write that names another working company (FIN-01 QT-08 d, e)', async () => {
+    const reply = await app.api.post('/partners', {
+      token: accountant.accessToken,
+      companyId: randomUUID(),
+      body: partnerBody({ code: null, name: 'Mới' }),
+    });
+
+    expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.WorkingCompanyChanged]);
+    expect(await app.prisma.partner.count()).toBe(1);
+  });
+
+  it('keeps the steps of a code change by role: opening a request needs no cell (QT-24.2 f)', async () => {
+    const sent = await call(accountant, [
+      'post',
+      `/partners/${partner.id}/code-changes`,
+      { newCode: 'NCC-01', reason: 'Khớp mã bên MISA' },
+    ]);
+    const cashier = await registerAt(app, hoanLong, [CompanyRole.CASHIER]);
+    const { id } = z.object({ id: z.uuid() }).parse(sent.data);
+
+    expect(sent.status).toBe(201);
+    expect((await call(cashier, ['get', `/partner-code-changes/${id}`])).status).toBe(200);
+  });
+});

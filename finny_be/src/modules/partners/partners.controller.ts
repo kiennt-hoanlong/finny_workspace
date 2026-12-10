@@ -1,4 +1,7 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { IPartnerDuplicateSuggestion } from '@finny/shared';
+import { Req } from '@nestjs/common';
+import { UseGuards } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -13,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -23,22 +27,35 @@ import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-resp
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { PartnerResponseDto } from './dto/partner-response.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
+import {
+  PartnerAccessGuard,
+  PartnerAccessService,
+  TPartnerAccessRequest,
+} from './partner-access.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { IPartnerView } from './partner.view';
 import { PartnersService } from './partners.service';
 
-/** Any signed-in user, until the FIN-01 permissions arrive (P0-T18). */
+/** QT-19: each route names the cell of FIN-03 it needs at the working company. */
 @ApiTags('partners')
 @ApiBearerAuth()
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@ApiErrors(
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+  HttpStatus.TOO_MANY_REQUESTS,
+)
+@UseGuards(PartnerAccessGuard)
 @Controller('partners')
 export class PartnersController {
   constructor(
     private readonly partnersService: PartnersService,
     private readonly duplicateHints: PartnerDuplicateHintsService,
+    private readonly access: PartnerAccessService,
   ) {}
 
   @ApiEnvelope(PartnerResponseDto, { paginated: true })
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get()
   findAll(@Query() query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
     return this.partnersService.findAll(query);
@@ -46,6 +63,7 @@ export class PartnersController {
 
   @ApiEnvelope(PartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerView> {
     return this.partnersService.findOne(id);
@@ -53,6 +71,7 @@ export class PartnersController {
 
   @ApiEnvelope(PartnerResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post()
   create(@Body() dto: CreatePartnerDto, @CurrentUser() actor: IAuthUser): Promise<IPartnerView> {
     return this.partnersService.create(dto, actor);
@@ -64,6 +83,8 @@ export class PartnersController {
    */
   @ApiEnvelope(PartnerDuplicateSuggestionResponseDto, { isArray: true })
   @HttpCode(HttpStatus.OK)
+  @ApiErrors(HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post('duplicate-suggestions')
   findDuplicates(@Body() dto: FindPartnerDuplicatesDto): Promise<IPartnerDuplicateSuggestion[]> {
     return this.duplicateHints.find(dto);
@@ -71,12 +92,25 @@ export class PartnersController {
 
   @ApiEnvelope(PartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  /**
+   * The fields need the Update cell; `status`, which deactivates or reactivates, the Delete cell
+   * (QT-19 d, e). A form that only edits leaves `status` out.
+   */
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Patch(':id')
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePartnerDto,
     @CurrentUser() actor: IAuthUser,
+    @Req() request: TPartnerAccessRequest,
   ): Promise<IPartnerView> {
+    const { status, ...fields } = dto;
+    if (status !== undefined) {
+      await this.access.assert(request, actor, EPermissionAction.Delete);
+    }
+    if (status === undefined || Object.keys(fields).length > 0) {
+      await this.access.assert(request, actor, EPermissionAction.Update);
+    }
     return this.partnersService.update(id, dto, actor.id);
   }
 
@@ -84,6 +118,7 @@ export class PartnersController {
   @ApiEnvelope(PartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post(':id/aliases')
   addAlias(
     @Param('id', ParseUUIDPipe) id: string,

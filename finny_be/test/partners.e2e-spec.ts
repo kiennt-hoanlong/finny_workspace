@@ -7,17 +7,18 @@ import {
   IPartner,
   IPartnerGroup,
 } from '@finny/shared';
+import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
 import { AppException } from '../src/common/exceptions/app.exception';
 import { IAuthUser } from '../src/common/interfaces/auth-user.interface';
 import { CreatePartnerDto } from '../src/modules/partners/dto/create-partner.dto';
 import { PartnerGroupsService } from '../src/modules/partners/partner-groups.service';
 import { PartnersService } from '../src/modules/partners/partners.service';
-import { IActor, register } from './support/actors';
+import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { partnerBody } from './support/partners';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import { pageMetaSchema, partnerGroupSchema, partnerSchema } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -25,13 +26,14 @@ const ROUNDS = 5;
 
 describe('partner directory', () => {
   let app: ITestApp;
-  let actor: IActor;
+  /** An accountant: the role that holds the whole row of FIN-03 (QT-19). */
+  let actor: ICompanyActor;
 
   const get = (path: string): Promise<IReply> => app.api.get(path, { token: actor.accessToken });
   const post = (path: string, body: object): Promise<IReply> =>
-    app.api.post(path, { token: actor.accessToken, body });
+    app.api.post(path, { token: actor.accessToken, companyId: actor.companyId, body });
   const patch = (path: string, body: object): Promise<IReply> =>
-    app.api.patch(path, { token: actor.accessToken, body });
+    app.api.patch(path, { token: actor.accessToken, companyId: actor.companyId, body });
 
   const createGroup = async (code: string, name = `Nhóm ${code}`): Promise<IPartnerGroup> => {
     const reply = await post('/partner-groups', { code, name });
@@ -70,7 +72,8 @@ describe('partner directory', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
-    actor = await register(app);
+    await allowPartnerDirectory(app);
+    actor = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
   });
 
   afterAll(() => app.close());
@@ -183,7 +186,7 @@ describe('partner directory', () => {
         email: actor.user.email,
         role: actor.user.role,
         mustChangePassword: false,
-        activeCompanyId: null,
+        activeCompanyId: actor.companyId,
         sessionId: randomUUID(),
       };
       const anPhat = (round: number): CreatePartnerDto => ({

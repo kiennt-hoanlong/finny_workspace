@@ -17,6 +17,7 @@ import { AuthService } from './modules/auth/auth.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
 import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
+import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {
@@ -63,6 +64,7 @@ const SERVICES = [
   PartnerCodeChangesService,
   PartnerImportsService,
   PartnerDuplicateHintsService,
+  PartnerAccessService,
   BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
