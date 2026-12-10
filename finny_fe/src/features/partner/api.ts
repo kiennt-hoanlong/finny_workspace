@@ -3,6 +3,7 @@ import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { apiClient } from '@/lib';
 
 import {
+  partnerDuplicatePageSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
   partnerPageSchema,
@@ -12,7 +13,10 @@ import {
 import type {
   ICreatePartnerGroupInput,
   ICreatePartnerInput,
+  IMergePartnersInput,
   IPartner,
+  IPartnerDuplicateGroup,
+  IPartnerDuplicateQuery,
   IPartnerGroup,
   IPartnerGroupListQuery,
   IPartnerListQuery,
@@ -65,6 +69,22 @@ export const updatePartner = async ({
 }: IUpdateVariables<IUpdatePartnerInput>): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema, {
     method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+
+/** Partners that share a tax code, a page of tax codes at a time. */
+export const getPartnerDuplicates = async (
+  filter: IPartnerDuplicateQuery,
+): Promise<IPaginatedResponse<IPartnerDuplicateGroup>> =>
+  apiClient(`/partners/duplicates${toQueryString({ ...filter })}`, partnerDuplicatePageSchema);
+
+/** Folds `input.sourceIds` into the partner `id`, and answers with that partner. */
+export const mergePartners = async ({
+  id,
+  input,
+}: IUpdateVariables<IMergePartnersInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/merge`, partnerSchema, {
+    method: 'POST',
     body: JSON.stringify(input),
   });
 

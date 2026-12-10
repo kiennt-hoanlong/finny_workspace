@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { paginatedSchema } from '@/lib';
 
-import type { ICodedRef, IPartner, IPartnerGroup } from '@finny/shared';
+import type { ICodedRef, IPartner, IPartnerDuplicateGroup, IPartnerGroup } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
 const codedRefSchema = z.object({
@@ -33,6 +33,13 @@ export const partnerSchema = z.object({
 }) satisfies z.ZodType<IPartner>;
 
 export const partnerPageSchema = paginatedSchema(partnerSchema);
+
+export const partnerDuplicateGroupSchema = z.object({
+  taxCode: z.string(),
+  partners: z.array(partnerSchema),
+}) satisfies z.ZodType<IPartnerDuplicateGroup>;
+
+export const partnerDuplicatePageSchema = paginatedSchema(partnerDuplicateGroupSchema);
 
 export const partnerGroupSchema = z.object({
   id: z.string(),

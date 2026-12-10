@@ -16,6 +16,7 @@ import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
+import { PartnerMergeService } from './modules/partners/partner-merge.service';
 import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
 import { ProductsController } from './modules/products/products.controller';
@@ -36,11 +37,18 @@ const SERVICES = [
   ProductsService,
   PartnersService,
   PartnerGroupsService,
+  PartnerMergeService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** The routes that return a `PaginatedResult`. */
-const LIST_ROUTES = ['GET /users', 'GET /products', 'GET /partners', 'GET /partner-groups'];
+const LIST_ROUTES = [
+  'GET /users',
+  'GET /products',
+  'GET /partners',
+  'GET /partners/duplicates',
+  'GET /partner-groups',
+];
 
 type TSchema = SchemaObject | ReferenceObject;
 

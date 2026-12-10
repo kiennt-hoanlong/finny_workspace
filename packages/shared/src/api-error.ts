@@ -33,13 +33,13 @@ export const EApiErrorCode = {
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
-  /** The partner was merged into another one and can no longer change. */
+  /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
   PartnerMerged: 'PARTNER_MERGED',
-  /** The two partners cannot be merged (same partner, already merged, ...). */
+  /** A merge source is one of our own companies, or is the partner kept. */
   PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
   /** At least one row of an import is wrong: nothing was written. */
   PartnerImportInvalid: 'PARTNER_IMPORT_INVALID',
-  /** The partner already has a code change waiting for approval. */
+  /** The partner has a code change waiting for approval: no second one, and no merge, until then. */
   PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
   /** The request is closed, or this role has already decided on it. */
   PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',

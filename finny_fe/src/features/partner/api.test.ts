@@ -2,9 +2,23 @@ import { EApiErrorCode, EPartnerKind } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, hasErrorCode } from '@/lib';
-import { partnerFixture, partnerGroupPageFixture, partnerPageFixture, server } from '@/test-utils';
+import {
+  partnerDuplicatePageFixture,
+  partnerFixture,
+  partnerGroupPageFixture,
+  partnerPageFixture,
+  server,
+} from '@/test-utils';
 
-import { createPartner, getPartnerById, getPartnerGroups, getPartners, updatePartner } from './api';
+import {
+  createPartner,
+  getPartnerById,
+  getPartnerDuplicates,
+  getPartnerGroups,
+  getPartners,
+  mergePartners,
+  updatePartner,
+} from './api';
 
 /** Answers the next GET to `path` with `body`, and keeps the query string it was sent with. */
 const captureQuery = (path: string, body: object): (() => Record<string, string>) => {
@@ -85,5 +99,41 @@ describe('partner api', () => {
     );
 
     expect(hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)).toBe(true);
+  });
+
+  it('reads the duplicate groups from their own route, not as a partner id', async () => {
+    await expect(getPartnerDuplicates({})).resolves.toEqual(partnerDuplicatePageFixture);
+
+    const sent = captureQuery('*/partners/duplicates', partnerDuplicatePageFixture);
+    await getPartnerDuplicates({ page: 2, limit: 10 });
+
+    expect(sent()).toEqual({ page: '2', limit: '10' });
+  });
+
+  it('merges the sources into the partner it names, and passes on why a merge is refused', async () => {
+    let sent: { id: unknown; body: unknown } | undefined;
+    server.use(
+      http.post('*/partners/:id/merge', async ({ params, request }) => {
+        sent = { id: params.id, body: await request.json() };
+        return HttpResponse.json(partnerFixture);
+      }),
+    );
+
+    await expect(
+      mergePartners({ id: partnerFixture.id, input: { sourceIds: ['pt-3'] } }),
+    ).resolves.toEqual(partnerFixture);
+    expect(sent).toEqual({ id: partnerFixture.id, body: { sourceIds: ['pt-3'] } });
+
+    server.use(
+      http.post('*/partners/:id/merge', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }),
+      ),
+    );
+    const error = await mergePartners({
+      id: partnerFixture.id,
+      input: { sourceIds: ['pt-3'] },
+    }).catch((reason: unknown) => reason);
+
+    expect(hasErrorCode(error, EApiErrorCode.PartnerMerged)).toBe(true);
   });
 });
