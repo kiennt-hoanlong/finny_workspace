@@ -12,6 +12,7 @@ export const CODE_CHANGE_NOTICE_SELECT = {
   oldCode: true,
   newCode: true,
   submittedById: true,
+  approverCompanyId: true,
   approverCompany: { select: { name: true } },
 } as const satisfies Prisma.PartnerCodeChangeSelect;
 

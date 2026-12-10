@@ -14,8 +14,10 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
@@ -62,8 +64,9 @@ export class PartnerBankAccountsController {
   create(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreatePartnerBankAccountDto,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
-    return this.bankAccountsService.create(id, dto);
+    return this.bankAccountsService.create(id, dto, context);
   }
 
   @ApiEnvelope(PartnerBankAccountResponseDto)
@@ -76,6 +79,7 @@ export class PartnerBankAccountsController {
     @Body() dto: UpdatePartnerBankAccountDto,
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     const { isActive, ...fields } = dto;
     if (isActive !== undefined) {
@@ -84,7 +88,7 @@ export class PartnerBankAccountsController {
     if (isActive === undefined || Object.keys(fields).length > 0) {
       await this.access.assert(request, actor, EPermissionAction.Update);
     }
-    return this.bankAccountsService.update(id, accountId, dto);
+    return this.bankAccountsService.update(id, accountId, dto, context);
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -95,7 +99,8 @@ export class PartnerBankAccountsController {
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('accountId', ParseUUIDPipe) accountId: string,
+    @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.bankAccountsService.remove(id, accountId);
+    return this.bankAccountsService.remove(id, accountId, context);
   }
 }

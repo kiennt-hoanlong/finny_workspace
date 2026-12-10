@@ -1,5 +1,7 @@
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
   EPartnerImportColumn,
   EPartnerImportRowAction,
   EPartnerImportRowReason,
@@ -17,6 +19,7 @@ import {
 } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
@@ -27,6 +30,7 @@ import {
   PartnerImportRowQueryDto,
 } from './dto/partner-import-query.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
+import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import { saveCreatedDespiteHint } from './partner-duplicates';
 import { partnerMergedError } from './partner-errors';
 import {
@@ -92,12 +96,14 @@ export class PartnerImportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly runner: PartnerImportRunner,
+    private readonly audit: PartnerAuditService,
   ) {}
 
   /** UC 4.6 step 2: the import and its rows are saved, waiting; the rows are checked after. */
   async create(
     { fileName, rows }: CreatePartnerImportDto,
     actorId: string,
+    context: IAuditContext,
   ): Promise<IPartnerImportView> {
     const rowNumbers = new Set(rows.map(({ rowNumber }) => rowNumber));
     if (rowNumbers.size !== rows.length) {
@@ -122,6 +128,14 @@ export class PartnerImportsService {
             cells: toImportCells({ ...cells }),
           })),
         });
+        // QT-18 "tải lên lượt nhập": the partners it adds have lines of their own.
+        await this.audit.record(
+          tx,
+          context,
+          partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerImport, record.id, {
+            after: { fileName, totalRows: rows.length },
+          }),
+        );
         return record;
       },
       // Under the 15 s the web server waits for this route (BACKEND_TIMEOUT_MS): a save that
@@ -258,6 +272,7 @@ export class PartnerImportsService {
     id: string,
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerImportRow> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -273,7 +288,7 @@ export class PartnerImportsService {
             throw importRowDecidedError();
           }
           const decision = { decidedById: actor.id, decidedAt: new Date() };
-          await this.decideRow(tx, row, input, actor, decision);
+          await this.decideRow(tx, row, input, actor, decision, context);
         });
         break;
       } catch (error) {
@@ -292,12 +307,13 @@ export class PartnerImportsService {
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
     decision: IDecision,
+    context: IAuditContext,
   ): Promise<void> {
     switch (input.action) {
       case EPartnerImportRowAction.UseExisting:
-        return this.useExisting(tx, row, input, decision);
+        return this.useExisting(tx, row, input, decision, context);
       case EPartnerImportRowAction.CreateNew:
-        return this.createNew(tx, row, actor, decision);
+        return this.createNew(tx, row, actor, decision, context);
       case EPartnerImportRowAction.Skip:
         return this.writeDecision(
           tx,
@@ -317,6 +333,7 @@ export class PartnerImportsService {
     row: IWaitingRow,
     { partnerId, reactivate }: ResolvePartnerImportRowDto,
     decision: IDecision,
+    context: IAuditContext,
   ): Promise<void> {
     const suggestions = await SuggestionReader.load(tx, [row]);
     if (partnerId === undefined || !suggestions.shownIds(row.suggestions).includes(partnerId)) {
@@ -339,10 +356,12 @@ export class PartnerImportsService {
       if (reactivate !== true) {
         throw partnerInactiveError(partner.code);
       }
+      const before = await this.audit.readPartner(tx, partner.id);
       await tx.partner.update({
         where: { id: partner.id },
         data: { status: EPartnerStatus.Active, updatedById: decision.decidedById },
       });
+      await this.audit.partnerChanged(tx, context, partner.id, before);
     }
     const name = toImportCells(row.cells)[EPartnerImportColumn.Name]?.trim() ?? '';
     const matchName = toPartnerMatchName(name);
@@ -350,17 +369,24 @@ export class PartnerImportsService {
       toPartnerMatchName,
     );
     if (matchName !== '' && !carried.includes(matchName)) {
-      await tx.partnerAlias.createMany({
-        data: [
-          {
-            partnerId: partner.id,
-            name,
-            nameKey: normalizePartnerNameKey(name),
-            createdById: decision.decidedById,
-          },
-        ],
+      const nameKey = normalizePartnerNameKey(name);
+      const { count } = await tx.partnerAlias.createMany({
+        data: [{ partnerId: partner.id, name, nameKey, createdById: decision.decidedById }],
         skipDuplicates: true,
       });
+      if (count > 0) {
+        const alias = await tx.partnerAlias.findFirstOrThrow({
+          where: { partnerId: partner.id, nameKey },
+          select: { id: true },
+        });
+        await this.audit.record(
+          tx,
+          context,
+          partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
+            after: { partnerId: partner.id, name },
+          }),
+        );
+      }
     }
     await this.writeDecision(
       tx,
@@ -383,6 +409,7 @@ export class PartnerImportsService {
     row: IWaitingRow,
     actor: IAuthUser,
     decision: IDecision,
+    context: IAuditContext,
   ): Promise<void> {
     const entry = await checkRowAgainstDirectory(tx, toImportCells(row.cells));
     if (isRowOutcome(entry)) {
@@ -390,6 +417,7 @@ export class PartnerImportsService {
     }
     const shown = (await SuggestionReader.load(tx, [row])).read(row.suggestions);
     const partner = await createImportedPartner(tx, entry, actor.id);
+    await this.audit.partnerCreated(tx, context, partner.id);
     await this.writeDecision(
       tx,
       row.id,

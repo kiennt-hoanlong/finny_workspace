@@ -3,6 +3,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { PartnerImportStatus, Prisma } from '@prisma/client';
 import { uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { composeImportAuditContext, PartnerAuditService } from './partner-audit.service';
 import { findDuplicateSuggestions, PartnerNameIndex } from './partner-duplicates';
 import {
   checkRowAgainstDirectory,
@@ -48,7 +49,10 @@ export class PartnerImportRunner implements OnApplicationBootstrap, OnModuleDest
   private queue: Promise<void> = Promise.resolve();
   private isStopping = false;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: PartnerAuditService,
+  ) {}
 
   onApplicationBootstrap(): void {
     this.wake();
@@ -199,6 +203,8 @@ export class PartnerImportRunner implements OnApplicationBootstrap, OnModuleDest
       return { outcome: pendingOutcome(entry, suggestions) };
     }
     const created = await createImportedPartner(tx, entry, run.actorId);
+    // QT-18 "thêm": on behalf of the person who uploaded the file.
+    await this.audit.partnerCreated(tx, composeImportAuditContext(run.id, run.actorId), created.id);
     return { outcome: importedOutcome(created.id, entry.code === null), created };
   }
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditSource,
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
@@ -9,6 +10,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { AppException } from '../src/common/exceptions/app.exception';
 import { IAuthUser } from '../src/common/interfaces/auth-user.interface';
 import { CreatePartnerDto } from '../src/modules/partners/dto/create-partner.dto';
@@ -197,8 +199,8 @@ describe('partner directory', () => {
       });
       for (let round = 1; round <= ROUNDS; round += 1) {
         const outcomes = await Promise.allSettled([
-          partners.create(anPhat(round), caller),
-          partners.create(anPhat(round), caller),
+          partners.create(anPhat(round), caller, composeSystemAuditContext(EAuditSource.User)),
+          partners.create(anPhat(round), caller, composeSystemAuditContext(EAuditSource.User)),
         ]);
 
         expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
@@ -688,11 +690,12 @@ describe('partner directory', () => {
 
     it('keeps one copy of a name that two requests add together', async () => {
       const partners = app.get(PartnersService);
+      const context = composeSystemAuditContext(EAuditSource.User);
       const partner = await createPartner(minhAn);
       for (let round = 1; round <= ROUNDS; round += 1) {
         const outcomes = await Promise.allSettled([
-          partners.addAlias(partner.id, { name: `Minh An ${round}` }, actor.user.id),
-          partners.addAlias(partner.id, { name: `MINH AN ${round}` }, actor.user.id),
+          partners.addAlias(partner.id, { name: `Minh An ${round}` }, actor.user.id, context),
+          partners.addAlias(partner.id, { name: `MINH AN ${round}` }, actor.user.id, context),
         ]);
 
         expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
@@ -740,10 +743,11 @@ describe('partner directory', () => {
 
     it('lets one of two creates with the same code through, never both', async () => {
       const groups = app.get(PartnerGroupsService);
+      const context = composeSystemAuditContext(EAuditSource.User);
       for (let round = 1; round <= ROUNDS; round += 1) {
         const outcomes = await Promise.allSettled([
-          groups.create({ code: `G${round}`, name: 'Nhóm' }),
-          groups.create({ code: `G${round}`, name: 'Nhóm' }),
+          groups.create({ code: `G${round}`, name: 'Nhóm' }, context),
+          groups.create({ code: `G${round}`, name: 'Nhóm' }, context),
         ]);
 
         expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);

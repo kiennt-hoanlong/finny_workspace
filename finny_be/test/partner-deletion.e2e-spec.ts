@@ -156,7 +156,7 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
       },
     ]);
     const [line] = await prisma.auditLog.findMany({
-      where: { objectType: EAuditObjectType.Partner },
+      where: { objectType: EAuditObjectType.Partner, action: EAuditAction.Delete },
     });
     expect(line).toMatchObject({
       action: EAuditAction.Delete,
@@ -212,7 +212,7 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
     expect((await post(path, { name: 'Sao Mai Group' }, requester)).status).toBe(404);
     expect(
       await app.prisma.auditLog.findMany({
-        where: { objectType: EAuditObjectType.PartnerAlias },
+        where: { objectType: EAuditObjectType.PartnerAlias, action: EAuditAction.Delete },
       }),
     ).toMatchObject([
       {

@@ -240,7 +240,7 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     ]);
     expect(
       await app.prisma.auditLog.findMany({
-        where: { objectType: EAuditObjectType.PartnerCodeChange },
+        where: { objectType: EAuditObjectType.PartnerCodeChange, source: EAuditSource.Schedule },
       }),
     ).toMatchObject([
       {

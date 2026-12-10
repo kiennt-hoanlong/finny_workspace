@@ -1,5 +1,7 @@
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
   EPartnerCodeChangeStatus,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
@@ -10,6 +12,7 @@ import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '
 import { CompanyStatus, Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
@@ -17,6 +20,7 @@ import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
 import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
 import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
 import { RejectPartnerMergeSuggestionDto } from './dto/reject-partner-merge-suggestion.dto';
+import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
@@ -110,6 +114,7 @@ export class PartnerMergeSuggestionsService {
     private readonly prisma: PrismaService,
     private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
     private readonly controlNotices: PartnerControlNoticesService,
+    private readonly audit: PartnerAuditService,
   ) {}
 
   /** Oldest first: the scan and the users add to the end. */
@@ -187,6 +192,7 @@ export class PartnerMergeSuggestionsService {
     id: string,
     dto: ConfirmPartnerMergeDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerMergeSuggestionView> {
     const companyId = await this.assertMayDecide(actor);
     const verificationNote = toNote(dto.verificationNote);
@@ -235,6 +241,15 @@ export class PartnerMergeSuggestionsService {
         throw refusal;
       }
       const plan = planMerge(kept, merged);
+      // QT-18: both partners, the accounts and the aliases of the one kept, as they were.
+      const keptBefore = await this.audit.readPartner(tx, keptId);
+      const mergedBefore = await this.audit.readPartner(tx, mergedId);
+      const keptAccountsBefore = await this.audit.readAccounts(tx, keptId);
+      const aliasIdsBefore = await this.aliasIdsOf(tx, keptId);
+      const redirected = await tx.partner.findMany({
+        where: { mergedIntoId: mergedId },
+        select: { id: true },
+      });
       await tx.partner.update({ where: { id: keptId }, data: plan.fill });
       await tx.partnerGroupMember.createMany({
         data: plan.groupIds.map((groupId) => ({ partnerId: keptId, groupId })),
@@ -286,6 +301,13 @@ export class PartnerMergeSuggestionsService {
         },
       });
       // QT-13.6 b: the other suggestions waiting with the partner merged.
+      const closedSuggestions = await tx.partnerMergeSuggestion.findMany({
+        where: {
+          status: Pending,
+          OR: [{ firstPartnerId: mergedId }, { secondPartnerId: mergedId }],
+        },
+        select: { id: true },
+      });
       await tx.partnerMergeSuggestion.updateMany({
         where: {
           status: Pending,
@@ -293,6 +315,49 @@ export class PartnerMergeSuggestionsService {
         },
         data: { status: Rejected, decidedAt, mergedElsewhereIntoId: keptId },
       });
+      await this.audit.partnerChanged(tx, context, keptId, keptBefore);
+      await this.audit.partnerChanged(tx, context, mergedId, mergedBefore);
+      await this.audit.accountsChanged(tx, context, keptId, keptAccountsBefore);
+      const aliasesAdded = await tx.partnerAlias.findMany({
+        where: { partnerId: keptId, id: { notIn: [...aliasIdsBefore] } },
+        select: { id: true, name: true },
+      });
+      const { Partner, PartnerAlias, PartnerCodeChange, PartnerMergeSuggestion } = EAuditObjectType;
+      await this.audit.record(tx, context, [
+        ...aliasesAdded.map((alias) =>
+          partnerAuditEntry(EAuditAction.Create, PartnerAlias, alias.id, {
+            after: { partnerId: keptId, name: alias.name },
+          }),
+        ),
+        ...redirected.map((partner) =>
+          partnerAuditEntry(EAuditAction.Update, Partner, partner.id, {
+            before: { mergedIntoId: mergedId },
+            after: { mergedIntoId: keptId },
+          }),
+        ),
+        ...waitingChanges.map((change) =>
+          partnerAuditEntry(EAuditAction.Update, PartnerCodeChange, change.id, {
+            companyId: change.approverCompanyId,
+            before: { status: EPartnerCodeChangeStatus.Pending },
+            after: { status: EPartnerCodeChangeStatus.Rejected, mergedIntoId: keptId },
+          }),
+        ),
+        ...closedSuggestions.map((closed) =>
+          partnerAuditEntry(EAuditAction.Update, PartnerMergeSuggestion, closed.id, {
+            before: { status: Pending },
+            after: { status: Rejected, mergedElsewhereIntoId: keptId },
+          }),
+        ),
+        partnerAuditEntry(EAuditAction.Approve, PartnerMergeSuggestion, id, {
+          before: { status: Pending },
+          after: {
+            status: Merged,
+            keptPartnerId: keptId,
+            mergedPartnerId: mergedId,
+            verificationNote,
+          },
+        }),
+      ]);
       const rejectedIds = await Promise.all(
         waitingChanges.map((change) =>
           this.codeChangeNotices.recordRejected(tx, change, `Đối tác đã gộp vào ${kept.code}`),
@@ -318,16 +383,30 @@ export class PartnerMergeSuggestionsService {
     id: string,
     { reason }: RejectPartnerMergeSuggestionDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerMergeSuggestionView> {
     await this.assertMayDecide(actor);
-    const { count } = await this.prisma.partnerMergeSuggestion.updateMany({
-      where: { id, status: Pending },
-      data: {
-        status: Rejected,
-        decidedById: actor.id,
-        decidedAt: new Date(),
-        rejectReason: reason,
-      },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const rejected = await tx.partnerMergeSuggestion.updateMany({
+        where: { id, status: Pending },
+        data: {
+          status: Rejected,
+          decidedById: actor.id,
+          decidedAt: new Date(),
+          rejectReason: reason,
+        },
+      });
+      if (rejected.count > 0) {
+        await this.audit.record(
+          tx,
+          context,
+          partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerMergeSuggestion, id, {
+            before: { status: Pending },
+            after: { status: Rejected, rejectReason: reason },
+          }),
+        );
+      }
+      return rejected.count;
     });
     if (count === 0) {
       const found = await this.prisma.partnerMergeSuggestion.count({ where: { id } });
@@ -416,6 +495,11 @@ export class PartnerMergeSuggestionsService {
    * QT-19 f, in the order of the access guard: the role, then the company. Answers with the
    * working company.
    */
+  private async aliasIdsOf(tx: Prisma.TransactionClient, partnerId: string): Promise<Set<string>> {
+    const aliases = await tx.partnerAlias.findMany({ where: { partnerId }, select: { id: true } });
+    return new Set(aliases.map(({ id }) => id));
+  }
+
   private async assertMayDecide(actor: IAuthUser): Promise<string> {
     const access = await this.findDecideAccess(actor);
     if (actor.activeCompanyId === null || access === null || !access.hasRole) {

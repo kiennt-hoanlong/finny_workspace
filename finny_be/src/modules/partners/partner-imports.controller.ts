@@ -14,9 +14,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreatePartnerImportDto } from './dto/create-partner-import.dto';
@@ -64,8 +66,9 @@ export class PartnerImportsController {
   create(
     @Body() dto: CreatePartnerImportDto,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerImportView> {
-    return this.imports.create(dto, actor.id);
+    return this.imports.create(dto, actor.id, context);
   }
 
   @ApiEnvelope(PartnerImportResponseDto, { paginated: true })
@@ -155,10 +158,11 @@ export class PartnerImportRowsController {
     @Body() dto: ResolvePartnerImportRowDto,
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerImportRow> {
     if (dto.reactivate === true) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }
-    return this.imports.resolve(id, dto, actor);
+    return this.imports.resolve(id, dto, actor, context);
   }
 }

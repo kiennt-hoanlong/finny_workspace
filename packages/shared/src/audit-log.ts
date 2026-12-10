@@ -55,6 +55,14 @@ export const EAuditObjectType = {
   PartnerAlias: 'PARTNER_ALIAS',
   /** FIN-03: a request to change a partner's code (UC 4.10). */
   PartnerCodeChange: 'PARTNER_CODE_CHANGE',
+  /** FIN-03: a group of partners (UC 4.3). */
+  PartnerGroup: 'PARTNER_GROUP',
+  /** FIN-03: a bank account of a partner (QT-07). */
+  PartnerBankAccount: 'PARTNER_BANK_ACCOUNT',
+  /** FIN-03: an upload of partners from Excel (UC 4.6). */
+  PartnerImport: 'PARTNER_IMPORT',
+  /** FIN-03: a suggestion that two partners are one (UC 4.9). */
+  PartnerMergeSuggestion: 'PARTNER_MERGE_SUGGESTION',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
 } as const;

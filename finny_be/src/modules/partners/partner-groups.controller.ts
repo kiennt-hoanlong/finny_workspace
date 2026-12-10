@@ -12,8 +12,10 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreatePartnerGroupDto } from './dto/create-partner-group.dto';
 import { PartnerGroupQueryDto } from './dto/partner-group-query.dto';
@@ -48,8 +50,11 @@ export class PartnerGroupsController {
   @ApiErrors(HttpStatus.CONFLICT)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post()
-  create(@Body() dto: CreatePartnerGroupDto): Promise<IPartnerGroupView> {
-    return this.partnerGroupsService.create(dto);
+  create(
+    @Body() dto: CreatePartnerGroupDto,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerGroupView> {
+    return this.partnerGroupsService.create(dto, context);
   }
 
   @ApiEnvelope(PartnerGroupResponseDto)
@@ -59,7 +64,8 @@ export class PartnerGroupsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePartnerGroupDto,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerGroupView> {
-    return this.partnerGroupsService.update(id, dto);
+    return this.partnerGroupsService.update(id, dto, context);
   }
 }

@@ -2,10 +2,12 @@ import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
+import { PartnerAuditService } from './partner-audit.service';
 import {
   IPartnerBankAccountView,
   PARTNER_BANK_ACCOUNT_ADDED_ORDER,
@@ -84,7 +86,10 @@ const handDefaultOn = async (tx: Prisma.TransactionClient, partnerId: string): P
 
 @Injectable()
 export class PartnerBankAccountsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: PartnerAuditService,
+  ) {}
 
   /** A merged partner still lists its accounts: the partner kept has copies of them. */
   async findAll(partnerId: string): Promise<IPartnerBankAccountView[]> {
@@ -113,10 +118,12 @@ export class PartnerBankAccountsService {
   async create(
     partnerId: string,
     { isDefault: askedDefault = false, ...fields }: CreatePartnerBankAccountDto,
+    context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
         await assertPartnerTakesChanges(tx, partnerId);
+        const before = await this.audit.readAccounts(tx, partnerId);
         const anyAccount = await tx.partnerBankAccount.findFirst({
           where: { partnerId },
           select: { id: true },
@@ -125,10 +132,12 @@ export class PartnerBankAccountsService {
         if (isDefault && anyAccount !== null) {
           await clearDefault(tx, partnerId);
         }
-        return tx.partnerBankAccount.create({
+        const created = await tx.partnerBankAccount.create({
           data: { ...fields, partnerId, isDefault },
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
+        await this.audit.accountsChanged(tx, context, partnerId, before);
+        return created;
       });
     } catch (error) {
       throw toAccountWriteError(error);
@@ -144,10 +153,12 @@ export class PartnerBankAccountsService {
     partnerId: string,
     accountId: string,
     { isDefault, isActive, ...fields }: UpdatePartnerBankAccountDto,
+    context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
         await assertPartnerTakesChanges(tx, partnerId);
+        const before = await this.audit.readAccounts(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
           select: { isDefault: true, isActive: true },
@@ -175,6 +186,7 @@ export class PartnerBankAccountsService {
         if (current.isDefault && !nextIsActive) {
           await handDefaultOn(tx, partnerId);
         }
+        await this.audit.accountsChanged(tx, context, partnerId, before);
         return updated;
       });
     } catch (error) {
@@ -186,9 +198,10 @@ export class PartnerBankAccountsService {
    * Serializable: the partner's status is read first. The default account removed hands the flag
    * on (QT-07 c).
    */
-  async remove(partnerId: string, accountId: string): Promise<void> {
+  async remove(partnerId: string, accountId: string, context: IAuditContext): Promise<void> {
     await this.prisma.serializable(async (tx) => {
       await assertPartnerTakesChanges(tx, partnerId);
+      const before = await this.audit.readAccounts(tx, partnerId);
       const removed = await tx.partnerBankAccount.findFirst({
         where: { id: accountId, partnerId },
         select: { isDefault: true },
@@ -200,6 +213,7 @@ export class PartnerBankAccountsService {
       if (removed.isDefault) {
         await handDefaultOn(tx, partnerId);
       }
+      await this.audit.accountsChanged(tx, context, partnerId, before);
     });
   }
 }

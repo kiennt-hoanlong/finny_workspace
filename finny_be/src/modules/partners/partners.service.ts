@@ -22,12 +22,12 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
-import { AuditLogService } from '../audit-log/audit-log.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
+import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
@@ -94,6 +94,9 @@ const toWhere = ({
     ...(isMerged === undefined ? {} : { AND: [toMergedFilter(isMerged)] }),
   };
 };
+
+/** QT-12 c: why the code change requests of a deleted partner were rejected. */
+const PARTNER_DELETED_REASON = 'Đối tác đã bị xóa';
 
 /** What a deletion reads: what it checks, and the partner as it was for the audit log. */
 const DELETION_SELECT = {
@@ -266,7 +269,7 @@ export class PartnersService {
     private readonly prisma: PrismaService,
     private readonly duplicateHints: PartnerDuplicateHintsService,
     private readonly duplicateScan: PartnerDuplicateScanService,
-    private readonly auditLog: AuditLogService,
+    private readonly audit: PartnerAuditService,
     private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
   ) {}
 
@@ -315,6 +318,7 @@ export class PartnersService {
   async create(
     { code, groupIds = [], notDuplicateOfIds = [], ...fields }: CreatePartnerDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerView> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -333,6 +337,7 @@ export class PartnersService {
             actor.id,
           );
           await this.duplicateHints.saveNotDuplicateOf(tx, partner.id, notDuplicateOfIds, actor);
+          await this.audit.partnerCreated(tx, context, partner.id);
           return partner;
         });
       } catch (error) {
@@ -349,8 +354,13 @@ export class PartnersService {
    * merge running at the same time must not be undone by it. Once saved, the partner is scanned
    * for duplicates (QT-23 b).
    */
-  async update(id: string, dto: UpdatePartnerDto, actorId: string): Promise<IPartnerView> {
-    const partner = await this.write(id, dto, actorId);
+  async update(
+    id: string,
+    dto: UpdatePartnerDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerView> {
+    const partner = await this.write(id, dto, actorId, context);
     await this.scanAfterEdit(id);
     return partner;
   }
@@ -371,6 +381,7 @@ export class PartnersService {
     id: string,
     { groupIds, ...fields }: UpdatePartnerDto,
     actorId: string,
+    context: IAuditContext,
   ): Promise<IPartnerView> {
     try {
       return await this.prisma.serializable(async (tx) => {
@@ -393,6 +404,7 @@ export class PartnersService {
         if (current.status === EPartnerStatus.Merged) {
           throw partnerMergedError();
         }
+        const before = await this.audit.readPartner(tx, id);
         // A rule is checked when the request changes a field it reads: a partner saved before the
         // rule keeps its other fields editable.
         const next: IPartnerRuleFields = {
@@ -430,6 +442,7 @@ export class PartnersService {
           },
           select: PARTNER_VIEW_SELECT,
         });
+        await this.audit.partnerChanged(tx, context, id, before);
         return toPartnerView(partner);
       });
     } catch (error) {
@@ -442,7 +455,12 @@ export class PartnersService {
    * by the unique index on the partner and the name key, which also keeps a name once when two
    * requests add it together. Serializable because the status and the name are read first.
    */
-  async addAlias(id: string, { name }: AddPartnerAliasDto, actorId: string): Promise<IPartnerView> {
+  async addAlias(
+    id: string,
+    { name }: AddPartnerAliasDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerView> {
     const nameKey = normalizePartnerNameKey(name);
     return this.prisma.serializable(async (tx) => {
       const partner = await tx.partner.findUnique({
@@ -456,10 +474,23 @@ export class PartnersService {
         throw partnerMergedError();
       }
       if (normalizePartnerNameKey(partner.name) !== nameKey) {
-        await tx.partnerAlias.createMany({
+        const { count } = await tx.partnerAlias.createMany({
           data: [{ partnerId: id, name, nameKey, createdById: actorId }],
           skipDuplicates: true,
         });
+        if (count > 0) {
+          const alias = await tx.partnerAlias.findFirstOrThrow({
+            where: { partnerId: id, nameKey },
+            select: { id: true },
+          });
+          await this.audit.record(
+            tx,
+            context,
+            partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
+              after: { partnerId: id, name },
+            }),
+          );
+        }
       }
       return toPartnerView(
         await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
@@ -501,7 +532,7 @@ export class PartnersService {
         data: { updatedById: actorId },
         select: PARTNER_VIEW_SELECT,
       });
-      await this.auditLog.record(tx, context, {
+      await this.audit.record(tx, context, {
         action: EAuditAction.Delete,
         objectType: EAuditObjectType.PartnerAlias,
         module: EAuditModule.Fin03,
@@ -579,7 +610,19 @@ export class PartnersService {
         },
       });
       const { aliases, bankAccounts, groups, ...fields } = partner;
-      await this.auditLog.record(tx, context, {
+      // The requests closed with it, as a person rejecting them would leave them.
+      await this.audit.record(
+        tx,
+        context,
+        waitingChanges.map((change) =>
+          partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerCodeChange, change.id, {
+            companyId: change.approverCompanyId,
+            before: { status: EPartnerCodeChangeStatus.Pending },
+            after: { status: EPartnerCodeChangeStatus.Rejected, reason: PARTNER_DELETED_REASON },
+          }),
+        ),
+      );
+      await this.audit.record(tx, context, {
         action: EAuditAction.Delete,
         objectType: EAuditObjectType.Partner,
         module: EAuditModule.Fin03,
@@ -595,7 +638,7 @@ export class PartnersService {
       });
       return Promise.all(
         waitingChanges.map((change) =>
-          this.codeChangeNotices.recordRejected(tx, change, 'Đối tác đã bị xóa'),
+          this.codeChangeNotices.recordRejected(tx, change, PARTNER_DELETED_REASON),
         ),
       );
     });

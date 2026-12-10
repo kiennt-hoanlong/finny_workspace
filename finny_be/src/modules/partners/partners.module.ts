@@ -5,6 +5,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { InternalCompaniesController } from './internal-companies.controller';
 import { PartnerAccessService } from './partner-access.service';
+import { PartnerAuditService } from './partner-audit.service';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
 import { PartnerCodeChangeNoticesService } from './partner-code-change-notices.service';
@@ -53,6 +54,7 @@ import { PartnersService } from './partners.service';
     PartnerCodeChangeNoticesService,
     PartnerCodeChangeRemindersService,
     PartnerControlNoticesService,
+    PartnerAuditService,
     PartnerImportsService,
     PartnerImportRunner,
     PartnerDuplicateHintsService,

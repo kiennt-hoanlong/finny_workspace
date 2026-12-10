@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditSource,
   IBank,
   ICreatePartnerBankAccountInput,
   IPartner,
@@ -8,6 +9,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { AppException } from '../src/common/exceptions/app.exception';
 import { PartnerBankAccountsService } from '../src/modules/partners/partner-bank-accounts.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
@@ -350,11 +352,12 @@ describe('partner bank accounts', () => {
 
   it('keeps one account when the same one is added several times at once', async () => {
     const accounts = app.get(PartnerBankAccountsService);
+    const context = composeSystemAuditContext(EAuditSource.User);
     for (let round = 1; round <= ROUNDS; round += 1) {
       const partner = await createPartner(`NCC${round}`);
 
       const outcomes = await Promise.allSettled(
-        [1, 2, 3].map(() => accounts.create(partner.id, accountBody('0011004567890'))),
+        [1, 2, 3].map(() => accounts.create(partner.id, accountBody('0011004567890'), context)),
       );
 
       expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([
@@ -374,13 +377,14 @@ describe('partner bank accounts', () => {
 
   it('keeps one default account when several accounts become the default at once', async () => {
     const accounts = app.get(PartnerBankAccountsService);
+    const context = composeSystemAuditContext(EAuditSource.User);
     for (let round = 1; round <= ROUNDS; round += 1) {
       const partner = await createPartner(`NCC${round}`);
       await addAccount(partner, '1000000000', { isDefault: true });
 
       const outcomes = await Promise.allSettled(
         ['2000000000', '3000000000', '4000000000'].map((accountNo) =>
-          accounts.create(partner.id, accountBody(accountNo, { isDefault: true })),
+          accounts.create(partner.id, accountBody(accountNo, { isDefault: true }), context),
         ),
       );
 

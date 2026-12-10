@@ -12,8 +12,10 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
@@ -55,8 +57,9 @@ export class PartnerCodeChangeRequestsController {
     @Param('id', ParseUUIDPipe) partnerId: string,
     @Body() dto: CreatePartnerCodeChangeDto,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
-    return this.codeChanges.create(partnerId, dto, actor);
+    return this.codeChanges.create(partnerId, dto, actor, context);
   }
 
   /** `data` is `null` when no request waits. */
@@ -127,8 +130,9 @@ export class PartnerCodeChangesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApprovePartnerCodeChangeDto,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
-    return this.codeChanges.approve(id, dto, actor);
+    return this.codeChanges.approve(id, dto, actor, context);
   }
 
   /** Answers with the request, now REJECTED. */
@@ -140,8 +144,9 @@ export class PartnerCodeChangesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectPartnerCodeChangeDto,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
-    return this.codeChanges.reject(id, dto, actor);
+    return this.codeChanges.reject(id, dto, actor, context);
   }
 
   /** Answers with the request, now WITHDRAWN. */
@@ -152,7 +157,8 @@ export class PartnerCodeChangesController {
   withdraw(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
-    return this.codeChanges.withdraw(id, actor);
+    return this.codeChanges.withdraw(id, actor, context);
   }
 }

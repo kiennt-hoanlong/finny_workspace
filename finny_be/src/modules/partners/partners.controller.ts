@@ -77,8 +77,12 @@ export class PartnersController {
   @ApiErrors(HttpStatus.CONFLICT)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post()
-  create(@Body() dto: CreatePartnerDto, @CurrentUser() actor: IAuthUser): Promise<IPartnerView> {
-    return this.partnersService.create(dto, actor);
+  create(
+    @Body() dto: CreatePartnerDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.partnersService.create(dto, actor, context);
   }
 
   /**
@@ -107,6 +111,7 @@ export class PartnersController {
     @Body() dto: UpdatePartnerDto,
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerView> {
     const { status, ...fields } = dto;
     if (status !== undefined) {
@@ -115,7 +120,7 @@ export class PartnersController {
     if (status === undefined || Object.keys(fields).length > 0) {
       await this.access.assert(request, actor, EPermissionAction.Update);
     }
-    return this.partnersService.update(id, dto, actor.id);
+    return this.partnersService.update(id, dto, actor.id, context);
   }
 
   /** Answers with the partner, whether the name was new to it or not. */
@@ -128,8 +133,9 @@ export class PartnersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddPartnerAliasDto,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerView> {
-    return this.partnersService.addAlias(id, dto, actor.id);
+    return this.partnersService.addAlias(id, dto, actor.id, context);
   }
 
   /** QT-18: answers with the partner, without the alias. */
