@@ -74,7 +74,15 @@ const MERGE_CANDIDATE_SELECT = {
   aliases: { select: { name: true } },
   groups: { select: { groupId: true, group: { select: { isActive: true } } } },
   bankAccounts: {
-    select: { bankId: true, accountNo: true, branch: true, accountHolder: true, isActive: true },
+    select: {
+      bankId: true,
+      foreignBankName: true,
+      foreignSwiftCode: true,
+      accountNo: true,
+      branch: true,
+      accountHolder: true,
+      isActive: true,
+    },
   },
   companySettings: {
     select: {

@@ -33,6 +33,38 @@ describe('CreatePartnerBankAccountDto', () => {
     });
   });
 
+  it('takes a bank typed in with letters in the number, in upper case without spaces (QT-27.1 d)', async () => {
+    const { dto, refused } = await read(CreatePartnerBankAccountDto, {
+      ...minimal,
+      foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff xxx' },
+      accountNo: 'de89 3704 0044 0532 0130 00',
+    });
+
+    expect(refused).toEqual([]);
+    expect(dto).toMatchObject({
+      foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFFXXX' },
+      accountNo: 'DE89370400440532013000',
+    });
+  });
+
+  it.each([
+    ['accountNo', { accountNo: 'A'.repeat(35) }],
+    ['accountNo', { accountNo: 'DE89-3704' }],
+    ['foreignBank', { foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEF' } }],
+    ['foreignBank', { foreignBank: { name: '  ', swiftCode: 'DEUTDEFF' } }],
+    ['foreignBank', { foreignBank: 'Deutsche Bank' }],
+  ])('refuses a wrong %s at a bank typed in', async (field, change) => {
+    const foreign = { foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' } };
+    const { refused } = await read(CreatePartnerBankAccountDto, {
+      ...minimal,
+      ...foreign,
+      accountNo: 'DE89370400440532013000',
+      ...change,
+    });
+
+    expect(refused).toEqual([field]);
+  });
+
   it('asks for the bank, the number and the holder', async () => {
     const { refused } = await read(CreatePartnerBankAccountDto, {});
 

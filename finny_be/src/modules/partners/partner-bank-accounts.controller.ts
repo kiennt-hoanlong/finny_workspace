@@ -58,7 +58,7 @@ export class PartnerBankAccountsController {
   }
 
   @ApiEnvelope(PartnerBankAccountResponseDto, { status: HttpStatus.CREATED })
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post()
   create(

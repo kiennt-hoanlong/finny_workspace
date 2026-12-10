@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditSource,
+  EPartnerSearchMatchField,
+  FOREIGN_BANK_CODE,
   IBank,
   ICreatePartnerBankAccountInput,
   IPartner,
@@ -18,7 +20,12 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { mergeThroughSuggestion } from './support/merge';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
-import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/schemas';
+import {
+  bankSchema,
+  partnerBankAccountSchema,
+  partnerListItemSchema,
+  partnerSchema,
+} from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
 const ROUNDS = 5;
@@ -49,10 +56,10 @@ describe('partner bank accounts', () => {
   const accountPath = (partner: IPartner, { id }: IPartnerBankAccount): string =>
     `${accountsPath(partner)}/${id}`;
 
-  const createPartner = async (code: string): Promise<IPartner> => {
+  const createPartner = async (code: string, change: object = {}): Promise<IPartner> => {
     const reply = await post(
       '/partners',
-      partnerBody({ code, name: `Công ty ${code}`, taxCode: '0101234567' }),
+      partnerBody({ code, name: `Công ty ${code}`, taxCode: '0101234567', ...change }),
     );
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
@@ -116,7 +123,7 @@ describe('partner bank accounts', () => {
   it('lists the bank catalogue with full names and SWIFT codes, in the order of the short names (QT-31)', () => {
     const shortNames = banks.map(({ shortName }) => shortName);
 
-    expect(banks).toHaveLength(70);
+    expect(banks).toHaveLength(71);
     expect(bankOf(banks, 'VCB')).toMatchObject({
       name: 'Ngân hàng TMCP Ngoại Thương Việt Nam',
       shortName: 'Vietcombank',
@@ -124,9 +131,112 @@ describe('partner bank accounts', () => {
     });
     expect(bankOf(banks, 'ICB')).toMatchObject({ shortName: 'VietinBank', swiftCode: 'ICBVVNVX' });
     expect(bankOf(banks, 'VBSP').swiftCode).toBeNull();
-    expect(shortNames).toEqual(
-      shortNames.toSorted((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' })),
+    // "Ngân hàng nước ngoài" comes last (QT-31 a).
+    expect(banks.at(-1)).toMatchObject({
+      code: FOREIGN_BANK_CODE,
+      shortName: 'Ngân hàng nước ngoài',
+      swiftCode: null,
+    });
+    const catalogued = shortNames.slice(0, -1);
+    expect(catalogued).toEqual(
+      catalogued.toSorted((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' })),
     );
+  });
+
+  describe('at "Ngân hàng nước ngoài" (QT-27.1 d)', () => {
+    const iban = 'DE89370400440532013000';
+    const foreignBody = (change: object = {}): ICreatePartnerBankAccountInput => ({
+      bankId: bankOf(banks, FOREIGN_BANK_CODE).id,
+      foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff' },
+      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountHolder: 'MUELLER GMBH',
+      ...change,
+    });
+
+    it('takes an account of a foreign partner, naming its bank, its SWIFT code and an IBAN', async () => {
+      const partner = await createPartner('NCC0001', { isForeign: true });
+
+      const reply = await post(accountsPath(partner), foreignBody());
+
+      expect(reply.status).toBe(201);
+      const account = partnerBankAccountSchema.parse(reply.data);
+      expect(account).toMatchObject({
+        bank: { code: FOREIGN_BANK_CODE },
+        foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
+        accountNo: iban,
+        isDefault: true,
+      });
+      expect(await listAccounts(partner)).toEqual([account]);
+      const again = await post(accountsPath(partner), foreignBody({ accountNo: iban }));
+      expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerBankAccountTaken]);
+      // The bank and the number do not change (QT-27.2 a).
+      const moved = await patch(accountPath(partner, account), {
+        foreignBank: { name: 'Commerzbank', swiftCode: 'COBADEFF' },
+      });
+      expect(moved.code).toBe(EApiErrorCode.ValidationFailed);
+      // The bank typed in is what the search names (UC 4.1 step 3).
+      const found = await get('/partners?q=de89%203704');
+      expect(partnerListItemSchema.array().parse(found.data)).toMatchObject([
+        {
+          code: 'NCC0001',
+          searchMatches: [
+            { field: EPartnerSearchMatchField.BankAccount, value: iban, bankName: 'Deutsche Bank' },
+          ],
+        },
+      ]);
+    });
+
+    it('refuses it on a partner not marked foreign, and without the bank or with a wrong code', async () => {
+      const domestic = await createPartner('NCC0001');
+      const foreign = await createPartner('NCC0002', { isForeign: true });
+
+      const replies = [
+        await post(accountsPath(domestic), foreignBody()),
+        await post(accountsPath(foreign), foreignBody({ foreignBank: null })),
+        await post(
+          accountsPath(foreign),
+          foreignBody({ foreignBank: null, accountNo: '12345678' }),
+        ),
+        await post(accountsPath(foreign), foreignBody({ foreignBank: { name: 'Deutsche Bank' } })),
+        await post(
+          accountsPath(foreign),
+          foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDE' } }),
+        ),
+        await post(accountsPath(foreign), foreignBody({ accountNo: 'x'.repeat(35) })),
+        // A bank of the catalogue takes digits only, and no bank typed in.
+        await post(accountsPath(foreign), accountBody(iban)),
+        await post(
+          accountsPath(foreign),
+          accountBody('0011004567890', {
+            foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
+          }),
+        ),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [422, EApiErrorCode.PartnerBankForeignOnly],
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.BadRequest],
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.BadRequest],
+      ]);
+      expect(await app.prisma.partnerBankAccount.count()).toBe(0);
+    });
+
+    it('moves the account with the bank typed in when its partner is merged', async () => {
+      const kept = await createPartner('NCC0001', { isForeign: true });
+      const merged = await createPartner('NCC0002', { isForeign: true });
+      const account = await addAccount(merged, iban, foreignBody());
+
+      await mergeThroughSuggestion(app, kept, merged);
+
+      expect(await listAccounts(kept)).toMatchObject([
+        { foreignBank: account.foreignBank, accountNo: iban, isDefault: false },
+      ]);
+    });
   });
 
   it('adds an account once: the same bank and number again is refused, spaces or not (P0-S6)', async () => {

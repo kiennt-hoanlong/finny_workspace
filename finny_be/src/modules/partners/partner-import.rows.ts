@@ -3,6 +3,7 @@ import {
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerSource,
+  FOREIGN_BANK_CODE,
   IPartnerImportRowReasonDetail,
   TPartnerImportCells,
 } from '@finny/shared';
@@ -122,7 +123,12 @@ export const loadCatalogues = async (
     bankShortName === ''
       ? []
       : await tx.bank.findMany({
-          where: { shortName: { equals: bankShortName, mode: Prisma.QueryMode.insensitive } },
+          // The template has no columns for the bank typed in at "Ngân hàng nước ngoài"
+          // (QT-27.1 d): a row naming it names no bank of the catalogue.
+          where: {
+            shortName: { equals: bankShortName, mode: Prisma.QueryMode.insensitive },
+            code: { not: FOREIGN_BANK_CODE },
+          },
           select: { id: true, shortName: true },
         });
   return {

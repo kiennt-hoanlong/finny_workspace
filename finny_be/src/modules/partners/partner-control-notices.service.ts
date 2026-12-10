@@ -14,6 +14,8 @@ type TControlKind =
 /** A bank account moved by a merge, as the plan of the merge holds it. */
 export interface IMovedAccount {
   bankId: string;
+  /** The bank typed in at "Ngân hàng nước ngoài" (QT-27.1 d), named instead of the row. */
+  foreignBankName: string | null;
   accountNo: string;
 }
 
@@ -60,8 +62,8 @@ export class PartnerControlNoticesService {
       mergedAt: facts.mergedAt.toISOString(),
       merged: facts.merged,
       kept: facts.kept,
-      movedAccounts: facts.movedAccounts.map(({ bankId, accountNo }) => ({
-        bank: bankNames.get(bankId) ?? '',
+      movedAccounts: facts.movedAccounts.map(({ bankId, foreignBankName, accountNo }) => ({
+        bank: foreignBankName ?? bankNames.get(bankId) ?? '',
         lastDigits: lastDigits(accountNo),
       })),
     });

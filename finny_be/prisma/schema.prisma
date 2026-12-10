@@ -778,22 +778,26 @@ model PartnerAlias {
 }
 
 model PartnerBankAccount {
-  id            String   @id @default(uuid())
-  partnerId     String
-  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  bankId        String
-  bank          Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
-  /// Digits only: `normalizeBankAccountNo` of @finny/shared drops the spaces.
-  accountNo     String
-  branch        String?
+  id               String   @id @default(uuid())
+  partnerId        String
+  partner          Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  bankId           String
+  bank             Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  /// The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d): both or neither (CHECK).
+  foreignBankName  String?
+  foreignSwiftCode String?
+  /// Digits only, or letters and digits at "Ngân hàng nước ngoài": `normalizeBankAccountNo` of
+  /// @finny/shared drops the spaces.
+  accountNo        String
+  branch           String?
   /// Asked for on every new account; empty only on an account written before it was.
-  accountHolder String?
+  accountHolder    String?
   /// At most one default account per partner (a partial unique index), and only an active one (CHECK).
-  isDefault     Boolean  @default(false)
+  isDefault        Boolean  @default(false)
   /// An inactive account is kept, but no longer offered for a payment.
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([partnerId, bankId, accountNo])
   @@index([bankId])

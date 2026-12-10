@@ -42,6 +42,8 @@ import {
   IWorkingCompany,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
   PARTNER_CODE_CHANGE_STEP_ROLES,
+  PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN,
+  SWIFT_CODE_PATTERN,
   TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -163,10 +165,14 @@ export const bankSchema = z.strictObject({
 export const partnerBankAccountSchema = z.strictObject({
   id: z.uuid(),
   bank: bankSchema,
-  // The account of a person comes back masked but for its last 4 digits (QT-34 a).
+  foreignBank: z
+    .strictObject({ name: z.string().min(1), swiftCode: z.string().regex(SWIFT_CODE_PATTERN) })
+    .nullable(),
+  // The account of a person comes back masked but for its last 4 characters (QT-34 a).
   accountNo: z.union([
     z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
-    z.string().regex(/^\*{2,16}\d{4}$/),
+    z.string().regex(PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN),
+    z.string().regex(/^\*{1,30}[A-Z0-9]{4}$/),
   ]),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),

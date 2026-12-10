@@ -47,6 +47,8 @@ const member = (groupId: string, isActive = true): IMergeMembership => ({
 
 const account = (bankId: string, accountNo: string, isActive = true): IMergeBankAccount => ({
   bankId,
+  foreignBankName: null,
+  foreignSwiftCode: null,
   accountNo,
   branch: null,
   accountHolder: null,

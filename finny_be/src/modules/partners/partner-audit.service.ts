@@ -46,6 +46,8 @@ const PARTNER_AUDIT_SELECT = {
 const BANK_ACCOUNT_AUDIT_SELECT = {
   id: true,
   bankId: true,
+  foreignBankName: true,
+  foreignSwiftCode: true,
   accountNo: true,
   branch: true,
   accountHolder: true,
