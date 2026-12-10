@@ -3,6 +3,7 @@ import {
   EPartnerDuplicateSignal,
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
+  EPartnerSearchMatchField,
   EPartnerStatus,
 } from '@finny/shared';
 
@@ -27,6 +28,7 @@ import {
   formatPartnerMergeBasis,
   formatPartnerMergeCandidate,
   formatPartnerRoles,
+  formatPartnerSearchMatch,
   formatPartnerSummary,
   formatVoucherCounts,
   getPartnerMergeErrorKey,
@@ -36,7 +38,7 @@ import {
   toUpdatePartnerInput,
 } from './format';
 
-import type { ICodedRef } from '@finny/shared';
+import type { ICodedRef, IPartnerSearchMatch } from '@finny/shared';
 
 import type { TPartnerFormInput } from './schemas';
 
@@ -255,6 +257,75 @@ describe('formatPartnerSummary', () => {
     expect(
       formatPartnerSummary({ ...partnerFixture, isSupplier: false, taxCode: null, phone: null }, t),
     ).toBe('');
+  });
+});
+
+describe('formatPartnerSearchMatch', () => {
+  /** A match of a field other than a bank account: the API names no bank for it. */
+  const found = (field: EPartnerSearchMatchField, value: string): IPartnerSearchMatch => ({
+    field,
+    value,
+    bankName: null,
+  });
+  /** A bank account matched, at `bankName`. */
+  const account = (value: string, bankName: string | null): IPartnerSearchMatch => ({
+    field: EPartnerSearchMatchField.BankAccount,
+    value,
+    bankName,
+  });
+
+  it('says a code found was merged into the partner, or is one it had, as UC 4.1 writes it', () => {
+    expect(formatPartnerSearchMatch(found(EPartnerSearchMatchField.MergedCode, 'DT00131'), t)).toBe(
+      'DT00131 đã gộp vào đối tác này',
+    );
+    expect(formatPartnerSearchMatch(found(EPartnerSearchMatchField.OldCode, 'DT00126'), t)).toBe(
+      'DT00126 là mã cũ của đối tác này',
+    );
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.MergedCode, 'DT00131'), tEn),
+    ).toBe('DT00131 was merged into this partner');
+  });
+
+  it('names the bank of an account found, its number as the API sends it (QT-34 a)', () => {
+    expect(formatPartnerSearchMatch(account('0011004567890', 'Vietcombank'), t)).toBe(
+      'Khớp số tài khoản 0011004567890 tại Vietcombank',
+    );
+    expect(formatPartnerSearchMatch(account('*********7890', 'Vietcombank'), t)).toBe(
+      'Khớp số tài khoản *********7890 tại Vietcombank',
+    );
+  });
+
+  it('leaves out "tại …" for an account whose bank has no name', () => {
+    expect(formatPartnerSearchMatch(account('0011004567890', null), t)).toBe(
+      'Khớp số tài khoản 0011004567890',
+    );
+    expect(formatPartnerSearchMatch(account('0011004567890', null), tEn)).toBe(
+      'Matches account number 0011004567890',
+    );
+  });
+
+  it('says which ID number, phone or email the search found, each as it came', () => {
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.IdentityNo, '********2345'), t),
+    ).toBe('Khớp số giấy tờ ********2345');
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.Phone, '024 3888 0002'), t),
+    ).toBe('Khớp số điện thoại 024 3888 0002');
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.Email, 'ketoan@minhan.vn'), t),
+    ).toBe('Khớp email ketoan@minhan.vn');
+    // React escapes the text it shows; the line itself is not HTML (`&#39;`).
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.Email, "o'brien@minhan.vn"), tEn),
+    ).toBe("Matches email o'brien@minhan.vn");
+  });
+
+  it('has a line for every field the backend may give, in both languages', () => {
+    Object.values(EPartnerSearchMatchField).forEach((field) => {
+      const match = { field, value: 'DT00131', bankName: 'Vietcombank' };
+      expect(formatPartnerSearchMatch(match, t)).not.toContain('list.match');
+      expect(formatPartnerSearchMatch(match, tEn)).not.toContain('list.match');
+    });
   });
 });
 

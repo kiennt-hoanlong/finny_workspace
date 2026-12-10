@@ -1,4 +1,9 @@
-import { EApiErrorCode, isMaskedPartnerNumber, normalizePartnerNameKey } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPartnerSearchMatchField,
+  isMaskedPartnerNumber,
+  normalizePartnerNameKey,
+} from '@finny/shared';
 
 import { formatVnd, getErrorTextKey, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
@@ -11,6 +16,7 @@ import type {
   IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerSearchMatch,
   IPartnerVoucherCount,
   IUpdatePartnerInput,
 } from '@finny/shared';
@@ -207,6 +213,20 @@ export const formatPartnerSummary = (partner: IPartner, t: TTranslate): string =
   ]
     .filter(Boolean)
     .join(' · ');
+
+/**
+ * A line under a partner the search found by something the list does not show (UC 4.1 bước 3,
+ * 3b, 3c), e.g. "DT00131 đã gộp vào đối tác này", "Khớp số tài khoản 0011004567890 tại
+ * Vietcombank". The value shows as the API sends it: a person's numbers come masked (QT-34 a).
+ * An account whose bank has no name drops "tại …".
+ */
+export const formatPartnerSearchMatch = (
+  { field, value, bankName }: IPartnerSearchMatch,
+  t: TTranslate,
+): string =>
+  field === EPartnerSearchMatchField.BankAccount && bankName === null
+    ? t('list.matchAccountNoBank', { value })
+    : t(`list.match.${field}`, { value, bankName });
 
 /** "Khớp theo" of a partner offered as a likely duplicate (QT-21 d), e.g. "Mã số thuế, Tên". */
 export const formatPartnerDuplicateSignals = (

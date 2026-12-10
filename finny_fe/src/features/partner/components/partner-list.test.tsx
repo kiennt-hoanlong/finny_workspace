@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerSearchMatchField, EPartnerStatus } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -7,11 +7,12 @@ import { partnerFixture, partnerPageFixture, renderWithProviders, server } from 
 
 import { PartnerList } from './partner-list';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartnerListItem, IPartnerSearchMatch } from '@finny/shared';
 
+import type { TLocale } from '@/i18n';
 import type { IPaginatedResponse } from '@/lib';
 
-const renderList = (searchParams = '') =>
+const renderList = (searchParams = '', locale: TLocale = 'en') =>
   renderWithProviders(
     <PartnerList
       loading={<p>loading partners</p>}
@@ -21,11 +22,11 @@ const renderList = (searchParams = '') =>
         </button>
       )}
     />,
-    { searchParams, hasUrlMemory: true },
+    { searchParams, hasUrlMemory: true, locale },
   );
 
 /** Answers `GET /partners` with `page` and keeps the query of every request. */
-const answerPartners = (page: IPaginatedResponse<IPartner>): URLSearchParams[] => {
+const answerPartners = (page: IPaginatedResponse<IPartnerListItem>): URLSearchParams[] => {
   const requests: URLSearchParams[] = [];
   server.use(
     http.get('*/partners', ({ request }) => {
@@ -36,10 +37,47 @@ const answerPartners = (page: IPaginatedResponse<IPartner>): URLSearchParams[] =
   return requests;
 };
 
-const emptyPage: IPaginatedResponse<IPartner> = {
+const emptyPage: IPaginatedResponse<IPartnerListItem> = {
   items: [],
   meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
 };
+
+/** 3b: DT00131 was merged into the partner, so a search for its code finds the partner. */
+const MERGED_CODE_MATCH: IPartnerSearchMatch = {
+  field: EPartnerSearchMatchField.MergedCode,
+  value: 'DT00131',
+  bankName: null,
+};
+
+/** 3c: the partner was DT00126 before a code change. */
+const OLD_CODE_MATCH: IPartnerSearchMatch = {
+  field: EPartnerSearchMatchField.OldCode,
+  value: 'DT00126',
+  bankName: null,
+};
+
+/** A page of the list holding `items`, all of them. */
+const pageOf = (...items: IPartnerListItem[]): IPaginatedResponse<IPartnerListItem> => ({
+  items,
+  meta: { page: 1, limit: 50, total: items.length, totalPages: 1 },
+});
+
+/** The name cell of the table row whose code is `code`: every row here bears the same name. */
+const findNameCell = async (code: string): Promise<HTMLElement> => {
+  const row = (await screen.findByRole('link', { name: code })).closest('tr');
+  expect(row).not.toBeNull();
+  const cell = within(row as HTMLElement)
+    .getByText(partnerFixture.name)
+    .closest('td');
+  expect(cell).not.toBeNull();
+  return cell as HTMLElement;
+};
+
+/** The text of every element in `cell` that matches `pattern`, in the order they show. */
+const textsIn = (cell: HTMLElement, pattern: RegExp): (string | null)[] =>
+  within(cell)
+    .queryAllByText(pattern)
+    .map(({ textContent }) => textContent);
 
 describe('PartnerList', () => {
   it('shows the partners in use, 50 to a page, with the count and the range', async () => {
@@ -56,6 +94,9 @@ describe('PartnerList', () => {
     expect(cells.getByText('Supplier')).toBeInTheDocument();
     expect(cells.getByText('In use')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2 partners' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Searches code, old code, name, short name, other names and tax code'),
+    ).toBeInTheDocument();
     expect(screen.getByText('1–2 of 2 · 50 rows per page · sorted by code')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
 
@@ -72,6 +113,34 @@ describe('PartnerList', () => {
       await screen.findByRole('heading', { name: '2 partners match "minh an"' }),
     ).toBeInTheDocument();
     expect(requests[0]?.get('q')).toBe('minh an');
+  });
+
+  it('explains a row the search found by a code it no longer shows (3b, 3c)', async () => {
+    answerPartners(
+      pageOf(
+        { ...partnerFixture, code: 'DT00200', searchMatches: [MERGED_CODE_MATCH, OLD_CODE_MATCH] },
+        { ...partnerFixture, id: 'pt-2', code: 'DT00150', searchMatches: [] },
+      ),
+    );
+    renderList('?q=DT001');
+
+    // Under the name, one line per match, in the order the API sends them.
+    expect(textsIn(await findNameCell('DT00200'), /this partner$/)).toStrictEqual([
+      'DT00131 was merged into this partner',
+      'DT00126 is an old code of this partner',
+    ]);
+    expect(textsIn(await findNameCell('DT00150'), /this partner$/)).toStrictEqual([]);
+  });
+
+  it('writes the line of a merged code in the words of UC 4.1 (3b)', async () => {
+    answerPartners(
+      pageOf({ ...partnerFixture, code: 'DT00200', searchMatches: [MERGED_CODE_MATCH] }),
+    );
+    renderList('?q=DT00131', 'vi');
+
+    expect(textsIn(await findNameCell('DT00200'), /đối tác này$/)).toStrictEqual([
+      'DT00131 đã gộp vào đối tác này',
+    ]);
   });
 
   it('says no partner is in use yet when the default view is empty', async () => {
