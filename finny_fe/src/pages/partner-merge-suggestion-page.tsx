@@ -1,9 +1,16 @@
 import { useId, useState } from 'react';
 
-import { EPartnerIdentityField, EPartnerKind, EPartnerMergeSuggestionStatus } from '@finny/shared';
+import {
+  EAuditModule,
+  EPartnerIdentityField,
+  EPartnerKind,
+  EPartnerMergeSuggestionStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { PageTitle } from '@/components/common';
+import { ForbiddenState, PageTitle } from '@/components/common';
+import { PermissionGate } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import {
   PARTNER_MERGE_SUGGESTIONS_PATH,
@@ -111,7 +118,6 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
 
   return (
     <article className={pageStyles.page}>
-      <PageTitle title={t('merge.listTitle')} />
       <PartnerBreadcrumb
         parent={{ label: t('merge.listTitle'), to: PARTNER_MERGE_SUGGESTIONS_PATH }}
       />
@@ -182,7 +188,22 @@ const renderView = (suggestion: IPartnerMergeSuggestion) => (
 /**
  * FIN-03 design 4.9 Bước 2 to 7 (Figma 736:359845): the two partners of a merge suggestion side
  * by side, the partner to keep, what a merge would move, and the card to merge or reject them.
+ * For whoever holds FIN-03 View, the cell of `GET /partner-merge-suggestions/:id`; who may merge
+ * or reject is the server's call. The one title of the page names the tab in every state.
  */
-export const PartnerMergeSuggestionPage = () => (
-  <PartnerMergeSuggestionLoader>{renderView}</PartnerMergeSuggestionLoader>
-);
+export const PartnerMergeSuggestionPage = () => {
+  const { t } = useTranslation('partner');
+
+  return (
+    <>
+      <PageTitle title={t('merge.listTitle')} />
+      <PermissionGate
+        action={EPermissionAction.View}
+        fallback={<ForbiddenState />}
+        module={EAuditModule.Fin03}
+      >
+        <PartnerMergeSuggestionLoader>{renderView}</PartnerMergeSuggestionLoader>
+      </PermissionGate>
+    </>
+  );
+};

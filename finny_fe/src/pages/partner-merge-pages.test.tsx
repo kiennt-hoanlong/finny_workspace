@@ -1,17 +1,33 @@
-import { EApiErrorCode, EPartnerMergeSuggestionStatus } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPartnerMergeSuggestionStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { APP_NAME } from '@/constants';
 import {
   partnerMergeSuggestionRejectedFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   toMergeSuggestionSummary,
 } from '@/test-utils';
 
+import { PartnerMergeSuggestionPage } from './partner-merge-suggestion-page';
 import { PartnerMergeSuggestionsPage } from './partner-merge-suggestions-page';
+
+/** The list of the suggestions, then the page of one of them. */
+const MERGE_PAGE_PATHS = [
+  '/catalogs/partners/merge-suggestions',
+  '/catalogs/partners/merge-suggestions/pms-1',
+];
+const FORBIDDEN = 'You do not have permission to do this. Contact your administrator';
 
 /**
  * The merge pages on the paths the router gives them. What they write to the search params
@@ -21,16 +37,65 @@ const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
       <Route element={<PartnerMergeSuggestionsPage />} path="catalogs/partners/merge-suggestions" />
+      <Route
+        element={<PartnerMergeSuggestionPage />}
+        path="catalogs/partners/merge-suggestions/:suggestionId"
+      />
     </Routes>,
     { route, hasUrlMemory: true },
   );
+
+/** The MSW session user holds no permission; a test that needs one signs in again with it. */
+const beSignedIn = (permissions: string[]): void => {
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, permissions }),
+    ),
+  );
+};
+
+/** The paths of the merge suggestions the pages read. The reads go on to the default answers. */
+const recordSuggestionReads = (): string[] => {
+  const paths: string[] = [];
+  const record = ({ request }: { request: Request }): void => {
+    paths.push(new URL(request.url).pathname);
+  };
+  server.use(
+    http.get('*/partner-merge-suggestions', record),
+    http.get('*/partner-merge-suggestions/:id', record),
+  );
+  return paths;
+};
+
+/** The bodies of the screen checks, which the server refuses as it logs them (FIN-01 NFR 11). */
+const recordScreenChecks = (): unknown[] => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+    }),
+  );
+  return bodies;
+};
+
+/** The tab is named after the list, by one title. */
+const expectTabOfTheList = (): void => {
+  expect(document.title).toBe(`Merge suggestions | ${APP_NAME}`);
+  expect(document.head.querySelectorAll('title')).toHaveLength(1);
+};
+
+// Both pages are for whoever holds FIN-03 View; a test of anyone else signs in again.
+beforeEach(() => {
+  beSignedIn([composePermissionCode(EAuditModule.Fin03, EPermissionAction.View)]);
+});
 
 describe('PartnerMergeSuggestionsPage', () => {
   it('shows its title, how it is sorted and the way back to the partner list', async () => {
     renderAt('/catalogs/partners/merge-suggestions');
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Merge suggestions' }),
+      await screen.findByRole('heading', { level: 1, name: 'Merge suggestions' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Oldest first')).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
@@ -48,7 +113,7 @@ describe('PartnerMergeSuggestionsPage', () => {
   it('lists the suggestions waiting, under a status filter', async () => {
     renderAt('/catalogs/partners/merge-suggestions');
 
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Pending');
+    expect(await screen.findByRole('combobox', { name: 'Status' })).toHaveTextContent('Pending');
     expect(
       await screen.findByRole('heading', { level: 2, name: '3 suggestions' }),
     ).toBeInTheDocument();
@@ -97,4 +162,78 @@ describe('PartnerMergeSuggestionsPage', () => {
     ).toHaveAttribute('href', '/catalogs/partners/merge-suggestions/pms-5');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+});
+
+describe('the merge pages, behind the FIN-03 View cell (FIN-01 NFR 11)', () => {
+  it.each(MERGE_PAGE_PATHS)(
+    'names the tab of %s, and shows nothing of the page, until the session is read',
+    async (route) => {
+      const session = Promise.withResolvers<undefined>();
+      server.use(
+        http.get('*/api/backend/auth/me', async () => {
+          // Then on to the session of the test, with View.
+          await session.promise;
+        }),
+      );
+      const { container } = renderAt(route);
+
+      expectTabOfTheList();
+      expect(container).toBeEmptyDOMElement();
+
+      session.resolve(undefined);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Merge suggestions' }),
+      ).toBeInTheDocument();
+      expectTabOfTheList();
+    },
+  );
+
+  it.each(MERGE_PAGE_PATHS)(
+    'shows a user without View only that they may not open %s, and has the server log it once',
+    async (route) => {
+      beSignedIn([]);
+      const reads = recordSuggestionReads();
+      const checks = recordScreenChecks();
+      const { queryClient } = renderAt(route);
+
+      const refusal = await screen.findByRole('alert');
+      expect(within(refusal).getByRole('heading', { level: 2, name: FORBIDDEN })).toBeVisible();
+      expect(within(refusal).getByRole('link', { name: 'Back to home' })).toHaveAttribute(
+        'href',
+        '/',
+      );
+      expectTabOfTheList();
+      // Nothing of either page: no way back, no heading of its own, no filter, no partner card.
+      expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+      expect(screen.queryByText('Oldest first')).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Status' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
+      // Once the check is answered, nothing more is asked: one rejected access, no suggestion.
+      await waitFor(() => expect(checks).toHaveLength(1));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(checks).toEqual([
+        { module: EAuditModule.Fin03, action: EPermissionAction.View, path: route },
+      ]);
+      expect(reads).toEqual([]);
+    },
+  );
+
+  it.each(MERGE_PAGE_PATHS)(
+    'opens %s to a user with View, without a screen check',
+    async (route) => {
+      const reads = recordSuggestionReads();
+      const checks = recordScreenChecks();
+      const { queryClient } = renderAt(route);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Merge suggestions' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(reads).toHaveLength(1));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(checks).toEqual([]);
+      expect(screen.queryByRole('heading', { name: FORBIDDEN })).not.toBeInTheDocument();
+    },
+  );
 });

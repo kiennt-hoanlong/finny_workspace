@@ -51,11 +51,15 @@ describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
       actions: [EPermissionAction.Create],
       isCompanyActive: false,
     },
-  ])('offers no import to $who: the "…" menu holds the merge suggestions alone', async (user) => {
+  ])('shows $who the merge suggestions, not the import: title row and "…" menu', async (user) => {
     beSignedInWith(user.actions, user.isCompanyActive);
     await renderPage();
 
     expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Merge suggestions/ })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/merge-suggestions',
+    );
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
     expect(await screen.findByRole('menuitem', { name: /^Merge suggestions/ })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: /^Import from Excel/ })).not.toBeInTheDocument();

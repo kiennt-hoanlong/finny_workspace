@@ -1,9 +1,17 @@
-import { EApiErrorCode, EPartnerIdentityField, EPartnerKind } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPartnerIdentityField,
+  EPartnerKind,
+  EPermissionAction,
+} from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { APP_NAME } from '@/constants';
 import {
   hoanLongFixture,
   partnerBankAccountFixture,
@@ -16,6 +24,7 @@ import {
   partnerMergeSuggestionSeenByOtherFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   stubModalDialogs,
   toRejectedSuggestion,
 } from '@/test-utils';
@@ -35,6 +44,19 @@ const BLOCKED_TITLE =
 const SUGGESTED_KEEP = 'Hệ thống chọn sẵn vì được tạo trước';
 const CHOOSE_KEEP = 'Chọn làm đối tác giữ lại';
 const SELECTED = 'Đang chọn';
+const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
+
+// The page is for whoever holds FIN-03 View. partner-merge-pages.test.tsx shows it to the others.
+beforeEach(() => {
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({
+        ...sessionUserFixture,
+        permissions: [composePermissionCode(EAuditModule.Fin03, EPermissionAction.View)],
+      }),
+    ),
+  );
+});
 
 /**
  * The page offers no decision: neither the card "Xác nhận" nor its "Không phải một đối tượng"
@@ -796,9 +818,60 @@ describe('PartnerMergeSuggestionPage', () => {
     );
     renderAt(`${SUGGESTIONS_PATH}/pms-1`);
 
-    expect(
-      await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+  });
+
+  describe('names the tab after the list, with the one title of the page,', () => {
+    const expectTabOfTheList = (): void => {
+      expect(document.title).toBe(`Đề xuất gộp | ${APP_NAME}`);
+      expect(document.head.querySelectorAll('title')).toHaveLength(1);
+    };
+
+    it('once the suggestion is here', async () => {
+      await openSuggestion('pms-1');
+
+      expectTabOfTheList();
+    });
+
+    it('while the suggestion loads', async () => {
+      const answer = createGate();
+      server.use(
+        http.get('*/partner-merge-suggestions/pms-1', async () => {
+          // Then on to the default answer.
+          await answer.promise;
+        }),
+      );
+      const { container } = renderAt(`${SUGGESTIONS_PATH}/pms-1`);
+      // The placeholder of the loader.
+      await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).not.toBeNull());
+
+      expectTabOfTheList();
+
+      answer.open();
+      expect(
+        await screen.findByRole('region', { name: 'DT00131 Cty Minh An' }),
+      ).toBeInTheDocument();
+      expectTabOfTheList();
+    });
+
+    it('on a suggestion that does not exist', async () => {
+      renderAt(`${SUGGESTIONS_PATH}/pms-404`);
+
+      expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+      expectTabOfTheList();
+    });
+
+    it('when the server refuses a session that still claims View', async () => {
+      server.use(
+        http.get('*/partner-merge-suggestions/pms-1', () =>
+          HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+        ),
+      );
+      renderAt(`${SUGGESTIONS_PATH}/pms-1`);
+
+      expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+      expectTabOfTheList();
+    });
   });
 
   describe('when the server fails', () => {
