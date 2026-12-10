@@ -565,6 +565,9 @@ model AuditLogHead {
   @@map("audit_log_head")
 }
 
+/// The sample table of the project template. Nothing reads it any more except the audit log tests,
+/// which use it as "some record". It stays for one release, so the backend running before this one
+/// keeps working, and is dropped by a migration after that.
 enum ProductStatus {
   ACTIVE
   DRAFT

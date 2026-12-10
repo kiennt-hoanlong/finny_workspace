@@ -86,7 +86,8 @@ const USER_ADMINISTRATION = [
 
 /**
  * Someone who may administer users: holds the administrator role at a company, with the FIN-01
- * cells switched on. Keeps the old ADMIN role too, which the sample product routes still check.
+ * cells switched on. Keeps the old ADMIN role too: the rule about the last administrator of
+ * the user routes still counts it.
  */
 export const registerAdmin = async (app: ITestApp): Promise<IActor> => {
   const company = await createCompany(app);

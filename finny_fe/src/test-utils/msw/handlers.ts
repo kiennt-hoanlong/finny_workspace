@@ -22,8 +22,6 @@ import {
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
   partnerPageFixture,
-  productFixture,
-  productPageFixture,
   sessionUserFixture,
 } from './fixtures';
 import {
@@ -53,8 +51,6 @@ const decideSuggestion = (
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
-  http.get('*/products', () => HttpResponse.json(productPageFixture)),
-  http.post('*/products', () => HttpResponse.json(productFixture, { status: 201 })),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),

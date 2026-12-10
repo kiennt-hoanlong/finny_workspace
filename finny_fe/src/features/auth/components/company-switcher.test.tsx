@@ -21,7 +21,7 @@ import type { IWorkingCompany } from '@finny/shared';
 const NO_ROLE = 'Bạn không còn quyền làm việc ở pháp nhân này. Hãy chọn pháp nhân khác';
 const UNSAVED = 'Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?';
 const INACTIVE = 'Đang ngừng hoạt động';
-const OTHER_QUERY = ['products', 'list'];
+const OTHER_QUERY = ['partners', 'list'];
 
 const DirtyForm = () => {
   useUnsavedChanges(true);
@@ -51,7 +51,7 @@ const renderTopBar = ({
       <WorkingCompanyNotice />
       {isFormDirty ? <DirtyForm /> : null}
     </>,
-    { locale: 'vi', route: '/products' },
+    { locale: 'vi', route: '/catalogs/partners' },
   );
   view.queryClient.setQueryData(OTHER_QUERY, 'data of Hoàn Long');
   return view;
@@ -111,7 +111,7 @@ describe('CompanySwitcher', () => {
     await openCompanyList();
     await userEvent.click(screen.getByRole('menuitemradio', { name: /HL · Hoàn Long/ }));
     expect(asked).toEqual([]);
-    expect(router.state.location.pathname).toBe('/products');
+    expect(router.state.location.pathname).toBe('/catalogs/partners');
   });
 
   it('shows the name as plain text to a user with a single company, even an inactive one (1a)', async () => {
@@ -138,7 +138,7 @@ describe('CompanySwitcher', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(asked).toEqual([]);
-      expect(router.state.location.pathname).toBe('/products');
+      expect(router.state.location.pathname).toBe('/catalogs/partners');
       expect(screen.getByRole('button', { name: /HL · Hoàn Long/ })).toBeInTheDocument();
     });
 
@@ -171,7 +171,7 @@ describe('CompanySwitcher', () => {
     expect(queryClient.getQueryData(authKeys.session)).toMatchObject({
       activeCompany: hoanLongFixture,
     });
-    expect(router.state.location.pathname).toBe('/products');
+    expect(router.state.location.pathname).toBe('/catalogs/partners');
     expect(queryClient.getQueryData(OTHER_QUERY)).toBe('data of Hoàn Long');
   });
 

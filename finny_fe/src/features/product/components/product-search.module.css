@@ -1,9 +1,0 @@
-.search {
-  width: 100%;
-}
-
-@media (width >= 48rem) {
-  .search {
-    width: 18rem;
-  }
-}

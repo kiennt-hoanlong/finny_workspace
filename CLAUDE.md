@@ -44,12 +44,12 @@ Trước khi khai báo hằng số, hàm định dạng, component hay kiểu m�
 
 | Không viết | Viết |
 | --- | --- |
-| `role === 'ADMIN'`, `case 'DRAFT':` | `EUserRole.Admin`, `EProductStatus.Draft` của `@finny/shared` |
+| `role === 'ADMIN'`, `case 'ACTIVE':` | `EUserRole.Admin`, `EPartnerStatus.Active` của `@finny/shared` |
 | chữ trong JSX, `placeholder="Tìm"`, chuỗi tiếng Việt trong code | `t('...')`, khoá thêm vào file locale của mọi ngôn ngữ |
 | `useState` cho từng field của form | react-hook-form với schema zod trong `schemas.ts` |
 | `useState` cùng `useEffect` để giữ một giá trị tính được | tính ngay khi render, phép tính nặng thì `useMemo` |
 | chép dữ liệu server vào Zustand hay `useState`; Zustand cho state một màn | TanStack Query giữ dữ liệu server; `useState` cho state của một component |
-| `queryKey: ['products', ...]` ngoài `queries.ts` | key factory: `productKeys.list(filter)` |
+| `queryKey: ['partners', ...]` ngoài `queries.ts` | key factory: `partnerKeys.list(filter)` |
 | `fetch(...)` hay `apiClient(...)` trong component hoặc hook | hàm trong `api.ts` của feature |
 | `as any`, `as unknown as X`, `a ?? b ?? c ?? '-'` | sửa kiểu hoặc schema zod |
 | mã màu `#22C55E`, `rgb(...)` trong code hoặc CSS | `var(--mindra-*)` |
