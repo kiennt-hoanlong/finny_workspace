@@ -7,6 +7,8 @@ export * from './login-page';
 export * from './new-partner-page';
 export * from './not-found-page';
 export * from './partner-detail-page';
+export * from './partner-merge-suggestion-page';
+export * from './partner-merge-suggestions-page';
 export * from './partners-page';
 export * from './root-layout';
 export * from './route-error';

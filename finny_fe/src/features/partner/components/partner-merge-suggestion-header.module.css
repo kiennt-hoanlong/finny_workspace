@@ -1,0 +1,16 @@
+/* Design 4.9: the status 8px after the title, on its line while they fit. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.basis {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

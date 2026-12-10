@@ -9,6 +9,7 @@ import { RouterProvider } from 'react-router/dom';
 import { I18nProvider } from '@/i18n';
 
 import type { RenderResult } from '@testing-library/react';
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import type { ReactElement } from 'react';
 
 import type { TLocale } from '@/i18n';
@@ -21,6 +22,8 @@ interface IRenderOptions {
    * `searchParams` and a state the app sets through nuqs falls back to them.
    */
   hasUrlMemory?: boolean;
+  /** Told each search string the app writes through nuqs, e.g. `?status=REJECTED`. */
+  onUrlUpdate?: OnUrlUpdateFunction;
   /** Location the in-memory router starts at. */
   route?: string;
   /** Shown in place of a page that throws, as the app's router shows `RouteError`. */
@@ -34,6 +37,7 @@ export const renderWithProviders = (
     locale = 'en',
     searchParams = '',
     hasUrlMemory = false,
+    onUrlUpdate,
     route = '/',
     errorElement,
   }: IRenderOptions = {},
@@ -48,7 +52,11 @@ export const renderWithProviders = (
   const result: RenderResult = render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider locale={locale}>
-        <NuqsTestingAdapter hasMemory={hasUrlMemory} searchParams={searchParams}>
+        <NuqsTestingAdapter
+          hasMemory={hasUrlMemory}
+          onUrlUpdate={onUrlUpdate}
+          searchParams={searchParams}
+        >
           <Suspense fallback={<p>loading</p>}>
             <RouterProvider router={router} />
           </Suspense>

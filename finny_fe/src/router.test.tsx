@@ -28,6 +28,7 @@ import type { ILoginNotice } from '@finny/shared';
 const SESSION_ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
 const renderApp = (route: string) => {
@@ -128,13 +129,69 @@ describe('the frames', () => {
   });
 
   it('opens the partner list inside the frame, under the catalogs', async () => {
-    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS, CREATE_PARTNERS] });
     renderApp('/catalogs/partners');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+    // UC 4.1, step 7: the suggestions waiting, first of the buttons.
+    expect(await screen.findByRole('link', { name: 'Đề xuất gộp (3)' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/merge-suggestions',
+    );
+    const buttons = screen.getAllByRole('link', {
+      name: /^(Đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
+    });
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Đề xuất gộp (3)',
+      // With the rows awaiting a choice, once they are read.
+      expect.stringMatching(/^Nhập từ Excel/),
+      'Thêm đối tác',
+    ]);
+  });
+
+  it('shows no merge suggestions on the partner list to a user who may not view them', async () => {
+    let suggestionReads = 0;
+    server.use(
+      http.get('*/partner-merge-suggestions', () => {
+        suggestionReads += 1;
+      }),
+    );
+    beSignedIn();
+    renderApp('/catalogs/partners');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đề xuất gộp/ })).not.toBeInTheDocument();
+    // The partners are read on the same render: once they show, a count would have been asked.
+    expect(await screen.findByRole('heading', { level: 2, name: '2 đối tác' })).toBeInTheDocument();
+    expect(suggestionReads).toBe(0);
+  });
+
+  it('opens the merge suggestions inside the frame, under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/merge-suggestions');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đề xuất gộp' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+  });
+
+  it('opens a merge suggestion inside the frame, under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/merge-suggestions/pms-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đề xuất gộp' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 

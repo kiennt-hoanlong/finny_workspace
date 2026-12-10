@@ -1,0 +1,36 @@
+/* The code column is wider than the 56px of Figma's Lookup. That width cuts most codes the system
+   gives (DT and 5 digits, up to 60px in the list's 13px medium) to "DT002…", and the rows of a
+   duplicate often differ by their code alone. 80px also holds the codes kept from MISA (QT-16 a)
+   of up to 8 characters, such as NCC00001 (68px). */
+.lookup {
+  --lookup-code-width: var(--mindra-space-20);
+}
+
+/* The partner picked (Figma 739:109450), 16px under the hint: its code and name over what tells
+   it apart, "Đang chọn" on the right. It only shows: a click on it does nothing. */
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-lg);
+  background: var(--mindra-muted);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  color: var(--mindra-muted-foreground);
+}
+
+.badge {
+  flex-shrink: 0;
+}

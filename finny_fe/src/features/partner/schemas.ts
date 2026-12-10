@@ -30,6 +30,8 @@ import {
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
   PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
+  PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
+  PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
@@ -45,8 +47,10 @@ import { paginatedSchema } from '@/lib';
 import type {
   IBank,
   ICodedRef,
+  IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
   ICreatePartnerInput,
+  ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
   IPartnerAppliedSetting,
@@ -64,6 +68,7 @@ import type {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
+  IRejectPartnerMergeSuggestionInput,
   IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
@@ -498,6 +503,95 @@ export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pic
 
 export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccountEditFormSchema>;
 export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;
+
+/** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
+export const partnerMergeRejectSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:merge.reject.reasonRequired' })
+    .max(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+}) satisfies z.ZodType<IRejectPartnerMergeSuggestionInput>;
+
+export type TPartnerMergeRejectValues = z.infer<typeof partnerMergeRejectSchema>;
+
+interface IPartnerMergeConfirmRules {
+  /** Code of the partner that is merged into the other, as stored. */
+  mergedCode: string;
+  /** The two partners' tax codes or document numbers differ (QT-13.2). */
+  needsVerification: boolean;
+}
+
+/**
+ * The "Xác nhận" card of design 4.9: the code of the partner being merged, typed again
+ * (exception 3c), and a verification note when the identities differ (exception 3b). The code
+ * leaves in its stored form, so "dt00131" confirms DT00131. The page adds the partner kept to
+ * make the body of the confirm request.
+ */
+export const createPartnerMergeConfirmSchema = ({
+  mergedCode,
+  needsVerification,
+}: IPartnerMergeConfirmRules) =>
+  z.object({
+    // The box shows only while the identities differ. A note left in it when it goes away is
+    // neither checked nor sent.
+    verificationNote: z
+      .string()
+      .trim()
+      .refine((value) => !needsVerification || value !== '', {
+        error: 'partner:merge.confirm.verificationRequired',
+      })
+      .refine(
+        (value) => !needsVerification || value.length <= PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
+        { error: TOO_LONG },
+      )
+      .transform((value) => (needsVerification && value !== '' ? value : undefined)),
+    typedCode: z
+      .string()
+      .overwrite(normalizePartnerCode)
+      .refine((value) => value === mergedCode, { error: 'partner:merge.confirm.codeMismatch' }),
+  }) satisfies z.ZodType<Omit<IConfirmPartnerMergeInput, 'keepPartnerId'>>;
+
+type TPartnerMergeConfirmSchema = ReturnType<typeof createPartnerMergeConfirmSchema>;
+
+/** What the "Xác nhận" card holds while it is filled in. */
+export type TPartnerMergeConfirmValues = z.input<TPartnerMergeConfirmSchema>;
+
+/** What a valid "Xác nhận" card produces; the page adds the partner kept. */
+export type TPartnerMergeConfirmInput = z.output<TPartnerMergeConfirmSchema>;
+
+/**
+ * The dialog "Đề xuất gộp" of design 4.9 Bước 2, opened on the page of `firstPartnerId`: the
+ * partner to pair it with. That partner itself is refused as soon as it is picked (exception 1a).
+ * A valid pick makes the body of the create request.
+ */
+export const createPartnerMergeSuggestSchema = (firstPartnerId: string) =>
+  z
+    .object({
+      secondPartnerId: z
+        .string()
+        .min(1, { error: REQUIRED })
+        .refine((id) => id !== firstPartnerId, { error: 'partner:merge.suggest.samePartner' }),
+    })
+    .transform(({ secondPartnerId }) => ({
+      firstPartnerId,
+      secondPartnerId,
+    })) satisfies z.ZodType<ICreatePartnerMergeSuggestionInput>;
+
+/** What the dialog "Đề xuất gộp" holds: the id of the partner picked, `''` before a pick. */
+export type TPartnerMergeSuggestValues = z.input<
+  ReturnType<typeof createPartnerMergeSuggestSchema>
+>;
+
+/**
+ * The router navigation state of a compare page opened by "Tạo đề xuất" when the pair already had
+ * a suggestion waiting (exception 1d): that suggestion opens instead of a new one.
+ */
+export const partnerMergeLandingStateSchema = z.object({
+  mergeSuggestionNotice: z.literal('existing'),
+});
+
+export type TPartnerMergeLandingState = z.infer<typeof partnerMergeLandingStateSchema>;
 
 const partnerCompanySettingValuesSchema = z.object({
   receivableAccountCode: z.string().nullable(),

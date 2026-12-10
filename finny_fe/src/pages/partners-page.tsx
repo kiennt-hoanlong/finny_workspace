@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
-import { CanWrite } from '@/features/access';
+import { Can, CanWrite } from '@/features/access';
 import {
   IMPORT_PARTNERS_PATH,
   NEW_PARTNER_PATH,
+  PARTNER_MERGE_SUGGESTIONS_PATH,
   PartnerImportLabel,
   PartnerList,
   PartnerListMoreMenu,
   PartnerListToolbar,
+  PartnerMergeSuggestionsLabel,
 } from '@/features/partner';
 import { buttonVariants, cn } from '@mindra-ui';
 
@@ -38,6 +40,15 @@ export const PartnersPage = () => {
           </span>
         </nav>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
+        {/* The route asks only for a login, so each button checks its permission itself. */}
+        <Can action={EPermissionAction.View} module={EAuditModule.Fin03}>
+          <Link
+            className={buttonVariants({ variant: 'outline', className: styles.merge })}
+            to={PARTNER_MERGE_SUGGESTIONS_PATH}
+          >
+            <PartnerMergeSuggestionsLabel />
+          </Link>
+        </Can>
         <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
           <Link
             className={buttonVariants({ variant: 'outline', className: styles.import })}

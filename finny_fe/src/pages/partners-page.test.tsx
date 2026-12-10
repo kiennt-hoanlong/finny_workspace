@@ -1,5 +1,6 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { authKeys } from '@/features/auth';
@@ -43,19 +44,24 @@ describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
     expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible();
   });
 
-  it('offers no import to a user who may only view partners', async () => {
-    beSignedInWith([]);
+  it.each([
+    { who: 'a user who may only view partners', actions: [], isCompanyActive: true },
+    {
+      who: 'a user whose working company is inactive',
+      actions: [EPermissionAction.Create],
+      isCompanyActive: false,
+    },
+  ])('shows $who the merge suggestions, not the import: title row and "…" menu', async (user) => {
+    beSignedInWith(user.actions, user.isCompanyActive);
     await renderPage();
 
     expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
-  });
-
-  it('offers no import while the working company is inactive', async () => {
-    beSignedInWith([EPermissionAction.Create], false);
-    await renderPage();
-
-    expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Merge suggestions/ })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/merge-suggestions',
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: /^Merge suggestions/ })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /^Import from Excel/ })).not.toBeInTheDocument();
   });
 });

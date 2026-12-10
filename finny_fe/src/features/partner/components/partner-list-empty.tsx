@@ -5,29 +5,27 @@ import { Button } from '@mindra-ui';
 import styles from './partner-list-empty.module.css';
 
 interface IPartnerListEmptyProps {
-  /** A search, a filter or a page past the last one hides partners that exist. */
-  narrowed: boolean;
-  onClearFilters: () => void;
+  /** What the empty list means, e.g. "Chưa có đối tác nào đang dùng". */
+  message: string;
+  /**
+   * "Xoá bộ lọc", for a search, a filter or a page past the last one that hides rows which exist.
+   * Left out, the list is empty in its default view and there is nothing to clear.
+   */
+  onClearFilters?: () => void;
 }
 
-/** Body of the result card when no partner comes back. */
-export const PartnerListEmpty = ({ narrowed, onClearFilters }: IPartnerListEmptyProps) => {
+/** Body of a result card of the partner pages when no row comes back. */
+export const PartnerListEmpty = ({ message, onClearFilters }: IPartnerListEmptyProps) => {
   const { t } = useTranslation('partner');
-
-  if (!narrowed) {
-    return (
-      <div className={styles.empty}>
-        <p className="mindra-text-sm-regular">{t('list.empty')}</p>
-      </div>
-    );
-  }
 
   return (
     <div className={styles.empty}>
-      <p className="mindra-text-sm-regular">{t('list.noMatch')}</p>
-      <Button onClick={onClearFilters} size="sm" variant="outline">
-        {t('list.clearFilters')}
-      </Button>
+      <p className="mindra-text-sm-regular">{message}</p>
+      {onClearFilters ? (
+        <Button onClick={onClearFilters} size="sm" variant="outline">
+          {t('list.clearFilters')}
+        </Button>
+      ) : null}
     </div>
   );
 };
