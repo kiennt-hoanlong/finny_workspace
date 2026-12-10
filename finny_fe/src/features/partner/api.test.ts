@@ -17,6 +17,7 @@ import {
   addPartnerAlias,
   createPartner,
   createPartnerBankAccount,
+  deletePartner,
   deletePartnerBankAccount,
   findPartnerDuplicates,
   getBanks,
@@ -25,6 +26,7 @@ import {
   getPartnerById,
   getPartnerGroups,
   getPartners,
+  removePartnerAlias,
   updatePartner,
   updatePartnerBankAccount,
 } from './api';
@@ -153,6 +155,44 @@ describe('partner api', () => {
 
     expect(partner.aliases).toEqual(['Cty An Phat']);
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Cty An Phat' } });
+  });
+
+  it('removes an alias by its name, and deletes a partner at its own path', async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    server.use(
+      http.post('*/partners/:id/aliases/remove', async ({ request }) => {
+        calls.push({
+          method: request.method,
+          path: new URL(request.url).pathname,
+          body: await request.json(),
+        });
+        return HttpResponse.json({ ...partnerFixture, aliases: [] });
+      }),
+      http.delete('*/partners/:id', ({ request }) => {
+        calls.push({ method: request.method, path: new URL(request.url).pathname, body: null });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const partner = await removePartnerAlias({
+      id: partnerFixture.id,
+      input: { name: 'Cty An Phat' },
+    });
+    await expect(deletePartner(partnerFixture.id)).resolves.toBeUndefined();
+
+    expect(partner.aliases).toEqual([]);
+    expect(calls).toEqual([
+      {
+        method: 'POST',
+        path: expect.stringMatching(new RegExp(`/partners/${partnerFixture.id}/aliases/remove$`)),
+        body: { name: 'Cty An Phat' },
+      },
+      {
+        method: 'DELETE',
+        path: expect.stringMatching(new RegExp(`/partners/${partnerFixture.id}$`)),
+        body: null,
+      },
+    ]);
   });
 
   it('reads the banks, and the bank accounts of the partner it names', async () => {

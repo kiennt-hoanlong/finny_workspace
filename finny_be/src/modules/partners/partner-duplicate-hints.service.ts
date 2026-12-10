@@ -18,6 +18,7 @@ import {
 import { SuggestionReader } from './partner-import.view';
 import { findSharedSignals } from './partner-match.rules';
 import { isAccountant } from './partner-roles';
+import { LIVE_PARTNER } from './partner-scope';
 
 const toProbe = ({
   name,
@@ -68,7 +69,7 @@ export class PartnerDuplicateHintsService {
       select: PARTNER_MATCH_SELECT,
     });
     const named = await tx.partner.findMany({
-      where: { id: { in: [...notDuplicateOfIds] } },
+      where: { id: { in: [...notDuplicateOfIds] }, ...LIVE_PARTNER },
       select: PARTNER_MATCH_SELECT,
     });
     const keptIds = named.flatMap(({ mergedIntoId }) => (mergedIntoId ? [mergedIntoId] : []));

@@ -15,6 +15,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { IStoredSuggestion } from './partner-duplicates';
+import { LIVE_PARTNER } from './partner-scope';
 
 /** The views below before they are written as JSON, where the dates become strings. */
 export interface IPartnerImportView extends Omit<IPartnerImport, 'createdAt'> {
@@ -187,8 +188,9 @@ export class SuggestionReader {
     lists: readonly (readonly IStoredSuggestion[])[],
   ): Promise<SuggestionReader> {
     const ids = new Set(lists.flatMap((list) => list.map(({ partnerId }) => partnerId)));
+    // A partner deleted since the row was checked is no longer offered.
     const found = await db.partner.findMany({
-      where: { id: { in: [...ids] } },
+      where: { id: { in: [...ids] }, ...LIVE_PARTNER },
       select: DUPLICATE_CANDIDATE_SELECT,
     });
     const keptIds = found.flatMap(({ mergedIntoId }) =>

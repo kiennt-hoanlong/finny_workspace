@@ -52,6 +52,11 @@ export const EApiErrorCode = {
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
   /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
   PartnerMerged: 'PARTNER_MERGED',
+  /**
+   * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
+   * (UC 4.8 3b, QT-12 a).
+   */
+  PartnerInConfirmedMerge: 'PARTNER_IN_CONFIRMED_MERGE',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */

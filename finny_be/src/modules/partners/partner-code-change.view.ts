@@ -33,7 +33,7 @@ const USER_REF_SELECT = { id: true, name: true } as const;
 
 export const CODE_CHANGE_SELECT = {
   id: true,
-  partner: { select: CODED_REF_SELECT },
+  partner: { select: { ...CODED_REF_SELECT, deletedAt: true } },
   oldCode: true,
   newCode: true,
   reason: true,
@@ -132,7 +132,7 @@ export const toCodeChangeView = (
   companyOf: TCompanyRefOf,
 ): IPartnerCodeChangeView => ({
   id: row.id,
-  partner: row.partner,
+  partner: { id: row.partner.id, code: row.partner.code, name: row.partner.name },
   oldCode: row.oldCode,
   newCode: row.newCode,
   reason: row.reason,
@@ -150,6 +150,7 @@ export const toCodeChangeView = (
     ),
   ),
   mergedInto: row.mergedInto,
+  isPartnerDeleted: row.partner.deletedAt !== null,
   misaCompanies: row.misaCompanyIds.map(companyOf),
   viewer,
 });

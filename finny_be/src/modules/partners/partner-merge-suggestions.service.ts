@@ -17,6 +17,10 @@ import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
 import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
 import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
 import { RejectPartnerMergeSuggestionDto } from './dto/reject-partner-merge-suggestion.dto';
+import {
+  CODE_CHANGE_NOTICE_SELECT,
+  PartnerCodeChangeNoticesService,
+} from './partner-code-change-notices.service';
 import { partnerMergedError } from './partner-errors';
 import { findSharedSignals } from './partner-match.rules';
 import {
@@ -31,6 +35,7 @@ import {
 } from './partner-merge-suggestion.view';
 import { findMergeRefusal, planMerge } from './partner-merge.rules';
 import { ACCOUNTANT_ROLES } from './partner-roles';
+import { LIVE_PARTNER } from './partner-scope';
 
 const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 
@@ -100,7 +105,10 @@ interface IDecideAccess {
  */
 @Injectable()
 export class PartnerMergeSuggestionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
+  ) {}
 
   /** Oldest first: the scan and the users add to the end. */
   async findAll(
@@ -180,7 +188,7 @@ export class PartnerMergeSuggestionsService {
   ): Promise<IPartnerMergeSuggestionView> {
     const companyId = await this.assertMayDecide(actor);
     const verificationNote = toNote(dto.verificationNote);
-    await this.prisma.serializable(async (tx) => {
+    const noticeIds = await this.prisma.serializable(async (tx) => {
       const suggestion = await tx.partnerMergeSuggestion.findUnique({
         where: { id },
         select: { status: true, firstPartnerId: true, secondPartnerId: true },
@@ -246,7 +254,12 @@ export class PartnerMergeSuggestionsService {
         data: { status: EPartnerStatus.Merged, mergedIntoId: keptId },
       });
       const decidedAt = new Date();
-      // QT-13.6 a: nobody rejects them; the partner kept names the reason.
+      // QT-13.6 a: nobody rejects them; the partner kept names the reason, and their submitters
+      // are told it.
+      const waitingChanges = await tx.partnerCodeChange.findMany({
+        where: { partnerId: mergedId, status: EPartnerCodeChangeStatus.Pending },
+        select: CODE_CHANGE_NOTICE_SELECT,
+      });
       await tx.partnerCodeChange.updateMany({
         where: { partnerId: mergedId, status: EPartnerCodeChangeStatus.Pending },
         data: {
@@ -278,7 +291,13 @@ export class PartnerMergeSuggestionsService {
         },
         data: { status: Rejected, decidedAt, mergedElsewhereIntoId: keptId },
       });
+      return Promise.all(
+        waitingChanges.map((change) =>
+          this.codeChangeNotices.recordRejected(tx, change, `Đối tác đã gộp vào ${kept.code}`),
+        ),
+      );
     });
+    this.codeChangeNotices.dispatch(noticeIds);
     return this.findOne(id, actor);
   }
 
@@ -319,7 +338,7 @@ export class PartnerMergeSuggestionsService {
     try {
       return await this.prisma.serializable(async (tx) => {
         const partners = await tx.partner.findMany({
-          where: { id: { in: [firstId, secondId] } },
+          where: { id: { in: [firstId, secondId] }, ...LIVE_PARTNER },
           select: MERGE_CANDIDATE_SELECT,
         });
         const first = partners.find((partner) => partner.id === firstId);

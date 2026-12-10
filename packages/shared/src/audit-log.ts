@@ -49,6 +49,10 @@ export const EAuditObjectType = {
   Department: 'DEPARTMENT',
   Employee: 'EMPLOYEE',
   PayrollAccountRequest: 'PAYROLL_ACCOUNT_REQUEST',
+  /** FIN-03: a partner of the directory. */
+  Partner: 'PARTNER',
+  /** FIN-03: another name a partner is found by (QT-22 b). */
+  PartnerAlias: 'PARTNER_ALIAS',
   /** FIN-03: a request to change a partner's code (UC 4.10). */
   PartnerCodeChange: 'PARTNER_CODE_CHANGE',
   /** A refused attempt that is about a screen, not a record. */
@@ -95,4 +99,7 @@ export const PERSONAL_DATA_FIELDS: readonly string[] = [
   'bankAccountNo',
   'oldAccountNo',
   'newAccountNo',
+  // FIN-03 QT-34: a partner's ID number and its bank account numbers.
+  'identityNo',
+  'accountNo',
 ];

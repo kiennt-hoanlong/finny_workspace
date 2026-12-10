@@ -16,6 +16,7 @@ import {
 } from './partner-duplicate-pairs';
 import { PARTNER_MATCH_SELECT, PartnerNameIndex } from './partner-duplicates';
 import { toEmailKey, toPhoneKey } from './partner-match.rules';
+import { LIVE_PARTNER } from './partner-scope';
 
 const { Pending, Rejected } = EPartnerMergeSuggestionStatus;
 
@@ -25,7 +26,11 @@ const SCAN_SELECT = {
   createdAt: true,
 } as const satisfies Prisma.PartnerSelect;
 
-const NOT_MERGED = { status: { not: EPartnerStatus.Merged } } satisfies Prisma.PartnerWhereInput;
+/** The partners a scan pairs: neither merged nor deleted. */
+const NOT_MERGED = {
+  status: { not: EPartnerStatus.Merged },
+  ...LIVE_PARTNER,
+} satisfies Prisma.PartnerWhereInput;
 
 /** A pair a person rejected, or an accountant answered "Không phải, tạo mới" for (QT-23 d). */
 const REMEMBERED = {

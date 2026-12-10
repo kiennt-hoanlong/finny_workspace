@@ -5,16 +5,20 @@ import {
   addPartnerAlias,
   createPartner,
   createPartnerGroup,
+  deletePartner,
+  removePartnerAlias,
   updatePartner,
   updatePartnerGroup,
 } from './api';
 import {
   internalCompanyListOptions,
+  partnerCodeChangeKeys,
   partnerDetailOptions,
   partnerGroupKeys,
   partnerGroupListOptions,
   partnerKeys,
   partnerListOptions,
+  partnerMergeSuggestionKeys,
 } from './queries';
 import { partnerListSearchParams } from './search-params';
 
@@ -72,6 +76,37 @@ export const useAddPartnerAliasMutation = () => {
     onSuccess: async (partner) => {
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
       await queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
+    },
+  });
+};
+
+/** Removes an alias on the partner page: a search no longer finds the partner by it. */
+export const useRemovePartnerAliasMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: removePartnerAlias,
+    onSuccess: async (partner) => {
+      queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
+      await queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
+    },
+  });
+};
+
+/**
+ * "Xóa" (UC 4.8): the partner's page no longer opens, so its keys are dropped rather than read
+ * again; the lists, the merge suggestions and the code changes it took part in are read again.
+ */
+export const useDeletePartnerMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deletePartner,
+    onSuccess: async (_data, id) => {
+      queryClient.removeQueries({ queryKey: partnerKeys.detail(id) });
+      await Promise.all(
+        [partnerKeys.all, partnerMergeSuggestionKeys.all, partnerCodeChangeKeys.all].map(
+          async (queryKey) => queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
     },
   });
 };

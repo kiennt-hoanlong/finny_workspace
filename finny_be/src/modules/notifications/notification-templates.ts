@@ -3,6 +3,7 @@ import { IMailMessage } from '../../mail/mail.service';
 import {
   ENotificationKind,
   IPartnerCodeChangeNotice,
+  IPartnerCodeChangeRejectedNotice,
   IPartnerCodeChangeReminderNotice,
   ITemporaryLockNotice,
   ITemporaryPasswordReissuedNotice,
@@ -83,6 +84,15 @@ const composeCodeChangeReminderMail = (notice: IPartnerCodeChangeReminderNotice)
   ),
 });
 
+/** FIN-03 UC 4.10 4a: the submitter learns the outcome, with the reason. */
+const composeCodeChangeRejectedMail = (notice: IPartnerCodeChangeRejectedNotice): TMailContent => ({
+  subject: 'Finny: yêu cầu đổi mã bị từ chối',
+  text: withLink(
+    `Yêu cầu đổi mã ${notice.oldCode} thành ${notice.newCode} của ${notice.companyName} bị từ chối, mã giữ nguyên. Lý do: ${notice.reason}`,
+    notice.link,
+  ),
+});
+
 const isoMoment = z.iso.datetime();
 
 // What the database holds of a notice is read back as unknown JSON.
@@ -111,6 +121,10 @@ const codeChangeReminderNoticeSchema = codeChangeNoticeSchema.extend({
   waitedDays: z.number().int().positive(),
 }) satisfies z.ZodType<IPartnerCodeChangeReminderNotice>;
 
+const codeChangeRejectedNoticeSchema = codeChangeNoticeSchema.extend({
+  reason: z.string(),
+}) satisfies z.ZodType<IPartnerCodeChangeRejectedNotice>;
+
 /**
  * The mail of a notice that is sent from what the database holds of it. Throws for a kind that
  * is never stored (a temporary password) and for a payload that does not fit its kind.
@@ -125,6 +139,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
       return composeCodeChangeTurnMail(codeChangeNoticeSchema.parse(payload));
     case ENotificationKind.PartnerCodeChangeReminder:
       return composeCodeChangeReminderMail(codeChangeReminderNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangeRejected:
+      return composeCodeChangeRejectedMail(codeChangeRejectedNoticeSchema.parse(payload));
     default:
       throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

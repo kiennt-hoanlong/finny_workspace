@@ -17,3 +17,11 @@ export const partnerCodeTakenError = (): AppException =>
     EApiErrorCode.PartnerCodeTaken,
     'Partner code already in use',
   );
+
+/** UC 4.8 3b: a partner of a confirmed merge, kept or merged, is only stopped. */
+export const partnerInConfirmedMergeError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerInConfirmedMerge,
+    'A partner that took part in a confirmed merge cannot be deleted',
+  );

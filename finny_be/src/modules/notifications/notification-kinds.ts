@@ -6,6 +6,11 @@ export const ENotificationKind = {
   PartnerCodeChangeTurn: 'PARTNER_CODE_CHANGE_TURN',
   /** FIN-03 QT-24.4 a, d: the step has waited "Số ngày nhắc lại" days more. */
   PartnerCodeChangeReminder: 'PARTNER_CODE_CHANGE_REMINDER',
+  /**
+   * FIN-03 UC 4.10 4a, QT-12 c, QT-13.6 a: to the submitter, the request was rejected by a person,
+   * or because the partner was merged or deleted.
+   */
+  PartnerCodeChangeRejected: 'PARTNER_CODE_CHANGE_REJECTED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -37,6 +42,11 @@ export interface IPartnerCodeChangeReminderNotice extends IPartnerCodeChangeNoti
   waitedDays: number;
 }
 
+export interface IPartnerCodeChangeRejectedNotice extends IPartnerCodeChangeNotice {
+  /** The approver's reason, or "Đối tác đã gộp vào DT00125", "Đối tác đã bị xóa". */
+  reason: string;
+}
+
 /** What a stored notice of each kind carries. A temporary password is never among it. */
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
@@ -44,4 +54,5 @@ export interface INotificationPayloads {
   [ENotificationKind.TemporaryPasswordReissued]: ITemporaryPasswordReissuedNotice;
   [ENotificationKind.PartnerCodeChangeTurn]: IPartnerCodeChangeNotice;
   [ENotificationKind.PartnerCodeChangeReminder]: IPartnerCodeChangeReminderNotice;
+  [ENotificationKind.PartnerCodeChangeRejected]: IPartnerCodeChangeRejectedNotice;
 }

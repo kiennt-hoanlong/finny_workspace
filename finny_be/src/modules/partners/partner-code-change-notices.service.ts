@@ -6,6 +6,15 @@ import { TEnv } from '../../config/env.schema';
 import { ENotificationKind, IPartnerCodeChangeNotice } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 
+/** What a notice reads of a request: what it names, and who sent it. */
+export const CODE_CHANGE_NOTICE_SELECT = {
+  id: true,
+  oldCode: true,
+  newCode: true,
+  submittedById: true,
+  approverCompany: { select: { name: true } },
+} as const satisfies Prisma.PartnerCodeChangeSelect;
+
 /** What of a request its notices name. */
 export interface ICodeChangeNoticeSubject {
   id: string;
@@ -65,6 +74,19 @@ export class PartnerCodeChangeNoticesService {
         }),
       ),
     );
+  }
+
+  /** UC 4.10 4a, QT-12 c, QT-13.6 a: to the submitter, with the reason. */
+  recordRejected(
+    tx: Prisma.TransactionClient,
+    change: ICodeChangeNoticeSubject & { submittedById: string },
+    reason: string,
+  ): Promise<string> {
+    return this.notifications.record(tx, {
+      kind: ENotificationKind.PartnerCodeChangeRejected,
+      recipientUserId: change.submittedById,
+      payload: { ...this.describe(change), reason },
+    });
   }
 
   dispatch(noticeIds: readonly string[]): void {

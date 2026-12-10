@@ -257,6 +257,7 @@ export const partnerCodeChangeSchema = z.strictObject({
   closedAt: z.iso.datetime().nullable(),
   steps: z.array(codeChangeStepSchema),
   mergedInto: codedRefSchema.nullable(),
+  isPartnerDeleted: z.boolean(),
   misaCompanies: z.array(codedRefSchema),
   viewer: z.strictObject({
     canWithdraw: z.boolean(),

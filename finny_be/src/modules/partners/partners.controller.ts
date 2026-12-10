@@ -3,6 +3,7 @@ import { IPartnerDuplicateSuggestion } from '@finny/shared';
 import { Req } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import {
+  Delete,
   Body,
   Controller,
   Get,
@@ -14,10 +15,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
@@ -26,6 +29,7 @@ import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { PartnerResponseDto } from './dto/partner-response.dto';
+import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import {
   PartnerAccessGuard,
@@ -126,5 +130,37 @@ export class PartnersController {
     @CurrentUser() actor: IAuthUser,
   ): Promise<IPartnerView> {
     return this.partnersService.addAlias(id, dto, actor.id);
+  }
+
+  /** QT-18: answers with the partner, without the alias. */
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Post(':id/aliases/remove')
+  removeAlias(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RemovePartnerAliasDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.partnersService.removeAlias(id, dto, actor.id, context);
+  }
+
+  /**
+   * UC 4.8 "Xóa": `409 PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge,
+   * `PARTNER_MERGED` for a merged one. Its code stays taken (QT-12 d).
+   */
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The partner is gone, with its accounts and aliases' })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Delete)
+  @Delete(':id')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<void> {
+    return this.partnersService.remove(id, actor.id, context);
   }
 }

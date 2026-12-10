@@ -359,6 +359,7 @@ export const partnerCodeChangeFixture: IPartnerCodeChange = {
     { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Waiting },
   ],
   mergedInto: null,
+  isPartnerDeleted: false,
   misaCompanies: [],
   viewer: { canWithdraw: true, decidableRole: null },
 };

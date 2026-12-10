@@ -13,6 +13,7 @@ import {
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
 } from './partner-bank-account.view';
 import { partnerMergedError } from './partner-errors';
+import { LIVE_PARTNER } from './partner-scope';
 
 const accountNotFound = (): NotFoundException => new NotFoundException('Bank account not found');
 
@@ -47,7 +48,7 @@ const assertPartnerTakesChanges = async (
   partnerId: string,
 ): Promise<void> => {
   const partner = await tx.partner.findUnique({
-    where: { id: partnerId },
+    where: { id: partnerId, ...LIVE_PARTNER },
     select: { status: true },
   });
   if (!partner) {
@@ -88,7 +89,7 @@ export class PartnerBankAccountsService {
   /** A merged partner still lists its accounts: the partner kept has copies of them. */
   async findAll(partnerId: string): Promise<IPartnerBankAccountView[]> {
     const partner = await this.prisma.partner.findUnique({
-      where: { id: partnerId },
+      where: { id: partnerId, ...LIVE_PARTNER },
       select: {
         bankAccounts: {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,

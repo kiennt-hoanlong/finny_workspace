@@ -59,6 +59,16 @@ describe('notification templates', () => {
       subject: 'Finny: nhắc duyệt yêu cầu đổi mã',
       text: 'Yêu cầu đổi mã DT00126 thành DT00200 đã chờ duyệt 10 ngày. Hãy duyệt hoặc từ chối',
     });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangeRejected, {
+        ...notice,
+        link: null,
+        reason: 'Đối tác đã gộp vào DT00125',
+      }),
+    ).toEqual({
+      subject: 'Finny: yêu cầu đổi mã bị từ chối',
+      text: 'Yêu cầu đổi mã DT00126 thành DT00200 của Hoàn Long bị từ chối, mã giữ nguyên. Lý do: Đối tác đã gộp vào DT00125',
+    });
   });
 
   it('words the control notice of a reissued temporary password as Bảng 3.3a does', () => {

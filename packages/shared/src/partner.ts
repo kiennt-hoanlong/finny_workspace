@@ -310,6 +310,14 @@ export interface IAddPartnerAliasInput {
   name: string;
 }
 
+/**
+ * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
+ * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
+ */
+export interface IRemovePartnerAliasInput {
+  name: string;
+}
+
 /** A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first. */
 export interface IPartnerBankAccount {
   id: string;

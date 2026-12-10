@@ -60,6 +60,7 @@ import type {
   IPartnerMergeSuggestionSummary,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
+  IRemovePartnerAliasInput,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
   TResolvePartnerImportRowInput,
@@ -146,6 +147,23 @@ export const addPartnerAlias = async ({
     method: 'POST',
     body: JSON.stringify(input),
   });
+
+/** QT-18: removes an alias, by the name the partner lists; answers with the partner. */
+export const removePartnerAlias = async ({
+  id,
+  input,
+}: IUpdateVariables<IRemovePartnerAliasInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases/remove`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/**
+ * UC 4.8 "Xóa": `PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge. The partner and
+ * its accounts and aliases are gone; its code stays taken.
+ */
+export const deletePartner = async (id: string): Promise<void> =>
+  apiClient(`/partners/${encodeURIComponent(id)}`, emptyResponseSchema, { method: 'DELETE' });
 
 export const getPartnerGroups = async (
   filter: IPartnerGroupListQuery,

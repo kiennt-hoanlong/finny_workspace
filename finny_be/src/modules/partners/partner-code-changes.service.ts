@@ -43,6 +43,7 @@ import {
 } from './partner-code-change.view';
 import { isPartnerCodeTaken } from './partner-codes';
 import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
+import { LIVE_PARTNER } from './partner-scope';
 
 const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
 
@@ -151,7 +152,7 @@ export class PartnerCodeChangesService {
   /** The partner's request that waits, or `null` (UC 4.10 3c). */
   async findPending(partnerId: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView | null> {
     const partner = await this.prisma.partner.findUnique({
-      where: { id: partnerId },
+      where: { id: partnerId, ...LIVE_PARTNER },
       select: { codeChanges: { where: { status: Pending }, select: CODE_CHANGE_SELECT } },
     });
     if (!partner) {
@@ -206,7 +207,7 @@ export class PartnerCodeChangesService {
       sent = await this.prisma.serializable(async (tx) => {
         await this.assertCompanyActive(tx, companyId);
         const partner = await tx.partner.findUnique({
-          where: { id: partnerId },
+          where: { id: partnerId, ...LIVE_PARTNER },
           select: { code: true, status: true },
         });
         if (!partner) {
@@ -350,12 +351,13 @@ export class PartnerCodeChangesService {
             companyId: waiting.companyId,
           },
         });
-        if (!isApproved) {
+        if (rejectReason !== null) {
           await tx.partnerCodeChange.update({
             where: { id },
             data: { status: Rejected, closedAt: decidedAt },
           });
-          return [];
+          // UC 4.10 4a: the submitter learns the outcome.
+          return [await this.notices.recordRejected(tx, row, rejectReason)];
         }
         const decision = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
         const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, decision] };

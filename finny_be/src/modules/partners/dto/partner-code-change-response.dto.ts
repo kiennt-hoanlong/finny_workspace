@@ -147,6 +147,12 @@ export class PartnerCodeChangeResponseDto implements IPartnerCodeChangeView {
   mergedInto!: CodedRefResponseDto | null;
 
   @ApiProperty({
+    description:
+      'The partner was deleted: a request waiting was rejected then, "Đối tác đã bị xóa" (QT-12 c).',
+  })
+  isPartnerDeleted!: boolean;
+
+  @ApiProperty({
     type: CodedRefResponseDto,
     isArray: true,
     description:

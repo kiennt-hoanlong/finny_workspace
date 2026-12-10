@@ -5,6 +5,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { isWithin, toEmailKey, toPartnerMatchName, toPhoneKey } from './partner-match.rules';
+import { LIVE_PARTNER } from './partner-scope';
 
 /** What QT-21 compares of a partner being typed in: on the form, or in a row of an import. */
 export interface IDuplicateProbe {
@@ -57,7 +58,10 @@ export class PartnerNameIndex {
 
   static async load(db: Prisma.TransactionClient): Promise<PartnerNameIndex> {
     const index = new PartnerNameIndex();
-    const partners = await db.partner.findMany({ select: { id: true, name: true } });
+    const partners = await db.partner.findMany({
+      where: LIVE_PARTNER,
+      select: { id: true, name: true },
+    });
     const aliases = await db.partnerAlias.findMany({ select: { partnerId: true, name: true } });
     partners.forEach(({ id, name }) => index.add(id, name));
     aliases.forEach(({ partnerId, name }) => index.add(partnerId, name));
@@ -173,8 +177,9 @@ export const findDuplicateSuggestions = async (
     return [];
   }
 
+  // A deleted partner is no duplicate: a partner like it is suggested again (UC 4.8 step 4).
   const matched = await tx.partner.findMany({
-    where: { id: { in: [...signalsByPartner.keys()] } },
+    where: { id: { in: [...signalsByPartner.keys()] }, ...LIVE_PARTNER },
     select: { id: true, mergedIntoId: true },
   });
   const shown = new Map<string, IStoredSuggestion>();
