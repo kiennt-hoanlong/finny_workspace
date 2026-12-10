@@ -107,5 +107,29 @@
     "ACTIVE": "In use",
     "INACTIVE": "Inactive",
     "MERGED": "Merged"
+  },
+  "merge": {
+    "listTitle": "Merge suggestions",
+    "oldestFirst": "Oldest first",
+    "confirm": {
+      "title": "Confirm",
+      "verification": "Verification note",
+      "verificationPlaceholder": "No document or account numbers",
+      "verificationRequired": "Enter a verification note before merging",
+      "typedCode": "Type the code of the partner being merged to confirm",
+      "codeMismatch": "This is not the code of the partner being merged. Type {{code}}",
+      "irreversible": "A merge cannot be undone",
+      "submit": "Confirm merge"
+    },
+    "reject": {
+      "open": "Not the same party",
+      "title": "Not the same party",
+      "description": "Both partners stay as they are. The pair is remembered and not suggested again.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Why the two partners are not the same",
+      "reasonRequired": "Enter the reason for rejecting",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   }
 }

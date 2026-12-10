@@ -138,3 +138,49 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /** What a valid form produces: the body of `POST /partners`. */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
+
+/** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
+export const partnerMergeRejectSchema = z.object({
+  reason: z.string().trim().min(1, { error: 'partner:merge.reject.reasonRequired' }),
+});
+
+export type TPartnerMergeRejectValues = z.infer<typeof partnerMergeRejectSchema>;
+
+interface IPartnerMergeConfirmRules {
+  /** Code of the partner that is merged into the other, as stored. */
+  mergedCode: string;
+  /** The two partners' tax codes or document numbers differ (QT-13.2). */
+  needsVerification: boolean;
+}
+
+/**
+ * The "Xác nhận" card of design 4.9: the code of the partner being merged, typed again
+ * (exception 3c), and a verification note when the identities differ (exception 3b). The code
+ * leaves in its stored form, so "dt00131" confirms DT00131.
+ */
+export const createPartnerMergeConfirmSchema = ({
+  mergedCode,
+  needsVerification,
+}: IPartnerMergeConfirmRules) =>
+  z.object({
+    verificationNote: z
+      .string()
+      .trim()
+      .refine((value) => !needsVerification || value !== '', {
+        error: 'partner:merge.confirm.verificationRequired',
+      })
+      // The box goes away when the identities match again: a note typed in it is not sent.
+      .transform((value) => (needsVerification && value !== '' ? value : undefined)),
+    typedCode: z
+      .string()
+      .overwrite(normalizePartnerCode)
+      .refine((value) => value === mergedCode, { error: 'partner:merge.confirm.codeMismatch' }),
+  });
+
+type TPartnerMergeConfirmSchema = ReturnType<typeof createPartnerMergeConfirmSchema>;
+
+/** What the "Xác nhận" card holds while it is filled in. */
+export type TPartnerMergeConfirmValues = z.input<TPartnerMergeConfirmSchema>;
+
+/** What a valid "Xác nhận" card produces; the page adds the partner kept. */
+export type TPartnerMergeConfirmInput = z.output<TPartnerMergeConfirmSchema>;

@@ -7,6 +7,9 @@ export const NEW_PARTNER_PATH = `${PARTNERS_PATH}/new`;
 
 export const IMPORT_PARTNERS_PATH = `${PARTNERS_PATH}/import`;
 
+/** The merge suggestions waiting for an accountant (design 4.9). */
+export const PARTNER_MERGE_SUGGESTIONS_PATH = `${PARTNERS_PATH}/merge-suggestions`;
+
 export const getPartnerPath = (id: string): string => `${PARTNERS_PATH}/${encodeURIComponent(id)}`;
 
 export const getEditPartnerPath = (id: string): string => `${getPartnerPath(id)}/edit`;

@@ -1,0 +1,77 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { renderWithProviders, stubModalDialogs } from '@/test-utils';
+
+import { PartnerMergeRejectDialog } from './partner-merge-reject-dialog';
+
+import type { ComponentProps } from 'react';
+
+import type { TLocale } from '@/i18n';
+
+type TDialogProps = ComponentProps<typeof PartnerMergeRejectDialog>;
+
+const renderDialog = (props: Partial<TDialogProps> = {}, locale: TLocale = 'en') => {
+  const onReject = vi.fn<TDialogProps['onReject']>();
+  const onDismiss = vi.fn<TDialogProps['onDismiss']>();
+  renderWithProviders(
+    <PartnerMergeRejectDialog onDismiss={onDismiss} onReject={onReject} {...props} />,
+    { locale },
+  );
+  return { onReject, onDismiss };
+};
+
+beforeAll(stubModalDialogs);
+
+describe('PartnerMergeRejectDialog', () => {
+  it('saves nothing without a reason, and says so word for word (exception 3a)', async () => {
+    const { onReject } = renderDialog({}, 'vi');
+
+    const dialog = screen.getByRole('dialog', { name: 'Không phải một đối tượng' });
+    expect(dialog).toHaveAccessibleDescription(
+      'Hai đối tác giữ nguyên, cặp này được ghi nhớ và hệ thống không gợi ý lại.',
+    );
+    await userEvent.type(screen.getByLabelText('Lý do'), '   ');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Chưa nhập lý do từ chối. Hãy nhập lý do')).toBeInTheDocument();
+    expect(screen.getByLabelText('Lý do')).toHaveAttribute('aria-invalid', 'true');
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it('saves the reason without the spaces around it', async () => {
+    const { onReject } = renderDialog();
+
+    await userEvent.type(screen.getByLabelText('Reason'), '  Two companies, one trading name ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onReject).toHaveBeenCalledWith('Two companies, one trading name'));
+  });
+
+  it('closes without saving on "Cancel" and on Escape', async () => {
+    const { onReject, onDismiss } = renderDialog();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it('holds "Save" while the rejection is saved, still closes, and shows why it failed', async () => {
+    const { onReject, onDismiss } = renderDialog({
+      isPending: true,
+      error: 'Someone else changed the data. Reload the page',
+    });
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Someone else changed the data. Reload the page',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onReject).not.toHaveBeenCalled();
+  });
+});

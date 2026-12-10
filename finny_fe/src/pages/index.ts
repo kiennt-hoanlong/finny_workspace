@@ -7,6 +7,7 @@ export * from './new-partner-page';
 export * from './new-product-page';
 export * from './not-found-page';
 export * from './partner-detail-page';
+export * from './partner-merge-suggestions-page';
 export * from './partners-page';
 export * from './product-detail-page';
 export * from './products-page';

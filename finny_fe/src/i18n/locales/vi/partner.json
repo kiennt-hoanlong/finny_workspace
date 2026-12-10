@@ -107,5 +107,29 @@
     "ACTIVE": "Đang dùng",
     "INACTIVE": "Ngừng dùng",
     "MERGED": "Đã gộp"
+  },
+  "merge": {
+    "listTitle": "Đề xuất gộp",
+    "oldestFirst": "Cũ nhất ở trên",
+    "confirm": {
+      "title": "Xác nhận",
+      "verification": "Nội dung xác minh",
+      "verificationPlaceholder": "Không ghi số giấy tờ, số tài khoản",
+      "verificationRequired": "Chưa nhập nội dung xác minh. Hãy nhập nội dung xác minh trước khi gộp",
+      "typedCode": "Gõ mã đối tác bị gộp để xác nhận",
+      "codeMismatch": "Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã {{code}}",
+      "irreversible": "Gộp không hoàn tác được",
+      "submit": "Xác nhận gộp"
+    },
+    "reject": {
+      "open": "Không phải một đối tượng",
+      "title": "Không phải một đối tượng",
+      "description": "Hai đối tác giữ nguyên, cặp này được ghi nhớ và hệ thống không gợi ý lại.",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Nêu vì sao hai đối tác không phải một",
+      "reasonRequired": "Chưa nhập lý do từ chối. Hãy nhập lý do",
+      "cancel": "Hủy",
+      "save": "Lưu"
+    }
   }
 }

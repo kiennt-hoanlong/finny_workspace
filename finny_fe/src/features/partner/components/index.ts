@@ -6,5 +6,7 @@ export * from './partner-info-card';
 export * from './partner-list';
 export * from './partner-list-more-menu';
 export * from './partner-list-toolbar';
+export * from './partner-merge-confirm-card';
+export * from './partner-merge-reject-dialog';
 export * from './partner-merged-notice';
 export * from './partner-status-badge';
