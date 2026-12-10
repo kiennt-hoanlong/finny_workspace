@@ -122,7 +122,11 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    expect(menuItemNames()).toEqual([EXPORT, expect.stringMatching(/^Import from Excel/)]);
+    expect(menuItemNames()).toEqual([
+      expect.stringMatching(/^Merge suggestions/),
+      EXPORT,
+      expect.stringMatching(/^Import from Excel/),
+    ]);
     await userEvent.click(screen.getByRole('menuitem', { name: EXPORT }));
 
     await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
@@ -211,16 +215,17 @@ describe('PartnersPage, the buttons of the title row for the cells of the user',
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: EXPORT })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add partner' })).not.toBeInTheDocument();
-    // Nothing is left for the phone's "…" menu either, so it has no button.
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    // The phone's "…" menu keeps only what a user who may view the partners sees.
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(menuItemNames()).toEqual([expect.stringMatching(/^Merge suggestions/)]);
   });
 
-  it('keeps the "…" menu for a user who may only export', async () => {
+  it('puts "Xuất ra Excel" in the "…" menu of a user who may only export', async () => {
     signInWith(fin03Cells(EPermissionAction.Export));
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    expect(menuItemNames()).toEqual([EXPORT]);
+    expect(menuItemNames()).toEqual([expect.stringMatching(/^Merge suggestions/), EXPORT]);
   });
 });
 
@@ -237,21 +242,25 @@ describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
     expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible();
   });
 
-  it('offers no import to a user who may only view partners', async () => {
-    signInWith(fin03Cells());
+  it.each([
+    { who: 'a user who may only view partners', actions: [], isCompanyActive: true },
+    {
+      who: 'a user whose working company is inactive',
+      actions: [EPermissionAction.Create],
+      isCompanyActive: false,
+    },
+  ])('shows $who the merge suggestions, not the import: title row and "…" menu', async (user) => {
+    signInWith(fin03Cells(...user.actions), { ...hoanLongFixture, isActive: user.isCompanyActive });
     renderPage();
 
     expect(await findTitle()).toBeVisible();
     expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
-  });
-
-  it('offers no import while the working company is inactive', async () => {
-    signInWith(fin03Cells(EPermissionAction.Create), { ...hoanLongFixture, isActive: false });
-    renderPage();
-
-    expect(await findTitle()).toBeVisible();
-    expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Merge suggestions/ })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/merge-suggestions',
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: /^Merge suggestions/ })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /^Import from Excel/ })).not.toBeInTheDocument();
   });
 });

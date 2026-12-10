@@ -117,5 +117,8 @@
       "stay": "Stay",
       "confirm": "Switch company"
     }
+  },
+  "money": {
+    "vnd": "{{amount}} đ"
   }
 }

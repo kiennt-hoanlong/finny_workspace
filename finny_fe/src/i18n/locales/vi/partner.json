@@ -273,6 +273,134 @@
     "INACTIVE": "Ngừng dùng",
     "MERGED": "Đã gộp"
   },
+  "merge": {
+    "listTitle": "Đề xuất gộp",
+    "entryCount": "Đề xuất gộp ({{total}})",
+    "oldestFirst": "Cũ nhất ở trên",
+    "firstPartner": "Đối tác thứ nhất",
+    "secondPartner": "Đối tác thứ hai",
+    "basis": "Căn cứ: {{bases}}",
+    "selected": "Đang chọn",
+    "status": {
+      "PENDING": "Chờ xác nhận",
+      "MERGED": "Đã gộp",
+      "REJECTED": "Từ chối"
+    },
+    "signal": {
+      "TAX_CODE": "Trùng mã số thuế",
+      "IDENTITY_NO": "Trùng số giấy tờ",
+      "BANK_ACCOUNT": "Trùng số tài khoản ngân hàng",
+      "SAME_NAME": "Trùng tên",
+      "SIMILAR_NAME": "Tên gần giống",
+      "PHONE": "Trùng điện thoại",
+      "EMAIL": "Trùng email"
+    },
+    "basisByOrigin": {
+      "SYSTEM_SCAN": "Hệ thống tự rà",
+      "USER_SUGGESTED": "Người dùng đề xuất",
+      "CREATED_DESPITE_HINT": "Tạo mới dù có gợi ý trùng"
+    },
+    "origin": {
+      "SYSTEM_SCAN": "Hệ thống tự rà",
+      "USER_SUGGESTED": "Người dùng bấm Đề xuất gộp",
+      "CREATED_DESPITE_HINT": "Tạo mới dù có gợi ý trùng"
+    },
+    "list": {
+      "count_one": "{{total}} đề xuất",
+      "count_other": "{{total}} đề xuất",
+      "deciderHint": "Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận",
+      "originNote": "Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, tạo mới dù có gợi ý trùng.",
+      "createdBySystem": "Hệ thống",
+      "empty": "Không có đề xuất gộp nào chờ xác nhận",
+      "noMatch": "Không có đề xuất nào khớp bộ lọc",
+      "column": {
+        "basis": "Căn cứ",
+        "origin": "Cách sinh",
+        "createdBy": "Người tạo",
+        "createdAt": "Ngày tạo"
+      }
+    },
+    "compare": {
+      "waitingTitle": "Đề xuất đang chờ kế toán xác nhận",
+      "waitingDescription": "Kế toán, Kế toán trưởng xem hai đối tác và quyết định gộp hoặc không.",
+      "blockedTitle": "Hai đối tác khác nhau ở ô Công ty trong nhóm hoặc Pháp nhân tương ứng nên không gộp được",
+      "blockedDescription": "Hãy sửa cho giống nhau trước khi gộp",
+      "mismatch": {
+        "TAX_CODE": "Hai đối tác có mã số thuế khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp",
+        "IDENTITY_NO": "Hai đối tác có số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp",
+        "BOTH": "Hai đối tác có mã số thuế và số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp"
+      },
+      "mismatchNote": "Lần gộp này được đánh dấu lệch danh tính trong thông báo kiểm soát và báo cáo ngoại lệ.",
+      "chooseKeep": "Chọn làm đối tác giữ lại",
+      "kept": "Đối tác giữ lại",
+      "suggestedKeep": "Hệ thống chọn sẵn vì được tạo trước",
+      "bankAccounts": "Tài khoản ngân hàng",
+      "inactiveAccount": "{{account}} (Ngừng dùng)",
+      "internalCompanyYes": "Có · Pháp nhân tương ứng: {{company}}",
+      "balance": "Công nợ hiện tại",
+      "balanceAt": "Công nợ hiện tại tại {{company}}",
+      "receivable": "Phải thu {{amount}}",
+      "payable": "Phải trả {{amount}}",
+      "unpostedVouchers_one": "{{total}} chứng từ chưa ghi sổ",
+      "unpostedVouchers_other": "{{total}} chứng từ chưa ghi sổ",
+      "balanceHidden": "Đối tác còn số dư công nợ tại {{company}}",
+      "balanceElsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm",
+      "nothing": "Không có"
+    },
+    "impact": {
+      "title": "Khi xác nhận gộp",
+      "note": "Dòng công nợ chỉ hiện với Kế toán, Kế toán trưởng",
+      "unpostedMoved": "Chứng từ chưa ghi sổ sẽ chuyển",
+      "postedKept": "Chứng từ đã ghi sổ sẽ giữ nguyên",
+      "aliasesAdded": "Tên gọi khác thêm vào {{code}}",
+      "advice": "Bút toán điều chỉnh, hủy cho chứng từ đã ghi sổ của đối tác bị gộp nên ghi trước khi gộp; ghi sau khi gộp sẽ mang đối tác giữ lại"
+    },
+    "changedByOthers": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
+    "outcome": {
+      "merged_one": "Đã gộp {{merged}} vào {{kept}}, chuyển {{total}} chứng từ chưa ghi sổ",
+      "merged_other": "Đã gộp {{merged}} vào {{kept}}, chuyển {{total}} chứng từ chưa ghi sổ",
+      "misaReminder": "Nhớ gộp bên MISA của {{companies}}: {{merged}} vào {{kept}}",
+      "rejectReason": "Lý do từ chối",
+      "mergedElsewhere": "Đối tác đã gộp vào {{code}}"
+    },
+    "confirm": {
+      "title": "Xác nhận",
+      "verification": "Nội dung xác minh",
+      "verificationPlaceholder": "Không ghi số giấy tờ, số tài khoản",
+      "verificationRequired": "Chưa nhập nội dung xác minh. Hãy nhập nội dung xác minh trước khi gộp",
+      "typedCode": "Gõ mã đối tác bị gộp để xác nhận",
+      "codeMismatch": "Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã {{code}}",
+      "irreversible": "Gộp không hoàn tác được",
+      "submit": "Xác nhận gộp",
+      "submitting": "Đang gộp…",
+      "failed": "Gộp không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "blocked": "Hai đối tác khác nhau ở ô Công ty trong nhóm hoặc Pháp nhân tương ứng nên không gộp được. Hãy sửa cho giống nhau trước khi gộp"
+    },
+    "reject": {
+      "open": "Không phải một đối tượng",
+      "title": "Không phải một đối tượng",
+      "description": "Hai đối tác giữ nguyên, cặp này được ghi nhớ và hệ thống không gợi ý lại.",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Nêu vì sao hai đối tác không phải một",
+      "reasonRequired": "Chưa nhập lý do từ chối. Hãy nhập lý do",
+      "cancel": "Hủy",
+      "save": "Lưu"
+    },
+    "suggest": {
+      "open": "Đề xuất gộp",
+      "title": "Đề xuất gộp {{code}} {{name}}",
+      "description": "Chọn đối tác thứ hai. Đề xuất chờ kế toán xác nhận rồi mới gộp.",
+      "hint": "Tìm theo mã, mã cũ, tên, tên viết tắt, tên gọi khác, mã số thuế. Đối tác Đã gộp không hiện",
+      "noResult": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác",
+      "taxCodeValue": "Mã số thuế {{value}}",
+      "samePartner": "Hai đối tác trùng nhau. Hãy chọn một đối tác khác",
+      "submit": "Tạo đề xuất"
+    },
+    "existing": {
+      "canDecide": "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó",
+      "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận"
+    }
+  },
   "companySetting": {
     "title": "Thiết lập theo pháp nhân",
     "note": "Chỉ hiện pháp nhân bạn có quyền Xem",

@@ -1,0 +1,12 @@
+/* Design 4.9, step 1 (Figma 738:10603): a 200px field, its label above the box. A phone gives
+   the field the whole line. */
+@media (width >= 48rem) {
+  .filter {
+    max-width: 12.5rem;
+  }
+}
+
+/* A Select fits its text by default, so it does not stretch with the field. */
+.filter .select {
+  width: 100%;
+}

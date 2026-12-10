@@ -4,8 +4,9 @@
   gap: var(--mindra-space-3);
 }
 
-/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Nhập từ Excel" for a "…"
-   menu and gives "Thêm đối tác" a row of its own under the subtitle. */
+/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Đề xuất gộp (N)", "Xuất ra
+   Excel" and "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a row of its own under the
+   subtitle. */
 .header {
   display: grid;
   grid-template-areas:
@@ -35,6 +36,10 @@
 .title {
   grid-area: title;
   margin: 0;
+}
+
+.merge {
+  grid-area: merge;
 }
 
 .import {
@@ -70,6 +75,7 @@
     content: '‹' / '';
   }
 
+  .merge,
   .import {
     display: none;
   }
@@ -82,7 +88,7 @@
     line-height: var(--mindra-font-line-height-base);
   }
 
-  /* On a phone "Xuất ra Excel" is an item of the "…" menu, right before "Nhập từ Excel". */
+  /* On a phone "Xuất ra Excel" is an item of the "…" menu, between the other two. */
   .export {
     display: none;
   }
@@ -93,14 +99,14 @@
     gap: var(--mindra-space-4);
   }
 
-  /* "Xuất ra Excel" right before "Nhập từ Excel" (design 4.1 step 2). Without the right to
-     export, its column stays empty: one gap more, no button. */
+  /* The order of the wireframe of UC 4.1: "Đề xuất gộp (N)", "Xuất ra Excel", "Nhập từ Excel",
+     "Thêm đối tác". A button the user may not use leaves its column empty: one gap more. */
   .header {
     grid-template-areas:
-      'crumbs crumbs crumbs crumbs'
-      'title export import create'
-      'subtitle subtitle subtitle subtitle';
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+      'crumbs crumbs crumbs crumbs crumbs'
+      'title merge export import create'
+      'subtitle subtitle subtitle subtitle subtitle';
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
     row-gap: var(--mindra-space-4);
   }
 

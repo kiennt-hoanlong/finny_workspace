@@ -15,15 +15,16 @@
   content: '›' / '';
 }
 
-.back {
+.link {
   color: var(--mindra-primary);
 }
 
-.back:hover {
+.link:hover {
   text-decoration: underline;
 }
 
-/* A phone shows only the way back (designs 4.2 and 4.3, Mobile). */
+/* A phone shows only the way back (designs 4.2 and 4.3, Mobile): the list, or the page between
+   the list and this one. */
 @media (width < 48rem) {
   .crumb:not(.back) {
     display: none;
