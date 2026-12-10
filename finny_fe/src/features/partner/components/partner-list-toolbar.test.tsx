@@ -88,6 +88,13 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     return within(screen.getByRole('dialog', { name: 'Created' }));
   };
 
+  /** A day of an open calendar; its name is in Vietnamese whatever the language of the page. */
+  const dayOf = (calendar: HTMLElement, iso: string): Element => {
+    const day = calendar.querySelector(`[data-date="${iso}"]`);
+    if (!day) throw new Error(`The calendar does not show ${iso}`);
+    return day;
+  };
+
   it('filters from one day to another, from the first page', async () => {
     const requests = renderDirectory('?page=3');
     await screen.findByText(partnerFixture.code);
@@ -102,6 +109,24 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     expect(
       screen.getByRole('button', { name: 'Created: 01/01/2027 – 31/01/2027' }),
     ).toBeInTheDocument();
+  });
+
+  it('picks a day in a calendar, the first day never after the last', async () => {
+    const requests = renderDirectory('?createdFrom=2027-01-15&createdTo=2027-01-20');
+    const panel = await openCreated('Created: 15/01/2027 – 20/01/2027');
+
+    await userEvent.click(panel.getByRole('button', { name: 'Pick the last day' }));
+    const last = screen.getByRole('dialog', { name: 'Pick the last day' });
+    expect(dayOf(last, '2027-01-14')).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(dayOf(last, '2027-01-25'));
+
+    await waitFor(() => expect(requests.at(-1)?.get('createdTo')).toBe('2027-01-25'));
+    expect(requests.at(-1)?.get('createdFrom')).toBe('2027-01-15');
+
+    await userEvent.click(panel.getByRole('button', { name: 'Pick the first day' }));
+    const first = screen.getByRole('dialog', { name: 'Pick the first day' });
+    expect(dayOf(first, '2027-01-25')).not.toHaveAttribute('aria-disabled');
+    expect(dayOf(first, '2027-01-26')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('keeps the days of the URL, and clears them', async () => {
