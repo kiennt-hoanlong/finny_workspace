@@ -23,6 +23,12 @@ const VN_DATE = new Intl.DateTimeFormat('vi-VN', {
 /** A day as the books write it, whatever the language of the page, in Vietnam time: `15/01/2027`. */
 export const formatVnDate = (date: Date): string => VN_DATE.format(date);
 
+/** Today in Vietnam time, as ISO: `2027-02-05`. The day of `now` when it is given. */
+export const getVnTodayIso = (now = new Date()): string => {
+  const [day = '', month = '', year = ''] = formatVnDate(now).split('/');
+  return `${year}-${month}-${day}`;
+};
+
 /**
  * A moment as the books write it: the day, then the time on the 24-hour clock, in Vietnam time:
  * `05/01/2027 09:00`.

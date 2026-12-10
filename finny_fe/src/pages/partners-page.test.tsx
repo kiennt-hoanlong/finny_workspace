@@ -82,7 +82,8 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
   });
 
   it('saves the file of the day, a row per partner', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-05T02:30:00Z') });
+    // 01:00 on 5 February in Vietnam, the time of the books: still 4 February in UTC.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-04T18:00:00Z') });
     answerExport();
     renderPage();
 
@@ -131,6 +132,26 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
 
     await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
     expect(queries).toHaveLength(1);
+  });
+
+  it('says "Exporting…" until the file is saved when it runs from the "…" menu, which closes', async () => {
+    let save: () => void = () => undefined;
+    writer.toFile.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        save = resolve;
+      }),
+    );
+    answerExport();
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: EXPORT }));
+
+    await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Exporting…');
+    save();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
   });
 
   it.each([

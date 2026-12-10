@@ -73,6 +73,10 @@ export const PartnersPage = () => {
         </CanWrite>
         <p className={cn(styles.subtitle, 'mindra-text-sm-regular')}>{t('list.subtitle')}</p>
       </header>
+      {/* The waiting sign of a phone, whose "…" menu closes once "Xuất ra Excel" is chosen. */}
+      {partnerExport.isExporting ? (
+        <Callout className={styles.exporting} title={t('list.exporting')} tone="info" />
+      ) : null}
       {partnerExport.errorText ? (
         <Callout title={partnerExport.errorText} tone="destructive" />
       ) : null}

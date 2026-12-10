@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw';
 
 import { partnerExportRowFixture, renderWithProviders, server } from '@/test-utils';
 
+import { PartnerExportButton } from './components/partner-export-button';
+import { PartnerSearchInput } from './components/partner-search-input';
 import { usePartnerExport } from './use-partner-export';
 
 import type { Sheet } from 'write-excel-file/browser';
@@ -35,7 +37,40 @@ const DoubleStart = () => {
   );
 };
 
+/** The search box and "Xuất ra Excel" of the list page. */
+const SearchAndExport = () => {
+  const partnerExport = usePartnerExport();
+  return (
+    <>
+      <PartnerSearchInput />
+      <PartnerExportButton partnerExport={partnerExport} />
+    </>
+  );
+};
+
 describe('usePartnerExport', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('takes the search just typed, before the list has searched for it (QT-36 a)', async () => {
+    const queries: URLSearchParams[] = [];
+    server.use(
+      http.post('*/partners/export', ({ request }) => {
+        queries.push(new URL(request.url).searchParams);
+        return HttpResponse.json([partnerExportRowFixture]);
+      }),
+    );
+    renderWithProviders(<SearchAndExport />, { hasUrlMemory: true });
+
+    // Well within the pause the box waits for before it searches.
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search partners' }), 'minh an');
+    await userEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
+
+    await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
+    expect(queries.map((query) => query.get('q'))).toEqual(['minh an']);
+  });
+
   it('asks for one file when started twice at once, and keeps no row once it is saved', async () => {
     let requests = 0;
     server.use(

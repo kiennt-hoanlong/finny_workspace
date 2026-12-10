@@ -3,8 +3,8 @@ import { useRef, useState } from 'react';
 import { EApiErrorCode, PARTNER_EXPORT_MAX_ROWS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
-import { formatVnNumber, getTodayIso } from '@mindra-ui';
+import { getErrorTextKey, getVnTodayIso, hasErrorCode } from '@/lib';
+import { formatVnNumber } from '@mindra-ui';
 
 import { useExportPartnersMutation, usePartnerListParams } from './hooks';
 import { buildPartnerExportSheets, getPartnerExportFileName } from './partner-export-workbook';
@@ -44,7 +44,8 @@ export const usePartnerExport = (): IPartnerExport => {
     try {
       const rows = await mutateAsync(toPartnerListFilter(params));
       const sheets = buildPartnerExportSheets(rows, t);
-      await saveWorkbook(sheets, getPartnerExportFileName(getTodayIso(), t)).catch(() => {
+      // The day of the books (Vietnam time), not of the computer's clock.
+      await saveWorkbook(sheets, getPartnerExportFileName(getVnTodayIso(), t)).catch(() => {
         setFailure({ step: 'write' });
       });
     } catch (error) {
