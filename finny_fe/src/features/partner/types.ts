@@ -4,8 +4,26 @@ import type {
   IUpdatePartnerBankAccountInput,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { BREAKPOINT_QUERIES } from '@mindra-ui';
+
+export interface IPartnerListErrorProps {
+  onRetry: () => void;
+  /** Lets the user quote the failed request in a report. */
+  requestId?: string;
+}
+
+/**
+ * What a list of the feature shows in place of its rows. A feature may not import the app's
+ * common components, so the page hands them in.
+ */
+export interface IPartnerListSlots {
+  /** Shown while the list loads. */
+  loading: ReactNode;
+  /** Shown in place of the list when it cannot be loaded. */
+  renderError: (props: IPartnerListErrorProps) => ReactNode;
+}
 
 /** What an update mutation takes: the record to change and the fields that change. */
 export interface IUpdateVariables<TInput> {

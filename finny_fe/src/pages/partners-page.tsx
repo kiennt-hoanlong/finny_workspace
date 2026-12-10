@@ -1,10 +1,13 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { CanWrite } from '@/features/access';
 import {
   IMPORT_PARTNERS_PATH,
   NEW_PARTNER_PATH,
+  PartnerImportLabel,
   PartnerList,
   PartnerListMoreMenu,
   PartnerListToolbar,
@@ -35,12 +38,14 @@ export const PartnersPage = () => {
           </span>
         </nav>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
-        <Link
-          className={buttonVariants({ variant: 'outline', className: styles.import })}
-          to={IMPORT_PARTNERS_PATH}
-        >
-          {t('list.import')}
-        </Link>
+        <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
+          <Link
+            className={buttonVariants({ variant: 'outline', className: styles.import })}
+            to={IMPORT_PARTNERS_PATH}
+          >
+            <PartnerImportLabel />
+          </Link>
+        </CanWrite>
         <div className={styles.more}>
           <PartnerListMoreMenu />
         </div>

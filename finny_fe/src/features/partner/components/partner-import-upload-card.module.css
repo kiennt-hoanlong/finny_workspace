@@ -1,0 +1,33 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+/* A phone (design 4.6, Mobile) puts "Tải lên" under the field, the full width of the card. */
+.submit {
+  width: 100%;
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* From a tablet up the button sits right of the field, level with its bottom edge, so a
+   message under the field (step 2) pushes it down with the field. */
+@media (width >= 48rem) {
+  .form {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .submit {
+    width: auto;
+  }
+}

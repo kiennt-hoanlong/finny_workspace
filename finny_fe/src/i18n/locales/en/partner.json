@@ -5,6 +5,8 @@
     "catalog": "Catalogs",
     "subtitle": "shared by every legal entity",
     "import": "Import from Excel",
+    "importPending_one": "Import from Excel ({{total}} row awaiting a choice)",
+    "importPending_other": "Import from Excel ({{total}} rows awaiting a choice)",
     "create": "Add partner",
     "more": "More actions",
     "taxCodeValue": "Tax code {{value}}",
@@ -194,6 +196,273 @@
       "negative": "The credit limit and credit days cannot be negative. Enter 0 or more",
       "amountFormat": "The credit limit is an amount with at most 2 decimals",
       "daysFormat": "Credit days are a whole number from 0 to 999"
+    }
+  },
+  "import": {
+    "title": "Import from Excel",
+    "downloadTemplate": "Download template",
+    "templateFileName": "Partner-import-template.xlsx",
+    "errorFilePrefix": "Error-rows",
+    "fileFailed": "The file could not be created. Try again",
+    "tabs": {
+      "label": "Parts of the import page",
+      "runs": "Imports",
+      "pending": "Awaiting choice",
+      "pendingCount": "Awaiting choice · {{total}}"
+    },
+    "upload": {
+      "title": "Upload a file",
+      "limit": "Up to {{rows}} rows or {{megabytes}} MB",
+      "field": "Excel file made from the template",
+      "drop": "Drag a file here or click to choose one",
+      "choose": "Choose an .xlsx file",
+      "remove": "Remove",
+      "submit": "Upload",
+      "submitting": "Uploading…",
+      "note": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page",
+      "problem": {
+        "noFile": "No file chosen. Choose an Excel file made from the template",
+        "invalidTemplate": "The file does not match the template. Download the template and try again",
+        "tooLarge": "The file has more than {{rows}} rows or is larger than {{megabytes}} MB. Split it into smaller files",
+        "bodyTooLarge": "The file holds too much data to send at once. Split it into smaller files",
+        "noRows": "The file has no data rows yet. Enter at least one row",
+        "readFailed": "The file could not be read. Try again",
+        "fileChanged": "The file changed or moved after it was chosen. Choose it again",
+        "numberCell": "Cell {{cell}} ({{column}}) holds a number or a date, so Excel may have changed the value, such as by dropping leading zeros. Format the column as Text and type the value again",
+        "formulaCell": "Cell {{cell}} holds a formula without a calculated value. Open the file in Excel and save it, or paste the values only (Paste Values)",
+        "errorCell": "Cell {{cell}} shows the error {{error}}. Correct the formula or the value in this cell, then upload the file again"
+      },
+      "removeFile": "Remove {{name}}"
+    },
+    "runs": {
+      "title": "Imports",
+      "note": "Newest first",
+      "empty": "No imports yet",
+      "emptyHint": "Download the template, enter the partners, then upload it",
+      "system": "System",
+      "nameAndTime": "{{name}} · {{time}}",
+      "summary": "{{uploader}} · {{rows}}: {{imported}} imported, {{errors}}, {{skipped}} skipped, {{pending}} awaiting choice",
+      "rowCount_one": "{{total}} row",
+      "rowCount_other": "{{total}} rows",
+      "errorCount_one": "{{total}} error",
+      "errorCount_other": "{{total}} errors",
+      "downloadErrors": "Download error file",
+      "column": {
+        "source": "Source",
+        "file": "File or system, time",
+        "uploader": "Uploaded by",
+        "status": "Status",
+        "total": "Total",
+        "imported": "Imported",
+        "error": "Errors",
+        "skipped": "Skipped",
+        "pending": "Awaiting choice",
+        "actions": "File"
+      },
+      "downloadErrorsOf": "Download error file of import {{name}}",
+      "pagination": "Pages of the import list"
+    },
+    "source": {
+      "EXCEL": "Excel",
+      "SYNC": "Sync"
+    },
+    "status": {
+      "PENDING": "Waiting",
+      "PROCESSING": "Processing",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed"
+    },
+    "result": {
+      "title": "Import {{name}}",
+      "total": "Total rows",
+      "imported": "Imported",
+      "error": "Errors",
+      "skipped": "Skipped",
+      "pending": "Awaiting choice",
+      "running": "The system is reading the rows. The result appears when it is done",
+      "stopped": "Stopped at row {{row}} of {{last}}",
+      "failedTitle": "Import {{name}} failed at row {{row}}. Upload the file again",
+      "failedNote": "The rows before row {{row}} keep their results. Download the error file to see which rows were not imported.",
+      "announceRunning": "Import {{name}}: {{status}}",
+      "announceDone": "Import {{name}}: {{status}}. Total rows {{total}}, imported {{imported}}, errors {{error}}, skipped {{skipped}}, awaiting choice {{pending}}"
+    },
+    "rows": {
+      "title": "Rows with errors, skipped or awaiting choice",
+      "note": "Imported rows are not listed",
+      "filter": "Result",
+      "filterValue": "Result: {{value}}",
+      "empty": "No rows to review",
+      "item": "Row {{row}}",
+      "column": {
+        "row": "Row",
+        "code": "Partner code",
+        "name": "Partner name",
+        "result": "Result",
+        "reason": "Reason",
+        "suggestion": "Suggested partner"
+      },
+      "reason": {
+        "REQUIRED": "{{column}} is missing. Fill in every required field",
+        "ROLE_REQUIRED": "No role chosen. Choose Is a customer, Is a supplier, or both",
+        "CODE_TOO_LONG": "The partner code is longer than {{codeMax}} characters. Enter a shorter code",
+        "INVALID_TAX_CODE": "The tax code has the wrong format. Enter 10 digits or the form 0123456789-001 for an organization, 10 or 12 digits for an individual",
+        "BANK_NOT_FOUND": "The bank is not in the catalog",
+        "INVALID_BANK_ACCOUNT_NO": "The account number must have 6 to 20 digits",
+        "GROUP_NOT_FOUND": "Partner group {{value}} is not in the catalog. Add the group before importing",
+        "GROUP_INACTIVE": "Partner group {{value}} is inactive. Use another group or make it active again before importing",
+        "TOO_MANY_GROUPS": "The row names more than {{groupsMax}} groups. Keep at most {{groupsMax}} groups",
+        "TOO_LONG": "{{column}} is too long. Enter a shorter value",
+        "INVALID_VALUE": "{{column}} has the wrong format. See the guide sheet of the template",
+        "CODE_EXISTS": "The partner code already exists",
+        "PENDING_IN_EARLIER_IMPORT": "This partner is awaiting a choice in an earlier import",
+        "USED_EXISTING": "Used partner {{value}}",
+        "SKIPPED_BY_USER": "Skipped by a user: {{value}}",
+        "DUPLICATE_SUGGESTED": "Handle it in the Awaiting choice tab",
+        "NOT_PROCESSED": "Not imported: the import stopped before this row"
+      },
+      "suggestionMore": "{{partner}} and {{more}} more",
+      "tooLong": "{{column}} is longer than {{max}} characters. Enter a shorter value",
+      "result": {
+        "IMPORTED": "Imported",
+        "ERROR": "Error",
+        "SKIPPED": "Skipped",
+        "PENDING": "Awaiting choice"
+      },
+      "pagination": "Pages of the row list"
+    },
+    "assigned": {
+      "title": "Rows given a code by the system",
+      "item": "Row {{row}}: {{name}}, new code {{code}}",
+      "more_one": "And {{total}} more row",
+      "more_other": "And {{total}} more rows"
+    },
+    "pending": {
+      "title": {
+        "EXCEL": "Row {{row}}, import {{name}} ({{source}}, {{time}})",
+        "SYNC": "Row {{row}}, sync {{name}} ({{source}}, {{time}})"
+      },
+      "codeInFile": {
+        "EXCEL": "Code in the file {{code}}",
+        "SYNC": "Code in {{name}} {{code}}"
+      },
+      "syncNote": "Once you choose, the system links the code with {{name}}.",
+      "nameInFile": "Name in the file",
+      "noValue": "None",
+      "rememberTitle": "When an accountant chooses No, create a new one, the pair is remembered",
+      "rememberNote": "The system does not suggest a remembered pair again. When someone who is not an accountant creates a new partner, the system opens a merge proposal for an accountant to decide.",
+      "filter": {
+        "source": "Source",
+        "sourceValue": "Source: {{value}}",
+        "run": "Import",
+        "runValue": "Import: {{value}}",
+        "all": "All"
+      },
+      "suggestions": "Suggested partners for row {{row}}",
+      "signalsColumn": "Matched on",
+      "matchedBy": "matched on {{signals}}",
+      "matchedMerged": "Matched {{partner}}, a partner merged into this one",
+      "signal": {
+        "TAX_CODE": "Tax code",
+        "IDENTITY_NO": "Identity number",
+        "BANK_ACCOUNT": "Account number",
+        "SAME_NAME": "Name",
+        "SIMILAR_NAME": "Similar name",
+        "PHONE": "Phone",
+        "EMAIL": "Email"
+      },
+      "skip": "Skip this row",
+      "empty": "No rows awaiting a choice",
+      "emptyHint": "A row that looks like an existing partner shows up here, to use that partner, create a new one or skip the row",
+      "skipDialog": {
+        "title": "Skip row {{row}}?",
+        "description": "The system creates no partner, keeps no other name and logs the reason.",
+        "reason": "Reason for skipping",
+        "placeholder": "Example: We no longer trade with this partner",
+        "confirm": "Skip row",
+        "required": "Enter the reason for skipping",
+        "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
+      },
+      "reactivate": {
+        "title": "Partner {{code}} is inactive. Use it again?",
+        "confirm": "Use again",
+        "blocked": "Partner {{code}} is inactive. Ask an accountant to make it active again"
+      },
+      "internal": {
+        "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Create it anyway?",
+        "confirm": "Create"
+      },
+      "done": {
+        "USE_EXISTING": "{{title}}: used partner {{code}}",
+        "CREATE_NEW": "{{title}}: created partner {{code}}",
+        "SKIP": "{{title}}: skipped",
+        "notCreated": "{{title}} created no partner and moved to {{result}}. Reason: {{reason}}"
+      },
+      "error": {
+        "decided": "Someone else changed this data. Reload the page",
+        "merged": "The partner you chose was merged into another one. Check the suggestions and choose again",
+        "notFound": "The partner you chose is no longer in the directory. Choose another partner, create a new one or skip the row"
+      },
+      "inactiveName": "{{name}} (Inactive)",
+      "pickColumn": "Pick"
+    },
+    "column": {
+      "code": "Partner code",
+      "name": "Partner name",
+      "shortName": "Short name",
+      "kind": "Partner type",
+      "isForeign": "Foreign",
+      "taxCode": "Tax code",
+      "isCustomer": "Is a customer",
+      "isSupplier": "Is a supplier",
+      "address": "Address",
+      "email": "Email",
+      "phone": "Phone",
+      "contactName": "Contact person",
+      "receivableCreditDays": "Receivable credit days",
+      "payableCreditDays": "Payable credit days",
+      "identityNo": "Identity number",
+      "groupCodes": "Groups",
+      "note": "Note",
+      "bankShortName": "Bank",
+      "bankAccountNo": "Account number",
+      "bankAccountHolder": "Account holder",
+      "bankBranch": "Branch"
+    },
+    "sheet": {
+      "data": "Partners",
+      "guide": "Guide"
+    },
+    "guide": {
+      "title": "How to import partners from Excel",
+      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename the columns; a column marked * is required.",
+      "limit": "A file holds up to {{rows}} rows or {{megabytes}} MB.",
+      "existing": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page.",
+      "columnHeader": "Column",
+      "howHeader": "How to fill it in",
+      "maxHeader": "Max characters",
+      "column": {
+        "code": "The code used in MISA, up to {{codeMax}} characters: letters without accents, digits and . _ -, starting with a letter or a digit. Leave it empty and the system assigns one. Example: DT00125",
+        "name": "Required. The full name on the business registration or identity document",
+        "shortName": "A short name to find the partner quickly",
+        "kind": "Required. Type Organization or Individual",
+        "isForeign": "Type x for a partner abroad; the tax code is then optional",
+        "taxCode": "Required for a domestic organization. Domestic organization: 10 digits, or the form 0123456789-001. Domestic individual: 10 or 12 digits. Foreign partner: the tax or business registration number of its country",
+        "isCustomer": "Type x if you sell to the partner. Every partner is a customer, a supplier, or both",
+        "isSupplier": "Type x if you buy from the partner",
+        "address": "The address printed on invoices",
+        "email": "One valid email address, for vouchers and balance confirmations",
+        "phone": "Phone number. Example: 0243 123 4567",
+        "contactName": "Name or position of the contact person",
+        "receivableCreditDays": "Default credit days for receivables (131): a whole number from 0 to {{creditDaysMax}}. Leave it empty when the partner has no default; 0 means due on the voucher date",
+        "payableCreditDays": "Default credit days for payables (331): a whole number from 0 to {{creditDaysMax}}. Leave it empty when the partner has no default; 0 means due on the voucher date. Example: 30",
+        "identityNo": "Individuals only: citizen identity number or passport number",
+        "groupCodes": "Codes of active partner groups, written exactly as in the catalog, upper and lower case included. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
+        "note": "A remark about the partner. Example: Bank transfer only",
+        "bankShortName": "The short name of the bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder",
+        "bankAccountNo": "Required with an account. Digits only, 6 to 20 digits",
+        "bankAccountHolder": "Required with an account. The name on the account",
+        "bankBranch": "Optional. The branch that holds the account"
+      }
     }
   }
 }
