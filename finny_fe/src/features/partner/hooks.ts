@@ -7,6 +7,7 @@ import {
   createPartnerGroup,
   deletePartner,
   exportPartners,
+  findPartnerDuplicates,
   removePartnerAlias,
   revealPartnerNumbers,
   updatePartner,
@@ -46,12 +47,14 @@ export const useCreatePartnerMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPartner,
-    // The partner lists change, and so does the member count of its groups.
+    // The partner lists change, and so does the member count of its groups. A partner created
+    // beside a likely duplicate may add merge suggestions (QT-22 f).
     onSuccess: async () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
-      ]),
+      Promise.all(
+        [partnerKeys.lists(), partnerGroupKeys.lists(), partnerMergeSuggestionKeys.all].map(
+          async (queryKey) => queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 };
 
@@ -59,12 +62,18 @@ export const useUpdatePartnerMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updatePartner,
+    // Every change looks for duplicates again (merge suggestions), and the terms of the partner
+    // are what a company that saved none applies.
     onSuccess: async (partner) => {
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
-      ]);
+      await Promise.all(
+        [
+          partnerKeys.lists(),
+          partnerGroupKeys.lists(),
+          partnerMergeSuggestionKeys.all,
+          partnerKeys.companySettings(partner.id),
+        ].map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
     },
   });
 };
@@ -95,30 +104,46 @@ export const useRemovePartnerAliasMutation = () => {
 };
 
 /**
- * "Xóa" (UC 4.8): the partner's page no longer opens, so its keys are dropped rather than read
- * again; the lists, the merge suggestions and the code changes it took part in are read again.
+ * "Xóa" (UC 4.8): the partner's page no longer opens, so its detail is dropped rather than read
+ * again. The lists, the merge suggestions and the code changes it took part in are read again
+ * without waiting: the page that asked leaves at once, and the queries of the partner it shows
+ * (accounts, settings) are left to go, never read again into a 404.
  */
 export const useDeletePartnerMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deletePartner,
-    onSuccess: async (_data, id) => {
+    onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: partnerKeys.detail(id) });
-      await Promise.all(
-        [partnerKeys.all, partnerMergeSuggestionKeys.all, partnerCodeChangeKeys.all].map(
-          async (queryKey) => queryClient.invalidateQueries({ queryKey }),
-        ),
-      );
+      [
+        partnerKeys.lists(),
+        partnerGroupKeys.lists(),
+        partnerMergeSuggestionKeys.all,
+        partnerCodeChangeKeys.all,
+      ].forEach((queryKey) => {
+        void queryClient.invalidateQueries({ queryKey });
+      });
     },
   });
 };
 
-/** "Hiện": the numbers stay in the component that asked, never in the cache. */
+/**
+ * "Hiện": the numbers stay with the component that asked, never in the cache. `gcTime: 0` drops
+ * them from the mutation cache as soon as that component goes.
+ */
 export const useRevealPartnerNumbersMutation = () =>
-  useMutation({ mutationFn: revealPartnerNumbers });
+  useMutation({ mutationFn: revealPartnerNumbers, gcTime: 0 });
 
-/** "Xuất ra Excel": the rows go to the file, never to the cache. */
-export const useExportPartnersMutation = () => useMutation({ mutationFn: exportPartners });
+/** "Xuất ra Excel": the rows go to the file, never to the cache, the mutation's included. */
+export const useExportPartnersMutation = () =>
+  useMutation({ mutationFn: exportPartners, gcTime: 0 });
+
+/**
+ * "Có phải là …?" (QT-21): the partners the form looks like. A mutation, not a query: the body
+ * holds ID numbers in full (QT-34 c), which no query key may keep.
+ */
+export const useFindPartnerDuplicatesMutation = () =>
+  useMutation({ mutationFn: findPartnerDuplicates, gcTime: 0 });
 
 export const useCreatePartnerGroupMutation = () => {
   const queryClient = useQueryClient();
