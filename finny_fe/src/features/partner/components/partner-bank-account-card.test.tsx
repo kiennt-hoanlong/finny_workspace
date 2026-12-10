@@ -1,14 +1,19 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
+import { RequireAuth } from '@/features/auth';
 import {
   bankFixture,
+  fin03Cells,
+  hoanLongFixture,
   partnerBankAccountFixture,
   partnerFixture,
   renderWithProviders,
   server,
+  signInWith,
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
@@ -187,8 +192,18 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   return writes;
 };
 
+/**
+ * The card as the partner page shows it: under `RequireAuth`, so the session, and with it the
+ * cells of the user, is read before the card shows.
+ */
 const renderCard = (partner: IPartner = partnerFixture) =>
-  renderWithProviders(<PartnerBankAccountCard partner={partner} />);
+  renderWithProviders(
+    <Routes>
+      <Route element={<RequireAuth />}>
+        <Route element={<PartnerBankAccountCard partner={partner} />} path="*" />
+      </Route>
+    </Routes>,
+  );
 
 const findRow = async (bankName: string) =>
   screen.findByRole('row', { name: new RegExp(bankName) });
@@ -213,8 +228,10 @@ const chooseFromMenu = async (menuName: string, item: string) => {
   await userEvent.click(screen.getByRole('menuitem', { name: item }));
 };
 
+const menuItemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+
 const openAddDialog = async () => {
-  await userEvent.click(screen.getByRole('button', { name: 'Add account' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Add account' }));
   return screen.findByRole('dialog', { name: 'Add account' });
 };
 
@@ -246,12 +263,17 @@ afterEach(() => {
 });
 
 describe('PartnerBankAccountCard', () => {
+  beforeEach(() => {
+    // Every button of the card, as an accountant has them.
+    signInWith(fin03Cells(EPermissionAction.Update, EPermissionAction.Delete));
+  });
+
   it('lists the accounts in seven columns on a desktop', async () => {
     serveAccounts([partnerBankAccountFixture]);
     stubViewportWidth(1440);
     renderCard();
 
-    const card = screen.getByRole('region', { name: 'Bank accounts' });
+    const card = await screen.findByRole('region', { name: 'Bank accounts' });
     expect(
       within(card).getByText('The default account is filled in when paying out'),
     ).toBeInTheDocument();
@@ -305,12 +327,7 @@ describe('PartnerBankAccountCard', () => {
 
     await openMenu(`Actions for ${TCB}`);
 
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Edit',
-      'Make default',
-      'Stop using',
-      'Delete',
-    ]);
+    expect(menuItemNames()).toEqual(['Edit', 'Make default', 'Stop using', 'Delete']);
   });
 
   it('says when the partner has no account', async () => {
@@ -763,5 +780,134 @@ describe('PartnerBankAccountCard', () => {
     await openAddDialog();
 
     expect(screen.queryByText('The account was not updated')).not.toBeInTheDocument();
+  });
+});
+
+describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => {
+  /** The accounts are on screen: a number shows in a cell, or in the first line of an item. */
+  const findAccounts = async () => screen.findByText(/0011004567890/);
+
+  it.each([1440, 768, 375])(
+    'only lists the accounts for a user who may only view them, at %ipx (UC 4.5, 1a)',
+    async (width) => {
+      signInWith(fin03Cells());
+      serveAccounts([partnerBankAccountFixture, secondAccount]);
+      stubViewportWidth(width);
+      renderCard();
+
+      await findAccounts();
+      const card = screen.getByRole('region', { name: 'Bank accounts' });
+      expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    [1440, `Edit ${TCB}`],
+    [768, `Actions for ${TCB}`],
+  ])(
+    'offers "Add account", "Edit" and "Make default" for Update alone, at %ipx',
+    async (width, menuName) => {
+      signInWith(fin03Cells(EPermissionAction.Update));
+      serveAccounts([partnerBankAccountFixture, secondAccount]);
+      stubViewportWidth(width);
+      renderCard();
+
+      expect(await screen.findByRole('button', { name: 'Add account' })).toBeInTheDocument();
+      await openMenu(menuName);
+      expect(menuItemNames()).toEqual(['Edit', 'Make default']);
+    },
+  );
+
+  it('offers "Stop using", "Use again" and "Delete" for Delete alone, behind "…" on a desktop too', async () => {
+    signInWith(fin03Cells(EPermissionAction.Delete));
+    serveAccounts([partnerBankAccountFixture, { ...secondAccount, isActive: false }]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    await openMenu(`Actions for ${VCB}`);
+    expect(menuItemNames()).toEqual(['Stop using', 'Delete']);
+    await userEvent.keyboard('{Escape}');
+    await openMenu(`Actions for ${TCB}`);
+    expect(menuItemNames()).toEqual(['Use again', 'Delete']);
+    // No "Sửa", not even on the button that opens the menu (UC 4.5, 1a).
+    expect(screen.queryByRole('button', { name: 'Add account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+  });
+
+  it('shows no button while the working company is inactive (FIN-01 QT-16.2)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update, EPermissionAction.Delete), {
+      ...hoanLongFixture,
+      isActive: false,
+    });
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    await findAccounts();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PartnerBankAccountCard when the backend refuses a user it shows the buttons to', () => {
+  /**
+   * The cells changed after the session was read: a 403. Not an administrator, whose session lists
+   * no write cell of FIN-03 and so shows them no button.
+   */
+  const refuse = () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+  const NO_PERMISSION = 'You do not have permission to do this.';
+
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Update, EPermissionAction.Delete));
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    server.use(
+      http.post('*/partners/:id/bank-accounts', refuse),
+      http.patch('*/partners/:id/bank-accounts/:accountId', refuse),
+      http.delete('*/partners/:id/bank-accounts/:accountId', refuse),
+    );
+    stubViewportWidth(1440);
+  });
+
+  it('says so in "Add account", which stays open', async () => {
+    renderCard();
+    const dialog = await openAddDialog();
+    await fillAccount(dialog);
+    await save(dialog);
+
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not saved');
+    expect(callout).toHaveTextContent(NO_PERMISSION);
+  });
+
+  it('says so in "Edit account", which stays open', async () => {
+    renderCard();
+    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await save(dialog);
+
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not saved');
+    expect(callout).toHaveTextContent(NO_PERMISSION);
+  });
+
+  it('says so in the question of "Delete", which stays open', async () => {
+    renderCard();
+    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    const dialog = await screen.findByRole('dialog', { name: `Delete account ${TCB}?` });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not deleted');
+    expect(callout).toHaveTextContent(NO_PERMISSION);
+  });
+
+  it.each(['Make default', 'Stop using'])('says so above the accounts after "%s"', async (item) => {
+    renderCard();
+    await chooseFromMenu(`Edit ${TCB}`, item);
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not updated');
+    expect(callout).toHaveTextContent(NO_PERMISSION);
   });
 });

@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EPartnerDuplicateSignal,
   EPartnerImportRowAction,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -944,9 +945,28 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     const card = within(await findCard());
 
     // The grid and the phone cards each say so; CSS shows one of them.
+    const notes = card.getAllByText('matched DT00090, which was merged into this partner');
+    expect(notes).toHaveLength(2);
+  });
+
+  it('names what a suggestion matched on in the words of the add form (QT-21 d)', async () => {
+    const [row] = partnerImportPendingRowPageFixture.items;
+    const [suggestion] = partnerImportPendingRowFixture.suggestions;
+    if (!row || !suggestion) throw new Error('The fixtures hold a pending row and its suggestion');
+    const signals = [EPartnerDuplicateSignal.IdentityNo, EPartnerDuplicateSignal.BankAccount];
+    answerPendingRows([{ ...row, suggestions: [{ ...suggestion, signals }] }]);
+    renderPage('?tab=pending');
+    const card = within(await findCard());
+    const suggestions = within(card.getByRole('group', { name: 'Suggested partners for row 5' }));
+
+    const grid = within(suggestions.getByRole('table'));
+    expect(grid.getByRole('columnheader', { name: 'Matched on' })).toBeInTheDocument();
+    expect(grid.getByText('ID number, Account number')).toBeInTheDocument();
     expect(
-      card.getAllByText('Matched DT00090 Vật tư Minh An cũ, a partner merged into this one'),
-    ).toHaveLength(2);
+      within(suggestions.getByRole('list')).getByText(
+        'Tax code 0101234567 · matched on ID number, Account number',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says why when someone else decided the row first', async () => {

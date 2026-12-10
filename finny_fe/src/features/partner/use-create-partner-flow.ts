@@ -1,121 +1,102 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
-import { hasErrorCode } from '@/lib';
+import { toFindPartnerDuplicatesInput } from './format';
+import { useCreatePartnerMutation, useFindPartnerDuplicatesMutation } from './hooks';
+import { useDuplicatePartnerChoice } from './use-duplicate-partner-choice';
+import { isPartnerFieldError } from './use-partner-form';
 
-import { isNewPartnerName } from './format';
-import { useAddPartnerAliasMutation, useCreatePartnerMutation } from './hooks';
-import { partnerListOptions } from './queries';
-
-import type { IPartner } from '@finny/shared';
+import type { ICreatePartnerInput, IPartner } from '@finny/shared';
 
 import type { TPartnerFormInput } from './schemas';
-
-/** A filled-in form and the partners that already carry its tax code. */
-export interface IPartnerDuplicates {
-  input: TPartnerFormInput;
-  matches: IPartner[];
-}
+import type { IPartnerDuplicates } from './use-duplicate-partner-choice';
 
 interface ICreatePartnerFlowOptions {
   onCreated: (partner: IPartner) => void;
   /** "Dùng đối tác này" went through: nothing was created, the user goes on with this partner. */
-  onUsedExisting: (partner: IPartner) => void;
-  /** The backend refused the code: another partner has it. */
-  onCodeTaken: () => void;
+  onUsedExisting: (partner: Pick<IPartner, 'id'>) => void;
+  /** The backend refused one box of the form, e.g. a code another partner has. */
+  onFieldError: (error: Error) => void;
 }
 
 /**
- * What "Lưu" does on the "Thêm đối tác" form (design 4.2): first look for partners with the same
- * tax code, and create only when there is none or the user says the new one is another partner.
+ * What "Lưu" does on the "Thêm đối tác" form (design 4.2): first look for the partners the form
+ * may duplicate (QT-21), and create only when there is none or the user says the new one is
+ * another partner (QT-22).
  */
 export const useCreatePartnerFlow = ({
   onCreated,
   onUsedExisting,
-  onCodeTaken,
+  onFieldError,
 }: ICreatePartnerFlowOptions) => {
-  const queryClient = useQueryClient();
   const creation = useCreatePartnerMutation();
-  const aliasAddition = useAddPartnerAliasMutation();
-  // A read kept as a mutation: it runs once per click on "Lưu", and its state drives the dialog.
-  const check = useMutation({
-    mutationFn: async (input: TPartnerFormInput): Promise<IPartnerDuplicates> => {
-      if (!input.taxCode) return { input, matches: [] };
-      const matches = await queryClient.query({
-        ...partnerListOptions({ taxCode: input.taxCode }),
-        // Always asks the server: a cached answer may miss a partner added a moment ago.
-        staleTime: 0,
-        // A merged partner can no longer be used, so it is no suggestion.
-        select: ({ items }) => items.filter(({ status }) => status !== EPartnerStatus.Merged),
-      });
-      return { input, matches };
-    },
-  });
+  const search = useFindPartnerDuplicatesMutation();
+  // The form as it was when "Lưu" was pressed: what "Không phải, tạo mới" creates.
+  const [checkedInput, setCheckedInput] = useState<TPartnerFormInput | null>(null);
 
-  const create = (input: TPartnerFormInput): void => {
+  const create = (input: ICreatePartnerInput): void => {
     creation.mutate(input, {
       onSuccess: onCreated,
       onError: (error) => {
-        if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) onCodeTaken();
+        if (isPartnerFieldError(error)) onFieldError(error);
       },
     });
   };
 
-  const save = (input: TPartnerFormInput): void => {
-    creation.reset();
-    aliasAddition.reset();
-    check.mutate(input, {
-      onSuccess: ({ matches }) => {
-        if (matches.length === 0) create(input);
-      },
-    });
-  };
-
-  const duplicates = check.data && check.data.matches.length > 0 ? check.data : null;
-
-  /** "Không phải, tạo mới": the user says the partner on the form is another one. */
-  const createAnyway = (): void => {
-    if (!duplicates) return;
-    check.reset();
-    create(duplicates.input);
-  };
+  const duplicates: IPartnerDuplicates | null =
+    checkedInput && search.data && search.data.length > 0
+      ? { input: checkedInput, suggestions: search.data }
+      : null;
 
   /**
-   * "Dùng đối tác này": nothing is created, and the name typed on the form becomes another name
-   * of the partner picked, unless the partner already goes by it.
+   * "Không phải, tạo mới": the new partner is none of those offered (QT-22 e, f). Each pair is
+   * remembered for an accountant, or waits as a merge suggestion for one. `change` overrides the
+   * form: "Tạo mới" of QT-22 d creates the partner without the mark of a company of the group.
    */
-  const chooseExisting = (partner: IPartner): void => {
+  const createAnyway = (change?: Pick<TPartnerFormInput, 'internalCompanyId'>): void => {
     if (!duplicates) return;
-    const { name } = duplicates.input;
-    if (!isNewPartnerName(partner, name)) {
-      onUsedExisting(partner);
-      return;
-    }
-    aliasAddition.mutate({ id: partner.id, input: { name } }, { onSuccess: onUsedExisting });
+    search.reset();
+    create({
+      ...duplicates.input,
+      ...change,
+      notDuplicateOfIds: duplicates.suggestions.map(({ partner }) => partner.id),
+    });
   };
 
-  /** Escape: back to the form, nothing created. */
+  const choice = useDuplicatePartnerChoice({
+    duplicates,
+    onUsedExisting,
+    onCreateNew: createAnyway,
+  });
+
+  /** "Lưu": every new partner is looked for first; with no likely duplicate it is created. */
+  const save = (input: TPartnerFormInput): void => {
+    creation.reset();
+    choice.reset();
+    setCheckedInput(input);
+    search.mutate(toFindPartnerDuplicatesInput(input), {
+      onSuccess: (suggestions) => {
+        if (suggestions.length === 0) create(input);
+      },
+    });
+  };
+
+  /** "Quay lại sửa" or Escape: back to the form as it was typed, nothing created (QT-22 a). */
   const dismissDuplicates = (): void => {
-    check.reset();
-    aliasAddition.reset();
+    // A question asked over the dialog answers the key itself: the dialog stays under it.
+    if (choice.prompt) return;
+    search.reset();
+    choice.reset();
   };
 
-  // The form shows a taken code at the code box, not as a failure of the whole save.
-  const saveError = hasErrorCode(creation.error, EApiErrorCode.PartnerCodeTaken)
-    ? null
-    : creation.error;
+  // The form shows a refusal of one box, e.g. a taken code, at the box, not as a failed save.
+  const saveError = isPartnerFieldError(creation.error) ? null : creation.error;
 
   return {
     save,
     duplicates,
-    createAnyway,
-    chooseExisting,
     dismissDuplicates,
-    isSaving: check.isPending || creation.isPending,
-    isAddingAlias: aliasAddition.isPending,
-    error: check.error ?? saveError,
-    aliasError: aliasAddition.error,
-    /** The partner the last "Dùng đối tác này" was sent for. */
-    aliasPartnerId: aliasAddition.variables?.id,
+    choice,
+    isSaving: search.isPending || creation.isPending,
+    error: search.error ?? saveError,
   };
 };

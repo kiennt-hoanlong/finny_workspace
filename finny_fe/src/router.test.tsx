@@ -153,7 +153,7 @@ describe('the frames', () => {
     ]);
   });
 
-  it('shows no merge suggestions on the partner list to a user who may not view them', async () => {
+  it('shows no merge suggestions to a user who may not view the partners', async () => {
     let suggestionReads = 0;
     server.use(
       http.get('*/partner-merge-suggestions', () => {
@@ -163,12 +163,13 @@ describe('the frames', () => {
     beSignedIn();
     renderApp('/catalogs/partners');
 
+    // The partner pages ask for View (QT-19 a): the list itself is refused, count and all.
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
+      await screen.findByRole('heading', {
+        name: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Đề xuất gộp/ })).not.toBeInTheDocument();
-    // The partners are read on the same render: once they show, a count would have been asked.
-    expect(await screen.findByRole('heading', { level: 2, name: '2 đối tác' })).toBeInTheDocument();
     expect(suggestionReads).toBe(0);
   });
 
@@ -230,10 +231,11 @@ describe('the frames', () => {
 describe('login and what follows it', () => {
   it('shows the login notice once, on the page the login opens', async () => {
     beGuest();
-    acceptLoginOf(sessionUserFixture, {
-      code: ELoginNotice.NoRoleAtDefaultCompany,
-      defaultCompanyName: 'Mindra',
-    });
+    // With View on FIN-03, so that the partner list opens after the notice.
+    acceptLoginOf(
+      { ...sessionUserFixture, permissions: [VIEW_PARTNERS] },
+      { code: ELoginNotice.NoRoleAtDefaultCompany, defaultCompanyName: 'Mindra' },
+    );
     const { router } = renderApp('/login');
     await logIn();
 
@@ -387,14 +389,20 @@ describe('the working company in the app frame', () => {
 
   it('sends the company of this tab with a write, and the new one after a switch (H04)', async () => {
     const companies: (string | null)[] = [];
-    const user = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+    // Partners may be edited at both companies; the system screens open at Hoàn Long only.
+    const editPartners = [
+      VIEW_PARTNERS,
+      composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update),
+    ];
+    const viewSystem = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+    const user = { ...sessionUserFixture, permissions: [...editPartners, viewSystem] };
     beSignedIn(user);
     server.use(
       http.get('*/api/backend/auth/companies', () =>
         HttpResponse.json([hoanLongFixture, mindraFixture]),
       ),
       http.post('*/api/backend/auth/active-company', () =>
-        HttpResponse.json({ ...user, permissions: [], activeCompany: mindraFixture }),
+        HttpResponse.json({ ...user, permissions: editPartners, activeCompany: mindraFixture }),
       ),
       http.patch('*/api/backend/partners/:id', ({ request }) => {
         companies.push(request.headers.get(WORKING_COMPANY_HEADER));
@@ -407,14 +415,14 @@ describe('the working company in the app frame', () => {
       await waitFor(() => expect(companies).toHaveLength(sent));
     };
     await save(1);
-    expect(sideMenuLabels()).toContain('Danh mục');
+    expect(sideMenuLabels()).toContain('Hệ thống');
 
     await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByRole('button', { name: /MDR · Mindra/ })).toBeInTheDocument();
-    // The roles at Mindra open no catalog: the side menu follows the switch.
-    expect(sideMenuLabels()).not.toContain('Danh mục');
+    // The roles at Mindra open no system screen: the side menu follows the switch.
+    expect(sideMenuLabels()).not.toContain('Hệ thống');
 
     await router.navigate('/catalogs/partners/pt-1/edit');
     await save(2);

@@ -71,9 +71,14 @@ export type TPartnerDetailAction = {
 
 /**
  * What the menu of an account row does (design 4.5): "Sửa" and "Xóa" open a dialog, the other
- * items send their change at once. A merged partner's accounts have no menu.
+ * items send their change at once. Each item shows only to a user who may use it (QT-19 d, e).
+ * A merged partner's accounts have no menu, nor do those of a user who may use no item.
  */
 export interface IPartnerBankAccountRowActions {
+  /** "Sửa" and "Đặt làm mặc định": the Update cell, at an active working company. */
+  canUpdate: boolean;
+  /** "Ngừng dùng", "Dùng lại" and "Xóa": the Delete cell, at an active working company. */
+  canDelete: boolean;
   /** A change from the menu is on its way: the items that send one wait for it. */
   isBusy: boolean;
   onEdit: (account: IPartnerBankAccount) => void;

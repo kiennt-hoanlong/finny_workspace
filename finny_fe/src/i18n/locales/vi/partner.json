@@ -9,6 +9,8 @@
     "importPending_other": "Nhập từ Excel ({{total}} dòng chờ chọn)",
     "create": "Thêm đối tác",
     "more": "Thao tác khác",
+    "export": "Xuất ra Excel",
+    "exporting": "Đang xuất…",
     "taxCodeValue": "MST {{value}}",
     "search": "Tìm đối tác",
     "searchHint": "Tìm trong mã, tên, mã số thuế",
@@ -37,8 +39,38 @@
       "roleValue": "Vai trò: {{value}}",
       "status": "Trạng thái",
       "statusValue": "Trạng thái: {{value}}",
+      "created": "Ngày tạo",
+      "createdValue": "Ngày tạo: {{value}}",
+      "createdRange": "{{from}} – {{to}}",
+      "createdSince": "từ {{from}}",
+      "createdUntil": "đến {{to}}",
+      "createdFrom": "Từ ngày",
+      "createdTo": "Đến ngày",
+      "pickFrom": "Chọn ngày bắt đầu",
+      "pickTo": "Chọn ngày kết thúc",
+      "clearCreated": "Bỏ lọc ngày",
       "all": "Tất cả"
     }
+  },
+  "export": {
+    "sheet": "Đối tác",
+    "fileName": "DanhBaDoiTac-MISA-{{day}}.xlsx",
+    "column": {
+      "code": "Mã đối tác",
+      "name": "Tên đối tác",
+      "kind": "Loại đối tác",
+      "taxCode": "Mã số thuế",
+      "address": "Địa chỉ",
+      "phone": "Điện thoại",
+      "email": "Email",
+      "isCustomer": "Là khách hàng",
+      "isSupplier": "Là nhà cung cấp",
+      "groups": "Nhóm"
+    },
+    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại"
+  },
+  "workbook": {
+    "fileFailed": "Không tạo được tệp. Hãy thử lại"
   },
   "role": {
     "customer": "Khách hàng",
@@ -61,10 +93,12 @@
     "taxCode": "Mã số thuế",
     "identityNo": "Số giấy tờ",
     "roles": "Tư cách",
+    "isForeign": "Nước ngoài",
     "address": "Địa chỉ",
     "email": "Email",
     "phone": "Điện thoại",
     "internalCompany": "Công ty trong nhóm",
+    "internalCompanyId": "Pháp nhân tương ứng",
     "contactName": "Người liên hệ",
     "creditDays": "Số ngày được nợ mặc định",
     "aliases": "Tên gọi khác"
@@ -75,10 +109,15 @@
     "cardTitle": "Thông tin đối tác",
     "requiredNote": "Dấu * là trường bắt buộc",
     "codeHint": "Có thể gõ mã đang dùng bên MISA, tối đa {{max}} ký tự",
+    "codePlaceholder": "Để trống để tự cấp",
     "codeLockedHint": "Mã chỉ đổi được qua chức năng Đổi mã",
-    "taxCodeHint": "Bắt buộc với tổ chức",
+    "taxCodeHint": "Bắt buộc với tổ chức trong nước",
     "isCustomer": "Là khách hàng",
     "isSupplier": "Là nhà cung cấp",
+    "foreign": "Đối tác ở nước ngoài",
+    "foreignHint": "Đánh dấu thì mã số thuế không bắt buộc",
+    "internal": "Đối tác là pháp nhân khác trong nhóm",
+    "internalCompanyPlaceholder": "Chọn pháp nhân",
     "addressPlaceholder": "Địa chỉ trên hóa đơn",
     "emailPlaceholder": "Email nhận chứng từ",
     "phonePlaceholder": "Số điện thoại",
@@ -92,32 +131,78 @@
     "saveFailed": "Chưa lưu được đối tác",
     "error": {
       "tooLong": "Nội dung dài quá giới hạn của ô này",
+      "codeTooLong": "Mã đối tác dài quá {{max}} ký tự. Hãy nhập mã ngắn hơn",
       "codeFormat": "Mã chỉ gồm chữ không dấu, chữ số và các dấu . _ -, bắt đầu bằng chữ hoặc số",
-      "codeTaken": "Mã này đã dùng cho đối tác khác",
-      "taxCodeFormat": "Mã số thuế chỉ gồm chữ số, chữ không dấu và dấu -",
-      "taxCodeRequired": "Tổ chức phải có mã số thuế",
-      "roleRequired": "Chọn ít nhất một tư cách",
+      "codeTaken": "Mã đối tác đã được dùng. Hãy nhập mã khác",
+      "nameRequired": "Chưa nhập Tên đối tác. Hãy nhập đủ các trường bắt buộc",
+      "taxCodeFormat": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số hoặc dạng 0123456789-001 với tổ chức, 10 hoặc 12 chữ số với cá nhân",
+      "taxCodeRequired": "Chưa nhập Mã số thuế. Hãy nhập đủ các trường bắt buộc",
+      "identityNoFormat": "Số giấy tờ chỉ gồm chữ số và chữ không dấu",
+      "maskedNumber": "Hãy nhập đủ số, không để dấu *",
+      "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
+      "internalCompanyRequired": "Chưa nhập Pháp nhân tương ứng. Hãy nhập đủ các trường bắt buộc",
+      "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
       "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được"
     }
   },
   "duplicate": {
     "title": "Có phải là {{code}} {{name}}?",
-    "titleMany": "Mã số thuế này đã có ở {{total}} đối tác",
-    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác.",
-    "descriptionKnownName": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
+    "description": "Đối tác vừa nhập giống đối tác đã có. Dùng đối tác này thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác.",
+    "descriptionKnownName": "Đối tác vừa nhập giống đối tác đã có. Dùng đối tác này thì không tạo mới.",
     "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác của đối tác được chọn.",
     "descriptionManyKnownName": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
-    "matches": "Đối tác trùng mã số thuế",
+    "suggestions": "Đối tác gợi ý",
+    "pickColumn": "Chọn",
     "select": "Chọn {{code}}",
-    "basis": "Căn cứ gợi ý: trùng mã số thuế",
+    "signalsColumn": "Khớp theo",
+    "signal": {
+      "TAX_CODE": "Mã số thuế",
+      "IDENTITY_NO": "Số giấy tờ",
+      "BANK_ACCOUNT": "Số tài khoản",
+      "SAME_NAME": "Tên",
+      "SIMILAR_NAME": "Tên gần giống",
+      "PHONE": "Điện thoại",
+      "EMAIL": "Email"
+    },
+    "matchedOn": "khớp theo {{signals}}",
+    "matchedMerged": "khớp với {{code}} đã gộp vào đối tác này",
+    "inactiveName": "{{name}} (Ngừng dùng)",
+    "back": "Quay lại sửa",
     "createNew": "Không phải, tạo mới",
     "useExisting": "Dùng đối tác này",
     "useFailed": "Chưa dùng được đối tác này",
-    "merged": "Đối tác này đã gộp vào đối tác khác nên không dùng được nữa"
+    "merged": "Đối tác này đã gộp vào đối tác khác nên không dùng được nữa",
+    "internal": {
+      "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn tạo mới?",
+      "confirm": "Tạo mới"
+    },
+    "reactivate": {
+      "title": "Đối tác {{code}} đang Ngừng dùng. Dùng lại đối tác này?",
+      "confirm": "Dùng lại",
+      "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
+    }
   },
   "detail": {
     "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "activate": "Dùng lại",
+    "delete": "Xóa",
+    "confirmNo": "Không",
+    "deactivateTitle": "Ngừng dùng {{code}}?",
+    "deactivateDescription": "Đối tác sẽ không chọn được trên chứng từ mới",
+    "statusFailed": "Chưa đổi được trạng thái",
+    "inactiveTitle": "Đối tác đang Ngừng dùng",
+    "inactiveBody": "Không chọn được trên chứng từ mới. Chứng từ đã có giữ nguyên; bấm Dùng lại để chọn lại được.",
+    "deleteTitle": "Xóa {{code}}?",
+    "deleteDescription": "Tài khoản ngân hàng, thiết lập và tên gọi khác của đối tác bị xóa theo, không lấy lại được",
+    "deleting": "Đang xóa…",
+    "deleteFailed": "Chưa xóa được đối tác",
+    "deleteRolledBack": "Xóa không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "deleteBlocked": {
+      "title": "Đối tác đã tham gia một lần gộp đã xác nhận nên không xóa được",
+      "hint": "Hãy ngừng dùng đối tác này"
+    },
     "infoTitle": "Thông tin chung",
     "source": "Nguồn tạo: {{source}}",
     "notInternal": "Không",
@@ -319,6 +404,39 @@
     }
   },
   "companySetting": {
+    "title": "Thiết lập theo pháp nhân",
+    "note": "Chỉ hiện pháp nhân bạn có quyền Xem",
+    "empty": "Không có pháp nhân nào bạn có quyền Xem",
+    "column": {
+      "company": "Pháp nhân",
+      "receivableAccount": "TK phải thu",
+      "payableAccount": "TK phải trả",
+      "creditLimit": "Hạn mức công nợ",
+      "receivableCreditDays": "Số ngày được nợ phải thu",
+      "payableCreditDays": "Số ngày được nợ phải trả",
+      "actions": "Thao tác"
+    },
+    "defaultMark": "mặc định",
+    "none": "—",
+    "edit": "Sửa",
+    "editOf": "Sửa thiết lập tại {{company}}",
+    "dialogTitle": "Sửa thiết lập theo pháp nhân",
+    "dialogDescription": "Tài khoản công nợ mới chỉ áp dụng cho chứng từ ghi sổ sau lúc lưu; bút toán đã ghi sổ không đổi.",
+    "field": {
+      "company": "Pháp nhân",
+      "receivableAccount": "Tài khoản phải thu",
+      "payableAccount": "Tài khoản phải trả",
+      "creditLimit": "Hạn mức công nợ",
+      "receivableCreditDays": "Số ngày được nợ phải thu",
+      "payableCreditDays": "Số ngày được nợ phải trả"
+    },
+    "placeholder": {
+      "receivable": "Để trống thì dùng 131",
+      "payable": "Để trống thì dùng 331",
+      "empty": "Trống"
+    },
+    "daysOverrideHint": "Ghi đè {{days}} ngày mặc định của đối tác",
+    "saveFailed": "Chưa lưu được thiết lập",
     "error": {
       "receivableAccount": "Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại",
       "payableAccount": "Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại",
@@ -332,7 +450,6 @@
     "downloadTemplate": "Tải tệp mẫu",
     "templateFileName": "Mau-nhap-doi-tac.xlsx",
     "errorFilePrefix": "Dong-loi",
-    "fileFailed": "Không tạo được tệp. Hãy thử lại",
     "tabs": {
       "label": "Phần của trang nhập",
       "runs": "Lượt nhập",
@@ -487,18 +604,6 @@
         "all": "Tất cả"
       },
       "suggestions": "Đối tác gợi ý cho dòng {{row}}",
-      "signalsColumn": "Khớp theo",
-      "matchedBy": "khớp theo {{signals}}",
-      "matchedMerged": "Khớp với {{partner}}, đối tác đã gộp vào đối tác này",
-      "signal": {
-        "TAX_CODE": "Mã số thuế",
-        "IDENTITY_NO": "Số giấy tờ",
-        "BANK_ACCOUNT": "Số tài khoản",
-        "SAME_NAME": "Tên",
-        "SIMILAR_NAME": "Tên gần giống",
-        "PHONE": "Điện thoại",
-        "EMAIL": "Email"
-      },
       "skip": "Bỏ qua dòng này",
       "empty": "Không có dòng nào chờ chọn",
       "emptyHint": "Dòng giống một đối tác đã có sẽ hiện ở đây để chọn dùng đối tác đó, tạo mới hoặc bỏ qua",
@@ -511,15 +616,6 @@
         "required": "Hãy nhập lý do bỏ qua",
         "tooLong": "Lý do dài quá {{max}} ký tự. Hãy viết ngắn hơn"
       },
-      "reactivate": {
-        "title": "Đối tác {{code}} đang Ngừng dùng. Dùng lại đối tác này?",
-        "confirm": "Dùng lại",
-        "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
-      },
-      "internal": {
-        "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn tạo mới?",
-        "confirm": "Tạo mới"
-      },
       "done": {
         "USE_EXISTING": "{{title}}: đã dùng đối tác {{code}}",
         "CREATE_NEW": "{{title}}: đã tạo đối tác {{code}}",
@@ -530,9 +626,7 @@
         "decided": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
         "merged": "Đối tác vừa chọn đã gộp vào đối tác khác. Hãy xem lại gợi ý rồi chọn lại",
         "notFound": "Đối tác vừa chọn không còn trong danh bạ. Hãy chọn đối tác khác, tạo mới hoặc bỏ qua dòng này"
-      },
-      "inactiveName": "{{name}} (Ngừng dùng)",
-      "pickColumn": "Chọn"
+      }
     },
     "column": {
       "code": "Mã đối tác",

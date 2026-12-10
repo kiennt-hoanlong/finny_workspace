@@ -67,12 +67,24 @@
   gap: var(--mindra-space-2);
 }
 
+/* A group with nothing to mark in red, e.g. no role ticked: its title turns red (design 4.2). */
+.checkGroup[data-invalid='true'] > .groupTitle {
+  color: var(--mindra-destructive);
+}
+
 .check {
   display: flex;
   align-items: center;
   gap: var(--mindra-space-2);
   width: fit-content;
   cursor: pointer;
+}
+
+/* The hint of a checkbox lines up with its label, as "Đánh dấu thì mã số thuế không bắt buộc". */
+.checkHint {
+  margin: 0;
+  padding-inline-start: calc(var(--mindra-checkbox-size) + var(--mindra-space-2));
+  color: var(--mindra-muted-foreground);
 }
 
 .actions {
@@ -90,6 +102,11 @@
 
   .wide {
     grid-column: 1 / -1;
+  }
+
+  /* "Số giấy tờ" goes right under "Mã số thuế", in the second column (table 4.2, field 16). */
+  .underTaxCode {
+    grid-column: 2;
   }
 
   .checks {

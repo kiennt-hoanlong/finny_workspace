@@ -9,16 +9,18 @@ import {
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
-  PARTNER_TAX_CODE_MAX_LENGTH,
 } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
+import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
-import { PartnerCheckField } from './partner-check-field';
+import { PartnerCodeField } from './partner-code-field';
 import { PartnerCreditDaysField } from './partner-credit-days-field';
+import { PartnerFlagFields } from './partner-flag-fields';
 import styles from './partner-form.module.css';
+import { PartnerInternalCompanyField } from './partner-internal-company-field';
+import { PartnerTaxFields } from './partner-tax-fields';
 import { PartnerTextField } from './partner-text-field';
 
 import type { TPartnerFormApi } from '../use-partner-form';
@@ -41,7 +43,7 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
     register,
     formState: { errors },
   } = form;
-  const kind = useWatch({ control, name: 'kind' });
+  const isInternal = useWatch({ control, name: 'isInternal' });
 
   /** Messages of the schema are i18n keys; `max` fills the limit a message names. */
   const getErrorText = (message?: string, max?: number): string | undefined =>
@@ -49,20 +51,11 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
 
   return (
     <div className={styles.fields}>
-      <PartnerTextField
-        autoComplete="off"
-        disabled={isCodeLocked}
-        error={getErrorText(errors.code?.message)}
+      <PartnerCodeField
+        error={getErrorText(errors.code?.message, PARTNER_CODE_MAX_LENGTH)}
+        form={form}
         id={`${id}-code`}
-        isRequired={!isCodeLocked}
-        label={t('field.code')}
-        maxLength={PARTNER_CODE_MAX_LENGTH}
-        hint={
-          isCodeLocked
-            ? t('form.codeLockedHint')
-            : t('form.codeHint', { max: PARTNER_CODE_MAX_LENGTH })
-        }
-        {...register('code')}
+        isLocked={isCodeLocked}
       />
       <Field>
         <FieldLabel className={styles.required} htmlFor={`${id}-kind`}>
@@ -100,42 +93,24 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         placeholder={t('form.shortNamePlaceholder')}
         {...register('shortName')}
       />
-      <PartnerTextField
-        autoComplete="off"
-        error={getErrorText(errors.taxCode?.message)}
-        hint={t('form.taxCodeHint')}
-        id={`${id}-tax-code`}
-        isRequired={kind === EPartnerKind.Organization}
-        label={t('field.taxCode')}
-        maxLength={PARTNER_TAX_CODE_MAX_LENGTH}
-        {...register('taxCode')}
+      <PartnerTaxFields
+        form={form}
+        id={id}
+        identityNoError={getErrorText(errors.identityNo?.message)}
+        taxCodeError={getErrorText(errors.taxCode?.message)}
       />
-      <div className={cn(styles.checks, styles.wide)}>
-        <Field
-          aria-labelledby={`${id}-roles`}
-          className={styles.checkGroup}
-          data-invalid={Boolean(errors.isCustomer)}
-        >
-          <span
-            className={cn(styles.groupTitle, styles.required, 'mindra-text-sm-medium')}
-            id={`${id}-roles`}
-          >
-            {t('field.roles')}
-          </span>
-          {/* One role is enough: either box clears the error the schema puts on the first. */}
-          <PartnerCheckField
-            id={`${id}-customer`}
-            label={t('form.isCustomer')}
-            {...register('isCustomer')}
-          />
-          <PartnerCheckField
-            id={`${id}-supplier`}
-            label={t('form.isSupplier')}
-            {...register('isSupplier', { deps: ['isCustomer'] })}
-          />
-          <FieldError>{getErrorText(errors.isCustomer?.message)}</FieldError>
-        </Field>
-      </div>
+      <PartnerFlagFields
+        form={form}
+        id={id}
+        rolesError={getErrorText(errors.isCustomer?.message)}
+      />
+      {isInternal ? (
+        <PartnerInternalCompanyField
+          error={getErrorText(errors.internalCompanyId?.message)}
+          form={form}
+          id={`${id}-internal-company`}
+        />
+      ) : null}
       <PartnerTextField
         autoComplete="off"
         error={getErrorText(errors.address?.message)}

@@ -4,15 +4,15 @@
   gap: var(--mindra-space-3);
 }
 
-/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Đề xuất gộp (N)" and
-   "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a row of its own under the subtitle. */
+/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Đề xuất gộp (N)", "Xuất ra
+   Excel" and "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a row of its own under the
+   subtitle. */
 .header {
   display: grid;
   grid-template-areas:
     'crumbs crumbs'
     'title more'
-    'subtitle subtitle'
-    'create create';
+    'subtitle subtitle';
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--mindra-space-3) var(--mindra-space-2);
@@ -45,6 +45,10 @@
   grid-area: import;
 }
 
+.export {
+  grid-area: export;
+}
+
 .more {
   grid-area: more;
 }
@@ -75,12 +79,20 @@
     display: none;
   }
 
-  /* Figma 191:1098: the large button size. */
+  /* Figma 191:1098: the large button size, on a row of its own under the subtitle. The grid adds
+     that row only for the button: an empty row would still take its gap. */
   .header .create {
+    grid-row: auto;
+    grid-column: 1 / -1;
     height: var(--mindra-button-height-lg);
     padding-inline: var(--mindra-button-padding-x-lg);
     font-size: var(--mindra-font-size-base);
     line-height: var(--mindra-font-line-height-base);
+  }
+
+  /* On a phone "Xuất ra Excel" is an item of the "…" menu, between the other two. */
+  .export {
+    display: none;
   }
 }
 
@@ -89,18 +101,31 @@
     gap: var(--mindra-space-4);
   }
 
-  /* The order of UC 4.1: "Đề xuất gộp (N)", "Nhập từ Excel", "Thêm đối tác". For a user who
-     may not view the merge suggestions, the merge column stays empty: one gap more, no button. */
+  /* The order of the wireframe of UC 4.1: "Đề xuất gộp (N)", "Xuất ra Excel", "Nhập từ Excel",
+     "Thêm đối tác". A button the user may not use leaves its column empty, so the space before
+     each button is its own margin: a column gap would stay with the empty column. */
   .header {
     grid-template-areas:
-      'crumbs crumbs crumbs crumbs'
-      'title merge import create'
-      'subtitle subtitle subtitle subtitle';
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    row-gap: var(--mindra-space-4);
+      'crumbs crumbs crumbs crumbs crumbs'
+      'title merge export import create'
+      'subtitle subtitle subtitle subtitle subtitle';
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+    gap: var(--mindra-space-4) 0;
+  }
+
+  .merge,
+  .export,
+  .import,
+  .create {
+    margin-inline-start: var(--mindra-space-2);
   }
 
   .more {
+    display: none;
+  }
+
+  /* "Xuất ra Excel" of the title row reads "Đang xuất…" itself. */
+  .exporting {
     display: none;
   }
 }

@@ -1,0 +1,150 @@
+/* Card "Thiết lập theo pháp nhân" of design 4.7. The rows run edge to edge under the header
+   rule; a notice, the empty text and the placeholders keep 16px from the card's edges. */
+.notice {
+  margin: var(--mindra-space-4);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-4);
+}
+
+.skeleton {
+  height: var(--mindra-grid-row-height);
+}
+
+/* Fixed layout: the header cells give the columns their width and a long company name ends with
+   an ellipsis. A long title wraps rather than spill into the next column. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid th {
+  white-space: normal;
+}
+
+.grid td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The card draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* The row the dialog edits stays marked behind it (design 4.7, step 1). */
+.editing > td {
+  background: var(--mindra-selection);
+}
+
+/* "Sửa": link text set like the cell's other text, as "Sửa ▾" of the bank rows is. */
+.edit {
+  height: auto;
+  padding-inline: 0;
+}
+
+/* Tablet (not drawn): the company takes the rest, each value keeps room for what it holds and
+   its title wraps. */
+.receivableAccountCode,
+.payableAccountCode {
+  width: 4.5rem;
+}
+
+.creditLimit {
+  width: 7.5rem;
+}
+
+.receivableCreditDays,
+.payableCreditDays {
+  width: 5.5rem;
+}
+
+.actions {
+  width: 3.5rem;
+}
+
+/* Desktop (design 4.7 and 4.8): the company takes the rest, 110px for each account, 150px for
+   the limit, 190px for each term and 80px for "Sửa". */
+@media (width >= 80rem) {
+  .receivableAccountCode,
+  .payableAccountCode {
+    width: 6.875rem;
+  }
+
+  .creditLimit {
+    width: 9.375rem;
+  }
+
+  .receivableCreditDays,
+  .payableCreditDays {
+    width: 11.875rem;
+  }
+
+  .actions {
+    width: 5rem;
+  }
+}
+
+/* Phone (not drawn): an item per company, its name and "Sửa", then each value under its title. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.itemHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  margin: 0;
+}
+
+.value {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mindra-space-3);
+}
+
+.value dt {
+  color: var(--mindra-muted-foreground);
+}
+
+.value dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

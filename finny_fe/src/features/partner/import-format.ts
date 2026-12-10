@@ -20,7 +20,6 @@ import {
 import { isPartnerImportRunning } from './queries';
 
 import type {
-  EPartnerDuplicateSignal,
   IPartnerDuplicateSuggestion,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -168,9 +167,3 @@ export const formatPartnerImportPendingMeta = (
   ].filter(Boolean);
   return [code, roles.join(', ')].filter(Boolean).join(' · ');
 };
-
-/** The "Khớp theo" column: "Mã số thuế, Tên". */
-export const formatPartnerDuplicateSignals = (
-  signals: readonly EPartnerDuplicateSignal[],
-  t: TTranslate,
-): string => signals.map((signal) => t(`import.pending.signal.${signal}`)).join(', ');

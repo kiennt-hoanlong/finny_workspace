@@ -9,6 +9,7 @@ import {
   PARTNER_STATUS_FILTERS,
   partnerListSearchParams,
 } from '../search-params';
+import { PartnerCreatedFilter } from './partner-created-filter';
 import styles from './partner-list-toolbar.module.css';
 import { PartnerSearchInput } from './partner-search-input';
 
@@ -58,6 +59,7 @@ export const PartnerListToolbar = () => {
           </SelectOption>
         ))}
       </Select>
+      <PartnerCreatedFilter className={styles.created} />
     </div>
   );
 };

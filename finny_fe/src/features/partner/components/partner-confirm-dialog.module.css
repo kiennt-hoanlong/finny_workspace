@@ -1,0 +1,7 @@
+/* A phone stacks the buttons, the one that goes on at the top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

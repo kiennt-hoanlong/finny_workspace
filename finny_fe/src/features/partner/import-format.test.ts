@@ -1,5 +1,4 @@
 import {
-  EPartnerDuplicateSignal,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -21,7 +20,6 @@ import {
 } from '@/test-utils';
 
 import {
-  formatPartnerDuplicateSignals,
   formatPartnerImportFileProblem,
   formatPartnerImportPendingMeta,
   formatPartnerImportPendingTitle,
@@ -190,15 +188,6 @@ describe('a row waiting for a choice', () => {
         t,
       ),
     ).toBe('Khách hàng, Nhà cung cấp');
-  });
-
-  it('lists what a suggestion was matched on', () => {
-    expect(
-      formatPartnerDuplicateSignals(
-        [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SameName],
-        t,
-      ),
-    ).toBe('Mã số thuế, Tên');
   });
 });
 

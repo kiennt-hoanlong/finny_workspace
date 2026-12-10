@@ -4,9 +4,12 @@ import { formatVnd, getErrorTextKey, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import type {
+  EPartnerDuplicateSignal,
   ICodedRef,
+  IFindPartnerDuplicatesInput,
   IPartner,
   IPartnerCompanyBalance,
+  IPartnerDuplicateSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerVoucherCount,
   IUpdatePartnerInput,
@@ -205,16 +208,51 @@ export const formatPartnerSummary = (partner: IPartner, t: TTranslate): string =
     .filter(Boolean)
     .join(' · ');
 
+/** "Khớp theo" of a partner offered as a likely duplicate (QT-21 d), e.g. "Mã số thuế, Tên". */
+export const formatPartnerDuplicateSignals = (
+  signals: readonly EPartnerDuplicateSignal[],
+  t: TTranslate,
+): string => signals.map((signal) => t(`duplicate.signal.${signal}`)).join(', ');
+
 /**
- * Second line of a partner offered as a likely duplicate on a phone (design 4.2): its tax code
- * and its address, leaving out what the partner does not have.
+ * Second line of a partner offered as a likely duplicate on a phone (design 4.2): its tax code,
+ * when it has one, and what it matched on, e.g. "MST 0101234567 · khớp theo Mã số thuế, Tên".
  */
-export const formatPartnerTaxAndAddress = (partner: IPartner, t: TTranslate): string =>
-  [partner.taxCode ? t('list.taxCodeValue', { value: partner.taxCode }) : '', partner.address ?? '']
+export const formatPartnerDuplicateSummary = (
+  { partner, signals }: IPartnerDuplicateSuggestion,
+  t: TTranslate,
+): string =>
+  [
+    partner.taxCode ? t('list.taxCodeValue', { value: partner.taxCode }) : '',
+    t('duplicate.matchedOn', { signals: formatPartnerDuplicateSignals(signals, t) }),
+  ]
     .filter(Boolean)
     .join(' · ');
 
-/** A saved partner as the form holds it: a field without a value is an empty text box. */
+/**
+ * Body of the search for likely duplicates (QT-21 a): the boxes of the form it compares, as typed,
+ * the numbers in full (QT-34 c). Nothing else: the backend refuses a key it does not know.
+ */
+export const toFindPartnerDuplicatesInput = ({
+  name,
+  kind,
+  taxCode,
+  identityNo,
+  phone,
+  email,
+}: TPartnerFormInput): IFindPartnerDuplicatesInput => ({
+  name,
+  kind,
+  taxCode,
+  identityNo,
+  phone,
+  email,
+});
+
+/**
+ * A saved partner as the form holds it: a field without a value is an empty text box. The
+ * numbers of an individual stay masked (QT-34 a): nothing is revealed to fill the form.
+ */
 export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   code: partner.code,
   name: partner.name,
@@ -222,7 +260,12 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   kind: partner.kind,
   isCustomer: partner.isCustomer,
   isSupplier: partner.isSupplier,
+  isForeign: partner.isForeign,
   taxCode: partner.taxCode ?? '',
+  identityNo: partner.identityNo ?? '',
+  isInternal: partner.internalCompany !== null,
+  internalCompanyId: partner.internalCompany?.id ?? '',
+  savedInternalCompany: partner.internalCompany,
   address: partner.address ?? '',
   phone: partner.phone ?? '',
   email: partner.email ?? '',
@@ -244,15 +287,20 @@ export const isNewPartnerName = (
   return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
 };
 
+/** Whether a number box still holds the mask its saved number came with (QT-34 a). */
+const isKeptMask = (typed: string | null, saved: string | null): boolean =>
+  typed !== null && typed === saved && isMaskedPartnerNumber(typed);
+
 /**
- * The body of an update: every field of the form but the code, which only a code change moves. An
- * individual's tax code comes masked (QT-34 a): left as it came, it is not sent back, so the saved
- * number stays.
+ * The body of an update: every field of the form but the code, which only a code change moves.
+ * An individual's numbers come masked (QT-34 a): left as they came, they are not sent back, so the
+ * saved numbers stay.
  */
 export const toUpdatePartnerInput = (
-  { code, taxCode, ...fields }: TPartnerFormInput,
-  saved: Pick<IPartner, 'taxCode'>,
-): IUpdatePartnerInput =>
-  taxCode !== null && taxCode === saved.taxCode && isMaskedPartnerNumber(taxCode)
-    ? fields
-    : { ...fields, taxCode };
+  { code, taxCode, identityNo, ...fields }: TPartnerFormInput,
+  saved: Pick<IPartner, 'taxCode' | 'identityNo'>,
+): IUpdatePartnerInput => ({
+  ...fields,
+  ...(isKeptMask(taxCode, saved.taxCode) ? {} : { taxCode }),
+  ...(isKeptMask(identityNo, saved.identityNo) ? {} : { identityNo }),
+});

@@ -98,37 +98,3 @@ export const PartnerImportSkipDialog = ({
     </Dialog>
   );
 };
-
-interface IPartnerImportConfirmDialogProps {
-  title: string;
-  confirmText: string;
-  onCancel: () => void;
-  onConfirm: () => void;
-}
-
-/**
- * A question before a choice is sent: using a partner again (QT-22 g), or creating a partner
- * with the tax code of a company of the group (QT-22 d). "Hủy" sends nothing.
- */
-export const PartnerImportConfirmDialog = ({
-  title,
-  confirmText,
-  onCancel,
-  onConfirm,
-}: IPartnerImportConfirmDialogProps) => {
-  const { t } = useTranslation('partner');
-
-  return (
-    <Dialog open onOpenChange={onCancel}>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-      </DialogHeader>
-      <DialogFooter>
-        <Button onClick={onCancel} variant="outline">
-          {t('form.cancel')}
-        </Button>
-        <Button onClick={onConfirm}>{confirmText}</Button>
-      </DialogFooter>
-    </Dialog>
-  );
-};

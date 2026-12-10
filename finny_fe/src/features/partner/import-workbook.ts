@@ -8,33 +8,27 @@ import {
   getPartnerImportLimits,
   getPartnerImportName,
 } from './import-format';
+import { headerCell, textCell } from './workbook';
 
 import type { IPartnerImport, IPartnerImportRow, IPartnerImportRowInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
-import type { Cell, Row, Sheet } from 'write-excel-file/browser';
+import type { Cell, Row } from 'write-excel-file/browser';
+
+import type { TWorkbookSheet } from './workbook';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
-
-export type TWorkbookSheet = Sheet<Blob>;
 
 /** A row of an import that was not written, with the reason shown on the page. */
 export interface IPartnerImportErrorFileRow extends IPartnerImportRowInput {
   reason: string;
 }
 
-/** Excel's "Text" number format: `0101234567` typed in such a cell keeps its leading zero. */
-const TEXT_FORMAT = '@';
-
 const GUIDE_COLUMN_WIDTH = 28;
 const GUIDE_TEXT_WIDTH = 100;
 const GUIDE_MAX_WIDTH = 16;
 const ROW_NUMBER_WIDTH = 8;
 const REASON_WIDTH = 48;
-
-const headerCell = (text: string): Cell => ({ value: text, type: String, fontWeight: 'bold' });
-
-const textCell = (text?: string): Cell => ({ value: text, type: String, format: TEXT_FORMAT });
 
 /** A sentence longer than its column breaks into lines instead of running past it. */
 const wrappedCell = (text: string): Cell => ({ value: text, type: String, wrap: true });
@@ -139,13 +133,3 @@ export const getPartnerImportErrorFileName = (
   t: TTranslate,
 ): string =>
   `${t('import.errorFilePrefix')}-${getPartnerImportName(run).replace(XLSX_EXTENSION, '')}.xlsx`;
-
-/** Hands the workbook to the browser as a download. */
-export const savePartnerImportWorkbook = async (
-  sheets: TWorkbookSheet[],
-  fileName: string,
-): Promise<void> => {
-  // Loaded with the import page only: the list of partners does not pay for it.
-  const { default: writeXlsxFile } = await import('write-excel-file/browser');
-  await writeXlsxFile(sheets).toFile(fileName);
-};
