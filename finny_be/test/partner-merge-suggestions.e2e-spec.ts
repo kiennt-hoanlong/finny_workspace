@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
   ECompanyRole,
   EPartnerCodeChangeStatus,
   EPartnerDuplicateSignal,
@@ -432,6 +434,20 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     await expect(findPartner(outside)).resolves.toMatchObject({ status: EPartnerStatus.Active });
     const twice = await reject(suggestion, 'Lần nữa');
     expect(statusAndCode(twice)).toEqual([409, EApiErrorCode.PartnerMergeSuggestionDecided]);
+    // QT-18: the rejection is logged once, with its reason; the one refused leaves no line.
+    await expect(
+      app.prisma.auditLog.findMany({
+        where: { objectType: EAuditObjectType.PartnerMergeSuggestion, objectId: suggestion.id },
+        select: { action: true, actorId: true, before: true, after: true },
+      }),
+    ).resolves.toEqual([
+      {
+        action: EAuditAction.Update,
+        actorId: accountant.id,
+        before: { status: Pending },
+        after: { status: Rejected, rejectReason: 'Hai đơn vị khác nhau' },
+      },
+    ]);
 
     const renewed = await suggest(outside, internal, requester);
 
