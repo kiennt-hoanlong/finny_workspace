@@ -18,6 +18,9 @@ export interface IMergeMembership {
 
 export interface IMergeBankAccount {
   bankId: string;
+  /** The bank typed in at "Ngân hàng nước ngoài" (QT-27.1 d): moved with the account. */
+  foreignBankName: string | null;
+  foreignSwiftCode: string | null;
   accountNo: string;
   branch: string | null;
   accountHolder: string | null;

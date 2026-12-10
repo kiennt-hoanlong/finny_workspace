@@ -66,6 +66,7 @@ import type {
   IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
+  IPartnerForeignBank,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -148,6 +149,11 @@ export const bankListSchema = z.array(bankSchema);
 export const partnerBankAccountSchema = z.object({
   id: z.string(),
   bank: bankSchema,
+  // The backend of the release before answers without it.
+  foreignBank: z
+    .object({ name: z.string(), swiftCode: z.string() })
+    .nullable()
+    .default(null) satisfies z.ZodType<IPartnerForeignBank | null>,
   accountNo: z.string(),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),

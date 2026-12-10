@@ -15,6 +15,10 @@ export const ENotificationKind = {
   PartnerMergedControl: 'CONTROL_PARTNER_MERGED',
   /** FIN-03 QT-32 b: to every CEO, a partner's code change took effect. */
   PartnerCodeChangedControl: 'CONTROL_PARTNER_CODE_CHANGED',
+  /** FIN-03 QT-13.7 c: to the chief accountants of the companies named, merge the pair in MISA too. */
+  PartnerMergeMisaReminder: 'PARTNER_MERGE_MISA_REMINDER',
+  /** FIN-03 QT-25 d: to the submitter and those chief accountants, change the code in MISA too. */
+  PartnerCodeChangeMisaReminder: 'PARTNER_CODE_CHANGE_MISA_REMINDER',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -62,6 +66,12 @@ export interface IPartnerMergedControlNotice {
   merged: { code: string; name: string };
   kept: { code: string; name: string };
   movedAccounts: { bank: string; lastDigits: string }[];
+  /**
+   * QT-13.7 b: set when the two partners had different tax codes or ID numbers. The notice is
+   * marked apart and only says that there is a verification note, with the page of the merge: the
+   * note itself is read in Finny alone (QT-32 c).
+   */
+  identityMismatch: { link: string | null } | null;
 }
 
 export interface IPartnerCodeChangedControlNotice {
@@ -75,6 +85,26 @@ export interface IPartnerCodeChangedControlNotice {
   companyName: string;
 }
 
+/** The companies a MISA reminder names: MISA keeps one ledger a company (QT-25 d). */
+interface IPartnerMisaReminderNotice {
+  /** By name, as the screen that shows the reminder names them. */
+  companyNames: string[];
+  /** The page of the merge or of the request, when the address of the web application is known. */
+  link: string | null;
+}
+
+/** FIN-03 QT-13.7 c: "Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125". */
+export interface IPartnerMergeMisaReminderNotice extends IPartnerMisaReminderNotice {
+  mergedCode: string;
+  keptCode: string;
+}
+
+/** FIN-03 QT-25 d: "Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200". */
+export interface IPartnerCodeChangeMisaReminderNotice extends IPartnerMisaReminderNotice {
+  oldCode: string;
+  newCode: string;
+}
+
 /** What a stored notice of each kind carries. A temporary password is never among it. */
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
@@ -85,4 +115,6 @@ export interface INotificationPayloads {
   [ENotificationKind.PartnerCodeChangeRejected]: IPartnerCodeChangeRejectedNotice;
   [ENotificationKind.PartnerMergedControl]: IPartnerMergedControlNotice;
   [ENotificationKind.PartnerCodeChangedControl]: IPartnerCodeChangedControlNotice;
+  [ENotificationKind.PartnerMergeMisaReminder]: IPartnerMergeMisaReminderNotice;
+  [ENotificationKind.PartnerCodeChangeMisaReminder]: IPartnerCodeChangeMisaReminderNotice;
 }

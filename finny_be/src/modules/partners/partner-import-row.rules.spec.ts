@@ -194,13 +194,14 @@ describe('import row rules (UC 4.6 step 4a)', () => {
 
   describe('the groups (QT-35 d, e)', () => {
     it('splits the codes at commas, each once, empty pieces left out', () => {
-      expect(splitGroupCodes(' NCC-VT ,, KH-LE , NCC-VT ')).toEqual(['NCC-VT', 'KH-LE']);
+      expect(splitGroupCodes(' NCC-VT ,, KH-LE , ncc-vt ')).toEqual(['NCC-VT', 'KH-LE']);
       expect(splitGroupCodes(undefined)).toEqual([]);
     });
 
-    it('names the group it cannot take', () => {
-      expect(reasonOf(row({ [EPartnerImportColumn.GroupCodes]: 'NCC-VT, ncc-vt' }))).toEqual(
-        fault(EPartnerImportRowReason.GroupNotFound, EPartnerImportColumn.GroupCodes, 'ncc-vt'),
+    it('names the group it cannot take, whatever the case of the code (Q13)', () => {
+      expect(reasonOf(row({ [EPartnerImportColumn.GroupCodes]: 'ncc-vt' }))).toBeUndefined();
+      expect(reasonOf(row({ [EPartnerImportColumn.GroupCodes]: 'NCC-VT, vt9' }))).toEqual(
+        fault(EPartnerImportRowReason.GroupNotFound, EPartnerImportColumn.GroupCodes, 'VT9'),
       );
       expect(reasonOf(row({ [EPartnerImportColumn.GroupCodes]: 'CU' }))).toEqual(
         fault(EPartnerImportRowReason.GroupInactive, EPartnerImportColumn.GroupCodes, 'CU'),

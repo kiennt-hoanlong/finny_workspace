@@ -47,6 +47,12 @@ export interface ISessionState {
   activeCompany: IWorkingCompany | null;
   mustChangePassword: boolean;
   permissions: string[];
+  /**
+   * Holds the Quản trị role at any company. FIN-03 refuses such a user every change to the
+   * directory, whatever other role they hold, so `permissions` lists no write of FIN-03, and its
+   * pages say why (FIN-03 §1, UC 4.2 1a).
+   */
+  isAdministrator: boolean;
 }
 
 /** The answer of `GET /auth/me` and the `user` of a login. */

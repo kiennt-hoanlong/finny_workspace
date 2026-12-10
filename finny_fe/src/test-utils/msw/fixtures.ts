@@ -120,6 +120,7 @@ export const bankFixture: IBank = {
 export const partnerBankAccountFixture: IPartnerBankAccount = {
   id: 'pba-1',
   bank: bankFixture,
+  foreignBank: null,
   accountNo: '0011004567890',
   accountHolder: 'An Phat Paper Co., Ltd',
   branch: null,
@@ -315,6 +316,7 @@ export const sessionUserFixture: TAuthUser = {
   activeCompany: hoanLongFixture,
   mustChangePassword: false,
   permissions: [],
+  isAdministrator: false,
 };
 
 const hoanLongRef: ICodedRef = {

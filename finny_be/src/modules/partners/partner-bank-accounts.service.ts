@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerKind, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerKind, EPartnerStatus, FOREIGN_BANK_CODE } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -13,7 +13,7 @@ import {
   PARTNER_BANK_ACCOUNT_ADDED_ORDER,
   PARTNER_BANK_ACCOUNT_ORDER,
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
-  maskAccountOf,
+  toAccountView,
 } from './partner-bank-account.view';
 import { assertUnchangedSince, partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
@@ -47,15 +47,15 @@ const toAccountWriteError = (error: unknown): unknown => {
 
 /**
  * An account is written only on a partner that exists and was not merged away. Returns its kind,
- * which decides how the account is shown (QT-34).
+ * which decides how the account is shown (QT-34), and whether it is marked foreign (QT-27.1 d).
  */
 const assertPartnerTakesChanges = async (
   tx: Prisma.TransactionClient,
   partnerId: string,
-): Promise<EPartnerKind> => {
+): Promise<{ kind: EPartnerKind; isForeign: boolean }> => {
   const partner = await tx.partner.findUnique({
     where: { id: partnerId, ...LIVE_PARTNER },
-    select: { status: true, kind: true },
+    select: { status: true, kind: true, isForeign: true },
   });
   if (!partner) {
     throw new NotFoundException('Partner not found');
@@ -63,7 +63,41 @@ const assertPartnerTakesChanges = async (
   if (partner.status === EPartnerStatus.Merged) {
     throw partnerMergedError();
   }
-  return partner.kind;
+  return { kind: partner.kind, isForeign: partner.isForeign };
+};
+
+/**
+ * QT-27.1 d: "Ngân hàng nước ngoài" takes the bank typed in, and only on a partner marked foreign;
+ * any other bank of the catalogue takes none. The DTO checked the number against the bank the body
+ * names. Returns the columns of the bank typed in.
+ */
+const foreignBankColumns = async (
+  tx: Prisma.TransactionClient,
+  bankId: string,
+  foreignBank: CreatePartnerBankAccountDto['foreignBank'],
+  partnerIsForeign: boolean,
+): Promise<{ foreignBankName: string | null; foreignSwiftCode: string | null }> => {
+  const bank = await tx.bank.findUnique({ where: { id: bankId }, select: { code: true } });
+  if (!bank) {
+    throw new BadRequestException('Bank not found');
+  }
+  if (bank.code !== FOREIGN_BANK_CODE) {
+    if (foreignBank) {
+      throw new BadRequestException('foreignBank is only for "Ngân hàng nước ngoài"');
+    }
+    return { foreignBankName: null, foreignSwiftCode: null };
+  }
+  if (!foreignBank) {
+    throw new BadRequestException('foreignBank is required at "Ngân hàng nước ngoài"');
+  }
+  if (!partnerIsForeign) {
+    throw new AppException(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      EApiErrorCode.PartnerBankForeignOnly,
+      '"Ngân hàng nước ngoài" is for a partner marked foreign',
+    );
+  }
+  return { foreignBankName: foreignBank.name, foreignSwiftCode: foreignBank.swiftCode };
 };
 
 /** The default flag leaves the account that had it (QT-07 a). */
@@ -111,7 +145,7 @@ export class PartnerBankAccountsService {
     if (!partner) {
       throw new NotFoundException('Partner not found');
     }
-    return partner.bankAccounts.map((account) => maskAccountOf(partner.kind, account));
+    return partner.bankAccounts.map((account) => toAccountView(partner.kind, account));
   }
 
   /**
@@ -123,12 +157,13 @@ export class PartnerBankAccountsService {
    */
   async create(
     partnerId: string,
-    { isDefault: askedDefault = false, ...fields }: CreatePartnerBankAccountDto,
+    { isDefault: askedDefault = false, foreignBank, ...fields }: CreatePartnerBankAccountDto,
     context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
-        const kind = await assertPartnerTakesChanges(tx, partnerId);
+        const { kind, isForeign } = await assertPartnerTakesChanges(tx, partnerId);
+        const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
         const before = await this.audit.readAccounts(tx, partnerId);
         const anyAccount = await tx.partnerBankAccount.findFirst({
           where: { partnerId },
@@ -139,11 +174,11 @@ export class PartnerBankAccountsService {
           await clearDefault(tx, partnerId);
         }
         const created = await tx.partnerBankAccount.create({
-          data: { ...fields, partnerId, isDefault },
+          data: { ...fields, ...bank, partnerId, isDefault },
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return maskAccountOf(kind, created);
+        return toAccountView(kind, created);
       });
     } catch (error) {
       throw toAccountWriteError(error);
@@ -163,7 +198,7 @@ export class PartnerBankAccountsService {
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
-        const kind = await assertPartnerTakesChanges(tx, partnerId);
+        const { kind } = await assertPartnerTakesChanges(tx, partnerId);
         const before = await this.audit.readAccounts(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
@@ -194,7 +229,7 @@ export class PartnerBankAccountsService {
           await handDefaultOn(tx, partnerId);
         }
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return maskAccountOf(kind, updated);
+        return toAccountView(kind, updated);
       });
     } catch (error) {
       throw toAccountWriteError(error);

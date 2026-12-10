@@ -8,9 +8,16 @@ import type { TFunction } from 'i18next';
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
 
+/**
+ * The bank of an account by the name people use: "Vietcombank", or at "Ngân hàng nước ngoài" the
+ * bank typed in, such as "Deutsche Bank" (QT-27.1 d).
+ */
+export const getBankAccountBankName = (account: IPartnerBankAccount): string =>
+  account.foreignBank === null ? account.bank.shortName : account.foreignBank.name;
+
 /** How a row, a menu and a question name an account: "Vietcombank · 0011004567890". */
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
-  `${account.bank.shortName} · ${account.accountNo}`;
+  `${getBankAccountBankName(account)} · ${account.accountNo}`;
 
 /**
  * The account that takes the default flag once `account`, the default, is deleted or made inactive:

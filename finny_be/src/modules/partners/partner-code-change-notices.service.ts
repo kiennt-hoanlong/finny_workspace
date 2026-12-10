@@ -1,10 +1,9 @@
-import { partnerCodeChangePagePath } from '@finny/shared';
+import { TPartnerCodeChangeStepRole } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
-import { TEnv } from '../../config/env.schema';
+import { Prisma, UserStatus } from '@prisma/client';
 import { ENotificationKind, IPartnerCodeChangeNotice } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PartnerLinksService } from './partner-links.service';
 
 /** What a notice reads of a request: what it names, and who sent it. */
 export const CODE_CHANGE_NOTICE_SELECT = {
@@ -24,6 +23,13 @@ export interface ICodeChangeNoticeSubject {
   approverCompany: { name: string };
 }
 
+/** A step that came up, as its turn is kept: the step, and when it came up. */
+export interface ICodeChangeTurnTold {
+  role: TPartnerCodeChangeStepRole;
+  companyId: string;
+  toldAt: Date;
+}
+
 /**
  * The notices of a code change request, by email until Lark is connected (G1d of the FIN-03 plan).
  * Each is recorded in the transaction of the change it reports, one for each person who may
@@ -31,21 +37,37 @@ export interface ICodeChangeNoticeSubject {
  */
 @Injectable()
 export class PartnerCodeChangeNoticesService {
-  private readonly webAppUrl: string;
-
   constructor(
     private readonly notifications: NotificationsService,
-    config: ConfigService<TEnv, true>,
-  ) {
-    this.webAppUrl = config.get('WEB_APP_URL', { infer: true });
-  }
+    private readonly links: PartnerLinksService,
+  ) {}
 
-  /** QT-24.4 c: the request was sent, the step before it decided, or it passed on. */
-  recordTurn(
+  /**
+   * QT-24.4 c: the request was sent, the step before it decided, it passed on, or it moved because
+   * who holds its role changed. The turn is kept, numbered after the last one: the 08:00 run reads
+   * it to tell a step that moved by itself once, and two writers of one turn hit the index on the
+   * number. With no recipients, the turn is only kept.
+   */
+  async recordTurn(
     tx: Prisma.TransactionClient,
     change: ICodeChangeNoticeSubject,
+    turn: ICodeChangeTurnTold,
     recipientIds: readonly string[],
   ): Promise<string[]> {
+    const last = await tx.partnerCodeChangeTurn.findFirst({
+      where: { changeId: change.id },
+      select: { seq: true },
+      orderBy: { seq: 'desc' },
+    });
+    await tx.partnerCodeChangeTurn.create({
+      data: {
+        changeId: change.id,
+        seq: (last?.seq ?? 0) + 1,
+        approverRole: turn.role,
+        companyId: turn.companyId,
+        toldAt: turn.toldAt,
+      },
+    });
     const payload = this.describe(change);
     return Promise.all(
       recipientIds.map((recipientUserId) =>
@@ -77,17 +99,37 @@ export class PartnerCodeChangeNoticesService {
     );
   }
 
-  /** UC 4.10 4a, QT-12 c, QT-13.6 a: to the submitter, with the reason. */
-  recordRejected(
+  /**
+   * UC 4.10 4a, QT-12 c, QT-13.6 a: to the submitter of each request, with the reason. A submitter
+   * whose account is locked is told nothing (QT-24.1 e).
+   */
+  async recordRejected(
     tx: Prisma.TransactionClient,
-    change: ICodeChangeNoticeSubject & { submittedById: string },
+    changes: readonly (ICodeChangeNoticeSubject & { submittedById: string })[],
     reason: string,
-  ): Promise<string> {
-    return this.notifications.record(tx, {
-      kind: ENotificationKind.PartnerCodeChangeRejected,
-      recipientUserId: change.submittedById,
-      payload: { ...this.describe(change), reason },
+  ): Promise<string[]> {
+    if (changes.length === 0) {
+      return [];
+    }
+    const active = await tx.user.findMany({
+      where: {
+        id: { in: changes.map(({ submittedById }) => submittedById) },
+        status: UserStatus.ACTIVE,
+      },
+      select: { id: true },
     });
+    const told = new Set(active.map(({ id }) => id));
+    return Promise.all(
+      changes
+        .filter(({ submittedById }) => told.has(submittedById))
+        .map((change) =>
+          this.notifications.record(tx, {
+            kind: ENotificationKind.PartnerCodeChangeRejected,
+            recipientUserId: change.submittedById,
+            payload: { ...this.describe(change), reason },
+          }),
+        ),
+    );
   }
 
   dispatch(noticeIds: readonly string[]): void {
@@ -106,7 +148,7 @@ export class PartnerCodeChangeNoticesService {
       oldCode,
       newCode,
       companyName: approverCompany.name,
-      link: this.webAppUrl === '' ? null : `${this.webAppUrl}${partnerCodeChangePagePath(id)}`,
+      link: this.links.codeChange(id),
     };
   }
 }

@@ -154,7 +154,15 @@ const DELETION_SELECT = {
   contactName: true,
   internalCompanyId: true,
   aliases: { select: { name: true } },
-  bankAccounts: { select: { bankId: true, accountNo: true, isDefault: true } },
+  bankAccounts: {
+    select: {
+      bankId: true,
+      foreignBankName: true,
+      foreignSwiftCode: true,
+      accountNo: true,
+      isDefault: true,
+    },
+  },
   companySettings: { select: PARTNER_COMPANY_SETTING_AUDIT_SELECT },
   groups: { select: { groupId: true } },
 } as const satisfies Prisma.PartnerSelect;
@@ -758,11 +766,7 @@ export class PartnersService {
         },
         after: null,
       });
-      return Promise.all(
-        waitingChanges.map((change) =>
-          this.codeChangeNotices.recordRejected(tx, change, PARTNER_DELETED_REASON),
-        ),
-      );
+      return this.codeChangeNotices.recordRejected(tx, waitingChanges, PARTNER_DELETED_REASON);
     });
     this.codeChangeNotices.dispatch(noticeIds);
   }
