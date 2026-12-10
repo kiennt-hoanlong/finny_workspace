@@ -1,15 +1,16 @@
-import { WORKING_COMPANY_HEADER } from '@finny/shared';
+import { EApiErrorCode, WORKING_COMPANY_HEADER } from '@finny/shared';
 import { focusManager } from '@tanstack/react-query';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { z } from 'zod';
 
-import { apiClient } from '@/lib';
+import { apiClient, isWorkingCompanyChanging } from '@/lib';
 import { mindraFixture, renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { useSessionQuery } from './hooks';
 import { authKeys } from './queries';
-import { useWorkingCompanyHeader } from './use-working-company';
+import { useSwitchCompanyMutation, useWorkingCompanyHeader } from './use-working-company';
 
 const REFETCH_WAIT_MS = 50;
 
@@ -63,4 +64,44 @@ describe('useWorkingCompanyHeader', () => {
     unmount();
     expect(await saveSomething()).toBeNull();
   });
+});
+
+const SwitchButton = () => {
+  const { mutate } = useSwitchCompanyMutation();
+  return (
+    <button onClick={() => mutate(mindraFixture.id)} type="button">
+      switch
+    </button>
+  );
+};
+
+describe('useSwitchCompanyMutation', () => {
+  it.each([
+    [
+      'the session moved',
+      () => HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture }),
+    ],
+    [
+      'the change was refused (3a)',
+      () => HttpResponse.json({ code: EApiErrorCode.NoRoleAtCompany }, { status: 409 }),
+    ],
+  ])(
+    'tells the reads that repeat to skip their turn from before the request leaves until %s',
+    async (_case, answer) => {
+      const isChangingWhenAsked: boolean[] = [];
+      server.use(
+        http.post('*/api/backend/auth/active-company', () => {
+          isChangingWhenAsked.push(isWorkingCompanyChanging());
+          return answer();
+        }),
+      );
+      const { queryClient } = renderWithProviders(<SwitchButton />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'switch' }));
+
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      expect(isChangingWhenAsked).toEqual([true]);
+      expect(isWorkingCompanyChanging()).toBe(false);
+    },
+  );
 });
