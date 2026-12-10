@@ -1,5 +1,5 @@
-Last run: 2026-12-09
-Last synced: 2026-12-09
+Last run: 2026-12-10
+Last synced: 2026-12-10
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md, docs/product/release-0/fin-01/sequences.md#1-đăng-nhập -->
@@ -16,7 +16,7 @@ Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai t
 | H06 | 5d | A không còn vai trò ở pháp nhân mặc định, còn vai trò ở Hoàn Long | Phiên vào Hoàn Long; hiện câu báo 5d (không còn vai trò) | PASS |
 | H07 | QT-08 b | A chưa khai báo pháp nhân mặc định, có vai trò ở hai pháp nhân đang hoạt động | Phiên vào pháp nhân có mã đứng trước; không hiện câu báo | PASS |
 | H08 | 5a | A đang dùng mật khẩu tạm còn hạn, nhập đúng | Có phiên và dòng nhật ký Đăng nhập; yêu cầu tới chức năng khác bị từ chối; xem hồ sơ của mình và đăng xuất được; màn hình chuyển tới trang đổi mật khẩu | PASS |
-| H09 | 5b | A không có vai trò ở pháp nhân đang hoạt động nào | Có phiên không có pháp nhân đang làm việc; hiện câu báo 5b | PASS |
+| H09 | 5b | A không có vai trò ở pháp nhân đang hoạt động nào | Có phiên không có pháp nhân đang làm việc; hiện câu báo 5b | BYPASS |
 | H10 | 5c | Mọi hồ sơ nhân viên nối với A đều Đã nghỉ việc, A còn vai trò | Có phiên không có pháp nhân đang làm việc | PASS |
 | H11 | QT-43.4 c | A chưa có hồ sơ nhân viên nào, có vai trò ở Mindra | Không tính là đã nghỉ việc: phiên vào Mindra | PASS |
 | H12 | QT-07 a | Phiên của A được dùng đều, mỗi lần cách nhau 20 phút, tới 11 giờ 59 phút | Mọi yêu cầu vẫn được chấp nhận | PASS |
@@ -51,5 +51,22 @@ Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai t
 | R12 | 2a | Gọi `POST /auth/register` và `POST /auth/register/request-otp` | Không còn route (404) | PASS |
 | R13 | FIN-21 QT-09 | Gọi `DELETE /users/:id` bằng tài khoản quản trị | Không còn route (404); người dùng còn nguyên | PASS |
 | R14 | QT-06 d | Gọi các phương thức sửa, xóa trên đường dẫn lượt đăng nhập | Không có route nào nhận | PASS |
+| H15 | 5b | v2.39. A chỉ còn vai trò ở hai pháp nhân đều ngừng hoạt động (mã HL và MDR), đăng nhập đúng | Phiên vào HL (ngừng hoạt động đầu tiên theo mã); trang mở được, nhãn ngừng hoạt động và câu 4.3 bước 3c hiện, nút ghi bị ẩn | PASS |
+| H16 | 5b | v2.39. A không có vai trò ở pháp nhân nào, đăng nhập đúng | Phiên không có pháp nhân; chỉ mở Hồ sơ của tôi; hiện câu 5b mới (không còn chữ "đang hoạt động") | PASS |
+| H17 | 5c | v2.39. Mọi hồ sơ nhân viên của A Đã nghỉ việc, A còn vai trò, đăng nhập đúng | Chỉ mở Hồ sơ của tôi và hiện câu 5c | PASS |
+| H18 | 5a | v2.39. A đang dùng mật khẩu tạm còn hạn, đăng nhập đúng | Màn hình đổi mật khẩu hiện câu 5a | PASS |
+| H19 | 6a | v2.39. Phiên của A hết hạn, A bấm một nút ghi trong ứng dụng | Về màn hình đăng nhập với câu 6a; ô Email điền sẵn email của A, ô Mật khẩu trống; email không nằm trên URL | PASS |
+| H20 | Đăng xuất | v2.39. A đang nhập dở một biểu mẫu chưa lưu, bấm Đăng xuất rồi chọn Ở lại | Hộp hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?" có nút Ở lại và Vẫn đăng xuất; Ở lại thì phiên còn, dữ liệu trên biểu mẫu giữ nguyên | PASS |
+| H21 | Đăng xuất | v2.39. Như H20 nhưng chọn Vẫn đăng xuất | Phiên kết thúc, về màn hình đăng nhập | PASS |
+| H22 | Bảng 4.1 | v2.39. Bấm nút cạnh ô Mật khẩu hai lần | Nút ghi Hiện mật khẩu, bấm thì mật khẩu hiện chữ và nút đổi thành Ẩn mật khẩu; bấm lại thì về dấu chấm | PASS |
+| E16 | 3c | v2.39. Cặp email A và IP đang khóa tạm, màn hình đang hiện câu 3c | Nút Đăng nhập mờ, không bấm được; sửa ô Email thành email khác thì nút bật lại; sửa về email A thì nút mờ lại | PASS |
+| E17 | 3c | v2.39. Như E16, chờ tới giờ hết khóa | Nút Đăng nhập tự bật lại | PASS |
+| E18 | 3b | v2.39. LOGIN_MAX_ATTEMPTS đặt là 3, sai 3 lần liên tiếp | Câu 3b nêu "3 lần", không phải 5 | PASS |
+| E19 | Đăng xuất | v2.39. Không có biểu mẫu chưa lưu, bấm Đăng xuất | Đăng xuất ngay, không hỏi | PASS |
+| R15 | 5b | v2.39. A có vai trò ở một pháp nhân đang hoạt động và một pháp nhân ngừng hoạt động | Phiên vào pháp nhân đang hoạt động như trước, không vào pháp nhân ngừng hoạt động | PASS |
 
 Cách chạy ngày 2026-12-09: các case có màn hình (H01, H03 đến H06, H08, H09, E07, E14, E15, R01 đến R08, R10, R11) chạy trên Chrome thật qua `pw`, với backend và frontend chạy trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case chạy qua HTTP trên Postgres thật trong `finny_be/test/login.e2e-spec.ts`.
+
+## Ghi chú kết quả
+
+- H09: đặc tả v2.39 đổi nhánh 5b; người chỉ còn vai trò ở pháp nhân ngừng hoạt động nay vào pháp nhân đó để xem. Thay bằng H15 (vào pháp nhân ngừng hoạt động) và H16 (không có vai trò nào).

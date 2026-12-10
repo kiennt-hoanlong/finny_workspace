@@ -54,6 +54,12 @@ Dữ liệu chung: dữ liệu của script cài đặt (Hoàn Long, Mindra, tá
 | R15 | QT-33 | Người không có quyền Xem trên FIN-01 mở menu Người dùng và gọi danh sách | Menu không có mục Người dùng; máy chủ từ chối | PASS |
 | R16 | QT-08 | Sửa pháp nhân mặc định của QC thành pháp nhân QC không có vai trò | Bị từ chối, không lưu | PASS |
 | R17 | QT-46.7 | QT cấp lại mật khẩu tạm cho GĐ khi TGĐ đã bị khóa | Thông báo kiểm soát không gửi cho người bị tác động và không gửi cho người không còn đang hoạt động | PASS |
+| H22 | 4.4 cấp lại | v2.39. Bấm Cấp mật khẩu tạm ở trang chi tiết của Trưởng bộ phận QC | Hộp hỏi đúng câu v2.39, nêu họ tên và email của người đó | PASS |
+| H23 | 4.5 M1 | v2.39. Bấm Mở khóa trên tài khoản Đã khóa | Hộp hỏi đúng câu v2.39, nêu họ tên và email | PASS |
+| H24 | 4.5 G1 | v2.39. Bấm Gỡ khóa tạm trên tài khoản Tạm khóa | Gỡ ngay, không có hộp hỏi | PASS |
+| H25 | 4.5 K2 | v2.39. Khóa khẩn từ trang chi tiết | Trang chi tiết giữ nguyên, nhãn Đã khóa, nút Khóa khẩn không còn | PASS |
+| H26 | Bảng 4.4 dòng 4 | v2.39. Mở hộp Thêm người dùng và trang chi tiết của người chưa có pháp nhân mặc định | Ô Pháp nhân mặc định trống, chữ gợi ý nói hệ thống tự điền ở lần gán vai trò đầu tiên | PASS |
+| E09 | QT-05 b | v2.39. LOGIN_MAX_ATTEMPTS là 3, tài khoản bị khóa tạm, mở trang chi tiết | Câu khóa tạm nêu "3 lần", lấy từ số lần sai của cặp đó | PASS |
 
 ## Ghi chú kết quả
 

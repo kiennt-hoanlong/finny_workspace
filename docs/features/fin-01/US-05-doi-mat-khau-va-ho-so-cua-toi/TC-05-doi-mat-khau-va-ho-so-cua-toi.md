@@ -1,5 +1,5 @@
-Last run: 2026-12-09
-Last synced: 2026-12-09
+Last run: 2026-12-10
+Last synced: 2026-12-10
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-02-doi-mat-khau-va-xem-ho-so-cua-minh.md, docs/product/release-0/fin-01/sequences.md#3-đổi-mật-khẩu, #11-hồ-sơ-của-tôi -->
@@ -36,3 +36,5 @@ Dữ liệu chung: dữ liệu của script cài đặt (hai pháp nhân, tám t
 | R09 | Bước 4 | A gọi thẳng máy chủ để kết thúc phiên của người khác, và một mã phiên không tồn tại | Cả hai nhận cùng một câu từ chối; phiên của người khác vẫn mở | PASS |
 | H10 | Bước 4 | A mở một phiên từ trình duyệt điện thoại rồi xem danh sách phiên trên máy tính | Phiên đó hiện là Điện thoại kèm tên trình duyệt, không phải Máy tính | PASS |
 | R10 | Bước 4 | A gọi thẳng máy chủ để kết thúc chính phiên đang dùng qua đường này | Bị từ chối: phiên đang dùng kết thúc bằng Đăng xuất | PASS |
+| H11 | 2f | v2.39. Hộp hỏi lại mật khẩu trước một việc nhạy cảm, bấm Hủy | Hộp đóng, việc không lưu, dữ liệu đã nhập trên biểu mẫu phía sau giữ nguyên | PASS |
+| H12 | H1c | v2.39. Người dùng chưa có hồ sơ nhân viên ở pháp nhân nào mở Hồ sơ của tôi | Bảng Hồ sơ nhân viên hiện câu H1c | PASS |

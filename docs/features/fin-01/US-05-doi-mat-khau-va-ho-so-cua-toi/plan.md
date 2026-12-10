@@ -23,3 +23,12 @@
 - **Loại thiết bị của một phiên suy từ chuỗi trình duyệt** thành Điện thoại, Máy tính bảng hoặc Máy tính, kèm tên trình duyệt.
 - **Đổi mật khẩu trong một phiên đã mở không xét hạn 24 giờ của mật khẩu tạm**: hạn đó chặn ở bước đăng nhập. Cần BA xác nhận.
 - **Khóa cứng của vai trò Quản trị (QT-31.5, QT-31.6) không làm ở story này** (chủ dự án chốt): guard phân quyền hiện chỉ cộng ô quyền theo vai trò.
+
+## Bổ sung theo đặc tả v2.39 (TASK-1144)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Kiểm nút Hủy của hộp hỏi lại mật khẩu giữ dữ liệu biểu mẫu (đã có, thêm test nếu thiếu) | H11 | `finny_fe/src/features/auth/components/confirm-password-dialog.test.tsx` |
+| 2 | Câu H1c khi chưa có hồ sơ nhân viên | H12 | locale `profile` (`employments.empty`), `profile-employments` test |
+
+- Nút Đăng xuất trên màn hình đổi mật khẩu lần đầu (1a) hoãn: Figma chưa vẽ, TASK-1144 ghi chỉ làm nếu Figma có.

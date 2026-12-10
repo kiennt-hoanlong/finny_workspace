@@ -1,5 +1,5 @@
-Last run: 2026-12-09
-Last synced: 2026-12-09 (release: H04 thêm pháp nhân trống cho Đăng nhập; thêm E08, R06)
+Last run: 2026-12-10
+Last synced: 2026-12-10
 
 <!-- Mode: Backend (Integration) -->
 <!-- Nguồn: docs/product/release-0/fin-21/uc-4-01-ghi-nhat-ky-truy-cap-tu-dong.md, docs/product/release-0/fin-21/sequences.md#1-ghi-một-dòng-nhật-ký -->
@@ -32,3 +32,6 @@ Story chưa có endpoint: mỗi case gọi hàm ghi nhật ký trên Postgres th
 | R05 | QT-21a  | Sửa thẳng một ký tự trong giá trị đã mã hóa (tắt chặn sửa ở DB thử) rồi giải mã | Giải mã báo lỗi, không trả về số sai | PASS |
 | R04 | Chính   | Ghi thiếu loại đối tượng, hoặc loại đối tượng ngoài danh sách | Hàm ghi báo lỗi; không có dòng nào được ghi (QT-04, QT-09 a) | PASS |
 | R06 | QT-06   | Gửi lệnh TRUNCATE thẳng vào `audit_logs`, và TRUNCATE bảng `users` kèm CASCADE | DB từ chối cả hai; các dòng nhật ký vẫn còn | PASS |
+| H10 | 6a | v2.39. Quản trị viên sửa số điện thoại một người dùng; lần ghi dòng nhật ký bị làm hỏng (test chặn câu lệnh ghi nhật ký) | Trả 500 với mã AUDIT_LOG_WRITE_FAILED; số điện thoại trong DB không đổi; không có tin nào vào hàng chờ | PASS |
+| H11 | 6a | v2.39. Màn hình nhận lỗi mã AUDIT_LOG_WRITE_FAILED khi lưu hộp Sửa người dùng | Hộp vẫn mở, giữ dữ liệu đã nhập, hiện câu báo 6a nguyên văn | PASS |
+| R07 | 6a | v2.39. Lỗi 500 khác không phải do nhật ký | Vẫn trả mã INTERNAL_ERROR và màn hình hiện câu lỗi chung, không hiện câu 6a | PASS |
