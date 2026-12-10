@@ -703,10 +703,15 @@ model PartnerBankAccount {
   partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   bankId        String
   bank          Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  /// Digits only: `normalizeBankAccountNo` of @finny/shared drops the spaces.
   accountNo     String
   branch        String?
-  /// Only when the account is not in the partner's own name.
+  /// Asked for on every new account; empty only on an account written before it was.
   accountHolder String?
+  /// At most one default account per partner (a partial unique index), and only an active one (CHECK).
+  isDefault     Boolean  @default(false)
+  /// An inactive account is kept, but no longer offered for a payment.
+  isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

@@ -12,6 +12,8 @@ export interface IMergeBankAccount {
   accountNo: string;
   branch: string | null;
   accountHolder: string | null;
+  /** Copied as it is: an account the source stopped using stays stopped. */
+  isActive: boolean;
 }
 
 /** What a merge reads of each partner it touches, inside its transaction. */

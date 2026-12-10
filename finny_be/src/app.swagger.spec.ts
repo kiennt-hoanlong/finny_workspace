@@ -14,6 +14,10 @@ import { ApiErrorResponseDto } from './common/swagger/api-error-response.dto';
 import { PaginationMetaDto } from './common/swagger/pagination-meta.dto';
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
+import { BanksController } from './modules/banks/banks.controller';
+import { BanksService } from './modules/banks/banks.service';
+import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
+import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
 import { PartnerMergeService } from './modules/partners/partner-merge.service';
@@ -30,6 +34,8 @@ const CONTROLLERS = [
   ProductsController,
   PartnersController,
   PartnerGroupsController,
+  PartnerBankAccountsController,
+  BanksController,
 ];
 const SERVICES = [
   AuthService,
@@ -38,6 +44,8 @@ const SERVICES = [
   PartnersService,
   PartnerGroupsService,
   PartnerMergeService,
+  PartnerBankAccountsService,
+  BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
@@ -50,7 +58,7 @@ const LIST_ROUTES = [
   'GET /partner-groups',
 ];
 /** Short lists that are answered whole, without paging. */
-const PLAIN_LIST_ROUTES = ['GET /auth/companies'];
+const PLAIN_LIST_ROUTES = ['GET /auth/companies', 'GET /banks', 'GET /partners/{id}/bank-accounts'];
 
 type TSchema = SchemaObject | ReferenceObject;
 
