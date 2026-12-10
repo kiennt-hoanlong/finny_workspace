@@ -20,11 +20,14 @@ const EMPTY_BANK_ACCOUNT_FORM: TPartnerBankAccountFormValues = {
   isDefault: false,
 };
 
-/** The form of dialog "Thêm tài khoản" (design 4.5), empty. */
-export const useAddPartnerBankAccountForm = () =>
+/**
+ * The form of dialog "Thêm tài khoản" (design 4.5), empty. The partner's first account is the
+ * default whatever the box says (QT-07 b), so for it the box starts ticked.
+ */
+export const useAddPartnerBankAccountForm = (isFirstAccount: boolean) =>
   useForm<TPartnerBankAccountFormValues, unknown, TPartnerBankAccountFormInput>({
     resolver: zodResolver(partnerBankAccountFormSchema),
-    defaultValues: EMPTY_BANK_ACCOUNT_FORM,
+    defaultValues: { ...EMPTY_BANK_ACCOUNT_FORM, isDefault: isFirstAccount },
   });
 
 export type TAddPartnerBankAccountFormApi = ReturnType<typeof useAddPartnerBankAccountForm>;

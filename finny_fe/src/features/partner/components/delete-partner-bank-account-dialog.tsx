@@ -12,11 +12,19 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { formatBankAccount, getBankAccountErrorText } from '../bank-account-format';
-import { useDeletePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import {
+  formatBankAccount,
+  getBankAccountErrorText,
+  getNextDefaultBankAccount,
+} from '../bank-account-format';
+import {
+  useDeletePartnerBankAccountMutation,
+  usePartnerBankAccountsQuery,
+} from '../use-partner-bank-accounts';
 import styles from './partner-bank-account-dialog.module.css';
 
 import type { IPartnerBankAccount } from '@finny/shared';
+import type { TFunction } from 'i18next';
 
 interface IDeletePartnerBankAccountDialogProps {
   partnerId: string;
@@ -25,6 +33,24 @@ interface IDeletePartnerBankAccountDialogProps {
   /** The account is gone: deleted now, or already. */
   onDeleted: () => void;
 }
+
+/**
+ * What deleting does besides: the default account hands its flag to the active account added
+ * first, or leaves the partner without one (QT-07 c, d). `accounts` is the list behind the dialog.
+ */
+const getDeleteDescription = (
+  account: IPartnerBankAccount,
+  accounts: IPartnerBankAccount[],
+  t: TFunction<'partner'>,
+): string => {
+  // The list may have moved the flag since the menu was opened.
+  const current = accounts.find((other) => other.id === account.id) ?? account;
+  if (!current.isDefault) return t('bank.deleteDescription');
+  const next = getNextDefaultBankAccount(accounts, current);
+  return next
+    ? t('bank.deleteDefaultMoves', { account: formatBankAccount(next) })
+    : t('bank.deleteLastDefault');
+};
 
 /**
  * "Xóa" of an account's menu (P0-T17-S3): the account goes only once the user confirms, and for
@@ -38,6 +64,7 @@ export const DeletePartnerBankAccountDialog = ({
 }: IDeletePartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
   const deletion = useDeletePartnerBankAccountMutation();
+  const accounts = usePartnerBankAccountsQuery(partnerId);
 
   const handleDelete = (): void => {
     deletion.mutate(
@@ -52,9 +79,7 @@ export const DeletePartnerBankAccountDialog = ({
     );
   };
 
-  const description = account.isDefault
-    ? t('bank.deleteDefaultDescription')
-    : t('bank.deleteDescription');
+  const description = getDeleteDescription(account, accounts.data ?? [], t);
 
   return (
     <Dialog open onOpenChange={onClose}>

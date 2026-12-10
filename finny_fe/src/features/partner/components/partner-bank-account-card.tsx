@@ -7,7 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { Button, Callout } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
-import { useUpdatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import {
+  usePartnerBankAccountsQuery,
+  useUpdatePartnerBankAccountMutation,
+} from '../use-partner-bank-accounts';
 import { AddPartnerBankAccountDialog } from './add-partner-bank-account-dialog';
 import { DeletePartnerBankAccountDialog } from './delete-partner-bank-account-dialog';
 import { EditPartnerBankAccountDialog } from './edit-partner-bank-account-dialog';
@@ -29,9 +32,11 @@ interface IPartnerBankAccountCardProps {
  */
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
+  const accounts = usePartnerBankAccountsQuery(partner.id);
   const update = useUpdatePartnerBankAccountMutation();
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  const [isAdding, setIsAdding] = useState(false);
+  /** The add dialog, while open: whether the partner had no account at all as it opened. */
+  const [adding, setAdding] = useState<{ isFirstAccount: boolean } | null>(null);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
   const isReadOnly = partner.status === EPartnerStatus.Merged;
@@ -48,7 +53,9 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   };
   const handleAdd = (): void => {
     clearUpdateError();
-    setIsAdding(true);
+    // An inactive account counts too (QT-07 b). A list still on its way, or one that failed to
+    // be read again, is not taken as empty.
+    setAdding({ isFirstAccount: accounts.isSuccess && accounts.data.length === 0 });
   };
   // The row went, and with it the button the dialog would give the focus back to. Once the
   // dialog has closed, "Thêm tài khoản" takes the focus instead of the page.
@@ -90,8 +97,12 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         actions={isReadOnly ? undefined : rowActions}
         partnerId={partner.id}
       />
-      {isAdding ? (
-        <AddPartnerBankAccountDialog onClose={() => setIsAdding(false)} partnerId={partner.id} />
+      {adding ? (
+        <AddPartnerBankAccountDialog
+          isFirstAccount={adding.isFirstAccount}
+          onClose={() => setAdding(null)}
+          partnerId={partner.id}
+        />
       ) : null}
       {editing ? (
         <EditPartnerBankAccountDialog

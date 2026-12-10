@@ -7,10 +7,24 @@ import styles from './partner-info-card.module.css';
 import { PartnerSectionCard } from './partner-section-card';
 
 import type { IPartner } from '@finny/shared';
+import type { TFunction } from 'i18next';
 
 interface IPartnerInfoCardProps {
   partner: IPartner;
 }
+
+/**
+ * The two default credit terms (table 4.2) as UC 4.3 writes them: "Phải thu: trống · Phải trả: 45".
+ * No term is not 0 days, so it reads "trống".
+ */
+const formatCreditDays = (partner: IPartner, t: TFunction<'partner'>): string => {
+  const formatTerm = (days: number | null): string =>
+    days === null ? t('detail.noCreditTerm') : String(days);
+  return t('detail.creditDays', {
+    receivable: formatTerm(partner.receivableCreditDays),
+    payable: formatTerm(partner.payableCreditDays),
+  });
+};
 
 /**
  * Card "Thông tin chung" of design 4.3 (Figma 383:23724): label and value pairs in the order of
@@ -35,7 +49,7 @@ export const PartnerInfoCard = ({ partner }: IPartnerInfoCardProps) => {
     { label: t('field.email'), value: partner.email },
     { label: t('field.phone'), value: partner.phone },
     { label: t('field.contactName'), value: partner.contactName },
-    { label: t('field.creditDays'), value: String(partner.creditDays) },
+    { label: t('field.creditDays'), value: formatCreditDays(partner, t) },
     // The API gives the aliases in alphabetical order.
     {
       label: t('field.aliases'),

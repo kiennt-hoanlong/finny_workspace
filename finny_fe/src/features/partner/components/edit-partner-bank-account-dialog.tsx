@@ -82,7 +82,7 @@ export const EditPartnerBankAccountDialog = ({
             defaultValue={account.bank.id}
             id={`${id}-bank`}
           >
-            <SelectOption value={account.bank.id}>{account.bank.name}</SelectOption>
+            <SelectOption value={account.bank.id}>{account.bank.shortName}</SelectOption>
           </Select>
         </Field>
         <PartnerTextField
@@ -95,11 +95,11 @@ export const EditPartnerBankAccountDialog = ({
       <PartnerBankAccountDetailFields
         branch={register('branch')}
         branchError={getErrorText(errors.branch?.message)}
+        defaultLock={account.isActive ? undefined : 'inactive'}
         holder={register('accountHolder')}
         holderError={getErrorText(errors.accountHolder?.message)}
         id={id}
         isDefault={register('isDefault')}
-        isDefaultLocked={!account.isActive}
       />
     </PartnerBankAccountDialogFrame>
   );

@@ -17,9 +17,18 @@ interface IPartnerBankAccountDetailFieldsProps {
   branch: UseFormRegisterReturn<'branch'>;
   branchError?: string;
   isDefault: UseFormRegisterReturn<'isDefault'>;
-  /** An inactive account cannot be the default: the box is locked and its hint says why. */
-  isDefaultLocked?: boolean;
+  /**
+   * Why "Mặc định" cannot change, if it cannot (QT-07): an inactive account cannot be the default,
+   * and the partner's first account is the default anyway. The box is locked and its hint says why.
+   */
+  defaultLock?: 'inactive' | 'first';
 }
+
+const DEFAULT_HINT_KEYS = {
+  none: 'bank.isDefaultHint',
+  inactive: 'bank.isDefaultInactiveHint',
+  first: 'bank.isDefaultFirstHint',
+} as const;
 
 /**
  * The fields of an account that still change once it is saved (design 4.5): the holder, the
@@ -32,12 +41,12 @@ export const PartnerBankAccountDetailFields = ({
   branch,
   branchError,
   isDefault,
-  isDefaultLocked = false,
+  defaultLock,
 }: IPartnerBankAccountDetailFieldsProps) => {
   const { t } = useTranslation('partner');
   const defaultId = `${id}-default`;
   const defaultHintId = `${defaultId}-hint`;
-  const defaultHint = isDefaultLocked ? t('bank.isDefaultInactiveHint') : t('bank.isDefaultHint');
+  const defaultHint = t(DEFAULT_HINT_KEYS[defaultLock ?? 'none']);
 
   return (
     <>
@@ -58,7 +67,7 @@ export const PartnerBankAccountDetailFields = ({
       <div className={styles.check}>
         <PartnerCheckField
           aria-describedby={defaultHintId}
-          disabled={isDefaultLocked}
+          disabled={defaultLock !== undefined}
           id={defaultId}
           label={t('bank.isDefault')}
           {...isDefault}

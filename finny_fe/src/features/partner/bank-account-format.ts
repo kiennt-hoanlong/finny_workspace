@@ -10,7 +10,19 @@ type TTranslate = TFunction<'partner'>;
 
 /** How a row, a menu and a question name an account: "Vietcombank · 0011004567890". */
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
-  `${account.bank.name} · ${account.accountNo}`;
+  `${account.bank.shortName} · ${account.accountNo}`;
+
+/**
+ * The account that takes the default flag once `account`, the default, is deleted or made inactive:
+ * the active account added first (QT-07 c). `accounts` is the list as the API gives it, the default
+ * first and then the others in the order they were added, which is the backend's order too.
+ * `undefined` when no other account is active: the partner is left without a default (QT-07 d).
+ */
+export const getNextDefaultBankAccount = (
+  accounts: IPartnerBankAccount[],
+  account: IPartnerBankAccount,
+): IPartnerBankAccount | undefined =>
+  accounts.find((other) => other.id !== account.id && other.isActive);
 
 /** An account is in use or not, as a partner is: its badge has the same words and colours. */
 export const getBankAccountStatus = (account: IPartnerBankAccount): EPartnerStatus =>

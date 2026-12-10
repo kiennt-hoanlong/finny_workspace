@@ -137,7 +137,7 @@ describe('PartnerInfoCard', () => {
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
       contactName: 'Nguyen Thi Lan',
-      creditDays: 30,
+      payableCreditDays: 45,
       aliases: ['An Phat Group', 'Giay An Phat'],
     };
     renderWithProviders(<PartnerInfoCard partner={partner} />);
@@ -173,7 +173,8 @@ describe('PartnerInfoCard', () => {
     expect(getValueOf('Email')).toBe('ketoan@anphat.test');
     expect(getValueOf('Phone')).toBe('0243 123 4567');
     expect(getValueOf('Contact person')).toBe('Nguyen Thi Lan');
-    expect(getValueOf('Default credit days')).toBe('30');
+    // UC 4.3: "Phải thu: trống · Phải trả: 45".
+    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: 45');
     expect(getValueOf('Other names')).toBe('An Phat Group, Giay An Phat');
   });
 
@@ -206,9 +207,18 @@ describe('PartnerInfoCard', () => {
     expect(getValueOf('Email')).toBe('None');
     expect(getValueOf('Phone')).toBe('None');
     expect(getValueOf('Contact person')).toBe('None');
-    // No credit is a number of days too: zero.
-    expect(getValueOf('Default credit days')).toBe('0');
+    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: none');
     expect(getValueOf('Other names')).toBe('None');
+  });
+
+  it('tells a term of 0 days from no term (table 4.2)', () => {
+    renderWithProviders(
+      <PartnerInfoCard
+        partner={{ ...partnerFixture, receivableCreditDays: 0, payableCreditDays: null }}
+      />,
+    );
+
+    expect(getValueOf('Default credit days')).toBe('Receivable: 0 · Payable: none');
   });
 
   it('names the company of the group a partner stands for', () => {

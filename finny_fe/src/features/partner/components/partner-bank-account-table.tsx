@@ -66,7 +66,7 @@ const PartnerBankAccountRow = ({ account, actions, isWide }: IPartnerBankAccount
 
   return (
     <GridRow>
-      <GridCell title={account.bank.name}>{account.bank.name}</GridCell>
+      <GridCell title={account.bank.shortName}>{account.bank.shortName}</GridCell>
       <GridCell>{account.accountNo}</GridCell>
       {isWide ? (
         <>
