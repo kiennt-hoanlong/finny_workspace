@@ -12,6 +12,7 @@ import {
   ICodedRef,
   IPartnerExportRow,
   IPartnerRevealedNumbers,
+  IPartnerSaveMergeSuggestion,
   normalizePartnerNameKey,
   PARTNER_EXPORT_MAX_ROWS,
   partnerTaxCodeProblem,
@@ -59,6 +60,7 @@ import { IPartnerSearch, PartnerSearchService } from './partner-search.service';
 import {
   IPartnerListItemView,
   IPartnerView,
+  ISavedPartnerView,
   maskPersonNumber,
   PARTNER_VIEW_SELECT,
   toPartnerView,
@@ -430,7 +432,7 @@ export class PartnersService {
    * old code is read first (QT-01). Without a code the partner is given the next one (QT-02), and
    * tries again when a partner saved at the same moment took it. Serializable because the groups
    * and the company are read before the partner is written. The answer to the duplicate dialog is
-   * written with the partner (QT-22 e, f).
+   * written with the partner (QT-22 e, f), and the suggestions it leaves waiting are answered.
    */
   async create(
     {
@@ -442,7 +444,7 @@ export class PartnersService {
     }: CreatePartnerDto,
     actor: IAuthUser,
     context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<ISavedPartnerView> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.prisma.serializable(async (tx) => {
@@ -459,9 +461,14 @@ export class PartnersService {
             },
             actor.id,
           );
-          await this.duplicateHints.saveNotDuplicateOf(tx, partner.id, notDuplicateOfIds, actor);
+          const createdMergeSuggestions = await this.duplicateHints.saveNotDuplicateOf(
+            tx,
+            partner.id,
+            notDuplicateOfIds,
+            actor,
+          );
           await this.audit.partnerCreated(tx, context, partner.id);
-          return partner;
+          return { ...partner, createdMergeSuggestions };
         });
       } catch (error) {
         const codeGivenWasTaken = !code && uniqueViolationFields(error).includes('code');
@@ -475,28 +482,31 @@ export class PartnersService {
   /**
    * Serializable: the write depends on the status and the groups read just before it, and a
    * merge running at the same time must not be undone by it. Once saved, the partner is scanned
-   * for duplicates (QT-23 b).
+   * for duplicates (QT-23 b), and the suggestions the scan made are answered with it.
    */
   async update(
     id: string,
     dto: UpdatePartnerDto,
     actorId: string,
     context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<ISavedPartnerView> {
     const partner = await this.write(id, dto, actorId, context);
-    await this.scanAfterEdit(id);
-    return partner;
+    return { ...partner, createdMergeSuggestions: await this.scanAfterEdit(id) };
   }
 
-  /** A failed scan leaves the edit saved: the nightly scan finds the pairs instead. */
-  private async scanAfterEdit(id: string): Promise<void> {
+  /**
+   * The suggestions the scan made, for the message after the edit (UC 4.2 luồng sửa bước 4). A
+   * failed scan leaves the edit saved and tells of none: the nightly scan finds the pairs instead.
+   */
+  private async scanAfterEdit(id: string): Promise<IPartnerSaveMergeSuggestion[]> {
     try {
-      await this.duplicateScan.scanPartner(id);
+      return await this.duplicateScan.scanPartner(id);
     } catch (error) {
       this.logger.error(
         `The duplicate scan after an edit of partner ${id} failed`,
         error instanceof Error ? error.stack : String(error),
       );
+      return [];
     }
   }
 

@@ -1,0 +1,68 @@
+```yaml
+user_story:
+  id: US-03-nhap-tu-excel
+  group: fin-03
+  title: "Nhập danh bạ đối tác từ Excel"
+  status: IMPLEMENTED
+  sources:
+    use_case: docs/product/release-0/fin-03/uc-4-06-nhap-danh-ba-tu-excel.md
+    rules: "FIN-03 QT-01 đến QT-06, QT-15, QT-16, QT-17, QT-18, QT-19, QT-21, QT-22, QT-23, QT-28, QT-34, QT-35; UC 4.2 nhánh 5a đến 5d (câu lý do của dòng Lỗi); ví dụ xuyên suốt mục 5 bước 1 đến 8 và yêu cầu phi chức năng Hai người sửa cùng lúc (examples-and-nfr.md); FIN-01 mục 6 dòng 11 (mở trang không có quyền)"
+    figma: "383:23910"
+  tasky: [TASK-1121, TASK-1122, TASK-1123]
+  in_scope: "Luồng chính UC 4.6 bước 1 đến 7 và nhánh 2a, 2b, 3a cho lượt nhập nguồn Excel, cả máy chủ và màn hình: tệp mẫu, tải lên, xử lý từng dòng, kết quả lượt nhập, bảng dòng có lọc, danh sách dòng được tự cấp mã, thẻ 'Dòng chờ chọn' với ba nút, tệp lỗi. Nút 'Nhập từ Excel' kèm số dòng chờ chọn ở màn danh bạ (mục Thẻ Dòng chờ chọn, ý 7). Ô quyền của trang nhập và của các lệnh nhập; che số cá nhân ở kết quả lượt nhập. Ví dụ xuyên suốt mục 5 bước 1 đến 8 và Kiểm thêm 1 của UC 4.6."
+  out_of_scope: "Lượt nhập nguồn Đồng bộ, dòng Chờ chọn của đồng bộ và nhánh 5a: chưa có chức năng đồng bộ (FIN-04); trang đã có nhãn nguồn, bộ lọc nguồn và câu cho dòng đồng bộ. Liên kết với hệ thống ngoài (QT-20). Báo cáo ngoại lệ hằng tháng cho đối tác mới (QT-29, QT-32 e, FIN-21). Màn đề xuất gộp, nơi kế toán quyết các đề xuất sinh ra ở bước 6 (US-04-gop-doi-tac-trung). Ma trận ô quyền, nhật ký thao tác và che số dùng chung của cả danh bạ (US-07-phan-quyen-nhat-ky-va-che-so)."
+  depends_on: [US-01-danh-ba-doi-tac, US-02-tai-khoan-ngan-hang]
+  acceptance_criteria:
+    - "Màn hình 'Nhập từ Excel' có hai thẻ 'Lượt nhập' và 'Dòng chờ chọn'. Tệp mẫu có các cột của Bảng 4.2 trừ trường 9, 10, 17, thêm bốn cột Ngân hàng, Số tài khoản, Chủ tài khoản, Chi nhánh, kèm trang hướng dẫn; cạnh nút tải lên có dòng nhắc về mã đã có trong danh bạ (Chính bước 1, QT-28 c, QT-35 d)"
+    - "Người có ô Tạo tải tệp lên thì hệ thống lưu tệp gốc làm tệp đính kèm và tạo một lượt nhập Đang chờ, rồi Đang xử lý; trang tự cập nhật tới khi lượt Hoàn tất hoặc Thất bại (Chính bước 2, 3; lưu tệp gốc chưa làm, chờ kho tệp đính kèm, xem câu hỏi mở 2)"
+    - "Mỗi dòng có đúng một kết quả, kiểm theo thứ tự: Lỗi, Bỏ qua vì mã đã tồn tại, Bỏ qua vì trùng một dòng còn Chờ chọn ở lượt trước, Chờ chọn khi có gợi ý trùng, còn lại Đã nhập; một dòng lỗi không làm hỏng cả lượt nhập (Chính bước 4, QT-15)"
+    - "Dòng Lỗi dùng nguyên câu của 4.2 nhánh 5a đến 5d cho cùng lỗi; ngân hàng hay số tài khoản sai dùng câu của bước 4; mã nhóm chưa có dùng câu của QT-35 e; mã nhóm so không phân biệt hoa thường; tệp mẫu không có cột Tên ngân hàng, Mã SWIFT nên dòng ghi 'Ngân hàng nước ngoài' báo ngân hàng không có trong danh mục (Chính bước 4, QT-03, QT-04, QT-27.1 d, QT-28 c, Q13)"
+    - "Dòng có mã đã tồn tại, kể cả mã cũ và mã của đối tác đã xóa, ghi Bỏ qua 'Mã đối tác đã tồn tại' và không ghi đè đối tác đã có; mã chưa có thì giữ nguyên, kể cả mã MISA không theo dạng DT (Chính bước 4, QT-01, QT-02, QT-16)"
+    - "Dòng trùng tên, mã số thuế hoặc số giấy tờ với một dòng còn Chờ chọn ở lượt trước ghi Bỏ qua 'Đối tác đang chờ chọn ở lượt nhập trước' (Chính bước 4)"
+    - "Dòng có gợi ý trùng ghi Chờ chọn, chưa tạo đối tác, lưu kèm các đối tác gợi ý (Chính bước 4, QT-16, QT-21)"
+    - "Dòng còn lại tạo đối tác nguồn Nhập Excel gắn với lượt nhập; ô mã trống thì cấp mã DT kế tiếp lúc tạo; dòng có cột ngân hàng thêm tài khoản đó làm mặc định (Chính bước 4, QT-02, QT-16, QT-17, QT-28 c)"
+    - "Lượt Hoàn tất hiện tổng số dòng, số thành công, lỗi, bỏ qua, chờ chọn; bảng các dòng Lỗi, Bỏ qua, Chờ chọn kèm lý do, lọc được theo kết quả; danh sách 'Dòng được tự cấp mã' dạng 'Dòng 1: Công ty CP In Hoa Sen, mã mới DT00126' (Chính bước 5)"
+    - "Thẻ 'Dòng chờ chọn': mỗi đối tác gợi ý có ô chọn và cột 'Khớp theo', dòng đầu được chọn sẵn; cột này và ghi chú khớp đối tác đã gộp dùng cùng chữ với form thêm đối tác; trong lúc lựa chọn đang gửi, các ô chọn bị khoá; số giấy tờ, mã số thuế, số tài khoản của cá nhân hiện dạng che (Chính bước 6, QT-21 d f, QT-34 a)"
+    - "'Dùng đối tác này': không tạo đối tác, không thêm tài khoản, tên trong tệp thành tên gọi khác, dòng chuyển Bỏ qua; đối tác gợi ý đang Ngừng dùng thì người có ô Xóa được hỏi dùng lại, người khác nhận câu nhờ kế toán (Chính bước 6, QT-22 b, QT-22 g, QT-28 c)"
+    - "'Không phải, tạo mới': tạo đối tác, dòng chuyển Đã nhập; kế toán chọn thì cặp thành cặp đã ghi nhớ, người khác chọn thì mỗi cặp gợi ý sinh một đề xuất gộp Chờ xác nhận; gợi ý là công ty trong nhóm khớp mã số thuế thì hỏi lại trước khi tạo (Chính bước 6, QT-22 d, e, f, QT-23)"
+    - "'Bỏ qua dòng này': lý do bắt buộc; dòng chuyển Bỏ qua kèm lý do; hệ thống ghi một dòng nhật ký trên lượt nhập, kèm số dòng và lý do; không tạo đối tác, không lưu tên gọi khác (Chính bước 6, QT-18)"
+    - "Hai người chọn cho cùng một dòng cùng lúc: chỉ lần chọn đầu được lưu, người sau nhận 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang' (Chính bước 6, yêu cầu phi chức năng Hai người sửa cùng lúc)"
+    - "'Tải tệp lỗi' trả các dòng Lỗi kèm cột lý do để sửa rồi nhập lại (Chính bước 7)"
+    - "Tệp sai mẫu hiện 'Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại'; tệp quá 5.000 dòng hoặc 5 MB hiện 'Tệp quá 5.000 dòng hoặc quá 5 MB. Hãy chia thành nhiều tệp nhỏ hơn'; cả hai không tạo lượt nhập (2a, 2b)"
+    - "Lỗi hệ thống giữa chừng: lượt Thất bại, dòng đã chạy giữ kết quả, hiện 'Dừng ở dòng 3 của 8', vẫn có tệp lỗi; người tải mở lại màn hình thấy câu thất bại; nhập lại cùng tệp không tạo trùng, dòng không mã đã được tạo ở lượt trước thành Chờ chọn (3a, QT-16)"
+    - "Nút 'Nhập từ Excel' ở màn danh bạ chỉ hiện với người có ô Tạo ở pháp nhân đang hoạt động và ghi số dòng đang Chờ chọn (mục Thẻ Dòng chờ chọn ý 7, QT-19 c)"
+    - "Người không có ô Tạo mở thẳng trang nhập thấy 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên', trang không đọc dữ liệu, máy chủ ghi một dòng Bị từ chối; lệnh tải lên và lệnh chọn gửi thẳng máy chủ cũng bị từ chối, kể cả với Quản trị; đổi pháp nhân khi đang ở trang nhập thì trang không gửi lệnh nào ở pháp nhân mới (Điều kiện trước, QT-19 c, FIN-01 mục 6 dòng 11)"
+```
+
+## Open questions for PO
+
+1. **(đã làm 2026-12-10) Mã nhóm ghi trong tệp có phân biệt chữ hoa, chữ thường không? (Q13)**
+   Trả lời: không phân biệt, như Q13. Máy chủ đổi mã nhóm trong tệp sang chữ hoa trước khi so (PR #40, `f3f809c`). Câu hướng dẫn cột Nhóm của tệp mẫu vẫn dặn gõ đúng hoa thường, cần sửa.
+
+2. **(non-blocking) Giai đoạn 0 có phải lưu tệp gốc của lượt nhập không?**
+   Why it matters: UC 4.6 bước 2 nói hệ thống lưu tệp gốc làm tệp đính kèm. Trang hiện đọc tệp ngay trên trình duyệt rồi chỉ gửi các dòng, nên máy chủ không có tệp để lưu; chưa có kho tệp đính kèm (US-01 để tệp đính kèm cho FIN-21). Plan không có quyết định nào về việc này.
+   Best guess: để tới khi có kho tệp đính kèm. Khi đó trang gửi kèm tệp gốc và lượt nhập có nút tải lại tệp gốc.
+
+3. **(đã làm 2026-12-10) "Bỏ qua dòng này" có ghi vào nhật ký thao tác (QT-18) không?**
+   Trả lời: có, theo UC 4.6 bước 6. Mỗi lần bỏ qua ghi một dòng Sửa trên lượt nhập, kèm số dòng, kết quả trước, sau và lý do (PR #40, `f3f809c`).
+
+4. **(non-blocking) Kết quả một lượt nhập có che số của đối tác cá nhân không? (Q31)**
+   Why it matters: QT-34 a chỉ nêu thẻ Dòng chờ chọn. Bảng dòng, danh sách mã tự cấp và tệp lỗi chứa đúng số người dùng gõ trong tệp.
+   Best guess (đang làm): thẻ Dòng chờ chọn che với mọi người. Các phần còn lại che với mọi người trừ người tải tệp lên, vì người đó cần số đủ để sửa tệp lỗi rồi nhập lại. Người khác tải tệp lỗi về thì phải gõ lại số của các dòng cá nhân.
+
+5. **(non-blocking) Dòng Tổ chức khớp mã số thuế hay số tài khoản với một đối tác cá nhân thì sao? (Q32)**
+   Why it matters: số của dòng tổ chức hiện đủ, nên người xem gợi ý biết được số đủ của cá nhân được gợi ý.
+   Best guess (đang làm): giữ nguyên, đúng chữ QT-34 c (so trùng dùng số đủ) và QT-34 d (số của tổ chức hiện đủ). Muốn chặn thì máy chủ che số của dòng khi dấu hiệu đó khớp một cá nhân; cần BA xác nhận.
+
+6. **(non-blocking) Nút đang gửi có nên giữ focus không? (Q18)**
+   Why it matters: nút đang gửi bị khóa hẳn nên focus rơi về đầu trang, người dùng bàn phím phải đi lại từ đầu. Ba nút tải của trang nhập cũng vậy, và lỗi này có ở cả các màn ngoài FIN-03.
+   Best guess (đang làm): giữ quy ước hiện có; nếu sửa thì sửa một lần cho nút của cả app.
+
+7. **(đã trả lời 2026-12-09) Tệp mẫu gồm cột nào, dòng trùng mã xử lý thế nào? (Q7)**
+   Trả lời: theo UC 4.6 của đặc tả v1.5. Tệp mẫu có các cột của Bảng 4.2 trừ trường 9, 10, 17, thêm bốn cột ngân hàng (21 cột). Dòng có mã đã tồn tại ghi Bỏ qua, không phải Lỗi; dòng trùng mã số thuế có gợi ý trùng nên ghi Chờ chọn. Mặc định cũ "trùng mã là lỗi" không dùng nữa.
+
+8. **(non-blocking) Tệp nhập có cần cột Tên ngân hàng, Mã SWIFT cho tài khoản ở "Ngân hàng nước ngoài" không? (QT-27.1 d)**
+   Why it matters: tệp mẫu 21 cột không có hai cột này. Dòng ghi "Ngân hàng nước ngoài" ở cột Ngân hàng hiện là Lỗi "Ngân hàng không có trong danh mục".
+   Best guess: không thêm ở giai đoạn 0; tài khoản nước ngoài khai ở trang chi tiết đối tác. Câu hướng dẫn cột Ngân hàng nên nói rõ điều này.
+
+Last synced: 2026-12-10 (PR #34, #38, #40: bỏ qua dòng ghi nhật ký, mã nhóm không phân biệt hoa thường, gợi ý dùng chung với form thêm)

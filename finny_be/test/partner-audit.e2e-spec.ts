@@ -9,6 +9,8 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
+  FOREIGN_BANK_CODE,
+  IBank,
   IPartner,
   IPartnerCodeChange,
   IWorkingCompany,
@@ -74,6 +76,27 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
         after: true,
       },
     });
+
+  /** Every line of the log as stored, in one text: what someone reading the table would see. */
+  const storedLog = async (): Promise<string> => {
+    const [raw] = await app.prisma.$queryRaw<{ lines: string | null }[]>`
+      SELECT json_agg(l)::text AS lines FROM "audit_logs" l`;
+    if (!raw?.lines) {
+      throw new Error('The log has no line');
+    }
+    return raw.lines;
+  };
+
+  const bankOf = async (code: string): Promise<IBank> => {
+    const banks = bankSchema
+      .array()
+      .parse((await app.api.get('/banks', { token: accountant.accessToken })).data);
+    const bank = banks.find((candidate) => candidate.code === code);
+    if (!bank) {
+      throw new Error(`The bank catalogue has no ${code}`);
+    }
+    return bank;
+  };
 
   beforeAll(async () => {
     app = await startApp();
@@ -153,6 +176,105 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     expect(JSON.stringify(logged)).not.toContain('0011004567890');
   });
 
+  it('logs each change of an account, made inactive and active again, with the fields before and after (QT-18)', async () => {
+    const partner = await create({
+      code: 'DT00125',
+      name: 'Công ty TNHH Vật tư Minh An',
+      taxCode: '0101234567',
+    });
+    const path = `/partners/${partner.id}/bank-accounts`;
+    const holder = 'CONG TY TNHH VAT TU MINH AN';
+    const addAccount = async (bankCode: string, accountNo: string, branch: string | null) => {
+      const reply = await post(path, {
+        bankId: (await bankOf(bankCode)).id,
+        accountNo,
+        accountHolder: holder,
+        branch,
+      });
+      expect(reply.status).toBe(201);
+      return partnerBankAccountSchema.parse(reply.data);
+    };
+    const vietcombank = await addAccount('VCB', '0011004567890', 'Hà Nội');
+    const techcombank = await addAccount('TCB', '19034567890123', null);
+
+    const changes = [
+      await patch(`${path}/${vietcombank.id}`, {
+        accountHolder: 'NGUYEN VAN AN',
+        branch: 'Hoàn Kiếm',
+      }),
+      await patch(`${path}/${techcombank.id}`, { isActive: false }),
+      await patch(`${path}/${techcombank.id}`, { isActive: true }),
+    ];
+
+    expect(changes.map(({ status }) => status)).toEqual([200, 200, 200]);
+    const ofPartner = { partnerId: partner.id };
+    // One line a change, holding the fields it changed and only those.
+    expect(
+      (await lines({ objectType: PartnerBankAccount, action: Update })).map(
+        ({ objectId, actorId, before, after }) => [objectId, actorId, before, after],
+      ),
+    ).toEqual([
+      [
+        vietcombank.id,
+        accountant.user.id,
+        { ...ofPartner, accountHolder: holder, branch: 'Hà Nội' },
+        { ...ofPartner, accountHolder: 'NGUYEN VAN AN', branch: 'Hoàn Kiếm' },
+      ],
+      [
+        techcombank.id,
+        accountant.user.id,
+        { ...ofPartner, isActive: true },
+        { ...ofPartner, isActive: false },
+      ],
+      [
+        techcombank.id,
+        accountant.user.id,
+        { ...ofPartner, isActive: false },
+        { ...ofPartner, isActive: true },
+      ],
+    ]);
+    // QT-34: neither number is in the log in clear, the lines that added them included.
+    const stored = await storedLog();
+    for (const accountNo of ['0011004567890', '19034567890123']) {
+      expect(stored).not.toContain(accountNo);
+    }
+  });
+
+  it('logs the bank typed in at "Ngân hàng nước ngoài" on the line that adds the account (QT-18, QT-27.1 d)', async () => {
+    const mueller = await create({ code: 'NCC-DE01', name: 'Mueller GmbH', isForeign: true });
+    const foreign = await bankOf(FOREIGN_BANK_CODE);
+    const iban = 'DE89370400440532013000';
+
+    const reply = await post(`/partners/${mueller.id}/bank-accounts`, {
+      bankId: foreign.id,
+      foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff' },
+      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountHolder: 'MUELLER GMBH',
+    });
+
+    expect(reply.status).toBe(201);
+    const account = partnerBankAccountSchema.parse(reply.data);
+    expect(await lines({ objectType: PartnerBankAccount })).toMatchObject([
+      {
+        action: Create,
+        objectId: account.id,
+        actorId: accountant.user.id,
+        before: null,
+        after: {
+          partnerId: mueller.id,
+          bankId: foreign.id,
+          foreignBankName: 'Deutsche Bank',
+          foreignSwiftCode: 'DEUTDEFF',
+          accountNo: expect.any(String) as string,
+          accountHolder: 'MUELLER GMBH',
+          isDefault: true,
+        },
+      },
+    ]);
+    // QT-34: the IBAN is kept encrypted, never in clear.
+    expect(await storedLog()).not.toContain(iban);
+  });
+
   it("logs a person's ID number and tax code encrypted, an organization's tax code as it is (QT-34)", async () => {
     const person = await create({
       code: 'NCC-05',
@@ -164,10 +286,9 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     await create({ code: 'KH-02', name: 'Cty Sao Mai', taxCode: '0101234567' });
     expect((await patch(`/partners/${person.id}`, { taxCode: '8007654321' })).status).toBe(200);
 
-    const [raw] = await app.prisma.$queryRaw<{ lines: string }[]>`
-      SELECT json_agg(l)::text AS lines FROM "audit_logs" l`;
+    const stored = await storedLog();
     for (const value of ['001090012345', '8001234567', '8007654321']) {
-      expect(raw?.lines).not.toContain(value);
+      expect(stored).not.toContain(value);
     }
     const [added, organization, changed] = await lines({ objectType: Partner });
     const cipher = app.get(PiiCipherService);

@@ -33,7 +33,11 @@ import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
 import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
-import { PartnerListItemResponseDto, PartnerResponseDto } from './dto/partner-response.dto';
+import {
+  PartnerListItemResponseDto,
+  PartnerResponseDto,
+  SavedPartnerResponseDto,
+} from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
@@ -43,7 +47,7 @@ import {
   TPartnerAccessRequest,
 } from './partner-access.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
-import { IPartnerListItemView, IPartnerView } from './partner.view';
+import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from './partner.view';
 import { PartnersService } from './partners.service';
 
 /** QT-19: each route names the cell of FIN-03 it needs at the working company. */
@@ -82,7 +86,7 @@ export class PartnersController {
     return this.partnersService.findOne(id);
   }
 
-  @ApiEnvelope(PartnerResponseDto, { status: HttpStatus.CREATED })
+  @ApiEnvelope(SavedPartnerResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post()
@@ -90,7 +94,7 @@ export class PartnersController {
     @Body() dto: CreatePartnerDto,
     @CurrentUser() actor: IAuthUser,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<ISavedPartnerView> {
     return this.partnersService.create(dto, actor, context);
   }
 
@@ -107,7 +111,7 @@ export class PartnersController {
     return this.duplicateHints.find(dto);
   }
 
-  @ApiEnvelope(PartnerResponseDto)
+  @ApiEnvelope(SavedPartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   /**
    * The fields need the Update cell; `status`, which deactivates or reactivates, the Delete cell
@@ -121,7 +125,7 @@ export class PartnersController {
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<ISavedPartnerView> {
     const { status, ...fields } = dto;
     // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
     const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');

@@ -1,0 +1,56 @@
+```yaml
+user_story:
+  id: US-05-doi-ma-doi-tac
+  group: fin-03
+  title: "Đổi mã đối tác qua hai bước duyệt"
+  status: IN_PROGRESS
+  sources:
+    use_case: docs/product/release-0/fin-03/uc-4-10-doi-ma-doi-tac.md
+    rules: "FIN-03 QT-01, QT-02, QT-18, QT-19, QT-24 (QT-24.1 đến QT-24.4), QT-25, QT-32; QT-13.6 a cho nhánh 6a; FIN-04 QT-44"
+    figma: "383:23986"
+  tasky: [TASK-1124, TASK-1125]
+  in_scope: "UC 4.10 cả máy chủ và màn hình: hộp thoại Đổi mã ở trang chi tiết, dòng báo yêu cầu đang chờ, trang yêu cầu với hai bước duyệt, duyệt, từ chối kèm lý do, rút yêu cầu; mục 'Đề nghị chờ tôi duyệt'. Các bước xác định theo vai trò của người gửi tại công ty đang làm việc lúc gửi, bước Kế toán trưởng chuyển sang Tổng giám đốc khi không còn ai khác giữ vai trò hoặc sau hai lần nhắc, bước Tổng giám đốc chuyển về Hoàn Long khi công ty không còn Tổng giám đốc. Tin tới lượt, kể cả khi bước tự chuyển; nhắc duyệt lúc 08:00 mỗi 5 ngày; tin nhắc đổi mã bên MISA. Mã cũ giữ cho đối tác và vẫn tìm ra. Thông báo kiểm soát và nhật ký của lần đổi mã. Yêu cầu tự bị từ chối khi đối tác bị gộp."
+  out_of_scope: "Lấy lại mã của đối tác đã gộp vào nó (UC 4.10 bước 3a, quyết định Q19 của plan FIN-03: để sau, máy chủ đang trả `PARTNER_CODE_TAKEN`). 'Số ngày nhắc lại' đọc từ FIN-02: chưa có nên dùng 5 ngày. Sổ chi tiết in theo mã tại thời điểm ghi (QT-25 a, FIN-13). Báo cáo ngoại lệ hằng tháng (FIN-21): lần chuyển bước chỉ ghi nhật ký. Tin Lark (FIN-04): tin gửi qua email cho tới khi nối Lark. Ma trận ô quyền (US-07)."
+  depends_on: [US-01-danh-ba-doi-tac, US-04-gop-doi-tac-trung]
+  acceptance_criteria:
+    - "Người có ô Sửa ở công ty đang làm việc gửi được yêu cầu đổi mã với mã mới và lý do; mã của đối tác chưa đổi, trang chi tiết hiện dòng yêu cầu đang chờ và nút 'Đổi mã' bị khóa; mỗi đối tác chỉ có một yêu cầu chờ (Chính bước 1 đến 3, 3c, QT-24.1)"
+    - "Mã mới đang được dùng, là mã cũ của đối tác khác hoặc mã của đối tác đã xóa thì không gửi được; mã cũ của chính đối tác thì gửi được và vẫn qua đủ bước; mã dài quá 30 ký tự hay thiếu lý do thì báo đúng câu và hộp thoại giữ dữ liệu đã nhập (3a, 3b, QT-01, QT-02)"
+    - "Yêu cầu thuộc công ty đang làm việc của người gửi lúc gửi; Kế toán trưởng rồi Tổng giám đốc của công ty đó duyệt lần lượt; bước nào người gửi giữ vai trò thì bỏ qua; người gửi không bao giờ duyệt yêu cầu của mình, một người không duyệt cả hai bước (Chính bước 4, 5, 4b, 4d, 5b, QT-24.2, QT-24.3)"
+    - "Công ty không còn Kế toán trưởng nào khác người gửi, hoặc bước Kế toán trưởng đã nhắc hai lần, thì bước đó chuyển sang Tổng giám đốc; công ty không còn Tổng giám đốc thì chuyển cho Tổng giám đốc Hoàn Long rồi công ty còn lại; người nhận bước nhận tin tới lượt (ở lần chạy 08:00 kế tiếp) và lần chuyển ghi nhật ký; không yêu cầu nào tự qua mà không ai duyệt (4e, 5c, QT-24.2 b, e, QT-24.4 c)"
+    - "Tới lượt một bước thì mọi người duyệt được bước đó nhận tin kèm đường dẫn mở thẳng yêu cầu; chờ quá 5 ngày thì nhắc, cứ 5 ngày một lần, ghi tổng số ngày đã chờ; người gửi không nhận tin tới lượt và lời nhắc (Chính bước 3, 4, 4c, QT-24.4)"
+    - "Duyệt xong các bước cần có, đối tác mang mã mới, mã cũ được lưu và gõ vào ô tìm kiếm vẫn ra đối tác; màn hình người duyệt cuối hiện lời nhắc đổi mã bên MISA. Người gửi và Kế toán trưởng mỗi người nhận một tin kèm đường dẫn, người trùng nhau chỉ nhận một, không nhắc lại; không còn Kế toán trưởng thì Tổng giám đốc nhận (Chính bước 6, 8, 8a, QT-25, FIN-04 QT-44)"
+    - "Từ chối phải có lý do; yêu cầu Bị từ chối, mã giữ nguyên, người gửi nhận tin trừ khi tài khoản đã bị khóa; người gửi rút được yêu cầu còn chờ sau khi xác nhận, mã giữ nguyên (4a, 5a, 3d, QT-24.1 c, e)"
+    - "Đối tác bị gộp khi yêu cầu còn chờ thì yêu cầu tự Bị từ chối với lý do 'Đối tác đã gộp vào ...' và người gửi nhận tin, trừ khi tài khoản đã bị khóa; đối tác Đã gộp không gửi đổi mã được (6a, QT-13.6 a, QT-24.1 d, e)"
+    - "Công ty của yêu cầu ngừng hoạt động thì yêu cầu giữ Chờ duyệt, không ai duyệt, từ chối hay rút được, màn hình hiện câu 4f và việc nhắc tạm dừng, chạy tiếp khi công ty hoạt động lại (4f, QT-24.2 g)"
+    - "Người duyệt mở yêu cầu từ tin, mục 'Đề nghị chờ tôi duyệt' hoặc trang chi tiết đối tác mà không cần ô quyền hay đổi công ty đang làm việc; nút 'Duyệt' xét theo vai trò tại công ty của yêu cầu (QT-24.2 f, Kiểm thêm 1)"
+    - "Mã có hiệu lực thì mỗi Tổng giám đốc đang hoạt động nhận một thông báo kiểm soát; gửi, duyệt, từ chối, rút và lần chuyển bước đều ghi nhật ký (Chính bước 7, QT-18, QT-32)"
+    - "Hai người quyết cùng lúc, lần duyệt cuối cùng lúc với lần rút, trang mở từ trước, hay mã mới bị lấy trong lúc chờ: chỉ một việc qua, người sau nhận báo, và không mã nào thuộc hai đối tác (QT-01, yêu cầu phi chức năng)"
+```
+
+## Open questions for PO
+
+1. **(non-blocking) Đổi mã khi đối tác chưa có chứng từ có cần duyệt không? (Q1)**
+   Why it matters: nếu không cần thì đối tác mới tạo nhầm mã được sửa ngay, không phải chờ hai người duyệt.
+   Best guess: mọi lần đổi mã đều qua duyệt, như mục đã chốt ngày 04/12 và QT-24.1 a.
+
+2. **(non-blocking) Danh bạ dùng chung hai công ty: Kế toán trưởng và Tổng giám đốc của công ty nào duyệt? (Q3)**
+   Why it matters: một người giữ vai trò ở cả Hoàn Long và Mindra; chọn sai công ty thì người duyệt sai.
+   Best guess: công ty đang làm việc của người gửi, chốt lúc gửi, khớp QT-24.2 a.
+
+3. **(non-blocking) Người gửi là Tổng giám đốc mà công ty không còn Kế toán trưởng nào khác thì ai duyệt? (Q16)**
+   Why it matters: bước Tổng giám đốc tự bỏ qua, bước Kế toán trưởng chuyển sang bước Tổng giám đốc, nên theo chữ của spec không còn ai duyệt và yêu cầu tự qua.
+   Best guess: không để yêu cầu tự qua; chuyển cho Tổng giám đốc Hoàn Long, hoặc Tổng giám đốc công ty còn lại nếu người gửi là Tổng giám đốc Hoàn Long (kiennt, máy chủ đã làm theo).
+
+4. **(non-blocking) Đối tác có lấy lại được mã của đối tác đã gộp vào nó không? (Q19)**
+   Why it matters: UC 4.10 bước 3a cho phép, nhưng mỗi mã chỉ thuộc một đối tác trong database, nên đối tác giữ lại và đối tác Đã gộp không mang chung một mã được.
+   Best guess: để sau; giai đoạn 0 chưa có chứng từ nên khi gộp cứ giữ đối tác mang mã MISA; máy chủ trả `PARTNER_CODE_TAKEN`.
+
+5. **(non-blocking) Bước đã chuyển đi vì không còn người giữ vai trò, nay có người hoạt động lại, thì bước có quay về không?**
+   Why it matters: spec chỉ nói chiều chuyển đi (QT-24.2 b, e). Máy chủ tính bước theo người đang giữ vai trò, nên bước quay về và báo lại người đó (TC E15).
+   Best guess: giữ như máy chủ đang làm; bước đã chuyển sau hai lần nhắc thì không quay về. Đã ghi thành mặc định Q41 của plan FIN-03, chờ BA xác nhận.
+
+6. **(non-blocking) Mã đối tác nhận những ký tự nào? (Q34)**
+   Why it matters: QT-02 a chỉ kiểm không trùng và tối đa 30 ký tự, nhưng máy chủ từ chối mã có dấu cách hoặc dấu tiếng Việt (TC R04).
+   Best guess: giữ chặt `PARTNER_CODE_PATTERN` (chữ in hoa, số, `.`, `_`, `-`) như mặc định của plan FIN-03; nới về sau vẫn tương thích.
+
+Last synced: 2026-12-11 (`9d882fe`: báo bước tự chuyển trong vòng 5 phút, Q40; câu hỏi 5 theo Q41; màn hình P0-T15 chưa vào develop)

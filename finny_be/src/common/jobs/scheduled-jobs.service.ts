@@ -2,14 +2,14 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
-import { IDailyTime, lastDueTime } from './daily-time';
+import { lastDueTimeOf, TJobTime } from './daily-time';
 
-/** A job the system runs on its own once a day ("Hệ thống tự làm"). */
-export interface IDailyJob {
+/** A job the system runs on its own ("Hệ thống tự làm"): once a day, or every few minutes. */
+export interface IScheduledJob {
   /** Its row in `scheduled_jobs`: never renamed once it has run. */
   name: string;
-  /** In Vietnam. */
-  at: IDailyTime;
+  /** A time of day in Vietnam, or how many minutes apart its runs are. */
+  at: TJobTime;
   /** Stops early, leaving nothing half written, once `isStopping` answers true. */
   run(isStopping: () => boolean): Promise<void>;
 }
@@ -21,16 +21,17 @@ const TICK_MS = 60_000;
 const LOST_AFTER_MS = 60 * 60 * 1000;
 
 /**
- * Runs the daily jobs. A run missed while the system was down is made up as soon as it starts
- * again, and of several backends sharing the database only one makes each run: a run is claimed
- * by a conditional update of the job's row, which one backend wins. A run that fails, or stops
- * with its process, is made again an hour later.
+ * Runs the jobs due daily or every few minutes. A run missed while the system was down is made up
+ * as soon as it starts again, and of several backends sharing the database only one makes each
+ * run: a run is claimed by a conditional update of the job's row, which one backend wins. A run
+ * that fails, or stops with its process, is made again an hour later, or at the job's next run if
+ * that comes first.
  */
 @Injectable()
 export class ScheduledJobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(ScheduledJobsService.name);
 
-  private readonly jobs: IDailyJob[] = [];
+  private readonly jobs: IScheduledJob[] = [];
 
   private readonly isEnabled: boolean;
 
@@ -50,7 +51,7 @@ export class ScheduledJobsService implements OnApplicationBootstrap, OnModuleDes
   }
 
   /** Called by the module that owns the job, as it starts. */
-  register(job: IDailyJob): void {
+  register(job: IScheduledJob): void {
     this.jobs.push(job);
   }
 
@@ -83,14 +84,14 @@ export class ScheduledJobsService implements OnApplicationBootstrap, OnModuleDes
 
   /**
    * One pass over the jobs: each job due runs if this backend claims its run. The timer makes a
-   * pass every minute; the e2e suite makes its own.
+   * pass every minute; the e2e suite makes its own, and may say when it is.
    */
-  async runDueJobs(): Promise<void> {
+  async runDueJobs(now?: Date): Promise<void> {
     for (const job of this.jobs) {
       if (this.isStopping) {
         return;
       }
-      const dueAt = lastDueTime(new Date(), job.at);
+      const dueAt = lastDueTimeOf(now ?? new Date(), job.at);
       try {
         if (!(await this.claim(job.name, dueAt))) {
           continue;

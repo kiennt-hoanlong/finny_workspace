@@ -3,10 +3,14 @@ import {
   EPartnerDuplicateSignal,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerSource,
   EPartnerStatus,
   EPermissionAction,
+  ICodedRef,
   IPartner,
+  ISavedPartner,
   IWorkingCompany,
+  PARTNER_DUPLICATE_SUGGESTIONS_MAX,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
@@ -20,7 +24,7 @@ import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
   partnerDuplicateSuggestionSchema,
-  partnerSchema,
+  savedPartnerSchema,
 } from './support/schemas';
 
 const { TaxCode, SameName, SimilarName, Phone, Email } = EPartnerDuplicateSignal;
@@ -57,11 +61,23 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     name: string,
     body: object = {},
     as: ISignedIn = clerk,
-  ): Promise<IPartner> => {
+  ): Promise<ISavedPartner> => {
     const reply = await post('/partners', partnerBody({ code, name, ...body }), as);
     expect(reply.status).toBe(201);
-    return partnerSchema.parse(reply.data);
+    return savedPartnerSchema.parse(reply.data);
   };
+
+  /** How a save names the other partner of a suggestion it made. */
+  const refOf = ({ id, code, name }: IPartner): ICodedRef => ({ id, code, name });
+
+  /** The suggestion that pairs `first` with another partner, waiting. */
+  const waitingIdOf = async (first: IPartner): Promise<string> =>
+    (
+      await app.prisma.partnerMergeSuggestion.findFirstOrThrow({
+        where: { firstPartnerId: first.id, status: Pending },
+        select: { id: true },
+      })
+    ).id;
 
   const suggestionsOf = (partner: IPartner) =>
     app.prisma.partnerMergeSuggestion.findMany({
@@ -137,6 +153,40 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     expect(none.data).toEqual([]);
   });
 
+  it(`offers the ${PARTNER_DUPLICATE_SUGGESTIONS_MAX} strongest suggestions at most, leaving the weakest out (QT-21 e)`, async () => {
+    const branches = Array.from(
+      { length: 21 },
+      (_, index) => `KH-${String(index + 1).padStart(2, '0')}`,
+    );
+    for (const code of branches) {
+      await createPartner(code, `Minh An chi nhánh ${code}`);
+    }
+    await createPartner('NCC-01', 'Minh An');
+    await createPartner('NCC-02', 'Hà Thành', { phone: '0912 345 678' });
+
+    const reply = await post('/partners/duplicate-suggestions', {
+      name: 'Cty Minh An',
+      taxCode: '0101234567',
+      phone: '0912.345.678',
+    });
+
+    expect(reply.status).toBe(200);
+    // 24 partners match: by tax code, by name, by a close name (21 of them), by phone. The
+    // strongest come first; the last close names and the phone are left out.
+    expect(
+      z
+        .array(partnerDuplicateSuggestionSchema)
+        .parse(reply.data)
+        .map(({ partner, signals }) => [partner.code, signals]),
+    ).toEqual([
+      ['DT00125', [TaxCode, SimilarName]],
+      ['NCC-01', [SameName]],
+      ...branches
+        .slice(0, PARTNER_DUPLICATE_SUGGESTIONS_MAX - 2)
+        .map((code) => [code, [SimilarName]]),
+    ]);
+  });
+
   it('suggests a merge when someone not an accountant creates despite the hint (QT-22 f)', async () => {
     const created = await createPartner(null, 'Cty Minh An', {
       taxCode: '0101234567',
@@ -144,6 +194,10 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
       notDuplicateOfIds: [minhAn.id],
     });
 
+    // The save answers with it, for "Đã tạo đề xuất gộp để kế toán xem lại" (UC 4.2 bước 6).
+    expect(created.createdMergeSuggestions).toEqual([
+      { id: await waitingIdOf(created), other: refOf(minhAn) },
+    ]);
     expect(await suggestionsOf(created)).toEqual([
       {
         firstPartnerId: created.id,
@@ -166,6 +220,7 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
       accountant,
     );
 
+    expect(created.createdMergeSuggestions).toEqual([]);
     expect(await suggestionsOf(created)).toEqual([
       expect.objectContaining({
         secondPartnerId: minhAn.id,
@@ -177,6 +232,69 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
       }),
     ]);
     expect(await scan()).toBe(0);
+  });
+
+  it('answers "Không phải, tạo mới" on a quick create as on the form, the partner made "Tạo nhanh" (UC 4.4 4a)', async () => {
+    const shop = await createPartner('KH-01', 'Minh An Hà Nội', { phone: '024 3888 0002' });
+    // The dialog shows what the name may duplicate; "Không phải, tạo mới" sends back every one.
+    const quickCreate = async (name: string, body: object, as: ISignedIn): Promise<IPartner> => {
+      const hints = await post('/partners/duplicate-suggestions', { name, ...body }, as);
+      const shownIds = z
+        .array(partnerDuplicateSuggestionSchema)
+        .parse(hints.data)
+        .map(({ partner }) => partner.id);
+      return createPartner(
+        null,
+        name,
+        {
+          ...body,
+          isSupplier: true,
+          source: EPartnerSource.QuickCreate,
+          notDuplicateOfIds: shownIds,
+        },
+        as,
+      );
+    };
+
+    // An accountant: the pair is remembered, and the scan leaves it (QT-22 e).
+    const byAccountant = await quickCreate('Vật tư Minh An', {}, accountant);
+    expect(await suggestionsOf(byAccountant)).toEqual([
+      expect.objectContaining({
+        secondPartnerId: minhAn.id,
+        signals: [SameName],
+        origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint,
+        status: Rejected,
+        decidedById: accountant.id,
+      }),
+    ]);
+    expect(await scan()).toBe(0);
+    // A requester given the Create cell: a suggestion waits for each pair shown (QT-22 f).
+    const byClerk = await quickCreate(
+      'Cty Minh An',
+      { taxCode: '0101234567', phone: '024.3888.0002' },
+      clerk,
+    );
+    const waiting = {
+      firstPartnerId: byClerk.id,
+      origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint,
+      status: Pending,
+      createdById: clerk.id,
+      decidedById: null,
+      rejectReason: null,
+    };
+    const suggestions = await suggestionsOf(byClerk);
+    expect(suggestions).toHaveLength(3);
+    expect(suggestions).toEqual(
+      expect.arrayContaining([
+        { ...waiting, secondPartnerId: minhAn.id, signals: [TaxCode, SimilarName] },
+        { ...waiting, secondPartnerId: shop.id, signals: [SimilarName, Phone] },
+        { ...waiting, secondPartnerId: byAccountant.id, signals: [SimilarName] },
+      ]),
+    );
+    expect([byAccountant.source, byClerk.source]).toEqual([
+      EPartnerSource.QuickCreate,
+      EPartnerSource.QuickCreate,
+    ]);
   });
 
   it('scans every pair at night, each once, never a remembered or waiting pair (QT-23)', async () => {
@@ -263,6 +381,10 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     });
 
     expect(reply.status).toBe(200);
+    // For "Đối tác này có dấu hiệu trùng với DT00125…" (UC 4.2 luồng sửa bước 4).
+    expect(savedPartnerSchema.parse(reply.data).createdMergeSuggestions).toEqual([
+      { id: await waitingIdOf(later), other: refOf(minhAn) },
+    ]);
     expect(await suggestionsOf(later)).toEqual([
       expect.objectContaining({
         firstPartnerId: later.id,
@@ -270,6 +392,39 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
         signals: [TaxCode],
         origin: EPartnerMergeSuggestionOrigin.SystemScan,
         status: Pending,
+      }),
+    ]);
+  });
+
+  it('suggests no remembered pair once an edit is saved (QT-23 b, d)', async () => {
+    const later = await createPartner('NCC-09', 'Giấy An Phát');
+    const suggested = await post('/partner-merge-suggestions', {
+      firstPartnerId: later.id,
+      secondPartnerId: minhAn.id,
+    });
+    const suggestionId = z.object({ suggestion: z.object({ id: z.uuid() }) }).parse(suggested.data)
+      .suggestion.id;
+    const rejected = await post(
+      `/partner-merge-suggestions/${suggestionId}/reject`,
+      { reason: 'Hai đơn vị khác nhau' },
+      accountant,
+    );
+    expect(rejected.status).toBe(200);
+
+    const reply = await app.api.patch(`/partners/${later.id}`, {
+      token: clerk.token,
+      companyId: clerk.companyId,
+      body: { taxCode: '0101234567' },
+    });
+
+    expect(reply.status).toBe(200);
+    expect(savedPartnerSchema.parse(reply.data).createdMergeSuggestions).toEqual([]);
+    expect(await suggestionsOf(later)).toEqual([
+      expect.objectContaining({
+        secondPartnerId: minhAn.id,
+        status: Rejected,
+        decidedById: accountant.id,
+        rejectReason: 'Hai đơn vị khác nhau',
       }),
     ]);
   });

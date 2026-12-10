@@ -29,6 +29,7 @@ import {
   partnerRevealedNumbersSchema,
   partnerSchema,
   pendingPartnerCodeChangeSchema,
+  savedPartnerSchema,
 } from './schemas';
 
 import type {
@@ -69,6 +70,7 @@ import type {
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
+  ISavedPartner,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
   TPartnerExportQuery,
@@ -129,8 +131,9 @@ export const getPartnerById = async (id: string): Promise<IPartner> =>
  * "Lưu" on the "Thêm đối tác" form: `notDuplicateOfIds` names the suggestions the user answered
  * "Không phải, tạo mới" to (QT-22 e, f).
  */
-export const createPartner = async (input: ICreatePartnerInput): Promise<IPartner> =>
-  apiClient('/partners', partnerSchema, { method: 'POST', body: JSON.stringify(input) });
+/** The partner, and the merge suggestions its save made, for the message after it (QT-22 f). */
+export const createPartner = async (input: ICreatePartnerInput): Promise<ISavedPartner> =>
+  apiClient('/partners', savedPartnerSchema, { method: 'POST', body: JSON.stringify(input) });
 
 /**
  * "Có phải là …?" (QT-21): the partners the form's partner may be, strongest first, at most
@@ -148,11 +151,14 @@ export const findPartnerDuplicates = async (
 export const updatePartner = async ({
   id,
   input,
-}: IUpdateVariables<IUpdatePartnerInput>): Promise<IPartner> =>
-  apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema, {
+}: IUpdateVariables<IUpdatePartnerInput>): Promise<ISavedPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}`, savedPartnerSchema, {
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+
+/** The partner a save answered, without what the save made: what the detail page keeps. */
+export const partnerOfSave = (saved: ISavedPartner): IPartner => partnerSchema.parse(saved);
 
 /**
  * Adds a name the partner is known by, and answers with the partner. A name it already carries,

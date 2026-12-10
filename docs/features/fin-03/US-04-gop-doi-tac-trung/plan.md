@@ -1,0 +1,44 @@
+# Plan: Gộp đối tác trùng qua đề xuất gộp
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Hợp đồng đề xuất gộp (`16d2b9d`): kiểu dùng chung của đề xuất, hai phía của trang so sánh và lần quyết; năm mã lỗi gộp; tham số `isMerged` của danh sách đối tác cho ô chọn đối tác thứ hai; lớp dữ liệu của frontend và dữ liệu giả theo design 4.9 | E07, E09 | `packages/shared/src/partner-merge-suggestion.ts`, `api-error.ts`, `finny_be/src/modules/partners/partners.service.ts`, `finny_fe/src/features/partner/*` |
+| 2 | Máy chủ đề xuất gộp (`42c193c`, PR #23): bảng `partner_merge_suggestions` với unique index cho cặp đang chờ; năm route `/partner-merge-suggestions`; dấu hiệu QT-21 của một cặp; xác nhận trong một giao dịch `serializable` theo QT-13.1 đến QT-13.6 và QT-14 e; từ chối ghi nhớ cặp; chỉ Kế toán, Kế toán trưởng ở công ty đang làm việc được quyết. Bỏ API gộp theo nhóm mã số thuế của PR #12 | H01, H02, H04, H05, H10, E01, E02, E04, E11, R01 đến R06, R08 đến R10 | `finny_be/src/modules/partners/partner-merge*.ts`, `partner-match.rules.ts`, `dto/*merge*`, `finny_be/prisma/schema.prisma`, migration mới |
+| 3 | Rà trùng (`24cb825`, PR #28): lần rà lúc 01:00 qua bảng `scheduled_jobs`, có chạy bù lần bị lỡ, và lần rà ngay trong lệnh sửa đối tác; "Không phải, tạo mới" của kế toán ghi nhớ cặp, của người khác tạo đề xuất chờ; hai cá nhân khác số giấy tờ cần nội dung xác minh | H08, H09, E05, E10 | `partner-duplicate-scan.service.ts`, `partner-duplicates.ts`, `partner-duplicate-pairs.ts`, `finny_be/src/common/jobs/*` |
+| 4 | Thông báo kiểm soát cho mọi Tổng giám đốc khi gộp, tài khoản chuyển sang ghi ngân hàng và 4 số cuối (`57d5fca`, PR #28) | H06 | `partner-control-notices.service.ts`, `finny_be/src/modules/notifications/*` |
+| 5 | Nhật ký mọi thao tác, các dòng của một lần gộp cùng một mã lần thao tác (`b48b174`, PR #28) | H07, E12 | `partner-audit.service.ts`, `partner-merge-suggestions.service.ts` |
+| 6 | Chép thiết lập theo pháp nhân và số giấy tờ khác sang đối tác giữ lại (`5780a81`, PR #28) | H03 | `partner-merge-suggestions.service.ts`, `partner-merge.rules.ts`, `partner-company-settings.service.ts` |
+| 7 | Kiểm ô quyền FIN-03 trên mọi route (`4de09f5`, PR #28) | R07 | `partner-merge-suggestions.controller.ts` |
+| 8 | Màn hình theo Figma 383:23970 (P0-T10, PR #37, merge `1382e83`): mục đề xuất gộp và danh sách, trang so sánh, xác nhận hoặc từ chối, hộp thoại "Đề xuất gộp" ở trang chi tiết | H11, E03, E06, R11, R12 | `finny_fe/src/features/partner/components/partner-merge-*`, `finny_fe/src/pages/partner-merge-*`, file locale |
+| 9 | Tìm theo mã đã gộp, không phân biệt dấu (`f52ca65`, PR #39): ra đối tác giữ lại, kèm `searchMatches` loại mã đã gộp. Frontend mới đọc trường này, chưa hiện dòng | E08 (phần máy chủ) | `partner-search.service.ts`, `finny_fe/src/features/partner/schemas.ts` |
+| 10 | Nhắc gộp bên MISA và dấu lệch danh tính (`2e0243a`, PR #40): tin nhắc MISA kèm đường dẫn tới đề xuất, người nhận theo FIN-04 QT-44; thông báo kiểm soát có dấu lệch danh tính; tin đổi mã bị từ chối bỏ qua người gửi đã bị khóa | H12, E13 đến E16 | `partner-misa-reminders.service.ts`, `partner-control-notices.service.ts`, `partner-code-change-notices.service.ts`, `finny_be/src/modules/notifications/*` |
+| 11 | Tài khoản ở "Ngân hàng nước ngoài" (`e350884`, PR #40): gộp chuyển cả tên ngân hàng gõ tay; thông báo kiểm soát ghi tên đó | H13, H14 | `partner-merge-suggestions.service.ts`, `partner-merge.rules.ts`, `partner-control-notices.service.ts` |
+| 12 | Test bổ sung (`b85285b`): dòng nhật ký của lần từ chối gộp; trang so sánh che số của cá nhân | E12, H15 | `finny_be/test/partner-merge-suggestions.e2e-spec.ts`, `partner-masking.e2e-spec.ts` |
+
+## Quyết định kỹ thuật
+
+- **Gộp từng cặp qua đề xuất, bỏ cách gộp theo nhóm mã số thuế** của PR #12, vì UC 4.9 được làm lại ngày 10/12 theo từng cặp (`42c193c`).
+- **Mỗi cặp chỉ có một đề xuất chờ nhờ unique index**, cặp không tính thứ tự. Hai người đề xuất cùng lúc thì người bị index từ chối nhận đề xuất của người kia (comment ở `PartnerMergeSuggestionsService.suggest`).
+- **Xác nhận chạy trong một giao dịch `serializable`**: kiểm, chuyển và đánh dấu Đã gộp cùng một lần, nên lỗi giữa chừng không để lại gì (4a) và hai lần xác nhận cùng lúc chỉ một lần qua (`42c193c`). **Từ chối là một lệnh ghi có điều kiện**, để không chen được lần xác nhận (comment ở `reject`).
+- **Thứ tự các lý do không gộp theo thứ tự màn hình hiện**: đối tác đã gộp, khác Công ty trong nhóm (2c), thiếu nội dung xác minh (3b), rồi mã gõ sai (3c) (comment ở `findMergeRefusal`).
+- **Cặp đã ghi nhớ là đề xuất Từ chối có người quyết**; đề xuất tự bị từ chối vì đối tác đã gộp nơi khác không tính (comment `REMEMBERED` ở `partner-duplicate-scan.service.ts`).
+- **"Không phải, tạo mới"**: kế toán chọn thì cặp thành Từ chối và được ghi nhớ, người khác chọn thì thành đề xuất chờ; rà sau khi sửa chạy ngay trong lệnh sửa, rà hằng đêm dùng bảng `scheduled_jobs` (Q20).
+- **Đối tác giữ lại chỉ lấy nhóm đang dùng**, vì nhóm ngừng dùng không nhận đối tác mới; **số giấy tờ chỉ điền khi đối tác giữ lại là cá nhân**, theo trường 16 của Bảng 4.2 (comment ở `partner-merge.rules.ts`).
+- **Số giấy tờ khác của đối tác bị gộp lưu ở `otherIdentityNos` (Q29)**: dùng khi rà trùng, che như số giấy tờ; ô tìm kiếm không tìm theo số giấy tờ.
+- **Giai đoạn 0 chưa có chứng từ và số dư (Q5, Q30)**: số chứng từ chuyển là 0, dòng công nợ ở trang so sánh ghi "Không có". Lời nhắc MISA nêu công ty đang làm việc như QT-13.7 c cho trường hợp chưa công ty nào có chứng từ.
+- **Tin qua email cho tới khi nối Lark; thông báo kiểm soát gửi mọi Tổng giám đốc đang hoạt động, mỗi người một tin, kể cả người làm (Q24)**. Tin ghi trong giao dịch của lần gộp và gửi sau khi lưu (`57d5fca`).
+- **Tin nhắc gộp bên MISA chọn người nhận theo FIN-04 QT-44**: mọi Kế toán trưởng đang hoạt động của từng công ty cần nhắc. Không còn ai thì Tổng giám đốc công ty đó, rồi Tổng giám đốc công ty gốc. Mỗi người một tin, không nhắc lại (comment ở `PartnerMisaRemindersService`).
+- **Dấu lệch danh tính chỉ kèm đường dẫn tới đề xuất**: tiêu đề có "[LỆCH DANH TÍNH]", dòng đầu ghi "Có nội dung xác minh"; tin không chép nội dung xác minh (QT-13.7 b).
+- **Tin báo yêu cầu đổi mã tự bị từ chối không gửi người gửi đã bị khóa** (QT-24.1 e).
+- **Nhật ký ghi cả lần từ chối gộp, không ghi lúc tạo đề xuất, chỉ ghi trường đổi (Q25)**.
+- **Trang so sánh che số của đối tác cá nhân (Q26)**.
+- **Báo cáo ngoại lệ hằng tháng thuộc FIN-21**: FIN-03 chỉ ghi nhật ký để báo cáo đọc (mục A của plan FIN-03).
+
+## Để lại cho story sau
+
+- Chạy tay trên dev (TASK-1129) các case màn hình H11, E03, E06, R11, R12.
+- Dòng "DT00131 đã gộp vào đối tác này" ở kết quả tìm của danh bạ (QT-14 b, E08): máy chủ đã trả `searchMatches`, danh bạ chưa hiện. Việc này làm cùng danh sách đối tác (P0-T25 phần 2), chưa vào `develop`.
+- Test thêm ngày 2026-12-11 (`364d919`): thêm đối tác mang mã của đối tác đã gộp (R13); thông báo kiểm soát có tài khoản ở ngân hàng nước ngoài (H14); lỗi giữa chừng lúc gộp ở máy chủ (R11).
+- Chuyển chứng từ chưa ghi sổ, cộng số dư chi tiết, công nợ và chứng từ trên trang so sánh (QT-11.1 c, QT-13.4): khi có FIN-13 và các phân hệ có chứng từ (Q30). Hợp đồng, đơn hàng, liên kết với hệ thống ngoài (QT-20), tệp đính kèm: Finny chưa có.
+- Lấy lại mã của đối tác đã gộp vào nó qua yêu cầu đổi mã (Q19).
+- Tài khoản ngân hàng của đối tác đã gộp vẫn hiện Đang dùng trên trang của nó (Q17, đang để nguyên).

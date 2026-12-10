@@ -1,5 +1,5 @@
 import { EPermissionAction } from '@finny/shared';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -33,5 +33,14 @@ describe('PartnerImportPendingCard', () => {
     if (!other) throw new Error('The row has a partner that is not picked');
     await userEvent.click(other);
     expect(other).not.toBeChecked();
+    // Nor does a click on the line of that partner in the list.
+    const otherLine = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .find((line) => line.getAttribute('aria-selected') === 'false');
+    if (!otherLine) throw new Error('The list has a partner that is not picked');
+    await userEvent.click(
+      within(otherLine).getByText(inactiveDuplicateSuggestionFixture.partner.code),
+    );
+    expect(otherLine).toHaveAttribute('aria-selected', 'false');
   });
 });

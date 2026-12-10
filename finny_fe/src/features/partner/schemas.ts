@@ -77,6 +77,7 @@ import type {
   IPartnerRevealedNumbers,
   IPartnerSearchMatch,
   IRejectPartnerMergeSuggestionInput,
+  ISavedPartner,
   IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
@@ -118,6 +119,14 @@ export const partnerSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 }) satisfies z.ZodType<IPartner>;
+
+/**
+ * What a create or an edit answers (`ISavedPartner`). A backend deployed before the list answers
+ * without it: read as no suggestion made.
+ */
+export const savedPartnerSchema = partnerSchema.extend({
+  createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
+}) satisfies z.ZodType<ISavedPartner>;
 
 const partnerSearchMatchSchema = z.object({
   field: z.enum(EPartnerSearchMatchField),

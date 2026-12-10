@@ -210,19 +210,26 @@ export const findDuplicateSuggestions = async (
   );
 };
 
+/** A suggestion left waiting, and the partner it pairs the created one with. */
+export interface IWaitingSuggestion {
+  id: string;
+  partnerId: string;
+}
+
 /**
  * "Không phải, tạo mới" beside suggestions, written in the transaction that created `partnerId`.
  * An accountant's choice remembers each pair (QT-22 e): its suggestion is rejected by them at
- * once, without a reason. Anyone else's leaves a suggestion waiting for each pair (f).
+ * once, without a reason. Anyone else's leaves a suggestion waiting for each pair (f): those are
+ * returned.
  */
 export const saveCreatedDespiteHint = async (
   tx: Prisma.TransactionClient,
   partnerId: string,
   suggestions: readonly Pick<IStoredSuggestion, 'partnerId' | 'signals'>[],
   actor: { id: string; isAccountant: boolean },
-): Promise<void> => {
+): Promise<IWaitingSuggestion[]> => {
   if (suggestions.length === 0) {
-    return;
+    return [];
   }
   const remembered = actor.isAccountant
     ? {
@@ -231,7 +238,7 @@ export const saveCreatedDespiteHint = async (
         decidedAt: new Date(),
       }
     : {};
-  await tx.partnerMergeSuggestion.createMany({
+  const saved = await tx.partnerMergeSuggestion.createManyAndReturn({
     data: suggestions.map(({ partnerId: suggestedId, signals }) => ({
       firstPartnerId: partnerId,
       secondPartnerId: suggestedId,
@@ -240,5 +247,9 @@ export const saveCreatedDespiteHint = async (
       createdById: actor.id,
       ...remembered,
     })),
+    select: { id: true, secondPartnerId: true },
   });
+  return actor.isAccountant
+    ? []
+    : saved.map(({ id, secondPartnerId }) => ({ id, partnerId: secondPartnerId }));
 };
