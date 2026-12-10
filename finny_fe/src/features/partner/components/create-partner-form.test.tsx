@@ -21,6 +21,7 @@ import {
   stubModalDialogs,
 } from '@/test-utils';
 
+import { partnerKeys } from '../queries';
 import { CreatePartnerForm } from './create-partner-form';
 
 import type { IPartner, IPartnerDuplicateSuggestion } from '@finny/shared';
@@ -1264,14 +1265,14 @@ describe('CreatePartnerForm', () => {
     });
   });
 
-  it('says someone else changed the partner since (409 CHANGED_SINCE_READ): nothing saved, "Fill in" stays off, "Skip" opens the partner', async () => {
+  it('says someone else changed the partner since (409 CHANGED_SINCE_READ): nothing saved, "Fill in" stays off, "Skip" opens the partner, read anew', async () => {
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
     answerPartners([existingSuggestion]);
     answerAliases({ partner: partnerWithoutTaxCode });
     const supplements = answerSupplement({
       failure: refusal(EApiErrorCode.ChangedSinceRead, 409),
     });
-    const { router } = renderWithProviders(<CreatePartnerForm />);
+    const { router, queryClient } = renderWithProviders(<CreatePartnerForm />);
 
     const question = await saveIntoSupplementQuestion();
     await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
@@ -1283,9 +1284,10 @@ describe('CreatePartnerForm', () => {
     expect(within(question).getByRole('button', { name: 'Fill in' })).toBeDisabled();
     expect(router.state.location.pathname).toBe('/');
 
-    // The partner's page reads it anew.
+    // The partner's page reads it anew, not the version the answer to the name left in the cache.
     await userEvent.click(within(question).getByRole('button', { name: 'Skip' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(queryClient.getQueryState(partnerKeys.detail('pt-125'))?.isInvalidated).toBe(true);
     expect(supplements).toHaveLength(1);
   });
 
@@ -1300,12 +1302,18 @@ describe('CreatePartnerForm', () => {
       failure: refusal(EApiErrorCode.PartnerMerged, 409),
       text: 'This partner was merged into another one and can no longer change',
     },
+    {
+      // "Fill in" stays on: sent again with the same version, it cannot fill in twice (409).
+      refused: 'a request that ran out of time (504)',
+      failure: () => HttpResponse.json({}, { status: 504 }),
+      text: 'Your action may have gone through: check before you try again.',
+    },
   ])('shows $refused in the question, which stays open', async ({ failure, text }) => {
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
     answerPartners([existingSuggestion]);
     answerAliases({ partner: partnerWithoutTaxCode });
     answerSupplement({ failure });
-    const { router } = renderWithProviders(<CreatePartnerForm />);
+    const { router, queryClient } = renderWithProviders(<CreatePartnerForm />);
 
     const question = await saveIntoSupplementQuestion();
     await userEvent.click(within(question).getByRole('button', { name: 'Fill in' }));
@@ -1316,6 +1324,8 @@ describe('CreatePartnerForm', () => {
     expect(within(question).getByRole('button', { name: 'Fill in' })).toBeEnabled();
     expect(within(question).getByRole('button', { name: 'Skip' })).toBeEnabled();
     expect(router.state.location.pathname).toBe('/');
+    // Merged, filled in after all, or not: the partner's page that "Skip" opens reads it again.
+    expect(queryClient.getQueryState(partnerKeys.detail('pt-125'))?.isInvalidated).toBe(true);
   });
 
   it('holds both buttons and Escape while "Fill in" is sent', async () => {

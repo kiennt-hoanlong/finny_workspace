@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
@@ -8,6 +9,7 @@ import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import { isNewPartnerName, toPartnerSupplementInput } from './format';
 import { useUpdatePartnerMutation } from './hooks';
+import { partnerKeys } from './queries';
 
 import type { IPartner } from '@finny/shared';
 
@@ -73,6 +75,7 @@ const ERROR_KEYS: Partial<Record<EApiErrorCode, 'form.error.merged' | 'form.erro
  */
 export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
   const { t } = useTranslation('partner');
+  const queryClient = useQueryClient();
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const supplement = useUpdatePartnerMutation();
   const [question, setQuestion] = useState<IPartnerSupplementQuestion | null>(null);
@@ -97,7 +100,15 @@ export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
     const { partner, input } = question;
     supplement.mutate(
       { id: partner.id, input: { ...input, expectedUpdatedAt: partner.updatedAt } },
-      { onSuccess: finish },
+      {
+        onSuccess: finish,
+        // The partner may no longer be the version the answer to the name left in the cache:
+        // saved by someone since (409), merged, deleted, or filled in by this very request before
+        // its time ran out. The partner's page, which "Bỏ qua" opens, reads it again.
+        onError: () => {
+          void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partner.id) });
+        },
+      },
     );
   };
 
