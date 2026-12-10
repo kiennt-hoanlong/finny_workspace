@@ -1,11 +1,17 @@
-/** The time of day as `HH:mm` on the 24-hour clock, in the browser's time zone: `09:20`. */
-export const formatClockTime = (date: Date, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
-    date,
-  );
-
 /** The books are kept in Vietnam time (UTC+7), wherever the computer is set. */
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+
+/**
+ * The time of day as `HH:mm` on the 24-hour clock: `09:20`. In the browser's time zone, unless
+ * `timeZone` names another one.
+ */
+export const formatClockTime = (date: Date, locale: string, timeZone?: string): string =>
+  new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).format(date);
 
 const VN_DATE = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
@@ -16,3 +22,10 @@ const VN_DATE = new Intl.DateTimeFormat('vi-VN', {
 
 /** A day as the books write it, whatever the language of the page, in Vietnam time: `15/01/2027`. */
 export const formatVnDate = (date: Date): string => VN_DATE.format(date);
+
+/**
+ * A moment as the books write it: the day, then the time on the 24-hour clock, in Vietnam time:
+ * `05/01/2027 09:00`.
+ */
+export const formatVnDateTime = (date: Date): string =>
+  `${formatVnDate(date)} ${formatClockTime(date, 'vi', VN_TIME_ZONE)}`;
