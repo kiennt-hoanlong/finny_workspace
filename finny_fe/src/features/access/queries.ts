@@ -11,7 +11,9 @@ export const accessKeys = {
 
 /**
  * One check, so one rejected line, a visit: kept while the page is open and dropped once it is
- * left. A refusal is the answer expected, so it is never asked again.
+ * left. A refusal is the answer expected, so it is never asked again. A query that failed holds no
+ * data and so counts as stale whatever `staleTime` says: without the three flags below, the window
+ * coming back, the network returning or the gate mounting again would each log one more line.
  */
 export const screenCheckOptions = (input: IScreenCheckInput) =>
   queryOptions({
@@ -20,4 +22,7 @@ export const screenCheckOptions = (input: IScreenCheckInput) =>
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
