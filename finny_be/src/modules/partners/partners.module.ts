@@ -9,6 +9,12 @@ import {
 import { PartnerCodeChangesService } from './partner-code-changes.service';
 import { PartnerGroupsController } from './partner-groups.controller';
 import { PartnerGroupsService } from './partner-groups.service';
+import { PartnerImportRunner } from './partner-import.runner';
+import {
+  PartnerImportRowsController,
+  PartnerImportsController,
+} from './partner-imports.controller';
+import { PartnerImportsService } from './partner-imports.service';
 import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
 import { PartnersController } from './partners.controller';
@@ -24,6 +30,8 @@ import { PartnersService } from './partners.service';
     PartnerCodeChangeRequestsController,
     PartnerCodeChangesController,
     InternalCompaniesController,
+    PartnerImportsController,
+    PartnerImportRowsController,
   ],
   providers: [
     PartnersService,
@@ -31,6 +39,8 @@ import { PartnersService } from './partners.service';
     PartnerBankAccountsService,
     PartnerMergeSuggestionsService,
     PartnerCodeChangesService,
+    PartnerImportsService,
+    PartnerImportRunner,
   ],
 })
 export class PartnersModule {}

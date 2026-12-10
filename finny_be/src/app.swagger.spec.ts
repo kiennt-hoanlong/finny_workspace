@@ -16,6 +16,7 @@ import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
+import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {
@@ -25,6 +26,11 @@ import {
 import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
+import {
+  PartnerImportRowsController,
+  PartnerImportsController,
+} from './modules/partners/partner-imports.controller';
+import { PartnerImportsService } from './modules/partners/partner-imports.service';
 import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
@@ -41,6 +47,9 @@ const CONTROLLERS = [
   PartnerMergeSuggestionsController,
   PartnerCodeChangeRequestsController,
   PartnerCodeChangesController,
+  PartnerImportsController,
+  PartnerImportRowsController,
+  InternalCompaniesController,
   BanksController,
 ];
 const SERVICES = [
@@ -51,6 +60,7 @@ const SERVICES = [
   PartnerBankAccountsService,
   PartnerMergeSuggestionsService,
   PartnerCodeChangesService,
+  PartnerImportsService,
   BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -61,9 +71,19 @@ const LIST_ROUTES = [
   'GET /partners',
   'GET /partner-merge-suggestions',
   'GET /partner-groups',
+  'GET /partner-imports',
+  'GET /partner-imports/{id}/rows',
+  'GET /partner-imports/{id}/assigned-codes',
+  'GET /partner-import-rows/pending',
 ];
 /** Short lists that are answered whole, without paging. */
-const PLAIN_LIST_ROUTES = ['GET /auth/companies', 'GET /banks', 'GET /partners/{id}/bank-accounts'];
+const PLAIN_LIST_ROUTES = [
+  'GET /auth/companies',
+  'GET /banks',
+  'GET /partners/{id}/bank-accounts',
+  'GET /partner-imports/{id}/error-rows',
+  'GET /internal-companies',
+];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
 const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
 

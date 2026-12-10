@@ -1,6 +1,5 @@
 import {
   EApiErrorCode,
-  ECompanyRole,
   EPartnerCodeChangeStatus,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
@@ -31,9 +30,9 @@ import {
   toMergeSuggestionView,
 } from './partner-merge-suggestion.view';
 import { findMergeRefusal, planMerge } from './partner-merge.rules';
+import { ACCOUNTANT_ROLES } from './partner-roles';
 
 /** QT-19 f: who confirms or rejects a suggestion at the working company. */
-const DECIDING_ROLES = [ECompanyRole.Accountant, ECompanyRole.ChiefAccountant];
 
 const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 
@@ -49,6 +48,7 @@ const MERGE_CANDIDATE_SELECT = {
   isSupplier: true,
   shortName: true,
   taxCode: true,
+  identityNo: true,
   address: true,
   email: true,
   phone: true,
@@ -375,7 +375,7 @@ export class PartnerMergeSuggestionsService {
     const [company, roles] = await Promise.all([
       this.prisma.company.findUnique({ where: { id: companyId }, select: { status: true } }),
       this.prisma.userCompanyRole.count({
-        where: { userId: user.id, companyId, role: { in: DECIDING_ROLES } },
+        where: { userId: user.id, companyId, role: { in: ACCOUNTANT_ROLES } },
       }),
     ]);
     return (

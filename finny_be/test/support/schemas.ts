@@ -6,6 +6,11 @@ import {
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
   EPartnerIdentityField,
+  EPartnerImportColumn,
+  EPartnerImportRowReason,
+  EPartnerImportRowResult,
+  EPartnerImportSource,
+  EPartnerImportStatus,
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
@@ -22,6 +27,9 @@ import {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerGroup,
+  IPartnerImport,
+  IPartnerImportPendingRow,
+  IPartnerImportRow,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   ITokenPair,
@@ -265,3 +273,60 @@ export const partnerCodeChangePreviewSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IPartnerCodeChangePreview>;
+
+export const partnerImportSchema = z.strictObject({
+  id: z.uuid(),
+  source: z.enum(EPartnerImportSource),
+  fileName: z.string().nullable(),
+  externalSystem: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  createdBy: userRefSchema.nullable(),
+  status: z.enum(EPartnerImportStatus),
+  totalRows: z.number().int().positive(),
+  lastRowNumber: z.number().int().positive(),
+  importedCount: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  skippedCount: z.number().int().nonnegative(),
+  pendingCount: z.number().int().nonnegative(),
+  failedAtRowNumber: z.number().int().positive().nullable(),
+  hasSourceFile: z.literal(false),
+}) satisfies z.ZodType<IPartnerImport>;
+
+export const partnerImportRowSchema = z.strictObject({
+  id: z.uuid(),
+  importId: z.uuid(),
+  rowNumber: z.number().int().positive(),
+  result: z.enum(EPartnerImportRowResult).nullable(),
+  reason: z
+    .strictObject({
+      code: z.enum(EPartnerImportRowReason),
+      column: z.enum(EPartnerImportColumn).nullable(),
+      value: z.string().nullable(),
+    })
+    .nullable(),
+  cells: z.partialRecord(z.enum(EPartnerImportColumn), z.string()),
+  partner: codedRefSchema.nullable(),
+  isCodeAssigned: z.boolean(),
+  suggestions: z.array(
+    z.strictObject({
+      partner: codedRefSchema.extend({
+        taxCode: z.string().nullable(),
+        address: z.string().nullable(),
+        status: partnerSchema.shape.status,
+        isInternal: z.boolean(),
+      }),
+      signals: z.array(z.enum(EPartnerDuplicateSignal)),
+      matchedMerged: codedRefSchema.nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<IPartnerImportRow>;
+
+export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
+  import: partnerImportSchema.pick({
+    id: true,
+    source: true,
+    fileName: true,
+    externalSystem: true,
+    createdAt: true,
+  }),
+}) satisfies z.ZodType<IPartnerImportPendingRow>;
