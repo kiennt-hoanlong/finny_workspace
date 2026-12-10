@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { focusOnMount } from '@/lib';
 import { Button, Callout, cn } from '@mindra-ui';
 
 import { createPartnerMergeConfirmSchema } from '../schemas';
@@ -22,7 +23,9 @@ interface IPartnerMergeConfirmCardProps {
   isBlocked: boolean;
   /** The merge or the rejection is on its way: the buttons wait for it. */
   isPending?: boolean;
-  /** Translated reason the last merge failed. */
+  /** The merge is on its way: its button says so. */
+  isConfirming?: boolean;
+  /** Translated reason the last command failed. It takes the focus as it shows. */
   error?: string;
   onConfirm: (input: TPartnerMergeConfirmInput) => void;
   /** "Không phải một đối tượng": opens the dialog that asks for the reason. */
@@ -40,6 +43,7 @@ export const PartnerMergeConfirmCard = ({
   needsVerification,
   isBlocked,
   isPending = false,
+  isConfirming = false,
   error,
   onConfirm,
   onReject,
@@ -56,11 +60,13 @@ export const PartnerMergeConfirmCard = ({
     register,
     handleSubmit,
     resetField,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<TPartnerMergeConfirmValues, unknown, TPartnerMergeConfirmInput>({
     resolver: zodResolver(schema),
     defaultValues: { verificationNote: '', typedCode: '' },
   });
+  // Held from the click itself, while the form is checked: a second click sends nothing.
+  const isHeld = isPending || isSubmitting;
 
   // A code typed for the partner merged before is not the code to type now: clear it, and
   // its error with it.
@@ -98,18 +104,22 @@ export const PartnerMergeConfirmCard = ({
         <p className={cn(styles.irreversible, 'mindra-text-sm-regular')} id={irreversibleId}>
           {t('merge.confirm.irreversible')}
         </p>
-        {error ? <Callout title={error} tone="destructive" /> : null}
+        {/* The button just clicked is held, so the focus would fall back to the page: the
+            failure takes it, and comes into view with it. */}
+        {error ? (
+          <Callout ref={focusOnMount} tabIndex={-1} title={error} tone="destructive" />
+        ) : null}
         <div className={styles.actions}>
-          <Button disabled={isPending} onClick={onReject} type="button" variant="outline">
+          <Button disabled={isHeld} onClick={onReject} type="button" variant="outline">
             {t('merge.reject.open')}
           </Button>
           <Button
             aria-describedby={irreversibleId}
-            disabled={isBlocked || isPending}
+            disabled={isBlocked || isHeld}
             type="submit"
             variant="destructive"
           >
-            {t('merge.confirm.submit')}
+            {isConfirming ? t('merge.confirm.submitting') : t('merge.confirm.submit')}
           </Button>
         </div>
       </form>

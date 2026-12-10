@@ -181,6 +181,19 @@ describe('the frames', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
+  it('opens a merge suggestion inside the frame, under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/merge-suggestions/pms-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đề xuất gộp' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+  });
+
   it('keeps the side menu and the header when a page fails', async () => {
     // React Router reports what the boundary caught.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

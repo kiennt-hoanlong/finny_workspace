@@ -1,0 +1,59 @@
+/* The cards of the compare page (design 4.9): a label over each value, 12px between the rows
+   (a row 36px high, 48px apart). */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  margin: 0;
+}
+
+/* "Khi xác nhận gộp": three to a row on a desktop, two on a tablet, one on a phone, as the
+   "Thông tin chung" card of design 4.3. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--mindra-space-4);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.label {
+  color: var(--mindra-muted-foreground);
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The value that differs from the partner kept (design 4.9, S5 and S6). */
+.value[data-mismatch] {
+  color: var(--mindra-destructive);
+}
+
+/* A value of several lines, e.g. one bank account a line. */
+.line {
+  display: block;
+}
+
+.advice {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+@media (width >= 48rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 80rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

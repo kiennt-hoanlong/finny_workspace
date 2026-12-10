@@ -1,0 +1,170 @@
+import { useId, useState } from 'react';
+
+import { EPartnerIdentityField, EPartnerMergeSuggestionStatus } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { PageTitle } from '@/components/common';
+import { useSessionQuery } from '@/features/auth';
+import {
+  PARTNER_MERGE_SUGGESTIONS_PATH,
+  PartnerBreadcrumb,
+  PartnerMergeConfirmCard,
+  PartnerMergeIdentityCallout,
+  PartnerMergeImpactCard,
+  PartnerMergeKeepOption,
+  PartnerMergeOutcome,
+  PartnerMergeRejectDialog,
+  PartnerMergeSideCard,
+  PartnerMergeSuggestionHeader,
+  usePartnerMergeDecision,
+} from '@/features/partner';
+import { focusOnMount } from '@/lib';
+import { Callout } from '@mindra-ui';
+
+import { PartnerMergeSuggestionLoader } from './partner-merge-suggestion-loader';
+import styles from './partner-merge-suggestion-page.module.css';
+import pageStyles from './partner-page.module.css';
+
+import type { IPartnerMergeSide, IPartnerMergeSuggestion } from '@finny/shared';
+
+interface IPartnerMergeSuggestionViewProps {
+  suggestion: IPartnerMergeSuggestion;
+}
+
+/**
+ * One suggestion, read only until an accountant decides (P0-T10.4), which happens here too
+ * (P0-T10.5, P0-T10.6). Mounted again for each suggestion, so a partner chosen to keep on one,
+ * and how a command on it ended, are not carried over to the next.
+ */
+const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewProps) => {
+  const { t } = useTranslation('partner');
+  const workingCompanyName = useSessionQuery().data?.activeCompany?.name ?? null;
+  // Only what the user picked: the partner the system chose stays with the suggestion.
+  const [chosenKeepId, setChosenKeepId] = useState<string | null>(null);
+  const radioName = useId();
+  const {
+    first,
+    second,
+    status,
+    viewer,
+    suggestedKeepId,
+    identityMismatches,
+    isBlockedByInternalCompany,
+  } = suggestion;
+  // Someone who cannot decide sees the system's choice (design 4.9, S3), even when a reload has
+  // just taken that right from a user who had picked the other partner.
+  const keepId = viewer.canDecide ? (chosenKeepId ?? suggestedKeepId) : suggestedKeepId;
+  const isPending = status === EPartnerMergeSuggestionStatus.Pending;
+  const kept = first.partner.id === keepId ? first : second;
+  const mergedAway = kept === first ? second : first;
+  // Once decided, the outcome says what happened: the choice, the impact and the warnings go.
+  const isBlocked = isPending && isBlockedByInternalCompany;
+  const showsWaiting = isPending && !viewer.canDecide;
+  const showsImpact = isPending && !isBlockedByInternalCompany;
+  // 2c already rules the merge out (design 4.9, S6): no need to warn of the identities too
+  // (open question 7). The card still asks for the note whenever they differ, so a refusal that
+  // asks for it (3b) finds its box.
+  const showsIdentityMismatch = showsImpact && identityMismatches.length > 0;
+  const decide = usePartnerMergeDecision({ suggestion, keepPartnerId: keepId });
+
+  const renderSide = (side: IPartnerMergeSide) => {
+    // Only the partner merged away is marked, and only while the merge can still happen.
+    const isMergedAway = isPending && side === mergedAway;
+    const isTaxCodeMismatch =
+      isMergedAway && identityMismatches.includes(EPartnerIdentityField.TaxCode);
+    const isInternalCompanyMismatch = isMergedAway && isBlockedByInternalCompany;
+    const keepOption = isPending ? (
+      <PartnerMergeKeepOption
+        isDisabled={!viewer.canDecide}
+        isKept={side === kept}
+        isSuggested={side.partner.id === suggestedKeepId}
+        name={radioName}
+        onKeep={setChosenKeepId}
+        partner={side.partner}
+      />
+    ) : null;
+
+    return (
+      <PartnerMergeSideCard
+        isInternalCompanyMismatch={isInternalCompanyMismatch}
+        isTaxCodeMismatch={isTaxCodeMismatch}
+        keepOption={keepOption}
+        side={side}
+        workingCompanyName={workingCompanyName}
+      />
+    );
+  };
+
+  return (
+    <article className={pageStyles.page}>
+      <PageTitle title={t('merge.listTitle')} />
+      <PartnerBreadcrumb
+        parent={{ label: t('merge.listTitle'), to: PARTNER_MERGE_SUGGESTIONS_PATH }}
+      />
+      <PartnerMergeSuggestionHeader suggestion={suggestion} />
+      {/* A command failed, and the suggestion read again has no card to say so in. */}
+      {decide.pageError ? (
+        <Callout ref={focusOnMount} tabIndex={-1} title={decide.pageError} tone="destructive" />
+      ) : null}
+      <PartnerMergeOutcome
+        isDecidedHere={decide.isDecidedHere}
+        misaCompanies={decide.misaCompanies}
+        suggestion={suggestion}
+      />
+      {isBlocked ? (
+        <Callout title={t('merge.compare.blockedTitle')} tone="destructive">
+          {t('merge.compare.blockedDescription')}
+        </Callout>
+      ) : null}
+      {showsWaiting ? (
+        <Callout title={t('merge.compare.waitingTitle')} tone="info">
+          {t('merge.compare.waitingDescription')}
+        </Callout>
+      ) : null}
+      <div className={styles.compare}>
+        {renderSide(first)}
+        {renderSide(second)}
+      </div>
+      {showsImpact ? (
+        <PartnerMergeImpactCard
+          canDecide={viewer.canDecide}
+          impact={mergedAway.ifMerged}
+          keptCode={kept.partner.code}
+        />
+      ) : null}
+      {showsIdentityMismatch ? <PartnerMergeIdentityCallout fields={identityMismatches} /> : null}
+      {decide.showCard ? (
+        <PartnerMergeConfirmCard
+          error={decide.cardError}
+          isBlocked={isBlockedByInternalCompany}
+          isConfirming={decide.isConfirming}
+          isPending={decide.isDeciding}
+          mergedCode={decide.mergedCode}
+          needsVerification={identityMismatches.length > 0}
+          onConfirm={decide.confirm}
+          onReject={decide.openReject}
+        />
+      ) : null}
+      {decide.isRejectOpen ? (
+        <PartnerMergeRejectDialog
+          error={decide.dialogError}
+          isPending={decide.isRejecting}
+          onDismiss={decide.dismissReject}
+          onReject={decide.reject}
+        />
+      ) : null}
+    </article>
+  );
+};
+
+const renderView = (suggestion: IPartnerMergeSuggestion) => (
+  <PartnerMergeSuggestionView key={suggestion.id} suggestion={suggestion} />
+);
+
+/**
+ * FIN-03 design 4.9 Bước 2 to 7 (Figma 736:359845): the two partners of a merge suggestion side
+ * by side, the partner to keep, what a merge would move, and the card to merge or reject them.
+ */
+export const PartnerMergeSuggestionPage = () => (
+  <PartnerMergeSuggestionLoader>{renderView}</PartnerMergeSuggestionLoader>
+);

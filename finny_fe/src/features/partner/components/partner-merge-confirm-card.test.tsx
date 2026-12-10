@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '@/test-utils';
@@ -52,6 +52,22 @@ const ChangingCard = ({ onConfirm }: Pick<TCardProps, 'onConfirm'>) => {
         onReject={vi.fn()}
       />
     </>
+  );
+};
+
+/** The page when the merge fails: the failure comes after the click. */
+const FailingCard = () => {
+  const [error, setError] = useState<string>();
+
+  return (
+    <PartnerMergeConfirmCard
+      error={error}
+      isBlocked={false}
+      mergedCode="DT00131"
+      needsVerification={false}
+      onConfirm={() => setError('The merge failed and nothing changed. Try again')}
+      onReject={vi.fn()}
+    />
   );
 };
 
@@ -200,5 +216,38 @@ describe('PartnerMergeConfirmCard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The merge failed and nothing changed. Try again',
     );
+  });
+
+  it('says on its button that the merge is on its way', () => {
+    renderCard({ isPending: true, isConfirming: true });
+
+    expect(screen.getByRole('button', { name: 'Merging…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Confirm merge' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not the same party' })).toBeDisabled();
+  });
+
+  it('holds both buttons from the click itself, while the form is checked', async () => {
+    const { onConfirm, onReject } = renderCard();
+    await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
+    const confirm = screen.getByRole('button', { name: 'Confirm merge' });
+
+    fireEvent.click(confirm);
+
+    // The check takes a moment: a second click within it finds the buttons held.
+    expect(confirm).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Not the same party' })).toBeDisabled();
+    fireEvent.click(confirm);
+    // Once the merge is handed over, the page holds the buttons (`isPending`).
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it('moves the focus to why the command failed as it shows, the button clicked being held', async () => {
+    renderWithProviders(<FailingCard />);
+    await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
+
+    expect(await screen.findByRole('alert')).toHaveFocus();
   });
 });

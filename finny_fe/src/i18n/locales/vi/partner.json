@@ -114,6 +114,8 @@
     "oldestFirst": "Cũ nhất ở trên",
     "firstPartner": "Đối tác thứ nhất",
     "secondPartner": "Đối tác thứ hai",
+    "basis": "Căn cứ: {{bases}}",
+    "selected": "Đang chọn",
     "status": {
       "PENDING": "Chờ xác nhận",
       "MERGED": "Đã gộp",
@@ -153,6 +155,49 @@
         "createdAt": "Ngày tạo"
       }
     },
+    "compare": {
+      "waitingTitle": "Đề xuất đang chờ kế toán xác nhận",
+      "waitingDescription": "Kế toán, Kế toán trưởng xem hai đối tác và quyết định gộp hoặc không.",
+      "blockedTitle": "Hai đối tác khác nhau ở ô Công ty trong nhóm hoặc Pháp nhân tương ứng nên không gộp được",
+      "blockedDescription": "Hãy sửa cho giống nhau trước khi gộp",
+      "mismatch": {
+        "TAX_CODE": "Hai đối tác có mã số thuế khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp",
+        "IDENTITY_NO": "Hai đối tác có số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp",
+        "BOTH": "Hai đối tác có mã số thuế và số giấy tờ khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp"
+      },
+      "mismatchNote": "Lần gộp này được đánh dấu lệch danh tính trong thông báo kiểm soát và báo cáo ngoại lệ.",
+      "chooseKeep": "Chọn làm đối tác giữ lại",
+      "kept": "Đối tác giữ lại",
+      "suggestedKeep": "Hệ thống chọn sẵn vì được tạo trước",
+      "bankAccounts": "Tài khoản ngân hàng",
+      "inactiveAccount": "{{account}} (Ngừng dùng)",
+      "internalCompanyYes": "Có · Pháp nhân tương ứng: {{company}}",
+      "balance": "Công nợ hiện tại",
+      "balanceAt": "Công nợ hiện tại tại {{company}}",
+      "receivable": "Phải thu {{amount}}",
+      "payable": "Phải trả {{amount}}",
+      "unpostedVouchers_one": "{{total}} chứng từ chưa ghi sổ",
+      "unpostedVouchers_other": "{{total}} chứng từ chưa ghi sổ",
+      "balanceHidden": "Đối tác còn số dư công nợ tại {{company}}",
+      "balanceElsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm",
+      "nothing": "Không có"
+    },
+    "impact": {
+      "title": "Khi xác nhận gộp",
+      "note": "Dòng công nợ chỉ hiện với Kế toán, Kế toán trưởng",
+      "unpostedMoved": "Chứng từ chưa ghi sổ sẽ chuyển",
+      "postedKept": "Chứng từ đã ghi sổ sẽ giữ nguyên",
+      "aliasesAdded": "Tên gọi khác thêm vào {{code}}",
+      "advice": "Bút toán điều chỉnh, hủy cho chứng từ đã ghi sổ của đối tác bị gộp nên ghi trước khi gộp; ghi sau khi gộp sẽ mang đối tác giữ lại"
+    },
+    "changedByOthers": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
+    "outcome": {
+      "merged_one": "Đã gộp {{merged}} vào {{kept}}, chuyển {{total}} chứng từ chưa ghi sổ",
+      "merged_other": "Đã gộp {{merged}} vào {{kept}}, chuyển {{total}} chứng từ chưa ghi sổ",
+      "misaReminder": "Nhớ gộp bên MISA của {{companies}}: {{merged}} vào {{kept}}",
+      "rejectReason": "Lý do từ chối",
+      "mergedElsewhere": "Đối tác đã gộp vào {{code}}"
+    },
     "confirm": {
       "title": "Xác nhận",
       "verification": "Nội dung xác minh",
@@ -161,7 +206,10 @@
       "typedCode": "Gõ mã đối tác bị gộp để xác nhận",
       "codeMismatch": "Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã {{code}}",
       "irreversible": "Gộp không hoàn tác được",
-      "submit": "Xác nhận gộp"
+      "submit": "Xác nhận gộp",
+      "submitting": "Đang gộp…",
+      "failed": "Gộp không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "blocked": "Hai đối tác khác nhau ở ô Công ty trong nhóm hoặc Pháp nhân tương ứng nên không gộp được. Hãy sửa cho giống nhau trước khi gộp"
     },
     "reject": {
       "open": "Không phải một đối tượng",

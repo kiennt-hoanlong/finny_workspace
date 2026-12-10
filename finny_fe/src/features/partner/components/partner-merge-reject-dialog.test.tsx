@@ -1,5 +1,7 @@
+import { useState } from 'react';
+
 import { PARTNER_MERGE_REJECT_REASON_MAX_LENGTH } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders, stubModalDialogs } from '@/test-utils';
@@ -20,6 +22,19 @@ const renderDialog = (props: Partial<TDialogProps> = {}, locale: TLocale = 'en')
     { locale },
   );
   return { onReject, onDismiss };
+};
+
+/** The page when the rejection fails: the dialog is open first, the failure comes after "Save". */
+const FailingDialog = () => {
+  const [error, setError] = useState<string>();
+
+  return (
+    <PartnerMergeRejectDialog
+      error={error}
+      onDismiss={vi.fn()}
+      onReject={() => setError('Something went wrong. Please try again.')}
+    />
+  );
 };
 
 beforeAll(stubModalDialogs);
@@ -70,13 +85,14 @@ describe('PartnerMergeRejectDialog', () => {
     expect(onReject).not.toHaveBeenCalled();
   });
 
-  it('holds "Save" while the rejection is saved, still closes, and shows why it failed', async () => {
+  it('holds "Save", saying so, while the rejection is saved; still closes, and shows why it failed', async () => {
     const { onReject, onDismiss } = renderDialog({
       isPending: true,
       error: 'Someone else changed the data. Reload the page',
     });
 
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Someone else changed the data. Reload the page',
     );
@@ -85,5 +101,27 @@ describe('PartnerMergeRejectDialog', () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(2);
     expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it('holds "Save" from the click itself, while the reason is checked', async () => {
+    const { onReject } = renderDialog();
+    await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    fireEvent.click(save);
+
+    // The check takes a moment: a second click within it finds "Save" held.
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(onReject).toHaveBeenCalledOnce();
+  });
+
+  it('moves the focus to why the rejection failed as it shows, "Save" being held', async () => {
+    renderWithProviders(<FailingDialog />);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveFocus();
   });
 });

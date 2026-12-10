@@ -13,6 +13,7 @@ import {
   NewProductPage,
   NotFoundPage,
   PartnerDetailPage,
+  PartnerMergeSuggestionPage,
   PartnerMergeSuggestionsPage,
   PartnersPage,
   ProductDetailPage,
@@ -68,6 +69,10 @@ export const routes: RouteObject[] = [
                       { index: true, element: <PartnersPage /> },
                       { path: 'new', element: <NewPartnerPage /> },
                       { path: 'merge-suggestions', element: <PartnerMergeSuggestionsPage /> },
+                      {
+                        path: 'merge-suggestions/:suggestionId',
+                        element: <PartnerMergeSuggestionPage />,
+                      },
                       { path: ':id', element: <PartnerDetailPage /> },
                       { path: ':id/edit', element: <EditPartnerPage /> },
                     ],

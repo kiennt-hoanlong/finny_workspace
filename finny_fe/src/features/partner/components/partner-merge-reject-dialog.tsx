@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { focusOnMount } from '@/lib';
 import {
   Button,
   Callout,
@@ -28,9 +29,9 @@ interface IPartnerMergeRejectDialogProps {
    * still completes, and the page shows how it ended.
    */
   onDismiss: () => void;
-  /** The rejection is on its way: "Lưu" waits for it. */
+  /** The rejection is on its way: "Lưu" waits for it, and says so. */
   isPending?: boolean;
-  /** Translated reason the last rejection failed. */
+  /** Translated reason the last rejection failed. It takes the focus as it shows. */
   error?: string;
 }
 
@@ -47,7 +48,7 @@ export const PartnerMergeRejectDialog = ({
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<TPartnerMergeRejectValues>({
     resolver: zodResolver(partnerMergeRejectSchema),
     defaultValues: { reason: '' },
@@ -73,7 +74,11 @@ export const PartnerMergeRejectDialog = ({
           placeholder={t('merge.reject.reasonPlaceholder')}
           {...register('reason')}
         />
-        {error ? <Callout title={error} tone="destructive" /> : null}
+        {/* "Lưu" is held while saving, so the focus would fall back to the dialog: the failure
+            takes it. */}
+        {error ? (
+          <Callout ref={focusOnMount} tabIndex={-1} title={error} tone="destructive" />
+        ) : null}
       </form>
       <DialogFooter className={styles.footer}>
         {/* Not held while saving: Escape cannot be held either (the browser closes a modal
@@ -81,8 +86,9 @@ export const PartnerMergeRejectDialog = ({
         <Button onClick={onDismiss} type="button" variant="outline">
           {t('merge.reject.cancel')}
         </Button>
-        <Button disabled={isPending} form={formId} type="submit">
-          {t('merge.reject.save')}
+        {/* Held from the click itself, while the reason is checked: a second click sends nothing. */}
+        <Button disabled={isPending || isSubmitting} form={formId} type="submit">
+          {isPending ? t('form.saving') : t('merge.reject.save')}
         </Button>
       </DialogFooter>
     </Dialog>

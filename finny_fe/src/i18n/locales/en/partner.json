@@ -114,6 +114,8 @@
     "oldestFirst": "Oldest first",
     "firstPartner": "First partner",
     "secondPartner": "Second partner",
+    "basis": "Basis: {{bases}}",
+    "selected": "Selected",
     "status": {
       "PENDING": "Pending",
       "MERGED": "Merged",
@@ -153,6 +155,49 @@
         "createdAt": "Created on"
       }
     },
+    "compare": {
+      "waitingTitle": "Waiting for an accountant to confirm",
+      "waitingDescription": "An accountant or chief accountant reviews both partners and decides whether to merge them.",
+      "blockedTitle": "The two partners differ in Group company or Matching legal entity, so they cannot be merged",
+      "blockedDescription": "Make them the same before merging",
+      "mismatch": {
+        "TAX_CODE": "The two partners have different tax codes. Verify them and write a verification note before merging",
+        "IDENTITY_NO": "The two partners have different ID numbers. Verify them and write a verification note before merging",
+        "BOTH": "The two partners have different tax codes and ID numbers. Verify them and write a verification note before merging"
+      },
+      "mismatchNote": "This merge is flagged as an identity mismatch in the control notice and the exception report.",
+      "chooseKeep": "Keep this partner",
+      "kept": "Partner to keep",
+      "suggestedKeep": "Preselected because it was created first",
+      "bankAccounts": "Bank accounts",
+      "inactiveAccount": "{{account}} (inactive)",
+      "internalCompanyYes": "Yes · Matching legal entity: {{company}}",
+      "balance": "Current balance",
+      "balanceAt": "Current balance at {{company}}",
+      "receivable": "Receivable {{amount}}",
+      "payable": "Payable {{amount}}",
+      "unpostedVouchers_one": "{{total}} unposted voucher",
+      "unpostedVouchers_other": "{{total}} unposted vouchers",
+      "balanceHidden": "The partner has an open balance at {{company}}",
+      "balanceElsewhere": "The partner has balances or unposted vouchers at other companies of the group",
+      "nothing": "None"
+    },
+    "impact": {
+      "title": "When the merge is confirmed",
+      "note": "Balances show only to accountants and chief accountants",
+      "unpostedMoved": "Unposted vouchers to move",
+      "postedKept": "Posted vouchers left as they are",
+      "aliasesAdded": "Other names added to {{code}}",
+      "advice": "Record adjusting or cancelling entries for the posted vouchers of the partner being merged before merging; entries recorded afterwards carry the partner kept"
+    },
+    "changedByOthers": "Someone else changed this data. Reload the page",
+    "outcome": {
+      "merged_one": "Merged {{merged}} into {{kept}}, moved {{total}} unposted voucher",
+      "merged_other": "Merged {{merged}} into {{kept}}, moved {{total}} unposted vouchers",
+      "misaReminder": "Remember to merge them in the MISA of {{companies}}: {{merged}} into {{kept}}",
+      "rejectReason": "Reason for rejecting",
+      "mergedElsewhere": "The partner was merged into {{code}}"
+    },
     "confirm": {
       "title": "Confirm",
       "verification": "Verification note",
@@ -161,7 +206,10 @@
       "typedCode": "Type the code of the partner being merged to confirm",
       "codeMismatch": "This is not the code of the partner being merged. Type {{code}}",
       "irreversible": "A merge cannot be undone",
-      "submit": "Confirm merge"
+      "submit": "Confirm merge",
+      "submitting": "Merging…",
+      "failed": "The merge failed and nothing changed. Try again",
+      "blocked": "The two partners differ in Group company or Matching legal entity, so they cannot be merged. Make them the same before merging"
     },
     "reject": {
       "open": "Not the same party",

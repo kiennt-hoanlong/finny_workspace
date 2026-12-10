@@ -119,5 +119,8 @@
       "stay": "Ở lại",
       "confirm": "Chuyển pháp nhân"
     }
+  },
+  "money": {
+    "vnd": "{{amount}} đ"
   }
 }
