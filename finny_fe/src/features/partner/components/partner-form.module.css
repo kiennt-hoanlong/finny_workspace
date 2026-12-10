@@ -40,7 +40,10 @@
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
-    minmax(min(100%, calc(var(--mindra-space-24) + var(--mindra-space-12))), 1fr)
+    minmax(
+      min(100%, calc(var(--mindra-space-24) + var(--mindra-space-10) + var(--mindra-space-1))),
+      1fr
+    )
   );
   gap: var(--mindra-space-3);
 }
