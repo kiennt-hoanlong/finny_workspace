@@ -6,6 +6,7 @@ import { Button, buttonVariants, Callout } from '@mindra-ui';
 import { PartnerFormFields } from './partner-form-fields';
 import styles from './partner-form.module.css';
 import { PartnerSectionCard } from './partner-section-card';
+import { showOnScreen } from './show-on-screen';
 
 import type { TPartnerFormInput } from '../schemas';
 import type { TPartnerFormApi } from '../use-partner-form';
@@ -22,11 +23,6 @@ interface IPartnerFormProps {
   onSubmit: (input: TPartnerFormInput) => void;
 }
 
-/** Brings the reason of a failed save into view: the button that failed sits below the card. */
-const showOnScreen = (node: HTMLDivElement | null): void => {
-  node?.scrollIntoView?.({ block: 'nearest' });
-};
-
 /** Card "Thông tin đối tác" of design 4.2, for a new partner and for one being edited. */
 export const PartnerForm = ({
   form,
@@ -41,6 +37,7 @@ export const PartnerForm = ({
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
       <PartnerSectionCard note={t('form.requiredNote')} title={t('form.cardTitle')}>
+        {/* The button that failed sits below the card: the reason is brought into view. */}
         {errorText ? (
           <Callout ref={showOnScreen} title={t('form.saveFailed')} tone="destructive">
             {errorText}

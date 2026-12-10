@@ -103,8 +103,118 @@
     "createNew": "Không phải, tạo mới",
     "useExisting": "Dùng đối tác này"
   },
+  "codeChange": {
+    "title": "Yêu cầu đổi mã",
+    "pageTitle": "Yêu cầu đổi mã {{oldCode}} thành {{newCode}}",
+    "status": {
+      "PENDING": "Chờ duyệt",
+      "APPROVED": "Đã duyệt",
+      "REJECTED": "Bị từ chối",
+      "WITHDRAWN": "Đã rút"
+    },
+    "notice": {
+      "pending": "Có yêu cầu đổi mã {{oldCode}} thành {{newCode}} đang chờ duyệt",
+      "view": "Xem yêu cầu",
+      "merged": "Đối tác đã gộp vào {{code}}",
+      "rejected": "{{actor}} đã từ chối yêu cầu",
+      "companyInactive": "Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại",
+      "misa": "Nhớ đổi mã này bên MISA của {{companies}}: {{oldCode}} thành {{newCode}}",
+      "decided": "Yêu cầu vừa được xử lý",
+      "decidedDescription": "Trang đã hiện trạng thái mới của yêu cầu.",
+      "codeTaken": "Mã mới đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi chọn mã khác",
+      "failed": "Chưa thực hiện được thao tác"
+    },
+    "request": {
+      "title": "Yêu cầu",
+      "company": "Công ty của yêu cầu",
+      "oldCode": "Mã cũ",
+      "newCode": "Mã mới",
+      "reason": "Lý do",
+      "submitter": "Người gửi",
+      "submitterValue": "{{who}}, {{time}}",
+      "oldCodeFate": "Mã cũ sau khi đổi",
+      "oldCodeKept": "Lưu lại, tìm {{oldCode}} vẫn ra đối tác"
+    },
+    "steps": {
+      "title": "Các bước duyệt",
+      "note": "Một người không duyệt cả hai bước",
+      "column": {
+        "step": "Bước",
+        "actor": "Người làm",
+        "result": "Kết quả",
+        "time": "Thời điểm",
+        "note": "Ghi chú"
+      },
+      "name": {
+        "CHIEF_ACCOUNTANT": "Bước kế toán trưởng",
+        "CEO": "Bước Tổng giám đốc"
+      },
+      "actor": "{{role}} {{company}}",
+      "result": {
+        "SKIPPED": "Bỏ qua",
+        "WAITING": "Đang chờ",
+        "UPCOMING": "Chưa tới lượt",
+        "APPROVED": "Đã duyệt",
+        "REJECTED": "Từ chối",
+        "UNDECIDED": "—"
+      },
+      "skip": {
+        "SUBMITTER_HOLDS_ROLE": "Bỏ qua, người gửi giữ vai trò {{role}}",
+        "NO_OTHER_HOLDER": "Bỏ qua, không còn ai khác người gửi giữ vai trò {{role}}",
+        "REMINDED_TWICE": "Bỏ qua, đã nhắc hai lần mà chưa ai duyệt hay từ chối"
+      }
+    },
+    "decision": {
+      "title": {
+        "CHIEF_ACCOUNTANT": "Duyệt bước kế toán trưởng",
+        "CEO": "Duyệt bước Tổng giám đốc"
+      },
+      "note": "Bạn duyệt với vai trò {{actor}}",
+      "reason": "Lý do từ chối",
+      "reasonPlaceholder": "Bắt buộc khi từ chối",
+      "reasonRequired": "Chưa nhập lý do từ chối. Hãy nhập lý do",
+      "reject": "Từ chối",
+      "rejecting": "Đang từ chối…",
+      "approve": "Duyệt",
+      "approving": "Đang duyệt…"
+    },
+    "dialog": {
+      "title": "Đổi mã đối tác",
+      "description": "Mã mới chỉ có hiệu lực khi duyệt xong.",
+      "approvers": {
+        "both": "{{first}} rồi {{second}} của {{company}} lần lượt duyệt.",
+        "bothApart": "{{first}} {{firstCompany}} rồi {{second}} {{secondCompany}} lần lượt duyệt.",
+        "SUBMITTER_HOLDS_ROLE": "Bạn giữ vai trò {{skipped}} ở {{company}} nên chỉ cần {{approver}} duyệt.",
+        "NO_OTHER_HOLDER": "{{company}} không còn ai khác giữ vai trò {{skipped}} nên chỉ cần {{approver}} duyệt."
+      },
+      "currentCode": "Mã hiện tại",
+      "newCode": "Mã mới",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Nêu lý do đổi mã",
+      "cancel": "Hủy",
+      "submit": "Gửi duyệt",
+      "submitting": "Đang gửi…",
+      "failed": "Chưa gửi được yêu cầu",
+      "error": {
+        "reasonRequired": "Chưa nhập lý do đổi mã. Hãy nhập lý do",
+        "codeTooLong": "Mã đối tác dài quá {{max}} ký tự. Hãy nhập mã ngắn hơn",
+        "codeTaken": "Mã đối tác đã được dùng. Hãy nhập mã khác",
+        "sameCode": "Mã mới phải khác mã hiện tại",
+        "pending": "Đối tác đang có một yêu cầu đổi mã chờ duyệt",
+        "merged": "Đối tác này đã gộp vào đối tác khác nên không đổi mã được"
+      }
+    },
+    "withdraw": {
+      "action": "Rút yêu cầu",
+      "title": "Rút yêu cầu đổi mã {{oldCode}} thành {{newCode}}?",
+      "description": "Mã đối tác giữ nguyên {{oldCode}}. Muốn đổi mã thì gửi yêu cầu mới.",
+      "cancel": "Không",
+      "submitting": "Đang rút…"
+    }
+  },
   "detail": {
     "edit": "Sửa",
+    "changeCode": "Đổi mã",
     "infoTitle": "Thông tin chung",
     "source": "Nguồn tạo: {{source}}",
     "notInternal": "Không",

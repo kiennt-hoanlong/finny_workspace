@@ -5,6 +5,7 @@ export * from './home-page';
 export * from './login-page';
 export * from './new-partner-page';
 export * from './not-found-page';
+export * from './partner-code-change-page';
 export * from './partner-detail-page';
 export * from './partners-page';
 export * from './root-layout';

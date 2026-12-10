@@ -1,0 +1,91 @@
+/* Card "Các bước duyệt" of design 4.10 (Figma 383:23986). The steps run edge to edge under the
+   header rule, so they take back the padding of the card's body and follow its bottom corners.
+   The section card cannot lay its content out that way yet. */
+.flush {
+  margin: calc(-1 * var(--mindra-space-4));
+  overflow: clip;
+  border-radius: 0 0 calc(var(--mindra-card-radius) - var(--mindra-card-border-width))
+    calc(var(--mindra-card-radius) - var(--mindra-card-border-width));
+}
+
+/* Fixed layout: the header cells give the columns their width and a long text ends with an
+   ellipsis. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The card draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Tablet: 220px for the step and 120px for the result. The design gives who decides 110px,
+   which cuts every role short: here that column takes the rest. */
+.step {
+  width: 13.75rem;
+}
+
+.result {
+  width: 7.5rem;
+}
+
+/* Desktop: 220px, 200px, 150px, 150px, and the note takes the rest. */
+@media (width >= 80rem) {
+  .actor {
+    width: 12.5rem;
+  }
+
+  .result,
+  .time {
+    width: 9.375rem;
+  }
+}
+
+/* A reason for rejecting may be long: the note wraps instead of ending with an ellipsis. */
+.grid td.note {
+  padding-block: var(--mindra-space-1-5);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Phone: an item per step, its text on up to three lines, then the result. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.name,
+.summary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  color: var(--mindra-muted-foreground);
+}

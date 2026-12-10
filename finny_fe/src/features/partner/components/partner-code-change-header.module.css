@@ -1,0 +1,34 @@
+/* Design 4.10: the title row and the partner's name are as far apart as the cards of the page. */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+/* "Rút yêu cầu" keeps to the right of the row. */
+.withdraw {
+  margin-inline-start: auto;
+}
+
+.partner {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 48rem) {
+  .header {
+    gap: var(--mindra-space-4);
+  }
+}

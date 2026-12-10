@@ -103,6 +103,17 @@
     "required": "Trường này là bắt buộc",
     "email": "Email không hợp lệ"
   },
+  "companyRole": {
+    "REQUESTER": "Người lập phiếu",
+    "ACCOUNTANT": "Kế toán",
+    "CHIEF_ACCOUNTANT": "Kế toán trưởng",
+    "MANAGER": "Quản lý",
+    "CEO": "Tổng giám đốc",
+    "COMPANY_ADMIN": "Quản trị",
+    "REPORT_VIEWER": "Xem báo cáo",
+    "CASHIER": "Thủ quỹ",
+    "HR": "Nhân sự"
+  },
   "company": {
     "switch": "Chuyển pháp nhân làm việc",
     "menuLabel": "Pháp nhân",

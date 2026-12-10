@@ -1,0 +1,78 @@
+import { useState } from 'react';
+
+import { EApiErrorCode, EPartnerCodeChangeStatus } from '@finny/shared';
+
+import { hasErrorCode } from '@/lib';
+
+import {
+  useApprovePartnerCodeChangeMutation,
+  useRejectPartnerCodeChangeMutation,
+  useWithdrawPartnerCodeChangeMutation,
+} from './use-partner-code-changes';
+
+import type { TPartnerCodeChangeStepRole } from '@finny/shared';
+
+/**
+ * What a viewer does on the page of a request (design 4.10): its sender withdraws it, and the
+ * approver whose turn it is approves or rejects the step. The page keeps the outcomes, because
+ * the dialog and the card that send a command are gone once it is carried out.
+ */
+export const usePartnerCodeChangeCommands = (changeId: string) => {
+  const withdrawal = useWithdrawPartnerCodeChangeMutation();
+  const approval = useApprovePartnerCodeChangeMutation();
+  const rejection = useRejectPartnerCodeChangeMutation();
+  const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
+
+  const openWithdrawal = (): void => {
+    setIsWithdrawalOpen(true);
+  };
+  /** "Không" or Escape: the failure the dialog showed goes with it. */
+  const dismissWithdrawal = (): void => {
+    setIsWithdrawalOpen(false);
+    withdrawal.reset();
+  };
+  const confirmWithdrawal = (): void => {
+    withdrawal.mutate(changeId, {
+      onSuccess: () => {
+        setIsWithdrawalOpen(false);
+      },
+      // Someone decided the request meanwhile: the page says so, over the request as it stands.
+      onError: (error) => {
+        if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) setIsWithdrawalOpen(false);
+      },
+    });
+  };
+
+  const approve = (role: TPartnerCodeChangeStepRole): void => {
+    rejection.reset();
+    approval.mutate({ id: changeId, input: { role } });
+  };
+  const reject = (role: TPartnerCodeChangeStepRole, reason: string): void => {
+    approval.reset();
+    rejection.mutate({ id: changeId, input: { role, reason } });
+  };
+
+  return {
+    withdrawal: {
+      isOpen: isWithdrawalOpen,
+      isPending: withdrawal.isPending,
+      error: withdrawal.error,
+      open: openWithdrawal,
+      dismiss: dismissWithdrawal,
+      confirm: confirmWithdrawal,
+    },
+    decision: {
+      isApproving: approval.isPending,
+      isRejecting: rejection.isPending,
+      approve,
+      reject,
+    },
+    /** A failure for the page to explain. The dialog explains a failed withdrawal while open. */
+    error: approval.error ?? rejection.error ?? (isWithdrawalOpen ? null : withdrawal.error),
+    /**
+     * The request once the caller approved its last step: it names the companies whose MISA
+     * needs the new code too. Gone when the page is left, so the reminder shows once (QT-25 d).
+     */
+    approved: approval.data?.status === EPartnerCodeChangeStatus.Approved ? approval.data : null,
+  };
+};

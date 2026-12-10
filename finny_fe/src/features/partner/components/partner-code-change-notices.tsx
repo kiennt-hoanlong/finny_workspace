@@ -1,0 +1,125 @@
+import {
+  EApiErrorCode,
+  EPartnerCodeChangeStatus,
+  EPartnerCodeChangeStepStatus,
+} from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { hasErrorCode } from '@/lib';
+import { Callout } from '@mindra-ui';
+
+import { formatCodeChangeStepActor, getCodeChangeCommandErrorText } from '../code-change-format';
+import { getPartnerPath } from '../config';
+import styles from './partner-merged-notice.module.css';
+import { showOnScreen } from './show-on-screen';
+
+import type { IPartnerCodeChange } from '@finny/shared';
+
+interface IPartnerCodeChangeNoticeProps {
+  change: IPartnerCodeChange;
+}
+
+/** Why the viewer's withdrawal, approval or rejection was not carried out. */
+const PartnerCodeChangeCommandError = ({ error }: { error: unknown }) => {
+  const { t } = useTranslation('partner');
+
+  // Someone else decided the request first: it was read again and shows as it stands.
+  if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
+    return (
+      <Callout ref={showOnScreen} title={t('codeChange.notice.decided')} tone="warning">
+        {t('codeChange.notice.decidedDescription')}
+      </Callout>
+    );
+  }
+  return (
+    <Callout ref={showOnScreen} title={t('codeChange.notice.failed')} tone="destructive">
+      {getCodeChangeCommandErrorText(error, t)}
+    </Callout>
+  );
+};
+
+/** UC 4.10 step 8 (QT-25 d): the new code is in force here, and MISA still has the old one. */
+const PartnerCodeChangeMisaReminder = ({ change }: IPartnerCodeChangeNoticeProps) => {
+  const { t } = useTranslation('partner');
+  const companies = change.misaCompanies.map(({ name }) => name).join(', ');
+
+  return (
+    <Callout
+      ref={showOnScreen}
+      tone="warning"
+      title={t('codeChange.notice.misa', {
+        companies,
+        oldCode: change.oldCode,
+        newCode: change.newCode,
+      })}
+    />
+  );
+};
+
+/**
+ * Why a request was rejected. A request whose partner was merged meanwhile is rejected by
+ * nobody (UC 4.10 6a); otherwise the step that was rejected carries the reason. A tablet has
+ * no "Ghi chú" column, so the reason is told here on every screen.
+ */
+const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) => {
+  const { t } = useTranslation('partner');
+  const { mergedInto } = change;
+
+  if (mergedInto) {
+    return (
+      <Callout title={t('codeChange.notice.merged', { code: mergedInto.code })} tone="info">
+        <Link className={styles.link} to={getPartnerPath(mergedInto.id)}>
+          {t('detail.mergedLink', { code: mergedInto.code, name: mergedInto.name })}
+        </Link>
+      </Callout>
+    );
+  }
+  const rejected = change.steps.find(
+    ({ status }) => status === EPartnerCodeChangeStepStatus.Rejected,
+  );
+  if (!rejected) return null;
+  return (
+    <Callout
+      title={t('codeChange.notice.rejected', { actor: formatCodeChangeStepActor(rejected, t) })}
+      tone="warning"
+    >
+      {rejected.rejectReason}
+    </Callout>
+  );
+};
+
+interface IPartnerCodeChangeNoticesProps extends IPartnerCodeChangeNoticeProps {
+  /** Nobody acts on the request while its company is inactive (UC 4.10 4f). */
+  isFrozen: boolean;
+  /** The request as the viewer's approval of its last step left it, else `null`. */
+  approved: IPartnerCodeChange | null;
+  /** Why the viewer's last command failed, if it did. */
+  error: unknown;
+}
+
+/**
+ * What the request page of design 4.10 tells above its cards. The design draws none of these
+ * notices: the words of the reminder and of the inactive company are those of UC 4.10.
+ */
+export const PartnerCodeChangeNotices = ({
+  change,
+  isFrozen,
+  approved,
+  error,
+}: IPartnerCodeChangeNoticesProps) => {
+  const { t } = useTranslation('partner');
+
+  return (
+    <>
+      {error ? <PartnerCodeChangeCommandError error={error} /> : null}
+      {approved && approved.misaCompanies.length > 0 ? (
+        <PartnerCodeChangeMisaReminder change={approved} />
+      ) : null}
+      {isFrozen ? <Callout title={t('codeChange.notice.companyInactive')} tone="warning" /> : null}
+      {change.status === EPartnerCodeChangeStatus.Rejected ? (
+        <PartnerCodeChangeRejection change={change} />
+      ) : null}
+    </>
+  );
+};

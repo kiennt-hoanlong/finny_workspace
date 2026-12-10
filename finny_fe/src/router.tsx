@@ -8,6 +8,7 @@ import {
   LoginPage,
   NewPartnerPage,
   NotFoundPage,
+  PartnerCodeChangePage,
   PartnerDetailPage,
   PartnersPage,
   RootLayout,
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
                     children: [
                       { index: true, element: <PartnersPage /> },
                       { path: 'new', element: <NewPartnerPage /> },
+                      { path: 'code-changes/:changeId', element: <PartnerCodeChangePage /> },
                       { path: ':id', element: <PartnerDetailPage /> },
                       { path: ':id/edit', element: <EditPartnerPage /> },
                     ],
