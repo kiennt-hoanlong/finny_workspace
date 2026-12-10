@@ -3,7 +3,13 @@
  * suggestions show wherever a partner is typed in (the partner form, quick create, an import, a
  * sync) and the same signals explain a merge suggestion.
  */
-import type { EPartnerStatus, ICodedRef } from './partner';
+import type { EPartnerKind, EPartnerStatus, ICodedRef } from './partner';
+
+/**
+ * Ours: the most suggestions `POST /partners/duplicate-suggestions` answers with, strongest first.
+ * A short name can look like hundreds of partners; the dialog shows the closest ones.
+ */
+export const PARTNER_DUPLICATE_SUGGESTIONS_MAX = 20;
 
 /**
  * The signals of QT-21 b, declared strongest first. Phone and email are one signal there but are
@@ -49,4 +55,18 @@ export interface IPartnerDuplicateSuggestion {
    * shown with "khớp với DT00131 đã gộp vào đối tác này" (QT-21 f).
    */
   matchedMerged: ICodedRef | null;
+}
+
+/**
+ * Body of `POST /partners/duplicate-suggestions`: what the "Thêm đối tác" form holds when "Lưu" is
+ * pressed (QT-21 a). The numbers are compared in full (QT-34 c). An organization's ID number is
+ * not compared: it is not kept.
+ */
+export interface IFindPartnerDuplicatesInput {
+  name: string;
+  kind?: EPartnerKind;
+  taxCode?: string | null;
+  identityNo?: string | null;
+  phone?: string | null;
+  email?: string | null;
 }

@@ -49,6 +49,22 @@ export const EAuditObjectType = {
   Department: 'DEPARTMENT',
   Employee: 'EMPLOYEE',
   PayrollAccountRequest: 'PAYROLL_ACCOUNT_REQUEST',
+  /** FIN-03: a partner of the directory. */
+  Partner: 'PARTNER',
+  /** FIN-03: another name a partner is found by (QT-22 b). */
+  PartnerAlias: 'PARTNER_ALIAS',
+  /** FIN-03: a request to change a partner's code (UC 4.10). */
+  PartnerCodeChange: 'PARTNER_CODE_CHANGE',
+  /** FIN-03: a group of partners (UC 4.3). */
+  PartnerGroup: 'PARTNER_GROUP',
+  /** FIN-03: a bank account of a partner (QT-07). */
+  PartnerBankAccount: 'PARTNER_BANK_ACCOUNT',
+  /** FIN-03: an upload of partners from Excel (UC 4.6). */
+  PartnerImport: 'PARTNER_IMPORT',
+  /** FIN-03: a suggestion that two partners are one (UC 4.9). */
+  PartnerMergeSuggestion: 'PARTNER_MERGE_SUGGESTION',
+  /** FIN-03: what one company sets for a partner (UC 4.7). */
+  PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
 } as const;
@@ -62,6 +78,8 @@ export const EAuditRejectionReason = {
   LastHolder: 'LAST_HOLDER',
   ForbiddenRolePair: 'FORBIDDEN_ROLE_PAIR',
   DualRolesNotAllowed: 'DUAL_ROLES_NOT_ALLOWED',
+  /** FIN-03 §1: an administrator at any company does not create, edit or delete partners. */
+  AdministratorRole: 'ADMINISTRATOR_ROLE',
 } as const;
 
 export type EAuditRejectionReason =
@@ -91,4 +109,8 @@ export const PERSONAL_DATA_FIELDS: readonly string[] = [
   'bankAccountNo',
   'oldAccountNo',
   'newAccountNo',
+  // FIN-03 QT-34: a partner's ID numbers and its bank account numbers.
+  'identityNo',
+  'otherIdentityNos',
+  'accountNo',
 ];

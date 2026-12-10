@@ -48,7 +48,8 @@
   },
   "source": {
     "MANUAL": "Manual entry",
-    "EXCEL": "Excel import"
+    "EXCEL": "Excel import",
+    "QUICK_CREATE": "Quick create"
   },
   "field": {
     "code": "Partner code",
@@ -286,5 +287,14 @@
     "ACTIVE": "In use",
     "INACTIVE": "Inactive",
     "MERGED": "Merged"
+  },
+  "companySetting": {
+    "error": {
+      "receivableAccount": "The receivable account is not 131 or an account under 131. Choose again",
+      "payableAccount": "The payable account is not 331 or an account under 331. Choose again",
+      "negative": "The credit limit and credit days cannot be negative. Enter 0 or more",
+      "amountFormat": "The credit limit is an amount with at most 2 decimals",
+      "daysFormat": "Credit days are a whole number from 0 to 999"
+    }
   }
 }

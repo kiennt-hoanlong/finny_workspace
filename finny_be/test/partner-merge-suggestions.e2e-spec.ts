@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  ECompanyRole,
   EPartnerCodeChangeStatus,
   EPartnerDuplicateSignal,
   EPartnerIdentityField,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
+  EPermissionAction,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
   IPartnerMergeSuggestion,
@@ -20,6 +22,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
@@ -37,6 +40,8 @@ const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 interface ISignedIn {
   id: string;
   token: string;
+  /** The working company, sent with each write (FIN-01 QT-08 d). */
+  companyId: string;
 }
 
 describe('FIN-03 UC 4.9: merge suggestions', () => {
@@ -51,20 +56,20 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     const user = await createUser(app, { defaultCompanyId: company.id, name: `Người ${role}` });
     await grantRole(app, user.id, company.id, role);
     const session = loginResultSchema.parse((await signIn(app, user.email)).data);
-    return { id: user.id, token: session.accessToken };
+    return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
   const get = (path: string, as: ISignedIn = accountant): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn = accountant): Promise<IReply> =>
-    app.api.post(path, { token: as.token, body });
+    app.api.post(path, { token: as.token, companyId: as.companyId, body });
 
   const createPartner = async (
     code: string,
     name: string,
     body: object = {},
   ): Promise<IPartner> => {
-    const reply = await post('/partners', { code, name, ...body });
+    const reply = await post('/partners', partnerBody({ code, name, ...body }));
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
   };
@@ -142,6 +147,8 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    // A requester who may suggest a merge (QT-19 c), and decides none (QT-19 f).
+    await allowPartnerDirectory(app, { [ECompanyRole.Requester]: [EPermissionAction.Create] });
     hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
     accountant = await signInAt(hoanLong, CompanyRole.ACCOUNTANT);
     requester = await signInAt(hoanLong, CompanyRole.REQUESTER);

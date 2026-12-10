@@ -7,6 +7,7 @@ import {
   EPartnerCodeChangeStepStatus,
   IPartner,
   IPartnerCodeChange,
+  EPermissionAction,
   IWorkingCompany,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
@@ -16,6 +17,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
   partnerCodeChangePreviewSchema,
@@ -38,6 +40,8 @@ const REASON = 'Chuẩn hoá mã theo tên viết tắt';
 interface ISignedIn {
   id: string;
   token: string;
+  /** The working company, sent with each write (FIN-01 QT-08 d). */
+  companyId: string;
 }
 
 /** A row of "Các bước duyệt", with its company by code. */
@@ -79,19 +83,19 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const user = await createUser(app, { defaultCompanyId: company.id, name });
     await Promise.all(roles.map((role) => grantRole(app, user.id, company.id, role)));
     const session = loginResultSchema.parse((await signIn(app, user.email)).data);
-    return { id: user.id, token: session.accessToken };
+    return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
-  const get = (path: string, as: ISignedIn): Promise<IReply> =>
+  const get = (path: string, as: Pick<ISignedIn, 'token'>): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn): Promise<IReply> =>
-    app.api.post(path, { token: as.token, body });
+    app.api.post(path, { token: as.token, companyId: as.companyId, body });
 
   let partnerCount = 0;
   /** Named without its code: a search by a code finds the partner by that code alone. */
   const createPartnerReply = (code: string): Promise<IReply> => {
     partnerCount += 1;
-    return post('/partners', { code, name: `Đối tác số ${partnerCount}` }, accountant);
+    return post('/partners', partnerBody({ code, name: `Đối tác số ${partnerCount}` }), accountant);
   };
 
   const createPartner = async (code: string): Promise<IPartner> => {
@@ -161,6 +165,8 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    // A CEO may send a request too where the matrix gives the role the Update cell (QT-19 d).
+    await allowPartnerDirectory(app, { [ECompanyRole.Ceo]: [EPermissionAction.Update] });
     hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
     accountant = await signInAt(hoanLong, [CompanyRole.ACCOUNTANT], 'Kế toán Hoàn Long');
     chiefAccountant = await signInAt(
@@ -513,6 +519,7 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const atHoanLong = await send(await createPartner('KH0007'), 'KH-ANPHAT', chiefAccountant);
     const switched = await post('/auth/active-company', { companyId: mindra.id }, chiefAccountant);
     expect(switched.status).toBe(200);
+    chiefAccountant.companyId = mindra.id;
 
     const atMindra = await send(await createPartner('KH0008'), 'KH-SAOMAI', chiefAccountant);
 
@@ -671,7 +678,6 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const byChiefAccountant = await get('/partner-code-changes/preview', chiefAccountant);
     const byAccountant = await get('/partner-code-changes/preview', accountant);
     const withoutCompany = await get('/partner-code-changes/preview', {
-      id: noCompany.id,
       token: session.accessToken,
     });
 

@@ -6,7 +6,9 @@ import {
 } from '@finny/shared';
 import {
   areCodeChangeStepsDone,
+  decideCodeChangeReminder,
   findCodeChangeViewerRights,
+  findWaitingStepDeciderIds,
   ICodeChangeDeciders,
   ICodeChangeDecision,
   ICodeChangeFacts,
@@ -17,7 +19,7 @@ import {
 
 const { ChiefAccountant, Ceo, Accountant } = ECompanyRole;
 const { Skipped, Waiting, Upcoming, Approved, Rejected, Undecided } = EPartnerCodeChangeStepStatus;
-const { SubmitterHoldsRole, NoOtherHolder } = EPartnerCodeChangeSkipReason;
+const { SubmitterHoldsRole, NoOtherHolder, RemindedTwice } = EPartnerCodeChangeSkipReason;
 
 const HOAN_LONG = 'hoan-long';
 const MINDRA = 'mindra';
@@ -47,6 +49,7 @@ const facts = (change: Partial<ICodeChangeFacts> = {}): ICodeChangeFacts => ({
   submittedById: 'ke-toan',
   submitterRoles: [Accountant],
   decisions: [],
+  isChiefAccountantPassedOn: false,
   ...change,
 });
 
@@ -249,6 +252,103 @@ describe('resolveCodeChangeSteps', () => {
       step(ChiefAccountant, Skipped, HOAN_LONG, NoOtherHolder),
       step(Ceo, Rejected),
     ]);
+  });
+});
+
+describe('a chief accountant step passed on (QT-24.2 e)', () => {
+  it('shows the step skipped and lets the CEO decide, whoever holds the role now', () => {
+    const passed = facts({ isChiefAccountantPassedOn: true });
+
+    expect(shapeOf(resolveCodeChangeSteps(passed, FULL))).toEqual([
+      step(ChiefAccountant, Skipped, HOAN_LONG, RemindedTwice),
+      step(Ceo, Waiting),
+    ]);
+  });
+});
+
+describe('findWaitingStepDeciderIds (QT-24.4 a, c)', () => {
+  it('names the holders of the waiting step, never the submitter or the other step decider', () => {
+    const holders = deciders([
+      holder('ktt-hl', ChiefAccountant),
+      holder('ktt-2', ChiefAccountant),
+      holder('ke-toan', ChiefAccountant),
+      holder('ktt-hl', Ceo),
+      holder('tgd-hl', Ceo),
+      holder('gd-md', Ceo, MINDRA),
+    ]);
+    const sent = facts();
+    const approved = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
+
+    expect(findWaitingStepDeciderIds(sent, resolveCodeChangeSteps(sent, holders), holders)).toEqual(
+      ['ktt-hl', 'ktt-2'],
+    );
+    expect(
+      findWaitingStepDeciderIds(approved, resolveCodeChangeSteps(approved, holders), holders),
+    ).toEqual(['tgd-hl']);
+  });
+
+  it('names nobody once the request is closed', () => {
+    const closed = facts({ isPending: false });
+
+    expect(findWaitingStepDeciderIds(closed, resolveCodeChangeSteps(closed, FULL), FULL)).toEqual(
+      [],
+    );
+  });
+});
+
+describe('decideCodeChangeReminder (QT-24.4, QT-24.2 e)', () => {
+  /** A moment in Vietnam: `05/01 15:30` is 15:30 on 05/01/2027 there. */
+  const vn = (dayMonth: string, time = '08:00'): Date => {
+    const [day, month] = dayMonth.split('/');
+    return new Date(`2027-${month}-${day}T${time.length === 5 ? `${time}:00` : time}.000+07:00`);
+  };
+  const decide = (
+    role: TPartnerCodeChangeStepRole,
+    remindersSent: number,
+    lastRemindedAt: Date | null,
+    now: Date,
+  ) =>
+    decideCodeChangeReminder({
+      canPassOn: role === ChiefAccountant,
+      waitingSince: vn('05/01', '15:30'),
+      remindersSent,
+      lastRemindedAt,
+      everyDays: 5,
+      now,
+    });
+
+  it('reminds 5 days after the step came up, then 5 days after each reminder, with the days waited', () => {
+    expect(decide(ChiefAccountant, 0, null, vn('09/01'))).toEqual({ kind: 'NONE' });
+    expect(decide(ChiefAccountant, 0, null, vn('10/01'))).toEqual({
+      kind: 'REMIND',
+      seq: 1,
+      waitedDays: 5,
+    });
+    const first = vn('10/01', '08:00:05');
+    expect(decide(ChiefAccountant, 1, first, vn('14/01'))).toEqual({ kind: 'NONE' });
+    expect(decide(ChiefAccountant, 1, first, vn('15/01'))).toEqual({
+      kind: 'REMIND',
+      seq: 2,
+      waitedDays: 10,
+    });
+  });
+
+  it('passes the chief accountant step on where a third reminder would be due', () => {
+    const second = vn('15/01', '08:00:05');
+
+    expect(decide(ChiefAccountant, 2, second, vn('19/01'))).toEqual({ kind: 'NONE' });
+    expect(decide(ChiefAccountant, 2, second, vn('20/01'))).toEqual({ kind: 'PASS_ON' });
+    expect(decide(Ceo, 2, second, vn('20/01'))).toEqual({ kind: 'REMIND', seq: 3, waitedDays: 15 });
+  });
+
+  it('sends one reminder for runs missed for days, and the next 5 days after it', () => {
+    expect(decide(Ceo, 0, null, vn('17/01'))).toEqual({ kind: 'REMIND', seq: 1, waitedDays: 12 });
+    expect(decide(Ceo, 1, vn('17/01'), vn('21/01'))).toEqual({ kind: 'NONE' });
+    expect(decide(Ceo, 1, vn('17/01'), vn('22/01'))).toEqual({
+      kind: 'REMIND',
+      seq: 2,
+      waitedDays: 17,
+    });
   });
 });
 

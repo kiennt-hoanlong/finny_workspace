@@ -2,6 +2,7 @@ import type {
   ICreatePartnerBankAccountInput,
   IPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
+  TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
 
 import type { BREAKPOINT_QUERIES } from '@mindra-ui';
@@ -60,4 +61,11 @@ export interface IPartnerBankAccountRowActions {
   onEdit: (account: IPartnerBankAccount) => void;
   onUpdate: (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput) => void;
   onDelete: (account: IPartnerBankAccount) => void;
+}
+
+/** "Lưu" of the dialog "Sửa thiết lập theo pháp nhân" (UC 4.7): the row of one company. */
+export interface IUpdatePartnerCompanySettingVariables {
+  partnerId: string;
+  companyId: string;
+  input: TUpdatePartnerCompanySettingInput;
 }

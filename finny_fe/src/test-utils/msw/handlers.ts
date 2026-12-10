@@ -4,13 +4,18 @@ import { http, HttpResponse } from 'msw';
 import {
   bankFixture,
   hoanLongFixture,
+  internalCompanyFixture,
   partnerBankAccountFixture,
   partnerCodeChangeApprovedFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
   partnerCodeChangeFixtures,
   partnerCodeChangePreviewFixture,
   partnerCodeChangeRejectedFixture,
   partnerCodeChangeWithdrawnFixture,
+  partnerCompanySettingFixture,
+  partnerDuplicateSuggestionFixtures,
+  partnerExportRowFixture,
   partnerFixture,
   partnerGroupFixture,
   partnerGroupPageFixture,
@@ -22,6 +27,7 @@ import {
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
   partnerPageFixture,
+  partnerRevealedNumbersFixture,
   sessionUserFixture,
 } from './fixtures';
 import {
@@ -55,7 +61,20 @@ export const handlers = [
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/export', () => HttpResponse.json([partnerExportRowFixture])),
+  http.post('*/partners/duplicate-suggestions', () =>
+    HttpResponse.json(partnerDuplicateSuggestionFixtures),
+  ),
   http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
+  http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
+  http.get('*/partners/:id/company-settings', () =>
+    HttpResponse.json([partnerCompanySettingFixture]),
+  ),
+  http.put('*/partners/:id/company-settings/:companyId', () =>
+    HttpResponse.json(partnerCompanySettingFixture),
+  ),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
     HttpResponse.json(partnerBankAccountFixture, { status: 201 }),
@@ -68,6 +87,7 @@ export const handlers = [
     () => new HttpResponse(null, { status: 204 }),
   ),
   http.get('*/banks', () => HttpResponse.json([bankFixture])),
+  http.get('*/internal-companies', () => HttpResponse.json([internalCompanyFixture])),
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
@@ -114,6 +134,9 @@ export const handlers = [
   // Before `*/partner-code-changes/:id`, which would take `preview` for an id.
   http.get('*/partner-code-changes/preview', () =>
     HttpResponse.json(partnerCodeChangePreviewFixture),
+  ),
+  http.get('*/partner-code-changes/waiting-for-me', () =>
+    HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture]),
   ),
   http.get<{ id: string }>('*/partner-code-changes/:id', ({ params }) => {
     const change = partnerCodeChangeFixtures.find(({ id }) => id === params.id);

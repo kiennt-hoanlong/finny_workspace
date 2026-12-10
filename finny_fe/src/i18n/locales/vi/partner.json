@@ -48,7 +48,8 @@
   },
   "source": {
     "MANUAL": "Nhập tay",
-    "EXCEL": "Nhập Excel"
+    "EXCEL": "Nhập Excel",
+    "QUICK_CREATE": "Tạo nhanh"
   },
   "field": {
     "code": "Mã đối tác",
@@ -286,5 +287,14 @@
     "ACTIVE": "Đang dùng",
     "INACTIVE": "Ngừng dùng",
     "MERGED": "Đã gộp"
+  },
+  "companySetting": {
+    "error": {
+      "receivableAccount": "Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại",
+      "payableAccount": "Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại",
+      "negative": "Hạn mức công nợ và số ngày được nợ không được âm. Hãy nhập số từ 0 trở lên",
+      "amountFormat": "Hạn mức công nợ là số tiền, tối đa 2 chữ số thập phân",
+      "daysFormat": "Số ngày được nợ là số nguyên từ 0 đến 999"
+    }
   }
 }
