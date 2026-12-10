@@ -8,7 +8,7 @@ import type { TFunction } from 'i18next';
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
 
-/** How a row, a menu and a question name an account: "Vietcombank · 0011004567890". */
+/** How a row, a menu and the merge page name an account: "Vietcombank · 0011004567890". */
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
   `${account.bank.shortName} · ${account.accountNo}`;
 
@@ -51,3 +51,20 @@ export const getBankAccountErrorText = (error: unknown, t: TTranslate): string =
   if (hasErrorCode(error, EApiErrorCode.NotFound)) return t('bank.error.notFound');
   return t(getErrorTextKey(error), { ns: 'common' });
 };
+
+/**
+ * The digits of its number that name an account in a question, as a control notice names it:
+ * "Vietcombank, số cuối 7890" (QT-32 c). A person's number comes masked to the same last 4
+ * (QT-34 a), so their account is named the same way and shows nothing more.
+ */
+const BANK_ACCOUNT_ENDING_DIGITS = 4;
+
+/**
+ * An account as a question names it, its bank and the last digits of its number: `{{bank}}` and
+ * `{{digits}}` of "Xóa tài khoản Vietcombank, số cuối 7890?" (UC 4.5, step 6). A row, a menu and
+ * the merge page show the whole number instead: `formatBankAccount`.
+ */
+export const getBankAccountEnding = (account: IPartnerBankAccount) => ({
+  bank: account.bank.shortName,
+  digits: account.accountNo.slice(-BANK_ACCOUNT_ENDING_DIGITS),
+});

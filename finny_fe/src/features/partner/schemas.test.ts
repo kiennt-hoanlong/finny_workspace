@@ -9,11 +9,12 @@ import {
 import {
   createPartnerMergeSuggestSchema,
   editPartnerFormSchema,
+  partnerBankAccountFormSchema,
   partnerCompanySettingFormSchema,
   partnerFormSchema,
 } from './schemas';
 
-import type { TPartnerFormValues } from './schemas';
+import type { TPartnerBankAccountFormValues, TPartnerFormValues } from './schemas';
 
 const VALUES: TPartnerFormValues = {
   code: 'NCC0001',
@@ -322,6 +323,54 @@ describe('createPartnerMergeSuggestSchema', () => {
   it('asks for a partner, and refuses the partner of the page itself (1a)', () => {
     expect(getPickMessages('')).toEqual(['common:validation.required']);
     expect(getPickMessages('pt-131')).toEqual(['partner:merge.suggest.samePartner']);
+  });
+});
+
+describe('partnerBankAccountFormSchema', () => {
+  const EMPTY_ACCOUNT: TPartnerBankAccountFormValues = {
+    bankId: '',
+    accountNo: '',
+    accountHolder: '',
+    branch: '',
+    isDefault: false,
+  };
+  const ACCOUNT: TPartnerBankAccountFormValues = {
+    ...EMPTY_ACCOUNT,
+    bankId: 'bk-1',
+    accountNo: '0011004567890',
+    accountHolder: 'CONG TY TNHH GIAY AN PHAT',
+  };
+
+  /** The first message of each field, as the dialog "Thêm tài khoản" shows them. */
+  const getAccountMessages = (values: TPartnerBankAccountFormValues): Record<string, string> => {
+    const result = partnerBankAccountFormSchema.safeParse(values);
+    const issues = result.success ? [] : result.error.issues;
+    return Object.fromEntries(
+      issues.toReversed().map((issue) => [issue.path.join('.'), issue.message]),
+    );
+  };
+
+  it('names each required field left empty (UC 4.5, 3b)', () => {
+    expect(getAccountMessages(EMPTY_ACCOUNT)).toEqual({
+      bankId: 'partner:bank.error.bankRequired',
+      accountNo: 'partner:bank.error.accountNoRequired',
+      accountHolder: 'partner:bank.error.accountHolderRequired',
+    });
+  });
+
+  it.each(['12345', '0011-004567', '1'.repeat(21)])(
+    'refuses %j as an account number (UC 4.5, 3c)',
+    (accountNo) => {
+      expect(getAccountMessages({ ...ACCOUNT, accountNo })).toEqual({
+        accountNo: 'partner:bank.error.accountNoFormat',
+      });
+    },
+  );
+
+  it('sends the number without its spaces, as the backend stores it', () => {
+    expect(
+      partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo: '0011 0045 67890' }),
+    ).toMatchObject({ accountNo: '0011004567890' });
   });
 });
 

@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { Button, Callout } from '@mindra-ui';
+import { Button, Callout, cn } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
 import {
@@ -33,7 +33,8 @@ interface IPartnerBankAccountCardProps {
  * Otherwise a button shows to the user who holds its cell (QT-19 d, e; UC 4.5, 1a). The session
  * of an administrator lists no write cell of FIN-03 (FIN-03 §1), so they see no button. The
  * backend refuses a change (403) only when the cells changed after the session was read, and
- * each change shows that refusal.
+ * each change shows that refusal. Under the accounts, the user who may add one reads how a number
+ * changes: a saved one cannot (QT-27.2 b).
  */
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
@@ -108,6 +109,9 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         actions={hasRowActions ? rowActions : undefined}
         partnerId={partner.id}
       />
+      {canAdd ? (
+        <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
+      ) : null}
       {adding ? (
         <AddPartnerBankAccountDialog
           isFirstAccount={adding.isFirstAccount}
