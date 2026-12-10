@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getErrorTextKey, hasErrorCode, useUnsavedChanges } from '@/lib';
 import {
   Button,
   Field,
@@ -36,11 +36,13 @@ export const CreateProductForm = () => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<TCreateProductInput>({
     resolver: zodResolver(createProductSchema),
     defaultValues: { name: '', price: 0, status: EProductStatus.Draft },
   });
+
+  useUnsavedChanges(isDirty);
 
   const handleCreateProduct = (values: TCreateProductInput): void => {
     mutate(values, {

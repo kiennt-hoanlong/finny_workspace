@@ -1,10 +1,9 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { RegisterDto } from '../../modules/auth/dto/register.dto';
 import { CreateUserDto } from '../../modules/users/dto/create-user.dto';
 import { UpdateUserDto } from '../../modules/users/dto/update-user.dto';
 
-const base = { email: 'user@example.com', name: 'User', otp: '123456' };
+const base = { email: 'user@example.com', name: 'User' };
 
 const passwordErrors = async (cls: new () => object, password: string): Promise<string[]> => {
   const errors = await validate(plainToInstance(cls, { ...base, password }));
@@ -14,7 +13,6 @@ const passwordErrors = async (cls: new () => object, password: string): Promise<
 };
 
 describe.each([
-  ['RegisterDto', RegisterDto],
   ['CreateUserDto', CreateUserDto],
   ['UpdateUserDto', UpdateUserDto],
 ])('password policy on %s', (_name, cls) => {

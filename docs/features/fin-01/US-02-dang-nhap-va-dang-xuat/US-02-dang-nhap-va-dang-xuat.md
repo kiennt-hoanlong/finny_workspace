@@ -1,0 +1,56 @@
+```yaml
+user_story:
+  id: US-02-dang-nhap-va-dang-xuat
+  group: fin-01
+  title: "Đăng nhập và đăng xuất: phiên 12 giờ hoặc 30 phút, lượt đăng nhập, khóa tạm theo email và IP"
+  status: DONE
+  sources:
+    use_case: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md
+    sequence: "docs/product/release-0/fin-01/sequences.md#1-đăng-nhập"
+    rules: "FIN-01 QT-01, QT-03 f, QT-05 a đến d và g, QT-06, QT-07 a b f, QT-08 a b, QT-10 b, QT-43.4; FIN-21 Bảng 4.2 dòng 12 và 19"
+    figma: "382:706"
+  tasky: TASK-1131
+  in_scope: "Luồng chính, luồng đăng xuất và các nhánh 2a, 2b, 3a đến 3e, 5a (phần chặn), 5b đến 5d, 6a của UC 4.1, cả backend và màn hình đăng nhập. Gỡ luồng tự đăng ký bằng OTP và route xóa người dùng. Mã truy vết của mỗi request do server sinh."
+  out_of_scope: "Màn hình đổi mật khẩu và trang Hồ sơ của tôi (US-05; story này chỉ chặn và chuyển hướng tới đó). Gửi email khóa tạm (US-04; story này chỉ xếp tin vào hàng chờ). 6b, kiểm quyền từng màn hình và chuyển pháp nhân trong phiên (US-03). Cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm và QT-05 h (US-06). QT-05 e f ở đổi mật khẩu và hỏi lại mật khẩu (US-05, US-03). Xem và kết thúc phiên của người khác (US-08). Xóa lượt đăng nhập hết hạn lưu (US-09). Bỏ cột `users.role`, `emailVerifiedAt` (US-03 và release sau)."
+  depends_on: [US-01-nhat-ky-truy-cap]
+  acceptance_criteria:
+    - "Đăng nhập đúng email và mật khẩu (email không phân biệt hoa thường) tạo phiên với pháp nhân đang làm việc, ghi lượt thành công và một dòng nhật ký Đăng nhập, rồi mở trang sau đăng nhập hiện có; trang chủ theo pháp nhân chưa có (Chính, QT-01, QT-06)"
+    - "Mọi lần đăng nhập không thành nhận đúng câu báo của nhánh, có lượt thất bại kèm lý do và không có phiên; email không có tài khoản và mật khẩu sai không phân biệt được qua câu báo, mã lỗi hay thời gian trả lời (2b, 3a, 3d, 3e)"
+    - "Sai 5 lần liên tiếp từ một IP thì cặp email và IP bị khóa tạm 15 phút, kể cả email không có tài khoản và khi các lần sai gửi cùng lúc; bộ đếm đã tới ngưỡng mà chưa có khóa thì lần thử kế tiếp tự khóa; trong lúc khóa mật khẩu đúng cũng bị từ chối; phiên đang mở và IP khác không bị ảnh hưởng; có dòng nhật ký Khóa tạm và một tin báo chủ tài khoản trong hàng chờ, nhiều nhất một tin mỗi giờ (3b, 3c, QT-05 a đến d, g)"
+    - "Phiên hết hạn sau 12 giờ hoặc 30 phút không thao tác; phiên hết hạn hoặc bị kết thúc thì thao tác kế tiếp trong ứng dụng đưa người dùng về màn hình đăng nhập với câu báo 6a; tải lại cả trang thì về màn hình đăng nhập không kèm câu báo (6a, QT-07 a)"
+    - "Đăng xuất kết thúc phiên hiện tại tại chỗ, phiên vẫn còn trong lịch sử kèm lý do, phiên trên thiết bị khác vẫn dùng được; đăng xuất khi token truy cập đã hết hạn vẫn kết thúc phiên ở máy chủ (Đăng xuất, QT-07 b)"
+    - "Pháp nhân đang làm việc được chọn theo pháp nhân mặc định hoặc pháp nhân thay thế; người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân; đang dùng mật khẩu tạm thì chỉ đổi mật khẩu, xem hồ sơ của mình và đăng xuất được, mở lại trang đăng nhập cũng bị đưa về trang đổi mật khẩu (5a đến 5d, QT-08 b, QT-43.4)"
+    - "Màn hình đăng nhập luôn có dòng hướng dẫn quên mật khẩu; không còn đường tự đăng ký tài khoản, tự đặt lại mật khẩu, xóa người dùng hay sửa, xóa lượt đăng nhập (2a, QT-06 d, FIN-21 QT-09)"
+    - "Mã truy vết trên dòng nhật ký do server sinh, giá trị client gửi trong header không được dùng (FIN-21 QT-02)"
+  feasibility:
+    verdict: FEASIBLE_WITH_CHANGES
+    gaps:
+      - "Số lần sai đang đếm theo email trong Redis có hạn giữ; cần đếm theo cặp email và IP, không hết hạn giữa các lần sai"
+      - "Chưa ghi bảng `login_attempts`; chưa chuẩn hóa email trước khi so"
+      - "Phiên đang hết hạn theo refresh token 7 ngày và bị xóa khi kết thúc; cần mốc 12 giờ, mốc 30 phút không thao tác và kết thúc tại chỗ có lý do"
+      - "Đăng nhập chưa kiểm trạng thái Đã khóa, hạn mật khẩu tạm, chưa chọn pháp nhân đang làm việc, chưa chặn phiên đang dùng mật khẩu tạm"
+      - "Còn route tự đăng ký (`register`, `register/request-otp`) và `DELETE /users/:id`; mã truy vết đang lấy từ header của client"
+      - "Màn hình đăng nhập chưa có dòng quên mật khẩu, câu báo theo từng nhánh và giờ hết khóa"
+      - "`.claude/rules/security-backend.md` đang mô tả khóa theo email trong Redis; sửa cho khớp sau khi làm"
+    last_verified: 2026-12-09
+```
+
+## Open questions for PO
+
+1. **(non-blocking) "30 phút không thao tác" tính theo yêu cầu nào?**
+   Why it matters: nếu màn hình tự tải lại dữ liệu ở nền thì phiên không bao giờ hết hạn vì không thao tác.
+   Best guess: mọi yêu cầu có phiên hợp lệ đều tính là thao tác; hiện chưa có màn hình nào tự tải lại theo chu kỳ, khi có thì các yêu cầu đó không được tính.
+
+2. **(non-blocking) Câu báo 3b nói "hệ thống đã gửi email" trong khi tiến trình gửi thuộc US-05.**
+   Why it matters: từ lúc US-02 xong tới lúc US-05 xong, tin chỉ nằm trong hàng chờ, chưa tới hộp thư.
+   Best guess: giữ nguyên câu báo theo đặc tả; tin trong hàng chờ được gửi khi US-05 chạy.
+
+3. **(non-blocking) Tài khoản đang có trên môi trường dev (tự đăng ký, hoặc mang quyền ADMIN cũ) xử lý thế nào khi bỏ tự đăng ký?**
+   Why it matters: sau story này không ai tự tạo được tài khoản; tài khoản ban đầu theo BA-12 chỉ có từ US-04.
+   Best guess: giữ nguyên các tài khoản đó tới US-04; quyền ADMIN cũ vẫn dùng cho các route quản trị người dùng tới khi US-03 thay.
+
+4. **(non-blocking) Nhiều người trong văn phòng ra Internet bằng cùng một địa chỉ IP.**
+   Why it matters: khóa tạm theo cặp email và IP nên người A nhập sai email của người B năm lần sẽ chặn B đăng nhập từ văn phòng trong 15 phút.
+   Best guess: làm đúng QT-05, đây là hành vi đặc tả chấp nhận; phiên đang mở của B không bị ảnh hưởng.
+
+Last synced: 2026-12-09

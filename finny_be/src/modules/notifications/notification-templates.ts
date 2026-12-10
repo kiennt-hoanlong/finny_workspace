@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { IMailMessage } from '../../mail/mail.service';
+import {
+  ENotificationKind,
+  ITemporaryLockNotice,
+  ITemporaryPasswordReissuedNotice,
+} from './notification-kinds';
+
+type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
+
+const TIME_ZONE = 'Asia/Ho_Chi_Minh';
+
+const partsOf = (moment: Date): Record<string, string> =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hourCycle: 'h23',
+    })
+      .formatToParts(moment)
+      .map(({ type, value }) => [type, value]),
+  );
+
+/** `09:15`, in the time of the companies Finny serves. */
+export const formatTime = (moment: Date): string => {
+  const { hour, minute } = partsOf(moment);
+  return `${hour}:${minute}`;
+};
+
+/** `09:15 05/01/2027`. */
+export const formatDateTime = (moment: Date): string => {
+  const { day, month, year } = partsOf(moment);
+  return `${formatTime(moment)} ${day}/${month}/${year}`;
+};
+
+const escapeHtml = (text: string): string =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
+/** The texts are those of FIN-01 Bảng 3.3a and 3.3d, word for word. */
+export const composeTemporaryPasswordMail = (password: string, validUntil: Date): TMailContent => ({
+  subject: 'Finny: mật khẩu tạm',
+  text: `Mật khẩu tạm của bạn là ${password}, dùng được đến ${formatDateTime(validUntil)}. Hãy đăng nhập và đổi mật khẩu trước giờ đó`,
+});
+
+const composeTemporaryLockMail = (notice: ITemporaryLockNotice): TMailContent => ({
+  subject: 'Finny: tài khoản bị khóa tạm',
+  text: `Tài khoản của bạn bị khóa tạm từ ${formatDateTime(new Date(notice.lockedAt))} đến ${formatTime(new Date(notice.lockedUntil))} với địa chỉ IP ${notice.ip}, sau ${notice.maxAttempts} lần nhập sai mật khẩu từ địa chỉ đó. Đăng nhập từ nơi khác và phiên đang mở không bị ảnh hưởng. Nếu không phải bạn nhập, hãy báo ngay Tổng giám đốc`,
+});
+
+const composeReissuedMail = (notice: ITemporaryPasswordReissuedNotice): TMailContent => ({
+  subject: 'Finny: thông báo kiểm soát',
+  text: `${notice.actor} vừa cấp lại mật khẩu tạm trên tài khoản của ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
+});
+
+const isoMoment = z.iso.datetime();
+
+// What the database holds of a notice is read back as unknown JSON.
+const lockNoticeSchema = z.object({
+  email: z.string(),
+  ip: z.string(),
+  maxAttempts: z.number().int().positive(),
+  lockedAt: isoMoment,
+  lockedUntil: isoMoment,
+}) satisfies z.ZodType<ITemporaryLockNotice>;
+
+const reissuedNoticeSchema = z.object({
+  actor: z.string(),
+  accountName: z.string(),
+  at: isoMoment,
+}) satisfies z.ZodType<ITemporaryPasswordReissuedNotice>;
+
+/**
+ * The mail of a notice that is sent from what the database holds of it. Throws for a kind that
+ * is never stored (a temporary password) and for a payload that does not fit its kind.
+ */
+export const composeStoredMail = (kind: string, payload: unknown): TMailContent => {
+  switch (kind) {
+    case ENotificationKind.TemporaryLock:
+      return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
+    case ENotificationKind.TemporaryPasswordReissued:
+      return composeReissuedMail(reissuedNoticeSchema.parse(payload));
+    default:
+      throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
+  }
+};
+
+export const toMailMessage = (to: string, { subject, text }: TMailContent): IMailMessage => ({
+  to,
+  subject,
+  text,
+  html: `<p>${escapeHtml(text)}</p>`,
+});

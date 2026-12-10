@@ -1,4 +1,4 @@
-import { REQUEST_ID_HEADER } from '@finny/shared';
+import { CONFIRM_PASSWORD_HEADER, encodeConfirmPassword, REQUEST_ID_HEADER } from '@finny/shared';
 
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
@@ -57,3 +57,8 @@ export const withJsonHeaders = (init?: RequestInit): Headers => {
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   return headers;
 };
+
+/** Headers of a request to a route that asks for the caller's own password again. */
+export const composeConfirmPasswordHeaders = (password: string): Record<string, string> => ({
+  [CONFIRM_PASSWORD_HEADER]: encodeConfirmPassword(password),
+});

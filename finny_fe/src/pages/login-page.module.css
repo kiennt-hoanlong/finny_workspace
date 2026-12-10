@@ -1,0 +1,125 @@
+/* Desktop: brand panel beside the form. Tablet: the form in a card. Mobile: the form alone. */
+.screen {
+  display: flex;
+  min-height: 100vh;
+  background: var(--mindra-background);
+}
+
+.brandPanel {
+  display: none;
+  flex-direction: column;
+  flex-shrink: 0;
+  justify-content: space-between;
+  width: 35rem;
+  padding: var(--mindra-space-16);
+  background: var(--mindra-primary);
+  color: var(--mindra-primary-foreground);
+  font-size: var(--mindra-font-size-base);
+  line-height: var(--mindra-font-line-height-base);
+}
+
+.brandName {
+  font-family: var(--mindra-font-family-heading);
+  font-size: var(--mindra-heading-display-size);
+  font-weight: var(--mindra-font-weight-bold);
+  line-height: var(--mindra-heading-display-line-height);
+}
+
+.tagline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.taglineTitle {
+  font-family: var(--mindra-font-family-heading);
+  font-size: var(--mindra-heading-h2-size);
+  font-weight: var(--mindra-font-weight-bold);
+  line-height: var(--mindra-heading-h2-line-height);
+}
+
+.copyright {
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+}
+
+.formArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  padding: var(--mindra-space-12) var(--mindra-space-4);
+}
+
+/* The page has no header: the language switch sits in the corner of the form area. */
+.locale {
+  position: absolute;
+  top: var(--mindra-space-3);
+  inset-inline-end: var(--mindra-space-4);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-5);
+  width: 100%;
+  max-width: 25rem;
+}
+
+.formBrand {
+  font-family: var(--mindra-font-family-heading);
+  font-size: var(--mindra-heading-h3-size);
+  font-weight: var(--mindra-font-weight-bold);
+  line-height: var(--mindra-heading-h3-line-height);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+.title {
+  color: var(--mindra-foreground);
+  font-size: var(--mindra-font-size-xl);
+  font-weight: var(--mindra-font-weight-semibold);
+  line-height: var(--mindra-font-line-height-xl);
+}
+
+.subtitle {
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+@media (min-width: 48rem) {
+  .formArea {
+    align-items: center;
+  }
+
+  .form {
+    max-width: 27.5rem;
+    padding: var(--mindra-space-8);
+    border: var(--mindra-border-width-1) solid var(--mindra-border);
+    border-radius: var(--mindra-radius-lg);
+    background: var(--mindra-card);
+  }
+}
+
+@media (min-width: 64rem) {
+  .brandPanel {
+    display: flex;
+  }
+
+  .formBrand {
+    display: none;
+  }
+
+  .form {
+    max-width: 25rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}

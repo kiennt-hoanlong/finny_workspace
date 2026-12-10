@@ -1,25 +1,60 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { EApiErrorCode, ITokenPair } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
+  ILoginNotice,
+  ISessionState,
+  ITokenPair,
+  IWorkingCompany,
+} from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { LoginFailureReason, SessionEndReason, UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { AppException } from '../../common/exceptions/app.exception';
 import { TooManyLoginAttemptsException } from '../../common/exceptions/too-many-login-attempts.exception';
-import { IJwtPayload } from '../../common/interfaces/auth-user.interface';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser, IJwtPayload } from '../../common/interfaces/auth-user.interface';
 import { TEnv } from '../../config/env.schema';
+import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
 import { SessionsService } from '../sessions/sessions.service';
-import { UserCredentialsService } from '../users/user-credentials.service';
+import { TUserCredentials, UserCredentialsService } from '../users/user-credentials.service';
 import { IUserView } from '../users/user.view';
 import { UsersService } from '../users/users.service';
+import { ILoginEmail, readLoginEmail } from './auth.rules';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
-import { LoginAttemptsService } from './login-attempts.service';
-import { RegistrationOtpService } from './registration-otp.service';
+import { ILock, LoginAttemptsService, UNKNOWN_IP } from './login-attempts.service';
+import { TemporaryLockService } from './temporary-lock.service';
+import { WorkingCompanyService } from './working-company.service';
 
-export interface IAuthResult extends ITokenPair {
-  user: IUserView;
+export type TSessionUserView = IUserView & ISessionState;
+
+export interface ILoginView extends ITokenPair {
+  user: TSessionUserView;
+  notice: ILoginNotice | null;
 }
+
+type TRefusalCodes = readonly [EApiErrorCode, EApiErrorCode];
+
+const ACCOUNT_LOCKED: TRefusalCodes = [
+  EApiErrorCode.AccountLocked,
+  EApiErrorCode.AccountLockedAdministrator,
+];
+const TEMPORARY_PASSWORD_EXPIRED: TRefusalCodes = [
+  EApiErrorCode.TemporaryPasswordExpired,
+  EApiErrorCode.TemporaryPasswordExpiredAdministrator,
+];
+
+const invalidCredentials = (): AppException =>
+  new AppException(
+    HttpStatus.UNAUTHORIZED,
+    EApiErrorCode.InvalidCredentials,
+    'Invalid credentials',
+  );
 
 const invalidRefreshToken = (): AppException =>
   new AppException(
@@ -39,60 +74,86 @@ const isSameHash = (left: string, right: string): boolean => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
+const hasExpiredTemporaryPassword = (user: TUserCredentials): boolean =>
+  user.mustChangePassword &&
+  user.tempPasswordUntil !== null &&
+  user.tempPasswordUntil.getTime() <= Date.now();
+
+interface ILoginTryContext {
+  email: ILoginEmail;
+  emailHash: string;
+  ip: string;
+  userId: string | null;
+  audit: IAuditContext;
+}
+
 @Injectable()
 export class AuthService {
   private readonly dummyHash = argon2.hash(randomUUID());
 
   constructor(
+    private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly credentials: UserCredentialsService,
     private readonly sessions: SessionsService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService<TEnv, true>,
     private readonly loginAttempts: LoginAttemptsService,
-    private readonly registrationOtp: RegistrationOtpService,
+    private readonly workingCompany: WorkingCompanyService,
+    private readonly temporaryLock: TemporaryLockService,
+    private readonly permissions: PermissionsService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
-  requestRegistrationOtp(email: string): Promise<void> {
-    return this.registrationOtp.request(email);
-  }
-
-  async register(dto: RegisterDto): Promise<IAuthResult> {
-    await this.registrationOtp.verify(dto.email, dto.otp);
-    const user = await this.usersService.create({
-      email: dto.email,
-      password: dto.password,
-      name: dto.name,
-    });
-    return { user, ...(await this.openSession(user.id)) };
-  }
-
-  async login(dto: LoginDto): Promise<IAuthResult> {
+  /**
+   * FIN-01 UC 4.1. The order of the checks is fixed (sequence diagram 1): temporary lock, then
+   * email and password together, and only with the right password the state of the account. That
+   * order is what keeps an answer from revealing whether an email has an account.
+   */
+  async login(dto: LoginDto, audit: IAuditContext): Promise<ILoginView> {
+    const email = readLoginEmail(dto.email);
+    const emailHash = LoginAttemptsService.hashEmail(email.normalized);
+    const ip = audit.ip ?? UNKNOWN_IP;
     // Taken before the password is looked at, so a burst of guesses cannot outrun the limit.
-    const attempt = await this.loginAttempts.begin(dto.email);
-    if (attempt.lockedFor > 0) {
-      throw new TooManyLoginAttemptsException(attempt.lockedFor);
+    const attempt = await this.loginAttempts.begin(emailHash, ip);
+    const found = email.isValid ? await this.credentials.findByEmail(email.normalized) : null;
+    const tryContext: ILoginTryContext = { email, emailHash, ip, userId: found?.id ?? null, audit };
+
+    if (attempt.lockedUntil) {
+      await this.recordFailure(tryContext, LoginFailureReason.TEMP_LOCKED);
+      throw new TooManyLoginAttemptsException(EApiErrorCode.LoginLocked, attempt.lockedUntil);
     }
-    const found = await this.credentials.findByEmail(dto.email);
+    if (attempt.isOverLimit) {
+      await this.recordFailure(tryContext, LoginFailureReason.TEMP_LOCKED);
+      throw this.temporaryLock.toError(await this.startLock(tryContext));
+    }
+
     // Always run one argon2 verification so unknown emails take as long as real ones.
     const passwordHash = found?.passwordHash ?? (await this.dummyHash);
-    const passwordValid = await argon2.verify(passwordHash, dto.password);
-    if (!found || !passwordValid) {
-      if (attempt.locksOnFailure > 0) {
-        throw new TooManyLoginAttemptsException(attempt.locksOnFailure);
-      }
-      throw new AppException(
-        HttpStatus.UNAUTHORIZED,
-        EApiErrorCode.InvalidCredentials,
-        'Invalid credentials',
+    const isPasswordRight = await argon2.verify(passwordHash, dto.password);
+    if (!found || !isPasswordRight) {
+      await this.recordFailure(tryContext, this.wrongCredentialsReason(email, found));
+      const lock = attempt.isLast ? await this.startLock(tryContext) : null;
+      throw lock?.isStarter ? this.temporaryLock.toError(lock) : invalidCredentials();
+    }
+
+    if (found.status === UserStatus.LOCKED) {
+      throw await this.refuse(tryContext, LoginFailureReason.ACCOUNT_LOCKED, ACCOUNT_LOCKED);
+    }
+    if (hasExpiredTemporaryPassword(found)) {
+      throw await this.refuse(
+        tryContext,
+        LoginFailureReason.TEMP_PASSWORD_EXPIRED,
+        TEMPORARY_PASSWORD_EXPIRED,
       );
     }
-    await this.loginAttempts.reset(dto.email);
-    const [user, tokens] = await Promise.all([
-      this.usersService.findOne(found.id),
-      this.openSession(found.id),
-    ]);
-    return { user, ...tokens };
+    const session = await this.openSession(found, tryContext);
+    if (!session) {
+      // The password was replaced, or the account locked, while this one was being checked.
+      await this.recordFailure(tryContext, LoginFailureReason.WRONG_PASSWORD);
+      throw invalidCredentials();
+    }
+    return session;
   }
 
   /**
@@ -119,17 +180,17 @@ export class AuthService {
     if (!isSameHash(session.refreshTokenHash, presented)) {
       // A token of this session that was exchanged before: it leaked, or a client kept an old
       // copy. Nobody can tell which, so the session ends for whoever holds a token of it.
-      await this.sessions.end(sessionId);
+      await this.sessions.end(sessionId, { reason: SessionEndReason.REFRESH_REUSED });
       throw invalidRefreshToken();
     }
 
-    const tokens = await this.signTokens(session.user.id, sessionId);
-    const rotated = await this.sessions.rotate(sessionId, {
-      from: presented,
-      to: hashToken(tokens.refreshToken),
-      expiresAt: this.expiryOf(tokens.refreshToken),
-    });
-    if (!rotated) {
+    const tokens = await this.signTokens(session.userId, sessionId);
+    const isRotated = await this.sessions.rotate(
+      sessionId,
+      presented,
+      hashToken(tokens.refreshToken),
+    );
+    if (!isRotated) {
       // Two requests exchanged the same token at the same moment; the other one's pair stands.
       throw invalidRefreshToken();
     }
@@ -137,24 +198,134 @@ export class AuthService {
   }
 
   /** Ends the session the caller's access token belongs to; other devices stay signed in. */
-  logout(sessionId: string): Promise<void> {
-    return this.sessions.end(sessionId);
-  }
-
-  me(userId: string): Promise<IUserView> {
-    return this.usersService.findOne(userId);
-  }
-
-  private async openSession(userId: string): Promise<ITokenPair> {
-    const id = randomUUID();
-    const tokens = await this.signTokens(userId, id);
-    await this.sessions.start({
-      id,
-      userId,
-      refreshTokenHash: hashToken(tokens.refreshToken),
-      expiresAt: this.expiryOf(tokens.refreshToken),
+  logout(user: IAuthUser): Promise<void> {
+    return this.sessions.end(user.sessionId, {
+      reason: SessionEndReason.LOGOUT,
+      endedById: user.id,
     });
-    return tokens;
+  }
+
+  async me(user: IAuthUser): Promise<TSessionUserView> {
+    const [view, activeCompany, permissions] = await Promise.all([
+      this.usersService.findOne(user.id),
+      this.workingCompany.findById(user.activeCompanyId),
+      this.permissions.findHeld(user.id, user.activeCompanyId),
+    ]);
+    return { ...view, activeCompany, permissions, mustChangePassword: user.mustChangePassword };
+  }
+
+  findSelectableCompanies(user: IAuthUser): Promise<IWorkingCompany[]> {
+    return this.workingCompany.findSelectable(user.id);
+  }
+
+  /** FIN-01 UC 4.3: the session moves only while the user holds a role at the company (3a). */
+  async switchCompany(user: IAuthUser, companyId: string): Promise<TSessionUserView> {
+    if (!(await this.sessions.switchCompany(user.sessionId, user.id, companyId))) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        EApiErrorCode.NoRoleAtCompany,
+        'You no longer hold a role at this company',
+      );
+    }
+    return this.me({ ...user, activeCompanyId: companyId });
+  }
+
+  private startLock({ email, ...target }: ILoginTryContext): Promise<ILock | null> {
+    return this.temporaryLock.start({ ...target, email: email.stored });
+  }
+
+  private wrongCredentialsReason(
+    email: ILoginEmail,
+    found: TUserCredentials | null,
+  ): LoginFailureReason {
+    if (!email.isValid) {
+      return LoginFailureReason.INVALID_EMAIL;
+    }
+    return found ? LoginFailureReason.WRONG_PASSWORD : LoginFailureReason.UNKNOWN_EMAIL;
+  }
+
+  private recordFailure(
+    { email, ip, userId }: ILoginTryContext,
+    failureReason: LoginFailureReason,
+  ): Promise<void> {
+    return this.loginAttempts.record({ emailInput: email.stored, userId, ip, failureReason });
+  }
+
+  /**
+   * The password was right, so the answer may say what is wrong with the account, and say it
+   * differently to an administrator. Returns the error for the caller to throw.
+   */
+  private async refuse(
+    tryContext: ILoginTryContext,
+    reason: LoginFailureReason,
+    [code, administratorCode]: TRefusalCodes,
+  ): Promise<AppException> {
+    const { emailHash, ip, userId } = tryContext;
+    await this.loginAttempts.giveBack(emailHash, ip);
+    await this.recordFailure(tryContext, reason);
+    const isAdministrator = userId !== null && (await this.workingCompany.isAdministrator(userId));
+    return new AppException(
+      HttpStatus.FORBIDDEN,
+      isAdministrator ? administratorCode : code,
+      'This account cannot sign in',
+    );
+  }
+
+  /**
+   * Steps 4 and 5 of the main flow, saved together: a login is either all there or not at all.
+   * `null`: the account is no longer the one whose password was checked, and nothing was saved.
+   */
+  private async openSession(
+    found: TUserCredentials,
+    { email, emailHash, ip, audit }: ILoginTryContext,
+  ): Promise<ILoginView | null> {
+    const sessionId = randomUUID();
+    const tokens = await this.signTokens(found.id, sessionId);
+    const choice = await this.prisma.$transaction(async (tx) => {
+      const chosen = await this.workingCompany.chooseAtLogin(tx, found.id, found.defaultCompanyId);
+      // The password and the state of the account were read before the slow check of the
+      // password: an administrator may have replaced the password or locked the account since.
+      if (!(await this.credentials.confirmSignIn(tx, found))) {
+        return null;
+      }
+      await this.loginAttempts.reset(tx, emailHash, ip);
+      await this.sessions.start(tx, {
+        id: sessionId,
+        userId: found.id,
+        refreshTokenHash: hashToken(tokens.refreshToken),
+        activeCompanyId: chosen.activeCompany?.id ?? null,
+        ip,
+        userAgent: audit.userAgent,
+      });
+      await this.loginAttempts.record(
+        { emailInput: email.stored, userId: found.id, ip, failureReason: null },
+        tx,
+      );
+      await this.auditLog.record(
+        tx,
+        { ...audit, actorId: found.id },
+        { action: EAuditAction.Login, objectType: EAuditObjectType.Session, companyId: null },
+      );
+      return chosen;
+    });
+    if (!choice) {
+      return null;
+    }
+    const activeCompanyId = choice.activeCompany?.id ?? null;
+    const [user, permissions] = await Promise.all([
+      this.usersService.findOne(found.id),
+      this.permissions.findHeld(found.id, activeCompanyId),
+    ]);
+    return {
+      user: {
+        ...user,
+        activeCompany: choice.activeCompany,
+        permissions,
+        mustChangePassword: found.mustChangePassword,
+      },
+      notice: choice.notice,
+      ...tokens,
+    };
   }
 
   private async signTokens(userId: string, sessionId: string): Promise<ITokenPair> {
@@ -172,11 +343,5 @@ export class AuthService {
       }),
     ]);
     return { accessToken, refreshToken };
-  }
-
-  /** The session lives as long as its newest refresh token. */
-  private expiryOf(refreshToken: string): Date {
-    const { exp } = this.jwtService.decode<{ exp: number }>(refreshToken);
-    return new Date(exp * 1000);
   }
 }

@@ -111,3 +111,47 @@ docker compose -f docker-compose.test.yml down
 ```
 
 Khi job `audit` đỏ: nâng dependency lên bản đã vá. Nếu bản vá chưa có, hoặc lỗ hổng nằm trong một gói không chạy ở production, ghi mã GHSA vào `auditConfig.ignoreGhsas` trong `pnpm-workspace.yaml` kèm lý do và điều kiện gỡ ra.
+
+## 7. Khóa mã hóa dữ liệu cá nhân
+
+Backend mã hóa dữ liệu cá nhân (CCCD, mã số thuế, số sổ BHXH, số tài khoản nhận lương) trước khi lưu, bằng khóa trong biến `PII_ENCRYPTION_KEY`. Thiếu biến này hoặc sai định dạng thì backend không khởi động, và `_deploy.yml` dừng trước khi đụng tới máy chủ.
+
+- **Tạo khóa:** `openssl rand -base64 32`, mỗi môi trường một khóa riêng. Lưu vào secret `PII_ENCRYPTION_KEY` của GitHub Environment.
+- **Mất khóa là mất dữ liệu.** File sao lưu database chỉ chứa bản đã mã hóa. Giữ một bản của khóa ở nơi khác với `backups/` và khác với máy chủ.
+- **Không đổi khóa khi đã có dữ liệu.** Giá trị đã lưu ghi kèm phiên bản khóa (`v1:`), nhưng backend hiện chỉ biết một khóa: đổi giá trị của secret làm mọi dữ liệu đã mã hóa không đọc được nữa. Đổi khóa cần một bản backend đọc được cả khóa cũ lẫn khóa mới và một lần mã hóa lại.
+- **Khôi phục database** (mục 4) phải dùng đúng khóa của thời điểm sao lưu.
+
+## 8. Cài đặt ban đầu
+
+Chạy một lần khi đưa Finny vào dùng, sau lần deploy đầu tiên (FIN-01 QT-47). Script tạo hai công ty, tám phòng ban, tám tài khoản kèm hồ sơ nhân viên, vai trò và ma trận quyền nạp sẵn, rồi gửi mật khẩu tạm tới email của tám người.
+
+Script không chạy khi deploy và không phải migration: người vận hành chạy tay trong container backend.
+
+```bash
+# Tệp dữ liệu thật do công ty cung cấp; không đưa vào repo. Mẫu: finny_be/prisma/setup-data.example.json
+docker compose exec backend node dist/setup.js --data /run/setup-data.json
+```
+
+- **Tệp dữ liệu** có họ tên, email, mã nhân viên, ngày vào làm của tám người và mã của tám phòng ban. Script kiểm tệp trước; sai chỗ nào thì dừng và nêu chỗ đó, không lưu gì.
+- **Chạy lại** trên database đã cài đặt thì script báo "already set up" và không đổi gì.
+- **Email mật khẩu tạm** cần SMTP thật (`MAIL_*`). Mật khẩu tạm chỉ có trong email, hạn 24 giờ, không lưu ở đâu khác và không tự gửi lại. Sau khi chạy, xem bảng `notification_outbox`: dòng `TEMP_PASSWORD` có `status = FAILED` là email chưa tới.
+- **Gửi lại cho quản trị viên chưa từng đăng nhập** (mật khẩu tạm hết hạn, hoặc email lúc cài đặt bị lỗi):
+
+  ```bash
+  docker compose exec backend node dist/setup.js --resend quantri@mindra.vn --run-by "Họ tên người chạy"
+  ```
+
+  Lần chạy này được ghi nhật ký kèm họ tên người chạy và báo cho các Tổng giám đốc.
+
+  Script thoát với mã 2 trong hai trường hợp, và in rõ trường hợp nào:
+  - Email mật khẩu tạm không gửi được: mật khẩu cũ đã hết dùng. Sửa cấu hình thư rồi chạy lại lệnh.
+  - Thông báo kiểm soát cho Tổng giám đốc không gửi được: mật khẩu tạm đã tới nơi, đừng chạy lại lệnh (chạy lại sẽ thay mật khẩu vừa gửi). Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox`.
+
+  Với người đã từng đăng nhập, script dừng: trường hợp đó đi theo lệnh khôi phục (QT-48). Bảy tài khoản còn lại thì quản trị viên cấp lại mật khẩu tạm trên màn hình.
+
+## 9. Gửi email thông báo
+
+Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đổi đã lưu, không qua tiến trình nền. Bảng `notification_outbox` là sổ theo dõi từng tin: `PENDING` (chờ gửi), `SENT`, `FAILED`, kèm số lần thử và lỗi cuối.
+
+- Tin lỗi được tự gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS` (mặc định 5 phút), rồi giữ `FAILED`.
+- Các lần gửi lại được hẹn giờ trong bộ nhớ: backend khởi động lại thì tin đang chờ gửi lại ở nguyên trạng thái `FAILED`, và tin vừa lưu mà chưa kịp gửi ở lại `PENDING`. Sau một lần backend dừng đột ngột, kiểm hai trạng thái này.

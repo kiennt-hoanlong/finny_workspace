@@ -58,6 +58,8 @@ services:
       # Local-only secrets (>= 32 chars). Override both via the shell or a root .env file.
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-me-32chars}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-me-32chars}
+      # Local development only: a fixed, public key. Real environments set their own.
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-bG9jYWwtZGV2LXBpaS1rZXktY2hhbmdlLW1lLTMyYnk=}
 
   fe:
     profiles: [app]

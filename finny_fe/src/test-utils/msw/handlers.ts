@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 
 import {
+  hoanLongFixture,
   partnerDuplicatePageFixture,
   partnerFixture,
   partnerGroupFixture,
@@ -24,4 +25,5 @@ export const handlers = [
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
+  http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];

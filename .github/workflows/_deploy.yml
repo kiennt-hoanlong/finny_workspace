@@ -9,7 +9,8 @@ name: _Deploy
 #
 # The caller passes `secrets: inherit` and owns the concurrency group. GitHub Environment settings:
 #   secrets     SERVER_HOST, SERVER_USER, SERVER_SSH_KEY (environment or repository level)
-#               POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
+#               POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET,
+#               PII_ENCRYPTION_KEY (openssl rand -base64 32; never change it once data exists)
 #               optional MAIL_HOST, MAIL_USER, MAIL_PASS
 #   variables   IMAGE_PREFIX (ends with "/"), optional DEPLOY_PATH (default: app), LOG_LEVEL,
 #               MAIL_PORT, MAIL_SECURE, MAIL_FROM, TRUST_PROXY (see the compose file)
@@ -80,6 +81,7 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          PII_ENCRYPTION_KEY: ${{ secrets.PII_ENCRYPTION_KEY }}
           LOG_LEVEL: ${{ vars.LOG_LEVEL }}
           MAIL_HOST: ${{ secrets.MAIL_HOST }}
           MAIL_PORT: ${{ vars.MAIL_PORT }}
@@ -92,7 +94,7 @@ jobs:
         run: |
           errors=()
           for name in SERVER_HOST SERVER_USER SERVER_SSH_KEY IMAGE_PREFIX \
-            POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET; do
+            POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PII_ENCRYPTION_KEY; do
             [ -n "${!name}" ] || errors+=("$name is not set")
           done
           [[ -z "$IMAGE_PREFIX" || "$IMAGE_PREFIX" == */ ]] || errors+=("IMAGE_PREFIX must end with '/'")
@@ -106,8 +108,11 @@ jobs:
             errors+=("JWT_REFRESH_SECRET must be at least 32 characters")
           [[ -z "$JWT_ACCESS_SECRET" || "$JWT_ACCESS_SECRET" != "$JWT_REFRESH_SECRET" ]] ||
             errors+=("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ")
+          [[ -z "$PII_ENCRYPTION_KEY" || "$PII_ENCRYPTION_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]] ||
+            errors+=("PII_ENCRYPTION_KEY must be 32 bytes in base64 (openssl rand -base64 32)")
 
-          env_keys=(IMAGE_PREFIX POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET INFRA_NETWORK
+          env_keys=(IMAGE_PREFIX POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PII_ENCRYPTION_KEY
+            INFRA_NETWORK
             PGDATA_VOLUME LOG_LEVEL MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASS MAIL_FROM
             TRUST_PROXY)
           for name in "${env_keys[@]}"; do

@@ -1,453 +1,448 @@
-import { createHash } from 'node:crypto';
-import { EApiErrorCode, EUserRole } from '@finny/shared';
-import { HttpStatus } from '@nestjs/common';
+import { EApiErrorCode, EAuditAction, EAuditSource, ELoginNotice } from '@finny/shared';
 import { ConfigService } from '@nestjs/config';
-import { JwtService, JwtSignOptions } from '@nestjs/jwt';
+import { JwtService } from '@nestjs/jwt';
+import { LoginFailureReason, SessionEndReason, UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { AppException } from '../../common/exceptions/app.exception';
-import { IJwtPayload } from '../../common/interfaces/auth-user.interface';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { TEnv } from '../../config/env.schema';
-import {
-  INewSession,
-  ISessionForRefresh,
-  ISessionRotation,
-  SessionsService,
-} from '../sessions/sessions.service';
-import { UserCredentialsService } from '../users/user-credentials.service';
+import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { SessionsService } from '../sessions/sessions.service';
+import { TUserCredentials, UserCredentialsService } from '../users/user-credentials.service';
 import { UsersService } from '../users/users.service';
+import { INVALID_EMAIL_MARK } from './auth.rules';
 import { AuthService } from './auth.service';
-import { ILoginAttempt, LoginAttemptsService } from './login-attempts.service';
-import { RegistrationOtpService } from './registration-otp.service';
+import { LoginAttemptsService } from './login-attempts.service';
+import { TemporaryLockService } from './temporary-lock.service';
+import { WorkingCompanyService } from './working-company.service';
 
-jest.mock('argon2', () => ({
-  hash: jest.fn().mockResolvedValue('hashed'),
-  verify: jest.fn(),
-}));
+jest.mock('argon2', () => ({ hash: jest.fn(), verify: jest.fn() }));
 
-const verify = argon2.verify as jest.MockedFunction<typeof argon2.verify>;
-
-const stored = {
+const NOW = new Date('2026-06-01T09:05:00.000Z');
+const LOCK_END = new Date('2026-06-01T09:20:00.000Z');
+const IP = '203.0.113.10';
+const EMAIL = 'qc@mindra.vn';
+const audit: IAuditContext = {
+  source: EAuditSource.User,
+  actorId: null,
+  companyId: null,
+  ip: IP,
+  userAgent: 'Chrome',
+  traceId: 'trace-1',
+  runBy: null,
+};
+const account: TUserCredentials = {
   id: 'user-1',
-  email: 'ada@example.com',
-  role: EUserRole.User,
-  passwordHash: 'stored-password-hash',
+  passwordHash: 'stored-hash',
+  status: UserStatus.ACTIVE,
+  mustChangePassword: false,
+  tempPasswordUntil: null,
+  defaultCompanyId: 'company-1',
 };
-const view = {
-  id: stored.id,
-  email: stored.email,
-  name: 'Ada',
-  role: stored.role,
-  emailVerifiedAt: null,
-  createdAt: new Date(0),
-  updatedAt: new Date(0),
-};
+const company = { id: 'company-1', code: 'MDR', name: 'Mindra', isActive: true };
+const view = { id: account.id, email: EMAIL, name: 'QC' };
 
-const ACCESS_TOKEN = 'new-access-token';
-const REFRESH_TOKEN = 'new-refresh-token';
-const pair = { accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN };
-/** The `exp` claim of every refresh token signed here, and the moment it stands for. */
-const REFRESH_EXP = 2_000_000_000;
-const refreshExpiry = new Date(REFRESH_EXP * 1000);
-
-const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
-
-interface IRefusal {
-  code: EApiErrorCode;
-  status: number;
-  retryAfterSeconds?: number;
-}
-
-/** The business rule a call was refused with, or undefined if it failed any other way. */
-const refusalOf = async (action: Promise<unknown>): Promise<IRefusal | undefined> => {
-  const error: unknown = await action.then(
-    () => undefined,
-    (caught: unknown) => caught,
-  );
-  return error instanceof AppException
-    ? { code: error.code, status: error.getStatus(), retryAfterSeconds: error.retryAfterSeconds }
-    : undefined;
+const codeOf = async (work: Promise<unknown>): Promise<unknown> => {
+  try {
+    await work;
+    return undefined;
+  } catch (error) {
+    return error instanceof AppException ? error.code : error;
+  }
 };
 
-const invalidCredentials: IRefusal = {
-  code: EApiErrorCode.InvalidCredentials,
-  status: HttpStatus.UNAUTHORIZED,
-  retryAfterSeconds: undefined,
-};
-const invalidRefreshToken: IRefusal = {
-  code: EApiErrorCode.InvalidRefreshToken,
-  status: HttpStatus.UNAUTHORIZED,
-  retryAfterSeconds: undefined,
-};
-const lockedFor = (seconds: number): IRefusal => ({
-  code: EApiErrorCode.LoginLocked,
-  status: HttpStatus.TOO_MANY_REQUESTS,
-  retryAfterSeconds: seconds,
-});
-
+// The rules that need the database (counting, locking once, one login saved whole) are covered by
+// test/login.e2e-spec.ts. Here: the order of the checks and what each branch touches.
 describe('AuthService', () => {
-  const usersService = { create: jest.fn(), findOne: jest.fn() };
-  const credentials = { findByEmail: jest.fn() };
+  const tx = {
+    notificationOutbox: { count: jest.fn(), create: jest.fn() },
+  };
+  const prisma = {
+    $transaction: jest.fn((work: (client: typeof tx) => unknown) => work(tx)),
+    serializable: jest.fn((work: (client: typeof tx) => unknown) => work(tx)),
+  };
+  const users = { findOne: jest.fn() };
+  const credentials = { findByEmail: jest.fn(), confirmSignIn: jest.fn() };
   const sessions = {
-    start: jest.fn<Promise<void>, [INewSession]>(),
-    findForRefresh: jest.fn<Promise<ISessionForRefresh | null>, [string]>(),
-    rotate: jest.fn<Promise<boolean>, [string, ISessionRotation]>(),
-    end: jest.fn<Promise<void>, [string]>(),
+    start: jest.fn(),
+    end: jest.fn(),
+    findForRefresh: jest.fn(),
+    rotate: jest.fn(),
+    switchCompany: jest.fn(),
   };
-  const jwtService = {
-    signAsync: jest.fn<Promise<string>, [IJwtPayload, JwtSignOptions]>(),
-    verifyAsync: jest.fn(),
-    decode: jest.fn(),
+  const jwt = { signAsync: jest.fn(), verifyAsync: jest.fn() };
+  const attempts = {
+    begin: jest.fn(),
+    lock: jest.fn(),
+    reset: jest.fn(),
+    giveBack: jest.fn(),
+    record: jest.fn(),
   };
-  const loginAttempts = {
-    begin: jest.fn<Promise<ILoginAttempt>, [string]>(),
-    reset: jest.fn<Promise<void>, [string]>(),
+  const workingCompany = {
+    chooseAtLogin: jest.fn(),
+    findById: jest.fn(),
+    findRoleCompanyIds: jest.fn(),
+    isAdministrator: jest.fn(),
   };
-  const registrationOtp = { request: jest.fn(), verify: jest.fn() };
-  // Every setting answers its own name, so a secret shows which setting it was read from.
-  const service = new AuthService(
-    usersService as unknown as UsersService,
-    credentials as unknown as UserCredentialsService,
-    sessions as unknown as SessionsService,
-    jwtService as unknown as JwtService,
-    { get: (key: string) => key } as unknown as ConfigService<TEnv, true>,
-    loginAttempts as unknown as LoginAttemptsService,
-    registrationOtp as unknown as RegistrationOtpService,
-  );
+  const permissions = { findHeld: jest.fn() };
+  const notifications = { record: jest.fn(), dispatch: jest.fn(), hasRecent: jest.fn() };
+  const auditLog = { record: jest.fn() };
+  const verify = jest.mocked(argon2.verify);
+  let service: AuthService;
 
-  /** The session a call opened, as it was handed to the sessions table. */
-  const openedSession = (call = 0): INewSession => {
-    const session = sessions.start.mock.calls[call]?.[0];
-    if (!session) {
-      throw new Error(`No session was opened by call ${call}`);
-    }
-    return session;
-  };
-  /** What the tokens signed so far were signed with, in the order they were asked for. */
-  const signatures = (): { payload: IJwtPayload; options: JwtSignOptions }[] =>
-    jwtService.signAsync.mock.calls.map(([payload, options]) => ({ payload, options }));
+  const login = (email = EMAIL, password = 'Passw0rd!') =>
+    service.login({ email, password }, audit);
+  const recordedReasons = (): unknown[] =>
+    attempts.record.mock.calls.map(
+      ([attempt]: [{ failureReason: unknown }]) => attempt.failureReason,
+    );
 
   beforeEach(() => {
     jest.resetAllMocks();
-    verify.mockResolvedValue(false);
-    loginAttempts.begin.mockResolvedValue({ lockedFor: 0, locksOnFailure: 0 });
-    credentials.findByEmail.mockResolvedValue(stored);
-    usersService.findOne.mockResolvedValue(view);
-    sessions.rotate.mockResolvedValue(true);
-    jwtService.signAsync.mockImplementation((_payload, options) =>
-      Promise.resolve(options.secret === 'JWT_REFRESH_SECRET' ? REFRESH_TOKEN : ACCESS_TOKEN),
+    jest.useFakeTimers({ now: NOW });
+    prisma.$transaction.mockImplementation((work) => work(tx));
+    prisma.serializable.mockImplementation((work) => work(tx));
+    jest.mocked(argon2.hash).mockResolvedValue('dummy-hash');
+    jwt.signAsync.mockResolvedValueOnce('access').mockResolvedValueOnce('refresh');
+    attempts.begin.mockResolvedValue({ lockedUntil: null, isLast: false, isOverLimit: false });
+    credentials.findByEmail.mockResolvedValue(account);
+    credentials.confirmSignIn.mockResolvedValue(true);
+    verify.mockResolvedValue(true);
+    users.findOne.mockResolvedValue(view);
+    workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice: null });
+    workingCompany.findRoleCompanyIds.mockResolvedValue([]);
+    workingCompany.isAdministrator.mockResolvedValue(false);
+    permissions.findHeld.mockResolvedValue(['FIN-01.view']);
+    notifications.record.mockResolvedValue('notice-1');
+    notifications.hasRecent.mockResolvedValue(false);
+    service = new AuthService(
+      prisma as unknown as PrismaService,
+      users as unknown as UsersService,
+      credentials as unknown as UserCredentialsService,
+      sessions as unknown as SessionsService,
+      jwt as unknown as JwtService,
+      { get: () => 'setting' } as unknown as ConfigService<TEnv, true>,
+      attempts as unknown as LoginAttemptsService,
+      workingCompany as unknown as WorkingCompanyService,
+      // The real one, on the same fakes: locking is part of what a login does.
+      new TemporaryLockService(
+        prisma as unknown as PrismaService,
+        attempts as unknown as LoginAttemptsService,
+        workingCompany as unknown as WorkingCompanyService,
+        auditLog as unknown as AuditLogService,
+        notifications as unknown as NotificationsService,
+        { get: () => 5 } as unknown as ConfigService<TEnv, true>,
+      ),
+      permissions as unknown as PermissionsService,
+      auditLog as unknown as AuditLogService,
     );
-    jwtService.decode.mockReturnValue({ exp: REFRESH_EXP });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('login', () => {
-    const input = { email: stored.email, password: 'secret1' };
-    const failures: [string, typeof stored | null][] = [
-      ['a wrong password', stored],
-      ['an unknown email', null],
-    ];
+    it('counts the try under the normalised email before anything else', async () => {
+      await login('  QC@Mindra.vn ');
 
-    it('refuses a locked address without looking the user up or checking the password', async () => {
-      loginAttempts.begin.mockResolvedValue({ lockedFor: 120, locksOnFailure: 0 });
-      verify.mockResolvedValue(true);
+      expect(attempts.begin).toHaveBeenCalledWith(LoginAttemptsService.hashEmail(EMAIL), IP);
+      expect(credentials.findByEmail).toHaveBeenCalledWith(EMAIL);
+      expect(attempts.begin.mock.invocationCallOrder[0]).toBeLessThan(
+        verify.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
 
-      await expect(refusalOf(service.login(input))).resolves.toEqual(lockedFor(120));
+    it('does not look at the password while the pair is locked', async () => {
+      attempts.begin.mockResolvedValue({
+        lockedUntil: LOCK_END,
+        isLast: false,
+        isOverLimit: false,
+      });
 
-      expect(loginAttempts.begin).toHaveBeenCalledWith(input.email);
-      expect(credentials.findByEmail).not.toHaveBeenCalled();
+      await expect(codeOf(login())).resolves.toBe(EApiErrorCode.LoginLocked);
+
       expect(verify).not.toHaveBeenCalled();
+      expect(recordedReasons()).toEqual([LoginFailureReason.TEMP_LOCKED]);
       expect(sessions.start).not.toHaveBeenCalled();
-      // The right password of a locked address must not lift the lock either.
-      expect(loginAttempts.reset).not.toHaveBeenCalled();
     });
 
-    it('checks no password when the try could not be counted', async () => {
-      const failure = new Error('Redis is down');
-      loginAttempts.begin.mockRejectedValue(failure);
-
-      await expect(service.login(input)).rejects.toBe(failure);
-
-      expect(credentials.findByEmail).not.toHaveBeenCalled();
-      expect(verify).not.toHaveBeenCalled();
-    });
-
-    it.each(failures)(
-      'answers INVALID_CREDENTIALS for %s while tries are left, and gives none of them back',
-      async (_case, found) => {
-        credentials.findByEmail.mockResolvedValue(found);
-
-        await expect(refusalOf(service.login(input))).resolves.toEqual(invalidCredentials);
-
-        expect(loginAttempts.reset).not.toHaveBeenCalled();
-        expect(sessions.start).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each(failures)(
-      'answers LOGIN_LOCKED with the seconds to wait for %s on the last try',
-      async (_case, found) => {
-        loginAttempts.begin.mockResolvedValue({ lockedFor: 0, locksOnFailure: 900 });
-        credentials.findByEmail.mockResolvedValue(found);
-
-        await expect(refusalOf(service.login(input))).resolves.toEqual(lockedFor(900));
-
-        expect(loginAttempts.reset).not.toHaveBeenCalled();
-        expect(sessions.start).not.toHaveBeenCalled();
-      },
-    );
-
-    it('checks the password against the stored hash of the account', async () => {
-      await service.login(input).catch(() => undefined);
-
-      expect(verify).toHaveBeenCalledTimes(1);
-      expect(verify).toHaveBeenCalledWith(stored.passwordHash, input.password);
-    });
-
-    it('still spends one argon2 verification on an unknown email, so it takes as long as a real one', async () => {
+    it('verifies against a dummy hash for an unknown email, so it takes as long as a real one', async () => {
       credentials.findByEmail.mockResolvedValue(null);
-      // Even a hash that happened to match must not sign anybody in.
-      verify.mockResolvedValue(true);
+      verify.mockResolvedValue(false);
 
-      await expect(refusalOf(service.login(input))).resolves.toEqual(invalidCredentials);
+      await expect(codeOf(login())).resolves.toBe(EApiErrorCode.InvalidCredentials);
 
-      // The hash of a random value made at start-up stands in for the missing one.
+      expect(verify).toHaveBeenCalledWith('dummy-hash', 'Passw0rd!');
+      expect(recordedReasons()).toEqual([LoginFailureReason.UNKNOWN_EMAIL]);
+    });
+
+    it('never looks up an input that is not an email, and stores the mark instead of it', async () => {
+      verify.mockResolvedValue(false);
+
+      await expect(codeOf(login('<b>abc</b>'))).resolves.toBe(EApiErrorCode.InvalidCredentials);
+
+      expect(credentials.findByEmail).not.toHaveBeenCalled();
       expect(verify).toHaveBeenCalledTimes(1);
-      expect(verify).toHaveBeenCalledWith('hashed', input.password);
-      expect(sessions.start).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ['with tries left', { lockedFor: 0, locksOnFailure: 0 }],
-      ['on the last try', { lockedFor: 0, locksOnFailure: 900 }],
-    ])(
-      'a right password %s gives the tries back and returns the user with a pair',
-      async (_case, attempt) => {
-        loginAttempts.begin.mockResolvedValue(attempt);
-        verify.mockResolvedValue(true);
-
-        await expect(service.login(input)).resolves.toEqual({ user: view, ...pair });
-
-        expect(loginAttempts.reset).toHaveBeenCalledTimes(1);
-        expect(loginAttempts.reset).toHaveBeenCalledWith(input.email);
-        expect(usersService.findOne).toHaveBeenCalledWith(stored.id);
-      },
-    );
-
-    it('opens a session of the user that keeps a SHA-256 of the refresh token, never the token', async () => {
-      verify.mockResolvedValue(true);
-
-      await service.login(input);
-
-      expect(sessions.start).toHaveBeenCalledTimes(1);
-      const session = openedSession();
-      expect(session).toEqual({
-        id: session.id,
-        userId: stored.id,
-        refreshTokenHash: sha256(REFRESH_TOKEN),
-        // The session lives exactly as long as the refresh token it was opened with.
-        expiresAt: refreshExpiry,
-      });
-      expect(JSON.stringify(sessions.start.mock.calls)).not.toContain(REFRESH_TOKEN);
-      expect(jwtService.decode).toHaveBeenCalledWith(REFRESH_TOKEN);
-    });
-
-    it('names the user and the session it opened in both tokens, and signs each with its own secret and lifetime', async () => {
-      verify.mockResolvedValue(true);
-
-      await service.login(input);
-
-      const claims = { sub: stored.id, sid: openedSession().id };
-      const [access, refresh] = signatures();
-      expect(signatures()).toHaveLength(2);
-      expect(access).toEqual({
-        payload: claims,
-        options: { secret: 'JWT_ACCESS_SECRET', expiresIn: 'JWT_ACCESS_EXPIRES_IN' },
-      });
-      expect(refresh?.payload).toEqual(claims);
-      expect(refresh?.options).toMatchObject({
-        secret: 'JWT_REFRESH_SECRET',
-        expiresIn: 'JWT_REFRESH_EXPIRES_IN',
+      expect(attempts.record).toHaveBeenCalledWith({
+        emailInput: INVALID_EMAIL_MARK,
+        userId: null,
+        ip: IP,
+        failureReason: LoginFailureReason.INVALID_EMAIL,
       });
     });
 
-    it('gives every login a session of its own, so ending one leaves the others signed in', async () => {
-      verify.mockResolvedValue(true);
+    it('answers a wrong password like an unknown email', async () => {
+      verify.mockResolvedValue(false);
 
-      await service.login(input);
-      await service.login(input);
+      await expect(codeOf(login())).resolves.toBe(EApiErrorCode.InvalidCredentials);
 
-      expect(sessions.start).toHaveBeenCalledTimes(2);
-      expect(openedSession(0).id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(openedSession(1).id).not.toBe(openedSession(0).id);
+      expect(recordedReasons()).toEqual([LoginFailureReason.WRONG_PASSWORD]);
+      expect(attempts.lock).not.toHaveBeenCalled();
+    });
+
+    describe('the wrong password that reaches the limit', () => {
+      beforeEach(() => {
+        attempts.begin.mockResolvedValue({ lockedUntil: null, isLast: true, isOverLimit: false });
+        verify.mockResolvedValue(false);
+        attempts.lock.mockResolvedValue({ lockedUntil: LOCK_END, isStarter: true });
+      });
+
+      it('locks the pair, logs it as done by the system and queues a notice to the owner', async () => {
+        workingCompany.findRoleCompanyIds.mockResolvedValue(['company-1']);
+
+        await expect(codeOf(login())).resolves.toBe(EApiErrorCode.LoginLockStarted);
+
+        expect(auditLog.record).toHaveBeenCalledWith(
+          tx,
+          { ...audit, actorId: null, companyId: null },
+          expect.objectContaining({
+            action: EAuditAction.TempLock,
+            objectId: account.id,
+            relatedCompanyIds: ['company-1'],
+            after: { email: EMAIL, ip: IP, lockedUntil: LOCK_END.toISOString() },
+          }),
+        );
+        expect(notifications.record).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({ recipientUserId: account.id }),
+        );
+        expect(notifications.dispatch).toHaveBeenCalledWith('notice-1');
+      });
+
+      it('queues no second notice within the hour', async () => {
+        notifications.hasRecent.mockResolvedValue(true);
+
+        await login().catch(() => undefined);
+
+        expect(auditLog.record).toHaveBeenCalledTimes(1);
+        expect(notifications.record).not.toHaveBeenCalled();
+      });
+
+      it('notifies nobody for an email without an account', async () => {
+        credentials.findByEmail.mockResolvedValue(null);
+
+        await expect(codeOf(login())).resolves.toBe(EApiErrorCode.LoginLockStarted);
+
+        expect(notifications.hasRecent).not.toHaveBeenCalled();
+        expect(notifications.record).not.toHaveBeenCalled();
+      });
+
+      it('answers like any wrong password when another try locked the pair first', async () => {
+        attempts.lock.mockResolvedValue({ lockedUntil: LOCK_END, isStarter: false });
+
+        await expect(codeOf(login())).resolves.toBe(EApiErrorCode.InvalidCredentials);
+        expect(auditLog.record).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('a try counted past the limit while no lock is stored', () => {
+      beforeEach(() => {
+        attempts.begin.mockResolvedValue({ lockedUntil: null, isLast: false, isOverLimit: true });
+      });
+
+      it('locks the pair itself, without looking at the password', async () => {
+        attempts.lock.mockResolvedValue({ lockedUntil: LOCK_END, isStarter: true });
+
+        await expect(codeOf(login())).resolves.toBe(EApiErrorCode.LoginLockStarted);
+
+        expect(verify).not.toHaveBeenCalled();
+        expect(auditLog.record).toHaveBeenCalledTimes(1);
+        expect(recordedReasons()).toEqual([LoginFailureReason.TEMP_LOCKED]);
+      });
+
+      it('answers "locked" when the try that reached the limit locked it meanwhile', async () => {
+        attempts.lock.mockResolvedValue({ lockedUntil: LOCK_END, isStarter: false });
+
+        await expect(codeOf(login())).resolves.toBe(EApiErrorCode.LoginLocked);
+        expect(auditLog.record).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('with the right password', () => {
+      it.each([
+        [
+          'a locked account',
+          { status: UserStatus.LOCKED },
+          LoginFailureReason.ACCOUNT_LOCKED,
+          [EApiErrorCode.AccountLocked, EApiErrorCode.AccountLockedAdministrator],
+        ],
+        [
+          'a temporary password past its time',
+          { mustChangePassword: true, tempPasswordUntil: new Date(NOW.getTime() - 1) },
+          LoginFailureReason.TEMP_PASSWORD_EXPIRED,
+          [
+            EApiErrorCode.TemporaryPasswordExpired,
+            EApiErrorCode.TemporaryPasswordExpiredAdministrator,
+          ],
+        ],
+      ])(
+        'refuses %s without counting a wrong try, and words it for an administrator',
+        async (_case, state, reason, [code, administratorCode]) => {
+          credentials.findByEmail.mockResolvedValue({ ...account, ...state });
+
+          await expect(codeOf(login())).resolves.toBe(code);
+          workingCompany.isAdministrator.mockResolvedValue(true);
+          await expect(codeOf(login())).resolves.toBe(administratorCode);
+
+          expect(attempts.giveBack).toHaveBeenCalledTimes(2);
+          expect(recordedReasons()).toEqual([reason, reason]);
+          expect(sessions.start).not.toHaveBeenCalled();
+        },
+      );
+
+      it('lets a temporary password in while it has time left', async () => {
+        credentials.findByEmail.mockResolvedValue({
+          ...account,
+          mustChangePassword: true,
+          tempPasswordUntil: new Date(NOW.getTime() + 1),
+        });
+
+        await expect(login()).resolves.toMatchObject({ user: { mustChangePassword: true } });
+      });
+
+      it('opens nothing when the password was replaced or the account locked during the check', async () => {
+        credentials.confirmSignIn.mockResolvedValue(false);
+
+        await expect(codeOf(login())).resolves.toBe(EApiErrorCode.InvalidCredentials);
+
+        expect(sessions.start).not.toHaveBeenCalled();
+        expect(auditLog.record).not.toHaveBeenCalled();
+        // Still an attempt that did not get in: it is recorded like a wrong password.
+        expect(recordedReasons()).toEqual([LoginFailureReason.WRONG_PASSWORD]);
+      });
+
+      it('saves the whole login in one transaction and answers the session it opened', async () => {
+        const notice = { code: ELoginNotice.NoRoleAtDefaultCompany, defaultCompanyName: 'Mindra' };
+        workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice });
+
+        await expect(login()).resolves.toEqual({
+          user: {
+            ...view,
+            activeCompany: company,
+            permissions: ['FIN-01.view'],
+            mustChangePassword: false,
+          },
+          notice,
+          accessToken: 'access',
+          refreshToken: 'refresh',
+        });
+
+        expect(attempts.reset).toHaveBeenCalledWith(tx, expect.any(String), IP);
+        expect(credentials.confirmSignIn).toHaveBeenCalledWith(tx, account);
+        expect(sessions.start).toHaveBeenCalledWith(
+          tx,
+          expect.objectContaining({ userId: account.id, activeCompanyId: company.id, ip: IP }),
+        );
+        expect(attempts.record).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: account.id, failureReason: null }),
+          tx,
+        );
+        expect(auditLog.record).toHaveBeenCalledWith(
+          tx,
+          { ...audit, actorId: account.id },
+          expect.objectContaining({ action: EAuditAction.Login }),
+        );
+        // The refresh token itself is never stored.
+        expect(JSON.stringify(sessions.start.mock.calls)).not.toContain('"refresh"');
+      });
     });
   });
 
   describe('refresh', () => {
-    const SESSION_ID = 'session-1';
-    const presented = 'presented-refresh-token';
-    const owner = { id: stored.id, email: stored.email, role: stored.role, sessionId: SESSION_ID };
-    const live: ISessionForRefresh = { refreshTokenHash: sha256(presented), user: owner };
+    it('refuses a token that does not verify, without touching a session', async () => {
+      jwt.verifyAsync.mockRejectedValue(new Error('bad signature'));
 
-    beforeEach(() => {
-      jwtService.verifyAsync.mockResolvedValue({ sub: stored.id, sid: SESSION_ID });
-      sessions.findForRefresh.mockResolvedValue(live);
+      await expect(codeOf(service.refresh('forged'))).resolves.toBe(
+        EApiErrorCode.InvalidRefreshToken,
+      );
+      expect(sessions.findForRefresh).not.toHaveBeenCalled();
     });
 
-    it('exchanges the current token of a live session for a new pair', async () => {
-      await expect(service.refresh(presented)).resolves.toEqual(pair);
-
-      expect(jwtService.verifyAsync).toHaveBeenCalledWith(presented, {
-        secret: 'JWT_REFRESH_SECRET',
-      });
-      expect(sessions.findForRefresh).toHaveBeenCalledWith(SESSION_ID);
-      expect(sessions.end).not.toHaveBeenCalled();
-    });
-
-    it('makes the new refresh token the only one the session accepts, and lets the session live as long as it', async () => {
-      await service.refresh(presented);
-
-      expect(sessions.rotate).toHaveBeenCalledTimes(1);
-      // `from` makes the swap conditional: it only happens while the presented token is current.
-      expect(sessions.rotate).toHaveBeenCalledWith(SESSION_ID, {
-        from: sha256(presented),
-        to: sha256(REFRESH_TOKEN),
-        expiresAt: refreshExpiry,
-      });
-    });
-
-    it('never hands the sessions table a token, only hashes', async () => {
-      await service.refresh(presented);
-
-      const sent = JSON.stringify([sessions.rotate.mock.calls, sessions.findForRefresh.mock.calls]);
-      expect(sent).not.toContain(presented);
-      expect(sent).not.toContain(REFRESH_TOKEN);
-      expect(sessions.rotate.mock.calls[0]?.[1].to).toMatch(/^[0-9a-f]{64}$/);
-    });
-
-    it('keeps the session and signs for its owner, whoever the token says it is', async () => {
-      jwtService.verifyAsync.mockResolvedValue({ sub: 'someone-else', sid: SESSION_ID });
-
-      await service.refresh(presented);
-
-      // The same session goes on: no new one is opened, and both tokens name it.
-      expect(sessions.start).not.toHaveBeenCalled();
-      expect(signatures().map(({ payload }) => payload)).toEqual([
-        { sub: stored.id, sid: SESSION_ID },
-        { sub: stored.id, sid: SESSION_ID },
-      ]);
-    });
-
-    it('gives every refresh token an id of its own, so two signed in the same second differ', async () => {
-      await service.refresh(presented);
-      await service.refresh(presented);
-
-      const ids = signatures()
-        .filter(({ options }) => options.secret === 'JWT_REFRESH_SECRET')
-        .map(({ options }) => options.jwtid);
-      expect(ids).toHaveLength(2);
-      expect(ids[0]).toEqual(expect.any(String));
-      expect(ids[1]).toEqual(expect.any(String));
-      expect(ids[0]).not.toBe(ids[1]);
-    });
-
-    it('ends the session when the token is one of its earlier ones, and refuses it', async () => {
-      // The session has moved on: it now accepts the token that replaced the presented one.
+    it('ends the session when the token is not the one it accepts next', async () => {
+      jwt.verifyAsync.mockResolvedValue({ sub: account.id, sid: 'session-1' });
       sessions.findForRefresh.mockResolvedValue({
-        ...live,
-        refreshTokenHash: sha256('the-token-that-replaced-it'),
+        refreshTokenHash: 'f'.repeat(64),
+        userId: account.id,
       });
 
-      await expect(refusalOf(service.refresh(presented))).resolves.toEqual(invalidRefreshToken);
-
-      // Either the thief or the owner is replaying it. Nobody can tell which, so both lose it.
-      expect(sessions.end).toHaveBeenCalledTimes(1);
-      expect(sessions.end).toHaveBeenCalledWith(SESSION_ID);
-      expect(sessions.rotate).not.toHaveBeenCalled();
-      expect(jwtService.signAsync).not.toHaveBeenCalled();
-    });
-
-    it('refuses the loser of two simultaneous refreshes without ending the session of the winner', async () => {
-      sessions.rotate.mockResolvedValue(false);
-
-      await expect(refusalOf(service.refresh(presented))).resolves.toEqual(invalidRefreshToken);
-
-      expect(sessions.end).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ['has no session id', { sub: stored.id }],
-      ['carries a session id that is not a string', { sub: stored.id, sid: 42 }],
-    ])('refuses a token that %s without reading any session', async (_case, payload) => {
-      jwtService.verifyAsync.mockResolvedValue(payload);
-
-      await expect(refusalOf(service.refresh(presented))).resolves.toEqual(invalidRefreshToken);
-
-      expect(sessions.findForRefresh).not.toHaveBeenCalled();
-      expect(sessions.rotate).not.toHaveBeenCalled();
-      expect(sessions.end).not.toHaveBeenCalled();
-    });
-
-    it('refuses a token whose session has ended or expired', async () => {
-      sessions.findForRefresh.mockResolvedValue(null);
-
-      await expect(refusalOf(service.refresh(presented))).resolves.toEqual(invalidRefreshToken);
-
-      expect(sessions.rotate).not.toHaveBeenCalled();
-      expect(jwtService.signAsync).not.toHaveBeenCalled();
-    });
-
-    it('refuses a token whose signature or expiry is wrong before it reads any session', async () => {
-      jwtService.verifyAsync.mockRejectedValue(new Error('invalid signature'));
-
-      await expect(refusalOf(service.refresh(presented))).resolves.toEqual(invalidRefreshToken);
-
-      expect(sessions.findForRefresh).not.toHaveBeenCalled();
-      expect(sessions.end).not.toHaveBeenCalled();
+      await expect(codeOf(service.refresh('an-older-token'))).resolves.toBe(
+        EApiErrorCode.InvalidRefreshToken,
+      );
+      expect(sessions.end).toHaveBeenCalledWith('session-1', {
+        reason: SessionEndReason.REFRESH_REUSED,
+      });
     });
   });
 
-  describe('register', () => {
-    const input = { email: stored.email, password: 'Secret-1', name: 'Ada', otp: '123456' };
-
-    beforeEach(() => usersService.create.mockResolvedValue(view));
-
-    it('consumes the code before it creates the account', async () => {
-      registrationOtp.verify.mockRejectedValue(new Error('bad code'));
-
-      await expect(service.register(input)).rejects.toThrow('bad code');
-
-      expect(registrationOtp.verify).toHaveBeenCalledWith(input.email, input.otp);
-      expect(usersService.create).not.toHaveBeenCalled();
-      expect(sessions.start).not.toHaveBeenCalled();
+  it("logs out by ending the caller's own session, naming the caller", async () => {
+    await service.logout({
+      id: account.id,
+      email: EMAIL,
+      role: 'USER',
+      sessionId: 'session-1',
+      mustChangePassword: false,
+      activeCompanyId: null,
     });
 
-    it('creates the account, signs it in with a first session and returns the user with the pair', async () => {
-      await expect(service.register(input)).resolves.toEqual({ user: view, ...pair });
-
-      expect(usersService.create).toHaveBeenCalledWith({
-        email: input.email,
-        password: input.password,
-        name: input.name,
-      });
-      expect(openedSession()).toMatchObject({
-        userId: view.id,
-        refreshTokenHash: sha256(REFRESH_TOKEN),
-      });
-    });
-
-    it('opens no session when the account could not be created', async () => {
-      const taken = new AppException(HttpStatus.CONFLICT, EApiErrorCode.EmailTaken, 'Email taken');
-      usersService.create.mockRejectedValue(taken);
-
-      await expect(service.register(input)).rejects.toBe(taken);
-
-      expect(sessions.start).not.toHaveBeenCalled();
+    expect(sessions.end).toHaveBeenCalledWith('session-1', {
+      reason: SessionEndReason.LOGOUT,
+      endedById: account.id,
     });
   });
 
-  it('logout ends the session of the caller and no other', async () => {
-    await service.logout('session-1');
+  describe('switching the working company', () => {
+    const caller = {
+      id: account.id,
+      email: EMAIL,
+      role: 'USER' as const,
+      sessionId: 'session-1',
+      mustChangePassword: false,
+      activeCompanyId: 'company-0',
+    };
 
-    expect(sessions.end).toHaveBeenCalledTimes(1);
-    expect(sessions.end).toHaveBeenCalledWith('session-1');
+    it('answers the session as it is at the new company', async () => {
+      sessions.switchCompany.mockResolvedValue(true);
+      workingCompany.findById.mockResolvedValue(company);
+
+      await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
+        activeCompany: company,
+        permissions: ['FIN-01.view'],
+      });
+      expect(sessions.switchCompany).toHaveBeenCalledWith('session-1', account.id, company.id);
+      expect(permissions.findHeld).toHaveBeenCalledWith(account.id, company.id);
+    });
+
+    it('refuses when the session did not move: the user holds no role there', async () => {
+      sessions.switchCompany.mockResolvedValue(false);
+
+      await expect(codeOf(service.switchCompany(caller, company.id))).resolves.toBe(
+        EApiErrorCode.NoRoleAtCompany,
+      );
+      expect(users.findOne).not.toHaveBeenCalled();
+    });
   });
 });

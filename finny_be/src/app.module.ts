@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { REQUEST_ID_HEADER } from '@finny/shared';
+import { CONFIRM_PASSWORD_HEADER, REQUEST_ID_HEADER } from '@finny/shared';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -10,10 +10,12 @@ import { CommonModule } from './common/common.module';
 import { TEnv, validateEnv } from './config/env.schema';
 import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
+import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ProductsModule } from './modules/products/products.module';
+import { SetupModule } from './modules/setup/setup.module';
 import { UsersModule } from './modules/users/users.module';
 import { REDIS_CLIENT } from './redis/redis.constants';
 import { RedisModule } from './redis/redis.module';
@@ -34,7 +36,11 @@ import { RedisModule } from './redis/redis.module';
               res.setHeader(REQUEST_ID_HEADER, id);
               return id;
             },
-            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            redact: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              `req.headers["${CONFIRM_PASSWORD_HEADER}"]`,
+            ],
             ...(isDev
               ? { transport: { target: 'pino-pretty', options: { singleLine: true } } }
               : {}),
@@ -63,6 +69,8 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     ProductsModule,
     PartnersModule,
+    AuditLogModule,
+    SetupModule,
   ],
 })
 export class AppModule {}

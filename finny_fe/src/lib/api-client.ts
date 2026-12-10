@@ -1,5 +1,6 @@
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
 import { readResponseAs, withJsonHeaders } from './http';
+import { withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
 
@@ -56,6 +57,21 @@ const refreshSession = async (): Promise<boolean> => {
   return refreshInFlight;
 };
 
+type TSessionEndListener = () => void;
+
+const sessionEndListeners = new Set<TSessionEndListener>();
+
+/**
+ * Calls `listener` whenever the backend answers 401 and the session could not be refreshed: the
+ * session, if there was one, has ended. Returns the function that stops listening.
+ */
+export const onSessionEnd = (listener: TSessionEndListener): (() => void) => {
+  sessionEndListeners.add(listener);
+  return () => {
+    sessionEndListeners.delete(listener);
+  };
+};
+
 /**
  * Browser → this app's own server (login, logout). No refresh-and-retry.
  * The response is checked against `schema`, like every response: it is external data.
@@ -69,7 +85,9 @@ export const bffClient = async <TSchema extends z.ZodType>(
 /**
  * Browser → backend, through the same-origin pass-through (`/api/backend/*`), which adds the
  * `Authorization: Bearer` header from the httpOnly cookie. On 401 it refreshes the session
- * once and retries, so an expired access token is invisible to callers.
+ * once and retries, so an expired access token is invisible to callers. A 401 that remains is
+ * also announced to the `onSessionEnd` listeners. A write carries the working company of this
+ * tab (`setWorkingCompanyReader`).
  */
 export const apiClient = async <TSchema extends z.ZodType>(
   path: string,
@@ -77,7 +95,9 @@ export const apiClient = async <TSchema extends z.ZodType>(
   init?: RequestInit,
 ): Promise<z.output<TSchema>> => {
   const url = `${BACKEND_PROXY_PATH}${path}`;
-  let response = await send(url, init);
-  if (response.status === 401 && (await refreshSession())) response = await send(url, init);
+  const request = withWorkingCompany(init);
+  let response = await send(url, request);
+  if (response.status === 401 && (await refreshSession())) response = await send(url, request);
+  if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
   return readResponseAs(response, schema);
 };

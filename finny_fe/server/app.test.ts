@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { EApiErrorCode } from '@finny/shared';
+import {
+  CONFIRM_PASSWORD_HEADER,
+  EApiErrorCode,
+  ELoginNotice,
+  WORKING_COMPANY_HEADER,
+} from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
 
 import { server } from '@/test-utils/msw';
@@ -10,7 +15,16 @@ vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 
 const app = createApp();
 const API = process.env.API_URL;
-const user = { id: 'u-1', name: 'Demo', email: 'demo@example.com', role: 'USER' };
+const COMPANY_ID = '0b9f4a52-6c1d-4e7a-9a3b-2f5d8c7e1a90';
+const user = {
+  id: 'u-1',
+  name: 'Demo',
+  email: 'demo@example.com',
+  role: 'USER',
+  activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', isActive: true },
+  mustChangePassword: false,
+  permissions: ['FIN-01.view'],
+};
 const credentials = { email: user.email, password: 'password123' };
 
 const post = (
@@ -50,19 +64,25 @@ describe('GET /api/health', () => {
 });
 
 describe('POST /api/auth/login', () => {
-  it('stores the tokens in httpOnly cookies and returns only the user', async () => {
+  it('stores the tokens in httpOnly cookies and returns only the user and the notice', async () => {
+    const notice = { code: ELoginNotice.DefaultCompanyInactive, defaultCompanyName: 'Mindra' };
     server.use(
       http.post(`${API}/auth/login`, () =>
         HttpResponse.json({
           success: true,
-          data: { user: { ...user, createdAt: 'x' }, accessToken: 'a-1', refreshToken: 'r-1' },
+          data: {
+            user: { ...user, createdAt: 'x' },
+            notice,
+            accessToken: 'a-1',
+            refreshToken: 'r-1',
+          },
         }),
       ),
     );
     const response = await post('/api/auth/login', { body: credentials });
     expect({ status: response.status, body: await response.json() }).toEqual({
       status: 200,
-      body: { user },
+      body: { user, notice },
     });
     expect(response.headers.getSetCookie()).toEqual([
       expect.stringMatching(/^access_token=a-1;.*HttpOnly/i),
@@ -70,24 +90,56 @@ describe('POST /api/auth/login', () => {
     ]);
   });
 
-  it('relays a backend lockout with its body, Retry-After and no cookies', async () => {
-    const lockout = { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 60 };
-    server.use(
-      http.post(`${API}/auth/login`, () =>
-        HttpResponse.json(lockout, { status: 429, headers: { 'retry-after': '60' } }),
-      ),
-    );
+  it.each([EApiErrorCode.LoginLocked, EApiErrorCode.LoginLockStarted])(
+    'relays the backend lockout %s with its body, Retry-After and no cookies',
+    async (code) => {
+      const lockout = { code, retryAfterSeconds: 60 };
+      server.use(
+        http.post(`${API}/auth/login`, () =>
+          HttpResponse.json(lockout, { status: 429, headers: { 'retry-after': '60' } }),
+        ),
+      );
+      const response = await post('/api/auth/login', { body: credentials });
+      expect({
+        status: response.status,
+        retryAfter: response.headers.get('retry-after'),
+        cookies: getCookiePairs(response),
+        body: await response.json(),
+      }).toEqual({ status: 429, retryAfter: '60', cookies: [], body: lockout });
+    },
+  );
+
+  it('relays a refused account with its code and no cookies', async () => {
+    const refusal = { code: EApiErrorCode.AccountLockedAdministrator };
+    server.use(http.post(`${API}/auth/login`, () => HttpResponse.json(refusal, { status: 403 })));
     const response = await post('/api/auth/login', { body: credentials });
     expect({
       status: response.status,
-      retryAfter: response.headers.get('retry-after'),
       cookies: getCookiePairs(response),
       body: await response.json(),
-    }).toEqual({ status: 429, retryAfter: '60', cookies: [], body: lockout });
+    }).toEqual({ status: 403, cookies: [], body: refusal });
   });
 
-  it('rejects invalid input before calling the backend', async () => {
-    const response = await post('/api/auth/login', { body: { email: 'nope', password: 'x' } });
+  it('passes a malformed email and a short password on, trimmed, for the backend to answer', async () => {
+    let receivedBody: unknown = null;
+    server.use(
+      http.post(`${API}/auth/login`, async ({ request }) => {
+        receivedBody = await request.json();
+        return HttpResponse.json({ code: EApiErrorCode.InvalidCredentials }, { status: 401 });
+      }),
+    );
+    const response = await post('/api/auth/login', { body: { email: ' nope ', password: 'x' } });
+    expect(response.status).toBe(401);
+    expect(receivedBody).toEqual({ email: 'nope', password: 'x' });
+  });
+
+  it.each([
+    ['an empty password', { email: user.email, password: '' }],
+    ['an email of spaces', { email: '   ', password: 'password123' }],
+    ['a missing field', { email: user.email }],
+    ['a password that is not text', { email: user.email, password: 12345678 }],
+  ])('rejects %s before calling the backend', async (_case, body) => {
+    const response = await post('/api/auth/login', { body });
     await expectErrorBody(response, {
       statusCode: 400,
       code: EApiErrorCode.ValidationFailed,
@@ -162,6 +214,34 @@ describe('POST /api/auth/logout', () => {
     });
     expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
   });
+
+  // The access cookie lives 15 minutes and a session 30 without a request: in between, only the
+  // refresh cookie is left, and the session still has to end at the backend.
+  it.each([
+    ['the access cookie is gone', 'refresh_token=r-1'],
+    ['the backend refuses the access token', 'access_token=a-old; refresh_token=r-1'],
+  ])('ends the session through a refreshed token when %s', async (_case, cookie) => {
+    const loggedOutWith: (string | null)[] = [];
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { accessToken: 'a-new', refreshToken: 'r-new' },
+        }),
+      ),
+      http.post(`${API}/auth/logout`, ({ request }) => {
+        const authorization = request.headers.get('authorization');
+        loggedOutWith.push(authorization);
+        return new HttpResponse(null, { status: authorization === 'Bearer a-new' ? 204 : 401 });
+      }),
+    );
+
+    const response = await post('/api/auth/logout', { cookie });
+
+    expect(response.status).toBe(204);
+    expect(loggedOutWith.at(-1)).toBe('Bearer a-new');
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+  });
 });
 
 describe('/api/backend/*', () => {
@@ -223,6 +303,86 @@ describe('/api/backend/*', () => {
       expect(response.status).toBe(404);
     },
   );
+
+  it('forwards the working company and the confirmation password of a write', async () => {
+    let seen: Record<string, string | null> = {};
+    server.use(
+      http.post(`${API}/things`, ({ request }) => {
+        seen = {
+          company: request.headers.get(WORKING_COMPANY_HEADER),
+          password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+        };
+        return HttpResponse.json({ success: true, data: {} });
+      }),
+    );
+    const response = await app.request('/api/backend/things', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        [WORKING_COMPANY_HEADER]: COMPANY_ID,
+        [CONFIRM_PASSWORD_HEADER]: 'password123',
+      },
+      body: '{}',
+    });
+    expect({ status: response.status, seen }).toEqual({
+      status: 200,
+      seen: { company: COMPANY_ID, password: 'password123' },
+    });
+  });
+
+  it('sends neither header when the browser sent none', async () => {
+    let seen: Record<string, string | null> = {};
+    server.use(
+      http.post(`${API}/things`, ({ request }) => {
+        seen = {
+          company: request.headers.get(WORKING_COMPANY_HEADER),
+          password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+        };
+        return HttpResponse.json({ success: true, data: {} });
+      }),
+    );
+    await post('/api/backend/things');
+    expect(seen).toEqual({ company: null, password: null });
+  });
+
+  it.each([
+    ['a working company that is not an id', { [WORKING_COMPANY_HEADER]: 'HL; drop' }],
+    [
+      'a confirmation password longer than any password',
+      { [CONFIRM_PASSWORD_HEADER]: 'x'.repeat(129) },
+    ],
+  ])('rejects %s before calling the backend', async (_case, headers) => {
+    const response = await app.request('/api/backend/things', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: '{}',
+    });
+    await expectErrorBody(response, {
+      statusCode: 400,
+      code: EApiErrorCode.ValidationFailed,
+      path: '/api/backend/things',
+    });
+  });
+
+  it('lets the browser read its companies and switch the working company', async () => {
+    server.use(
+      http.get(`${API}/auth/companies`, () => HttpResponse.json({ success: true, data: [] })),
+      http.post(`${API}/auth/active-company`, () =>
+        HttpResponse.json({ success: true, data: user }),
+      ),
+    );
+    const list = await app.request('/api/backend/auth/companies');
+    const change = await post('/api/backend/auth/active-company', {
+      body: { companyId: COMPANY_ID },
+    });
+    expect([list.status, change.status]).toEqual([200, 200]);
+  });
+
+  it('keeps the two company routes to their own method', async () => {
+    const list = await post('/api/backend/auth/companies');
+    const change = await app.request('/api/backend/auth/active-company');
+    expect([list.status, change.status]).toEqual([404, 404]);
+  });
 
   it('rejects non-JSON mutations (CSRF guard)', async () => {
     const response = await post('/api/backend/things', { contentType: 'text/plain' });
