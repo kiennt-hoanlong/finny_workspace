@@ -1,0 +1,143 @@
+import { EApiErrorCode, ECompanyRole, ECompanyStatus, IApiFieldError } from '@finny/shared';
+import { Prisma } from '@prisma/client';
+import { fieldError } from '../../common/exceptions/fields-rejected';
+import { isAtOrBelow } from '../../common/rules/tree';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { findDualRoleHolders } from './company.rules';
+
+// The rules of a company form that read the database (UC 4.6). Each takes the transaction of the
+// save, so what it checks is what the save writes against (QT-11a).
+
+/** The order of the fields on the form: refusals are listed in it. */
+const FIELD_ORDER = [
+  'code',
+  'name',
+  'shortName',
+  'taxCode',
+  'address',
+  'isDualRoleAllowed',
+  'parentId',
+  'ownershipRatio',
+  'chiefAccountantId',
+  'legalRepresentativeId',
+];
+
+export const sortByField = (errors: IApiFieldError[]): IApiFieldError[] =>
+  [...errors].sort((a, b) => FIELD_ORDER.indexOf(a.field) - FIELD_ORDER.indexOf(b.field));
+
+/** QT-12 a: no other company has this code (4b). */
+export const checkCodeFree = async (
+  tx: Prisma.TransactionClient,
+  code: string,
+): Promise<IApiFieldError[]> =>
+  (await tx.company.count({ where: { code } })) > 0
+    ? [fieldError('code', EApiErrorCode.CompanyCodeTaken)]
+    : [];
+
+/** QT-12 b: no other company has this tax code; the refusal names the one that has (4b). */
+export const checkTaxCodeFree = async (
+  tx: Prisma.TransactionClient,
+  taxCode: string,
+  companyId: string | null,
+): Promise<IApiFieldError[]> => {
+  const holder = await tx.company.findFirst({
+    where: { taxCode, ...(companyId ? { id: { not: companyId } } : {}) },
+    select: { code: true },
+  });
+  return holder ? [fieldError('taxCode', EApiErrorCode.CompanyTaxCodeTaken, [holder.code])] : [];
+};
+
+/**
+ * QT-15 b, c: the parent is an active company, neither this one nor one below it (4c). Every
+ * company is read, so a concurrent change of another parent collides with this transaction.
+ */
+export const checkParent = async (
+  tx: Prisma.TransactionClient,
+  companyId: string | null,
+  parentId: string,
+): Promise<IApiFieldError[]> => {
+  const companies = await tx.company.findMany({
+    select: { id: true, parentCompanyId: true, status: true },
+  });
+  const parentOf = new Map(companies.map(({ id, parentCompanyId }) => [id, parentCompanyId]));
+  if (companyId !== null && isAtOrBelow(parentId, companyId, parentOf)) {
+    return [fieldError('parentId', EApiErrorCode.CompanyParentCycle)];
+  }
+  const parent = companies.find(({ id }) => id === parentId);
+  return parent?.status === ECompanyStatus.Active
+    ? []
+    : [fieldError('parentId', EApiErrorCode.CompanyParentRequired)];
+};
+
+/** An active user (QT-10 b), or the name of the one who is not; unknown: no name. */
+const findInactivePerson = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<{ name: string | null } | null> => {
+  if ((await tx.user.count({ where: { id: userId, ...ACTIVE_USER_WHERE } })) > 0) {
+    return null;
+  }
+  const person = await tx.user.findUnique({ where: { id: userId }, select: { name: true } });
+  return { name: person?.name ?? null };
+};
+
+const lockedError = (field: string, name: string | null): IApiFieldError =>
+  fieldError(field, EApiErrorCode.UserLocked, name === null ? [] : [name]);
+
+/** QT-38 f: the legal representative is an active user (S1d). */
+export const checkLegalRepresentative = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<IApiFieldError[]> => {
+  const inactive = await findInactivePerson(tx, userId);
+  return inactive ? [lockedError('legalRepresentativeId', inactive.name)] : [];
+};
+
+/** QT-38 b: an active user holding the chief accountant role at this very company (S1b, S1d). */
+export const checkChiefAccountant = async (
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  userId: string,
+): Promise<IApiFieldError[]> => {
+  const inactive = await findInactivePerson(tx, userId);
+  if (inactive) {
+    return [lockedError('chiefAccountantId', inactive.name)];
+  }
+  const held = await tx.userCompanyRole.count({
+    where: { userId, companyId, role: ECompanyRole.ChiefAccountant },
+  });
+  if (held > 0) {
+    return [];
+  }
+  const { name } = await tx.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { name: true },
+  });
+  return [fieldError('chiefAccountantId', EApiErrorCode.ChiefAccountantRoleMissing, [name])];
+};
+
+/** S1f: dual roles are turned on only once an evidence file is stored for the company. */
+export const checkEvidenceStored = async (
+  tx: Prisma.TransactionClient,
+  companyId: string,
+): Promise<IApiFieldError[]> =>
+  (await tx.companyDualRoleEvidence.count({ where: { companyId } })) > 0
+    ? []
+    : [fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid)];
+
+/** S1c, QT-36a b: dual roles are turned off only while nobody holds a pair they allow. */
+export const checkNoDualRoleHolders = async (
+  tx: Prisma.TransactionClient,
+  companyId: string,
+): Promise<IApiFieldError[]> => {
+  const roles = await tx.userCompanyRole.findMany({
+    where: { companyId },
+    select: { userId: true, role: true, user: { select: { name: true } } },
+  });
+  const holders = findDualRoleHolders(
+    roles.map(({ userId, role, user }) => ({ userId, role, name: user.name })),
+  );
+  return holders.length > 0
+    ? [fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleHoldersRemain, holders)]
+    : [];
+};

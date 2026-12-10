@@ -2,8 +2,8 @@ import { ELoginNotice } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import { chooseWorkingCompany, INVALID_EMAIL_MARK, readLoginEmail } from './auth.rules';
 
-const mindra = { id: 'c-mindra', code: 'MDR', name: 'Mindra', isActive: true };
-const hoanLong = { id: 'c-hl', code: 'HL', name: 'Hoàn Long', isActive: true };
+const mindra = { id: 'c-mindra', code: 'MDR', name: 'Mindra', shortName: null, isActive: true };
+const hoanLong = { id: 'c-hl', code: 'HL', name: 'Hoàn Long', shortName: null, isActive: true };
 
 describe('readLoginEmail', () => {
   it('normalises a well-formed email and stores it', () => {

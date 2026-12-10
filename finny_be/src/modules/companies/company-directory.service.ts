@@ -1,0 +1,203 @@
+import {
+  EAuditModule,
+  EAuditObjectType,
+  ECompanyStatus,
+  EPermissionAction,
+  hasPermission,
+  ICodedRef,
+  ICompanyCreateOptions,
+  ICompanyDeactivationPreview,
+  ICompanyDetail,
+  ICompanyEditOptions,
+  ICompanyListActions,
+  ICompanyListItem,
+  IPersonOption,
+  IRecordHistoryEntry,
+} from '@finny/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { collectSubtree } from '../../common/rules/tree';
+import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
+import { RecordHistoryService } from '../audit-log/record-history.service';
+import { WorkingCompanyService } from '../auth/working-company.service';
+import { SessionsService } from '../sessions/sessions.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { computeCompanyActions, mayChangeCompanies } from './company.rules';
+import {
+  CODED_REF_SELECT,
+  COMPANY_DETAIL_SELECT,
+  COMPANY_LIST_SELECT,
+  toCompanyDetail,
+  toCompanyListItem,
+} from './company.view';
+import { CompanyListQueryDto } from './dto/company-list-query.dto';
+
+interface ICompanyViewer {
+  groupCells: string[];
+  isWorkingCompanyActive: boolean;
+}
+
+/**
+ * What "Pháp nhân" shows (FIN-01 UC 4.6, Bảng 3.8): every company, to anyone with View of FIN-01
+ * (QT-16.2 d), and what the caller may do with each.
+ */
+@Injectable()
+export class CompanyDirectoryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissions: PermissionsService,
+    private readonly workingCompany: WorkingCompanyService,
+    private readonly sessions: SessionsService,
+    private readonly history: RecordHistoryService,
+  ) {}
+
+  async findPage({
+    page,
+    limit,
+    skip,
+    status,
+  }: CompanyListQueryDto): Promise<PaginatedResult<ICompanyListItem>> {
+    const where = { status };
+    const [rows, total] = await Promise.all([
+      this.prisma.company.findMany({
+        where,
+        orderBy: { code: 'asc' },
+        skip,
+        take: limit,
+        select: COMPANY_LIST_SELECT,
+      }),
+      this.prisma.company.count({ where }),
+    ]);
+    return new PaginatedResult(rows.map(toCompanyListItem), total, { page, limit });
+  }
+
+  async findListActions(user: IAuthUser): Promise<ICompanyListActions> {
+    const { groupCells, isWorkingCompanyActive } = await this.describe(user);
+    return {
+      canCreate: mayChangeCompanies(groupCells, isWorkingCompanyActive, EPermissionAction.Create),
+    };
+  }
+
+  /** The Add dialog: any active company may be the parent (QT-15 b). */
+  async findCreateOptions(): Promise<ICompanyCreateOptions> {
+    return { parentCompanies: await this.findActiveCompanies(new Set()) };
+  }
+
+  async findOne(user: IAuthUser, id: string): Promise<ICompanyDetail> {
+    const [row, viewer] = await Promise.all([
+      this.prisma.company.findUnique({ where: { id }, select: COMPANY_DETAIL_SELECT }),
+      this.describe(user),
+    ]);
+    if (!row) {
+      throw new NotFoundException('Company not found');
+    }
+    return toCompanyDetail(
+      row,
+      computeCompanyActions({
+        ...viewer,
+        status: row.status,
+        isRoot: row.parentCompanyId === null,
+      }),
+    );
+  }
+
+  /**
+   * The Edit dialog. The parent is chosen among active companies that are neither this one nor
+   * below it (QT-15 c), none for the root. People are the active users; the person a field names
+   * now stays offered, marked, when locked (S1d, QT-38 d).
+   */
+  async findEditOptions(id: string): Promise<ICompanyEditOptions> {
+    const company = await this.prisma.company.findUnique({
+      where: { id },
+      select: { parentCompanyId: true, chiefAccountantId: true, legalRepId: true },
+    });
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+    const companies = await this.prisma.company.findMany({
+      select: { id: true, parentCompanyId: true },
+    });
+    const below = collectSubtree(
+      id,
+      new Map(companies.map((row) => [row.id, row.parentCompanyId])),
+    );
+    const people = await this.prisma.user.findMany({
+      where: ACTIVE_USER_WHERE,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true },
+    });
+    return {
+      parentCompanies:
+        company.parentCompanyId === null ? [] : await this.findActiveCompanies(below),
+      chiefAccountants: await this.withCurrent(people, company.chiefAccountantId),
+      legalRepresentatives: await this.withCurrent(people, company.legalRepId),
+    };
+  }
+
+  async findDeactivationPreview(id: string): Promise<ICompanyDeactivationPreview> {
+    await this.assertExists(id);
+    return { openSessionCount: await this.sessions.countOpenAt(id) };
+  }
+
+  async findHistory(
+    id: string,
+    query: RecordHistoryQueryDto,
+  ): Promise<PaginatedResult<IRecordHistoryEntry>> {
+    await this.assertExists(id);
+    return this.history.findPage({ objectType: EAuditObjectType.Company, id }, query);
+  }
+
+  /**
+   * FIN-01 QT-32 and QT-16.2: changes to companies are for whoever holds the administrator role
+   * at the root company, from an active working company where they hold View of FIN-01, each
+   * change as far as the matching cell held at the root company allows (UC 4.6 actors).
+   */
+  private async describe(user: IAuthUser): Promise<ICompanyViewer> {
+    const [held, isRootAdministrator, heldAtRoot, working] = await Promise.all([
+      this.permissions.findHeld(user.id, user.activeCompanyId),
+      this.permissions.isRootAdministrator(user.id),
+      this.permissions.findHeldAtRoot(user.id),
+      this.workingCompany.findById(user.activeCompanyId),
+    ]);
+    const isGroupAdministrator =
+      isRootAdministrator && hasPermission(held, EAuditModule.Fin01, EPermissionAction.View);
+    return {
+      groupCells: isGroupAdministrator ? heldAtRoot : [],
+      isWorkingCompanyActive: working?.isActive === true,
+    };
+  }
+
+  private async findActiveCompanies(excluded: ReadonlySet<string>): Promise<ICodedRef[]> {
+    const companies = await this.prisma.company.findMany({
+      where: { status: ECompanyStatus.Active },
+      orderBy: { code: 'asc' },
+      select: CODED_REF_SELECT,
+    });
+    return companies.filter(({ id }) => !excluded.has(id));
+  }
+
+  /** The active users, and the person named now when not among them: kept until replaced. */
+  private async withCurrent(
+    people: { id: string; name: string }[],
+    currentId: string | null,
+  ): Promise<IPersonOption[]> {
+    const options = people.map((person) => ({ ...person, isLocked: false }));
+    if (currentId === null || people.some(({ id }) => id === currentId)) {
+      return options;
+    }
+    const current = await this.prisma.user.findUnique({
+      where: { id: currentId },
+      select: { id: true, name: true },
+    });
+    return current ? [...options, { ...current, isLocked: true }] : options;
+  }
+
+  private async assertExists(id: string): Promise<void> {
+    if ((await this.prisma.company.count({ where: { id } })) === 0) {
+      throw new NotFoundException('Company not found');
+    }
+  }
+}

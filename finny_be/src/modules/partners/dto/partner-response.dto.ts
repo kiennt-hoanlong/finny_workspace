@@ -1,7 +1,7 @@
 import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
+import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 import { IPartnerView } from '../partner.view';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
 
 /** `IPartnerView` as a class, so Swagger can describe it. */
 export class PartnerResponseDto implements IPartnerView {

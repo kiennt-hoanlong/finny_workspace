@@ -1,16 +1,16 @@
-import { IWorkingCompany } from '@finny/shared';
+import { ECompanyStatus, IWorkingCompany } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Company, CompanyRole, CompanyStatus, Prisma } from '@prisma/client';
+import { Company, CompanyRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { chooseWorkingCompany, IWorkingCompanyChoice } from './auth.rules';
 
-const COMPANY_SELECT = { id: true, code: true, name: true, status: true } as const;
+const COMPANY_SELECT = { id: true, code: true, name: true, shortName: true, status: true } as const;
 
 type TCompanyRow = Pick<Company, keyof typeof COMPANY_SELECT>;
 
 const toWorkingCompany = ({ status, ...company }: TCompanyRow): IWorkingCompany => ({
   ...company,
-  isActive: status === CompanyStatus.ACTIVE,
+  isActive: status === ECompanyStatus.Active,
 });
 
 /** Reads what the rules in `auth.rules` need about a user's companies, roles and employee records. */
@@ -26,7 +26,7 @@ export class WorkingCompanyService {
     // One after the other: a transaction has a single connection.
     const employees = await tx.employee.findMany({ where: { userId }, select: { status: true } });
     const activeCompanies = await tx.company.findMany({
-      where: { status: CompanyStatus.ACTIVE, userRoles: { some: { userId } } },
+      where: { status: ECompanyStatus.Active, userRoles: { some: { userId } } },
       orderBy: { code: 'asc' },
       select: COMPANY_SELECT,
     });

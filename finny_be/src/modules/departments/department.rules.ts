@@ -1,0 +1,97 @@
+import {
+  EApiErrorCode,
+  EAuditModule,
+  EDepartmentStatus,
+  EPermissionAction,
+  hasPermission,
+  IApiFieldError,
+  IDepartmentActions,
+} from '@finny/shared';
+import { EmployeeStatus } from '@prisma/client';
+import { fieldError } from '../../common/exceptions/fields-rejected';
+
+const isBlank = (value: string | null | undefined): boolean => !value?.trim();
+
+/** UC 4.7, 3a: the code and the name are required; `isChecked` tells which to look at. */
+export const checkDepartmentFields = (
+  { code, name }: { code?: string | null; name: string | null | undefined },
+  isChecked: (key: 'code' | 'name') => boolean,
+): IApiFieldError[] => [
+  ...(isChecked('code') && isBlank(code) ? [fieldError('code', EApiErrorCode.FieldRequired)] : []),
+  ...(isChecked('name') && isBlank(name) ? [fieldError('name', EApiErrorCode.FieldRequired)] : []),
+];
+
+/** The employee record chosen as head, read at the working company. */
+export interface IHeadCandidate {
+  status: EmployeeStatus;
+  userId: string | null;
+  userName: string | null;
+  /** The linked account is active (QT-10 b). */
+  isUserActive: boolean;
+}
+
+/**
+ * UC 4.7, 3d and QT-17 d, g: the head has a working record at the company, linked to an active
+ * account that is not the caller's. `null` when it may be. A record of another company is not
+ * found, and answers as having no record there.
+ */
+export const checkHeadCandidate = (
+  candidate: IHeadCandidate | null,
+  callerId: string,
+): IApiFieldError | null => {
+  const refuse = (code: EApiErrorCode, mentions: string[] = []): IApiFieldError =>
+    fieldError('headEmployeeId', code, mentions);
+  if (candidate?.status !== EmployeeStatus.ACTIVE) {
+    return refuse(EApiErrorCode.DepartmentHeadNotEmployed);
+  }
+  if (candidate.userId === null) {
+    return refuse(EApiErrorCode.DepartmentHeadNotLinked);
+  }
+  if (!candidate.isUserActive) {
+    return refuse(
+      EApiErrorCode.UserLocked,
+      candidate.userName === null ? [] : [candidate.userName],
+    );
+  }
+  return candidate.userId === callerId ? refuse(EApiErrorCode.CannotActOnSelf) : null;
+};
+
+export interface IHrWriteRights {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
+/**
+ * The writes of "Phòng ban" the caller may do (UC 4.7, 6b): the cell of the FIN-01-HR row at the
+ * working company, no administrator role anywhere (QT-31.6), an active working company (QT-16.2).
+ * The routes check the same again.
+ */
+export const computeHrWriteRights = ({
+  held,
+  isAdministrator,
+  isWorkingCompanyActive,
+}: {
+  held: readonly string[];
+  isAdministrator: boolean;
+  isWorkingCompanyActive: boolean;
+}): IHrWriteRights => {
+  const may = (action: EPermissionAction): boolean =>
+    !isAdministrator && isWorkingCompanyActive && hasPermission(held, EAuditModule.Fin01Hr, action);
+  return {
+    canCreate: may(EPermissionAction.Create),
+    canUpdate: may(EPermissionAction.Update),
+    canDelete: may(EPermissionAction.Delete),
+  };
+};
+
+/** The buttons of one row. 5a, 5b and 6a are answered when the action is sent. */
+export const computeDepartmentActions = (
+  { canUpdate, canDelete }: IHrWriteRights,
+  status: EDepartmentStatus,
+): IDepartmentActions => ({
+  canEdit: canUpdate,
+  canDeactivate: canDelete && status === EDepartmentStatus.Active,
+  canReactivate: canDelete && status === EDepartmentStatus.Inactive,
+  canDelete,
+});

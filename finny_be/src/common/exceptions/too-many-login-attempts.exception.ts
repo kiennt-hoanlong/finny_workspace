@@ -12,7 +12,7 @@ export class TooManyLoginAttemptsException extends AppException {
       HttpStatus.TOO_MANY_REQUESTS,
       code,
       'Too many failed login attempts. Please try again later.',
-      seconds,
+      { retryAfterSeconds: seconds },
     );
   }
 }

@@ -3,11 +3,12 @@ import {
   EAuditAction,
   EAuditObjectType,
   ECompanyRole,
+  ECompanyStatus,
   ESessionDevice,
   IWorkingCompany,
   PASSWORD_MAX_LENGTH,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus, SessionEndReason, User } from '@prisma/client';
+import { CompanyRole, SessionEndReason, User } from '@prisma/client';
 import { z } from 'zod';
 import { createCompany, createUser, grantRole, PASSWORD, signIn } from './support/actors';
 import { IReply } from './support/api';
@@ -483,7 +484,7 @@ describe('FIN-01: change password and "my profile" (UC 4.2)', () => {
 
     it('R08 refuses a default company without a role there, or one that is inactive', async () => {
       const user = await createMember({ phone: '0900' });
-      const inactive = await createCompany(app, { status: CompanyStatus.INACTIVE });
+      const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
       await grantRole(app, user.id, inactive.id);
       const token = await open(user);
 

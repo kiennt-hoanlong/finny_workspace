@@ -138,4 +138,40 @@ describe('SessionsService', () => {
     });
     expect(prisma.session.updateMany).not.toHaveBeenCalled();
   });
+
+  describe('the sessions working at a company (FIN-01 QT-16.2 a)', () => {
+    const tx = { session: { count: jest.fn(), updateMany: jest.fn() } };
+    const client = tx as unknown as Prisma.TransactionClient;
+
+    it('counts the live sessions working there, on the client it is given', async () => {
+      tx.session.count.mockResolvedValue(3);
+
+      await expect(service.countOpenAt('company-1', client)).resolves.toBe(3);
+      expect(tx.session.count).toHaveBeenCalledWith({
+        where: { activeCompanyId: 'company-1', ...LIVE },
+      });
+    });
+
+    it('ends every live session working there, says how many, and names who ended them', async () => {
+      tx.session.updateMany.mockResolvedValue({ count: 3 });
+
+      await expect(
+        service.endAllAt(
+          'company-1',
+          { reason: SessionEndReason.COMPANY_DEACTIVATED, endedById: 'admin-1' },
+          client,
+        ),
+      ).resolves.toBe(3);
+      expect(tx.session.updateMany).toHaveBeenCalledWith({
+        where: { activeCompanyId: 'company-1', expiresAt: { gt: NOW }, endedAt: null },
+        data: {
+          endedAt: NOW,
+          expiresAt: NOW,
+          endReason: SessionEndReason.COMPANY_DEACTIVATED,
+          endedById: 'admin-1',
+        },
+      });
+      expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+  });
 });

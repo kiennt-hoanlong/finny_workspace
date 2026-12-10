@@ -199,4 +199,104 @@ describe('notification templates', () => {
     expect(message.html).toBe('<p>Tài khoản của &lt;b&gt;&quot;QC&quot; &amp; co&lt;/b&gt;</p>');
     expect(message.text).toBe('Tài khoản của <b>"QC" & co</b>');
   });
+
+  describe('the control notices of companies and departments (Bảng 3.3a)', () => {
+    const CONTROL = 'Finny: thông báo kiểm soát';
+    const TAIL = 'lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo';
+    const at = AT.toISOString();
+
+    it.each([
+      [
+        'an administrator role given to the creator of a company',
+        ENotificationKind.RoleAssignedControl,
+        {
+          actor: 'Quản trị viên',
+          accountName: 'Quản trị viên',
+          roleName: 'Quản trị',
+          companyName: 'Mindra',
+          at,
+        },
+        `Quản trị viên vừa gán vai trò Quản trị cho Quản trị viên tại Mindra ${TAIL}`,
+      ],
+      [
+        'dual roles allowed',
+        ENotificationKind.DualRolesAllowedControl,
+        { actor: 'Quản trị viên', companyName: 'Mindra', at },
+        `Quản trị viên vừa đánh dấu Được kiêm nhiệm cho Mindra ${TAIL}`,
+      ],
+      [
+        'a company deactivated',
+        ENotificationKind.CompanyDeactivatedControl,
+        { actor: 'Quản trị viên', companyName: 'Mindra', at },
+        `Quản trị viên vừa ngừng hoạt động pháp nhân Mindra ${TAIL}`,
+      ],
+      [
+        'a company reactivated',
+        ENotificationKind.CompanyReactivatedControl,
+        { actor: 'Quản trị viên', companyName: 'Mindra', at },
+        `Quản trị viên vừa hoạt động lại pháp nhân Mindra ${TAIL}`,
+      ],
+      [
+        'a chief accountant set where there was none',
+        ENotificationKind.CompanyOfficersChangedControl,
+        {
+          actor: 'Quản trị viên',
+          companyName: 'Mindra',
+          at,
+          changes: [{ kind: 'CHIEF_ACCOUNTANT', from: null, to: 'Kế toán trưởng' }],
+        },
+        `Quản trị viên vừa đổi kế toán trưởng của Mindra từ trống sang Kế toán trưởng ${TAIL}`,
+      ],
+      [
+        'both officers changed in one save',
+        ENotificationKind.CompanyOfficersChangedControl,
+        {
+          actor: 'Quản trị viên',
+          companyName: 'Mindra',
+          at,
+          changes: [
+            { kind: 'CHIEF_ACCOUNTANT', from: 'Kế toán trưởng', to: 'Trưởng bộ phận QC' },
+            { kind: 'LEGAL_REPRESENTATIVE', from: 'Giám đốc Mindra', to: null },
+          ],
+        },
+        `Quản trị viên vừa đổi kế toán trưởng của Mindra từ Kế toán trưởng sang Trưởng bộ phận QC, đổi người đại diện theo pháp luật của Mindra từ Giám đốc Mindra sang trống ${TAIL}`,
+      ],
+      [
+        'a department head set or changed',
+        ENotificationKind.DepartmentHeadSetControl,
+        {
+          actor: 'Trưởng bộ phận nhân sự',
+          headName: 'Trưởng bộ phận QC',
+          departmentName: 'Bộ phận QC',
+          companyName: 'Mindra',
+          at,
+        },
+        `Trưởng bộ phận nhân sự vừa đặt Trưởng bộ phận QC làm trưởng phòng Bộ phận QC tại Mindra ${TAIL}`,
+      ],
+      [
+        'a department head removed',
+        ENotificationKind.DepartmentHeadRemovedControl,
+        {
+          actor: 'Trưởng bộ phận nhân sự',
+          departmentName: 'Bộ phận QC',
+          companyName: 'Mindra',
+          at,
+        },
+        `Trưởng bộ phận nhân sự vừa bỏ trưởng phòng của Bộ phận QC tại Mindra ${TAIL}`,
+      ],
+    ])('words the notice of %s as Bảng 3.3a does', (_case, kind, payload, text) => {
+      expect(composeStoredMail(kind, payload)).toEqual({ subject: CONTROL, text });
+    });
+
+    it('refuses an officers notice that names no change', () => {
+      expect(() =>
+        composeStoredMail(ENotificationKind.CompanyOfficersChangedControl, {
+          actor: 'Quản trị viên',
+          companyName: 'Mindra',
+          at,
+          changes: [],
+        }),
+      ).toThrow();
+    });
+  });
 });

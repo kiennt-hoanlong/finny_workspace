@@ -17,6 +17,15 @@ import { AuthService } from './modules/auth/auth.service';
 import { PasswordChangeService } from './modules/auth/password-change.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
+import { CompaniesController } from './modules/companies/companies.controller';
+import { CompanyCreationService } from './modules/companies/company-creation.service';
+import { CompanyDirectoryService } from './modules/companies/company-directory.service';
+import { CompanyEditsService } from './modules/companies/company-edits.service';
+import { CompanyStatusService } from './modules/companies/company-status.service';
+import { DepartmentStatusService } from './modules/departments/department-status.service';
+import { DepartmentTreeService } from './modules/departments/department-tree.service';
+import { DepartmentWritesService } from './modules/departments/department-writes.service';
+import { DepartmentsController } from './modules/departments/departments.controller';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {
@@ -49,6 +58,8 @@ const CONTROLLERS = [
   PartnerCodeChangesController,
   BanksController,
   ProfileController,
+  CompaniesController,
+  DepartmentsController,
 ];
 const SERVICES = [
   AuthService,
@@ -64,6 +75,13 @@ const SERVICES = [
   BanksService,
   PasswordChangeService,
   ProfileService,
+  CompanyDirectoryService,
+  CompanyCreationService,
+  CompanyEditsService,
+  CompanyStatusService,
+  DepartmentTreeService,
+  DepartmentWritesService,
+  DepartmentStatusService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
@@ -73,6 +91,9 @@ const LIST_ROUTES = [
   'GET /partners',
   'GET /partner-merge-suggestions',
   'GET /partner-groups',
+  'GET /companies',
+  'GET /companies/{id}/history',
+  'GET /departments/{id}/history',
 ];
 /** Short lists that are answered whole, without paging. */
 const PLAIN_LIST_ROUTES = ['GET /auth/companies', 'GET /banks', 'GET /partners/{id}/bank-accounts'];
@@ -201,12 +222,34 @@ describe('OpenAPI document', () => {
         'POST /users/{id}/lock',
         'POST /users/{id}/unlock',
         'POST /users/{id}/emergency-lock',
+        'GET /companies/actions',
+        'GET /companies/form-options',
+        'GET /companies/{id}',
+        'GET /companies/{id}/form-options',
+        'GET /companies/{id}/deactivation-preview',
+        'POST /companies',
+        'PATCH /companies/{id}',
+        'POST /companies/{id}/deactivate',
+        'POST /companies/{id}/reactivate',
+        'GET /departments',
+        'GET /departments/form-options',
+        'GET /departments/{id}/form-options',
+        'POST /departments',
+        'PATCH /departments/{id}',
+        'POST /departments/{id}/deactivate',
+        'POST /departments/{id}/reactivate',
       ]),
     );
   });
 
   it('has no route that deletes a user (FIN-01 QT-09)', () => {
     expect(routes.map((route) => route.name)).not.toContain('DELETE /users/{id}');
+  });
+
+  it('has no route that deletes a company or one of its evidence files (QT-16, QT-36c g)', () => {
+    expect(
+      routes.filter(({ name }) => name.startsWith('DELETE /companies')).map(({ name }) => name),
+    ).toEqual([]);
   });
 
   it('documents one success response per route, under the status the route answers with', () => {
@@ -248,7 +291,11 @@ describe('OpenAPI document', () => {
       byRoute(withoutBody, () => undefined),
     );
     expect(withoutBody.map((route) => route.name)).toEqual(
-      expect.arrayContaining(['POST /auth/logout', 'DELETE /users/{id}/temporary-lock']),
+      expect.arrayContaining([
+        'POST /auth/logout',
+        'DELETE /users/{id}/temporary-lock',
+        'DELETE /departments/{id}',
+      ]),
     );
   });
 

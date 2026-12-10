@@ -81,13 +81,22 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `POST /api/v1/users/:id/lock`, `DELETE /api/v1/users/:id/temporary-lock` | ô Xóa của FIN-01 |
 | `POST /api/v1/users/:id/unlock` | ô Xóa của FIN-01, kèm mật khẩu hỏi lại |
 | `POST /api/v1/users/:id/emergency-lock` | không cần ô quyền: Tổng giám đốc đang hoạt động khóa tài khoản quản trị viên, kèm mật khẩu hỏi lại |
+| `GET /api/v1/companies?page=&limit=&status=` (`limit` tối đa 50), `GET /api/v1/companies/actions`, `GET /api/v1/companies/form-options` | ô Xem của FIN-01 |
+| `GET /api/v1/companies/:id`, `/:id/form-options`, `/:id/deactivation-preview`, `/:id/history?page=&limit=&from=&to=` | ô Xem của FIN-01 |
+| `POST /api/v1/companies` `{ code, name, shortName, taxCode, parentId, ownershipRatio, isDualRoleAllowed }` | quản trị viên tại pháp nhân gốc (QT-32), xem mục Pháp nhân |
+| `PATCH /api/v1/companies/:id` `{ name, shortName, taxCode, address, parentId, ownershipRatio, chiefAccountantId, legalRepresentativeId, isDualRoleAllowed, updatedAt }` | quản trị viên tại pháp nhân gốc |
+| `POST /api/v1/companies/:id/deactivate`, `POST /api/v1/companies/:id/reactivate` | quản trị viên tại pháp nhân gốc |
+| `GET /api/v1/departments`, `/form-options`, `/:id/form-options`, `/:id/history?page=&limit=&from=&to=` | ô Xem của FIN-01-HR |
+| `POST /api/v1/departments` `{ code, name, parentId, headEmployeeId }` | ô Tạo của FIN-01-HR, không giữ vai trò Quản trị ở đâu (QT-31.6) |
+| `PATCH /api/v1/departments/:id` `{ name, parentId, headEmployeeId, updatedAt }` | ô Sửa của FIN-01-HR, không giữ vai trò Quản trị ở đâu |
+| `POST /api/v1/departments/:id/deactivate`, `/reactivate`, `DELETE /api/v1/departments/:id` | ô Xóa của FIN-01-HR, không giữ vai trò Quản trị ở đâu |
 | `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
 | `POST /api/v1/partners`, `PATCH /api/v1/partners/:id` (không sửa mã, không sửa đối tác đã gộp) | đã đăng nhập |
 | `GET /api/v1/partners/duplicates?page=&limit=` (các mã số thuế có từ hai đối tác chưa gộp trở lên), `POST /api/v1/partners/:id/merge` (gộp `sourceIds` vào đối tác `:id`) | đã đăng nhập |
 | `GET /api/v1/partner-groups?page=&limit=&q=&isActive=`, `POST /api/v1/partner-groups`, `PATCH /api/v1/partner-groups/:id` | đã đăng nhập |
 | `GET /api/health` | public |
 
-Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /users`), các tài khoản đầu tiên đến từ script cài đặt. Không có route xoá người dùng (`DELETE /users/:id`): tài khoản chỉ bị khóa, vì chứng từ và nhật ký truy cập giữ tên người đã thao tác.
+Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /users`), các tài khoản đầu tiên đến từ script cài đặt. Không có route xoá người dùng (`DELETE /users/:id`): tài khoản chỉ bị khóa, vì chứng từ và nhật ký truy cập giữ tên người đã thao tác. Cũng không có route xoá pháp nhân hay xoá tệp căn cứ (QT-16, QT-36c g): pháp nhân chỉ ngừng hoạt động.
 
 Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 
@@ -103,6 +112,8 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Request ghi tới route có ô quyền phải gửi header `x-company-id` là pháp nhân lúc mở biểu mẫu. Khác pháp nhân của phiên thì trả `WORKING_COMPANY_CHANGED`; pháp nhân đang ngừng hoạt động thì trả `COMPANY_INACTIVE`.
 - `POST /auth/active-company` đổi pháp nhân đang làm việc của phiên, chỉ khi người dùng còn vai trò ở đó (`NO_ROLE_AT_COMPANY` nếu không).
 - Việc nhạy cảm gắn `@ConfirmPassword()`: người gọi gửi mật khẩu của chính mình trong header `x-confirm-password`, mã hóa phần trăm (`encodeConfirmPassword` trong `@finny/shared`, tức `encodeURIComponent`) vì header không chứa được ký tự có dấu. Sai thì trả `PASSWORD_CONFIRMATION_WRONG` và được đếm chung với đăng nhập sai.
+- `@RequireGroupAdministrator(action)` (QT-32, UC 4.6) dành cho việc sửa dữ liệu dùng chung cả nhóm, hiện là các route ghi của `/companies`: `Create` cho thêm, `Update` cho sửa, `Delete` cho ngừng hoạt động và hoạt động lại. Người gọi cần ô Xem của FIN-01 tại pháp nhân đang làm việc, giữ vai trò Quản trị tại pháp nhân gốc (pháp nhân duy nhất không có công ty mẹ), và có ô `action` cùng ô Xem của FIN-01 qua các vai trò giữ tại pháp nhân gốc, đang làm việc ở pháp nhân nào cũng được. Thiếu thì trả `PERMISSION_DENIED` và ghi dòng Bị từ chối với `attempted` là mã ô được hỏi (`FIN-01.create`...): lý do `HARD_LOCK` khi không giữ vai trò Quản trị tại pháp nhân gốc (không đổi ma trận nào cho qua được: ô Tạo, Sửa, Xóa của FIN-01 chỉ thuộc vai trò Quản trị, Bảng 3.1a dòng 4), `MISSING_PERMISSION` khi ô bị tắt (QT-40 b). Cờ `canCreate`, `canEdit`, `canDeactivate`... của pháp nhân tính theo cùng quy tắc. Request vẫn phải gửi `x-company-id` và pháp nhân đang làm việc phải đang hoạt động, như mọi request ghi.
+- `@RequireHrWrite(action)` (QT-31.6) dành cho việc ghi ở hàng FIN-01-HR: ô đó tại pháp nhân đang làm việc, và người gọi không giữ vai trò Quản trị ở pháp nhân nào, kể cả khi vai trò khác của người đó có ô này. Người giữ vai trò Quản trị bị từ chối với `PERMISSION_DENIED` và dòng Bị từ chối lý do `HARD_LOCK`.
 
 ### Phiên đăng nhập
 - Mỗi lần đăng nhập tạo một phiên (bảng `sessions`), nên một tài khoản đăng nhập được trên nhiều thiết bị và đăng xuất ở thiết bị này không ảnh hưởng thiết bị khác.
@@ -135,14 +146,33 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Gỡ khóa tạm và đổi họ tên của người giữ vai trò Tổng giám đốc được báo cho Tổng giám đốc của các pháp nhân khác.
 - Mỗi thay đổi được lưu cùng dòng nhật ký và các tin thông báo trong một transaction; thư gửi sau khi transaction xong.
 
+### Pháp nhân (FIN-01 UC 4.6)
+- Mọi người có ô Xem của FIN-01 xem được danh sách (xếp theo mã, lọc theo `status`) và chi tiết mọi pháp nhân, kể cả pháp nhân đang ngừng hoạt động. Chi tiết trả `actions`: nút nào được hiện với người gọi (`canEdit`, `canUploadEvidence`, `canDeactivate`, `canReactivate`), tính ở backend.
+- Thêm pháp nhân: đồng tiền luôn VND, chế độ luôn Thông tư 99 (body có `currency`, `accountingRegime` bị từ chối). Pháp nhân và vai trò Quản trị của người tạo được lưu trong một transaction serializable; người tạo không bị đăng xuất (QT-07 e) và Tổng giám đốc của mọi pháp nhân nhận tin. Chưa có route tải tệp căn cứ, nên thêm pháp nhân có `isDualRoleAllowed: true` bị từ chối với `DUAL_ROLE_EVIDENCE_INVALID` (S1f).
+- Sửa pháp nhân: gửi lại `updatedAt` của trang đã mở (`COMPANY_CHANGED` nếu đã đổi); không đổi mã; pháp nhân đang ngừng hoạt động trả `COMPANY_INACTIVE`. Chỉ ô vừa đổi giá trị mới được kiểm, nên kế toán trưởng đã bị khóa vẫn được giữ tới khi thay người. Bật Được kiêm nhiệm cần ít nhất một tệp căn cứ đã lưu; bỏ đánh dấu bị từ chối khi còn người giữ cặp vai trò được kiêm nhiệm (lời từ chối liệt kê họ, có dòng Bị từ chối).
+- Lỗi theo trường của biểu mẫu trả một lần `400 FIELDS_REJECTED` với `fieldErrors` liệt kê mọi trường sai. Mã và mã số thuế trùng do unique index quyết định, nên hai request cùng lúc không cùng thành công.
+- Ngừng hoạt động: không với Hoàn Long, không với pháp nhân người gọi đang làm việc, không khi còn là công ty mẹ của pháp nhân đang hoạt động (`mentions` liệt kê). Cùng transaction: đổi trạng thái, kết thúc mọi phiên đang làm việc ở đó (`COMPANY_DEACTIVATED`), tin cho Tổng giám đốc của mọi pháp nhân và người giữ vai trò Kế toán trưởng của pháp nhân đó. `GET /companies/:id/deactivation-preview` trả số phiên sẽ kết thúc.
+- Hoạt động lại: bị từ chối khi công ty mẹ đang ngừng (`mentions`: mã công ty mẹ) hoặc pháp nhân không còn quản trị viên đang hoạt động (có dòng Bị từ chối). Mọi điều kiện được đọc lại trong transaction serializable ghi trạng thái.
+- Tin đặt, đổi kế toán trưởng, người đại diện theo pháp luật, đánh dấu Được kiêm nhiệm gửi Tổng giám đốc của pháp nhân; chưa có thì Tổng giám đốc Hoàn Long; Hoàn Long cũng chưa có thì Tổng giám đốc của pháp nhân còn lại. Người vừa được đặt không nhận tin về chính mình. Tin gọi pháp nhân bằng tên viết tắt, không có thì bằng tên.
+
+### Phòng ban (FIN-01 UC 4.7)
+- Luôn là phòng ban của pháp nhân đang làm việc; phòng ban của pháp nhân khác trả 404. `GET /departments` trả cả cây (không chia trang), duyệt theo chiều sâu, cùng cấp xếp theo mã, kèm số hồ sơ Đang làm việc và `actions` của từng dòng.
+- Trưởng phòng chọn theo hồ sơ nhân viên (`headEmployeeId`); phòng ban lưu tài khoản nối với hồ sơ đó. Lời từ chối nói rõ nguyên nhân: không có hồ sơ Đang làm việc ở đây, hồ sơ chưa nối tài khoản, tài khoản đã khóa, chọn chính mình.
+- Sửa chỉ kiểm ô vừa đổi; mã và pháp nhân không đổi được. Đặt, đổi, bỏ trưởng phòng gửi tin cho Tổng giám đốc của pháp nhân (lùi như mục Pháp nhân).
+- Ngừng dùng bị từ chối khi còn phòng ban con đang dùng; dùng lại bị từ chối khi phòng ban cha đang ngừng (`mentions`: mã cha); xóa bị từ chối khi có hồ sơ nhân viên (đang làm hay đã nghỉ) hoặc phòng ban con. Các quy tắc này và quy tắc "không vòng" chạy trong transaction serializable.
+
+### Lịch sử thay đổi
+- `GET /companies/:id/history` và `GET /departments/:id/history` đọc nhật ký truy cập của bản ghi (pháp nhân kèm tệp căn cứ của nó), mới nhất ở trên, mỗi trường đổi một dòng, chia trang 50. `from`, `to` là ngày `YYYY-MM-DD` theo giờ Việt Nam, tính cả hai đầu. Bản ghi liên quan (công ty mẹ, phòng ban cha, người) hiện bằng tên hiện tại; bản ghi đã xóa hiện trống.
+
 ## Response và mã lỗi
-Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, statusCode, code, message, errors?, retryAfterSeconds?, path, timestamp, requestId }`.
+Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, statusCode, code, message, errors?, fieldErrors?, mentions?, retryAfterSeconds?, path, timestamp, requestId }`.
 
 `code` cho biết lý do, để phía gọi rẽ nhánh. Danh sách đầy đủ ở `EApiErrorCode` trong [`packages/shared/src/api-error.ts`](../packages/shared/src/api-error.ts).
 
 | `code` | Status | Khi nào |
 |---|---|---|
 | `VALIDATION_FAILED` | 400 | body hoặc query sai; `errors` liệt kê từng trường |
+| `FIELDS_REJECTED` | 400 | biểu mẫu pháp nhân hoặc phòng ban vi phạm quy tắc nghiệp vụ; `fieldErrors` liệt kê mọi trường sai `{ field, code, mentions }` |
 | `INVALID_CREDENTIALS` | 401 | sai email hoặc mật khẩu |
 | `INVALID_REFRESH_TOKEN` | 401 | refresh token sai, đã dùng hoặc đã bị thu hồi |
 | `LOGIN_LOCK_STARTED`, `LOGIN_LOCKED` | 429 | lần sai vừa gây khoá tạm, và các lần thử trong lúc khoá; `retryAfterSeconds` cho biết còn bao lâu |
@@ -157,6 +187,8 @@ Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, status
 | `EMAIL_CHANGE_FORBIDDEN` | 403 | đổi email của người giữ vai trò Tổng giám đốc, Kế toán trưởng, Kế toán |
 | `CANNOT_ACT_ON_SELF`, `USER_LOCKED`, `USER_NOT_LOCKED`, `USER_NOT_TEMP_LOCKED`, `USER_RESIGNED`, `LAST_HOLDER` | 409 | khóa hoặc cấp lại mật khẩu tạm cho chính mình; tài khoản đã khóa; chưa khóa; không đang khóa tạm; chủ tài khoản đã nghỉ việc; là quản trị viên hoặc Tổng giám đốc cuối cùng |
 | `EMERGENCY_LOCK_NOT_ALLOWED` | 403 | người gọi không là Tổng giám đốc đang hoạt động, hoặc tài khoản không giữ vai trò Quản trị |
+| `COMPANY_CHANGED`, `COMPANY_IS_ROOT`, `COMPANY_IS_WORKING_COMPANY`, `COMPANY_HAS_ACTIVE_SUBSIDIARIES`, `COMPANY_PARENT_INACTIVE`, `COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR` | 409 | pháp nhân đã đổi hoặc đã ở trạng thái đó; là Hoàn Long; là pháp nhân đang làm việc; còn công ty con đang hoạt động; công ty mẹ đang ngừng; không còn quản trị viên đang hoạt động |
+| `DEPARTMENT_CHANGED`, `DEPARTMENT_HAS_ACTIVE_CHILDREN`, `DEPARTMENT_PARENT_INACTIVE`, `DEPARTMENT_IN_USE` | 409 | phòng ban đã đổi hoặc đã ở trạng thái đó; còn phòng ban con đang dùng; phòng ban cha đang ngừng; đã có hồ sơ hoặc phòng ban con |
 | `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UPSTREAM_UNAVAILABLE`, `INTERNAL_ERROR` | theo status | lỗi không có mã riêng nhận mã theo status |
 
 `requestId` lấy từ header `x-request-id` nếu phía gọi gửi (server của frontend luôn gửi), nên một id tìm được log ở cả hai server. Mã truy vết trên dòng nhật ký truy cập thì khác: backend tự sinh cho mỗi request, không lấy từ header.

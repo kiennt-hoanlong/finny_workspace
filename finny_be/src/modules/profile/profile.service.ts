@@ -3,10 +3,11 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  ECompanyStatus,
   IWorkingCompany,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { CompanyStatus, LoginResult, SessionEndReason } from '@prisma/client';
+import { LoginResult, SessionEndReason } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -92,7 +93,7 @@ export class ProfileService {
                 companyRoles: {
                   some: {
                     companyId: after.defaultCompanyId,
-                    company: { status: CompanyStatus.ACTIVE },
+                    company: { status: ECompanyStatus.Active },
                   },
                 },
               }),

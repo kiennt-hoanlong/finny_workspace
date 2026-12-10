@@ -13,6 +13,8 @@ import { MailModule } from './mail/mail.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
+import { CompaniesModule } from './modules/companies/companies.module';
+import { DepartmentsModule } from './modules/departments/departments.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ProfileModule } from './modules/profile/profile.module';
@@ -70,6 +72,8 @@ import { RedisModule } from './redis/redis.module';
     UsersModule,
     UserAdminModule,
     AuthModule,
+    CompaniesModule,
+    DepartmentsModule,
     PartnersModule,
     BanksModule,
     ProfileModule,

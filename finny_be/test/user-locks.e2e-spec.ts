@@ -4,19 +4,13 @@ import {
   EAuditModule,
   EAuditRejectionReason,
   ECompanyRole,
+  ECompanyStatus,
   ELastHolderKind,
   EUserAccountStatus,
   EUserRole,
   EUserStandingKind,
 } from '@finny/shared';
-import {
-  CompanyRole,
-  CompanyStatus,
-  EmployeeStatus,
-  SessionEndReason,
-  User,
-  UserStatus,
-} from '@prisma/client';
+import { CompanyRole, EmployeeStatus, SessionEndReason, User, UserStatus } from '@prisma/client';
 import { AppException } from '../src/common/exceptions/app.exception';
 import { IAuthUser } from '../src/common/interfaces/auth-user.interface';
 import { LoginAttemptsService } from '../src/modules/auth/login-attempts.service';
@@ -340,7 +334,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       await grantRole(app, strategy.id, inactive.id, CompanyRole.COMPANY_ADMIN);
       await app.prisma.company.update({
         where: { id: inactive.id },
-        data: { status: CompanyStatus.INACTIVE },
+        data: { status: ECompanyStatus.Inactive },
       });
       const atX = await openSession(app, admin.email, { ip: ADMIN_IP, companyId: inactive.id });
 
@@ -371,7 +365,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       await grantRole(app, admin.id, inactive.id, CompanyRole.COMPANY_ADMIN);
       await app.prisma.company.update({
         where: { id: inactive.id },
-        data: { status: CompanyStatus.INACTIVE },
+        data: { status: ECompanyStatus.Inactive },
       });
       const atX = await openSession(app, admin.email, { ip: ADMIN_IP, companyId: inactive.id });
 
@@ -504,7 +498,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       await grantRole(app, qc.id, group.mindra.id, CompanyRole.COMPANY_ADMIN);
       await app.prisma.company.update({
         where: { id: inactive.id },
-        data: { status: CompanyStatus.INACTIVE },
+        data: { status: ECompanyStatus.Inactive },
       });
 
       const detail = await detailOf(qt, qc.id);

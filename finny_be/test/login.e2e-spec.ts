@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
-import { EApiErrorCode, EAuditAction, EAuditSource, ELoginNotice } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditSource,
+  ECompanyStatus,
+  ELoginNotice,
+} from '@finny/shared';
 import {
   CompanyRole,
-  CompanyStatus,
   EmployeeStatus,
   LoginFailureReason,
   LoginResult,
@@ -156,7 +161,7 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
 
   describe('the company a login opens in', () => {
     it('H05 falls back to another company when the default one is inactive', async () => {
-      const mindra = await createCompany(app, { name: 'Mindra', status: CompanyStatus.INACTIVE });
+      const mindra = await createCompany(app, { name: 'Mindra', status: ECompanyStatus.Inactive });
       const hoanLong = await createCompany(app, { name: 'Hoàn Long' });
       const user = await createUser(app, { defaultCompanyId: mindra.id });
       await grantRole(app, user.id, mindra.id);
@@ -189,7 +194,7 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
     it('H07 opens the first active company by code when no default is set', async () => {
       const later = await createCompany(app, { code: 'ZZZ' });
       const earlier = await createCompany(app, { code: 'AAA' });
-      const inactive = await createCompany(app, { code: 'AA0', status: CompanyStatus.INACTIVE });
+      const inactive = await createCompany(app, { code: 'AA0', status: ECompanyStatus.Inactive });
       const user = await createUser(app);
       await grantRole(app, user.id, later.id);
       await grantRole(app, user.id, earlier.id);
@@ -202,7 +207,7 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
     });
 
     it('H09 opens no company for a user without a role at an active company', async () => {
-      const inactive = await createCompany(app, { status: CompanyStatus.INACTIVE });
+      const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
       const user = await createUser(app);
       await grantRole(app, user.id, inactive.id);
 
@@ -228,7 +233,7 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
     it('H11 does not count someone as resigned without a record, or with one still active', async () => {
       const withoutRecord = await userAtWork();
       const stillWorking = await userAtWork();
-      const other = await createCompany(app, { status: CompanyStatus.INACTIVE });
+      const other = await createCompany(app, { status: ECompanyStatus.Inactive });
       await createEmployee(
         app,
         stillWorking.id,

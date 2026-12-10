@@ -25,6 +25,8 @@ export interface IWorkingCompany {
   id: string;
   code: string;
   name: string;
+  /** What the company switcher and the sentences call it; `null`: the name is used. */
+  shortName: string | null;
   isActive: boolean;
 }
 

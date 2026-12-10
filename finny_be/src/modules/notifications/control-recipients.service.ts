@@ -1,7 +1,12 @@
+import { ECompanyRole } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
-import { chooseControlRecipients } from './notification-recipients.rules';
+import {
+  chooseCompanyRecipients,
+  chooseCompanyStatusRecipients,
+  chooseControlRecipients,
+} from './notification-recipients.rules';
 
 /**
  * Who a control notice goes to (FIN-01 Bảng 3.3a). Only directors who are active (QT-10 b) are
@@ -56,6 +61,50 @@ export class ControlRecipientsService {
   async findForEmergencyLock(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
     const everyDirector = [...(await this.findDirectors(tx)).values()].flat();
     return [...new Set(everyDirector)].filter((id) => id !== subjectId);
+  }
+
+  /** A role given on screen or by the system (Bảng 3.3a, the rows of 4.9): by that role. */
+  async findForRoleAssignment(
+    tx: Prisma.TransactionClient,
+    subjectId: string,
+    companyId: string,
+    role: ECompanyRole,
+  ): Promise<string[]> {
+    return chooseControlRecipients({
+      subject: { id: subjectId, roles: [{ companyId, role }] },
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
+  }
+
+  /**
+   * A change at one company: its chief accountant, legal representative, dual roles, a
+   * department head. `excludedIds` are the people the notice is about.
+   */
+  async findForCompanyChange(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    excludedIds: string[],
+  ): Promise<string[]> {
+    return chooseCompanyRecipients({
+      companyId,
+      excludedIds,
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
+  }
+
+  /** A company deactivated or reactivated (QT-16.1 d). */
+  async findForCompanyStatus(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
+    const chiefAccountants = await tx.userCompanyRole.findMany({
+      where: { companyId, role: CompanyRole.CHIEF_ACCOUNTANT, user: ACTIVE_USER_WHERE },
+      orderBy: { userId: 'asc' },
+      select: { userId: true },
+    });
+    return chooseCompanyStatusRecipients({
+      directorsByCompany: await this.findDirectors(tx),
+      chiefAccountantIds: chiefAccountants.map(({ userId }) => userId),
+    });
   }
 
   private async findDirectors(tx: Prisma.TransactionClient): Promise<Map<string, string[]>> {

@@ -1,0 +1,218 @@
+import {
+  EAuditAction,
+  EAuditObjectType,
+  ERecordHistoryChange,
+  ERecordHistoryField,
+} from '@finny/shared';
+import {
+  collectHistoryReferences,
+  COMPANY_HISTORY_FIELDS,
+  composeHistoryRange,
+  DEPARTMENT_HISTORY_FIELDS,
+  explodeHistoryLine,
+  formatHistoryRatio,
+  IHistoryLine,
+  resolveHistoryRows,
+} from './record-history.rules';
+
+const AT = new Date('2027-01-05T02:15:00.000Z');
+
+const line = (overrides: Partial<IHistoryLine>): IHistoryLine => ({
+  seq: 7,
+  occurredAt: AT,
+  actorName: 'Quản trị viên',
+  action: EAuditAction.Update,
+  objectType: EAuditObjectType.Company,
+  before: null,
+  after: null,
+  ...overrides,
+});
+
+describe('record history rules', () => {
+  it('shows a creation as one row naming the new record by code and name', () => {
+    const rows = explodeHistoryLine(
+      line({
+        action: EAuditAction.Create,
+        after: { code: 'MDR', name: 'Mindra', status: 'ACTIVE' },
+      }),
+      COMPANY_HISTORY_FIELDS,
+    );
+
+    expect(rows).toEqual([
+      {
+        id: '7-0',
+        occurredAt: AT.toISOString(),
+        actorName: 'Quản trị viên',
+        change: ERecordHistoryChange.Created,
+        field: null,
+        before: null,
+        after: 'MDR · Mindra',
+        reference: null,
+        createdUnderId: null,
+      },
+    ]);
+  });
+
+  it('keeps the parent a department was created under, to be named when read', () => {
+    const [created] = explodeHistoryLine(
+      line({
+        action: EAuditAction.Create,
+        objectType: EAuditObjectType.Department,
+        after: { code: 'QC', name: 'Phòng QC', parentId: 'department-1', status: 'ACTIVE' },
+      }),
+      DEPARTMENT_HISTORY_FIELDS,
+    );
+
+    expect(created).toEqual(
+      expect.objectContaining({
+        change: ERecordHistoryChange.Created,
+        after: 'QC · Phòng QC',
+        reference: null,
+        createdUnderId: 'department-1',
+      }),
+    );
+    expect(collectHistoryReferences(created ? [created] : []).DEPARTMENT).toEqual(['department-1']);
+  });
+
+  it('gives one row per changed field, in the order of the form, skipping unchanged ones', () => {
+    const rows = explodeHistoryLine(
+      line({
+        before: { name: 'Mindra', address: null, ownershipRatio: '0.92', allowDualRoles: true },
+        after: { name: 'Mindra JSC', address: null, ownershipRatio: '0.95', allowDualRoles: false },
+      }),
+      COMPANY_HISTORY_FIELDS,
+    );
+
+    expect(rows.map(({ id, field, before, after }) => ({ id, field, before, after }))).toEqual([
+      { id: '7-0', field: ERecordHistoryField.Name, before: 'Mindra', after: 'Mindra JSC' },
+      { id: '7-1', field: ERecordHistoryField.DualRoleAllowed, before: true, after: false },
+      { id: '7-2', field: ERecordHistoryField.OwnershipRatio, before: '92.00', after: '95.00' },
+    ]);
+    expect(rows.every((row) => row.change === ERecordHistoryChange.Updated)).toBe(true);
+  });
+
+  it('marks the fields that name another record, to be resolved when read', () => {
+    const rows = explodeHistoryLine(
+      line({
+        objectType: EAuditObjectType.Department,
+        before: { parentId: null, headUserId: 'user-1' },
+        after: { parentId: 'department-2', headUserId: null },
+      }),
+      DEPARTMENT_HISTORY_FIELDS,
+    );
+
+    expect(
+      rows.map(({ field, before, after, reference }) => [field, before, after, reference]),
+    ).toEqual([
+      [ERecordHistoryField.Parent, null, 'department-2', 'DEPARTMENT'],
+      [ERecordHistoryField.Head, 'user-1', null, 'USER'],
+    ]);
+  });
+
+  it.each([
+    ['ACTIVE', 'INACTIVE', ERecordHistoryChange.Deactivated],
+    ['INACTIVE', 'ACTIVE', ERecordHistoryChange.Reactivated],
+  ])('shows a status going from %s to %s as %s', (before, after, change) => {
+    const rows = explodeHistoryLine(
+      line({ before: { status: before }, after: { status: after } }),
+      COMPANY_HISTORY_FIELDS,
+    );
+
+    expect(rows).toEqual([
+      expect.objectContaining({ change, field: null, before: null, after: null }),
+    ]);
+  });
+
+  it('shows an evidence file by its name', () => {
+    const rows = explodeHistoryLine(
+      line({
+        action: EAuditAction.Create,
+        objectType: EAuditObjectType.CompanyDualRoleEvidence,
+        after: { fileName: 'Xac-nhan-2027.pdf', sizeBytes: 1024 },
+      }),
+      COMPANY_HISTORY_FIELDS,
+    );
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        change: ERecordHistoryChange.EvidenceUploaded,
+        field: null,
+        after: 'Xac-nhan-2027.pdf',
+      }),
+    ]);
+  });
+
+  it('writes a stored fraction as a percentage with two decimals', () => {
+    expect(formatHistoryRatio('0.92')).toBe('92.00');
+    expect(formatHistoryRatio('0.0001')).toBe('0.01');
+    expect(formatHistoryRatio('1')).toBe('100.00');
+    expect(formatHistoryRatio(null)).toBeNull();
+  });
+
+  it('puts the names of related records in place of their ids, null for one deleted since', () => {
+    const [parent, head] = explodeHistoryLine(
+      line({
+        objectType: EAuditObjectType.Department,
+        before: { parentId: 'gone', headUserId: 'user-1' },
+        after: { parentId: 'department-2', headUserId: 'user-2' },
+      }),
+      DEPARTMENT_HISTORY_FIELDS,
+    );
+    const names = {
+      COMPANY: new Map<string, string>(),
+      DEPARTMENT: new Map([['department-2', 'QC · Bộ phận QC']]),
+      USER: new Map([
+        ['user-1', 'Trưởng bộ phận QC'],
+        ['user-2', 'Quản trị viên'],
+      ]),
+    };
+
+    expect(
+      resolveHistoryRows(
+        [parent, head].flatMap((row) => (row ? [row] : [])),
+        names,
+        new Map(),
+      ),
+    ).toEqual([
+      expect.objectContaining({ before: null, after: 'QC · Bộ phận QC', parentName: null }),
+      expect.objectContaining({ before: 'Trưởng bộ phận QC', after: 'Quản trị viên' }),
+    ]);
+  });
+
+  it('names the parent of a creation by its name alone, null for a root or one deleted since', () => {
+    const create = (parentId: string | null) =>
+      explodeHistoryLine(
+        line({
+          action: EAuditAction.Create,
+          objectType: EAuditObjectType.Department,
+          after: { code: 'QC', name: 'Phòng QC', parentId },
+        }),
+        DEPARTMENT_HISTORY_FIELDS,
+      );
+    const names = { COMPANY: new Map(), DEPARTMENT: new Map(), USER: new Map() };
+    const departmentNames = new Map([['department-1', 'Ban Giám đốc']]);
+
+    expect(
+      resolveHistoryRows(
+        [...create('department-1'), ...create(null), ...create('gone')],
+        names,
+        departmentNames,
+      ).map(({ after, parentName }) => [after, parentName]),
+    ).toEqual([
+      ['QC · Phòng QC', 'Ban Giám đốc'],
+      ['QC · Phòng QC', null],
+      ['QC · Phòng QC', null],
+    ]);
+  });
+
+  it('reads a range of days in Vietnam time, both days included', () => {
+    expect(composeHistoryRange('2027-01-05', '2027-01-06')).toEqual({
+      gte: new Date('2027-01-04T17:00:00.000Z'),
+      lt: new Date('2027-01-06T17:00:00.000Z'),
+    });
+    expect(composeHistoryRange(undefined, '2027-01-06')).toEqual({
+      lt: new Date('2027-01-06T17:00:00.000Z'),
+    });
+    expect(composeHistoryRange(undefined, undefined)).toBeUndefined();
+  });
+});

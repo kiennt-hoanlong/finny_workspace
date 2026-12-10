@@ -53,6 +53,58 @@ export const EApiErrorCode = {
   UserResigned: 'USER_RESIGNED',
   EmergencyLockNotAllowed: 'EMERGENCY_LOCK_NOT_ALLOWED',
 
+  /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
+  FieldsRejected: 'FIELDS_REJECTED',
+  // From here down to `DepartmentHeadNotLinked`, the codes are answered inside `fieldErrors`, as
+  // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
+  FieldRequired: 'FIELD_REQUIRED',
+  CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
+  /** `mentions`: the code of the company that holds it. */
+  CompanyTaxCodeTaken: 'COMPANY_TAX_CODE_TAKEN',
+  CompanyTaxCodeInvalid: 'COMPANY_TAX_CODE_INVALID',
+  /** No parent, or one that does not exist or is inactive (UC 4.6, 4c). */
+  CompanyParentRequired: 'COMPANY_PARENT_REQUIRED',
+  /** The parent is the company itself or one below it. */
+  CompanyParentCycle: 'COMPANY_PARENT_CYCLE',
+  /** A parent was sent for the root company (QT-15 a). */
+  CompanyRootHasNoParent: 'COMPANY_ROOT_HAS_NO_PARENT',
+  /** Out of range, more than two decimals, not a number, or sent without a parent. */
+  OwnershipRatioInvalid: 'OWNERSHIP_RATIO_INVALID',
+  /** `mentions`: the person, who does not hold the chief accountant role at this company. */
+  ChiefAccountantRoleMissing: 'CHIEF_ACCOUNTANT_ROLE_MISSING',
+  /** Dual roles cannot be turned off: `mentions` lists everyone holding such a pair here (S1c). */
+  DualRoleHoldersRemain: 'DUAL_ROLE_HOLDERS_REMAIN',
+  /** No valid evidence file: none yet, or not a PDF or an image, or too large (S1f). */
+  DualRoleEvidenceInvalid: 'DUAL_ROLE_EVIDENCE_INVALID',
+  DepartmentCodeTaken: 'DEPARTMENT_CODE_TAKEN',
+  /** Another company's, inactive, missing, the department itself or one below it (3c). */
+  DepartmentParentInvalid: 'DEPARTMENT_PARENT_INVALID',
+  /** The record is not a working one of this company (3d). */
+  DepartmentHeadNotEmployed: 'DEPARTMENT_HEAD_NOT_EMPLOYED',
+  /** The record is not linked to an account (3d). */
+  DepartmentHeadNotLinked: 'DEPARTMENT_HEAD_NOT_LINKED',
+
+  /** Someone else changed the company after the page was loaded, its status included. */
+  CompanyChanged: 'COMPANY_CHANGED',
+  /** The caller works in the company they try to deactivate (N1a). */
+  CompanyIsWorkingCompany: 'COMPANY_IS_WORKING_COMPANY',
+  /** The root company is never deactivated (N1b). */
+  CompanyIsRoot: 'COMPANY_IS_ROOT',
+  /** `mentions`: the active companies it is still the parent of (N1c). */
+  CompanyHasActiveSubsidiaries: 'COMPANY_HAS_ACTIVE_SUBSIDIARIES',
+  /** `mentions`: the code of the inactive parent (N3a). */
+  CompanyParentInactive: 'COMPANY_PARENT_INACTIVE',
+  /** No active user holds the administrator role there (N3b). */
+  CompanyHasNoActiveAdministrator: 'COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR',
+  /** Someone else changed the department after the page was loaded, its status included. */
+  DepartmentChanged: 'DEPARTMENT_CHANGED',
+  /** It still has an active child department (5a). */
+  DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
+  /** `mentions`: the code of the inactive parent (5b). */
+  DepartmentParentInactive: 'DEPARTMENT_PARENT_INACTIVE',
+  /** An employee record, working or not, or a child department names it (6a). */
+  DepartmentInUse: 'DEPARTMENT_IN_USE',
+
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',

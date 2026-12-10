@@ -1,6 +1,6 @@
-import { EApiErrorCode, EAuditAction, EAuditRejectionReason } from '@finny/shared';
+import { EApiErrorCode, EAuditAction, EAuditRejectionReason, ECompanyStatus } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { CompanyStatus, Prisma, SessionEndReason, UserStatus } from '@prisma/client';
+import { Prisma, SessionEndReason, UserStatus } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -178,7 +178,7 @@ export class UserEditsService {
     const found = await this.prisma.user.count({
       where: {
         id,
-        defaultCompany: { status: CompanyStatus.ACTIVE, userRoles: { some: { userId: id } } },
+        defaultCompany: { status: ECompanyStatus.Active, userRoles: { some: { userId: id } } },
       },
     });
     return found > 0;
@@ -342,6 +342,6 @@ export class UserEditsService {
   private mayWorkAt(companyId: string | null): Prisma.UserWhereInput {
     return companyId === null
       ? {}
-      : { companyRoles: { some: { companyId, company: { status: CompanyStatus.ACTIVE } } } };
+      : { companyRoles: { some: { companyId, company: { status: ECompanyStatus.Active } } } };
   }
 }

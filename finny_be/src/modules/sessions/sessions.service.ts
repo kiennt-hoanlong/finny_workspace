@@ -143,6 +143,29 @@ export class SessionsService {
     });
   }
 
+  /** How many live sessions work in a company: what deactivating it will end (QT-16.2 a). */
+  countOpenAt(companyId: string, client: Prisma.TransactionClient = this.prisma): Promise<number> {
+    return client.session.count({
+      where: { activeCompanyId: companyId, endedAt: null, expiresAt: { gt: new Date() } },
+    });
+  }
+
+  /**
+   * Ends every live session working in a company, as deactivating it does (FIN-01 QT-07 d,
+   * QT-16.2 a). Pass the transaction of the deactivation. Answers how many it ended.
+   */
+  endAllAt(
+    companyId: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<number> {
+    return this.endWhere(
+      client,
+      { activeCompanyId: companyId, expiresAt: { gt: new Date() } },
+      end,
+    );
+  }
+
   /** Ends one live session, only if it is this user's. `false`: there is no such session. */
   async endOneOf(
     userId: string,

@@ -3,11 +3,12 @@ import {
   EApiErrorCode,
   EAuditModule,
   EAuditRejectionReason,
+  ECompanyStatus,
   EPermissionAction,
   hasPermission,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { CompanyRole, CompanyStatus, Prisma } from '@prisma/client';
+import { CompanyRole, Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -95,7 +96,7 @@ export class UserScopeService {
         ? null
         : this.prisma.company.findUnique({ where: { id: companyId }, select: { status: true } }),
     ]);
-    const isCompanyInactive = company?.status === CompanyStatus.INACTIVE;
+    const isCompanyInactive = company?.status === ECompanyStatus.Inactive;
     const holdsRoleThere =
       isCompanyInactive &&
       (await this.prisma.userCompanyRole.count({

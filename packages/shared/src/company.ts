@@ -1,0 +1,211 @@
+/**
+ * FIN-01 UC 4.6: the legal entities of the group (companies). They are never deleted, only made
+ * inactive (QT-16). Adding, editing, uploading evidence and changing the status are for whoever
+ * holds the administrator role at the root company, from any working company (QT-32).
+ */
+import type { ICodedRef } from './partner';
+
+export const ECompanyStatus = {
+  Active: 'ACTIVE',
+  Inactive: 'INACTIVE',
+} as const;
+
+export type ECompanyStatus = (typeof ECompanyStatus)[keyof typeof ECompanyStatus];
+
+/** FIN-01 QT-13: every book on Finny follows Circular 99. */
+export const EAccountingRegime = {
+  Circular99: 'TT99',
+} as const;
+
+export type EAccountingRegime = (typeof EAccountingRegime)[keyof typeof EAccountingRegime];
+
+/** FIN-01 QT-14: every company keeps its books in VND. No request may set another. */
+export const COMPANY_CURRENCY = 'VND';
+
+/** FIN-01 Bảng 3.8: every list is paged by 50 rows. */
+export const ADMIN_LIST_PAGE_SIZE = 50;
+
+// FIN-01 Bảng 4.6. The address has no limit in the spec.
+export const COMPANY_CODE_MAX_LENGTH = 20;
+export const COMPANY_NAME_MAX_LENGTH = 255;
+export const COMPANY_SHORT_NAME_MAX_LENGTH = 100;
+
+/** FIN-01 Bảng 4.6 row 4: ten digits, or ten digits, a dash and three digits (UC 4.6, 4d). */
+export const COMPANY_TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
+
+/**
+ * An ownership ratio as the API carries it: a percentage written with a dot, at most two decimals
+ * (`92`, `92.5`, `92.50`). The form turns the decimal comma the user types into this.
+ */
+export const OWNERSHIP_RATIO_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
+export const OWNERSHIP_RATIO_MAX = 100;
+
+/**
+ * FIN-01 QT-15 e, f: more than 0, at most 100, at most two decimals, never rounded. Anything else
+ * is refused with `OWNERSHIP_RATIO_INVALID`.
+ */
+export const isValidOwnershipRatio = (value: string): boolean =>
+  OWNERSHIP_RATIO_PATTERN.test(value) && Number(value) > 0 && Number(value) <= OWNERSHIP_RATIO_MAX;
+
+/** FIN-01 QT-36c b: "PDF or image, at most 20 MB". */
+export const DUAL_ROLE_EVIDENCE_MAX_BYTES = 20 * 1024 * 1024;
+
+/**
+ * What an evidence file may be, read from its content. The spec says "PDF or image" only: JPEG
+ * and PNG are the plan's proposal, waiting on the owner (plan step 19).
+ */
+export const DUAL_ROLE_EVIDENCE_CONTENT_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+] as const;
+
+export type TDualRoleEvidenceContentType = (typeof DUAL_ROLE_EVIDENCE_CONTENT_TYPES)[number];
+
+export interface IPersonRef {
+  id: string;
+  name: string;
+}
+
+/** One row of `GET /companies`, in the order of the codes. */
+export interface ICompanyListItem {
+  id: string;
+  code: string;
+  name: string;
+  taxCode: string | null;
+  parent: ICodedRef | null;
+  /** As on the detail: two decimals and a dot (`92.00`); `null` without a parent. */
+  ownershipRatio: string | null;
+  isDualRoleAllowed: boolean;
+  status: ECompanyStatus;
+}
+
+/** Query of `GET /companies`. Left out, `status` means every status. */
+export interface ICompanyListQuery {
+  page?: number;
+  limit?: number;
+  status?: ECompanyStatus;
+}
+
+/** `GET /companies/actions`: what the caller may do on the list. */
+export interface ICompanyListActions {
+  canCreate: boolean;
+}
+
+/**
+ * What the caller may do on this company now. Every flag needs the administrator role at the root
+ * company (QT-32), an active working company (QT-16.2), and is computed by the backend.
+ */
+export interface ICompanyActions {
+  /** And the company is active (S1e). */
+  canEdit: boolean;
+  /** And the company is active, whether or not it allows dual roles (frame 736:265657). */
+  canUploadEvidence: boolean;
+  /**
+   * And the company is active and is not the root (N1b). Being the working company (N1a) or the
+   * parent of an active company (N1c) is answered when the action is sent.
+   */
+  canDeactivate: boolean;
+  /** And the company is inactive. N3a and N3b are answered when the action is sent. */
+  canReactivate: boolean;
+}
+
+/** A dual-role evidence file (QT-36c), newest first. None is ever removed. */
+export interface IDualRoleEvidence {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  uploadedByName: string;
+  /** The newest one: the file in use. */
+  isCurrent: boolean;
+}
+
+/** The answer of `GET /companies/:id` and of every write on a company. */
+export interface ICompanyDetail {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string | null;
+  taxCode: string | null;
+  address: string | null;
+  /** The company without a parent (Hoàn Long). It never gets one (QT-15 a). */
+  isRoot: boolean;
+  parent: ICodedRef | null;
+  /** Percentage with two decimals and a dot (`92.00`); `null` without a parent. */
+  ownershipRatio: string | null;
+  currency: typeof COMPANY_CURRENCY;
+  accountingRegime: EAccountingRegime;
+  chiefAccountant: IPersonRef | null;
+  legalRepresentative: IPersonRef | null;
+  isDualRoleAllowed: boolean;
+  status: ECompanyStatus;
+  evidences: IDualRoleEvidence[];
+  /** Sent back with an edit: a save is refused when someone else saved in between. */
+  updatedAt: string;
+  actions: ICompanyActions;
+}
+
+/**
+ * Body of `POST /companies`: the fields of the Add dialog. The currency (VND) and the regime
+ * (Circular 99) are set by the system. The evidence file joins this request with plan step 20.
+ */
+export interface ICreateCompanyInput {
+  code: string;
+  name: string;
+  shortName: string | null;
+  taxCode: string | null;
+  parentId: string | null;
+  ownershipRatio: string | null;
+  isDualRoleAllowed: boolean;
+}
+
+/**
+ * Body of `PATCH /companies/:id`: every field of the Edit dialog. The code, the currency and the
+ * regime never change, so a body that carries them is refused.
+ */
+export interface IUpdateCompanyInput {
+  name: string;
+  shortName: string | null;
+  taxCode: string | null;
+  address: string | null;
+  /** `null` for the root company, required for any other. */
+  parentId: string | null;
+  ownershipRatio: string | null;
+  chiefAccountantId: string | null;
+  legalRepresentativeId: string | null;
+  /** Turning it on needs an evidence file already uploaded (S1f). */
+  isDualRoleAllowed: boolean;
+  /** `updatedAt` of the detail the form was opened with. */
+  updatedAt: string;
+}
+
+/** A person to choose in the Edit dialog. */
+export interface IPersonOption {
+  id: string;
+  name: string;
+  /** Only the person the field names now can be locked: kept until replaced (S1d, QT-38 d). */
+  isLocked: boolean;
+}
+
+/** `GET /companies/form-options`: what the Add dialog chooses from. */
+export interface ICompanyCreateOptions {
+  /** Active companies. */
+  parentCompanies: ICodedRef[];
+}
+
+/** `GET /companies/:id/form-options`: what the Edit dialog chooses from. */
+export interface ICompanyEditOptions {
+  /** Active companies other than this one and those below it; empty for the root company. */
+  parentCompanies: ICodedRef[];
+  /** Active users, plus the current chief accountant when locked. */
+  chiefAccountants: IPersonOption[];
+  /** Active users, plus the current legal representative when locked. */
+  legalRepresentatives: IPersonOption[];
+}
+
+/** `GET /companies/:id/deactivation-preview`: what the confirmation dialog states. */
+export interface ICompanyDeactivationPreview {
+  /** Sessions working in this company now, all ended by the deactivation (QT-16.2 a). */
+  openSessionCount: number;
+}

@@ -13,7 +13,7 @@ import { AppException } from '../exceptions/app.exception';
 
 type TResolvedError = Pick<
   IApiErrorResponse,
-  'statusCode' | 'code' | 'message' | 'errors' | 'retryAfterSeconds'
+  'statusCode' | 'code' | 'message' | 'errors' | 'fieldErrors' | 'mentions' | 'retryAfterSeconds'
 >;
 
 @Catch()
@@ -43,6 +43,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code: resolved.code,
       message: resolved.message,
       ...(resolved.errors ? { errors: resolved.errors } : {}),
+      ...(resolved.fieldErrors ? { fieldErrors: resolved.fieldErrors } : {}),
+      ...(resolved.mentions ? { mentions: resolved.mentions } : {}),
       ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
@@ -65,6 +67,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: exception.getStatus(),
         code: exception.code,
         message: exception.message,
+        fieldErrors: exception.fieldErrors,
+        mentions: exception.mentions,
         retryAfterSeconds: exception.retryAfterSeconds,
       };
     }

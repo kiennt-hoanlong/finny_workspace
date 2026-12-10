@@ -66,3 +66,54 @@ export const chooseControlRecipients = ({
   ];
   return fallbacks.map(others).find((ids) => ids.length > 0) ?? [];
 };
+
+export interface ICompanyRecipientsInput {
+  companyId: string;
+  /** The people the notice is about: never told (QT-46.7 a). */
+  excludedIds: readonly string[];
+  directorsByCompany: ReadonlyMap<string, readonly string[]>;
+  rootCompanyId: string;
+}
+
+/**
+ * Who a control notice about one company goes to (Bảng 3.3a, the rows of a chief accountant, a
+ * legal representative, dual roles and a department head): the director of the company; while it
+ * has none, the director of the root company; while the root has none either, the directors of the
+ * other companies (FIN-04 QT-35 b). Without the people the notice is about, the same order is
+ * followed (QT-46.7 b). Empty: nobody is left to tell.
+ */
+export const chooseCompanyRecipients = ({
+  companyId,
+  excludedIds,
+  directorsByCompany,
+  rootCompanyId,
+}: ICompanyRecipientsInput): string[] => {
+  const excluded = new Set(excludedIds);
+  const others = (ids: readonly string[]): string[] => [
+    ...new Set(ids.filter((id) => !excluded.has(id))),
+  ];
+  const fallbacks = [
+    directorsByCompany.get(companyId) ?? [],
+    directorsByCompany.get(rootCompanyId) ?? [],
+    [...directorsByCompany.values()].flat(),
+  ];
+  return fallbacks.map(others).find((ids) => ids.length > 0) ?? [];
+};
+
+export interface ICompanyStatusRecipientsInput {
+  directorsByCompany: ReadonlyMap<string, readonly string[]>;
+  /** The active holders of the chief accountant role at the company. */
+  chiefAccountantIds: readonly string[];
+}
+
+/**
+ * A company deactivated or reactivated (Bảng 3.3a, QT-16.1 d): the directors of every company,
+ * and whoever holds the chief accountant role at that company (FIN-04 v1.28 B5-37). Without an
+ * active chief accountant, the director of the company is told, who already is.
+ */
+export const chooseCompanyStatusRecipients = ({
+  directorsByCompany,
+  chiefAccountantIds,
+}: ICompanyStatusRecipientsInput): string[] => [
+  ...new Set([...[...directorsByCompany.values()].flat(), ...chiefAccountantIds]),
+];

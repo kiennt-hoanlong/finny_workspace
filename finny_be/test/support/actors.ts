@@ -4,11 +4,12 @@ import path from 'node:path';
 import {
   composePermissionCode,
   EAuditModule,
+  ECompanyStatus,
   EPermissionAction,
   ILoginResult,
   IWorkingCompany,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus, EmployeeStatus, Prisma, User } from '@prisma/client';
+import { CompanyRole, EmployeeStatus, Prisma, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { InitialSetupService } from '../../src/modules/setup/initial-setup.service';
 import { TPersonKey, TSetupData } from '../../src/modules/setup/setup-data.schema';
@@ -114,13 +115,13 @@ export const createCompany = (
       data: {
         code: `C${String(companySerial).padStart(4, '0')}`,
         name: `Company ${companySerial}`,
-        status: CompanyStatus.ACTIVE,
+        status: ECompanyStatus.Active,
         parentCompanyId: root?.id ?? null,
         ...data,
       },
-      select: { id: true, code: true, name: true, status: true },
+      select: { id: true, code: true, name: true, shortName: true, status: true },
     });
-    return { ...company, isActive: status === CompanyStatus.ACTIVE };
+    return { ...company, isActive: status === ECompanyStatus.Active };
   });
 };
 
@@ -182,9 +183,9 @@ export const setUpGroup = async (app: ITestApp): Promise<IGroup> => {
   const companyOf = async (code: string): Promise<IWorkingCompany> => {
     const { status, ...company } = await app.prisma.company.findUniqueOrThrow({
       where: { code },
-      select: { id: true, code: true, name: true, status: true },
+      select: { id: true, code: true, name: true, shortName: true, status: true },
     });
-    return { ...company, isActive: status === CompanyStatus.ACTIVE };
+    return { ...company, isActive: status === ECompanyStatus.Active };
   };
   const [hoanLong, mindra] = [await companyOf('HL'), await companyOf('MDR')];
   await app.prisma.user.update({

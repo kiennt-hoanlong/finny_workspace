@@ -1,5 +1,12 @@
 import {
+  COMPANY_CURRENCY,
+  EAccountingRegime,
+  EApiErrorCode,
   ECompanyRole,
+  ECompanyStatus,
+  EDepartmentStatus,
+  ERecordHistoryChange,
+  ERecordHistoryField,
   ELastHolderKind,
   ELoginNotice,
   EPartnerCodeChangeSkipReason,
@@ -15,10 +22,18 @@ import {
   EUserAccountStatus,
   EUserRole,
   EUserStandingKind,
+  IApiFieldError,
   IBank,
   ICodedRef,
+  ICompanyDeactivationPreview,
+  ICompanyDetail,
+  ICompanyEditOptions,
+  ICompanyListItem,
   ICreatedUser,
   ICreatePartnerMergeSuggestionResult,
+  IDepartment,
+  IDepartmentFormOptions,
+  IDepartmentTree,
   ILoginResult,
   IPaginationMeta,
   IPartner,
@@ -28,6 +43,7 @@ import {
   IPartnerGroup,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IRecordHistoryEntry,
   ITemporaryPasswordIssue,
   ITokenPair,
   IUser,
@@ -66,6 +82,7 @@ export const workingCompanySchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
   isActive: z.boolean(),
 }) satisfies z.ZodType<IWorkingCompany>;
 
@@ -90,7 +107,7 @@ export const pageMetaSchema = z.strictObject({
   totalPages: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IPaginationMeta>;
 
-const codedRefSchema = z.strictObject({
+export const codedRefSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
@@ -365,3 +382,135 @@ export const userLockResultSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IUserLockResult>;
+
+/** The body of a `FIELDS_REJECTED` refusal: every broken field, with what its message names. */
+export const fieldsRejectedSchema = z.looseObject({
+  code: z.literal(EApiErrorCode.FieldsRejected),
+  fieldErrors: z
+    .array(
+      z.strictObject({
+        field: z.string(),
+        code: z.enum(EApiErrorCode),
+        mentions: z.array(z.string()),
+      }) satisfies z.ZodType<IApiFieldError>,
+    )
+    .min(1),
+});
+
+/** The body of a refusal that names what its message quotes. */
+export const mentionsSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
+
+/** A ratio as answers show it: a percentage with two decimals and a dot (`92.00`). */
+const ownershipRatioSchema = z
+  .string()
+  .regex(/^\d{1,3}\.\d{2}$/)
+  .nullable();
+
+export const companyListItemSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  taxCode: z.string().nullable(),
+  parent: codedRefSchema.nullable(),
+  ownershipRatio: ownershipRatioSchema,
+  isDualRoleAllowed: z.boolean(),
+  status: z.enum(ECompanyStatus),
+}) satisfies z.ZodType<ICompanyListItem>;
+
+const personRefSchema = z.strictObject({ id: z.uuid(), name: z.string() });
+
+export const companyDetailSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  shortName: z.string().nullable(),
+  taxCode: z.string().nullable(),
+  address: z.string().nullable(),
+  isRoot: z.boolean(),
+  parent: codedRefSchema.nullable(),
+  ownershipRatio: ownershipRatioSchema,
+  currency: z.literal(COMPANY_CURRENCY),
+  accountingRegime: z.enum(EAccountingRegime),
+  chiefAccountant: personRefSchema.nullable(),
+  legalRepresentative: personRefSchema.nullable(),
+  isDualRoleAllowed: z.boolean(),
+  status: z.enum(ECompanyStatus),
+  evidences: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      fileName: z.string(),
+      sizeBytes: z.number().int().positive(),
+      uploadedAt: z.iso.datetime(),
+      uploadedByName: z.string(),
+      isCurrent: z.boolean(),
+    }),
+  ),
+  updatedAt: z.iso.datetime(),
+  actions: z.strictObject({
+    canEdit: z.boolean(),
+    canUploadEvidence: z.boolean(),
+    canDeactivate: z.boolean(),
+    canReactivate: z.boolean(),
+  }),
+}) satisfies z.ZodType<ICompanyDetail>;
+
+const personOptionSchema = personRefSchema.extend({ isLocked: z.boolean() });
+
+export const companyEditOptionsSchema = z.strictObject({
+  parentCompanies: z.array(codedRefSchema),
+  chiefAccountants: z.array(personOptionSchema),
+  legalRepresentatives: z.array(personOptionSchema),
+}) satisfies z.ZodType<ICompanyEditOptions>;
+
+export const companyDeactivationPreviewSchema = z.strictObject({
+  openSessionCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<ICompanyDeactivationPreview>;
+
+export const recordHistoryEntrySchema = z.strictObject({
+  id: z.string(),
+  occurredAt: z.iso.datetime(),
+  actorName: z.string().nullable(),
+  change: z.enum(ERecordHistoryChange),
+  field: z.enum(ERecordHistoryField).nullable(),
+  before: z.union([z.string(), z.boolean()]).nullable(),
+  after: z.union([z.string(), z.boolean()]).nullable(),
+  parentName: z.string().nullable(),
+}) satisfies z.ZodType<IRecordHistoryEntry>;
+
+export const departmentSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  parentId: z.uuid().nullable(),
+  head: z.strictObject({ employeeId: z.uuid(), name: z.string() }).nullable(),
+  status: z.enum(EDepartmentStatus),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IDepartment>;
+
+export const departmentTreeSchema = z.strictObject({
+  rows: z.array(
+    departmentSchema.extend({
+      depth: z.number().int().nonnegative(),
+      activeEmployeeCount: z.number().int().nonnegative(),
+      actions: z.strictObject({
+        canEdit: z.boolean(),
+        canDeactivate: z.boolean(),
+        canReactivate: z.boolean(),
+        canDelete: z.boolean(),
+      }),
+    }),
+  ),
+  canCreate: z.boolean(),
+}) satisfies z.ZodType<IDepartmentTree>;
+
+export const departmentFormOptionsSchema = z.strictObject({
+  parents: z.array(codedRefSchema),
+  heads: z.array(
+    z.strictObject({
+      employeeId: z.uuid(),
+      employeeCode: z.string(),
+      name: z.string(),
+      isManager: z.boolean(),
+    }),
+  ),
+}) satisfies z.ZodType<IDepartmentFormOptions>;

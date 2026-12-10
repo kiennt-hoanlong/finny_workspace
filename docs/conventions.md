@@ -16,7 +16,7 @@ Cách chạy và cấu trúc thư mục của từng app nằm trong README củ
 | Comment và commit | tiếng Anh. Commit theo Conventional Commits, commitlint kiểm |
 | README, mô tả PR | tiếng Việt |
 
-Backend không import từ `@prisma/client` các enum đã có bản trong `@finny/shared` (`Role`, các enum `Partner*`) **(lint)**. Dùng `EUserRole`, `EPartnerKind`, `EPartnerStatus`... của `@finny/shared`: kiểu của chúng khớp với enum Prisma sinh ra, nên hai bên lệch nhau thì `pnpm type-check` báo.
+Backend không import từ `@prisma/client` các enum đã có bản trong `@finny/shared` (`Role`, `CompanyStatus`, `DepartmentStatus`, các enum `Partner*`) **(lint)**. Dùng `EUserRole`, `ECompanyStatus`, `EDepartmentStatus`, `EPartnerKind`... của `@finny/shared`: kiểu của chúng khớp với enum Prisma sinh ra, nên hai bên lệch nhau thì `pnpm type-check` báo.
 
 ## 2. Hợp đồng API
 
@@ -25,10 +25,13 @@ Mọi response đi qua một trong hai hình dạng, khai ở `packages/shared/s
 | Trường hợp | Hình dạng | Ai tạo |
 | --- | --- | --- |
 | Thành công | `{ success: true, data, meta? }` | `ResponseInterceptor`. Controller chỉ trả dữ liệu |
-| Lỗi | `{ success: false, statusCode, code, message, errors?, retryAfterSeconds?, path, timestamp, requestId }` | `AllExceptionsFilter` ở backend, `respondWithError` ở server của frontend |
+| Lỗi | `{ success: false, statusCode, code, message, errors?, fieldErrors?, mentions?, retryAfterSeconds?, path, timestamp, requestId }` | `AllExceptionsFilter` ở backend, `respondWithError` ở server của frontend |
 
 - **`code`** (`EApiErrorCode`, khai ở `packages/shared/src/api-error.ts`) là thứ để code rẽ nhánh. Không rẽ nhánh theo `message`, và hạn chế rẽ theo `statusCode`: nhiều quy tắc dùng chung một status.
 - **`message`** là tiếng Anh, dành cho log và lập trình viên. Frontend không hiện nó cho người dùng mà đổi `code` sang khoá i18n.
+- **`errors`** chỉ có khi `code` là `VALIDATION_FAILED`: dữ liệu sai kiểu, quá độ dài, có trường lạ (`ValidationPipe`). Mỗi phần tử là một câu tiếng Anh, không để rẽ nhánh.
+- **`fieldErrors`** chỉ có khi `code` là `FIELDS_REJECTED` (400): một biểu mẫu vi phạm quy tắc nghiệp vụ, mọi trường sai được báo cùng lúc. Mỗi phần tử là `{ field, code, mentions }`: `field` là khoá trong body, `code` là mã của quy tắc (`FIELD_REQUIRED`, `COMPANY_CODE_TAKEN`...), `mentions` là những gì câu báo nhắc tới (có thể rỗng). Backend tạo bằng `fieldsRejected([...])` trong `common/exceptions/fields-rejected.ts`; frontend gắn từng câu vào đúng ô.
+- **`mentions`** ở cấp ngoài cùng: những gì câu báo của một lời từ chối nhắc tới (tên, mã), theo thứ tự hiện. Chỉ có ở các mã mà comment trong `api-error.ts` ghi rõ. Backend truyền qua tham số cuối của `AppException`: `new AppException(status, code, message, { mentions })`.
 - **Thêm một lỗi nghiệp vụ mới:** thêm mã vào `EApiErrorCode`, ném `AppException` với mã đó ở backend, rồi thêm câu thông báo ở frontend.
 - **`requestId`:** server của frontend sinh một id cho mỗi request, gửi sang backend qua header `x-request-id` (`REQUEST_ID_HEADER` trong `@finny/shared`) và trả về trình duyệt cùng header đó. Backend ghi log và trả lỗi theo đúng id này, nên một id tìm được log ở cả hai server. Trang lỗi của frontend hiện id này để người dùng gửi kèm khi báo lỗi.
 
@@ -56,7 +59,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 - **Email** khai bằng `@EmailField()` trong DTO. Decorator này chuẩn hoá (bỏ khoảng trắng, chữ thường) ngay ở biên, nên service không chuẩn hoá lại.
 - **Mỗi DTO một file** trong `dto/`. DTO trả về (`*-response.dto.ts`) chỉ để khai Swagger.
 - **Swagger.** Route nào trả body cũng có `@ApiEnvelope(Model)` (thêm `{ paginated: true }` cho danh sách) và `@ApiErrors(...)` cho các status lỗi nó có thể trả.
-- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Việc nhạy cảm gắn thêm `@ConfirmPassword()`.
+- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Hai quy tắc theo người dùng decorator riêng: `@RequireGroupAdministrator(action)` cho việc sửa dữ liệu dùng chung cả nhóm (QT-32: ô Xem FIN-01 tại pháp nhân đang làm việc, vai trò Quản trị tại pháp nhân gốc và ô `action` của FIN-01 qua vai trò giữ ở đó), `@RequireHrWrite(action)` cho việc ghi ở hàng FIN-01-HR (QT-31.6: ô của hàng đó và không giữ vai trò Quản trị ở pháp nhân nào). Bị từ chối thì `AccessGuard` ghi dòng nhật ký Bị từ chối. Việc nhạy cảm gắn thêm `@ConfirmPassword()`.
 - **Biến môi trường** khai trong `config/env.schema.ts` và `.env.example`, đọc qua `ConfigService<TEnv, true>`. Không đọc `process.env` trong code nghiệp vụ.
 - **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/` không import từ `modules/`. File test được miễn.
 - **Thứ tự import (lint).** Thư viện của Node, rồi package ngoài, rồi file trong repo từ xa đến gần (`../..` trước `./`), mỗi nhóm xếp theo bảng chữ cái.

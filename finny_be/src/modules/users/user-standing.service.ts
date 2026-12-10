@@ -1,6 +1,12 @@
-import { ELastHolderKind, EUserStandingKind, ILastHolder, IUserStanding } from '@finny/shared';
+import {
+  ECompanyStatus,
+  ELastHolderKind,
+  EUserStandingKind,
+  ILastHolder,
+  IUserStanding,
+} from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { CompanyRole, CompanyStatus, Prisma } from '@prisma/client';
+import { CompanyRole, Prisma } from '@prisma/client';
 import { ACTIVE_USER_WHERE } from './active-user';
 
 const GUARDED_ROLES = [
@@ -29,7 +35,7 @@ export class UserStandingService {
         companyRoles: {
           where: {
             role: { in: GUARDED_ROLES.map(([role]) => role) },
-            company: { status: CompanyStatus.ACTIVE },
+            company: { status: ECompanyStatus.Active },
           },
           orderBy: { company: { code: 'asc' } },
           select: { role: true, companyId: true, company: COMPANY_NAME },

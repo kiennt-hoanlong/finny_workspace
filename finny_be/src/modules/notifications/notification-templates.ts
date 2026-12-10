@@ -1,15 +1,24 @@
 import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
+  ECompanyOfficer,
   ENotificationKind,
   IAccountChangeNotice,
   IAccountCreatedNotice,
   IAccountLockedNotice,
+  ICompanyNotice,
+  ICompanyOfficersNotice,
+  IControlNotice,
+  IDepartmentHeadRemovedNotice,
+  IDepartmentHeadSetNotice,
   IEmailChangedControlNotice,
   IEmailChangedNotice,
   IEmergencyLockNotice,
   INameChangedNotice,
+  TCompanyOfficer,
+  TOfficerChange,
   IPasswordChangedNotice,
+  IRoleAssignedNotice,
   ITemporaryLockNotice,
 } from './notification-kinds';
 
@@ -64,8 +73,8 @@ const composeTemporaryLockMail = (notice: ITemporaryLockNotice): TMailContent =>
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
 
-/** Every control notice about an account names who acted, says what, when, and ends the same way. */
-const composeControlMail = (notice: IAccountChangeNotice, what: string): TMailContent => ({
+/** Every control notice names who acted, says what, when, and ends the same way. */
+const composeControlMail = (notice: IControlNotice, what: string): TMailContent => ({
   subject: CONTROL_SUBJECT,
   text: `${notice.actor} vừa ${what} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
 });
@@ -94,6 +103,15 @@ const composeAccountLockedMail = (notice: IAccountLockedNotice): TMailContent =>
   subject: 'Finny: tài khoản đã khóa',
   text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}. Nếu bạn không biết lý do, hãy liên hệ quản trị viên`,
 });
+
+const OFFICER_TITLES: Readonly<Record<TCompanyOfficer, string>> = {
+  [ECompanyOfficer.ChiefAccountant]: 'kế toán trưởng',
+  [ECompanyOfficer.LegalRepresentative]: 'người đại diện theo pháp luật',
+};
+
+/** Bảng 3.3a writes an empty officer as "trống". */
+const describeOfficerChange = (companyName: string, change: TOfficerChange): string =>
+  `đổi ${OFFICER_TITLES[change.kind]} của ${companyName} từ ${change.from ?? 'trống'} sang ${change.to ?? 'trống'}`;
 
 const isoMoment = z.iso.datetime();
 
@@ -144,6 +162,85 @@ const accountLockedSchema = z.object({
   at: isoMoment,
   isEmergency: z.boolean(),
 }) satisfies z.ZodType<IAccountLockedNotice>;
+
+const roleAssignedSchema = accountChangeSchema.extend({
+  roleName: z.string(),
+  companyName: z.string(),
+}) satisfies z.ZodType<IRoleAssignedNotice>;
+
+const companyNoticeSchema = z.object({
+  actor: z.string(),
+  companyName: z.string(),
+  at: isoMoment,
+}) satisfies z.ZodType<ICompanyNotice>;
+
+const companyOfficersSchema = companyNoticeSchema.extend({
+  changes: z
+    .array(
+      z.object({
+        kind: z.enum(ECompanyOfficer),
+        from: z.string().nullable(),
+        to: z.string().nullable(),
+      }),
+    )
+    .min(1),
+}) satisfies z.ZodType<ICompanyOfficersNotice>;
+
+const departmentHeadRemovedSchema = companyNoticeSchema.extend({
+  departmentName: z.string(),
+}) satisfies z.ZodType<IDepartmentHeadRemovedNotice>;
+
+const departmentHeadSetSchema = departmentHeadRemovedSchema.extend({
+  headName: z.string(),
+}) satisfies z.ZodType<IDepartmentHeadSetNotice>;
+
+/** The control notices about a company or a department (FIN-01 UC 4.6, 4.7). */
+const composeOrganisationControlMail = (kind: string, payload: unknown): TMailContent | null => {
+  switch (kind) {
+    case ENotificationKind.RoleAssignedControl: {
+      const notice = roleAssignedSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `gán vai trò ${notice.roleName} cho ${notice.accountName} tại ${notice.companyName}`,
+      );
+    }
+    case ENotificationKind.DualRolesAllowedControl: {
+      const notice = companyNoticeSchema.parse(payload);
+      return composeControlMail(notice, `đánh dấu Được kiêm nhiệm cho ${notice.companyName}`);
+    }
+    case ENotificationKind.CompanyOfficersChangedControl: {
+      const notice = companyOfficersSchema.parse(payload);
+      const what = notice.changes
+        .map((change) => describeOfficerChange(notice.companyName, change))
+        .join(', ');
+      return composeControlMail(notice, what);
+    }
+    case ENotificationKind.CompanyDeactivatedControl: {
+      const notice = companyNoticeSchema.parse(payload);
+      return composeControlMail(notice, `ngừng hoạt động pháp nhân ${notice.companyName}`);
+    }
+    case ENotificationKind.CompanyReactivatedControl: {
+      const notice = companyNoticeSchema.parse(payload);
+      return composeControlMail(notice, `hoạt động lại pháp nhân ${notice.companyName}`);
+    }
+    case ENotificationKind.DepartmentHeadSetControl: {
+      const notice = departmentHeadSetSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `đặt ${notice.headName} làm trưởng phòng ${notice.departmentName} tại ${notice.companyName}`,
+      );
+    }
+    case ENotificationKind.DepartmentHeadRemovedControl: {
+      const notice = departmentHeadRemovedSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `bỏ trưởng phòng của ${notice.departmentName} tại ${notice.companyName}`,
+      );
+    }
+    default:
+      return null;
+  }
+};
 
 const composeAccountControlMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
@@ -211,7 +308,10 @@ const composeSecurityMail = (kind: string, payload: unknown): TMailContent | nul
  * is never stored (a temporary password) and for a payload that does not fit its kind.
  */
 export const composeStoredMail = (kind: string, payload: unknown): TMailContent => {
-  const content = composeSecurityMail(kind, payload) ?? composeAccountControlMail(kind, payload);
+  const content =
+    composeSecurityMail(kind, payload) ??
+    composeAccountControlMail(kind, payload) ??
+    composeOrganisationControlMail(kind, payload);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

@@ -3,7 +3,9 @@ import {
   CONFIRM_PASSWORD_HEADER,
   decodeConfirmPassword,
   EApiErrorCode,
+  EAuditModule,
   EAuditRejectionReason,
+  EPermissionAction,
   hasPermission,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
@@ -16,6 +18,11 @@ import {
   IAuditRequest,
 } from '../../../common/decorators/audit-context.decorator';
 import { CONFIRM_PASSWORD_KEY } from '../../../common/decorators/confirm-password.decorator';
+import {
+  GROUP_ADMINISTRATOR_KEY,
+  TGroupWriteAction,
+} from '../../../common/decorators/require-group-administrator.decorator';
+import { NO_ADMINISTRATOR_KEY } from '../../../common/decorators/require-hr-write.decorator';
 import {
   IRequiredPermission,
   PERMISSION_KEY,
@@ -36,10 +43,28 @@ const headerOf = (request: Request, name: string): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
+const pathOf = (request: Request): string =>
+  request.originalUrl.split('?')[0] ?? request.originalUrl;
+
+const permissionDenied = (): AppException =>
+  new AppException(
+    HttpStatus.FORBIDDEN,
+    EApiErrorCode.PermissionDenied,
+    'You do not have permission to do this',
+  );
+
+/** The rules a route adds on the person, beyond the cell held at the working company. */
+interface IPersonRules {
+  /** The FIN-01 cell a change to the data shared by the group needs at the root company. */
+  groupAction: TGroupWriteAction | undefined;
+  refusesAdministrators: boolean;
+}
+
 /**
  * What a signed-in request may do, in the order of sequence diagram 2 of FIN-01: the permission
- * (a refusal is logged), then for a write the working company it was prepared in, and last the
- * password asked for again. One guard, so that the order cannot drift apart.
+ * and the rules on the person, QT-32 and QT-31.6 (a refusal is logged), then for a write the
+ * working company it was prepared in, and last the password asked for again. One guard, so that
+ * the order cannot drift apart.
  */
 @Injectable()
 export class AccessGuard implements CanActivate {
@@ -75,6 +100,15 @@ export class AccessGuard implements CanActivate {
     }
     if (required) {
       await this.assertPermitted(request, user, required);
+      await this.assertPersonRules(request, user, required, {
+        groupAction: this.reflector.getAllAndOverride<TGroupWriteAction | undefined>(
+          GROUP_ADMINISTRATOR_KEY,
+          targets,
+        ),
+        refusesAdministrators:
+          this.reflector.getAllAndOverride<boolean | undefined>(NO_ADMINISTRATOR_KEY, targets) ===
+          true,
+      });
       if (!READ_METHODS.has(request.method)) {
         const mayBeInactive = this.reflector.getAllAndOverride<boolean | undefined>(
           ALLOW_INACTIVE_COMPANY_KEY,
@@ -99,20 +133,70 @@ export class AccessGuard implements CanActivate {
     { module, action }: IRequiredPermission,
   ): Promise<void> {
     const held = await this.permissions.findHeld(user.id, user.activeCompanyId);
-    if (hasPermission(held, module, action)) {
-      return;
+    if (!hasPermission(held, module, action)) {
+      await this.reject(request, module, action, EAuditRejectionReason.MissingPermission);
     }
+  }
+
+  /**
+   * FIN-01 QT-32: a change to the companies of the group needs the administrator role at the root
+   * company and its FIN-01 cell held there, from any working company. QT-31.6: a write on the
+   * FIN-01-HR row is refused to whoever holds the administrator role anywhere, a hard lock
+   * whatever cells their roles have.
+   */
+  private async assertPersonRules(
+    request: TAccessRequest,
+    user: IAuthUser,
+    { module, action }: IRequiredPermission,
+    { groupAction, refusesAdministrators }: IPersonRules,
+  ): Promise<void> {
+    if (groupAction) {
+      await this.assertGroupAdministrator(request, user, groupAction);
+    }
+    if (refusesAdministrators && (await this.workingCompany.isAdministrator(user.id))) {
+      await this.reject(request, module, action, EAuditRejectionReason.HardLock);
+    }
+  }
+
+  /**
+   * QT-32 b and UC 4.6: the administrator role at the root company, and there the cell asked for.
+   * Holding the administrator role at no company, no change of the matrix could let the caller
+   * through (the Create, Update and Delete cells of FIN-01 belong to that role only, Bảng 3.1a
+   * row 4): a hard lock. Holding it elsewhere only, being given it at the root company would let
+   * them through (QT-34 h), and a cell switched off there (QT-40 b): a missing permission.
+   */
+  private async assertGroupAdministrator(
+    request: TAccessRequest,
+    user: IAuthUser,
+    action: TGroupWriteAction,
+  ): Promise<void> {
+    const module = EAuditModule.Fin01;
+    if (!(await this.permissions.isRootAdministrator(user.id))) {
+      const reason = (await this.workingCompany.isAdministrator(user.id))
+        ? EAuditRejectionReason.MissingPermission
+        : EAuditRejectionReason.HardLock;
+      await this.reject(request, module, action, reason);
+    }
+    const heldAtRoot = await this.permissions.findHeldAtRoot(user.id);
+    if (!hasPermission(heldAtRoot, module, action)) {
+      await this.reject(request, module, action, EAuditRejectionReason.MissingPermission);
+    }
+  }
+
+  /** Logs the refused cell, then refuses. */
+  private async reject(
+    request: TAccessRequest,
+    module: EAuditModule,
+    action: EPermissionAction,
+    reason: EAuditRejectionReason,
+  ): Promise<never> {
     await this.auditLog.recordRejection(composeAuditContext(request), {
-      path: request.originalUrl.split('?')[0] ?? request.originalUrl,
+      path: pathOf(request),
       attempted: composePermissionCode(module, action),
-      reason: EAuditRejectionReason.MissingPermission,
+      reason,
       module,
     });
-    throw new AppException(
-      HttpStatus.FORBIDDEN,
-      EApiErrorCode.PermissionDenied,
-      'You do not have permission to do this',
-    );
+    throw permissionDenied();
   }
 
   /**
