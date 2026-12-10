@@ -4,6 +4,7 @@ import {
   EAuditObjectType,
   EPartnerKind,
   IWorkingCompany,
+  PARTNER_EXPORT_MAX_ROWS,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
@@ -149,4 +150,34 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
     const all = exportRowSchema.array().parse((await exportAs(accountant, '')).data);
     expect(all.map(({ code }) => code)).toEqual(['KH-00', 'KH-03', 'NCC-01', 'NCC-05']);
   });
+
+  it(`exports at most ${PARTNER_EXPORT_MAX_ROWS} partners, and logs no export it refuses (Q27)`, async () => {
+    const exports = () => app.prisma.auditLog.count({ where: { action: EAuditAction.Export } });
+    const addPartners = async (count: number, prefix: string): Promise<void> => {
+      // In pieces, under the limit of parameters of one statement.
+      for (let start = 0; start < count; start += 5_000) {
+        await app.prisma.partner.createMany({
+          data: Array.from({ length: Math.min(5_000, count - start) }, (_, index) => ({
+            code: `${prefix}${String(start + index).padStart(5, '0')}`,
+            name: `Đối tác ${start + index}`,
+            isCustomer: true,
+            createdById: accountant.user.id,
+            updatedById: accountant.user.id,
+          })),
+        });
+      }
+    };
+    // The four partners of every test, and as many more as an export takes.
+    await addPartners(PARTNER_EXPORT_MAX_ROWS - 4, 'SL');
+
+    const full = await exportAs(accountant, '');
+    expect(full.status).toBe(200);
+    expect(exportRowSchema.array().parse(full.data)).toHaveLength(PARTNER_EXPORT_MAX_ROWS);
+
+    await addPartners(1, 'TM');
+    const tooMany = await exportAs(accountant, '');
+
+    expect([tooMany.status, tooMany.code]).toEqual([422, EApiErrorCode.PartnerExportTooLarge]);
+    expect(await exports()).toBe(1);
+  }, 120_000);
 });
