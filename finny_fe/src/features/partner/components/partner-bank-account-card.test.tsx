@@ -419,8 +419,8 @@ describe('PartnerBankAccountCard', () => {
     expect(cellTexts(row)).toHaveLength(6);
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    // No account can be added, so no word on how to change a number by adding one.
-    expect(screen.queryByText(CHANGE_NUMBER_HINT)).not.toBeInTheDocument();
+    // The spec keeps the hint under the accounts whoever looks (QT-27.2 b: "luôn có").
+    expect(screen.getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
   });
 
   it('adds an account, then refuses the same one again (P0-T17-S1)', async () => {
@@ -1133,7 +1133,8 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
       const card = screen.getByRole('region', { name: 'Bank accounts' });
       expect(within(card).queryByRole('button')).not.toBeInTheDocument();
       expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
-      expect(within(card).queryByText(CHANGE_NUMBER_HINT)).not.toBeInTheDocument();
+      // The hint stays, as for any user (QT-27.2 b: "luôn có").
+      expect(within(card).getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
     },
   );
 
@@ -1189,8 +1190,8 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
     // No "Sửa", not even on the button that opens the menu (UC 4.5, 1a).
     expect(screen.queryByRole('button', { name: 'Add account' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
-    // The steps to change a number start with "Thêm tài khoản", which this user does not have.
-    expect(screen.queryByText(CHANGE_NUMBER_HINT)).not.toBeInTheDocument();
+    // The hint stays for this user too, as the spec has it always (QT-27.2 b: "luôn có").
+    expect(screen.getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
   });
 
   it('shows no button while the working company is inactive (FIN-01 QT-16.2)', async () => {

@@ -116,9 +116,8 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         actions={hasRowActions ? rowActions : undefined}
         partnerId={partner.id}
       />
-      {canAdd ? (
-        <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
-      ) : null}
+      {/* Always there, for every user and status (QT-27.2 b, UC 4.5 step 2: "luôn có"). */}
+      <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
       {adding ? (
         <AddPartnerBankAccountDialog
           isFirstAccount={adding.isFirstAccount}
