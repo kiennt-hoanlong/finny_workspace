@@ -333,7 +333,11 @@ model CompanyDualRoleEvidence {
 model Bank {
   id        String   @id @default(uuid())
   code      String   @unique
+  /// The full name, such as "Ngân hàng TMCP Ngoại Thương Việt Nam".
   name      String
+  /// The name people use, such as "Vietcombank".
+  shortName String
+  swiftCode String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -602,29 +606,31 @@ enum PartnerSource {
 
 /// A customer or a supplier. One directory, shared by every company: no company column here.
 model Partner {
-  id          String        @id @default(uuid())
+  id                   String        @id @default(uuid())
   /// Unique in the whole directory. After creation it changes only when a PartnerCodeChange is
   /// approved.
-  code        String        @unique
-  name        String
+  code                 String        @unique
+  name                 String
   /// A short name to find the partner by.
-  shortName   String?
-  kind        PartnerKind   @default(ORGANIZATION)
+  shortName            String?
+  kind                 PartnerKind   @default(ORGANIZATION)
   /// One partner can be both: receivables and payables of the same party are offset later.
-  isCustomer  Boolean       @default(false)
-  isSupplier  Boolean       @default(false)
+  isCustomer           Boolean       @default(false)
+  isSupplier           Boolean       @default(false)
   /// Not unique: two rows with one tax code is how a duplicate is found before a merge.
-  taxCode     String?
-  address     String?
-  phone       String?
-  email       String?
+  taxCode              String?
+  address              String?
+  phone                String?
+  email                String?
   /// The person to talk to at the partner.
-  contactName String?
-  /// Days the partner has to pay, unless a company sets its own term. Never negative (CHECK).
-  creditDays  Int           @default(0)
-  note        String?
-  status      PartnerStatus @default(ACTIVE)
-  source      PartnerSource @default(MANUAL)
+  contactName          String?
+  /// Default credit terms in days, used where a company sets none of its own (QT-09): receivable
+  /// (account 131) and payable (account 331). Never negative (CHECK); null is no term.
+  receivableCreditDays Int?
+  payableCreditDays    Int?
+  note                 String?
+  status               PartnerStatus @default(ACTIVE)
+  source               PartnerSource @default(MANUAL)
 
   /// Set when the partner is one of our own companies: what makes a transaction with it an
   /// internal one.
@@ -703,10 +709,15 @@ model PartnerBankAccount {
   partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   bankId        String
   bank          Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  /// Digits only: `normalizeBankAccountNo` of @finny/shared drops the spaces.
   accountNo     String
   branch        String?
-  /// Only when the account is not in the partner's own name.
+  /// Asked for on every new account; empty only on an account written before it was.
   accountHolder String?
+  /// At most one default account per partner (a partial unique index), and only an active one (CHECK).
+  isDefault     Boolean  @default(false)
+  /// An inactive account is kept, but no longer offered for a payment.
+  isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

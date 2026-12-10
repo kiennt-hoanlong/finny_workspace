@@ -136,7 +136,8 @@ describe('partner directory', () => {
         email: 'ke.toan@anphat.vn',
         phone: null,
         contactName: null,
-        creditDays: 0,
+        receivableCreditDays: null,
+        payableCreditDays: null,
         note: null,
         source: EPartnerSource.Manual,
         groups: [],
@@ -154,8 +155,9 @@ describe('partner directory', () => {
       ['the same group twice', { groupIds: [someId, someId] }],
       ['a status, which only an update or a merge sets', { status: EPartnerStatus.Inactive }],
       ['a short name that is too long', { shortName: 'x'.repeat(101) }],
-      ['a negative credit term', { creditDays: -1 }],
-      ['a credit term that is not a whole number', { creditDays: 7.5 }],
+      ['a contact name that is too long', { contactName: 'x'.repeat(201) }],
+      ['a negative receivable credit term', { receivableCreditDays: -1 }],
+      ['a payable credit term that is not a whole number', { payableCreditDays: 7.5 }],
       ['a source, which only an import sets', { source: EPartnerSource.Excel }],
     ])('refuses %s', async (_case, change) => {
       const reply = await post('/partners', { code: 'NCC0001', name: 'An Phát', ...change });
@@ -290,7 +292,8 @@ describe('partner directory', () => {
         isCustomer: true,
         taxCode: null,
         contactName: 'Chị Lan',
-        creditDays: 30,
+        receivableCreditDays: 30,
+        payableCreditDays: 45,
         note: 'Giao hàng thứ Hai',
         groupIds: [daily.id],
         status: EPartnerStatus.Inactive,
@@ -299,8 +302,9 @@ describe('partner directory', () => {
         await patch(`/partners/${partner.id}`, { code: 'NCC0002' }),
         await patch(`/partners/${partner.id}`, { status: EPartnerStatus.Merged }),
         await patch(`/partners/${partner.id}`, { name: null }),
-        await patch(`/partners/${partner.id}`, { creditDays: null }),
+        await patch(`/partners/${partner.id}`, { payableCreditDays: -1 }),
       ];
+      const cleared = await patch(`/partners/${partner.id}`, { receivableCreditDays: null });
 
       expect(changed.status).toBe(200);
       expect(partnerSchema.parse(changed.data)).toMatchObject({
@@ -312,7 +316,8 @@ describe('partner directory', () => {
         isSupplier: false,
         taxCode: null,
         contactName: 'Chị Lan',
-        creditDays: 30,
+        receivableCreditDays: 30,
+        payableCreditDays: 45,
         note: 'Giao hàng thứ Hai',
         status: EPartnerStatus.Inactive,
         groups: [{ id: daily.id, code: 'DAILY', name: 'Đại lý' }],
@@ -323,6 +328,11 @@ describe('partner directory', () => {
         EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,
       ]);
+      // A credit term set back to none; the other one stays.
+      expect(partnerSchema.parse(cleared.data)).toMatchObject({
+        receivableCreditDays: null,
+        payableCreditDays: 45,
+      });
       expect((await patch(`/partners/${randomUUID()}`, { name: 'X' })).status).toBe(404);
       expect((await get(`/partners/${randomUUID()}`)).status).toBe(404);
       expect((await get('/partners/NCC0001')).status).toBe(400);

@@ -10,6 +10,7 @@ import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
+import { partnerMergedError } from './partner-errors';
 import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
 
 /** `true`: the partners that are one of our own companies. `false`: every other partner. */
@@ -50,13 +51,6 @@ const toWhere = ({
     ...(isInternal === undefined ? {} : toInternalFilter(isInternal)),
   };
 };
-
-const partnerMergedError = (): AppException =>
-  new AppException(
-    HttpStatus.CONFLICT,
-    EApiErrorCode.PartnerMerged,
-    'A merged partner cannot change',
-  );
 
 /** The rules the database holds for a partner write, as the errors a client reads. */
 const toWriteError = (error: unknown): unknown => {

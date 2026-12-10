@@ -51,12 +51,16 @@ describe('partner merge', () => {
   const merge = (target: IPartner, ...sources: IPartner[]): Promise<IReply> =>
     post(`/partners/${target.id}/merge`, { sourceIds: sources.map(({ id }) => id) });
 
-  /** Written straight to the table: the bank account endpoints come with P0-T16. */
+  /** Written straight to the table: this suite is about the merge, not the account routes. */
   const addBankAccount = async (partner: IPartner, accountNo: string): Promise<void> => {
     const bank = await app.prisma.bank.upsert({
       where: { code: 'VCB' },
       update: {},
-      create: { code: 'VCB', name: 'Vietcombank' },
+      create: {
+        code: 'VCB',
+        name: 'Ngân hàng TMCP Ngoại Thương Việt Nam',
+        shortName: 'Vietcombank',
+      },
     });
     await app.prisma.partnerBankAccount.create({
       data: { partnerId: partner.id, bankId: bank.id, accountNo },

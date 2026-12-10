@@ -5,6 +5,8 @@
  * against the enums Prisma generates on the backend. A value added on one side only stops the build.
  */
 
+import type { IBank } from './bank';
+
 export const EPartnerKind = {
   Organization: 'ORGANIZATION',
   Individual: 'INDIVIDUAL',
@@ -63,8 +65,8 @@ export const PARTNER_SHORT_NAME_MAX_LENGTH = 100;
 export const PARTNER_TAX_CODE_MAX_LENGTH = 20;
 export const PARTNER_ADDRESS_MAX_LENGTH = 500;
 export const PARTNER_PHONE_MAX_LENGTH = 30;
-export const PARTNER_CONTACT_NAME_MAX_LENGTH = 255;
-/** Longest default credit term, in days. */
+export const PARTNER_CONTACT_NAME_MAX_LENGTH = 200;
+/** Longest default credit term, in days. Table 4.2 asks only for a whole number from 0: a guard of ours. */
 export const PARTNER_CREDIT_DAYS_MAX = 999;
 export const PARTNER_NOTE_MAX_LENGTH = 1000;
 /** Longest search text (`q`) the list endpoints accept. */
@@ -137,8 +139,13 @@ export interface IPartner {
   email: string | null;
   /** The person to talk to at the partner. */
   contactName: string | null;
-  /** Days the partner has to pay, unless a company sets its own term. */
-  creditDays: number;
+  /**
+   * Default credit terms in days, used where a company sets none of its own (QT-09): how long the
+   * partner may owe us (receivable, account 131) and how long we may owe the partner (payable,
+   * account 331). `null` is no term.
+   */
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
   note: string | null;
   status: EPartnerStatus;
   source: EPartnerSource;
@@ -154,7 +161,7 @@ export interface IPartner {
 
 /**
  * Body of `POST /partners`. A text field left out, empty or `null` is stored as "none".
- * `kind` defaults to `ORGANIZATION`, `isCustomer` and `isSupplier` to `false`, `creditDays` to 0.
+ * `kind` defaults to `ORGANIZATION`, `isCustomer` and `isSupplier` to `false`.
  */
 export interface ICreatePartnerInput {
   code: string;
@@ -168,8 +175,9 @@ export interface ICreatePartnerInput {
   phone?: string | null;
   email?: string | null;
   contactName?: string | null;
-  /** A whole number from 0 to `PARTNER_CREDIT_DAYS_MAX`. */
-  creditDays?: number;
+  /** Whole numbers from 0 to `PARTNER_CREDIT_DAYS_MAX`; `null` is no term. */
+  receivableCreditDays?: number | null;
+  payableCreditDays?: number | null;
   note?: string | null;
   /** Active groups only. */
   groupIds?: string[];
@@ -242,7 +250,7 @@ export interface IAddPartnerAliasInput {
 /** A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first. */
 export interface IPartnerBankAccount {
   id: string;
-  bank: ICodedRef;
+  bank: IBank;
   accountNo: string;
   /** Empty only on an account written before the holder was asked for. */
   accountHolder: string | null;
