@@ -74,6 +74,10 @@ export const PARTNER_CREDIT_DAYS_MAX = 999;
 export const PARTNER_NOTE_MAX_LENGTH = 1000;
 /** Longest search text (`q`) the list endpoints accept. */
 export const PARTNER_SEARCH_MAX_LENGTH = 100;
+/** A day in Vietnam, as the "Ngày tạo" filter takes it. */
+export const PARTNER_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** QT-36: the partners one export holds at most; past it, the filters are to be narrowed. */
+export const PARTNER_EXPORT_MAX_ROWS = 20_000;
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
@@ -298,6 +302,31 @@ export interface IPartnerListQuery {
   /** `false`: leaves out merged partners, as a picker does (UC 4.9 1b). `true`: only those. */
   isMerged?: boolean;
   source?: EPartnerSource;
+  /** "Ngày tạo": a day in Vietnam, yyyy-mm-dd. Partners created on that day or later. */
+  createdFrom?: string;
+  /** "Ngày tạo": a day in Vietnam, yyyy-mm-dd. Partners created on that day or earlier. */
+  createdTo?: string;
+}
+
+/** QT-36: `POST /partners/export` takes the filters of the list, without its pages. */
+export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit'>;
+
+/**
+ * QT-36 b: a partner as the MISA template of customers and suppliers takes it, in the order of
+ * the codes. Neither account numbers nor ID numbers. A person's tax code is in full, as MISA needs
+ * it, except to an administrator (QT-34 b).
+ */
+export interface IPartnerExportRow {
+  code: string;
+  name: string;
+  kind: EPartnerKind;
+  taxCode: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  isCustomer: boolean;
+  isSupplier: boolean;
+  groups: ICodedRef[];
 }
 
 /**

@@ -1,5 +1,9 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { IPartnerDuplicateSuggestion, IPartnerRevealedNumbers } from '@finny/shared';
+import {
+  IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
+  IPartnerRevealedNumbers,
+} from '@finny/shared';
 import { Req } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import {
@@ -26,8 +30,9 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
+import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
-import { PartnerQueryDto } from './dto/partner-query.dto';
+import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
 import { PartnerResponseDto } from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
@@ -169,6 +174,23 @@ export class PartnersController {
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
     return this.partnersService.remove(id, actor.id, context);
+  }
+
+  /**
+   * QT-36: "Xuất ra Excel", the partners the list shows under these filters, for the Export cell.
+   * A POST: each export is a line of the audit log. The browser writes the MISA file.
+   */
+  @ApiEnvelope(PartnerExportRowResponseDto, { isArray: true })
+  @ApiErrors(HttpStatus.UNPROCESSABLE_ENTITY)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Export)
+  @Post('export')
+  exportRows(
+    @Query() query: PartnerExportQueryDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerExportRow[]> {
+    return this.partnersService.exportRows(query, actor.id, context);
   }
 
   /** QT-34 b: "Hiện". The Update cell; an administrator never. Each reveal is logged. */

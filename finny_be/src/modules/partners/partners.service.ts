@@ -10,9 +10,12 @@ import {
   EPartnerStatus,
   EPartnerTaxCodeProblem,
   ICodedRef,
+  IPartnerExportRow,
   IPartnerRevealedNumbers,
   normalizePartnerNameKey,
+  PARTNER_EXPORT_MAX_ROWS,
   partnerTaxCodeProblem,
+  TPartnerExportQuery,
 } from '@finny/shared';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CompanyStatus, Prisma } from '@prisma/client';
@@ -20,14 +23,16 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
-import { PartnerQueryDto } from './dto/partner-query.dto';
+import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
+import { PartnerAccessService } from './partner-access.service';
 import { auditTaxCode, PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import { PARTNER_BANK_ACCOUNT_ORDER } from './partner-bank-account.view';
 import {
@@ -43,7 +48,7 @@ import {
   partnerMergedError,
 } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
-import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
+import { IPartnerView, maskPersonNumber, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
 
 /** `true`: the partners that are one of our own companies. `false`: every other partner. */
 const toInternalFilter = (isInternal: boolean): Prisma.PartnerWhereInput =>
@@ -68,7 +73,9 @@ const toWhere = ({
   isInternal,
   isMerged,
   source,
-}: PartnerQueryDto): Prisma.PartnerWhereInput => {
+  createdFrom,
+  createdTo,
+}: TPartnerExportQuery): Prisma.PartnerWhereInput => {
   const text = q
     ? { contains: escapeLikePattern(q), mode: Prisma.QueryMode.insensitive }
     : undefined;
@@ -94,8 +101,33 @@ const toWhere = ({
     ...(groupId ? { groups: { some: { groupId } } } : {}),
     ...(isInternal === undefined ? {} : toInternalFilter(isInternal)),
     ...(isMerged === undefined ? {} : { AND: [toMergedFilter(isMerged)] }),
+    ...(createdFrom || createdTo
+      ? {
+          createdAt: {
+            ...(createdFrom ? { gte: vietnamDayStart(createdFrom) } : {}),
+            ...(createdTo ? { lt: vietnamDayEnd(createdTo) } : {}),
+          },
+        }
+      : {}),
   };
 };
+
+/** QT-36 b: the columns of the MISA template, and nothing else. */
+const PARTNER_EXPORT_SELECT = {
+  code: true,
+  name: true,
+  kind: true,
+  taxCode: true,
+  address: true,
+  phone: true,
+  email: true,
+  isCustomer: true,
+  isSupplier: true,
+  groups: {
+    select: { group: { select: { id: true, code: true, name: true } } },
+    orderBy: { group: { code: 'asc' } },
+  },
+} as const satisfies Prisma.PartnerSelect;
 
 /** QT-12 c: why the code change requests of a deleted partner were rejected. */
 const PARTNER_DELETED_REASON = 'Đối tác đã bị xóa';
@@ -273,6 +305,7 @@ export class PartnersService {
     private readonly duplicateScan: PartnerDuplicateScanService,
     private readonly audit: PartnerAuditService,
     private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
+    private readonly access: PartnerAccessService,
   ) {}
 
   async findAll(query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
@@ -288,6 +321,47 @@ export class PartnersService {
       this.prisma.partner.count({ where }),
     ]);
     return new PaginatedResult(partners.map(toPartnerView), total, query);
+  }
+
+  /**
+   * QT-36: the partners the list shows under these filters, "Ngày tạo" included, for "Xuất ra
+   * Excel". The export is a line of the audit log, with its filters and how many it held. An
+   * administrator gets a person's tax code masked (QT-34 b).
+   */
+  async exportRows(
+    query: PartnerExportQueryDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerExportRow[]> {
+    const masksPersons = await this.access.isAdministrator(actorId);
+    return this.prisma.$transaction(async (tx) => {
+      const partners = await tx.partner.findMany({
+        where: toWhere(query),
+        select: PARTNER_EXPORT_SELECT,
+        orderBy: { code: 'asc' },
+        take: PARTNER_EXPORT_MAX_ROWS + 1,
+      });
+      if (partners.length > PARTNER_EXPORT_MAX_ROWS) {
+        throw new AppException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          EApiErrorCode.PartnerExportTooLarge,
+          `More than ${PARTNER_EXPORT_MAX_ROWS} partners match the filters`,
+        );
+      }
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Export, EAuditObjectType.Partner, null, {
+          after: { filters: { ...query }, rowCount: partners.length },
+        }),
+      );
+      return partners.map(({ groups, taxCode, ...partner }) => ({
+        ...partner,
+        taxCode:
+          masksPersons && taxCode !== null ? maskPersonNumber(partner.kind, taxCode) : taxCode,
+        groups: groups.map(({ group }) => group),
+      }));
+    });
   }
 
   /** The companies a partner can stand for: the active ones (QT-06), by code. */

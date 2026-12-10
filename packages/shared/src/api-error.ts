@@ -87,6 +87,8 @@ export const EApiErrorCode = {
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
+  /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
+  PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

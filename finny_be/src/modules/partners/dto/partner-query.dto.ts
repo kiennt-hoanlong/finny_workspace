@@ -3,12 +3,23 @@ import {
   EPartnerSource,
   EPartnerStatus,
   IPartnerListQuery,
+  PARTNER_DAY_PATTERN,
   PARTNER_SEARCH_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
+  TPartnerExportQuery,
 } from '@finny/shared';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { parseBooleanFlag, trimText } from '../../../common/dto/transforms';
 import { toTaxCode } from './partner-fields';
@@ -89,4 +100,29 @@ export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQ
   @IsOptional()
   @IsEnum(EPartnerSource)
   source?: EPartnerSource;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2027-01-01',
+    description: '"Ngày tạo": a day in Vietnam. Partners created on that day or later.',
+  })
+  @IsOptional()
+  @Matches(PARTNER_DAY_PATTERN, { message: '$property must be a day written yyyy-mm-dd' })
+  @IsISO8601({ strict: true })
+  createdFrom?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2027-01-31',
+    description: '"Ngày tạo": a day in Vietnam. Partners created on that day or earlier.',
+  })
+  @IsOptional()
+  @Matches(PARTNER_DAY_PATTERN, { message: '$property must be a day written yyyy-mm-dd' })
+  @IsISO8601({ strict: true })
+  createdTo?: string;
 }
+
+/** Filters of `POST /partners/export` (QT-36 a): those of the list, without its pages. */
+export class PartnerExportQueryDto
+  extends OmitType(PartnerQueryDto, ['page', 'limit'] as const)
+  implements TPartnerExportQuery {}

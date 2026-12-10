@@ -67,12 +67,20 @@ export class PartnerAccessService {
     if (!WRITE_ACTIONS.has(action)) {
       return;
     }
-    const administratorRoles = await this.prisma.userCompanyRole.count({
-      where: { userId: user.id, role: CompanyRole.COMPANY_ADMIN },
-    });
-    if (administratorRoles > 0) {
+    if (await this.isAdministrator(user.id)) {
       await this.refuse(request, action, EAuditRejectionReason.AdministratorRole);
     }
+  }
+
+  /**
+   * Holds the administrator role at any company. Such a user changes nothing in the directory, and
+   * sees a person's numbers masked even when another role would show them (QT-34 b).
+   */
+  async isAdministrator(userId: string): Promise<boolean> {
+    const administratorRoles = await this.prisma.userCompanyRole.count({
+      where: { userId, role: CompanyRole.COMPANY_ADMIN },
+    });
+    return administratorRoles > 0;
   }
 
   private async refuse(

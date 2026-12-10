@@ -6,6 +6,7 @@ import {
   createPartner,
   createPartnerGroup,
   deletePartner,
+  exportPartners,
   removePartnerAlias,
   revealPartnerNumbers,
   updatePartner,
@@ -115,6 +116,9 @@ export const useDeletePartnerMutation = () => {
 /** "Hiện": the numbers stay in the component that asked, never in the cache. */
 export const useRevealPartnerNumbersMutation = () =>
   useMutation({ mutationFn: revealPartnerNumbers });
+
+/** "Xuất ra Excel": the rows go to the file, never to the cache. */
+export const useExportPartnersMutation = () => useMutation({ mutationFn: exportPartners });
 
 export const useCreatePartnerGroupMutation = () => {
   const queryClient = useQueryClient();

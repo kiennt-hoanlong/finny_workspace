@@ -45,6 +45,7 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -120,6 +121,22 @@ export const partnerBankAccountSchema = z.object({
 }) satisfies z.ZodType<IPartnerBankAccount>;
 
 export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
+
+/** QT-36 b: a partner as the MISA template of customers and suppliers takes it. */
+export const partnerExportRowSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  kind: z.enum(EPartnerKind),
+  taxCode: z.string().nullable(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  isCustomer: z.boolean(),
+  isSupplier: z.boolean(),
+  groups: z.array(codedRefSchema),
+}) satisfies z.ZodType<IPartnerExportRow>;
+
+export const partnerExportRowListSchema = z.array(partnerExportRowSchema);
 
 /** QT-34 b: "Hiện", the numbers a person's partner shows masked, in full. */
 export const partnerRevealedNumbersSchema = z.object({

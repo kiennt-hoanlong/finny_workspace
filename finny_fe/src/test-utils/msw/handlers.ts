@@ -14,6 +14,7 @@ import {
   partnerCodeChangeRejectedFixture,
   partnerCodeChangeWithdrawnFixture,
   partnerDuplicateSuggestionFixtures,
+  partnerExportRowFixture,
   partnerFixture,
   partnerGroupFixture,
   partnerGroupPageFixture,
@@ -59,6 +60,7 @@ export const handlers = [
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/export', () => HttpResponse.json([partnerExportRowFixture])),
   http.post('*/partners/duplicate-suggestions', () =>
     HttpResponse.json(partnerDuplicateSuggestionFixtures),
   ),

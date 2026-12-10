@@ -12,6 +12,7 @@ import {
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
   partnerDuplicateSuggestionListSchema,
+  partnerExportRowListSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
   partnerImportPageSchema,
@@ -46,6 +47,7 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
   IPartnerGroup,
   IPartnerGroupListQuery,
   IPartnerImport,
@@ -65,6 +67,7 @@ import type {
   IRemovePartnerAliasInput,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
+  TPartnerExportQuery,
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
 
@@ -104,6 +107,15 @@ export const getPartners = async (
   filter: IPartnerListQuery,
 ): Promise<IPaginatedResponse<IPartner>> =>
   apiClient(`/partners${toQueryString({ ...filter })}`, partnerPageSchema);
+
+/**
+ * QT-36: "Xuất ra Excel", the partners under the filters of the list, "Ngày tạo" included. Each
+ * call is a line of the audit log, so it is sent on a click; the page writes the MISA file.
+ */
+export const exportPartners = async (filter: TPartnerExportQuery): Promise<IPartnerExportRow[]> =>
+  apiClient(`/partners/export${toQueryString({ ...filter })}`, partnerExportRowListSchema, {
+    method: 'POST',
+  });
 
 export const getPartnerById = async (id: string): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema);

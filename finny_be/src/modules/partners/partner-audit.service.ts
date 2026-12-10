@@ -79,7 +79,7 @@ export const diffAuditValues = (
 export const partnerAuditEntry = (
   action: EAuditAction,
   objectType: EAuditObjectType,
-  objectId: string,
+  objectId: string | null,
   values: { before?: TAuditValues | null; after?: TAuditValues | null; companyId?: string | null },
 ): IAuditEntry => ({
   action,

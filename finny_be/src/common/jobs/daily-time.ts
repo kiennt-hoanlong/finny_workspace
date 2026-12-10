@@ -20,3 +20,10 @@ export const lastDueTime = (now: Date, { hour, minute }: IDailyTime): Date => {
 /** The day of `moment` in Vietnam, counted from 01/01/1970: two moments of one day share it. */
 export const vietnamDay = (moment: Date): number =>
   Math.floor((moment.getTime() + VIETNAM_OFFSET_MS) / DAY_MS);
+
+/** The first moment of `day`, a day in Vietnam written yyyy-mm-dd. */
+export const vietnamDayStart = (day: string): Date => new Date(`${day}T00:00:00+07:00`);
+
+/** The first moment after `day`, a day in Vietnam written yyyy-mm-dd: where the day ends. */
+export const vietnamDayEnd = (day: string): Date =>
+  new Date(vietnamDayStart(day).getTime() + DAY_MS);

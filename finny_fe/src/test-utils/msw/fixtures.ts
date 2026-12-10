@@ -24,6 +24,7 @@ import type {
   IPartnerCodeChangePreview,
   IPartnerCodeChangeStep,
   IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -497,4 +498,18 @@ export const partnerRevealedNumbersFixture: IPartnerRevealedNumbers = {
   bankAccounts: [
     { id: partnerBankAccountFixture.id, accountNo: partnerBankAccountFixture.accountNo },
   ],
+};
+
+/** "Xuất ra Excel" of the list that holds `partnerFixture`. */
+export const partnerExportRowFixture: IPartnerExportRow = {
+  code: partnerFixture.code,
+  name: partnerFixture.name,
+  kind: partnerFixture.kind,
+  taxCode: partnerFixture.taxCode,
+  address: partnerFixture.address,
+  phone: partnerFixture.phone,
+  email: partnerFixture.email,
+  isCustomer: partnerFixture.isCustomer,
+  isSupplier: partnerFixture.isSupplier,
+  groups: partnerFixture.groups,
 };

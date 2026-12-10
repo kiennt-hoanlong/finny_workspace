@@ -7,6 +7,7 @@ import {
   internalCompanyFixture,
   partnerBankAccountFixture,
   partnerDuplicateSuggestionFixtures,
+  partnerExportRowFixture,
   partnerFixture,
   partnerGroupPageFixture,
   partnerPageFixture,
@@ -19,6 +20,7 @@ import {
   createPartnerBankAccount,
   deletePartner,
   deletePartnerBankAccount,
+  exportPartners,
   findPartnerDuplicates,
   getBanks,
   getInternalCompanies,
@@ -194,6 +196,29 @@ describe('partner api', () => {
         body: null,
       },
     ]);
+  });
+
+  it('exports the partners under the filters of the list, by a POST without pages', async () => {
+    let sent: { method: string; search: string } | undefined;
+    server.use(
+      http.post('*/partners/export', ({ request }) => {
+        sent = { method: request.method, search: new URL(request.url).search };
+        return HttpResponse.json([partnerExportRowFixture]);
+      }),
+    );
+
+    const rows = await exportPartners({
+      q: ' Sao Mai ',
+      isSupplier: true,
+      createdFrom: '2027-01-01',
+      createdTo: '2027-01-31',
+    });
+
+    expect(sent).toEqual({
+      method: 'POST',
+      search: '?isSupplier=true&createdFrom=2027-01-01&createdTo=2027-01-31&q=Sao+Mai',
+    });
+    expect(rows).toEqual([partnerExportRowFixture]);
   });
 
   it('reveals the numbers of the partner it names, by a POST', async () => {
