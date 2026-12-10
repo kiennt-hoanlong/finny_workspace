@@ -1,4 +1,4 @@
-import { normalizePartnerNameKey } from '@finny/shared';
+import { isMaskedPartnerNumber, normalizePartnerNameKey } from '@finny/shared';
 
 import type { IPartner, IUpdatePartnerInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -69,6 +69,15 @@ export const isNewPartnerName = (
   return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
 };
 
-/** The body of an update: every field of the form but the code, which only a code change moves. */
-export const toUpdatePartnerInput = ({ code, ...fields }: TPartnerFormInput): IUpdatePartnerInput =>
-  fields;
+/**
+ * The body of an update: every field of the form but the code, which only a code change moves. An
+ * individual's tax code comes masked (QT-34 a): left as it came, it is not sent back, so the saved
+ * number stays.
+ */
+export const toUpdatePartnerInput = (
+  { code, taxCode, ...fields }: TPartnerFormInput,
+  saved: Pick<IPartner, 'taxCode'>,
+): IUpdatePartnerInput =>
+  taxCode !== null && taxCode === saved.taxCode && isMaskedPartnerNumber(taxCode)
+    ? fields
+    : { ...fields, taxCode };

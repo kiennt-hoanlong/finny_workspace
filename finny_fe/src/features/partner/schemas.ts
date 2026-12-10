@@ -15,6 +15,7 @@ import {
   EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
+  isMaskedPartnerNumber,
   normalizeBankAccountNo,
   normalizePartnerCode,
   normalizeTaxCode,
@@ -388,56 +389,69 @@ const creditDays = z
 /**
  * The partner form of design 4.2, shared by "add" and "edit". The code and the tax code leave in
  * their stored form, as the backend would turn them. `satisfies`: what the form produces must
- * stay a valid body for the backend.
+ * stay a valid body for the backend. `maskedTaxCode`: on "edit", an individual's tax code as the
+ * API shows it (QT-34 a), which the box may keep as it came.
  */
-export const partnerFormSchema = z
-  .object({
-    code: z
-      .string()
-      .overwrite(normalizePartnerCode)
-      .min(1, { error: REQUIRED })
-      .max(PARTNER_CODE_MAX_LENGTH, { error: TOO_LONG })
-      .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' }),
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: REQUIRED })
-      .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
-    shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
-    kind: z.enum(EPartnerKind),
-    isCustomer: z.boolean(),
-    isSupplier: z.boolean(),
-    taxCode: z
-      .string()
-      .overwrite(normalizeTaxCode)
-      .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG })
-      .refine((value) => value === '' || PARTNER_TAX_CODE_PATTERN.test(value), {
-        error: 'partner:form.error.taxCodeFormat',
-      })
-      .transform((value) => value || null),
-    address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
-    phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
-    email: z
-      .string()
-      .trim()
-      .refine((value) => value === '' || z.email().safeParse(value).success, {
-        error: 'common:validation.email',
-      })
-      .transform((value) => value || null),
-    contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
-    receivableCreditDays: creditDays,
-    payableCreditDays: creditDays,
-  })
-  // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
-  .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
-    path: ['isCustomer'],
-    error: 'partner:form.error.roleRequired',
-  })
-  // "Bắt buộc với tổ chức": an individual may have no tax code.
-  .refine(({ kind, taxCode }) => kind !== EPartnerKind.Organization || Boolean(taxCode), {
-    path: ['taxCode'],
-    error: 'partner:form.error.taxCodeRequired',
-  }) satisfies z.ZodType<ICreatePartnerInput>;
+const composePartnerFormSchema = (maskedTaxCode: string | null) =>
+  z
+    .object({
+      code: z
+        .string()
+        .overwrite(normalizePartnerCode)
+        .min(1, { error: REQUIRED })
+        .max(PARTNER_CODE_MAX_LENGTH, { error: TOO_LONG })
+        .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' }),
+      name: z
+        .string()
+        .trim()
+        .min(1, { error: REQUIRED })
+        .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
+      shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
+      kind: z.enum(EPartnerKind),
+      isCustomer: z.boolean(),
+      isSupplier: z.boolean(),
+      taxCode: z
+        .string()
+        .overwrite(normalizeTaxCode)
+        .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG })
+        .refine(
+          (value) =>
+            value === '' || value === maskedTaxCode || PARTNER_TAX_CODE_PATTERN.test(value),
+          { error: 'partner:form.error.taxCodeFormat' },
+        )
+        .transform((value) => value || null),
+      address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
+      phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
+      email: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || z.email().safeParse(value).success, {
+          error: 'common:validation.email',
+        })
+        .transform((value) => value || null),
+      contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
+      receivableCreditDays: creditDays,
+      payableCreditDays: creditDays,
+    })
+    // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
+    .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
+      path: ['isCustomer'],
+      error: 'partner:form.error.roleRequired',
+    })
+    // "Bắt buộc với tổ chức": an individual may have no tax code.
+    .refine(({ kind, taxCode }) => kind !== EPartnerKind.Organization || Boolean(taxCode), {
+      path: ['taxCode'],
+      error: 'partner:form.error.taxCodeRequired',
+    }) satisfies z.ZodType<ICreatePartnerInput>;
+
+export const partnerFormSchema = composePartnerFormSchema(null);
+
+/**
+ * The form of "edit": an individual's masked tax code left as it came is valid, and
+ * `toUpdatePartnerInput` leaves it out of the body, so the saved number stays.
+ */
+export const editPartnerFormSchema = ({ taxCode }: Pick<IPartner, 'taxCode'>) =>
+  composePartnerFormSchema(taxCode !== null && isMaskedPartnerNumber(taxCode) ? taxCode : null);
 
 /**
  * What the form holds while it is filled in: every box holds a string, empty or not, the credit

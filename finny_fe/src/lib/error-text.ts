@@ -8,6 +8,7 @@ export type TErrorTextKey =
   | 'error.network'
   | 'error.rateLimited'
   | 'error.forbidden'
+  | 'error.companyInactive'
   | 'error.workingCompanyChanged'
   | 'error.unavailable'
   | 'error.unexpected';
@@ -18,7 +19,7 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.RateLimited]: 'error.rateLimited',
   [EApiErrorCode.Forbidden]: 'error.forbidden',
   [EApiErrorCode.PermissionDenied]: 'error.forbidden',
-  [EApiErrorCode.CompanyInactive]: 'error.forbidden',
+  [EApiErrorCode.CompanyInactive]: 'error.companyInactive',
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
 };
