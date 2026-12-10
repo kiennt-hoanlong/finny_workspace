@@ -19,7 +19,12 @@ import {
 import { partnerKeys } from '../queries';
 import { PartnerCompanySettingCard } from './partner-company-setting-card';
 
-import type { IPartner, IPartnerCompanySetting, IPartnerCompanySettingValues } from '@finny/shared';
+import type {
+  IPartner,
+  IPartnerCompanySetting,
+  IPartnerCompanySettingValues,
+  TUpdatePartnerCompanySettingInput,
+} from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 
@@ -48,36 +53,61 @@ const EMPTY_VALUES: IPartnerCompanySettingValues = {
 
 interface IPut {
   companyId: string;
-  body: IPartnerCompanySettingValues;
+  body: TUpdatePartnerCompanySettingInput;
 }
 
-/** What applies at a company once it saved `values`, as the backend works it out (QT-09, QT-10). */
+/**
+ * What applies at a company once it saved `values` at `updatedAt`, as the backend works it out
+ * (QT-09, QT-10). Every value empty deletes the row: the company is back to the defaults, and
+ * nothing is left to carry a version.
+ */
 const toSavedRow = (
   row: IPartnerCompanySetting,
   values: IPartnerCompanySettingValues,
-): IPartnerCompanySetting => ({
-  ...row,
-  saved: Object.values(values).every((value) => value === null) ? null : values,
-  applied: {
-    receivableAccountCode: values.receivableAccountCode ?? '131',
-    payableAccountCode: values.payableAccountCode ?? '331',
-    creditLimit: values.creditLimit,
-    receivableCreditDays: values.receivableCreditDays ?? supplier.receivableCreditDays,
-    payableCreditDays: values.payableCreditDays ?? supplier.payableCreditDays,
-  },
-});
+  updatedAt: string,
+): IPartnerCompanySetting => {
+  const saved = Object.values(values).every((value) => value === null) ? null : values;
+  return {
+    ...row,
+    saved,
+    updatedAt: saved ? updatedAt : null,
+    applied: {
+      receivableAccountCode: values.receivableAccountCode ?? '131',
+      payableAccountCode: values.payableAccountCode ?? '331',
+      creditLimit: values.creditLimit,
+      receivableCreditDays: values.receivableCreditDays ?? supplier.receivableCreditDays,
+      payableCreditDays: values.payableCreditDays ?? supplier.payableCreditDays,
+    },
+  };
+};
 
-/** Serves the rows as the backend keeps them, and keeps every PUT with its body. */
+/**
+ * Serves the rows as the backend keeps them, and keeps every PUT with its body. As the backend, it
+ * refuses a PUT that names another version than the row's (409 CHANGED_SINCE_READ), and saves
+ * nothing then; a PUT that names none is not checked. Each save gives the row a new version.
+ */
 const serveSettings = (initial: IPartnerCompanySetting[]): IPut[] => {
   let rows = initial;
+  let saves = 0;
   const puts: IPut[] = [];
   server.use(
     http.get('*/partners/:id/company-settings', () => HttpResponse.json(rows)),
     http.put('*/partners/:id/company-settings/:companyId', async ({ request, params }) => {
       const companyId = String(params.companyId);
-      const body = (await request.json()) as IPartnerCompanySettingValues;
+      const body = (await request.json()) as TUpdatePartnerCompanySettingInput;
       puts.push({ companyId, body });
-      rows = rows.map((row) => (row.company.id === companyId ? toSavedRow(row, body) : row));
+      const { expectedUpdatedAt, ...values } = body;
+      const current = rows.find((row) => row.company.id === companyId);
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== current?.updatedAt) {
+        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+      }
+      saves += 1;
+      const updatedAt = new Date(Date.UTC(2027, 1, 1, 0, 0, saves)).toISOString();
+      rows = rows.map((row) =>
+        row.company.id === companyId
+          ? toSavedRow(row, { ...EMPTY_VALUES, ...values }, updatedAt)
+          : row,
+      );
       return HttpResponse.json(rows.find((row) => row.company.id === companyId));
     }),
   );
@@ -301,6 +331,7 @@ describe('PartnerCompanySettingCard', () => {
           creditLimit: '500000000',
           receivableCreditDays: 45,
           payableCreditDays: 60,
+          expectedUpdatedAt: savedCompanySettingFixture.updatedAt,
         },
       },
     ]);
@@ -319,10 +350,11 @@ describe('PartnerCompanySettingCard', () => {
     await save(dialog);
 
     await waitForDialogToClose();
+    // Hoàn Long had saved nothing: `null` asks the server to check that it still has not.
     expect(puts).toEqual([
       {
         companyId: hoanLongFixture.id,
-        body: { ...EMPTY_VALUES, creditLimit: '500000000' },
+        body: { ...EMPTY_VALUES, creditLimit: '500000000', expectedUpdatedAt: null },
       },
     ]);
     expect(cellTexts(await findRow('Hoàn Long'))).toEqual([
@@ -369,7 +401,10 @@ describe('PartnerCompanySettingCard', () => {
 
     await waitForDialogToClose();
     expect(puts).toEqual([
-      { companyId: savedCompanySettingFixture.company.id, body: EMPTY_VALUES },
+      {
+        companyId: savedCompanySettingFixture.company.id,
+        body: { ...EMPTY_VALUES, expectedUpdatedAt: savedCompanySettingFixture.updatedAt },
+      },
     ]);
     expect(cellTexts(await findRow('Mindra'))).toEqual([
       'Mindra · default',
@@ -418,6 +453,55 @@ describe('PartnerCompanySettingCard', () => {
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(payableDays).toHaveValue('60');
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('says someone else changed the settings (409 CHANGED_SINCE_READ), keeps the dialog and what was typed, and reads the rows again', async () => {
+    serveSettings([hoanLongRow, mindraRow]);
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+
+    const dialog = await openDialog('Mindra');
+    const payableDays = within(dialog).getByLabelText('Payable credit days');
+    await userEvent.type(payableDays, '60');
+    // Someone else saves the row of Mindra while the dialog is open: 90 days to pay.
+    const savedElsewhere = toSavedRow(
+      mindraRow,
+      {
+        receivableAccountCode: '1311',
+        payableAccountCode: '3311',
+        creditLimit: '500000000',
+        receivableCreditDays: 45,
+        payableCreditDays: 90,
+      },
+      '2027-01-16T03:00:00.000Z',
+    );
+    const puts = serveSettings([hoanLongRow, savedElsewhere]);
+    await save(dialog);
+
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The settings were not saved');
+    expect(callout).toHaveTextContent('Someone else changed this data. Reload the page');
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(payableDays).toHaveValue('60');
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(puts).toEqual([
+      {
+        companyId: savedCompanySettingFixture.company.id,
+        body: {
+          receivableAccountCode: '1311',
+          payableAccountCode: '3311',
+          creditLimit: '500000000',
+          receivableCreditDays: 45,
+          payableCreditDays: 60,
+          expectedUpdatedAt: savedCompanySettingFixture.updatedAt,
+        },
+      },
+    ]);
+    // Nothing was saved, and the rows behind the dialog are read again: they show the other save.
+    await waitFor(() => {
+      expect(cellTexts(screen.getByRole('row', { name: /^Mindra/ })).at(5)).toBe('90');
+    });
   });
 
   it('says the partner was merged (409) and reads the partner again', async () => {

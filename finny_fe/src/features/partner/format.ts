@@ -293,14 +293,17 @@ const isKeptMask = (typed: string | null, saved: string | null): boolean =>
 
 /**
  * The body of an update: every field of the form but the code, which only a code change moves.
- * An individual's numbers come masked (QT-34 a): left as they came, they are not sent back, so the
- * saved numbers stay.
+ * `filledFrom` is the partner the form was filled from. An individual's numbers came masked from
+ * it (QT-34 a): left as they came, they are not sent back, so the saved numbers stay. Its
+ * `updatedAt` is the version the save is checked against: someone else's save since then is
+ * refused, and nothing is saved ("Hai người sửa cùng lúc").
  */
 export const toUpdatePartnerInput = (
   { code, taxCode, identityNo, ...fields }: TPartnerFormInput,
-  saved: Pick<IPartner, 'taxCode' | 'identityNo'>,
+  filledFrom: Pick<IPartner, 'taxCode' | 'identityNo' | 'updatedAt'>,
 ): IUpdatePartnerInput => ({
   ...fields,
-  ...(isKeptMask(taxCode, saved.taxCode) ? {} : { taxCode }),
-  ...(isKeptMask(identityNo, saved.identityNo) ? {} : { identityNo }),
+  ...(isKeptMask(taxCode, filledFrom.taxCode) ? {} : { taxCode }),
+  ...(isKeptMask(identityNo, filledFrom.identityNo) ? {} : { identityNo }),
+  expectedUpdatedAt: filledFrom.updatedAt,
 });

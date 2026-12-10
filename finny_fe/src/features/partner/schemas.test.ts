@@ -10,6 +10,7 @@ import {
   createPartnerMergeSuggestSchema,
   editPartnerFormSchema,
   partnerCompanySettingFormSchema,
+  partnerCompanySettingSchema,
   partnerFormSchema,
 } from './schemas';
 
@@ -377,6 +378,35 @@ describe('partnerCompanySettingFormSchema', () => {
       ['creditLimit', 'partner:companySetting.error.amountFormat'],
       ['receivableCreditDays', 'partner:companySetting.error.daysFormat'],
     ]);
+  });
+});
+
+describe('partnerCompanySettingSchema', () => {
+  /** A row as the backend of the release before answers it: with no `updatedAt`. */
+  const rowWithoutVersion = {
+    company: { id: 'co-hl', code: 'HL', name: 'Hoàn Long' },
+    saved: null,
+    applied: {
+      receivableAccountCode: '131',
+      payableAccountCode: '331',
+      creditLimit: null,
+      receivableCreditDays: null,
+      payableCreditDays: 30,
+    },
+    canUpdate: true,
+  };
+
+  it('keeps when the company last saved the row: the version a save sends back', () => {
+    expect(
+      partnerCompanySettingSchema.parse({
+        ...rowWithoutVersion,
+        updatedAt: '2027-01-15T02:00:00.000Z',
+      }).updatedAt,
+    ).toBe('2027-01-15T02:00:00.000Z');
+  });
+
+  it('reads a row with no version, from the backend before, as one never saved', () => {
+    expect(partnerCompanySettingSchema.parse(rowWithoutVersion).updatedAt).toBeNull();
   });
 });
 

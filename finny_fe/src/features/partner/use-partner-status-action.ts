@@ -37,7 +37,7 @@ export interface IPartnerStatusAction {
  * `actions` is empty for anyone else, and for a merged partner, which no longer changes.
  */
 export const usePartnerStatusAction = (
-  partner: Pick<IPartner, 'id' | 'status'>,
+  partner: Pick<IPartner, 'id' | 'status' | 'updatedAt'>,
 ): IPartnerStatusAction => {
   const { t } = useTranslation('partner');
   const queryClient = useQueryClient();
@@ -50,10 +50,12 @@ export const usePartnerStatusAction = (
     setIsDialogOpen(false);
   };
 
-  // The body holds the status alone: with any other field the server asks for the Update cell too.
+  // The body holds the status and the version of the partner the page shows, which needs no cell:
+  // with any other field the server asks for the Update cell too. When someone saved the partner
+  // since, nothing changes (409), the words say so, and the partner is read again.
   const send = (mutation: typeof activation, status: TPartnerEditableStatus): void => {
     mutation.mutate(
-      { id: partner.id, input: { status } },
+      { id: partner.id, input: { status, expectedUpdatedAt: partner.updatedAt } },
       {
         onSuccess: closeDialog,
         // Merged or deleted meanwhile: the page reads the partner again and shows what it is now.

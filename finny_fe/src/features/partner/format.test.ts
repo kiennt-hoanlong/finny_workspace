@@ -516,6 +516,15 @@ describe('toUpdatePartnerInput', () => {
       contactName: null,
       receivableCreditDays: null,
       payableCreditDays: 30,
+      expectedUpdatedAt: individualPartnerFixture.updatedAt,
+    });
+  });
+
+  it('names the version of the partner the form was filled from (expectedUpdatedAt)', () => {
+    const filledFrom = { ...partnerFixture, updatedAt: '2026-03-04T05:06:07.000Z' };
+
+    expect(toUpdatePartnerInput(UNTOUCHED_INDIVIDUAL_INPUT, filledFrom)).toMatchObject({
+      expectedUpdatedAt: '2026-03-04T05:06:07.000Z',
     });
   });
 
