@@ -48,14 +48,33 @@ export const EApiErrorCode = {
   PartnerMerged: 'PARTNER_MERGED',
   /** A merge source is one of our own companies, or is the partner kept. */
   PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
-  /** At least one row of an import is wrong: nothing was written. */
-  PartnerImportInvalid: 'PARTNER_IMPORT_INVALID',
+  /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
+  PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
+  /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
+  PartnerMergeBlocked: 'PARTNER_MERGE_BLOCKED',
+  /** The two partners' tax codes or identity numbers differ: a verification note is needed (QT-13.2). */
+  PartnerMergeVerificationRequired: 'PARTNER_MERGE_VERIFICATION_REQUIRED',
+  /** The code typed to confirm is not the code of the partner merged (UC 4.9 3c). */
+  PartnerMergeCodeMismatch: 'PARTNER_MERGE_CODE_MISMATCH',
+  /** The merge suggestion no longer waits: someone decided on it first. */
+  PartnerMergeSuggestionDecided: 'PARTNER_MERGE_SUGGESTION_DECIDED',
+  /**
+   * An import has more rows than `PARTNER_IMPORT_MAX_ROWS`, or more data than the server takes
+   * (UC 4.6 2b): no import was made.
+   */
+  PartnerImportTooLarge: 'PARTNER_IMPORT_TOO_LARGE',
+  /** The import row no longer waits for a choice: someone decided on it first. */
+  PartnerImportRowDecided: 'PARTNER_IMPORT_ROW_DECIDED',
+  /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
+  PartnerInactive: 'PARTNER_INACTIVE',
   /** The partner has a code change waiting for approval: no second one, and no merge, until then. */
   PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
-  /** The request is closed, or this role has already decided on it. */
+  /** The code change request is closed, or the step the caller named no longer waits. */
   PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',
   /** The partner already has this account at this bank. */
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
+  /** An inactive bank account cannot be the partner's default one. */
+  PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

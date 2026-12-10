@@ -1,5 +1,6 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   EPartnerStatus,
   IPartnerListQuery,
   PARTNER_SEARCH_MAX_LENGTH,
@@ -16,7 +17,8 @@ import { toTaxCode } from './partner-fields';
 export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQuery {
   @ApiPropertyOptional({
     maxLength: PARTNER_SEARCH_MAX_LENGTH,
-    description: 'Part of the code, the name or the tax code, case ignored.',
+    description:
+      'Part of the code, the name, the short name, an alias or the tax code, case ignored.',
   })
   @IsOptional()
   @Transform(trimText)
@@ -63,4 +65,28 @@ export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQ
   @IsOptional()
   @IsUUID('all')
   groupId?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      '`true`: only partners that are one of our own companies. `false`: only the others.',
+  })
+  @IsOptional()
+  @Transform(parseBooleanFlag)
+  @IsBoolean()
+  isInternal?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: '`false`: leaves out merged partners, as a picker does. `true`: only those.',
+  })
+  @IsOptional()
+  @Transform(parseBooleanFlag)
+  @IsBoolean()
+  isMerged?: boolean;
+
+  @ApiPropertyOptional({ enum: EPartnerSource })
+  @IsOptional()
+  @IsEnum(EPartnerSource)
+  source?: EPartnerSource;
 }

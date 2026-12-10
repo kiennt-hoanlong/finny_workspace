@@ -24,7 +24,7 @@ const member = (groupId: string, isActive = true): IMergeMembership => ({
 });
 
 const account = (bankId: string, accountNo: string, branch: string | null = null) =>
-  ({ bankId, accountNo, branch, accountHolder: null }) satisfies IMergeBankAccount;
+  ({ bankId, accountNo, branch, accountHolder: null, isActive: true }) satisfies IMergeBankAccount;
 
 describe('partner merge rules', () => {
   describe('findMergeRefusal', () => {
