@@ -36,12 +36,12 @@ describe('PartnerDetailHeader', () => {
 
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
-      '/partners/pt-1/edit',
+      '/catalogs/partners/pt-1/edit',
     );
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
-    expect(router.state.location.pathname).toBe('/partners/pt-1/edit');
+    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1/edit');
   });
 
   it('offers no edit for a merged partner', () => {
@@ -128,7 +128,7 @@ describe('PartnerMergedNotice', () => {
     expect(screen.getByText('This partner was merged into another one')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open NCC0009 An Phat Group' })).toHaveAttribute(
       'href',
-      '/partners/pt-9',
+      '/catalogs/partners/pt-9',
     );
   });
 });

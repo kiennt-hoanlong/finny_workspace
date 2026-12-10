@@ -60,7 +60,7 @@ describe('EditPartnerForm', () => {
     await userEvent.type(screen.getByLabelText('Phone'), '0243 123 4567');
     await save();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/partners/pt-1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
     expect(updates).toEqual([
       {
         id: 'pt-1',
@@ -120,6 +120,9 @@ describe('EditPartnerForm', () => {
 
   it('leads back to the partner on "Cancel"', () => {
     renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
-    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/partners/pt-1');
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/pt-1',
+    );
   });
 });

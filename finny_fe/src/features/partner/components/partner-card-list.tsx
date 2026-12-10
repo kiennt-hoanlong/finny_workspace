@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { cn } from '@mindra-ui';
 
+import { getPartnerPath } from '../config';
 import { formatPartnerSummary } from '../format';
 import styles from './partner-card-list.module.css';
 import { PartnerStatusBadge } from './partner-status-badge';
@@ -25,7 +26,7 @@ export const PartnerCardList = ({ partners, className }: IPartnerCardListProps) 
           <div className={styles.text}>
             <Link
               className={cn(styles.title, 'mindra-text-sm-medium')}
-              to={`/partners/${partner.id}`}
+              to={getPartnerPath(partner.id)}
             >
               {partner.code} · {partner.name}
             </Link>

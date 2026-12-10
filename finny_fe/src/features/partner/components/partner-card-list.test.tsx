@@ -27,6 +27,6 @@ describe('PartnerCardList', () => {
 
     await userEvent.click(screen.getByRole('link'));
 
-    expect(router.state.location.pathname).toBe(`/partners/${partnerFixture.id}`);
+    expect(router.state.location.pathname).toBe(`/catalogs/partners/${partnerFixture.id}`);
   });
 });

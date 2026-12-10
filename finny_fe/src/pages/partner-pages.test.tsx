@@ -17,10 +17,10 @@ import type { IPartner } from '@finny/shared';
 const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
-      <Route element={<p>partner list</p>} path="partners" />
-      <Route element={<NewPartnerPage />} path="partners/new" />
-      <Route element={<PartnerDetailPage />} path="partners/:id" />
-      <Route element={<EditPartnerPage />} path="partners/:id/edit" />
+      <Route element={<p>partner list</p>} path="catalogs/partners" />
+      <Route element={<NewPartnerPage />} path="catalogs/partners/new" />
+      <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
+      <Route element={<EditPartnerPage />} path="catalogs/partners/:id/edit" />
     </Routes>,
     { route, errorElement: <RouteError /> },
   );
@@ -37,14 +37,14 @@ const mergedPartner: IPartner = {
 
 describe('NewPartnerPage', () => {
   it('shows the form under its title, with the way back to the list', async () => {
-    renderAt('/partners/new');
+    renderAt('/catalogs/partners/new');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Add partner' })).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(breadcrumb).getByText('Catalogs')).toBeInTheDocument();
     expect(within(breadcrumb).getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
       'href',
-      '/partners',
+      '/catalogs/partners',
     );
     expect(within(breadcrumb).getByText('Add partner')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Partner details' })).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe('NewPartnerPage', () => {
         HttpResponse.json({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } }),
       ),
     );
-    const { router } = renderAt('/partners/new');
+    const { router } = renderAt('/catalogs/partners/new');
 
     await userEvent.type(screen.getByLabelText('Partner code'), 'ncc0001');
     await userEvent.type(screen.getByLabelText('Partner name'), 'An Phat Paper Co., Ltd');
@@ -68,7 +68,7 @@ describe('NewPartnerPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/partners/pt-1');
+    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
   });
 });
 
@@ -81,7 +81,7 @@ describe('PartnerDetailPage', () => {
         return HttpResponse.json(partnerFixture);
       }),
     );
-    renderAt('/partners/pt-1');
+    renderAt('/catalogs/partners/pt-1');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
@@ -89,7 +89,7 @@ describe('PartnerDetailPage', () => {
     expect(ids).toEqual(['pt-1']);
     expect(screen.getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
       'href',
-      '/partners',
+      '/catalogs/partners',
     );
     expect(screen.getByRole('region', { name: 'General information' })).toBeInTheDocument();
     expect(screen.queryByText('This partner was merged into another one')).not.toBeInTheDocument();
@@ -98,11 +98,11 @@ describe('PartnerDetailPage', () => {
 
   it('says where a merged partner went, and offers no edit', async () => {
     answerPartner(mergedPartner);
-    renderAt('/partners/pt-1');
+    renderAt('/catalogs/partners/pt-1');
 
     expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toHaveAttribute(
       'href',
-      '/partners/pt-9',
+      '/catalogs/partners/pt-9',
     );
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   });
@@ -112,7 +112,7 @@ describe('PartnerDetailPage', () => {
     ['the id is not one a partner can have', 400, EApiErrorCode.BadRequest],
   ])('shows "not found" when %s', async (_case, status, code) => {
     server.use(http.get('*/partners/:id', () => HttpResponse.json({ code }, { status })));
-    renderAt('/partners/nope');
+    renderAt('/catalogs/partners/nope');
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
   });
@@ -137,7 +137,7 @@ describe('PartnerDetailPage', () => {
         ),
       );
       server.use(http.get('*/partners/:id', answer));
-      renderAt('/partners/pt-1');
+      renderAt('/catalogs/partners/pt-1');
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
       expect(screen.getByText('Request ID: req-42')).toBeInTheDocument();
@@ -151,13 +151,13 @@ describe('EditPartnerPage', () => {
   it('saves a change made from the detail page, which then shows it (P0-T06-S4)', async () => {
     const renamed: IPartner = { ...partnerFixture, name: 'An Phat Paper JSC' };
     server.use(http.patch('*/partners/:id', () => HttpResponse.json(renamed)));
-    const { router } = renderAt('/partners/pt-1');
+    const { router } = renderAt('/catalogs/partners/pt-1');
 
     await userEvent.click(await screen.findByRole('link', { name: 'Edit' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Edit partner' }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/partners/pt-1/edit');
+    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1/edit');
     expect(screen.getByText('Edit partner', { selector: '[aria-current="page"]' })).toBeVisible();
 
     const name = screen.getByLabelText('Partner name');
@@ -168,15 +168,15 @@ describe('EditPartnerPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper JSC' }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/partners/pt-1');
+    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
   });
 
   it('sends a merged partner back to its own page: it can no longer change', async () => {
     answerPartner(mergedPartner);
-    const { router } = renderAt('/partners/pt-1/edit');
+    const { router } = renderAt('/catalogs/partners/pt-1/edit');
 
     expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/partners/pt-1');
+    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('EditPartnerPage', () => {
         HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
       ),
     );
-    renderAt('/partners/nope/edit');
+    renderAt('/catalogs/partners/nope/edit');
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
   });
