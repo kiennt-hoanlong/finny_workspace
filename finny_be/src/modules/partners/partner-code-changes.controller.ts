@@ -1,0 +1,129 @@
+import { IPartnerCodeChangePreview } from '@finny/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
+import {
+  ApprovePartnerCodeChangeDto,
+  RejectPartnerCodeChangeDto,
+} from './dto/decide-partner-code-change.dto';
+import {
+  PartnerCodeChangePreviewResponseDto,
+  PartnerCodeChangeResponseDto,
+} from './dto/partner-code-change-response.dto';
+import { IPartnerCodeChangeView } from './partner-code-change.view';
+import { PartnerCodeChangesService } from './partner-code-changes.service';
+
+/**
+ * UC 4.10, from a partner: send a code change request, or find the one that waits. Any signed-in
+ * user, at their working company, until the FIN-01 permissions arrive (P0-T18).
+ */
+@ApiTags('partner-code-changes')
+@ApiBearerAuth()
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@Controller('partners/:id/code-changes')
+export class PartnerCodeChangeRequestsController {
+  constructor(private readonly codeChanges: PartnerCodeChangesService) {}
+
+  /** Answers with the request, waiting. */
+  @ApiEnvelope(PartnerCodeChangeResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @Post()
+  create(
+    @Param('id', ParseUUIDPipe) partnerId: string,
+    @Body() dto: CreatePartnerCodeChangeDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    return this.codeChanges.create(partnerId, dto, actor);
+  }
+
+  /** `data` is `null` when no request waits. */
+  @ApiEnvelope(PartnerCodeChangeResponseDto, { nullable: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @Get('pending')
+  findPending(
+    @Param('id', ParseUUIDPipe) partnerId: string,
+    @CurrentUser() viewer: IAuthUser,
+  ): Promise<IPartnerCodeChangeView | null> {
+    return this.codeChanges.findPending(partnerId, viewer);
+  }
+}
+
+/**
+ * UC 4.10, a request: anyone signed in opens it, from any working company (QT-24.2 f). The steps
+ * are decided by role at the request's company, not by permission (QT-24.2 c).
+ */
+@ApiTags('partner-code-changes')
+@ApiBearerAuth()
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@Controller('partner-code-changes')
+export class PartnerCodeChangesController {
+  constructor(private readonly codeChanges: PartnerCodeChangesService) {}
+
+  /** Before `:id`, which would take `preview` for an id. */
+  @ApiEnvelope(PartnerCodeChangePreviewResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN)
+  @Get('preview')
+  preview(@CurrentUser() viewer: IAuthUser): Promise<IPartnerCodeChangePreview> {
+    return this.codeChanges.preview(viewer);
+  }
+
+  @ApiEnvelope(PartnerCodeChangeResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @Get(':id')
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() viewer: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    return this.codeChanges.findOne(id, viewer);
+  }
+
+  /** Answers with the request: still waiting for the next step, or APPROVED after the last. */
+  @ApiEnvelope(PartnerCodeChangeResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/approve')
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApprovePartnerCodeChangeDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    return this.codeChanges.approve(id, dto, actor);
+  }
+
+  /** Answers with the request, now REJECTED. */
+  @ApiEnvelope(PartnerCodeChangeResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/reject')
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectPartnerCodeChangeDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    return this.codeChanges.reject(id, dto, actor);
+  }
+
+  /** Answers with the request, now WITHDRAWN. */
+  @ApiEnvelope(PartnerCodeChangeResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/withdraw')
+  withdraw(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    return this.codeChanges.withdraw(id, actor);
+  }
+}

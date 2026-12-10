@@ -1,5 +1,9 @@
 import {
+  ECompanyRole,
   ELoginNotice,
+  EPartnerCodeChangeSkipReason,
+  EPartnerCodeChangeStatus,
+  EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
   EPartnerIdentityField,
   EPartnerKind,
@@ -15,6 +19,8 @@ import {
   IPaginationMeta,
   IPartner,
   IPartnerBankAccount,
+  IPartnerCodeChange,
+  IPartnerCodeChangePreview,
   IPartnerGroup,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
@@ -23,6 +29,7 @@ import {
   IUserRef,
   IWorkingCompany,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
+  PARTNER_CODE_CHANGE_STEP_ROLES,
   TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -210,3 +217,49 @@ export const createPartnerMergeSuggestionResultSchema = z.strictObject({
   suggestion: partnerMergeSuggestionSchema,
   isExisting: z.boolean(),
 }) satisfies z.ZodType<ICreatePartnerMergeSuggestionResult>;
+
+const codeChangeCompanySchema = codedRefSchema.extend({ isActive: z.boolean() });
+
+const codeChangeStepRoleSchema = z.enum(PARTNER_CODE_CHANGE_STEP_ROLES);
+
+const codeChangeStepSchema = z.strictObject({
+  role: codeChangeStepRoleSchema,
+  company: codedRefSchema,
+  status: z.enum(EPartnerCodeChangeStepStatus),
+  skipReason: z.enum(EPartnerCodeChangeSkipReason).nullable(),
+  decidedBy: userRefSchema.nullable(),
+  decidedAt: z.iso.datetime().nullable(),
+  rejectReason: z.string().nullable(),
+});
+
+export const partnerCodeChangeSchema = z.strictObject({
+  id: z.uuid(),
+  partner: codedRefSchema,
+  oldCode: z.string(),
+  newCode: z.string(),
+  reason: z.string(),
+  status: z.enum(EPartnerCodeChangeStatus),
+  company: codeChangeCompanySchema,
+  submittedBy: userRefSchema,
+  submitterRoles: z.array(z.enum(ECompanyRole)),
+  submittedAt: z.iso.datetime(),
+  closedAt: z.iso.datetime().nullable(),
+  steps: z.array(codeChangeStepSchema),
+  mergedInto: codedRefSchema.nullable(),
+  misaCompanies: z.array(codedRefSchema),
+  viewer: z.strictObject({
+    canWithdraw: z.boolean(),
+    decidableRole: codeChangeStepRoleSchema.nullable(),
+  }),
+}) satisfies z.ZodType<IPartnerCodeChange>;
+
+export const partnerCodeChangePreviewSchema = z.strictObject({
+  company: codeChangeCompanySchema,
+  steps: z.array(
+    z.strictObject({
+      role: codeChangeStepRoleSchema,
+      company: codedRefSchema,
+      skipReason: z.enum(EPartnerCodeChangeSkipReason).nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<IPartnerCodeChangePreview>;

@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
+import {
+  PartnerCodeChangeRequestsController,
+  PartnerCodeChangesController,
+} from './partner-code-changes.controller';
+import { PartnerCodeChangesService } from './partner-code-changes.service';
 import { PartnerGroupsController } from './partner-groups.controller';
 import { PartnerGroupsService } from './partner-groups.service';
 import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.controller';
@@ -15,12 +20,15 @@ import { PartnersService } from './partners.service';
     PartnerGroupsController,
     PartnerBankAccountsController,
     PartnerMergeSuggestionsController,
+    PartnerCodeChangeRequestsController,
+    PartnerCodeChangesController,
   ],
   providers: [
     PartnersService,
     PartnerGroupsService,
     PartnerBankAccountsService,
     PartnerMergeSuggestionsService,
+    PartnerCodeChangesService,
   ],
 })
 export class PartnersModule {}

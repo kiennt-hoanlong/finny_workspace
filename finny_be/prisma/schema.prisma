@@ -229,6 +229,7 @@ model Company {
   // FIN-03
   internalPartner            Partner?
   partnerCodeChangesToDecide PartnerCodeChange[]
+  partnerCodeChangeDecisions PartnerCodeChangeApproval[]
 
   @@map("companies")
 }
@@ -739,13 +740,14 @@ model PartnerBankAccount {
 
 enum PartnerCodeChangeStatus {
   PENDING
-  /// Both approvals are in and the partner carries the new code.
+  /// The steps needed are approved and the partner carries the new code.
   APPROVED
   REJECTED
   WITHDRAWN
 }
 
-/// A request to change a partner's code. Rows are never deleted: they are the history of the code.
+/// A request to change a partner's code. Rows are never deleted: they are the history of the code,
+/// and the `oldCode` of an APPROVED one is never given to another partner (QT-01).
 /// At most one PENDING request per partner (partial unique index in SQL).
 model PartnerCodeChange {
   id                String                  @id @default(uuid())
@@ -754,12 +756,16 @@ model PartnerCodeChange {
   oldCode           String
   newCode           String
   reason            String
-  /// The company whose chief accountant and CEO decide, fixed at submission.
+  /// The request's company: the submitter's working company when sending (QT-24.2 a). Its chief
+  /// accountant and CEO decide, unless the CEO step passes to another company (QT-24.2 b).
   approverCompanyId String
   approverCompany   Company                 @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
   status            PartnerCodeChangeStatus @default(PENDING)
   submittedById     String
   submittedBy       User                    @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  /// The roles the submitter held at the request's company when sending. They decide once which
+  /// step is skipped (QT-24.3), whatever the submitter holds later.
+  submitterRoles    CompanyRole[]           @default([])
   submittedAt       DateTime                @default(now())
   /// When the request left PENDING.
   closedAt          DateTime?
@@ -767,11 +773,16 @@ model PartnerCodeChange {
   /// partner kept, "Đối tác đã gộp vào DT00125" (QT-13.6 a). Only on a REJECTED request (CHECK).
   mergedIntoId      String?
   mergedInto        Partner?                @relation("PartnerCodeChangeMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  /// Set when the request is approved: the companies whose MISA needs the new code too (QT-25 d).
+  /// Kept as it was then, since vouchers and balances change afterwards.
+  misaCompanyIds    String[]                @default([])
 
   approvals PartnerCodeChangeApproval[]
 
   @@index([partnerId])
   @@index([approverCompanyId, status])
+  // The old codes: a search finds the partner by them, and no other partner takes them.
+  @@index([oldCode])
   @@map("partner_code_changes")
 }
 
@@ -793,6 +804,10 @@ model PartnerCodeChangeApproval {
   decidedById  String
   decidedBy    User                      @relation(fields: [decidedById], references: [id], onDelete: Restrict)
   decidedAt    DateTime                  @default(now())
+  /// The company where the decider held `approverRole`: the request's company, or for the CEO step
+  /// the one it passed to when the request's company had no active CEO left (QT-24.2 b).
+  companyId    String
+  company      Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
   // One decision per role: a second click hits this index.
   @@unique([changeId, approverRole])

@@ -1,0 +1,353 @@
+import {
+  ECompanyRole,
+  EPartnerCodeChangeSkipReason,
+  EPartnerCodeChangeStepStatus,
+  TPartnerCodeChangeStepRole,
+} from '@finny/shared';
+import {
+  areCodeChangeStepsDone,
+  findCodeChangeViewerRights,
+  ICodeChangeDeciders,
+  ICodeChangeDecision,
+  ICodeChangeFacts,
+  ICodeChangeStepState,
+  IStepRoleHolder,
+  resolveCodeChangeSteps,
+} from './partner-code-change.rules';
+
+const { ChiefAccountant, Ceo, Accountant } = ECompanyRole;
+const { Skipped, Waiting, Upcoming, Approved, Rejected, Undecided } = EPartnerCodeChangeStepStatus;
+const { SubmitterHoldsRole, NoOtherHolder } = EPartnerCodeChangeSkipReason;
+
+const HOAN_LONG = 'hoan-long';
+const MINDRA = 'mindra';
+
+const holder = (
+  userId: string,
+  role: TPartnerCodeChangeStepRole,
+  companyId = HOAN_LONG,
+): IStepRoleHolder => ({ userId, role, companyId });
+
+/** Hoàn Long and Mindra each with a chief accountant and a CEO. */
+const deciders = (holders: IStepRoleHolder[] = []): ICodeChangeDeciders => ({
+  holders,
+  fallbackCompanyIds: [HOAN_LONG, MINDRA],
+});
+
+const FULL = deciders([
+  holder('ktt-hl', ChiefAccountant),
+  holder('tgd-hl', Ceo),
+  holder('ktt-md', ChiefAccountant, MINDRA),
+  holder('gd-md', Ceo, MINDRA),
+]);
+
+const facts = (change: Partial<ICodeChangeFacts> = {}): ICodeChangeFacts => ({
+  isPending: true,
+  companyId: HOAN_LONG,
+  submittedById: 'ke-toan',
+  submitterRoles: [Accountant],
+  decisions: [],
+  ...change,
+});
+
+const approval = (
+  role: TPartnerCodeChangeStepRole,
+  decidedById: string,
+  companyId = HOAN_LONG,
+): ICodeChangeDecision => ({ role, isApproved: true, companyId, decidedById });
+
+const rejection = (role: TPartnerCodeChangeStepRole, decidedById: string): ICodeChangeDecision => ({
+  ...approval(role, decidedById),
+  isApproved: false,
+});
+
+/** The steps without their decisions, which the tests name through `status`. */
+const shapeOf = (steps: ICodeChangeStepState[]): Omit<ICodeChangeStepState, 'decision'>[] =>
+  steps.map(({ role, companyId, status, skipReason }) => ({ role, companyId, status, skipReason }));
+
+const step = (
+  role: TPartnerCodeChangeStepRole,
+  status: EPartnerCodeChangeStepStatus,
+  companyId = HOAN_LONG,
+  skipReason: EPartnerCodeChangeSkipReason | null = null,
+): Omit<ICodeChangeStepState, 'decision'> => ({ role, companyId, status, skipReason });
+
+describe('resolveCodeChangeSteps', () => {
+  it('waits for the chief accountant, then the CEO, of the request company (QT-24.2 b)', () => {
+    const sent = facts();
+    const afterChiefAccountant = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
+
+    expect(shapeOf(resolveCodeChangeSteps(sent, FULL))).toEqual([
+      step(ChiefAccountant, Waiting),
+      step(Ceo, Upcoming),
+    ]);
+    expect(shapeOf(resolveCodeChangeSteps(afterChiefAccountant, FULL))).toEqual([
+      step(ChiefAccountant, Approved),
+      step(Ceo, Waiting),
+    ]);
+  });
+
+  it('takes the steps of the company the request was sent at', () => {
+    const steps = resolveCodeChangeSteps(
+      facts({ companyId: MINDRA, decisions: [approval(ChiefAccountant, 'ktt-md', MINDRA)] }),
+      FULL,
+    );
+
+    expect(shapeOf(steps)).toEqual([
+      step(ChiefAccountant, Approved, MINDRA),
+      step(Ceo, Waiting, MINDRA),
+    ]);
+  });
+
+  it('skips the step whose role the submitter held when sending (QT-24.3 a, b)', () => {
+    const byChiefAccountant = facts({ submittedById: 'ktt-hl', submitterRoles: [ChiefAccountant] });
+    const byCeo = facts({ submittedById: 'tgd-hl', submitterRoles: [Ceo] });
+
+    expect(shapeOf(resolveCodeChangeSteps(byChiefAccountant, FULL))).toEqual([
+      step(ChiefAccountant, Skipped, HOAN_LONG, SubmitterHoldsRole),
+      step(Ceo, Waiting),
+    ]);
+    expect(shapeOf(resolveCodeChangeSteps(byCeo, FULL))).toEqual([
+      step(ChiefAccountant, Waiting),
+      step(Ceo, Skipped, HOAN_LONG, SubmitterHoldsRole),
+    ]);
+  });
+
+  it('keeps the roles held when sending, whatever the submitter holds now', () => {
+    const steps = resolveCodeChangeSteps(
+      facts({ submittedById: 'ktt-hl', submitterRoles: [Accountant] }),
+      FULL,
+    );
+
+    expect(shapeOf(steps)[0]).toEqual(step(ChiefAccountant, Skipped, HOAN_LONG, NoOtherHolder));
+  });
+
+  it('passes the chief accountant step on while nobody but the submitter holds the role (QT-24.2 e)', () => {
+    const noChiefAccountant = deciders([holder('tgd-hl', Ceo)]);
+    const onlyTheSubmitter = deciders([holder('ke-toan', ChiefAccountant), holder('tgd-hl', Ceo)]);
+
+    expect(shapeOf(resolveCodeChangeSteps(facts(), noChiefAccountant))).toEqual([
+      step(ChiefAccountant, Skipped, HOAN_LONG, NoOtherHolder),
+      step(Ceo, Waiting),
+    ]);
+    expect(shapeOf(resolveCodeChangeSteps(facts(), onlyTheSubmitter))[0]).toEqual(
+      step(ChiefAccountant, Skipped, HOAN_LONG, NoOtherHolder),
+    );
+  });
+
+  it('passes the CEO step to Hoàn Long, then to the other company, when the request company has no CEO left (QT-24.2 b)', () => {
+    const mindraRequest = facts({
+      companyId: MINDRA,
+      decisions: [approval(ChiefAccountant, 'ktt-md', MINDRA)],
+    });
+    const hoanLongRequest = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
+    const withoutMindraCeo = deciders([holder('tgd-hl', Ceo), holder('ktt-md', ChiefAccountant)]);
+    const withoutHoanLongCeo = deciders([holder('gd-md', Ceo, MINDRA)]);
+
+    expect(shapeOf(resolveCodeChangeSteps(mindraRequest, withoutMindraCeo))[1]).toEqual(
+      step(Ceo, Waiting, HOAN_LONG),
+    );
+    expect(shapeOf(resolveCodeChangeSteps(hoanLongRequest, withoutHoanLongCeo))[1]).toEqual(
+      step(Ceo, Waiting, MINDRA),
+    );
+  });
+
+  it('shows where the CEO step will go while the chief accountant step waits', () => {
+    const steps = resolveCodeChangeSteps(
+      facts({ companyId: MINDRA }),
+      deciders([holder('ktt-md', ChiefAccountant, MINDRA), holder('tgd-hl', Ceo)]),
+    );
+
+    expect(shapeOf(steps)).toEqual([
+      step(ChiefAccountant, Waiting, MINDRA),
+      step(Ceo, Upcoming, HOAN_LONG),
+    ]);
+  });
+
+  it('never lets a request through with no step: a CEO submitting where no chief accountant is left goes to another CEO (Q16)', () => {
+    const byMindraCeo = facts({ companyId: MINDRA, submittedById: 'gd-md', submitterRoles: [Ceo] });
+    const byHoanLongCeo = facts({ submittedById: 'tgd-hl', submitterRoles: [Ceo] });
+    const noChiefAccountant = deciders([holder('tgd-hl', Ceo), holder('gd-md', Ceo, MINDRA)]);
+
+    expect(shapeOf(resolveCodeChangeSteps(byMindraCeo, noChiefAccountant))).toEqual([
+      step(ChiefAccountant, Skipped, MINDRA, NoOtherHolder),
+      step(Ceo, Waiting, HOAN_LONG),
+    ]);
+    expect(shapeOf(resolveCodeChangeSteps(byHoanLongCeo, noChiefAccountant))[1]).toEqual(
+      step(Ceo, Waiting, MINDRA),
+    );
+  });
+
+  it('sends the CEO step elsewhere when its only CEO approved the chief accountant step (QT-24.2 d)', () => {
+    const dualRoles = deciders([
+      holder('ktt-hl', ChiefAccountant),
+      holder('ktt-hl', Ceo),
+      holder('gd-md', Ceo, MINDRA),
+    ]);
+
+    const steps = resolveCodeChangeSteps(
+      facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] }),
+      dualRoles,
+    );
+
+    expect(shapeOf(steps)[1]).toEqual(step(Ceo, Waiting, MINDRA));
+  });
+
+  it('leaves the CEO step at the request company when nobody anywhere may decide it', () => {
+    const steps = resolveCodeChangeSteps(facts(), deciders([holder('ktt-hl', ChiefAccountant)]));
+
+    expect(shapeOf(steps)[1]).toEqual(step(Ceo, Upcoming, HOAN_LONG));
+  });
+
+  it('keeps the company a step was decided at', () => {
+    const steps = resolveCodeChangeSteps(
+      facts({
+        isPending: false,
+        companyId: MINDRA,
+        decisions: [approval(ChiefAccountant, 'ktt-md', MINDRA), approval(Ceo, 'tgd-hl')],
+      }),
+      FULL,
+    );
+
+    expect(shapeOf(steps)).toEqual([
+      step(ChiefAccountant, Approved, MINDRA),
+      step(Ceo, Approved, HOAN_LONG),
+    ]);
+    expect(steps[1].decision).toEqual(approval(Ceo, 'tgd-hl'));
+  });
+
+  it('leaves the steps nobody decided undecided once the request is closed', () => {
+    const rejected = facts({ isPending: false, decisions: [rejection(ChiefAccountant, 'ktt-hl')] });
+    const withdrawn = facts({ isPending: false });
+    const withdrawnByCeo = facts({
+      isPending: false,
+      submittedById: 'tgd-hl',
+      submitterRoles: [Ceo],
+    });
+
+    expect(shapeOf(resolveCodeChangeSteps(rejected, FULL))).toEqual([
+      step(ChiefAccountant, Rejected),
+      step(Ceo, Undecided),
+    ]);
+    expect(shapeOf(resolveCodeChangeSteps(withdrawn, FULL))).toEqual([
+      step(ChiefAccountant, Undecided),
+      step(Ceo, Undecided),
+    ]);
+    expect(shapeOf(resolveCodeChangeSteps(withdrawnByCeo, FULL))).toEqual([
+      step(ChiefAccountant, Undecided),
+      step(Ceo, Skipped, HOAN_LONG, SubmitterHoldsRole),
+    ]);
+  });
+
+  it('remembers that the chief accountant step had passed on when the CEO decided', () => {
+    const steps = resolveCodeChangeSteps(
+      facts({ isPending: false, decisions: [rejection(Ceo, 'tgd-hl')] }),
+      FULL,
+    );
+
+    expect(shapeOf(steps)).toEqual([
+      step(ChiefAccountant, Skipped, HOAN_LONG, NoOtherHolder),
+      step(Ceo, Rejected),
+    ]);
+  });
+});
+
+describe('areCodeChangeStepsDone', () => {
+  it('is done once every step is approved or skipped (QT-24.3 c)', () => {
+    const byCeo = facts({ submittedById: 'tgd-hl', submitterRoles: [Ceo] });
+    const approvedByChiefAccountant = { decisions: [approval(ChiefAccountant, 'ktt-hl')] };
+
+    expect(areCodeChangeStepsDone(resolveCodeChangeSteps(byCeo, FULL))).toBe(false);
+    expect(
+      areCodeChangeStepsDone(
+        resolveCodeChangeSteps({ ...byCeo, ...approvedByChiefAccountant }, FULL),
+      ),
+    ).toBe(true);
+    expect(
+      areCodeChangeStepsDone(resolveCodeChangeSteps(facts(approvedByChiefAccountant), FULL)),
+    ).toBe(false);
+  });
+
+  it('is never done by a rejection', () => {
+    const steps = resolveCodeChangeSteps(
+      facts({ isPending: false, decisions: [rejection(ChiefAccountant, 'ktt-hl')] }),
+      FULL,
+    );
+
+    expect(areCodeChangeStepsDone(steps)).toBe(false);
+  });
+});
+
+describe('findCodeChangeViewerRights', () => {
+  const rightsOf = (
+    viewerId: string,
+    change: ICodeChangeFacts = facts(),
+    isCompanyActive = true,
+    who: ICodeChangeDeciders = FULL,
+  ) =>
+    findCodeChangeViewerRights(
+      change,
+      resolveCodeChangeSteps(change, who),
+      viewerId,
+      who,
+      isCompanyActive,
+    );
+
+  it('lets the holder of the waiting step decide it, and nobody else (UC 4.10 check 2)', () => {
+    expect(rightsOf('ktt-hl')).toEqual({ canWithdraw: false, decidableRole: ChiefAccountant });
+    expect(rightsOf('tgd-hl')).toEqual({ canWithdraw: false, decidableRole: null });
+    expect(rightsOf('ktt-md')).toEqual({ canWithdraw: false, decidableRole: null });
+  });
+
+  it('lets only the CEO of the company the request was sent at approve its CEO step (UC 4.10 check 1)', () => {
+    const mindraRequest = facts({
+      companyId: MINDRA,
+      submittedById: 'ktt-hl',
+      submitterRoles: [ChiefAccountant],
+    });
+
+    expect(rightsOf('gd-md', mindraRequest).decidableRole).toBe(Ceo);
+    expect(rightsOf('tgd-hl', mindraRequest).decidableRole).toBeNull();
+  });
+
+  it('lets the submitter withdraw and never decide (QT-24.3)', () => {
+    const byChiefAccountantWhoIsCeo = facts({
+      submittedById: 'ktt-hl',
+      submitterRoles: [ChiefAccountant],
+    });
+    const holdsBoth = deciders([holder('ktt-hl', ChiefAccountant), holder('ktt-hl', Ceo)]);
+
+    expect(rightsOf('ke-toan')).toEqual({ canWithdraw: true, decidableRole: null });
+    expect(rightsOf('ktt-hl', byChiefAccountantWhoIsCeo, true, holdsBoth)).toEqual({
+      canWithdraw: true,
+      decidableRole: null,
+    });
+  });
+
+  it('keeps whoever approved the chief accountant step off the CEO step (UC 4.10 4d)', () => {
+    const holdsBoth = deciders([
+      holder('ktt-hl', ChiefAccountant),
+      holder('ktt-hl', Ceo),
+      holder('tgd-hl', Ceo),
+    ]);
+    const change = facts({ decisions: [approval(ChiefAccountant, 'ktt-hl')] });
+
+    expect(rightsOf('ktt-hl', change, true, holdsBoth).decidableRole).toBeNull();
+    expect(rightsOf('tgd-hl', change, true, holdsBoth).decidableRole).toBe(Ceo);
+  });
+
+  it('lets nobody do anything while the request company is inactive (QT-24.2 g)', () => {
+    expect(rightsOf('ke-toan', facts(), false)).toEqual({
+      canWithdraw: false,
+      decidableRole: null,
+    });
+    expect(rightsOf('ktt-hl', facts(), false)).toEqual({ canWithdraw: false, decidableRole: null });
+  });
+
+  it('lets nobody do anything once the request is closed', () => {
+    const closed = facts({ isPending: false });
+
+    expect(rightsOf('ke-toan', closed)).toEqual({ canWithdraw: false, decidableRole: null });
+    expect(rightsOf('ktt-hl', closed)).toEqual({ canWithdraw: false, decidableRole: null });
+  });
+});
