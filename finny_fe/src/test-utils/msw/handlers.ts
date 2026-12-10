@@ -1,3 +1,4 @@
+import { EPartnerImportRowResult, EPartnerImportStatus } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import {
@@ -8,6 +9,13 @@ import {
   partnerFixture,
   partnerGroupFixture,
   partnerGroupPageFixture,
+  partnerImportAssignedCodePageFixture,
+  partnerImportErrorRowFixture,
+  partnerImportFixture,
+  partnerImportPageFixture,
+  partnerImportPendingRowFixture,
+  partnerImportPendingRowPageFixture,
+  partnerImportRowPageFixture,
   partnerPageFixture,
   productFixture,
   productPageFixture,
@@ -40,5 +48,40 @@ export const handlers = [
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
+  http.get('*/partner-imports', () => HttpResponse.json(partnerImportPageFixture)),
+  // The rows are saved and wait for their turn: the counts are still 0.
+  http.post('*/partner-imports', () =>
+    HttpResponse.json(
+      {
+        ...partnerImportFixture,
+        status: EPartnerImportStatus.Pending,
+        importedCount: 0,
+        errorCount: 0,
+        skippedCount: 0,
+        pendingCount: 0,
+      },
+      { status: 201 },
+    ),
+  ),
+  http.get('*/partner-imports/:id', () => HttpResponse.json(partnerImportFixture)),
+  http.get('*/partner-imports/:id/rows', () => HttpResponse.json(partnerImportRowPageFixture)),
+  http.get('*/partner-imports/:id/assigned-codes', () =>
+    HttpResponse.json(partnerImportAssignedCodePageFixture),
+  ),
+  http.get('*/partner-imports/:id/error-rows', () =>
+    HttpResponse.json([partnerImportErrorRowFixture]),
+  ),
+  http.get('*/partner-import-rows/pending', () =>
+    HttpResponse.json(partnerImportPendingRowPageFixture),
+  ),
+  // "Không phải, tạo mới" on row 5 of the example: the row creates DT00131.
+  http.post('*/partner-import-rows/:id/resolve', () =>
+    HttpResponse.json({
+      ...partnerImportPendingRowFixture,
+      result: EPartnerImportRowResult.Imported,
+      reason: null,
+      partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+    }),
+  ),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];

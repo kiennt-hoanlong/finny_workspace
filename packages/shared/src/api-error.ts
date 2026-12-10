@@ -48,8 +48,15 @@ export const EApiErrorCode = {
   PartnerMerged: 'PARTNER_MERGED',
   /** A merge source is one of our own companies, or is the partner kept. */
   PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
-  /** At least one row of an import is wrong: nothing was written. */
-  PartnerImportInvalid: 'PARTNER_IMPORT_INVALID',
+  /**
+   * An import has more rows than `PARTNER_IMPORT_MAX_ROWS`, or more data than the server takes
+   * (UC 4.6 2b): no import was made.
+   */
+  PartnerImportTooLarge: 'PARTNER_IMPORT_TOO_LARGE',
+  /** The import row no longer waits for a choice: someone decided on it first. */
+  PartnerImportRowDecided: 'PARTNER_IMPORT_ROW_DECIDED',
+  /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
+  PartnerInactive: 'PARTNER_INACTIVE',
   /** The partner has a code change waiting for approval: no second one, and no merge, until then. */
   PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
   /** The request is closed, or this role has already decided on it. */

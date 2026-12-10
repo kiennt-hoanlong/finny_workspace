@@ -1,4 +1,10 @@
 import {
+  EPartnerDuplicateSignal,
+  EPartnerImportColumn,
+  EPartnerImportRowReason,
+  EPartnerImportRowResult,
+  EPartnerImportSource,
+  EPartnerImportStatus,
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
@@ -23,7 +29,13 @@ import type {
   IPartner,
   IPartnerBankAccount,
   IPartnerDuplicateGroup,
+  IPartnerDuplicateSuggestion,
   IPartnerGroup,
+  IPartnerImport,
+  IPartnerImportPendingRow,
+  IPartnerImportRow,
+  IUserRef,
+  TPartnerImportCells,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -103,6 +115,77 @@ export const partnerGroupSchema = z.object({
 }) satisfies z.ZodType<IPartnerGroup>;
 
 export const partnerGroupPageSchema = paginatedSchema(partnerGroupSchema);
+
+const userRefSchema = z.object({ id: z.string(), name: z.string() }) satisfies z.ZodType<IUserRef>;
+
+export const partnerImportSchema = z.object({
+  id: z.string(),
+  source: z.enum(EPartnerImportSource),
+  fileName: z.string().nullable(),
+  externalSystem: z.string().nullable(),
+  createdAt: z.string(),
+  createdBy: userRefSchema.nullable(),
+  status: z.enum(EPartnerImportStatus),
+  totalRows: z.number(),
+  importedCount: z.number(),
+  errorCount: z.number(),
+  skippedCount: z.number(),
+  pendingCount: z.number(),
+  failedAtRowNumber: z.number().nullable(),
+  hasSourceFile: z.boolean(),
+}) satisfies z.ZodType<IPartnerImport>;
+
+export const partnerImportPageSchema = paginatedSchema(partnerImportSchema);
+
+const partnerImportCellsSchema = z.partialRecord(
+  z.enum(EPartnerImportColumn),
+  z.string(),
+) satisfies z.ZodType<TPartnerImportCells>;
+
+const partnerDuplicateSuggestionSchema = z.object({
+  partner: codedRefSchema.extend({
+    taxCode: z.string().nullable(),
+    address: z.string().nullable(),
+    status: z.enum(EPartnerStatus),
+    isInternal: z.boolean(),
+  }),
+  signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  matchedMerged: codedRefSchema.nullable(),
+}) satisfies z.ZodType<IPartnerDuplicateSuggestion>;
+
+export const partnerImportRowSchema = z.object({
+  id: z.string(),
+  importId: z.string(),
+  rowNumber: z.number(),
+  result: z.enum(EPartnerImportRowResult).nullable(),
+  reason: z
+    .object({
+      code: z.enum(EPartnerImportRowReason),
+      column: z.enum(EPartnerImportColumn).nullable(),
+      value: z.string().nullable(),
+    })
+    .nullable(),
+  cells: partnerImportCellsSchema,
+  partner: codedRefSchema.nullable(),
+  isCodeAssigned: z.boolean(),
+  suggestions: z.array(partnerDuplicateSuggestionSchema),
+}) satisfies z.ZodType<IPartnerImportRow>;
+
+export const partnerImportRowPageSchema = paginatedSchema(partnerImportRowSchema);
+
+export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
+
+export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
+  import: partnerImportSchema.pick({
+    id: true,
+    source: true,
+    fileName: true,
+    externalSystem: true,
+    createdAt: true,
+  }),
+}) satisfies z.ZodType<IPartnerImportPendingRow>;
+
+export const partnerImportPendingRowPageSchema = paginatedSchema(partnerImportPendingRowSchema);
 
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';

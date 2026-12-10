@@ -9,6 +9,12 @@ import {
   partnerDuplicatePageSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
+  partnerImportPageSchema,
+  partnerImportPendingRowPageSchema,
+  partnerImportRowListSchema,
+  partnerImportRowPageSchema,
+  partnerImportRowSchema,
+  partnerImportSchema,
   partnerPageSchema,
   partnerSchema,
 } from './schemas';
@@ -17,6 +23,7 @@ import type {
   IAddPartnerAliasInput,
   IBank,
   ICreatePartnerGroupInput,
+  ICreatePartnerImportInput,
   ICreatePartnerInput,
   IMergePartnersInput,
   IPartner,
@@ -25,9 +32,17 @@ import type {
   IPartnerDuplicateQuery,
   IPartnerGroup,
   IPartnerGroupListQuery,
+  IPartnerImport,
+  IPartnerImportAssignedCodeQuery,
+  IPartnerImportListQuery,
+  IPartnerImportPendingRow,
+  IPartnerImportPendingRowQuery,
+  IPartnerImportRow,
+  IPartnerImportRowQuery,
   IPartnerListQuery,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
+  TResolvePartnerImportRowInput,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
@@ -132,7 +147,7 @@ export const updatePartnerGroup = async ({
     body: JSON.stringify(input),
   });
 
-/** The bank catalogue, in the order of the bank names. */
+/** The bank catalogue, in the order of the short names. */
 export const getBanks = async (): Promise<IBank[]> => apiClient('/banks', bankListSchema);
 
 const bankAccountsPath = (partnerId: string): string =>
@@ -165,3 +180,69 @@ export const updatePartnerBankAccount = async ({
 
 export const deletePartnerBankAccount = async (account: IPartnerBankAccountRef): Promise<void> =>
   apiClient(bankAccountPath(account), emptyResponseSchema, { method: 'DELETE' });
+
+const importPath = (id: string): string => `/partner-imports/${encodeURIComponent(id)}`;
+
+/**
+ * Saves the rows of a file as an import and answers at once, before they are checked: the import
+ * is then waiting or running. Read it again until it is completed or failed.
+ */
+export const createPartnerImport = async (
+  input: ICreatePartnerImportInput,
+): Promise<IPartnerImport> =>
+  apiClient('/partner-imports', partnerImportSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** Imports, newest first: files and sync runs. */
+export const getPartnerImports = async (
+  filter: IPartnerImportListQuery,
+): Promise<IPaginatedResponse<IPartnerImport>> =>
+  apiClient(`/partner-imports${toQueryString({ ...filter })}`, partnerImportPageSchema);
+
+export const getPartnerImportById = async (id: string): Promise<IPartnerImport> =>
+  apiClient(importPath(id), partnerImportSchema);
+
+/** The rows of an import that it did not write (Error, Skipped, Pending), by row number. */
+export const getPartnerImportRows = async (
+  id: string,
+  filter: IPartnerImportRowQuery,
+): Promise<IPaginatedResponse<IPartnerImportRow>> =>
+  apiClient(`${importPath(id)}/rows${toQueryString({ ...filter })}`, partnerImportRowPageSchema);
+
+/** The rows of an import whose partner was given a code: "Dòng được tự cấp mã". */
+export const getPartnerImportAssignedCodes = async (
+  id: string,
+  filter: IPartnerImportAssignedCodeQuery,
+): Promise<IPaginatedResponse<IPartnerImportRow>> =>
+  apiClient(
+    `${importPath(id)}/assigned-codes${toQueryString({ ...filter })}`,
+    partnerImportRowPageSchema,
+  );
+
+/**
+ * Every row of the error file, by row number: the rows in error, and the rows a failed import
+ * never reached. Not paged: an import has at most `PARTNER_IMPORT_MAX_ROWS` rows.
+ */
+export const getPartnerImportErrorRows = async (id: string): Promise<IPartnerImportRow[]> =>
+  apiClient(`${importPath(id)}/error-rows`, partnerImportRowListSchema);
+
+/** The "Dòng chờ chọn" tab: rows of every import that wait for a choice, newest import first. */
+export const getPartnerImportPendingRows = async (
+  filter: IPartnerImportPendingRowQuery,
+): Promise<IPaginatedResponse<IPartnerImportPendingRow>> =>
+  apiClient(
+    `/partner-import-rows/pending${toQueryString({ ...filter })}`,
+    partnerImportPendingRowPageSchema,
+  );
+
+/** One of the three buttons of a row waiting for a choice; answers with the row decided. */
+export const resolvePartnerImportRow = async ({
+  id,
+  input,
+}: IUpdateVariables<TResolvePartnerImportRowInput>): Promise<IPartnerImportRow> =>
+  apiClient(`/partner-import-rows/${encodeURIComponent(id)}/resolve`, partnerImportRowSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });

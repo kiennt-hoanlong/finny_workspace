@@ -4,6 +4,8 @@ export * from './audit-log';
 export * from './auth';
 export * from './bank';
 export * from './partner';
+export * from './partner-duplicate';
+export * from './partner-import';
 export * from './permission';
 export * from './product';
 export * from './user';
