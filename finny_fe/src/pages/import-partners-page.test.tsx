@@ -17,10 +17,11 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import writeXlsxFile from 'write-excel-file/browser';
 
-import { authKeys, useSessionQuery } from '@/features/auth';
+import { authKeys, useSessionQuery, useSwitchCompanyMutation } from '@/features/auth';
 import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import {
   hoanLongFixture,
+  mindraFixture,
   partnerImportAssignedCodePageFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
@@ -96,6 +97,18 @@ const beSignedInWith = (...actions: EPermissionAction[]): void => {
       composePermissionCode(EAuditModule.Fin03, action),
     ),
   );
+};
+
+/** The screen checks the page sends, each refused as the server refuses a user without the cell. */
+const recordScreenChecks = (): unknown[] => {
+  const checks: unknown[] = [];
+  server.use(
+    http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+      checks.push(await request.json());
+      return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+    }),
+  );
+  return checks;
 };
 
 const answerImports = (items: IPartnerImport[]): void => {
@@ -496,18 +509,6 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
 });
 
 describe('ImportPartnersPage, who may use it', () => {
-  /** The screen checks the page sends, each refused as the server refuses a user without the cell. */
-  const recordScreenChecks = (): unknown[] => {
-    const checks: unknown[] = [];
-    server.use(
-      http.post('*/api/backend/access/screen-checks', async ({ request }) => {
-        checks.push(await request.json());
-        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
-      }),
-    );
-    return checks;
-  };
-
   /** The imports, their rows and the rows awaiting a choice that the page asks for. */
   const recordImportReads = (): string[] => {
     const reads: string[] = [];
@@ -618,6 +619,118 @@ describe('ImportPartnersPage, who may use it', () => {
       await screen.findByRole('heading', { name: 'Import DanhBaDoiTac-MISA.xlsx' }),
     ).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Upload a file' })).not.toBeInTheDocument();
+  });
+});
+
+/** The company switch of the app frame (FIN-01 UC 4.3), to Mindra. */
+const SwitchToMindra = () => {
+  const { mutate } = useSwitchCompanyMutation();
+  return (
+    <button onClick={() => mutate(mindraFixture.id)} type="button">
+      switch
+    </button>
+  );
+};
+
+describe('ImportPartnersPage, switching the company', () => {
+  let stopRecording = (): void => undefined;
+
+  afterEach(() => {
+    stopRecording();
+  });
+
+  /**
+   * The switch moves the session to Mindra, where the user holds `atMindra` on FIN-03. Returns
+   * each request sent once the server has switched.
+   */
+  const recordAfterSwitch = (atMindra: EPermissionAction[]): string[] => {
+    const asked: string[] = [];
+    let isSwitched = false;
+    server.use(
+      http.post('*/api/backend/auth/active-company', () => {
+        isSwitched = true;
+        return HttpResponse.json({
+          ...sessionUserFixture,
+          permissions: atMindra.map((action) => composePermissionCode(EAuditModule.Fin03, action)),
+          activeCompany: mindraFixture,
+        });
+      }),
+    );
+    const record = ({ request }: { request: Request }): void => {
+      if (isSwitched) asked.push(`${request.method} ${new URL(request.url).pathname}`);
+    };
+    server.events.on('request:start', record);
+    stopRecording = () => {
+      server.events.removeListener('request:start', record);
+    };
+    return asked;
+  };
+
+  /** The page beside the home page that the switch opens, as the app routes them. */
+  const renderPageWithSwitch = () =>
+    renderWithProviders(
+      <>
+        <SwitchToMindra />
+        <Routes>
+          <Route element={<p>home</p>} path="/" />
+          <Route
+            path="catalogs/partners/import"
+            element={
+              <AfterSession>
+                <ImportPartnersPage />
+              </AfterSession>
+            }
+          />
+        </Routes>
+      </>,
+      { route: '/catalogs/partners/import', hasUrlMemory: true },
+    );
+
+  /** Switches to Mindra, then waits for the switch and for whatever it sets off. */
+  const switchToMindra = async (queryClient: QueryClient): Promise<void> => {
+    await userEvent.click(screen.getByRole('button', { name: 'switch' }));
+    expect(await screen.findByText('home')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+  };
+
+  it('asks nothing at Mindra when a user who was refused the page at Hoàn Long switches to Mindra (FIN-01 NFR 11)', async () => {
+    beSignedInWith();
+    const checks = recordScreenChecks();
+    const askedAfterSwitch = recordAfterSwitch([EPermissionAction.View]);
+    const { queryClient } = renderPageWithSwitch();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'You do not have permission to do this. Contact your administrator',
+      }),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(checks).toHaveLength(1);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    await switchToMindra(queryClient);
+
+    // A check sent now would log, at Mindra, the refusal of a page the user never opened there.
+    expect(askedAfterSwitch).toEqual([]);
+    expect(checks).toHaveLength(1);
+  });
+
+  it('reads nothing at Mindra when a user who may import at Hoàn Long switches to Mindra, where they may not (FIN-01 NFR 11)', async () => {
+    const checks = recordScreenChecks();
+    const askedAfterSwitch = recordAfterSwitch([]);
+    const { queryClient } = renderPageWithSwitch();
+    expect(await screen.findByRole('heading', { name: 'Import from Excel' })).toBeVisible();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    await switchToMindra(queryClient);
+
+    // Mindra opens no catalog for this user: each read sent there once the switch is answered
+    // would be refused and logged.
+    expect(askedAfterSwitch).toEqual([]);
+    expect(checks).toEqual([]);
   });
 });
 
