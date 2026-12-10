@@ -25,6 +25,18 @@ describe('getBankAccountEnding', () => {
       'Xóa tài khoản Vietcombank, số cuối 7890?',
     );
   });
+
+  it('names an account at "Ngân hàng nước ngoài" by the bank typed in (QT-27.1 d)', () => {
+    const account = {
+      ...partnerBankAccountFixture,
+      foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
+      accountNo: 'DE89370400440532013000',
+    };
+
+    expect(t('bank.deleteTitle', getBankAccountEnding(account))).toBe(
+      'Xóa tài khoản Deutsche Bank, số cuối 3000?',
+    );
+  });
 });
 
 describe('getBankAccountErrorText', () => {

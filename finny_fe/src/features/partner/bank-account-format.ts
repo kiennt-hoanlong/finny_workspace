@@ -72,6 +72,6 @@ const BANK_ACCOUNT_ENDING_DIGITS = 4;
  * the merge page show the whole number instead: `formatBankAccount`.
  */
 export const getBankAccountEnding = (account: IPartnerBankAccount) => ({
-  bank: account.bank.shortName,
+  bank: getBankAccountBankName(account),
   digits: account.accountNo.slice(-BANK_ACCOUNT_ENDING_DIGITS),
 });
