@@ -1,19 +1,26 @@
 import {
   ELoginNotice,
+  EPartnerDuplicateSignal,
+  EPartnerIdentityField,
   EPartnerKind,
+  EPartnerMergeSuggestionOrigin,
+  EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
   EUserRole,
   IBank,
   ICodedRef,
+  ICreatePartnerMergeSuggestionResult,
   ILoginResult,
   IPaginationMeta,
   IPartner,
   IPartnerBankAccount,
-  IPartnerDuplicateGroup,
   IPartnerGroup,
+  IPartnerMergeSuggestion,
+  IPartnerMergeSuggestionSummary,
   ITokenPair,
   IUser,
+  IUserRef,
   IWorkingCompany,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
   TSessionUser,
@@ -99,11 +106,6 @@ export const partnerSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartner>;
 
-export const partnerDuplicateGroupSchema = z.strictObject({
-  taxCode: z.string(),
-  partners: z.array(partnerSchema).min(2),
-}) satisfies z.ZodType<IPartnerDuplicateGroup>;
-
 export const partnerGroupSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
@@ -136,3 +138,75 @@ export const partnerBankAccountSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerBankAccount>;
+
+const userRefSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+}) satisfies z.ZodType<IUserRef>;
+
+const mergeSuggestionStatusSchema = z.enum([
+  EPartnerMergeSuggestionStatus.Pending,
+  EPartnerMergeSuggestionStatus.Merged,
+  EPartnerMergeSuggestionStatus.Rejected,
+]);
+
+const mergeSuggestionSummaryFields = {
+  id: z.uuid(),
+  signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  origin: z.enum(EPartnerMergeSuggestionOrigin),
+  createdBy: userRefSchema.nullable(),
+  createdAt: z.iso.datetime(),
+  status: mergeSuggestionStatusSchema,
+};
+
+export const partnerMergeSuggestionSummarySchema = z.strictObject({
+  ...mergeSuggestionSummaryFields,
+  first: codedRefSchema.extend({ status: partnerSchema.shape.status }),
+  second: codedRefSchema.extend({ status: partnerSchema.shape.status }),
+}) satisfies z.ZodType<IPartnerMergeSuggestionSummary>;
+
+const mergeSideSchema = z.strictObject({
+  partner: partnerSchema,
+  bankAccounts: z.array(partnerBankAccountSchema),
+  balances: z.array(
+    z.strictObject({
+      company: codedRefSchema.nullable(),
+      receivable: z.number().nullable(),
+      payable: z.number().nullable(),
+      unpostedVoucherCount: z.number().int().nullable(),
+    }),
+  ),
+  ifMerged: z.strictObject({
+    unpostedVouchers: z.array(z.strictObject({ voucherType: z.string(), count: z.number() })),
+    postedVoucherCount: z.number().int().nonnegative(),
+    aliasesAdded: z.array(z.string()),
+  }),
+});
+
+export const partnerMergeSuggestionSchema = z.strictObject({
+  ...mergeSuggestionSummaryFields,
+  first: mergeSideSchema,
+  second: mergeSideSchema,
+  suggestedKeepId: z.uuid(),
+  identityMismatches: z.array(z.enum(EPartnerIdentityField)),
+  isBlockedByInternalCompany: z.boolean(),
+  decision: z
+    .strictObject({
+      decidedBy: userRefSchema.nullable(),
+      decidedAt: z.iso.datetime(),
+      rejectReason: z.string().nullable(),
+      mergedElsewhereInto: codedRefSchema.nullable(),
+      kept: codedRefSchema.nullable(),
+      merged: codedRefSchema.nullable(),
+      movedVoucherCount: z.number().int().nonnegative().nullable(),
+      verificationNote: z.string().nullable(),
+      misaCompanies: z.array(codedRefSchema),
+    })
+    .nullable(),
+  viewer: z.strictObject({ canDecide: z.boolean() }),
+}) satisfies z.ZodType<IPartnerMergeSuggestion>;
+
+export const createPartnerMergeSuggestionResultSchema = z.strictObject({
+  suggestion: partnerMergeSuggestionSchema,
+  isExisting: z.boolean(),
+}) satisfies z.ZodType<ICreatePartnerMergeSuggestionResult>;

@@ -44,7 +44,6 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
-  IPartnerDuplicateGroup,
   IPartnerDuplicateSuggestion,
   IPartnerGroup,
   IPartnerImport,
@@ -91,13 +90,6 @@ export const partnerSchema = z.object({
 }) satisfies z.ZodType<IPartner>;
 
 export const partnerPageSchema = paginatedSchema(partnerSchema);
-
-export const partnerDuplicateGroupSchema = z.object({
-  taxCode: z.string(),
-  partners: z.array(partnerSchema),
-}) satisfies z.ZodType<IPartnerDuplicateGroup>;
-
-export const partnerDuplicatePageSchema = paginatedSchema(partnerDuplicateGroupSchema);
 
 const bankSchema = z.object({
   id: z.string(),

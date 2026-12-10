@@ -20,7 +20,8 @@ import { PartnerBankAccountsController } from './modules/partners/partner-bank-a
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
-import { PartnerMergeService } from './modules/partners/partner-merge.service';
+import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';
+import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
 import { ProductsController } from './modules/products/products.controller';
@@ -35,6 +36,7 @@ const CONTROLLERS = [
   PartnersController,
   PartnerGroupsController,
   PartnerBankAccountsController,
+  PartnerMergeSuggestionsController,
   BanksController,
 ];
 const SERVICES = [
@@ -43,8 +45,8 @@ const SERVICES = [
   ProductsService,
   PartnersService,
   PartnerGroupsService,
-  PartnerMergeService,
   PartnerBankAccountsService,
+  PartnerMergeSuggestionsService,
   BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -54,7 +56,7 @@ const LIST_ROUTES = [
   'GET /users',
   'GET /products',
   'GET /partners',
-  'GET /partners/duplicates',
+  'GET /partner-merge-suggestions',
   'GET /partner-groups',
 ];
 /** Short lists that are answered whole, without paging. */

@@ -73,6 +73,8 @@ model User {
   partnerCodeChanges         PartnerCodeChange[]
   partnerCodeChangeApprovals PartnerCodeChangeApproval[]
   partnerAliases             PartnerAlias[]
+  partnerMergesSuggested     PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionCreatedBy")
+  partnerMergesDecided       PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionDecidedBy")
 
   @@map("users")
 }
@@ -652,8 +654,14 @@ model Partner {
 
   groups       PartnerGroupMember[]
   bankAccounts PartnerBankAccount[]
-  codeChanges  PartnerCodeChange[]
+  codeChanges  PartnerCodeChange[]  @relation("PartnerCodeChanges")
   aliases      PartnerAlias[]
+
+  mergeSuggestionsAsFirst  PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionFirst")
+  mergeSuggestionsAsSecond PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionSecond")
+  mergesKept               PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionKept")
+  mergeSuggestionsClosed   PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionMergedElsewhereInto")
+  codeChangesClosedByMerge PartnerCodeChange[]      @relation("PartnerCodeChangeMergedInto")
 
   @@index([taxCode])
   @@index([mergedIntoId])
@@ -739,7 +747,7 @@ enum PartnerCodeChangeStatus {
 model PartnerCodeChange {
   id                String                  @id @default(uuid())
   partnerId         String
-  partner           Partner                 @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partner           Partner                 @relation("PartnerCodeChanges", fields: [partnerId], references: [id], onDelete: Restrict)
   oldCode           String
   newCode           String
   reason            String
@@ -752,6 +760,10 @@ model PartnerCodeChange {
   submittedAt       DateTime                @default(now())
   /// When the request left PENDING.
   closedAt          DateTime?
+  /// Set when the request was rejected because its partner was merged, nobody rejecting it: the
+  /// partner kept, "Đối tác đã gộp vào DT00125" (QT-13.6 a). Only on a REJECTED request (CHECK).
+  mergedIntoId      String?
+  mergedInto        Partner?                @relation("PartnerCodeChangeMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
 
   approvals PartnerCodeChangeApproval[]
 
@@ -782,4 +794,71 @@ model PartnerCodeChangeApproval {
   // One decision per role: a second click hits this index.
   @@unique([changeId, approverRole])
   @@map("partner_code_change_approvals")
+}
+
+enum PartnerMergeSuggestionStatus {
+  /// "Chờ xác nhận".
+  PENDING
+  /// Confirmed: one partner of the pair was merged into the other.
+  MERGED
+  /// "Từ chối": by an accountant, or by the system when a partner of the pair was merged elsewhere.
+  REJECTED
+}
+
+enum PartnerMergeSuggestionOrigin {
+  /// The nightly scan, or the scan after a partner was edited.
+  SYSTEM_SCAN
+  /// "Đề xuất gộp" on a partner's page.
+  USER_SUGGESTED
+  /// Someone not an accountant chose "Không phải, tạo mới" beside a duplicate hint (QT-22 f).
+  CREATED_DESPITE_HINT
+}
+
+/// Two partners that may be one party (UC 4.9). Nothing changes until an accountant or a chief
+/// accountant confirms it; a confirmed suggestion is then the record of the merge (QT-14 e).
+/// What each status carries is checked in SQL. At most one PENDING suggestion per pair, in either
+/// order (an index in SQL, QT-23 f). A pair with a suggestion a person rejected is a remembered
+/// pair: the scan does not suggest it again, a person still may (QT-23 d, e).
+model PartnerMergeSuggestion {
+  id                    String                       @id @default(uuid())
+  /// The partner the suggestion started from: the one whose page it was made on, the one just
+  /// created, or for the scan the one created later.
+  firstPartnerId        String
+  firstPartner          Partner                      @relation("PartnerMergeSuggestionFirst", fields: [firstPartnerId], references: [id], onDelete: Restrict)
+  secondPartnerId       String
+  secondPartner         Partner                      @relation("PartnerMergeSuggestionSecond", fields: [secondPartnerId], references: [id], onDelete: Restrict)
+  /// The QT-21 signals (`EPartnerDuplicateSignal`) the pair shared when the suggestion was made,
+  /// strongest first.
+  signals               String[]                     @default([])
+  origin                PartnerMergeSuggestionOrigin
+  status                PartnerMergeSuggestionStatus @default(PENDING)
+  /// Empty when the scan made it.
+  createdById           String?
+  createdBy             User?                        @relation("PartnerMergeSuggestionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt             DateTime                     @default(now())
+  /// Set when the suggestion left PENDING. Nobody decided it when the system closed it.
+  decidedById           String?
+  decidedBy             User?                        @relation("PartnerMergeSuggestionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt             DateTime?
+  /// REJECTED by a person: the reason.
+  rejectReason          String?
+  /// REJECTED by the system: the partner kept by the merge that took one of the pair (QT-13.6 b).
+  mergedElsewhereIntoId String?
+  mergedElsewhereInto   Partner?                     @relation("PartnerMergeSuggestionMergedElsewhereInto", fields: [mergedElsewhereIntoId], references: [id], onDelete: Restrict)
+  /// MERGED: the partner kept, one of the pair. The other one was merged into it.
+  keptPartnerId         String?
+  keptPartner           Partner?                     @relation("PartnerMergeSuggestionKept", fields: [keptPartnerId], references: [id], onDelete: Restrict)
+  /// MERGED despite different tax codes or ID numbers (QT-13.2 d).
+  verificationNote      String?
+  /// MERGED: the unposted vouchers moved to the partner kept. Release 0 has no vouchers yet.
+  movedVoucherCount     Int?
+  /// MERGED: the partner merged and its bank accounts as they were ("bản chụp dữ liệu", QT-14 e).
+  mergedPartnerSnapshot Json?
+  /// MERGED: the companies named in the MISA reminder (QT-13.7 c).
+  misaCompanyIds        String[]                     @default([])
+
+  @@index([status, createdAt])
+  @@index([firstPartnerId])
+  @@index([secondPartnerId])
+  @@map("partner_merge_suggestions")
 }

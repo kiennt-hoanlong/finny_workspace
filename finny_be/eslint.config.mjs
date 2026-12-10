@@ -16,6 +16,8 @@ const sharedEnums = {
     'PartnerStatus',
     'PartnerCodeChangeStatus',
     'PartnerCodeChangeDecision',
+    'PartnerMergeSuggestionStatus',
+    'PartnerMergeSuggestionOrigin',
   ],
   message: SHARED_ENUM_MESSAGE,
 };
