@@ -1,5 +1,8 @@
+import { EApiErrorCode } from '@finny/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
+
+import { hasErrorCode } from '@/lib';
 
 import {
   addPartnerAlias,
@@ -107,13 +110,17 @@ export const useRemovePartnerAliasMutation = () => {
  * "Xóa" (UC 4.8): the partner's page no longer opens, so its detail is dropped rather than read
  * again. The lists, the merge suggestions and the code changes it took part in are read again
  * without waiting: the page that asked leaves at once, and the queries of the partner it shows
- * (accounts, settings) are left to go, never read again into a 404.
+ * (accounts, settings) are left to go, never read again into a 404. A 404 is a partner gone
+ * already, deleted elsewhere or by a try that ran out of time: the page leaves all the same, so
+ * the cache is cleared the same way before it does.
  */
 export const useDeletePartnerMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deletePartner,
-    onSuccess: (_data, id) => {
+    onSettled: (_data, error, id) => {
+      const isGone = error === null || hasErrorCode(error, EApiErrorCode.NotFound);
+      if (!isGone) return;
       queryClient.removeQueries({ queryKey: partnerKeys.detail(id) });
       [
         partnerKeys.lists(),
