@@ -12,7 +12,7 @@ import {
   Sidebar,
   SidebarDrawer,
 } from '../../blocks';
-import { Button, IconButton, MenuGroup, MenuItem, MenuSeparator } from '../../components';
+import { IconButton, MenuGroup, MenuItem, MenuSeparator } from '../../components';
 import {
   ArrowLeftIcon,
   BuildingIcon,
@@ -159,7 +159,10 @@ const HeaderActions = ({ onLog }: IHeaderDemoProps) => (
   </>
 );
 
-/** Sample app frame (Figma "Thu, chi tiền"): header, sidebar, KPI tiles, form footer. */
+/**
+ * Sample app frame (Figma "Thu, chi tiền"): sidebar the full height on the left, header, KPI
+ * tiles and form footer on the right. The header menu button opens the drawer used on Mobile.
+ */
 export const BlocksSection = () => {
   const [mode, setMode] = useState<TSidebarMode>('expanded');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -175,17 +178,20 @@ export const BlocksSection = () => {
           className={styles.appHeader}
           dataYear={<AppHeaderDataYear>Năm dữ liệu 2026</AppHeaderDataYear>}
           entity={<HeaderEntity onLog={setHeaderLog} />}
-          menuLabel={mode === 'expanded' ? 'Thu gọn menu' : 'Mở rộng menu'}
-          onMenuClick={() => setMode(mode === 'expanded' ? 'collapsed' : 'expanded')}
+          menuLabel="Mở menu"
+          onMenuClick={() => setIsDrawerOpen(true)}
           search={<AppHeaderSearch label="Tìm kiếm" onExpand={noop} />}
         />
         <Sidebar
           activeItemId="cash"
           aria-label="Phân hệ"
+          className={styles.appSidebar}
           mode={mode}
           onQuickAdd={noop}
+          onToggleMode={() => setMode(mode === 'expanded' ? 'collapsed' : 'expanded')}
           quickAddLabel="Thêm nhanh"
           sections={SIDEBAR_SECTIONS}
+          toggleModeLabel={mode === 'expanded' ? 'Thu gọn menu' : 'Mở rộng menu'}
         />
         <main className={styles.appMain}>
           <h2 className="mindra-heading-h3">Thu, chi tiền</h2>
@@ -211,9 +217,6 @@ export const BlocksSection = () => {
       </div>
       <DemoLog entry={headerLog} label="Log App Header" />
       <div className={styles.demoRow}>
-        <Button onClick={() => setIsDrawerOpen(true)} variant="outline">
-          Mở menu dạng ngăn kéo (Mobile)
-        </Button>
         <AppHeaderNotifications
           {...NOTIFICATION_LABELS}
           label="Thông báo (không có thông báo)"

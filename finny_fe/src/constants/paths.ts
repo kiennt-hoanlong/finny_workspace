@@ -1,0 +1,22 @@
+/**
+ * One path per module of the side menu (Figma "Sidebar" → "Phân hệ"). A module's pages live
+ * under its path, e.g. the partner directory under "Danh mục", so the menu marks the module
+ * on all of them.
+ */
+export const APP_PATHS = {
+  overview: '/',
+  approvals: '/approvals',
+  cash: '/cash',
+  bank: '/bank',
+  purchasing: '/purchasing',
+  sales: '/sales',
+  tools: '/tools',
+  fixedAssets: '/fixed-assets',
+  payroll: '/payroll',
+  tax: '/tax',
+  ledger: '/ledger',
+  reports: '/reports',
+  catalogs: '/catalogs',
+  partners: '/catalogs/partners',
+  system: '/system',
+} as const;

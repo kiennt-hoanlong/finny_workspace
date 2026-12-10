@@ -7,9 +7,9 @@ import { renderWithProviders } from '@/test-utils';
 
 import { LocaleSwitcher } from './locale-switcher';
 
-const HomeLabel = () => {
+const NotFoundTitle = () => {
   const { t } = useTranslation('common');
-  return <p>{t('nav.home')}</p>;
+  return <p>{t('notFound.title')}</p>;
 };
 
 const renderSwitcher = () =>
@@ -17,7 +17,7 @@ const renderSwitcher = () =>
     <>
       <LocaleSync />
       <LocaleSwitcher />
-      <HomeLabel />
+      <NotFoundTitle />
     </>,
     { locale: 'en' },
   );
@@ -42,7 +42,7 @@ describe('LocaleSwitcher', () => {
   it('switches the UI language in place', async () => {
     renderSwitcher();
     await userEvent.click(screen.getByRole('button', { name: 'vi' }));
-    expect(await screen.findByText('Trang chủ')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
   });
 
   it('persists the choice and updates <html lang>', async () => {

@@ -25,10 +25,10 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  gap: var(--mindra-space-1-5);
+  gap: var(--mindra-button-gap);
   height: var(--mindra-button-height-md);
-  border: var(--mindra-border-width-1) solid var(--mindra-sidebar-border);
-  border-radius: var(--mindra-radius-md);
+  border: var(--mindra-button-border-width) solid var(--mindra-sidebar-border);
+  border-radius: var(--mindra-button-radius);
   background: var(--mindra-sidebar-accent);
   color: var(--mindra-sidebar-accent-foreground);
   font-size: var(--mindra-font-size-sm);
@@ -73,9 +73,10 @@
   border-top: var(--mindra-border-width-1) solid var(--mindra-sidebar-border);
 }
 
+/* Figma "Pinned": dashed box with the hint. */
 .empty {
   padding: var(--mindra-space-2);
-  border: var(--mindra-border-width-1) solid var(--mindra-sidebar-border);
+  border: var(--mindra-border-width-1) dashed var(--mindra-sidebar-border);
   border-radius: var(--mindra-radius-md);
   font-size: var(--mindra-font-size-xs);
   line-height: var(--mindra-font-line-height-xs);
@@ -123,7 +124,8 @@
 
 .item:focus-visible,
 .quickAdd:focus-visible,
-.sectionToggle:focus-visible {
+.sectionToggle:focus-visible,
+.modeToggle:focus-visible {
   outline-color: color-mix(in oklch, var(--mindra-sidebar-ring) 70%, transparent);
 }
 
@@ -136,4 +138,34 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Figma "Spacer" + "Collapse": the panel button at the bottom. */
+
+.footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 100%;
+  margin-top: auto;
+}
+
+.modeToggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--mindra-space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-sidebar-foreground);
+  cursor: pointer;
+}
+
+.modeToggle.expanded {
+  width: 100%;
+}
+
+.modeToggle.collapsed {
+  justify-content: center;
+  width: var(--mindra-space-10);
 }

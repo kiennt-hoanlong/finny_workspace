@@ -21,9 +21,9 @@ mindra-ui/
 │                   MenuHeader), Popover (+ PopoverPanel), PageSizeSelect,
 │                   DataGrid (cells, actions cell, editable cells, tree cell, row selection, totals),
 │                   GridToolbar, Pagination, RecordCard
-├── blocks/         app shell: Sidebar (+ SidebarItem, SidebarDrawer), AppHeader (+ entity menu, data year,
+├── blocks/         app shell: Sidebar (+ SidebarItem, panel button, SidebarDrawer), AppHeader (+ entity menu, data year,
 │                   search, account menu, notifications), KpiTile, FormFooter — router-agnostic (linkComponent)
-├── hooks/          useControllableState; popups: usePopup, useAnchoredPosition, useDismiss
+├── hooks/          useControllableState; useMediaQuery (+ BREAKPOINT_QUERIES); popups: usePopup, useAnchoredPosition, useDismiss
 ├── utils/          cn, vi-VN number and date format, accent-insensitive search, getPopupPosition
 ├── testing/        test helpers only (reads CSS sources in tests; may use node:*), never exported
 └── playground/     dev-only page listing every token and icon (its own Vite app)

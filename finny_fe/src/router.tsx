@@ -3,7 +3,9 @@ import { EUserRole } from '@finny/shared';
 import { ForbiddenState, ListSkeleton } from '@/components/common';
 import { GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
 import {
+  AppLayout,
   EditPartnerPage,
+  GuestLayout,
   HomePage,
   LoginPage,
   NewPartnerPage,
@@ -19,39 +21,59 @@ import {
 
 import type { RouteObject } from 'react-router';
 
-/** No locale in URLs: the language comes from a cookie / the browser (i18n). */
+/**
+ * Guests only reach the login page. Every other page needs a signed-in user and sits in
+ * `AppLayout`, under the path of its module from `APP_PATHS` (e.g. `catalogs/partners`), so the
+ * side menu marks that module. No locale in URLs: the language comes from a cookie / the browser.
+ */
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
+    // Last resort, for a failure of the frames themselves.
+    errorElement: <RouteError />,
     children: [
       {
-        errorElement: <RouteError />,
+        element: <GuestOnly />,
         children: [
-          { index: true, element: <HomePage /> },
-          { element: <GuestOnly />, children: [{ path: LOGIN_PATH, element: <LoginPage /> }] },
-          { path: 'products', element: <ProductsPage /> },
           {
-            element: (
-              <RequireAuth
-                fallback={<ListSkeleton rows={3} />}
-                forbidden={<ForbiddenState />}
-                role={EUserRole.Admin}
-              />
-            ),
-            children: [{ path: 'products/new', element: <NewProductPage /> }],
+            element: <GuestLayout />,
+            children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
           },
-          { path: 'products/:id', element: <ProductDetailPage /> },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
           {
-            // The partner API answers signed-in users only.
-            element: <RequireAuth fallback={<ListSkeleton rows={3} />} />,
+            element: <AppLayout />,
             children: [
-              { path: 'partners', element: <PartnersPage /> },
-              { path: 'partners/new', element: <NewPartnerPage /> },
-              { path: 'partners/:id', element: <PartnerDetailPage /> },
-              { path: 'partners/:id/edit', element: <EditPartnerPage /> },
+              {
+                // Inside the frame: a failing page keeps the side menu and the header.
+                errorElement: <RouteError />,
+                children: [
+                  { index: true, element: <HomePage /> },
+                  { path: 'products', element: <ProductsPage /> },
+                  {
+                    element: (
+                      <RequireAuth
+                        fallback={<ListSkeleton rows={3} />}
+                        forbidden={<ForbiddenState />}
+                        role={EUserRole.Admin}
+                      />
+                    ),
+                    children: [{ path: 'products/new', element: <NewProductPage /> }],
+                  },
+                  { path: 'products/:id', element: <ProductDetailPage /> },
+                  // They move to `APP_PATHS.partners` with `PARTNERS_PATH` (FIN-03 plan, P0-T05.8).
+                  { path: 'partners', element: <PartnersPage /> },
+                  { path: 'partners/new', element: <NewPartnerPage /> },
+                  { path: 'partners/:id', element: <PartnerDetailPage /> },
+                  { path: 'partners/:id/edit', element: <EditPartnerPage /> },
+                  { path: '*', element: <NotFoundPage /> },
+                ],
+              },
             ],
           },
-          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],
