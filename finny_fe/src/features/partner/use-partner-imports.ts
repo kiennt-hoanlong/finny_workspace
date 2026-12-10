@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow } from './api';
 import {
-  isPartnerImportQueryOf,
+  isPageOfList,
   isPartnerImportRunning,
   partnerImportAssignedCodeListOptions,
   partnerImportDetailOptions,
@@ -22,11 +22,36 @@ import type {
   IPartnerImportPendingRowQuery,
   IPartnerImportRowQuery,
 } from '@finny/shared';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+
+/**
+ * The imports whose stop was read again, per client. Several queries can show one import and each
+ * sees it stop; only the first reads again. An import that stops never runs again.
+ */
+const stopsReadAgain = new WeakMap<QueryClient, Set<string>>();
+
+/** Marks the stops of `ids` read again, and answers whether one of them was not yet. */
+const claimStops = (queryClient: QueryClient, ids: readonly string[]): boolean => {
+  const claimed = stopsReadAgain.get(queryClient) ?? new Set<string>();
+  stopsReadAgain.set(queryClient, claimed);
+  const unclaimed = ids.filter((id) => !claimed.has(id));
+  unclaimed.forEach((id) => claimed.add(id));
+  return unclaimed.length > 0;
+};
+
+/**
+ * `placeholderData` of a paged list: the page shown stays while another page of the same list is
+ * read. Another filter shows nothing old, since its rows, empty text and pager would be wrong.
+ */
+const keepPageOf =
+  (listKey: QueryKey) =>
+  <TData>(previous: TData | undefined, previousQuery: { queryKey: QueryKey } | undefined) =>
+    previousQuery && isPageOfList(previousQuery.queryKey, listKey) ? previous : undefined;
 
 /**
  * Once an import that `shown` had running stops, reads again what it wrote: the imports and
- * their rows, the rows waiting for a choice and the partners. Two queries that see the same stop
- * share the reads.
+ * their rows, the rows waiting for a choice and the partners. A stop is read again once, however
+ * many queries show it.
  */
 const useReadAgainWhenImportsStop = (shown: readonly IPartnerImport[] | undefined): void => {
   const queryClient = useQueryClient();
@@ -35,11 +60,11 @@ const useReadAgainWhenImportsStop = (shown: readonly IPartnerImport[] | undefine
     if (shown === undefined) {
       return;
     }
-    const hasStopped = shown.some(
-      (item) => running.current.has(item.id) && !isPartnerImportRunning(item),
-    );
+    const stopped = shown
+      .filter((item) => running.current.has(item.id) && !isPartnerImportRunning(item))
+      .map(({ id }) => id);
     running.current = new Set(shown.filter(isPartnerImportRunning).map(({ id }) => id));
-    if (hasStopped) {
+    if (claimStops(queryClient, stopped)) {
       void queryClient.invalidateQueries(
         { queryKey: partnerImportKeys.all },
         { cancelRefetch: false },
@@ -78,18 +103,17 @@ const isFinished = (partnerImport: IPartnerImport | undefined): partnerImport is
 
 /**
  * The rows an import did not write, asked for once it has finished. A page stays shown while
- * another page of the same import is read, never under another import.
+ * another page of the same import and result is read.
  */
 export const usePartnerImportRowsQuery = (
   partnerImport: IPartnerImport | undefined,
   filter: IPartnerImportRowQuery,
 ) => {
-  const id = partnerImport?.id ?? '';
+  const options = partnerImportRowListOptions(partnerImport?.id ?? '', filter);
   return useQuery({
-    ...partnerImportRowListOptions(id, filter),
+    ...options,
     enabled: isFinished(partnerImport),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery && isPartnerImportQueryOf(previousQuery.queryKey, id) ? previous : undefined,
+    placeholderData: keepPageOf(options.queryKey),
   });
 };
 
@@ -122,9 +146,11 @@ export const useCreatePartnerImportMutation = () => {
   });
 };
 
-/** The "Dòng chờ chọn" tab. The page shown stays while another one is read. */
-export const usePartnerImportPendingRowsQuery = (filter: IPartnerImportPendingRowQuery) =>
-  useQuery({ ...partnerImportPendingRowListOptions(filter), placeholderData: keepPreviousData });
+/** The "Dòng chờ chọn" tab. A page stays shown while another page of the same filter is read. */
+export const usePartnerImportPendingRowsQuery = (filter: IPartnerImportPendingRowQuery) => {
+  const options = partnerImportPendingRowListOptions(filter);
+  return useQuery({ ...options, placeholderData: keepPageOf(options.queryKey) });
+};
 
 /** How many rows wait for a choice: the tab's label, and the "Nhập từ Excel" button. */
 export const usePartnerImportPendingCountQuery = () =>
