@@ -3,6 +3,7 @@ import {
   EPartnerKind,
   EPartnerSearchMatchField,
   IPartnerSearchMatch,
+  normalizeBankAccountNo,
   normalizeIdentityNo,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -94,7 +95,7 @@ export class PartnerSearchService {
 /** UNION ALL branches for the fields only whoever may edit partners searches. */
 const privateFieldsSql = (words: string): Prisma.Sql => {
   const identityNo = containing(normalizeIdentityNo(words));
-  const accountNo = containing(words.replace(/\s/g, ''));
+  const accountNo = containing(normalizeBankAccountNo(words));
   const phone = toPhoneKey(words);
   return Prisma.sql`
     UNION ALL
@@ -106,7 +107,8 @@ const privateFieldsSql = (words: string): Prisma.Sql => {
     FROM "partners" p CROSS JOIN LATERAL unnest(p."otherIdentityNos") AS o("no")
     WHERE o."no" ILIKE ${identityNo}
     UNION ALL
-    SELECT p."id", ${EPartnerSearchMatchField.BankAccount}, b."accountNo", k."shortName", p."kind"
+    SELECT p."id", ${EPartnerSearchMatchField.BankAccount}, b."accountNo",
+      COALESCE(b."foreignBankName", k."shortName"), p."kind"
     FROM "partner_bank_accounts" b
       JOIN "banks" k ON k."id" = b."bankId"
       JOIN "partners" p ON p."id" = b."partnerId"

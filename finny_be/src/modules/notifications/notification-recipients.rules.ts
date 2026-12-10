@@ -66,3 +66,38 @@ export const chooseControlRecipients = ({
   ];
   return fallbacks.map(others).find((ids) => ids.length > 0) ?? [];
 };
+
+export interface IRoleRecipientsInput {
+  /** The companies the message is for, to the holders of the role at each. */
+  companyIds: readonly string[];
+  /** The active holders of the role, by company. */
+  holdersByCompany: ReadonlyMap<string, readonly string[]>;
+  /** The active CEOs, by company. */
+  directorsByCompany: ReadonlyMap<string, readonly string[]>;
+  rootCompanyId: string;
+}
+
+/**
+ * FIN-04 QT-44: a message to the holders of a role at a company, a chief accountant's for one,
+ * goes to every active holder there. A company with nobody left in the role sends it to its CEO,
+ * chosen as QT-35 b chooses: the company's own, or the root company's when it has none. One
+ * message a person, however many of the companies name them.
+ */
+export const chooseRoleRecipients = ({
+  companyIds,
+  holdersByCompany,
+  directorsByCompany,
+  rootCompanyId,
+}: IRoleRecipientsInput): string[] => {
+  const directorsOf = (companyId: string): readonly string[] =>
+    directorsByCompany.get(companyId) ?? [];
+  const forCompany = (companyId: string): readonly string[] => {
+    const holders = holdersByCompany.get(companyId) ?? [];
+    if (holders.length > 0) {
+      return holders;
+    }
+    const own = directorsOf(companyId);
+    return own.length > 0 ? own : directorsOf(rootCompanyId);
+  };
+  return [...new Set(companyIds.flatMap(forCompany))];
+};
