@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditRejectionReason,
   EAuditSource,
   EPartnerSearchMatchField,
   FOREIGN_BANK_CODE,
@@ -8,6 +11,7 @@ import {
   ICreatePartnerBankAccountInput,
   IPartner,
   IPartnerBankAccount,
+  IWorkingCompany,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
@@ -40,6 +44,8 @@ const bankOf = (banks: IBank[], code: string): IBank => {
 
 describe('partner bank accounts', () => {
   let app: ITestApp;
+  /** The working company of `actor`. */
+  let company: IWorkingCompany;
   /** An accountant: the role that holds the whole row of FIN-03 (QT-19). */
   let actor: ICompanyActor;
   let banks: IBank[];
@@ -102,7 +108,8 @@ describe('partner bank accounts', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     await allowPartnerDirectory(app);
-    actor = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
+    company = await createCompany(app);
+    actor = await registerAt(app, company, [CompanyRole.ACCOUNTANT]);
     banks = z.array(bankSchema).parse((await get('/banks')).data);
   });
 
@@ -141,6 +148,19 @@ describe('partner bank accounts', () => {
     expect(catalogued).toEqual(
       catalogued.toSorted((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' })),
     );
+  });
+
+  it('lets a cashier, who holds no cell of FIN-03, read the bank catalogue (QT-31 c)', async () => {
+    const cashier = await registerAt(app, company, [CompanyRole.CASHIER]);
+    const partner = await createPartner('NCC0001');
+
+    const catalogue = await app.api.get('/banks', { token: cashier.accessToken });
+    const accounts = await app.api.get(accountsPath(partner), { token: cashier.accessToken });
+
+    expect(catalogue.status).toBe(200);
+    expect(z.array(bankSchema).parse(catalogue.data)).toEqual(banks);
+    // The accounts of a partner stay out of reach: the catalogue owes nothing to FIN-03.
+    expect([accounts.status, accounts.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
   });
 
   describe('at "Ngân hàng nước ngoài" (QT-27.1 d)', () => {
@@ -453,6 +473,49 @@ describe('partner bank accounts', () => {
 
     expect(replies.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
     expect(await listAccounts(other)).toEqual([account]);
+  });
+
+  it('refuses each account write of an accountant who is also an administrator, and logs each refusal (FIN-01 QT-31.5)', async () => {
+    const partner = await createPartner('NCC0001');
+    const account = await addAccount(partner, '0011004567890', { branch: 'Hà Nội' });
+    const both = await registerAt(app, company, [
+      CompanyRole.ACCOUNTANT,
+      CompanyRole.COMPANY_ADMIN,
+    ]);
+    const as = { token: both.accessToken, companyId: both.companyId };
+    const path = accountPath(partner, account);
+
+    const read = await app.api.get(accountsPath(partner), as);
+    const refused = [
+      await app.api.post(accountsPath(partner), { ...as, body: accountBody('0022004567890') }),
+      await app.api.patch(path, { ...as, body: { branch: 'Hoàn Kiếm' } }),
+      await app.api.patch(path, { ...as, body: { isActive: false } }),
+      await app.api.delete(path, as),
+    ];
+
+    // An administrator only reads them (Q21).
+    expect(read.status).toBe(200);
+    expect(refused.map(({ status, code }) => [status, code])).toEqual(
+      refused.map(() => [403, EApiErrorCode.PermissionDenied]),
+    );
+    expect(await listAccounts(partner)).toEqual([account]);
+    const refusal = (url: string, attempted: string) => ({
+      actorId: both.user.id,
+      companyId: company.id,
+      after: { path: `/api/v1${url}`, attempted, reason: EAuditRejectionReason.AdministratorRole },
+    });
+    expect(
+      await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Rejected, module: EAuditModule.Fin03 },
+        orderBy: { seq: 'asc' },
+        select: { actorId: true, companyId: true, after: true },
+      }),
+    ).toEqual([
+      refusal(accountsPath(partner), 'FIN-03.update'),
+      refusal(path, 'FIN-03.update'),
+      refusal(path, 'FIN-03.delete'),
+      refusal(path, 'FIN-03.delete'),
+    ]);
   });
 
   it('refuses to change the accounts of a merged partner, which still lists them', async () => {
