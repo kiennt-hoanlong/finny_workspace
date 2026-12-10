@@ -1,5 +1,5 @@
 import { EPartnerImportStatus } from '@finny/shared';
-import { queryOptions } from '@tanstack/react-query';
+import { hashKey, queryOptions } from '@tanstack/react-query';
 
 import {
   getBanks,
@@ -97,9 +97,17 @@ export const partnerImportKeys = {
     [...partnerImportKeys.pendingRows(), filter] as const,
 };
 
-/** Whether `queryKey` is one of import `id`'s own: its detail, its rows or its codes given. */
-export const isPartnerImportQueryOf = (queryKey: QueryKey, id: string): boolean =>
-  partnerImportKeys.detail(id).every((part, index) => queryKey[index] === part);
+const withoutPage = (part: unknown): unknown =>
+  typeof part === 'object' && part !== null && !Array.isArray(part)
+    ? { ...part, page: undefined }
+    : part;
+
+/**
+ * Whether `queryKey` asks for the list of `listKey` on another page: the two keys differ in the
+ * `page` of their filter and nothing else.
+ */
+export const isPageOfList = (queryKey: QueryKey, listKey: QueryKey): boolean =>
+  hashKey(queryKey.map(withoutPage)) === hashKey(listKey.map(withoutPage));
 
 /** Read again while an import of the page runs: its status and counts move. */
 export const partnerImportListOptions = (filter: IPartnerImportListQuery) =>
