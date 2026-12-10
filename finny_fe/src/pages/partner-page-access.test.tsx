@@ -1,5 +1,6 @@
 import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -59,6 +60,11 @@ const recordScreenChecks = (): IScreenCheckInput[] => {
 };
 
 describe('the pages of the directory for a user without View (UC 4.1 4b)', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
   it.each([
     '/catalogs/partners',
     '/catalogs/partners/new',
@@ -69,15 +75,29 @@ describe('the pages of the directory for a user without View (UC 4.1 4b)', () =>
     server.use(http.get('*/partners', readPartners), http.get('*/partners/:id', readPartners));
     const checks = recordScreenChecks();
     signInWith([]);
-    renderAt(route);
+    const { queryClient } = renderAt(route);
 
     expect(await findNoAccess()).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
     await waitFor(() => {
-      expect(checks).toEqual([
-        { module: EAuditModule.Fin03, action: EPermissionAction.View, path: route },
-      ]);
+      expect(checks).toHaveLength(1);
+      expect(queryClient.isFetching()).toBe(0);
     });
+
+    // Once a visit, however often the window comes back or the network returns.
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    expect(checks).toEqual([
+      { module: EAuditModule.Fin03, action: EPermissionAction.View, path: route },
+    ]);
     expect(readPartners).not.toHaveBeenCalled();
   });
 });
