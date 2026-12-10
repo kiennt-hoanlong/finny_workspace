@@ -1,0 +1,81 @@
+import { Injectable } from '@nestjs/common';
+import { CompanyRole, Prisma } from '@prisma/client';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
+import { chooseControlRecipients } from './notification-recipients.rules';
+
+/**
+ * Who a control notice goes to (FIN-01 Bảng 3.3a). Only directors who are active (QT-10 b) are
+ * told, and never the person the notice is about (QT-46.7). Every method reads through the
+ * transaction of the change, so the recipients are those of the moment it is saved.
+ */
+@Injectable()
+export class ControlRecipientsService {
+  /** A change to an account: by the roles its owner holds. Empty when none of the seven. */
+  async findForAccountChange(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
+    const roles = await tx.userCompanyRole.findMany({
+      where: { userId: subjectId },
+      select: { companyId: true, role: true },
+    });
+    return chooseControlRecipients({
+      subject: { id: subjectId, roles },
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
+  }
+
+  /**
+   * A new account (QT-02 b): the directors of the root company; while it has no active one, the
+   * directors of the other companies (FIN-04 QT-35 b (v1.28)).
+   */
+  async findForNewAccount(tx: Prisma.TransactionClient): Promise<string[]> {
+    const directors = await this.findDirectors(tx);
+    const ofRoot = directors.get(await this.findRootCompanyId(tx)) ?? [];
+    return ofRoot.length > 0 ? [...ofRoot] : [...new Set([...directors.values()].flat())];
+  }
+
+  /**
+   * What is only reported about a director (Bảng 3.3a: a removed temporary lock, a changed name):
+   * the directors of the other companies. Empty when the person holds no director role.
+   */
+  async findForDirectorChange(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
+    const held = await tx.userCompanyRole.findMany({
+      where: { userId: subjectId, role: CompanyRole.CEO },
+      select: { companyId: true },
+    });
+    if (held.length === 0) {
+      return [];
+    }
+    const own = new Set(held.map(({ companyId }) => companyId));
+    const elsewhere = [...(await this.findDirectors(tx))].flatMap(([companyId, ids]) =>
+      own.has(companyId) ? [] : ids,
+    );
+    return [...new Set(elsewhere)].filter((id) => id !== subjectId);
+  }
+
+  /** An emergency lock (QT-10a c): the directors of every company, whoever of them pressed it. */
+  async findForEmergencyLock(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
+    const everyDirector = [...(await this.findDirectors(tx)).values()].flat();
+    return [...new Set(everyDirector)].filter((id) => id !== subjectId);
+  }
+
+  private async findDirectors(tx: Prisma.TransactionClient): Promise<Map<string, string[]>> {
+    const directors = await tx.userCompanyRole.findMany({
+      where: { role: CompanyRole.CEO, user: ACTIVE_USER_WHERE },
+      orderBy: [{ company: { code: 'asc' } }, { userId: 'asc' }],
+      select: { companyId: true, userId: true },
+    });
+    const byCompany = new Map<string, string[]>();
+    directors.forEach(({ companyId, userId }) => {
+      byCompany.set(companyId, [...(byCompany.get(companyId) ?? []), userId]);
+    });
+    return byCompany;
+  }
+
+  private async findRootCompanyId(tx: Prisma.TransactionClient): Promise<string> {
+    const root = await tx.company.findFirstOrThrow({
+      where: { parentCompanyId: null },
+      select: { id: true },
+    });
+    return root.id;
+  }
+}

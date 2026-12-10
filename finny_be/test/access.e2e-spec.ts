@@ -24,7 +24,7 @@ const { View, Create, Update } = EPermissionAction;
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const IP = '203.0.113.30';
 const WRONG = 'Wrong-passw0rd';
-const NEW_USER = { email: 'new.user@mindra.vn', password: 'Passw0rd!new', name: 'New User' };
+const NEW_USER = { email: 'new.user@mindra.vn', name: 'New User', phone: null };
 
 describe('FIN-01: permissions at the working company, and switching it (UC 4.3)', () => {
   let app: ITestApp;

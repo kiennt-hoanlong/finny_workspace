@@ -1,14 +1,25 @@
 import { Module } from '@nestjs/common';
-import { SessionsModule } from '../sessions/sessions.module';
 import { TemporaryPasswordService } from './temporary-password.service';
+import { UserAffiliationsService } from './user-affiliations.service';
 import { UserCredentialsService } from './user-credentials.service';
-import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
+/**
+ * The account data other modules build on. The routes of `/users` live in `UserAdminModule`,
+ * which needs the auth and notification modules that themselves import this one.
+ */
 @Module({
-  imports: [SessionsModule],
-  controllers: [UsersController],
-  providers: [UsersService, UserCredentialsService, TemporaryPasswordService],
-  exports: [UsersService, UserCredentialsService, TemporaryPasswordService],
+  providers: [
+    UsersService,
+    UserCredentialsService,
+    TemporaryPasswordService,
+    UserAffiliationsService,
+  ],
+  exports: [
+    UsersService,
+    UserCredentialsService,
+    TemporaryPasswordService,
+    UserAffiliationsService,
+  ],
 })
 export class UsersModule {}

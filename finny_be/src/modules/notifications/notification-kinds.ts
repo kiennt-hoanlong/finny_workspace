@@ -3,6 +3,15 @@ export const ENotificationKind = {
   TemporaryLock: 'TEMP_LOCK',
   TemporaryPasswordReissued: 'CONTROL_TEMP_PASSWORD_REISSUED',
   PasswordChanged: 'PASSWORD_CHANGED',
+  AccountCreated: 'CONTROL_ACCOUNT_CREATED',
+  EmailChangedControl: 'CONTROL_EMAIL_CHANGED',
+  AccountLockedControl: 'CONTROL_ACCOUNT_LOCKED',
+  AccountUnlockedControl: 'CONTROL_ACCOUNT_UNLOCKED',
+  EmergencyLockControl: 'CONTROL_EMERGENCY_LOCK',
+  TemporaryLockRemovedControl: 'CONTROL_TEMP_LOCK_REMOVED',
+  NameChangedControl: 'CONTROL_NAME_CHANGED',
+  EmailChanged: 'EMAIL_CHANGED',
+  AccountLocked: 'ACCOUNT_LOCKED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -15,20 +24,62 @@ export interface ITemporaryLockNotice {
   lockedUntil: string;
 }
 
-export interface ITemporaryPasswordReissuedNotice {
+/** A control notice about one account: who did it, to whom, when. */
+export interface IAccountChangeNotice {
   actor: string;
   accountName: string;
   at: string;
+}
+
+export interface IAccountCreatedNotice extends IAccountChangeNotice {
+  email: string;
+}
+
+export interface IEmailChangedControlNotice extends IAccountChangeNotice {
+  oldEmail: string;
+  newEmail: string;
+}
+
+/** `accountName` is the name before the change. */
+export interface INameChangedNotice extends IAccountChangeNotice {
+  newName: string;
+}
+
+export interface IEmergencyLockNotice extends IAccountChangeNotice {
+  /** Names of the companies the lock left without an active administrator. */
+  companiesWithoutAdministrator: string[];
 }
 
 export interface IPasswordChangedNotice {
   at: string;
 }
 
+export interface IEmailChangedNotice {
+  oldEmail: string;
+  newEmail: string;
+  at: string;
+  /** The old or the new address: each gets its own mail (FIN-01 QT-04 f). */
+  sendTo: string;
+}
+
+export interface IAccountLockedNotice {
+  at: string;
+  isEmergency: boolean;
+}
+
 /** What a stored notice of each kind carries. A temporary password is never among it. */
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
   [ENotificationKind.TemporaryLock]: ITemporaryLockNotice;
-  [ENotificationKind.TemporaryPasswordReissued]: ITemporaryPasswordReissuedNotice;
+  [ENotificationKind.TemporaryPasswordReissued]: IAccountChangeNotice;
   [ENotificationKind.PasswordChanged]: IPasswordChangedNotice;
+  [ENotificationKind.AccountCreated]: IAccountCreatedNotice;
+  [ENotificationKind.EmailChangedControl]: IEmailChangedControlNotice;
+  [ENotificationKind.AccountLockedControl]: IAccountChangeNotice;
+  [ENotificationKind.AccountUnlockedControl]: IAccountChangeNotice;
+  [ENotificationKind.EmergencyLockControl]: IEmergencyLockNotice;
+  [ENotificationKind.TemporaryLockRemovedControl]: IAccountChangeNotice;
+  [ENotificationKind.NameChangedControl]: INameChangedNotice;
+  [ENotificationKind.EmailChanged]: IEmailChangedNotice;
+  [ENotificationKind.AccountLocked]: IAccountLockedNotice;
 }

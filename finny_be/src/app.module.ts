@@ -17,6 +17,7 @@ import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { SetupModule } from './modules/setup/setup.module';
+import { UserAdminModule } from './modules/users/user-admin.module';
 import { UsersModule } from './modules/users/users.module';
 import { REDIS_CLIENT } from './redis/redis.constants';
 import { RedisModule } from './redis/redis.module';
@@ -67,6 +68,7 @@ import { RedisModule } from './redis/redis.module';
     CommonModule,
     HealthModule,
     UsersModule,
+    UserAdminModule,
     AuthModule,
     PartnersModule,
     BanksModule,

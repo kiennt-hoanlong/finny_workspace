@@ -1,5 +1,6 @@
 import {
   ECompanyRole,
+  ELastHolderKind,
   ELoginNotice,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
@@ -11,9 +12,12 @@ import {
   EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
+  EUserAccountStatus,
   EUserRole,
   IBank,
+  EUserStandingKind,
   ICodedRef,
+  ICreatedUser,
   ICreatePartnerMergeSuggestionResult,
   ILoginResult,
   IPaginationMeta,
@@ -24,8 +28,13 @@ import {
   IPartnerGroup,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  ITemporaryPasswordIssue,
   ITokenPair,
   IUser,
+  IUserDetail,
+  IUserListFilters,
+  IUserListItem,
+  IUserLockResult,
   IUserRef,
   IWorkingCompany,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
@@ -263,3 +272,96 @@ export const partnerCodeChangePreviewSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IPartnerCodeChangePreview>;
+
+const userRoleLabelSchema = z.strictObject({ role: z.enum(ECompanyRole), roleName: z.string() });
+
+export const userListItemSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  departmentName: z.string().nullable(),
+  roles: z.array(userRoleLabelSchema),
+  lastLoginAt: z.iso.datetime().nullable(),
+  status: z.enum(EUserAccountStatus),
+}) satisfies z.ZodType<IUserListItem>;
+
+export const userListFiltersSchema = z.strictObject({
+  departments: z.array(z.strictObject({ id: z.uuid(), name: z.string() })),
+  roles: z.array(userRoleLabelSchema),
+}) satisfies z.ZodType<IUserListFilters>;
+
+export const userDetailSchema = z.strictObject({
+  id: z.uuid(),
+  email: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  defaultCompanyId: z.uuid().nullable(),
+  selectableCompanies: z.array(workingCompanySchema),
+  status: z.enum(EUserAccountStatus),
+  lockedAt: z.iso.datetime().nullable(),
+  lastLoginAt: z.iso.datetime().nullable(),
+  departmentName: z.string().nullable(),
+  jobTitle: z.string().nullable(),
+  temporaryLocks: z.array(
+    z.strictObject({
+      ip: z.string(),
+      lockedAt: z.iso.datetime(),
+      lockedUntil: z.iso.datetime(),
+    }),
+  ),
+  resignations: z.array(
+    z.strictObject({
+      employeeCode: z.string(),
+      companyName: z.string(),
+      resignationDate: z.iso.date(),
+    }),
+  ),
+  updatedAt: z.iso.datetime(),
+  isSelf: z.boolean(),
+  openSessionCount: z.number().int().nonnegative(),
+  roles: z.array(
+    z.strictObject({
+      companyId: z.uuid(),
+      companyName: z.string(),
+      role: z.enum(ECompanyRole),
+      roleName: z.string(),
+    }),
+  ),
+  actions: z.strictObject({
+    canEdit: z.boolean(),
+    canChangeEmail: z.boolean(),
+    canReissuePassword: z.boolean(),
+    canLock: z.boolean(),
+    canUnlock: z.boolean(),
+    canRemoveTempLock: z.boolean(),
+    canEmergencyLock: z.boolean(),
+  }),
+  lockBlockers: z.array(
+    z.strictObject({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()).min(1) }),
+  ),
+  lastAdministratorOf: z.array(z.string()),
+}) satisfies z.ZodType<IUserDetail>;
+
+export const temporaryPasswordIssueSchema = z.strictObject({
+  email: z.string(),
+  validUntil: z.iso.datetime(),
+  isMailed: z.boolean(),
+}) satisfies z.ZodType<ITemporaryPasswordIssue>;
+
+export const createdUserSchema = temporaryPasswordIssueSchema.extend({
+  id: z.uuid(),
+  name: z.string(),
+}) satisfies z.ZodType<ICreatedUser>;
+
+export const userLockResultSchema = z.strictObject({
+  endedSessionCount: z.number().int().nonnegative(),
+  standings: z.array(
+    z.strictObject({
+      kind: z.enum(EUserStandingKind),
+      companyId: z.uuid(),
+      companyName: z.string(),
+      departmentId: z.uuid().nullable(),
+      departmentName: z.string().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<IUserLockResult>;

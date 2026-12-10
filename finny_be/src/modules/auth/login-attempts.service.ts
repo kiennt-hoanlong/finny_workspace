@@ -33,6 +33,15 @@ export interface ILoginAttemptRecord {
   failureReason: LoginFailureReason | null;
 }
 
+export interface IRemovedLock {
+  ip: string;
+  lockedUntil: Date;
+}
+
+export interface IRunningLock extends IRemovedLock {
+  lockedAt: Date;
+}
+
 interface ICounterRow {
   attempts: number;
   lockedUntil: Date | null;
@@ -60,6 +69,20 @@ export class LoginAttemptsService {
 
   static hashEmail(email: string): string {
     return createHash('sha256').update(email).digest('hex');
+  }
+
+  /**
+   * `hashEmail` and `findLocks` as a condition of someone else's SQL statement: whether a pair of
+   * the email in column `email` and any IP address is locked now. For a query that has to filter
+   * and page by it, as the list of users does; this table and the way an email is hashed stay
+   * defined here.
+   */
+  static composeIsLockedNowSql(email: Prisma.Sql): Prisma.Sql {
+    return Prisma.sql`EXISTS (
+      SELECT 1 FROM "login_failure_counters" AS locked_pair
+      WHERE locked_pair."emailHash" = encode(sha256(convert_to(${email}, 'UTF8')), 'hex')
+        AND locked_pair."lockedUntil" > timezone('UTC', now())
+    )`;
   }
 
   /**
@@ -117,6 +140,56 @@ export class LoginAttemptsService {
   /** The password was right and the login went through: the pair starts from zero. */
   async reset(tx: Prisma.TransactionClient, emailHash: string, ip: string): Promise<void> {
     await tx.loginFailureCounter.deleteMany({ where: { emailHash, ip } });
+  }
+
+  /**
+   * Forgets every count and temporary lock of these emails, at every IP address (FIN-01 QT-05 h):
+   * call it in the transaction that locks or unlocks the account, issues a temporary password or
+   * changes the email.
+   */
+  async clear(tx: Prisma.TransactionClient, emails: string[]): Promise<void> {
+    await tx.loginFailureCounter.deleteMany({
+      where: { emailHash: { in: emails.map((email) => LoginAttemptsService.hashEmail(email)) } },
+    });
+  }
+
+  /**
+   * Removes the temporary locks of an email at every IP address, and its counts with them, in one
+   * statement that deletes nothing unless a pair is locked now. Answers the locks that were
+   * running; empty: the email was not locked and nothing changed.
+   */
+  async removeLocks(tx: Prisma.TransactionClient, email: string): Promise<IRemovedLock[]> {
+    const emailHash = LoginAttemptsService.hashEmail(email);
+    const removed = await tx.$queryRaw<{ ip: string; lockedUntil: Date | null }[]>`
+      DELETE FROM "login_failure_counters" AS c
+      WHERE c."emailHash" = ${emailHash}
+        AND EXISTS (
+          SELECT 1 FROM "login_failure_counters" AS l
+          WHERE l."emailHash" = ${emailHash} AND l."lockedUntil" > timezone('UTC', now())
+        )
+      RETURNING host(c."ip") AS "ip", c."lockedUntil"`;
+    const now = Date.now();
+    return removed.flatMap(({ ip, lockedUntil }) =>
+      lockedUntil && lockedUntil.getTime() > now ? [{ ip, lockedUntil }] : [],
+    );
+  }
+
+  /**
+   * The pairs of this email and an IP address that are locked now, the one ending first on top:
+   * while there is one, the account shows "Tạm khóa". The row keeps the end of a lock; its start
+   * is that minus the length every lock has.
+   */
+  async findLocks(email: string): Promise<IRunningLock[]> {
+    const counters = await this.prisma.loginFailureCounter.findMany({
+      where: { emailHash: LoginAttemptsService.hashEmail(email), lockedUntil: { gt: new Date() } },
+      orderBy: [{ lockedUntil: 'asc' }, { ip: 'asc' }],
+      select: { ip: true, lockedUntil: true },
+    });
+    return counters.flatMap(({ ip, lockedUntil }) =>
+      lockedUntil
+        ? [{ ip, lockedUntil, lockedAt: new Date(lockedUntil.getTime() - this.lockSeconds * 1000) }]
+        : [],
+    );
   }
 
   /** The password was right but the login is refused for another reason: not a wrong try. */

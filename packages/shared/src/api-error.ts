@@ -39,7 +39,19 @@ export const EApiErrorCode = {
   CannotEndCurrentSession: 'CANNOT_END_CURRENT_SESSION',
   InvalidRefreshToken: 'INVALID_REFRESH_TOKEN',
   EmailTaken: 'EMAIL_TAKEN',
-  LastAdmin: 'LAST_ADMIN',
+  /** Someone else saved the account after the form was opened. */
+  UserChanged: 'USER_CHANGED',
+  /** The email of a CEO, chief accountant or accountant only changes by a signed document. */
+  EmailChangeForbidden: 'EMAIL_CHANGE_FORBIDDEN',
+  CannotActOnSelf: 'CANNOT_ACT_ON_SELF',
+  UserLocked: 'USER_LOCKED',
+  UserNotLocked: 'USER_NOT_LOCKED',
+  UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
+  /** Locking would leave a company without its last active administrator or CEO. */
+  LastHolder: 'LAST_HOLDER',
+  /** The owner has resigned everywhere: HR records a return to work first. */
+  UserResigned: 'USER_RESIGNED',
+  EmergencyLockNotAllowed: 'EMERGENCY_LOCK_NOT_ALLOWED',
 
   // FIN-03 partner directory.
   /** Another partner already has this code. */

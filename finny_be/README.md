@@ -6,6 +6,7 @@ NestJS + TypeScript + PostgreSQL.
 - Node 24+ (xem `.nvmrc` ở thư mục gốc)
 - pnpm 12 (`corepack enable`, xem [README gốc](../README.md))
 - Redis 7 trở lên, cho bộ đếm rate limit (docker compose của repo đã dùng `redis:7-alpine`)
+- PostgreSQL 17 có ICU và gói `contrib` (image `postgres:17-alpine` của repo có sẵn): danh sách người dùng cần extension `unaccent` và collation `vi-x-icu`
 
 ## Bắt đầu
 ```bash
@@ -45,7 +46,7 @@ src/
   database/        # PrismaService, DatabaseModule
   redis/           # Redis client dùng chung
   mail/            # MailService (gửi email)
-  modules/         # mỗi tính năng một module (auth, sessions, users, partners, health)
+  modules/         # mỗi tính năng một module (auth, sessions, users, notifications, profile, partners, health)
 prisma/            # schema.prisma, migrations, seed.ts
 test/              # test e2e (*.e2e-spec.ts) và phần dựng app trong support/
 ```
@@ -72,20 +73,28 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
 | `POST /api/v1/auth/change-password` `{ currentPassword, newPassword }` | đã đăng nhập, kể cả bằng mật khẩu tạm. Đổi xong thì mọi phiên kết thúc |
 | `GET /api/v1/me/profile`, `PATCH /api/v1/me/profile` `{ phone, defaultCompanyId }`, `DELETE /api/v1/me/sessions/:id` | đã đăng nhập, không cần ô quyền nào |
-| `/api/v1/users` (tạo, xem, sửa; phân trang `?page=&limit=`) | ô quyền FIN-01 |
+| `GET /api/v1/users?page=&limit=&q=&departmentId=&role=&status=` (`limit` tối đa 50), `GET /api/v1/users/filters` | ô Xem của FIN-01 |
+| `GET /api/v1/users/:id` | ô Xem của FIN-01, hoặc Tổng giám đốc đang hoạt động xem tài khoản quản trị viên |
+| `POST /api/v1/users` `{ email, name, phone }` | ô Tạo của FIN-01 |
+| `PATCH /api/v1/users/:id` `{ email, name, phone, defaultCompanyId, updatedAt }` | ô Sửa của FIN-01; đổi email của người khác thì kèm mật khẩu hỏi lại |
+| `POST /api/v1/users/:id/temporary-password` | ô Sửa của FIN-01, kèm mật khẩu hỏi lại |
+| `POST /api/v1/users/:id/lock`, `DELETE /api/v1/users/:id/temporary-lock` | ô Xóa của FIN-01 |
+| `POST /api/v1/users/:id/unlock` | ô Xóa của FIN-01, kèm mật khẩu hỏi lại |
+| `POST /api/v1/users/:id/emergency-lock` | không cần ô quyền: Tổng giám đốc đang hoạt động khóa tài khoản quản trị viên, kèm mật khẩu hỏi lại |
 | `GET /api/v1/partners?page=&limit=&q=&taxCode=&kind=&status=&isCustomer=&isSupplier=&groupId=`, `GET /api/v1/partners/:id` | đã đăng nhập |
 | `POST /api/v1/partners`, `PATCH /api/v1/partners/:id` (không sửa mã, không sửa đối tác đã gộp) | đã đăng nhập |
 | `GET /api/v1/partners/duplicates?page=&limit=` (các mã số thuế có từ hai đối tác chưa gộp trở lên), `POST /api/v1/partners/:id/merge` (gộp `sourceIds` vào đối tác `:id`) | đã đăng nhập |
 | `GET /api/v1/partner-groups?page=&limit=&q=&isActive=`, `POST /api/v1/partner-groups`, `PATCH /api/v1/partner-groups/:id` | đã đăng nhập |
 | `GET /api/health` | public |
 
-Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /users`), tài khoản đầu tiên đến từ seed. Không có route xoá người dùng, vì nhật ký truy cập giữ tham chiếu tới người đã thao tác.
+Không có tự đăng ký: tài khoản do quản trị viên tạo (`POST /users`), các tài khoản đầu tiên đến từ script cài đặt. Không có route xoá người dùng (`DELETE /users/:id`): tài khoản chỉ bị khóa, vì chứng từ và nhật ký truy cập giữ tên người đã thao tác.
 
 Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 
 ### Cài đặt ban đầu và email thông báo
 - `node dist/setup.js --data <tệp>` tạo dữ liệu ban đầu của FIN-01 (công ty, phòng ban, tài khoản, vai trò, ma trận quyền) và gửi mật khẩu tạm. Chạy tay một lần trên server; cách chạy ở [docs/operations.md](../docs/operations.md) mục 8.
-- Email bảo mật và thông báo kiểm soát được gửi ngay sau khi thay đổi đã lưu (`NotificationsService`); bảng `notification_outbox` ghi trạng thái từng tin. Mật khẩu tạm chỉ có trong email, không lưu và không gửi lại.
+- Email bảo mật và thông báo kiểm soát được gửi ngay sau khi thay đổi đã lưu (`NotificationsService`); bảng `notification_outbox` ghi trạng thái từng tin. Tin lỗi được hẹn giờ trong tiến trình để gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS`.
+- Mật khẩu tạm chỉ có trong email: không nằm trong database, log, nhật ký hay response; dòng tin trong `notification_outbox` chỉ ghi "Đã gửi mật khẩu tạm". Email này gửi đúng một lần, không tự gửi lại (FIN-04 QT-41): tạo tài khoản, cấp lại, mở khóa và đổi email đều trả `isMailed`, `false` nghĩa là thư lỗi, thay đổi vẫn được lưu và dòng tin là `FAILED` kèm lý do. Khi đó quản trị viên bấm "Cấp mật khẩu tạm" (sinh mật khẩu mới và một dòng tin mới); với script cài đặt thì chạy lại lệnh `--resend`.
 
 ### Phân quyền
 - Giới hạn một route bằng `@RequirePermission(module, action)`: một ô của ma trận quyền. Danh mục ô nằm ở `PERMISSION_CATALOGUE` trong `@finny/shared` và được đồng bộ vào bảng `permissions` mỗi lần khởi động. Việc đồng bộ chỉ thêm ô, không xóa: gỡ một ô khỏi database phải làm bằng migration.
@@ -111,10 +120,20 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Mỗi lần thử ghi một dòng vào `login_attempts`. Email sai dạng hoặc dài quá 254 ký tự được ghi là "không hợp lệ" và trả lời giống sai mật khẩu.
 - Lần khoá được lưu cùng một dòng nhật ký Khóa tạm và một tin báo chủ tài khoản trong `notification_outbox` (nhiều nhất một tin mỗi giờ cho một tài khoản).
 
-Quy tắc của `/api/v1/users`:
-- Response chỉ gồm `id`, `email`, `name`, `role`, `emailVerifiedAt`, `createdAt`, `updatedAt`.
-- Đổi mật khẩu hoặc đổi quyền một user thì mọi phiên của user đó kết thúc ngay, cả access token đã cấp.
-- Không hạ quyền admin cuối cùng (`LAST_ADMIN`). Quy tắc admin cuối cùng chạy trong transaction serializable, nên hai lệnh hạ quyền hai admin cuối đến cùng lúc thì một lệnh bị từ chối.
+### Người dùng (FIN-01 UC 4.4, 4.5)
+- Danh sách hiện người có vai trò tại pháp nhân đang làm việc và người chưa có vai trò ở đâu; Tổng giám đốc đang hoạt động thấy thêm mọi tài khoản giữ vai trò Quản trị. Xếp theo họ tên (collation `vi-x-icu`), tìm họ tên không phân biệt dấu và chữ hoa (`unaccent`), tìm email theo một phần.
+- Trạng thái `TEMP_LOCKED` không lưu trên tài khoản: tài khoản chưa khóa và có ít nhất một cặp email, IP đang bị khóa tạm.
+- Route sửa, cấp lại, khóa, mở khóa, gỡ khóa tạm chỉ tác động được tài khoản trong danh sách của pháp nhân đang làm việc; tài khoản khác trả 404.
+- `GET /users/:id` trả kèm `actions` (nút nào được hiện với người gọi), `lockBlockers` (lý do khóa tay bị chặn) và `lastAdministratorOf`.
+- `PATCH /users/:id` gửi lại `updatedAt` của trang đã mở: tài khoản đã đổi từ lúc đó thì trả `USER_CHANGED`. Đăng nhập của chủ tài khoản không làm `updatedAt` đổi.
+- Đổi email: ghi `user_email_history`, kết thúc mọi phiên của chủ tài khoản, xóa khóa tạm và số lần sai của cả email cũ và mới, gửi email bảo mật tới cả hai địa chỉ. Không đổi được email của người giữ vai trò Tổng giám đốc, Kế toán trưởng, Kế toán (`EMAIL_CHANGE_FORBIDDEN`).
+- Khóa tay kiểm "người cuối cùng" (quản trị viên hoặc Tổng giám đốc đang hoạt động duy nhất của một pháp nhân đang hoạt động) trong cùng transaction serializable với lệnh khóa: hai quản trị viên khóa nhau cùng lúc thì một lệnh bị từ chối (`LAST_HOLDER`). Khóa khẩn không kiểm quy tắc này.
+- "Đang hoạt động" có một định nghĩa (`ACTIVE_USER_WHERE` trong `modules/users/active-user.ts`): tài khoản chưa khóa và chủ tài khoản chưa nghỉ việc ở mọi nơi. Đếm người cuối cùng, chọn người nhận thông báo kiểm soát và kiểm Tổng giám đốc khi khóa khẩn đều dùng định nghĩa này.
+- Khóa, mở khóa, khóa khẩn, đổi email và cấp lại mật khẩu tạm vẫn chạy khi pháp nhân đang làm việc ngừng hoạt động (`@AllowInactiveCompany()`, FIN-01 QT-16.3 b). Ở pháp nhân đó các việc này chỉ nhận tài khoản có vai trò tại chính pháp nhân ấy; tài khoản chưa có vai trò nào trả 404. `PATCH /users/:id` ở pháp nhân đó chỉ nhận yêu cầu đổi riêng email: đổi họ tên, số điện thoại hoặc pháp nhân mặc định (kể cả kèm đổi email) trả `COMPANY_INACTIVE` và không lưu gì. Tạo tài khoản và gỡ khóa tạm cũng bị từ chối.
+- Thông báo kiểm soát (Bảng 3.3a) mở đầu bằng họ tên tài khoản của người thao tác, kể cả khóa khẩn; lệnh chạy bằng script giữ câu `--run-by` của nó. Người nhận luôn là Tổng giám đốc đang hoạt động, không bao giờ là người được nói tới trong tin.
+- Tin "tạo tài khoản" gửi Tổng giám đốc Hoàn Long; Hoàn Long chưa có Tổng giám đốc đang hoạt động thì gửi Tổng giám đốc của các pháp nhân còn lại (FIN-04 QT-35 b).
+- Gỡ khóa tạm và đổi họ tên của người giữ vai trò Tổng giám đốc được báo cho Tổng giám đốc của các pháp nhân khác.
+- Mỗi thay đổi được lưu cùng dòng nhật ký và các tin thông báo trong một transaction; thư gửi sau khi transaction xong.
 
 ## Response và mã lỗi
 Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, statusCode, code, message, errors?, retryAfterSeconds?, path, timestamp, requestId }`.
@@ -134,7 +153,10 @@ Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, status
 | `PASSWORD_CONFIRMATION_REQUIRED`, `PASSWORD_CONFIRMATION_WRONG` | 403 | việc nhạy cảm thiếu mật khẩu hỏi lại, hoặc mật khẩu sai |
 | `RATE_LIMITED` | 429 | vượt rate limit |
 | `EMAIL_TAKEN` | 409 | email đã có tài khoản |
-| `LAST_ADMIN` | 409 | xem quy tắc của `/users` ở trên |
+| `USER_CHANGED`, `DEFAULT_COMPANY_NOT_ALLOWED` | 409 | tài khoản đã đổi từ lúc mở trang sửa; pháp nhân mặc định không phải pháp nhân đang hoạt động mà người đó có vai trò |
+| `EMAIL_CHANGE_FORBIDDEN` | 403 | đổi email của người giữ vai trò Tổng giám đốc, Kế toán trưởng, Kế toán |
+| `CANNOT_ACT_ON_SELF`, `USER_LOCKED`, `USER_NOT_LOCKED`, `USER_NOT_TEMP_LOCKED`, `USER_RESIGNED`, `LAST_HOLDER` | 409 | khóa hoặc cấp lại mật khẩu tạm cho chính mình; tài khoản đã khóa; chưa khóa; không đang khóa tạm; chủ tài khoản đã nghỉ việc; là quản trị viên hoặc Tổng giám đốc cuối cùng |
+| `EMERGENCY_LOCK_NOT_ALLOWED` | 403 | người gọi không là Tổng giám đốc đang hoạt động, hoặc tài khoản không giữ vai trò Quản trị |
 | `BAD_REQUEST`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UPSTREAM_UNAVAILABLE`, `INTERNAL_ERROR` | theo status | lỗi không có mã riêng nhận mã theo status |
 
 `requestId` lấy từ header `x-request-id` nếu phía gọi gửi (server của frontend luôn gửi), nên một id tìm được log ở cả hai server. Mã truy vết trên dòng nhật ký truy cập thì khác: backend tự sinh cho mỗi request, không lấy từ header.

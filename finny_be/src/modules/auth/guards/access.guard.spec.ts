@@ -8,6 +8,7 @@ import {
 } from '@finny/shared';
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ALLOW_INACTIVE_COMPANY_KEY } from '../../../common/decorators/allow-inactive-company.decorator';
 import { CONFIRM_PASSWORD_KEY } from '../../../common/decorators/confirm-password.decorator';
 import { PERMISSION_KEY } from '../../../common/decorators/require-permission.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
@@ -31,6 +32,7 @@ const UPDATE_USERS = { module: EAuditModule.Fin01, action: EPermissionAction.Upd
 interface IRoute {
   permission?: typeof UPDATE_USERS;
   needsPassword?: boolean;
+  mayBeInactive?: boolean;
   method?: string;
   headers?: Record<string, string>;
   signedIn?: boolean;
@@ -53,15 +55,19 @@ describe('AccessGuard', () => {
   const check = async ({
     permission,
     needsPassword,
+    mayBeInactive,
     method = 'POST',
     headers = { [WORKING_COMPANY_HEADER]: COMPANY.id },
     signedIn = true,
   }: IRoute): Promise<unknown> => {
-    jest
-      .spyOn(reflector, 'getAllAndOverride')
-      .mockImplementation((key) =>
-        key === PERMISSION_KEY ? permission : key === CONFIRM_PASSWORD_KEY && needsPassword,
-      );
+    jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) => {
+      if (key === PERMISSION_KEY) {
+        return permission;
+      }
+      return key === ALLOW_INACTIVE_COMPANY_KEY
+        ? mayBeInactive
+        : key === CONFIRM_PASSWORD_KEY && needsPassword;
+    });
     const request = {
       user: signedIn ? user : undefined,
       method,
@@ -132,6 +138,15 @@ describe('AccessGuard', () => {
     workingCompany.findById.mockResolvedValue({ ...COMPANY, isActive: false });
 
     await expect(check({ permission: UPDATE_USERS })).resolves.toBe(EApiErrorCode.CompanyInactive);
+  });
+
+  it('lets an account matter of QT-16.3 b through at an inactive company, still naming it', async () => {
+    workingCompany.findById.mockResolvedValue({ ...COMPANY, isActive: false });
+
+    await expect(check({ permission: UPDATE_USERS, mayBeInactive: true })).resolves.toBe(true);
+    await expect(
+      check({ permission: UPDATE_USERS, mayBeInactive: true, headers: {} }),
+    ).resolves.toBe(EApiErrorCode.WorkingCompanyChanged);
   });
 
   it('asks a read for neither the company header nor an active company', async () => {

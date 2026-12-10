@@ -216,4 +216,24 @@ describe('NotificationsService', () => {
       });
     });
   });
+
+  it('sends the mail about a changed email to the address the notice names', async () => {
+    prisma.notificationOutbox.findUnique.mockResolvedValue({
+      ...lockNotice,
+      kind: ENotificationKind.EmailChanged,
+      payload: {
+        oldEmail: 'qc@mindra.vn',
+        newEmail: 'qc.moi@mindra.vn',
+        at: NOW.toISOString(),
+        sendTo: 'qc@mindra.vn',
+      },
+    });
+    users.findEmail.mockResolvedValue('qc.moi@mindra.vn');
+
+    await service.deliver(NOTICE_ID);
+
+    expect(mail.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'qc@mindra.vn', subject: 'Finny: email đăng nhập đã đổi' }),
+    );
+  });
 });

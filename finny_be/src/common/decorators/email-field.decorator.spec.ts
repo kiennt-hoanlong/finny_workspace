@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreateUserDto } from '../../modules/users/dto/create-user.dto';
+import { UpdateUserDto } from '../../modules/users/dto/update-user.dto';
 
 /** What the ValidationPipe makes of `email` on a body: the value a service gets, and its errors. */
 const read = async (
@@ -18,7 +19,10 @@ const read = async (
 };
 
 // Every DTO that takes an address: a service must never see one in another form than the stored one.
-describe.each([['CreateUserDto', CreateUserDto]])('email on %s', (_name, cls) => {
+describe.each([
+  ['CreateUserDto', CreateUserDto],
+  ['UpdateUserDto', UpdateUserDto],
+])('email on %s', (_name, cls) => {
   it('arrives trimmed and in lower case, and passes', async () => {
     await expect(read(cls, '  Ada@Example.COM ')).resolves.toEqual({
       email: 'ada@example.com',

@@ -2,9 +2,15 @@ import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
   ENotificationKind,
+  IAccountChangeNotice,
+  IAccountCreatedNotice,
+  IAccountLockedNotice,
+  IEmailChangedControlNotice,
+  IEmailChangedNotice,
+  IEmergencyLockNotice,
+  INameChangedNotice,
   IPasswordChangedNotice,
   ITemporaryLockNotice,
-  ITemporaryPasswordReissuedNotice,
 } from './notification-kinds';
 
 type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
@@ -56,14 +62,37 @@ const composeTemporaryLockMail = (notice: ITemporaryLockNotice): TMailContent =>
   text: `Tài khoản của bạn bị khóa tạm từ ${formatDateTime(new Date(notice.lockedAt))} đến ${formatTime(new Date(notice.lockedUntil))} với địa chỉ IP ${notice.ip}, sau ${notice.maxAttempts} lần nhập sai mật khẩu từ địa chỉ đó. Đăng nhập từ nơi khác và phiên đang mở không bị ảnh hưởng. Nếu không phải bạn nhập, hãy báo ngay Tổng giám đốc`,
 });
 
-const composeReissuedMail = (notice: ITemporaryPasswordReissuedNotice): TMailContent => ({
-  subject: 'Finny: thông báo kiểm soát',
-  text: `${notice.actor} vừa cấp lại mật khẩu tạm trên tài khoản của ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
+const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
+
+/** Every control notice about an account names who acted, says what, when, and ends the same way. */
+const composeControlMail = (notice: IAccountChangeNotice, what: string): TMailContent => ({
+  subject: CONTROL_SUBJECT,
+  text: `${notice.actor} vừa ${what} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
 });
+
+const composeEmergencyLockMail = (notice: IEmergencyLockNotice): TMailContent => {
+  const lost = notice.companiesWithoutAdministrator;
+  const consequence =
+    lost.length > 0 ? ` ${lost.join(', ')} không còn quản trị viên đang hoạt động.` : '';
+  return {
+    subject: CONTROL_SUBJECT,
+    text: `${notice.actor} vừa khóa khẩn tài khoản quản trị viên ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}.${consequence} Hãy ký văn bản giao quyền quản trị nếu cần người thay`,
+  };
+};
 
 const composePasswordChangedMail = (notice: IPasswordChangedNotice): TMailContent => ({
   subject: 'Finny: mật khẩu đã đổi',
   text: `Mật khẩu Finny của bạn vừa được đổi lúc ${formatDateTime(new Date(notice.at))}. Nếu không phải bạn đổi, hãy báo ngay Tổng giám đốc`,
+});
+
+const composeEmailChangedMail = (notice: IEmailChangedNotice): TMailContent => ({
+  subject: 'Finny: email đăng nhập đã đổi',
+  text: `Quản trị viên vừa đổi email đăng nhập Finny của bạn từ ${notice.oldEmail} sang ${notice.newEmail} lúc ${formatDateTime(new Date(notice.at))}. Nếu bạn không yêu cầu việc này, hãy báo ngay Tổng giám đốc`,
+});
+
+const composeAccountLockedMail = (notice: IAccountLockedNotice): TMailContent => ({
+  subject: 'Finny: tài khoản đã khóa',
+  text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}. Nếu bạn không biết lý do, hãy liên hệ quản trị viên`,
 });
 
 const isoMoment = z.iso.datetime();
@@ -77,32 +106,124 @@ const lockNoticeSchema = z.object({
   lockedUntil: isoMoment,
 }) satisfies z.ZodType<ITemporaryLockNotice>;
 
-const reissuedNoticeSchema = z.object({
+const accountChangeSchema = z.object({
   actor: z.string(),
   accountName: z.string(),
   at: isoMoment,
-}) satisfies z.ZodType<ITemporaryPasswordReissuedNotice>;
+}) satisfies z.ZodType<IAccountChangeNotice>;
+
+const accountCreatedSchema = accountChangeSchema.extend({
+  email: z.string(),
+}) satisfies z.ZodType<IAccountCreatedNotice>;
+
+const emailChangedControlSchema = accountChangeSchema.extend({
+  oldEmail: z.string(),
+  newEmail: z.string(),
+}) satisfies z.ZodType<IEmailChangedControlNotice>;
+
+const nameChangedSchema = accountChangeSchema.extend({
+  newName: z.string(),
+}) satisfies z.ZodType<INameChangedNotice>;
+
+const emergencyLockSchema = accountChangeSchema.extend({
+  companiesWithoutAdministrator: z.array(z.string()),
+}) satisfies z.ZodType<IEmergencyLockNotice>;
 
 const passwordChangedNoticeSchema = z.object({
   at: isoMoment,
 }) satisfies z.ZodType<IPasswordChangedNotice>;
+
+const emailChangedSchema = z.object({
+  oldEmail: z.string(),
+  newEmail: z.string(),
+  at: isoMoment,
+  sendTo: z.string(),
+}) satisfies z.ZodType<IEmailChangedNotice>;
+
+const accountLockedSchema = z.object({
+  at: isoMoment,
+  isEmergency: z.boolean(),
+}) satisfies z.ZodType<IAccountLockedNotice>;
+
+const composeAccountControlMail = (kind: string, payload: unknown): TMailContent | null => {
+  switch (kind) {
+    case ENotificationKind.TemporaryPasswordReissued: {
+      const notice = accountChangeSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `cấp lại mật khẩu tạm trên tài khoản của ${notice.accountName}`,
+      );
+    }
+    case ENotificationKind.AccountCreated: {
+      const notice = accountCreatedSchema.parse(payload);
+      return composeControlMail(notice, `tạo tài khoản ${notice.email} cho ${notice.accountName}`);
+    }
+    case ENotificationKind.EmailChangedControl: {
+      const notice = emailChangedControlSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `đổi email của ${notice.accountName} từ ${notice.oldEmail} sang ${notice.newEmail}`,
+      );
+    }
+    case ENotificationKind.AccountLockedControl: {
+      const notice = accountChangeSchema.parse(payload);
+      return composeControlMail(notice, `khóa tài khoản của ${notice.accountName}`);
+    }
+    case ENotificationKind.AccountUnlockedControl: {
+      const notice = accountChangeSchema.parse(payload);
+      return composeControlMail(notice, `mở khóa tài khoản của ${notice.accountName}`);
+    }
+    case ENotificationKind.TemporaryLockRemovedControl: {
+      const notice = accountChangeSchema.parse(payload);
+      return composeControlMail(notice, `gỡ khóa tạm trên tài khoản của ${notice.accountName}`);
+    }
+    case ENotificationKind.NameChangedControl: {
+      const notice = nameChangedSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `đổi họ tên của ${notice.accountName} thành ${notice.newName}`,
+      );
+    }
+    case ENotificationKind.EmergencyLockControl:
+      return composeEmergencyLockMail(emergencyLockSchema.parse(payload));
+    default:
+      return null;
+  }
+};
+
+const composeSecurityMail = (kind: string, payload: unknown): TMailContent | null => {
+  switch (kind) {
+    case ENotificationKind.TemporaryLock:
+      return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
+    case ENotificationKind.PasswordChanged:
+      return composePasswordChangedMail(passwordChangedNoticeSchema.parse(payload));
+    case ENotificationKind.EmailChanged:
+      return composeEmailChangedMail(emailChangedSchema.parse(payload));
+    case ENotificationKind.AccountLocked:
+      return composeAccountLockedMail(accountLockedSchema.parse(payload));
+    default:
+      return null;
+  }
+};
 
 /**
  * The mail of a notice that is sent from what the database holds of it. Throws for a kind that
  * is never stored (a temporary password) and for a payload that does not fit its kind.
  */
 export const composeStoredMail = (kind: string, payload: unknown): TMailContent => {
-  switch (kind) {
-    case ENotificationKind.TemporaryLock:
-      return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
-    case ENotificationKind.TemporaryPasswordReissued:
-      return composeReissuedMail(reissuedNoticeSchema.parse(payload));
-    case ENotificationKind.PasswordChanged:
-      return composePasswordChangedMail(passwordChangedNoticeSchema.parse(payload));
-    default:
-      throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
+  const content = composeSecurityMail(kind, payload) ?? composeAccountControlMail(kind, payload);
+  if (!content) {
+    throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }
+  return content;
 };
+
+/**
+ * The address a stored notice names for itself, when it must not go to the recipient's current
+ * one: the mail about a changed email also goes to the address that was just replaced.
+ */
+export const findStoredAddress = (kind: string, payload: unknown): string | null =>
+  kind === ENotificationKind.EmailChanged ? emailChangedSchema.parse(payload).sendTo : null;
 
 export const toMailMessage = (to: string, { subject, text }: TMailContent): IMailMessage => ({
   to,

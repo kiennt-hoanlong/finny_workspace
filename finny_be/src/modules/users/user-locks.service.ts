@@ -1,0 +1,284 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditRejectionReason,
+  ELastHolderKind,
+  IUserLockResult,
+} from '@finny/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, SessionEndReason, UserStatus } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { PasswordConfirmationService } from '../auth/password-confirmation.service';
+import { WorkingCompanyService } from '../auth/working-company.service';
+import { ControlRecipientsService } from '../notifications/control-recipients.service';
+import { ENotificationKind } from '../notifications/notification-kinds';
+import { NotificationsService } from '../notifications/notifications.service';
+import { SessionsService } from '../sessions/sessions.service';
+import { TemporaryPasswordMailService } from './temporary-password-mail.service';
+import { TemporaryPasswordService } from './temporary-password.service';
+import { userRefusal } from './user-admin.errors';
+import { ITemporaryPasswordIssueView } from './user-admin.view';
+import { composeUserEntry, composeUserRejection } from './user-audit';
+import { UserCredentialsService } from './user-credentials.service';
+import { ADMINISTRATOR_WHERE, UserScopeService } from './user-scope.service';
+import { UserStandingService } from './user-standing.service';
+
+interface ILockOutcome extends IUserLockResult {
+  noticeIds: string[];
+}
+
+interface ILockRequest {
+  id: string;
+  actorId: string;
+  /** How the control notice names who locked. */
+  actor: string;
+  audit: IAuditContext;
+}
+
+/**
+ * Locking and unlocking accounts (FIN-01 UC 4.5, sequence diagram 6). An account is never deleted
+ * (QT-09). Each change is saved with its audit line and its notices in one transaction; mails
+ * leave after it.
+ */
+@Injectable()
+export class UserLocksService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scope: UserScopeService,
+    private readonly standing: UserStandingService,
+    private readonly credentials: UserCredentialsService,
+    private readonly temporaryPasswords: TemporaryPasswordService,
+    private readonly passwordMail: TemporaryPasswordMailService,
+    private readonly sessions: SessionsService,
+    private readonly loginAttempts: LoginAttemptsService,
+    private readonly passwordConfirmation: PasswordConfirmationService,
+    private readonly workingCompany: WorkingCompanyService,
+    private readonly notifications: NotificationsService,
+    private readonly controlRecipients: ControlRecipientsService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  /**
+   * The manual lock. Whether the user is the last active administrator or director of a company
+   * is read in the very transaction that locks, a serializable one: of two administrators locking
+   * each other at the same instant, one is refused (QT-11a).
+   */
+  async lock(
+    user: IAuthUser,
+    id: string,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<IUserLockResult> {
+    if (id === user.id) {
+      throw userRefusal.onSelf();
+    }
+    await this.scope.assertChangeable(user, id);
+    const request = {
+      id,
+      actorId: user.id,
+      actor: await this.scope.findActorName(user),
+      audit,
+    };
+    try {
+      const { noticeIds, ...result } = await this.prisma.serializable(async (tx) => {
+        if ((await this.standing.findLastHolders(tx, id)).length > 0) {
+          // Thrown to roll the transaction back; logged as refused once outside of it.
+          throw userRefusal.lastHolder();
+        }
+        return this.lockIn(tx, request, EAuditAction.Update);
+      });
+      this.notifications.dispatchAll(noticeIds);
+      return result;
+    } catch (error) {
+      if (error instanceof AppException && error.code === EApiErrorCode.LastHolder) {
+        await this.auditLog.recordRejection(
+          audit,
+          composeUserRejection(id, {
+            path,
+            attempted: 'lock the last active administrator or director of a company',
+            reason: EAuditRejectionReason.LastHolder,
+          }),
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * The emergency lock of QT-10a: no cell of the matrix is asked for and the last-holder rule does
+   * not apply. The caller must be an active director somewhere and the account must hold the
+   * administrator role somewhere (K1a); only then is the caller's password checked (QT-03b).
+   */
+  async lockInEmergency(
+    user: IAuthUser,
+    id: string,
+    request: { confirmPassword: string | undefined; audit: IAuditContext; path: string },
+  ): Promise<IUserLockResult> {
+    const { audit } = request;
+    const isAllowed =
+      id !== user.id &&
+      (await this.scope.isActiveDirector(user.id)) &&
+      (await this.scope.isAdministrator(id));
+    if (!isAllowed) {
+      await this.auditLog.recordRejection(
+        audit,
+        composeUserRejection(id, {
+          path: request.path,
+          attempted: 'emergency lock',
+          reason: EAuditRejectionReason.MissingPermission,
+        }),
+      );
+      throw userRefusal.emergencyLockNotAllowed();
+    }
+    await this.passwordConfirmation.confirm(user, request.confirmPassword, audit);
+    const lock = { id, actorId: user.id, actor: await this.scope.findActorName(user), audit };
+    // Serializable, so the companies named as left without an administrator are those of the
+    // moment the lock is saved.
+    const { noticeIds, ...result } = await this.prisma.serializable((tx) =>
+      this.lockIn(tx, lock, EAuditAction.EmergencyLock),
+    );
+    this.notifications.dispatchAll(noticeIds);
+    return result;
+  }
+
+  /**
+   * Opens a locked account again with a new temporary password (QT-10 e). Refused while the owner
+   * has resigned everywhere (M1a), in the statement that unlocks.
+   */
+  async unlock(
+    user: IAuthUser,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<ITemporaryPasswordIssueView> {
+    await this.scope.assertChangeable(user, id);
+    const password = await this.temporaryPasswords.create();
+    const actor = await this.scope.findActorName(user);
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.user.findUnique({
+        where: { id },
+        select: { email: true, name: true, status: true, lockedAt: true, lockedById: true },
+      });
+      if (!before) {
+        throw new NotFoundException('User not found');
+      }
+      if (!(await this.credentials.unlock(tx, id, password))) {
+        // Read again: another unlock may have gone through since `before` was read, and then
+        // the reason is that the account is not locked, not that its owner resigned.
+        const now = await tx.user.findUnique({ where: { id }, select: { status: true } });
+        throw now?.status === UserStatus.LOCKED ? userRefusal.resigned() : userRefusal.notLocked();
+      }
+      await this.loginAttempts.clear(tx, [before.email]);
+      const recipients = await this.controlRecipients.findForAccountChange(tx, id);
+      const noticeIds = await this.notifications.recordForAll(tx, recipients, {
+        kind: ENotificationKind.AccountUnlockedControl,
+        payload: { actor, accountName: before.name, at: new Date().toISOString() },
+      });
+      await this.auditLog.record(
+        tx,
+        audit,
+        composeUserEntry(EAuditAction.Update, id, {
+          relatedCompanyIds: await this.workingCompany.findRoleCompanyIds(tx, id),
+          before: {
+            status: UserStatus.LOCKED,
+            lockedAt: before.lockedAt,
+            lockedById: before.lockedById,
+          },
+          after: {
+            status: UserStatus.ACTIVE,
+            lockedAt: null,
+            lockedById: null,
+            mustChangePassword: true,
+            tempPasswordUntil: password.validUntil.toISOString(),
+          },
+        }),
+      );
+      return { email: before.email, noticeIds };
+    });
+    const isMailed = await this.passwordMail.send({
+      userId: id,
+      email: saved.email,
+      password: password.password,
+      validUntil: password.validUntil,
+    });
+    this.notifications.dispatchAll(saved.noticeIds);
+    return { email: saved.email, validUntil: password.validUntil, isMailed };
+  }
+
+  /**
+   * What every lock does (QT-10 a): the account goes to LOCKED in one statement that only matches
+   * while it is not, its sessions end, its temporary locks and counts go (QT-05 h), the owner is
+   * mailed and the directors are told. Uses only `tx`: it runs inside a serializable transaction.
+   */
+  private async lockIn(
+    tx: Prisma.TransactionClient,
+    { id, actorId, actor, audit }: ILockRequest,
+    action: typeof EAuditAction.Update | typeof EAuditAction.EmergencyLock,
+  ): Promise<ILockOutcome> {
+    const isEmergency = action === EAuditAction.EmergencyLock;
+    // Read before the lock: afterwards the account no longer counts as an active holder.
+    const lastHolders = isEmergency ? await this.standing.findLastHolders(tx, id) : [];
+    const lockedAt = new Date();
+    const { count } = await tx.user.updateMany({
+      where: { id, status: UserStatus.ACTIVE, ...(isEmergency ? ADMINISTRATOR_WHERE : {}) },
+      data: { status: UserStatus.LOCKED, lockedAt, lockedById: actorId },
+    });
+    if (count === 0) {
+      throw userRefusal.locked();
+    }
+    const account = await tx.user.findUniqueOrThrow({
+      where: { id },
+      select: { email: true, name: true },
+    });
+    const endedSessionCount = await this.sessions.countOpenOf(id, tx);
+    await this.sessions.endAllOf(
+      id,
+      { reason: SessionEndReason.ACCOUNT_LOCKED, endedById: actorId },
+      tx,
+    );
+    await this.loginAttempts.clear(tx, [account.email]);
+    const at = lockedAt.toISOString();
+    const noticeIds = [
+      await this.notifications.record(tx, {
+        kind: ENotificationKind.AccountLocked,
+        recipientUserId: id,
+        payload: { at, isEmergency },
+      }),
+    ];
+    const change = { actor, accountName: account.name, at };
+    if (isEmergency) {
+      const recipients = await this.controlRecipients.findForEmergencyLock(tx, id);
+      const companiesWithoutAdministrator =
+        lastHolders.find(({ kind }) => kind === ELastHolderKind.Administrator)?.companyNames ?? [];
+      noticeIds.push(
+        ...(await this.notifications.recordForAll(tx, recipients, {
+          kind: ENotificationKind.EmergencyLockControl,
+          payload: { ...change, companiesWithoutAdministrator },
+        })),
+      );
+    } else {
+      const recipients = await this.controlRecipients.findForAccountChange(tx, id);
+      noticeIds.push(
+        ...(await this.notifications.recordForAll(tx, recipients, {
+          kind: ENotificationKind.AccountLockedControl,
+          payload: change,
+        })),
+      );
+    }
+    const standings = await this.standing.findStandings(tx, id);
+    await this.auditLog.record(
+      tx,
+      audit,
+      composeUserEntry(action, id, {
+        relatedCompanyIds: await this.workingCompany.findRoleCompanyIds(tx, id),
+        before: { status: UserStatus.ACTIVE, lockedAt: null, lockedById: null },
+        after: { status: UserStatus.LOCKED, lockedAt: at, lockedById: actorId },
+      }),
+    );
+    return { endedSessionCount, standings, noticeIds };
+  }
+}

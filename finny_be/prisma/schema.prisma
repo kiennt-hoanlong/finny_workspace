@@ -23,8 +23,11 @@ enum UserStatus {
   LOCKED
 }
 
-// `lastLoginAt`, `status` and `tempPasswordUntil` are named in raw SQL
-// (UserCredentialsService.setFirstTemporaryPassword): rename them there too.
+// `id`, `email`, `name`, `passwordHash`, `lastLoginAt`, `status` and `tempPasswordUntil` are named
+// in raw SQL (UserCredentialsService, UserDirectoryService.findPage): rename them there too. That
+// list query also names `user_company_roles` (`userId`, `companyId`, `role`), `employees`
+// (`userId`, `companyId`, `departmentId`) and, through LoginAttemptsService,
+// `login_failure_counters` (`emailHash`, `ip`, `attempts`, `lockedUntil`, `updatedAt`).
 model User {
   id                 String     @id @default(uuid())
   email              String     @unique

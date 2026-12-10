@@ -11,3 +11,4 @@ export * from './partner-merge-suggestion';
 export * from './permission';
 export * from './profile';
 export * from './user';
+export * from './user-admin';

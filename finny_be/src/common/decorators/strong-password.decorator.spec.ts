@@ -1,21 +1,19 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CreateUserDto } from '../../modules/users/dto/create-user.dto';
-import { UpdateUserDto } from '../../modules/users/dto/update-user.dto';
+import { ChangePasswordDto } from '../../modules/auth/dto/change-password.dto';
 
-const base = { email: 'user@example.com', name: 'User' };
+const base = { currentPassword: 'Curr3nt-password' };
 
-const passwordErrors = async (cls: new () => object, password: string): Promise<string[]> => {
-  const errors = await validate(plainToInstance(cls, { ...base, password }));
+const passwordErrors = async (cls: new () => object, newPassword: string): Promise<string[]> => {
+  const errors = await validate(plainToInstance(cls, { ...base, newPassword }));
   return errors
-    .filter((e) => e.property === 'password')
+    .filter((e) => e.property === 'newPassword')
     .flatMap((e) => Object.values(e.constraints ?? {}));
 };
 
-describe.each([
-  ['CreateUserDto', CreateUserDto],
-  ['UpdateUserDto', UpdateUserDto],
-])('password policy on %s', (_name, cls) => {
+// Every DTO that sets a password. Nobody sets one for someone else: an account is created with a
+// temporary password the system makes up (FIN-01 QT-04).
+describe.each([['ChangePasswordDto', ChangePasswordDto]])('password policy on %s', (_name, cls) => {
   it.each(['Passw0rd', 'abcdefg1', '12345678a', 'a'.repeat(71) + '1'])('accepts %s', async (pw) => {
     expect(await passwordErrors(cls, pw)).toEqual([]);
   });

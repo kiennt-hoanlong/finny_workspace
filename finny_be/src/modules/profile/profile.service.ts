@@ -3,8 +3,6 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  IProfileEmployment,
-  IProfileRole,
   IWorkingCompany,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
@@ -16,6 +14,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { IOpenSession, SessionsService } from '../sessions/sessions.service';
+import { UserAffiliationsService } from '../users/user-affiliations.service';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { normalizePhone, readDevice } from './profile.rules';
 import { IMyProfileView } from './profile.view';
@@ -25,8 +24,6 @@ interface IEditable {
   defaultCompanyId: string | null;
 }
 
-const toDateOnly = (date: Date | null): string | null => date?.toISOString().slice(0, 10) ?? null;
-
 @Injectable()
 export class ProfileService {
   constructor(
@@ -34,6 +31,7 @@ export class ProfileService {
     private readonly sessions: SessionsService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly auditLog: AuditLogService,
+    private readonly affiliations: UserAffiliationsService,
   ) {}
 
   async find(user: IAuthUser): Promise<IMyProfileView> {
@@ -43,8 +41,8 @@ export class ProfileService {
         select: { email: true, name: true, phone: true, defaultCompanyId: true },
       }),
       this.workingCompany.findSelectable(user.id),
-      this.findEmployments(user.id),
-      this.findRoles(user.id),
+      this.affiliations.findEmployments(user.id),
+      this.affiliations.findRoles(user.id),
       this.sessions.findOpenOf(user.id),
     ]);
     if (!account) {
@@ -177,45 +175,5 @@ export class ProfileService {
       select: { attemptedAt: true },
     });
     return previous?.attemptedAt ?? null;
-  }
-
-  private async findEmployments(userId: string): Promise<IProfileEmployment[]> {
-    const employees = await this.prisma.employee.findMany({
-      where: { userId },
-      orderBy: { company: { code: 'asc' } },
-      select: {
-        companyId: true,
-        jobTitle: true,
-        resignationDate: true,
-        company: { select: { name: true } },
-        department: { select: { name: true } },
-        headOf: { orderBy: { code: 'asc' }, select: { name: true } },
-      },
-    });
-    return employees.map(({ company, department, headOf, resignationDate, ...employee }) => ({
-      ...employee,
-      companyName: company.name,
-      departmentName: department.name,
-      headOf: headOf.map((headed) => headed.name),
-      resignationDate: toDateOnly(resignationDate),
-    }));
-  }
-
-  private async findRoles(userId: string): Promise<IProfileRole[]> {
-    const roles = await this.prisma.userCompanyRole.findMany({
-      where: { userId },
-      orderBy: [{ company: { code: 'asc' } }, { role: 'asc' }],
-      select: {
-        companyId: true,
-        role: true,
-        company: { select: { name: true } },
-        roleDefinition: { select: { displayName: true } },
-      },
-    });
-    return roles.map(({ company, roleDefinition, ...role }) => ({
-      ...role,
-      companyName: company.name,
-      roleName: roleDefinition.displayName,
-    }));
   }
 }

@@ -1,0 +1,16 @@
+import { EmployeeStatus, Prisma, UserStatus } from '@prisma/client';
+
+/** FIN-01 QT-43.4: someone with employee records, every one of them ended. */
+export const RESIGNED_USER_WHERE = {
+  employees: { some: {}, every: { status: EmployeeStatus.RESIGNED } },
+} as const satisfies Prisma.UserWhereInput;
+
+/**
+ * FIN-01 QT-10 b, the one meaning of "active": the account is not locked (a temporary lock does
+ * not count) and its owner has not resigned everywhere. The last-holder count, the recipients of
+ * control notices and the emergency lock all read it from here.
+ */
+export const ACTIVE_USER_WHERE = {
+  status: UserStatus.ACTIVE,
+  NOT: RESIGNED_USER_WHERE,
+} as const satisfies Prisma.UserWhereInput;

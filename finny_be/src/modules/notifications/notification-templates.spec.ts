@@ -2,6 +2,7 @@ import { ENotificationKind } from './notification-kinds';
 import {
   composeStoredMail,
   composeTemporaryPasswordMail,
+  findStoredAddress,
   formatDateTime,
   toMailMessage,
 } from './notification-templates';
@@ -54,6 +55,126 @@ describe('notification templates', () => {
     expect(composeStoredMail(ENotificationKind.PasswordChanged, { at: AT.toISOString() })).toEqual({
       subject: 'Finny: mật khẩu đã đổi',
       text: 'Mật khẩu Finny của bạn vừa được đổi lúc 09:15 05/01/2027. Nếu không phải bạn đổi, hãy báo ngay Tổng giám đốc',
+    });
+  });
+
+  describe('the control notices of user administration (Bảng 3.3a)', () => {
+    const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
+    const change = {
+      actor: 'Quản trị viên',
+      accountName: 'Trưởng bộ phận QC',
+      at: AT.toISOString(),
+    };
+
+    it('words a new account', () => {
+      expect(
+        composeStoredMail(ENotificationKind.AccountCreated, { ...change, email: 'qc@mindra.vn' }),
+      ).toEqual({
+        subject: CONTROL_SUBJECT,
+        text: 'Quản trị viên vừa tạo tài khoản qc@mindra.vn cho Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      });
+    });
+
+    it('words a changed email', () => {
+      expect(
+        composeStoredMail(ENotificationKind.EmailChangedControl, {
+          ...change,
+          oldEmail: 'qc@mindra.vn',
+          newEmail: 'qc.moi@mindra.vn',
+        }),
+      ).toEqual({
+        subject: CONTROL_SUBJECT,
+        text: 'Quản trị viên vừa đổi email của Trưởng bộ phận QC từ qc@mindra.vn sang qc.moi@mindra.vn lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      });
+    });
+
+    it('words a manual lock and an unlock', () => {
+      expect(composeStoredMail(ENotificationKind.AccountLockedControl, change)).toEqual({
+        subject: CONTROL_SUBJECT,
+        text: 'Quản trị viên vừa khóa tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      });
+      expect(composeStoredMail(ENotificationKind.AccountUnlockedControl, change).text).toBe(
+        'Quản trị viên vừa mở khóa tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      );
+    });
+
+    it('words a removed temporary lock and a changed name of a director', () => {
+      expect(composeStoredMail(ENotificationKind.TemporaryLockRemovedControl, change).text).toBe(
+        'Quản trị viên vừa gỡ khóa tạm trên tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      );
+      expect(
+        composeStoredMail(ENotificationKind.NameChangedControl, {
+          ...change,
+          newName: 'Trưởng phòng QC',
+        }),
+      ).toEqual({
+        subject: CONTROL_SUBJECT,
+        text: 'Quản trị viên vừa đổi họ tên của Trưởng bộ phận QC thành Trưởng phòng QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+      });
+    });
+
+    it('words an emergency lock, with the second sentence only when a company lost its last administrator', () => {
+      const lock = { ...change, actor: 'Tổng giám đốc Hoàn Long' };
+
+      expect(
+        composeStoredMail(ENotificationKind.EmergencyLockControl, {
+          ...lock,
+          companiesWithoutAdministrator: ['Mindra'],
+        }),
+      ).toEqual({
+        subject: CONTROL_SUBJECT,
+        text: 'Tổng giám đốc Hoàn Long vừa khóa khẩn tài khoản quản trị viên Trưởng bộ phận QC lúc 09:15 05/01/2027. Mindra không còn quản trị viên đang hoạt động. Hãy ký văn bản giao quyền quản trị nếu cần người thay',
+      });
+      expect(
+        composeStoredMail(ENotificationKind.EmergencyLockControl, {
+          ...lock,
+          companiesWithoutAdministrator: ['Hoàn Long', 'Mindra'],
+        }).text,
+      ).toContain('05/01/2027. Hoàn Long, Mindra không còn quản trị viên đang hoạt động. Hãy ký');
+      expect(
+        composeStoredMail(ENotificationKind.EmergencyLockControl, {
+          ...lock,
+          companiesWithoutAdministrator: [],
+        }).text,
+      ).toBe(
+        'Tổng giám đốc Hoàn Long vừa khóa khẩn tài khoản quản trị viên Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy ký văn bản giao quyền quản trị nếu cần người thay',
+      );
+    });
+  });
+
+  describe('the security mails of user administration (Bảng 3.3d)', () => {
+    const emailChange = {
+      oldEmail: 'qc@mindra.vn',
+      newEmail: 'qc.moi@mindra.vn',
+      at: AT.toISOString(),
+      sendTo: 'qc@mindra.vn',
+    };
+
+    it('words a changed email, and sends it to the address the notice names', () => {
+      expect(composeStoredMail(ENotificationKind.EmailChanged, emailChange)).toEqual({
+        subject: 'Finny: email đăng nhập đã đổi',
+        text: 'Quản trị viên vừa đổi email đăng nhập Finny của bạn từ qc@mindra.vn sang qc.moi@mindra.vn lúc 09:15 05/01/2027. Nếu bạn không yêu cầu việc này, hãy báo ngay Tổng giám đốc',
+      });
+      expect(findStoredAddress(ENotificationKind.EmailChanged, emailChange)).toBe('qc@mindra.vn');
+      expect(
+        findStoredAddress(ENotificationKind.AccountLocked, { at: AT.toISOString() }),
+      ).toBeNull();
+    });
+
+    it('words a locked account, by hand and by an emergency lock', () => {
+      const at = AT.toISOString();
+
+      expect(
+        composeStoredMail(ENotificationKind.AccountLocked, { at, isEmergency: false }),
+      ).toEqual({
+        subject: 'Finny: tài khoản đã khóa',
+        text: 'Tài khoản Finny của bạn đã bị khóa lúc 09:15 05/01/2027. Nếu bạn không biết lý do, hãy liên hệ quản trị viên',
+      });
+      expect(
+        composeStoredMail(ENotificationKind.AccountLocked, { at, isEmergency: true }).text,
+      ).toBe(
+        'Tài khoản Finny của bạn đã bị Tổng giám đốc khóa khẩn lúc 09:15 05/01/2027. Nếu bạn không biết lý do, hãy liên hệ quản trị viên',
+      );
     });
   });
 

@@ -10,6 +10,7 @@ import {
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
+import { ALLOW_INACTIVE_COMPANY_KEY } from '../../../common/decorators/allow-inactive-company.decorator';
 import {
   composeAuditContext,
   IAuditRequest,
@@ -75,7 +76,11 @@ export class AccessGuard implements CanActivate {
     if (required) {
       await this.assertPermitted(request, user, required);
       if (!READ_METHODS.has(request.method)) {
-        await this.assertWritable(request, user);
+        const mayBeInactive = this.reflector.getAllAndOverride<boolean | undefined>(
+          ALLOW_INACTIVE_COMPANY_KEY,
+          targets,
+        );
+        await this.assertWritable(request, user, mayBeInactive === true);
       }
     }
     if (needsPassword) {
@@ -110,8 +115,15 @@ export class AccessGuard implements CanActivate {
     );
   }
 
-  /** FIN-01 QT-08 d e and QT-16.2: a write belongs to the company the session works in now. */
-  private async assertWritable(request: TAccessRequest, user: IAuthUser): Promise<void> {
+  /**
+   * FIN-01 QT-08 d e and QT-16.2: a write belongs to the company the session works in now, and
+   * that company is active unless the route is one of the account matters of QT-16.3 b.
+   */
+  private async assertWritable(
+    request: TAccessRequest,
+    user: IAuthUser,
+    mayBeInactive: boolean,
+  ): Promise<void> {
     const company = await this.workingCompany.findById(user.activeCompanyId);
     if (!company || headerOf(request, WORKING_COMPANY_HEADER) !== company.id) {
       throw new AppException(
@@ -120,7 +132,7 @@ export class AccessGuard implements CanActivate {
         'The working company has changed. Reload the page.',
       );
     }
-    if (!company.isActive) {
+    if (!company.isActive && !mayBeInactive) {
       throw new AppException(
         HttpStatus.FORBIDDEN,
         EApiErrorCode.CompanyInactive,

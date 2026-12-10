@@ -621,19 +621,21 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
     });
   });
 
-  describe('a password changed while a login with the old one is under way', () => {
+  describe('a temporary password reissued while a login with the old password is under way', () => {
     it('E13 leaves no open session behind, whichever of the two finishes first', async () => {
       const administrator = await registerAdmin(app);
+      const companyId = administrator.user.activeCompany?.id ?? '';
       // Several rounds: one lucky ordering must not be what makes this pass.
       for (let round = 1; round <= 8; round += 1) {
-        const user = await userAtWork();
+        const user = await createUser(app, { defaultCompanyId: companyId });
+        await grantRole(app, user.id, companyId);
 
         await Promise.all([
           login(user.email),
-          app.api.patch(`/users/${user.id}`, {
+          app.api.post(`/users/${user.id}/temporary-password`, {
             token: administrator.accessToken,
-            companyId: administrator.user.activeCompany?.id,
-            body: { password: `N3w-passw0rd-${round}` },
+            companyId,
+            confirmPassword: administrator.password,
           }),
         ]);
         // The change itself has to go through, or the race is not run at all.

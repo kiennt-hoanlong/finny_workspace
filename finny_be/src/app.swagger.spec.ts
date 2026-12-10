@@ -32,8 +32,11 @@ import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
 import { ProfileController } from './modules/profile/profile.controller';
 import { ProfileService } from './modules/profile/profile.service';
+import { UserAccountsService } from './modules/users/user-accounts.service';
+import { UserDirectoryService } from './modules/users/user-directory.service';
+import { UserEditsService } from './modules/users/user-edits.service';
+import { UserLocksService } from './modules/users/user-locks.service';
 import { UsersController } from './modules/users/users.controller';
-import { UsersService } from './modules/users/users.service';
 
 const CONTROLLERS = [
   AuthController,
@@ -49,7 +52,10 @@ const CONTROLLERS = [
 ];
 const SERVICES = [
   AuthService,
-  UsersService,
+  UserDirectoryService,
+  UserAccountsService,
+  UserEditsService,
+  UserLocksService,
   PartnersService,
   PartnerGroupsService,
   PartnerBankAccountsService,
@@ -189,9 +195,18 @@ describe('OpenAPI document', () => {
         ...LIST_ROUTES,
         ...NULLABLE_ROUTES,
         'POST /auth/login',
+        'GET /users/filters',
         'PATCH /users/{id}',
+        'POST /users/{id}/temporary-password',
+        'POST /users/{id}/lock',
+        'POST /users/{id}/unlock',
+        'POST /users/{id}/emergency-lock',
       ]),
     );
+  });
+
+  it('has no route that deletes a user (FIN-01 QT-09)', () => {
+    expect(routes.map((route) => route.name)).not.toContain('DELETE /users/{id}');
   });
 
   it('documents one success response per route, under the status the route answers with', () => {
@@ -232,7 +247,9 @@ describe('OpenAPI document', () => {
     expect(byRoute(withoutBody, (route) => bodyOf(route, HttpStatus.NO_CONTENT))).toEqual(
       byRoute(withoutBody, () => undefined),
     );
-    expect(withoutBody.map((route) => route.name)).toContain('POST /auth/logout');
+    expect(withoutBody.map((route) => route.name)).toEqual(
+      expect.arrayContaining(['POST /auth/logout', 'DELETE /users/{id}/temporary-lock']),
+    );
   });
 
   it('documents at least one error per route, and every error with the shared error body', () => {

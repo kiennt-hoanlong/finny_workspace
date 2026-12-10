@@ -136,6 +136,13 @@ export class SessionsService {
     }));
   }
 
+  /** How many live sessions a user has: what locking the account will end. */
+  countOpenOf(userId: string, client: Prisma.TransactionClient = this.prisma): Promise<number> {
+    return client.session.count({
+      where: { userId, endedAt: null, expiresAt: { gt: new Date() } },
+    });
+  }
+
   /** Ends one live session, only if it is this user's. `false`: there is no such session. */
   async endOneOf(
     userId: string,

@@ -39,6 +39,6 @@ import { WorkingCompanyService } from './working-company.service';
     // Registered here, after the guards of CommonModule: it needs the user the JWT guard sets.
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
-  exports: [WorkingCompanyService],
+  exports: [WorkingCompanyService, LoginAttemptsService, PasswordConfirmationService],
 })
 export class AuthModule {}
