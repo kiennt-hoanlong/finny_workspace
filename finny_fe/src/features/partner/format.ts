@@ -1,6 +1,12 @@
 import { EPartnerKind, normalizePartnerNameKey } from '@finny/shared';
 
-import type { IPartner, IUpdatePartnerInput } from '@finny/shared';
+import type {
+  EPartnerDuplicateSignal,
+  IFindPartnerDuplicatesInput,
+  IPartner,
+  IPartnerDuplicateSuggestion,
+  IUpdatePartnerInput,
+} from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TPartnerFormInput, TPartnerFormValues } from './schemas';
@@ -30,14 +36,46 @@ export const formatPartnerSummary = (partner: IPartner, t: TTranslate): string =
     .filter(Boolean)
     .join(' · ');
 
+/** "Khớp theo" of a partner offered as a likely duplicate (QT-21 d), e.g. "Mã số thuế, Tên". */
+export const formatPartnerDuplicateSignals = (
+  signals: readonly EPartnerDuplicateSignal[],
+  t: TTranslate,
+): string => signals.map((signal) => t(`duplicate.signal.${signal}`)).join(', ');
+
 /**
- * Second line of a partner offered as a likely duplicate on a phone (design 4.2): its tax code
- * and its address, leaving out what the partner does not have.
+ * Second line of a partner offered as a likely duplicate on a phone (design 4.2): its tax code,
+ * when it has one, and what it matched on, e.g. "MST 0101234567 · khớp theo Mã số thuế, Tên".
  */
-export const formatPartnerTaxAndAddress = (partner: IPartner, t: TTranslate): string =>
-  [partner.taxCode ? t('list.taxCodeValue', { value: partner.taxCode }) : '', partner.address ?? '']
+export const formatPartnerDuplicateSummary = (
+  { partner, signals }: IPartnerDuplicateSuggestion,
+  t: TTranslate,
+): string =>
+  [
+    partner.taxCode ? t('list.taxCodeValue', { value: partner.taxCode }) : '',
+    t('duplicate.matchedOn', { signals: formatPartnerDuplicateSignals(signals, t) }),
+  ]
     .filter(Boolean)
     .join(' · ');
+
+/**
+ * Body of the search for likely duplicates (QT-21 a): the boxes of the form it compares, as typed,
+ * the numbers in full (QT-34 c). Nothing else: the backend refuses a key it does not know.
+ */
+export const toFindPartnerDuplicatesInput = ({
+  name,
+  kind,
+  taxCode,
+  identityNo,
+  phone,
+  email,
+}: TPartnerFormInput): IFindPartnerDuplicatesInput => ({
+  name,
+  kind,
+  taxCode,
+  identityNo,
+  phone,
+  email,
+});
 
 /** QT-34 a: an individual's number longer than this comes with `*` in place of the rest. */
 const MASK_VISIBLE_LENGTH = 4;

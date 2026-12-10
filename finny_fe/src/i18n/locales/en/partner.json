@@ -114,18 +114,40 @@
   },
   "duplicate": {
     "title": "Is it {{code}} {{name}}?",
-    "titleMany": "{{total}} partners already have this tax code",
-    "description": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created; the name \"{{name}}\" is kept as another name for it.",
-    "descriptionKnownName": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created.",
+    "description": "The partner you typed looks like an existing one. Use that partner and no new one is created; the name \"{{name}}\" is kept as another name for it.",
+    "descriptionKnownName": "The partner you typed looks like an existing one. Use that partner and no new one is created.",
     "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one; the name \"{{name}}\" is kept as another name for the partner you pick.",
     "descriptionManyKnownName": "Pick the partner to use. Using an existing partner creates no new one.",
-    "matches": "Partners with this tax code",
+    "suggestions": "Suggested partners",
+    "pickColumn": "Pick",
     "select": "Select {{code}}",
-    "basis": "Suggested because the tax code matches",
+    "signalsColumn": "Matched on",
+    "signal": {
+      "TAX_CODE": "Tax code",
+      "IDENTITY_NO": "ID number",
+      "BANK_ACCOUNT": "Bank account",
+      "SAME_NAME": "Name",
+      "SIMILAR_NAME": "Similar name",
+      "PHONE": "Phone",
+      "EMAIL": "Email"
+    },
+    "matchedOn": "matched on {{signals}}",
+    "matchedMerged": "matched {{code}}, which was merged into this partner",
+    "inactiveName": "{{name}} (not in use)",
+    "back": "Back to editing",
     "createNew": "No, create a new one",
     "useExisting": "Use this partner",
     "useFailed": "This partner could not be used",
-    "merged": "This partner was merged into another one and can no longer be used"
+    "merged": "This partner was merged into another one and can no longer be used",
+    "internal": {
+      "title": "This tax code belongs to {{code}}, a company of the group. The new partner will not be marked as a company of the group. Create it anyway?",
+      "confirm": "Create"
+    },
+    "reactivate": {
+      "title": "Partner {{code}} is not in use. Use it again?",
+      "confirm": "Use again",
+      "blocked": "Partner {{code}} is not in use. Ask an accountant to use it again"
+    }
   },
   "detail": {
     "edit": "Edit",

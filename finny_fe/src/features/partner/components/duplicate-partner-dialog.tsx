@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
 import {
   Button,
   Callout,
-  cn,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -14,27 +13,28 @@ import {
 } from '@mindra-ui';
 
 import { isNewPartnerName } from '../format';
+import { useHoldEscape } from '../use-hold-escape';
 import styles from './duplicate-partner-dialog.module.css';
 import { DuplicatePartnerOptions } from './duplicate-partner-options';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartnerDuplicateSuggestion } from '@finny/shared';
+
+import type { IDuplicatePartnerChoiceError } from '../use-duplicate-partner-choice';
 
 interface IDuplicatePartnerDialogProps {
-  /** Partners that already carry the tax code typed on the form: at least one. */
-  matches: IPartner[];
-  /** The name typed on the form, which becomes another name of the partner picked. */
+  /** The partners the form may duplicate, strongest first (QT-21 e): at least one. */
+  suggestions: IPartnerDuplicateSuggestion[];
+  /** The name typed on the form, which becomes another name of the partner used. */
   typedName: string;
   /** "Dùng đối tác này" is being saved: the dialog waits for it. */
   isBusy: boolean;
-  /** Translated reason "Dùng đối tác này" did not go through. */
-  errorText?: string;
-  /** The partner `errorText` is about: the reason shows only while that partner is picked. */
-  errorPartnerId?: string;
+  /** Why "Dùng đối tác này" did not go through: shown only while that partner is picked. */
+  error: IDuplicatePartnerChoiceError | null;
   /** "Dùng đối tác này": nothing is created, the user goes on with the partner picked. */
-  onUseExisting: (partner: IPartner) => void;
+  onUseExisting: (suggestion: IPartnerDuplicateSuggestion) => void;
   /** "Không phải, tạo mới". */
   onCreateNew: () => void;
-  /** Escape: back to the form, nothing created. */
+  /** "Quay lại sửa" or Escape: back to the form, nothing created. */
   onDismiss: () => void;
 }
 
@@ -48,43 +48,33 @@ const DESCRIPTION_KEYS = {
 } as const;
 
 /**
- * Dialog "Có phải là …?" of design 4.2 (Figma 383:23708), shown before a partner is created with
- * a tax code another partner already has. The design draws one match; with several the user
- * picks one, the first by default.
+ * Dialog "Có phải là …?" of design 4.2 (Figma 191:1396, UC 4.2 5e), shown before a partner that
+ * looks like one already in the directory is created (QT-21). One row per partner offered, the
+ * first picked; the title names the partner picked.
  */
 export const DuplicatePartnerDialog = ({
-  matches,
+  suggestions,
   typedName,
   isBusy,
-  errorText,
-  errorPartnerId,
+  error,
   onUseExisting,
   onCreateNew,
   onDismiss,
 }: IDuplicatePartnerDialogProps) => {
   const { t } = useTranslation('partner');
   const [selectedId, setSelectedId] = useState<string>();
-  const selected = matches.find(({ id }) => id === selectedId) ?? matches[0];
-
-  // The request cannot be called back, so the dialog waits for it. Escape is held back before the
-  // browser makes it a request to close: Chromium lets a page refuse only a couple of those in a
-  // row (close watchers), then closes the dialog anyway, behind React's back.
-  useEffect(() => {
-    if (!isBusy) return undefined;
-    const holdEscape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') event.preventDefault();
-    };
-    document.addEventListener('keydown', holdEscape, true);
-    return () => document.removeEventListener('keydown', holdEscape, true);
-  }, [isBusy]);
+  // The request cannot be called back, so the dialog waits for it.
+  useHoldEscape(isBusy);
+  const selected = suggestions.find(({ partner }) => partner.id === selectedId) ?? suggestions[0];
 
   if (!selected) return null;
 
-  const isSingle = matches.length === 1;
-  const descriptionKey =
-    DESCRIPTION_KEYS[isSingle ? 'single' : 'many'][
-      isNewPartnerName(selected, typedName) ? 'newName' : 'knownName'
-    ];
+  const { partner } = selected;
+  // A partner offered lists no other names: only its name tells one the backend would not save.
+  const nameKey = isNewPartnerName({ name: partner.name, aliases: [] }, typedName)
+    ? 'newName'
+    : 'knownName';
+  const descriptionKey = DESCRIPTION_KEYS[suggestions.length === 1 ? 'single' : 'many'][nameKey];
   const handleUseExisting = (): void => {
     onUseExisting(selected);
   };
@@ -93,31 +83,31 @@ export const DuplicatePartnerDialog = ({
     if (!isBusy) onDismiss();
   };
   // A reason is about the partner the request was for, not about another one picked since.
-  const shownErrorText = errorPartnerId === selected.id ? errorText : undefined;
+  const errorText = error?.partnerId === partner.id ? error.text : undefined;
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
       <DialogHeader className={styles.header}>
         <DialogTitle>
-          {isSingle
-            ? t('duplicate.title', { code: selected.code, name: selected.name })
-            : t('duplicate.titleMany', { total: matches.length })}
+          {t('duplicate.title', { code: partner.code, name: partner.name })}
         </DialogTitle>
         <DialogDescription>{t(descriptionKey, { name: typedName })}</DialogDescription>
       </DialogHeader>
       <DuplicatePartnerOptions
         disabled={isBusy}
-        matches={matches}
         onSelect={setSelectedId}
-        selectedId={selected.id}
+        selectedId={partner.id}
+        suggestions={suggestions}
       />
-      <p className={cn(styles.basis, 'mindra-text-xs-regular')}>{t('duplicate.basis')}</p>
-      {shownErrorText ? (
+      {errorText ? (
         <Callout className={styles.error} title={t('duplicate.useFailed')} tone="destructive">
-          {shownErrorText}
+          {errorText}
         </Callout>
       ) : null}
       <DialogFooter className={styles.footer}>
+        <Button disabled={isBusy} onClick={onDismiss} variant="outline">
+          {t('duplicate.back')}
+        </Button>
         <Button disabled={isBusy} onClick={onCreateNew} variant="outline">
           {t('duplicate.createNew')}
         </Button>

@@ -56,11 +56,8 @@ describe('NewPartnerPage', () => {
   });
 
   it('opens the partner it has just created (P0-T06-S1)', async () => {
-    server.use(
-      http.get('*/partners', () =>
-        HttpResponse.json({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } }),
-      ),
-    );
+    // No partner looks like this one (QT-21): it is created at once.
+    server.use(http.post('*/partners/duplicate-suggestions', () => HttpResponse.json([])));
     const { router } = renderAt('/catalogs/partners/new');
 
     await userEvent.type(screen.getByLabelText('Partner code'), 'ncc0001');

@@ -114,18 +114,40 @@
   },
   "duplicate": {
     "title": "Có phải là {{code}} {{name}}?",
-    "titleMany": "Mã số thuế này đã có ở {{total}} đối tác",
-    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác.",
-    "descriptionKnownName": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
+    "description": "Đối tác vừa nhập giống đối tác đã có. Dùng đối tác này thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác.",
+    "descriptionKnownName": "Đối tác vừa nhập giống đối tác đã có. Dùng đối tác này thì không tạo mới.",
     "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác của đối tác được chọn.",
     "descriptionManyKnownName": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
-    "matches": "Đối tác trùng mã số thuế",
+    "suggestions": "Đối tác gợi ý",
+    "pickColumn": "Chọn",
     "select": "Chọn {{code}}",
-    "basis": "Căn cứ gợi ý: trùng mã số thuế",
+    "signalsColumn": "Khớp theo",
+    "signal": {
+      "TAX_CODE": "Mã số thuế",
+      "IDENTITY_NO": "Số giấy tờ",
+      "BANK_ACCOUNT": "Số tài khoản",
+      "SAME_NAME": "Tên",
+      "SIMILAR_NAME": "Tên gần giống",
+      "PHONE": "Điện thoại",
+      "EMAIL": "Email"
+    },
+    "matchedOn": "khớp theo {{signals}}",
+    "matchedMerged": "khớp với {{code}} đã gộp vào đối tác này",
+    "inactiveName": "{{name}} (Ngừng dùng)",
+    "back": "Quay lại sửa",
     "createNew": "Không phải, tạo mới",
     "useExisting": "Dùng đối tác này",
     "useFailed": "Chưa dùng được đối tác này",
-    "merged": "Đối tác này đã gộp vào đối tác khác nên không dùng được nữa"
+    "merged": "Đối tác này đã gộp vào đối tác khác nên không dùng được nữa",
+    "internal": {
+      "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn tạo mới?",
+      "confirm": "Tạo mới"
+    },
+    "reactivate": {
+      "title": "Đối tác {{code}} đang Ngừng dùng. Dùng lại đối tác này?",
+      "confirm": "Dùng lại",
+      "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
+    }
   },
   "detail": {
     "edit": "Sửa",

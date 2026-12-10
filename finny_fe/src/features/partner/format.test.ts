@@ -1,17 +1,21 @@
-import { EPartnerKind } from '@finny/shared';
+import { EPartnerDuplicateSignal, EPartnerKind } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import {
   foreignPartnerFixture,
+  inactiveDuplicateSuggestionFixture,
   individualPartnerFixture,
   internalCompanyFixture,
   partnerFixture,
 } from '@/test-utils';
 
 import {
+  formatPartnerDuplicateSignals,
+  formatPartnerDuplicateSummary,
   formatPartnerRoles,
   formatPartnerSummary,
   isNewPartnerName,
+  toFindPartnerDuplicatesInput,
   toPartnerFormValues,
   toUpdatePartnerInput,
 } from './format';
@@ -67,6 +71,63 @@ describe('formatPartnerSummary', () => {
     expect(
       formatPartnerSummary({ ...partnerFixture, isSupplier: false, taxCode: null, phone: null }, t),
     ).toBe('');
+  });
+});
+
+describe('formatPartnerDuplicateSignals', () => {
+  it('names what a likely duplicate matched on, in the order given (QT-21 d)', () => {
+    expect(
+      formatPartnerDuplicateSignals(
+        [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SameName],
+        t,
+      ),
+    ).toBe('Mã số thuế, Tên');
+    expect(formatPartnerDuplicateSignals([EPartnerDuplicateSignal.Email], t)).toBe('Email');
+  });
+
+  it('has a label for every signal the backend may give', () => {
+    Object.values(EPartnerDuplicateSignal).forEach((signal) => {
+      expect(formatPartnerDuplicateSignals([signal], t)).not.toContain('duplicate.signal');
+    });
+  });
+});
+
+describe('formatPartnerDuplicateSummary', () => {
+  it('gives the tax code and the match of a card, as in the design', () => {
+    expect(formatPartnerDuplicateSummary(inactiveDuplicateSuggestionFixture, t)).toBe(
+      'MST 0101234567 · khớp theo Tên',
+    );
+  });
+
+  it('leaves out a tax code the partner does not have', () => {
+    const { partner } = inactiveDuplicateSuggestionFixture;
+    expect(
+      formatPartnerDuplicateSummary(
+        { ...inactiveDuplicateSuggestionFixture, partner: { ...partner, taxCode: null } },
+        t,
+      ),
+    ).toBe('khớp theo Tên');
+  });
+});
+
+describe('toFindPartnerDuplicatesInput', () => {
+  it('sends the search what it compares, and nothing else (QT-21 a)', () => {
+    expect(
+      toFindPartnerDuplicatesInput({
+        ...UNTOUCHED_INDIVIDUAL_INPUT,
+        taxCode: '8012345678',
+        identityNo: '001090012345',
+        phone: '0243 123 4567',
+        email: 'an@example.vn',
+      }),
+    ).toStrictEqual({
+      name: 'Nguyễn Văn An',
+      kind: EPartnerKind.Individual,
+      taxCode: '8012345678',
+      identityNo: '001090012345',
+      phone: '0243 123 4567',
+      email: 'an@example.vn',
+    });
   });
 });
 
