@@ -194,7 +194,7 @@ describe('import row rules (UC 4.6 step 4a)', () => {
 
   describe('the groups (QT-35 d, e)', () => {
     it('splits the codes at commas, each once, empty pieces left out', () => {
-      expect(splitGroupCodes(' NCC-VT ,, KH-LE , NCC-VT ')).toEqual(['NCC-VT', 'KH-LE']);
+      expect(splitGroupCodes(' NCC-VT ,, KH-LE , ncc-vt ')).toEqual(['NCC-VT', 'KH-LE']);
       expect(splitGroupCodes(undefined)).toEqual([]);
     });
 

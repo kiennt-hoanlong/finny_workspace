@@ -1,5 +1,7 @@
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
   ECompanyRole,
   EPartnerDuplicateSignal,
   EPartnerImportColumn,
@@ -387,6 +389,19 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       reason: { code: EPartnerImportRowReason.SkippedByUser, value: 'Trùng nhà cung cấp cũ' },
       partner: null,
     });
+    // UC 4.6 step 6: the skip is logged on the import.
+    expect(
+      await app.prisma.auditLog.findMany({
+        where: { objectType: EAuditObjectType.PartnerImport, action: EAuditAction.Update },
+        select: { objectId: true, before: true, after: true },
+      }),
+    ).toEqual([
+      {
+        objectId: earlier.id,
+        before: { rowNumber: 1, result: Pending },
+        after: { rowNumber: 1, result: Skipped, reason: 'Trùng nhà cung cấp cũ' },
+      },
+    ]);
     const third = await runImport([minhAnRow(1, { [Name]: 'Minh An Hà Nội' })]);
     expect(third).toMatchObject({ skippedCount: 0, pendingCount: 1 });
   });
