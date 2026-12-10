@@ -2,9 +2,13 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
+  normalizeBankAccountNo,
   normalizePartnerCode,
   normalizeTaxCode,
   PARTNER_ADDRESS_MAX_LENGTH,
+  PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+  PARTNER_BANK_ACCOUNT_NO_PATTERN,
+  PARTNER_BANK_BRANCH_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
   PARTNER_NAME_MAX_LENGTH,
@@ -19,11 +23,13 @@ import { paginatedSchema } from '@/lib';
 import type {
   IBank,
   ICodedRef,
+  ICreatePartnerBankAccountInput,
   ICreatePartnerInput,
   IPartner,
   IPartnerBankAccount,
   IPartnerDuplicateGroup,
   IPartnerGroup,
+  IUpdatePartnerBankAccountInput,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -162,3 +168,39 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /** What a valid form produces: the body of `POST /partners`. */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
+
+/**
+ * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
+ * stores it; the holder is required, as the design marks it.
+ */
+export const partnerBankAccountFormSchema = z.object({
+  bankId: z.string().min(1, { error: REQUIRED }),
+  accountNo: z
+    .string()
+    .overwrite(normalizeBankAccountNo)
+    .min(1, { error: REQUIRED })
+    .regex(PARTNER_BANK_ACCOUNT_NO_PATTERN, { error: 'partner:bank.error.accountNoFormat' }),
+  accountHolder: z
+    .string()
+    .trim()
+    .min(1, { error: REQUIRED })
+    .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
+  branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
+  isDefault: z.boolean(),
+}) satisfies z.ZodType<ICreatePartnerBankAccountInput>;
+
+export type TPartnerBankAccountFormValues = z.input<typeof partnerBankAccountFormSchema>;
+export type TPartnerBankAccountFormInput = z.output<typeof partnerBankAccountFormSchema>;
+
+/**
+ * "Sửa tài khoản": the bank and the number do not change, so the form leaves them out. The holder
+ * may not be cleared, even on an old account saved without one.
+ */
+export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pick({
+  accountHolder: true,
+  branch: true,
+  isDefault: true,
+}) satisfies z.ZodType<IUpdatePartnerBankAccountInput>;
+
+export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccountEditFormSchema>;
+export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;

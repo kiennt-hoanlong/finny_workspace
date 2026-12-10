@@ -1,0 +1,120 @@
+/* Card "Tài khoản ngân hàng" of design 4.5. The accounts run edge to edge under the header
+   rule; a notice, the empty text and the placeholders keep 16px from the card's edges. */
+.notice {
+  margin: var(--mindra-space-4);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-4);
+}
+
+.skeleton {
+  height: var(--mindra-grid-row-height);
+}
+
+/* Fixed layout: the header cells give the columns their width and a long text ends with an
+   ellipsis. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The card draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Tablet (Figma 192:3341): 130px, the number takes the rest, 90px, 120px, then "…" (Q-C1). */
+.bank {
+  width: 8.125rem;
+}
+
+.isDefault {
+  width: 5.625rem;
+}
+
+.status {
+  width: 7.5rem;
+}
+
+.actions {
+  width: 3rem;
+}
+
+/* Desktop (Figma 192:4275): 150px, 170px, the holder takes the rest, 110px, 100px, 130px, and
+   100px for "Sửa ▾". */
+@media (width >= 80rem) {
+  .bank {
+    width: 9.375rem;
+  }
+
+  .accountNo {
+    width: 10.625rem;
+  }
+
+  .branch {
+    width: 6.875rem;
+  }
+
+  .isDefault {
+    width: 6.25rem;
+  }
+
+  .status {
+    width: 8.125rem;
+  }
+
+  .actions {
+    width: 6.25rem;
+  }
+}
+
+/* Phone (Figma 192:3540): an item per account, its text on two lines, then the badge and "…". */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.title,
+.summary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  color: var(--mindra-muted-foreground);
+}

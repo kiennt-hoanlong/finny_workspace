@@ -1,0 +1,68 @@
+import { useTranslation } from 'react-i18next';
+
+import { IconButton, Menu, MenuItem, MenuSeparator, MoreHorizontalIcon } from '@mindra-ui';
+
+import { formatBankAccount } from '../bank-account-format';
+
+import type { IPartnerBankAccount } from '@finny/shared';
+
+import type { IPartnerBankAccountRowActions } from '../types';
+
+interface IPartnerBankAccountMenuProps {
+  account: IPartnerBankAccount;
+  actions: IPartnerBankAccountRowActions;
+}
+
+/**
+ * Items of an account's menu (design 4.5), the same behind "Sửa ▾" and behind "…" (Q-C1). Only
+ * an account in use can become the default.
+ */
+export const PartnerBankAccountMenuItems = ({ account, actions }: IPartnerBankAccountMenuProps) => {
+  const { t } = useTranslation('partner');
+  const { isBusy, onEdit, onUpdate, onDelete } = actions;
+  const canBeDefault = account.isActive && !account.isDefault;
+  const switchLabel = account.isActive ? t('bank.deactivate') : t('bank.activate');
+
+  return (
+    <>
+      <MenuItem onSelect={() => onEdit(account)}>{t('bank.edit')}</MenuItem>
+      {canBeDefault ? (
+        <MenuItem disabled={isBusy} onSelect={() => onUpdate(account, { isDefault: true })}>
+          {t('bank.setDefault')}
+        </MenuItem>
+      ) : null}
+      <MenuItem
+        disabled={isBusy}
+        onSelect={() => onUpdate(account, { isActive: !account.isActive })}
+      >
+        {switchLabel}
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem onSelect={() => onDelete(account)} variant="destructive">
+        {t('bank.delete')}
+      </MenuItem>
+    </>
+  );
+};
+
+/** "…" at the end of an account row on a tablet and of an account item on a phone (Q-C1). */
+export const PartnerBankAccountMoreMenu = ({ account, actions }: IPartnerBankAccountMenuProps) => {
+  const { t } = useTranslation('partner');
+
+  return (
+    <Menu
+      align="end"
+      trigger={
+        <IconButton
+          aria-label={t('bank.moreOf', { account: formatBankAccount(account) })}
+          size="sm"
+          variant="ghost"
+        >
+          <MoreHorizontalIcon />
+        </IconButton>
+      }
+    >
+      <PartnerBankAccountMenuItems account={account} actions={actions} />
+    </Menu>
+  );
+};

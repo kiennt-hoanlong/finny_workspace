@@ -1,4 +1,8 @@
-import type { ICreatePartnerBankAccountInput, IUpdatePartnerBankAccountInput } from '@finny/shared';
+import type {
+  ICreatePartnerBankAccountInput,
+  IPartnerBankAccount,
+  IUpdatePartnerBankAccountInput,
+} from '@finny/shared';
 
 import type { BREAKPOINT_QUERIES } from '@mindra-ui';
 
@@ -40,3 +44,15 @@ export type TPartnerDetailAction = {
   /** Red, as "Xóa" is. */
   isDestructive?: boolean;
 } & ({ to: string } | { onSelect: () => void });
+
+/**
+ * What the menu of an account row does (design 4.5): "Sửa" and "Xóa" open a dialog, the other
+ * items send their change at once. A merged partner's accounts have no menu.
+ */
+export interface IPartnerBankAccountRowActions {
+  /** A change from the menu is on its way: the items that send one wait for it. */
+  isBusy: boolean;
+  onEdit: (account: IPartnerBankAccount) => void;
+  onUpdate: (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput) => void;
+  onDelete: (account: IPartnerBankAccount) => void;
+}
