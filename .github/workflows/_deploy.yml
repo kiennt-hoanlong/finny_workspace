@@ -243,7 +243,7 @@ jobs:
           # looked at, never nginx, mailpit or another stack's. Nothing is forced, so Docker keeps an
           # image that a container still uses.
           remove_old_app_images() {
-            local keep image ref
+            local keep image ref reason
             keep=$({ sed -n 's/^[A-Za-z0-9_]*_TAG=//p' tags.env; echo "$before_tags"; echo "$image_tag"; } |
               sed '/^$/d' | sort -u)
             app config --images | while IFS= read -r image; do
@@ -252,10 +252,11 @@ jobs:
                 echo "could not list the images of ${image%:*}" >&2
             done | sort -u | while IFS= read -r ref; do
               if [ "${ref##*:}" = "<none>" ] || grep -qxF -- "${ref##*:}" <<< "$keep"; then continue; fi
-              if docker image rm "$ref" >/dev/null 2>&1 </dev/null; then
+              # Docker's own words say why: mostly a container that still uses the image.
+              if reason=$(docker image rm "$ref" 2>&1 </dev/null); then
                 echo "removed the old image $ref"
               else
-                echo "could not remove the old image $ref: a container may still use it"
+                echo "could not remove the old image $ref: $reason"
               fi
             done
           }
