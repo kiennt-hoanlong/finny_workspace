@@ -117,6 +117,8 @@ export interface IPartnerImportListQuery {
   page?: number;
   limit?: number;
   source?: EPartnerImportSource;
+  /** `true`: only the imports with rows waiting for a choice, the filter of "Dòng chờ chọn". */
+  hasPending?: boolean;
 }
 
 /** One import ("lượt nhập"). */
@@ -131,13 +133,19 @@ export interface IPartnerImport {
   /** "Người tải". `null` when the system started it: a scheduled sync ("Hệ thống"). */
   createdBy: IUserRef | null;
   status: EPartnerImportStatus;
+  /** The rows sent: empty rows are left out. */
   totalRows: number;
+  /**
+   * The number of the last row sent. Rows keep their number in the file, so this can be more
+   * than `totalRows`; "Dừng ở dòng 37 của 120" counts to it.
+   */
+  lastRowNumber: number;
   /** "Thành công": rows Imported. The counts move as rows are processed and decided. */
   importedCount: number;
   errorCount: number;
   skippedCount: number;
   pendingCount: number;
-  /** A failed import: the number of the row it stopped at ("Dừng ở dòng 3 của 8"). */
+  /** A failed import: the number of the row it stopped at, out of `lastRowNumber`. */
   failedAtRowNumber: number | null;
   /** The file as uploaded can be downloaded again ("Tải tệp gốc"). Not kept yet: always false. */
   hasSourceFile: boolean;

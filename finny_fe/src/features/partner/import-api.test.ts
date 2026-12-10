@@ -68,15 +68,23 @@ describe('partner import API', () => {
     expect(created.status).toBe(EPartnerImportStatus.Pending);
   });
 
-  it('lists the imports by source, and reads one at its own path', async () => {
+  it('lists the imports by source and pending rows, and reads one at its own path', async () => {
     const listed = captureGet('*/partner-imports', partnerImportPageFixture);
     const read = captureGet('*/partner-imports/:id', partnerImportFixture);
 
-    const page = await getPartnerImports({ source: EPartnerImportSource.Excel, page: 2 });
+    const page = await getPartnerImports({
+      source: EPartnerImportSource.Excel,
+      page: 2,
+      hasPending: true,
+    });
     const one = await getPartnerImportById(partnerImportFixture.id);
 
     expect(page.items).toEqual([partnerImportFixture]);
-    expect(listed().query).toEqual({ source: EPartnerImportSource.Excel, page: '2' });
+    expect(listed().query).toEqual({
+      source: EPartnerImportSource.Excel,
+      page: '2',
+      hasPending: 'true',
+    });
     expect(one).toEqual(partnerImportFixture);
     expect(read().path).toMatch(/\/partner-imports\/pi-1$/);
   });
