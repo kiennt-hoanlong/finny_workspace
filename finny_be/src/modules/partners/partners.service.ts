@@ -17,6 +17,14 @@ import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view
 const toInternalFilter = (isInternal: boolean): Prisma.PartnerWhereInput =>
   isInternal ? { internalCompanyId: { not: null } } : { internalCompanyId: null };
 
+/**
+ * `true`: the merged partners. `false`: every other partner. It goes under `AND`, so it combines
+ * with `status` instead of replacing it.
+ */
+const toMergedFilter = (isMerged: boolean): Prisma.PartnerWhereInput => ({
+  status: isMerged ? EPartnerStatus.Merged : { not: EPartnerStatus.Merged },
+});
+
 const toWhere = ({
   q,
   taxCode,
@@ -26,6 +34,7 @@ const toWhere = ({
   isSupplier,
   groupId,
   isInternal,
+  isMerged,
   source,
 }: PartnerQueryDto): Prisma.PartnerWhereInput => {
   const text = q
@@ -49,6 +58,7 @@ const toWhere = ({
     source,
     ...(groupId ? { groups: { some: { groupId } } } : {}),
     ...(isInternal === undefined ? {} : toInternalFilter(isInternal)),
+    ...(isMerged === undefined ? {} : { AND: [toMergedFilter(isMerged)] }),
   };
 };
 

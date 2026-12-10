@@ -276,6 +276,33 @@ describe('partner directory', () => {
       expect((await get('/partners?source=IMPORT')).code).toBe(EApiErrorCode.ValidationFailed);
     });
 
+    it('leaves out the merged partners, or keeps only them', async () => {
+      const kept = await createPartner({ code: 'NCC0001', name: 'An Phát' });
+      const stopped = await createPartner({ code: 'NCC0002', name: 'An Phát cũ' });
+      const merged = await createPartner({ code: 'NCC0003', name: 'Giấy An Phát' });
+      await createPartner({ code: 'KH0001', name: 'Nguyễn Văn Bình' });
+      // P0-T09 merges through the API; here the rows are set by hand, to test the filter alone.
+      await app.prisma.partner.update({
+        where: { id: stopped.id },
+        data: { status: EPartnerStatus.Inactive },
+      });
+      await app.prisma.partner.update({
+        where: { id: merged.id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+      });
+      const codes = async (query: string): Promise<string[]> => (await listPartners(query)).codes;
+      const anPhat = encodeURIComponent('an phát');
+
+      await expect(codes('?isMerged=false')).resolves.toEqual(['KH0001', 'NCC0001', 'NCC0002']);
+      await expect(codes('?isMerged=true')).resolves.toEqual(['NCC0003']);
+      await expect(codes(`?isMerged=false&q=${anPhat}`)).resolves.toEqual(['NCC0001', 'NCC0002']);
+      await expect(codes(`?isMerged=false&status=${EPartnerStatus.Inactive}`)).resolves.toEqual([
+        'NCC0002',
+      ]);
+      await expect(codes(`?isMerged=false&status=${EPartnerStatus.Merged}`)).resolves.toEqual([]);
+      expect((await get('/partners?isMerged=no')).code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
     it('changes every field but the code', async () => {
       const [vpp, daily] = [await createGroup('VPP'), await createGroup('DAILY', 'Đại lý')];
       const partner = await createPartner({

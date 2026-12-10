@@ -76,6 +76,15 @@ export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQ
   @IsBoolean()
   isInternal?: boolean;
 
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: '`false`: leaves out merged partners, as a picker does. `true`: only those.',
+  })
+  @IsOptional()
+  @Transform(parseBooleanFlag)
+  @IsBoolean()
+  isMerged?: boolean;
+
   @ApiPropertyOptional({ enum: EPartnerSource })
   @IsOptional()
   @IsEnum(EPartnerSource)

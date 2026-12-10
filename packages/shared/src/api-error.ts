@@ -48,6 +48,16 @@ export const EApiErrorCode = {
   PartnerMerged: 'PARTNER_MERGED',
   /** A merge source is one of our own companies, or is the partner kept. */
   PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
+  /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
+  PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
+  /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
+  PartnerMergeBlocked: 'PARTNER_MERGE_BLOCKED',
+  /** The two partners' tax codes or identity numbers differ: a verification note is needed (QT-13.2). */
+  PartnerMergeVerificationRequired: 'PARTNER_MERGE_VERIFICATION_REQUIRED',
+  /** The code typed to confirm is not the code of the partner merged (UC 4.9 3c). */
+  PartnerMergeCodeMismatch: 'PARTNER_MERGE_CODE_MISMATCH',
+  /** The merge suggestion no longer waits: someone decided on it first. */
+  PartnerMergeSuggestionDecided: 'PARTNER_MERGE_SUGGESTION_DECIDED',
   /**
    * An import has more rows than `PARTNER_IMPORT_MAX_ROWS`, or more data than the server takes
    * (UC 4.6 2b): no import was made.

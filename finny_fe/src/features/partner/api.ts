@@ -4,6 +4,7 @@ import { apiClient, emptyResponseSchema } from '@/lib';
 
 import {
   bankListSchema,
+  createPartnerMergeSuggestionResultSchema,
   partnerBankAccountListSchema,
   partnerBankAccountSchema,
   partnerCodeChangePreviewSchema,
@@ -17,6 +18,8 @@ import {
   partnerImportRowPageSchema,
   partnerImportRowSchema,
   partnerImportSchema,
+  partnerMergeSuggestionPageSchema,
+  partnerMergeSuggestionSchema,
   partnerPageSchema,
   partnerSchema,
   pendingPartnerCodeChangeSchema,
@@ -26,10 +29,13 @@ import type {
   IAddPartnerAliasInput,
   IApprovePartnerCodeChangeInput,
   IBank,
+  IConfirmPartnerMergeInput,
   ICreatePartnerCodeChangeInput,
   ICreatePartnerGroupInput,
   ICreatePartnerImportInput,
   ICreatePartnerInput,
+  ICreatePartnerMergeSuggestionInput,
+  ICreatePartnerMergeSuggestionResult,
   IMergePartnersInput,
   IPartner,
   IPartnerBankAccount,
@@ -47,7 +53,11 @@ import type {
   IPartnerImportRow,
   IPartnerImportRowQuery,
   IPartnerListQuery,
+  IPartnerMergeSuggestion,
+  IPartnerMergeSuggestionListQuery,
+  IPartnerMergeSuggestionSummary,
   IRejectPartnerCodeChangeInput,
+  IRejectPartnerMergeSuggestionInput,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
   TResolvePartnerImportRowInput,
@@ -307,3 +317,48 @@ export const rejectPartnerCodeChange = async ({
 /** The submitter takes the request back (UC 4.10 3d); the code stays. */
 export const withdrawPartnerCodeChange = async (id: string): Promise<IPartnerCodeChange> =>
   apiClient(`${codeChangePath(id)}/withdraw`, partnerCodeChangeSchema, { method: 'POST' });
+
+const mergeSuggestionPath = (id: string): string =>
+  `/partner-merge-suggestions/${encodeURIComponent(id)}`;
+
+/** "Đề xuất gộp", oldest first; `status` left out lists them all. */
+export const getPartnerMergeSuggestions = async (
+  filter: IPartnerMergeSuggestionListQuery,
+): Promise<IPaginatedResponse<IPartnerMergeSuggestionSummary>> =>
+  apiClient(
+    `/partner-merge-suggestions${toQueryString({ ...filter })}`,
+    partnerMergeSuggestionPageSchema,
+  );
+
+/** The compare page of a suggestion. */
+export const getPartnerMergeSuggestionById = async (id: string): Promise<IPartnerMergeSuggestion> =>
+  apiClient(mergeSuggestionPath(id), partnerMergeSuggestionSchema);
+
+/** "Đề xuất gộp" on a partner's page; a pair already waiting comes back as it is (UC 4.9 1d). */
+export const createPartnerMergeSuggestion = async (
+  input: ICreatePartnerMergeSuggestionInput,
+): Promise<ICreatePartnerMergeSuggestionResult> =>
+  apiClient('/partner-merge-suggestions', createPartnerMergeSuggestionResultSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** "Xác nhận gộp": the other partner of the pair is merged into `keepPartnerId`. */
+export const confirmPartnerMerge = async ({
+  id,
+  input,
+}: IUpdateVariables<IConfirmPartnerMergeInput>): Promise<IPartnerMergeSuggestion> =>
+  apiClient(`${mergeSuggestionPath(id)}/confirm`, partnerMergeSuggestionSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** "Không phải một đối tượng", with the reason: the pair is remembered (QT-23 d). */
+export const rejectPartnerMergeSuggestion = async ({
+  id,
+  input,
+}: IUpdateVariables<IRejectPartnerMergeSuggestionInput>): Promise<IPartnerMergeSuggestion> =>
+  apiClient(`${mergeSuggestionPath(id)}/reject`, partnerMergeSuggestionSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });

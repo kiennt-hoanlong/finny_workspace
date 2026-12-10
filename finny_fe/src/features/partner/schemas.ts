@@ -4,12 +4,15 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
+  EPartnerIdentityField,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
   EPartnerImportSource,
   EPartnerImportStatus,
   EPartnerKind,
+  EPartnerMergeSuggestionOrigin,
+  EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
   normalizePartnerCode,
@@ -31,6 +34,7 @@ import type {
   IBank,
   ICodedRef,
   ICreatePartnerInput,
+  ICreatePartnerMergeSuggestionResult,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
@@ -41,6 +45,8 @@ import type {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerMergeSuggestion,
+  IPartnerMergeSuggestionSummary,
   IUserRef,
   TPartnerImportCells,
 } from '@finny/shared';
@@ -236,6 +242,70 @@ export const partnerCodeChangePreviewSchema = z.object({
   company: partnerCodeChangeCompanySchema,
   steps: z.array(partnerCodeChangeStepSchema.pick({ role: true, company: true, skipReason: true })),
 }) satisfies z.ZodType<IPartnerCodeChangePreview>;
+
+const partnerMergeSuggestionPartnerRefSchema = codedRefSchema.extend({
+  status: z.enum(EPartnerStatus),
+});
+
+export const partnerMergeSuggestionSummarySchema = z.object({
+  id: z.string(),
+  first: partnerMergeSuggestionPartnerRefSchema,
+  second: partnerMergeSuggestionPartnerRefSchema,
+  signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  origin: z.enum(EPartnerMergeSuggestionOrigin),
+  createdBy: userRefSchema.nullable(),
+  createdAt: z.string(),
+  status: z.enum(EPartnerMergeSuggestionStatus),
+}) satisfies z.ZodType<IPartnerMergeSuggestionSummary>;
+
+export const partnerMergeSuggestionPageSchema = paginatedSchema(
+  partnerMergeSuggestionSummarySchema,
+);
+
+const partnerMergeSideSchema = z.object({
+  partner: partnerSchema,
+  bankAccounts: z.array(partnerBankAccountSchema),
+  balances: z.array(
+    z.object({
+      company: codedRefSchema.nullable(),
+      receivable: z.number().nullable(),
+      payable: z.number().nullable(),
+      unpostedVoucherCount: z.number().nullable(),
+    }),
+  ),
+  ifMerged: z.object({
+    unpostedVouchers: z.array(z.object({ voucherType: z.string(), count: z.number() })),
+    postedVoucherCount: z.number(),
+    aliasesAdded: z.array(z.string()),
+  }),
+});
+
+const partnerMergeDecisionSchema = z.object({
+  decidedBy: userRefSchema.nullable(),
+  decidedAt: z.string(),
+  rejectReason: z.string().nullable(),
+  mergedElsewhereInto: codedRefSchema.nullable(),
+  kept: codedRefSchema.nullable(),
+  merged: codedRefSchema.nullable(),
+  movedVoucherCount: z.number().nullable(),
+  verificationNote: z.string().nullable(),
+  misaCompanies: z.array(codedRefSchema),
+});
+
+export const partnerMergeSuggestionSchema = partnerMergeSuggestionSummarySchema.extend({
+  first: partnerMergeSideSchema,
+  second: partnerMergeSideSchema,
+  suggestedKeepId: z.string(),
+  identityMismatches: z.array(z.enum(EPartnerIdentityField)),
+  isBlockedByInternalCompany: z.boolean(),
+  decision: partnerMergeDecisionSchema.nullable(),
+  viewer: z.object({ canDecide: z.boolean() }),
+}) satisfies z.ZodType<IPartnerMergeSuggestion>;
+
+export const createPartnerMergeSuggestionResultSchema = z.object({
+  suggestion: partnerMergeSuggestionSchema,
+  isExisting: z.boolean(),
+}) satisfies z.ZodType<ICreatePartnerMergeSuggestionResult>;
 
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';

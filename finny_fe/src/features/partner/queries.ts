@@ -15,6 +15,8 @@ import {
   getPartnerImportPendingRows,
   getPartnerImportRows,
   getPartnerImports,
+  getPartnerMergeSuggestionById,
+  getPartnerMergeSuggestions,
   getPartners,
   getPendingPartnerCodeChange,
 } from './api';
@@ -28,6 +30,7 @@ import type {
   IPartnerImportPendingRowQuery,
   IPartnerImportRowQuery,
   IPartnerListQuery,
+  IPartnerMergeSuggestionListQuery,
 } from '@finny/shared';
 
 export const partnerKeys = {
@@ -173,3 +176,23 @@ export const partnerCodeChangePreviewOptions = queryOptions({
   queryKey: partnerCodeChangeKeys.preview(),
   queryFn: getPartnerCodeChangePreview,
 });
+
+export const partnerMergeSuggestionKeys = {
+  all: ['partner-merge-suggestions'] as const,
+  lists: () => [...partnerMergeSuggestionKeys.all, 'list'] as const,
+  list: (filter: IPartnerMergeSuggestionListQuery) =>
+    [...partnerMergeSuggestionKeys.lists(), filter] as const,
+  detail: (id: string) => [...partnerMergeSuggestionKeys.all, 'detail', id] as const,
+};
+
+export const partnerMergeSuggestionListOptions = (filter: IPartnerMergeSuggestionListQuery) =>
+  queryOptions({
+    queryKey: partnerMergeSuggestionKeys.list(filter),
+    queryFn: async () => getPartnerMergeSuggestions(filter),
+  });
+
+export const partnerMergeSuggestionDetailOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerMergeSuggestionKeys.detail(id),
+    queryFn: async () => getPartnerMergeSuggestionById(id),
+  });

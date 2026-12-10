@@ -26,6 +26,30 @@ import {
   productFixture,
   productPageFixture,
 } from './fixtures';
+import {
+  partnerMergeSuggestionFixture,
+  partnerMergeSuggestionFixtures,
+  partnerMergeSuggestionPageFixture,
+  toMergedSuggestion,
+  toRejectedSuggestion,
+} from './partner-merge-fixtures';
+
+import type {
+  IConfirmPartnerMergeInput,
+  IPartnerMergeSuggestion,
+  IRejectPartnerMergeSuggestionInput,
+} from '@finny/shared';
+
+const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+
+/** Answers with what `decide` makes of the suggestion of the path, or 404 for an unknown id. */
+const decideSuggestion = (
+  id: string,
+  decide: (suggestion: IPartnerMergeSuggestion) => IPartnerMergeSuggestion,
+) => {
+  const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
+  return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
+};
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
@@ -100,9 +124,7 @@ export const handlers = [
   ),
   http.get<{ id: string }>('*/partner-code-changes/:id', ({ params }) => {
     const change = partnerCodeChangeFixtures.find(({ id }) => id === params.id);
-    return change
-      ? HttpResponse.json(change)
-      : HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+    return change ? HttpResponse.json(change) : notFound();
   }),
   // The commands answer with the request of the path, in the state each one leads to at last.
   http.post<{ id: string }>('*/partner-code-changes/:id/approve', ({ params }) =>
@@ -113,6 +135,34 @@ export const handlers = [
   ),
   http.post<{ id: string }>('*/partner-code-changes/:id/withdraw', ({ params }) =>
     HttpResponse.json({ ...partnerCodeChangeWithdrawnFixture, id: params.id }),
+  ),
+  http.get('*/partner-merge-suggestions', () =>
+    HttpResponse.json(partnerMergeSuggestionPageFixture),
+  ),
+  http.post('*/partner-merge-suggestions', () =>
+    HttpResponse.json(
+      { suggestion: partnerMergeSuggestionFixture, isExisting: false },
+      { status: 201 },
+    ),
+  ),
+  http.get<{ id: string }>('*/partner-merge-suggestions/:id', ({ params }) =>
+    decideSuggestion(params.id, (suggestion) => suggestion),
+  ),
+  http.post<{ id: string }, IConfirmPartnerMergeInput>(
+    '*/partner-merge-suggestions/:id/confirm',
+    async ({ params, request }) => {
+      const { keepPartnerId, verificationNote } = await request.json();
+      return decideSuggestion(params.id, (suggestion) =>
+        toMergedSuggestion(suggestion, keepPartnerId, verificationNote ?? null),
+      );
+    },
+  ),
+  http.post<{ id: string }, IRejectPartnerMergeSuggestionInput>(
+    '*/partner-merge-suggestions/:id/reject',
+    async ({ params, request }) => {
+      const { reason } = await request.json();
+      return decideSuggestion(params.id, (suggestion) => toRejectedSuggestion(suggestion, reason));
+    },
   ),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];
