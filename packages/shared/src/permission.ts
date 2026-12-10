@@ -67,6 +67,19 @@ export const hasPermission = (
   held.includes(composePermissionCode(module, action)) &&
   held.includes(composePermissionCode(module, EPermissionAction.View));
 
+/** FIN-01 NFR 11: a page the user opens, and the cell it needs. */
+export interface IScreenCheckInput {
+  module: EAuditModule;
+  action: EPermissionAction;
+  /** The address of the page without its query, as the rejected line records it. */
+  path: string;
+}
+
+export const SCREEN_PATH_MAX_LENGTH = 512;
+
+/** A page's address as `IScreenCheckInput` takes it: from the root, no query or fragment. */
+export const SCREEN_PATH_PATTERN = /^\/[^?#\s]*$/;
+
 export const WORKING_COMPANY_HEADER = 'x-company-id';
 
 export const CONFIRM_PASSWORD_HEADER = 'x-confirm-password';
