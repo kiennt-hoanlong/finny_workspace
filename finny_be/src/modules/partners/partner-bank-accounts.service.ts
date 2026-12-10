@@ -8,6 +8,7 @@ import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.d
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
 import {
   IPartnerBankAccountView,
+  PARTNER_BANK_ACCOUNT_ADDED_ORDER,
   PARTNER_BANK_ACCOUNT_ORDER,
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
 } from './partner-bank-account.view';
@@ -57,12 +58,27 @@ const assertPartnerTakesChanges = async (
   }
 };
 
-/** The default flag leaves the account that had it. */
+/** The default flag leaves the account that had it (QT-07 a). */
 const clearDefault = async (tx: Prisma.TransactionClient, partnerId: string): Promise<void> => {
   await tx.partnerBankAccount.updateMany({
     where: { partnerId, isDefault: true },
     data: { isDefault: false },
   });
+};
+
+/**
+ * QT-07 c and d: once the default account is removed or made inactive, the active account added
+ * first takes the flag. With no active account left, the partner has no default.
+ */
+const handDefaultOn = async (tx: Prisma.TransactionClient, partnerId: string): Promise<void> => {
+  const next = await tx.partnerBankAccount.findFirst({
+    where: { partnerId, isActive: true },
+    orderBy: PARTNER_BANK_ACCOUNT_ADDED_ORDER,
+    select: { id: true },
+  });
+  if (next) {
+    await tx.partnerBankAccount.update({ where: { id: next.id }, data: { isDefault: true } });
+  }
 };
 
 @Injectable()
@@ -87,19 +103,25 @@ export class PartnerBankAccountsService {
   }
 
   /**
-   * Serializable: the partner's status is read first, and the default flag moves from one account
-   * to another in one transaction. Requests that make different accounts the default together
-   * queue on the account that had the flag; the partial unique index keeps one default whatever
-   * happens.
+   * Serializable: the partner's status and accounts are read first, and the default flag moves
+   * from one account to another in one transaction. Requests that make different accounts the
+   * default together queue on the account that had the flag; the partial unique index keeps one
+   * default whatever happens. The partner's first account is the default, asked or not (QT-07 b);
+   * an account a merge copies is not, since a merge writes its accounts itself.
    */
   async create(
     partnerId: string,
-    { isDefault = false, ...fields }: CreatePartnerBankAccountDto,
+    { isDefault: askedDefault = false, ...fields }: CreatePartnerBankAccountDto,
   ): Promise<IPartnerBankAccountView> {
     try {
       return await this.prisma.serializable(async (tx) => {
         await assertPartnerTakesChanges(tx, partnerId);
-        if (isDefault) {
+        const anyAccount = await tx.partnerBankAccount.findFirst({
+          where: { partnerId },
+          select: { id: true },
+        });
+        const isDefault = askedDefault || anyAccount === null;
+        if (isDefault && anyAccount !== null) {
           await clearDefault(tx, partnerId);
         }
         return tx.partnerBankAccount.create({
@@ -113,8 +135,9 @@ export class PartnerBankAccountsService {
   }
 
   /**
-   * Serializable, as `create`. An account made inactive stops being the default. Making an
-   * inactive account the default is refused, unless the same change makes it active again.
+   * Serializable, as `create`. The default flag can be taken off, which leaves no default
+   * (QT-27.2 d). Making an inactive account the default is refused, unless the same change makes
+   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c).
    */
   async update(
     partnerId: string,
@@ -143,26 +166,38 @@ export class PartnerBankAccountsService {
         if (nextIsDefault && !current.isDefault) {
           await clearDefault(tx, partnerId);
         }
-        return tx.partnerBankAccount.update({
+        const updated = await tx.partnerBankAccount.update({
           where: { id: accountId },
           data: { ...fields, isActive: nextIsActive, isDefault: nextIsDefault },
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
+        if (current.isDefault && !nextIsActive) {
+          await handDefaultOn(tx, partnerId);
+        }
+        return updated;
       });
     } catch (error) {
       throw toAccountWriteError(error);
     }
   }
 
-  /** Serializable: the partner's status is read first. A default account leaves no default. */
+  /**
+   * Serializable: the partner's status is read first. The default account removed hands the flag
+   * on (QT-07 c).
+   */
   async remove(partnerId: string, accountId: string): Promise<void> {
     await this.prisma.serializable(async (tx) => {
       await assertPartnerTakesChanges(tx, partnerId);
-      const { count } = await tx.partnerBankAccount.deleteMany({
+      const removed = await tx.partnerBankAccount.findFirst({
         where: { id: accountId, partnerId },
+        select: { isDefault: true },
       });
-      if (count === 0) {
+      if (!removed) {
         throw accountNotFound();
+      }
+      await tx.partnerBankAccount.delete({ where: { id: accountId } });
+      if (removed.isDefault) {
+        await handDefaultOn(tx, partnerId);
       }
     });
   }

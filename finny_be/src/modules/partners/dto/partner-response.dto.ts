@@ -47,8 +47,19 @@ export class PartnerResponseDto implements IPartnerView {
   @ApiProperty({ type: String, nullable: true })
   contactName!: string | null;
 
-  @ApiProperty({ description: 'Days the partner has to pay, unless a company sets its own term.' })
-  creditDays!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Days the partner may owe us (account 131), unless a company sets its own term.',
+  })
+  receivableCreditDays!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Days we may owe the partner (account 331), unless a company sets its own term.',
+  })
+  payableCreditDays!: number | null;
 
   @ApiProperty({ type: String, nullable: true })
   note!: string | null;

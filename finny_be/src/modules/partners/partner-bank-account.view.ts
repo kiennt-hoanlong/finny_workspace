@@ -1,5 +1,6 @@
 import { IPartnerBankAccount } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { BANK_VIEW_SELECT } from '../banks/bank.view';
 
 /** `IPartnerBankAccount` before it is written as JSON, where the dates become strings. */
 export interface IPartnerBankAccountView extends Omit<
@@ -13,7 +14,7 @@ export interface IPartnerBankAccountView extends Omit<
 /** The columns an account view is built from: never the whole row. */
 export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {
   id: true,
-  bank: { select: { id: true, code: true, name: true } },
+  bank: { select: BANK_VIEW_SELECT },
   accountNo: true,
   accountHolder: true,
   branch: true,
@@ -24,12 +25,14 @@ export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {
 } as const satisfies Prisma.PartnerBankAccountSelect;
 
 /**
- * The default account first, then the others in the order they were added. Accounts added by one
- * statement, as a merge copies them, follow their numbers.
+ * The order the accounts were added in, which QT-07 c follows. Accounts added by one statement, as
+ * a merge copies them, follow their numbers.
  */
+export const PARTNER_BANK_ACCOUNT_ADDED_ORDER: Prisma.PartnerBankAccountOrderByWithRelationInput[] =
+  [{ createdAt: 'asc' }, { accountNo: 'asc' }, { id: 'asc' }];
+
+/** The default account first, then the others in the order they were added. */
 export const PARTNER_BANK_ACCOUNT_ORDER: Prisma.PartnerBankAccountOrderByWithRelationInput[] = [
   { isDefault: 'desc' },
-  { createdAt: 'asc' },
-  { accountNo: 'asc' },
-  { id: 'asc' },
+  ...PARTNER_BANK_ACCOUNT_ADDED_ORDER,
 ];

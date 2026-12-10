@@ -87,7 +87,8 @@ export const partnerSchema = z.strictObject({
   phone: z.string().nullable(),
   email: z.email().nullable(),
   contactName: z.string().nullable(),
-  creditDays: z.number().int().nonnegative(),
+  receivableCreditDays: z.number().int().nonnegative().nullable(),
+  payableCreditDays: z.number().int().nonnegative().nullable(),
   note: z.string().nullable(),
   status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
   source: z.enum([EPartnerSource.Manual, EPartnerSource.Excel]),
@@ -117,11 +118,16 @@ export const bankSchema = z.strictObject({
   id: z.uuid(),
   code: z.string().min(1),
   name: z.string().min(1),
+  shortName: z.string().min(1),
+  swiftCode: z
+    .string()
+    .regex(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/)
+    .nullable(),
 }) satisfies z.ZodType<IBank>;
 
 export const partnerBankAccountSchema = z.strictObject({
   id: z.uuid(),
-  bank: codedRefSchema,
+  bank: bankSchema,
   accountNo: z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),

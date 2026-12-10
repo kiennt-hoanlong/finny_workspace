@@ -56,7 +56,11 @@ describe('partner merge', () => {
     const bank = await app.prisma.bank.upsert({
       where: { code: 'VCB' },
       update: {},
-      create: { code: 'VCB', name: 'Vietcombank' },
+      create: {
+        code: 'VCB',
+        name: 'Ngân hàng TMCP Ngoại Thương Việt Nam',
+        shortName: 'Vietcombank',
+      },
     });
     await app.prisma.partnerBankAccount.create({
       data: { partnerId: partner.id, bankId: bank.id, accountNo },

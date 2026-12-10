@@ -67,11 +67,11 @@ describe('CreatePartnerDto', () => {
     ['isCustomer', { isCustomer: 'yes' }],
     ['taxCode', { taxCode: '0101/234' }],
     ['email', { email: 'ke.toan' }],
-    ['creditDays', { creditDays: -1 }],
-    ['creditDays', { creditDays: 1000 }],
-    ['creditDays', { creditDays: 1.5 }],
-    ['creditDays', { creditDays: '30' }],
-    ['creditDays', { creditDays: null }],
+    ['receivableCreditDays', { receivableCreditDays: -1 }],
+    ['receivableCreditDays', { receivableCreditDays: 1000 }],
+    ['receivableCreditDays', { receivableCreditDays: 1.5 }],
+    ['payableCreditDays', { payableCreditDays: '30' }],
+    ['payableCreditDays', { payableCreditDays: -1 }],
     ['groupIds', { groupIds: null }],
     ['groupIds', { groupIds: ['VPP'] }],
     ['groupIds', { groupIds: [someId, someId] }],
@@ -89,6 +89,8 @@ describe('UpdatePartnerDto', () => {
       taxCode: null,
       address: null,
       email: null,
+      receivableCreditDays: null,
+      payableCreditDays: null,
       internalCompanyId: null,
     });
 
@@ -98,6 +100,8 @@ describe('UpdatePartnerDto', () => {
       taxCode: null,
       address: null,
       email: null,
+      receivableCreditDays: null,
+      payableCreditDays: null,
       internalCompanyId: null,
     });
   });

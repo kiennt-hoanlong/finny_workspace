@@ -62,7 +62,8 @@ export const partnerFixture: IPartner = {
   phone: null,
   email: null,
   contactName: null,
-  creditDays: 0,
+  receivableCreditDays: null,
+  payableCreditDays: null,
   note: null,
   status: EPartnerStatus.Active,
   source: EPartnerSource.Manual,
@@ -104,7 +105,13 @@ export const partnerDuplicatePageFixture: IPaginatedResponse<IPartnerDuplicateGr
   meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
 };
 
-export const bankFixture: IBank = { id: 'bk-1', code: 'VCB', name: 'Vietcombank' };
+export const bankFixture: IBank = {
+  id: 'bk-1',
+  code: 'VCB',
+  name: 'Ngân hàng TMCP Ngoại Thương Việt Nam',
+  shortName: 'Vietcombank',
+  swiftCode: 'BFTVVNVX',
+};
 
 /** The default account of `partnerFixture`, as `GET /partners/:id/bank-accounts` lists it. */
 export const partnerBankAccountFixture: IPartnerBankAccount = {

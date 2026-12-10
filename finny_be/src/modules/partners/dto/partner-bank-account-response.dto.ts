@@ -1,14 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { BankResponseDto } from '../../banks/dto/bank-response.dto';
 import { IPartnerBankAccountView } from '../partner-bank-account.view';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
 
 /** `IPartnerBankAccount` as a class, so Swagger can describe it. */
 export class PartnerBankAccountResponseDto implements IPartnerBankAccountView {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ type: CodedRefResponseDto })
-  bank!: CodedRefResponseDto;
+  @ApiProperty({ type: BankResponseDto })
+  bank!: BankResponseDto;
 
   @ApiProperty({ example: '0011004567890', description: 'Digits only.' })
   accountNo!: string;

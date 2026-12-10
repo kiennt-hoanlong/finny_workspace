@@ -53,7 +53,8 @@ export const partnerSchema = z.object({
   phone: z.string().nullable(),
   email: z.string().nullable(),
   contactName: z.string().nullable(),
-  creditDays: z.number(),
+  receivableCreditDays: z.number().nullable(),
+  payableCreditDays: z.number().nullable(),
   note: z.string().nullable(),
   status: z.enum(EPartnerStatus),
   source: z.enum(EPartnerSource),
@@ -73,11 +74,19 @@ export const partnerDuplicateGroupSchema = z.object({
 
 export const partnerDuplicatePageSchema = paginatedSchema(partnerDuplicateGroupSchema);
 
-export const bankListSchema = z.array(codedRefSchema) satisfies z.ZodType<IBank[]>;
+const bankSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  shortName: z.string(),
+  swiftCode: z.string().nullable(),
+}) satisfies z.ZodType<IBank>;
+
+export const bankListSchema = z.array(bankSchema);
 
 export const partnerBankAccountSchema = z.object({
   id: z.string(),
-  bank: codedRefSchema,
+  bank: bankSchema,
   accountNo: z.string(),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),

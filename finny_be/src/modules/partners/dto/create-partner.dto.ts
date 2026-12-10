@@ -95,16 +95,32 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   contactName?: string | null;
 
   @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
     minimum: 0,
     maximum: PARTNER_CREDIT_DAYS_MAX,
-    default: 0,
-    description: 'Days the partner has to pay, unless a company sets its own term.',
+    description:
+      'Days the partner may owe us (account 131), unless a company sets its own term. Null is none.',
   })
-  @OptionalNotNull()
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(PARTNER_CREDIT_DAYS_MAX)
-  creditDays?: number;
+  receivableCreditDays?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: PARTNER_CREDIT_DAYS_MAX,
+    description:
+      'Days we may owe the partner (account 331), unless a company sets its own term. Null is none.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(PARTNER_CREDIT_DAYS_MAX)
+  payableCreditDays?: number | null;
 
   @OptionalTextField(PARTNER_NOTE_MAX_LENGTH)
   note?: string | null;
