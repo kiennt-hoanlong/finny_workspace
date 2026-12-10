@@ -101,6 +101,8 @@ export const PartnerImportPendingCard = ({
         ) : null}
         {row.suggestions.length > 0 ? (
           <DuplicatePartnerOptions
+            // The choice on its way stays the one shown: QT-22 d and g name the partner sent.
+            disabled={isResolving}
             label={t('import.pending.suggestions', { row: row.rowNumber })}
             layout="pendingRow"
             onSelect={canChoose ? choice.select : undefined}
