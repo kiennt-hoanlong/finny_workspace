@@ -1,12 +1,12 @@
 import { EUserRole } from '@finny/shared';
 
 import { ForbiddenState, ListSkeleton } from '@/components/common';
-import { GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
+import { CHANGE_PASSWORD_PATH, GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
 import { PARTNERS_PATH } from '@/features/partner';
 import {
   AppLayout,
+  ChangePasswordPage,
   EditPartnerPage,
-  GuestLayout,
   HomePage,
   LoginPage,
   NewPartnerPage,
@@ -23,9 +23,10 @@ import {
 import type { RouteObject } from 'react-router';
 
 /**
- * Guests only reach the login page. Every other page needs a signed-in user and sits in
- * `AppLayout`, under the path of its module from `APP_PATHS` (e.g. `catalogs/partners`), so the
- * side menu marks that module. No locale in URLs: the language comes from a cookie / the browser.
+ * Guests only reach the login page, a full-screen page of its own. Every other page needs a
+ * signed-in user and sits in `AppLayout`, under the path of its module from `APP_PATHS` (e.g.
+ * `catalogs/partners`), so the side menu marks that module. No locale in URLs: the language
+ * comes from a cookie / the browser.
  */
 export const routes: RouteObject[] = [
   {
@@ -35,12 +36,7 @@ export const routes: RouteObject[] = [
     children: [
       {
         element: <GuestOnly />,
-        children: [
-          {
-            element: <GuestLayout />,
-            children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
-          },
-        ],
+        children: [{ path: LOGIN_PATH, element: <LoginPage />, errorElement: <RouteError /> }],
       },
       {
         element: <RequireAuth />,
@@ -74,6 +70,7 @@ export const routes: RouteObject[] = [
                       { path: ':id/edit', element: <EditPartnerPage /> },
                     ],
                   },
+                  { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

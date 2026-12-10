@@ -30,6 +30,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Finny <no-reply@finny.local>}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}

@@ -1,96 +1,145 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
+import { Prisma, SessionEndReason } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 
 export interface INewSession {
   id: string;
   userId: string;
   refreshTokenHash: string;
-  expiresAt: Date;
+  activeCompanyId: string | null;
+  ip: string;
+  userAgent: string | null;
 }
 
-/** A live session as a refresh needs it. */
 export interface ISessionForRefresh {
   refreshTokenHash: string;
-  user: IAuthUser;
+  userId: string;
 }
 
-export interface ISessionRotation {
-  /** The hash the session must still hold for the swap to happen. */
-  from: string;
-  to: string;
-  expiresAt: Date;
+export interface ISessionEnd {
+  reason: SessionEndReason;
+  endedById?: string | null;
 }
 
-const OWNER_SELECT = { id: true, email: true, role: true } as const;
+type TOwnerRow = Pick<
+  IAuthUser,
+  'id' | 'email' | 'role' | 'mustChangePassword' | 'activeCompanyId'
+>;
 
 /**
- * The sessions table: one row per login, present for as long as the session is valid. This is the
- * only code that reads or writes it. Hashes are opaque here; the auth module computes them.
+ * The sessions table: one row per login. A session is live while it has not ended and `expiresAt`
+ * is ahead, and `expiresAt` is the earlier of "login + SESSION_MAX_HOURS" and "last request +
+ * SESSION_IDLE_MINUTES". Ended sessions stay as history. This is the only code that reads or writes
+ * the table; hashes are opaque here, the auth module computes them.
  */
 @Injectable()
 export class SessionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly maxSeconds: number;
 
-  /** Opens a session. The user's expired ones are deleted on the way: nothing else cleans them up. */
-  async start(session: INewSession): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.session.deleteMany({
-        where: { userId: session.userId, expiresAt: { lte: new Date() } },
-      }),
-      this.prisma.session.create({ data: session }),
-    ]);
+  private readonly idleSeconds: number;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    config: ConfigService<TEnv, true>,
+  ) {
+    this.maxSeconds = config.get('SESSION_MAX_HOURS', { infer: true }) * 3600;
+    this.idleSeconds = config.get('SESSION_IDLE_MINUTES', { infer: true }) * 60;
+  }
+
+  /** Opens a session inside the transaction that records the login. */
+  async start(tx: Prisma.TransactionClient, session: INewSession): Promise<void> {
+    const seconds = Math.min(this.idleSeconds, this.maxSeconds);
+    await tx.session.create({
+      data: { ...session, expiresAt: new Date(Date.now() + seconds * 1000) },
+    });
   }
 
   /**
-   * Who a live session belongs to, as the user is now; `null` once it has ended or expired.
-   * Runs on every authenticated request.
+   * Who a live session belongs to, as the user is now; `null` once it has ended or expired. Runs
+   * on every authenticated request and counts as activity: one statement both checks the session
+   * and moves its idle limit, so a request cannot slip in after the session expired. The columns
+   * hold UTC without a zone, so the clock is read in UTC whatever the server's zone.
    */
   async findUser(id: string): Promise<IAuthUser | null> {
-    const session = await this.prisma.session.findFirst({
-      where: { id, expiresAt: { gt: new Date() } },
-      select: { user: { select: OWNER_SELECT } },
-    });
-    return session ? { ...session.user, sessionId: id } : null;
+    const [owner] = await this.prisma.$queryRaw<TOwnerRow[]>`
+      UPDATE "sessions" AS s
+      SET "lastActivityAt" = timezone('UTC', now()),
+          "expiresAt" = LEAST(
+            s."createdAt" + make_interval(secs => ${this.maxSeconds}),
+            timezone('UTC', now()) + make_interval(secs => ${this.idleSeconds})
+          )
+      FROM "users" AS u
+      WHERE s."id" = ${id}
+        AND u."id" = s."userId"
+        AND s."endedAt" IS NULL
+        AND s."expiresAt" > timezone('UTC', now())
+      RETURNING u."id", u."email", u."role", u."mustChangePassword",
+                s."activeCompanyId" AS "activeCompanyId"`;
+    return owner ? { ...owner, sessionId: id } : null;
   }
 
   async findForRefresh(id: string): Promise<ISessionForRefresh | null> {
-    const session = await this.prisma.session.findFirst({
-      where: { id, expiresAt: { gt: new Date() } },
-      select: { refreshTokenHash: true, user: { select: OWNER_SELECT } },
+    return this.prisma.session.findFirst({
+      where: { id, endedAt: null, expiresAt: { gt: new Date() } },
+      select: { refreshTokenHash: true, userId: true },
     });
-    return session
-      ? {
-          refreshTokenHash: session.refreshTokenHash,
-          user: { ...session.user, sessionId: id },
-        }
-      : null;
   }
 
   /**
    * Replaces the refresh token of a live session, in one statement that only matches while `from`
    * is still the accepted one. `false`: another refresh of the same token got there first, or the
-   * session expired meanwhile.
+   * session ended meanwhile. The session's time limits do not move.
    */
-  async rotate(id: string, { from, to, expiresAt }: ISessionRotation): Promise<boolean> {
+  async rotate(id: string, from: string, to: string): Promise<boolean> {
     const { count } = await this.prisma.session.updateMany({
-      where: { id, refreshTokenHash: from, expiresAt: { gt: new Date() } },
-      data: { refreshTokenHash: to, expiresAt },
+      where: { id, refreshTokenHash: from, endedAt: null, expiresAt: { gt: new Date() } },
+      data: { refreshTokenHash: to },
     });
     return count === 1;
   }
 
-  /** Ends one session. Not an error when it is already gone. */
-  async end(id: string): Promise<void> {
-    await this.prisma.session.deleteMany({ where: { id } });
+  /**
+   * Moves a live session to another company, in one statement that only matches while the user
+   * holds a role there. `false`: no role (any more), or the session has ended.
+   */
+  async switchCompany(id: string, userId: string, companyId: string): Promise<boolean> {
+    const { count } = await this.prisma.session.updateMany({
+      where: { id, userId, endedAt: null, user: { companyRoles: { some: { companyId } } } },
+      data: { activeCompanyId: companyId },
+    });
+    return count === 1;
+  }
+
+  /** Ends one session in place. Not an error when it has already ended. */
+  async end(id: string, end: ISessionEnd): Promise<void> {
+    await this.endWhere(this.prisma, { id }, end);
   }
 
   /**
    * Ends every session of a user. Pass the transaction that changes the user, so that the change
    * and the sign-out happen together or not at all.
    */
-  async endAllOf(userId: string, client: Prisma.TransactionClient = this.prisma): Promise<void> {
-    await client.session.deleteMany({ where: { userId } });
+  async endAllOf(
+    userId: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
+    await this.endWhere(client, { userId }, end);
+  }
+
+  private async endWhere(
+    client: Prisma.TransactionClient,
+    where: Prisma.SessionWhereInput,
+    { reason, endedById = null }: ISessionEnd,
+  ): Promise<void> {
+    const now = new Date();
+    await client.session.updateMany({
+      where: { ...where, endedAt: null },
+      // `expiresAt` moves too: the previous backend only reads that column.
+      data: { endedAt: now, expiresAt: now, endReason: reason, endedById },
+    });
   }
 }

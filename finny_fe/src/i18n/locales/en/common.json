@@ -38,7 +38,8 @@
     "rateLimited": "Too many requests. Please try again in a few minutes.",
     "forbidden": "You do not have permission to do this.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
-    "unexpected": "Something went wrong. Please try again."
+    "unexpected": "Something went wrong. Please try again.",
+    "workingCompanyChanged": "The working company was changed in another tab. Please reload the page"
   },
   "notFound": {
     "title": "Page not found",
@@ -48,17 +49,52 @@
   "language": "Language",
   "auth": {
     "title": "Log in",
+    "subtitle": "Use the company email your administrator set up for you.",
     "email": "Email",
     "password": "Password",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
     "submit": "Log in",
     "submitting": "Logging in…",
+    "forgotPassword": "Forgot your password? Ask an administrator for a new temporary password",
     "logout": "Log out",
     "account": "{{name}}'s account",
-    "invalidCredentials": "Incorrect email or password",
-    "invalidInput": "Invalid login details",
-    "locked": "Too many failed attempts. Try again in {{minutes}} min.",
+    "emailRequired": "Email is missing. Enter both your email and your password",
+    "passwordRequired": "Password is missing. Enter both your email and your password",
+    "invalidCredentials": "Incorrect email or password. Please try again",
+    "lockTitle": "Account temporarily locked",
+    "lockStarted": "You entered the wrong password 5 times. The account is temporarily locked until {{time}} and its owner has been notified by email. Please try again later",
+    "locked": "The account is temporarily locked until {{time}}. Please try again later",
+    "accountLocked": "This account has been locked. Please contact an administrator",
+    "accountLockedAdministrator": "This account has been locked. Please contact another administrator, or tell the General Director of Hoàn Long if you are the only administrator",
+    "temporaryPasswordExpired": "Your temporary password has expired. Ask an administrator for a new one",
+    "temporaryPasswordExpiredAdministrator": "Your temporary password has expired. Ask an administrator for a new one, or tell the General Director of Hoàn Long if you are the only administrator",
     "rateLimited": "Too many attempts. Please try again later.",
-    "unavailable": "Can't log in right now. Please try again."
+    "unavailable": "Can't log in right now. Please try again.",
+    "sessionEnded": "Your session has ended. Please log in again",
+    "notice": {
+      "noActiveRole": "Your account has no role at any active company. Please contact an administrator",
+      "defaultCompanyInactive": "{{defaultCompany}} is inactive, so you are working in {{activeCompany}}",
+      "noRoleAtDefaultCompany": "You no longer have a role at {{defaultCompany}}, so you are working in {{activeCompany}}"
+    },
+    "changePassword": {
+      "title": "Change password",
+      "description": "You are signed in with a temporary password. Change it before you continue using Finny."
+    },
+    "brand": {
+      "tagline": "In-house accounting for the companies of Hoàn Long",
+      "description": "One account for every company you have a role in. Switch companies right from the top of the page.",
+      "copyright": "© 2027 Hoàn Long"
+    },
+    "confirmPassword": {
+      "title": "Confirm with your password",
+      "description": "Enter your current password to continue.",
+      "password": "Password",
+      "wrong": "Incorrect password. Please enter your password again",
+      "cancel": "Cancel",
+      "submit": "Confirm",
+      "submitting": "Checking…"
+    }
   },
   "forbidden": {
     "title": "You don't have access to this page",
@@ -69,5 +105,19 @@
     "email": "Invalid email address",
     "min": "At least {{count}} characters",
     "positive": "Must be greater than 0"
+  },
+  "company": {
+    "switch": "Switch working company",
+    "menuLabel": "Company",
+    "inactive": "Inactive",
+    "inactiveNotice": "{{company}} is inactive. You can view its data but not change it",
+    "noRole": "You no longer have access to this company. Please choose another one",
+    "noScreens": "Your role at {{company}} has no screens in this release yet. You can still use My profile and Link Lark account",
+    "unsaved": {
+      "title": "Unsaved data will be lost. Switch company anyway?",
+      "description": "Switching to {{company}} discards your unsaved changes.",
+      "stay": "Stay",
+      "confirm": "Switch company"
+    }
   }
 }

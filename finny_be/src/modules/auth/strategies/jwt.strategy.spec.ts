@@ -14,6 +14,8 @@ const caller: IAuthUser = {
   email: 'ada@example.com',
   role: EUserRole.User,
   sessionId: SESSION_ID,
+  mustChangePassword: false,
+  activeCompanyId: null,
 };
 const claims: IJwtPayload = { sub: caller.id, sid: SESSION_ID };
 

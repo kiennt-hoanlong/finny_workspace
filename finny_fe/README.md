@@ -30,7 +30,7 @@ pnpm dev                     # http://localhost:3000 (UI and /api/* in one proce
 server/                         # /api/*: session cookies, Bearer pass-through, health; static files in production
 src/
   main.tsx, router.tsx          # entry and routes
-  pages/                        # one component per route; AppLayout / GuestLayout frame them
+  pages/                        # one component per route; AppLayout frames the signed-in ones
   components/common/            # side menu, header, locale switcher, page title, error / not-found states
   constants/                    # app name, APP_PATHS, SIDEBAR_MODULES (the modules of the side menu)
   mindra-ui/                    # internal UI library: tokens, icons, components, blocks (import via @mindra-ui)
@@ -110,7 +110,7 @@ Locale: `NEXT_LOCALE` cookie → browser languages → default (`vi`). Switching
 
 ## Adding a page
 
-1. Add the component under `src/pages/` and its route in `src/router.tsx`, inside `AppLayout` (signed-in users only), under the path of its module in `APP_PATHS`: the partner directory is `catalogs/partners`, so the side menu marks "Danh mục" on all of its pages. Only the login page sits in `GuestLayout`. A new module adds its menu entry to `SIDEBAR_MODULES` in `src/constants/navigation.ts`, with its label under `module.*` in every locale.
+1. Add the component under `src/pages/` and its route in `src/router.tsx`, inside `AppLayout` (signed-in users only), under the path of its module in `APP_PATHS`: the partner directory is `catalogs/partners`, so the side menu marks "Danh mục" on all of its pages. Only the login page sits outside it, under `GuestOnly`: a full-screen page with its own language switch. An entry of the side menu shows to the users who may View one of its `viewModules` (`useSidebarModules` in `features/access`). A new module adds its menu entry to `SIDEBAR_MODULES` in `src/constants/navigation.ts`, with its label under `module.*` in every locale.
 2. Add a namespace to `LIST_NS_I18N`, a JSON file per locale and its import in `i18n/resources.ts`, then run `pnpm i18n:check`.
 
 ## Docker

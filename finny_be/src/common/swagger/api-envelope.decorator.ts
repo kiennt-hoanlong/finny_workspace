@@ -7,6 +7,7 @@ interface IApiEnvelopeOptions {
   status?: HttpStatus;
   /** The route returns a `PaginatedResult`: `data` is the page and `meta` describes it. */
   paginated?: boolean;
+  isArray?: boolean;
 }
 
 /**
@@ -15,7 +16,7 @@ interface IApiEnvelopeOptions {
  */
 export const ApiEnvelope = (
   model: Type<unknown>,
-  { status = HttpStatus.OK, paginated = false }: IApiEnvelopeOptions = {},
+  { status = HttpStatus.OK, paginated = false, isArray = false }: IApiEnvelopeOptions = {},
 ): MethodDecorator => {
   const item = { $ref: getSchemaPath(model) };
   return applyDecorators(
@@ -27,7 +28,7 @@ export const ApiEnvelope = (
         required: paginated ? ['success', 'data', 'meta'] : ['success', 'data'],
         properties: {
           success: { type: 'boolean', enum: [true] },
-          data: paginated ? { type: 'array', items: item } : item,
+          data: paginated || isArray ? { type: 'array', items: item } : item,
           ...(paginated ? { meta: { $ref: getSchemaPath(PaginationMetaDto) } } : {}),
         },
       },

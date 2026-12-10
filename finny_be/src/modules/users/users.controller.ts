@@ -1,10 +1,8 @@
-import { EUserRole } from '@finny/shared';
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -12,12 +10,10 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
-import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -33,19 +29,20 @@ import { UsersService } from './users.service';
   HttpStatus.FORBIDDEN,
   HttpStatus.TOO_MANY_REQUESTS,
 )
-@Roles(EUserRole.Admin)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @ApiEnvelope(UserResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin01, EPermissionAction.Create)
   @Post()
   create(@Body() dto: CreateUserDto): Promise<IUserView> {
     return this.usersService.create(dto);
   }
 
   @ApiEnvelope(UserResponseDto, { paginated: true })
+  @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
   @Get()
   findAll(@Query() query: PaginationQueryDto): Promise<PaginatedResult<IUserView>> {
     return this.usersService.findAll(query);
@@ -53,6 +50,7 @@ export class UsersController {
 
   @ApiEnvelope(UserResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IUserView> {
     return this.usersService.findOne(id);
@@ -60,16 +58,9 @@ export class UsersController {
 
   @ApiEnvelope(UserResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin01, EPermissionAction.Update)
   @Patch(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto): Promise<IUserView> {
     return this.usersService.update(id, dto);
-  }
-
-  @ApiNoContentResponse({ description: 'The user is deleted' })
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
-  @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: IAuthUser): Promise<void> {
-    return this.usersService.remove(id, actor.id);
   }
 }

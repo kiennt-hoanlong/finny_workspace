@@ -6,7 +6,9 @@ import {
   emptyResponseSchema,
 } from '@/lib';
 
-import { authUserSchema, loginResponseSchema } from './schemas';
+import { authUserSchema, loginResponseSchema, workingCompaniesSchema } from './schemas';
+
+import type { IWorkingCompany } from '@finny/shared';
 
 import type { TLoginInput } from './schemas';
 import type { ILoginResponse, TAuthUser } from './types';
@@ -27,3 +29,14 @@ export const logout = async (): Promise<void> =>
  */
 export const getSessionUser = async (): Promise<TAuthUser | null> =>
   apiClient(AUTH_ENDPOINTS.me, authUserSchema).catch(() => null);
+
+/** Every company the user holds a role at, the inactive ones included. */
+export const getWorkingCompanies = async (): Promise<IWorkingCompany[]> =>
+  apiClient(AUTH_ENDPOINTS.companies, workingCompaniesSchema);
+
+/** Moves the session to another company; answers the user with the permissions held there. */
+export const switchWorkingCompany = async (companyId: string): Promise<TAuthUser> =>
+  apiClient(AUTH_ENDPOINTS.activeCompany, authUserSchema, {
+    method: 'POST',
+    body: JSON.stringify({ companyId }),
+  });

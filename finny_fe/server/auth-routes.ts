@@ -33,7 +33,11 @@ authRoutes.use(async (context, next) => {
   return next();
 });
 
-/** Logs in at the backend, keeps its tokens in httpOnly cookies and returns only the user. */
+/**
+ * Logs in at the backend, keeps its tokens in httpOnly cookies and returns the user and the
+ * login notice. The input is only checked for being filled in: whether an email is well formed
+ * is the backend's answer to give, the same one as for a wrong password.
+ */
 authRoutes.post('/login', async (context) => {
   const input = loginSchema.safeParse(await context.req.json().catch(() => null));
   if (!input.success) {
@@ -51,21 +55,32 @@ authRoutes.post('/login', async (context) => {
   const session = backendLoginSchema.safeParse(await readResponse(upstream));
   if (!session.success) return respondWithError(context, 502, 'Bad gateway');
 
-  const { user, ...tokens } = session.data;
+  const { user, notice, ...tokens } = session.data;
   setCookies(context, composeAuthCookies(tokens));
-  return context.json({ user });
+  return context.json({ user, notice });
 });
 
-/** Revokes the refresh token at the backend (best effort), then always clears the cookies. */
+/**
+ * Ends the session at the backend (best effort), then always clears the cookies. The access cookie
+ * is short-lived, so it is often gone or expired while the session is still open: the refresh
+ * token then buys one more access token, only to end the session with it.
+ */
 authRoutes.post('/logout', async (context) => {
-  const accessToken = getCookie(context, ACCESS_TOKEN_COOKIE);
-  if (accessToken) {
-    await requestBackend(AUTH_ENDPOINTS.logout, {
+  const origin = { clientIp: getClientIp(context), requestId: context.get('requestId') };
+  const endSession = async (accessToken: string | undefined): Promise<boolean> => {
+    if (!accessToken) return false;
+    const upstream = await requestBackend(AUTH_ENDPOINTS.logout, {
       method: 'POST',
       accessToken,
-      clientIp: getClientIp(context),
-      requestId: context.get('requestId'),
+      ...origin,
     });
+    return upstream.status !== 401;
+  };
+
+  const refreshToken = getCookie(context, REFRESH_TOKEN_COOKIE);
+  if (!(await endSession(getCookie(context, ACCESS_TOKEN_COOKIE))) && refreshToken) {
+    const tokens = await refreshTokens(refreshToken, origin);
+    await endSession(tokens?.accessToken);
   }
 
   setCookies(context, composeClearedAuthCookies());

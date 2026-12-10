@@ -1,49 +1,154 @@
 import { randomUUID } from 'node:crypto';
-import { EUserRole, ITokenPair, IUser } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  EPermissionAction,
+  EUserRole,
+  ILoginResult,
+  IWorkingCompany,
+} from '@finny/shared';
+import { CompanyRole, CompanyStatus, EmployeeStatus, Prisma, User } from '@prisma/client';
+import * as argon2 from 'argon2';
+import { IReply } from './api';
 import { ITestApp } from './app';
-import { authResultSchema } from './schemas';
+import { loginResultSchema } from './schemas';
 
 export const PASSWORD = 'Passw0rd!e2e';
 
-export interface IActor extends ITokenPair {
-  user: IUser;
+/** Hashing is slow on purpose: every account of the suite shares one hash of `PASSWORD`. */
+const passwordHash = argon2.hash(PASSWORD);
+
+export interface IActor extends ILoginResult {
   password: string;
 }
 
-/** An address no other test uses, so their codes, counters and accounts never meet. */
+/** An address no other test uses, so their counters and accounts never meet. */
 export const uniqueEmail = (): string => `user-${randomUUID()}@example.com`;
 
-/** The six-digit code of the newest mail sent to `email`. */
-export const mailedCode = (app: ITestApp, email: string): string => {
-  const mail = app.outbox.findLast((message) => message.to === email);
-  const code = /\b\d{6}\b/.exec(mail?.text ?? '')?.[0];
-  if (!code) {
-    throw new Error(`No mail with a six-digit code was sent to ${email}`);
+/**
+ * An account, written straight to the database: only an administrator creates accounts, and the
+ * first one comes from the seed. Its password is `PASSWORD`.
+ */
+export const createUser = async (
+  app: ITestApp,
+  data: Partial<Prisma.UserUncheckedCreateInput> = {},
+): Promise<User> =>
+  app.prisma.user.create({
+    data: { email: uniqueEmail(), name: 'Test User', passwordHash: await passwordHash, ...data },
+  });
+
+export interface ISignInOptions {
+  password?: string;
+  ip?: string;
+  headers?: Record<string, string>;
+}
+
+export const signIn = (
+  app: ITestApp,
+  email: string,
+  { password = PASSWORD, ip, headers }: ISignInOptions = {},
+): Promise<IReply> => app.api.post('/auth/login', { body: { email, password }, ip, headers });
+
+/** A new account, signed in through the API. */
+export const register = async (
+  app: ITestApp,
+  data: Partial<Prisma.UserUncheckedCreateInput> = {},
+): Promise<IActor> => {
+  const user = await createUser(app, data);
+  const reply = await signIn(app, user.email);
+  if (reply.status !== 200) {
+    throw new Error(`login answered ${reply.status}: ${JSON.stringify(reply.body)}`);
   }
-  return code;
+  return { ...loginResultSchema.parse(reply.data), password: PASSWORD };
 };
 
-/** Registers through the API, the way a visitor does: asks for a code, reads the mail, signs up. */
-export const register = async (app: ITestApp, email = uniqueEmail()): Promise<IActor> => {
-  const asked = await app.api.post('/auth/register/request-otp', { body: { email } });
-  if (asked.status !== 204) {
-    throw new Error(`request-otp answered ${asked.status}: ${JSON.stringify(asked.body)}`);
-  }
-  const reply = await app.api.post('/auth/register', {
-    body: { email, password: PASSWORD, name: 'Test User', otp: mailedCode(app, email) },
+/** Switches cells of the permission matrix on for a role (the matrix is shared by every company). */
+export const allow = async (
+  app: ITestApp,
+  role: CompanyRole,
+  cells: readonly [EAuditModule, EPermissionAction][],
+): Promise<void> => {
+  await app.prisma.rolePermission.createMany({
+    data: cells.map(([module, action]) => ({
+      role,
+      permissionCode: composePermissionCode(module, action),
+    })),
+    skipDuplicates: true,
   });
-  if (reply.status !== 201) {
-    throw new Error(`register answered ${reply.status}: ${JSON.stringify(reply.body)}`);
-  }
-  return { ...authResultSchema.parse(reply.data), password: PASSWORD };
 };
+
+const USER_ADMINISTRATION = [
+  EPermissionAction.View,
+  EPermissionAction.Create,
+  EPermissionAction.Update,
+  EPermissionAction.Delete,
+].map((action): [EAuditModule, EPermissionAction] => [EAuditModule.Fin01, action]);
 
 /**
- * A registered user promoted to administrator. The role is set in the database, which is how the
- * first administrator of a system comes to be (the seed); the session opened at sign-up stays.
+ * Someone who may administer users: holds the administrator role at a company, with the FIN-01
+ * cells switched on. Keeps the old ADMIN role too, which the sample product routes still check.
  */
 export const registerAdmin = async (app: ITestApp): Promise<IActor> => {
-  const actor = await register(app);
-  await app.prisma.user.update({ where: { id: actor.user.id }, data: { role: EUserRole.Admin } });
-  return { ...actor, user: { ...actor.user, role: EUserRole.Admin } };
+  const company = await createCompany(app);
+  const user = await createUser(app, { role: EUserRole.Admin, defaultCompanyId: company.id });
+  await grantRole(app, user.id, company.id, CompanyRole.COMPANY_ADMIN);
+  await allow(app, CompanyRole.COMPANY_ADMIN, USER_ADMINISTRATION);
+  const reply = await signIn(app, user.email);
+  return { ...loginResultSchema.parse(reply.data), password: PASSWORD };
+};
+
+let companySerial = 0;
+
+export const createCompany = (
+  app: ITestApp,
+  data: Partial<Prisma.CompanyUncheckedCreateInput> = {},
+): Promise<IWorkingCompany> => {
+  companySerial += 1;
+  // Only one company may have no parent, so every later one hangs under the first.
+  return app.prisma.$transaction(async (tx) => {
+    const root = await tx.company.findFirst({ where: { parentCompanyId: null } });
+    const { status, ...company } = await tx.company.create({
+      data: {
+        code: `C${String(companySerial).padStart(4, '0')}`,
+        name: `Company ${companySerial}`,
+        status: CompanyStatus.ACTIVE,
+        parentCompanyId: root?.id ?? null,
+        ...data,
+      },
+      select: { id: true, code: true, name: true, status: true },
+    });
+    return { ...company, isActive: status === CompanyStatus.ACTIVE };
+  });
+};
+
+export const grantRole = async (
+  app: ITestApp,
+  userId: string,
+  companyId: string,
+  role: CompanyRole = CompanyRole.ACCOUNTANT,
+): Promise<void> => {
+  await app.prisma.userCompanyRole.create({ data: { userId, companyId, role } });
+};
+
+/** An employee record of `userId` at the company, in a department made for it. */
+export const createEmployee = async (
+  app: ITestApp,
+  userId: string,
+  companyId: string,
+  status: EmployeeStatus = EmployeeStatus.ACTIVE,
+): Promise<void> => {
+  const code = randomUUID().slice(0, 8);
+  const department = await app.prisma.department.create({
+    data: { companyId, code, name: `Department ${code}` },
+  });
+  await app.prisma.employee.create({
+    data: {
+      companyId,
+      userId,
+      code,
+      fullName: 'Test Employee',
+      departmentId: department.id,
+      status,
+    },
+  });
 };

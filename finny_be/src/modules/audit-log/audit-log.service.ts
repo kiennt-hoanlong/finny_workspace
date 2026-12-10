@@ -1,0 +1,165 @@
+import { EAuditAction, EAuditModule, EAuditObjectType, EAuditRejectionReason } from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { PrismaService } from '../../database/prisma.service';
+import {
+  computeAuditHash,
+  IAuditLine,
+  IAuditLineContent,
+  prepareAuditValues,
+  shapeAuditValues,
+} from './audit-log.rules';
+
+/** One record a change touched. */
+export interface IAuditEntry {
+  action: EAuditAction;
+  objectType: EAuditObjectType;
+  module?: EAuditModule | null;
+  objectId?: string | null;
+  /** The company the data belongs to; `null` for data shared by every company. */
+  companyId: string | null;
+  /** For a change to a user account: the companies that user held a role in just before. */
+  relatedCompanyIds?: string[];
+  /** The record before and after, under its technical field names. Secrets are dropped here. */
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+}
+
+/** An attempt that was refused for one of the reasons of FIN-01 QT-34 h. */
+export interface IAuditRejection {
+  /** The route or screen that was asked for. */
+  path: string;
+  /** What the caller tried to do, in a few words. */
+  attempted: string;
+  reason: EAuditRejectionReason;
+  module?: EAuditModule | null;
+  /** The record that was protected, when the attempt was about one. */
+  objectType?: EAuditObjectType;
+  objectId?: string | null;
+  /** The company of that record; the company the caller works in when left out. */
+  companyId?: string | null;
+}
+
+const ACTIONS: ReadonlySet<string> = new Set(Object.values(EAuditAction));
+const OBJECT_TYPES: ReadonlySet<string> = new Set(Object.values(EAuditObjectType));
+const HEAD_ID = 1;
+
+/** A programming error: the transaction it is thrown in rolls back, change included. */
+const assertKnown = (entry: IAuditEntry): void => {
+  if (!ACTIONS.has(entry.action)) {
+    throw new Error(`Audit log: "${String(entry.action)}" is not a known action`);
+  }
+  if (!OBJECT_TYPES.has(entry.objectType)) {
+    throw new Error(`Audit log: "${String(entry.objectType)}" is not a known kind of record`);
+  }
+};
+
+/**
+ * The audit log: the only code that writes `audit_logs`.
+ *
+ * `record` takes the transaction of the change it records, so the change and its lines are saved
+ * together or not at all (FIN-21 QT-03): there is no way to write a line outside one. Inside
+ * `prisma.serializable` it is safe to retry, since it only reads and writes through `tx`.
+ */
+@Injectable()
+export class AuditLogService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cipher: PiiCipherService,
+  ) {}
+
+  /**
+   * Writes one line per entry, numbered without gaps and chained by hash (FIN-21 QT-33). Taking
+   * the next numbers locks the single row of `audit_log_head` until the transaction ends, so
+   * writers go one at a time; a rollback gives the numbers back.
+   */
+  async record(
+    tx: Prisma.TransactionClient,
+    context: IAuditContext,
+    entries: IAuditEntry | IAuditEntry[],
+  ): Promise<void> {
+    const list = Array.isArray(entries) ? entries : [entries];
+    if (list.length === 0) {
+      return;
+    }
+    list.forEach(assertKnown);
+
+    const head = await tx.auditLogHead.update({
+      where: { id: HEAD_ID },
+      data: { lastSeq: { increment: list.length } },
+      select: { lastSeq: true, lastHash: true },
+    });
+    const firstSeq = head.lastSeq - list.length + 1;
+    const occurredAt = new Date();
+
+    let lastHash = head.lastHash;
+    const lines = list.map((entry, index): IAuditLine => {
+      const content = this.composeLine(entry, context, firstSeq + index, occurredAt);
+      lastHash = computeAuditHash(content, lastHash);
+      return { ...content, hash: lastHash };
+    });
+
+    await tx.auditLog.createMany({
+      data: lines.map((line) => ({
+        ...line,
+        before: line.before ?? Prisma.DbNull,
+        after: line.after ?? Prisma.DbNull,
+      })),
+    });
+    await tx.auditLogHead.update({ where: { id: HEAD_ID }, data: { lastHash } });
+  }
+
+  /**
+   * Logs an attempt that was refused. No data changed, so there is no transaction to join: this
+   * opens its own. Call it before throwing the error that answers the caller, and never from inside
+   * a transaction: one that already wrote a line holds the lock this needs and would wait for
+   * itself, and a `prisma.serializable` callback may run several times.
+   */
+  async recordRejection(context: IAuditContext, rejection: IAuditRejection): Promise<void> {
+    const { path, attempted, reason } = rejection;
+    await this.prisma.$transaction((tx) =>
+      this.record(tx, context, {
+        action: EAuditAction.Rejected,
+        module: rejection.module ?? null,
+        objectType: rejection.objectType ?? EAuditObjectType.Screen,
+        objectId: rejection.objectId ?? null,
+        companyId: rejection.companyId === undefined ? context.companyId : rejection.companyId,
+        after: { path, attempted, reason },
+      }),
+    );
+  }
+
+  private composeLine(
+    entry: IAuditEntry,
+    context: IAuditContext,
+    seq: number,
+    occurredAt: Date,
+  ): IAuditLineContent {
+    const encrypt = (plain: string): string => this.cipher.encrypt(plain);
+    // A login is shared data, about no record of any module (FIN-21 QT-04, QT-05, QT-07).
+    const isLogin = entry.action === EAuditAction.Login;
+    return {
+      seq,
+      occurredAt,
+      companyId: isLogin ? null : entry.companyId,
+      relatedCompanyIds: isLogin ? [] : (entry.relatedCompanyIds ?? []),
+      actorId: context.actorId,
+      runBy: context.runBy,
+      action: entry.action,
+      module: isLogin ? null : (entry.module ?? null),
+      objectType: entry.objectType,
+      objectId: isLogin ? null : (entry.objectId ?? null),
+      ...shapeAuditValues(
+        entry.action,
+        prepareAuditValues(entry.before, encrypt),
+        prepareAuditValues(entry.after, encrypt),
+      ),
+      ip: context.ip,
+      userAgent: context.userAgent,
+      traceId: context.traceId,
+      source: context.source,
+    };
+  }
+}

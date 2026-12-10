@@ -9,6 +9,8 @@ export interface IAuthUser {
   id: string;
   email: string;
   role: EUserRole;
+  mustChangePassword: boolean;
+  activeCompanyId: string | null;
   /** The session the access token belongs to: what logging out ends. */
   sessionId: string;
 }

@@ -26,7 +26,7 @@ const MODULE_LABELS = [
 
 describe('AppSidebar', () => {
   it('lists the modules of the design in order, after the pinned hint', () => {
-    renderWithProviders(<AppSidebar mode="expanded" />, { locale: 'vi' });
+    renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, { locale: 'vi' });
 
     const menu = screen.getByRole('navigation', { name: 'Menu chính' });
     expect(within(menu).getByText('Ghim các chức năng hay dùng tại đây')).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe('AppSidebar', () => {
   });
 
   it('links each entry of SIDEBAR_MODULES to its path', () => {
-    renderWithProviders(<AppSidebar mode="expanded" />, { locale: 'vi' });
+    renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, { locale: 'vi' });
 
     const links = within(screen.getByRole('navigation')).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
@@ -48,7 +48,10 @@ describe('AppSidebar', () => {
   });
 
   it('opens the page of the module clicked, then marks that module', async () => {
-    const { router } = renderWithProviders(<AppSidebar mode="expanded" />, { locale: 'vi' });
+    const { router } = renderWithProviders(
+      <AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />,
+      { locale: 'vi' },
+    );
 
     await userEvent.click(screen.getByRole('link', { name: 'Danh mục' }));
 
@@ -57,7 +60,7 @@ describe('AppSidebar', () => {
   });
 
   it('marks the module of a page nested under it', () => {
-    renderWithProviders(<AppSidebar mode="expanded" />, {
+    renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, {
       locale: 'vi',
       route: '/catalogs/partners/p-1',
     });
@@ -65,21 +68,47 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
+  it('lists only the modules it is given, in their order', () => {
+    const modules = SIDEBAR_MODULES.filter(({ id }) => id === 'overview' || id === 'system');
+    renderWithProviders(<AppSidebar mode="expanded" modules={modules} />, { locale: 'vi' });
+
+    const links = within(screen.getByRole('navigation')).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Tổng quan', 'Hệ thống']);
+  });
+
+  it('marks nothing on a page of a module left out', () => {
+    const modules = SIDEBAR_MODULES.filter(({ id }) => id !== 'catalogs');
+    renderWithProviders(<AppSidebar mode="expanded" modules={modules} />, {
+      locale: 'vi',
+      route: '/catalogs/partners',
+    });
+
+    expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+  });
+
   it('marks the overview on the root path only', () => {
-    renderWithProviders(<AppSidebar mode="expanded" />, { locale: 'vi', route: '/' });
+    renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, {
+      locale: 'vi',
+      route: '/',
+    });
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Tổng quan');
   });
 
   it('marks nothing on a page outside the modules', () => {
-    renderWithProviders(<AppSidebar mode="expanded" />, { route: '/products' });
+    renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, {
+      route: '/products',
+    });
     expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
   });
 
   it('names the panel button after the mode it switches to', async () => {
     const onToggleMode = vi.fn();
-    renderWithProviders(<AppSidebar mode="collapsed" onToggleMode={onToggleMode} />, {
-      locale: 'vi',
-    });
+    renderWithProviders(
+      <AppSidebar mode="collapsed" modules={SIDEBAR_MODULES} onToggleMode={onToggleMode} />,
+      {
+        locale: 'vi',
+      },
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Mở rộng menu' }));
 
@@ -88,7 +117,7 @@ describe('AppSidebar', () => {
   });
 
   it('has no panel button without its action', () => {
-    renderWithProviders(<AppSidebar mode="expanded" />, { locale: 'vi' });
+    renderWithProviders(<AppSidebar mode="expanded" modules={SIDEBAR_MODULES} />, { locale: 'vi' });
     expect(screen.queryByRole('button', { name: 'Thu gọn menu' })).not.toBeInTheDocument();
   });
 });

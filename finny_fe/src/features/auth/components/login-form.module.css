@@ -1,0 +1,21 @@
+.required::after {
+  content: '*';
+  color: var(--mindra-destructive);
+}
+
+.passwordRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.passwordRow > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hint {
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+}

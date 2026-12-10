@@ -1,0 +1,94 @@
+/**
+ * What an audit log line records (FIN-21, table 4.1b). The list grows with later releases: the
+ * database stores the value as text, and the backend refuses a value that is not listed here.
+ */
+export const EAuditAction = {
+  Create: 'CREATE',
+  Update: 'UPDATE',
+  Delete: 'DELETE',
+  Post: 'POST',
+  Unpost: 'UNPOST',
+  Cancel: 'CANCEL',
+  Approve: 'APPROVE',
+  LockPeriod: 'LOCK_PERIOD',
+  Reopen: 'REOPEN',
+  ChangePolicy: 'CHANGE_POLICY',
+  ConfirmDifference: 'CONFIRM_DIFFERENCE',
+  Login: 'LOGIN',
+  Export: 'EXPORT',
+  RetentionPurge: 'RETENTION_PURGE',
+  Reveal: 'REVEAL',
+  Rejected: 'REJECTED',
+  BackupRestore: 'BACKUP_RESTORE',
+  EmergencyLock: 'EMERGENCY_LOCK',
+  TempLock: 'TEMP_LOCK',
+} as const;
+
+export type EAuditAction = (typeof EAuditAction)[keyof typeof EAuditAction];
+
+/** Where a line comes from (FIN-21, table 4.1 row 13). */
+export const EAuditSource = {
+  User: 'USER',
+  Setup: 'SETUP',
+  Schedule: 'SCHEDULE',
+  AdminCommand: 'ADMIN_COMMAND',
+  BackupRestore: 'BACKUP_RESTORE',
+} as const;
+
+export type EAuditSource = (typeof EAuditSource)[keyof typeof EAuditSource];
+
+/** The kinds of data a line can be about. Each module adds its own when it starts logging. */
+export const EAuditObjectType = {
+  User: 'USER',
+  Session: 'SESSION',
+  Company: 'COMPANY',
+  CompanyDualRoleEvidence: 'COMPANY_DUAL_ROLE_EVIDENCE',
+  Role: 'ROLE',
+  RolePermission: 'ROLE_PERMISSION',
+  UserCompanyRole: 'USER_COMPANY_ROLE',
+  Department: 'DEPARTMENT',
+  Employee: 'EMPLOYEE',
+  PayrollAccountRequest: 'PAYROLL_ACCOUNT_REQUEST',
+  /** A refused attempt that is about a screen, not a record. */
+  Screen: 'SCREEN',
+} as const;
+
+export type EAuditObjectType = (typeof EAuditObjectType)[keyof typeof EAuditObjectType];
+
+/** Why an attempt was refused and logged as such (FIN-01 QT-34 h). */
+export const EAuditRejectionReason = {
+  MissingPermission: 'MISSING_PERMISSION',
+  HardLock: 'HARD_LOCK',
+  LastHolder: 'LAST_HOLDER',
+  ForbiddenRolePair: 'FORBIDDEN_ROLE_PAIR',
+  DualRolesNotAllowed: 'DUAL_ROLES_NOT_ALLOWED',
+} as const;
+
+export type EAuditRejectionReason =
+  (typeof EAuditRejectionReason)[keyof typeof EAuditRejectionReason];
+
+/** The module a line belongs to: the right to read its before and after values follows it. */
+export const EAuditModule = {
+  Fin01: 'FIN-01',
+  Fin01Hr: 'FIN-01-HR',
+  Fin02: 'FIN-02',
+  Fin03: 'FIN-03',
+  Fin04: 'FIN-04',
+  Fin13: 'FIN-13',
+  Fin21: 'FIN-21',
+} as const;
+
+export type EAuditModule = (typeof EAuditModule)[keyof typeof EAuditModule];
+
+/**
+ * Fields that hold personal data (FIN-01 QT-21a). They are encrypted wherever they are stored and
+ * shown as their last four characters.
+ */
+export const PERSONAL_DATA_FIELDS: readonly string[] = [
+  'citizenId',
+  'personalTaxCode',
+  'socialInsuranceNo',
+  'bankAccountNo',
+  'oldAccountNo',
+  'newAccountNo',
+];
