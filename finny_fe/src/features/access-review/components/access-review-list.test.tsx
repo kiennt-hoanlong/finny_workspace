@@ -76,7 +76,7 @@ const renderReview = (searchParams = '', rows: IAccessReviewRow[] = [lockedRow, 
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  renderWithProviders(
+  const view = renderWithProviders(
     <>
       <PrintAccessReviewButton />
       <AccessReviewToolbar />
@@ -84,7 +84,7 @@ const renderReview = (searchParams = '', rows: IAccessReviewRow[] = [lockedRow, 
     </>,
     { locale: 'vi', searchParams, hasUrlMemory: true },
   );
-  return { requests, prints };
+  return { requests, prints, router: view.router };
 };
 
 const chooseOption = async (field: string, option: string): Promise<void> => {
@@ -125,6 +125,38 @@ describe('AccessReviewList', () => {
     expect(row.getByText(formatVnDate(new Date(lockedRow.assignedAt ?? '')))).toBeInTheDocument();
     expect(requests[0]?.get('limit')).toBe('50');
     expect(requests[0]?.get('page')).toBe('1');
+  });
+
+  it('opens the user page from a cell of the row that is no link (H24)', async () => {
+    const { router } = renderReview();
+    const table = within(await screen.findByRole('table'));
+
+    await userEvent.click(await table.findByText('Người lập phiếu'));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/system/users/u-qc'));
+  });
+
+  it('opens nothing from a row about a company (H24)', async () => {
+    const { router } = renderReview();
+    const table = within(await screen.findByRole('table'));
+    const before = router.state.location.pathname;
+
+    await userEvent.click(await table.findByText('Được kiêm nhiệm chưa rà lại'));
+
+    expect(router.state.location.pathname).toBe(before);
+  });
+
+  it('opens the user page once when the name itself is clicked', async () => {
+    const { router } = renderReview();
+    const table = within(await screen.findByRole('table'));
+    const visited = new Set<string>();
+    const stop = router.subscribe(({ location }) => visited.add(location.key));
+
+    await userEvent.click(await table.findByRole('link', { name: 'Thành Be' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/system/users/u-qc'));
+    stop();
+    expect(visited.size).toBe(1);
   });
 
   it('leaves the role and assigner of a row about a company empty (H22)', async () => {

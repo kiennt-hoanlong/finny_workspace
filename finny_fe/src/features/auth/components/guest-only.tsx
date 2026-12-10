@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useSearchParams } from 'react-router';
 
-import { AFTER_LOGIN_PATH, CHANGE_PASSWORD_PATH, getSafeRedirectPath } from '../config';
+import { AFTER_LOGIN_PATH, getLandingPath } from '../config';
 import { useSessionQuery } from '../hooks';
 
 /**
@@ -12,6 +12,5 @@ export const GuestOnly = () => {
   const { data: user } = useSessionQuery();
 
   if (!user) return <Outlet />;
-  if (user.mustChangePassword) return <Navigate replace to={CHANGE_PASSWORD_PATH} />;
-  return <Navigate replace to={getSafeRedirectPath(searchParams.get('next'), AFTER_LOGIN_PATH)} />;
+  return <Navigate replace to={getLandingPath(user, searchParams.get('next'), AFTER_LOGIN_PATH)} />;
 };

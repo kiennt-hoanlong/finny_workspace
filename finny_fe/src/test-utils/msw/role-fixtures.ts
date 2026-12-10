@@ -6,6 +6,7 @@ import {
   findHardLock,
   PERMISSION_CATALOGUE,
   ROLE_ORIGINAL_NAMES,
+  ROLE_SEEDED_DESCRIPTIONS,
 } from '@finny/shared';
 
 import { mindraFixture } from './fixtures';
@@ -50,23 +51,11 @@ export const companyRolesFixture: ICompanyRoles = {
   assignBlock: null,
 };
 
-const ROLE_DESCRIPTIONS: Record<ECompanyRole, string> = {
-  [ECompanyRole.Requester]: 'Người lập phiếu đề nghị thu, chi',
-  [ECompanyRole.Accountant]: 'Người làm kế toán',
-  [ECompanyRole.ChiefAccountant]: 'Người đứng đầu bộ phận kế toán',
-  [ECompanyRole.Manager]: 'Quản lý cấp phòng ban',
-  [ECompanyRole.Ceo]: 'Người điều hành pháp nhân',
-  [ECompanyRole.CompanyAdmin]: 'Người quản lý tài khoản người dùng và phân quyền',
-  [ECompanyRole.ReportViewer]: 'Người chỉ xem số liệu',
-  [ECompanyRole.Cashier]: 'Người giữ quỹ tiền mặt',
-  [ECompanyRole.Hr]: 'Người lo hồ sơ nhân viên',
-};
-
 export const roleMatrixPageFixture: IRoleMatrixPage = {
   roles: Object.values(ECompanyRole).map((role, index) => ({
     role,
     name: ROLE_ORIGINAL_NAMES[role],
-    description: ROLE_DESCRIPTIONS[role],
+    description: ROLE_SEEDED_DESCRIPTIONS[role],
     holderCount: index % 3,
   })),
   canEdit: true,

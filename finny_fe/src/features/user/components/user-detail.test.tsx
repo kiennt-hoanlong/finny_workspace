@@ -38,6 +38,7 @@ const NO_ACTIONS: IUserActions = {
   canUnlock: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
+  canEndSessions: false,
 };
 const LAST_ADMIN = `${NAME} là quản trị viên duy nhất của Mindra. Hãy gán vai trò Quản trị cho người khác trước khi khóa`;
 const LAST_CEO = `${NAME} là người giữ vai trò Tổng giám đốc duy nhất của Hoàn Long, Mindra. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước khi khóa`;
@@ -380,7 +381,11 @@ describe('UserDetail', () => {
 
     it('asks with the number of open sessions, then says how many ended (H29)', async () => {
       const passwords = answerAction('sessions/end', () => HttpResponse.json({ endedCount: 2 }));
-      await renderAccount(userDetailFixture, undefined, ADMIN);
+      await renderAccount(
+        { ...userDetailFixture, actions: { ...userDetailFixture.actions, canEndSessions: true } },
+        undefined,
+        ADMIN,
+      );
       await userEvent.click(await screen.findByRole('button', { name: 'Kết thúc tất cả phiên' }));
 
       const dialog = screen.getByRole('dialog', { name: 'Kết thúc tất cả phiên' });
@@ -390,6 +395,13 @@ describe('UserDetail', () => {
       expect(await screen.findByText('Đã kết thúc 2 phiên đăng nhập')).toBeInTheDocument();
       expect(passwords).toEqual([null]);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('is not offered on an account outside the working company, even with the Update cell (H24)', async () => {
+      await renderAccount(withActions({ canEdit: true }), undefined, ADMIN);
+      // The session's cells are in once the edit the server allows shows.
+      await waitFor(() => expect(actionNames()).toContain('Sửa'));
+      expect(actionNames()).not.toContain('Kết thúc tất cả phiên');
     });
 
     it('is not offered without the Update cell, on the own page or without a session (K1b)', async () => {

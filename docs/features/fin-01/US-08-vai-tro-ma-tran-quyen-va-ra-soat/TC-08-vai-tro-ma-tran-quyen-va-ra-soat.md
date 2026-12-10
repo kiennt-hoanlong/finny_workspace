@@ -17,7 +17,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | H07 | Gỡ 1 đến 3 | QTV bấm Gỡ vai trò Quản lý của Trưởng bộ phận QC (không là trưởng phòng) tại MDR, xác nhận | Hộp xác nhận của luồng gỡ; gỡ xong dòng biến mất; mọi phiên của người đó kết thúc; một dòng nhật ký; không hỏi mật khẩu | PASS |
 | H08 | Gỡ 1, QT-03b | QTV gỡ vai trò Xem báo cáo của Trưởng bộ phận QC tại MDR | Hỏi lại mật khẩu trong hộp gỡ; gỡ xong Tổng giám đốc MDR nhận tin ngay | PASS |
 | H09 | G1a | QTV tự gỡ vai trò Quản lý của mình tại MDR | Trang của chính mình có nút Gỡ; gỡ được; nhật ký ghi lần tự gỡ; phiên của QTV kết thúc | PASS |
-| H10 | 4.11 bước 1, 2 | Người có quyền Xem FIN-01 mở Vai trò và quyền | Chín vai trò kèm mô tả và số người đang giữ tại pháp nhân đang làm việc (không đếm tài khoản Đã khóa); chọn một vai trò thì hiện ma trận, hàng theo phân hệ, ô không có trên hàng hiện xám (Bảng 4.11d) | FAIL |
+| H10 | 4.11 bước 1, 2 | Người có quyền Xem FIN-01 mở Vai trò và quyền | Chín vai trò kèm mô tả và số người đang giữ tại pháp nhân đang làm việc (không đếm tài khoản Đã khóa); chọn một vai trò thì hiện ma trận, hàng theo phân hệ, ô không có trên hàng hiện xám (Bảng 4.11d) | PASS |
 | H11 | 4.11 bước 3, 4b đến 4g | Rê chuột lên ô thường và ô khóa cứng | Ô thường hiện nghĩa của ô ở hàng đó; ô khóa cứng có ổ khóa, không bấm được, hiện câu 4b, 4c, 4d, 4e, 4g tương ứng | PASS |
 | H12 | 4.11 bước 1 | Bấm số người đang giữ của vai trò Kế toán trưởng | Mở Rà soát quyền đã lọc sẵn vai trò Kế toán trưởng và pháp nhân đang làm việc | PASS |
 | H13 | 4.11 bước 4 đến 6 | QTV tại HL chọn Kế toán, bật Tạo, Sửa ở hàng FIN-04, tắt Xem ở hàng FIN-21, Lưu | Ô đổi được tô nền, đếm "3 ô chưa lưu"; tóm tắt bật 2, tắt 1, 1 người bị ảnh hưởng; nhập lại mật khẩu; câu báo bật 2, tắt 1; nhật ký có từng ô; không ai nhận tin ngay | PASS |
@@ -31,7 +31,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | H21 | 4.12 bước 3 | Người giữ Kế toán trưởng và Thủ quỹ tại HL | Mọi dòng gán của người đó có ghi chú "Được kiêm nhiệm" | PASS |
 | H22 | 4.12 bước 3 | Pháp nhân có đánh dấu Được kiêm nhiệm, chưa có tệp căn cứ | Một dòng riêng cho pháp nhân đó, ghi chú "Được kiêm nhiệm chưa rà lại", cột Vai trò và Người gán trống | PASS |
 | H23 | 4.12 bước 3, QT-02 | Tài khoản có vai trò, không nối hồ sơ nhân viên nào | Mọi dòng gán của tài khoản có ghi chú "Tài khoản không gắn hồ sơ nhân viên" | PASS |
-| H24 | 4.12 bước 4 | Bấm một dòng ở Rà soát quyền | Mở trang chi tiết người dùng của dòng đó | FAIL |
+| H24 | 4.12 bước 4 | Bấm một dòng ở Rà soát quyền | Mở trang chi tiết người dùng của dòng đó | PASS |
 | H25 | 4.12 bước 5 | Bấm In khi đang lọc MDR | Bản in đúng bộ lọc, đầu trang ghi ngày giờ in và người in; một dòng nhật ký lần in | PASS |
 | H26 | 4.12 phiên 1 | Mở tab Phiên đăng nhập | Cột theo Bảng 3.8, mặc định lọc Đang mở, mới nhất ở trên; phiên chưa có pháp nhân hiện "Chưa chọn"; chỉ phiên của người có vai trò ở pháp nhân người xem có quyền Xem | PASS |
 | H27 | 4.12 phiên 2 | QTV (Quản trị tại HL) mở tab Lượt đăng nhập, lọc theo một email không có tài khoản đã thử 3 lần | Thấy đủ 3 lượt thất bại kèm thời điểm, lý do, IP; mới nhất ở trên; không có nút sửa, xóa; lọc theo khoảng ngày, email, kết quả | PASS |
@@ -50,7 +50,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | E10 | 3g | Pháp nhân có đánh dấu; gán Quản lý cho người đang giữ Quản trị | Hỏi lại theo câu 3g; Vẫn gán thì lưu | PASS |
 | E11 | 3f | Mở trang của người dùng Đã khóa | Không có nút Gán vai trò, vẫn có nút Gỡ; gỡ được | PASS |
 | E12 | 3f, QT-16 | Pháp nhân X ngừng hoạt động; mở khối X trên trang người dùng | Không có nút Gán vai trò và Gỡ; gọi API gán hoặc gỡ ở X bị từ chối | PASS |
-| E13 | G3a | Gỡ vai trò cuối cùng của Trưởng bộ phận QC tại MDR, nơi người đó đang làm việc | Gỡ được; đăng nhập lại thì hệ thống chọn pháp nhân theo QT-08, không còn pháp nhân nào thì mở Hồ sơ của tôi | FAIL |
+| E13 | G3a | Gỡ vai trò cuối cùng của Trưởng bộ phận QC tại MDR, nơi người đó đang làm việc | Gỡ được; đăng nhập lại thì hệ thống chọn pháp nhân theo QT-08, không còn pháp nhân nào thì mở Hồ sơ của tôi | PASS |
 | E14 | G2d | Gỡ Quản lý của người đang là trưởng phòng Bộ phận QC tại MDR | Hỏi theo câu G2d; Vẫn gỡ thì gỡ; Hủy thì không đổi gì | PASS |
 | E15 | 3a | Lưu hộp Gán vai trò mà không chọn vai trò nào | Nút Lưu không gửi được hoặc hiện lỗi; không có dòng gán mới | PASS |
 | E16 | 4.11 kiểm thêm 3 | QTV tại HL bật Mở lại ở hàng FIN-13 cho Kế toán, lưu | Lưu được (không phải khóa cứng) | PASS |
@@ -89,11 +89,14 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 
 ## Ghi chú kết quả
 
-Lần chạy 2026-12-10 trên database riêng `finny_release_us08` (Postgres của bộ test, cổng 55432), backend :4200, frontend :3200, máy nhận thư riêng. Dữ liệu: lệnh cài đặt ban đầu với tệp mẫu, cộng dữ liệu riêng của lần chạy: tài khoản `us08.a` đến `us08.d`, `us08.f@mindra.vn` (Người thử A, B, C, D, F, không gắn hồ sơ nhân viên) và hai pháp nhân con của Hoàn Long không đánh dấu Được kiêm nhiệm, U8X (Công ty thử X) và U8Y (Công ty thử Y). Trình duyệt 1728×931. Trên màn hình: H01 đến H09, H10 đến H16, H18 đến H30, E09, E11, E12, E13 (phần đăng nhập), E15, E18 đến E20, E22 đến E28, R05, R07, R14, R15, R19. Các case "gọi API" và phần máy chủ của các case trên gọi HTTP thật tới :4200. 69 PASS, 3 FAIL, 6 BYPASS. Ảnh ở `artifacts/`.
+Lần chạy 2026-12-10 trên database riêng `finny_release_us08` (Postgres của bộ test, cổng 55432), backend :4200, frontend :3200, máy nhận thư riêng. Dữ liệu: lệnh cài đặt ban đầu với tệp mẫu, cộng dữ liệu riêng của lần chạy: tài khoản `us08.a` đến `us08.d`, `us08.f@mindra.vn` (Người thử A, B, C, D, F, không gắn hồ sơ nhân viên) và hai pháp nhân con của Hoàn Long không đánh dấu Được kiêm nhiệm, U8X (Công ty thử X) và U8Y (Công ty thử Y). Trình duyệt 1728×931. Trên màn hình: H01 đến H09, H10 đến H16, H18 đến H30, E09, E11, E12, E13 (phần đăng nhập), E15, E18 đến E20, E22 đến E28, R05, R07, R14, R15, R19. Các case "gọi API" và phần máy chủ của các case trên gọi HTTP thật tới :4200. 69 PASS, 3 FAIL, 6 BYPASS.
 
-- H10: FAIL. Cả chín vai trò không có mô tả: dưới tên vai trò ở danh sách bên trái để trống, tiêu đề ma trận hiện "· 3 người đang giữ" (dấu chấm đứng đầu). Sau lệnh cài đặt, cột mô tả của cả chín vai trò trong bảng `roles` đều trống. Số người đang giữ, ma trận, ô xám đúng như mong đợi. Ảnh `artifacts/H10-roles-without-description.png`.
-- H24: FAIL. Chỉ tên người dùng trong dòng là đường dẫn; bấm vào ô khác của dòng (vai trò, pháp nhân, ghi chú) không mở gì. Bấm tên ở dòng của người không có vai trò tại pháp nhân đang làm việc thì trang chi tiết hiện "Không tìm thấy trang": quản trị viên làm việc ở Hoàn Long bấm dòng Mindra của Trưởng bộ phận QC; làm việc ở Mindra bấm dòng Công ty thử X của Người thử B. Dòng của người có vai trò ở pháp nhân đang làm việc thì mở đúng trang. Ảnh `artifacts/H24-row-other-company-not-found.png`.
-- E13: FAIL. Gỡ hết vai trò của Người thử A ở Mindra (pháp nhân đang làm việc) thì lần đăng nhập sau hệ thống chọn Hoàn Long, đúng QT-08. Gỡ tiếp hết vai trò ở Hoàn Long rồi đăng nhập: trang mở là trang chủ `/` (tiêu đề "Finny") kèm câu "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên", không phải trang "Hồ sơ của tôi" (UC 4.1 bước 5b). Ảnh `artifacts/E13-no-company-lands-on-home.png`.
+Chạy lại H10, H24, E13 ngày 2026-12-10 sau khi sửa, trên database riêng `finny_verify_us08` (cùng cách dựng dữ liệu: lệnh cài đặt ban đầu với tệp mẫu, chưa có dữ liệu riêng), backend :4200, frontend :3200, trình duyệt 1728×931: cả ba PASS, story còn 78/78 PASS (tính cả 6 BYPASS).
+
+- H10: chín vai trò có mô tả theo cột "Dành cho" của Bảng 4.11 dưới tên ở danh sách bên trái; tiêu đề ma trận hiện "Người đứng đầu bộ phận kế toán · 1 người đang giữ", không còn dấu chấm đứng đầu.
+- H24: quản trị viên làm việc ở Hoàn Long bấm ô Pháp nhân "Mindra" (không phải tên) ở dòng Quản lý của Trưởng bộ phận QC (chỉ có vai trò ở Mindra): mở trang chi tiết, nhóm thao tác trên tài khoản trống (không Sửa, Cấp mật khẩu tạm, Khóa tài khoản, Kết thúc tất cả phiên). Bấm ô Vai trò ở dòng Hoàn Long của Trưởng bộ phận kinh doanh: mở trang có đủ Sửa, Cấp mật khẩu tạm, Khóa tài khoản. Bấm dòng về pháp nhân ("Được kiêm nhiệm chưa rà lại" của Hoàn Long và Mindra) thì không mở gì.
+- E13: quản trị viên ở Mindra gỡ Người lập phiếu trên màn hình, gỡ Quản lý bằng API kèm xác nhận trưởng phòng (hộp G2d chưa có, xem E10, E14); Trưởng bộ phận QC không còn vai trò ở pháp nhân nào, đăng nhập thì mở `/profile` "Hồ sơ của tôi" kèm câu 5b "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên". Phần chọn pháp nhân theo QT-08 đã PASS ở lần chạy đầu.
+- Test e2e `test/access-review.e2e-spec.ts` (có case mới "keeps the page of someone holding roles only where the viewer has no View cell out of reach"): 10/10 pass, chạy hai lần.
 
 Phần chưa làm theo quyết định của story (plan, mục "Chờ design"), không tính vào kết quả:
 
@@ -129,7 +132,7 @@ Cách chạy khác với chữ của case:
 
 Điểm lạ gặp trên đường, không làm FAIL case nào:
 
-- Gỡ vai trò cuối cùng của một người ở pháp nhân đang làm việc (E11, Người thử B ở Mindra): gỡ xong trang chi tiết đổi thành "Không tìm thấy trang", câu "Đã gỡ vai trò..." không kịp hiện. Cùng nguyên nhân với H24: trang chi tiết người dùng chỉ mở được khi người đó có vai trò ở pháp nhân đang làm việc.
+- Gỡ vai trò cuối cùng của một người ở pháp nhân đang làm việc (E11, Người thử B ở Mindra): gỡ xong trang chi tiết đổi thành "Không tìm thấy trang", câu "Đã gỡ vai trò..." không kịp hiện. Cùng nguyên nhân với H24: trang chi tiết người dùng chỉ mở được khi người đó có vai trò ở pháp nhân đang làm việc. Lần chạy lại không kiểm lại điểm này.
 - E09: Người thử C giữ cả Kế toán trưởng và Kế toán nên câu hỏi 3d thành "giữ cả hai việc Kế toán trưởng, Kế toán và Thủ quỹ" (ba vai trò sau chữ "cả hai việc").
 - E26: kết thúc phiên đang dùng đưa về màn hình đăng nhập kèm câu 6a "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại"; đăng xuất thường (UC 4.1) không có câu này. Phiên khác của quản trị viên vẫn mở.
 - E23: người chỉ có quyền Xem không có nút Kết thúc ở cả dòng phiên của chính mình.

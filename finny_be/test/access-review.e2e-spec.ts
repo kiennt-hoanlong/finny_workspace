@@ -1,7 +1,16 @@
 import { EAttentionNote, ECompanyRole, ESessionState } from '@finny/shared';
-import { UserStatus } from '@prisma/client';
+import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
-import { IGroup, ISession, openSession, setUpGroup, signIn } from './support/actors';
+import {
+  createCompany,
+  createUser,
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  setUpGroup,
+  signIn,
+} from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -9,6 +18,7 @@ import {
   reviewLoginAttemptSchema,
   reviewSessionSchema,
   sessionsEndedSchema,
+  userDetailSchema,
 } from './support/schemas';
 
 describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
@@ -75,6 +85,36 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
 
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.every(({ companyId }) => companyId === group.mindra.id)).toBe(true);
+    });
+
+    it('opens the user page of a row of another company the viewer reviews (H24)', async () => {
+      const atHoanLong = await openSession(app, group.people.administrator.email, {
+        companyId: group.hoanLong.id,
+      });
+      const qcRows = (await rowsOf(atHoanLong)).filter(
+        ({ userId }) => userId === group.people.qcHead.id,
+      );
+      expect(qcRows.length).toBeGreaterThan(0);
+      expect(qcRows.every(({ companyId }) => companyId === group.mindra.id)).toBe(true);
+
+      const page = await app.api.get(`/users/${group.people.qcHead.id}`, {
+        token: atHoanLong.token,
+      });
+
+      expect(page.status).toBe(200);
+      // Read only: every action stays with the working company, where this person holds nothing.
+      const { actions } = userDetailSchema.parse(page.data);
+      expect(Object.values(actions).every((isAllowed) => !isAllowed)).toBe(true);
+    });
+
+    it('keeps the page of someone holding roles only where the viewer has no View cell out of reach', async () => {
+      const elsewhere = await createCompany(app);
+      const outsider = await createUser(app);
+      await grantRole(app, outsider.id, elsewhere.id, CompanyRole.MANAGER);
+
+      const page = await app.api.get(`/users/${outsider.id}`, { token: qt.token });
+
+      expect(page.status).toBe(404);
     });
 
     it('logs a print (H25)', async () => {

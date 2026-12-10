@@ -47,10 +47,10 @@ export const RoleMatrixGrid = ({
 }: IRoleMatrixGridProps) => {
   const { t } = useTranslation('role');
   const titleId = useId();
-  const header = t('matrix.summary', {
-    description: summary.description ?? '',
-    count: summary.holderCount,
-  });
+  const header =
+    summary.description === null
+      ? t('matrix.holdersOnly', { count: summary.holderCount })
+      : t('matrix.summary', { description: summary.description, count: summary.holderCount });
 
   const renderCell = (module: EAuditModule, action: EPermissionAction) => {
     const key = composeCellKey(module, action);

@@ -55,6 +55,7 @@ const NO_ACTIONS = {
   canUnlock: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
+  canEndSessions: false,
 };
 
 describe('FIN-01 UC 4.5: locking and unlocking users', () => {
@@ -249,6 +250,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
         canEdit: true,
         canChangeEmail: true,
         canUnlock: true,
+        canEndSessions: true,
       });
       expect(await statusInList(qt, qc)).toBe(EUserAccountStatus.Locked);
       const again = await lock(qt, qc.id);

@@ -36,6 +36,7 @@ const NO_ACTIONS = {
   canUnlock: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
+  canEndSessions: false,
 };
 
 /** The whole app at `route`, on a desktop, for a user holding `permissions` at Mindra. */

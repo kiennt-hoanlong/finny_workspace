@@ -51,6 +51,7 @@ const NO_ACTIONS = {
   canUnlock: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
+  canEndSessions: false,
 };
 
 const pageSchema = z.strictObject({
@@ -318,10 +319,12 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
       expect(detail.roles.map((role) => role.role)).toContain(ECompanyRole.CompanyAdmin);
       // Someone of another company who is no administrator stays out of reach.
       expect((await getDetail(tgd, qc.id)).status).toBe(404);
-      // An administrator who is no director sees nobody extra.
+      // An administrator who is no director lists nobody extra. The page of someone holding a
+      // role at another company where the administrator holds the View cell opens read-only, as
+      // the role blocks and the access review show that person (UC 4.9 step 1, UC 4.12 step 4).
       const atHoanLong = await openSession(app, admin.email, { companyId: group.hoanLong.id });
       expect(await namesOf(atHoanLong)).not.toContain('Trưởng bộ phận chiến lược');
-      expect((await getDetail(atHoanLong, strategy.id)).status).toBe(404);
+      expect((await detailOf(atHoanLong, strategy.id)).actions).toEqual(NO_ACTIONS);
     });
 
     it('H19 lets an active director open an administrator without the View cell, and nothing else (QT-10a)', async () => {

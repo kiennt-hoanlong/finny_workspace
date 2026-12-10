@@ -31,6 +31,22 @@ export const ROLE_ORIGINAL_NAMES: Readonly<Record<ECompanyRole, string>> = {
   [ECompanyRole.Hr]: 'Nhân sự',
 };
 
+/**
+ * What each role is for, the "Dành cho" column of FIN-01 Bảng 4.11: the description a role has
+ * until an administrator changes it. The migration `fin01_role_descriptions` writes the same.
+ */
+export const ROLE_SEEDED_DESCRIPTIONS: Readonly<Record<ECompanyRole, string>> = {
+  [ECompanyRole.Requester]: 'Người lập phiếu đề nghị thu, chi',
+  [ECompanyRole.Accountant]: 'Người làm kế toán',
+  [ECompanyRole.ChiefAccountant]: 'Người đứng đầu bộ phận kế toán',
+  [ECompanyRole.Manager]: 'Quản lý cấp phòng ban',
+  [ECompanyRole.Ceo]: 'Người điều hành pháp nhân',
+  [ECompanyRole.CompanyAdmin]: 'Người quản lý tài khoản người dùng và phân quyền',
+  [ECompanyRole.ReportViewer]: 'Người chỉ xem số liệu',
+  [ECompanyRole.Cashier]: 'Người giữ quỹ tiền mặt',
+  [ECompanyRole.Hr]: 'Người lo hồ sơ nhân viên',
+};
+
 /** The display name, followed by the original one in brackets when they differ (QT-24 d). */
 export const composeRoleNoticeName = (role: ECompanyRole, displayName: string): string =>
   displayName === ROLE_ORIGINAL_NAMES[role]

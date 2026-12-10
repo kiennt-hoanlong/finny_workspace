@@ -57,6 +57,8 @@ export const computeUserActions = ({
     canUnlock: canRemove && isLocked,
     canRemoveTempLock: canRemove && !isCompanyInactive && status === EUserAccountStatus.TempLocked,
     canEmergencyLock: isCallerActiveDirector && isTargetAdministrator && !isSelf && !isLocked,
+    // Ending sessions needs an active working company (QT-16.2); one's own go through K1c.
+    canEndSessions: canUpdate && !isSelf && !isCompanyInactive,
   };
 };
 

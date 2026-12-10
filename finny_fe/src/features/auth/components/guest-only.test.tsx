@@ -5,11 +5,16 @@ import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
-import { server } from '@/test-utils';
+import { hoanLongFixture, server } from '@/test-utils';
 
 import { GuestOnly } from './guest-only';
 
-const signInWith = (mustChangePassword: boolean): void => {
+import type { IWorkingCompany } from '@finny/shared';
+
+const signInWith = (
+  mustChangePassword: boolean,
+  activeCompany: IWorkingCompany | null = hoanLongFixture,
+): void => {
   server.use(
     http.get('*/api/backend/auth/me', () =>
       HttpResponse.json({
@@ -17,7 +22,7 @@ const signInWith = (mustChangePassword: boolean): void => {
         name: 'Demo',
         email: 'demo@example.com',
         role: EUserRole.User,
-        activeCompany: null,
+        activeCompany,
         mustChangePassword,
         permissions: [],
       }),
@@ -32,6 +37,7 @@ const renderLogin = () => {
       { path: '/', element: <p>home page</p> },
       { path: '/reports', element: <p>reports page</p> },
       { path: '/change-password', element: <p>change password page</p> },
+      { path: '/profile', element: <p>profile page</p> },
     ],
     { initialEntries: ['/login?next=/reports'] },
   );
@@ -47,6 +53,12 @@ describe('GuestOnly', () => {
     signInWith(false);
     renderLogin();
     expect(await screen.findByText('reports page')).toBeInTheDocument();
+  });
+
+  it('sends a user without a working company to "Hồ sơ của tôi" (UC 4.1, 5b)', async () => {
+    signInWith(false, null);
+    renderLogin();
+    expect(await screen.findByText('profile page')).toBeInTheDocument();
   });
 
   it('sends a user with a temporary password to the change password page, whatever ?next says', async () => {

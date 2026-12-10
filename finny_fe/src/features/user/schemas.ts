@@ -78,6 +78,7 @@ export const userDetailSchema = z.object({
     canUnlock: z.boolean(),
     canRemoveTempLock: z.boolean(),
     canEmergencyLock: z.boolean(),
+    canEndSessions: z.boolean(),
   }),
   lockBlockers: z.array(
     z.object({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()) }),

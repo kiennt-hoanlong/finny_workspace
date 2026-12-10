@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, ELoginNotice } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -105,6 +105,20 @@ describe('LoginForm', () => {
     await fillAndSubmit('  demo@example.com ', 'password123');
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/new'));
     expect(receivedBody).toEqual({ email: 'demo@example.com', password: 'password123' });
+  });
+
+  it('opens "Hồ sơ của tôi" for an account that has no working company (UC 4.1, 5b; E13)', async () => {
+    server.use(
+      http.post('*/auth/login', () =>
+        HttpResponse.json({
+          user: { ...sessionUserFixture, activeCompany: null },
+          notice: { code: ELoginNotice.NoActiveRole, defaultCompanyName: null },
+        }),
+      ),
+    );
+    const { router } = renderWithProviders(<LoginForm />, { route: '/login' });
+    await fillAndSubmit('demo@example.com', 'password123');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
   });
 
   it.each([

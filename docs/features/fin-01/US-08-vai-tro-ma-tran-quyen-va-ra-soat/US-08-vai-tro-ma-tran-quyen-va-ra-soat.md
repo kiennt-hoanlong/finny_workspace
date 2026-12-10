@@ -3,7 +3,7 @@ user_story:
   id: US-08-vai-tro-ma-tran-quyen-va-ra-soat
   group: fin-01
   title: "Gán vai trò theo pháp nhân, cấu hình vai trò và ma trận quyền, rà soát quyền, phiên và lượt đăng nhập"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: "docs/product/release-0/fin-01/uc-4-09-gan-vai-tro-theo-phap-nhan.md, uc-4-10-vai-tro-xem-bao-cao-xem-ca-phap-nhan.md, uc-4-11-cau-hinh-vai-tro-va-ma-tran-quyen.md, uc-4-12-ra-soat-quyen-va-phien-dang-nhap.md"
     sequence: "docs/product/release-0/fin-01/sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập"

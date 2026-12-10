@@ -57,6 +57,28 @@ describe('RolesPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('leaves the description out of the header of a role that has none (H10)', async () => {
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({ ...sessionUserFixture, permissions: VIEWER }),
+      ),
+      http.get('*/api/backend/roles', () =>
+        HttpResponse.json({
+          ...roleMatrixPageFixture,
+          roles: roleMatrixPageFixture.roles.map((role) => ({
+            ...role,
+            description: null,
+            holderCount: 3,
+          })),
+        }),
+      ),
+    );
+    renderWithProviders(<RolesPage />, { locale: 'vi', route: '/system/roles' });
+
+    expect((await screen.findAllByText('3 người đang giữ')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^· /)).not.toBeInTheDocument();
+  });
+
   it('opens the access review filtered on the role and the working company (H12)', async () => {
     await renderPage();
     const holders = await screen.findAllByRole('link', { name: /người$/ });

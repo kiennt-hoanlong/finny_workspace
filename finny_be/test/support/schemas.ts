@@ -352,6 +352,7 @@ export const userDetailSchema = z.strictObject({
     canUnlock: z.boolean(),
     canRemoveTempLock: z.boolean(),
     canEmergencyLock: z.boolean(),
+    canEndSessions: z.boolean(),
   }),
   lockBlockers: z.array(
     z.strictObject({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()).min(1) }),

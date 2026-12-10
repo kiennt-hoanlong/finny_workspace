@@ -28,6 +28,9 @@
 - Hỏi lại của 3d, 3g, G2d: máy chủ trả mã nhánh cần xác nhận; frontend hỏi rồi gửi lại cùng yêu cầu kèm cờ đã xác nhận. Không có lệnh ghi nào được tự gửi lại.
 - Báo cáo cuối tháng chưa có (US-09): chỉ ghi nhật ký, đủ để báo cáo đọc lại.
 
+- Sau release (H24): trang người dùng mở được, chỉ để xem, cho tài khoản giữ vai trò ở một pháp nhân mà người xem có quyền Xem FIN-01, không chỉ tài khoản của pháp nhân đang làm việc. Lý do: khối vai trò hiện mọi pháp nhân đó (UC 4.9 bước 1) và bấm dòng rà soát phải mở được trang (UC 4.12 bước 4). Mọi hành động (sửa, khóa, cấp mật khẩu tạm, kết thúc tất cả phiên qua `canEndSessions`) vẫn chỉ theo pháp nhân đang làm việc.
+- Mô tả của chín vai trò nạp bằng migration dữ liệu `20261210150000_fin01_role_descriptions` (chỉ điền khi đang trống) vì migration gốc đã merge.
+
 ## Chờ design, chưa làm trên màn hình (chủ dự án chốt 2026-12-10)
 
 Phần không có design thì ghi lại và không dựng; backend vẫn làm đủ, kiểm bằng unit test và e2e. Đối chiếu lại từng khung Figma khi dựng màn hình; thấy thêm chỗ thiếu thì ghi vào đây.

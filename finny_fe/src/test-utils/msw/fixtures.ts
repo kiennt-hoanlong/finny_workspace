@@ -627,6 +627,7 @@ export const userDetailFixture: IUserDetail = {
     canUnlock: false,
     canRemoveTempLock: false,
     canEmergencyLock: false,
+    canEndSessions: false,
   },
   lockBlockers: [],
   lastAdministratorOf: [],

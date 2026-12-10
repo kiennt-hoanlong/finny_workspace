@@ -118,6 +118,7 @@
       "description": "Có {{count}} ô quyền của vai trò {{role}} chưa lưu.",
       "stay": "Ở lại",
       "confirm": "Rời trang"
-    }
+    },
+    "holdersOnly": "{{count}} người đang giữ"
   }
 }

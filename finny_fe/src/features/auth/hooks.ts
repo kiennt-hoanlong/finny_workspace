@@ -9,7 +9,7 @@ import { changePassword, login, logout } from './api';
 import {
   CHANGE_PASSWORD_PATH,
   composeLoginPath,
-  getSafeRedirectPath,
+  getLandingPath,
   LOGIN_PATH,
   LOGIN_REASON_SESSION_ENDED,
   PASSWORD_CHANGED_LOGIN_PATH,
@@ -46,9 +46,7 @@ export const useLoginMutation = (redirectTo: string) => {
     // the guest-only guard never redirects on its own, which would drop the notice.
     onSuccess: async ({ user, notice }) => {
       setSession(queryClient, user);
-      const target = user.mustChangePassword
-        ? CHANGE_PASSWORD_PATH
-        : getSafeRedirectPath(redirectTo, '/');
+      const target = getLandingPath(user, redirectTo, '/');
       await navigate(target, {
         replace: true,
         flushSync: true,

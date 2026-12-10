@@ -69,6 +69,8 @@ export interface IUserActions {
   canUnlock: boolean;
   canRemoveTempLock: boolean;
   canEmergencyLock: boolean;
+  /** "Kết thúc tất cả phiên" (FIN-01 UC 4.12, K1d): someone else of the working company. */
+  canEndSessions: boolean;
 }
 
 export interface IUserTemporaryLock {

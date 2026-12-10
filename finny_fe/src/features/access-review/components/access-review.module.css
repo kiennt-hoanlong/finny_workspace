@@ -219,3 +219,7 @@
     width: auto;
   }
 }
+
+.clickableRow {
+  cursor: pointer;
+}

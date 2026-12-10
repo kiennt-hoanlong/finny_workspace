@@ -1,5 +1,7 @@
 import { APP_PATHS } from '@/constants';
 
+import type { TAuthUser } from './types';
+
 export const LOGIN_PATH = '/login';
 export const AFTER_LOGIN_PATH = APP_PATHS.overview;
 export const CHANGE_PASSWORD_PATH = '/change-password';
@@ -15,6 +17,21 @@ export const getSafeRedirectPath = (value: unknown, fallback: string): string =>
   const isRelativePath =
     value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\');
   return isRelativePath ? value : fallback;
+};
+
+/**
+ * Where a signed-in user lands: the change-password page while the password is temporary; "Hồ sơ
+ * của tôi" without a working company, since no other page is open to them (FIN-01 UC 4.1, 5b);
+ * otherwise the page asked for.
+ */
+export const getLandingPath = (
+  user: Pick<TAuthUser, 'mustChangePassword' | 'activeCompany'>,
+  redirectTo: unknown,
+  fallback: string,
+): string => {
+  if (user.mustChangePassword) return CHANGE_PASSWORD_PATH;
+  if (user.activeCompany === null) return PROFILE_PATH;
+  return getSafeRedirectPath(redirectTo, fallback);
 };
 
 export const composeLoginPath = (next: string, reason?: string): string => {

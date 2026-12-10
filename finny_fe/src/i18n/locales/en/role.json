@@ -118,6 +118,7 @@
       "description": "{{count}} permission cells of the role {{role}} are not saved.",
       "stay": "Stay",
       "confirm": "Leave page"
-    }
+    },
+    "holdersOnly": "{{count}} holders"
   }
 }

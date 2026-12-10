@@ -462,6 +462,20 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await refusalsFor(EAuditRejectionReason.HardLock)).toBe(1);
     });
 
+    it('lists the nine roles with the description of Bảng 4.11 (H10)', async () => {
+      const page = roleMatrixPageSchema.parse(
+        (await app.api.get('/roles', { token: qt.token })).data,
+      );
+
+      expect(page.roles).toHaveLength(9);
+      expect(
+        page.roles.every(({ description }) => description !== null && description !== ''),
+      ).toBe(true);
+      expect(page.roles.find(({ role }) => role === ECompanyRole.Accountant)?.description).toBe(
+        'Người làm kế toán',
+      );
+    });
+
     it('lets only an administrator at the root company save (1a, E20)', async () => {
       await app.prisma.userCompanyRole.deleteMany({
         where: { userId: qt.userId, companyId: group.hoanLong.id },

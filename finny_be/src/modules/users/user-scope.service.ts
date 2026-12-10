@@ -118,8 +118,10 @@ export class UserScopeService {
 
   /**
    * Who may open a user page: the View cell for an account administered from the working
-   * company, or, without any cell, an active director for an account that holds the
-   * administrator role somewhere (QT-10a f). A refusal for lack of the cell is logged like the
+   * company, or for an account holding a role at another company where the caller holds the View
+   * cell of FIN-01 (its roles show there, UC 4.9 step 1; the review opens it, UC 4.12 step 4; the
+   * actions stay those of the working company), or, without any cell, an active director for an
+   * account that holds the administrator role somewhere (QT-10a f). A refusal for lack of the cell is logged like the
    * ones of the access guard.
    */
   async assertMayView(
@@ -131,6 +133,9 @@ export class UserScopeService {
     const viewer = await this.describe(user);
     const hasView = hasPermission(viewer.held, EAuditModule.Fin01, EPermissionAction.View);
     if (hasView && (await this.isAdministered(user, id))) {
+      return viewer;
+    }
+    if (hasView && (await this.isViewedElsewhere(user.id, id))) {
       return viewer;
     }
     if (viewer.isActiveDirector && (await this.isAdministrator(id))) {
@@ -162,6 +167,23 @@ export class UserScopeService {
       select: { name: true },
     });
     return name;
+  }
+
+  /** The account holds a role at a company where the caller holds the View cell of FIN-01. */
+  private async isViewedElsewhere(callerId: string, id: string): Promise<boolean> {
+    const companies = await this.prisma.userCompanyRole.findMany({
+      where: { userId: id },
+      distinct: ['companyId'],
+      select: { companyId: true },
+    });
+    // One after the other: each company asks for the caller's cells there.
+    for (const { companyId } of companies) {
+      const held = await this.permissions.findHeld(callerId, companyId);
+      if (hasPermission(held, EAuditModule.Fin01, EPermissionAction.View)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   async isAdministrator(id: string): Promise<boolean> {

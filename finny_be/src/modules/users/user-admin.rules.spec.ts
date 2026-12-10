@@ -24,6 +24,7 @@ const NONE = {
   canUnlock: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
+  canEndSessions: false,
 };
 
 const input = (over: Partial<IUserActionsInput>): IUserActionsInput => ({
@@ -39,6 +40,21 @@ const input = (over: Partial<IUserActionsInput>): IUserActionsInput => ({
 });
 
 describe('what a caller may do on an account (FIN-01 Bảng 3.7)', () => {
+  describe('"Kết thúc tất cả phiên" (UC 4.12, K1d)', () => {
+    it('offers it with the Update cell on someone else of the working company', () => {
+      expect(computeUserActions(input({})).canEndSessions).toBe(true);
+    });
+
+    it.each([
+      ['on oneself (K1c is asked instead)', { isSelf: true }],
+      ['on an account outside the working company', { isInScope: false }],
+      ['at an inactive working company (QT-16.2)', { isCompanyInactive: true }],
+      ['without the Update cell (K1b)', { held: cells() }],
+    ])('leaves it out %s', (_case, over) => {
+      expect(computeUserActions(input(over)).canEndSessions).toBe(false);
+    });
+  });
+
   it('gives an administrator edit, reissue and lock on an active account of someone else', () => {
     expect(computeUserActions(input({}))).toEqual({
       ...NONE,
@@ -46,6 +62,7 @@ describe('what a caller may do on an account (FIN-01 Bảng 3.7)', () => {
       canChangeEmail: true,
       canReissuePassword: true,
       canLock: true,
+      canEndSessions: true,
     });
   });
 
@@ -56,16 +73,18 @@ describe('what a caller may do on an account (FIN-01 Bảng 3.7)', () => {
       canChangeEmail: true,
       canReissuePassword: true,
       canLock: true,
+      canEndSessions: true,
       canRemoveTempLock: true,
     });
   });
 
-  it('leaves only edit and unlock on a locked account (1c, C1a)', () => {
+  it('leaves only edit, unlock and ending sessions on a locked account (1c, C1a)', () => {
     expect(computeUserActions(input({ status: EUserAccountStatus.Locked }))).toEqual({
       ...NONE,
       canEdit: true,
       canChangeEmail: true,
       canUnlock: true,
+      canEndSessions: true,
     });
   });
 

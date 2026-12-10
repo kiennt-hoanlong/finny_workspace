@@ -31,6 +31,9 @@ class UserActionsResponseDto implements IUserActions {
 
   @ApiProperty()
   canEmergencyLock!: boolean;
+
+  @ApiProperty()
+  canEndSessions!: boolean;
 }
 
 class LastHolderResponseDto implements ILastHolder {
