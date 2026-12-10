@@ -3,10 +3,13 @@ import { EUserRole } from '@finny/shared';
 import { ForbiddenState, ListSkeleton } from '@/components/common';
 import { GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
 import {
+  EditPartnerPage,
   HomePage,
   LoginPage,
+  NewPartnerPage,
   NewProductPage,
   NotFoundPage,
+  PartnerDetailPage,
   PartnersPage,
   ProductDetailPage,
   ProductsPage,
@@ -41,7 +44,12 @@ export const routes: RouteObject[] = [
           {
             // The partner API answers signed-in users only.
             element: <RequireAuth fallback={<ListSkeleton rows={3} />} />,
-            children: [{ path: 'partners', element: <PartnersPage /> }],
+            children: [
+              { path: 'partners', element: <PartnersPage /> },
+              { path: 'partners/new', element: <NewPartnerPage /> },
+              { path: 'partners/:id', element: <PartnerDetailPage /> },
+              { path: 'partners/:id/edit', element: <EditPartnerPage /> },
+            ],
           },
           { path: '*', element: <NotFoundPage /> },
         ],

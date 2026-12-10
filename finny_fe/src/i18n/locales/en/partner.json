@@ -42,6 +42,67 @@
     "customer": "Customer",
     "supplier": "Supplier"
   },
+  "kind": {
+    "ORGANIZATION": "Organization",
+    "INDIVIDUAL": "Individual"
+  },
+  "field": {
+    "code": "Partner code",
+    "kind": "Partner type",
+    "name": "Partner name",
+    "taxCode": "Tax code",
+    "roles": "Roles",
+    "address": "Address",
+    "email": "Email",
+    "phone": "Phone",
+    "internalCompany": "Group company"
+  },
+  "form": {
+    "createTitle": "Add partner",
+    "editTitle": "Edit partner",
+    "cardTitle": "Partner details",
+    "requiredNote": "Fields marked * are required",
+    "codeHint": "You may type the code used in MISA, up to {{max}} characters",
+    "codeLockedHint": "The code changes only through \"Change code\"",
+    "taxCodeHint": "Required for an organization",
+    "isCustomer": "Is a customer",
+    "isSupplier": "Is a supplier",
+    "addressPlaceholder": "Address on invoices",
+    "emailPlaceholder": "Email that receives documents",
+    "phonePlaceholder": "Phone number",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "The partner was not saved",
+    "error": {
+      "tooLong": "This is longer than the box allows",
+      "codeFormat": "A code holds only letters, digits and . _ - and starts with a letter or a digit",
+      "codeTaken": "Another partner already has this code",
+      "taxCodeFormat": "A tax code holds only digits, letters and -",
+      "taxCodeRequired": "An organization needs a tax code",
+      "roleRequired": "Pick at least one role",
+      "merged": "This partner was merged into another one and can no longer change"
+    }
+  },
+  "duplicate": {
+    "title": "Is it {{code}} {{name}}?",
+    "titleMany": "{{total}} partners already have this tax code",
+    "description": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created.",
+    "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one.",
+    "matches": "Partners with this tax code",
+    "select": "Select {{code}}",
+    "basis": "Suggested because the tax code matches",
+    "createNew": "No, create a new one",
+    "useExisting": "Use this partner"
+  },
+  "detail": {
+    "edit": "Edit",
+    "infoTitle": "General information",
+    "notInternal": "No",
+    "none": "None",
+    "mergedTitle": "This partner was merged into another one",
+    "mergedLink": "Open {{code}} {{name}}"
+  },
   "status": {
     "ACTIVE": "In use",
     "INACTIVE": "Inactive",

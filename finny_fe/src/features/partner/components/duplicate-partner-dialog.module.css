@@ -1,0 +1,38 @@
+/* Design 4.2 (Figma 383:23708): 760px on a desktop, and 16px under the buttons. The library's
+   default width suits a short question, not a grid of partners. */
+dialog.dialog {
+  max-width: 47.5rem;
+  padding-bottom: var(--mindra-space-4);
+}
+
+/* The rule under the title and the description runs edge to edge, 20px above the partners. */
+.header {
+  gap: var(--mindra-space-1);
+  margin: 0 calc(-1 * var(--mindra-dialog-padding)) var(--mindra-space-1);
+  padding: 0 var(--mindra-dialog-padding) var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.basis {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.footer {
+  margin-top: var(--mindra-space-5);
+}
+
+/* A phone stacks the buttons, the one that goes on with the existing partner on top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+/* A tablet keeps 48px clear on each side: 672px of its 768px. */
+@media (width >= 48rem) {
+  dialog.dialog {
+    width: calc(100% - 2 * var(--mindra-space-12));
+  }
+}

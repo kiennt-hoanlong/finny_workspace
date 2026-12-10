@@ -1,0 +1,163 @@
+import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
+
+import { partnerFixture, renderWithProviders, server } from '@/test-utils';
+
+import { EditPartnerPage } from './edit-partner-page';
+import { NewPartnerPage } from './new-partner-page';
+import { PartnerDetailPage } from './partner-detail-page';
+
+import type { IPartner } from '@finny/shared';
+
+/** The three pages on the paths the router gives them. */
+const renderAt = (route: string) =>
+  renderWithProviders(
+    <Routes>
+      <Route element={<p>partner list</p>} path="partners" />
+      <Route element={<NewPartnerPage />} path="partners/new" />
+      <Route element={<PartnerDetailPage />} path="partners/:id" />
+      <Route element={<EditPartnerPage />} path="partners/:id/edit" />
+    </Routes>,
+    { route },
+  );
+
+const answerPartner = (partner: IPartner): void => {
+  server.use(http.get('*/partners/:id', () => HttpResponse.json(partner)));
+};
+
+const mergedPartner: IPartner = {
+  ...partnerFixture,
+  status: EPartnerStatus.Merged,
+  mergedInto: { id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' },
+};
+
+describe('NewPartnerPage', () => {
+  it('shows the form under its title, with the way back to the list', async () => {
+    renderAt('/partners/new');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Add partner' })).toBeInTheDocument();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(breadcrumb).getByText('Catalogs')).toBeInTheDocument();
+    expect(within(breadcrumb).getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
+      'href',
+      '/partners',
+    );
+    expect(within(breadcrumb).getByText('Add partner')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('region', { name: 'Partner details' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('Add partner'));
+  });
+
+  it('opens the partner it has just created (P0-T06-S1)', async () => {
+    server.use(
+      http.get('*/partners', () =>
+        HttpResponse.json({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } }),
+      ),
+    );
+    const { router } = renderAt('/partners/new');
+
+    await userEvent.type(screen.getByLabelText('Partner code'), 'ncc0001');
+    await userEvent.type(screen.getByLabelText('Partner name'), 'An Phat Paper Co., Ltd');
+    await userEvent.type(screen.getByLabelText('Tax code'), '0101234567');
+    await userEvent.click(screen.getByLabelText('Is a supplier'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/partners/pt-1');
+  });
+});
+
+describe('PartnerDetailPage', () => {
+  it('shows the partner named by the URL (P0-T06-S3)', async () => {
+    const ids: unknown[] = [];
+    server.use(
+      http.get('*/partners/:id', ({ params }) => {
+        ids.push(params.id);
+        return HttpResponse.json(partnerFixture);
+      }),
+    );
+    renderAt('/partners/pt-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
+    ).toBeInTheDocument();
+    expect(ids).toEqual(['pt-1']);
+    expect(screen.getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
+      'href',
+      '/partners',
+    );
+    expect(screen.getByRole('region', { name: 'General information' })).toBeInTheDocument();
+    expect(screen.queryByText('This partner was merged into another one')).not.toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('NCC0001 An Phat Paper Co., Ltd'));
+  });
+
+  it('says where a merged partner went, and offers no edit', async () => {
+    answerPartner(mergedPartner);
+    renderAt('/partners/pt-1');
+
+    expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toHaveAttribute(
+      'href',
+      '/partners/pt-9',
+    );
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['no partner has the id', 404, EApiErrorCode.NotFound],
+    ['the id is not one a partner can have', 400, EApiErrorCode.BadRequest],
+  ])('shows "not found" when %s', async (_case, status, code) => {
+    server.use(http.get('*/partners/:id', () => HttpResponse.json({ code }, { status })));
+    renderAt('/partners/nope');
+
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+  });
+});
+
+describe('EditPartnerPage', () => {
+  it('saves a change made from the detail page, which then shows it (P0-T06-S4)', async () => {
+    const renamed: IPartner = { ...partnerFixture, name: 'An Phat Paper JSC' };
+    server.use(http.patch('*/partners/:id', () => HttpResponse.json(renamed)));
+    const { router } = renderAt('/partners/pt-1');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Edit' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Edit partner' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/partners/pt-1/edit');
+    expect(screen.getByText('Edit partner', { selector: '[aria-current="page"]' })).toBeVisible();
+
+    const name = screen.getByLabelText('Partner name');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'An Phat Paper JSC');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper JSC' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/partners/pt-1');
+  });
+
+  it('sends a merged partner back to its own page: it can no longer change', async () => {
+    answerPartner(mergedPartner);
+    const { router } = renderAt('/partners/pt-1/edit');
+
+    expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/partners/pt-1');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  it('shows "not found" for a partner that does not exist', async () => {
+    server.use(
+      http.get('*/partners/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+      ),
+    );
+    renderAt('/partners/nope/edit');
+
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+  });
+});

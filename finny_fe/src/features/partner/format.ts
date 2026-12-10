@@ -1,5 +1,7 @@
-import type { IPartner } from '@finny/shared';
+import type { IPartner, IUpdatePartnerInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
+
+import type { TPartnerFormInput, TPartnerFormValues } from './schemas';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -25,3 +27,29 @@ export const formatPartnerSummary = (partner: IPartner, t: TTranslate): string =
   ]
     .filter(Boolean)
     .join(' · ');
+
+/**
+ * Second line of a partner offered as a likely duplicate on a phone (design 4.2): its tax code
+ * and its address, leaving out what the partner does not have.
+ */
+export const formatPartnerTaxAndAddress = (partner: IPartner, t: TTranslate): string =>
+  [partner.taxCode ? t('list.taxCodeValue', { value: partner.taxCode }) : '', partner.address ?? '']
+    .filter(Boolean)
+    .join(' · ');
+
+/** A saved partner as the form holds it: a field without a value is an empty text box. */
+export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
+  code: partner.code,
+  name: partner.name,
+  kind: partner.kind,
+  isCustomer: partner.isCustomer,
+  isSupplier: partner.isSupplier,
+  taxCode: partner.taxCode ?? '',
+  address: partner.address ?? '',
+  phone: partner.phone ?? '',
+  email: partner.email ?? '',
+});
+
+/** The body of an update: every field of the form but the code, which only a code change moves. */
+export const toUpdatePartnerInput = ({ code, ...fields }: TPartnerFormInput): IUpdatePartnerInput =>
+  fields;

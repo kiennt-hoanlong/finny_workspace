@@ -42,6 +42,67 @@
     "customer": "Khách hàng",
     "supplier": "Nhà cung cấp"
   },
+  "kind": {
+    "ORGANIZATION": "Tổ chức",
+    "INDIVIDUAL": "Cá nhân"
+  },
+  "field": {
+    "code": "Mã đối tác",
+    "kind": "Loại đối tác",
+    "name": "Tên đối tác",
+    "taxCode": "Mã số thuế",
+    "roles": "Tư cách",
+    "address": "Địa chỉ",
+    "email": "Email",
+    "phone": "Điện thoại",
+    "internalCompany": "Công ty trong nhóm"
+  },
+  "form": {
+    "createTitle": "Thêm đối tác",
+    "editTitle": "Sửa đối tác",
+    "cardTitle": "Thông tin đối tác",
+    "requiredNote": "Dấu * là trường bắt buộc",
+    "codeHint": "Có thể gõ mã đang dùng bên MISA, tối đa {{max}} ký tự",
+    "codeLockedHint": "Mã chỉ đổi được qua chức năng Đổi mã",
+    "taxCodeHint": "Bắt buộc với tổ chức",
+    "isCustomer": "Là khách hàng",
+    "isSupplier": "Là nhà cung cấp",
+    "addressPlaceholder": "Địa chỉ trên hóa đơn",
+    "emailPlaceholder": "Email nhận chứng từ",
+    "phonePlaceholder": "Số điện thoại",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "saveFailed": "Chưa lưu được đối tác",
+    "error": {
+      "tooLong": "Nội dung dài quá giới hạn của ô này",
+      "codeFormat": "Mã chỉ gồm chữ không dấu, chữ số và các dấu . _ -, bắt đầu bằng chữ hoặc số",
+      "codeTaken": "Mã này đã dùng cho đối tác khác",
+      "taxCodeFormat": "Mã số thuế chỉ gồm chữ số, chữ không dấu và dấu -",
+      "taxCodeRequired": "Tổ chức phải có mã số thuế",
+      "roleRequired": "Chọn ít nhất một tư cách",
+      "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được"
+    }
+  },
+  "duplicate": {
+    "title": "Có phải là {{code}} {{name}}?",
+    "titleMany": "Mã số thuế này đã có ở {{total}} đối tác",
+    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
+    "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
+    "matches": "Đối tác trùng mã số thuế",
+    "select": "Chọn {{code}}",
+    "basis": "Căn cứ gợi ý: trùng mã số thuế",
+    "createNew": "Không phải, tạo mới",
+    "useExisting": "Dùng đối tác này"
+  },
+  "detail": {
+    "edit": "Sửa",
+    "infoTitle": "Thông tin chung",
+    "notInternal": "Không",
+    "none": "Chưa có",
+    "mergedTitle": "Đối tác này đã gộp vào đối tác khác",
+    "mergedLink": "Mở {{code}} {{name}}"
+  },
   "status": {
     "ACTIVE": "Đang dùng",
     "INACTIVE": "Ngừng dùng",

@@ -1,0 +1,21 @@
+/* Pages under the partner list: add, edit (design 4.2) and detail (design 4.3). */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.title {
+  margin: 0;
+}
+
+.skeleton {
+  width: 100%;
+  height: var(--mindra-space-24);
+}
+
+@media (width >= 48rem) {
+  .page {
+    gap: var(--mindra-space-4);
+  }
+}
