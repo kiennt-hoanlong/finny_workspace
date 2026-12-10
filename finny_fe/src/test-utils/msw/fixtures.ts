@@ -12,12 +12,14 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
+  ESessionDevice,
   EUserRole,
 } from '@finny/shared';
 
 import type {
   IBank,
   ICodedRef,
+  IMyProfile,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
@@ -472,5 +474,56 @@ export const partnerCodeChangeFullPreviewFixture: IPartnerCodeChangePreview = {
   steps: [
     { role: ECompanyRole.ChiefAccountant, company: hoanLongRef, skipReason: null },
     { role: ECompanyRole.Ceo, company: hoanLongRef, skipReason: null },
+/** A department head at Mindra with two roles there, signed in on a computer and a phone. */
+export const myProfileFixture: IMyProfile = {
+  email: 'qc@mindra.vn',
+  name: 'QC Lead',
+  phone: '0912 000 111',
+  defaultCompanyId: mindraFixture.id,
+  selectableCompanies: [hoanLongFixture, mindraFixture],
+  previousLoginAt: '2027-01-08T10:42:00.000Z',
+  employments: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      departmentName: 'QC',
+      jobTitle: 'QC Lead',
+      headOf: ['QC', 'Lab'],
+      resignationDate: null,
+    },
+  ],
+  roles: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      role: ECompanyRole.Manager,
+      roleName: 'Manager',
+    },
+    {
+      companyId: hoanLongFixture.id,
+      companyName: 'Hoàn Long',
+      role: ECompanyRole.ReportViewer,
+      roleName: 'Report viewer',
+    },
+  ],
+  sessions: [
+    {
+      id: 's-1',
+      device: ESessionDevice.Computer,
+      browser: 'Chrome',
+      ip: '113.190.25.14',
+      startedAt: '2027-01-11T01:30:00.000Z',
+      endsBy: '2027-01-11T13:30:00.000Z',
+      isCurrent: true,
+    },
+    {
+      id: 's-2',
+      device: ESessionDevice.Phone,
+      browser: null,
+      ip: '113.190.25.14',
+      startedAt: '2027-01-11T01:40:00.000Z',
+      endsBy: '2027-01-11T13:40:00.000Z',
+      isCurrent: false,
+    },
   ],
 };

@@ -58,6 +58,7 @@
     "forgotPassword": "Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm",
     "logout": "Đăng xuất",
     "account": "Tài khoản {{name}}",
+    "profile": "Hồ sơ của tôi",
     "emailRequired": "Chưa nhập Email. Hãy nhập đủ email và mật khẩu",
     "passwordRequired": "Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu",
     "invalidCredentials": "Email hoặc mật khẩu không đúng. Hãy nhập lại",
@@ -71,6 +72,7 @@
     "rateLimited": "Bạn thử quá nhiều lần. Vui lòng thử lại sau.",
     "unavailable": "Chưa đăng nhập được lúc này. Vui lòng thử lại.",
     "sessionEnded": "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại",
+    "passwordChanged": "Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới",
     "notice": {
       "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên",
       "defaultCompanyInactive": "{{defaultCompany}} đang ngừng hoạt động nên bạn đang làm việc ở {{activeCompany}}",
@@ -78,7 +80,19 @@
     },
     "changePassword": {
       "title": "Đổi mật khẩu",
-      "description": "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi dùng tiếp Finny."
+      "temporaryNotice": "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục",
+      "currentPassword": "Mật khẩu hiện tại",
+      "newPassword": "Mật khẩu mới",
+      "confirmPassword": "Nhập lại mật khẩu mới",
+      "newPasswordHint": "Từ {{min}} đến {{max}} ký tự, gồm cả chữ và số",
+      "missing": "Chưa nhập {{field}}. Hãy nhập đủ ba ô mật khẩu",
+      "policy": "Mật khẩu chưa đạt yêu cầu. Hãy dùng từ {{min}} đến {{max}} ký tự, gồm cả chữ và số",
+      "mismatch": "Mật khẩu nhập lại không khớp. Hãy nhập lại",
+      "sameAsCurrent": "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác",
+      "currentWrong": "Mật khẩu hiện tại không đúng. Hãy nhập lại",
+      "submit": "Đổi mật khẩu",
+      "submitting": "Đang đổi mật khẩu…",
+      "backToProfile": "Quay lại Hồ sơ của tôi"
     },
     "brand": {
       "tagline": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",

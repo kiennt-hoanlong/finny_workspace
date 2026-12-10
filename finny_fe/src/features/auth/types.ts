@@ -32,6 +32,16 @@ export interface IPasswordConfirmationErrorText {
   lockedUntil?: Date;
 }
 
+export interface IChangePasswordErrorText {
+  key:
+    | 'auth.changePassword.currentWrong'
+    | 'auth.changePassword.sameAsCurrent'
+    | 'auth.changePassword.policy'
+    | 'auth.locked'
+    | TErrorTextKey;
+  lockedUntil?: Date;
+}
+
 /** What `usePasswordConfirmation` hands to `ConfirmPasswordDialog`. */
 export interface IConfirmPasswordDialogProps {
   isOpen: boolean;

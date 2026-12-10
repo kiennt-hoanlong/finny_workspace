@@ -1,0 +1,356 @@
+import { EApiErrorCode } from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { formatDateTime } from '@/lib';
+import { mindraFixture, myProfileFixture, renderWithProviders, server } from '@/test-utils';
+
+import { MyProfile } from './my-profile';
+
+import type { IMyProfile, IProfileSession } from '@finny/shared';
+
+const PHONE_INVALID =
+  'Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự';
+const SAVED = 'Đã lưu thông tin của bạn';
+const ENDED =
+  'Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên';
+const [computer, phone] = myProfileFixture.sessions as [IProfileSession, IProfileSession];
+
+/** Serves `profile` and counts how often it is read. */
+const serveProfile = (profile: IMyProfile): { reads: number } => {
+  const counter = { reads: 0 };
+  server.use(
+    http.get('*/api/backend/me/profile', () => {
+      counter.reads += 1;
+      return HttpResponse.json(profile);
+    }),
+  );
+  return counter;
+};
+
+const answerSave = (respond: (body: unknown) => Response): unknown[] => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch('*/api/backend/me/profile', async ({ request }) => {
+      const body = await request.json();
+      bodies.push(body);
+      return respond(body);
+    }),
+  );
+  return bodies;
+};
+
+const renderProfile = async (profile: IMyProfile = myProfileFixture) => {
+  const counter = serveProfile(profile);
+  const view = renderWithProviders(
+    <MyProfile loading={<p>loading profile</p>} renderError={() => <p>profile failed</p>} />,
+    { locale: 'vi', route: '/profile' },
+  );
+  await screen.findByLabelText('Email');
+  return { ...view, counter };
+};
+
+const getCard = (name: string) => within(screen.getByRole('region', { name }));
+
+const getCellTexts = (name: string): string[][] =>
+  getCard(name)
+    .getAllByRole('row')
+    .map((row) => [...row.children].map((cell) => cell.textContent));
+
+const typePhone = async (value: string): Promise<void> => {
+  const input = screen.getByLabelText('Số điện thoại');
+  await userEvent.clear(input);
+  if (value) {
+    await userEvent.click(input);
+    await userEvent.paste(value);
+  }
+};
+
+const save = async (): Promise<void> =>
+  userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+describe('MyProfile', () => {
+  it('shows the account: what is read-only, what can be edited and the previous login (H04, H05)', async () => {
+    await renderProfile();
+
+    expect(screen.getByLabelText('Email')).toHaveValue('qc@mindra.vn');
+    expect(screen.getByLabelText('Email')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('QC Lead');
+    expect(screen.getByLabelText('Họ và tên')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0912 000 111');
+    expect(screen.getByLabelText('Số điện thoại')).not.toHaveAttribute('readonly');
+    expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(
+      'MDR · Mindra',
+    );
+    const previousLogin = formatDateTime(new Date('2027-01-08T10:42:00.000Z'));
+    expect(previousLogin).toMatch(/^\d{2}\/01\/2027 \d{2}:42$/);
+    expect(screen.getByLabelText('Lần đăng nhập gần nhất')).toHaveValue(previousLogin);
+  });
+
+  it('says "Chưa có" when there is no login before the one in use (H05)', async () => {
+    await renderProfile({ ...myProfileFixture, previousLoginAt: null });
+    expect(screen.getByLabelText('Lần đăng nhập gần nhất')).toHaveValue('Chưa có');
+  });
+
+  it('lists the employments with the departments the user heads (H04)', async () => {
+    await renderProfile();
+    expect(getCellTexts('Hồ sơ nhân viên')).toEqual([
+      ['Pháp nhân', 'Phòng ban', 'Chức danh', 'Trưởng phòng của'],
+      ['Mindra', 'QC', 'QC Lead', 'QC, Lab'],
+    ]);
+  });
+
+  it('adds the resignation date column only when an employment has one', async () => {
+    await renderProfile({
+      ...myProfileFixture,
+      employments: [
+        ...myProfileFixture.employments,
+        {
+          companyId: 'c-1',
+          companyName: 'Hoàn Long',
+          departmentName: 'Sales',
+          jobTitle: null,
+          headOf: [],
+          resignationDate: '2026-12-31',
+        },
+      ],
+    });
+    expect(getCellTexts('Hồ sơ nhân viên')).toEqual([
+      ['Pháp nhân', 'Phòng ban', 'Chức danh', 'Trưởng phòng của', 'Ngày nghỉ việc'],
+      ['Mindra', 'QC', 'QC Lead', 'QC, Lab', ''],
+      ['Hoàn Long', 'Sales', '', '', '31/12/2026'],
+    ]);
+  });
+
+  it('lists the roles, with the note of the report viewer role only (H06)', async () => {
+    await renderProfile();
+    expect(getCellTexts('Vai trò tại từng pháp nhân')).toEqual([
+      ['Pháp nhân', 'Vai trò', 'Ghi chú'],
+      ['Mindra', 'Manager', ''],
+      ['Hoàn Long', 'Report viewer', 'Xem báo cáo: toàn bộ pháp nhân'],
+    ]);
+  });
+
+  it('lists the open sessions and marks the one in use (H04)', async () => {
+    await renderProfile();
+    const time = (iso: string): string => formatDateTime(new Date(iso));
+    expect(getCellTexts('Các phiên đang mở của mình')).toEqual([
+      ['Thiết bị', 'Địa chỉ IP', 'Thời điểm bắt đầu', 'Hết hạn chậm nhất', 'Thao tác'],
+      [
+        'Máy tính · Chrome',
+        '113.190.25.14',
+        time(computer.startedAt),
+        time(computer.endsBy),
+        'Phiên hiện tại',
+      ],
+      ['Điện thoại', '113.190.25.14', time(phone.startedAt), time(phone.endsBy), 'Kết thúc'],
+    ]);
+    expect(getCard('Các phiên đang mở của mình').getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('shows what the page hands in while the profile loads and when it cannot be read', async () => {
+    server.use(http.get('*/api/backend/me/profile', () => HttpResponse.json({}, { status: 500 })));
+    renderWithProviders(
+      <MyProfile loading={<p>loading profile</p>} renderError={() => <p>profile failed</p>} />,
+      { locale: 'vi' },
+    );
+    expect(screen.getByText('loading profile')).toBeInTheDocument();
+    expect(await screen.findByText('profile failed')).toBeInTheDocument();
+  });
+
+  describe('saving', () => {
+    it('saves the phone and the default company, then says so (H07)', async () => {
+      const bodies = answerSave((body) =>
+        HttpResponse.json({ ...myProfileFixture, ...(body as object) }),
+      );
+      await renderProfile();
+      await typePhone('0912 345 678');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' }));
+      await userEvent.click(screen.getByRole('option', { name: 'HL · Hoàn Long' }));
+      await save();
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ phone: '0912 345 678', defaultCompanyId: 'c-1' }]);
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0912 345 678');
+      expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(
+        'HL · Hoàn Long',
+      );
+    });
+
+    it.each([
+      ['a letter', '0912 abc'],
+      ['a plus sign', '+84912345678'],
+      ['31 characters', '1'.repeat(31)],
+    ])('refuses a phone with %s and sends nothing (H3a, R07)', async (_case, value) => {
+      const bodies = answerSave(() => HttpResponse.json(myProfileFixture));
+      await renderProfile();
+      await typePhone(value);
+      await save();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(PHONE_INVALID);
+      expect(screen.getByRole('alert').textContent).toBe(PHONE_INVALID);
+      expect(screen.getByLabelText('Số điện thoại')).toHaveAttribute('aria-invalid', 'true');
+      expect(bodies).toEqual([]);
+    });
+
+    it.each([
+      [
+        '30 digits and spaces',
+        `${'1'.repeat(14)} ${'2'.repeat(15)}`,
+        `${'1'.repeat(14)} ${'2'.repeat(15)}`,
+      ],
+      ['an empty phone', '', null],
+    ])('saves %s (E06)', async (_case, value, sent) => {
+      const bodies = answerSave(() => HttpResponse.json(myProfileFixture));
+      await renderProfile();
+      await typePhone(value);
+      await save();
+
+      await waitFor(() =>
+        expect(bodies).toEqual([{ phone: sent, defaultCompanyId: mindraFixture.id }]),
+      );
+    });
+
+    it('stops saying "saved" once a later edit is refused in the browser', async () => {
+      answerSave((body) => HttpResponse.json({ ...myProfileFixture, ...(body as object) }));
+      await renderProfile();
+      await typePhone('0912');
+      await save();
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+
+      await typePhone('0912a');
+      await save();
+
+      expect(await screen.findByText(PHONE_INVALID)).toBeInTheDocument();
+      expect(screen.queryByText(SAVED)).not.toBeInTheDocument();
+    });
+
+    it('shows no default company when there is none and still saves the phone (E05)', async () => {
+      const profile = { ...myProfileFixture, defaultCompanyId: null };
+      const bodies = answerSave(() => HttpResponse.json(profile));
+      await renderProfile(profile);
+      expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toHaveTextContent(/^$/);
+      await typePhone('0988');
+      await save();
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies).toEqual([{ phone: '0988', defaultCompanyId: null }]);
+    });
+
+    it('says why and reads the profile again when the default company is refused', async () => {
+      const { counter } = await renderProfile();
+      // By the time of the save, the role at Hoàn Long has been taken away.
+      answerSave(() => {
+        serveProfile({ ...myProfileFixture, selectableCompanies: [mindraFixture] });
+        return HttpResponse.json({ code: EApiErrorCode.DefaultCompanyNotAllowed }, { status: 409 });
+      });
+      const company = screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
+      await typePhone('0988');
+      await userEvent.click(company);
+      await userEvent.click(screen.getByRole('option', { name: 'HL · Hoàn Long' }));
+      await save();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Bạn không còn chọn được pháp nhân này làm mặc định. Hãy chọn pháp nhân khác',
+      );
+      await waitFor(() => expect(company).toHaveTextContent('MDR · Mindra'));
+      expect(counter.reads).toBe(1);
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0988');
+      expect(screen.queryByText(SAVED)).not.toBeInTheDocument();
+    });
+
+    it('keeps what was typed when the save fails for another reason', async () => {
+      answerSave(() => HttpResponse.json({}, { status: 500 }));
+      await renderProfile();
+      await typePhone('0988');
+      await save();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Đã có lỗi xảy ra. Vui lòng thử lại.',
+      );
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0988');
+    });
+
+    it('shows the phone message when the server refuses the input (H3a)', async () => {
+      answerSave(() =>
+        HttpResponse.json({ code: EApiErrorCode.ValidationFailed }, { status: 400 }),
+      );
+      await renderProfile();
+      await save();
+      expect(await screen.findByRole('alert')).toHaveTextContent(PHONE_INVALID);
+    });
+  });
+
+  describe('ending another session', () => {
+    const answerEnd = (respond: () => Response): string[] => {
+      const ended: string[] = [];
+      server.use(
+        http.delete('*/api/backend/me/sessions/:id', ({ params }) => {
+          ended.push(String(params.id));
+          return respond();
+        }),
+      );
+      return ended;
+    };
+
+    const askToEnd = async (): Promise<void> =>
+      userEvent.click(screen.getByRole('button', { name: 'Kết thúc' }));
+
+    it('asks with the device and the address, ends the session and reads the list again (H08)', async () => {
+      const ended = answerEnd(() => new HttpResponse(null, { status: 204 }));
+      const { counter } = await renderProfile();
+      await askToEnd();
+
+      const dialog = screen.getByRole('dialog', {
+        name: 'Kết thúc phiên trên Điện thoại, IP 113.190.25.14?',
+      });
+      expect(ended).toEqual([]);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc' }));
+
+      expect(await screen.findByText(ENDED)).toBeInTheDocument();
+      expect(ended).toEqual(['s-2']);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(counter.reads).toBe(2));
+    });
+
+    it('ends nothing when the question is cancelled', async () => {
+      const ended = answerEnd(() => new HttpResponse(null, { status: 204 }));
+      await renderProfile();
+      await askToEnd();
+      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(ended).toEqual([]);
+      expect(screen.queryByText(ENDED)).not.toBeInTheDocument();
+    });
+
+    it('reads the list again when the session had already ended', async () => {
+      answerEnd(() => HttpResponse.json({ code: EApiErrorCode.SessionNotFound }, { status: 404 }));
+      const { counter } = await renderProfile();
+      await askToEnd();
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Kết thúc' }),
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Phiên này đã kết thúc từ trước');
+      await waitFor(() => expect(counter.reads).toBe(2));
+      expect(screen.queryByText(ENDED)).not.toBeInTheDocument();
+    });
+
+    it('says to log out instead when the backend takes it for the session in use', async () => {
+      answerEnd(() =>
+        HttpResponse.json({ code: EApiErrorCode.CannotEndCurrentSession }, { status: 409 }),
+      );
+      await renderProfile();
+      await askToEnd();
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Kết thúc' }),
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Không kết thúc được phiên đang dùng ở đây. Hãy dùng Đăng xuất',
+      );
+    });
+  });
+});

@@ -6,7 +6,13 @@ import { Outlet, useLocation } from 'react-router';
 import { AppSidebar, LocaleSwitcher } from '@/components/common';
 import { APP_NAME } from '@/constants';
 import { useSidebarModules } from '@/features/access';
-import { CompanySwitcher, LoginNotice, UserMenu, WorkingCompanyNotice } from '@/features/auth';
+import {
+  CompanySwitcher,
+  LoginNotice,
+  PasswordChangeGate,
+  UserMenu,
+  WorkingCompanyNotice,
+} from '@/features/auth';
 import { AppHeader, BREAKPOINT_QUERIES, SidebarDrawer, useMediaQuery } from '@mindra-ui';
 
 import styles from './app-layout.module.css';
@@ -54,7 +60,9 @@ export const AppLayout = () => {
         <main className={styles.main}>
           <LoginNotice />
           <WorkingCompanyNotice />
-          <Outlet />
+          <PasswordChangeGate>
+            <Outlet />
+          </PasswordChangeGate>
         </main>
       </div>
       <SidebarDrawer

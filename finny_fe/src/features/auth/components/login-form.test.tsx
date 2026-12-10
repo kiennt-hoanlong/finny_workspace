@@ -213,6 +213,13 @@ describe('LoginForm', () => {
     );
   });
 
+  it('tells a user who changed their password to log in with the new one', () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi', route: '/login?reason=password-changed' });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới',
+    );
+  });
+
   it('shows no session message to a visitor who was never signed in', () => {
     renderWithProviders(<LoginForm />, {
       locale: 'vi',

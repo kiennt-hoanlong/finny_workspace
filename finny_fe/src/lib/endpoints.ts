@@ -11,9 +11,15 @@ export const AUTH_ENDPOINTS = {
   login: '/auth/login',
   refresh: '/auth/refresh',
   logout: '/auth/logout',
+  changePassword: '/auth/change-password',
   me: '/auth/me',
   companies: '/auth/companies',
   activeCompany: '/auth/active-company',
+} as const;
+
+export const PROFILE_ENDPOINTS = {
+  profile: '/me/profile',
+  sessions: '/me/sessions',
 } as const;
 
 /** Same-origin endpoints of this app's server the browser calls for the session lifecycle. */
@@ -21,6 +27,7 @@ export const BFF_AUTH_ENDPOINTS = {
   login: '/api/auth/login',
   refresh: '/api/auth/refresh',
   logout: '/api/auth/logout',
+  changePassword: '/api/auth/change-password',
 } as const;
 
 /** Same-origin pass-through to the backend: the browser calls `${BACKEND_PROXY_PATH}/<path>`. */

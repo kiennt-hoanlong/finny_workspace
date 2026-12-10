@@ -1,5 +1,6 @@
 import {
   composePermissionCode,
+  EApiErrorCode,
   EAuditModule,
   ELoginNotice,
   EPermissionAction,
@@ -286,20 +287,89 @@ describe('a session that ended (6a)', () => {
   });
 });
 
+describe('the profile page (FIN-01 UC 4.2)', () => {
+  it('opens from the account menu for a user without any permission, and leads to the change of password (H09)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [] });
+    const { router } = renderApp('/');
+    const menu = await openAccountMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Hồ sơ của tôi' }));
+
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ của tôi' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/profile');
+    expect(await screen.findByLabelText('Email')).toHaveValue('qc@mindra.vn');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Đổi mật khẩu' }));
+    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/change-password');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Quay lại Hồ sơ của tôi' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
+  });
+
+  it('sends a guest to the login page', async () => {
+    beGuest();
+    const { router } = renderApp('/profile');
+    expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?next=%2Fprofile');
+  });
+});
+
 describe('a temporary password (FIN-01 UC 4.2, 1a)', () => {
-  const TEMPORARY = 'Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi dùng tiếp Finny.';
+  const TEMPORARY = 'Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục';
   const temporaryUser = { ...sessionUserFixture, mustChangePassword: true };
 
-  it.each(['/', '/catalogs/partners', '/catalogs/partners/new', '/catalogs/no-such-page'])(
-    'sends a user who opens %s to the change-password page with the notice',
-    async (route) => {
-      beSignedIn(temporaryUser);
-      const { router } = renderApp(route);
+  it.each([
+    '/',
+    '/profile',
+    '/catalogs/partners',
+    '/catalogs/partners/new',
+    '/catalogs/no-such-page',
+  ])('sends a user who opens %s to the change-password page with the notice', async (route) => {
+    beSignedIn(temporaryUser);
+    const { router } = renderApp(route);
 
-      expect(await screen.findByText(TEMPORARY)).toBeInTheDocument();
-      expect(router.state.location.pathname).toBe('/change-password');
-    },
-  );
+    expect(await screen.findByText(TEMPORARY)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/change-password');
+    expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+  });
+
+  it('sends a user there when the backend refuses a request for that reason', async () => {
+    beSignedIn();
+    server.use(
+      http.get('*/api/backend/partners', () =>
+        HttpResponse.json({ code: EApiErrorCode.PasswordChangeRequired }, { status: 403 }),
+      ),
+    );
+    const { router } = renderApp('/catalogs/partners');
+
+    expect(await screen.findByText(TEMPORARY)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/change-password');
+  });
+
+  it('returns to the login page with the message once the password is changed', async () => {
+    beSignedIn(temporaryUser);
+    server.use(
+      http.post('*/api/auth/change-password', () => {
+        beGuest();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp('/change-password');
+    await userEvent.type(await screen.findByLabelText('Mật khẩu hiện tại'), 'temp-password1');
+    await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'new-password1');
+    await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'new-password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+
+    expect(
+      await screen.findByText('Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới'),
+    ).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({
+      pathname: '/login',
+      search: '?reason=password-changed',
+    });
+    expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument();
+  });
 });
 
 describe('the working company in the app frame', () => {

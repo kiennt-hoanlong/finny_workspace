@@ -6,11 +6,7 @@ import { tokenPairSchema } from './backend-schemas';
 
 import type { ITokenPair } from '@finny/shared';
 
-/** Where the refresh comes from: the backend rate-limits by the address and logs under the id. */
-interface IRefreshOrigin {
-  clientIp: string | undefined;
-  requestId: string;
-}
+import type { IRequestOrigin } from './backend-request';
 
 /**
  * Refresh used by `POST /api/auth/refresh`. The backend rotates the
@@ -18,7 +14,7 @@ interface IRefreshOrigin {
  */
 export const refreshTokens = async (
   refreshToken: string,
-  origin: IRefreshOrigin,
+  origin: IRequestOrigin,
 ): Promise<ITokenPair | null> => {
   try {
     const response = await requestBackend(AUTH_ENDPOINTS.refresh, {

@@ -1,7 +1,13 @@
-import { ELoginNotice, EUserRole, LOGIN_PASSWORD_MAX_LENGTH } from '@finny/shared';
+import {
+  ELoginNotice,
+  EUserRole,
+  LOGIN_PASSWORD_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from '@finny/shared';
 import { z } from 'zod';
 
-import type { ILoginNotice, IWorkingCompany } from '@finny/shared';
+import type { IChangePasswordInput, ILoginNotice, IWorkingCompany } from '@finny/shared';
 
 import type { ILoginResponse, TAuthUser } from './types';
 
@@ -30,6 +36,61 @@ export const confirmPasswordSchema = z.object({
 });
 
 export type TConfirmPasswordInput = z.infer<typeof confirmPasswordSchema>;
+
+/**
+ * What this app's server passes on to the backend. Only "filled in" is checked there: the
+ * backend judges the passwords, and the browser form below has already said why one is refused.
+ */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(LOGIN_PASSWORD_MAX_LENGTH),
+  newPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+}) satisfies z.ZodType<IChangePasswordInput>;
+
+/** In the order of the form: the first empty one is the one the message names (2e). */
+export const PASSWORD_FIELDS = ['currentPassword', 'newPassword', 'confirmPassword'] as const;
+
+export type TPasswordField = (typeof PASSWORD_FIELDS)[number];
+
+export const PASSWORD_MISSING_KEY = 'auth.changePassword.missing';
+
+/** The policy of the backend (`@StrongPassword`): the length, a letter and a digit. */
+const isStrongPassword = (password: string): boolean =>
+  password.length >= PASSWORD_MIN_LENGTH &&
+  password.length <= PASSWORD_MAX_LENGTH &&
+  /[A-Za-z]/.test(password) &&
+  /\d/.test(password);
+
+/**
+ * The change-password form (FIN-01 UC 4.2). The messages are i18n keys of the `common`
+ * namespace. An empty field (2e) hides every other finding: the rest is judged once all three
+ * are filled in.
+ */
+export const changePasswordFormSchema = z
+  .object({
+    currentPassword: z.string(),
+    newPassword: z.string(),
+    confirmPassword: z.string(),
+  })
+  .superRefine((values, context) => {
+    const report = (path: TPasswordField, message: string): void => {
+      context.addIssue({ code: 'custom', path: [path], message });
+    };
+    const empty = PASSWORD_FIELDS.filter((field) => values[field] === '');
+    if (empty.length > 0) {
+      empty.forEach((field) => report(field, PASSWORD_MISSING_KEY));
+      return;
+    }
+    if (!isStrongPassword(values.newPassword)) {
+      report('newPassword', 'auth.changePassword.policy');
+    } else if (values.newPassword === values.currentPassword) {
+      report('newPassword', 'auth.changePassword.sameAsCurrent');
+    }
+    if (values.confirmPassword !== values.newPassword) {
+      report('confirmPassword', 'auth.changePassword.mismatch');
+    }
+  });
+
+export type TChangePasswordFormInput = z.infer<typeof changePasswordFormSchema>;
 
 /** Backend responses are external data: parse them, keep only the fields we use. */
 export const authUserSchema = z.object({

@@ -58,6 +58,7 @@
     "forgotPassword": "Forgot your password? Ask an administrator for a new temporary password",
     "logout": "Log out",
     "account": "{{name}}'s account",
+    "profile": "My profile",
     "emailRequired": "Email is missing. Enter both your email and your password",
     "passwordRequired": "Password is missing. Enter both your email and your password",
     "invalidCredentials": "Incorrect email or password. Please try again",
@@ -71,6 +72,7 @@
     "rateLimited": "Too many attempts. Please try again later.",
     "unavailable": "Can't log in right now. Please try again.",
     "sessionEnded": "Your session has ended. Please log in again",
+    "passwordChanged": "Your password has been changed. Please log in again with the new password",
     "notice": {
       "noActiveRole": "Your account has no role at any active company. Please contact an administrator",
       "defaultCompanyInactive": "{{defaultCompany}} is inactive, so you are working in {{activeCompany}}",
@@ -78,7 +80,19 @@
     },
     "changePassword": {
       "title": "Change password",
-      "description": "You are signed in with a temporary password. Change it before you continue using Finny."
+      "temporaryNotice": "You are signed in with a temporary password. Change it before you continue",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Repeat new password",
+      "newPasswordHint": "{{min}} to {{max}} characters, with both letters and digits",
+      "missing": "{{field}} is missing. Fill in all three password fields",
+      "policy": "The password does not meet the requirements. Use {{min}} to {{max}} characters, with both letters and digits",
+      "mismatch": "The repeated password does not match. Please enter it again",
+      "sameAsCurrent": "The new password is the same as the current one. Choose a different password",
+      "currentWrong": "The current password is incorrect. Please try again",
+      "submit": "Change password",
+      "submitting": "Changing password…",
+      "backToProfile": "Back to My profile"
     },
     "brand": {
       "tagline": "In-house accounting for the companies of Hoàn Long",

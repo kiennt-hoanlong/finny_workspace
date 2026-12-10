@@ -10,6 +10,7 @@ import {
   partnerCodeChangeFixtures,
   partnerCodeChangePreviewFixture,
   partnerCodeChangeRejectedFixture,
+  myProfileFixture,
   partnerCodeChangeWithdrawnFixture,
   partnerFixture,
   partnerGroupFixture,
@@ -159,4 +160,7 @@ export const handlers = [
   ),
   http.get('*/api/backend/auth/me', () => HttpResponse.json(sessionUserFixture)),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
+  http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
+  http.patch('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
+  http.delete('*/api/backend/me/sessions/:id', () => new HttpResponse(null, { status: 204 })),
 ];

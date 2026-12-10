@@ -4,7 +4,13 @@ import { z } from 'zod';
 
 import { server } from '@/test-utils/msw';
 
-import { apiClient, bffClient, onSessionEnd, REQUEST_TIMEOUT_MS } from './api-client';
+import {
+  apiClient,
+  bffClient,
+  onPasswordChangeRequired,
+  onSessionEnd,
+  REQUEST_TIMEOUT_MS,
+} from './api-client';
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
 import { paginatedSchema } from './schemas';
@@ -209,6 +215,29 @@ describe('apiClient', () => {
     ).rejects.toMatchObject({ status: 401 });
     stopListening();
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('announces that the password must be changed, and only for that refusal', async () => {
+    const listener = vi.fn();
+    const stopListening = onPasswordChangeRequired(listener);
+    server.use(
+      http.get('*/me-data', () =>
+        HttpResponse.json({ code: EApiErrorCode.PasswordChangeRequired }, { status: 403 }),
+      ),
+      http.get('*/other-data', () =>
+        HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+      ),
+    );
+    await expect(apiClient('/other-data', okSchema)).rejects.toMatchObject({ status: 403 });
+    expect(listener).not.toHaveBeenCalled();
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject({
+      code: EApiErrorCode.PasswordChangeRequired,
+    });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    stopListening();
+    await expect(apiClient('/me-data', okSchema)).rejects.toMatchObject({ status: 403 });
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('shares one refresh between concurrent 401s', async () => {

@@ -244,6 +244,131 @@ describe('POST /api/auth/logout', () => {
   });
 });
 
+describe('POST /api/auth/change-password', () => {
+  const passwords = { currentPassword: 'old-password1', newPassword: 'new-password1' };
+  const session = 'access_token=a-1; refresh_token=r-1';
+
+  it('changes the password with the access token and clears the cookies of the ended session', async () => {
+    let seen: { authorization: string | null; body: unknown } = { authorization: null, body: null };
+    server.use(
+      http.post(`${API}/auth/change-password`, async ({ request }) => {
+        seen = { authorization: request.headers.get('authorization'), body: await request.json() };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const response = await post('/api/auth/change-password', {
+      body: { ...passwords, confirmPassword: 'new-password1' },
+      cookie: session,
+    });
+    expect({ status: response.status, seen }).toEqual({
+      status: 204,
+      seen: { authorization: 'Bearer a-1', body: passwords },
+    });
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+  });
+
+  it.each([
+    [{ code: EApiErrorCode.CurrentPasswordWrong }, 403],
+    [{ code: EApiErrorCode.NewPasswordSameAsCurrent }, 400],
+    [{ code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 60 }, 429],
+  ])('relays the refusal %j and keeps the session cookies', async (refusal, status) => {
+    server.use(
+      http.post(`${API}/auth/change-password`, () => HttpResponse.json(refusal, { status })),
+    );
+    const response = await post('/api/auth/change-password', { body: passwords, cookie: session });
+    expect({
+      status: response.status,
+      cookies: getCookiePairs(response),
+      body: await response.json(),
+    }).toEqual({ status, cookies: [], body: refusal });
+  });
+
+  it.each([
+    ['the access cookie is gone', 'refresh_token=r-1'],
+    ['the backend refuses the access token', 'access_token=a-old; refresh_token=r-1'],
+  ])('changes the password through a refreshed token when %s', async (_case, cookie) => {
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json({ success: true, data: { accessToken: 'a-new', refreshToken: 'r-new' } }),
+      ),
+      http.post(
+        `${API}/auth/change-password`,
+        ({ request }) =>
+          new HttpResponse(null, {
+            status: request.headers.get('authorization') === 'Bearer a-new' ? 204 : 401,
+          }),
+      ),
+    );
+    const response = await post('/api/auth/change-password', { body: passwords, cookie });
+    expect(response.status).toBe(204);
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+  });
+
+  it('hands the browser the rotated tokens when the change is refused after a refresh', async () => {
+    const refusal = { code: EApiErrorCode.CurrentPasswordWrong };
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json({ success: true, data: { accessToken: 'a-new', refreshToken: 'r-new' } }),
+      ),
+      http.post(`${API}/auth/change-password`, () => HttpResponse.json(refusal, { status: 403 })),
+    );
+    const response = await post('/api/auth/change-password', {
+      body: passwords,
+      cookie: 'refresh_token=r-1',
+    });
+    expect({
+      status: response.status,
+      cookies: getCookiePairs(response),
+      body: await response.json(),
+    }).toEqual({
+      status: 403,
+      cookies: ['access_token=a-new', 'refresh_token=r-new'],
+      body: refusal,
+    });
+    expect(response.headers.getSetCookie()).toEqual([
+      expect.stringMatching(/HttpOnly/i),
+      expect.stringMatching(/HttpOnly/i),
+    ]);
+  });
+
+  it('answers 401 and clears the cookies when there is no session left', async () => {
+    server.use(http.post(`${API}/auth/refresh`, () => HttpResponse.json({}, { status: 401 })));
+    const response = await post('/api/auth/change-password', {
+      body: passwords,
+      cookie: 'refresh_token=revoked',
+    });
+    expect(getCookiePairs(response)).toEqual(['access_token=', 'refresh_token=']);
+    await expectErrorBody(response, {
+      statusCode: 401,
+      code: EApiErrorCode.Unauthenticated,
+      path: '/api/auth/change-password',
+    });
+  });
+
+  it.each([
+    ['an empty current password', { ...passwords, currentPassword: '' }],
+    ['a missing new password', { currentPassword: 'old-password1' }],
+    ['a password that is not text', { ...passwords, newPassword: 12345678 }],
+  ])('rejects %s before calling the backend', async (_case, body) => {
+    const response = await post('/api/auth/change-password', { body, cookie: session });
+    await expectErrorBody(response, {
+      statusCode: 400,
+      code: EApiErrorCode.ValidationFailed,
+      path: '/api/auth/change-password',
+    });
+  });
+
+  it('rejects non-JSON requests (CSRF guard)', async () => {
+    const response = await post('/api/auth/change-password', { contentType: 'text/plain' });
+    expect(response.status).toBe(415);
+  });
+
+  it('is not reachable through the pass-through', async () => {
+    const response = await post('/api/backend/auth/change-password', { body: passwords });
+    expect(response.status).toBe(404);
+  });
+});
+
 describe('/api/backend/*', () => {
   it('adds the Bearer header from the access cookie and keeps the query string', async () => {
     let seen: { auth: string | null; query: string | null } = { auth: null, query: null };
@@ -378,6 +503,38 @@ describe('/api/backend/*', () => {
     expect([list.status, change.status]).toEqual([200, 200]);
   });
 
+  it('forwards the profile routes: a PATCH with its body and a DELETE without one (US-05)', async () => {
+    let patched: unknown = null;
+    let ended = '';
+    server.use(
+      http.patch(`${API}/me/profile`, async ({ request }) => {
+        patched = await request.json();
+        return HttpResponse.json({ success: true, data: {} });
+      }),
+      http.delete(`${API}/me/sessions/:id`, ({ params }) => {
+        ended = String(params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const json = { 'content-type': 'application/json', cookie: 'access_token=a-1' };
+    const body = { phone: '0912 345 678', defaultCompanyId: null };
+    const save = await app.request('/api/backend/me/profile', {
+      method: 'PATCH',
+      headers: json,
+      body: JSON.stringify(body),
+    });
+    const end = await app.request('/api/backend/me/sessions/s-2', {
+      method: 'DELETE',
+      headers: json,
+    });
+    expect({ save: save.status, patched, end: end.status, ended }).toEqual({
+      save: 200,
+      patched: body,
+      end: 204,
+      ended: 's-2',
+    });
+  });
+
   it('keeps the two company routes to their own method', async () => {
     const list = await post('/api/backend/auth/companies');
     const change = await app.request('/api/backend/auth/active-company');
@@ -462,6 +619,50 @@ describe('the request id', () => {
       expect(response.headers.get('x-request-id')).toBe(sentToBackend);
     },
   );
+});
+
+describe("the browser's description of itself on every backend call", () => {
+  const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile Safari';
+
+  const sendWith = async (
+    userAgent: string | undefined,
+    { method, path, backendPath }: { method: string; path: string; backendPath: string },
+  ): Promise<string | null> => {
+    let received: string | null = null;
+    server.use(
+      http.all(`${API}${backendPath}`, ({ request }) => {
+        received = request.headers.get('user-agent');
+        return HttpResponse.json({}, { status: 401 });
+      }),
+    );
+    await app.request(path, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        cookie: 'access_token=a-1; refresh_token=r-1',
+        ...(userAgent === undefined ? {} : { 'user-agent': userAgent }),
+      },
+      body: method === 'GET' ? undefined : JSON.stringify(credentials),
+    });
+    return received;
+  };
+
+  // The backend keeps it with the session (the device shown in "my sessions") and the audit log.
+  describe.each([
+    { method: 'POST', path: '/api/auth/login', backendPath: '/auth/login' },
+    { method: 'POST', path: '/api/auth/refresh', backendPath: '/auth/refresh' },
+    { method: 'POST', path: '/api/auth/logout', backendPath: '/auth/logout' },
+    { method: 'GET', path: '/api/backend/things', backendPath: '/things' },
+    { method: 'POST', path: '/api/backend/things', backendPath: '/things' },
+  ])('$method $path', (route) => {
+    it('forwards what the browser sent', async () => {
+      expect(await sendWith(PHONE, route)).toBe(PHONE);
+    });
+
+    it('cuts an overlong one instead of passing it on whole', async () => {
+      expect(await sendWith('x'.repeat(2000), route)).toHaveLength(512);
+    });
+  });
 });
 
 describe("the browser's address on every backend call", () => {

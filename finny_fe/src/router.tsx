@@ -1,4 +1,10 @@
-import { CHANGE_PASSWORD_PATH, GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
+import {
+  CHANGE_PASSWORD_PATH,
+  GuestOnly,
+  LOGIN_PATH,
+  PROFILE_PATH,
+  RequireAuth,
+} from '@/features/auth';
 import { PARTNERS_PATH } from '@/features/partner';
 import {
   AppLayout,
@@ -10,6 +16,7 @@ import {
   NotFoundPage,
   PartnerDetailPage,
   PartnersPage,
+  ProfilePage,
   RootLayout,
   RouteError,
 } from '@/pages';
@@ -53,6 +60,8 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
+                  // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
+                  { path: PROFILE_PATH, element: <ProfilePage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

@@ -35,6 +35,19 @@ describe('UserMenu', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
   });
 
+  it('opens the profile page from the menu, above the logout (FIN-01 UC 4.2)', async () => {
+    signInAs('Trần An');
+    const { router } = renderWithProviders(<UserMenu />, { locale: 'vi', route: '/catalogs' });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản Trần An' }));
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Hồ sơ của tôi', 'Đăng xuất']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hồ sơ của tôi' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('renders nothing for a guest', async () => {
     server.use(http.get('*/api/backend/auth/me', () => HttpResponse.json({}, { status: 401 })));
     const { queryClient } = renderWithProviders(<UserMenu />, { locale: 'vi' });

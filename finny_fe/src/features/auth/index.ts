@@ -1,6 +1,7 @@
 export * from './api';
 export * from './components';
 export * from './config';
+export * from './format';
 export * from './hooks';
 export * from './use-password-confirmation';
 export * from './use-working-company';

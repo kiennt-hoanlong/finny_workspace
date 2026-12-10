@@ -4,7 +4,12 @@ import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import type { IWorkingCompany } from '@finny/shared';
 
-import type { ILoginErrorText, IPasswordConfirmationErrorText, TLoginErrorKey } from './types';
+import type {
+  IChangePasswordErrorText,
+  ILoginErrorText,
+  IPasswordConfirmationErrorText,
+  TLoginErrorKey,
+} from './types';
 
 const MS_PER_SECOND = 1000;
 
@@ -55,6 +60,25 @@ export const getPasswordConfirmationErrorText = (
   }
   const lockedUntil = getLockedUntil(error, attemptedAt);
   return lockedUntil ? { key: 'auth.locked', lockedUntil } : { key: getErrorTextKey(error) };
+};
+
+const CHANGE_PASSWORD_ERROR_BY_CODE: Partial<
+  Record<EApiErrorCode, IChangePasswordErrorText['key']>
+> = {
+  [EApiErrorCode.CurrentPasswordWrong]: 'auth.changePassword.currentWrong',
+  [EApiErrorCode.NewPasswordSameAsCurrent]: 'auth.changePassword.sameAsCurrent',
+  [EApiErrorCode.ValidationFailed]: 'auth.changePassword.policy',
+};
+
+/** What the change-password form says about a refusal of the server (FIN-01 UC 4.2, 2a to 2d). */
+export const getChangePasswordErrorText = (
+  error: unknown,
+  attemptedAt: number,
+): IChangePasswordErrorText => {
+  const lockedUntil = getLockedUntil(error, attemptedAt);
+  if (lockedUntil) return { key: 'auth.locked', lockedUntil };
+  const key = isApiError(error) ? CHANGE_PASSWORD_ERROR_BY_CODE[error.code] : undefined;
+  return { key: key ?? getErrorTextKey(error) };
 };
 
 export const formatCompanyLabel = ({ code, name }: IWorkingCompany): string => `${code} · ${name}`;

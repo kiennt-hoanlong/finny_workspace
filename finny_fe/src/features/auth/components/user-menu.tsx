@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
-import { AppHeaderAvatar, ArrowLeftIcon, MenuItem } from '@mindra-ui';
+import { AppHeaderAvatar, ArrowLeftIcon, MenuItem, UsersIcon } from '@mindra-ui';
 
+import { PROFILE_PATH } from '../config';
 import { useLogoutMutation, useSessionQuery } from '../hooks';
 
 /** "TA" for "Trần An", "NB" for "Nguyễn Văn Bình": the first letters of the first and last words. */
@@ -16,12 +18,17 @@ const getInitials = (name: string): string => {
 
 /**
  * Figma "Account Trigger" with "Menu / Tài khoản": the signed-in user's initials, opening their
- * name and the logout. The profile, password and settings items come with those features.
+ * name, their profile (FIN-01 UC 4.2, open to every user) and the logout. The settings items come
+ * with those features.
  */
 export const UserMenu = () => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
   const { mutate: logout, isPending } = useLogoutMutation();
+  const navigate = useNavigate();
+  const handleOpenProfile = (): void => {
+    void navigate(PROFILE_PATH);
+  };
 
   if (!user) return null;
 
@@ -31,6 +38,9 @@ export const UserMenu = () => {
       label={t('auth.account', { name: user.name })}
       name={user.name}
     >
+      <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>
+        {t('auth.profile')}
+      </MenuItem>
       <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={() => logout()}>
         {t('auth.logout')}
       </MenuItem>
