@@ -25,8 +25,8 @@ export class WorkingCompanyService {
   ): Promise<IWorkingCompanyChoice> {
     // One after the other: a transaction has a single connection.
     const employees = await tx.employee.findMany({ where: { userId }, select: { status: true } });
-    const activeCompanies = await tx.company.findMany({
-      where: { status: ECompanyStatus.Active, userRoles: { some: { userId } } },
+    const companies = await tx.company.findMany({
+      where: { userRoles: { some: { userId } } },
       orderBy: { code: 'asc' },
       select: COMPANY_SELECT,
     });
@@ -39,7 +39,7 @@ export class WorkingCompanyService {
           });
     return chooseWorkingCompany({
       employeeStatuses: employees.map((employee) => employee.status),
-      activeCompanies: activeCompanies.map(toWorkingCompany),
+      companies: companies.map(toWorkingCompany),
       defaultCompany: defaultCompany && toWorkingCompany(defaultCompany),
     });
   }

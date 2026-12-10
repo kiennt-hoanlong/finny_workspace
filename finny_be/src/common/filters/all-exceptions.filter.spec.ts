@@ -21,6 +21,7 @@ import { ThrottlerException, ThrottlerGuard, ThrottlerModule } from '@nestjs/thr
 import { Prisma } from '@prisma/client';
 import { LoginDto } from '../../modules/auth/dto/login.dto';
 import { AppException } from '../exceptions/app.exception';
+import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 interface IScene {
@@ -132,6 +133,20 @@ describe('AllExceptionsFilter', () => {
 
       expect(body).toMatchObject({ code: EApiErrorCode.CompanyParentInactive, mentions: ['MDR'] });
       expect(body).not.toHaveProperty('fieldErrors');
+    });
+
+    it('says how many wrong passwords started a lock, so the message needs no fixed number (3b)', () => {
+      const until = new Date(Date.now() + 60_000);
+
+      const started = answerTo(
+        new TooManyLoginAttemptsException(EApiErrorCode.LoginLockStarted, until, 3),
+      ).body;
+      const running = answerTo(
+        new TooManyLoginAttemptsException(EApiErrorCode.LoginLocked, until),
+      ).body;
+
+      expect(started).toMatchObject({ code: EApiErrorCode.LoginLockStarted, failedAttempts: 3 });
+      expect(running).not.toHaveProperty('failedAttempts');
     });
   });
 

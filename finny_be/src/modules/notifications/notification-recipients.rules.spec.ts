@@ -75,6 +75,68 @@ describe('chooseControlRecipients', () => {
     ]);
   });
 
+  describe('with three companies (QT-46.7 b, QT-26.1c b, Bảng 3.3a row of a director)', () => {
+    const AAA = 'company-aaa';
+    const ZZZ = 'company-zzz';
+    const CEO_AAA = 'ceo-aaa';
+    const CEO_ZZZ = 'ceo-zzz';
+    const THREE: [string, string[]][] = [
+      [AAA, [CEO_AAA]],
+      [HL, [CEO_HL]],
+      [ZZZ, [CEO_ZZZ]],
+    ];
+    /** The director of Hoàn Long, also an accountant at Mindra, which has no director (TC-04 H12). */
+    const rootDirectorAndAccountant: IRoleHeld[] = [
+      { companyId: HL, role: ECompanyRole.Ceo },
+      { companyId: MDR, role: ECompanyRole.Accountant },
+    ];
+
+    it('tells only the director of the other company with the lowest code (H12)', () => {
+      expect(choose(rootDirectorAndAccountant, THREE, CEO_HL)).toEqual([CEO_AAA]);
+    });
+
+    it('skips a company left without an active director (H13)', () => {
+      expect(
+        choose(
+          rootDirectorAndAccountant,
+          [
+            [HL, [CEO_HL]],
+            [ZZZ, [CEO_ZZZ]],
+          ],
+          CEO_HL,
+        ),
+      ).toEqual([CEO_ZZZ]);
+    });
+
+    it('tells only the director of Hoàn Long about the director of another company', () => {
+      expect(choose([{ companyId: ZZZ, role: ECompanyRole.Ceo }], THREE, CEO_ZZZ)).toEqual([
+        CEO_HL,
+      ]);
+    });
+
+    it('tells the director of another company, not a second director of the same one', () => {
+      const CEO_HL_2 = 'ceo-hl-2';
+      expect(
+        choose(
+          [{ companyId: HL, role: ECompanyRole.Ceo }],
+          [
+            [AAA, [CEO_AAA]],
+            [HL, [CEO_HL, CEO_HL_2]],
+          ],
+          CEO_HL,
+        ),
+      ).toEqual([CEO_AAA]);
+    });
+
+    it('still tells every director about an administrator', () => {
+      expect(choose([{ companyId: MDR, role: ECompanyRole.CompanyAdmin }], THREE)).toEqual([
+        CEO_AAA,
+        CEO_HL,
+        CEO_ZZZ,
+      ]);
+    });
+  });
+
   it('tells nobody when the only director is the person it is about', () => {
     expect(choose([{ companyId: HL, role: ECompanyRole.Ceo }], [[HL, [CEO_HL]]], CEO_HL)).toEqual(
       [],

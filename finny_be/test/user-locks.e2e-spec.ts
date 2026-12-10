@@ -317,13 +317,10 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
           departmentName: null,
         },
       ]);
-      // About a director, the other directors are told (Bảng 3.3a).
+      // About a director, the director of another company is told, not a second director of the
+      // same one (Bảng 3.3a v2.39, the row about a director; QT-26.1c b).
       await settled();
-      expect(
-        controlMails()
-          .map((mail) => mail.to)
-          .sort(),
-      ).toEqual([ceo.email, strategy.email].sort());
+      expect(controlMails().map((mail) => mail.to)).toEqual([ceo.email]);
     });
 
     it('H20 locks and unlocks someone of an inactive company, while its other writes stay refused (QT-16.3)', async () => {
@@ -720,6 +717,11 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
       expect(before.actions).toMatchObject({ canRemoveTempLock: true, canLock: true });
       // The two pairs that are locked, the one that ends first on top; not the pair still counting.
       expect(before.temporaryLocks.map((locked) => locked.ip)).toEqual([USER_IP, OTHER_IP]);
+      // E09 (v2.39): the number in the message is the one the configuration locks at.
+      expect(before.temporaryLocks.map((locked) => locked.failedAttempts)).toEqual([
+        MAX_ATTEMPTS,
+        MAX_ATTEMPTS,
+      ]);
       const [first] = before.temporaryLocks;
       const lockMs = Number(process.env.LOGIN_LOCK_MINUTES) * 60_000;
       expect(Date.parse(first?.lockedUntil ?? '') - Date.parse(first?.lockedAt ?? '')).toBe(lockMs);
@@ -762,6 +764,28 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
           `^Quản trị viên vừa gỡ khóa tạm trên tài khoản của Giám đốc Mindra lúc ${TIME}\\. Hãy xem lại nếu việc này không theo chỉ đạo$`,
         ),
       );
+    });
+
+    it('H16 tells one director only, in the order of QT-26.1c b, once there are three companies (TC-04)', async () => {
+      // Made out of code order: the database, not the order of creation, decides who comes first.
+      const zzz = await createCompany(app, { code: 'ZZZ', name: 'Công ty Z' });
+      const aaa = await createCompany(app, { code: 'AAA', name: 'Công ty A' });
+      const directorZ = await createUser(app, { name: 'Tổng giám đốc Z' });
+      const directorA = await createUser(app, { name: 'Tổng giám đốc A' });
+      await grantRole(app, directorZ.id, zzz.id, CompanyRole.CEO);
+      await grantRole(app, directorA.id, aaa.id, CompanyRole.CEO);
+      await failLogins(ceo.email, USER_IP);
+      // The director of Hoàn Long holds roles there only: the administrator works in Hoàn Long.
+      const atHoanLong = await openSession(app, admin.email, {
+        ip: ADMIN_IP,
+        companyId: group.hoanLong.id,
+      });
+
+      expect((await removeTemporaryLock(atHoanLong, ceo.id)).status).toBe(204);
+      await settled();
+
+      // About the director of Hoàn Long: the other company with the lowest code, not every director.
+      expect(controlMails().map((mail) => mail.to)).toEqual([directorA.email]);
     });
 
     it('H17 refuses when the account is not temporarily locked, and leaves its counts alone', async () => {

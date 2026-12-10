@@ -50,6 +50,9 @@ class UserTemporaryLockResponseDto implements IUserTemporaryLockView {
 
   @ApiProperty()
   lockedUntil!: Date;
+
+  @ApiProperty({ description: 'How many wrong passwords in a row started the lock (QT-05 b)' })
+  failedAttempts!: number;
 }
 
 class UserResignationResponseDto implements IUserResignation {

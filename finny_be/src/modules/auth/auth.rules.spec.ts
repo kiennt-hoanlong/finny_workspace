@@ -34,7 +34,7 @@ describe('chooseWorkingCompany', () => {
   const choose = (input: Partial<Parameters<typeof chooseWorkingCompany>[0]>) =>
     chooseWorkingCompany({
       employeeStatuses: [],
-      activeCompanies: [hoanLong, mindra],
+      companies: [hoanLong, mindra],
       defaultCompany: mindra,
       ...input,
     });
@@ -49,7 +49,10 @@ describe('chooseWorkingCompany', () => {
 
   it('says the default company is inactive', () => {
     expect(
-      choose({ activeCompanies: [hoanLong], defaultCompany: { ...mindra, isActive: false } }),
+      choose({
+        companies: [hoanLong, { ...mindra, isActive: false }],
+        defaultCompany: { ...mindra, isActive: false },
+      }),
     ).toEqual({
       activeCompany: hoanLong,
       notice: { code: ELoginNotice.DefaultCompanyInactive, defaultCompanyName: 'Mindra' },
@@ -57,14 +60,28 @@ describe('chooseWorkingCompany', () => {
   });
 
   it('says the role at the default company is gone', () => {
-    expect(choose({ activeCompanies: [hoanLong] })).toEqual({
+    expect(choose({ companies: [hoanLong] })).toEqual({
       activeCompany: hoanLong,
       notice: { code: ELoginNotice.NoRoleAtDefaultCompany, defaultCompanyName: 'Mindra' },
     });
   });
 
-  it('opens no company without a role at an active one', () => {
-    expect(choose({ activeCompanies: [] })).toEqual({
+  it('opens the first inactive company by code, to view only, when no active one is left (5b)', () => {
+    const inactiveHoanLong = { ...hoanLong, isActive: false };
+    const inactiveMindra = { ...mindra, isActive: false };
+    expect(
+      choose({ companies: [inactiveHoanLong, inactiveMindra], defaultCompany: inactiveMindra }),
+    ).toEqual({ activeCompany: inactiveHoanLong, notice: null });
+  });
+
+  it('prefers an active company to an inactive one earlier by code (QT-08 b)', () => {
+    expect(
+      choose({ companies: [{ ...hoanLong, isActive: false }, mindra], defaultCompany: null }),
+    ).toEqual({ activeCompany: mindra, notice: null });
+  });
+
+  it('opens no company without any role (5b)', () => {
+    expect(choose({ companies: [] })).toEqual({
       activeCompany: null,
       notice: { code: ELoginNotice.NoActiveRole, defaultCompanyName: null },
     });
