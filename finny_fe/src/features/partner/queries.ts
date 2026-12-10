@@ -31,6 +31,7 @@ import type {
   IPartnerListQuery,
   IPartnerMergeSuggestionListQuery,
 } from '@finny/shared';
+import type { QueryKey } from '@tanstack/react-query';
 
 export const partnerKeys = {
   all: ['partners'] as const,
@@ -105,6 +106,10 @@ export const partnerImportKeys = {
   pendingRowList: (filter: IPartnerImportPendingRowQuery) =>
     [...partnerImportKeys.pendingRows(), filter] as const,
 };
+
+/** Whether `queryKey` is one of import `id`'s own: its detail, its rows or its codes given. */
+export const isPartnerImportQueryOf = (queryKey: QueryKey, id: string): boolean =>
+  partnerImportKeys.detail(id).every((part, index) => queryKey[index] === part);
 
 /** Read again while an import of the page runs: its status and counts move. */
 export const partnerImportListOptions = (filter: IPartnerImportListQuery) =>
