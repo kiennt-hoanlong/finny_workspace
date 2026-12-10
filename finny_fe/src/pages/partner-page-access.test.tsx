@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { APP_NAME } from '@/constants';
 import { RequireAuth } from '@/features/auth';
 import {
   fin03Cells,
@@ -82,6 +83,8 @@ describe('the pages of the directory for a user without View (UC 4.1 4b)', () =>
 
     expect(await findNoAccess()).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    // The tab is named after the directory, not left to show the address.
+    await waitFor(() => expect(document.title).toBe(`Partner directory | ${APP_NAME}`));
     await waitFor(() => {
       expect(checks).toHaveLength(1);
       expect(queryClient.isFetching()).toBe(0);
