@@ -10,6 +10,7 @@ import {
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -66,7 +67,8 @@ const renderPage = (searchParams = '', locale: 'en' | 'vi' = 'en') =>
         }
       />
     </Routes>,
-    { route: '/catalogs/partners/import', searchParams, hasUrlMemory: true, locale },
+    // The query reaches the router as well as nuqs, as in the app, where a page reads its address.
+    { route: `/catalogs/partners/import${searchParams}`, searchParams, hasUrlMemory: true, locale },
   );
 
 /** The page once the session is read and the page shown. */
@@ -494,17 +496,97 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
 });
 
 describe('ImportPartnersPage, who may use it', () => {
-  it('tells a user who may not create partners that the page is not theirs (QT-19 c)', async () => {
-    beSignedInWith();
-    renderPage();
-
-    expect(
-      await screen.findByRole('heading', {
-        name: 'You do not have permission to do this. Contact your administrator',
+  /** The screen checks the page sends, each refused as the server refuses a user without the cell. */
+  const recordScreenChecks = (): unknown[] => {
+    const checks: unknown[] = [];
+    server.use(
+      http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+        checks.push(await request.json());
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
       }),
-    ).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Import from Excel' })).not.toBeInTheDocument();
-    await waitFor(() => expect(document.title).toContain('Import from Excel'));
+    );
+    return checks;
+  };
+
+  /** The imports, their rows and the rows awaiting a choice that the page asks for. */
+  const recordImportReads = (): string[] => {
+    const reads: string[] = [];
+    server.use(
+      http.get('*/api/backend/partner-import*', ({ request }) => {
+        reads.push(new URL(request.url).pathname);
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+      }),
+    );
+    return reads;
+  };
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
+  it.each([
+    ['who may only look at partners', [EPermissionAction.View]],
+    ['with no cell of FIN-03', []],
+  ])(
+    'tells a user %s that the page is not theirs, reads nothing, and has the server log it once (QT-19 c, FIN-01 NFR 11)',
+    async (_who, actions) => {
+      beSignedIn(actions.map((action) => composePermissionCode(EAuditModule.Fin03, action)));
+      const checks = recordScreenChecks();
+      const reads = recordImportReads();
+      const { queryClient } = renderPage('?run=imp-1&tab=pending');
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'You do not have permission to do this. Contact your administrator',
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Import from Excel' })).not.toBeInTheDocument();
+      await waitFor(() => expect(document.title).toContain('Import from Excel'));
+      await waitFor(() => {
+        expect(checks).toHaveLength(1);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      // The page was opened with a query, which the address the server records leaves out: one
+      // with a query is refused unlogged.
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.Create,
+          path: '/catalogs/partners/import',
+        },
+      ]);
+      expect(reads).toEqual([]);
+    },
+  );
+
+  it('logs the refusal once a visit, however often the window comes back or the network returns', async () => {
+    beSignedInWith();
+    const checks = recordScreenChecks();
+    const { queryClient } = renderPage();
+    await waitFor(() => {
+      expect(checks).toHaveLength(1);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(checks).toHaveLength(1);
+  });
+
+  it('opens to a user who may create partners without asking the server about it', async () => {
+    const checks = recordScreenChecks();
+    const { queryClient } = await renderPageSignedIn();
+
+    expect(await screen.findByRole('heading', { name: 'Import from Excel' })).toBeVisible();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(checks).toEqual([]);
   });
 
   it('shows the imports and the rows awaiting, without anything to do, while the company is inactive', async () => {
