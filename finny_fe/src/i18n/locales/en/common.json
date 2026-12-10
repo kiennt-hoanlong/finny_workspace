@@ -130,5 +130,21 @@
       "stay": "Stay",
       "confirm": "Switch company"
     }
+  },
+  "system": {
+    "title": "System",
+    "subtitle": "Administration · {{company}} · what you see depends on your roles at the working company",
+    "count": "{{count}} items",
+    "open": "Open",
+    "openTile": "Open {{title}}",
+    "section": {
+      "access": "Users and permissions"
+    },
+    "tile": {
+      "users": {
+        "title": "Users",
+        "description": "Login accounts, locking and unlocking, roles by company"
+      }
+    }
   }
 }

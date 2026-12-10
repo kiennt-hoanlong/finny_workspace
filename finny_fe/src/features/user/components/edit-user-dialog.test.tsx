@@ -1,0 +1,379 @@
+import { CONFIRM_PASSWORD_HEADER, EApiErrorCode } from '@finny/shared';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  hoanLongFixture,
+  mindraFixture,
+  renderWithProviders,
+  server,
+  sessionUserFixture,
+  userDetailFixture,
+} from '@/test-utils';
+
+import { EditUserDialog } from './edit-user-dialog';
+
+import type { IUserDetail } from '@finny/shared';
+
+const NAME = userDetailFixture.name;
+const EMAIL_LOCKED =
+  'Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển';
+const CHANGED = 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang';
+const PASSWORD = 'Mật khẩu của bạn';
+
+interface ISentSave {
+  body: unknown;
+  password: string | null;
+}
+
+/** Answers `PATCH /users/:id` with `respond` and keeps what every request carried. */
+const answerSave = (respond: (body: unknown) => Response) => {
+  const saves: ISentSave[] = [];
+  server.use(
+    http.patch('*/api/backend/users/:id', async ({ request }) => {
+      const body = await request.json();
+      saves.push({ body, password: request.headers.get(CONFIRM_PASSWORD_HEADER) });
+      return respond(body);
+    }),
+  );
+  return saves;
+};
+
+const acceptSave = (user: IUserDetail = userDetailFixture) =>
+  answerSave((body) => HttpResponse.json({ ...user, ...(body as object) }));
+
+const renderDialog = (user: IUserDetail = userDetailFixture, isCompanyActive = true) => {
+  const activeCompany = { ...mindraFixture, isActive: isCompanyActive };
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, activeCompany }),
+    ),
+  );
+  const onClose = vi.fn();
+  const onSaved = vi.fn();
+  const view = renderWithProviders(
+    <EditUserDialog isOpen onClose={onClose} onSaved={onSaved} user={user} />,
+    { locale: 'vi' },
+  );
+  return { ...view, onClose, onSaved };
+};
+
+const retype = async (label: string, value: string): Promise<void> => {
+  const box = screen.getByLabelText(label);
+  await userEvent.clear(box);
+  await userEvent.type(box, value);
+};
+
+const save = async (): Promise<void> =>
+  userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+describe('EditUserDialog', () => {
+  it('is the dialog of the design, filled with the account', () => {
+    renderDialog();
+    expect(screen.getByRole('dialog', { name: 'Sửa người dùng' })).toHaveTextContent(NAME);
+    expect(screen.getByLabelText('Email')).toHaveValue('qc@mindra.vn');
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue(NAME);
+    expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0912 345 678');
+    const company = screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
+    expect(company).toBeEnabled();
+    expect(company).toHaveTextContent('MDR · Mindra');
+    expect(screen.queryByLabelText(PASSWORD)).not.toBeInTheDocument();
+  });
+
+  it('closes on "Hủy" without saving', async () => {
+    const saves = acceptSave();
+    const { onClose, onSaved } = renderDialog();
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(saves).toEqual([]);
+  });
+
+  it('saves name, phone and default company without a password, then closes (H06)', async () => {
+    const user = { ...userDetailFixture, selectableCompanies: [hoanLongFixture, mindraFixture] };
+    const saves = acceptSave(user);
+    const { onClose, onSaved, router } = renderDialog(user);
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await retype('Số điện thoại', '0988 000 111');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' }));
+    await userEvent.click(screen.getByRole('option', { name: 'HL · Hoàn Long' }));
+    await save();
+
+    await waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith([
+        { tone: 'success', text: 'Đã lưu thông tin của Phạm Thị Lan' },
+      ]),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(saves).toEqual([
+      {
+        body: {
+          email: 'qc@mindra.vn',
+          name: 'Phạm Thị Lan',
+          phone: '0988 000 111',
+          defaultCompanyId: hoanLongFixture.id,
+          updatedAt: user.updatedAt,
+        },
+        password: null,
+      },
+    ]);
+    // The account page stays: the dialog sits over it.
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('offers the companies only, once a default company is set (Figma 736:329577)', async () => {
+    renderDialog();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'MDR · Mindra',
+    ]);
+  });
+
+  it('starts blank for an account without a default company, which can then be chosen', async () => {
+    const user = { ...userDetailFixture, defaultCompanyId: null };
+    const saves = acceptSave(user);
+    renderDialog(user);
+    const company = screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
+    expect(company).toHaveTextContent(/^$/);
+    await save();
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]?.body).toMatchObject({ defaultCompanyId: null });
+  });
+
+  it('checks the fields like the add dialog (3a, 3d)', async () => {
+    const saves = acceptSave();
+    renderDialog();
+    await userEvent.clear(screen.getByLabelText('Họ và tên'));
+    await retype('Số điện thoại', '09x');
+    await save();
+
+    expect(
+      await screen.findByText('Chưa nhập Họ và tên. Hãy nhập đủ các trường bắt buộc'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa 30 ký tự',
+      ),
+    ).toBeInTheDocument();
+    expect(saves).toEqual([]);
+  });
+
+  it('shows the email read-only with the reason for the roles of 3e (R04)', () => {
+    renderDialog({
+      ...userDetailFixture,
+      actions: { ...userDetailFixture.actions, canChangeEmail: false },
+    });
+    expect(screen.getByLabelText('Email')).toHaveAttribute('readonly');
+    expect(screen.getByText(EMAIL_LOCKED)).toBeInTheDocument();
+  });
+
+  it('lets the email of anyone else be typed over', () => {
+    renderDialog();
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('readonly');
+    expect(screen.queryByText(EMAIL_LOCKED)).not.toBeInTheDocument();
+  });
+
+  it('asks for the password inside the dialog once the email of someone else changes (H07)', async () => {
+    const saves = acceptSave();
+    const { onSaved } = renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `Đổi email sẽ kết thúc mọi phiên của ${NAME}Hệ thống gửi email bảo mật tới cả địa chỉ cũ và địa chỉ mới.`,
+    );
+    expect(
+      screen.getByText('Nhập lại mật khẩu của bạn để đổi email của người khác'),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'password123');
+    await save();
+
+    await waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith([
+        {
+          tone: 'success',
+          text: `Đã lưu thông tin của ${NAME}. Người này đã bị đăng xuất khỏi mọi thiết bị và nhận email báo ở cả địa chỉ cũ và mới`,
+        },
+      ]),
+    );
+    expect(saves).toEqual([
+      {
+        body: {
+          email: 'lan@mindra.vn',
+          name: NAME,
+          phone: '0912 345 678',
+          defaultCompanyId: mindraFixture.id,
+          updatedAt: userDetailFixture.updatedAt,
+        },
+        password: 'password123',
+      },
+    ]);
+  });
+
+  it('hides the password again when the email is typed back', async () => {
+    renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    expect(screen.getByLabelText(PASSWORD)).toBeInTheDocument();
+    await retype('Email', 'QC@mindra.vn');
+    expect(screen.queryByLabelText(PASSWORD)).not.toBeInTheDocument();
+  });
+
+  it('does not save a new email without the password (R05)', async () => {
+    const saves = acceptSave();
+    renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    await save();
+
+    expect(
+      await screen.findByText('Chưa nhập Mật khẩu của bạn. Hãy nhập đủ các trường bắt buộc'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(PASSWORD)).toBeInvalid();
+    expect(saves).toEqual([]);
+  });
+
+  it('stays open on a wrong password and saves nothing (R05)', async () => {
+    answerSave(() =>
+      HttpResponse.json({ code: EApiErrorCode.PasswordConfirmationWrong }, { status: 403 }),
+    );
+    const { onClose, onSaved } = renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'wrong-password');
+    await save();
+
+    expect(
+      await screen.findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn'),
+    ).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says until when the editor is locked after too many wrong passwords (R05)', async () => {
+    answerSave(() =>
+      HttpResponse.json(
+        { code: EApiErrorCode.LoginLockStarted, retryAfterSeconds: 900 },
+        { status: 429 },
+      ),
+    );
+    renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'wrong-password');
+    await save();
+
+    expect(
+      await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
+    ).toBeInTheDocument();
+  });
+
+  it('does not keep the password in the mutation cache', async () => {
+    answerSave(() =>
+      HttpResponse.json({ code: EApiErrorCode.PasswordConfirmationWrong }, { status: 403 }),
+    );
+    const { queryClient } = renderDialog();
+    await retype('Email', 'lan@mindra.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'wrong-password');
+    await save();
+    await screen.findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn');
+
+    const cached = JSON.stringify(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state),
+    );
+    expect(cached).not.toContain('wrong-password');
+  });
+
+  it('needs no password for a change of the editor’s own email', async () => {
+    const self = { ...userDetailFixture, isSelf: true };
+    const saves = acceptSave(self);
+    renderDialog(self);
+    await retype('Email', 'lan@mindra.vn');
+    expect(screen.queryByLabelText(PASSWORD)).not.toBeInTheDocument();
+    await save();
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]?.password).toBeNull();
+  });
+
+  it('refuses a save over someone else’s newer save (E03)', async () => {
+    answerSave(() => HttpResponse.json({ code: EApiErrorCode.UserChanged }, { status: 409 }));
+    const { onSaved, onClose } = renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says the new email already has an account (3c)', async () => {
+    answerSave(() => HttpResponse.json({ code: EApiErrorCode.EmailTaken }, { status: 409 }));
+    renderDialog();
+    await retype('Email', 'thanhbe@hoanlong.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'password123');
+    await save();
+
+    expect(
+      await screen.findByText('Email này đã có tài khoản. Hãy dùng tài khoản đó'),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Mở tài khoản này' })).toHaveAttribute(
+      'href',
+      '/system/users/u-new',
+    );
+  });
+
+  it('leaves only the email editable while the working company is inactive (QT-16.3)', async () => {
+    const saves = acceptSave();
+    renderDialog(userDetailFixture, false);
+
+    await waitFor(() => expect(screen.getByLabelText('Họ và tên')).toHaveAttribute('readonly'));
+    expect(screen.getByLabelText('Số điện thoại')).toHaveAttribute('readonly');
+    expect(screen.getByRole('combobox', { name: 'Pháp nhân mặc định' })).toBeDisabled();
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('readonly');
+
+    await retype('Email', 'lan@mindra.vn');
+    await userEvent.type(screen.getByLabelText(PASSWORD), 'password123');
+    await save();
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]?.body).toEqual({
+      email: 'lan@mindra.vn',
+      name: NAME,
+      phone: '0912 345 678',
+      defaultCompanyId: mindraFixture.id,
+      updatedAt: userDetailFixture.updatedAt,
+    });
+  });
+
+  it('keeps every field editable at an active company', async () => {
+    renderDialog();
+    await screen.findByRole('dialog');
+    expect(screen.getByLabelText('Họ và tên')).not.toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Số điện thoại')).not.toHaveAttribute('readonly');
+  });
+
+  it('says the company is inactive when the backend refuses the save for it', async () => {
+    answerSave(() => HttpResponse.json({ code: EApiErrorCode.CompanyInactive }, { status: 403 }));
+    renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    expect(
+      await screen.findByText('Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được'),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when the chosen default company is no longer allowed (R16)', async () => {
+    answerSave(() =>
+      HttpResponse.json({ code: EApiErrorCode.DefaultCompanyNotAllowed }, { status: 409 }),
+    );
+    renderDialog();
+    await save();
+
+    expect(
+      await screen.findByText(
+        'Người này không còn vai trò ở pháp nhân đã chọn. Hãy chọn pháp nhân khác',
+      ),
+    ).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,341 @@
+/* Pages of FIN-01 UC 4.4 and 4.5 (Figma 382:920, 382:1101). */
+
+/* Breadcrumb "Quản trị › Người dùng". The separator is decoration: the empty alternative text
+   keeps screen readers off it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+}
+
+.back:hover,
+.listCrumb:hover {
+  text-decoration: underline;
+}
+
+.listCrumb {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* List: a phone stacks the search box and the filters at full width. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+/* A Select fits its text by default, so it does not stretch with the column. */
+.toolbar .filter {
+  width: 100%;
+}
+
+/* The table runs edge to edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.listCard {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.table {
+  display: none;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.nameLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.nameLink:hover {
+  text-decoration: underline;
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.cardTitle {
+  color: var(--mindra-foreground);
+  text-decoration: none;
+}
+
+/* The whole item opens the account, as the name does in a grid row. */
+.cardTitle::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cardSummary {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.pagination {
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* Add and edit dialogs (Figma 736:328448, 736:329577): one column of fields. */
+.dialogForm {
+  display: contents;
+}
+
+.formFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.formFields .select {
+  width: 100%;
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+  color: var(--mindra-muted-foreground);
+}
+
+/* Under the sentence, on a line of its own. */
+.takenLink {
+  display: block;
+  color: var(--mindra-primary);
+}
+
+/* Detail: name and status, then the actions. A phone folds every action into "…" (Figma
+   736:329265); a tablet all but the last two (736:330321); a desktop shows each as a button. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.detailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.detailTitle {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detailControls {
+  display: flex;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.detailActions {
+  display: none;
+  gap: var(--mindra-space-2);
+}
+
+.tabletMenu {
+  display: none;
+}
+
+.detailEmail {
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* A line of its own inside the text of a callout. */
+.line {
+  display: block;
+}
+
+/* No design shows a very long email or name (254 and 200 characters are allowed): it wraps
+   inside its box instead of running past the edge of the screen. */
+.wrapText,
+.wrapCallout,
+.detailEmail {
+  overflow-wrap: anywhere;
+}
+
+.detail > *,
+.wrapCallout > * {
+  min-width: 0;
+}
+
+.infoBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-4);
+}
+
+.infoList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3) var(--mindra-space-4);
+  margin: 0;
+}
+
+.infoItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.infoLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.infoValue {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cannotDelete {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* The list on a phone (Figma 736:264762) filters by status only, on a tablet (736:264548) by
+   department and role only, and a tablet leaves out the email, department and last-login
+   columns. */
+@media (width < 48rem) {
+  .cardItem:last-child {
+    border-bottom: 0;
+  }
+
+  /* A phone stacks the buttons of a form dialog at full width, "Lưu" first. */
+  .dialogFooter {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .toolbar .wideFilter {
+    display: none;
+  }
+
+  /* A phone shows only the way back to "Quản trị". */
+  .crumb:not(:first-child) {
+    display: none;
+  }
+
+  .crumb:first-child::before {
+    margin-inline-end: var(--mindra-space-1);
+    content: '‹' / '';
+  }
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search {
+    flex: 1 1 10rem;
+    max-width: 20rem;
+  }
+
+  .toolbar .filter {
+    flex: 0 0 13.75rem;
+    width: auto;
+  }
+
+  .table {
+    display: block;
+  }
+
+  .cards,
+  .phoneMenu {
+    display: none;
+  }
+
+  .detailActions {
+    display: flex;
+  }
+
+  .infoList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 48rem) and (width < 80rem) {
+  .toolbar .statusFilter,
+  .detailActions .desktopOnly {
+    display: none;
+  }
+
+  .tabletMenu {
+    display: block;
+  }
+}
+
+@media (width < 80rem) {
+  .wideOnly {
+    display: none;
+  }
+}
+
+@media (width >= 80rem) {
+  .infoList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

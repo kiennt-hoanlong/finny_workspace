@@ -14,7 +14,7 @@ const profileEmploymentSchema = z.object({
   resignationDate: z.string().nullable(),
 }) satisfies z.ZodType<IProfileEmployment>;
 
-const profileRoleSchema = z.object({
+export const profileRoleSchema = z.object({
   companyId: z.string(),
   companyName: z.string(),
   role: z.enum(ECompanyRole),

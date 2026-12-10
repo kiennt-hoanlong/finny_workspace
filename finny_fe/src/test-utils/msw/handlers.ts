@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
+  createdUserFixture,
   hoanLongFixture,
   partnerBankAccountFixture,
   partnerCodeChangeApprovedFixture,
@@ -24,6 +25,11 @@ import {
   partnerImportRowPageFixture,
   partnerPageFixture,
   sessionUserFixture,
+  temporaryPasswordIssueFixture,
+  userDetailFixture,
+  userFiltersFixture,
+  userLockResultFixture,
+  userPageFixture,
 } from './fixtures';
 import {
   partnerMergeSuggestionFixture,
@@ -49,6 +55,9 @@ const decideSuggestion = (
   const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
 };
+
+const issueTemporaryPassword = () => HttpResponse.json(temporaryPasswordIssueFixture);
+const lockUser = () => HttpResponse.json(userLockResultFixture);
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
@@ -163,4 +172,18 @@ export const handlers = [
   http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   http.patch('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   http.delete('*/api/backend/me/sessions/:id', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/backend/users', () => HttpResponse.json(userPageFixture)),
+  // Before `*/users/:id`, which would take `filters` for an id.
+  http.get('*/api/backend/users/filters', () => HttpResponse.json(userFiltersFixture)),
+  http.get('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
+  http.post('*/api/backend/users', () => HttpResponse.json(createdUserFixture, { status: 201 })),
+  http.patch('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
+  http.post('*/api/backend/users/:id/temporary-password', issueTemporaryPassword),
+  http.post('*/api/backend/users/:id/unlock', issueTemporaryPassword),
+  http.post('*/api/backend/users/:id/lock', lockUser),
+  http.post('*/api/backend/users/:id/emergency-lock', lockUser),
+  http.delete(
+    '*/api/backend/users/:id/temporary-lock',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
 ];

@@ -1,0 +1,35 @@
+import { ECompanyRole, EUserAccountStatus, USER_LIST_PAGE_SIZE } from '@finny/shared';
+import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+
+import type { IUserListQuery } from '@finny/shared';
+import type { inferParserType } from 'nuqs';
+
+/** How long the search box waits after the last keystroke before it searches. */
+export const USER_SEARCH_DEBOUNCE_MS = 300;
+
+/** URL state of the user list (FIN-01 Bảng 3.8). A filter left out of the URL keeps everyone. */
+export const userListSearchParams = {
+  q: parseAsString.withDefault(''),
+  page: parseAsInteger.withDefault(1),
+  departmentId: parseAsString,
+  role: parseAsStringLiteral(Object.values(ECompanyRole)),
+  status: parseAsStringLiteral(Object.values(EUserAccountStatus)),
+};
+
+export type TUserListParams = inferParserType<typeof userListSearchParams>;
+
+/** What `GET /users` is asked for the list the URL describes. */
+export const toUserListQuery = ({
+  q,
+  page,
+  departmentId,
+  role,
+  status,
+}: TUserListParams): IUserListQuery => ({
+  page,
+  limit: USER_LIST_PAGE_SIZE,
+  q,
+  departmentId: departmentId ?? undefined,
+  role: role ?? undefined,
+  status: status ?? undefined,
+});

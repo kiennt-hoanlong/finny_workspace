@@ -13,12 +13,14 @@ import {
   EPartnerSource,
   EPartnerStatus,
   ESessionDevice,
+  EUserAccountStatus,
   EUserRole,
 } from '@finny/shared';
 
 import type {
   IBank,
   ICodedRef,
+  ICreatedUser,
   IMyProfile,
   IPartner,
   IPartnerBankAccount,
@@ -29,6 +31,11 @@ import type {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  ITemporaryPasswordIssue,
+  IUserDetail,
+  IUserListFilters,
+  IUserListItem,
+  IUserLockResult,
   IWorkingCompany,
 } from '@finny/shared';
 
@@ -527,3 +534,94 @@ export const myProfileFixture: IMyProfile = {
     },
   ],
 };
+
+/** The QC lead as the user list of Mindra shows them. */
+export const userListItemFixture: IUserListItem = {
+  id: 'u-qc',
+  name: 'Trưởng bộ phận QC',
+  email: 'qc@mindra.vn',
+  departmentName: 'Bộ phận QC',
+  roles: [
+    { role: ECompanyRole.Manager, roleName: 'Quản lý' },
+    { role: ECompanyRole.Requester, roleName: 'Người lập phiếu' },
+  ],
+  lastLoginAt: '2027-01-12T01:02:00.000Z',
+  status: EUserAccountStatus.Active,
+};
+
+export const userPageFixture: IPaginatedResponse<IUserListItem> = {
+  items: [
+    userListItemFixture,
+    {
+      id: 'u-new',
+      name: 'Thành Be',
+      email: 'thanhbe@hoanlong.vn',
+      departmentName: null,
+      roles: [],
+      lastLoginAt: null,
+      status: EUserAccountStatus.Locked,
+    },
+  ],
+  meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+};
+
+export const userFiltersFixture: IUserListFilters = {
+  departments: [{ id: 'd-qc', name: 'Bộ phận QC' }],
+  roles: [
+    { role: ECompanyRole.Manager, roleName: 'Quản lý' },
+    { role: ECompanyRole.CompanyAdmin, roleName: 'Quản trị' },
+  ],
+};
+
+/** The QC lead as an administrator of Mindra sees them: active, two open sessions. */
+export const userDetailFixture: IUserDetail = {
+  id: userListItemFixture.id,
+  email: userListItemFixture.email,
+  name: userListItemFixture.name,
+  phone: '0912 345 678',
+  defaultCompanyId: mindraFixture.id,
+  selectableCompanies: [mindraFixture],
+  status: EUserAccountStatus.Active,
+  lockedAt: null,
+  lastLoginAt: userListItemFixture.lastLoginAt,
+  departmentName: 'Bộ phận QC',
+  jobTitle: 'Trưởng bộ phận QC',
+  temporaryLocks: [],
+  resignations: [],
+  updatedAt: '2027-01-05T02:00:00.000Z',
+  isSelf: false,
+  openSessionCount: 2,
+  roles: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      role: ECompanyRole.Manager,
+      roleName: 'Quản lý',
+    },
+  ],
+  actions: {
+    canEdit: true,
+    canChangeEmail: true,
+    canReissuePassword: true,
+    canLock: true,
+    canUnlock: false,
+    canRemoveTempLock: false,
+    canEmergencyLock: false,
+  },
+  lockBlockers: [],
+  lastAdministratorOf: [],
+};
+
+export const temporaryPasswordIssueFixture: ITemporaryPasswordIssue = {
+  email: userDetailFixture.email,
+  validUntil: '2027-01-06T07:00:00.000Z',
+  isMailed: true,
+};
+
+export const createdUserFixture: ICreatedUser = {
+  ...temporaryPasswordIssueFixture,
+  id: userDetailFixture.id,
+  name: userDetailFixture.name,
+};
+
+export const userLockResultFixture: IUserLockResult = { endedSessionCount: 2, standings: [] };

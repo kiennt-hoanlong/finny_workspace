@@ -1,0 +1,62 @@
+import { useTranslation } from 'react-i18next';
+
+import { useSessionQuery } from '@/features/auth';
+import { ProfileRoles } from '@/features/profile';
+import { formatClockTime } from '@/lib';
+import { Callout, cn } from '@mindra-ui';
+
+import { formatUserSubtitle } from '../format';
+import { useArrivalNotices } from '../hooks';
+import { useUserActions } from '../use-user-actions';
+import { UserActionButtons } from './user-action-buttons';
+import { UserInfoCard } from './user-info-card';
+import { UserStatusBadge } from './user-status-badge';
+import styles from './user.module.css';
+
+import type { IUserDetail } from '@finny/shared';
+
+/**
+ * The account page (FIN-01 UC 4.5; Figma 736:330071): name, status and the actions, the
+ * temporary locks in force, the result of the last action, then the account's details and
+ * roles. The roles stay on the page of a locked account (QT-10).
+ */
+export const UserDetail = ({ user }: { user: IUserDetail }) => {
+  const { t, i18n } = useTranslation('user');
+  const actions = useUserActions(user, useArrivalNotices());
+  const company = useSessionQuery().data?.activeCompany?.name;
+  const formatTime = (iso: string): string => formatClockTime(new Date(iso), i18n.language);
+
+  return (
+    <div className={styles.detail}>
+      <header className={styles.detailHeader}>
+        <h1 className={cn(styles.detailTitle, 'mindra-text-xl-semibold')}>{user.name}</h1>
+        <UserStatusBadge status={user.status} />
+        <UserActionButtons actions={actions} user={user} />
+        <p className={cn(styles.detailEmail, 'mindra-text-sm-regular')}>
+          {formatUserSubtitle(user, company)}
+        </p>
+      </header>
+      {user.temporaryLocks.map(({ ip, lockedAt, lockedUntil }) => (
+        <Callout
+          key={ip}
+          className={styles.wrapCallout}
+          title={t('detail.tempLockTitle', { until: formatTime(lockedUntil), ip })}
+          tone="warning"
+        >
+          {t('detail.tempLockText', { at: formatTime(lockedAt), sessions: user.openSessionCount })}
+        </Callout>
+      ))}
+      {actions.notices.map(({ tone, text, detail }) => (
+        <Callout key={text} className={styles.wrapCallout} title={text} tone={tone}>
+          {detail}
+        </Callout>
+      ))}
+      <UserInfoCard user={user} />
+      <ProfileRoles
+        emptyText={t('detail.noRoles')}
+        roles={user.roles}
+        title={t('detail.rolesTitle')}
+      />
+    </div>
+  );
+};

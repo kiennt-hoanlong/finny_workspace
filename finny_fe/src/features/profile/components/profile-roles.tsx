@@ -8,14 +8,21 @@ import styles from './profile.module.css';
 
 import type { IProfileRole } from '@finny/shared';
 
+interface IProfileRolesProps {
+  roles: IProfileRole[];
+  /** The default title and empty text speak to the owner of the profile. */
+  title?: string;
+  emptyText?: string;
+}
+
 /** "Vai trò tại từng pháp nhân" (FIN-01 UC 4.2, step 1): one row per role held at a company. */
-export const ProfileRoles = ({ roles }: { roles: IProfileRole[] }) => {
+export const ProfileRoles = ({ roles, title, emptyText }: IProfileRolesProps) => {
   const { t } = useTranslation('profile');
 
   return (
-    <ProfileCard title={t('roles.title')}>
+    <ProfileCard title={title ?? t('roles.title')}>
       {roles.length === 0 ? (
-        <p className={styles.empty}>{t('roles.empty')}</p>
+        <p className={styles.empty}>{emptyText ?? t('roles.empty')}</p>
       ) : (
         <div className={styles.tableScroll}>
           <DataGrid>

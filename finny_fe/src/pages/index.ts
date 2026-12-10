@@ -10,3 +10,6 @@ export * from './partners-page';
 export * from './profile-page';
 export * from './root-layout';
 export * from './route-error';
+export * from './system-page';
+export * from './user-detail-page';
+export * from './users-page';

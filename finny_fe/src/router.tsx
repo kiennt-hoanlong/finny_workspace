@@ -1,3 +1,4 @@
+import { APP_PATHS } from '@/constants';
 import {
   CHANGE_PASSWORD_PATH,
   GuestOnly,
@@ -6,6 +7,7 @@ import {
   RequireAuth,
 } from '@/features/auth';
 import { PARTNERS_PATH } from '@/features/partner';
+import { USERS_PATH } from '@/features/user';
 import {
   AppLayout,
   ChangePasswordPage,
@@ -19,6 +21,9 @@ import {
   ProfilePage,
   RootLayout,
   RouteError,
+  SystemPage,
+  UserDetailPage,
+  UsersPage,
 } from '@/pages';
 
 import type { RouteObject } from 'react-router';
@@ -57,6 +62,15 @@ export const routes: RouteObject[] = [
                       { path: 'new', element: <NewPartnerPage /> },
                       { path: ':id', element: <PartnerDetailPage /> },
                       { path: ':id/edit', element: <EditPartnerPage /> },
+                    ],
+                  },
+                  // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
+                  { path: APP_PATHS.system, element: <SystemPage /> },
+                  {
+                    path: USERS_PATH,
+                    children: [
+                      { index: true, element: <UsersPage /> },
+                      { path: ':id', element: <UserDetailPage /> },
                     ],
                   },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },

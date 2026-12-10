@@ -1,0 +1,223 @@
+import { ECompanyRole, EUserAccountStatus } from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { formatDateTime } from '@/lib';
+import {
+  mindraFixture,
+  renderWithProviders,
+  server,
+  sessionUserFixture,
+  userListItemFixture,
+  userPageFixture,
+} from '@/test-utils';
+
+import { UserList } from './user-list';
+import { UserListToolbar } from './user-list-toolbar';
+
+import type { IUserListItem } from '@finny/shared';
+
+import type { IPaginatedResponse } from '@/lib';
+
+const EMPTY_LINE = 'Không có dòng nào khớp điều kiện tìm, lọc';
+
+/** The toolbar writes the URL; the list shows what it asks the API for. */
+const renderList = (
+  searchParams = '',
+  page: IPaginatedResponse<IUserListItem> = userPageFixture,
+) => {
+  const requests: URLSearchParams[] = [];
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture }),
+    ),
+    http.get('*/api/backend/users', ({ request }) => {
+      requests.push(new URL(request.url).searchParams);
+      return HttpResponse.json(page);
+    }),
+  );
+  renderWithProviders(
+    <>
+      <UserListToolbar />
+      <UserList
+        loading={<p>loading users</p>}
+        renderError={({ onRetry, requestId }) => (
+          <button onClick={onRetry} type="button">
+            retry {requestId}
+          </button>
+        )}
+      />
+    </>,
+    { locale: 'vi', searchParams, hasUrlMemory: true },
+  );
+  return requests;
+};
+
+/** The name of a user in the table; a phone shows the same users as a list of cards. */
+const findNameLink = async (name = userListItemFixture.name): Promise<HTMLElement> =>
+  within(await screen.findByRole('table')).getByRole('link', { name });
+
+const chooseOption = async (field: string, option: string): Promise<void> => {
+  await userEvent.click(screen.getByRole('combobox', { name: field }));
+  await userEvent.click(screen.getByRole('option', { name: option }));
+};
+
+describe('UserList', () => {
+  it('shows the columns of Bảng 3.8, 50 rows to a page (H01)', async () => {
+    const requests = renderList();
+
+    const name = await findNameLink();
+    expect(name).toHaveAttribute('href', `/system/users/${userListItemFixture.id}`);
+    await waitFor(() => expect(screen.getAllByRole('columnheader')[2]).toHaveTextContent('Mindra'));
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Họ và tên',
+      'Email',
+      'Phòng ban tại Mindra',
+      'Vai trò tại Mindra',
+      'Lần đăng nhập gần nhất',
+      'Trạng thái',
+    ]);
+    const cells = within(name.closest('tr') as HTMLElement);
+    expect(cells.getByText('qc@mindra.vn')).toBeInTheDocument();
+    expect(cells.getByText('Bộ phận QC')).toBeInTheDocument();
+    expect(cells.getByText('Quản lý, Người lập phiếu')).toBeInTheDocument();
+    expect(
+      cells.getByText(formatDateTime(new Date('2027-01-12T01:02:00.000Z'))),
+    ).toBeInTheDocument();
+    expect(cells.getByText('Đang hoạt động')).toBeInTheDocument();
+    expect(requests[0]?.get('limit')).toBe('50');
+    expect(requests[0]?.get('page')).toBe('1');
+    expect(screen.getByText('Tổng số: 2')).toBeInTheDocument();
+    expect(screen.getByText('1 – 2')).toBeInTheDocument();
+  });
+
+  it('leaves the last login empty for someone who never logged in, and names each status', async () => {
+    renderList();
+    const row = (await findNameLink('Thành Be')).closest('tr');
+    const cells = within(row as HTMLElement).getAllByRole('cell');
+    expect(cells[4]).toHaveTextContent(/^$/);
+    expect(cells[5]).toHaveTextContent('Đã khóa');
+  });
+
+  it('shows a temporary lock as its own status', async () => {
+    renderList('', {
+      ...userPageFixture,
+      items: [{ ...userListItemFixture, status: EUserAccountStatus.TempLocked }],
+    });
+    const row = (await findNameLink()).closest('tr');
+    expect(within(row as HTMLElement).getByText('Tạm khóa')).toBeInTheDocument();
+  });
+
+  it('says so when no row matches (H02)', async () => {
+    renderList('?q=zzz', { items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } });
+    expect(await screen.findByText(EMPTY_LINE)).toBeInTheDocument();
+  });
+
+  it('searches by name or email once typing pauses, from the first page (H02)', async () => {
+    const requests = renderList('?page=3');
+    await findNameLink();
+
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' }),
+      'thanh',
+    );
+
+    await waitFor(() => expect(requests.at(-1)?.get('q')).toBe('thanh'));
+    expect(requests[0]?.get('page')).toBe('3');
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(requests.filter((query) => query.has('q'))).toHaveLength(1);
+  });
+
+  it('filters by a department of the working company (H02)', async () => {
+    const requests = renderList('?page=2');
+    await findNameLink();
+
+    await chooseOption('Lọc theo phòng ban', 'Phòng ban: Bộ phận QC');
+
+    await waitFor(() => expect(requests.at(-1)?.get('departmentId')).toBe('d-qc'));
+    expect(requests.at(-1)?.get('page')).toBe('1');
+  });
+
+  it('filters by role (H02)', async () => {
+    const requests = renderList();
+    await findNameLink();
+
+    await chooseOption('Lọc theo vai trò', 'Vai trò: Quản trị');
+
+    await waitFor(() => expect(requests.at(-1)?.get('role')).toBe(ECompanyRole.CompanyAdmin));
+  });
+
+  it('filters by status, and shows everyone again (H02)', async () => {
+    const requests = renderList();
+    await findNameLink();
+    expect(requests[0]?.has('status')).toBe(false);
+
+    await chooseOption('Lọc theo trạng thái', 'Trạng thái: Tạm khóa');
+    await waitFor(() => expect(requests.at(-1)?.get('status')).toBe(EUserAccountStatus.TempLocked));
+
+    await chooseOption('Lọc theo trạng thái', 'Trạng thái: Tất cả');
+    await waitFor(() => expect(requests.at(-1)?.has('status')).toBe(false));
+  });
+
+  it('reads the filters and the page from the URL', async () => {
+    const requests = renderList(`?q=qc&role=${ECompanyRole.Manager}&status=LOCKED&page=2`);
+    await findNameLink();
+
+    expect(Object.fromEntries(requests[0] ?? [])).toEqual({
+      q: 'qc',
+      role: ECompanyRole.Manager,
+      status: EUserAccountStatus.Locked,
+      page: '2',
+      limit: '50',
+    });
+    expect(screen.getByRole('searchbox')).toHaveValue('qc');
+    expect(screen.getByRole('combobox', { name: 'Lọc theo vai trò' })).toHaveTextContent(
+      'Vai trò: Quản lý',
+    );
+  });
+
+  it('opens the next page', async () => {
+    const requests = renderList('', {
+      ...userPageFixture,
+      meta: { page: 1, limit: 50, total: 120, totalPages: 3 },
+    });
+    await findNameLink();
+    expect(screen.getByText('1 – 50')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+
+    await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('2'));
+  });
+
+  it('shows the loading state, then the way to try again when the list fails', async () => {
+    let isFailing = true;
+    server.use(
+      http.get('*/api/backend/auth/me', () => HttpResponse.json(sessionUserFixture)),
+      http.get('*/api/backend/users', () =>
+        isFailing
+          ? HttpResponse.json({ code: 'INTERNAL_ERROR', requestId: 'req-7' }, { status: 500 })
+          : HttpResponse.json(userPageFixture),
+      ),
+    );
+    renderWithProviders(
+      <UserList
+        loading={<p>loading users</p>}
+        renderError={({ onRetry, requestId }) => (
+          <button onClick={onRetry} type="button">
+            retry {requestId}
+          </button>
+        )}
+      />,
+      { locale: 'vi' },
+    );
+    expect(screen.getByText('loading users')).toBeInTheDocument();
+
+    const retry = await screen.findByRole('button', { name: 'retry req-7' });
+    isFailing = false;
+    await userEvent.click(retry);
+
+    expect(await findNameLink()).toBeInTheDocument();
+  });
+});

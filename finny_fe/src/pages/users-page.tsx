@@ -1,0 +1,54 @@
+import { useState } from 'react';
+
+import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
+import { CanWrite, usePermission } from '@/features/access';
+import { useSessionQuery } from '@/features/auth';
+import { CreateUserDialog, UserBreadcrumb, UserList, UserListToolbar } from '@/features/user';
+import { Badge, Button, cn } from '@mindra-ui';
+
+import styles from './user-page.module.css';
+
+/** Placeholder rows while the first page of users loads. */
+const LOADING_ROWS = 5;
+
+/**
+ * FIN-01 UC 4.4, main flow "Xem danh sách" (Figma 736:264241). Open to a user with View on
+ * FIN-01 at the working company; "Thêm người dùng", a dialog over the list, also needs Create.
+ */
+export const UsersPage = () => {
+  const { t } = useTranslation('user');
+  const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
+  const company = useSessionQuery().data?.activeCompany;
+  const [isCreating, setIsCreating] = useState(false);
+
+  if (!canView) return <ForbiddenState />;
+
+  return (
+    <section className={styles.page}>
+      <PageTitle title={t('list.title')} />
+      <UserBreadcrumb isList />
+      <header className={styles.header}>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
+        {company ? (
+          <Badge variant="secondary">{t('list.atCompany', { company: company.name })}</Badge>
+        ) : null}
+        <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin01}>
+          <Button className={styles.create} onClick={() => setIsCreating(true)}>
+            {t('list.create')}
+          </Button>
+        </CanWrite>
+      </header>
+      <UserListToolbar />
+      <UserList
+        loading={<ListSkeleton rows={LOADING_ROWS} />}
+        renderError={({ onRetry, requestId }) => (
+          <ErrorState onRetry={onRetry} requestId={requestId} />
+        )}
+      />
+      <CreateUserDialog isOpen={isCreating} onClose={() => setIsCreating(false)} />
+    </section>
+  );
+};

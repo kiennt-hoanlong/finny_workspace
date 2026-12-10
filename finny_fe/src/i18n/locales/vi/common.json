@@ -130,5 +130,21 @@
       "stay": "Ở lại",
       "confirm": "Chuyển pháp nhân"
     }
+  },
+  "system": {
+    "title": "Hệ thống",
+    "subtitle": "Quản trị · {{company}} · mục bạn thấy tùy vai trò tại pháp nhân đang làm việc",
+    "count": "{{count}} mục",
+    "open": "Mở",
+    "openTile": "Mở {{title}}",
+    "section": {
+      "access": "Người dùng và phân quyền"
+    },
+    "tile": {
+      "users": {
+        "title": "Người dùng",
+        "description": "Tài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân"
+      }
+    }
   }
 }
