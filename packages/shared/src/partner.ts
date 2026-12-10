@@ -210,6 +210,8 @@ export interface IPartnerListQuery {
   groupId?: string;
   /** `true`: only partners that are one of our own companies. `false`: only the others. */
   isInternal?: boolean;
+  /** `false`: leaves out merged partners, as a picker does (UC 4.9 1b). `true`: only those. */
+  isMerged?: boolean;
   source?: EPartnerSource;
 }
 
