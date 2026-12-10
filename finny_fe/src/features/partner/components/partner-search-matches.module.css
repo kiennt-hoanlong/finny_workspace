@@ -1,0 +1,9 @@
+/* DRAFT: no design draws these lines yet. One small muted line per match, like the note of a
+   partner offered as a likely duplicate. In a grid cell, which does not wrap, a long line ends
+   with an ellipsis; on a card it wraps. */
+.match {
+  display: block;
+  overflow: hidden;
+  color: var(--mindra-muted-foreground);
+  text-overflow: ellipsis;
+}

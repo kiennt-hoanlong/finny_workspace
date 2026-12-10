@@ -5,19 +5,21 @@ import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } f
 
 import { getPartnerPath } from '../config';
 import { formatPartnerRoles } from '../format';
+import { PartnerSearchMatches } from './partner-search-matches';
 import { PartnerStatusBadge } from './partner-status-badge';
 import styles from './partner-table.module.css';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartnerListItem } from '@finny/shared';
 
 interface IPartnerTableProps {
-  partners: IPartner[];
+  partners: IPartnerListItem[];
   className?: string;
 }
 
 /**
  * Rows of design 4.1 (Figma 191:858; tablet 191:1034 leaves out the role and phone columns).
- * The "Nguồn tạo" column waits for the API to carry it (P0-T05.6).
+ * The "Nguồn tạo" column waits for the API to carry it (P0-T05.6). Under the name, why the
+ * search found the partner, if by something the row does not show (bước 3, 3b, 3c).
  */
 export const PartnerTable = ({ partners, className }: IPartnerTableProps) => {
   const { t } = useTranslation('partner');
@@ -40,7 +42,12 @@ export const PartnerTable = ({ partners, className }: IPartnerTableProps) => {
             <GridCell type="link">
               <Link to={getPartnerPath(partner.id)}>{partner.code}</Link>
             </GridCell>
-            <GridCell title={partner.name}>{partner.name}</GridCell>
+            <GridCell className={cn(partner.searchMatches.length > 0 && styles.explained)}>
+              <span className={styles.name} title={partner.name}>
+                {partner.name}
+              </span>
+              <PartnerSearchMatches matches={partner.searchMatches} />
+            </GridCell>
             <GridCell>{partner.taxCode}</GridCell>
             <GridCell className={styles.wideOnly}>{formatPartnerRoles(partner, t)}</GridCell>
             <GridCell className={styles.wideOnly}>{partner.phone}</GridCell>
