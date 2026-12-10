@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
 import { toPartnerFormValues } from './format';
-import { partnerFormSchema } from './schemas';
+import { editPartnerFormSchema, partnerFormSchema } from './schemas';
 
 import type { IPartner } from '@finny/shared';
 
@@ -29,10 +29,13 @@ const EMPTY_PARTNER_FORM: TPartnerFormValues = {
   payableCreditDays: '',
 };
 
-/** The partner form of design 4.2: empty for a new partner, or filled with the one to edit. */
+/**
+ * The partner form of design 4.2: empty for a new partner, or filled with the one to edit. An
+ * individual's tax code then comes masked (QT-34 a), and may stay so.
+ */
 export const usePartnerForm = (partner?: IPartner) =>
   useForm<TPartnerFormValues, unknown, TPartnerFormInput>({
-    resolver: zodResolver(partnerFormSchema),
+    resolver: zodResolver(partner ? editPartnerFormSchema(partner) : partnerFormSchema),
     defaultValues: partner ? toPartnerFormValues(partner) : EMPTY_PARTNER_FORM,
   });
 

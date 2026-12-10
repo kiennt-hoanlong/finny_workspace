@@ -5,6 +5,7 @@ import {
   EAuditRejectionReason,
   EPermissionAction,
   hasPermission,
+  PARTNER_WRITE_ACTIONS,
 } from '@finny/shared';
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -23,10 +24,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
-const { Create, Update, Delete } = EPermissionAction;
-
-/** The cells of FIN-03 that change the directory. */
-const WRITE_ACTIONS: ReadonlySet<EPermissionAction> = new Set([Create, Update, Delete]);
+/** The cells of FIN-03 that change the directory; the session leaves them out as this refuses. */
+const WRITE_ACTIONS: ReadonlySet<EPermissionAction> = new Set(PARTNER_WRITE_ACTIONS);
 
 /** What of a request a refusal is logged with. */
 export type TPartnerAccessRequest = IAuditRequest & { originalUrl: string };

@@ -35,7 +35,7 @@ describe('getErrorTextKey', () => {
     [
       'a write at an inactive company',
       apiError(403, EApiErrorCode.CompanyInactive),
-      'error.forbidden',
+      'error.companyInactive',
     ],
     [
       'a write prepared in another working company (3b)',

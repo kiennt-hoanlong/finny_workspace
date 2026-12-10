@@ -1,7 +1,16 @@
+import { EPartnerKind } from '@finny/shared';
+
 import { createI18n } from '@/i18n';
 import { partnerFixture } from '@/test-utils';
 
-import { formatPartnerRoles, formatPartnerSummary, isNewPartnerName } from './format';
+import {
+  formatPartnerRoles,
+  formatPartnerSummary,
+  isNewPartnerName,
+  toUpdatePartnerInput,
+} from './format';
+
+import type { TPartnerFormInput } from './schemas';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 
@@ -45,5 +54,49 @@ describe('isNewPartnerName', () => {
 
   it('tells a name the partner does not go by yet', () => {
     expect(isNewPartnerName(partner, 'Minh An Materials')).toBe(true);
+  });
+});
+
+describe('toUpdatePartnerInput', () => {
+  const person: TPartnerFormInput = {
+    code: 'NCC-05',
+    name: 'Nguyễn Văn An',
+    shortName: null,
+    kind: EPartnerKind.Individual,
+    isCustomer: false,
+    isSupplier: true,
+    taxCode: '******4567',
+    address: null,
+    phone: null,
+    email: null,
+    contactName: null,
+    receivableCreditDays: null,
+    payableCreditDays: null,
+  };
+  const saved = { taxCode: '******4567' };
+
+  it("leaves out an individual's masked tax code left as it came, and the code (QT-34 a)", () => {
+    const input = toUpdatePartnerInput(person, saved);
+
+    expect(input).not.toHaveProperty('taxCode');
+    expect(input).not.toHaveProperty('code');
+    expect(input).toMatchObject({ name: 'Nguyễn Văn An', kind: EPartnerKind.Individual });
+  });
+
+  it('sends a tax code typed in place of the masked one, or the box cleared', () => {
+    expect(toUpdatePartnerInput({ ...person, taxCode: '8001234568' }, saved)).toMatchObject({
+      taxCode: '8001234568',
+    });
+    expect(toUpdatePartnerInput({ ...person, taxCode: null }, saved)).toMatchObject({
+      taxCode: null,
+    });
+  });
+
+  it("sends an organization's tax code, which never comes masked", () => {
+    const organization = { ...person, kind: EPartnerKind.Organization, taxCode: '0101234567' };
+
+    expect(toUpdatePartnerInput(organization, { taxCode: '0101234567' })).toMatchObject({
+      taxCode: '0101234567',
+    });
   });
 });
