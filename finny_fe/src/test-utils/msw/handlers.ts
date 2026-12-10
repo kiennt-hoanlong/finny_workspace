@@ -22,6 +22,7 @@ export const handlers = [
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners/:id/merge', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),

@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useQueryStates } from 'nuqs';
 
 import {
+  addPartnerAlias,
   createPartner,
   createPartnerGroup,
   mergePartners,
@@ -78,6 +79,19 @@ export const useMergePartnersMutation = () => {
         queryClient.invalidateQueries({ queryKey: partnerKeys.all }),
         queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
       ]);
+    },
+  });
+};
+
+/** "Dùng đối tác này": the name typed on the form becomes another name of the partner chosen. */
+export const useAddPartnerAliasMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: addPartnerAlias,
+    // A search now finds the partner by that name too.
+    onSuccess: async (partner) => {
+      queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
+      await queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
     },
   });
 };

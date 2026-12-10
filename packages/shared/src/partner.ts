@@ -46,9 +46,20 @@ export const EPartnerCodeChangeDecision = {
 export type EPartnerCodeChangeDecision =
   (typeof EPartnerCodeChangeDecision)[keyof typeof EPartnerCodeChangeDecision];
 
+/** How a partner came into the directory. */
+export const EPartnerSource = {
+  /** Entered on the partner form. */
+  Manual: 'MANUAL',
+  /** Created by an Excel import. */
+  Excel: 'EXCEL',
+} as const;
+
+export type EPartnerSource = (typeof EPartnerSource)[keyof typeof EPartnerSource];
+
 // The columns are TEXT: these limits are the application's, the same in forms and in the API.
 export const PARTNER_CODE_MAX_LENGTH = 20;
 export const PARTNER_NAME_MAX_LENGTH = 255;
+export const PARTNER_SHORT_NAME_MAX_LENGTH = 100;
 export const PARTNER_TAX_CODE_MAX_LENGTH = 20;
 export const PARTNER_ADDRESS_MAX_LENGTH = 500;
 export const PARTNER_PHONE_MAX_LENGTH = 30;
@@ -80,6 +91,13 @@ export const PARTNER_TAX_CODE_PATTERN = /^[0-9A-Z-]+$/;
 /** The stored form of a tax code, so one written in lower case still finds its duplicate. */
 export const normalizeTaxCode = (value: string): string => value.trim().toUpperCase();
 
+/**
+ * The form in which two names of a partner are compared: Unicode NFC, trimmed, inner spaces
+ * collapsed, lower case. "Cty  Minh An" and "cty minh an" are the same name.
+ */
+export const normalizePartnerNameKey = (value: string): string =>
+  value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
 /** What a list or a link needs of a related record. */
 export interface ICodedRef {
   id: string;
@@ -92,6 +110,10 @@ export interface IPartner {
   id: string;
   code: string;
   name: string;
+  /** A short name to find the partner by. */
+  shortName: string | null;
+  /** Other names the partner is known by, in alphabetical order. A search finds it by each one. */
+  aliases: string[];
   kind: EPartnerKind;
   isCustomer: boolean;
   isSupplier: boolean;
@@ -101,6 +123,7 @@ export interface IPartner {
   email: string | null;
   note: string | null;
   status: EPartnerStatus;
+  source: EPartnerSource;
   /** Set when the partner is one of our own companies: transactions with it are internal. */
   internalCompany: ICodedRef | null;
   /** Set exactly when `status` is `MERGED`: the partner that replaced this one. */
@@ -118,6 +141,7 @@ export interface IPartner {
 export interface ICreatePartnerInput {
   code: string;
   name: string;
+  shortName?: string | null;
   kind?: EPartnerKind;
   isCustomer?: boolean;
   isSupplier?: boolean;
@@ -145,7 +169,7 @@ export interface IUpdatePartnerInput extends Partial<Omit<ICreatePartnerInput, '
 export interface IPartnerListQuery {
   page?: number;
   limit?: number;
-  /** Part of the code, the name or the tax code, case ignored. */
+  /** Part of the code, the name, the short name, an alias or the tax code, case ignored. */
   q?: string;
   /** A whole tax code, normalised: how a form finds partners that already carry it. */
   taxCode?: string;
@@ -155,6 +179,9 @@ export interface IPartnerListQuery {
   isCustomer?: boolean;
   isSupplier?: boolean;
   groupId?: string;
+  /** `true`: only partners that are one of our own companies. `false`: only the others. */
+  isInternal?: boolean;
+  source?: EPartnerSource;
 }
 
 /** Query of `GET /partners/duplicates`: one page of tax codes, in their order. */
@@ -179,6 +206,16 @@ export interface IPartnerDuplicateGroup {
  */
 export interface IMergePartnersInput {
   sourceIds: string[];
+}
+
+/**
+ * Body of `POST /partners/:id/aliases`: one more name the partner is known by, such as the name a
+ * user typed before choosing this partner with "Dùng đối tác này". A name the partner already
+ * carries, as its name or as an alias (case and spaces ignored), changes nothing and is no error.
+ * Answers with the partner. Refused with `PARTNER_MERGED` when the partner is merged.
+ */
+export interface IAddPartnerAliasInput {
+  name: string;
 }
 
 export interface IPartnerGroup {

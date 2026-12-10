@@ -1,5 +1,6 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   EPartnerStatus,
   normalizePartnerCode,
   normalizeTaxCode,
@@ -34,6 +35,8 @@ export const partnerSchema = z.object({
   id: z.string(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
+  aliases: z.array(z.string()),
   kind: z.enum(EPartnerKind),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
@@ -43,6 +46,7 @@ export const partnerSchema = z.object({
   email: z.string().nullable(),
   note: z.string().nullable(),
   status: z.enum(EPartnerStatus),
+  source: z.enum(EPartnerSource),
   internalCompany: codedRefSchema.nullable(),
   mergedInto: codedRefSchema.nullable(),
   groups: z.array(codedRefSchema),

@@ -11,6 +11,7 @@ import {
 } from './schemas';
 
 import type {
+  IAddPartnerAliasInput,
   ICreatePartnerGroupInput,
   ICreatePartnerInput,
   IMergePartnersInput,
@@ -84,6 +85,19 @@ export const mergePartners = async ({
   input,
 }: IUpdateVariables<IMergePartnersInput>): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}/merge`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/**
+ * Adds a name the partner is known by, and answers with the partner. A name it already carries,
+ * as its name or an alias, changes nothing.
+ */
+export const addPartnerAlias = async ({
+  id,
+  input,
+}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });

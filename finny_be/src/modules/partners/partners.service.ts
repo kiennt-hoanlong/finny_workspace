@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerStatus, normalizePartnerNameKey } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
@@ -6,10 +6,15 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
+import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
+
+/** `true`: the partners that are one of our own companies. `false`: every other partner. */
+const toInternalFilter = (isInternal: boolean): Prisma.PartnerWhereInput =>
+  isInternal ? { internalCompanyId: { not: null } } : { internalCompanyId: null };
 
 const toWhere = ({
   q,
@@ -19,21 +24,39 @@ const toWhere = ({
   isCustomer,
   isSupplier,
   groupId,
+  isInternal,
+  source,
 }: PartnerQueryDto): Prisma.PartnerWhereInput => {
   const text = q
     ? { contains: escapeLikePattern(q), mode: Prisma.QueryMode.insensitive }
     : undefined;
+  const anyName = text && [
+    { code: text },
+    { name: text },
+    { shortName: text },
+    { taxCode: text },
+    { aliases: { some: { name: text } } },
+  ];
   // Prisma leaves out a condition whose value is `undefined`.
   return {
-    ...(text ? { OR: [{ code: text }, { name: text }, { taxCode: text }] } : {}),
+    ...(anyName ? { OR: anyName } : {}),
     ...(taxCode ? { taxCode } : {}),
     kind,
     status,
     isCustomer,
     isSupplier,
+    source,
     ...(groupId ? { groups: { some: { groupId } } } : {}),
+    ...(isInternal === undefined ? {} : toInternalFilter(isInternal)),
   };
 };
+
+const partnerMergedError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerMerged,
+    'A merged partner cannot change',
+  );
 
 /** The rules the database holds for a partner write, as the errors a client reads. */
 const toWriteError = (error: unknown): unknown => {
@@ -154,11 +177,7 @@ export class PartnersService {
           throw new NotFoundException('Partner not found');
         }
         if (current.status === EPartnerStatus.Merged) {
-          throw new AppException(
-            HttpStatus.CONFLICT,
-            EApiErrorCode.PartnerMerged,
-            'A merged partner cannot change',
-          );
+          throw partnerMergedError();
         }
         // Only the groups the partner joins now must be active: it may stay in an inactive one.
         const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
@@ -181,5 +200,35 @@ export class PartnersService {
     } catch (error) {
       throw toWriteError(error);
     }
+  }
+
+  /**
+   * A name the partner already carries changes nothing: its own name is checked here, its aliases
+   * by the unique index on the partner and the name key, which also keeps a name once when two
+   * requests add it together. Serializable because the status and the name are read first.
+   */
+  async addAlias(id: string, { name }: AddPartnerAliasDto, actorId: string): Promise<IPartnerView> {
+    const nameKey = normalizePartnerNameKey(name);
+    return this.prisma.serializable(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id },
+        select: { name: true, status: true },
+      });
+      if (!partner) {
+        throw new NotFoundException('Partner not found');
+      }
+      if (partner.status === EPartnerStatus.Merged) {
+        throw partnerMergedError();
+      }
+      if (normalizePartnerNameKey(partner.name) !== nameKey) {
+        await tx.partnerAlias.createMany({
+          data: [{ partnerId: id, name, nameKey, createdById: actorId }],
+          skipDuplicates: true,
+        });
+      }
+      return toPartnerView(
+        await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+      );
+    });
   }
 }

@@ -72,6 +72,7 @@ model User {
   partnersUpdated            Partner[]                   @relation("PartnerUpdatedBy")
   partnerCodeChanges         PartnerCodeChange[]
   partnerCodeChangeApprovals PartnerCodeChangeApproval[]
+  partnerAliases             PartnerAlias[]
 
   @@map("users")
 }
@@ -592,6 +593,13 @@ enum PartnerStatus {
   MERGED
 }
 
+enum PartnerSource {
+  /// Entered on the partner form.
+  MANUAL
+  /// Created by an Excel import.
+  EXCEL
+}
+
 /// A customer or a supplier. One directory, shared by every company: no company column here.
 model Partner {
   id         String        @id @default(uuid())
@@ -599,6 +607,8 @@ model Partner {
   /// approved.
   code       String        @unique
   name       String
+  /// A short name to find the partner by.
+  shortName  String?
   kind       PartnerKind   @default(ORGANIZATION)
   /// One partner can be both: receivables and payables of the same party are offset later.
   isCustomer Boolean       @default(false)
@@ -610,6 +620,7 @@ model Partner {
   email      String?
   note       String?
   status     PartnerStatus @default(ACTIVE)
+  source     PartnerSource @default(MANUAL)
 
   /// Set when the partner is one of our own companies: what makes a transaction with it an
   /// internal one.
@@ -632,6 +643,7 @@ model Partner {
   groups       PartnerGroupMember[]
   bankAccounts PartnerBankAccount[]
   codeChanges  PartnerCodeChange[]
+  aliases      PartnerAlias[]
 
   @@index([taxCode])
   @@index([mergedIntoId])
@@ -662,6 +674,23 @@ model PartnerGroupMember {
   @@id([partnerId, groupId])
   @@index([groupId])
   @@map("partner_group_members")
+}
+
+/// Another name a partner is known by: a search finds the partner by it.
+model PartnerAlias {
+  id          String   @id @default(uuid())
+  partnerId   String
+  partner     Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  name        String
+  /// `normalizePartnerNameKey(name)` of @finny/shared: a partner carries a name once, case and
+  /// spaces ignored.
+  nameKey     String
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+
+  @@unique([partnerId, nameKey])
+  @@map("partner_aliases")
 }
 
 model PartnerBankAccount {
