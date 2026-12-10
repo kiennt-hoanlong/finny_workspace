@@ -349,6 +349,36 @@ describe('PartnerMergeSuggestionList', () => {
     expect(urls.at(-1)).toBe('?page=2');
   });
 
+  it('keeps the rows shown, marked busy, while the next status loads', async () => {
+    // The rejected suggestions wait until the test gives them.
+    const rejected = Promise.withResolvers<TSuggestionPage>();
+    server.use(
+      http.get('*/partner-merge-suggestions', async ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status');
+        if (status !== EPartnerMergeSuggestionStatus.Rejected) {
+          return HttpResponse.json(waitingPage);
+        }
+        return HttpResponse.json(await rejected.promise);
+      }),
+    );
+    renderSuggestions();
+    const card = (await screen.findByRole('heading', { name: '3 suggestions' })).closest(
+      '[aria-busy]',
+    );
+    expect(card).toHaveAttribute('aria-busy', 'false');
+
+    await chooseStatus('Rejected');
+
+    await waitFor(() => expect(card).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.queryByText('loading suggestions')).not.toBeInTheDocument();
+    expect(getRow('DT00131 Cty Minh An')).toBeInTheDocument();
+
+    rejected.resolve(pageOf([toMergeSuggestionSummary(partnerMergeSuggestionRejectedFixture)]));
+
+    expect(await screen.findByRole('heading', { name: '1 suggestion' })).toBeInTheDocument();
+    expect(card).toHaveAttribute('aria-busy', 'false');
+  });
+
   it('opens the compare page from anywhere on a row', async () => {
     answerSuggestions(waitingPage);
     const { router } = renderSuggestions();
