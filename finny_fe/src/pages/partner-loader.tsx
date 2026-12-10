@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { useParams } from 'react-router';
 
-import { NotFoundState } from '@/components/common';
+import { ForbiddenState, NotFoundState } from '@/components/common';
 import { usePartnerQuery } from '@/features/partner';
 import { hasErrorCode } from '@/lib';
 import { Skeleton } from '@mindra-ui';
@@ -25,6 +25,10 @@ export const PartnerLoader = ({ children }: IPartnerLoaderProps) => {
   // BAD_REQUEST: the id in the URL is not a UUID, so no such partner can exist.
   if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
     return <NotFoundState />;
+  }
+  // No View on FIN-03 at the working company (QT-19 a): the backend has the last word.
+  if (hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
+    return <ForbiddenState />;
   }
   // A failed background refetch keeps showing the partner already on screen.
   if (!partner) throw error;

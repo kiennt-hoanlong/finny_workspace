@@ -14,7 +14,7 @@ import type { IPartnerBankAccountRowActions } from '../types';
 
 interface IPartnerBankAccountListProps {
   accounts: IPartnerBankAccount[];
-  /** Left out for a merged partner, whose accounts only read. */
+  /** Left out when the accounts only read: a merged partner, or a user who may change none. */
   actions?: IPartnerBankAccountRowActions;
 }
 
@@ -33,7 +33,7 @@ const PartnerBankAccountList = ({ accounts, actions }: IPartnerBankAccountListPr
 
 interface IPartnerBankAccountContentProps {
   partnerId: string;
-  /** Left out for a merged partner, whose accounts only read. */
+  /** Left out when the accounts only read: a merged partner, or a user who may change none. */
   actions?: IPartnerBankAccountRowActions;
 }
 

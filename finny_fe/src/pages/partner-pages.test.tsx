@@ -1,10 +1,17 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
-import { partnerFixture, renderWithProviders, server, stubViewportWidth } from '@/test-utils';
+import {
+  fin03Cells,
+  partnerFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+  stubViewportWidth,
+} from '@/test-utils';
 
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
@@ -40,10 +47,16 @@ afterEach(() => {
 });
 
 describe('NewPartnerPage', () => {
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Create));
+  });
+
   it('shows the form under its title, with the way back to the list', async () => {
     renderAt('/catalogs/partners/new');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Add partner' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Add partner' }),
+    ).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(breadcrumb).getByText('Catalogs')).toBeInTheDocument();
     expect(within(breadcrumb).getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
@@ -60,7 +73,7 @@ describe('NewPartnerPage', () => {
     server.use(http.post('*/partners/duplicate-suggestions', () => HttpResponse.json([])));
     const { router } = renderAt('/catalogs/partners/new');
 
-    await userEvent.type(screen.getByLabelText('Partner code'), 'ncc0001');
+    await userEvent.type(await screen.findByLabelText('Partner code'), 'ncc0001');
     await userEvent.type(screen.getByLabelText('Partner name'), 'An Phat Paper Co., Ltd');
     await userEvent.type(screen.getByLabelText('Tax code'), '0101234567');
     await userEvent.click(screen.getByLabelText('Is a supplier'));
@@ -149,6 +162,10 @@ describe('PartnerDetailPage', () => {
 });
 
 describe('EditPartnerPage', () => {
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+  });
+
   it('saves a change made from the detail page, which then shows it (P0-T06-S4)', async () => {
     // A desktop, where "Edit" is a button of the title row.
     stubViewportWidth(1440);

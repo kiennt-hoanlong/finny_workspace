@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 
-import { EPartnerStatus } from '@finny/shared';
+import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { useWritePermission } from '@/features/access';
 import { Button, Callout } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
@@ -29,17 +30,23 @@ interface IPartnerBankAccountCardProps {
 /**
  * Card "Tài khoản ngân hàng" of the partner page (design 4.5, P0-T17): the default account is
  * the one a payment fills in. A merged partner can no longer change, so its card only reads.
+ * Otherwise a button shows to the user who holds its cell (QT-19 d, e; UC 4.5, 1a). The backend
+ * still refuses an administrator who holds it, and each change shows that refusal.
  */
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
   const accounts = usePartnerBankAccountsQuery(partner.id);
   const update = useUpdatePartnerBankAccountMutation();
+  const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
+  const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   /** The add dialog, while open: whether the partner had no account at all as it opened. */
   const [adding, setAdding] = useState<{ isFirstAccount: boolean } | null>(null);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
   const isReadOnly = partner.status === EPartnerStatus.Merged;
+  const canAdd = !isReadOnly && canUpdate;
+  const hasRowActions = !isReadOnly && (canUpdate || canDelete);
 
   const handleUpdate = (
     account: IPartnerBankAccount,
@@ -64,6 +71,8 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
     addButtonRef.current?.focus();
   };
   const rowActions: IPartnerBankAccountRowActions = {
+    canUpdate,
+    canDelete,
     isBusy: update.isPending,
     onEdit: (account) => {
       clearUpdateError();
@@ -84,7 +93,7 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   return (
     <PartnerSectionCard
       isFlush
-      actions={isReadOnly ? undefined : addButton}
+      actions={canAdd ? addButton : undefined}
       note={t('bank.note')}
       title={t('bank.title')}
     >
@@ -94,7 +103,7 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         </Callout>
       ) : null}
       <PartnerBankAccountContent
-        actions={isReadOnly ? undefined : rowActions}
+        actions={hasRowActions ? rowActions : undefined}
         partnerId={partner.id}
       />
       {adding ? (

@@ -1,8 +1,9 @@
-import { EPartnerStatus } from '@finny/shared';
+import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 
-import { PageTitle } from '@/components/common';
+import { ForbiddenState, PageTitle } from '@/components/common';
+import { usePermission } from '@/features/access';
 import { EditPartnerForm, getPartnerPath, PartnerBreadcrumb } from '@/features/partner';
 import { cn } from '@mindra-ui';
 
@@ -13,10 +14,15 @@ import type { IPartner } from '@finny/shared';
 
 /**
  * "Sửa đối tác": the form of FIN-03 design 4.2 filled with a saved partner. The design draws no
- * edit screen.
+ * edit screen. It opens for a user with Update on FIN-03 at the working company (QT-19 d); for
+ * anyone else it does not even read the partner. An inactive company still opens it, as "Thêm
+ * đối tác" does.
  */
 export const EditPartnerPage = () => {
   const { t } = useTranslation('partner');
+  const canUpdate = usePermission(EAuditModule.Fin03, EPermissionAction.Update);
+
+  if (!canUpdate) return <ForbiddenState />;
 
   const renderPage = (partner: IPartner) => {
     // A merged partner can no longer change: its own page says where it went.

@@ -330,14 +330,20 @@ describe('the working company in the app frame', () => {
 
   it('sends the company of this tab with a write, and the new one after a switch (H04)', async () => {
     const companies: (string | null)[] = [];
-    const user = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+    // Partners may be edited at both companies; the system screens open at Hoàn Long only.
+    const editPartners = [
+      VIEW_PARTNERS,
+      composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update),
+    ];
+    const viewSystem = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+    const user = { ...sessionUserFixture, permissions: [...editPartners, viewSystem] };
     beSignedIn(user);
     server.use(
       http.get('*/api/backend/auth/companies', () =>
         HttpResponse.json([hoanLongFixture, mindraFixture]),
       ),
       http.post('*/api/backend/auth/active-company', () =>
-        HttpResponse.json({ ...user, permissions: [], activeCompany: mindraFixture }),
+        HttpResponse.json({ ...user, permissions: editPartners, activeCompany: mindraFixture }),
       ),
       http.patch('*/api/backend/partners/:id', ({ request }) => {
         companies.push(request.headers.get(WORKING_COMPANY_HEADER));
@@ -350,14 +356,14 @@ describe('the working company in the app frame', () => {
       await waitFor(() => expect(companies).toHaveLength(sent));
     };
     await save(1);
-    expect(sideMenuLabels()).toContain('Danh mục');
+    expect(sideMenuLabels()).toContain('Hệ thống');
 
     await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByRole('button', { name: /MDR · Mindra/ })).toBeInTheDocument();
-    // The roles at Mindra open no catalog: the side menu follows the switch.
-    expect(sideMenuLabels()).not.toContain('Danh mục');
+    // The roles at Mindra open no system screen: the side menu follows the switch.
+    expect(sideMenuLabels()).not.toContain('Hệ thống');
 
     await router.navigate('/catalogs/partners/pt-1/edit');
     await save(2);

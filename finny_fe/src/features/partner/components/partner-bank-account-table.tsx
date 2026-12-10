@@ -24,7 +24,7 @@ import type { IPartnerBankAccountRowActions } from '../types';
 
 interface IPartnerBankAccountTableProps {
   accounts: IPartnerBankAccount[];
-  /** Left out for a merged partner: no menu, and no column for it. */
+  /** Left out when the menu would be empty, as for a merged partner: no column for it. */
   actions?: IPartnerBankAccountRowActions;
   /** A desktop: every column, and "Sửa ▾" opens the menu. A tablet: four columns and "…". */
   isWide: boolean;
@@ -36,7 +36,10 @@ interface IPartnerBankAccountRowProps {
   isWide: boolean;
 }
 
-/** The last cell of a row: "Sửa ▾" as the desktop grid of design 4.5 has it, "…" on a tablet. */
+/**
+ * The last cell of a row: "Sửa ▾" as the desktop grid of design 4.5 has it, "…" on a tablet. A
+ * user without the Update cell sees no "Sửa" (UC 4.5, 1a), so "…" opens the menu for them.
+ */
 const PartnerBankAccountActionsCell = ({
   account,
   actions,
@@ -44,7 +47,7 @@ const PartnerBankAccountActionsCell = ({
 }: Required<IPartnerBankAccountRowProps>) => {
   const { t } = useTranslation('partner');
 
-  if (!isWide) {
+  if (!isWide || !actions.canUpdate) {
     return (
       <GridCell type="actions">
         <PartnerBankAccountMoreMenu account={account} actions={actions} />
