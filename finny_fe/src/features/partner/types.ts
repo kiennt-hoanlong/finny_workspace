@@ -79,7 +79,10 @@ export interface IPartnerBankAccountRowActions {
   canUpdate: boolean;
   /** "Ngừng dùng", "Dùng lại" and "Xóa": the Delete cell, at an active working company. */
   canDelete: boolean;
-  /** A change from the menu is on its way: the items that send one wait for it. */
+  /**
+   * A change from the menu is on its way, until the list is read again after it: the items that
+   * send one wait for it, and so does "Sửa", whose dialog saves against the row's version.
+   */
   isBusy: boolean;
   onEdit: (account: IPartnerBankAccount) => void;
   onUpdate: (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput) => void;

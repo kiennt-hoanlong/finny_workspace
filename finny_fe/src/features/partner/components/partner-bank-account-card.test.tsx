@@ -19,6 +19,7 @@ import {
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
+import { buttonVariants } from '@mindra-ui';
 
 import { PartnerBankAccountCard } from './partner-bank-account-card';
 
@@ -729,6 +730,35 @@ describe('PartnerBankAccountCard', () => {
     ]);
   });
 
+  it('sends "Default" from "Edit account" once it is ticked, with the version it was read at', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'Ky Thuat Co');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Default' }));
+    await save(dialog);
+
+    await waitForDialogToClose();
+    // The old default gives the flag up (QT-07 a).
+    await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
+    expect(cellTexts(screen.getByRole('row', { name: /Vietcombank/ }))[4]).toBe('');
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: {
+          accountHolder: 'Ky Thuat Co',
+          branch: 'Hoan Kiem',
+          isDefault: true,
+          expectedUpdatedAt: secondAccount.updatedAt,
+        },
+      },
+    ]);
+  });
+
   it('says in "Edit account" that someone else changed the account (409), stays open, and the row shows their save', async () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     stubViewportWidth(1440);
@@ -808,6 +838,10 @@ describe('PartnerBankAccountCard', () => {
       name: 'Delete the Techcombank account ending in 0123?',
     });
     expect(dialog).toHaveAccessibleDescription('It cannot be brought back');
+    // "Không" and a red "Xóa".
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveClass(
+      buttonVariants({ variant: 'destructive' }),
+    );
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitForDialogToClose();
     expect(writes).toEqual([]);
@@ -966,6 +1000,40 @@ describe('PartnerBankAccountCard', () => {
         body: { isActive: false, expectedUpdatedAt: secondAccount.updatedAt },
       },
     ]);
+  });
+
+  it('keeps "Edit" until a change from the menu has read the accounts again', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await findRow('Techcombank');
+    // Holds the list read again after the change, then leaves it to the accounts above.
+    const reread = Promise.withResolvers<undefined>();
+    server.use(http.get('*/partners/:id/bank-accounts', async () => reread.promise));
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+
+    // Vietcombank gives the flag up, so the version on screen is on its way out: a dialog opened
+    // on it would save against it and be refused, as if someone else had changed the account.
+    await openMenu(`Edit ${VCB}`);
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    reread.resolve(undefined);
+    await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
+
+    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await save(dialog);
+    await waitForDialogToClose();
+    expect(writes[1]).toEqual({
+      method: 'PATCH',
+      accountId: 'pba-1',
+      body: {
+        accountHolder: partnerBankAccountFixture.accountHolder,
+        branch: partnerBankAccountFixture.branch,
+        expectedUpdatedAt: writeTime(1),
+      },
+    });
   });
 
   it('clears a failed menu choice once a dialog opens', async () => {
