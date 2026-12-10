@@ -1,3 +1,4 @@
+import { PARTNER_MERGE_REJECT_REASON_MAX_LENGTH } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -46,6 +47,17 @@ describe('PartnerMergeRejectDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onReject).toHaveBeenCalledWith('Two companies, one trading name'));
+  });
+
+  it('saves nothing when the reason is longer than the box allows', async () => {
+    const { onReject } = renderDialog();
+
+    await userEvent.click(screen.getByLabelText('Reason'));
+    await userEvent.paste('x'.repeat(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH + 1));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('This is longer than the box allows')).toBeInTheDocument();
+    expect(onReject).not.toHaveBeenCalled();
   });
 
   it('closes without saving on "Cancel" and on Escape', async () => {

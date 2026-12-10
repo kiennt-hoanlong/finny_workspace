@@ -21,6 +21,8 @@ import {
   PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
+  PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
+  PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
@@ -33,6 +35,7 @@ import { paginatedSchema } from '@/lib';
 import type {
   IBank,
   ICodedRef,
+  IConfirmPartnerMergeInput,
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
@@ -47,6 +50,7 @@ import type {
   IPartnerImportRow,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IRejectPartnerMergeSuggestionInput,
   IUserRef,
   TPartnerImportCells,
 } from '@finny/shared';
@@ -377,8 +381,12 @@ export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
 /** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
 export const partnerMergeRejectSchema = z.object({
-  reason: z.string().trim().min(1, { error: 'partner:merge.reject.reasonRequired' }),
-});
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:merge.reject.reasonRequired' })
+    .max(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+}) satisfies z.ZodType<IRejectPartnerMergeSuggestionInput>;
 
 export type TPartnerMergeRejectValues = z.infer<typeof partnerMergeRejectSchema>;
 
@@ -392,26 +400,32 @@ interface IPartnerMergeConfirmRules {
 /**
  * The "Xác nhận" card of design 4.9: the code of the partner being merged, typed again
  * (exception 3c), and a verification note when the identities differ (exception 3b). The code
- * leaves in its stored form, so "dt00131" confirms DT00131.
+ * leaves in its stored form, so "dt00131" confirms DT00131. The page adds the partner kept to
+ * make the body of the confirm request.
  */
 export const createPartnerMergeConfirmSchema = ({
   mergedCode,
   needsVerification,
 }: IPartnerMergeConfirmRules) =>
   z.object({
+    // The box shows only while the identities differ. A note left in it when it goes away is
+    // neither checked nor sent.
     verificationNote: z
       .string()
       .trim()
       .refine((value) => !needsVerification || value !== '', {
         error: 'partner:merge.confirm.verificationRequired',
       })
-      // The box goes away when the identities match again: a note typed in it is not sent.
+      .refine(
+        (value) => !needsVerification || value.length <= PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
+        { error: TOO_LONG },
+      )
       .transform((value) => (needsVerification && value !== '' ? value : undefined)),
     typedCode: z
       .string()
       .overwrite(normalizePartnerCode)
       .refine((value) => value === mergedCode, { error: 'partner:merge.confirm.codeMismatch' }),
-  });
+  }) satisfies z.ZodType<Omit<IConfirmPartnerMergeInput, 'keepPartnerId'>>;
 
 type TPartnerMergeConfirmSchema = ReturnType<typeof createPartnerMergeConfirmSchema>;
 

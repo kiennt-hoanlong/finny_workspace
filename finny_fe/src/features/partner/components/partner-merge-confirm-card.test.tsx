@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -118,6 +119,18 @@ describe('PartnerMergeConfirmCard', () => {
         verificationNote: 'Called both companies',
       }),
     );
+  });
+
+  it('does not merge with a verification note longer than the box allows', async () => {
+    const { onConfirm } = renderCard({ mergedCode: 'DT00136', needsVerification: true });
+
+    await userEvent.click(screen.getByLabelText('Verification note'));
+    await userEvent.paste('x'.repeat(PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH + 1));
+    await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00136');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
+
+    expect(await screen.findByText('This is longer than the box allows')).toBeInTheDocument();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('clears the code typed but keeps the note when the partner kept is switched', async () => {
