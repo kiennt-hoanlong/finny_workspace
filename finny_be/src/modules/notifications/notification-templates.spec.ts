@@ -37,6 +37,81 @@ describe('notification templates', () => {
     });
   });
 
+  it('words the notices of a code change request as FIN-03 QT-24.4 and UC 4.10 4c do', () => {
+    const notice = {
+      oldCode: 'DT00126',
+      newCode: 'DT00200',
+      companyName: 'Hoàn Long',
+      link: 'https://finny.example/catalogs/partners/code-changes/c-1',
+    };
+
+    expect(composeStoredMail(ENotificationKind.PartnerCodeChangeTurn, notice)).toEqual({
+      subject: 'Finny: yêu cầu đổi mã chờ bạn duyệt',
+      text: 'Có yêu cầu đổi mã DT00126 thành DT00200 của Hoàn Long chờ bạn duyệt: https://finny.example/catalogs/partners/code-changes/c-1',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangeReminder, {
+        ...notice,
+        link: null,
+        waitedDays: 10,
+      }),
+    ).toEqual({
+      subject: 'Finny: nhắc duyệt yêu cầu đổi mã',
+      text: 'Yêu cầu đổi mã DT00126 thành DT00200 đã chờ duyệt 10 ngày. Hãy duyệt hoặc từ chối',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangeRejected, {
+        ...notice,
+        link: null,
+        reason: 'Đối tác đã gộp vào DT00125',
+      }),
+    ).toEqual({
+      subject: 'Finny: yêu cầu đổi mã bị từ chối',
+      text: 'Yêu cầu đổi mã DT00126 thành DT00200 của Hoàn Long bị từ chối, mã giữ nguyên. Lý do: Đối tác đã gộp vào DT00125',
+    });
+  });
+
+  it('words the control notices of a merge and a code change, accounts by their last digits', () => {
+    const merge = {
+      actorName: 'Kế toán Hoàn Long',
+      mergedAt: AT.toISOString(),
+      merged: { code: 'DT00131', name: 'Cty Sao Mai HN' },
+      kept: { code: 'DT00125', name: 'Cty Sao Mai' },
+    };
+
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergedControl, {
+        ...merge,
+        movedAccounts: [{ bank: 'Vietcombank', lastDigits: '7890' }],
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát, gộp đối tác',
+      text:
+        'Đã gộp DT00131 vào DT00125 (Cty Sao Mai). Đối tác bị gộp: Cty Sao Mai HN. ' +
+        'Người xác nhận: Kế toán Hoàn Long, lúc 09:15 05/01/2027\n' +
+        'Tài khoản ngân hàng chuyển sang:\nVietcombank, số cuối 7890',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergedControl, { ...merge, movedAccounts: [] })
+        .text,
+    ).not.toContain('Tài khoản');
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangedControl, {
+        actorName: 'Tổng giám đốc',
+        changedAt: AT.toISOString(),
+        oldCode: 'DT00126',
+        newCode: 'NCC-05',
+        partnerName: 'Cty Hồng Hà',
+        companyName: 'Hoàn Long',
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát, đổi mã đối tác',
+      text:
+        'Đổi mã đối tác DT00126 thành NCC-05 (Cty Hồng Hà) có hiệu lực, theo yêu cầu ở Hoàn Long. ' +
+        'Người duyệt bước cuối: Tổng giám đốc, lúc 09:15 05/01/2027',
+    });
+  });
+
   it('words the control notice of a reissued temporary password as Bảng 3.3a does', () => {
     expect(
       composeStoredMail(ENotificationKind.TemporaryPasswordReissued, {

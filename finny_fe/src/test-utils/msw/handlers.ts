@@ -1,30 +1,80 @@
+import { EApiErrorCode, EPartnerImportRowResult, EPartnerImportStatus } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
   hoanLongFixture,
+  internalCompanyFixture,
   partnerBankAccountFixture,
-  partnerDuplicatePageFixture,
+  partnerCodeChangeApprovedFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
+  partnerCodeChangeFixture,
+  partnerCodeChangeFixtures,
+  partnerCodeChangePreviewFixture,
+  partnerCodeChangeRejectedFixture,
+  partnerCodeChangeWithdrawnFixture,
+  partnerCompanySettingFixture,
+  partnerDuplicateSuggestionFixtures,
+  partnerExportRowFixture,
   partnerFixture,
   partnerGroupFixture,
   partnerGroupPageFixture,
+  partnerImportAssignedCodePageFixture,
+  partnerImportErrorRowFixture,
+  partnerImportFixture,
+  partnerImportPageFixture,
+  partnerImportPendingRowFixture,
+  partnerImportPendingRowPageFixture,
+  partnerImportRowPageFixture,
   partnerPageFixture,
-  productFixture,
-  productPageFixture,
+  partnerRevealedNumbersFixture,
+  sessionUserFixture,
 } from './fixtures';
+import {
+  partnerMergeSuggestionFixture,
+  partnerMergeSuggestionFixtures,
+  partnerMergeSuggestionPageFixture,
+  toMergedSuggestion,
+  toRejectedSuggestion,
+} from './partner-merge-fixtures';
+
+import type {
+  IConfirmPartnerMergeInput,
+  IPartnerMergeSuggestion,
+  IRejectPartnerMergeSuggestionInput,
+} from '@finny/shared';
+
+const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+
+/** Answers with what `decide` makes of the suggestion of the path, or 404 for an unknown id. */
+const decideSuggestion = (
+  id: string,
+  decide: (suggestion: IPartnerMergeSuggestion) => IPartnerMergeSuggestion,
+) => {
+  const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
+  return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
+};
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
-  http.get('*/products', () => HttpResponse.json(productPageFixture)),
-  http.post('*/products', () => HttpResponse.json(productFixture, { status: 201 })),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
-  // Before `*/partners/:id`, which would take `duplicates` for an id.
-  http.get('*/partners/duplicates', () => HttpResponse.json(partnerDuplicatePageFixture)),
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
-  http.post('*/partners/:id/merge', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/export', () => HttpResponse.json([partnerExportRowFixture])),
+  http.post('*/partners/duplicate-suggestions', () =>
+    HttpResponse.json(partnerDuplicateSuggestionFixtures),
+  ),
   http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
+  http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
+  http.get('*/partners/:id/company-settings', () =>
+    HttpResponse.json([partnerCompanySettingFixture]),
+  ),
+  http.put('*/partners/:id/company-settings/:companyId', () =>
+    HttpResponse.json(partnerCompanySettingFixture),
+  ),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
     HttpResponse.json(partnerBankAccountFixture, { status: 201 }),
@@ -37,8 +87,99 @@ export const handlers = [
     () => new HttpResponse(null, { status: 204 }),
   ),
   http.get('*/banks', () => HttpResponse.json([bankFixture])),
+  http.get('*/internal-companies', () => HttpResponse.json([internalCompanyFixture])),
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
+  http.get('*/partner-imports', () => HttpResponse.json(partnerImportPageFixture)),
+  // The rows are saved and wait for their turn: the counts are still 0.
+  http.post('*/partner-imports', () =>
+    HttpResponse.json(
+      {
+        ...partnerImportFixture,
+        status: EPartnerImportStatus.Pending,
+        importedCount: 0,
+        errorCount: 0,
+        skippedCount: 0,
+        pendingCount: 0,
+      },
+      { status: 201 },
+    ),
+  ),
+  http.get('*/partner-imports/:id', () => HttpResponse.json(partnerImportFixture)),
+  http.get('*/partner-imports/:id/rows', () => HttpResponse.json(partnerImportRowPageFixture)),
+  http.get('*/partner-imports/:id/assigned-codes', () =>
+    HttpResponse.json(partnerImportAssignedCodePageFixture),
+  ),
+  http.get('*/partner-imports/:id/error-rows', () =>
+    HttpResponse.json([partnerImportErrorRowFixture]),
+  ),
+  http.get('*/partner-import-rows/pending', () =>
+    HttpResponse.json(partnerImportPendingRowPageFixture),
+  ),
+  // "Không phải, tạo mới" on row 5 of the example: the row creates DT00131.
+  http.post('*/partner-import-rows/:id/resolve', () =>
+    HttpResponse.json({
+      ...partnerImportPendingRowFixture,
+      result: EPartnerImportRowResult.Imported,
+      reason: null,
+      partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+    }),
+  ),
+  http.post('*/partners/:id/code-changes', () =>
+    HttpResponse.json(partnerCodeChangeFixture, { status: 201 }),
+  ),
+  // Most partners have no request waiting.
+  http.get('*/partners/:id/code-changes/pending', () => HttpResponse.json(null)),
+  // Before `*/partner-code-changes/:id`, which would take `preview` for an id.
+  http.get('*/partner-code-changes/preview', () =>
+    HttpResponse.json(partnerCodeChangePreviewFixture),
+  ),
+  http.get('*/partner-code-changes/waiting-for-me', () =>
+    HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture]),
+  ),
+  http.get<{ id: string }>('*/partner-code-changes/:id', ({ params }) => {
+    const change = partnerCodeChangeFixtures.find(({ id }) => id === params.id);
+    return change ? HttpResponse.json(change) : notFound();
+  }),
+  // The commands answer with the request of the path, in the state each one leads to at last.
+  http.post<{ id: string }>('*/partner-code-changes/:id/approve', ({ params }) =>
+    HttpResponse.json({ ...partnerCodeChangeApprovedFixture, id: params.id }),
+  ),
+  http.post<{ id: string }>('*/partner-code-changes/:id/reject', ({ params }) =>
+    HttpResponse.json({ ...partnerCodeChangeRejectedFixture, id: params.id }),
+  ),
+  http.post<{ id: string }>('*/partner-code-changes/:id/withdraw', ({ params }) =>
+    HttpResponse.json({ ...partnerCodeChangeWithdrawnFixture, id: params.id }),
+  ),
+  http.get('*/partner-merge-suggestions', () =>
+    HttpResponse.json(partnerMergeSuggestionPageFixture),
+  ),
+  http.post('*/partner-merge-suggestions', () =>
+    HttpResponse.json(
+      { suggestion: partnerMergeSuggestionFixture, isExisting: false },
+      { status: 201 },
+    ),
+  ),
+  http.get<{ id: string }>('*/partner-merge-suggestions/:id', ({ params }) =>
+    decideSuggestion(params.id, (suggestion) => suggestion),
+  ),
+  http.post<{ id: string }, IConfirmPartnerMergeInput>(
+    '*/partner-merge-suggestions/:id/confirm',
+    async ({ params, request }) => {
+      const { keepPartnerId, verificationNote } = await request.json();
+      return decideSuggestion(params.id, (suggestion) =>
+        toMergedSuggestion(suggestion, keepPartnerId, verificationNote ?? null),
+      );
+    },
+  ),
+  http.post<{ id: string }, IRejectPartnerMergeSuggestionInput>(
+    '*/partner-merge-suggestions/:id/reject',
+    async ({ params, request }) => {
+      const { reason } = await request.json();
+      return decideSuggestion(params.id, (suggestion) => toRejectedSuggestion(suggestion, reason));
+    },
+  ),
+  http.get('*/api/backend/auth/me', () => HttpResponse.json(sessionUserFixture)),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];

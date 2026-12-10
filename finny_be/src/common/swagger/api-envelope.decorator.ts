@@ -8,6 +8,8 @@ interface IApiEnvelopeOptions {
   /** The route returns a `PaginatedResult`: `data` is the page and `meta` describes it. */
   paginated?: boolean;
   isArray?: boolean;
+  /** `data` may be `null`: the thing asked for does not exist, and that is an answer. */
+  nullable?: boolean;
 }
 
 /**
@@ -16,9 +18,16 @@ interface IApiEnvelopeOptions {
  */
 export const ApiEnvelope = (
   model: Type<unknown>,
-  { status = HttpStatus.OK, paginated = false, isArray = false }: IApiEnvelopeOptions = {},
+  {
+    status = HttpStatus.OK,
+    paginated = false,
+    isArray = false,
+    nullable = false,
+  }: IApiEnvelopeOptions = {},
 ): MethodDecorator => {
   const item = { $ref: getSchemaPath(model) };
+  // OpenAPI 3.0 lets a reference be null only through `allOf`.
+  const single = nullable ? { allOf: [item], nullable: true } : item;
   return applyDecorators(
     ApiExtraModels(model, PaginationMetaDto),
     ApiResponse({
@@ -28,7 +37,7 @@ export const ApiEnvelope = (
         required: paginated ? ['success', 'data', 'meta'] : ['success', 'data'],
         properties: {
           success: { type: 'boolean', enum: [true] },
-          data: paginated || isArray ? { type: 'array', items: item } : item,
+          data: paginated || isArray ? { type: 'array', items: item } : single,
           ...(paginated ? { meta: { $ref: getSchemaPath(PaginationMetaDto) } } : {}),
         },
       },

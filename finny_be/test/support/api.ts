@@ -31,6 +31,7 @@ export interface IApi {
   get(path: string, options?: IRequestOptions): Promise<IReply>;
   post(path: string, options?: IRequestOptions): Promise<IReply>;
   patch(path: string, options?: IRequestOptions): Promise<IReply>;
+  put(path: string, options?: IRequestOptions): Promise<IReply>;
   delete(path: string, options?: IRequestOptions): Promise<IReply>;
 }
 
@@ -69,6 +70,7 @@ export const createApi = (baseUrl: string): IApi => {
     get: (path, options) => request('GET', path, options),
     post: (path, options) => request('POST', path, options),
     patch: (path, options) => request('PATCH', path, options),
+    put: (path, options) => request('PUT', path, options),
     delete: (path, options) => request('DELETE', path, options),
   };
 };

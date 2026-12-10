@@ -31,7 +31,7 @@ export type TPartnerEditableStatus = (typeof PARTNER_EDITABLE_STATUSES)[number];
 
 export const EPartnerCodeChangeStatus = {
   Pending: 'PENDING',
-  /** Both approvals are in and the partner carries the new code. */
+  /** The steps needed are approved and the partner carries the new code. */
   Approved: 'APPROVED',
   Rejected: 'REJECTED',
   Withdrawn: 'WITHDRAWN',
@@ -54,15 +54,20 @@ export const EPartnerSource = {
   Manual: 'MANUAL',
   /** Created by an Excel import. */
   Excel: 'EXCEL',
+  /** "Tạo nhanh": created from the partner picker of a voucher (UC 4.4). */
+  QuickCreate: 'QUICK_CREATE',
 } as const;
 
 export type EPartnerSource = (typeof EPartnerSource)[keyof typeof EPartnerSource];
 
 // The columns are TEXT: these limits are the application's, the same in forms and in the API.
-export const PARTNER_CODE_MAX_LENGTH = 20;
+/** QT-02 a. */
+export const PARTNER_CODE_MAX_LENGTH = 30;
 export const PARTNER_NAME_MAX_LENGTH = 255;
 export const PARTNER_SHORT_NAME_MAX_LENGTH = 100;
 export const PARTNER_TAX_CODE_MAX_LENGTH = 20;
+/** Số giấy tờ (table 4.2, field 16): a citizen ID card has 12 digits, a passport fewer. */
+export const PARTNER_IDENTITY_NO_MAX_LENGTH = 20;
 export const PARTNER_ADDRESS_MAX_LENGTH = 500;
 export const PARTNER_PHONE_MAX_LENGTH = 30;
 export const PARTNER_CONTACT_NAME_MAX_LENGTH = 200;
@@ -71,10 +76,39 @@ export const PARTNER_CREDIT_DAYS_MAX = 999;
 export const PARTNER_NOTE_MAX_LENGTH = 1000;
 /** Longest search text (`q`) the list endpoints accept. */
 export const PARTNER_SEARCH_MAX_LENGTH = 100;
+/** A day in Vietnam, as the "Ngày tạo" filter takes it. */
+export const PARTNER_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** QT-36: the partners one export holds at most; past it, the filters are to be narrowed. */
+export const PARTNER_EXPORT_MAX_ROWS = 20_000;
+
+/** QT-10: the account of what a partner owes, where its company sets none. */
+export const PARTNER_DEFAULT_RECEIVABLE_ACCOUNT = '131';
+/** QT-10: the account of what is owed to a partner, where its company sets none. */
+export const PARTNER_DEFAULT_PAYABLE_ACCOUNT = '331';
+/** UC 4.7 3a: 131, or an account under it such as 1311. */
+export const PARTNER_RECEIVABLE_ACCOUNT_PATTERN = /^131\d{0,7}$/;
+/** UC 4.7 3b: 331, or an account under it such as 3311. */
+export const PARTNER_PAYABLE_ACCOUNT_PATTERN = /^331\d{0,7}$/;
+/** UC 4.7 Bảng 4.7 field 4: đồng, 0 or more, at most 2 decimals. */
+export const PARTNER_CREDIT_LIMIT_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
+
+/**
+ * QT-33 a: the roles a partner created on a journal line is given beforehand, by the account of
+ * the line. `null`: none, the user chooses. The user may change them (QT-33 c).
+ */
+export const partnerRolesForAccount = (
+  accountCode: string,
+): { isCustomer: boolean; isSupplier: boolean } | null => {
+  if (PARTNER_RECEIVABLE_ACCOUNT_PATTERN.test(accountCode)) {
+    return { isCustomer: true, isSupplier: false };
+  }
+  if (PARTNER_PAYABLE_ACCOUNT_PATTERN.test(accountCode)) {
+    return { isCustomer: false, isSupplier: true };
+  }
+  return null;
+};
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
-/** Partners one merge folds into the partner kept. */
-export const PARTNER_MERGE_SOURCES_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
 export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
@@ -101,11 +135,77 @@ export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
  */
 export const normalizePartnerCode = (value: string): string => value.trim().toUpperCase();
 
+/**
+ * QT-02 b: a partner saved without a code is given `DT` and 5 digits, one more than the largest
+ * such code any partner has carried (QT-02 c). Customers and suppliers share the one sequence.
+ */
+export const PARTNER_AUTO_CODE_PATTERN = /^DT\d{5}$/;
+
+export const formatPartnerAutoCode = (sequence: number): string =>
+  `DT${String(sequence).padStart(5, '0')}`;
+
 /** A normalised tax code: digits, letters and dashes (`0101234567`, `0101234567-001`). */
 export const PARTNER_TAX_CODE_PATTERN = /^[0-9A-Z-]+$/;
 
 /** The stored form of a tax code, so one written in lower case still finds its duplicate. */
 export const normalizeTaxCode = (value: string): string => value.trim().toUpperCase();
+
+/** QT-04 c: a company in Vietnam has 10 digits; a branch adds a dash and 3 digits. */
+export const PARTNER_ORGANIZATION_TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
+/** QT-04 c: a person in Vietnam has 10 digits, or the 12 of their ID number since 01/07/2025. */
+export const PARTNER_INDIVIDUAL_TAX_CODE_PATTERN = /^(\d{10}|\d{12})$/;
+
+/** What is wrong with the tax code of a partner (QT-04). */
+export const EPartnerTaxCodeProblem = {
+  /** An organization in Vietnam has none (QT-04 a). */
+  Required: 'REQUIRED',
+  /** Not in the form QT-04 c sets for the kind. */
+  Invalid: 'INVALID',
+} as const;
+
+export type EPartnerTaxCodeProblem =
+  (typeof EPartnerTaxCodeProblem)[keyof typeof EPartnerTaxCodeProblem];
+
+/**
+ * QT-04 for a tax code in its stored form (`normalizeTaxCode`), `null` when it is fine. A foreign
+ * partner's code is the one of its own country: any text up to `PARTNER_TAX_CODE_MAX_LENGTH`.
+ */
+export const partnerTaxCodeProblem = ({
+  kind,
+  isForeign,
+  taxCode,
+}: {
+  kind: EPartnerKind;
+  isForeign: boolean;
+  taxCode: string | null;
+}): EPartnerTaxCodeProblem | null => {
+  if (taxCode === null || taxCode === '') {
+    return kind === EPartnerKind.Organization && !isForeign
+      ? EPartnerTaxCodeProblem.Required
+      : null;
+  }
+  if (isForeign) {
+    return null;
+  }
+  const pattern =
+    kind === EPartnerKind.Organization
+      ? PARTNER_ORGANIZATION_TAX_CODE_PATTERN
+      : PARTNER_INDIVIDUAL_TAX_CODE_PATTERN;
+  return pattern.test(taxCode) ? null : EPartnerTaxCodeProblem.Invalid;
+};
+
+/** Số giấy tờ in its stored form: letters and digits, spaces left out, upper case. */
+export const PARTNER_IDENTITY_NO_PATTERN = /^[0-9A-Z]+$/;
+
+export const normalizeIdentityNo = (value: string): string =>
+  value.replace(/\s/g, '').toUpperCase();
+
+/**
+ * QT-34 a: an individual's numbers (tax code, ID number, bank account) show only their last 4
+ * characters, the rest replaced by `*`. A number of 4 characters or fewer shows as it is.
+ */
+export const maskPartnerNumber = (value: string): string =>
+  value.length <= 4 ? value : `${'*'.repeat(value.length - 4)}${value.slice(-4)}`;
 
 /**
  * The form in which two names of a partner are compared: Unicode NFC, trimmed, inner spaces
@@ -133,7 +233,16 @@ export interface IPartner {
   kind: EPartnerKind;
   isCustomer: boolean;
   isSupplier: boolean;
+  /** Đối tác nước ngoài: the tax code is optional and of any form (QT-04). */
+  isForeign: boolean;
   taxCode: string | null;
+  /** Số giấy tờ: an individual's ID card or passport number; always `null` for an organization. */
+  identityNo: string | null;
+  /**
+   * Số giấy tờ khác (QT-13.3 f): the ID numbers of partners merged into this one that differ from
+   * its own. Compared like its own for duplicates; a person's are masked like it (QT-34).
+   */
+  otherIdentityNos: string[];
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -159,18 +268,29 @@ export interface IPartner {
   updatedAt: string;
 }
 
+/** Where `POST /partners` is sent from: the partner form, or the picker of a voucher. */
+export type TPartnerFormSource = typeof EPartnerSource.Manual | typeof EPartnerSource.QuickCreate;
+
 /**
  * Body of `POST /partners`. A text field left out, empty or `null` is stored as "none".
- * `kind` defaults to `ORGANIZATION`, `isCustomer` and `isSupplier` to `false`.
+ * `kind` defaults to `ORGANIZATION`, `isCustomer`, `isSupplier` and `isForeign` to `false`; at
+ * least one of `isCustomer` and `isSupplier` must be `true`.
  */
 export interface ICreatePartnerInput {
-  code: string;
+  /** Left out, empty or `null`: the partner is given the next `DT` code when it is saved (QT-02). */
+  code?: string | null;
   name: string;
   shortName?: string | null;
   kind?: EPartnerKind;
   isCustomer?: boolean;
   isSupplier?: boolean;
+  isForeign?: boolean;
+  /** Checked against `kind` and `isForeign` by `partnerTaxCodeProblem` (QT-04). */
   taxCode?: string | null;
+  /** Individuals only: an organization's is not kept. */
+  identityNo?: string | null;
+  /** "Tạo nhanh" on a voucher (UC 4.4), else the partner form. Left out: the form. */
+  source?: TPartnerFormSource;
   address?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -181,8 +301,14 @@ export interface ICreatePartnerInput {
   note?: string | null;
   /** Active groups only. */
   groupIds?: string[];
-  /** At most one partner per company. */
+  /** One of our companies, an active one; several partners may stand for one (QT-06 b). */
   internalCompanyId?: string | null;
+  /**
+   * "Không phải, tạo mới" (QT-22 e, f): the partners `POST /partners/duplicate-suggestions` offered
+   * that the user said this one is not. Each pair is remembered when an accountant of the working
+   * company creates the partner; otherwise each is left as a merge suggestion waiting.
+   */
+  notDuplicateOfIds?: string[];
 }
 
 /**
@@ -190,7 +316,9 @@ export interface ICreatePartnerInput {
  * `groupIds` replaces the groups. The code is not here: it changes only through an approved code
  * change. A merged partner cannot be edited.
  */
-export interface IUpdatePartnerInput extends Partial<Omit<ICreatePartnerInput, 'code'>> {
+export interface IUpdatePartnerInput extends Partial<
+  Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds' | 'source'>
+> {
   status?: TPartnerEditableStatus;
 }
 
@@ -210,31 +338,34 @@ export interface IPartnerListQuery {
   groupId?: string;
   /** `true`: only partners that are one of our own companies. `false`: only the others. */
   isInternal?: boolean;
+  /** `false`: leaves out merged partners, as a picker does (UC 4.9 1b). `true`: only those. */
+  isMerged?: boolean;
   source?: EPartnerSource;
+  /** "Ngày tạo": a day in Vietnam, yyyy-mm-dd. Partners created on that day or later. */
+  createdFrom?: string;
+  /** "Ngày tạo": a day in Vietnam, yyyy-mm-dd. Partners created on that day or earlier. */
+  createdTo?: string;
 }
 
-/** Query of `GET /partners/duplicates`: one page of tax codes, in their order. */
-export interface IPartnerDuplicateQuery {
-  page?: number;
-  limit?: number;
-}
-
-/** Partners that carry the same tax code, likely one party entered twice. */
-export interface IPartnerDuplicateGroup {
-  taxCode: string;
-  /** Two or more, merged partners left out, in the order of their codes. */
-  partners: IPartner[];
-}
+/** QT-36: `POST /partners/export` takes the filters of the list, without its pages. */
+export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit'>;
 
 /**
- * Body of `POST /partners/:id/merge`, where `:id` is the partner kept. Each source becomes
- * `MERGED` and read-only, and the partner kept takes the active groups and bank accounts it
- * lacks. Refused with `PARTNER_MERGED` when one of the partners is already merged,
- * `PARTNER_CODE_CHANGE_PENDING` when a source waits for a code change, and
- * `PARTNER_MERGE_INVALID` when a source is one of our own companies or is the partner kept.
+ * QT-36 b: a partner as the MISA template of customers and suppliers takes it, in the order of
+ * the codes. Neither account numbers nor ID numbers. A person's tax code is in full, as MISA needs
+ * it, except to an administrator (QT-34 b).
  */
-export interface IMergePartnersInput {
-  sourceIds: string[];
+export interface IPartnerExportRow {
+  code: string;
+  name: string;
+  kind: EPartnerKind;
+  taxCode: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  isCustomer: boolean;
+  isSupplier: boolean;
+  groups: ICodedRef[];
 }
 
 /**
@@ -244,6 +375,25 @@ export interface IMergePartnersInput {
  * Answers with the partner. Refused with `PARTNER_MERGED` when the partner is merged.
  */
 export interface IAddPartnerAliasInput {
+  name: string;
+}
+
+/**
+ * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
+ * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
+ */
+/**
+ * QT-34 b: "Hiện" on the partner page, the numbers a person's partner shows masked, in full. Each
+ * reveal is logged; an administrator never gets them.
+ */
+export interface IPartnerRevealedNumbers {
+  identityNo: string | null;
+  otherIdentityNos: string[];
+  taxCode: string | null;
+  bankAccounts: { id: string; accountNo: string }[];
+}
+
+export interface IRemovePartnerAliasInput {
   name: string;
 }
 
@@ -321,4 +471,42 @@ export interface IPartnerGroupListQuery {
   /** Part of the code or the name, case ignored. */
   q?: string;
   isActive?: boolean;
+}
+
+/** The values a company sets for a partner (UC 4.7, Bảng 4.7). `null`: the default applies. */
+export interface IPartnerCompanySettingValues {
+  /** `PARTNER_RECEIVABLE_ACCOUNT_PATTERN`. */
+  receivableAccountCode: string | null;
+  /** `PARTNER_PAYABLE_ACCOUNT_PATTERN`. */
+  payableAccountCode: string | null;
+  /** Đồng, as a decimal string: `PARTNER_CREDIT_LIMIT_PATTERN`. */
+  creditLimit: string | null;
+  /** Whole numbers from 0 to `PARTNER_CREDIT_DAYS_MAX`. */
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
+}
+
+/**
+ * What applies to a partner at a company (QT-09, QT-10): each saved value, else 131 or 331, the
+ * partner's default credit days, and no limit.
+ */
+export interface IPartnerAppliedSetting extends IPartnerCompanySettingValues {
+  receivableAccountCode: string;
+  payableAccountCode: string;
+}
+
+/** Body of `PUT /partners/:id/company-settings/:companyId`: a field left out is `null`. */
+export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingValues>;
+
+/**
+ * A row of "Thiết lập theo pháp nhân" on the partner page (UC 4.3 step 2, UC 4.7): one per
+ * company where the caller may see the directory, in the order of the codes.
+ */
+export interface IPartnerCompanySetting {
+  company: ICodedRef;
+  /** What the company saved; `null` when it saved nothing, shown "mặc định". */
+  saved: IPartnerCompanySettingValues | null;
+  applied: IPartnerAppliedSetting;
+  /** "Sửa": the Update cell at that company (QT-19 b), an active company, a partner not merged. */
+  canUpdate: boolean;
 }

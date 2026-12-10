@@ -19,21 +19,19 @@ const user = {
   permissions: [],
 };
 
-const signInAs = (role: EUserRole, mustChangePassword = false): void => {
+const signIn = (mustChangePassword = false): void => {
   server.use(
-    http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...user, role, mustChangePassword }),
-    ),
+    http.get('*/api/backend/auth/me', () => HttpResponse.json({ ...user, mustChangePassword })),
   );
 };
 
-const renderProtected = (role?: EUserRole, route = '/products/new') => {
+const renderProtected = (route = '/catalogs/partners/new') => {
   const router = createMemoryRouter(
     [
       {
-        element: <RequireAuth forbidden={<p>no access</p>} role={role} />,
+        element: <RequireAuth />,
         children: [
-          { path: '/products/new', element: <p>secret</p> },
+          { path: '/catalogs/partners/new', element: <p>secret</p> },
           { path: '/change-password', element: <p>change password page</p> },
         ],
       },
@@ -51,7 +49,7 @@ const renderProtected = (role?: EUserRole, route = '/products/new') => {
 
 describe('RequireAuth', () => {
   it('renders the page for a signed-in user', async () => {
-    signInAs(EUserRole.User);
+    signIn();
     renderProtected();
     expect(await screen.findByText('secret')).toBeInTheDocument();
   });
@@ -63,25 +61,11 @@ describe('RequireAuth', () => {
     );
     const router = renderProtected();
     expect(await screen.findByText('login page')).toBeInTheDocument();
-    expect(router.state.location.search).toBe('?next=%2Fproducts%2Fnew');
-  });
-
-  it('renders a role-only page for a user with that role', async () => {
-    signInAs(EUserRole.Admin);
-    renderProtected(EUserRole.Admin);
-    expect(await screen.findByText('secret')).toBeInTheDocument();
-  });
-
-  it('keeps a signed-in user without the role out, without sending them to login', async () => {
-    signInAs(EUserRole.User);
-    const router = renderProtected(EUserRole.Admin);
-    expect(await screen.findByText('no access')).toBeInTheDocument();
-    expect(screen.queryByText('secret')).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/products/new');
+    expect(router.state.location.search).toBe('?next=%2Fcatalogs%2Fpartners%2Fnew');
   });
 
   it('sends a user signed in with a temporary password to the change-password page', async () => {
-    signInAs(EUserRole.User, true);
+    signIn(true);
     const router = renderProtected();
     expect(await screen.findByText('change password page')).toBeInTheDocument();
     expect(screen.queryByText('secret')).not.toBeInTheDocument();
@@ -89,8 +73,8 @@ describe('RequireAuth', () => {
   });
 
   it('keeps a user with a temporary password on the change-password page after a reload', async () => {
-    signInAs(EUserRole.User, true);
-    const router = renderProtected(undefined, '/change-password');
+    signIn(true);
+    const router = renderProtected('/change-password');
     expect(await screen.findByText('change password page')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/change-password');
   });

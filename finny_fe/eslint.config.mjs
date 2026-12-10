@@ -310,7 +310,7 @@ const conventionSyntax = {
     'JSXExpressionContainer CallExpression > :matches(ArrowFunctionExpression, FunctionExpression).callee',
   ),
   constantAsText: withMessage(
-    'Compare with the constant (EUserRole.Admin, EProductStatus.Draft, EApiErrorCode.X of @finny/shared), not with its text.',
+    'Compare with the constant (EUserRole.Admin, EPartnerStatus.Active, EApiErrorCode.X of @finny/shared), not with its text.',
     `BinaryExpression[operator=/^[!=]==?$/]:not([left.property.name=${DOM_OR_HTTP_NAME}]):not([left.name=${DOM_OR_HTTP_NAME}]) > Literal[value=${CONSTANT_VALUE}]`,
     `SwitchCase > Literal.test[value=${CONSTANT_VALUE}]`,
   ),

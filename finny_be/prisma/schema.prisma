@@ -73,6 +73,10 @@ model User {
   partnerCodeChanges         PartnerCodeChange[]
   partnerCodeChangeApprovals PartnerCodeChangeApproval[]
   partnerAliases             PartnerAlias[]
+  partnerMergesSuggested     PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionCreatedBy")
+  partnerMergesDecided       PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionDecidedBy")
+  partnerImports             PartnerImport[]
+  partnerImportRowsDecided   PartnerImportRow[]
 
   @@map("users")
 }
@@ -225,8 +229,11 @@ model Company {
   auditLogs                AuditLog[]
 
   // FIN-03
-  internalPartner            Partner?
+  /// The partners that stand for this company: several until they are merged (QT-06 b).
+  internalPartners           Partner[]
   partnerCodeChangesToDecide PartnerCodeChange[]
+  partnerCodeChangeDecisions PartnerCodeChangeApproval[]
+  partnerSettings            PartnerCompanySetting[]
 
   @@map("companies")
 }
@@ -499,6 +506,20 @@ model NotificationOutbox {
   @@map("notification_outbox")
 }
 
+/// A job the system runs on its own once a day ("Hệ thống tự làm"). The row keeps the run due
+/// last, so a run missed while the system was down is made up when it starts, and only one
+/// backend makes each run: it claims the row with a conditional update.
+model ScheduledJob {
+  name         String    @id
+  /// When the run claimed last was due.
+  scheduledFor DateTime?
+  startedAt    DateTime?
+  /// Empty while that run goes on, or when it failed or stopped with its process.
+  finishedAt   DateTime?
+
+  @@map("scheduled_jobs")
+}
+
 enum AuditSource {
   USER
   SETUP
@@ -563,6 +584,9 @@ model AuditLogHead {
   @@map("audit_log_head")
 }
 
+/// The sample table of the project template. Nothing reads it any more except the audit log tests,
+/// which use it as "some record". It stays for one release, so the backend running before this one
+/// keeps working, and is dropped by a migration after that.
 enum ProductStatus {
   ACTIVE
   DRAFT
@@ -602,6 +626,8 @@ enum PartnerSource {
   MANUAL
   /// Created by an Excel import.
   EXCEL
+  /// "Tạo nhanh": created from the partner picker of a voucher (UC 4.4).
+  QUICK_CREATE
 }
 
 /// A customer or a supplier. One directory, shared by every company: no company column here.
@@ -617,8 +643,16 @@ model Partner {
   /// One partner can be both: receivables and payables of the same party are offset later.
   isCustomer           Boolean       @default(false)
   isSupplier           Boolean       @default(false)
+  /// Đối tác nước ngoài: the tax code is optional and of any form (QT-04).
+  isForeign            Boolean       @default(false)
   /// Not unique: two rows with one tax code is how a duplicate is found before a merge.
   taxCode              String?
+  /// Số giấy tờ: an individual's ID card or passport number, a signal of a duplicate (QT-21).
+  /// Kept for individuals only: the API clears it for an organization.
+  identityNo           String?
+  /// Số giấy tờ khác (QT-13.3 f): the ID numbers of partners merged into this one that differ
+  /// from its own. Compared like its own for duplicates.
+  otherIdentityNos     String[]      @default([])
   address              String?
   phone                String?
   email                String?
@@ -631,10 +665,15 @@ model Partner {
   note                 String?
   status               PartnerStatus @default(ACTIVE)
   source               PartnerSource @default(MANUAL)
+  /// UC 4.8: set when the partner was deleted. The row stays only to hold its code and its old
+  /// codes, which are never given again (QT-12 d); its contact details are cleared, and nothing
+  /// but those code checks reads it.
+  deletedAt            DateTime?
 
   /// Set when the partner is one of our own companies: what makes a transaction with it an
-  /// internal one.
-  internalCompanyId String?  @unique
+  /// internal one. Not unique: two entries of one company can stand for it until they are merged
+  /// (QT-06 b).
+  internalCompanyId String?
   internalCompany   Company? @relation(fields: [internalCompanyId], references: [id], onDelete: Restrict)
 
   /// Set exactly when status is MERGED (CHECK constraint): the partner that replaced this one.
@@ -650,14 +689,49 @@ model Partner {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  groups       PartnerGroupMember[]
-  bankAccounts PartnerBankAccount[]
-  codeChanges  PartnerCodeChange[]
-  aliases      PartnerAlias[]
+  groups          PartnerGroupMember[]
+  bankAccounts    PartnerBankAccount[]
+  codeChanges     PartnerCodeChange[]     @relation("PartnerCodeChanges")
+  aliases         PartnerAlias[]
+  /// UC 4.7: what each company sets for the partner.
+  companySettings PartnerCompanySetting[]
+
+  mergeSuggestionsAsFirst  PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionFirst")
+  mergeSuggestionsAsSecond PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionSecond")
+  mergesKept               PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionKept")
+  mergeSuggestionsClosed   PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionMergedElsewhereInto")
+  codeChangesClosedByMerge PartnerCodeChange[]      @relation("PartnerCodeChangeMergedInto")
+  importRows               PartnerImportRow[]
 
   @@index([taxCode])
+  @@index([identityNo])
+  @@index([internalCompanyId])
   @@index([mergedIntoId])
   @@map("partners")
+}
+
+/// UC 4.7: what one company sets for a partner (Bảng 4.7). A field left empty takes the default
+/// (QT-09, QT-10). Values are never negative (CHECK).
+model PartnerCompanySetting {
+  id                    String   @id @default(uuid())
+  partnerId             String
+  partner               Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  companyId             String
+  company               Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// 131 or an account under it; empty: 131. Applies to vouchers posted after it is saved.
+  receivableAccountCode String?
+  /// 331 or an account under it; empty: 331.
+  payableAccountCode    String?
+  /// Đồng; empty: no limit.
+  creditLimit           Decimal? @db.Decimal(18, 2)
+  receivableCreditDays  Int?
+  payableCreditDays     Int?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([partnerId, companyId])
+  @@index([companyId])
+  @@map("partner_company_settings")
 }
 
 model PartnerGroup {
@@ -728,35 +802,53 @@ model PartnerBankAccount {
 
 enum PartnerCodeChangeStatus {
   PENDING
-  /// Both approvals are in and the partner carries the new code.
+  /// The steps needed are approved and the partner carries the new code.
   APPROVED
   REJECTED
   WITHDRAWN
 }
 
-/// A request to change a partner's code. Rows are never deleted: they are the history of the code.
+/// A request to change a partner's code. Rows are never deleted: they are the history of the code,
+/// and the `oldCode` of an APPROVED one is never given to another partner (QT-01).
 /// At most one PENDING request per partner (partial unique index in SQL).
 model PartnerCodeChange {
-  id                String                  @id @default(uuid())
-  partnerId         String
-  partner           Partner                 @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  oldCode           String
-  newCode           String
-  reason            String
-  /// The company whose chief accountant and CEO decide, fixed at submission.
-  approverCompanyId String
-  approverCompany   Company                 @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
-  status            PartnerCodeChangeStatus @default(PENDING)
-  submittedById     String
-  submittedBy       User                    @relation(fields: [submittedById], references: [id], onDelete: Restrict)
-  submittedAt       DateTime                @default(now())
+  id                      String                  @id @default(uuid())
+  partnerId               String
+  partner                 Partner                 @relation("PartnerCodeChanges", fields: [partnerId], references: [id], onDelete: Restrict)
+  oldCode                 String
+  newCode                 String
+  reason                  String
+  /// The request's company: the submitter's working company when sending (QT-24.2 a). Its chief
+  /// accountant and CEO decide, unless the CEO step passes to another company (QT-24.2 b).
+  approverCompanyId       String
+  approverCompany         Company                 @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
+  status                  PartnerCodeChangeStatus @default(PENDING)
+  submittedById           String
+  submittedBy             User                    @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  /// The roles the submitter held at the request's company when sending. They decide once which
+  /// step is skipped (QT-24.3), whatever the submitter holds later.
+  submitterRoles          CompanyRole[]           @default([])
+  submittedAt             DateTime                @default(now())
   /// When the request left PENDING.
-  closedAt          DateTime?
+  closedAt                DateTime?
+  /// Set when the request was rejected because its partner was merged, nobody rejecting it: the
+  /// partner kept, "Đối tác đã gộp vào DT00125" (QT-13.6 a). Only on a REJECTED request (CHECK).
+  mergedIntoId            String?
+  mergedInto              Partner?                @relation("PartnerCodeChangeMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  /// Set when the request is approved: the companies whose MISA needs the new code too (QT-25 d).
+  /// Kept as it was then, since vouchers and balances change afterwards.
+  misaCompanyIds          String[]                @default([])
+  /// When the chief accountant step passed to the CEO step because it was reminded twice and
+  /// nobody decided it (QT-24.2 e). The step then shows as skipped, whoever holds the role.
+  chiefAccountantPassedAt DateTime?
 
   approvals PartnerCodeChangeApproval[]
+  reminders PartnerCodeChangeReminder[]
 
   @@index([partnerId])
   @@index([approverCompanyId, status])
+  // The old codes: a search finds the partner by them, and no other partner takes them.
+  @@index([oldCode])
   @@map("partner_code_changes")
 }
 
@@ -778,8 +870,181 @@ model PartnerCodeChangeApproval {
   decidedById  String
   decidedBy    User                      @relation(fields: [decidedById], references: [id], onDelete: Restrict)
   decidedAt    DateTime                  @default(now())
+  /// The company where the decider held `approverRole`: the request's company, or for the CEO step
+  /// the one it passed to when the request's company had no active CEO left (QT-24.2 b).
+  companyId    String
+  company      Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
   // One decision per role: a second click hits this index.
   @@unique([changeId, approverRole])
   @@map("partner_code_change_approvals")
+}
+
+/// A reminder sent to those who may decide a step that waits too long (QT-24.4 a, d).
+model PartnerCodeChangeReminder {
+  id           String            @id @default(uuid())
+  changeId     String
+  change       PartnerCodeChange @relation(fields: [changeId], references: [id], onDelete: Restrict)
+  /// CHIEF_ACCOUNTANT or CEO (CHECK constraint): the step reminded.
+  approverRole CompanyRole
+  /// 1 for the first reminder of the step, 2 for the second...
+  seq          Int
+  /// "đã chờ duyệt 5 ngày": the days the request had waited at the step.
+  waitedDays   Int
+  sentAt       DateTime          @default(now())
+
+  // Two backends running the 08:00 job at once send a reminder once.
+  @@unique([changeId, approverRole, seq])
+  @@map("partner_code_change_reminders")
+}
+
+enum PartnerMergeSuggestionStatus {
+  /// "Chờ xác nhận".
+  PENDING
+  /// Confirmed: one partner of the pair was merged into the other.
+  MERGED
+  /// "Từ chối": by an accountant, or by the system when a partner of the pair was merged elsewhere.
+  REJECTED
+}
+
+enum PartnerMergeSuggestionOrigin {
+  /// The nightly scan, or the scan after a partner was edited.
+  SYSTEM_SCAN
+  /// "Đề xuất gộp" on a partner's page.
+  USER_SUGGESTED
+  /// Someone chose "Không phải, tạo mới" beside a duplicate hint: it waits when they are not an
+  /// accountant (QT-22 f), and an accountant's choice is REJECTED by them at once, no reason (e).
+  CREATED_DESPITE_HINT
+}
+
+/// Two partners that may be one party (UC 4.9). Nothing changes until an accountant or a chief
+/// accountant confirms it; a confirmed suggestion is then the record of the merge (QT-14 e).
+/// What each status carries is checked in SQL. At most one PENDING suggestion per pair, in either
+/// order (an index in SQL, QT-23 f). A pair with a suggestion a person rejected is a remembered
+/// pair: the scan does not suggest it again, a person still may (QT-23 d, e).
+model PartnerMergeSuggestion {
+  id                    String                       @id @default(uuid())
+  /// The partner the suggestion started from: the one whose page it was made on, the one just
+  /// created, or for the scan the one created later.
+  firstPartnerId        String
+  firstPartner          Partner                      @relation("PartnerMergeSuggestionFirst", fields: [firstPartnerId], references: [id], onDelete: Restrict)
+  secondPartnerId       String
+  secondPartner         Partner                      @relation("PartnerMergeSuggestionSecond", fields: [secondPartnerId], references: [id], onDelete: Restrict)
+  /// The QT-21 signals (`EPartnerDuplicateSignal`) the pair shared when the suggestion was made,
+  /// strongest first.
+  signals               String[]                     @default([])
+  origin                PartnerMergeSuggestionOrigin
+  status                PartnerMergeSuggestionStatus @default(PENDING)
+  /// Empty when the scan made it.
+  createdById           String?
+  createdBy             User?                        @relation("PartnerMergeSuggestionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt             DateTime                     @default(now())
+  /// Set when the suggestion left PENDING. Nobody decided it when the system closed it.
+  decidedById           String?
+  decidedBy             User?                        @relation("PartnerMergeSuggestionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt             DateTime?
+  /// REJECTED by a person: the reason. None when an accountant chose "Không phải, tạo mới".
+  rejectReason          String?
+  /// REJECTED by the system: the partner kept by the merge that took one of the pair (QT-13.6 b).
+  mergedElsewhereIntoId String?
+  mergedElsewhereInto   Partner?                     @relation("PartnerMergeSuggestionMergedElsewhereInto", fields: [mergedElsewhereIntoId], references: [id], onDelete: Restrict)
+  /// MERGED: the partner kept, one of the pair. The other one was merged into it.
+  keptPartnerId         String?
+  keptPartner           Partner?                     @relation("PartnerMergeSuggestionKept", fields: [keptPartnerId], references: [id], onDelete: Restrict)
+  /// MERGED despite different tax codes or ID numbers (QT-13.2 d).
+  verificationNote      String?
+  /// MERGED: the unposted vouchers moved to the partner kept. Release 0 has no vouchers yet.
+  movedVoucherCount     Int?
+  /// MERGED: the partner merged and its bank accounts as they were ("bản chụp dữ liệu", QT-14 e).
+  mergedPartnerSnapshot Json?
+  /// MERGED: the companies named in the MISA reminder (QT-13.7 c).
+  misaCompanyIds        String[]                     @default([])
+
+  @@index([status, createdAt])
+  @@index([firstPartnerId])
+  @@index([secondPartnerId])
+  @@map("partner_merge_suggestions")
+}
+
+enum PartnerImportSource {
+  EXCEL
+  /// A sync run of FIN-04: no file, no uploader.
+  SYNC
+}
+
+enum PartnerImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  /// Stopped at `failedAtRowNumber` (UC 4.6 3a): the rows before it keep their results.
+  FAILED
+}
+
+enum PartnerImportRowResult {
+  IMPORTED
+  ERROR
+  SKIPPED
+  /// Waits for a choice on the "Dòng chờ chọn" tab.
+  PENDING
+}
+
+/// An upload of partners from an Excel file, or a sync run ("lượt nhập", UC 4.6). The counts are
+/// read from its rows, so a choice made on a row moves them without a second write here.
+model PartnerImport {
+  id                String              @id @default(uuid())
+  source            PartnerImportSource @default(EXCEL)
+  fileName          String?
+  externalSystem    String?
+  status            PartnerImportStatus @default(PENDING)
+  /// The rows sent, and the number of the last one: rows keep their number in the file.
+  totalRows         Int
+  lastRowNumber     Int
+  failedAtRowNumber Int?
+  /// Empty when the system started it: a scheduled sync.
+  createdById       String?
+  createdBy         User?               @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  rows PartnerImportRow[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("partner_imports")
+}
+
+/// One row of an import and its one result (QT-15). `result` is empty until the row is checked.
+model PartnerImportRow {
+  id             String                  @id @default(uuid())
+  importId       String
+  import         PartnerImport           @relation(fields: [importId], references: [id], onDelete: Cascade)
+  rowNumber      Int
+  /// The cells as sent (`TPartnerImportCells` of @finny/shared).
+  cells          Json
+  /// What a later import compares a row left waiting with (UC 4.6 step 4c): the match name of
+  /// QT-21, the tax code and the ID number, as the row's partner would carry them.
+  matchName      String?
+  taxCode        String?
+  identityNo     String?
+  result         PartnerImportRowResult?
+  /// `EPartnerImportRowReason` of @finny/shared, with the column at fault or the value it names.
+  reasonCode     String?
+  reasonColumn   String?
+  reasonValue    String?
+  /// The partner the row created, or the one chosen for it.
+  partnerId      String?
+  partner        Partner?                @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  isCodeAssigned Boolean                 @default(false)
+  /// A row waiting: the partners it may duplicate as found when it was checked, strongest first:
+  /// `{ partnerId, signals, matchedMergedId }[]`.
+  suggestions    Json                    @default("[]")
+  checkedAt      DateTime?
+  decidedById    String?
+  decidedBy      User?                   @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt      DateTime?
+
+  @@unique([importId, rowNumber])
+  @@index([result])
+  @@index([partnerId])
+  @@map("partner_import_rows")
 }

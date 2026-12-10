@@ -16,35 +16,55 @@ import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
+import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
+import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
+import {
+  PartnerCodeChangeRequestsController,
+  PartnerCodeChangesController,
+} from './modules/partners/partner-code-changes.controller';
+import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
+import { PartnerDuplicateHintsService } from './modules/partners/partner-duplicate-hints.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
-import { PartnerMergeService } from './modules/partners/partner-merge.service';
+import {
+  PartnerImportRowsController,
+  PartnerImportsController,
+} from './modules/partners/partner-imports.controller';
+import { PartnerImportsService } from './modules/partners/partner-imports.service';
+import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';
+import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
-import { ProductsController } from './modules/products/products.controller';
-import { ProductsService } from './modules/products/products.service';
 import { UsersController } from './modules/users/users.controller';
 import { UsersService } from './modules/users/users.service';
 
 const CONTROLLERS = [
   AuthController,
   UsersController,
-  ProductsController,
   PartnersController,
   PartnerGroupsController,
   PartnerBankAccountsController,
+  PartnerMergeSuggestionsController,
+  PartnerCodeChangeRequestsController,
+  PartnerCodeChangesController,
+  PartnerImportsController,
+  PartnerImportRowsController,
+  InternalCompaniesController,
   BanksController,
 ];
 const SERVICES = [
   AuthService,
   UsersService,
-  ProductsService,
   PartnersService,
   PartnerGroupsService,
-  PartnerMergeService,
   PartnerBankAccountsService,
+  PartnerMergeSuggestionsService,
+  PartnerCodeChangesService,
+  PartnerImportsService,
+  PartnerDuplicateHintsService,
+  PartnerAccessService,
   BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -52,13 +72,28 @@ const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 /** The routes that return a `PaginatedResult`. */
 const LIST_ROUTES = [
   'GET /users',
-  'GET /products',
   'GET /partners',
-  'GET /partners/duplicates',
+  'GET /partner-merge-suggestions',
   'GET /partner-groups',
+  'GET /partner-imports',
+  'GET /partner-imports/{id}/rows',
+  'GET /partner-imports/{id}/assigned-codes',
+  'GET /partner-import-rows/pending',
 ];
 /** Short lists that are answered whole, without paging. */
-const PLAIN_LIST_ROUTES = ['GET /auth/companies', 'GET /banks', 'GET /partners/{id}/bank-accounts'];
+const PLAIN_LIST_ROUTES = [
+  'GET /auth/companies',
+  'GET /banks',
+  'GET /partners/{id}/bank-accounts',
+  'GET /partners/{id}/company-settings',
+  'GET /partner-imports/{id}/error-rows',
+  'GET /internal-companies',
+  'POST /partners/duplicate-suggestions',
+  'POST /partners/export',
+  'GET /partner-code-changes/waiting-for-me',
+];
+/** The routes whose `data` is `null` when there is nothing to answer with. */
+const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
 
 type TSchema = SchemaObject | ReferenceObject;
 
@@ -116,6 +151,11 @@ const PLAIN_LIST = {
   properties: { success, data: { type: 'array', items: model } },
 };
 
+const NULLABLE = {
+  ...ENVELOPE,
+  properties: { success, data: { allOf: [model], nullable: true } },
+};
+
 /**
  * The OpenAPI document is what the frontend types its calls against. A route added without
  * `@ApiEnvelope` (or `@ApiNoContentResponse` for a 204) documents no body at all and fails here.
@@ -167,7 +207,12 @@ describe('OpenAPI document', () => {
 
   it('covers the routes of every controller', () => {
     expect(routes.map((route) => route.name)).toEqual(
-      expect.arrayContaining([...LIST_ROUTES, 'POST /auth/login', 'PATCH /users/{id}']),
+      expect.arrayContaining([
+        ...LIST_ROUTES,
+        ...NULLABLE_ROUTES,
+        'POST /auth/login',
+        'PATCH /users/{id}',
+      ]),
     );
   });
 
@@ -189,6 +234,9 @@ describe('OpenAPI document', () => {
     const shapeOf = (route: IRoute): object => {
       if (PLAIN_LIST_ROUTES.includes(route.name)) {
         return PLAIN_LIST;
+      }
+      if (NULLABLE_ROUTES.includes(route.name)) {
+        return NULLABLE;
       }
       return isPage(route) ? PAGE : ENVELOPE;
     };

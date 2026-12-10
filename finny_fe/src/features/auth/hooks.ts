@@ -16,16 +16,13 @@ import {
 import { authKeys, sessionOptions } from './queries';
 import { loginLandingStateSchema } from './schemas';
 
-import type { EUserRole, ILoginNotice } from '@finny/shared';
+import type { ILoginNotice } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import type { NavigateFunction } from 'react-router';
 
 import type { TAuthUser } from './types';
 
 export const useSessionQuery = () => useQuery(sessionOptions);
-
-/** Whether the signed-in user has `role`. `false` for a guest and while the session loads. */
-export const useHasRole = (role: EUserRole): boolean => useSessionQuery().data?.role === role;
 
 /** Publishes the new session to mounted observers and drops everything the old one had cached. */
 const setSession = (queryClient: QueryClient, user: TAuthUser | null): void => {

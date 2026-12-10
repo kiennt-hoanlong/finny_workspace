@@ -86,7 +86,8 @@ const USER_ADMINISTRATION = [
 
 /**
  * Someone who may administer users: holds the administrator role at a company, with the FIN-01
- * cells switched on. Keeps the old ADMIN role too, which the sample product routes still check.
+ * cells switched on. Keeps the old ADMIN role too: the rule about the last administrator of
+ * the user routes still counts it.
  */
 export const registerAdmin = async (app: ITestApp): Promise<IActor> => {
   const company = await createCompany(app);
@@ -128,6 +129,29 @@ export const grantRole = async (
   role: CompanyRole = CompanyRole.ACCOUNTANT,
 ): Promise<void> => {
   await app.prisma.userCompanyRole.create({ data: { userId, companyId, role } });
+};
+
+/** Someone signed in at a company, with the id to send as the working company of a write. */
+export interface ICompanyActor extends IActor {
+  companyId: string;
+}
+
+/** A new account that holds `roles` at `company`, its default company, signed in there. */
+export const registerAt = async (
+  app: ITestApp,
+  company: IWorkingCompany,
+  roles: readonly CompanyRole[],
+  data: Partial<Prisma.UserUncheckedCreateInput> = {},
+): Promise<ICompanyActor> => {
+  const user = await createUser(app, { defaultCompanyId: company.id, ...data });
+  for (const role of roles) {
+    await grantRole(app, user.id, company.id, role);
+  }
+  const reply = await signIn(app, user.email);
+  if (reply.status !== 200) {
+    throw new Error(`login answered ${reply.status}: ${JSON.stringify(reply.body)}`);
+  }
+  return { ...loginResultSchema.parse(reply.data), password: PASSWORD, companyId: company.id };
 };
 
 /** An employee record of `userId` at the company, in a department made for it. */

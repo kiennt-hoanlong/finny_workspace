@@ -99,9 +99,11 @@ describe('LoginForm', () => {
         return HttpResponse.json({ user: sessionUserFixture, notice: null });
       }),
     );
-    const { router } = renderWithProviders(<LoginForm />, { route: '/login?next=/products/new' });
+    const { router } = renderWithProviders(<LoginForm />, {
+      route: '/login?next=/catalogs/partners/new',
+    });
     await fillAndSubmit('  demo@example.com ', 'password123');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/products/new'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/new'));
     expect(receivedBody).toEqual({ email: 'demo@example.com', password: 'password123' });
   });
 
@@ -204,7 +206,7 @@ describe('LoginForm', () => {
   it('tells a user whose session ended why they are on the login page (6a)', () => {
     renderWithProviders(<LoginForm />, {
       locale: 'vi',
-      route: '/login?reason=session-ended&next=%2Fproducts',
+      route: '/login?reason=session-ended&next=%2Fcatalogs%2Fpartners',
     });
     expect(screen.getByRole('status')).toHaveTextContent(
       'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại',
@@ -212,7 +214,10 @@ describe('LoginForm', () => {
   });
 
   it('shows no session message to a visitor who was never signed in', () => {
-    renderWithProviders(<LoginForm />, { locale: 'vi', route: '/login?next=%2Fproducts' });
+    renderWithProviders(<LoginForm />, {
+      locale: 'vi',
+      route: '/login?next=%2Fcatalogs%2Fpartners',
+    });
     expect(screen.queryByText(/Phiên đăng nhập đã kết thúc/)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });

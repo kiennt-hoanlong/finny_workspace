@@ -1,18 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditSource,
   IBank,
   ICreatePartnerBankAccountInput,
   IPartner,
   IPartnerBankAccount,
 } from '@finny/shared';
+import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { AppException } from '../src/common/exceptions/app.exception';
 import { PartnerBankAccountsService } from '../src/modules/partners/partner-bank-accounts.service';
-import { IActor, register } from './support/actors';
+import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { mergeThroughSuggestion } from './support/merge';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -28,23 +33,27 @@ const bankOf = (banks: IBank[], code: string): IBank => {
 
 describe('partner bank accounts', () => {
   let app: ITestApp;
-  let actor: IActor;
+  /** An accountant: the role that holds the whole row of FIN-03 (QT-19). */
+  let actor: ICompanyActor;
   let banks: IBank[];
 
   const get = (path: string): Promise<IReply> => app.api.get(path, { token: actor.accessToken });
   const post = (path: string, body: object): Promise<IReply> =>
-    app.api.post(path, { token: actor.accessToken, body });
+    app.api.post(path, { token: actor.accessToken, companyId: actor.companyId, body });
   const patch = (path: string, body: object): Promise<IReply> =>
-    app.api.patch(path, { token: actor.accessToken, body });
+    app.api.patch(path, { token: actor.accessToken, companyId: actor.companyId, body });
   const remove = (path: string): Promise<IReply> =>
-    app.api.delete(path, { token: actor.accessToken });
+    app.api.delete(path, { token: actor.accessToken, companyId: actor.companyId });
 
   const accountsPath = ({ id }: IPartner): string => `/partners/${id}/bank-accounts`;
   const accountPath = (partner: IPartner, { id }: IPartnerBankAccount): string =>
     `${accountsPath(partner)}/${id}`;
 
   const createPartner = async (code: string): Promise<IPartner> => {
-    const reply = await post('/partners', { code, name: `Công ty ${code}`, taxCode: '0101234567' });
+    const reply = await post(
+      '/partners',
+      partnerBody({ code, name: `Công ty ${code}`, taxCode: '0101234567' }),
+    );
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
   };
@@ -85,7 +94,8 @@ describe('partner bank accounts', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
-    actor = await register(app);
+    await allowPartnerDirectory(app);
+    actor = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
     banks = z.array(bankSchema).parse((await get('/banks')).data);
   });
 
@@ -314,7 +324,7 @@ describe('partner bank accounts', () => {
     const account = await addAccount(merged, '0011004567890');
     const stopped = await addAccount(merged, '0022004567890');
     await patch(accountPath(merged, stopped), { isActive: false });
-    expect((await post(`/partners/${kept.id}/merge`, { sourceIds: [merged.id] })).status).toBe(200);
+    await mergeThroughSuggestion(app, kept, merged);
 
     const refused = [
       await post(accountsPath(merged), accountBody('0033004567890')),
@@ -342,11 +352,12 @@ describe('partner bank accounts', () => {
 
   it('keeps one account when the same one is added several times at once', async () => {
     const accounts = app.get(PartnerBankAccountsService);
+    const context = composeSystemAuditContext(EAuditSource.User);
     for (let round = 1; round <= ROUNDS; round += 1) {
       const partner = await createPartner(`NCC${round}`);
 
       const outcomes = await Promise.allSettled(
-        [1, 2, 3].map(() => accounts.create(partner.id, accountBody('0011004567890'))),
+        [1, 2, 3].map(() => accounts.create(partner.id, accountBody('0011004567890'), context)),
       );
 
       expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([
@@ -366,13 +377,14 @@ describe('partner bank accounts', () => {
 
   it('keeps one default account when several accounts become the default at once', async () => {
     const accounts = app.get(PartnerBankAccountsService);
+    const context = composeSystemAuditContext(EAuditSource.User);
     for (let round = 1; round <= ROUNDS; round += 1) {
       const partner = await createPartner(`NCC${round}`);
       await addAccount(partner, '1000000000', { isDefault: true });
 
       const outcomes = await Promise.allSettled(
         ['2000000000', '3000000000', '4000000000'].map((accountNo) =>
-          accounts.create(partner.id, accountBody(accountNo, { isDefault: true })),
+          accounts.create(partner.id, accountBody(accountNo, { isDefault: true }), context),
         ),
       );
 

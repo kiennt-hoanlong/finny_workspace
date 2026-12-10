@@ -38,26 +38,57 @@ export const EApiErrorCode = {
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
-  /** Another partner is already marked as this company. */
-  PartnerCompanyTaken: 'PARTNER_COMPANY_TAKEN',
+  /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
+  PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
+  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
+  /** The tax code is not in the form QT-04 c sets for the partner's kind. */
+  PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
+  /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
+  PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
   /** Another group already has this code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
   /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
   PartnerMerged: 'PARTNER_MERGED',
-  /** A merge source is one of our own companies, or is the partner kept. */
-  PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
-  /** At least one row of an import is wrong: nothing was written. */
-  PartnerImportInvalid: 'PARTNER_IMPORT_INVALID',
-  /** The partner has a code change waiting for approval: no second one, and no merge, until then. */
+  /**
+   * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
+   * (UC 4.8 3b, QT-12 a).
+   */
+  PartnerInConfirmedMerge: 'PARTNER_IN_CONFIRMED_MERGE',
+  /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
+  PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
+  /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
+  PartnerMergeBlocked: 'PARTNER_MERGE_BLOCKED',
+  /** The two partners' tax codes or identity numbers differ: a verification note is needed (QT-13.2). */
+  PartnerMergeVerificationRequired: 'PARTNER_MERGE_VERIFICATION_REQUIRED',
+  /** The code typed to confirm is not the code of the partner merged (UC 4.9 3c). */
+  PartnerMergeCodeMismatch: 'PARTNER_MERGE_CODE_MISMATCH',
+  /** The merge suggestion no longer waits: someone decided on it first. */
+  PartnerMergeSuggestionDecided: 'PARTNER_MERGE_SUGGESTION_DECIDED',
+  /**
+   * An import has more rows than `PARTNER_IMPORT_MAX_ROWS`, or more data than the server takes
+   * (UC 4.6 2b): no import was made.
+   */
+  PartnerImportTooLarge: 'PARTNER_IMPORT_TOO_LARGE',
+  /** The import row no longer waits for a choice: someone decided on it first. */
+  PartnerImportRowDecided: 'PARTNER_IMPORT_ROW_DECIDED',
+  /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
+  PartnerInactive: 'PARTNER_INACTIVE',
+  /**
+   * The partner has a code change waiting for approval: no second one until then. A merge does not
+   * wait for it: the request of the partner merged is rejected (QT-13.6 a).
+   */
   PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
-  /** The request is closed, or this role has already decided on it. */
+  /** The code change request is closed, or the step the caller named no longer waits. */
   PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',
   /** The partner already has this account at this bank. */
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
+  /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
+  PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];
