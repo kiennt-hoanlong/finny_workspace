@@ -81,7 +81,10 @@ export const EPartnerImportColumn = {
   PayableCreditDays: 'payableCreditDays',
   /** Số giấy tờ: individuals only. */
   IdentityNo: 'identityNo',
-  /** Group codes, separated by commas (QT-35 d). */
+  /**
+   * Group codes, separated by commas (QT-35 d). Each code is trimmed and counted once, empty
+   * pieces are left out, and a code is matched as the catalogue writes it, case included.
+   */
   GroupCodes: 'groupCodes',
   Note: 'note',
   /** The short name of a bank of the catalogue, "Vietcombank" (QT-28 c). */
@@ -156,6 +159,10 @@ export const EPartnerImportRowReason = {
   InvalidBankAccountNo: 'INVALID_BANK_ACCOUNT_NO',
   /** Lỗi: `value` is a group code the catalogue does not have (QT-35 e). */
   GroupNotFound: 'GROUP_NOT_FOUND',
+  /** Lỗi: `value` is the code of an inactive group, which keeps its partners but takes no new one. */
+  GroupInactive: 'GROUP_INACTIVE',
+  /** Lỗi: the row names more than `PARTNER_GROUPS_MAX` groups. */
+  TooManyGroups: 'TOO_MANY_GROUPS',
   /** Lỗi: `column` is longer than the field may be. */
   TooLong: 'TOO_LONG',
   /** Lỗi: `column` holds text the field cannot take, such as a word that is not yes or no. */
@@ -179,7 +186,10 @@ export interface IPartnerImportRowReasonDetail {
   code: EPartnerImportRowReason;
   /** The column at fault: `REQUIRED`, `TOO_LONG`, `INVALID_VALUE`. */
   column: EPartnerImportColumn | null;
-  /** `GROUP_NOT_FOUND`: the group code; `USED_EXISTING`: a partner code; `SKIPPED_BY_USER`: the reason. */
+  /**
+   * `GROUP_NOT_FOUND`, `GROUP_INACTIVE`: the group code; `USED_EXISTING`: a partner code;
+   * `SKIPPED_BY_USER`: the reason.
+   */
   value: string | null;
 }
 
