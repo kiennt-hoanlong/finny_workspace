@@ -16,6 +16,7 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { MergePartnersDto } from './dto/merge-partners.dto';
 import { PartnerDuplicateGroupResponseDto } from './dto/partner-duplicate-group-response.dto';
@@ -88,5 +89,18 @@ export class PartnersController {
     @CurrentUser() actor: IAuthUser,
   ): Promise<IPartnerView> {
     return this.partnerMergeService.merge(id, dto, actor.id);
+  }
+
+  /** Answers with the partner, whether the name was new to it or not. */
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/aliases')
+  addAlias(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddPartnerAliasDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerView> {
+    return this.partnersService.addAlias(id, dto, actor.id);
   }
 }

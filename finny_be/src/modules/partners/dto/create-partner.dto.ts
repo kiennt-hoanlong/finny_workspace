@@ -3,10 +3,13 @@ import {
   ICreatePartnerInput,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_CREDIT_DAYS_MAX,
   PARTNER_GROUPS_MAX,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_TAX_CODE_PATTERN,
 } from '@finny/shared';
@@ -18,11 +21,14 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 import { EmailField } from '../../../common/decorators/email-field.decorator';
@@ -40,6 +46,9 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   @MinLength(1)
   @MaxLength(PARTNER_NAME_MAX_LENGTH)
   name!: string;
+
+  @OptionalTextField(PARTNER_SHORT_NAME_MAX_LENGTH)
+  shortName?: string | null;
 
   @ApiPropertyOptional({ enum: EPartnerKind, default: EPartnerKind.Organization })
   @OptionalNotNull()
@@ -81,6 +90,21 @@ export class CreatePartnerDto implements ICreatePartnerInput {
 
   @EmailField({ optional: true })
   email?: string | null;
+
+  @OptionalTextField(PARTNER_CONTACT_NAME_MAX_LENGTH)
+  contactName?: string | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: PARTNER_CREDIT_DAYS_MAX,
+    default: 0,
+    description: 'Days the partner has to pay, unless a company sets its own term.',
+  })
+  @OptionalNotNull()
+  @IsInt()
+  @Min(0)
+  @Max(PARTNER_CREDIT_DAYS_MAX)
+  creditDays?: number;
 
   @OptionalTextField(PARTNER_NOTE_MAX_LENGTH)
   note?: string | null;

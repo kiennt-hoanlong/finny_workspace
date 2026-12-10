@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EPartnerKind,
+  EPartnerSource,
   EPartnerStatus,
   IPartner,
   IPartnerGroup,
@@ -115,22 +116,29 @@ describe('partner directory', () => {
       const partner = await createPartner({
         code: '  kh-01 ',
         name: '  Nguyễn Văn An ',
+        shortName: '   ',
         kind: EPartnerKind.Individual,
         taxCode: ' 0101234567-001 ',
         address: '   ',
         email: ' Ke.Toan@AnPhat.VN ',
         phone: null,
+        contactName: '   ',
       });
 
       expect(partner).toMatchObject({
         code: 'KH-01',
         name: 'Nguyễn Văn An',
+        shortName: null,
+        aliases: [],
         kind: EPartnerKind.Individual,
         taxCode: '0101234567-001',
         address: null,
         email: 'ke.toan@anphat.vn',
         phone: null,
+        contactName: null,
+        creditDays: 0,
         note: null,
+        source: EPartnerSource.Manual,
         groups: [],
       });
     });
@@ -145,6 +153,10 @@ describe('partner directory', () => {
       ['a group id that is not a uuid', { groupIds: ['VPP'] }],
       ['the same group twice', { groupIds: [someId, someId] }],
       ['a status, which only an update or a merge sets', { status: EPartnerStatus.Inactive }],
+      ['a short name that is too long', { shortName: 'x'.repeat(101) }],
+      ['a negative credit term', { creditDays: -1 }],
+      ['a credit term that is not a whole number', { creditDays: 7.5 }],
+      ['a source, which only an import sets', { source: EPartnerSource.Excel }],
     ])('refuses %s', async (_case, change) => {
       const reply = await post('/partners', { code: 'NCC0001', name: 'An Phát', ...change });
 
@@ -230,6 +242,38 @@ describe('partner directory', () => {
       expect((await get('/partners?isCustomer=yes')).code).toBe(EApiErrorCode.ValidationFailed);
     });
 
+    it('finds partners by short name and alias, and filters our companies and the source', async () => {
+      const mindra = await app.prisma.company.create({
+        data: { code: 'MINDRA', name: 'Công ty Mindra' },
+      });
+      const minhAn = await createPartner({
+        code: 'NCC0001',
+        name: 'Công ty TNHH Vật tư Minh An',
+        shortName: 'Vật tư MA',
+      });
+      expect((await post(`/partners/${minhAn.id}/aliases`, { name: 'Cty Minh An' })).status).toBe(
+        200,
+      );
+      await createPartner({ code: 'NB-MINDRA', name: 'Mindra', internalCompanyId: mindra.id });
+      const imported = await createPartner({ code: 'KH0001', name: 'Nguyễn Văn Bình' });
+      // P0-T12 imports through the API; here the row is set by hand, to test the filter alone.
+      await app.prisma.partner.update({
+        where: { id: imported.id },
+        data: { source: EPartnerSource.Excel },
+      });
+      const codes = async (query: string): Promise<string[]> => (await listPartners(query)).codes;
+
+      await expect(codes(`?q=${encodeURIComponent('vật tư ma')}`)).resolves.toEqual(['NCC0001']);
+      await expect(codes(`?q=${encodeURIComponent('cty minh')}`)).resolves.toEqual(['NCC0001']);
+      await expect(codes('?isInternal=true')).resolves.toEqual(['NB-MINDRA']);
+      await expect(codes('?isInternal=false')).resolves.toEqual(['KH0001', 'NCC0001']);
+      await expect(codes(`?source=${EPartnerSource.Excel}`)).resolves.toEqual(['KH0001']);
+      await expect(codes(`?source=${EPartnerSource.Manual}&isInternal=false`)).resolves.toEqual([
+        'NCC0001',
+      ]);
+      expect((await get('/partners?source=IMPORT')).code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
     it('changes every field but the code', async () => {
       const [vpp, daily] = [await createGroup('VPP'), await createGroup('DAILY', 'Đại lý')];
       const partner = await createPartner({
@@ -241,9 +285,12 @@ describe('partner directory', () => {
 
       const changed = await patch(`/partners/${partner.id}`, {
         name: 'Công ty TNHH Giấy An Phát',
+        shortName: 'Giấy An Phát',
         kind: EPartnerKind.Individual,
         isCustomer: true,
         taxCode: null,
+        contactName: 'Chị Lan',
+        creditDays: 30,
         note: 'Giao hàng thứ Hai',
         groupIds: [daily.id],
         status: EPartnerStatus.Inactive,
@@ -252,21 +299,26 @@ describe('partner directory', () => {
         await patch(`/partners/${partner.id}`, { code: 'NCC0002' }),
         await patch(`/partners/${partner.id}`, { status: EPartnerStatus.Merged }),
         await patch(`/partners/${partner.id}`, { name: null }),
+        await patch(`/partners/${partner.id}`, { creditDays: null }),
       ];
 
       expect(changed.status).toBe(200);
       expect(partnerSchema.parse(changed.data)).toMatchObject({
         code: 'NCC0001',
         name: 'Công ty TNHH Giấy An Phát',
+        shortName: 'Giấy An Phát',
         kind: EPartnerKind.Individual,
         isCustomer: true,
         isSupplier: false,
         taxCode: null,
+        contactName: 'Chị Lan',
+        creditDays: 30,
         note: 'Giao hàng thứ Hai',
         status: EPartnerStatus.Inactive,
         groups: [{ id: daily.id, code: 'DAILY', name: 'Đại lý' }],
       });
       expect(refused.map((reply) => reply.code)).toEqual([
+        EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,
@@ -367,6 +419,64 @@ describe('partner directory', () => {
 
       expect(taken.code).toBe(EApiErrorCode.PartnerCompanyTaken);
       expect(partnerSchema.parse(moved.data).internalCompany?.code).toBe('MINDRA');
+    });
+  });
+
+  describe('aliases', () => {
+    const minhAn = { code: 'NCC0001', name: 'Công ty TNHH Vật tư Minh An' };
+
+    it('adds another name to a partner once, case and spaces ignored', async () => {
+      const partner = await createPartner(minhAn);
+      const addAlias = async (name: string): Promise<IPartner> => {
+        const reply = await post(`/partners/${partner.id}/aliases`, { name });
+        expect(reply.status).toBe(200);
+        return partnerSchema.parse(reply.data);
+      };
+
+      await addAlias('  Minh An Co. ');
+      await addAlias('Cty Minh An');
+      // Names the partner already carries: one of its aliases, and its own name.
+      await addAlias('cty   MINH an');
+      const last = await addAlias('CÔNG TY TNHH VẬT TƯ MINH AN');
+
+      expect(last.aliases).toEqual(['Cty Minh An', 'Minh An Co.']);
+      expect(partnerSchema.parse((await get(`/partners/${partner.id}`)).data).aliases).toEqual([
+        'Cty Minh An',
+        'Minh An Co.',
+      ]);
+    });
+
+    it('refuses a name for a merged or an unknown partner, and a blank name', async () => {
+      const kept = await createPartner({ code: 'KH0007', name: 'An Phát' });
+      const duplicate = await createPartner({ code: 'KH0012', name: 'An Phat' });
+      // P0-T09 merges through the API; here the row is set by hand, to test this rule alone.
+      await app.prisma.partner.update({
+        where: { id: duplicate.id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+      });
+
+      const merged = await post(`/partners/${duplicate.id}/aliases`, { name: 'Giấy An Phát' });
+      const unknown = await post(`/partners/${randomUUID()}/aliases`, { name: 'Giấy An Phát' });
+      const blank = await post(`/partners/${kept.id}/aliases`, { name: '   ' });
+
+      expect([merged.status, merged.code]).toEqual([409, EApiErrorCode.PartnerMerged]);
+      expect(unknown.status).toBe(404);
+      expect([blank.status, blank.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      await expect(app.prisma.partnerAlias.count()).resolves.toBe(0);
+    });
+
+    it('keeps one copy of a name that two requests add together', async () => {
+      const partners = app.get(PartnersService);
+      const partner = await createPartner(minhAn);
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const outcomes = await Promise.allSettled([
+          partners.addAlias(partner.id, { name: `Minh An ${round}` }, actor.user.id),
+          partners.addAlias(partner.id, { name: `MINH AN ${round}` }, actor.user.id),
+        ]);
+
+        expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+      }
+      await expect(app.prisma.partnerAlias.count()).resolves.toBe(ROUNDS);
     });
   });
 

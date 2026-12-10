@@ -1,5 +1,6 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   EPartnerStatus,
   normalizePartnerCode,
   normalizeTaxCode,
@@ -16,9 +17,11 @@ import { z } from 'zod';
 import { paginatedSchema } from '@/lib';
 
 import type {
+  IBank,
   ICodedRef,
   ICreatePartnerInput,
   IPartner,
+  IPartnerBankAccount,
   IPartnerDuplicateGroup,
   IPartnerGroup,
 } from '@finny/shared';
@@ -34,6 +37,8 @@ export const partnerSchema = z.object({
   id: z.string(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
+  aliases: z.array(z.string()),
   kind: z.enum(EPartnerKind),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
@@ -41,8 +46,11 @@ export const partnerSchema = z.object({
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
+  contactName: z.string().nullable(),
+  creditDays: z.number(),
   note: z.string().nullable(),
   status: z.enum(EPartnerStatus),
+  source: z.enum(EPartnerSource),
   internalCompany: codedRefSchema.nullable(),
   mergedInto: codedRefSchema.nullable(),
   groups: z.array(codedRefSchema),
@@ -58,6 +66,22 @@ export const partnerDuplicateGroupSchema = z.object({
 }) satisfies z.ZodType<IPartnerDuplicateGroup>;
 
 export const partnerDuplicatePageSchema = paginatedSchema(partnerDuplicateGroupSchema);
+
+export const bankListSchema = z.array(codedRefSchema) satisfies z.ZodType<IBank[]>;
+
+export const partnerBankAccountSchema = z.object({
+  id: z.string(),
+  bank: codedRefSchema,
+  accountNo: z.string(),
+  accountHolder: z.string().nullable(),
+  branch: z.string().nullable(),
+  isDefault: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+}) satisfies z.ZodType<IPartnerBankAccount>;
+
+export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
 
 export const partnerGroupSchema = z.object({
   id: z.string(),

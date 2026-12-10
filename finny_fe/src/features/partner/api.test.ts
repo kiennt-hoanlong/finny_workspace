@@ -1,8 +1,10 @@
-import { EApiErrorCode, EPartnerKind } from '@finny/shared';
+import { EApiErrorCode, EPartnerKind, EPartnerSource } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
+  bankFixture,
+  partnerBankAccountFixture,
   partnerDuplicatePageFixture,
   partnerFixture,
   partnerGroupPageFixture,
@@ -11,13 +13,19 @@ import {
 } from '@/test-utils';
 
 import {
+  addPartnerAlias,
   createPartner,
+  createPartnerBankAccount,
+  deletePartnerBankAccount,
+  getBanks,
+  getPartnerBankAccounts,
   getPartnerById,
   getPartnerDuplicates,
   getPartnerGroups,
   getPartners,
   mergePartners,
   updatePartner,
+  updatePartnerBankAccount,
 } from './api';
 
 /** Answers the next GET to `path` with `body`, and keeps the query string it was sent with. */
@@ -44,6 +52,8 @@ describe('partner api', () => {
       isSupplier: false,
       status: undefined,
       groupId: '',
+      isInternal: false,
+      source: EPartnerSource.Excel,
     });
 
     expect(page).toEqual(partnerPageFixture);
@@ -53,6 +63,8 @@ describe('partner api', () => {
       kind: EPartnerKind.Individual,
       isCustomer: 'true',
       isSupplier: 'false',
+      isInternal: 'false',
+      source: EPartnerSource.Excel,
     });
   });
 
@@ -135,5 +147,70 @@ describe('partner api', () => {
     }).catch((reason: unknown) => reason);
 
     expect(hasErrorCode(error, EApiErrorCode.PartnerMerged)).toBe(true);
+  });
+
+  it('adds a name to the partner it names, and answers with the partner', async () => {
+    let sent: { id: unknown; body: unknown } | undefined;
+    server.use(
+      http.post('*/partners/:id/aliases', async ({ params, request }) => {
+        sent = { id: params.id, body: await request.json() };
+        return HttpResponse.json({ ...partnerFixture, aliases: ['Cty An Phat'] });
+      }),
+    );
+
+    const partner = await addPartnerAlias({
+      id: partnerFixture.id,
+      input: { name: 'Cty An Phat' },
+    });
+
+    expect(partner.aliases).toEqual(['Cty An Phat']);
+    expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Cty An Phat' } });
+  });
+
+  it('reads the banks, and the bank accounts of the partner it names', async () => {
+    let partnerId: unknown;
+    server.use(
+      http.get('*/partners/:id/bank-accounts', ({ params }) => {
+        partnerId = params.id;
+        return HttpResponse.json([partnerBankAccountFixture]);
+      }),
+    );
+
+    await expect(getBanks()).resolves.toEqual([bankFixture]);
+    await expect(getPartnerBankAccounts(partnerFixture.id)).resolves.toEqual([
+      partnerBankAccountFixture,
+    ]);
+    expect(partnerId).toBe(partnerFixture.id);
+  });
+
+  it('adds a bank account to the partner, and changes or removes it at its own path', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('*/partners/:id/bank-accounts', async ({ params, request }) => {
+        sent.push(['POST', params.id, await request.json()]);
+        return HttpResponse.json(partnerBankAccountFixture, { status: 201 });
+      }),
+      http.patch('*/partners/:id/bank-accounts/:accountId', async ({ params, request }) => {
+        sent.push(['PATCH', params.id, params.accountId, await request.json()]);
+        return HttpResponse.json({ ...partnerBankAccountFixture, isDefault: false });
+      }),
+      http.delete('*/partners/:id/bank-accounts/:accountId', ({ params }) => {
+        sent.push(['DELETE', params.id, params.accountId]);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const input = { bankId: bankFixture.id, accountNo: '0011004567890', accountHolder: 'An Phat' };
+    const account = { partnerId: partnerFixture.id, accountId: partnerBankAccountFixture.id };
+
+    await createPartnerBankAccount({ partnerId: partnerFixture.id, input });
+    const changed = await updatePartnerBankAccount({ ...account, input: { isDefault: false } });
+    await expect(deletePartnerBankAccount(account)).resolves.toBeUndefined();
+
+    expect(changed.isDefault).toBe(false);
+    expect(sent).toEqual([
+      ['POST', partnerFixture.id, input],
+      ['PATCH', partnerFixture.id, partnerBankAccountFixture.id, { isDefault: false }],
+      ['DELETE', partnerFixture.id, partnerBankAccountFixture.id],
+    ]);
   });
 });

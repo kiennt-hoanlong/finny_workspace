@@ -20,6 +20,8 @@ describe('PartnerQueryDto', () => {
       taxCode: ' 0101234567-abc ',
       isCustomer: 'true',
       isSupplier: 'false',
+      isInternal: 'false',
+      source: 'EXCEL',
       page: '2',
       limit: '10',
     });
@@ -30,6 +32,8 @@ describe('PartnerQueryDto', () => {
       taxCode: '0101234567-ABC',
       isCustomer: true,
       isSupplier: false,
+      isInternal: false,
+      source: 'EXCEL',
       page: 2,
       limit: 10,
     });
@@ -40,6 +44,8 @@ describe('PartnerQueryDto', () => {
     ['kind', { kind: 'COMPANY' }],
     ['status', { status: 'DELETED' }],
     ['groupId', { groupId: 'VPP' }],
+    ['isInternal', { isInternal: '1' }],
+    ['source', { source: 'IMPORT' }],
     ['q', { q: 'x'.repeat(101) }],
   ])('refuses %s in %j', async (field, query) => {
     expect((await read(PartnerQueryDto, query)).refused).toEqual([field]);

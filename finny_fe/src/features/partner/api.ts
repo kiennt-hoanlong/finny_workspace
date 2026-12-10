@@ -1,8 +1,11 @@
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient } from '@/lib';
+import { apiClient, emptyResponseSchema } from '@/lib';
 
 import {
+  bankListSchema,
+  partnerBankAccountListSchema,
+  partnerBankAccountSchema,
   partnerDuplicatePageSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
@@ -11,10 +14,13 @@ import {
 } from './schemas';
 
 import type {
+  IAddPartnerAliasInput,
+  IBank,
   ICreatePartnerGroupInput,
   ICreatePartnerInput,
   IMergePartnersInput,
   IPartner,
+  IPartnerBankAccount,
   IPartnerDuplicateGroup,
   IPartnerDuplicateQuery,
   IPartnerGroup,
@@ -26,7 +32,12 @@ import type {
 
 import type { IPaginatedResponse } from '@/lib';
 
-import type { IUpdateVariables } from './types';
+import type {
+  ICreatePartnerBankAccountVariables,
+  IPartnerBankAccountRef,
+  IUpdatePartnerBankAccountVariables,
+  IUpdateVariables,
+} from './types';
 
 type TQueryValue = string | number | boolean | undefined;
 
@@ -88,6 +99,19 @@ export const mergePartners = async ({
     body: JSON.stringify(input),
   });
 
+/**
+ * Adds a name the partner is known by, and answers with the partner. A name it already carries,
+ * as its name or an alias, changes nothing.
+ */
+export const addPartnerAlias = async ({
+  id,
+  input,
+}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
 export const getPartnerGroups = async (
   filter: IPartnerGroupListQuery,
 ): Promise<IPaginatedResponse<IPartnerGroup>> =>
@@ -107,3 +131,37 @@ export const updatePartnerGroup = async ({
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+
+/** The bank catalogue, in the order of the bank names. */
+export const getBanks = async (): Promise<IBank[]> => apiClient('/banks', bankListSchema);
+
+const bankAccountsPath = (partnerId: string): string =>
+  `/partners/${encodeURIComponent(partnerId)}/bank-accounts`;
+
+const bankAccountPath = ({ partnerId, accountId }: IPartnerBankAccountRef): string =>
+  `${bankAccountsPath(partnerId)}/${encodeURIComponent(accountId)}`;
+
+/** The default account first. */
+export const getPartnerBankAccounts = async (partnerId: string): Promise<IPartnerBankAccount[]> =>
+  apiClient(bankAccountsPath(partnerId), partnerBankAccountListSchema);
+
+export const createPartnerBankAccount = async ({
+  partnerId,
+  input,
+}: ICreatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
+  apiClient(bankAccountsPath(partnerId), partnerBankAccountSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+export const updatePartnerBankAccount = async ({
+  input,
+  ...account
+}: IUpdatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
+  apiClient(bankAccountPath(account), partnerBankAccountSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+
+export const deletePartnerBankAccount = async (account: IPartnerBankAccountRef): Promise<void> =>
+  apiClient(bankAccountPath(account), emptyResponseSchema, { method: 'DELETE' });

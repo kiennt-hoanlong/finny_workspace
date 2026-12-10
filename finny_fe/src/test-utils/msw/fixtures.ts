@@ -1,7 +1,15 @@
-import { EPartnerKind, EPartnerStatus, EProductStatus, EUserRole } from '@finny/shared';
+import {
+  EPartnerKind,
+  EPartnerSource,
+  EPartnerStatus,
+  EProductStatus,
+  EUserRole,
+} from '@finny/shared';
 
 import type {
+  IBank,
   IPartner,
+  IPartnerBankAccount,
   IPartnerDuplicateGroup,
   IPartnerGroup,
   IProduct,
@@ -44,6 +52,8 @@ export const partnerFixture: IPartner = {
   id: 'pt-1',
   code: 'NCC0001',
   name: 'An Phat Paper Co., Ltd',
+  shortName: null,
+  aliases: [],
   kind: EPartnerKind.Organization,
   isCustomer: false,
   isSupplier: true,
@@ -51,8 +61,11 @@ export const partnerFixture: IPartner = {
   address: null,
   phone: null,
   email: null,
+  contactName: null,
+  creditDays: 0,
   note: null,
   status: EPartnerStatus.Active,
+  source: EPartnerSource.Manual,
   internalCompany: null,
   mergedInto: null,
   groups: [{ id: partnerGroupFixture.id, code: partnerGroupFixture.code, name: 'Office supplies' }],
@@ -89,6 +102,21 @@ export const partnerDuplicatePageFixture: IPaginatedResponse<IPartnerDuplicateGr
     },
   ],
   meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+};
+
+export const bankFixture: IBank = { id: 'bk-1', code: 'VCB', name: 'Vietcombank' };
+
+/** The default account of `partnerFixture`, as `GET /partners/:id/bank-accounts` lists it. */
+export const partnerBankAccountFixture: IPartnerBankAccount = {
+  id: 'pba-1',
+  bank: bankFixture,
+  accountNo: '0011004567890',
+  accountHolder: 'An Phat Paper Co., Ltd',
+  branch: null,
+  isDefault: true,
+  isActive: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
 export const hoanLongFixture: IWorkingCompany = {

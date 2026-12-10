@@ -18,6 +18,8 @@ export const PARTNER_VIEW_SELECT = {
   id: true,
   code: true,
   name: true,
+  shortName: true,
+  aliases: { select: { name: true }, orderBy: { nameKey: 'asc' } },
   kind: true,
   isCustomer: true,
   isSupplier: true,
@@ -25,8 +27,11 @@ export const PARTNER_VIEW_SELECT = {
   address: true,
   phone: true,
   email: true,
+  contactName: true,
+  creditDays: true,
   note: true,
   status: true,
+  source: true,
   internalCompany: { select: CODED_REF_SELECT },
   mergedInto: { select: CODED_REF_SELECT },
   groups: {
@@ -39,8 +44,9 @@ export const PARTNER_VIEW_SELECT = {
 
 type TPartnerRow = Prisma.PartnerGetPayload<{ select: typeof PARTNER_VIEW_SELECT }>;
 
-/** The memberships flattened to the groups themselves. */
-export const toPartnerView = ({ groups, ...partner }: TPartnerRow): IPartnerView => ({
+/** The aliases flattened to their names, the memberships to the groups themselves. */
+export const toPartnerView = ({ aliases, groups, ...partner }: TPartnerRow): IPartnerView => ({
   ...partner,
+  aliases: aliases.map(({ name }) => name),
   groups: groups.map(({ group }) => group),
 });
