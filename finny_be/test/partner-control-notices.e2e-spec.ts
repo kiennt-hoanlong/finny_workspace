@@ -1,4 +1,4 @@
-import { ECompanyRole, IPartner, IWorkingCompany } from '@finny/shared';
+import { ECompanyRole, FOREIGN_BANK_CODE, IPartner, IWorkingCompany } from '@finny/shared';
 import { CompanyRole, UserStatus } from '@prisma/client';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import { createCompany, createUser, grantRole, ICompanyActor, registerAt } from './support/actors';
@@ -125,6 +125,55 @@ describe('FIN-03 QT-32: the control notices to every CEO', () => {
     });
     // QT-32 c: never a full account number.
     expect(JSON.stringify(notices)).not.toContain('19033344447890');
+  });
+
+  it('names an account moved from a foreign bank by the bank name typed in and its last 4 digits (QT-13.3 c, QT-27.1 d)', async () => {
+    // Two foreign partners (`partnerBody`); the one merged has an account at "Ngân hàng nước ngoài".
+    const kept = await create('NCC0001', 'Mueller GmbH');
+    const merged = await create('NCC0002', 'Mueller GmbH Berlin');
+    const banks = bankSchema
+      .array()
+      .parse((await app.api.get('/banks', { token: accountant.accessToken })).data);
+    const iban = 'DE89370400440532013000';
+    const added = await post(`/partners/${merged.id}/bank-accounts`, {
+      bankId: banks.find(({ code }) => code === FOREIGN_BANK_CODE)?.id,
+      foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
+      accountNo: iban,
+      accountHolder: 'MUELLER GMBH',
+    });
+    expect(added.status).toBe(201);
+    const suggested = await post('/partner-merge-suggestions', {
+      firstPartnerId: merged.id,
+      secondPartnerId: kept.id,
+    });
+    const { suggestion } = createPartnerMergeSuggestionResultSchema.parse(suggested.data);
+    app.outbox.length = 0;
+
+    const reply = await post(`/partner-merge-suggestions/${suggestion.id}/confirm`, {
+      keepPartnerId: kept.id,
+      typedCode: 'NCC0002',
+    });
+
+    expect(reply.status).toBe(200);
+    const notices = await controlNotices(ENotificationKind.PartnerMergedControl);
+    const moved = { movedAccounts: [{ bank: 'Deutsche Bank', lastDigits: '3000' }] };
+    expect(notices).toMatchObject([
+      { to: ['Giám đốc Mindra'], payload: moved },
+      { to: ['Tổng giám đốc Hoàn Long'], payload: moved },
+    ]);
+    const subject = 'Finny: thông báo kiểm soát, gộp đối tác';
+    await waitFor(() => app.outbox.filter((mail) => mail.subject === subject).length === 2);
+    const mails = app.outbox.filter((mail) => mail.subject === subject);
+    mails.forEach((mail) => {
+      expect(mail.text.split('\n').slice(1)).toEqual([
+        'Tài khoản ngân hàng chuyển sang:',
+        'Deutsche Bank, số cuối 3000',
+      ]);
+    });
+    // QT-32 c: neither the whole number nor the row of the catalogue it was chosen at.
+    const sent = JSON.stringify([notices, mails]);
+    expect(sent).not.toContain(iban);
+    expect(sent).not.toContain('Ngân hàng nước ngoài');
   });
 
   it('marks a merge of differing tax codes apart, with its link and never the note (QT-13.7 b, c)', async () => {

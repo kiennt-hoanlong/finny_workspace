@@ -3,10 +3,11 @@ import {
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
+  IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
-import { IPartnerListItemView, IPartnerView } from '../partner.view';
+import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from '../partner.view';
 import { CodedRefResponseDto } from './coded-ref-response.dto';
 
 /** `IPartnerView` as a class, so Swagger can describe it. */
@@ -154,4 +155,24 @@ export class PartnerListItemResponseDto extends PartnerResponseDto implements IP
       'and tax code do not hold the words. Empty without a search.',
   })
   searchMatches!: PartnerSearchMatchResponseDto[];
+}
+
+/** `IPartnerSaveMergeSuggestion` as a class, so Swagger can describe it. */
+export class PartnerSaveMergeSuggestionResponseDto implements IPartnerSaveMergeSuggestion {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: CodedRefResponseDto, description: 'The other partner of the pair.' })
+  other!: CodedRefResponseDto;
+}
+
+/** `ISavedPartnerView` as a class: what a create or an edit of a partner answers. */
+export class SavedPartnerResponseDto extends PartnerResponseDto implements ISavedPartnerView {
+  @ApiProperty({
+    type: [PartnerSaveMergeSuggestionResponseDto],
+    description:
+      'The merge suggestions waiting for an accountant that this save made, for the message ' +
+      'after it (QT-22 f, QT-23 b). Empty when it made none.',
+  })
+  createdMergeSuggestions!: PartnerSaveMergeSuggestionResponseDto[];
 }

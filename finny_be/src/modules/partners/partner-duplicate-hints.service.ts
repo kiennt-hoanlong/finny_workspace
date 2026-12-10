@@ -1,6 +1,7 @@
 import {
   EPartnerKind,
   IPartnerDuplicateSuggestion,
+  IPartnerSaveMergeSuggestion,
   PARTNER_DUPLICATE_SUGGESTIONS_MAX,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -37,6 +38,12 @@ const toProbe = ({
   email: email ?? null,
 });
 
+/** The dialog's pairs, read with the code that names the other partner of a suggestion. */
+const PAIRED_SELECT = {
+  ...PARTNER_MATCH_SELECT,
+  code: true,
+} as const satisfies Prisma.PartnerSelect;
+
 /** QT-21 and QT-22 on the "Thêm đối tác" form: the suggestions, and "Không phải, tạo mới". */
 @Injectable()
 export class PartnerDuplicateHintsService {
@@ -53,16 +60,16 @@ export class PartnerDuplicateHintsService {
   /**
    * QT-22 e, f, in the transaction that created `partnerId`. A partner merged since the dialog
    * showed it stands for the partner kept (QT-21 f). A pair that no longer shares a signal, or a
-   * partner deleted meanwhile, leaves nothing to decide.
+   * partner deleted meanwhile, leaves nothing to decide. Returns the suggestions left waiting.
    */
   async saveNotDuplicateOf(
     tx: Prisma.TransactionClient,
     partnerId: string,
     notDuplicateOfIds: readonly string[],
     actor: IAuthUser,
-  ): Promise<void> {
+  ): Promise<IPartnerSaveMergeSuggestion[]> {
     if (notDuplicateOfIds.length === 0) {
-      return;
+      return [];
     }
     const created = await tx.partner.findUniqueOrThrow({
       where: { id: partnerId },
@@ -70,12 +77,12 @@ export class PartnerDuplicateHintsService {
     });
     const named = await tx.partner.findMany({
       where: { id: { in: [...notDuplicateOfIds] }, ...LIVE_PARTNER },
-      select: PARTNER_MATCH_SELECT,
+      select: PAIRED_SELECT,
     });
     const keptIds = named.flatMap(({ mergedIntoId }) => (mergedIntoId ? [mergedIntoId] : []));
     const kept = await tx.partner.findMany({
       where: { id: { in: keptIds } },
-      select: PARTNER_MATCH_SELECT,
+      select: PAIRED_SELECT,
     });
     const byId = new Map([...named, ...kept].map((partner) => [partner.id, partner]));
     const pairs = new Map<string, ReturnType<typeof findSharedSignals>>();
@@ -89,11 +96,15 @@ export class PartnerDuplicateHintsService {
         pairs.set(other.id, signals);
       }
     }
-    await saveCreatedDespiteHint(
+    const waiting = await saveCreatedDespiteHint(
       tx,
       partnerId,
       [...pairs].map(([otherId, signals]) => ({ partnerId: otherId, signals })),
       { id: actor.id, isAccountant: await isAccountant(tx, actor) },
     );
+    return waiting.flatMap(({ id, partnerId: otherId }) => {
+      const other = byId.get(otherId);
+      return other ? [{ id, other: { id: other.id, code: other.code, name: other.name } }] : [];
+    });
   }
 }

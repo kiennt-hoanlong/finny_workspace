@@ -35,6 +35,12 @@ import { PartnerCodeChangesService } from './partner-code-changes.service';
 
 const DAILY_REMINDERS = 'partner-code-change-reminders';
 
+/** Never renamed once it has run: its row in `scheduled_jobs`. */
+const STEP_MOVES = 'partner-code-change-step-moves';
+
+/** How soon the deciders of a step that moved by itself are told of it (QT-24.4 c). */
+export const CODE_CHANGE_MOVES_EVERY_MINUTES = 5;
+
 /** "Số ngày nhắc lại" of Hoàn Long, until FIN-02 lets it be set (QT-24.4 b). */
 export const CODE_CHANGE_REMIND_EVERY_DAYS = 5;
 
@@ -53,6 +59,9 @@ const REMINDER_SELECT = {
 type TReminderRow = Prisma.PartnerCodeChangeGetPayload<{ select: typeof REMINDER_SELECT }>;
 
 type TReminderOutcome = 'NONE' | 'REMINDED' | 'PASSED_ON' | 'MOVED';
+
+/** The 08:00 run does all; the run every few minutes only tells the steps that moved. */
+type TRunScope = 'REMINDERS' | 'MOVES';
 
 export interface ICodeChangeReminderRun {
   reminded: number;
@@ -114,8 +123,10 @@ const latestOf = (moments: readonly Date[]): Date | null =>
  * The steps follow who holds the roles now, so a step also moves by itself: a chief accountant
  * locked, a director who left (QT-24.2 b, e). Every step told to its deciders is kept as a turn;
  * a run that finds another step waiting than the one told last tells the new deciders and logs the
- * move, then reminds from that day on. A step decided before the run that follows its move is not
- * logged as moved: its decision is, and the request page shows the step skipped.
+ * move, then reminds from that day on. Between the 08:00 runs, a run every 5 minutes looks for
+ * such moves only, so the new deciders hear of a move within minutes (QT-24.4 c). A step decided
+ * before the run that follows its move is not logged as moved: its decision is, and the request
+ * page shows the step skipped.
  *
  * Each request is handled in a transaction of its own that records the reminder, the step passed
  * on or the move, with its notices: a run stopped half way leaves every request either done or not
@@ -146,11 +157,32 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
         );
       },
     });
+    this.jobs.register({
+      name: STEP_MOVES,
+      at: { everyMinutes: CODE_CHANGE_MOVES_EVERY_MINUTES },
+      run: async (isStopping) => {
+        const { moved } = await this.tellMoves(new Date(), isStopping);
+        if (moved > 0) {
+          this.logger.log(`Code change steps: ${moved} moved`);
+        }
+      },
+    });
   }
 
-  async remindAll(
+  /** The 08:00 run: the moves told, the reminders due sent, the steps reminded twice passed on. */
+  remindAll(now: Date, isStopping: () => boolean = () => false): Promise<ICodeChangeReminderRun> {
+    return this.runAll(now, isStopping, 'REMINDERS');
+  }
+
+  /** The run every few minutes: the steps that moved by themselves, told and logged; nothing else. */
+  tellMoves(now: Date, isStopping: () => boolean = () => false): Promise<ICodeChangeReminderRun> {
+    return this.runAll(now, isStopping, 'MOVES');
+  }
+
+  private async runAll(
     now: Date,
-    isStopping: () => boolean = () => false,
+    isStopping: () => boolean,
+    scope: TRunScope,
   ): Promise<ICodeChangeReminderRun> {
     const waiting = await this.prisma.partnerCodeChange.findMany({
       where: { status: Pending, approverCompany: { status: CompanyStatus.ACTIVE } },
@@ -162,11 +194,13 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
       if (isStopping()) {
         break;
       }
-      const outcome = await this.remindOne(id, now).catch((error: unknown): TReminderOutcome => {
-        // One request that cannot be handled keeps none of the others from their reminder.
-        this.logger.error(`Code change request ${id} could not be reminded`, error);
-        return 'NONE';
-      });
+      const outcome = await this.remindOne(id, now, scope).catch(
+        (error: unknown): TReminderOutcome => {
+          // One request that cannot be handled keeps none of the others from their reminder.
+          this.logger.error(`Code change request ${id} could not be reminded`, error);
+          return 'NONE';
+        },
+      );
       if (outcome === 'REMINDED') {
         run.reminded += 1;
       } else if (outcome === 'PASSED_ON') {
@@ -178,7 +212,7 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
     return run;
   }
 
-  private async remindOne(id: string, now: Date): Promise<TReminderOutcome> {
+  private async remindOne(id: string, now: Date, scope: TRunScope): Promise<TReminderOutcome> {
     let done: IReminderDone;
     try {
       done = await this.prisma.serializable(async (tx) => {
@@ -209,7 +243,9 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
           await this.notices.recordTurn(tx, row, { ...kept, toldAt }, []);
           turns.push({ ...kept, toldAt });
         }
-        return this.remindStep(tx, row, { facts, steps, deciders }, turns, now);
+        return scope === 'REMINDERS'
+          ? this.remindStep(tx, row, { facts, steps, deciders }, turns, now)
+          : NOTHING_DONE;
       });
     } catch (error) {
       // Another run sent this reminder, or told this move, first.

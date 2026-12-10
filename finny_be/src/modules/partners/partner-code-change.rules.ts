@@ -334,7 +334,7 @@ export interface ICodeChangeTurn {
 }
 
 /**
- * What the 08:00 run makes of the step that waits, against the step its deciders were told of last:
+ * What a run of the reminders makes of the step that waits, against the step told of last:
  * - `TOLD`: the same step, or none waits.
  * - `MOVED`: the step moved by itself, because who holds its role changed: the chief accountant
  *   step to the CEO step once no chief accountant is left but the submitter (QT-24.2 e), the CEO

@@ -30,6 +30,7 @@ import {
   getPartnerCompanySettings,
   getPartnerGroups,
   getPartners,
+  partnerOfSave,
   removePartnerAlias,
   revealPartnerNumbers,
   updatePartner,
@@ -106,6 +107,27 @@ describe('partner api', () => {
     await updatePartner({ id: partnerFixture.id, input: { name: 'Renamed', taxCode: null } });
 
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Renamed', taxCode: null } });
+  });
+
+  it('answers a save with the merge suggestions it made, and none from a backend without them', async () => {
+    const made = {
+      id: 'ms-1',
+      other: { id: 'pt-2', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' },
+    };
+    server.use(
+      http.post('*/partners', () =>
+        HttpResponse.json({ ...partnerFixture, createdMergeSuggestions: [made] }, { status: 201 }),
+      ),
+      http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
+    );
+
+    const created = await createPartner({ code: 'NCC0001', name: 'An Phat' });
+    const updated = await updatePartner({ id: partnerFixture.id, input: { name: 'Renamed' } });
+
+    expect(created).toEqual({ ...partnerFixture, createdMergeSuggestions: [made] });
+    expect(updated).toEqual({ ...partnerFixture, createdMergeSuggestions: [] });
+    // The page keeps the partner alone.
+    expect(partnerOfSave(created)).toEqual(partnerFixture);
   });
 
   it('asks for the duplicates of the form with a POST, numbers in the body', async () => {

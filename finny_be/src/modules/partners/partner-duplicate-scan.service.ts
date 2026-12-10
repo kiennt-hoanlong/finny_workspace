@@ -2,6 +2,7 @@ import {
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
+  IPartnerSaveMergeSuggestion,
 } from '@finny/shared';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -25,6 +26,12 @@ const SCAN_SELECT = {
   code: true,
   createdAt: true,
 } as const satisfies Prisma.PartnerSelect;
+
+/** A suggestion a scan wrote, with the pair it is for. */
+interface ISuggestedPair {
+  id: string;
+  pair: IDuplicatePair;
+}
 
 /** The partners a scan pairs: neither merged nor deleted. */
 const NOT_MERGED = {
@@ -81,27 +88,31 @@ export class PartnerDuplicateScanService implements OnModuleInit {
   /** Every pair of partners not merged. Answers with the number of suggestions made. */
   async scanAll(isStopping: () => boolean = () => false): Promise<number> {
     const partners = await this.prisma.partner.findMany({ where: NOT_MERGED, select: SCAN_SELECT });
-    return this.save(findDuplicatePairs(partners), isStopping);
+    return (await this.save(findDuplicatePairs(partners), isStopping)).length;
   }
 
-  /** The pairs of one partner, after it was edited. */
-  async scanPartner(partnerId: string): Promise<number> {
+  /** The pairs of one partner, after it was edited. Answers with the suggestions made. */
+  async scanPartner(partnerId: string): Promise<IPartnerSaveMergeSuggestion[]> {
     const partner = await this.prisma.partner.findFirst({
       where: { id: partnerId, ...NOT_MERGED },
       select: SCAN_SELECT,
     });
     if (!partner) {
-      return 0;
+      return [];
     }
     const candidates = await this.prisma.partner.findMany({
       where: { id: { in: await this.findCandidateIds(partner) }, ...NOT_MERGED },
       select: SCAN_SELECT,
     });
-    return this.save(
+    const suggested = await this.save(
       findDuplicatePairs([partner, ...candidates], partnerId),
       () => false,
       partnerId,
     );
+    return suggested.map(({ id, pair }) => {
+      const other = pair.first.id === partnerId ? pair.second : pair.first;
+      return { id, other: { id: other.id, code: other.code, name: other.name } };
+    });
   }
 
   /** The partners that may pair with `partner`: those sharing a value, and the close names. */
@@ -157,9 +168,9 @@ export class PartnerDuplicateScanService implements OnModuleInit {
     pairs: readonly IDuplicatePair[],
     isStopping: () => boolean,
     partnerId?: string,
-  ): Promise<number> {
+  ): Promise<ISuggestedPair[]> {
     if (pairs.length === 0) {
-      return 0;
+      return [];
     }
     const taken = await this.prisma.partnerMergeSuggestion.findMany({
       where: {
@@ -173,13 +184,15 @@ export class PartnerDuplicateScanService implements OnModuleInit {
     const takenKeys = new Set(
       taken.map(({ firstPartnerId, secondPartnerId }) => pairKey(firstPartnerId, secondPartnerId)),
     );
-    let suggested = 0;
+    const suggested: ISuggestedPair[] = [];
     for (const pair of pairs) {
       if (isStopping()) {
         break;
       }
-      if (!takenKeys.has(pairKey(pair.first.id, pair.second.id)) && (await this.suggest(pair))) {
-        suggested += 1;
+      const isTaken = takenKeys.has(pairKey(pair.first.id, pair.second.id));
+      const id = isTaken ? null : await this.suggest(pair);
+      if (id !== null) {
+        suggested.push({ id, pair });
       }
     }
     return suggested;
@@ -187,9 +200,10 @@ export class PartnerDuplicateScanService implements OnModuleInit {
 
   /**
    * Checked again where it is written: a pair suggested, remembered or merged meanwhile is left
-   * alone. The index on waiting pairs settles a pair someone suggests at the same moment.
+   * alone. The index on waiting pairs settles a pair someone suggests at the same moment. Answers
+   * with the suggestion written, or null.
    */
-  private async suggest({ first, second, signals }: IDuplicatePair): Promise<boolean> {
+  private async suggest({ first, second, signals }: IDuplicatePair): Promise<string | null> {
     try {
       return await this.prisma.serializable(async (tx) => {
         const merged = await tx.partner.count({
@@ -199,9 +213,9 @@ export class PartnerDuplicateScanService implements OnModuleInit {
           where: { AND: [ofPair(first.id, second.id), TAKEN] },
         });
         if (merged > 0 || taken > 0) {
-          return false;
+          return null;
         }
-        await tx.partnerMergeSuggestion.create({
+        const { id } = await tx.partnerMergeSuggestion.create({
           data: {
             firstPartnerId: first.id,
             secondPartnerId: second.id,
@@ -210,12 +224,12 @@ export class PartnerDuplicateScanService implements OnModuleInit {
           },
           select: { id: true },
         });
-        return true;
+        return id;
       });
     } catch (error) {
       // Suggested by someone at the same moment, or a partner of the pair deleted meanwhile.
       if (isUniqueViolation(error) || isForeignKeyViolation(error, 'PartnerId')) {
-        return false;
+        return null;
       }
       throw error;
     }

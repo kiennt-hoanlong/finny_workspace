@@ -1,4 +1,4 @@
-import { lastDueTime, vietnamDay } from './daily-time';
+import { lastDueTime, lastDueTimeOf, vietnamDay } from './daily-time';
 
 const at1am = { hour: 1, minute: 0 };
 
@@ -27,6 +27,24 @@ describe('lastDueTime', () => {
     // 08:00 in Vietnam on 1/1 is 01:00 UTC on 1/1; at 07:30 there it is still due on 31/12.
     expect(lastDueTime(new Date('2027-01-01T00:30:00Z'), { hour: 8, minute: 0 })).toEqual(
       new Date('2026-12-31T01:00:00Z'),
+    );
+  });
+});
+
+describe('lastDueTimeOf', () => {
+  it('is the start of the current step for a job due every few minutes', () => {
+    // 10:07:30 in Vietnam is 03:07:30 UTC.
+    expect(lastDueTimeOf(new Date('2026-12-11T03:07:30Z'), { everyMinutes: 5 })).toEqual(
+      new Date('2026-12-11T03:05:00Z'),
+    );
+    expect(lastDueTimeOf(new Date('2026-12-11T03:10:00Z'), { everyMinutes: 5 })).toEqual(
+      new Date('2026-12-11T03:10:00Z'),
+    );
+  });
+
+  it('is the time of day for a daily job', () => {
+    expect(lastDueTimeOf(new Date('2026-12-10T19:30:00Z'), at1am)).toEqual(
+      new Date('2026-12-10T18:00:00Z'),
     );
   });
 });

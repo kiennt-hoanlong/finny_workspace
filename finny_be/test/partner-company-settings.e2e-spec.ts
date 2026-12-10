@@ -170,6 +170,62 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     ]);
   });
 
+  it('logs a change of one field with that field alone, before and after (UC 4.7 bước 3, QT-18)', async () => {
+    const saved = {
+      receivableAccountCode: '1311',
+      creditLimit: '500000000',
+      receivableCreditDays: 45,
+    };
+    expect((await put(director, mindra, saved)).status).toBe(200);
+
+    const reply = await put(director, mindra, { ...saved, receivableCreditDays: 60 });
+
+    expect(reply.status).toBe(200);
+    expect(settingSchema.parse(reply.data).applied.receivableCreditDays).toBe(60);
+    const [created, changed, ...more] = await settingLines();
+    expect(more).toEqual([]);
+    expect([created?.action, changed?.action]).toEqual([EAuditAction.Create, EAuditAction.Update]);
+    expect(changed).toMatchObject({
+      objectId: created?.objectId,
+      companyId: mindra.id,
+      actorId: director.user.id,
+    });
+    expect([changed?.before, changed?.after]).toEqual([
+      { receivableCreditDays: 45 },
+      { receivableCreditDays: 60 },
+    ]);
+  });
+
+  it('still shows the setting of a company that stopped, and no longer changes it (UC 4.7 điều kiện trước)', async () => {
+    const saved = {
+      receivableAccountCode: '1311',
+      payableAccountCode: null,
+      creditLimit: '500000000',
+      receivableCreditDays: 45,
+      payableCreditDays: null,
+    };
+    expect((await put(director, mindra, saved)).status).toBe(200);
+    await app.prisma.company.update({
+      where: { id: mindra.id },
+      data: { status: CompanyStatus.INACTIVE },
+    });
+
+    const rows = await settingsOf(director);
+    const refused = await put(director, mindra, { ...saved, receivableCreditDays: 60 });
+
+    expect(rows).toMatchObject([
+      { company: { code: 'HL' }, saved: null, canUpdate: false },
+      {
+        company: { code: 'MD' },
+        saved,
+        applied: { ...saved, payableAccountCode: '331' },
+        canUpdate: false,
+      },
+    ]);
+    expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.CompanyInactive]);
+    expect(await settingsOf(director)).toEqual(rows);
+  });
+
   it('saves nothing over a setting someone saved after the page read it (FIN-03 mục 6)', async () => {
     const [read] = await settingsOf(accountant);
     expect(read).toMatchObject({ saved: null, updatedAt: null });

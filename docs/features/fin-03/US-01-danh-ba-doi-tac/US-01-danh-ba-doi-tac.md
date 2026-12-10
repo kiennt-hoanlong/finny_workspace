@@ -1,0 +1,54 @@
+```yaml
+user_story:
+  id: US-01-danh-ba-doi-tac
+  group: fin-03
+  title: "Xem, tìm, thêm, sửa và xem chi tiết đối tác; nhóm đối tác; đối tác nội bộ"
+  status: IN_PROGRESS
+  sources:
+    use_case: "docs/product/release-0/fin-03/uc-4-01-xem-danh-sach-va-tim-doi-tac.md, docs/product/release-0/fin-03/uc-4-02-them-va-sua-doi-tac.md, docs/product/release-0/fin-03/uc-4-03-xem-chi-tiet-doi-tac.md"
+    rules: "FIN-03 QT-01 đến QT-06, QT-09, QT-13.3 f, QT-14, QT-17, QT-19, QT-21 đến QT-23, QT-25 b, QT-26, QT-35; yêu cầu phi chức năng Tìm kiếm và Hai người sửa cùng lúc (examples-and-nfr.md)"
+    figma: "383:23692, 383:23708, 383:23724"
+  tasky: [TASK-1111, TASK-1112, TASK-1113, TASK-1114, TASK-1115, TASK-1116, TASK-1117, TASK-1118]
+  in_scope: "UC 4.1 trừ bước 6 (xuất Excel) và bước 7 (nút Đề xuất gộp), gồm nhánh 3a, 3b, 3c, 4a, 4b. UC 4.2 cả thêm và sửa, gồm hộp gợi ý trùng trên biểu mẫu thêm (5e, QT-21, QT-22) và đánh dấu công ty trong nhóm (QT-06). UC 4.3 phần thông tin chung, tên gọi khác, lịch sử thay đổi, nút theo quyền và nhánh 1a. Nhóm đối tác (QT-35): API, hộp thoại quản lý nhóm, ô nhóm trên biểu mẫu. Phần máy chủ: bảng dữ liệu, kiểu dùng chung và mã lỗi, API đối tác, nhóm, pháp nhân trong nhóm, tên gọi khác, gợi ý trùng khi thêm và rà trùng ngay sau khi sửa. Kiểm ô quyền FIN-03 trên các trang và lệnh của story này. Câu báo khi hai người sửa cùng một đối tác."
+  out_of_scope: "Tài khoản ngân hàng của đối tác và danh mục ngân hàng (US-02-tai-khoan-ngan-hang). Nhập danh bạ từ Excel (US-03-nhap-tu-excel). Danh sách đề xuất gộp, rà trùng hằng đêm, gộp đối tác và phần Lịch sử gộp (US-04-gop-doi-tac-trung). Đổi mã và nhánh 1b của UC 4.3 (US-05-doi-ma-doi-tac). Tạo nhanh trên chứng từ, thiết lập theo pháp nhân, ngừng dùng, dùng lại và xóa đối tác (US-06-tao-nhanh-thiet-lap-va-xoa; UC 4.4, 4.7, 4.8). Ma trận ô quyền FIN-03, nhật ký thao tác, báo cáo ngoại lệ và thông báo cho CEO, che số của đối tác cá nhân và nút Hiện, xuất Excel (US-07-phan-quyen-nhat-ky-va-che-so). Tệp đính kèm (FIN-21). Nguồn tạo Đồng bộ (chưa có chức năng đồng bộ). Các luật cần chứng từ ghi sổ, gồm S3a, S3b của luồng sửa (QT-26, Q30). Công nợ theo từng đối tác (giai đoạn 2)."
+  depends_on: [FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan]
+  acceptance_criteria:
+    - "Danh sách mặc định hiện đối tác Đang dùng, xếp theo mã tăng dần, 50 dòng một trang; mỗi dòng có mã, tên, mã số thuế, tư cách, điện thoại, trạng thái; từ khóa, bộ lọc và trang nằm trên đường dẫn (Chính bước 1, 2, 5)"
+    - "Ô tìm kiếm tìm trong mã, mã cũ, mã đã gộp, tên, tên viết tắt, tên gọi khác, mã số thuế, không phân biệt hoa thường và dấu. Người có quyền Sửa, trừ người giữ vai trò Quản trị, tìm thêm theo số giấy tờ, số tài khoản, điện thoại, email, kèm dòng giải thích (Chính bước 3, QT-25 b, Q29; máy chủ xong và trả `searchMatches`, màn hình chưa hiện dòng giải thích)"
+    - "Lọc được theo tư cách, trạng thái, công ty trong nhóm, nhóm, ngày tạo và nguồn tạo (Chính bước 4, QT-17, QT-35; màn hình mới có tư cách, trạng thái, ngày tạo)"
+    - "Không có kết quả thì hiện đúng câu 3a theo quyền Thêm; gõ mã đã gộp thì ra đối tác giữ lại, gõ mã cũ thì ra đối tác đang mang mã mới, đều kèm dòng giải thích; lọc Đã gộp thì mỗi dòng có đối tác giữ lại (3a, 3b, 3c, 4a, QT-14; máy chủ tìm được mã đã gộp và mã cũ, màn hình chưa có câu 3a đúng chữ và dòng giải thích)"
+    - "Chuyển sang công ty không có quyền Xem thì menu ẩn, trang về trang chủ, không đọc thêm gì; mở trang khi thiếu ô quyền thì hiện câu báo không có quyền và máy chủ ghi một dòng Bị từ chối; mỗi nút chỉ hiện với người có đúng ô quyền (4b, UC 4.3 bước 4 và nhánh thất bại, QT-19)"
+    - "Thêm đối tác: để trống mã thì được cấp DT và 5 chữ số; mã gõ tay được bỏ khoảng trắng, đổi chữ hoa, không trùng mã đang dùng, mã cũ hay mã của đối tác đã xóa; lưu xong báo 'Đã thêm đối tác …' rồi mở trang chi tiết (Chính bước 1 đến 6, QT-01, QT-02, Q13)"
+    - "Biểu mẫu kiểm trường bắt buộc, tư cách, mã số thuế theo loại đối tác và ô Nước ngoài, hiện đúng câu 5a đến 5d và không lưu khi sai; ô Số giấy tờ chỉ có với cá nhân (5a đến 5d, QT-03, QT-04)"
+    - "Có gợi ý trùng thì hỏi 'Có phải là …?' với ba nút: 'Dùng đối tác này' lưu tên vừa gõ thành tên gọi khác, chỉ cần quyền Thêm, trừ khi tên chuẩn hóa trùng tên đối tác đã mang, và hỏi bổ sung thông tin còn thiếu với người có quyền Sửa (chưa làm); 'Không phải, tạo mới' ghi nhớ cặp nếu người chọn là kế toán, tạo đề xuất gộp nếu không phải; 'Quay lại sửa' giữ dữ liệu đã nhập (5e, QT-21, QT-22)"
+    - "Đánh dấu Công ty trong nhóm thì phải chọn một pháp nhân đang hoạt động; nhiều đối tác trỏ được cùng một pháp nhân (bảng 4.2 trường 9, 10, QT-06)"
+    - "Sửa đối tác: ô mã luôn khóa; luật chỉ kiểm khi trường nó đọc thay đổi; sửa xong có dấu hiệu trùng thì vẫn lưu, tạo đề xuất gộp và hiện câu báo của bước 4; đối tác đã gộp không sửa được (Luồng sửa, QT-14 a, QT-23 b)"
+    - "Trang chi tiết hiện thông tin chung đủ các trường của bảng 4.2 cùng nguồn tạo, mã cũ, số giấy tờ khác, phần Tên gọi khác và Lịch sử thay đổi; đối tác đã gộp hiện câu 1a có liên kết tới đối tác giữ lại và ẩn mọi nút (UC 4.3 Chính, 1a)"
+    - "Người giữ vai trò Quản trị chỉ xem: lệnh thêm, sửa bị máy chủ từ chối và ghi một dòng Bị từ chối; màn hình hiện câu 1a (UC 4.2 1a, QT-19; phiên đã có `isAdministrator`, màn hình chưa dùng)"
+    - "Nhóm đối tác một tầng, mã không trùng; người có quyền Sửa thêm, sửa, ngừng dùng nhóm trong hộp thoại Nhóm đối tác; một đối tác thuộc nhiều nhóm; nhóm ngừng dùng giữ đối tác đang có, không nhận đối tác mới (UC 4.1 bước 8, QT-35, Q6)"
+    - "Hai người sửa cùng một đối tác thì người lưu sau không ghi đè, thấy 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang' (yêu cầu phi chức năng Hai người sửa cùng lúc; máy chủ so `expectedUpdatedAt`, biểu mẫu chưa gửi)"
+```
+
+## Open questions for PO
+
+1. **(blocking) Q6. Nhóm đối tác còn trong phạm vi giai đoạn 0 không, và màn quản lý nhóm trông thế nào?**
+   Why it matters: design không có màn nhóm, biểu mẫu 4.2 không có ô Nhóm đối tác, nên chưa dựng được hộp thoại quản lý nhóm (TASK-1117) và ô chọn nhóm. Câu này chỉ chặn TASK-1117 (case H13), không chặn phần còn lại của story.
+   Best guess: một đối tác thuộc nhiều nhóm, nhóm một tầng (QT-35). API nhóm đã xong; phần màn hình làm khi design có màn.
+
+2. **(non-blocking) Q13. Mã đối tác và mã nhóm có phân biệt chữ hoa, chữ thường không?**
+   Why it matters: dữ liệu từ MISA có thể có cả `ncc0001` lẫn `NCC0001`; nếu phân biệt thì đó là hai đối tác.
+   Best guess: không phân biệt. Hệ thống bỏ khoảng trắng hai đầu và đổi sang chữ hoa trước khi lưu, nên `ncc0001` và `NCC0001` là một mã.
+
+3. **(non-blocking) Q29. Ô tìm kiếm có tìm theo số giấy tờ không?**
+   Why it matters: UC 4.1 bước 3 cho người có quyền Sửa tìm theo số giấy tờ, số tài khoản, điện thoại, email. Mặc định đang dùng lại ghi ô tìm kiếm không tìm theo số giấy tờ.
+   Best guess: tìm theo số giấy tờ như UC 4.1 bước 3. PR #39 đã làm vậy, kể cả số giấy tờ khác (QT-13.3 f); số của cá nhân hiện dạng che (case R11). Cần PO xác nhận để bỏ dòng ngược lại trong mặc định đang dùng.
+
+4. **(non-blocking) Q9. Mã số thuế và số giấy tờ của đối tác cá nhân có phải mã hóa khi lưu không?**
+   Why it matters: FIN-01 mã hóa dữ liệu cá nhân của nhân viên; danh bạ đang lưu các số này dạng thường.
+   Best guess: không mã hóa trong bảng đối tác ở giai đoạn 0. Màn hình và API che số theo QT-34; nhật ký ghi hai số này đã mã hóa (US-07).
+
+5. **(non-blocking) Q30. Các luật cần chứng từ ghi sổ làm thế nào khi chưa có chứng từ?**
+   Why it matters: luồng sửa có S3a, S3b (QT-26): đối tác đã có chứng từ ghi sổ thì khóa mã số thuế, loại đối tác, ô Nước ngoài, và đổi tên phải nhập lý do. Mặc định đang dùng nêu QT-11.1 và các nhánh của UC 4.7, 4.8, chưa nêu QT-26.
+   Best guess: bỏ qua QT-26 ở giai đoạn 0 như các luật cùng loại; thêm khi FIN-13 có chứng từ ghi sổ.
+
+Last synced: 2026-12-10 (PR #39, #40: tìm không dấu, theo mã cũ và số giấy tờ; tên gọi khác chỉ cần ô Thêm; `isAdministrator`)
