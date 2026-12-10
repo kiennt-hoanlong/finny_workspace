@@ -106,7 +106,7 @@ describe('PartnerDetailPage', () => {
       '/catalogs/partners',
     );
     expect(screen.getByRole('region', { name: 'General information' })).toBeInTheDocument();
-    expect(screen.queryByText('This partner was merged into another one')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^This partner was merged into/)).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toContain('NCC0001 An Phat Paper Co., Ltd'));
   });
 
@@ -118,6 +118,9 @@ describe('PartnerDetailPage', () => {
       'href',
       '/catalogs/partners/pt-9',
     );
+    expect(
+      screen.getByText('This partner was merged into NCC0009 An Phat Group'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   });
 

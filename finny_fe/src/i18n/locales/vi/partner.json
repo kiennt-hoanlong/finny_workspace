@@ -209,7 +209,7 @@
     "none": "Chưa có",
     "creditDays": "Phải thu: {{receivable}} · Phải trả: {{payable}}",
     "noCreditTerm": "trống",
-    "mergedTitle": "Đối tác này đã gộp vào đối tác khác",
+    "mergedTitle": "Đối tác này đã gộp vào {{code}} {{name}}",
     "mergedLink": "Mở {{code}} {{name}}"
   },
   "bank": {

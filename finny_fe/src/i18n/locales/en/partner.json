@@ -209,7 +209,7 @@
     "none": "None",
     "creditDays": "Receivable: {{receivable}} · Payable: {{payable}}",
     "noCreditTerm": "none",
-    "mergedTitle": "This partner was merged into another one",
+    "mergedTitle": "This partner was merged into {{code}} {{name}}",
     "mergedLink": "Open {{code}} {{name}}"
   },
   "bank": {
