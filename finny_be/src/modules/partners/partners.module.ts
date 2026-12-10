@@ -14,6 +14,7 @@ import {
   PartnerCodeChangesController,
 } from './partner-code-changes.controller';
 import { PartnerCodeChangesService } from './partner-code-changes.service';
+import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import { PartnerGroupsController } from './partner-groups.controller';
@@ -51,6 +52,7 @@ import { PartnersService } from './partners.service';
     PartnerCodeChangesService,
     PartnerCodeChangeNoticesService,
     PartnerCodeChangeRemindersService,
+    PartnerControlNoticesService,
     PartnerImportsService,
     PartnerImportRunner,
     PartnerDuplicateHintsService,

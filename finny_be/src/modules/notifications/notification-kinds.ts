@@ -11,6 +11,10 @@ export const ENotificationKind = {
    * or because the partner was merged or deleted.
    */
   PartnerCodeChangeRejected: 'PARTNER_CODE_CHANGE_REJECTED',
+  /** FIN-03 QT-32 b: to every CEO, a merge of partners was confirmed. */
+  PartnerMergedControl: 'CONTROL_PARTNER_MERGED',
+  /** FIN-03 QT-32 b: to every CEO, a partner's code change took effect. */
+  PartnerCodeChangedControl: 'CONTROL_PARTNER_CODE_CHANGED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -47,6 +51,30 @@ export interface IPartnerCodeChangeRejectedNotice extends IPartnerCodeChangeNoti
   reason: string;
 }
 
+/**
+ * QT-32 c, d: who, when, which partners, what; never an amount, an ID number or a full account
+ * number. An account moved is its bank and its last 4 digits.
+ */
+export interface IPartnerMergedControlNotice {
+  actorName: string;
+  mergedAt: string;
+  /** Object types written out, not interfaces: a payload is stored as JSON. */
+  merged: { code: string; name: string };
+  kept: { code: string; name: string };
+  movedAccounts: { bank: string; lastDigits: string }[];
+}
+
+export interface IPartnerCodeChangedControlNotice {
+  /** Who approved the last step. */
+  actorName: string;
+  changedAt: string;
+  oldCode: string;
+  newCode: string;
+  partnerName: string;
+  /** The company the request was sent at. */
+  companyName: string;
+}
+
 /** What a stored notice of each kind carries. A temporary password is never among it. */
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
@@ -55,4 +83,6 @@ export interface INotificationPayloads {
   [ENotificationKind.PartnerCodeChangeTurn]: IPartnerCodeChangeNotice;
   [ENotificationKind.PartnerCodeChangeReminder]: IPartnerCodeChangeReminderNotice;
   [ENotificationKind.PartnerCodeChangeRejected]: IPartnerCodeChangeRejectedNotice;
+  [ENotificationKind.PartnerMergedControl]: IPartnerMergedControlNotice;
+  [ENotificationKind.PartnerCodeChangedControl]: IPartnerCodeChangedControlNotice;
 }

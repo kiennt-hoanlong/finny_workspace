@@ -21,6 +21,7 @@ import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
 } from './partner-code-change-notices.service';
+import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { partnerMergedError } from './partner-errors';
 import { findSharedSignals } from './partner-match.rules';
 import {
@@ -108,6 +109,7 @@ export class PartnerMergeSuggestionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
+    private readonly controlNotices: PartnerControlNoticesService,
   ) {}
 
   /** Oldest first: the scan and the users add to the end. */
@@ -291,13 +293,23 @@ export class PartnerMergeSuggestionsService {
         },
         data: { status: Rejected, decidedAt, mergedElsewhereIntoId: keptId },
       });
-      return Promise.all(
+      const rejectedIds = await Promise.all(
         waitingChanges.map((change) =>
           this.codeChangeNotices.recordRejected(tx, change, `Đối tác đã gộp vào ${kept.code}`),
         ),
       );
+      // QT-32 b, d: every CEO learns of the merge, with the accounts moved.
+      const controlIds = await this.controlNotices.recordMerged(tx, {
+        actorId: actor.id,
+        mergedAt: decidedAt,
+        merged: { code: merged.code, name: merged.name },
+        kept: { code: kept.code, name: kept.name },
+        movedAccounts: plan.bankAccounts,
+      });
+      return [...rejectedIds, ...controlIds];
     });
-    this.codeChangeNotices.dispatch(noticeIds);
+    // Every notice is sent alike, once the merge is saved.
+    this.controlNotices.dispatch(noticeIds);
     return this.findOne(id, actor);
   }
 

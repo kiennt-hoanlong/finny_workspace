@@ -42,6 +42,7 @@ import {
   toCompanyView,
 } from './partner-code-change.view';
 import { isPartnerCodeTaken } from './partner-codes';
+import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -114,6 +115,7 @@ export class PartnerCodeChangesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notices: PartnerCodeChangeNoticesService,
+    private readonly controlNotices: PartnerControlNoticesService,
   ) {}
 
   async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
@@ -363,8 +365,7 @@ export class PartnerCodeChangesService {
         const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, decision] };
         const after = resolveCodeChangeSteps(decided, deciders);
         if (areCodeChangeStepsDone(after)) {
-          await this.applyNewCode(tx, row, actor.id, decidedAt);
-          return [];
+          return this.applyNewCode(tx, row, actor.id, decidedAt);
         }
         return this.notices.recordTurn(
           tx,
@@ -389,13 +390,16 @@ export class PartnerCodeChangesService {
     return this.notices.recordTurn(tx, row, findWaitingStepDeciderIds(facts, steps, deciders));
   }
 
-  /** UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). */
+  /**
+   * UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). Returns
+   * the control notices to every CEO (QT-32 b), to send once the transaction is saved.
+   */
   private async applyNewCode(
     tx: TClient,
     row: TCodeChangeRow,
     actorId: string,
     decidedAt: Date,
-  ): Promise<void> {
+  ): Promise<string[]> {
     // Another partner may have taken the code since the request was sent.
     if (await isPartnerCodeTaken(tx, row.newCode, row.partner.id)) {
       throw partnerCodeTakenError();
@@ -412,6 +416,14 @@ export class PartnerCodeChangesService {
         // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
         misaCompanyIds: [row.approverCompanyId],
       },
+    });
+    return this.controlNotices.recordCodeChanged(tx, {
+      actorId,
+      changedAt: decidedAt,
+      oldCode: row.oldCode,
+      newCode: row.newCode,
+      partnerName: row.partner.name,
+      companyName: row.approverCompany.name,
     });
   }
 

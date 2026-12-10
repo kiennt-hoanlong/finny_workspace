@@ -181,9 +181,12 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
       { kind: ENotificationKind.PartnerCodeChangeTurn, to: 'Tổng giám đốc' },
     ]);
 
-    // The last step: the partner takes the code, and nobody is told of a step.
+    // The last step: the partner takes the code; nobody is told of a step, every CEO of the
+    // change (QT-32 b).
     expect((await approve(sent, Ceo, ceo)).status).toBe(200);
-    expect(await app.prisma.notificationOutbox.count()).toBe(3);
+    expect((await notices()).slice(3)).toEqual([
+      { kind: ENotificationKind.PartnerCodeChangedControl, to: 'Tổng giám đốc' },
+    ]);
   });
 
   it('reminds the step every 5 days, then passes the chief accountant step on (QT-24.4 a, QT-24.2 e)', async () => {

@@ -71,6 +71,47 @@ describe('notification templates', () => {
     });
   });
 
+  it('words the control notices of a merge and a code change, accounts by their last digits', () => {
+    const merge = {
+      actorName: 'Kế toán Hoàn Long',
+      mergedAt: AT.toISOString(),
+      merged: { code: 'DT00131', name: 'Cty Sao Mai HN' },
+      kept: { code: 'DT00125', name: 'Cty Sao Mai' },
+    };
+
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergedControl, {
+        ...merge,
+        movedAccounts: [{ bank: 'Vietcombank', lastDigits: '7890' }],
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát, gộp đối tác',
+      text:
+        'Đã gộp DT00131 vào DT00125 (Cty Sao Mai). Đối tác bị gộp: Cty Sao Mai HN. ' +
+        'Người xác nhận: Kế toán Hoàn Long, lúc 09:15 05/01/2027\n' +
+        'Tài khoản ngân hàng chuyển sang:\nVietcombank, số cuối 7890',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerMergedControl, { ...merge, movedAccounts: [] })
+        .text,
+    ).not.toContain('Tài khoản');
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangedControl, {
+        actorName: 'Tổng giám đốc',
+        changedAt: AT.toISOString(),
+        oldCode: 'DT00126',
+        newCode: 'NCC-05',
+        partnerName: 'Cty Hồng Hà',
+        companyName: 'Hoàn Long',
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát, đổi mã đối tác',
+      text:
+        'Đổi mã đối tác DT00126 thành NCC-05 (Cty Hồng Hà) có hiệu lực, theo yêu cầu ở Hoàn Long. ' +
+        'Người duyệt bước cuối: Tổng giám đốc, lúc 09:15 05/01/2027',
+    });
+  });
+
   it('words the control notice of a reissued temporary password as Bảng 3.3a does', () => {
     expect(
       composeStoredMail(ENotificationKind.TemporaryPasswordReissued, {
