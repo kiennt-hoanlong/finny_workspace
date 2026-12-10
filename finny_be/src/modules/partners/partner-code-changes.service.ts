@@ -1,0 +1,455 @@
+import {
+  EApiErrorCode,
+  ECompanyRole,
+  EPartnerCodeChangeDecision,
+  EPartnerCodeChangeStatus,
+  EPartnerCodeChangeStepStatus,
+  EPartnerStatus,
+  ICodedRef,
+  IPartnerCodeChangePreview,
+  PARTNER_CODE_CHANGE_STEP_ROLES,
+  TPartnerCodeChangeStepRole,
+} from '@finny/shared';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { CompanyStatus, Prisma, UserStatus } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-errors';
+import { PrismaService } from '../../database/prisma.service';
+import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
+import {
+  ApprovePartnerCodeChangeDto,
+  RejectPartnerCodeChangeDto,
+} from './dto/decide-partner-code-change.dto';
+import {
+  areCodeChangeStepsDone,
+  findCodeChangeViewerRights,
+  ICodeChangeDeciders,
+  isCodeChangeStepRole,
+  resolveCodeChangeSteps,
+} from './partner-code-change.rules';
+import {
+  CODE_CHANGE_SELECT,
+  ICodeChangeCompany,
+  IPartnerCodeChangeView,
+  TCodeChangeRow,
+  TCompanyRefOf,
+  toCodeChangeFacts,
+  toCodeChangeView,
+  toCompanyView,
+} from './partner-code-change.view';
+import { isPartnerCodeTaken } from './partner-codes';
+import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
+
+const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
+
+/** Reads go through the client or a transaction alike. */
+type TClient = Prisma.TransactionClient;
+
+/** Who could decide the steps now, and the companies the request page names. */
+interface IDecidersContext {
+  deciders: ICodeChangeDeciders;
+  companyOf: TCompanyRefOf;
+  companies: ReadonlyMap<string, ICodeChangeCompany>;
+}
+
+const notFoundError = (): NotFoundException =>
+  new NotFoundException('Partner code change request not found');
+
+const decidedError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerCodeChangeDecided,
+    'The request is closed, or the step named no longer waits',
+  );
+
+const pendingError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerCodeChangePending,
+    'The partner already has a code change request waiting',
+  );
+
+const permissionError = (message: string): AppException =>
+  new AppException(HttpStatus.FORBIDDEN, EApiErrorCode.PermissionDenied, message);
+
+/** UC 4.10 4f: every write for an inactive company is blocked (FIN-01 QT-16.2). */
+const companyInactiveError = (): AppException =>
+  new AppException(
+    HttpStatus.FORBIDDEN,
+    EApiErrorCode.CompanyInactive,
+    'This company is inactive: it can only be looked at',
+  );
+
+/** A request belongs to the submitter's working company (QT-24.2 a). */
+const requireWorkingCompany = (user: IAuthUser): string => {
+  if (user.activeCompanyId === null) {
+    throw permissionError('A code change request belongs to a working company: choose one');
+  }
+  return user.activeCompanyId;
+};
+
+/** The root company (Hoàn Long) first, then the others by code (QT-24.2 b). */
+const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]): string[] =>
+  companies
+    .filter(({ status }) => status === CompanyStatus.ACTIVE)
+    .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
+    .map(({ id }) => id);
+
+/**
+ * UC 4.10: code change requests. Anyone signed in reads them and sends one for a partner at their
+ * working company, until the FIN-01 permissions arrive (P0-T18). The steps are decided by role,
+ * not by permission (QT-24.2 c): `partner-code-change.rules.ts` says who decides which.
+ *
+ * Every command runs in a serializable transaction that reads the request and who holds the roles,
+ * then writes: of two people deciding the same step at once, or of a decision and a withdrawal,
+ * one goes through and the other is told the request moved on.
+ */
+@Injectable()
+export class PartnerCodeChangesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
+    const row = await this.prisma.partnerCodeChange.findUnique({
+      where: { id },
+      select: CODE_CHANGE_SELECT,
+    });
+    if (!row) {
+      throw notFoundError();
+    }
+    return this.present(row, viewer);
+  }
+
+  /** The partner's request that waits, or `null` (UC 4.10 3c). */
+  async findPending(partnerId: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView | null> {
+    const partner = await this.prisma.partner.findUnique({
+      where: { id: partnerId },
+      select: { codeChanges: { where: { status: Pending }, select: CODE_CHANGE_SELECT } },
+    });
+    if (!partner) {
+      throw new NotFoundException('Partner not found');
+    }
+    const [row] = partner.codeChanges;
+    return row ? this.present(row, viewer) : null;
+  }
+
+  /** The steps a request of the caller would take now, at their working company. */
+  async preview(viewer: IAuthUser): Promise<IPartnerCodeChangePreview> {
+    const companyId = requireWorkingCompany(viewer);
+    const context = await this.loadDeciders(this.prisma);
+    const company = context.companies.get(companyId);
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+    const steps = resolveCodeChangeSteps(
+      {
+        isPending: true,
+        companyId,
+        submittedById: viewer.id,
+        submitterRoles: await this.rolesAt(this.prisma, viewer.id, companyId),
+        decisions: [],
+      },
+      context.deciders,
+    );
+    return {
+      company: toCompanyView(company),
+      steps: steps.map(({ role, companyId: stepCompanyId, skipReason }) => ({
+        role,
+        company: context.companyOf(stepCompanyId),
+        skipReason,
+      })),
+    };
+  }
+
+  /**
+   * UC 4.10 step 3. The steps are not stored: the submitter's roles are, and decide once which
+   * step is skipped (QT-24.3). The index on one waiting request per partner keeps two people
+   * sending one at once from making two.
+   */
+  async create(
+    partnerId: string,
+    { newCode, reason }: CreatePartnerCodeChangeDto,
+    actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    const companyId = requireWorkingCompany(actor);
+    let id: string;
+    try {
+      id = await this.prisma.serializable(async (tx) => {
+        await this.assertCompanyActive(tx, companyId);
+        const partner = await tx.partner.findUnique({
+          where: { id: partnerId },
+          select: { code: true, status: true },
+        });
+        if (!partner) {
+          throw new NotFoundException('Partner not found');
+        }
+        if (partner.status === EPartnerStatus.Merged) {
+          throw partnerMergedError();
+        }
+        const waiting = await tx.partnerCodeChange.count({ where: { partnerId, status: Pending } });
+        if (waiting > 0) {
+          throw pendingError();
+        }
+        if (newCode === partner.code || (await isPartnerCodeTaken(tx, newCode, partnerId))) {
+          throw partnerCodeTakenError();
+        }
+        const change = await tx.partnerCodeChange.create({
+          data: {
+            partnerId,
+            oldCode: partner.code,
+            newCode,
+            reason,
+            approverCompanyId: companyId,
+            submittedById: actor.id,
+            submitterRoles: await this.rolesAt(tx, actor.id, companyId),
+          },
+          select: { id: true },
+        });
+        return change.id;
+      });
+    } catch (error) {
+      throw isUniqueViolation(error) ? pendingError() : error;
+    }
+    return this.findOne(id, actor);
+  }
+
+  /** UC 4.10 steps 4 to 6: after the last step needed, the partner carries the new code. */
+  async approve(
+    id: string,
+    { role }: ApprovePartnerCodeChangeDto,
+    actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    await this.decide(id, role, null, actor);
+    return this.findOne(id, actor);
+  }
+
+  /** UC 4.10 4a, 5a: the request closes and the code stays. */
+  async reject(
+    id: string,
+    { role, reason }: RejectPartnerCodeChangeDto,
+    actor: IAuthUser,
+  ): Promise<IPartnerCodeChangeView> {
+    await this.decide(id, role, reason, actor);
+    return this.findOne(id, actor);
+  }
+
+  /** UC 4.10 3d: only the submitter, while the request waits. */
+  async withdraw(id: string, actor: IAuthUser): Promise<IPartnerCodeChangeView> {
+    await this.prisma.serializable(async (tx) => {
+      const change = await tx.partnerCodeChange.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          submittedById: true,
+          approverCompany: { select: { status: true } },
+        },
+      });
+      if (!change) {
+        throw notFoundError();
+      }
+      if (change.submittedById !== actor.id) {
+        throw permissionError('Only the submitter withdraws a code change request');
+      }
+      if (change.status !== Pending) {
+        throw decidedError();
+      }
+      if (change.approverCompany.status !== CompanyStatus.ACTIVE) {
+        throw companyInactiveError();
+      }
+      await tx.partnerCodeChange.update({
+        where: { id },
+        data: { status: Withdrawn, closedAt: new Date() },
+      });
+    });
+    return this.findOne(id, actor);
+  }
+
+  /**
+   * `role` is the step the caller saw waiting: another step waiting by then answers
+   * `PARTNER_CODE_CHANGE_DECIDED`, so a page left open never decides the step after it. A
+   * rejection carries its reason; an approval, `null`.
+   */
+  private async decide(
+    id: string,
+    role: TPartnerCodeChangeStepRole,
+    rejectReason: string | null,
+    actor: IAuthUser,
+  ): Promise<void> {
+    try {
+      await this.prisma.serializable(async (tx) => {
+        const row = await tx.partnerCodeChange.findUnique({
+          where: { id },
+          select: CODE_CHANGE_SELECT,
+        });
+        if (!row) {
+          throw notFoundError();
+        }
+        if (row.status !== Pending) {
+          throw decidedError();
+        }
+        if (row.approverCompany.status !== CompanyStatus.ACTIVE) {
+          throw companyInactiveError();
+        }
+        const { deciders } = await this.loadDeciders(tx);
+        const facts = toCodeChangeFacts(row);
+        const steps = resolveCodeChangeSteps(facts, deciders);
+        const waiting = steps.find(({ status }) => status === EPartnerCodeChangeStepStatus.Waiting);
+        if (!waiting || waiting.role !== role) {
+          throw decidedError();
+        }
+        const rights = findCodeChangeViewerRights(facts, steps, actor.id, deciders, true);
+        if (rights.decidableRole !== role) {
+          throw permissionError(
+            'Only a holder of the role of the step, at its company, decides it: never the submitter, ' +
+              'never one person both steps',
+          );
+        }
+        const decidedAt = new Date();
+        const isApproved = rejectReason === null;
+        await tx.partnerCodeChangeApproval.create({
+          data: {
+            changeId: id,
+            approverRole: role,
+            decision: isApproved
+              ? EPartnerCodeChangeDecision.Approved
+              : EPartnerCodeChangeDecision.Rejected,
+            rejectReason,
+            decidedById: actor.id,
+            decidedAt,
+            companyId: waiting.companyId,
+          },
+        });
+        if (!isApproved) {
+          await tx.partnerCodeChange.update({
+            where: { id },
+            data: { status: Rejected, closedAt: decidedAt },
+          });
+          return;
+        }
+        const decision = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
+        const after = resolveCodeChangeSteps(
+          { ...facts, decisions: [...facts.decisions, decision] },
+          deciders,
+        );
+        if (areCodeChangeStepsDone(after)) {
+          await this.applyNewCode(tx, row, actor.id, decidedAt);
+        }
+      });
+    } catch (error) {
+      throw toDecideError(error);
+    }
+  }
+
+  /** UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). */
+  private async applyNewCode(
+    tx: TClient,
+    row: TCodeChangeRow,
+    actorId: string,
+    decidedAt: Date,
+  ): Promise<void> {
+    // Another partner may have taken the code since the request was sent.
+    if (await isPartnerCodeTaken(tx, row.newCode, row.partner.id)) {
+      throw partnerCodeTakenError();
+    }
+    await tx.partner.update({
+      where: { id: row.partner.id },
+      data: { code: row.newCode, updatedById: actorId },
+    });
+    await tx.partnerCodeChange.update({
+      where: { id: row.id },
+      data: {
+        status: Approved,
+        closedAt: decidedAt,
+        // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
+        misaCompanyIds: [row.approverCompanyId],
+      },
+    });
+  }
+
+  private async present(row: TCodeChangeRow, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
+    const context = await this.loadDeciders(this.prisma);
+    const facts = toCodeChangeFacts(row);
+    const steps = resolveCodeChangeSteps(facts, context.deciders);
+    const isCompanyActive = row.approverCompany.status === CompanyStatus.ACTIVE;
+    const viewerRights = findCodeChangeViewerRights(
+      facts,
+      steps,
+      viewer.id,
+      context.deciders,
+      isCompanyActive,
+    );
+    return toCodeChangeView(row, steps, viewerRights, context.companyOf);
+  }
+
+  /** Every company, and every active holder of the roles of the steps: a handful of rows. */
+  private async loadDeciders(client: TClient): Promise<IDecidersContext> {
+    const companies = await client.company.findMany({
+      select: { id: true, code: true, name: true, status: true, parentCompanyId: true },
+      orderBy: { code: 'asc' },
+    });
+    const holders = await client.userCompanyRole.findMany({
+      where: {
+        role: { in: [...PARTNER_CODE_CHANGE_STEP_ROLES] },
+        user: { status: UserStatus.ACTIVE },
+      },
+      select: { userId: true, companyId: true, role: true },
+    });
+    const byId = new Map(companies.map((company) => [company.id, company]));
+    return {
+      deciders: {
+        holders: holders.flatMap(({ userId, companyId, role }) =>
+          isCodeChangeStepRole(role) ? [{ userId, companyId, role }] : [],
+        ),
+        fallbackCompanyIds: toFallbackOrder(
+          companies.map((company) => ({ ...company, isRoot: company.parentCompanyId === null })),
+        ),
+      },
+      companyOf: (companyId: string): ICodedRef => {
+        const company = byId.get(companyId);
+        // Companies are never deleted, and every one was just read.
+        if (!company) {
+          throw new Error(`Company ${companyId} named by a code change request does not exist`);
+        }
+        return { id: company.id, code: company.code, name: company.name };
+      },
+      companies: byId,
+    };
+  }
+
+  private async rolesAt(
+    client: TClient,
+    userId: string,
+    companyId: string,
+  ): Promise<ECompanyRole[]> {
+    const roles = await client.userCompanyRole.findMany({
+      where: { userId, companyId },
+      select: { role: true },
+      orderBy: { role: 'asc' },
+    });
+    return roles.map(({ role }) => role);
+  }
+
+  private async assertCompanyActive(tx: TClient, companyId: string): Promise<void> {
+    const company = await tx.company.findUnique({
+      where: { id: companyId },
+      select: { status: true },
+    });
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+    if (company.status !== CompanyStatus.ACTIVE) {
+      throw companyInactiveError();
+    }
+  }
+}
+
+/**
+ * The indexes behind a decision, as the errors a client reads: a second decision on the step hits
+ * the one on the request and the role, the new code taken by another partner the one on the code.
+ */
+const toDecideError = (error: unknown): unknown => {
+  if (!isUniqueViolation(error)) {
+    return error;
+  }
+  return uniqueViolationFields(error).includes('code') ? partnerCodeTakenError() : decidedError();
+};

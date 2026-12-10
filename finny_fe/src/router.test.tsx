@@ -3,7 +3,6 @@ import {
   EAuditModule,
   ELoginNotice,
   EPermissionAction,
-  EUserRole,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -194,12 +193,31 @@ describe('the frames', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
+  it('opens a partner inside the frame, with its links under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/pt-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+    const breadcrumb = screen.getByRole('navigation', { name: 'Đường dẫn' });
+    expect(within(breadcrumb).getByRole('link', { name: 'Danh bạ đối tác' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners',
+    );
+    expect(screen.getByRole('link', { name: 'Sửa' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/pt-1/edit',
+    );
+  });
+
   it('keeps the side menu and the header when a page fails', async () => {
     // React Router reports what the boundary caught.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    beSignedIn();
-    server.use(http.get('*/products', () => HttpResponse.json({}, { status: 500 })));
-    renderApp('/products');
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    server.use(http.get('*/partners/:id', () => HttpResponse.json({}, { status: 500 })));
+    renderApp('/catalogs/partners/pt-1');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Đã có lỗi xảy ra');
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
@@ -221,8 +239,10 @@ describe('login and what follows it', () => {
     expect(await screen.findByText(notice)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
 
-    await userEvent.click(screen.getByRole('link', { name: 'Xem sản phẩm mẫu' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/products'));
+    await router.navigate('/catalogs/partners');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
   });
 
@@ -241,7 +261,7 @@ describe('login and what follows it', () => {
   it('takes a user with a temporary password to the change-password page, whatever ?next says', async () => {
     beGuest();
     acceptLoginOf({ ...sessionUserFixture, mustChangePassword: true }, null);
-    const { router } = renderApp('/login?next=%2Fproducts');
+    const { router } = renderApp('/login?next=%2Fcatalogs%2Fpartners');
     await logIn();
 
     expect(await screen.findByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
@@ -271,19 +291,19 @@ describe('login and what follows it', () => {
 
 describe('a session that ended (6a)', () => {
   it('sends a signed-in user whose request is answered 401 to the login page with the message', async () => {
-    beSignedIn();
-    const { router } = renderApp('/products?q=pen');
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    const { router } = renderApp('/catalogs/partners?q=pen');
     expect(await screen.findByRole('button', { name: ACCOUNT })).toBeInTheDocument();
 
     beGuest();
-    server.use(http.get('*/api/backend/products', unauthenticated));
+    server.use(http.get('*/api/backend/partners', unauthenticated));
     await userEvent.type(await screen.findByRole('searchbox'), 'x');
 
     expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     const query = new URLSearchParams(router.state.location.search);
     expect(query.get('reason')).toBe('session-ended');
-    expect(query.get('next')).toMatch(/^\/products\?q=pen/);
+    expect(query.get('next')).toMatch(/^\/catalogs\/partners\?q=pen/);
     expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument();
   });
 
@@ -304,10 +324,10 @@ describe('a session that ended (6a)', () => {
 
   it('shows the login page without the message to a visitor who was never signed in', async () => {
     beGuest();
-    const { router } = renderApp('/products/new');
+    const { router } = renderApp('/catalogs/partners/new');
 
     expect(await screen.findByLabelText('Mật khẩu')).toBeInTheDocument();
-    expect(router.state.location.search).toBe('?next=%2Fproducts%2Fnew');
+    expect(router.state.location.search).toBe('?next=%2Fcatalogs%2Fpartners%2Fnew');
     expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
   });
 
@@ -325,7 +345,7 @@ describe('a temporary password (FIN-01 UC 4.2, 1a)', () => {
   const TEMPORARY = 'Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi dùng tiếp Finny.';
   const temporaryUser = { ...sessionUserFixture, mustChangePassword: true };
 
-  it.each(['/', '/products', '/products/new', '/catalogs/partners', '/catalogs/no-such-page'])(
+  it.each(['/', '/catalogs/partners', '/catalogs/partners/new', '/catalogs/no-such-page'])(
     'sends a user who opens %s to the change-password page with the notice',
     async (route) => {
       beSignedIn(temporaryUser);
@@ -365,41 +385,37 @@ describe('the working company in the app frame', () => {
 
   it('sends the company of this tab with a write, and the new one after a switch (H04)', async () => {
     const companies: (string | null)[] = [];
-    const admin = { ...sessionUserFixture, role: EUserRole.Admin, permissions: [VIEW_PARTNERS] };
-    beSignedIn(admin);
+    const user = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+    beSignedIn(user);
     server.use(
       http.get('*/api/backend/auth/companies', () =>
         HttpResponse.json([hoanLongFixture, mindraFixture]),
       ),
       http.post('*/api/backend/auth/active-company', () =>
-        HttpResponse.json({ ...admin, permissions: [], activeCompany: mindraFixture }),
+        HttpResponse.json({ ...user, permissions: [], activeCompany: mindraFixture }),
       ),
-      http.post('*/api/backend/products', ({ request }) => {
+      http.patch('*/api/backend/partners/:id', ({ request }) => {
         companies.push(request.headers.get(WORKING_COMPANY_HEADER));
         return HttpResponse.json({}, { status: 500 });
       }),
     );
-    const { router } = renderApp('/products/new');
-    const save = async (): Promise<void> => {
-      await userEvent.type(await screen.findByLabelText('Tên sản phẩm'), 'Coffee');
-      await userEvent.clear(screen.getByLabelText('Giá'));
-      await userEvent.type(screen.getByLabelText('Giá'), '12');
-      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled());
+    const { router } = renderApp('/catalogs/partners/pt-1/edit');
+    const save = async (sent: number): Promise<void> => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Lưu' }));
+      await waitFor(() => expect(companies).toHaveLength(sent));
     };
-    await save();
+    await save(1);
     expect(sideMenuLabels()).toContain('Danh mục');
 
     await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Chuyển pháp nhân' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByRole('button', { name: /MDR · Mindra/ })).toBeInTheDocument();
     // The roles at Mindra open no catalog: the side menu follows the switch.
     expect(sideMenuLabels()).not.toContain('Danh mục');
 
-    await router.navigate('/products/new');
-    await save();
+    await router.navigate('/catalogs/partners/pt-1/edit');
+    await save(2);
     expect(companies).toEqual([hoanLongFixture.id, mindraFixture.id]);
   });
 });

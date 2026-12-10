@@ -26,8 +26,7 @@
   },
   "home": {
     "title": "Finny",
-    "description": "App Router, Cache Components, TanStack Query, Zustand, i18next.",
-    "cta": "Browse sample products"
+    "description": "In-house accounting for the companies of Hoàn Long"
   },
   "error": {
     "title": "Something went wrong",
@@ -102,9 +101,7 @@
   },
   "validation": {
     "required": "This field is required",
-    "email": "Invalid email address",
-    "min": "At least {{count}} characters",
-    "positive": "Must be greater than 0"
+    "email": "Invalid email address"
   },
   "company": {
     "switch": "Switch working company",

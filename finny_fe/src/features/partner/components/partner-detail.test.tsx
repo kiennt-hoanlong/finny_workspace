@@ -1,14 +1,16 @@
-import { EPartnerKind, EPartnerStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { partnerFixture, renderWithProviders } from '@/test-utils';
+import { partnerFixture, renderWithProviders, stubViewportWidth } from '@/test-utils';
 
 import { PartnerDetailHeader } from './partner-detail-header';
 import { PartnerInfoCard } from './partner-info-card';
 import { PartnerMergedNotice } from './partner-merged-notice';
 
 import type { IPartner } from '@finny/shared';
+
+import type { TPartnerDetailAction } from '../types';
 
 const mergedPartner: IPartner = {
   ...partnerFixture,
@@ -21,7 +23,47 @@ const getValueOf = (label: string): string | null =>
   within(screen.getByRole('region', { name: 'General information' })).getByText(label)
     .nextElementSibling?.textContent ?? null;
 
+/** Two actions as the screens that own them would add them: one folds first, one stays longer. */
+const makeOtherActions = () => {
+  const changeCode = vi.fn();
+  const remove = vi.fn();
+  const actions: TPartnerDetailAction[] = [
+    { id: 'change-code', label: 'Change code', buttonFrom: 'desktop', onSelect: changeCode },
+    { id: 'delete', label: 'Delete', buttonFrom: 'tablet', isDestructive: true, onSelect: remove },
+  ];
+  return { actions, changeCode, remove };
+};
+
+/** "Đổi mã" while a code change waits (UC 4.10, 3c), and an action that leads elsewhere. */
+const makeDisabledActions = () => {
+  const changeCode = vi.fn();
+  const actions: TPartnerDetailAction[] = [
+    {
+      id: 'change-code',
+      label: 'Change code',
+      buttonFrom: 'desktop',
+      isDisabled: true,
+      onSelect: changeCode,
+    },
+    {
+      id: 'suggest-merge',
+      label: 'Suggest merge',
+      buttonFrom: 'desktop',
+      isDisabled: true,
+      to: '/catalogs/partners/merge-suggestions',
+    },
+  ];
+  return { actions, changeCode };
+};
+
+const getMenuItemNames = (): (string | null)[] =>
+  screen.getAllByRole('menuitem').map((item) => item.textContent);
+
 describe('PartnerDetailHeader', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('titles the page with the code and the name, and shows the status', () => {
     renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
 
@@ -31,36 +73,130 @@ describe('PartnerDetailHeader', () => {
     expect(screen.getByText('In use')).toBeInTheDocument();
   });
 
-  it('leads to the edit screen from the button and from the "…" menu (P0-T06-S3)', async () => {
-    const { router } = renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+  it('leads to the edit screen from a button on a desktop (P0-T06-S3)', () => {
+    stubViewportWidth(1440);
+    renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
 
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
       '/catalogs/partners/pt-1/edit',
     );
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  it('leads to the edit screen from the "…" menu below a desktop (P0-T06-S3)', async () => {
+    stubViewportWidth(1024);
+    const { router } = renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1/edit');
   });
 
-  it('offers no edit for a merged partner', () => {
-    renderWithProviders(<PartnerDetailHeader partner={mergedPartner} />);
+  it('offers no action for a merged partner', () => {
+    stubViewportWidth(1440);
+    const { actions } = makeOtherActions();
+    renderWithProviders(<PartnerDetailHeader actions={actions} partner={mergedPartner} />);
 
     expect(screen.getByText('Merged')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  describe('with the actions of other screens (P0-T21.3)', () => {
+    it('shows each one as a button on a desktop', async () => {
+      stubViewportWidth(1440);
+      const { actions, changeCode } = makeOtherActions();
+      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+
+      expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Change code' }));
+
+      expect(changeCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a tablet action as a button and folds the others into "…" on a tablet', async () => {
+      stubViewportWidth(1024);
+      const { actions, changeCode } = makeOtherActions();
+      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Change code' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(getMenuItemNames()).toEqual(['Edit', 'Change code']);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change code' }));
+
+      expect(changeCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('folds every action into "…" on a phone, in the order given', async () => {
+      stubViewportWidth(375);
+      const { actions, remove } = makeOtherActions();
+      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+
+      expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(getMenuItemNames()).toEqual(['Edit', 'Change code', 'Delete']);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+      expect(remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a disabled action as a disabled button on a desktop, even one with a link', async () => {
+      stubViewportWidth(1440);
+      const { actions, changeCode } = makeDisabledActions();
+      const { router } = renderWithProviders(
+        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
+      );
+
+      expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Suggest merge' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Suggest merge' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Change code' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Change code' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Suggest merge' }));
+
+      expect(changeCode).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/');
+    });
+
+    it('greys out a disabled action in "…" and runs nothing from it', async () => {
+      stubViewportWidth(375);
+      const { actions, changeCode } = makeDisabledActions();
+      const { router } = renderWithProviders(
+        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeEnabled();
+      expect(screen.getByRole('menuitem', { name: 'Change code' })).toBeDisabled();
+      expect(screen.getByRole('menuitem', { name: 'Suggest merge' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change code' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Suggest merge' }));
+
+      expect(changeCode).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/');
+    });
   });
 });
 
 describe('PartnerInfoCard', () => {
-  it('shows what the partner has, in the order of the design (P0-T06-S3)', () => {
+  it('shows what the partner has, in the order of the design (P0-T06-S3, P0-T21-S4)', () => {
     const partner: IPartner = {
       ...partnerFixture,
+      shortName: 'An Phat',
       isCustomer: true,
       address: '12 Lang Ha, Dong Da, Ha Noi',
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
+      contactName: 'Nguyen Thi Lan',
+      payableCreditDays: 45,
+      aliases: ['An Phat Group', 'Giay An Phat'],
     };
     renderWithProviders(<PartnerInfoCard partner={partner} />);
 
@@ -72,6 +208,7 @@ describe('PartnerInfoCard', () => {
     ).toEqual([
       'Partner code',
       'Partner name',
+      'Short name',
       'Partner type',
       'Tax code',
       'Roles',
@@ -79,9 +216,13 @@ describe('PartnerInfoCard', () => {
       'Address',
       'Email',
       'Phone',
+      'Contact person',
+      'Default credit days',
+      'Other names',
     ]);
     expect(getValueOf('Partner code')).toBe('NCC0001');
     expect(getValueOf('Partner name')).toBe('An Phat Paper Co., Ltd');
+    expect(getValueOf('Short name')).toBe('An Phat');
     expect(getValueOf('Partner type')).toBe('Organization');
     expect(getValueOf('Tax code')).toBe('0101234567');
     expect(getValueOf('Roles')).toBe('Customer, Supplier');
@@ -89,6 +230,22 @@ describe('PartnerInfoCard', () => {
     expect(getValueOf('Address')).toBe('12 Lang Ha, Dong Da, Ha Noi');
     expect(getValueOf('Email')).toBe('ketoan@anphat.test');
     expect(getValueOf('Phone')).toBe('0243 123 4567');
+    expect(getValueOf('Contact person')).toBe('Nguyen Thi Lan');
+    // UC 4.3: "Phải thu: trống · Phải trả: 45".
+    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: 45');
+    expect(getValueOf('Other names')).toBe('An Phat Group, Giay An Phat');
+  });
+
+  it('tells in its header how the partner came into the directory (P0-T21-S4)', () => {
+    const { unmount } = renderWithProviders(<PartnerInfoCard partner={partnerFixture} />);
+
+    expect(screen.getByText('Source: Manual entry')).toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(
+      <PartnerInfoCard partner={{ ...partnerFixture, source: EPartnerSource.Excel }} />,
+    );
+    expect(screen.getByText('Source: Excel import')).toBeInTheDocument();
   });
 
   it('says "None" where the partner has nothing', () => {
@@ -100,12 +257,26 @@ describe('PartnerInfoCard', () => {
     };
     renderWithProviders(<PartnerInfoCard partner={partner} />);
 
+    expect(getValueOf('Short name')).toBe('None');
     expect(getValueOf('Partner type')).toBe('Individual');
     expect(getValueOf('Tax code')).toBe('None');
     expect(getValueOf('Roles')).toBe('None');
     expect(getValueOf('Address')).toBe('None');
     expect(getValueOf('Email')).toBe('None');
     expect(getValueOf('Phone')).toBe('None');
+    expect(getValueOf('Contact person')).toBe('None');
+    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: none');
+    expect(getValueOf('Other names')).toBe('None');
+  });
+
+  it('tells a term of 0 days from no term (table 4.2)', () => {
+    renderWithProviders(
+      <PartnerInfoCard
+        partner={{ ...partnerFixture, receivableCreditDays: 0, payableCreditDays: null }}
+      />,
+    );
+
+    expect(getValueOf('Default credit days')).toBe('Receivable: 0 · Payable: none');
   });
 
   it('names the company of the group a partner stands for', () => {

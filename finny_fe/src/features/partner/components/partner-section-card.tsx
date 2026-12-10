@@ -10,6 +10,10 @@ interface IPartnerSectionCardProps {
   title: string;
   /** Note at the right of the title, e.g. "Dấu * là trường bắt buộc". A phone leaves it out. */
   note?: string;
+  /** Buttons after the note, e.g. "Thêm tài khoản" (design 4.5). A phone keeps them. */
+  actions?: ReactNode;
+  /** The content runs edge to edge under the header rule, as a grid does (design 4.5). */
+  isFlush?: boolean;
   children: ReactNode;
 }
 
@@ -18,7 +22,13 @@ interface IPartnerSectionCardProps {
  * from the content by a rule. Each card is a region named by its title, so a screen reader can
  * jump between the cards of a page.
  */
-export const PartnerSectionCard = ({ title, note, children }: IPartnerSectionCardProps) => {
+export const PartnerSectionCard = ({
+  title,
+  note,
+  actions,
+  isFlush = false,
+  children,
+}: IPartnerSectionCardProps) => {
   const titleId = useId();
 
   return (
@@ -28,8 +38,9 @@ export const PartnerSectionCard = ({ title, note, children }: IPartnerSectionCar
           {title}
         </h2>
         {note ? <p className={cn(styles.note, 'mindra-text-xs-regular')}>{note}</p> : null}
+        {actions}
       </div>
-      <div className={styles.body}>{children}</div>
+      <div className={cn(styles.body, isFlush && styles.flush)}>{children}</div>
     </Card>
   );
 };

@@ -12,7 +12,6 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
-  EProductStatus,
   EUserRole,
 } from '@finny/shared';
 
@@ -24,30 +23,15 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerCodeChangeStep,
-  IPartnerDuplicateGroup,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
-  IProduct,
   IWorkingCompany,
 } from '@finny/shared';
 
 import type { TAuthUser } from '@/features/auth';
 import type { IPaginatedResponse } from '@/lib';
-
-export const productFixture: IProduct = {
-  id: 'p-1',
-  name: 'Sample product 1',
-  price: 10,
-  status: EProductStatus.Active,
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
-export const productPageFixture: IPaginatedResponse<IProduct> = {
-  items: [productFixture, { ...productFixture, id: 'p-2', name: 'Sample product 2' }],
-  meta: { page: 1, limit: 5, total: 2, totalPages: 1 },
-};
 
 export const partnerGroupFixture: IPartnerGroup = {
   id: 'pg-1',
@@ -106,20 +90,6 @@ export const partnerPageFixture: IPaginatedResponse<IPartner> = {
     },
   ],
   meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
-};
-
-/** `partnerFixture` entered a second time under another code, with the same tax code. */
-export const partnerDuplicatePageFixture: IPaginatedResponse<IPartnerDuplicateGroup> = {
-  items: [
-    {
-      taxCode: '0101234567',
-      partners: [
-        partnerFixture,
-        { ...partnerFixture, id: 'pt-3', code: 'NCC0007', name: 'An Phat Paper', groups: [] },
-      ],
-    },
-  ],
-  meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
 };
 
 export const bankFixture: IBank = {

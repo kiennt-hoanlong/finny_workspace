@@ -15,9 +15,13 @@ import {
   EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
+  normalizeBankAccountNo,
   normalizePartnerCode,
   normalizeTaxCode,
   PARTNER_ADDRESS_MAX_LENGTH,
+  PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+  PARTNER_BANK_ACCOUNT_NO_PATTERN,
+  PARTNER_BANK_BRANCH_MAX_LENGTH,
   PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
@@ -36,13 +40,13 @@ import type {
   IBank,
   ICodedRef,
   IConfirmPartnerMergeInput,
+  ICreatePartnerBankAccountInput,
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
-  IPartnerDuplicateGroup,
   IPartnerDuplicateSuggestion,
   IPartnerGroup,
   IPartnerImport,
@@ -51,6 +55,7 @@ import type {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IRejectPartnerMergeSuggestionInput,
+  IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
 } from '@finny/shared';
@@ -89,13 +94,6 @@ export const partnerSchema = z.object({
 }) satisfies z.ZodType<IPartner>;
 
 export const partnerPageSchema = paginatedSchema(partnerSchema);
-
-export const partnerDuplicateGroupSchema = z.object({
-  taxCode: z.string(),
-  partners: z.array(partnerSchema),
-}) satisfies z.ZodType<IPartnerDuplicateGroup>;
-
-export const partnerDuplicatePageSchema = paginatedSchema(partnerDuplicateGroupSchema);
 
 const bankSchema = z.object({
   id: z.string(),
@@ -379,6 +377,42 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /** What a valid form produces: the body of `POST /partners`. */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
+
+/**
+ * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
+ * stores it; the holder is required, as the design marks it.
+ */
+export const partnerBankAccountFormSchema = z.object({
+  bankId: z.string().min(1, { error: REQUIRED }),
+  accountNo: z
+    .string()
+    .overwrite(normalizeBankAccountNo)
+    .min(1, { error: REQUIRED })
+    .regex(PARTNER_BANK_ACCOUNT_NO_PATTERN, { error: 'partner:bank.error.accountNoFormat' }),
+  accountHolder: z
+    .string()
+    .trim()
+    .min(1, { error: REQUIRED })
+    .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
+  branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
+  isDefault: z.boolean(),
+}) satisfies z.ZodType<ICreatePartnerBankAccountInput>;
+
+export type TPartnerBankAccountFormValues = z.input<typeof partnerBankAccountFormSchema>;
+export type TPartnerBankAccountFormInput = z.output<typeof partnerBankAccountFormSchema>;
+
+/**
+ * "Sửa tài khoản": the bank and the number do not change, so the form leaves them out. The holder
+ * may not be cleared, even on an old account saved without one.
+ */
+export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pick({
+  accountHolder: true,
+  branch: true,
+  isDefault: true,
+}) satisfies z.ZodType<IUpdatePartnerBankAccountInput>;
+
+export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccountEditFormSchema>;
+export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;
 
 /** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
 export const partnerMergeRejectSchema = z.object({

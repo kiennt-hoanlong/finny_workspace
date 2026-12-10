@@ -156,6 +156,16 @@ export const Select = ({
         tabIndex={-1}
         value={value}
         {...nativeProps}
+        // Code can still focus the hidden select (react-hook-form on a failed submit, a dialog
+        // opening on its first field): the focus belongs on the field the user sees, and moving
+        // it there is not leaving the field.
+        onBlur={(event) => {
+          if (event.relatedTarget !== triggerRef.current) nativeProps.onBlur?.(event);
+        }}
+        onFocus={(event) => {
+          nativeProps.onFocus?.(event);
+          triggerRef.current?.focus();
+        }}
       >
         {children}
       </select>

@@ -1,6 +1,11 @@
 .popup {
-  /* Width of the code column (Figma: 56px). */
-  --lookup-code-width: calc(var(--mindra-space-12) + var(--mindra-space-2));
+  /* Column widths. Figma's code column is 56px; a caller whose codes are longer sets
+     --lookup-code-width on the lookup, and --lookup-detail-width for the column of `detailLabel`. */
+  --lookup-code-column: var(
+    --lookup-code-width,
+    calc(var(--mindra-space-12) + var(--mindra-space-2))
+  );
+  --lookup-detail-column: var(--lookup-detail-width, calc(var(--mindra-space-12) * 2));
 
   position: fixed;
   z-index: 50;
@@ -23,14 +28,43 @@
 
 .row {
   display: grid;
-  grid-template-columns: var(--lookup-code-width) minmax(0, 1fr);
+  grid-template-columns: var(--lookup-code-column) minmax(0, 1fr);
   align-items: center;
   gap: var(--mindra-space-3);
   padding-inline: var(--mindra-grid-cell-padding-x);
 }
 
+.withDetail {
+  grid-template-columns: var(--lookup-code-column) var(--lookup-detail-column) minmax(0, 1fr);
+}
+
+/* On a phone the column of `detailLabel` goes under the code, so that the name keeps room. */
+@media (width < 48rem) {
+  .withDetail {
+    grid-template-areas:
+      'code name'
+      'detail name';
+    grid-template-columns: var(--lookup-code-column) minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .withDetail > :nth-child(1) {
+    grid-area: code;
+  }
+
+  .withDetail > :nth-child(2) {
+    grid-area: detail;
+  }
+
+  .withDetail > :nth-child(3) {
+    grid-area: name;
+  }
+}
+
+/* Heights are minimums: a row grows when its name wraps (--lookup-name-white-space). */
 .header {
-  height: var(--mindra-grid-header-height);
+  min-height: var(--mindra-grid-header-height);
+  padding-block: var(--mindra-space-1);
   background: var(--mindra-table-header);
   color: var(--mindra-foreground);
   font-weight: var(--mindra-font-weight-semibold);
@@ -45,7 +79,8 @@
 }
 
 .option {
-  height: var(--mindra-grid-row-height);
+  min-height: var(--mindra-grid-row-height);
+  padding-block: var(--mindra-space-1);
   cursor: pointer;
 }
 
@@ -59,10 +94,16 @@
 }
 
 .code,
+.detail,
 .name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A caller whose names must show in full sets --lookup-name-white-space: normal on the lookup. */
+.name {
+  white-space: var(--lookup-name-white-space, nowrap);
 }
 
 .status {

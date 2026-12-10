@@ -46,8 +46,6 @@ export const EApiErrorCode = {
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
   /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
   PartnerMerged: 'PARTNER_MERGED',
-  /** A merge source is one of our own companies, or is the partner kept. */
-  PartnerMergeInvalid: 'PARTNER_MERGE_INVALID',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
@@ -67,7 +65,10 @@ export const EApiErrorCode = {
   PartnerImportRowDecided: 'PARTNER_IMPORT_ROW_DECIDED',
   /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
   PartnerInactive: 'PARTNER_INACTIVE',
-  /** The partner has a code change waiting for approval: no second one, and no merge, until then. */
+  /**
+   * The partner has a code change waiting for approval: no second one until then. A merge does not
+   * wait for it: the request of the partner merged is rejected (QT-13.6 a).
+   */
   PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
   /** The code change request is closed, or the step the caller named no longer waits. */
   PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',

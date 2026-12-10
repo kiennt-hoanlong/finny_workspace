@@ -4,15 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
-import { partnerFixture, renderWithProviders, server } from '@/test-utils';
+import { partnerFixture, renderWithProviders, server, stubViewportWidth } from '@/test-utils';
 
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
 import { PartnerDetailPage } from './partner-detail-page';
+import { RouteError } from './route-error';
 
 import type { IPartner } from '@finny/shared';
 
-/** The three pages on the paths the router gives them. */
+/** The three pages on the paths, and under the error boundary, that the router gives them. */
 const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
@@ -21,7 +22,7 @@ const renderAt = (route: string) =>
       <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
       <Route element={<EditPartnerPage />} path="catalogs/partners/:id/edit" />
     </Routes>,
-    { route },
+    { route, errorElement: <RouteError /> },
   );
 
 const answerPartner = (partner: IPartner): void => {
@@ -33,6 +34,10 @@ const mergedPartner: IPartner = {
   status: EPartnerStatus.Merged,
   mergedInto: { id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' },
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('NewPartnerPage', () => {
   it('shows the form under its title, with the way back to the list', async () => {
@@ -115,10 +120,41 @@ describe('PartnerDetailPage', () => {
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
   });
+
+  describe('when the server fails', () => {
+    beforeEach(() => {
+      // React Router reports what the boundary caught; that is the point of this test.
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    // "Try again" of `RouteError` reloads the page (`navigate(0)`). The in-memory router of
+    // the tests does not reload, so the test stops at the button.
+    it('leaves the failure to the error boundary, with its request id (P0-T21-S2)', async () => {
+      const answer = vi.fn(() =>
+        HttpResponse.json(
+          { code: EApiErrorCode.Internal, message: 'boom', requestId: 'req-42' },
+          { status: 500 },
+        ),
+      );
+      server.use(http.get('*/partners/:id', answer));
+      renderAt('/catalogs/partners/pt-1');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+      expect(screen.getByText('Request ID: req-42')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(answer).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('EditPartnerPage', () => {
   it('saves a change made from the detail page, which then shows it (P0-T06-S4)', async () => {
+    // A desktop, where "Edit" is a button of the title row.
+    stubViewportWidth(1440);
     const renamed: IPartner = { ...partnerFixture, name: 'An Phat Paper JSC' };
     server.use(http.patch('*/partners/:id', () => HttpResponse.json(renamed)));
     const { router } = renderAt('/catalogs/partners/pt-1');

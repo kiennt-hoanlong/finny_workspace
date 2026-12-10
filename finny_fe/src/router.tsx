@@ -1,6 +1,3 @@
-import { EUserRole } from '@finny/shared';
-
-import { ForbiddenState, ListSkeleton } from '@/components/common';
 import { CHANGE_PASSWORD_PATH, GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
 import { PARTNERS_PATH } from '@/features/partner';
 import {
@@ -10,14 +7,11 @@ import {
   HomePage,
   LoginPage,
   NewPartnerPage,
-  NewProductPage,
   NotFoundPage,
   PartnerDetailPage,
   PartnerMergeSuggestionPage,
   PartnerMergeSuggestionsPage,
   PartnersPage,
-  ProductDetailPage,
-  ProductsPage,
   RootLayout,
   RouteError,
 } from '@/pages';
@@ -51,18 +45,6 @@ export const routes: RouteObject[] = [
                 errorElement: <RouteError />,
                 children: [
                   { index: true, element: <HomePage /> },
-                  { path: 'products', element: <ProductsPage /> },
-                  {
-                    element: (
-                      <RequireAuth
-                        fallback={<ListSkeleton rows={3} />}
-                        forbidden={<ForbiddenState />}
-                        role={EUserRole.Admin}
-                      />
-                    ),
-                    children: [{ path: 'products/new', element: <NewProductPage /> }],
-                  },
-                  { path: 'products/:id', element: <ProductDetailPage /> },
                   {
                     path: PARTNERS_PATH,
                     children: [

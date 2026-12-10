@@ -14,6 +14,8 @@ interface ILookupMenuProps {
   selectedValue: string | null;
   codeLabel: string;
   nameLabel: string;
+  /** Header of the column between the code and the name; no such column without it. */
+  detailLabel?: string;
   /** Shown instead of the rows: loading text, or the empty text. */
   status: ReactNode;
   getOptionId: (index: number) => string;
@@ -21,7 +23,10 @@ interface ILookupMenuProps {
   onSelect: (option: ILookupOption) => void;
 }
 
-/** Figma "Lookup Menu": Mã | Tên header, the highlighted row in accent. */
+/**
+ * Figma "Lookup Menu": Mã | Tên header, the highlighted row in accent. A lookup with `detailLabel`
+ * adds a column between the two, such as the SWIFT code of a bank.
+ */
 export const LookupMenu = ({
   ref,
   listboxId,
@@ -30,41 +35,49 @@ export const LookupMenu = ({
   selectedValue,
   codeLabel,
   nameLabel,
+  detailLabel,
   status,
   getOptionId,
   onActivate,
   onSelect,
-}: ILookupMenuProps) => (
-  <div ref={ref} className={styles.popup}>
-    <div aria-hidden="true" className={cn(styles.row, styles.header)}>
-      <span>{codeLabel}</span>
-      <span>{nameLabel}</span>
-    </div>
-    <ul className={styles.listbox} id={listboxId} role="listbox">
-      {options.map((option, index) => (
-        <li
-          key={option.value}
-          aria-selected={option.value === selectedValue}
-          className={cn(styles.row, styles.option, index === activeIndex && styles.active)}
-          id={getOptionId(index)}
-          onMouseEnter={() => onActivate(index)}
-          role="option"
-          tabIndex={-1}
-          // Select on mouse down so the field keeps the focus.
-          onMouseDown={(event) => {
-            event.preventDefault();
-            onSelect(option);
-          }}
-        >
-          <span className={styles.code}>{option.code}</span>
-          <span className={styles.name}>{option.name}</span>
-        </li>
-      ))}
-    </ul>
-    {status ? (
-      <div className={styles.status} role="status">
-        {status}
+}: ILookupMenuProps) => {
+  const hasDetail = detailLabel !== undefined;
+  const rowClassName = cn(styles.row, hasDetail && styles.withDetail);
+
+  return (
+    <div ref={ref} className={styles.popup}>
+      <div aria-hidden="true" className={cn(rowClassName, styles.header)}>
+        <span>{codeLabel}</span>
+        {hasDetail ? <span>{detailLabel}</span> : null}
+        <span>{nameLabel}</span>
       </div>
-    ) : null}
-  </div>
-);
+      <ul className={styles.listbox} id={listboxId} role="listbox">
+        {options.map((option, index) => (
+          <li
+            key={option.value}
+            aria-selected={option.value === selectedValue}
+            className={cn(rowClassName, styles.option, index === activeIndex && styles.active)}
+            id={getOptionId(index)}
+            onMouseEnter={() => onActivate(index)}
+            role="option"
+            tabIndex={-1}
+            // Select on mouse down so the field keeps the focus.
+            onMouseDown={(event) => {
+              event.preventDefault();
+              onSelect(option);
+            }}
+          >
+            <span className={styles.code}>{option.code}</span>
+            {hasDetail ? <span className={styles.detail}>{option.detail}</span> : null}
+            <span className={styles.name}>{option.name}</span>
+          </li>
+        ))}
+      </ul>
+      {status ? (
+        <div className={styles.status} role="status">
+          {status}
+        </div>
+      ) : null}
+    </div>
+  );
+};

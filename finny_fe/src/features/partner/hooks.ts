@@ -5,13 +5,11 @@ import {
   addPartnerAlias,
   createPartner,
   createPartnerGroup,
-  mergePartners,
   updatePartner,
   updatePartnerGroup,
 } from './api';
 import {
   partnerDetailOptions,
-  partnerDuplicateListOptions,
   partnerGroupKeys,
   partnerGroupListOptions,
   partnerKeys,
@@ -19,11 +17,7 @@ import {
 } from './queries';
 import { partnerListSearchParams } from './search-params';
 
-import type {
-  IPartnerDuplicateQuery,
-  IPartnerGroupListQuery,
-  IPartnerListQuery,
-} from '@finny/shared';
+import type { IPartnerGroupListQuery, IPartnerListQuery } from '@finny/shared';
 
 /** Search text, filters and page of the partner list, kept in the URL. */
 export const usePartnerListParams = () => useQueryStates(partnerListSearchParams);
@@ -33,9 +27,6 @@ export const usePartnersQuery = (filter: IPartnerListQuery) =>
   useQuery({ ...partnerListOptions(filter), placeholderData: keepPreviousData });
 
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
-
-export const usePartnerDuplicatesQuery = (filter: IPartnerDuplicateQuery) =>
-  useQuery({ ...partnerDuplicateListOptions(filter), placeholderData: keepPreviousData });
 
 /** A form that offers groups asks for `{ isActive: true }`. */
 export const usePartnerGroupsQuery = (filter: IPartnerGroupListQuery) =>
@@ -62,21 +53,6 @@ export const useUpdatePartnerMutation = () => {
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: partnerKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
-      ]);
-    },
-  });
-};
-
-export const useMergePartnersMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: mergePartners,
-    // Every partner of the merge changed, the duplicate groups too, and so did group member counts.
-    onSuccess: async (partner) => {
-      queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerKeys.all }),
         queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
       ]);
     },

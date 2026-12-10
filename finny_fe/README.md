@@ -35,7 +35,7 @@ src/
   constants/                    # app name, APP_PATHS, SIDEBAR_MODULES (the modules of the side menu)
   mindra-ui/                    # internal UI library: tokens, icons, components, blocks (import via @mindra-ui)
   features/auth/                # contract, session query, guards, login / logout
-  features/product/             # types, schemas, api, queries, hooks, store, components
+  features/partner/             # types, schemas, api, queries, hooks, search-params, components
   i18n/                         # config, locale detection, locales/<locale>/<ns>.json
   lib/                          # api-client, errors, endpoints, response schemas, query-client
   providers/                    # QueryClient + i18n
@@ -45,7 +45,7 @@ Imports go one way, and ESLint enforces it: `pages, router → features → comp
 
 The same document says how components, forms, state, text and colors are written (section 4). ESLint checks most of it (`project/react-conventions` in `eslint.config.mjs`): `scripts/eslint-conventions.test.ts` shows each rule on an example, and `scripts/mindra-ui-adoption.test.ts` checks the CSS of the app.
 
-Types and limits shared with the backend (response envelope, `EProductStatus`, `IProduct`, length limits) come from `@finny/shared` ([`packages/shared`](../packages/shared)). Vite compiles its source directly: no build step.
+Types and limits shared with the backend (response envelope, `EPartnerStatus`, `IPartner`, length limits) come from `@finny/shared` ([`packages/shared`](../packages/shared)). Vite compiles its source directly: no build step.
 
 Design tokens and the reset come from `@mindra-ui/styles/index.css`, loaded once in `main.tsx`.
 
@@ -67,7 +67,7 @@ The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. 
 | Login     | `POST /api/auth/login` → backend login, tokens stored in **httpOnly** cookies (Max-Age = token lifetime), returns `{ user }` |
 | API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry       |
 | Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                              |
-| Guards    | `<RequireAuth>` (optionally `role={EUserRole.Admin}`) and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes     |
+| Guards    | `<RequireAuth>` and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes                                           |
 | Logout    | `POST /api/auth/logout` → backend ends the session (best effort), cookies are cleared                                        |
 
 CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`).
@@ -125,4 +125,4 @@ The server is bundled with its dependencies, so the image has no `node_modules`.
 
 ## Commits
 
-Conventional commits are enforced by commitlint: `feat(product): add filter by status`. Husky runs ESLint + Prettier on staged files.
+Conventional commits are enforced by commitlint: `feat(partner): add filter by status`. Husky runs ESLint + Prettier on staged files.

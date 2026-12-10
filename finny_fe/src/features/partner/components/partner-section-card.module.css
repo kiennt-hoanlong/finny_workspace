@@ -8,14 +8,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--mindra-space-2);
   padding: var(--mindra-space-3) var(--mindra-space-4);
   border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
 }
 
+/* The title keeps to the left and leaves the note and the actions to the right. */
 .title {
   margin: 0;
+  margin-inline-end: auto;
 }
 
 /* Designs 4.2 and 4.3 show the note of a card from a tablet up only. */
@@ -36,4 +37,10 @@
   flex-direction: column;
   gap: var(--mindra-space-4);
   padding: var(--mindra-space-4);
+}
+
+/* A grid or a list under the header rule: its rows draw their own lines. */
+.flush {
+  gap: 0;
+  padding: 0;
 }

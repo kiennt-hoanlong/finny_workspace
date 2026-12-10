@@ -33,8 +33,8 @@ const statements = (count: number): string =>
 const functionOf = (lines: number): string =>
   `export const sum = (): number => {\n${Array.from({ length: lines - 2 }, (_, index) => `  const value${index} = ${index};`).join('\n')}\n};`;
 
-const COMPONENT = 'src/features/product/components/tmp.tsx';
-const HOOKS = 'src/features/product/hooks.ts';
+const COMPONENT = 'src/features/partner/components/tmp.tsx';
+const HOOKS = 'src/features/partner/hooks.ts';
 
 describe('React conventions of the app', () => {
   it.each([
@@ -104,13 +104,13 @@ describe('React conventions of the app', () => {
     [
       'a query key written outside queries.ts',
       HOOKS,
-      "export const options = { queryKey: ['products'] };",
+      "export const options = { queryKey: ['partners'] };",
       'key factory',
     ],
     [
       'fetch outside src/lib',
       HOOKS,
-      "export const load = async () => fetch('/api/products');",
+      "export const load = async () => fetch('/api/partners');",
       'Only src/lib calls fetch',
     ],
     [
@@ -163,7 +163,7 @@ describe('React conventions of the app', () => {
     [
       'attributes that are not text',
       COMPONENT,
-      'export const A = () => <input className="field" id="product-name" type="number" />;',
+      'export const A = () => <input className="field" id="partner-name" type="number" />;',
     ],
     [
       'a comparison with the constant',
@@ -177,13 +177,13 @@ describe('React conventions of the app', () => {
     ],
     [
       'a query key in queries.ts',
-      'src/features/product/queries.ts',
-      "export const productKeys = { all: ['products'] as const };\nexport const options = { queryKey: ['products'] };",
+      'src/features/partner/queries.ts',
+      "export const partnerKeys = { all: ['partners'] as const };\nexport const options = { queryKey: ['partners'] };",
     ],
     ['fetch in src/lib', 'src/lib/tmp.ts', "export const load = async () => fetch('/api/x');"],
     [
       'the API client in api.ts',
-      'src/features/product/api.ts',
+      'src/features/partner/api.ts',
       "import { apiClient } from '@/lib';\nexport const client = apiClient;",
     ],
     ['a component file of 200 lines', COMPONENT, statements(200)],
@@ -191,7 +191,7 @@ describe('React conventions of the app', () => {
     ['a function of 30 lines in src/lib', 'src/lib/tmp.ts', functionOf(30)],
     [
       'literal text and values in a test',
-      'src/features/product/components/tmp.test.tsx',
+      'src/features/partner/components/tmp.test.tsx',
       "export const A = ({ role }: { role: string }) => <p>{role === 'ADMIN' ? 'Quản trị' : 'User'}</p>;",
     ],
     [

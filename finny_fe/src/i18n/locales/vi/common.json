@@ -26,8 +26,7 @@
   },
   "home": {
     "title": "Finny",
-    "description": "App Router, Cache Components, TanStack Query, Zustand, i18next.",
-    "cta": "Xem sản phẩm mẫu"
+    "description": "Kế toán nội bộ cho các pháp nhân của Hoàn Long"
   },
   "error": {
     "title": "Đã có lỗi xảy ra",
@@ -102,9 +101,7 @@
   },
   "validation": {
     "required": "Trường này là bắt buộc",
-    "email": "Email không hợp lệ",
-    "min": "Tối thiểu {{count}} ký tự",
-    "positive": "Giá trị phải lớn hơn 0"
+    "email": "Email không hợp lệ"
   },
   "company": {
     "switch": "Chuyển pháp nhân làm việc",

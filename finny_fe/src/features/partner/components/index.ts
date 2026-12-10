@@ -1,5 +1,6 @@
 export * from './create-partner-form';
 export * from './edit-partner-form';
+export * from './partner-bank-account-card';
 export * from './partner-breadcrumb';
 export * from './partner-detail-header';
 export * from './partner-info-card';
