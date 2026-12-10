@@ -1,4 +1,8 @@
 import {
+  ECompanyRole,
+  EPartnerCodeChangeSkipReason,
+  EPartnerCodeChangeStatus,
+  EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
   EPartnerImportColumn,
   EPartnerImportRowReason,
@@ -11,6 +15,7 @@ import {
   normalizePartnerCode,
   normalizeTaxCode,
   PARTNER_ADDRESS_MAX_LENGTH,
+  PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
   PARTNER_NAME_MAX_LENGTH,
@@ -28,6 +33,8 @@ import type {
   ICreatePartnerInput,
   IPartner,
   IPartnerBankAccount,
+  IPartnerCodeChange,
+  IPartnerCodeChangePreview,
   IPartnerDuplicateGroup,
   IPartnerDuplicateSuggestion,
   IPartnerGroup,
@@ -186,6 +193,49 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
 
 export const partnerImportPendingRowPageSchema = paginatedSchema(partnerImportPendingRowSchema);
+
+const partnerCodeChangeCompanySchema = codedRefSchema.extend({ isActive: z.boolean() });
+
+const partnerCodeChangeStepRoleSchema = z.enum(PARTNER_CODE_CHANGE_STEP_ROLES);
+
+const partnerCodeChangeStepSchema = z.object({
+  role: partnerCodeChangeStepRoleSchema,
+  company: codedRefSchema,
+  status: z.enum(EPartnerCodeChangeStepStatus),
+  skipReason: z.enum(EPartnerCodeChangeSkipReason).nullable(),
+  decidedBy: userRefSchema.nullable(),
+  decidedAt: z.string().nullable(),
+  rejectReason: z.string().nullable(),
+});
+
+export const partnerCodeChangeSchema = z.object({
+  id: z.string(),
+  partner: codedRefSchema,
+  oldCode: z.string(),
+  newCode: z.string(),
+  reason: z.string(),
+  status: z.enum(EPartnerCodeChangeStatus),
+  company: partnerCodeChangeCompanySchema,
+  submittedBy: userRefSchema,
+  submitterRoles: z.array(z.enum(ECompanyRole)),
+  submittedAt: z.string(),
+  closedAt: z.string().nullable(),
+  steps: z.array(partnerCodeChangeStepSchema),
+  mergedInto: codedRefSchema.nullable(),
+  misaCompanies: z.array(codedRefSchema),
+  viewer: z.object({
+    canWithdraw: z.boolean(),
+    decidableRole: partnerCodeChangeStepRoleSchema.nullable(),
+  }),
+}) satisfies z.ZodType<IPartnerCodeChange>;
+
+/** A partner's request waiting for approval: `null` when it has none. */
+export const pendingPartnerCodeChangeSchema = partnerCodeChangeSchema.nullable();
+
+export const partnerCodeChangePreviewSchema = z.object({
+  company: partnerCodeChangeCompanySchema,
+  steps: z.array(partnerCodeChangeStepSchema.pick({ role: true, company: true, skipReason: true })),
+}) satisfies z.ZodType<IPartnerCodeChangePreview>;
 
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';

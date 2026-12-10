@@ -1,4 +1,8 @@
 import {
+  ECompanyRole,
+  EPartnerCodeChangeSkipReason,
+  EPartnerCodeChangeStatus,
+  EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
   EPartnerImportColumn,
   EPartnerImportRowReason,
@@ -14,8 +18,12 @@ import {
 
 import type {
   IBank,
+  ICodedRef,
   IPartner,
   IPartnerBankAccount,
+  IPartnerCodeChange,
+  IPartnerCodeChangePreview,
+  IPartnerCodeChangeStep,
   IPartnerDuplicateGroup,
   IPartnerGroup,
   IPartnerImport,
@@ -316,4 +324,181 @@ export const sessionUserFixture: TAuthUser = {
   activeCompany: hoanLongFixture,
   mustChangePassword: false,
   permissions: [],
+};
+
+const hoanLongRef: ICodedRef = {
+  id: hoanLongFixture.id,
+  code: hoanLongFixture.code,
+  name: hoanLongFixture.name,
+};
+
+const chiefAccountantUserRef = { id: 'u-2', name: 'Trần Thị Hạnh' };
+const ceoUserRef = { id: 'u-3', name: 'Nguyễn Văn Long' };
+
+/** A step of a Hoàn Long request, nobody having decided it. */
+const codeChangeStep: Omit<IPartnerCodeChangeStep, 'role' | 'status'> = {
+  company: hoanLongRef,
+  skipReason: null,
+  decidedBy: null,
+  decidedAt: null,
+  rejectReason: null,
+};
+
+const chiefAccountantSkippedStep: IPartnerCodeChangeStep = {
+  ...codeChangeStep,
+  role: ECompanyRole.ChiefAccountant,
+  status: EPartnerCodeChangeStepStatus.Skipped,
+  skipReason: EPartnerCodeChangeSkipReason.SubmitterHoldsRole,
+};
+
+const closedViewer = { canWithdraw: false, decidableRole: null };
+
+/**
+ * Design 4.10 steps 2 and 3: the chief accountant sent it at Hoàn Long, so only the CEO approves.
+ * Seen by its sender, the session user. The partner is the one the import above gave DT00126.
+ */
+export const partnerCodeChangeFixture: IPartnerCodeChange = {
+  id: 'pcc-1',
+  partner: { id: 'pt-126', code: 'DT00126', name: 'Công ty CP In Hoa Sen' },
+  oldCode: 'DT00126',
+  newCode: 'DT00200',
+  reason: 'Thống nhất mã với hợp đồng khung năm 2027',
+  status: EPartnerCodeChangeStatus.Pending,
+  company: hoanLongFixture,
+  submittedBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
+  submitterRoles: [ECompanyRole.ChiefAccountant],
+  submittedAt: '2027-01-15T02:00:00.000Z',
+  closedAt: null,
+  steps: [
+    chiefAccountantSkippedStep,
+    { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Waiting },
+  ],
+  mergedInto: null,
+  misaCompanies: [],
+  viewer: { canWithdraw: true, decidableRole: null },
+};
+
+/** UC 4.10 check 2: an accountant sent it, and it waits for the chief accountant, who sees it. */
+export const partnerCodeChangeAtChiefAccountantFixture: IPartnerCodeChange = {
+  ...partnerCodeChangeFixture,
+  id: 'pcc-2',
+  partner: { id: 'pt-127', code: 'DT00127', name: 'Công ty TNHH Văn phòng phẩm Sao Mai' },
+  oldCode: 'DT00127',
+  newCode: 'DT00210',
+  reason: 'Đổi sang mã nhà cung cấp chiến lược',
+  submittedBy: { id: 'u-4', name: 'Lê Minh Châu' },
+  submitterRoles: [ECompanyRole.Accountant],
+  steps: [
+    {
+      ...codeChangeStep,
+      role: ECompanyRole.ChiefAccountant,
+      status: EPartnerCodeChangeStepStatus.Waiting,
+    },
+    { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Upcoming },
+  ],
+  viewer: { canWithdraw: false, decidableRole: ECompanyRole.ChiefAccountant },
+};
+
+/** Design 4.10 step 5: the CEO approved, the partner carries DT00200 and MISA must follow. */
+export const partnerCodeChangeApprovedFixture: IPartnerCodeChange = {
+  ...partnerCodeChangeFixture,
+  id: 'pcc-3',
+  partner: { ...partnerCodeChangeFixture.partner, code: 'DT00200' },
+  status: EPartnerCodeChangeStatus.Approved,
+  closedAt: '2027-01-16T03:30:00.000Z',
+  steps: [
+    chiefAccountantSkippedStep,
+    {
+      ...codeChangeStep,
+      role: ECompanyRole.Ceo,
+      status: EPartnerCodeChangeStepStatus.Approved,
+      decidedBy: ceoUserRef,
+      decidedAt: '2027-01-16T03:30:00.000Z',
+    },
+  ],
+  misaCompanies: [hoanLongRef],
+  viewer: closedViewer,
+};
+
+/** Rejected at the chief accountant's step, so the CEO's step was never reached. */
+export const partnerCodeChangeRejectedFixture: IPartnerCodeChange = {
+  ...partnerCodeChangeAtChiefAccountantFixture,
+  id: 'pcc-4',
+  status: EPartnerCodeChangeStatus.Rejected,
+  closedAt: '2027-01-16T01:15:00.000Z',
+  steps: [
+    {
+      ...codeChangeStep,
+      role: ECompanyRole.ChiefAccountant,
+      status: EPartnerCodeChangeStepStatus.Rejected,
+      decidedBy: chiefAccountantUserRef,
+      decidedAt: '2027-01-16T01:15:00.000Z',
+      rejectReason: 'Mã DT00210 đã dành cho nhóm khách hàng xuất khẩu',
+    },
+    { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Undecided },
+  ],
+  viewer: closedViewer,
+};
+
+/** UC 4.10 3d: its sender took it back while the CEO's step waited. */
+export const partnerCodeChangeWithdrawnFixture: IPartnerCodeChange = {
+  ...partnerCodeChangeFixture,
+  id: 'pcc-5',
+  status: EPartnerCodeChangeStatus.Withdrawn,
+  closedAt: '2027-01-15T08:00:00.000Z',
+  steps: [
+    chiefAccountantSkippedStep,
+    { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Undecided },
+  ],
+  viewer: closedViewer,
+};
+
+/** QT-13.6 a: rejected with nobody rejecting, because the partner was merged into DT00125. */
+export const partnerCodeChangeMergedFixture: IPartnerCodeChange = {
+  ...partnerCodeChangeAtChiefAccountantFixture,
+  id: 'pcc-6',
+  status: EPartnerCodeChangeStatus.Rejected,
+  closedAt: '2027-01-17T04:00:00.000Z',
+  steps: [
+    {
+      ...codeChangeStep,
+      role: ECompanyRole.ChiefAccountant,
+      status: EPartnerCodeChangeStepStatus.Undecided,
+    },
+    { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Undecided },
+  ],
+  mergedInto: { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' },
+  viewer: closedViewer,
+};
+
+/** What `GET /partner-code-changes/:id` finds by id. */
+export const partnerCodeChangeFixtures: IPartnerCodeChange[] = [
+  partnerCodeChangeFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
+  partnerCodeChangeApprovedFixture,
+  partnerCodeChangeRejectedFixture,
+  partnerCodeChangeWithdrawnFixture,
+  partnerCodeChangeMergedFixture,
+];
+
+/** Design 4.10 step 1: the chief accountant sends at Hoàn Long, so only the CEO would approve. */
+export const partnerCodeChangePreviewFixture: IPartnerCodeChangePreview = {
+  company: hoanLongFixture,
+  steps: [
+    {
+      role: ECompanyRole.ChiefAccountant,
+      company: hoanLongRef,
+      skipReason: EPartnerCodeChangeSkipReason.SubmitterHoldsRole,
+    },
+    { role: ECompanyRole.Ceo, company: hoanLongRef, skipReason: null },
+  ],
+};
+
+/** Someone holding neither role sends: both steps would run. */
+export const partnerCodeChangeFullPreviewFixture: IPartnerCodeChangePreview = {
+  company: hoanLongFixture,
+  steps: [
+    { role: ECompanyRole.ChiefAccountant, company: hoanLongRef, skipReason: null },
+    { role: ECompanyRole.Ceo, company: hoanLongRef, skipReason: null },
+  ],
 };

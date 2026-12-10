@@ -5,6 +5,8 @@ import {
   getBanks,
   getPartnerBankAccounts,
   getPartnerById,
+  getPartnerCodeChangeById,
+  getPartnerCodeChangePreview,
   getPartnerDuplicates,
   getPartnerGroups,
   getPartnerImportAssignedCodes,
@@ -14,6 +16,7 @@ import {
   getPartnerImportRows,
   getPartnerImports,
   getPartners,
+  getPendingPartnerCodeChange,
 } from './api';
 
 import type {
@@ -35,6 +38,8 @@ export const partnerKeys = {
   duplicates: (filter: IPartnerDuplicateQuery) =>
     [...partnerKeys.all, 'duplicates', filter] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
+  /** Under the partner's keys: whatever is done to the partner reads it again. */
+  pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
 };
 
 export const bankKeys = {
@@ -144,3 +149,27 @@ export const partnerImportPendingRowListOptions = (filter: IPartnerImportPending
     queryKey: partnerImportKeys.pendingRowList(filter),
     queryFn: async () => getPartnerImportPendingRows(filter),
   });
+
+export const partnerCodeChangeKeys = {
+  all: ['partner-code-changes'] as const,
+  detail: (id: string) => [...partnerCodeChangeKeys.all, 'detail', id] as const,
+  /** The caller's working company is not in the key: switching it resets every query. */
+  preview: () => [...partnerCodeChangeKeys.all, 'preview'] as const,
+};
+
+export const pendingPartnerCodeChangeOptions = (partnerId: string) =>
+  queryOptions({
+    queryKey: partnerKeys.pendingCodeChange(partnerId),
+    queryFn: async () => getPendingPartnerCodeChange(partnerId),
+  });
+
+export const partnerCodeChangeDetailOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerCodeChangeKeys.detail(id),
+    queryFn: async () => getPartnerCodeChangeById(id),
+  });
+
+export const partnerCodeChangePreviewOptions = queryOptions({
+  queryKey: partnerCodeChangeKeys.preview(),
+  queryFn: getPartnerCodeChangePreview,
+});

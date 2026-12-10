@@ -1,10 +1,16 @@
-import { EPartnerImportRowResult, EPartnerImportStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerImportRowResult, EPartnerImportStatus } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
   hoanLongFixture,
   partnerBankAccountFixture,
+  partnerCodeChangeApprovedFixture,
+  partnerCodeChangeFixture,
+  partnerCodeChangeFixtures,
+  partnerCodeChangePreviewFixture,
+  partnerCodeChangeRejectedFixture,
+  partnerCodeChangeWithdrawnFixture,
   partnerDuplicatePageFixture,
   partnerFixture,
   partnerGroupFixture,
@@ -82,6 +88,31 @@ export const handlers = [
       reason: null,
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
     }),
+  ),
+  http.post('*/partners/:id/code-changes', () =>
+    HttpResponse.json(partnerCodeChangeFixture, { status: 201 }),
+  ),
+  // Most partners have no request waiting.
+  http.get('*/partners/:id/code-changes/pending', () => HttpResponse.json(null)),
+  // Before `*/partner-code-changes/:id`, which would take `preview` for an id.
+  http.get('*/partner-code-changes/preview', () =>
+    HttpResponse.json(partnerCodeChangePreviewFixture),
+  ),
+  http.get<{ id: string }>('*/partner-code-changes/:id', ({ params }) => {
+    const change = partnerCodeChangeFixtures.find(({ id }) => id === params.id);
+    return change
+      ? HttpResponse.json(change)
+      : HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+  }),
+  // The commands answer with the request of the path, in the state each one leads to at last.
+  http.post<{ id: string }>('*/partner-code-changes/:id/approve', ({ params }) =>
+    HttpResponse.json({ ...partnerCodeChangeApprovedFixture, id: params.id }),
+  ),
+  http.post<{ id: string }>('*/partner-code-changes/:id/reject', ({ params }) =>
+    HttpResponse.json({ ...partnerCodeChangeRejectedFixture, id: params.id }),
+  ),
+  http.post<{ id: string }>('*/partner-code-changes/:id/withdraw', ({ params }) =>
+    HttpResponse.json({ ...partnerCodeChangeWithdrawnFixture, id: params.id }),
   ),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
 ];

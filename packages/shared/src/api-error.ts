@@ -59,7 +59,7 @@ export const EApiErrorCode = {
   PartnerInactive: 'PARTNER_INACTIVE',
   /** The partner has a code change waiting for approval: no second one, and no merge, until then. */
   PartnerCodeChangePending: 'PARTNER_CODE_CHANGE_PENDING',
-  /** The request is closed, or this role has already decided on it. */
+  /** The code change request is closed, or the step the caller named no longer waits. */
   PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',
   /** The partner already has this account at this bank. */
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',

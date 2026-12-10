@@ -6,6 +6,8 @@ import {
   bankListSchema,
   partnerBankAccountListSchema,
   partnerBankAccountSchema,
+  partnerCodeChangePreviewSchema,
+  partnerCodeChangeSchema,
   partnerDuplicatePageSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
@@ -17,17 +19,22 @@ import {
   partnerImportSchema,
   partnerPageSchema,
   partnerSchema,
+  pendingPartnerCodeChangeSchema,
 } from './schemas';
 
 import type {
   IAddPartnerAliasInput,
+  IApprovePartnerCodeChangeInput,
   IBank,
+  ICreatePartnerCodeChangeInput,
   ICreatePartnerGroupInput,
   ICreatePartnerImportInput,
   ICreatePartnerInput,
   IMergePartnersInput,
   IPartner,
   IPartnerBankAccount,
+  IPartnerCodeChange,
+  IPartnerCodeChangePreview,
   IPartnerDuplicateGroup,
   IPartnerDuplicateQuery,
   IPartnerGroup,
@@ -40,6 +47,7 @@ import type {
   IPartnerImportRow,
   IPartnerImportRowQuery,
   IPartnerListQuery,
+  IRejectPartnerCodeChangeInput,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
   TResolvePartnerImportRowInput,
@@ -246,3 +254,56 @@ export const resolvePartnerImportRow = async ({
     method: 'POST',
     body: JSON.stringify(input),
   });
+
+const codeChangePath = (id: string): string => `/partner-code-changes/${encodeURIComponent(id)}`;
+
+/** Sends a code change request (UC 4.10 step 3); answers with the request, waiting. */
+export const createPartnerCodeChange = async ({
+  id,
+  input,
+}: IUpdateVariables<ICreatePartnerCodeChangeInput>): Promise<IPartnerCodeChange> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/code-changes`, partnerCodeChangeSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** The partner's request waiting for approval, or `null` when it has none (UC 4.10 3c). */
+export const getPendingPartnerCodeChange = async (
+  partnerId: string,
+): Promise<IPartnerCodeChange | null> =>
+  apiClient(
+    `/partners/${encodeURIComponent(partnerId)}/code-changes/pending`,
+    pendingPartnerCodeChangeSchema,
+  );
+
+/** A request by its id: the request page, which the link in the Lark message opens. */
+export const getPartnerCodeChangeById = async (id: string): Promise<IPartnerCodeChange> =>
+  apiClient(codeChangePath(id), partnerCodeChangeSchema);
+
+/** The steps a request of the caller would go through at their working company. */
+export const getPartnerCodeChangePreview = async (): Promise<IPartnerCodeChangePreview> =>
+  apiClient('/partner-code-changes/preview', partnerCodeChangePreviewSchema);
+
+/** Approves the step named in `input`; answers with the request as it stands after. */
+export const approvePartnerCodeChange = async ({
+  id,
+  input,
+}: IUpdateVariables<IApprovePartnerCodeChangeInput>): Promise<IPartnerCodeChange> =>
+  apiClient(`${codeChangePath(id)}/approve`, partnerCodeChangeSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** Rejects the step named in `input`, with the reason; the request closes. */
+export const rejectPartnerCodeChange = async ({
+  id,
+  input,
+}: IUpdateVariables<IRejectPartnerCodeChangeInput>): Promise<IPartnerCodeChange> =>
+  apiClient(`${codeChangePath(id)}/reject`, partnerCodeChangeSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** The submitter takes the request back (UC 4.10 3d); the code stays. */
+export const withdrawPartnerCodeChange = async (id: string): Promise<IPartnerCodeChange> =>
+  apiClient(`${codeChangePath(id)}/withdraw`, partnerCodeChangeSchema, { method: 'POST' });
