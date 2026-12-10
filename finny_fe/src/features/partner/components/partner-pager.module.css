@@ -6,3 +6,9 @@
   gap: var(--mindra-space-2);
   color: var(--mindra-muted-foreground);
 }
+
+/* At either end of the list: held as a disabled button looks, but still focusable. */
+.step[aria-disabled='true'] {
+  pointer-events: none;
+  opacity: 0.5;
+}
