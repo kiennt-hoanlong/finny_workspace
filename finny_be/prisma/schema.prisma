@@ -602,25 +602,29 @@ enum PartnerSource {
 
 /// A customer or a supplier. One directory, shared by every company: no company column here.
 model Partner {
-  id         String        @id @default(uuid())
+  id          String        @id @default(uuid())
   /// Unique in the whole directory. After creation it changes only when a PartnerCodeChange is
   /// approved.
-  code       String        @unique
-  name       String
+  code        String        @unique
+  name        String
   /// A short name to find the partner by.
-  shortName  String?
-  kind       PartnerKind   @default(ORGANIZATION)
+  shortName   String?
+  kind        PartnerKind   @default(ORGANIZATION)
   /// One partner can be both: receivables and payables of the same party are offset later.
-  isCustomer Boolean       @default(false)
-  isSupplier Boolean       @default(false)
+  isCustomer  Boolean       @default(false)
+  isSupplier  Boolean       @default(false)
   /// Not unique: two rows with one tax code is how a duplicate is found before a merge.
-  taxCode    String?
-  address    String?
-  phone      String?
-  email      String?
-  note       String?
-  status     PartnerStatus @default(ACTIVE)
-  source     PartnerSource @default(MANUAL)
+  taxCode     String?
+  address     String?
+  phone       String?
+  email       String?
+  /// The person to talk to at the partner.
+  contactName String?
+  /// Days the partner has to pay, unless a company sets its own term. Never negative (CHECK).
+  creditDays  Int           @default(0)
+  note        String?
+  status      PartnerStatus @default(ACTIVE)
+  source      PartnerSource @default(MANUAL)
 
   /// Set when the partner is one of our own companies: what makes a transaction with it an
   /// internal one.

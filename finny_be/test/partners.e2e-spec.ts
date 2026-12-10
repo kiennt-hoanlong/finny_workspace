@@ -122,6 +122,7 @@ describe('partner directory', () => {
         address: '   ',
         email: ' Ke.Toan@AnPhat.VN ',
         phone: null,
+        contactName: '   ',
       });
 
       expect(partner).toMatchObject({
@@ -134,6 +135,8 @@ describe('partner directory', () => {
         address: null,
         email: 'ke.toan@anphat.vn',
         phone: null,
+        contactName: null,
+        creditDays: 0,
         note: null,
         source: EPartnerSource.Manual,
         groups: [],
@@ -151,6 +154,8 @@ describe('partner directory', () => {
       ['the same group twice', { groupIds: [someId, someId] }],
       ['a status, which only an update or a merge sets', { status: EPartnerStatus.Inactive }],
       ['a short name that is too long', { shortName: 'x'.repeat(101) }],
+      ['a negative credit term', { creditDays: -1 }],
+      ['a credit term that is not a whole number', { creditDays: 7.5 }],
       ['a source, which only an import sets', { source: EPartnerSource.Excel }],
     ])('refuses %s', async (_case, change) => {
       const reply = await post('/partners', { code: 'NCC0001', name: 'An Phát', ...change });
@@ -284,6 +289,8 @@ describe('partner directory', () => {
         kind: EPartnerKind.Individual,
         isCustomer: true,
         taxCode: null,
+        contactName: 'Chị Lan',
+        creditDays: 30,
         note: 'Giao hàng thứ Hai',
         groupIds: [daily.id],
         status: EPartnerStatus.Inactive,
@@ -292,6 +299,7 @@ describe('partner directory', () => {
         await patch(`/partners/${partner.id}`, { code: 'NCC0002' }),
         await patch(`/partners/${partner.id}`, { status: EPartnerStatus.Merged }),
         await patch(`/partners/${partner.id}`, { name: null }),
+        await patch(`/partners/${partner.id}`, { creditDays: null }),
       ];
 
       expect(changed.status).toBe(200);
@@ -303,11 +311,14 @@ describe('partner directory', () => {
         isCustomer: true,
         isSupplier: false,
         taxCode: null,
+        contactName: 'Chị Lan',
+        creditDays: 30,
         note: 'Giao hàng thứ Hai',
         status: EPartnerStatus.Inactive,
         groups: [{ id: daily.id, code: 'DAILY', name: 'Đại lý' }],
       });
       expect(refused.map((reply) => reply.code)).toEqual([
+        EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,
         EApiErrorCode.ValidationFailed,

@@ -1,6 +1,13 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { getPartnerById, getPartnerDuplicates, getPartnerGroups, getPartners } from './api';
+import {
+  getBanks,
+  getPartnerBankAccounts,
+  getPartnerById,
+  getPartnerDuplicates,
+  getPartnerGroups,
+  getPartners,
+} from './api';
 
 import type {
   IPartnerDuplicateQuery,
@@ -15,6 +22,11 @@ export const partnerKeys = {
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
   duplicates: (filter: IPartnerDuplicateQuery) =>
     [...partnerKeys.all, 'duplicates', filter] as const,
+  bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
+};
+
+export const bankKeys = {
+  all: ['banks'] as const,
 };
 
 export const partnerGroupKeys = {
@@ -39,4 +51,17 @@ export const partnerGroupListOptions = (filter: IPartnerGroupListQuery) =>
   queryOptions({
     queryKey: partnerGroupKeys.list(filter),
     queryFn: async () => getPartnerGroups(filter),
+  });
+
+export const bankListOptions = queryOptions({
+  queryKey: bankKeys.all,
+  queryFn: getBanks,
+  // The catalogue changes with a release, not while the app is open.
+  staleTime: Infinity,
+});
+
+export const partnerBankAccountListOptions = (partnerId: string) =>
+  queryOptions({
+    queryKey: partnerKeys.bankAccounts(partnerId),
+    queryFn: async () => getPartnerBankAccounts(partnerId),
   });

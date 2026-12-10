@@ -56,6 +56,8 @@ export const EApiErrorCode = {
   PartnerCodeChangeDecided: 'PARTNER_CODE_CHANGE_DECIDED',
   /** The partner already has this account at this bank. */
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
+  /** An inactive bank account cannot be the partner's default one. */
+  PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

@@ -27,6 +27,8 @@ export const PARTNER_VIEW_SELECT = {
   address: true,
   phone: true,
   email: true,
+  contactName: true,
+  creditDays: true,
   note: true,
   status: true,
   source: true,
