@@ -34,6 +34,8 @@ export const PartnerInfoCard = ({ partner }: IPartnerInfoCardProps) => {
     { label: t('field.address'), value: partner.address },
     { label: t('field.email'), value: partner.email },
     { label: t('field.phone'), value: partner.phone },
+    { label: t('field.contactName'), value: partner.contactName },
+    { label: t('field.creditDays'), value: String(partner.creditDays) },
     // The API gives the aliases in alphabetical order.
     {
       label: t('field.aliases'),

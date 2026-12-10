@@ -61,6 +61,8 @@
     "email": "Email",
     "phone": "Điện thoại",
     "internalCompany": "Công ty trong nhóm",
+    "contactName": "Người liên hệ",
+    "creditDays": "Số ngày được nợ mặc định",
     "aliases": "Tên gọi khác"
   },
   "form": {

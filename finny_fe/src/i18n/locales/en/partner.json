@@ -61,6 +61,8 @@
     "email": "Email",
     "phone": "Phone",
     "internalCompany": "Group company",
+    "contactName": "Contact person",
+    "creditDays": "Default credit days",
     "aliases": "Other names"
   },
   "form": {

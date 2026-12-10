@@ -136,6 +136,8 @@ describe('PartnerInfoCard', () => {
       address: '12 Lang Ha, Dong Da, Ha Noi',
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
+      contactName: 'Nguyen Thi Lan',
+      creditDays: 30,
       aliases: ['An Phat Group', 'Giay An Phat'],
     };
     renderWithProviders(<PartnerInfoCard partner={partner} />);
@@ -156,6 +158,8 @@ describe('PartnerInfoCard', () => {
       'Address',
       'Email',
       'Phone',
+      'Contact person',
+      'Default credit days',
       'Other names',
     ]);
     expect(getValueOf('Partner code')).toBe('NCC0001');
@@ -168,6 +172,8 @@ describe('PartnerInfoCard', () => {
     expect(getValueOf('Address')).toBe('12 Lang Ha, Dong Da, Ha Noi');
     expect(getValueOf('Email')).toBe('ketoan@anphat.test');
     expect(getValueOf('Phone')).toBe('0243 123 4567');
+    expect(getValueOf('Contact person')).toBe('Nguyen Thi Lan');
+    expect(getValueOf('Default credit days')).toBe('30');
     expect(getValueOf('Other names')).toBe('An Phat Group, Giay An Phat');
   });
 
@@ -199,6 +205,9 @@ describe('PartnerInfoCard', () => {
     expect(getValueOf('Address')).toBe('None');
     expect(getValueOf('Email')).toBe('None');
     expect(getValueOf('Phone')).toBe('None');
+    expect(getValueOf('Contact person')).toBe('None');
+    // No credit is a number of days too: zero.
+    expect(getValueOf('Default credit days')).toBe('0');
     expect(getValueOf('Other names')).toBe('None');
   });
 
