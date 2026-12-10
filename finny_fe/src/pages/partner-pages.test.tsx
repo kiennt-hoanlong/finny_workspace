@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
-import { partnerFixture, renderWithProviders, server } from '@/test-utils';
+import { partnerFixture, renderWithProviders, server, stubViewportWidth } from '@/test-utils';
 
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
@@ -34,6 +34,10 @@ const mergedPartner: IPartner = {
   status: EPartnerStatus.Merged,
   mergedInto: { id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' },
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('NewPartnerPage', () => {
   it('shows the form under its title, with the way back to the list', async () => {
@@ -149,6 +153,8 @@ describe('PartnerDetailPage', () => {
 
 describe('EditPartnerPage', () => {
   it('saves a change made from the detail page, which then shows it (P0-T06-S4)', async () => {
+    // A desktop, where "Edit" is a button of the title row.
+    stubViewportWidth(1440);
     const renamed: IPartner = { ...partnerFixture, name: 'An Phat Paper JSC' };
     server.use(http.patch('*/partners/:id', () => HttpResponse.json(renamed)));
     const { router } = renderAt('/catalogs/partners/pt-1');

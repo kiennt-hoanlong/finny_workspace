@@ -2,13 +2,15 @@ import { EPartnerKind, EPartnerStatus } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { partnerFixture, renderWithProviders } from '@/test-utils';
+import { partnerFixture, renderWithProviders, stubViewportWidth } from '@/test-utils';
 
 import { PartnerDetailHeader } from './partner-detail-header';
 import { PartnerInfoCard } from './partner-info-card';
 import { PartnerMergedNotice } from './partner-merged-notice';
 
 import type { IPartner } from '@finny/shared';
+
+import type { TPartnerDetailAction } from '../types';
 
 const mergedPartner: IPartner = {
   ...partnerFixture,
@@ -21,7 +23,25 @@ const getValueOf = (label: string): string | null =>
   within(screen.getByRole('region', { name: 'General information' })).getByText(label)
     .nextElementSibling?.textContent ?? null;
 
+/** Two actions as the screens that own them would add them: one folds first, one stays longer. */
+const makeOtherActions = () => {
+  const changeCode = vi.fn();
+  const remove = vi.fn();
+  const actions: TPartnerDetailAction[] = [
+    { id: 'change-code', label: 'Change code', buttonFrom: 'desktop', onSelect: changeCode },
+    { id: 'delete', label: 'Delete', buttonFrom: 'tablet', isDestructive: true, onSelect: remove },
+  ];
+  return { actions, changeCode, remove };
+};
+
+const getMenuItemNames = (): (string | null)[] =>
+  screen.getAllByRole('menuitem').map((item) => item.textContent);
+
 describe('PartnerDetailHeader', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('titles the page with the code and the name, and shows the status', () => {
     renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
 
@@ -31,25 +51,79 @@ describe('PartnerDetailHeader', () => {
     expect(screen.getByText('In use')).toBeInTheDocument();
   });
 
-  it('leads to the edit screen from the button and from the "…" menu (P0-T06-S3)', async () => {
-    const { router } = renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+  it('leads to the edit screen from a button on a desktop (P0-T06-S3)', () => {
+    stubViewportWidth(1440);
+    renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
 
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
       '/catalogs/partners/pt-1/edit',
     );
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  it('leads to the edit screen from the "…" menu below a desktop (P0-T06-S3)', async () => {
+    stubViewportWidth(1024);
+    const { router } = renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1/edit');
   });
 
-  it('offers no edit for a merged partner', () => {
-    renderWithProviders(<PartnerDetailHeader partner={mergedPartner} />);
+  it('offers no action for a merged partner', () => {
+    stubViewportWidth(1440);
+    const { actions } = makeOtherActions();
+    renderWithProviders(<PartnerDetailHeader actions={actions} partner={mergedPartner} />);
 
     expect(screen.getByText('Merged')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  describe('with the actions of other screens (P0-T21.3)', () => {
+    it('shows each one as a button on a desktop', async () => {
+      stubViewportWidth(1440);
+      const { actions, changeCode } = makeOtherActions();
+      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+
+      expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Change code' }));
+
+      expect(changeCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a tablet action as a button and folds the others into "…" on a tablet', async () => {
+      stubViewportWidth(1024);
+      const { actions, changeCode } = makeOtherActions();
+      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Change code' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(getMenuItemNames()).toEqual(['Edit', 'Change code']);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change code' }));
+
+      expect(changeCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('folds every action into "…" on a phone, in the order given', async () => {
+      stubViewportWidth(375);
+      const { actions, remove } = makeOtherActions();
+      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+
+      expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(getMenuItemNames()).toEqual(['Edit', 'Change code', 'Delete']);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+      expect(remove).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
