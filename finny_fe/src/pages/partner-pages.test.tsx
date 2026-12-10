@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { partnerKeys } from '@/features/partner';
 import {
   fin03Cells,
   partnerFixture,
@@ -192,6 +193,38 @@ describe('EditPartnerPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper JSC' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
+  });
+
+  it('checks the save against the partner as the form was filled, not a newer read in the background', async () => {
+    const savedSince = '2026-01-02T00:00:00.000Z';
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/partners/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(partnerFixture);
+      }),
+    );
+    answerPartner(partnerFixture);
+    const { queryClient } = renderAt('/catalogs/partners/pt-1/edit');
+    const name = await screen.findByLabelText('Partner name');
+
+    // Someone else saves the partner, and the page reads it again in the background, as it does
+    // when the tab comes back into focus.
+    answerPartner({ ...partnerFixture, phone: '0243 999 8888', updatedAt: savedSince });
+    await queryClient.invalidateQueries({ queryKey: partnerKeys.detail('pt-1') });
+    expect(queryClient.getQueryData(partnerKeys.detail('pt-1'))).toMatchObject({
+      updatedAt: savedSince,
+    });
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'An Phat Paper JSC');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      name: 'An Phat Paper JSC',
+      expectedUpdatedAt: partnerFixture.updatedAt,
+    });
   });
 
   it('sends a merged partner back to its own page: it can no longer change', async () => {
