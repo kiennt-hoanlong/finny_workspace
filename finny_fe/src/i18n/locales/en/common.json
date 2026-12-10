@@ -1,8 +1,28 @@
 {
-  "nav": {
-    "home": "Home",
-    "products": "Products",
-    "login": "Log in"
+  "sidebar": {
+    "label": "Main menu",
+    "open": "Open menu",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
+    "pinned": "Favorites",
+    "pinnedEmpty": "Pin the features you use most here",
+    "modules": "Modules"
+  },
+  "module": {
+    "overview": "Overview",
+    "approvals": "Requests & approvals",
+    "cash": "Cash",
+    "bank": "Bank",
+    "purchasing": "Purchasing",
+    "sales": "Sales",
+    "tools": "Tools & supplies",
+    "fixedAssets": "Fixed assets",
+    "payroll": "Payroll",
+    "tax": "Tax",
+    "ledger": "General ledger",
+    "reports": "Reports",
+    "catalogs": "Catalogs",
+    "system": "System"
   },
   "home": {
     "title": "Finny",
@@ -33,7 +53,7 @@
     "submit": "Log in",
     "submitting": "Logging in…",
     "logout": "Log out",
-    "signedInAs": "Hi, {{name}}",
+    "account": "{{name}}'s account",
     "invalidCredentials": "Incorrect email or password",
     "invalidInput": "Invalid login details",
     "locked": "Too many failed attempts. Try again in {{minutes}} min.",

@@ -108,11 +108,18 @@ describe('Playground', () => {
     ]).toEqual([true, true, 3, true]);
   });
 
-  it('collapses the sample sidebar from the header menu button', async () => {
+  it('collapses the sample sidebar from its panel button', async () => {
     render(<Playground />);
     const blocks = screen.getByRole('region', { name: 'Blocks' });
     await userEvent.click(within(blocks).getByRole('button', { name: 'Thu gọn menu' }));
     expect(within(blocks).getByRole('link', { name: 'Tiền mặt' }).textContent).toBe('');
+  });
+
+  it('opens the sidebar drawer from the header menu button', async () => {
+    render(<Playground />);
+    const blocks = screen.getByRole('region', { name: 'Blocks' });
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Mở menu' }));
+    expect(screen.getByRole('navigation', { name: 'Phân hệ (Mobile)' })).toBeInTheDocument();
   });
 
   it('labels each icon with its component name', () => {

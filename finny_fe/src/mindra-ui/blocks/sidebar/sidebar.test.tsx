@@ -71,6 +71,42 @@ describe('Sidebar', () => {
     expect([cash.textContent, screen.getByRole('tooltip').textContent]).toEqual(['', 'Tiền mặt']);
   });
 
+  it('lists only the items of non-empty sections when collapsed, as in Figma', () => {
+    renderSidebar('collapsed');
+    const nav = screen.getByRole('navigation', { name: 'Phân hệ kế toán' });
+    expect([
+      within(nav).queryByText('Ghim các chức năng hay dùng tại đây'),
+      within(nav).queryByRole('button', { name: 'Phân hệ' }),
+      within(nav).queryAllByRole('separator').length,
+      within(nav).getAllByRole('link').length,
+    ]).toEqual([null, null, 0, 3]);
+  });
+
+  it('still lists the items of a section folded before collapsing', async () => {
+    const { rerender } = renderSidebar();
+    await userEvent.click(screen.getByRole('button', { name: 'Phân hệ' }));
+    rerender(<Sidebar aria-label="Phân hệ kế toán" mode="collapsed" sections={SECTIONS} />);
+    expect(screen.getByRole('link', { name: 'Tiền gửi' })).toBeVisible();
+  });
+
+  it('switches the mode from the panel button at the bottom', async () => {
+    const onToggleMode = vi.fn();
+    renderSidebar('expanded', { onToggleMode, toggleModeLabel: 'Thu gọn menu' });
+    await userEvent.click(screen.getByRole('button', { name: 'Thu gọn menu' }));
+    expect(onToggleMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the panel button in a tooltip when collapsed', async () => {
+    renderSidebar('collapsed', { onToggleMode: vi.fn(), toggleModeLabel: 'Mở rộng menu' });
+    await userEvent.hover(screen.getByRole('button', { name: 'Mở rộng menu' }));
+    expect(screen.getByRole('tooltip').textContent).toBe('Mở rộng menu');
+  });
+
+  it('has no panel button without its action', () => {
+    renderSidebar('expanded', { toggleModeLabel: 'Thu gọn menu' });
+    expect(screen.queryByRole('button', { name: 'Thu gọn menu' })).not.toBeInTheDocument();
+  });
+
   it('runs the quick add action', async () => {
     const onQuickAdd = vi.fn();
     renderSidebar('expanded', { onQuickAdd });

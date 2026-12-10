@@ -259,6 +259,6 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 1. Thêm schema của response vào `features/<tên>/schemas.ts`, hàm gọi vào `api.ts`.
 2. Thêm query key và `queryOptions` vào `queries.ts`, hook vào `hooks.ts`.
 3. Viết component trong `components/`, export qua `index.ts`.
-4. Thêm page trong `src/pages/` và route trong `src/router.tsx`.
+4. Thêm page trong `src/pages/` và route trong `src/router.tsx`, bên trong `AppLayout`, dưới đường dẫn của phân hệ trong `APP_PATHS` (ví dụ danh bạ đối tác là `catalogs/partners`). Menu bên đánh dấu phân hệ theo đường dẫn này. Phân hệ mới thêm mục menu của mình vào `SIDEBAR_MODULES` trong `src/constants/navigation.ts`.
 5. Thêm chữ vào file locale của mọi ngôn ngữ, chạy `pnpm i18n:check`.
 6. Viết test cho component, giả lập API bằng MSW.

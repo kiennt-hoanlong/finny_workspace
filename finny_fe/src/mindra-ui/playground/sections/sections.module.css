@@ -201,8 +201,14 @@
   border-radius: var(--mindra-radius-lg);
 }
 
+/* Figma app frame: the sidebar takes the full height, the header sits above the content only. */
+.appSidebar {
+  grid-row: 1 / -1;
+  grid-column: 1;
+}
+
 .appHeader {
-  grid-column: 1 / -1;
+  grid-column: 2;
 }
 
 .appMain {

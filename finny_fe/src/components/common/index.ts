@@ -1,3 +1,4 @@
+export * from './app-sidebar';
 export * from './error-state';
 export * from './forbidden-state';
 export * from './list-skeleton';

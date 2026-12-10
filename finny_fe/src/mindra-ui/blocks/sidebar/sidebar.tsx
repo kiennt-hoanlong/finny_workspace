@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
 import { Tooltip } from '../../components';
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '../../icons';
+import { ChevronDownIcon, ChevronUpIcon, PanelLeftIcon, PlusIcon } from '../../icons';
 import { cn } from '../../utils';
 import styles from './sidebar.module.css';
 
@@ -68,6 +68,8 @@ export const SidebarItem = ({ item, mode, isActive, linkComponent: Link }: ISide
 interface ISidebarSectionBlockProps {
   section: ISidebarSection;
   mode: TSidebarMode;
+  /** Collapsed: a line above every section but the first, in place of the section titles. */
+  hasSeparator: boolean;
   activeItemId: string | undefined;
   linkComponent: ComponentType<ISidebarLinkProps>;
 }
@@ -75,6 +77,7 @@ interface ISidebarSectionBlockProps {
 const SidebarSectionBlock = ({
   section,
   mode,
+  hasSeparator,
   activeItemId,
   linkComponent,
 }: ISidebarSectionBlockProps) => {
@@ -95,13 +98,11 @@ const SidebarSectionBlock = ({
           <span>{section.title}</span>
           {isOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
         </button>
-      ) : (
-        <hr className={styles.separator} />
-      )}
-      <div hidden={!isOpen} id={contentId}>
-        {isEmpty && mode === 'expanded' && section.emptyText ? (
-          <p className={styles.empty}>{section.emptyText}</p>
-        ) : null}
+      ) : null}
+      {hasSeparator ? <hr className={styles.separator} /> : null}
+      {/* A section folded while expanded still lists its items collapsed: there is no title to unfold it. */}
+      <div hidden={mode === 'expanded' && !isOpen} id={contentId}>
+        {isEmpty && section.emptyText ? <p className={styles.empty}>{section.emptyText}</p> : null}
         {isEmpty ? null : (
           <ul className={styles.items}>
             {section.items.map((item) => (
@@ -121,27 +122,69 @@ const SidebarSectionBlock = ({
   );
 };
 
+interface ISidebarModeToggleProps {
+  mode: TSidebarMode;
+  label: string;
+  onToggle: () => void;
+}
+
+/** Figma "Spacer" + "Collapse": the panel button at the bottom, at the row's end or centred. */
+const SidebarModeToggle = ({ mode, label, onToggle }: ISidebarModeToggleProps) => {
+  const button = (
+    <button
+      aria-label={label}
+      className={cn(styles.modeToggle, styles[mode])}
+      onClick={onToggle}
+      type="button"
+    >
+      <PanelLeftIcon />
+    </button>
+  );
+  return (
+    <div className={styles.footer}>
+      {mode === 'collapsed' ? (
+        <Tooltip content={label} side="right">
+          {button}
+        </Tooltip>
+      ) : (
+        button
+      )}
+    </div>
+  );
+};
+
 type TSidebarProps = Omit<ComponentProps<'nav'>, 'children'> & {
   mode: TSidebarMode;
   sections: ISidebarSection[];
   activeItemId?: string;
   quickAddLabel?: string;
   onQuickAdd?: () => void;
+  /** Name of the panel button for the current mode, e.g. "Thu gọn menu" / "Mở rộng menu". */
+  toggleModeLabel?: string;
+  /** Shows the panel button at the bottom; the caller switches `mode`. */
+  onToggleMode?: () => void;
   /** Router link to render items with; a plain <a> by default. */
   linkComponent?: ComponentType<ISidebarLinkProps>;
 };
 
-/** Figma "Sidebar": quick add, then sections (Hay dùng, Phân hệ) of module links. */
+/**
+ * Figma "Sidebar": quick add, then sections (Hay dùng, Phân hệ) of module links, then the
+ * panel button. Collapsed, it lists only the items of non-empty sections, as icons.
+ */
 export const Sidebar = ({
   mode,
   sections,
   activeItemId,
   quickAddLabel,
   onQuickAdd,
+  toggleModeLabel,
+  onToggleMode,
   linkComponent = PlainLink,
   className,
   ...props
 }: TSidebarProps) => {
+  const shownSections =
+    mode === 'collapsed' ? sections.filter((section) => section.items.length > 0) : sections;
   const quickAdd =
     onQuickAdd && quickAddLabel ? (
       <button
@@ -164,15 +207,19 @@ export const Sidebar = ({
       ) : (
         quickAdd
       )}
-      {sections.map((section) => (
+      {shownSections.map((section, index) => (
         <SidebarSectionBlock
           key={section.id}
           activeItemId={activeItemId}
+          hasSeparator={mode === 'collapsed' && index > 0}
           linkComponent={linkComponent}
           mode={mode}
           section={section}
         />
       ))}
+      {onToggleMode && toggleModeLabel ? (
+        <SidebarModeToggle label={toggleModeLabel} mode={mode} onToggle={onToggleMode} />
+      ) : null}
     </nav>
   );
 };
