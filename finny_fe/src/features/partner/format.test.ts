@@ -24,7 +24,7 @@ import type { TPartnerFormInput } from './schemas';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 
-/** What the form of an individual gives when its masked numbers are left as they came. */
+/** What the form of `individualPartnerFixture` gives when its masked numbers are left as they came. */
 const UNTOUCHED_INDIVIDUAL_INPUT: TPartnerFormInput = {
   code: 'DT00130',
   name: 'Nguyễn Văn An',
@@ -33,8 +33,8 @@ const UNTOUCHED_INDIVIDUAL_INPUT: TPartnerFormInput = {
   isCustomer: true,
   isSupplier: false,
   isForeign: false,
-  taxCode: undefined,
-  identityNo: undefined,
+  taxCode: '******5678',
+  identityNo: '********2345',
   internalCompanyId: null,
   address: null,
   phone: null,
@@ -150,31 +150,18 @@ describe('toPartnerFormValues', () => {
       kind: EPartnerKind.Organization,
       isForeign: false,
       taxCode: '0101234567',
-      maskedTaxCode: null,
       identityNo: '',
-      maskedIdentityNo: null,
       isInternal: false,
       internalCompanyId: '',
       savedInternalCompany: null,
     });
   });
 
-  it('keeps the masks a person came with, and reveals nothing (QT-34 a)', () => {
+  it('fills the numbers of a person as they came, masked: nothing is revealed (QT-34 a)', () => {
     expect(toPartnerFormValues(individualPartnerFixture)).toMatchObject({
       kind: EPartnerKind.Individual,
       taxCode: '******5678',
-      maskedTaxCode: '******5678',
       identityNo: '********2345',
-      maskedIdentityNo: '********2345',
-    });
-    // A number of 4 characters or fewer shows in full: there is no mask to keep.
-    expect(
-      toPartnerFormValues({ ...individualPartnerFixture, taxCode: '5678', identityNo: null }),
-    ).toMatchObject({
-      taxCode: '5678',
-      maskedTaxCode: null,
-      identityNo: '',
-      maskedIdentityNo: null,
     });
   });
 
@@ -182,7 +169,6 @@ describe('toPartnerFormValues', () => {
     expect(toPartnerFormValues(foreignPartnerFixture)).toMatchObject({
       isForeign: true,
       taxCode: 'GB 123/456',
-      maskedTaxCode: null,
     });
   });
 
@@ -198,8 +184,10 @@ describe('toPartnerFormValues', () => {
 });
 
 describe('toUpdatePartnerInput', () => {
-  it('sends neither the code nor a number left masked: the backend keeps them (2.1)', () => {
-    expect(toUpdatePartnerInput(UNTOUCHED_INDIVIDUAL_INPUT)).toStrictEqual({
+  it('sends neither the code nor a number left masked: the backend keeps them (QT-34 a)', () => {
+    expect(
+      toUpdatePartnerInput(UNTOUCHED_INDIVIDUAL_INPUT, individualPartnerFixture),
+    ).toStrictEqual({
       name: 'Nguyễn Văn An',
       shortName: null,
       kind: EPartnerKind.Individual,
@@ -218,11 +206,24 @@ describe('toUpdatePartnerInput', () => {
 
   it('sends a number typed over its mask, and null for one cleared', () => {
     expect(
-      toUpdatePartnerInput({
-        ...UNTOUCHED_INDIVIDUAL_INPUT,
-        taxCode: '8012345679',
-        identityNo: null,
-      }),
+      toUpdatePartnerInput(
+        { ...UNTOUCHED_INDIVIDUAL_INPUT, taxCode: '8012345679', identityNo: null },
+        individualPartnerFixture,
+      ),
     ).toMatchObject({ taxCode: '8012345679', identityNo: null });
+  });
+
+  it("sends an organization's tax code, which never comes masked", () => {
+    const organization = {
+      ...UNTOUCHED_INDIVIDUAL_INPUT,
+      kind: EPartnerKind.Organization,
+      taxCode: '0101234567',
+      identityNo: null,
+    };
+
+    expect(toUpdatePartnerInput(organization, partnerFixture)).toMatchObject({
+      taxCode: '0101234567',
+      identityNo: null,
+    });
   });
 });

@@ -93,8 +93,9 @@ export class PartnerImportsController {
   findRows(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: PartnerImportRowQueryDto,
+    @CurrentUser() actor: IAuthUser,
   ): Promise<PaginatedResult<IPartnerImportRow>> {
-    return this.imports.findRows(id, query);
+    return this.imports.findRows(id, query, actor.id);
   }
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
@@ -104,8 +105,9 @@ export class PartnerImportsController {
   findAssignedCodes(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: PartnerImportRowQueryDto,
+    @CurrentUser() actor: IAuthUser,
   ): Promise<PaginatedResult<IPartnerImportRow>> {
-    return this.imports.findAssignedCodes(id, query);
+    return this.imports.findAssignedCodes(id, query, actor.id);
   }
 
   /** Not paged: an import has at most 5000 rows. */
@@ -113,8 +115,11 @@ export class PartnerImportsController {
   @ApiErrors(HttpStatus.NOT_FOUND)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id/error-rows')
-  findErrorRows(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerImportRow[]> {
-    return this.imports.findErrorRows(id);
+  findErrorRows(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerImportRow[]> {
+    return this.imports.findErrorRows(id, actor.id);
   }
 }
 

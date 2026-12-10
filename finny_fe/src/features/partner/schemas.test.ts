@@ -6,7 +6,11 @@ import {
   PARTNER_SHORT_NAME_MAX_LENGTH,
 } from '@finny/shared';
 
-import { partnerCompanySettingFormSchema, partnerFormSchema } from './schemas';
+import {
+  editPartnerFormSchema,
+  partnerCompanySettingFormSchema,
+  partnerFormSchema,
+} from './schemas';
 
 import type { TPartnerFormValues } from './schemas';
 
@@ -19,9 +23,7 @@ const VALUES: TPartnerFormValues = {
   isSupplier: true,
   isForeign: false,
   taxCode: '0101234567',
-  maskedTaxCode: null,
   identityNo: '',
-  maskedIdentityNo: null,
   isInternal: false,
   internalCompanyId: '',
   savedInternalCompany: null,
@@ -38,17 +40,21 @@ const MASKED_INDIVIDUAL: TPartnerFormValues = {
   ...VALUES,
   kind: EPartnerKind.Individual,
   taxCode: '******5678',
-  maskedTaxCode: '******5678',
   identityNo: '********2345',
-  maskedIdentityNo: '********2345',
 };
+
+/** The form of "edit" for that person. */
+const editSchema = editPartnerFormSchema({ taxCode: '******5678', identityNo: '********2345' });
 
 const MASKED_NUMBER = 'partner:form.error.maskedNumber';
 const TAX_CODE_FORMAT = 'partner:form.error.taxCodeFormat';
 
 /** The first message of each field, as the form shows them. */
-const getMessages = (values: TPartnerFormValues): Record<string, string> => {
-  const result = partnerFormSchema.safeParse(values);
+const getMessages = (
+  values: TPartnerFormValues,
+  schema: typeof partnerFormSchema = partnerFormSchema,
+): Record<string, string> => {
+  const result = schema.safeParse(values);
   const issues = result.success ? [] : result.error.issues;
   return Object.fromEntries(
     issues.toReversed().map((issue) => [issue.path.join('.'), issue.message]),
@@ -224,24 +230,29 @@ describe('partnerFormSchema', () => {
     });
   });
 
-  it('leaves out the numbers of a person left masked: the backend keeps the full ones (2.1)', () => {
-    const input = partnerFormSchema.parse(MASKED_INDIVIDUAL);
-
-    expect(input.taxCode).toBeUndefined();
-    expect(input.identityNo).toBeUndefined();
-    // Made an organization, the masked tax code is still left out: the backend checks the one it
-    // holds. The ID number of an organization is not kept.
-    const organization = partnerFormSchema.parse({
-      ...MASKED_INDIVIDUAL,
-      kind: EPartnerKind.Organization,
+  it('takes the numbers of a person left masked on "edit", for the update to leave out (QT-34 a)', () => {
+    expect(editSchema.parse(MASKED_INDIVIDUAL)).toMatchObject({
+      taxCode: '******5678',
+      identityNo: '********2345',
     });
-    expect(organization.taxCode).toBeUndefined();
-    expect(organization.identityNo).toBeNull();
+    // Made an organization, the masked tax code still stands for the one the backend holds; the
+    // ID number of an organization is not kept.
+    expect(
+      editSchema.parse({ ...MASKED_INDIVIDUAL, kind: EPartnerKind.Organization }),
+    ).toMatchObject({ taxCode: '******5678', identityNo: null });
+    // On "add" nothing came masked: the stars are refused.
+    expect(getMessages(MASKED_INDIVIDUAL)).toEqual({
+      taxCode: MASKED_NUMBER,
+      identityNo: MASKED_NUMBER,
+    });
   });
 
   it('refuses a number typed over its mask that still holds a *, rather than saving the stars', () => {
     expect(
-      getMessages({ ...MASKED_INDIVIDUAL, taxCode: '******5679', identityNo: '*******2345' }),
+      getMessages(
+        { ...MASKED_INDIVIDUAL, taxCode: '******5679', identityNo: '*******2345' },
+        editSchema,
+      ),
     ).toEqual({ taxCode: MASKED_NUMBER, identityNo: MASKED_NUMBER });
     // Abroad any text is a tax code, but not a mask pasted in.
     expect(getMessages({ ...VALUES, isForeign: true, taxCode: '******5678' })).toEqual({
@@ -251,9 +262,9 @@ describe('partnerFormSchema', () => {
 
   it('sends a number typed in full over its mask, and null for one cleared', () => {
     expect(
-      partnerFormSchema.parse({ ...MASKED_INDIVIDUAL, taxCode: '8012345679', identityNo: '' }),
+      editSchema.parse({ ...MASKED_INDIVIDUAL, taxCode: '8012345679', identityNo: '' }),
     ).toMatchObject({ taxCode: '8012345679', identityNo: null });
-    expect(getMessages({ ...MASKED_INDIVIDUAL, taxCode: '801234567' })).toEqual({
+    expect(getMessages({ ...MASKED_INDIVIDUAL, taxCode: '801234567' }, editSchema)).toEqual({
       taxCode: TAX_CODE_FORMAT,
     });
   });
@@ -343,5 +354,23 @@ describe('partnerCompanySettingFormSchema', () => {
       ['creditLimit', 'partner:companySetting.error.amountFormat'],
       ['receivableCreditDays', 'partner:companySetting.error.daysFormat'],
     ]);
+  });
+});
+
+describe('editPartnerFormSchema', () => {
+  const person: TPartnerFormValues = {
+    ...VALUES,
+    kind: EPartnerKind.Individual,
+    taxCode: '******4567',
+  };
+  const schema = editPartnerFormSchema({ taxCode: '******4567', identityNo: null });
+
+  it("takes an individual's masked tax code left as it came (QT-34 a)", () => {
+    expect(schema.parse(person).taxCode).toBe('******4567');
+  });
+
+  it('refuses a masked tax code once changed, and the masked text in a new partner', () => {
+    expect(schema.safeParse({ ...person, taxCode: '*****4567' }).success).toBe(false);
+    expect(partnerFormSchema.safeParse(person).success).toBe(false);
   });
 });

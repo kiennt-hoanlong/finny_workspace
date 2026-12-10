@@ -106,7 +106,9 @@ describe('"Sửa đối tác" for the cells of the user (QT-19 d)', () => {
 
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The partner was not saved');
-    expect(callout).toHaveTextContent('You do not have permission to do this.');
+    expect(callout).toHaveTextContent(
+      'The company you work in is inactive. You can view, but not change anything.',
+    );
   });
 });
 

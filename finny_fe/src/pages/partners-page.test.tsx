@@ -117,11 +117,12 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
   });
 
   it('runs from the "…" menu of a phone too, right before the import', async () => {
+    signInWith(fin03Cells(EPermissionAction.Export, EPermissionAction.Create));
     const queries = answerExport();
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    expect(menuItemNames().slice(-2)).toEqual([EXPORT, 'Import from Excel']);
+    expect(menuItemNames()).toEqual([EXPORT, expect.stringMatching(/^Import from Excel/)]);
     await userEvent.click(screen.getByRole('menuitem', { name: EXPORT }));
 
     await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
@@ -187,7 +188,7 @@ describe('PartnersPage, the buttons of the title row for the cells of the user',
     expect(screen.queryByRole('button', { name: EXPORT })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(menuItemNames()).not.toContain(EXPORT);
-    expect(screen.getByRole('menuitem', { name: 'Import from Excel' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: /^Import from Excel/ })).toBeVisible();
   });
 
   it('leaves "Thêm đối tác" out without Create', async () => {
@@ -210,7 +211,47 @@ describe('PartnersPage, the buttons of the title row for the cells of the user',
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: EXPORT })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add partner' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(menuItemNames()).not.toContain(EXPORT);
+    // Nothing is left for the phone's "…" menu either, so it has no button.
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the "…" menu for a user who may only export', async () => {
+    signInWith(fin03Cells(EPermissionAction.Export));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(menuItemNames()).toEqual([EXPORT]);
+  });
+});
+
+describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
+  const findTitle = () => screen.findByRole('heading', { level: 1, name: 'Partner directory' });
+
+  it('offers the import to whoever may create partners, with the rows awaiting a choice', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create));
+    renderPage();
+
+    expect(
+      await screen.findByRole('link', { name: 'Import from Excel (1 row awaiting a choice)' }),
+    ).toHaveAttribute('href', '/catalogs/partners/import');
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible();
+  });
+
+  it('offers no import to a user who may only view partners', async () => {
+    signInWith(fin03Cells());
+    renderPage();
+
+    expect(await findTitle()).toBeVisible();
+    expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  it('offers no import while the working company is inactive', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create), { ...hoanLongFixture, isActive: false });
+    renderPage();
+
+    expect(await findTitle()).toBeVisible();
+    expect(screen.queryByRole('link', { name: /^Import from Excel/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
   });
 });

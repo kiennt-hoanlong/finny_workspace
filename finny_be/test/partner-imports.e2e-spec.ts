@@ -527,6 +527,55 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect((await pendingRowOf(done.id)).cells[TaxCode]).toBe('001085012345');
   });
 
+  it('shows the cells of an import as typed only to who uploaded the file (QT-34 a, b)', async () => {
+    const done = await runImport([
+      {
+        rowNumber: 1,
+        cells: {
+          [Name]: 'Trần Thị Bình',
+          [Kind]: 'Cá nhân',
+          [TaxCode]: 'AB12345',
+          [IdentityNo]: '001090054321',
+          [IsCustomer]: 'x',
+        },
+      },
+    ]);
+    const rowsAs = async (path: string, as: ISignedIn): Promise<IPartnerImportRow[]> => {
+      const reply = await get(`/partner-imports/${done.id}/${path}`, as);
+      expect(reply.status).toBe(200);
+      return z.array(partnerImportRowSchema).parse(reply.data);
+    };
+
+    const [own] = await rowsAs('error-rows', clerk);
+    const [errorRow] = await rowsAs('error-rows', accountant);
+    const [listed] = await rowsAs('rows', accountant);
+
+    expect(own?.cells).toMatchObject({ [TaxCode]: 'AB12345', [IdentityNo]: '001090054321' });
+    for (const row of [errorRow, listed]) {
+      expect(row?.cells).toMatchObject({ [TaxCode]: '***2345', [IdentityNo]: '********4321' });
+    }
+  });
+
+  it('answers a partner merged or deleted since the rows were read with the codes the page explains', async () => {
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const kept = await createPartner('DT00126', 'Vật tư Minh An');
+    await app.prisma.partner.update({
+      where: { id: minhAn.id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+    });
+    const use = (partnerId: string): Promise<IReply> =>
+      resolve(waiting, { action: EPartnerImportRowAction.UseExisting, partnerId });
+
+    const merged = await use(minhAn.id);
+    await app.prisma.partner.update({ where: { id: kept.id }, data: { deletedAt: new Date() } });
+    const deleted = await use(kept.id);
+
+    expect([merged.status, merged.code]).toEqual([409, EApiErrorCode.PartnerMerged]);
+    expect([deleted.status, deleted.code]).toEqual([404, EApiErrorCode.NotFound]);
+    const row = await app.prisma.partnerImportRow.findUniqueOrThrow({ where: { id: waiting.id } });
+    expect(row.result).toBe(Pending);
+  });
+
   it('lists the rows of a failed import it never reached in the error file (UC 4.6 3a)', async () => {
     const failed = await app.prisma.partnerImport.create({
       data: {

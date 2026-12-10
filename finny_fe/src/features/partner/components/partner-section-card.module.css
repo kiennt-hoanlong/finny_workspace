@@ -44,3 +44,9 @@
   gap: 0;
   padding: 0;
 }
+
+/* What an earlier page found fades while the next one is read, unless it comes quickly. */
+.stale {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.2s;
+}

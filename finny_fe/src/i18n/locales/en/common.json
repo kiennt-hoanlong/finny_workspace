@@ -36,6 +36,7 @@
     "network": "Could not reach the server. Check your connection and try again.",
     "rateLimited": "Too many requests. Please try again in a few minutes.",
     "forbidden": "You do not have permission to do this.",
+    "companyInactive": "The company you work in is inactive. You can view, but not change anything.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
     "unexpected": "Something went wrong. Please try again.",
     "workingCompanyChanged": "The working company was changed in another tab. Please reload the page"

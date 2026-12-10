@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { hasErrorCode } from '@/lib';
 
 import { toPartnerFormValues } from './format';
-import { partnerFormSchema } from './schemas';
+import { editPartnerFormSchema, partnerFormSchema } from './schemas';
 
 import type { IPartner } from '@finny/shared';
 import type { FieldPath } from 'react-hook-form';
@@ -25,9 +25,7 @@ const EMPTY_PARTNER_FORM: TPartnerFormValues = {
   isSupplier: false,
   isForeign: false,
   taxCode: '',
-  maskedTaxCode: null,
   identityNo: '',
-  maskedIdentityNo: null,
   isInternal: false,
   internalCompanyId: '',
   savedInternalCompany: null,
@@ -39,10 +37,13 @@ const EMPTY_PARTNER_FORM: TPartnerFormValues = {
   payableCreditDays: '',
 };
 
-/** The partner form of design 4.2: empty for a new partner, or filled with the one to edit. */
+/**
+ * The partner form of design 4.2: empty for a new partner, or filled with the one to edit. An
+ * individual's tax code and "Số giấy tờ" then come masked (QT-34 a), and may stay so.
+ */
 export const usePartnerForm = (partner?: IPartner) =>
   useForm<TPartnerFormValues, unknown, TPartnerFormInput>({
-    resolver: zodResolver(partnerFormSchema),
+    resolver: zodResolver(partner ? editPartnerFormSchema(partner) : partnerFormSchema),
     defaultValues: partner ? toPartnerFormValues(partner) : EMPTY_PARTNER_FORM,
   });
 

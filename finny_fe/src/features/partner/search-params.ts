@@ -12,7 +12,7 @@ export const PARTNER_LIST_PAGE_SIZE = 50;
 /** How long the search box waits after the last keystroke before it searches. */
 export const PARTNER_SEARCH_DEBOUNCE_MS = 300;
 
-/** Filter value that keeps every partner. */
+/** Filter value that keeps every value of its field: every role, status, result or source. */
 export const PARTNER_FILTER_ALL = 'all';
 
 export const PARTNER_ROLE_FILTERS = [PARTNER_FILTER_ALL, 'customer', 'supplier'] as const;

@@ -8,6 +8,7 @@ import {
   IMPORT_PARTNERS_PATH,
   NEW_PARTNER_PATH,
   PartnerExportButton,
+  PartnerImportLabel,
   PartnerList,
   PartnerListMoreMenu,
   PartnerListToolbar,
@@ -44,12 +45,14 @@ export const PartnersPage = () => {
         <CanWrite action={EPermissionAction.Export} module={EAuditModule.Fin03}>
           <PartnerExportButton className={styles.export} partnerExport={partnerExport} />
         </CanWrite>
-        <Link
-          className={buttonVariants({ variant: 'outline', className: styles.import })}
-          to={IMPORT_PARTNERS_PATH}
-        >
-          {t('list.import')}
-        </Link>
+        <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
+          <Link
+            className={buttonVariants({ variant: 'outline', className: styles.import })}
+            to={IMPORT_PARTNERS_PATH}
+          >
+            <PartnerImportLabel />
+          </Link>
+        </CanWrite>
         <div className={styles.more}>
           <PartnerListMoreMenu partnerExport={partnerExport} />
         </div>

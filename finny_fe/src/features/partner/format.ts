@@ -1,4 +1,4 @@
-import { EPartnerKind, normalizePartnerNameKey } from '@finny/shared';
+import { isMaskedPartnerNumber, normalizePartnerNameKey } from '@finny/shared';
 
 import type {
   EPartnerDuplicateSignal,
@@ -77,18 +77,6 @@ export const toFindPartnerDuplicatesInput = ({
   email,
 });
 
-/** QT-34 a: an individual's number longer than this comes with `*` in place of the rest. */
-const MASK_VISIBLE_LENGTH = 4;
-
-/**
- * The mask a number of the partner came with, `null` when it came in full. The form keeps it to
- * tell a number left as it came, which is not sent, from one typed over it.
- */
-const getNumberMask = ({ kind }: Pick<IPartner, 'kind'>, value: string | null): string | null =>
-  kind === EPartnerKind.Individual && value !== null && value.length > MASK_VISIBLE_LENGTH
-    ? value
-    : null;
-
 /**
  * A saved partner as the form holds it: a field without a value is an empty text box. The
  * numbers of an individual stay masked (QT-34 a): nothing is revealed to fill the form.
@@ -102,9 +90,7 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   isSupplier: partner.isSupplier,
   isForeign: partner.isForeign,
   taxCode: partner.taxCode ?? '',
-  maskedTaxCode: getNumberMask(partner, partner.taxCode),
   identityNo: partner.identityNo ?? '',
-  maskedIdentityNo: getNumberMask(partner, partner.identityNo),
   isInternal: partner.internalCompany !== null,
   internalCompanyId: partner.internalCompany?.id ?? '',
   savedInternalCompany: partner.internalCompany,
@@ -129,17 +115,20 @@ export const isNewPartnerName = (
   return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
 };
 
+/** Whether a number box still holds the mask its saved number came with (QT-34 a). */
+const isKeptMask = (typed: string | null, saved: string | null): boolean =>
+  typed !== null && typed === saved && isMaskedPartnerNumber(typed);
+
 /**
- * The body of an update: every field of the form but the code, which only a code change moves,
- * and a number left masked, which the backend keeps as it is (QT-34 a).
+ * The body of an update: every field of the form but the code, which only a code change moves.
+ * An individual's numbers come masked (QT-34 a): left as they came, they are not sent back, so the
+ * saved numbers stay.
  */
-export const toUpdatePartnerInput = ({
-  code,
-  taxCode,
-  identityNo,
-  ...fields
-}: TPartnerFormInput): IUpdatePartnerInput => ({
+export const toUpdatePartnerInput = (
+  { code, taxCode, identityNo, ...fields }: TPartnerFormInput,
+  saved: Pick<IPartner, 'taxCode' | 'identityNo'>,
+): IUpdatePartnerInput => ({
   ...fields,
-  ...(taxCode === undefined ? {} : { taxCode }),
-  ...(identityNo === undefined ? {} : { identityNo }),
+  ...(isKeptMask(taxCode, saved.taxCode) ? {} : { taxCode }),
+  ...(isKeptMask(identityNo, saved.identityNo) ? {} : { identityNo }),
 });

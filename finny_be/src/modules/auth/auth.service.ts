@@ -7,6 +7,7 @@ import {
   ISessionState,
   ITokenPair,
   IWorkingCompany,
+  withoutPartnerWrites,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -209,9 +210,21 @@ export class AuthService {
     const [view, activeCompany, permissions] = await Promise.all([
       this.usersService.findOne(user.id),
       this.workingCompany.findById(user.activeCompanyId),
-      this.permissions.findHeld(user.id, user.activeCompanyId),
+      this.sessionPermissions(user.id, user.activeCompanyId),
     ]);
     return { ...view, activeCompany, permissions, mustChangePassword: user.mustChangePassword };
+  }
+
+  /**
+   * The cells the session lists, for the pages to hide what the user may not do. The guards read
+   * the matrix itself; only FIN-03's rule for an administrator is applied here as well (FIN-03 §1).
+   */
+  private async sessionPermissions(userId: string, companyId: string | null): Promise<string[]> {
+    const [held, isAdministrator] = await Promise.all([
+      this.permissions.findHeld(userId, companyId),
+      this.workingCompany.isAdministrator(userId),
+    ]);
+    return isAdministrator ? withoutPartnerWrites(held) : held;
   }
 
   findSelectableCompanies(user: IAuthUser): Promise<IWorkingCompany[]> {
@@ -314,7 +327,7 @@ export class AuthService {
     const activeCompanyId = choice.activeCompany?.id ?? null;
     const [user, permissions] = await Promise.all([
       this.usersService.findOne(found.id),
-      this.permissions.findHeld(found.id, activeCompanyId),
+      this.sessionPermissions(found.id, activeCompanyId),
     ]);
     return {
       user: {

@@ -16,6 +16,7 @@ import {
   EPartnerSource,
   EPartnerStatus,
   EPartnerTaxCodeProblem,
+  isMaskedPartnerNumber,
   normalizeBankAccountNo,
   normalizeIdentityNo,
   normalizePartnerCode,
@@ -32,6 +33,7 @@ import {
   PARTNER_CREDIT_LIMIT_PATTERN,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
@@ -392,45 +394,52 @@ const creditDays = z
 /** A number typed over its mask that still holds some of its `*` (QT-34 a). */
 const MASKED_NUMBER = 'partner:form.error.maskedNumber';
 
-/** What QT-34 a puts in place of all but the last 4 characters of an individual's numbers. */
-const MASK_CHARACTER = '*';
-
 /** QT-04 problems of a tax code, as UC 4.2 names them: 5a and 5d. */
 const TAX_CODE_MESSAGES: Record<EPartnerTaxCodeProblem, string> = {
   [EPartnerTaxCodeProblem.Required]: 'partner:form.error.taxCodeRequired',
   [EPartnerTaxCodeProblem.Invalid]: 'partner:form.error.taxCodeFormat',
 };
 
+/**
+ * The numbers of an individual on "edit", as the API shows them (QT-34 a): a box left with its
+ * mask is valid, and `toUpdatePartnerInput` leaves it out of the body, so the saved number stays.
+ * `null` for a number that came in full or not at all, and for every number on "add".
+ */
+interface IPartnerFormMasks {
+  taxCode: string | null;
+  identityNo: string | null;
+}
+
+const NO_MASKS: IPartnerFormMasks = { taxCode: null, identityNo: null };
+
+/** The mask a saved number came with, `null` when it came in full or not at all. */
+const toMask = (saved: string | null): string | null =>
+  saved !== null && isMaskedPartnerNumber(saved) ? saved : null;
+
 interface ITaxCodeOfForm {
   kind: EPartnerKind;
   isForeign: boolean;
   taxCode: string;
-  maskedTaxCode: string | null;
 }
 
 /**
  * What is wrong with the tax code, `undefined` when nothing is. A mask left as it came is not
- * sent, so the backend checks the number it holds, the kind and "Nước ngoài" sent with it.
+ * sent, so the backend checks the number it holds against the kind and "Nước ngoài" sent.
  */
-const getTaxCodeMessage = ({
-  kind,
-  isForeign,
-  taxCode,
-  maskedTaxCode,
-}: ITaxCodeOfForm): string | undefined => {
-  if (taxCode === maskedTaxCode) return undefined;
-  if (taxCode.includes(MASK_CHARACTER)) return MASKED_NUMBER;
+const getTaxCodeMessage = (
+  { kind, isForeign, taxCode }: ITaxCodeOfForm,
+  mask: string | null,
+): string | undefined => {
+  if (taxCode === mask) return undefined;
+  if (isMaskedPartnerNumber(taxCode)) return MASKED_NUMBER;
   const problem = partnerTaxCodeProblem({ kind, isForeign, taxCode });
   return problem ? TAX_CODE_MESSAGES[problem] : undefined;
 };
 
 /** What is wrong with "Số giấy tờ" (table 4.2, field 16), `undefined` when nothing is. */
-const getIdentityNoMessage = (
-  identityNo: string,
-  maskedIdentityNo: string | null,
-): string | undefined => {
-  if (identityNo === '' || identityNo === maskedIdentityNo) return undefined;
-  if (identityNo.includes(MASK_CHARACTER)) return MASKED_NUMBER;
+const getIdentityNoMessage = (identityNo: string, mask: string | null): string | undefined => {
+  if (identityNo === '' || identityNo === mask) return undefined;
+  if (isMaskedPartnerNumber(identityNo)) return MASKED_NUMBER;
   if (identityNo.length > PARTNER_IDENTITY_NO_MAX_LENGTH) return TOO_LONG;
   return PARTNER_IDENTITY_NO_PATTERN.test(identityNo)
     ? undefined
@@ -438,109 +447,104 @@ const getIdentityNoMessage = (
 };
 
 /**
- * A number box as the request takes it: left out while it holds the mask the partner came with,
- * so the backend keeps the full number; `null` when it is empty.
- */
-const toNumberInput = (value: string, mask: string | null): string | null | undefined =>
-  value === mask ? undefined : value || null;
-
-/**
  * The partner form of design 4.2, shared by "add" and "edit". The code and the numbers leave in
  * their stored form, as the backend would turn them. `satisfies`: what the form produces must
  * stay a valid body for the backend, which refuses a key it does not know: the fields only the
- * form uses (`isInternal`, the masks, the saved company) do not leave it.
- *
- * Editing an individual, the tax code and "Số giấy tờ" come masked (QT-34 a): the form keeps
- * the masks to tell a number left as it came from one typed over it.
+ * form uses (`isInternal`, the saved company) do not leave it.
  */
-export const partnerFormSchema = z
-  .object({
-    // Empty: the backend gives the next DT code when it saves the partner (QT-02).
-    code: z
-      .string()
-      .overwrite(normalizePartnerCode)
-      .max(PARTNER_CODE_MAX_LENGTH, { error: 'partner:form.error.codeTooLong' })
-      .refine((value) => value === '' || PARTNER_CODE_PATTERN.test(value), {
-        error: 'partner:form.error.codeFormat',
-      })
-      .transform((value) => value || null),
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: 'partner:form.error.nameRequired' })
-      .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
-    shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
-    kind: z.enum(EPartnerKind),
-    isCustomer: z.boolean(),
-    isSupplier: z.boolean(),
-    isForeign: z.boolean(),
-    taxCode: z
-      .string()
-      .overwrite(normalizeTaxCode)
-      .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG }),
-    /** The tax code as the partner came, masked; `null` when it came in full. */
-    maskedTaxCode: z.string().nullable(),
-    // Checked with the kind below: the box of an organization is hidden and blocks nothing.
-    identityNo: z.string().overwrite(normalizeIdentityNo),
-    /** "Số giấy tờ" as the partner came, masked; `null` when it came in full. */
-    maskedIdentityNo: z.string().nullable(),
-    /** "Đối tác là pháp nhân khác trong nhóm": shows the company to pick. */
-    isInternal: z.boolean(),
-    internalCompanyId: z.string(),
-    /** The company the partner came with: the picker keeps it after the company stops. */
-    savedInternalCompany: codedRefSchema.nullable(),
-    address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
-    phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
-    email: z
-      .string()
-      .trim()
-      .refine((value) => value === '' || z.email().safeParse(value).success, {
-        error: 'common:validation.email',
-      })
-      .transform((value) => value || null),
-    contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
-    receivableCreditDays: creditDays,
-    payableCreditDays: creditDays,
-  })
-  .superRefine((form, ctx) => {
-    const addIssue = (path: keyof typeof form, message: string | undefined): void => {
-      if (message) ctx.addIssue({ code: 'custom', path: [path], message });
-    };
-    // 5b: a partner is a customer, a supplier or both (QT-03).
-    if (!form.isCustomer && !form.isSupplier) {
-      addIssue('isCustomer', 'partner:form.error.roleRequired');
-    }
-    addIssue('taxCode', getTaxCodeMessage(form));
-    // The box shows for an individual only.
-    if (form.kind === EPartnerKind.Individual) {
-      addIssue('identityNo', getIdentityNoMessage(form.identityNo, form.maskedIdentityNo));
-    }
-    // Table 4.2, field 10: shown and required when the partner is one of our companies.
-    if (form.isInternal && !form.internalCompanyId) {
-      addIssue('internalCompanyId', 'partner:form.error.internalCompanyRequired');
-    }
-  })
-  .transform(
-    ({
-      taxCode,
-      maskedTaxCode,
-      identityNo,
-      maskedIdentityNo,
-      isInternal,
-      internalCompanyId,
-      savedInternalCompany,
-      ...fields
-    }) => ({
-      ...fields,
-      taxCode: toNumberInput(taxCode, maskedTaxCode),
-      // Table 4.2, field 16: an organization keeps no ID number.
-      identityNo:
-        fields.kind === EPartnerKind.Individual
-          ? toNumberInput(identityNo, maskedIdentityNo)
-          : null,
-      internalCompanyId: isInternal ? internalCompanyId : null,
-    }),
-  ) satisfies z.ZodType<ICreatePartnerInput>;
+const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
+  z
+    .object({
+      // Empty: the backend gives the next DT code when it saves the partner (QT-02).
+      code: z
+        .string()
+        .overwrite(normalizePartnerCode)
+        .max(PARTNER_CODE_MAX_LENGTH, { error: 'partner:form.error.codeTooLong' })
+        .refine((value) => value === '' || PARTNER_CODE_PATTERN.test(value), {
+          error: 'partner:form.error.codeFormat',
+        })
+        .transform((value) => value || null),
+      name: z
+        .string()
+        .trim()
+        .min(1, { error: 'partner:form.error.nameRequired' })
+        .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
+      shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
+      kind: z.enum(EPartnerKind),
+      isCustomer: z.boolean(),
+      isSupplier: z.boolean(),
+      isForeign: z.boolean(),
+      taxCode: z
+        .string()
+        .overwrite(normalizeTaxCode)
+        .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG }),
+      // Checked with the kind below: the box of an organization is hidden and blocks nothing.
+      identityNo: z.string().overwrite(normalizeIdentityNo),
+      /** "Đối tác là pháp nhân khác trong nhóm": shows the company to pick. */
+      isInternal: z.boolean(),
+      internalCompanyId: z.string(),
+      /** The company the partner came with: the picker keeps it after the company stops. */
+      savedInternalCompany: codedRefSchema.nullable(),
+      address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
+      phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
+      email: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || z.email().safeParse(value).success, {
+          error: 'common:validation.email',
+        })
+        .transform((value) => value || null),
+      contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
+      receivableCreditDays: creditDays,
+      payableCreditDays: creditDays,
+    })
+    .superRefine((form, ctx) => {
+      const addIssue = (path: keyof typeof form, message: string | undefined): void => {
+        if (message) ctx.addIssue({ code: 'custom', path: [path], message });
+      };
+      // 5b: a partner is a customer, a supplier or both (QT-03).
+      if (!form.isCustomer && !form.isSupplier) {
+        addIssue('isCustomer', 'partner:form.error.roleRequired');
+      }
+      addIssue('taxCode', getTaxCodeMessage(form, masks.taxCode));
+      // The box shows for an individual only.
+      if (form.kind === EPartnerKind.Individual) {
+        addIssue('identityNo', getIdentityNoMessage(form.identityNo, masks.identityNo));
+      }
+      // Table 4.2, field 10: shown and required when the partner is one of our companies.
+      if (form.isInternal && !form.internalCompanyId) {
+        addIssue('internalCompanyId', 'partner:form.error.internalCompanyRequired');
+      }
+    })
+    .transform(
+      ({
+        taxCode,
+        identityNo,
+        isInternal,
+        internalCompanyId,
+        savedInternalCompany,
+        ...fields
+      }) => ({
+        ...fields,
+        taxCode: taxCode || null,
+        // Table 4.2, field 16: an organization keeps no ID number.
+        identityNo: fields.kind === EPartnerKind.Individual ? identityNo || null : null,
+        internalCompanyId: isInternal ? internalCompanyId : null,
+      }),
+    ) satisfies z.ZodType<ICreatePartnerInput>;
+
+export const partnerFormSchema = composePartnerFormSchema(NO_MASKS);
+
+/**
+ * The form of "edit": an individual's tax code and "Số giấy tờ" come masked (QT-34 a). Left as
+ * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
+ * numbers stay; typed over, they must be whole numbers again.
+ */
+export const editPartnerFormSchema = ({
+  taxCode,
+  identityNo,
+}: Pick<IPartner, 'taxCode' | 'identityNo'>) =>
+  composePartnerFormSchema({ taxCode: toMask(taxCode), identityNo: toMask(identityNo) });
 
 /**
  * What the form holds while it is filled in: every box holds a string, empty or not, the credit
@@ -549,8 +553,8 @@ export const partnerFormSchema = z
 export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /**
- * What a valid form produces: the body of `POST /partners`. A number left masked is `undefined`:
- * it is not sent.
+ * What a valid form produces: the body of `POST /partners`. On "edit", `toUpdatePartnerInput` makes
+ * the body of `PATCH /partners/:id` of it.
  */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
@@ -664,3 +668,32 @@ export const partnerCompanySettingFormSchema = z.object({
 }) satisfies z.ZodType<TUpdatePartnerCompanySettingInput>;
 
 export type TPartnerCompanySettingFormValues = z.input<typeof partnerCompanySettingFormSchema>;
+
+/**
+ * The upload card of design 4.6: one file to read. Whether it is the template within the limits
+ * is judged when it is read, as only reading tells.
+ */
+export const partnerImportUploadSchema = z.object({
+  file: z
+    .instanceof(File)
+    .nullable()
+    .pipe(z.instanceof(File, { error: 'partner:import.upload.problem.noFile' })),
+});
+
+/** What the upload card holds: nothing until a file is chosen. */
+export type TPartnerImportUploadValues = z.input<typeof partnerImportUploadSchema>;
+
+export type TPartnerImportUploadInput = z.output<typeof partnerImportUploadSchema>;
+
+/** "Bỏ qua dòng này" (UC 4.6 step 6): the reason goes into the log, so it is required. */
+export const partnerImportSkipSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:import.pending.skipDialog.required' })
+    .max(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH, {
+      error: 'partner:import.pending.skipDialog.tooLong',
+    }),
+});
+
+export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;

@@ -5,6 +5,9 @@
  * against the enums Prisma generates on the backend. A value added on one side only stops the build.
  */
 
+import { EAuditModule } from './audit-log';
+import { composePermissionCode, EPermissionAction } from './permission';
+
 import type { IBank } from './bank';
 
 export const EPartnerKind = {
@@ -155,6 +158,9 @@ export const PARTNER_ORGANIZATION_TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
 /** QT-04 c: a person in Vietnam has 10 digits, or the 12 of their ID number since 01/07/2025. */
 export const PARTNER_INDIVIDUAL_TAX_CODE_PATTERN = /^(\d{10}|\d{12})$/;
 
+/** Whether a number is in the masked form of `maskPartnerNumber`: no number holds a `*`. */
+export const isMaskedPartnerNumber = (value: string): boolean => value.includes('*');
+
 /** What is wrong with the tax code of a partner (QT-04). */
 export const EPartnerTaxCodeProblem = {
   /** An organization in Vietnam has none (QT-04 a). */
@@ -183,6 +189,10 @@ export const partnerTaxCodeProblem = ({
     return kind === EPartnerKind.Organization && !isForeign
       ? EPartnerTaxCodeProblem.Required
       : null;
+  }
+  // The masked form the API shows an individual's number in (QT-34 a) is not a tax code.
+  if (isMaskedPartnerNumber(taxCode)) {
+    return EPartnerTaxCodeProblem.Invalid;
   }
   if (isForeign) {
     return null;
@@ -510,3 +520,22 @@ export interface IPartnerCompanySetting {
   /** "Sửa": the Update cell at that company (QT-19 b), an active company, a partner not merged. */
   canUpdate: boolean;
 }
+
+/** The cells of FIN-03 that change the directory. */
+export const PARTNER_WRITE_ACTIONS: readonly EPermissionAction[] = [
+  EPermissionAction.Create,
+  EPermissionAction.Update,
+  EPermissionAction.Delete,
+];
+
+/**
+ * FIN-03 §1: someone who holds the administrator role at any company does not create, edit or
+ * delete partners, even with another role that holds the cell. The cells their session lists leave
+ * those out, so the pages hide what the server refuses.
+ */
+export const withoutPartnerWrites = (held: readonly string[]): string[] => {
+  const refused = new Set<string>(
+    PARTNER_WRITE_ACTIONS.map((action) => composePermissionCode(EAuditModule.Fin03, action)),
+  );
+  return held.filter((code) => !refused.has(code));
+};

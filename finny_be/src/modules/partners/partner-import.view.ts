@@ -131,7 +131,7 @@ export const toStoredSuggestions = (value: Prisma.JsonValue): IStoredSuggestion[
   return suggestions;
 };
 
-/** QT-34 a: an individual's numbers, as the "Dòng chờ chọn" tab shows them. */
+/** QT-34 a: an individual's numbers, which a row shows masked but to who uploaded the file. */
 const MASKED_COLUMNS = [
   EPartnerImportColumn.TaxCode,
   EPartnerImportColumn.IdentityNo,
@@ -252,11 +252,17 @@ export class SuggestionReader {
   }
 }
 
+/**
+ * A row of an import. With `masksCells`, an individual's numbers come masked (QT-34 a, b): the
+ * "Dòng chờ chọn" tab shows them so to everyone, the other routes to all but who uploaded the file.
+ */
 export const toPartnerImportRowView = (
   row: TPartnerImportRowRecord,
   suggestions: SuggestionReader,
+  masksCells: boolean,
 ): IPartnerImportRow => {
   const reasonCode = oneOf(EPartnerImportRowReason, row.reasonCode);
+  const cells = toImportCells(row.cells);
   return {
     id: row.id,
     importId: row.importId,
@@ -270,7 +276,7 @@ export const toPartnerImportRowView = (
             column: oneOf(EPartnerImportColumn, row.reasonColumn),
             value: row.reasonValue,
           },
-    cells: toImportCells(row.cells),
+    cells: masksCells ? maskCells(cells) : cells,
     partner: row.partner,
     isCodeAssigned: row.isCodeAssigned,
     suggestions:
@@ -283,8 +289,7 @@ export const toPartnerImportPendingRowView = (
   row: TPartnerImportRowRecord & { import: IPartnerImportRefView },
   suggestions: SuggestionReader,
 ): IPartnerImportPendingRowView => {
-  const view = toPartnerImportRowView(row, suggestions);
-  return { ...view, cells: maskCells(view.cells), import: row.import };
+  return { ...toPartnerImportRowView(row, suggestions, true), import: row.import };
 };
 
 /** The counts of the imports' rows by result, read in one query. */

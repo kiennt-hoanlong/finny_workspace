@@ -89,7 +89,7 @@ describe('getCompanySettingErrorText', () => {
   it('leaves an inactive working company (403) to the common words', () => {
     expect(
       getCompanySettingErrorText(refusal(403, EApiErrorCode.CompanyInactive), 'Mindra', t),
-    ).toBe('Bạn không có quyền thực hiện thao tác này.');
+    ).toBe('Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.');
   });
 
   it('says the partner was merged', () => {

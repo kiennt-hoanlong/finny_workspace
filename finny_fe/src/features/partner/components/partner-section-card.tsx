@@ -14,6 +14,11 @@ interface IPartnerSectionCardProps {
   actions?: ReactNode;
   /** The content runs edge to edge under the header rule, as a grid does (design 4.5). */
   isFlush?: boolean;
+  /**
+   * The content is what an earlier page found, kept while the page asked for is read: it fades,
+   * and takes neither clicks nor the focus, so nothing is done to a row about to leave.
+   */
+  isStale?: boolean;
   children: ReactNode;
 }
 
@@ -27,6 +32,7 @@ export const PartnerSectionCard = ({
   note,
   actions,
   isFlush = false,
+  isStale = false,
   children,
 }: IPartnerSectionCardProps) => {
   const titleId = useId();
@@ -40,7 +46,12 @@ export const PartnerSectionCard = ({
         {note ? <p className={cn(styles.note, 'mindra-text-xs-regular')}>{note}</p> : null}
         {actions}
       </div>
-      <div className={cn(styles.body, isFlush && styles.flush)}>{children}</div>
+      <div
+        className={cn(styles.body, isFlush && styles.flush, isStale && styles.stale)}
+        inert={isStale}
+      >
+        {children}
+      </div>
     </Card>
   );
 };

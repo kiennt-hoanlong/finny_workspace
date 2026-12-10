@@ -1,0 +1,23 @@
+/* Design 4.6 "Nhập từ Excel": breadcrumb, then the title with "Tải tệp mẫu" at its right. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mindra-space-3);
+}
+
+.title {
+  margin: 0;
+}
+
+@media (width >= 48rem) {
+  .page {
+    gap: var(--mindra-space-4);
+  }
+}

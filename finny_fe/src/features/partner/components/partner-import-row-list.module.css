@@ -1,0 +1,30 @@
+/* A phone (design 4.6, Mobile) gets one item per row; wider screens get the grid. */
+.table {
+  display: none;
+}
+
+/* The list runs to the bottom of the card, whose round corners cut the last row. `clip`, unlike
+   `hidden`, keeps the sticky header of the grid working against the page. */
+.table,
+.cards {
+  overflow: clip;
+  border-end-start-radius: calc(var(--mindra-card-radius) - var(--mindra-card-border-width));
+  border-end-end-radius: calc(var(--mindra-card-radius) - var(--mindra-card-border-width));
+}
+
+@media (width >= 48rem) {
+  .table {
+    display: block;
+  }
+
+  .cards {
+    display: none;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-6) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}

@@ -1,0 +1,31 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+}
+
+/* A phone (design 4.6, Mobile) fills the line with "Nguồn" and leaves out "Lượt nhập"; once a
+   link narrows the list to one import, it shows and keeps it, to widen the list again. */
+.select {
+  width: 100%;
+}
+
+.run {
+  display: none;
+}
+
+.active {
+  display: block;
+}
+
+/* From a tablet up: 220px for "Nguồn", 300px for "Lượt nhập". */
+@media (width >= 48rem) {
+  .select {
+    width: 13.75rem;
+  }
+
+  .run {
+    display: block;
+    width: 18.75rem;
+  }
+}

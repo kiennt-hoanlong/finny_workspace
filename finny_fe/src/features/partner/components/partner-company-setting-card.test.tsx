@@ -438,9 +438,17 @@ describe('PartnerCompanySettingCard', () => {
   });
 
   it.each([
-    ['the cell is missing, or the user is an administrator', EApiErrorCode.PermissionDenied],
-    ['the working company has stopped', EApiErrorCode.CompanyInactive],
-  ])('shows the common words when the server refuses (403): %s', async (_case, code) => {
+    [
+      'the cell is missing, or the user is an administrator',
+      EApiErrorCode.PermissionDenied,
+      'You do not have permission to do this.',
+    ],
+    [
+      'the working company has stopped',
+      EApiErrorCode.CompanyInactive,
+      'The company you work in is inactive. You can view, but not change anything.',
+    ],
+  ])('shows the common words when the server refuses (403): %s', async (_case, code, text) => {
     serveSettings([hoanLongRow]);
     refuseSaves(403, code);
     signInWith(fin03Cells(EPermissionAction.Update));
@@ -450,9 +458,7 @@ describe('PartnerCompanySettingCard', () => {
     const dialog = await openDialog('Hoàn Long');
     await save(dialog);
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'You do not have permission to do this.',
-    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(text);
   });
 
   it('waits for the save it sent: neither "Cancel" nor Escape closes the dialog', async () => {

@@ -31,7 +31,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
 
   const handleSave = (input: TPartnerFormInput): void => {
     mutate(
-      { id: partner.id, input: toUpdatePartnerInput(input) },
+      { id: partner.id, input: toUpdatePartnerInput(input, partner) },
       {
         onSuccess: () => {
           void navigate(partnerPath);
