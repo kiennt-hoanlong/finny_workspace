@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   ECompanyRole,
+  ECompanyStatus,
   EPartnerCodeChangeDecision,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
@@ -11,7 +12,7 @@ import {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { CompanyStatus, Prisma, UserStatus } from '@prisma/client';
+import { Prisma, UserStatus } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-errors';
@@ -92,7 +93,7 @@ const requireWorkingCompany = (user: IAuthUser): string => {
 /** The root company (Hoàn Long) first, then the others by code (QT-24.2 b). */
 const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]): string[] =>
   companies
-    .filter(({ status }) => status === CompanyStatus.ACTIVE)
+    .filter(({ status }) => status === ECompanyStatus.Active)
     .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
     .map(({ id }) => id);
 
@@ -253,7 +254,7 @@ export class PartnerCodeChangesService {
       if (change.status !== Pending) {
         throw decidedError();
       }
-      if (change.approverCompany.status !== CompanyStatus.ACTIVE) {
+      if (change.approverCompany.status !== ECompanyStatus.Active) {
         throw companyInactiveError();
       }
       await tx.partnerCodeChange.update({
@@ -287,7 +288,7 @@ export class PartnerCodeChangesService {
         if (row.status !== Pending) {
           throw decidedError();
         }
-        if (row.approverCompany.status !== CompanyStatus.ACTIVE) {
+        if (row.approverCompany.status !== ECompanyStatus.Active) {
           throw companyInactiveError();
         }
         const { deciders } = await this.loadDeciders(tx);
@@ -370,7 +371,7 @@ export class PartnerCodeChangesService {
     const context = await this.loadDeciders(this.prisma);
     const facts = toCodeChangeFacts(row);
     const steps = resolveCodeChangeSteps(facts, context.deciders);
-    const isCompanyActive = row.approverCompany.status === CompanyStatus.ACTIVE;
+    const isCompanyActive = row.approverCompany.status === ECompanyStatus.Active;
     const viewerRights = findCodeChangeViewerRights(
       facts,
       steps,
@@ -437,7 +438,7 @@ export class PartnerCodeChangesService {
     if (!company) {
       throw new NotFoundException('Company not found');
     }
-    if (company.status !== CompanyStatus.ACTIVE) {
+    if (company.status !== ECompanyStatus.Active) {
       throw companyInactiveError();
     }
   }

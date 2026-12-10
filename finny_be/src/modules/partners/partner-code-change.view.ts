@@ -1,4 +1,5 @@
 import {
+  ECompanyStatus,
   EPartnerCodeChangeDecision,
   EPartnerCodeChangeStatus,
   ICodedRef,
@@ -7,7 +8,7 @@ import {
   IPartnerCodeChangeStep,
   IPartnerCodeChangeViewer,
 } from '@finny/shared';
-import { CompanyStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import {
   ICodeChangeFacts,
   ICodeChangeStepState,
@@ -68,7 +69,7 @@ type TCodeChangeApprovalRow = TCodeChangeRow['approvals'][number];
 
 /** A company, as a request names it. */
 export interface ICodeChangeCompany extends ICodedRef {
-  status: CompanyStatus;
+  status: ECompanyStatus;
 }
 
 export const toCompanyView = ({
@@ -80,7 +81,7 @@ export const toCompanyView = ({
   id,
   code,
   name,
-  isActive: status === CompanyStatus.ACTIVE,
+  isActive: status === ECompanyStatus.Active,
 });
 
 export const toCodeChangeFacts = (row: TCodeChangeRow): ICodeChangeFacts => ({
