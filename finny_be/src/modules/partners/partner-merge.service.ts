@@ -23,7 +23,9 @@ const MERGE_CANDIDATE_SELECT = {
   status: true,
   internalCompanyId: true,
   groups: { select: { groupId: true, group: { select: { isActive: true } } } },
-  bankAccounts: { select: { bankId: true, accountNo: true, branch: true, accountHolder: true } },
+  bankAccounts: {
+    select: { bankId: true, accountNo: true, branch: true, accountHolder: true, isActive: true },
+  },
   codeChanges: { where: { status: EPartnerCodeChangeStatus.Pending }, select: { id: true } },
 } as const satisfies Prisma.PartnerSelect;
 

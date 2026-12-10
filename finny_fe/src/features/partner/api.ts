@@ -1,32 +1,76 @@
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient } from '@/lib';
+import { apiClient, emptyResponseSchema } from '@/lib';
 
 import {
+  bankListSchema,
+  createPartnerMergeSuggestionResultSchema,
+  partnerBankAccountListSchema,
+  partnerBankAccountSchema,
+  partnerCodeChangePreviewSchema,
+  partnerCodeChangeSchema,
   partnerDuplicatePageSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
+  partnerImportPageSchema,
+  partnerImportPendingRowPageSchema,
+  partnerImportRowListSchema,
+  partnerImportRowPageSchema,
+  partnerImportRowSchema,
+  partnerImportSchema,
+  partnerMergeSuggestionPageSchema,
+  partnerMergeSuggestionSchema,
   partnerPageSchema,
   partnerSchema,
+  pendingPartnerCodeChangeSchema,
 } from './schemas';
 
 import type {
+  IAddPartnerAliasInput,
+  IApprovePartnerCodeChangeInput,
+  IBank,
+  IConfirmPartnerMergeInput,
+  ICreatePartnerCodeChangeInput,
   ICreatePartnerGroupInput,
+  ICreatePartnerImportInput,
   ICreatePartnerInput,
+  ICreatePartnerMergeSuggestionInput,
+  ICreatePartnerMergeSuggestionResult,
   IMergePartnersInput,
   IPartner,
+  IPartnerBankAccount,
+  IPartnerCodeChange,
+  IPartnerCodeChangePreview,
   IPartnerDuplicateGroup,
   IPartnerDuplicateQuery,
   IPartnerGroup,
   IPartnerGroupListQuery,
+  IPartnerImport,
+  IPartnerImportAssignedCodeQuery,
+  IPartnerImportListQuery,
+  IPartnerImportPendingRow,
+  IPartnerImportPendingRowQuery,
+  IPartnerImportRow,
+  IPartnerImportRowQuery,
   IPartnerListQuery,
+  IPartnerMergeSuggestion,
+  IPartnerMergeSuggestionListQuery,
+  IPartnerMergeSuggestionSummary,
+  IRejectPartnerCodeChangeInput,
+  IRejectPartnerMergeSuggestionInput,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
+  TResolvePartnerImportRowInput,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
-import type { IUpdateVariables } from './types';
+import type {
+  ICreatePartnerBankAccountVariables,
+  IPartnerBankAccountRef,
+  IUpdatePartnerBankAccountVariables,
+  IUpdateVariables,
+} from './types';
 
 type TQueryValue = string | number | boolean | undefined;
 
@@ -88,6 +132,19 @@ export const mergePartners = async ({
     body: JSON.stringify(input),
   });
 
+/**
+ * Adds a name the partner is known by, and answers with the partner. A name it already carries,
+ * as its name or an alias, changes nothing.
+ */
+export const addPartnerAlias = async ({
+  id,
+  input,
+}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
 export const getPartnerGroups = async (
   filter: IPartnerGroupListQuery,
 ): Promise<IPaginatedResponse<IPartnerGroup>> =>
@@ -105,5 +162,203 @@ export const updatePartnerGroup = async ({
 }: IUpdateVariables<IUpdatePartnerGroupInput>): Promise<IPartnerGroup> =>
   apiClient(`/partner-groups/${encodeURIComponent(id)}`, partnerGroupSchema, {
     method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+
+/** The bank catalogue, in the order of the short names. */
+export const getBanks = async (): Promise<IBank[]> => apiClient('/banks', bankListSchema);
+
+const bankAccountsPath = (partnerId: string): string =>
+  `/partners/${encodeURIComponent(partnerId)}/bank-accounts`;
+
+const bankAccountPath = ({ partnerId, accountId }: IPartnerBankAccountRef): string =>
+  `${bankAccountsPath(partnerId)}/${encodeURIComponent(accountId)}`;
+
+/** The default account first. */
+export const getPartnerBankAccounts = async (partnerId: string): Promise<IPartnerBankAccount[]> =>
+  apiClient(bankAccountsPath(partnerId), partnerBankAccountListSchema);
+
+export const createPartnerBankAccount = async ({
+  partnerId,
+  input,
+}: ICreatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
+  apiClient(bankAccountsPath(partnerId), partnerBankAccountSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+export const updatePartnerBankAccount = async ({
+  input,
+  ...account
+}: IUpdatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
+  apiClient(bankAccountPath(account), partnerBankAccountSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+
+export const deletePartnerBankAccount = async (account: IPartnerBankAccountRef): Promise<void> =>
+  apiClient(bankAccountPath(account), emptyResponseSchema, { method: 'DELETE' });
+
+const importPath = (id: string): string => `/partner-imports/${encodeURIComponent(id)}`;
+
+/**
+ * Saves the rows of a file as an import and answers at once, before they are checked: the import
+ * is then waiting or running. Read it again until it is completed or failed.
+ */
+export const createPartnerImport = async (
+  input: ICreatePartnerImportInput,
+): Promise<IPartnerImport> =>
+  apiClient('/partner-imports', partnerImportSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** Imports, newest first: files and sync runs. */
+export const getPartnerImports = async (
+  filter: IPartnerImportListQuery,
+): Promise<IPaginatedResponse<IPartnerImport>> =>
+  apiClient(`/partner-imports${toQueryString({ ...filter })}`, partnerImportPageSchema);
+
+export const getPartnerImportById = async (id: string): Promise<IPartnerImport> =>
+  apiClient(importPath(id), partnerImportSchema);
+
+/** The rows of an import that it did not write (Error, Skipped, Pending), by row number. */
+export const getPartnerImportRows = async (
+  id: string,
+  filter: IPartnerImportRowQuery,
+): Promise<IPaginatedResponse<IPartnerImportRow>> =>
+  apiClient(`${importPath(id)}/rows${toQueryString({ ...filter })}`, partnerImportRowPageSchema);
+
+/** The rows of an import whose partner was given a code: "Dòng được tự cấp mã". */
+export const getPartnerImportAssignedCodes = async (
+  id: string,
+  filter: IPartnerImportAssignedCodeQuery,
+): Promise<IPaginatedResponse<IPartnerImportRow>> =>
+  apiClient(
+    `${importPath(id)}/assigned-codes${toQueryString({ ...filter })}`,
+    partnerImportRowPageSchema,
+  );
+
+/**
+ * Every row of the error file, by row number: the rows in error, and the rows a failed import
+ * never reached. Not paged: an import has at most `PARTNER_IMPORT_MAX_ROWS` rows.
+ */
+export const getPartnerImportErrorRows = async (id: string): Promise<IPartnerImportRow[]> =>
+  apiClient(`${importPath(id)}/error-rows`, partnerImportRowListSchema);
+
+/** The "Dòng chờ chọn" tab: rows of every import that wait for a choice, newest import first. */
+export const getPartnerImportPendingRows = async (
+  filter: IPartnerImportPendingRowQuery,
+): Promise<IPaginatedResponse<IPartnerImportPendingRow>> =>
+  apiClient(
+    `/partner-import-rows/pending${toQueryString({ ...filter })}`,
+    partnerImportPendingRowPageSchema,
+  );
+
+/** One of the three buttons of a row waiting for a choice; answers with the row decided. */
+export const resolvePartnerImportRow = async ({
+  id,
+  input,
+}: IUpdateVariables<TResolvePartnerImportRowInput>): Promise<IPartnerImportRow> =>
+  apiClient(`/partner-import-rows/${encodeURIComponent(id)}/resolve`, partnerImportRowSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+const codeChangePath = (id: string): string => `/partner-code-changes/${encodeURIComponent(id)}`;
+
+/** Sends a code change request (UC 4.10 step 3); answers with the request, waiting. */
+export const createPartnerCodeChange = async ({
+  id,
+  input,
+}: IUpdateVariables<ICreatePartnerCodeChangeInput>): Promise<IPartnerCodeChange> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/code-changes`, partnerCodeChangeSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** The partner's request waiting for approval, or `null` when it has none (UC 4.10 3c). */
+export const getPendingPartnerCodeChange = async (
+  partnerId: string,
+): Promise<IPartnerCodeChange | null> =>
+  apiClient(
+    `/partners/${encodeURIComponent(partnerId)}/code-changes/pending`,
+    pendingPartnerCodeChangeSchema,
+  );
+
+/** A request by its id: the request page, which the link in the Lark message opens. */
+export const getPartnerCodeChangeById = async (id: string): Promise<IPartnerCodeChange> =>
+  apiClient(codeChangePath(id), partnerCodeChangeSchema);
+
+/** The steps a request of the caller would go through at their working company. */
+export const getPartnerCodeChangePreview = async (): Promise<IPartnerCodeChangePreview> =>
+  apiClient('/partner-code-changes/preview', partnerCodeChangePreviewSchema);
+
+/** Approves the step named in `input`; answers with the request as it stands after. */
+export const approvePartnerCodeChange = async ({
+  id,
+  input,
+}: IUpdateVariables<IApprovePartnerCodeChangeInput>): Promise<IPartnerCodeChange> =>
+  apiClient(`${codeChangePath(id)}/approve`, partnerCodeChangeSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** Rejects the step named in `input`, with the reason; the request closes. */
+export const rejectPartnerCodeChange = async ({
+  id,
+  input,
+}: IUpdateVariables<IRejectPartnerCodeChangeInput>): Promise<IPartnerCodeChange> =>
+  apiClient(`${codeChangePath(id)}/reject`, partnerCodeChangeSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** The submitter takes the request back (UC 4.10 3d); the code stays. */
+export const withdrawPartnerCodeChange = async (id: string): Promise<IPartnerCodeChange> =>
+  apiClient(`${codeChangePath(id)}/withdraw`, partnerCodeChangeSchema, { method: 'POST' });
+
+const mergeSuggestionPath = (id: string): string =>
+  `/partner-merge-suggestions/${encodeURIComponent(id)}`;
+
+/** "Đề xuất gộp", oldest first; `status` left out lists them all. */
+export const getPartnerMergeSuggestions = async (
+  filter: IPartnerMergeSuggestionListQuery,
+): Promise<IPaginatedResponse<IPartnerMergeSuggestionSummary>> =>
+  apiClient(
+    `/partner-merge-suggestions${toQueryString({ ...filter })}`,
+    partnerMergeSuggestionPageSchema,
+  );
+
+/** The compare page of a suggestion. */
+export const getPartnerMergeSuggestionById = async (id: string): Promise<IPartnerMergeSuggestion> =>
+  apiClient(mergeSuggestionPath(id), partnerMergeSuggestionSchema);
+
+/** "Đề xuất gộp" on a partner's page; a pair already waiting comes back as it is (UC 4.9 1d). */
+export const createPartnerMergeSuggestion = async (
+  input: ICreatePartnerMergeSuggestionInput,
+): Promise<ICreatePartnerMergeSuggestionResult> =>
+  apiClient('/partner-merge-suggestions', createPartnerMergeSuggestionResultSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** "Xác nhận gộp": the other partner of the pair is merged into `keepPartnerId`. */
+export const confirmPartnerMerge = async ({
+  id,
+  input,
+}: IUpdateVariables<IConfirmPartnerMergeInput>): Promise<IPartnerMergeSuggestion> =>
+  apiClient(`${mergeSuggestionPath(id)}/confirm`, partnerMergeSuggestionSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** "Không phải một đối tượng", with the reason: the pair is remembered (QT-23 d). */
+export const rejectPartnerMergeSuggestion = async ({
+  id,
+  input,
+}: IUpdateVariables<IRejectPartnerMergeSuggestionInput>): Promise<IPartnerMergeSuggestion> =>
+  apiClient(`${mergeSuggestionPath(id)}/reject`, partnerMergeSuggestionSchema, {
+    method: 'POST',
     body: JSON.stringify(input),
   });

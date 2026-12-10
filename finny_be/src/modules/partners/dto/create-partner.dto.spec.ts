@@ -23,6 +23,8 @@ describe('CreatePartnerDto', () => {
     const { dto, refused } = await read(CreatePartnerDto, {
       code: '  ncc-01.a_b ',
       name: '  Công ty An Phát ',
+      shortName: '   ',
+      contactName: '  Chị Lan ',
       taxCode: ' 0101234567-abc ',
       address: '   ',
       phone: '',
@@ -34,6 +36,8 @@ describe('CreatePartnerDto', () => {
     expect(dto).toMatchObject({
       code: 'NCC-01.A_B',
       name: 'Công ty An Phát',
+      shortName: null,
+      contactName: 'Chị Lan',
       taxCode: '0101234567-ABC',
       address: null,
       phone: null,
@@ -57,11 +61,17 @@ describe('CreatePartnerDto', () => {
     ['code', { code: 42 }],
     ['name', { name: '   ' }],
     ['name', { name: null }],
+    ['shortName', { shortName: 'x'.repeat(101) }],
     ['kind', { kind: null }],
     ['kind', { kind: 'COMPANY' }],
     ['isCustomer', { isCustomer: 'yes' }],
     ['taxCode', { taxCode: '0101/234' }],
     ['email', { email: 'ke.toan' }],
+    ['receivableCreditDays', { receivableCreditDays: -1 }],
+    ['receivableCreditDays', { receivableCreditDays: 1000 }],
+    ['receivableCreditDays', { receivableCreditDays: 1.5 }],
+    ['payableCreditDays', { payableCreditDays: '30' }],
+    ['payableCreditDays', { payableCreditDays: -1 }],
     ['groupIds', { groupIds: null }],
     ['groupIds', { groupIds: ['VPP'] }],
     ['groupIds', { groupIds: [someId, someId] }],
@@ -79,6 +89,8 @@ describe('UpdatePartnerDto', () => {
       taxCode: null,
       address: null,
       email: null,
+      receivableCreditDays: null,
+      payableCreditDays: null,
       internalCompanyId: null,
     });
 
@@ -88,6 +100,8 @@ describe('UpdatePartnerDto', () => {
       taxCode: null,
       address: null,
       email: null,
+      receivableCreditDays: null,
+      payableCreditDays: null,
       internalCompanyId: null,
     });
   });

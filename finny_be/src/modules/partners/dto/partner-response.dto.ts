@@ -1,4 +1,4 @@
-import { EPartnerKind, EPartnerStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { IPartnerView } from '../partner.view';
 import { CodedRefResponseDto } from './coded-ref-response.dto';
@@ -13,6 +13,15 @@ export class PartnerResponseDto implements IPartnerView {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  shortName!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Other names the partner is known by, in alphabetical order.',
+  })
+  aliases!: string[];
 
   @ApiProperty({ enum: EPartnerKind })
   kind!: EPartnerKind;
@@ -36,10 +45,30 @@ export class PartnerResponseDto implements IPartnerView {
   email!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
+  contactName!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Days the partner may owe us (account 131), unless a company sets its own term.',
+  })
+  receivableCreditDays!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Days we may owe the partner (account 331), unless a company sets its own term.',
+  })
+  payableCreditDays!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
   note!: string | null;
 
   @ApiProperty({ enum: EPartnerStatus })
   status!: EPartnerStatus;
+
+  @ApiProperty({ enum: EPartnerSource })
+  source!: EPartnerSource;
 
   @ApiProperty({
     type: CodedRefResponseDto,

@@ -1,17 +1,21 @@
 import {
   ELoginNotice,
   EPartnerKind,
+  EPartnerSource,
   EPartnerStatus,
   EUserRole,
+  IBank,
   ICodedRef,
   ILoginResult,
   IPaginationMeta,
   IPartner,
+  IPartnerBankAccount,
   IPartnerDuplicateGroup,
   IPartnerGroup,
   ITokenPair,
   IUser,
   IWorkingCompany,
+  PARTNER_BANK_ACCOUNT_NO_PATTERN,
   TSessionUser,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -73,6 +77,8 @@ export const partnerSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
+  aliases: z.array(z.string()),
   kind: z.enum([EPartnerKind.Organization, EPartnerKind.Individual]),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
@@ -80,8 +86,12 @@ export const partnerSchema = z.strictObject({
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.email().nullable(),
+  contactName: z.string().nullable(),
+  receivableCreditDays: z.number().int().nonnegative().nullable(),
+  payableCreditDays: z.number().int().nonnegative().nullable(),
   note: z.string().nullable(),
   status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
+  source: z.enum([EPartnerSource.Manual, EPartnerSource.Excel]),
   internalCompany: codedRefSchema.nullable(),
   mergedInto: codedRefSchema.nullable(),
   groups: z.array(codedRefSchema),
@@ -103,3 +113,26 @@ export const partnerGroupSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerGroup>;
+
+export const bankSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string().min(1),
+  name: z.string().min(1),
+  shortName: z.string().min(1),
+  swiftCode: z
+    .string()
+    .regex(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/)
+    .nullable(),
+}) satisfies z.ZodType<IBank>;
+
+export const partnerBankAccountSchema = z.strictObject({
+  id: z.uuid(),
+  bank: bankSchema,
+  accountNo: z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
+  accountHolder: z.string().nullable(),
+  branch: z.string().nullable(),
+  isDefault: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartnerBankAccount>;
