@@ -25,7 +25,7 @@ import {
 } from '@/test-utils';
 
 import { usePartnersQuery } from './hooks';
-import { PARTNER_IMPORT_POLL_MS } from './queries';
+import { PARTNER_IMPORT_POLL_MS, partnerImportPendingRowListOptions } from './queries';
 import {
   useCreatePartnerImportMutation,
   usePartnerImportErrorRowsMutation,
@@ -246,6 +246,90 @@ const withTotal = <T extends { meta: { total: number } }>(page: T, total: number
   meta: { ...page.meta, total },
 });
 
+/** The rows waiting as a page shows them: here only their total. */
+const PendingRowsTotal = () => {
+  const rows = usePartnerImportPendingRowsQuery({});
+  return <p>{`rows ${rows.data?.meta.total}`}</p>;
+};
+
+/** The watch of the imports and the count of rows waiting; the rows themselves once opened. */
+const StopProbe = () => {
+  const imports = usePartnerImportsQuery({});
+  const pending = usePartnerImportPendingCountQuery();
+  const [isRowsShown, setRowsShown] = useState(false);
+  const onShowRows = () => setRowsShown(true);
+  return (
+    <>
+      <p>{imports.data?.items[0]?.status}</p>
+      <p>{`pending ${pending.data}`}</p>
+      <button onClick={onShowRows} type="button">
+        rows
+      </button>
+      {isRowsShown ? <PendingRowsTotal /> : null}
+    </>
+  );
+};
+
+interface IImportServerState {
+  status: EPartnerImportStatus;
+  waiting: number;
+}
+
+interface IHeldRead {
+  isAsked: boolean;
+  onAsked: () => void;
+  released: Promise<void>;
+}
+
+interface IStoppingImport {
+  /**
+   * Holds the next read of the rows waiting, answered as things stood when it was asked. Resolves
+   * once it is asked.
+   */
+  holdNextRowsRead: () => Promise<void>;
+  releaseRowsRead: () => void;
+  /** The import stops, leaving two more rows waiting. */
+  stop: () => void;
+}
+
+/** An import that runs with one row waiting until it is told to stop. */
+const stoppingImport = (): IStoppingImport => {
+  const state: IImportServerState = { status: EPartnerImportStatus.Processing, waiting: 1 };
+  let held: IHeldRead | null = null;
+  let release: (() => void) | null = null;
+  server.use(
+    http.get('*/partner-imports', () =>
+      HttpResponse.json({
+        ...partnerImportPageFixture,
+        items: [{ ...partnerImportFixture, status: state.status }],
+      }),
+    ),
+    http.get('*/partner-import-rows/pending', async () => {
+      const answer = withTotal(partnerImportPendingRowPageFixture, state.waiting);
+      if (held && !held.isAsked) {
+        held.isAsked = true;
+        held.onAsked();
+        await held.released;
+      }
+      return HttpResponse.json(answer);
+    }),
+  );
+  return {
+    holdNextRowsRead: () =>
+      new Promise<void>((onAsked) => {
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        held = { isAsked: false, onAsked, released };
+      }),
+    releaseRowsRead: () => release?.(),
+    stop: () => {
+      state.status = EPartnerImportStatus.Completed;
+      state.waiting = 3;
+    },
+  };
+};
+
 describe('partner import hooks', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -351,6 +435,54 @@ describe('partner import hooks', () => {
     await screen.findByText('partners 2');
     await act(async () => delay(200));
     expect(partnerReads()).toBe(2);
+  });
+
+  it('reads the count again when its read was asked before the import stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const importServer = stoppingImport();
+    const { queryClient } = renderWithProviders(<StopProbe />);
+    await screen.findByText(EPartnerImportStatus.Processing);
+    await screen.findByText('pending 1');
+    // A decision reads the count again: asked while the import runs, answered after it stops.
+    const asked = importServer.holdNextRowsRead();
+    void queryClient.invalidateQueries({
+      queryKey: partnerImportPendingRowListOptions({ limit: 1 }).queryKey,
+    });
+    await asked;
+
+    importServer.stop();
+    act(() => {
+      vi.advanceTimersByTime(PARTNER_IMPORT_POLL_MS);
+    });
+
+    await screen.findByText(EPartnerImportStatus.Completed);
+    await screen.findByText('pending 3');
+    importServer.releaseRowsRead();
+    await act(async () => delay(50));
+    expect(screen.getByText('pending 3')).toBeInTheDocument();
+  });
+
+  it('reads the rows waiting again when their first read was asked before the import stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const importServer = stoppingImport();
+    renderWithProviders(<StopProbe />);
+    await screen.findByText(EPartnerImportStatus.Processing);
+    await screen.findByText('pending 1');
+    // The rows are opened while the import runs; their first answer comes after it stops.
+    const asked = importServer.holdNextRowsRead();
+    fireEvent.click(screen.getByRole('button', { name: 'rows' }));
+    await asked;
+
+    importServer.stop();
+    act(() => {
+      vi.advanceTimersByTime(PARTNER_IMPORT_POLL_MS);
+    });
+
+    await screen.findByText('pending 3');
+    importServer.releaseRowsRead();
+    await screen.findByText('rows 3');
+    await act(async () => delay(50));
+    expect(screen.getByText('rows 3')).toBeInTheDocument();
   });
 
   it('reads the imports again when an upload gets no answer', async () => {
