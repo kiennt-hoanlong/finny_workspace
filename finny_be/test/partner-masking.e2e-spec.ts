@@ -15,8 +15,10 @@ import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
+  createPartnerMergeSuggestionResultSchema,
   partnerBankAccountSchema,
   partnerListItemSchema,
+  partnerMergeSuggestionSchema,
   partnerSchema,
 } from './support/schemas';
 
@@ -115,6 +117,45 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
     expect(hints.status).toBe(200);
     expect(JSON.stringify(hints.data)).toContain('******4567');
     expect(JSON.stringify(hints.data)).not.toContain('8001234567');
+  });
+
+  it('masks the numbers of a person on the page that compares a pair to merge (a, d)', async () => {
+    await addAccount(person, '0011004567890');
+    const created = await post(
+      '/partners',
+      partnerBody({
+        code: 'NCC-07',
+        name: 'Nguyễn Văn An',
+        kind: EPartnerKind.Individual,
+        identityNo: '001090099999',
+        taxCode: '8009999999',
+      }),
+    );
+    expect(created.status).toBe(201);
+    const twin = partnerSchema.parse(created.data);
+    const suggested = await post('/partner-merge-suggestions', {
+      firstPartnerId: person.id,
+      secondPartnerId: twin.id,
+    });
+    expect(suggested.status).toBe(201);
+    const { suggestion } = createPartnerMergeSuggestionResultSchema.parse(suggested.data);
+
+    const reply = await app.api.get(`/partner-merge-suggestions/${suggestion.id}`, as(accountant));
+    const page = partnerMergeSuggestionSchema.parse(reply.data);
+    const sideOf = ({ id }: IPartner) =>
+      [page.first, page.second].find(({ partner }) => partner.id === id);
+
+    expect([sideOf(person)?.partner.identityNo, sideOf(person)?.partner.taxCode]).toEqual([
+      '********2345',
+      '******4567',
+    ]);
+    expect(sideOf(person)?.bankAccounts.map(({ accountNo }) => accountNo)).toEqual([
+      '*********7890',
+    ]);
+    expect(sideOf(twin)?.partner.identityNo).toBe('********9999');
+    for (const full of ['001090012345', '8001234567', '0011004567890', '001090099999']) {
+      expect(JSON.stringify(reply.data)).not.toContain(full);
+    }
   });
 
   it("refuses a masked number sent back as a tax code, a foreign person's too (a)", async () => {

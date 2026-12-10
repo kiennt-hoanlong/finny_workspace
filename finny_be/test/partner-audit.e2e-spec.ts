@@ -6,6 +6,7 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerImportColumn,
   EPartnerImportStatus,
+  EPartnerKind,
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
   IPartner,
@@ -13,6 +14,7 @@ import {
   IWorkingCompany,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
+import { PiiCipherService } from '../src/common/crypto/pii-cipher.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -149,6 +151,43 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     expect(new Set(logged.map(({ actorId }) => actorId))).toEqual(new Set([accountant.user.id]));
     // QT-34: an account number is never in the log in clear.
     expect(JSON.stringify(logged)).not.toContain('0011004567890');
+  });
+
+  it("logs a person's ID number and tax code encrypted, an organization's tax code as it is (QT-34)", async () => {
+    const person = await create({
+      code: 'NCC-05',
+      name: 'Nguyễn Văn An',
+      kind: EPartnerKind.Individual,
+      identityNo: '001090012345',
+      taxCode: '8001234567',
+    });
+    await create({ code: 'KH-02', name: 'Cty Sao Mai', taxCode: '0101234567' });
+    expect((await patch(`/partners/${person.id}`, { taxCode: '8007654321' })).status).toBe(200);
+
+    const [raw] = await app.prisma.$queryRaw<{ lines: string }[]>`
+      SELECT json_agg(l)::text AS lines FROM "audit_logs" l`;
+    for (const value of ['001090012345', '8001234567', '8007654321']) {
+      expect(raw?.lines).not.toContain(value);
+    }
+    const [added, organization, changed] = await lines({ objectType: Partner });
+    const cipher = app.get(PiiCipherService);
+    const decrypted = (values: Prisma.JsonValue | undefined, field: string): unknown => {
+      const value =
+        typeof values === 'object' && values !== null && !Array.isArray(values)
+          ? values[field]
+          : undefined;
+      return typeof value === 'string' ? cipher.decrypt(value) : value;
+    };
+
+    expect(decrypted(added?.after, 'identityNo')).toBe('001090012345');
+    expect(decrypted(added?.after, 'personalTaxCode')).toBe('8001234567');
+    expect(added?.after).not.toHaveProperty('taxCode');
+    expect(organization?.after).toMatchObject({ taxCode: '0101234567' });
+    expect(organization?.after).not.toHaveProperty('personalTaxCode');
+    expect([
+      decrypted(changed?.before, 'personalTaxCode'),
+      decrypted(changed?.after, 'personalTaxCode'),
+    ]).toEqual(['8001234567', '8007654321']);
   });
 
   it('logs a code change request sent, decided and withdrawn, and the code it gives', async () => {
