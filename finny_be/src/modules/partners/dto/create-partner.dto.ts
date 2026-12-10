@@ -1,17 +1,21 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   ICreatePartnerInput,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_DUPLICATE_SUGGESTIONS_MAX,
   PARTNER_GROUPS_MAX,
+  PARTNER_IDENTITY_NO_MAX_LENGTH,
+  PARTNER_IDENTITY_NO_PATTERN,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
-  PARTNER_TAX_CODE_PATTERN,
+  TPartnerFormSource,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -21,6 +25,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -34,11 +39,20 @@ import {
 import { EmailField } from '../../../common/decorators/email-field.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { trimText } from '../../../common/dto/transforms';
-import { CodeField, OptionalTextField, toTaxCodeOrNull } from './partner-fields';
+import {
+  OptionalCodeField,
+  OptionalTextField,
+  toIdentityNoOrNull,
+  toTaxCodeOrNull,
+} from './partner-fields';
 
 export class CreatePartnerDto implements ICreatePartnerInput {
-  @CodeField(PARTNER_CODE_MAX_LENGTH, 'NCC0001')
-  code!: string;
+  @OptionalCodeField(
+    PARTNER_CODE_MAX_LENGTH,
+    'Trimmed and turned to upper case before it is checked. Left out, blank or null: the partner ' +
+      'is given the next DT code when it is saved (QT-02).',
+  )
+  code?: string | null;
 
   @ApiProperty({ maxLength: PARTNER_NAME_MAX_LENGTH, example: 'Công ty TNHH Giấy An Phát' })
   @Transform(trimText)
@@ -66,21 +80,45 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   isSupplier?: boolean;
 
   @ApiPropertyOptional({
+    default: false,
+    description: 'A foreign partner: the tax code is optional and of any form (QT-04).',
+  })
+  @OptionalNotNull()
+  @IsBoolean()
+  isForeign?: boolean;
+
+  @ApiPropertyOptional({
     type: String,
     nullable: true,
     maxLength: PARTNER_TAX_CODE_MAX_LENGTH,
-    pattern: PARTNER_TAX_CODE_PATTERN.source,
     example: '0101234567',
-    description: 'Not unique: a second partner with the same tax code is a likely duplicate.',
+    description:
+      'Trimmed and turned to upper case. QT-04: required for an organization in Vietnam; 10 ' +
+      'digits, or 10-3 for a branch; 10 or 12 digits for an individual; any form when foreign. ' +
+      'Not unique: a second partner with the same tax code is a likely duplicate.',
   })
   @Transform(toTaxCodeOrNull)
   @IsOptional()
   @IsString()
   @MaxLength(PARTNER_TAX_CODE_MAX_LENGTH)
-  @Matches(PARTNER_TAX_CODE_PATTERN, {
-    message: '$property may hold only digits, letters and "-"',
-  })
   taxCode?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: PARTNER_IDENTITY_NO_MAX_LENGTH,
+    pattern: PARTNER_IDENTITY_NO_PATTERN.source,
+    example: '001085012345',
+    description:
+      'Số giấy tờ: spaces left out, upper case. Kept for an individual only: an organization ' +
+      'keeps none.',
+  })
+  @Transform(toIdentityNoOrNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(PARTNER_IDENTITY_NO_MAX_LENGTH)
+  @Matches(PARTNER_IDENTITY_NO_PATTERN, { message: '$property may hold only letters and digits' })
+  identityNo?: string | null;
 
   @OptionalTextField(PARTNER_ADDRESS_MAX_LENGTH)
   address?: string | null;
@@ -142,9 +180,35 @@ export class CreatePartnerDto implements ICreatePartnerInput {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'Set when the partner is one of our companies. At most one partner per company.',
+    description:
+      'Set when the partner is one of our companies: an active one (QT-06). Several partners ' +
+      'may stand for one company until they are merged.',
   })
   @IsOptional()
   @IsUUID('all')
   internalCompanyId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: [EPartnerSource.Manual, EPartnerSource.QuickCreate],
+    description: '`QUICK_CREATE`: "Tạo nhanh" on a voucher (UC 4.4). Left out: the partner form.',
+  })
+  @IsOptional()
+  @IsIn([EPartnerSource.Manual, EPartnerSource.QuickCreate])
+  source?: TPartnerFormSource;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    maxItems: PARTNER_DUPLICATE_SUGGESTIONS_MAX,
+    description:
+      '"Không phải, tạo mới" (QT-22 e, f): the partners POST /partners/duplicate-suggestions ' +
+      'offered that this one is not. An accountant of the working company remembers each pair; ' +
+      'anyone else leaves a merge suggestion waiting for each.',
+  })
+  @OptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(PARTNER_DUPLICATE_SUGGESTIONS_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  notDuplicateOfIds?: string[];
 }

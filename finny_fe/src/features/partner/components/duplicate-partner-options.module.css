@@ -42,6 +42,12 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* The pick is fixed while "Dùng đối tác này" is saved: nothing to click. */
+.card:has(.radio:disabled),
+.option:has(.radio:disabled) {
+  cursor: default;
+}
+
 .card:has(.radio:focus-visible),
 .option:has(.radio:focus-visible) {
   outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);

@@ -25,10 +25,16 @@ import {
   PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_CREDIT_LIMIT_PATTERN,
   PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
+  PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
+  PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_TAX_CODE_PATTERN,
 } from '@finny/shared';
@@ -45,20 +51,26 @@ import type {
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
+  IPartnerAppliedSetting,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCompanySetting,
+  IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerRevealedNumbers,
   IRejectPartnerMergeSuggestionInput,
   IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
+  TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -77,7 +89,10 @@ export const partnerSchema = z.object({
   kind: z.enum(EPartnerKind),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
+  isForeign: z.boolean(),
   taxCode: z.string().nullable(),
+  identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
@@ -95,6 +110,9 @@ export const partnerSchema = z.object({
 }) satisfies z.ZodType<IPartner>;
 
 export const partnerPageSchema = paginatedSchema(partnerSchema);
+
+/** `GET /internal-companies`: the active companies a partner can stand for (QT-06). */
+export const internalCompanyListSchema = z.array(codedRefSchema);
 
 const bankSchema = z.object({
   id: z.string(),
@@ -119,6 +137,30 @@ export const partnerBankAccountSchema = z.object({
 }) satisfies z.ZodType<IPartnerBankAccount>;
 
 export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
+
+/** QT-36 b: a partner as the MISA template of customers and suppliers takes it. */
+export const partnerExportRowSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  kind: z.enum(EPartnerKind),
+  taxCode: z.string().nullable(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  isCustomer: z.boolean(),
+  isSupplier: z.boolean(),
+  groups: z.array(codedRefSchema),
+}) satisfies z.ZodType<IPartnerExportRow>;
+
+export const partnerExportRowListSchema = z.array(partnerExportRowSchema);
+
+/** QT-34 b: "Hiện", the numbers a person's partner shows masked, in full. */
+export const partnerRevealedNumbersSchema = z.object({
+  identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
+  taxCode: z.string().nullable(),
+  bankAccounts: z.array(z.object({ id: z.string(), accountNo: z.string() })),
+}) satisfies z.ZodType<IPartnerRevealedNumbers>;
 
 export const partnerGroupSchema = z.object({
   id: z.string(),
@@ -159,7 +201,7 @@ const partnerImportCellsSchema = z.partialRecord(
   z.string(),
 ) satisfies z.ZodType<TPartnerImportCells>;
 
-const partnerDuplicateSuggestionSchema = z.object({
+export const partnerDuplicateSuggestionSchema = z.object({
   partner: codedRefSchema.extend({
     taxCode: z.string().nullable(),
     address: z.string().nullable(),
@@ -169,6 +211,8 @@ const partnerDuplicateSuggestionSchema = z.object({
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
   matchedMerged: codedRefSchema.nullable(),
 }) satisfies z.ZodType<IPartnerDuplicateSuggestion>;
+
+export const partnerDuplicateSuggestionListSchema = z.array(partnerDuplicateSuggestionSchema);
 
 export const partnerImportRowSchema = z.object({
   id: z.string(),
@@ -232,6 +276,7 @@ export const partnerCodeChangeSchema = z.object({
   closedAt: z.string().nullable(),
   steps: z.array(partnerCodeChangeStepSchema),
   mergedInto: codedRefSchema.nullable(),
+  isPartnerDeleted: z.boolean(),
   misaCompanies: z.array(codedRefSchema),
   viewer: z.object({
     canWithdraw: z.boolean(),
@@ -241,6 +286,8 @@ export const partnerCodeChangeSchema = z.object({
 
 /** A partner's request waiting for approval: `null` when it has none. */
 export const pendingPartnerCodeChangeSchema = partnerCodeChangeSchema.nullable();
+
+export const partnerCodeChangeListSchema = z.array(partnerCodeChangeSchema);
 
 export const partnerCodeChangePreviewSchema = z.object({
   company: partnerCodeChangeCompanySchema,
@@ -314,6 +361,8 @@ export const createPartnerMergeSuggestionResultSchema = z.object({
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';
 const TOO_LONG = 'partner:form.error.tooLong';
+/** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
+const CREDIT_DAYS = 'partner:form.error.creditDays';
 
 /** A text box that may stay empty: blank means "none", which the backend stores as `null`. */
 const optionalText = (maxLength: number) =>
@@ -322,6 +371,24 @@ const optionalText = (maxLength: number) =>
     .trim()
     .max(maxLength, { error: TOO_LONG })
     .transform((value) => value || null);
+
+/**
+ * A box of credit days (table 4.2, field 15): whole days, typed as text. Anything but digits is
+ * refused, not read, so "7.5" or "1,5" never becomes 75 or 15 days. An empty box is `null`, no
+ * term at the partner (QT-09); 0 is a term, payment on the day.
+ */
+const creditDays = z
+  .string()
+  .trim()
+  .regex(/^\d*$/, { error: CREDIT_DAYS })
+  .transform((value) => (value ? Number(value) : null))
+  // `z.number` also refuses digits too many to hold, which read as Infinity.
+  .pipe(
+    z
+      .number({ error: CREDIT_DAYS })
+      .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
+      .nullable(),
+  );
 
 /**
  * The partner form of design 4.2, shared by "add" and "edit". The code and the tax code leave in
@@ -341,6 +408,7 @@ export const partnerFormSchema = z
       .trim()
       .min(1, { error: REQUIRED })
       .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
+    shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
     kind: z.enum(EPartnerKind),
     isCustomer: z.boolean(),
     isSupplier: z.boolean(),
@@ -361,6 +429,9 @@ export const partnerFormSchema = z
         error: 'common:validation.email',
       })
       .transform((value) => value || null),
+    contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
+    receivableCreditDays: creditDays,
+    payableCreditDays: creditDays,
   })
   // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
   .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
@@ -373,7 +444,10 @@ export const partnerFormSchema = z
     error: 'partner:form.error.taxCodeRequired',
   }) satisfies z.ZodType<ICreatePartnerInput>;
 
-/** What the form holds while it is filled in: every text box is a string, empty or not. */
+/**
+ * What the form holds while it is filled in: every box holds a string, empty or not, the credit
+ * days included. The schema reads them when the form is checked.
+ */
 export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /** What a valid form produces: the body of `POST /partners`. */
@@ -503,3 +577,78 @@ export const partnerMergeLandingStateSchema = z.object({
 });
 
 export type TPartnerMergeLandingState = z.infer<typeof partnerMergeLandingStateSchema>;
+
+const partnerCompanySettingValuesSchema = z.object({
+  receivableAccountCode: z.string().nullable(),
+  payableAccountCode: z.string().nullable(),
+  creditLimit: z.string().nullable(),
+  receivableCreditDays: z.number().nullable(),
+  payableCreditDays: z.number().nullable(),
+}) satisfies z.ZodType<IPartnerCompanySettingValues>;
+
+/** A row of "Thiết lập theo pháp nhân" (UC 4.3 step 2, UC 4.7). */
+export const partnerCompanySettingSchema = z.object({
+  company: codedRefSchema,
+  saved: partnerCompanySettingValuesSchema.nullable(),
+  applied: partnerCompanySettingValuesSchema.extend({
+    receivableAccountCode: z.string(),
+    payableAccountCode: z.string(),
+  }) satisfies z.ZodType<IPartnerAppliedSetting>,
+  canUpdate: z.boolean(),
+}) satisfies z.ZodType<IPartnerCompanySetting>;
+
+export const partnerCompanySettingListSchema = z.array(partnerCompanySettingSchema);
+
+const COMPANY_SETTING_ERROR = 'partner:companySetting.error';
+
+/** A box of an account: empty takes the default, else `pattern` with the message of UC 4.7. */
+const accountCodeField = (pattern: RegExp, error: string) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value === '' || pattern.test(value), { error })
+    .transform((value) => value || null);
+
+/** UC 4.7 3c names a negative number; another wrong text gets the format of the field. */
+const notNegative = (value: string): boolean => !value.startsWith('-');
+
+const creditDaysField = z
+  .string()
+  .trim()
+  .refine(notNegative, { error: `${COMPANY_SETTING_ERROR}.negative` })
+  .refine(
+    (value) =>
+      !notNegative(value) ||
+      value === '' ||
+      (/^\d+$/.test(value) && Number(value) <= PARTNER_CREDIT_DAYS_MAX),
+    { error: `${COMPANY_SETTING_ERROR}.daysFormat` },
+  )
+  .transform((value) => (value === '' ? null : Number(value)));
+
+/**
+ * The dialog "Sửa thiết lập theo pháp nhân" (UC 4.7, Bảng 4.7), its boxes as typed. Every box
+ * empty brings the company back to the defaults.
+ */
+export const partnerCompanySettingFormSchema = z.object({
+  receivableAccountCode: accountCodeField(
+    PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
+    `${COMPANY_SETTING_ERROR}.receivableAccount`,
+  ),
+  payableAccountCode: accountCodeField(
+    PARTNER_PAYABLE_ACCOUNT_PATTERN,
+    `${COMPANY_SETTING_ERROR}.payableAccount`,
+  ),
+  creditLimit: z
+    .string()
+    .trim()
+    .refine(notNegative, { error: `${COMPANY_SETTING_ERROR}.negative` })
+    .refine(
+      (value) => !notNegative(value) || value === '' || PARTNER_CREDIT_LIMIT_PATTERN.test(value),
+      { error: `${COMPANY_SETTING_ERROR}.amountFormat` },
+    )
+    .transform((value) => value || null),
+  receivableCreditDays: creditDaysField,
+  payableCreditDays: creditDaysField,
+}) satisfies z.ZodType<TUpdatePartnerCompanySettingInput>;
+
+export type TPartnerCompanySettingFormValues = z.input<typeof partnerCompanySettingFormSchema>;

@@ -4,7 +4,11 @@ import { http, HttpResponse } from 'msw';
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
   bankFixture,
+  internalCompanyFixture,
   partnerBankAccountFixture,
+  partnerCompanySettingFixture,
+  partnerDuplicateSuggestionFixtures,
+  partnerExportRowFixture,
   partnerFixture,
   partnerGroupPageFixture,
   partnerPageFixture,
@@ -15,14 +19,22 @@ import {
   addPartnerAlias,
   createPartner,
   createPartnerBankAccount,
+  deletePartner,
   deletePartnerBankAccount,
+  exportPartners,
+  findPartnerDuplicates,
   getBanks,
+  getInternalCompanies,
   getPartnerBankAccounts,
   getPartnerById,
+  getPartnerCompanySettings,
   getPartnerGroups,
   getPartners,
+  removePartnerAlias,
+  revealPartnerNumbers,
   updatePartner,
   updatePartnerBankAccount,
+  updatePartnerCompanySetting,
 } from './api';
 
 /** Answers the next GET to `path` with `body`, and keeps the query string it was sent with. */
@@ -96,6 +108,29 @@ describe('partner api', () => {
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Renamed', taxCode: null } });
   });
 
+  it('asks for the duplicates of the form with a POST, numbers in the body', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('*/partners/duplicate-suggestions', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(partnerDuplicateSuggestionFixtures);
+      }),
+    );
+
+    const suggestions = await findPartnerDuplicates({
+      name: 'Cty Minh An',
+      kind: EPartnerKind.Organization,
+      taxCode: '0101234567',
+    });
+
+    expect(suggestions).toEqual(partnerDuplicateSuggestionFixtures);
+    expect(sent).toEqual({
+      name: 'Cty Minh An',
+      kind: EPartnerKind.Organization,
+      taxCode: '0101234567',
+    });
+  });
+
   it('passes on the code of a refused write', async () => {
     server.use(
       http.post('*/partners', () =>
@@ -128,6 +163,120 @@ describe('partner api', () => {
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Cty An Phat' } });
   });
 
+  it('removes an alias by its name, and deletes a partner at its own path', async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    server.use(
+      http.post('*/partners/:id/aliases/remove', async ({ request }) => {
+        calls.push({
+          method: request.method,
+          path: new URL(request.url).pathname,
+          body: await request.json(),
+        });
+        return HttpResponse.json({ ...partnerFixture, aliases: [] });
+      }),
+      http.delete('*/partners/:id', ({ request }) => {
+        calls.push({ method: request.method, path: new URL(request.url).pathname, body: null });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const partner = await removePartnerAlias({
+      id: partnerFixture.id,
+      input: { name: 'Cty An Phat' },
+    });
+    await expect(deletePartner(partnerFixture.id)).resolves.toBeUndefined();
+
+    expect(partner.aliases).toEqual([]);
+    expect(calls).toEqual([
+      {
+        method: 'POST',
+        path: expect.stringMatching(new RegExp(`/partners/${partnerFixture.id}/aliases/remove$`)),
+        body: { name: 'Cty An Phat' },
+      },
+      {
+        method: 'DELETE',
+        path: expect.stringMatching(new RegExp(`/partners/${partnerFixture.id}$`)),
+        body: null,
+      },
+    ]);
+  });
+
+  it('exports the partners under the filters of the list, by a POST without pages', async () => {
+    let sent: { method: string; search: string } | undefined;
+    server.use(
+      http.post('*/partners/export', ({ request }) => {
+        sent = { method: request.method, search: new URL(request.url).search };
+        return HttpResponse.json([partnerExportRowFixture]);
+      }),
+    );
+
+    const rows = await exportPartners({
+      q: ' Sao Mai ',
+      isSupplier: true,
+      createdFrom: '2027-01-01',
+      createdTo: '2027-01-31',
+    });
+
+    expect(sent).toEqual({
+      method: 'POST',
+      search: '?isSupplier=true&createdFrom=2027-01-01&createdTo=2027-01-31&q=Sao+Mai',
+    });
+    expect(rows).toEqual([partnerExportRowFixture]);
+  });
+
+  it('reads the rows of "Thiết lập theo pháp nhân", and saves one company by a PUT', async () => {
+    let sent: { method: string; path: string; body: unknown } | undefined;
+    server.use(
+      http.put('*/partners/:id/company-settings/:companyId', async ({ request }) => {
+        sent = {
+          method: request.method,
+          path: new URL(request.url).pathname,
+          body: await request.json(),
+        };
+        return HttpResponse.json(partnerCompanySettingFixture);
+      }),
+    );
+
+    expect(await getPartnerCompanySettings(partnerFixture.id)).toEqual([
+      partnerCompanySettingFixture,
+    ]);
+    const saved = await updatePartnerCompanySetting({
+      partnerId: partnerFixture.id,
+      companyId: partnerCompanySettingFixture.company.id,
+      input: { receivableAccountCode: '1311', receivableCreditDays: 45 },
+    });
+
+    expect(sent).toEqual({
+      method: 'PUT',
+      path: `/api/backend/partners/${partnerFixture.id}/company-settings/${partnerCompanySettingFixture.company.id}`,
+      body: { receivableAccountCode: '1311', receivableCreditDays: 45 },
+    });
+    expect(saved).toEqual(partnerCompanySettingFixture);
+  });
+
+  it('reveals the numbers of the partner it names, by a POST', async () => {
+    let method: string | undefined;
+    server.use(
+      http.post('*/partners/:id/reveal', ({ request }) => {
+        method = request.method;
+        return HttpResponse.json({
+          identityNo: '001090012345',
+          otherIdentityNos: [],
+          taxCode: null,
+          bankAccounts: [{ id: partnerBankAccountFixture.id, accountNo: '0011004567890' }],
+        });
+      }),
+    );
+
+    const numbers = await revealPartnerNumbers(partnerFixture.id);
+
+    expect(method).toBe('POST');
+    expect(numbers.identityNo).toBe('001090012345');
+    expect(numbers.bankAccounts).toEqual([
+      { id: partnerBankAccountFixture.id, accountNo: '0011004567890' },
+    ]);
+  });
+
   it('reads the banks, and the bank accounts of the partner it names', async () => {
     let partnerId: unknown;
     server.use(
@@ -138,6 +287,7 @@ describe('partner api', () => {
     );
 
     await expect(getBanks()).resolves.toEqual([bankFixture]);
+    await expect(getInternalCompanies()).resolves.toEqual([internalCompanyFixture]);
     await expect(getPartnerBankAccounts(partnerFixture.id)).resolves.toEqual([
       partnerBankAccountFixture,
     ]);

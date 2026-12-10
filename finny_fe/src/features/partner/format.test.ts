@@ -21,6 +21,7 @@ import {
   formatPartnerSummary,
   formatVoucherCounts,
   getPartnerMergeErrorKey,
+  isNewPartnerName,
 } from './format';
 
 import type { ICodedRef } from '@finny/shared';
@@ -351,5 +352,18 @@ describe('getPartnerMergeErrorKey', () => {
     expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMerged, 409), 'create'))).toBe(
       'Someone else changed this data. Reload the page',
     );
+  });
+});
+
+describe('isNewPartnerName', () => {
+  const partner = { name: 'Công ty TNHH Vật tư Minh An', aliases: ['Cty Minh An'] };
+
+  it('knows the name and the other names, case and spaces aside', () => {
+    expect(isNewPartnerName(partner, ' công ty tnhh  VẬT TƯ Minh An ')).toBe(false);
+    expect(isNewPartnerName(partner, 'CTY MINH AN')).toBe(false);
+  });
+
+  it('tells a name the partner does not go by yet', () => {
+    expect(isNewPartnerName(partner, 'Minh An Materials')).toBe(true);
   });
 });

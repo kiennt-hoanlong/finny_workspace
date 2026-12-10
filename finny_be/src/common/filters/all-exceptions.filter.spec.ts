@@ -24,6 +24,7 @@ import { AppException } from '../exceptions/app.exception';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 interface IScene {
+  method?: string;
   url?: string;
   requestId?: unknown;
   /** Headers already on the response when the exception reaches the filter. */
@@ -49,7 +50,8 @@ const answerTo = (exception: unknown, scene: IScene = {}): IOutcome => {
     setHeader: (name: string, value: string) => headers.set(name.toLowerCase(), value),
     status,
   };
-  const request = { url: scene.url ?? '/api/v1/users', id: scene.requestId };
+  const url = scene.url ?? '/api/v1/users';
+  const request = { method: scene.method ?? 'GET', url, originalUrl: url, id: scene.requestId };
   const host = {
     switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
   } as unknown as ArgumentsHost;
@@ -170,6 +172,37 @@ describe('AllExceptionsFilter', () => {
       });
 
       expect(body).not.toHaveProperty('retryAfterSeconds');
+    });
+  });
+
+  describe('an error of the JSON body parser', () => {
+    /** What body-parser passes on for a body over its limit (`http-errors`). */
+    const tooLarge = (): Error =>
+      Object.assign(new Error('request entity too large'), {
+        status: 413,
+        statusCode: 413,
+        expose: true,
+        type: 'entity.too.large',
+      });
+
+    it('answers an import of partners too large with PARTNER_IMPORT_TOO_LARGE', () => {
+      const { status, body } = answerTo(tooLarge(), {
+        method: 'POST',
+        url: '/api/v1/partner-imports',
+      });
+
+      expect(status).toBe(413);
+      expect(body).toMatchObject({ statusCode: 413, code: EApiErrorCode.PartnerImportTooLarge });
+    });
+
+    it('answers any other body too large with its status, not a 500', () => {
+      const { status, body } = answerTo(tooLarge(), { method: 'POST', url: '/api/v1/partners' });
+
+      expect(status).toBe(413);
+      expect(body).toMatchObject({
+        code: EApiErrorCode.BadRequest,
+        message: 'request entity too large',
+      });
     });
   });
 

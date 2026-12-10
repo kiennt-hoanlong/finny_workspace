@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { hasErrorCode } from '@/lib';
 
-import { useCreatePartnerMutation } from './hooks';
+import { isNewPartnerName } from './format';
+import { useAddPartnerAliasMutation, useCreatePartnerMutation } from './hooks';
 import { partnerListOptions } from './queries';
 
 import type { IPartner } from '@finny/shared';
@@ -18,6 +19,8 @@ export interface IPartnerDuplicates {
 
 interface ICreatePartnerFlowOptions {
   onCreated: (partner: IPartner) => void;
+  /** "Dùng đối tác này" went through: nothing was created, the user goes on with this partner. */
+  onUsedExisting: (partner: IPartner) => void;
   /** The backend refused the code: another partner has it. */
   onCodeTaken: () => void;
 }
@@ -26,9 +29,14 @@ interface ICreatePartnerFlowOptions {
  * What "Lưu" does on the "Thêm đối tác" form (design 4.2): first look for partners with the same
  * tax code, and create only when there is none or the user says the new one is another partner.
  */
-export const useCreatePartnerFlow = ({ onCreated, onCodeTaken }: ICreatePartnerFlowOptions) => {
+export const useCreatePartnerFlow = ({
+  onCreated,
+  onUsedExisting,
+  onCodeTaken,
+}: ICreatePartnerFlowOptions) => {
   const queryClient = useQueryClient();
   const creation = useCreatePartnerMutation();
+  const aliasAddition = useAddPartnerAliasMutation();
   // A read kept as a mutation: it runs once per click on "Lưu", and its state drives the dialog.
   const check = useMutation({
     mutationFn: async (input: TPartnerFormInput): Promise<IPartnerDuplicates> => {
@@ -55,6 +63,7 @@ export const useCreatePartnerFlow = ({ onCreated, onCodeTaken }: ICreatePartnerF
 
   const save = (input: TPartnerFormInput): void => {
     creation.reset();
+    aliasAddition.reset();
     check.mutate(input, {
       onSuccess: ({ matches }) => {
         if (matches.length === 0) create(input);
@@ -71,6 +80,26 @@ export const useCreatePartnerFlow = ({ onCreated, onCodeTaken }: ICreatePartnerF
     create(duplicates.input);
   };
 
+  /**
+   * "Dùng đối tác này": nothing is created, and the name typed on the form becomes another name
+   * of the partner picked, unless the partner already goes by it.
+   */
+  const chooseExisting = (partner: IPartner): void => {
+    if (!duplicates) return;
+    const { name } = duplicates.input;
+    if (!isNewPartnerName(partner, name)) {
+      onUsedExisting(partner);
+      return;
+    }
+    aliasAddition.mutate({ id: partner.id, input: { name } }, { onSuccess: onUsedExisting });
+  };
+
+  /** Escape: back to the form, nothing created. */
+  const dismissDuplicates = (): void => {
+    check.reset();
+    aliasAddition.reset();
+  };
+
   // The form shows a taken code at the code box, not as a failure of the whole save.
   const saveError = hasErrorCode(creation.error, EApiErrorCode.PartnerCodeTaken)
     ? null
@@ -80,8 +109,13 @@ export const useCreatePartnerFlow = ({ onCreated, onCodeTaken }: ICreatePartnerF
     save,
     duplicates,
     createAnyway,
-    dismissDuplicates: check.reset,
+    chooseExisting,
+    dismissDuplicates,
     isSaving: check.isPending || creation.isPending,
+    isAddingAlias: aliasAddition.isPending,
     error: check.error ?? saveError,
+    aliasError: aliasAddition.error,
+    /** The partner the last "Dùng đối tác này" was sent for. */
+    aliasPartnerId: aliasAddition.variables?.id,
   };
 };

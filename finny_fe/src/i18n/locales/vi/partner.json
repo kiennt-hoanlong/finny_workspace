@@ -48,7 +48,8 @@
   },
   "source": {
     "MANUAL": "Nhập tay",
-    "EXCEL": "Nhập Excel"
+    "EXCEL": "Nhập Excel",
+    "QUICK_CREATE": "Tạo nhanh"
   },
   "field": {
     "code": "Mã đối tác",
@@ -78,6 +79,10 @@
     "addressPlaceholder": "Địa chỉ trên hóa đơn",
     "emailPlaceholder": "Email nhận chứng từ",
     "phonePlaceholder": "Số điện thoại",
+    "shortNamePlaceholder": "Tên gọi ngắn để tìm nhanh",
+    "contactNamePlaceholder": "Họ tên người liên hệ",
+    "receivableCreditDays": "Phải thu",
+    "payableCreditDays": "Phải trả",
     "cancel": "Hủy",
     "save": "Lưu",
     "saving": "Đang lưu…",
@@ -89,19 +94,24 @@
       "taxCodeFormat": "Mã số thuế chỉ gồm chữ số, chữ không dấu và dấu -",
       "taxCodeRequired": "Tổ chức phải có mã số thuế",
       "roleRequired": "Chọn ít nhất một tư cách",
+      "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được"
     }
   },
   "duplicate": {
     "title": "Có phải là {{code}} {{name}}?",
     "titleMany": "Mã số thuế này đã có ở {{total}} đối tác",
-    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
-    "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
+    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác.",
+    "descriptionKnownName": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
+    "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác của đối tác được chọn.",
+    "descriptionManyKnownName": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
     "matches": "Đối tác trùng mã số thuế",
     "select": "Chọn {{code}}",
     "basis": "Căn cứ gợi ý: trùng mã số thuế",
     "createNew": "Không phải, tạo mới",
-    "useExisting": "Dùng đối tác này"
+    "useExisting": "Dùng đối tác này",
+    "useFailed": "Chưa dùng được đối tác này",
+    "merged": "Đối tác này đã gộp vào đối tác khác nên không dùng được nữa"
   },
   "detail": {
     "edit": "Sửa",
@@ -303,6 +313,15 @@
     "existing": {
       "canDecide": "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó",
       "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận"
+    }
+  },
+  "companySetting": {
+    "error": {
+      "receivableAccount": "Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại",
+      "payableAccount": "Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại",
+      "negative": "Hạn mức công nợ và số ngày được nợ không được âm. Hãy nhập số từ 0 trở lên",
+      "amountFormat": "Hạn mức công nợ là số tiền, tối đa 2 chữ số thập phân",
+      "daysFormat": "Số ngày được nợ là số nguyên từ 0 đến 999"
     }
   }
 }

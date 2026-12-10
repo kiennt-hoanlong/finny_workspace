@@ -10,13 +10,14 @@ import {
   partnerCodeChangeDetailOptions,
   partnerCodeChangeKeys,
   partnerCodeChangePreviewOptions,
+  partnerCodeChangesWaitingForMeOptions,
   partnerKeys,
   pendingPartnerCodeChangeOptions,
 } from './queries';
 
 import type { IPartnerCodeChange } from '@finny/shared';
 
-/** The request page (design 4.10), by the id the link in the Lark message carries. */
+/** The request page (design 4.10), by the id the link in the notice carries. */
 export const usePartnerCodeChangeQuery = (id: string) =>
   useQuery(partnerCodeChangeDetailOptions(id));
 
@@ -31,10 +32,15 @@ export const usePendingPartnerCodeChangeQuery = (partnerId: string) =>
 export const usePartnerCodeChangePreviewQuery = ({ enabled }: { enabled: boolean }) =>
   useQuery({ ...partnerCodeChangePreviewOptions, enabled });
 
+/** "Đề nghị chờ tôi duyệt": the requests whose waiting step the caller decides, oldest first. */
+export const usePartnerCodeChangesWaitingForMeQuery = () =>
+  useQuery(partnerCodeChangesWaitingForMeOptions);
+
 /**
  * Every command answers with the request as it stands after it. Whatever the outcome, the
  * partner's keys are read again: its code, or its pending request, may have changed, by this
- * command or by someone else's. A failed command reads the requests again too: the request was
+ * command or by someone else's. So is the list of requests waiting for the caller, which a
+ * decision empties of the request. A failed command reads the requests again too: the request was
  * decided meanwhile (`PARTNER_CODE_CHANGE_DECIDED`), or is no longer the caller's to decide.
  */
 const useCodeChangeCommand = <TVariables>(
@@ -43,8 +49,9 @@ const useCodeChangeCommand = <TVariables>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: (change) => {
+    onSuccess: async (change) => {
       queryClient.setQueryData(partnerCodeChangeKeys.detail(change.id), change);
+      await queryClient.invalidateQueries({ queryKey: partnerCodeChangeKeys.waitingForMe() });
     },
     onError: async () => queryClient.invalidateQueries({ queryKey: partnerCodeChangeKeys.all }),
     onSettled: async () => queryClient.invalidateQueries({ queryKey: partnerKeys.all }),

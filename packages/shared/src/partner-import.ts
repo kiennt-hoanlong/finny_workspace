@@ -14,6 +14,12 @@ import type { IUserRef } from './user';
 export const PARTNER_IMPORT_MAX_ROWS = 5000;
 /** UC 4.6 2b: at most 5 MB a file. Only the browser sees the file, so only the browser checks it. */
 export const PARTNER_IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;
+/**
+ * The largest body `POST /partner-imports` takes. The rows of a 5 MB file come out larger as JSON,
+ * past 10 MB for 5000 full rows, so the backend, the frontend server and the proxy in front of it
+ * take this much on that route; a larger body is answered 413 `PARTNER_IMPORT_TOO_LARGE`.
+ */
+export const PARTNER_IMPORT_MAX_BODY_BYTES = 32 * 1024 * 1024;
 export const PARTNER_IMPORT_FILE_NAME_MAX_LENGTH = 255;
 /** Excel's own limit for a cell, so a file Excel wrote never goes over it. */
 export const PARTNER_IMPORT_CELL_MAX_LENGTH = 32_767;

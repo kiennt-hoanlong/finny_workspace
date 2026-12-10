@@ -46,6 +46,24 @@ describe('CreatePartnerDto', () => {
     });
   });
 
+  it('takes a partner without a code, and reads a blank one as none (QT-02)', async () => {
+    const left = await read(CreatePartnerDto, { name: 'An Phát' });
+    const blank = await read(CreatePartnerDto, { name: 'An Phát', code: '  ' });
+
+    expect([left.refused, blank.refused]).toEqual([[], []]);
+    expect([left.dto.code, blank.dto.code]).toEqual([undefined, null]);
+  });
+
+  it('keeps an ID number without its spaces, in upper case', async () => {
+    const { dto, refused } = await read(CreatePartnerDto, {
+      ...minimal,
+      identityNo: ' c 1234 567 ',
+    });
+
+    expect(refused).toEqual([]);
+    expect(dto.identityNo).toBe('C1234567');
+  });
+
   it('reads a blank email or tax code as none', async () => {
     const { dto, refused } = await read(CreatePartnerDto, { ...minimal, email: ' ', taxCode: '' });
 
@@ -57,7 +75,7 @@ describe('CreatePartnerDto', () => {
     ['code', { code: 'NCC 01' }],
     ['code', { code: '-NCC' }],
     ['code', { code: 'ĐỐITÁC' }],
-    ['code', { code: 'N'.repeat(21) }],
+    ['code', { code: 'N'.repeat(31) }],
     ['code', { code: 42 }],
     ['name', { name: '   ' }],
     ['name', { name: null }],
@@ -65,7 +83,10 @@ describe('CreatePartnerDto', () => {
     ['kind', { kind: null }],
     ['kind', { kind: 'COMPANY' }],
     ['isCustomer', { isCustomer: 'yes' }],
-    ['taxCode', { taxCode: '0101/234' }],
+    ['taxCode', { taxCode: '1'.repeat(21) }],
+    ['isForeign', { isForeign: null }],
+    ['identityNo', { identityNo: '0010-85' }],
+    ['identityNo', { identityNo: '1'.repeat(21) }],
     ['email', { email: 'ke.toan' }],
     ['receivableCreditDays', { receivableCreditDays: -1 }],
     ['receivableCreditDays', { receivableCreditDays: 1000 }],

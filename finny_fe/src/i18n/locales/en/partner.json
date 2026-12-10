@@ -48,7 +48,8 @@
   },
   "source": {
     "MANUAL": "Manual entry",
-    "EXCEL": "Excel import"
+    "EXCEL": "Excel import",
+    "QUICK_CREATE": "Quick create"
   },
   "field": {
     "code": "Partner code",
@@ -78,6 +79,10 @@
     "addressPlaceholder": "Address on invoices",
     "emailPlaceholder": "Email that receives documents",
     "phonePlaceholder": "Phone number",
+    "shortNamePlaceholder": "A short name to find the partner quickly",
+    "contactNamePlaceholder": "Full name of the contact person",
+    "receivableCreditDays": "Receivable",
+    "payableCreditDays": "Payable",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving…",
@@ -89,19 +94,24 @@
       "taxCodeFormat": "A tax code holds only digits, letters and -",
       "taxCodeRequired": "An organization needs a tax code",
       "roleRequired": "Pick at least one role",
+      "creditDays": "Credit days are a whole number from 0 to {{max}}",
       "merged": "This partner was merged into another one and can no longer change"
     }
   },
   "duplicate": {
     "title": "Is it {{code}} {{name}}?",
     "titleMany": "{{total}} partners already have this tax code",
-    "description": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created.",
-    "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one.",
+    "description": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created; the name \"{{name}}\" is kept as another name for it.",
+    "descriptionKnownName": "The tax code you typed belongs to an existing partner. Use that partner and no new one is created.",
+    "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one; the name \"{{name}}\" is kept as another name for the partner you pick.",
+    "descriptionManyKnownName": "Pick the partner to use. Using an existing partner creates no new one.",
     "matches": "Partners with this tax code",
     "select": "Select {{code}}",
     "basis": "Suggested because the tax code matches",
     "createNew": "No, create a new one",
-    "useExisting": "Use this partner"
+    "useExisting": "Use this partner",
+    "useFailed": "This partner could not be used",
+    "merged": "This partner was merged into another one and can no longer be used"
   },
   "detail": {
     "edit": "Edit",
@@ -303,6 +313,15 @@
     "existing": {
       "canDecide": "This pair already has a merge suggestion waiting for confirmation. Please handle that suggestion",
       "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm"
+    }
+  },
+  "companySetting": {
+    "error": {
+      "receivableAccount": "The receivable account is not 131 or an account under 131. Choose again",
+      "payableAccount": "The payable account is not 331 or an account under 331. Choose again",
+      "negative": "The credit limit and credit days cannot be negative. Enter 0 or more",
+      "amountFormat": "The credit limit is an amount with at most 2 decimals",
+      "daysFormat": "Credit days are a whole number from 0 to 999"
     }
   }
 }
