@@ -31,7 +31,7 @@ export type TPartnerEditableStatus = (typeof PARTNER_EDITABLE_STATUSES)[number];
 
 export const EPartnerCodeChangeStatus = {
   Pending: 'PENDING',
-  /** Both approvals are in and the partner carries the new code. */
+  /** The steps needed are approved and the partner carries the new code. */
   Approved: 'APPROVED',
   Rejected: 'REJECTED',
   Withdrawn: 'WITHDRAWN',

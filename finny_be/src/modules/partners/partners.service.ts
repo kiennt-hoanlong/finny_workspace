@@ -1,4 +1,9 @@
-import { EApiErrorCode, EPartnerStatus, normalizePartnerNameKey } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPartnerCodeChangeStatus,
+  EPartnerStatus,
+  normalizePartnerNameKey,
+} from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
@@ -10,7 +15,8 @@ import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerQueryDto } from './dto/partner-query.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
-import { partnerMergedError } from './partner-errors';
+import { isPartnerCodeTaken } from './partner-codes';
+import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
 import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
 
 /** `true`: the partners that are one of our own companies. `false`: every other partner. */
@@ -42,6 +48,8 @@ const toWhere = ({
     : undefined;
   const anyName = text && [
     { code: text },
+    // QT-25 b: an old code still finds the partner that carried it.
+    { codeChanges: { some: { status: EPartnerCodeChangeStatus.Approved, oldCode: text } } },
     { name: text },
     { shortName: text },
     { taxCode: text },
@@ -66,11 +74,7 @@ const toWhere = ({
 const toWriteError = (error: unknown): unknown => {
   const fields = uniqueViolationFields(error);
   if (fields.includes('code')) {
-    return new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.PartnerCodeTaken,
-      'Partner code already in use',
-    );
+    return partnerCodeTakenError();
   }
   if (fields.includes('internalCompanyId')) {
     return new AppException(
@@ -137,7 +141,8 @@ export class PartnersService {
 
   /**
    * The unique indexes decide a taken code or company, so two requests for one code cannot both
-   * succeed. Serializable because the groups are read before the memberships are written.
+   * succeed; an old code is read first (QT-01). Serializable because the groups are read before
+   * the memberships are written.
    */
   async create(
     { groupIds = [], ...fields }: CreatePartnerDto,
@@ -145,6 +150,9 @@ export class PartnersService {
   ): Promise<IPartnerView> {
     try {
       return await this.prisma.serializable(async (tx) => {
+        if (await isPartnerCodeTaken(tx, fields.code)) {
+          throw partnerCodeTakenError();
+        }
         await assertGroupsTakeMembers(tx, groupIds);
         const partner = await tx.partner.create({
           data: {

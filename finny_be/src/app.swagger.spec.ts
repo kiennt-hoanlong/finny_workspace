@@ -18,6 +18,11 @@ import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
+import {
+  PartnerCodeChangeRequestsController,
+  PartnerCodeChangesController,
+} from './modules/partners/partner-code-changes.controller';
+import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
 import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';
@@ -34,6 +39,8 @@ const CONTROLLERS = [
   PartnerGroupsController,
   PartnerBankAccountsController,
   PartnerMergeSuggestionsController,
+  PartnerCodeChangeRequestsController,
+  PartnerCodeChangesController,
   BanksController,
 ];
 const SERVICES = [
@@ -43,6 +50,7 @@ const SERVICES = [
   PartnerGroupsService,
   PartnerBankAccountsService,
   PartnerMergeSuggestionsService,
+  PartnerCodeChangesService,
   BanksService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -56,6 +64,8 @@ const LIST_ROUTES = [
 ];
 /** Short lists that are answered whole, without paging. */
 const PLAIN_LIST_ROUTES = ['GET /auth/companies', 'GET /banks', 'GET /partners/{id}/bank-accounts'];
+/** The routes whose `data` is `null` when there is nothing to answer with. */
+const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
 
 type TSchema = SchemaObject | ReferenceObject;
 
@@ -113,6 +123,11 @@ const PLAIN_LIST = {
   properties: { success, data: { type: 'array', items: model } },
 };
 
+const NULLABLE = {
+  ...ENVELOPE,
+  properties: { success, data: { allOf: [model], nullable: true } },
+};
+
 /**
  * The OpenAPI document is what the frontend types its calls against. A route added without
  * `@ApiEnvelope` (or `@ApiNoContentResponse` for a 204) documents no body at all and fails here.
@@ -164,7 +179,12 @@ describe('OpenAPI document', () => {
 
   it('covers the routes of every controller', () => {
     expect(routes.map((route) => route.name)).toEqual(
-      expect.arrayContaining([...LIST_ROUTES, 'POST /auth/login', 'PATCH /users/{id}']),
+      expect.arrayContaining([
+        ...LIST_ROUTES,
+        ...NULLABLE_ROUTES,
+        'POST /auth/login',
+        'PATCH /users/{id}',
+      ]),
     );
   });
 
@@ -186,6 +206,9 @@ describe('OpenAPI document', () => {
     const shapeOf = (route: IRoute): object => {
       if (PLAIN_LIST_ROUTES.includes(route.name)) {
         return PLAIN_LIST;
+      }
+      if (NULLABLE_ROUTES.includes(route.name)) {
+        return NULLABLE;
       }
       return isPage(route) ? PAGE : ENVELOPE;
     };
