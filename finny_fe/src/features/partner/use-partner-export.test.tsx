@@ -20,6 +20,13 @@ const writer = vi.hoisted(() => {
 
 vi.mock('write-excel-file/browser', () => ({ default: writer.writeXlsxFile }));
 
+// The search box waits an hour here before it searches, longer than any test: a search reaches the
+// URL only when the box is left, however slow the computer that runs the tests.
+vi.mock('./search-params', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  PARTNER_SEARCH_DEBOUNCE_MS: 3_600_000,
+}));
+
 /** A second click that lands before the button is disabled: two starts in one event. */
 const DoubleStart = () => {
   const { start, isExporting } = usePartnerExport();
@@ -63,7 +70,7 @@ describe('usePartnerExport', () => {
     );
     renderWithProviders(<SearchAndExport />, { hasUrlMemory: true });
 
-    // Well within the pause the box waits for before it searches.
+    // The pause the box waits for never comes: only leaving it for the button can search.
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search partners' }), 'minh an');
     await userEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
 

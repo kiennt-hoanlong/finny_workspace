@@ -67,6 +67,7 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it('exports what the list shows, every page of it: the filters, never the page', async () => {
@@ -82,7 +83,9 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
   });
 
   it('saves the file of the day, a row per partner', async () => {
-    // 01:00 on 5 February in Vietnam, the time of the books: still 4 February in UTC.
+    // 01:00 on 5 February in Vietnam, the time of the books: still 4 February in UTC, the time
+    // zone the test gives the computer.
+    vi.stubEnv('TZ', 'UTC');
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-04T18:00:00Z') });
     answerExport();
     renderPage();

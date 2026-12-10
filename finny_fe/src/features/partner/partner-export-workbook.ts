@@ -79,6 +79,6 @@ export const buildPartnerExportSheets = (
   },
 ];
 
-/** "DanhBaDoiTac-MISA-2027-02-05.xlsx": `day` is the user's today, `yyyy-mm-dd`. */
+/** "DanhBaDoiTac-MISA-2027-02-05.xlsx": `day` is today in Vietnam time, `yyyy-mm-dd`. */
 export const getPartnerExportFileName = (day: string, t: TTranslate): string =>
   t('export.fileName', { day });

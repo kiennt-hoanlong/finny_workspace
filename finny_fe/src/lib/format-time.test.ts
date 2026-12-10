@@ -24,7 +24,14 @@ describe('formatVnDate and formatVnDateTime', () => {
 });
 
 describe('getVnTodayIso', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('gives the day in Vietnam time as ISO, wherever the computer is set', () => {
+    // On a computer set to Vietnam time its own day is the day of the books, so the test sets it to
+    // UTC, where 17:00 UTC is still 4 February.
+    vi.stubEnv('TZ', 'UTC');
     expect(getVnTodayIso(new Date('2027-02-04T16:59:00.000Z'))).toBe('2027-02-04');
     expect(getVnTodayIso(new Date('2027-02-04T17:00:00.000Z'))).toBe('2027-02-05');
   });
