@@ -46,7 +46,8 @@ const CHOOSE_KEEP = 'Chọn làm đối tác giữ lại';
 const SELECTED = 'Đang chọn';
 const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 
-// The page is for whoever holds FIN-03 View. partner-merge-pages.test.tsx shows it to the others.
+// Whoever reaches the page holds FIN-03 View, which the layout of the directory checks.
+// partner-merge-pages.test.tsx shows the others what they get instead.
 beforeEach(() => {
   server.use(
     http.get('*/api/backend/auth/me', () =>
