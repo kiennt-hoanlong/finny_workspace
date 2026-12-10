@@ -83,6 +83,7 @@ const secondAccount: IPartnerBankAccount = {
   branch: 'Hoan Kiem',
   isDefault: false,
   createdAt: '2026-02-01T00:00:00.000Z',
+  updatedAt: '2026-02-01T00:00:00.000Z',
 };
 
 /** A third account, added last. */
@@ -93,6 +94,7 @@ const thirdAccount: IPartnerBankAccount = {
   accountNo: '1500201234567',
   isDefault: false,
   createdAt: '2026-03-01T00:00:00.000Z',
+  updatedAt: '2026-03-01T00:00:00.000Z',
 };
 
 const VCB = 'Vietcombank · 0011004567890';
@@ -104,6 +106,11 @@ const CHANGE_NUMBER_HINT =
   'To change an account number: Add account, tick Default, then Stop using the old account';
 const NUMBER_LOCKED = 'A saved account number cannot change. Add a new account';
 const ACCOUNT_NO_FORMAT = 'An account number has digits only, 6 to 20 of them. Type it again';
+const CHANGED_SINCE_READ = 'Someone else changed this data. Reload the page';
+
+/** The `updatedAt` that `serveAccounts` gives the rows its `count`th write changes. */
+const writeTime = (count: number): string =>
+  new Date(Date.UTC(2027, 0, 2, 0, 0, count)).toISOString();
 
 interface IWrite {
   method: string;
@@ -127,16 +134,29 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
  * The partner's accounts kept as the backend keeps them and in its order: a bank and number taken
  * twice is a 409, and an account that is gone is a 404. One default at most, and an active one
  * (QT-07): the first account is the default, ticked or not; a default deleted or taken out of use
- * hands the flag to the active account added first, or to none. Every write is kept, with its body.
+ * hands the flag to the active account added first, or to none. A change that names a version
+ * of the account other than the one stored is a 409 CHANGED_SINCE_READ and saves nothing. The
+ * rows a write changes take its time as their `updatedAt`: `writeTime(n)` for the nth write.
+ * Every write is kept, with its body.
  */
 const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   let accounts = initial;
+  let writeCount = 0;
   const writes: IWrite[] = [];
-  const withDefault = (accountId: string | undefined) =>
-    accounts.map((account) => ({ ...account, isDefault: account.id === accountId }));
   const findAccount = (accountId: string) => accounts.find(({ id }) => id === accountId);
-  const handDefaultOn = () => {
-    accounts = withDefault(accounts.filter(({ isActive }) => isActive).sort(byAddedOrder)[0]?.id);
+  const withDefault = (list: IPartnerBankAccount[], accountId: string | undefined) =>
+    list.map((account) => ({ ...account, isDefault: account.id === accountId }));
+  const handDefaultOn = (list: IPartnerBankAccount[]) =>
+    withDefault(list, list.filter(({ isActive }) => isActive).sort(byAddedOrder)[0]?.id);
+  /** Stores `next`. The row written, and each row the default flag left or reached, change. */
+  const commit = (next: IPartnerBankAccount[], writtenId?: string) => {
+    writeCount += 1;
+    const updatedAt = writeTime(writeCount);
+    accounts = next.map((account) =>
+      account.id === writtenId || account.isDefault !== findAccount(account.id)?.isDefault
+        ? { ...account, updatedAt }
+        : account,
+    );
   };
 
   server.use(
@@ -164,8 +184,8 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
         createdAt: '2027-01-01T00:00:00.000Z',
       };
       const isFirst = accounts.length === 0;
-      accounts = [...accounts, created];
-      if (body.isDefault || isFirst) accounts = withDefault(created.id);
+      const next = [...accounts, created];
+      commit(body.isDefault || isFirst ? withDefault(next, created.id) : next, created.id);
       return HttpResponse.json(findAccount(created.id), { status: 201 });
     }),
     http.patch('*/partners/:id/bank-accounts/:accountId', async ({ request, params }) => {
@@ -174,19 +194,25 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       writes.push({ method: 'PATCH', accountId, body });
       const stored = findAccount(accountId);
       if (!stored) return notFound();
-      const isActive = body.isActive ?? stored.isActive;
-      if (body.isDefault === true && !isActive) {
+      // The version the page read is checked, never stored.
+      const { expectedUpdatedAt, ...fields } = body;
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== stored.updatedAt) {
+        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+      }
+      const isActive = fields.isActive ?? stored.isActive;
+      if (fields.isDefault === true && !isActive) {
         return HttpResponse.json(
           { code: EApiErrorCode.PartnerBankAccountInactive },
           { status: 409 },
         );
       }
-      const isDefault = isActive && (body.isDefault ?? stored.isDefault);
-      if (isDefault && !stored.isDefault) accounts = withDefault(accountId);
-      accounts = accounts.map((account) =>
-        account.id === accountId ? { ...account, ...body, isActive, isDefault } : account,
+      const isDefault = isActive && (fields.isDefault ?? stored.isDefault);
+      const next = (
+        isDefault && !stored.isDefault ? withDefault(accounts, accountId) : accounts
+      ).map((account) =>
+        account.id === accountId ? { ...account, ...fields, isActive, isDefault } : account,
       );
-      if (stored.isDefault && !isActive) handDefaultOn();
+      commit(stored.isDefault && !isActive ? handDefaultOn(next) : next, accountId);
       return HttpResponse.json(findAccount(accountId));
     }),
     http.delete('*/partners/:id/bank-accounts/:accountId', ({ params }) => {
@@ -194,8 +220,8 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       writes.push({ method: 'DELETE', accountId });
       const removed = findAccount(accountId);
       if (!removed) return notFound();
-      accounts = accounts.filter(({ id }) => id !== accountId);
-      if (removed.isDefault) handDefaultOn();
+      const next = accounts.filter(({ id }) => id !== accountId);
+      commit(removed.isDefault ? handDefaultOn(next) : next);
       return new HttpResponse(null, { status: 204 });
     }),
   );
@@ -624,7 +650,14 @@ describe('PartnerBankAccountCard', () => {
     await waitFor(() => expect(cellTexts(techcombankRow)[4]).toBe('Yes'));
     expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('');
     expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']);
-    expect(writes).toEqual([{ method: 'PATCH', accountId: 'pba-2', body: { isDefault: true } }]);
+    // The change names the version of the row it was chosen on (examples-and-nfr, row 6).
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: { isDefault: true, expectedUpdatedAt: secondAccount.updatedAt },
+      },
+    ]);
   });
 
   it('stops using an account and uses it again (P0-T17-S3)', async () => {
@@ -647,7 +680,11 @@ describe('PartnerBankAccountCard', () => {
     await waitFor(() => expect(cellTexts(row)[5]).toBe('In use'));
     // Back in use, it does not take the flag back.
     expect(cellTexts(row)[4]).toBe('');
-    expect(writes.map(({ body }) => body)).toEqual([{ isActive: false }, { isActive: true }]);
+    // The list was read again after the first change: the second names the version it made.
+    expect(writes.map(({ body }) => body)).toEqual([
+      { isActive: false, expectedUpdatedAt: partnerBankAccountFixture.updatedAt },
+      { isActive: true, expectedUpdatedAt: writeTime(1) },
+    ]);
   });
 
   it('edits an account with its bank and number locked (P0-T17-S3)', async () => {
@@ -683,9 +720,66 @@ describe('PartnerBankAccountCard', () => {
       {
         method: 'PATCH',
         accountId: 'pba-2',
-        body: { accountHolder: 'Ky Thuat Co', branch: 'Hoan Kiem' },
+        body: {
+          accountHolder: 'Ky Thuat Co',
+          branch: 'Hoan Kiem',
+          expectedUpdatedAt: secondAccount.updatedAt,
+        },
       },
     ]);
+  });
+
+  it('says in "Edit account" that someone else changed the account (409), stays open, and the row shows their save', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    let dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    // Meanwhile someone else gives the account a holder; this page read it before.
+    const theirs: IPartnerBankAccount = {
+      ...secondAccount,
+      accountHolder: 'Techcom Co',
+      updatedAt: '2026-06-01T00:00:00.000Z',
+    };
+    const writes = serveAccounts([partnerBankAccountFixture, theirs]);
+
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'Ky Thuat Co');
+    await save(dialog);
+
+    // Nothing is saved over theirs (examples-and-nfr, row 6): the dialog says so and keeps what
+    // was typed, and the list behind it is read again.
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not saved');
+    expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
+    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Ky Thuat Co');
+    await waitFor(() =>
+      expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[2]).toBe('Techcom Co'),
+    );
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: {
+          accountHolder: 'Ky Thuat Co',
+          branch: 'Hoan Kiem',
+          expectedUpdatedAt: secondAccount.updatedAt,
+        },
+      },
+    ]);
+
+    // Opened again, the dialog starts from their save, and saving it goes through.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitForDialogToClose();
+    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Techcom Co');
+    await save(dialog);
+    await waitForDialogToClose();
+    expect(writes[1]?.body).toEqual({
+      accountHolder: 'Techcom Co',
+      branch: 'Hoan Kiem',
+      expectedUpdatedAt: theirs.updatedAt,
+    });
   });
 
   it('locks "Default" for an inactive account and says why', async () => {
@@ -827,6 +921,7 @@ describe('PartnerBankAccountCard', () => {
     ],
     [EApiErrorCode.PartnerBankAccountInactive, 409, 'An inactive account cannot be the default'],
     [EApiErrorCode.NotFound, 404, "This account is no longer on the partner's list"],
+    [EApiErrorCode.ChangedSinceRead, 409, CHANGED_SINCE_READ],
   ])('says why a change from the menu failed: %s', async (code, status, reason) => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
@@ -842,6 +937,35 @@ describe('PartnerBankAccountCard', () => {
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');
     expect(callout).toHaveTextContent(reason);
+  });
+
+  it('refuses "Stop using" that someone else did first, writing it once (409)', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await findRow('Techcombank');
+    // Meanwhile someone else stops using Techcombank; this page has not read it.
+    const writes = serveAccounts([
+      partnerBankAccountFixture,
+      { ...secondAccount, isActive: false, updatedAt: '2026-06-01T00:00:00.000Z' },
+    ]);
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Stop using');
+
+    // The later click gets the words of examples-and-nfr, row 6, and the list shows their change.
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not updated');
+    expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
+    await waitFor(() =>
+      expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[5]).toBe('Inactive'),
+    );
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: { isActive: false, expectedUpdatedAt: secondAccount.updatedAt },
+      },
+    ]);
   });
 
   it('clears a failed menu choice once a dialog opens', async () => {

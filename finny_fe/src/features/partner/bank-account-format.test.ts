@@ -1,7 +1,10 @@
+import { EApiErrorCode } from '@finny/shared';
+
 import { createI18n } from '@/i18n';
+import { ApiError } from '@/lib';
 import { partnerBankAccountFixture } from '@/test-utils';
 
-import { getBankAccountEnding } from './bank-account-format';
+import { getBankAccountEnding, getBankAccountErrorText } from './bank-account-format';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 
@@ -20,6 +23,16 @@ describe('getBankAccountEnding', () => {
   it('fills the question of UC 4.5 step 6 word for word', () => {
     expect(t('bank.deleteTitle', getBankAccountEnding(partnerBankAccountFixture))).toBe(
       'Xóa tài khoản Vietcombank, số cuối 7890?',
+    );
+  });
+});
+
+describe('getBankAccountErrorText', () => {
+  it('leaves a save someone else made first to the common words (examples-and-nfr, row 6)', () => {
+    const refusal = new ApiError(409, '', { code: EApiErrorCode.ChangedSinceRead });
+
+    expect(getBankAccountErrorText(refusal, t)).toBe(
+      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
     );
   });
 });

@@ -51,11 +51,18 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   const canAdd = !isReadOnly && canUpdate;
   const hasRowActions = !isReadOnly && (canUpdate || canDelete);
 
+  // "Đặt làm mặc định", "Ngừng dùng" and "Dùng lại" name the version of the row they were chosen
+  // on: once someone else has saved the account, the change is refused (409 CHANGED_SINCE_READ)
+  // and the list is read again, rather than the later click winning unseen.
   const handleUpdate = (
     account: IPartnerBankAccount,
     input: IUpdatePartnerBankAccountInput,
   ): void => {
-    update.mutate({ partnerId: partner.id, accountId: account.id, input });
+    update.mutate({
+      partnerId: partner.id,
+      accountId: account.id,
+      input: { ...input, expectedUpdatedAt: account.updatedAt },
+    });
   };
   // A dialog starts another task: the failure of an earlier menu choice is old news by then.
   const clearUpdateError = (): void => {

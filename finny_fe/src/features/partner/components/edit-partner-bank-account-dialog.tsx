@@ -24,13 +24,17 @@ interface IEditPartnerBankAccountDialogProps {
 
 /**
  * What a save sends. "Mặc định" goes only when the user changed it, so that saving the holder
- * does not take the default from an account that was given it in the meantime.
+ * does not take the default from an account that was given it in the meantime. The save names
+ * the version of the account the form was filled from: once someone else has saved the account,
+ * it is refused (409 `CHANGED_SINCE_READ`) rather than written over theirs.
  */
 const toUpdateInput = (
   { isDefault, ...fields }: TPartnerBankAccountEditFormInput,
   account: IPartnerBankAccount,
-): IUpdatePartnerBankAccountInput =>
-  isDefault === account.isDefault ? fields : { ...fields, isDefault };
+): IUpdatePartnerBankAccountInput => {
+  const input = { ...fields, expectedUpdatedAt: account.updatedAt };
+  return isDefault === account.isDefault ? input : { ...input, isDefault };
+};
 
 /**
  * "Sửa" of an account's menu (P0-T17-S3): the add dialog with the bank and the number locked,
