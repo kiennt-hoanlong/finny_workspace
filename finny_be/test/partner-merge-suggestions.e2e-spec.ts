@@ -27,6 +27,7 @@ import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
   pageMetaSchema,
+  partnerListItemSchema,
   partnerMergeSuggestionSchema,
   partnerMergeSuggestionSummarySchema,
   partnerSchema,
@@ -247,7 +248,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     const picker = await get('/partners?isMerged=false');
     expect(
       z
-        .array(partnerSchema)
+        .array(partnerListItemSchema)
         .parse(picker.data)
         .map(({ code }) => code),
     ).toEqual(['DT00125']);

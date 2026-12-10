@@ -301,6 +301,33 @@ describe('partner bank accounts', () => {
     expect(await numbersOf(partner)).toEqual(['1000000003*', '1000000002']);
   });
 
+  it('saves nothing over an account someone saved after the page read it (FIN-03 mục 6)', async () => {
+    const partner = await createPartner('NCC0001');
+    const read = await addAccount(partner, '0011004567890');
+
+    const first = await patch(accountPath(partner, read), {
+      branch: 'Hà Nội',
+      expectedUpdatedAt: read.updatedAt,
+    });
+    const second = await patch(accountPath(partner, read), {
+      branch: 'Hải Phòng',
+      expectedUpdatedAt: read.updatedAt,
+    });
+
+    expect(first.status).toBe(200);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    await expect(listAccounts(partner)).resolves.toMatchObject([{ branch: 'Hà Nội' }]);
+    const saved = partnerBankAccountSchema.parse(first.data);
+    const third = await patch(accountPath(partner, read), {
+      branch: 'Hải Phòng',
+      expectedUpdatedAt: saved.updatedAt,
+    });
+    expect(third.status).toBe(200);
+    expect((await patch(accountPath(partner, read), { expectedUpdatedAt: 'hôm qua' })).code).toBe(
+      EApiErrorCode.ValidationFailed,
+    );
+  });
+
   it('answers 404 for an unknown partner, and for the account of another partner', async () => {
     const partner = await createPartner('NCC0001');
     const other = await createPartner('NCC0002');

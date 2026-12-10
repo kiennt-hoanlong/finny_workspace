@@ -1,0 +1,15 @@
+/* The description of a Callout is one paragraph: each line of it is a block. A reason is typed
+   by a user, so a long word wraps instead of widening the page. */
+.line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-medium);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

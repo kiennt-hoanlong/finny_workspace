@@ -14,6 +14,7 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
   EUserRole,
@@ -31,8 +32,10 @@ import {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerSearchMatch,
   ITokenPair,
   IUser,
   IUserRef,
@@ -124,6 +127,17 @@ export const partnerSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartner>;
+
+const partnerSearchMatchSchema = z.strictObject({
+  field: z.enum(EPartnerSearchMatchField),
+  value: z.string(),
+  bankName: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerSearchMatch>;
+
+/** A row of `GET /partners`: the partner, and why a search found it. */
+export const partnerListItemSchema = partnerSchema.extend({
+  searchMatches: z.array(partnerSearchMatchSchema),
+}) satisfies z.ZodType<IPartnerListItem>;
 
 export const partnerGroupSchema = z.strictObject({
   id: z.uuid(),

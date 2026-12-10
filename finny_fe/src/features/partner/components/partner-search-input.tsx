@@ -10,7 +10,9 @@ import { PARTNER_SEARCH_DEBOUNCE_MS } from '../search-params';
 
 /**
  * Search box of the partner list. The text shows at once; the URL, and with it the request, follows
- * once typing pauses. A search changed elsewhere (clear filters, back button) refills the box.
+ * once typing pauses, or at once when the box is left: "Xuất ra Excel" pressed right after typing
+ * reads the search from the URL. A search changed elsewhere (clear filters, back button) refills
+ * the box.
  */
 export const PartnerSearchInput = ({ className }: { className?: string }) => {
   const { t } = useTranslation('partner');
@@ -31,11 +33,17 @@ export const PartnerSearchInput = ({ className }: { className?: string }) => {
     return () => window.clearTimeout(timer);
   }, [text, q, setParams]);
 
+  // Once `q` is the text, the effect above clears the pending timer and sets no new one.
+  const searchNow = (): void => {
+    if (text !== q) void setParams({ q: text || null, page: null });
+  };
+
   return (
     <Input
       aria-label={t('list.search')}
       className={className}
       maxLength={PARTNER_SEARCH_MAX_LENGTH}
+      onBlur={searchNow}
       onChange={(event) => setText(event.target.value)}
       placeholder={t('list.search')}
       type="search"

@@ -69,12 +69,15 @@ type TSettingAuditRow = Prisma.PartnerCompanySettingGetPayload<{
 }>;
 
 /** The limit as text, so the log keeps and compares it exactly. */
-export const toSettingAuditValues = ({
-  creditLimit,
-  ...setting
-}: TSettingAuditRow): TAuditValues => ({
-  ...setting,
-  creditLimit: creditLimit === null ? null : creditLimit.toString(),
+export const toSettingAuditValues = (setting: TSettingAuditRow): TAuditValues => ({
+  // Each audited column named: a row read with more (its id, when it was saved) logs no more.
+  partnerId: setting.partnerId,
+  companyId: setting.companyId,
+  receivableAccountCode: setting.receivableAccountCode,
+  payableAccountCode: setting.payableAccountCode,
+  creditLimit: setting.creditLimit === null ? null : setting.creditLimit.toString(),
+  receivableCreditDays: setting.receivableCreditDays,
+  payableCreditDays: setting.payableCreditDays,
 });
 
 /**

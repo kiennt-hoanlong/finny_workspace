@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditSource,
+  EPartnerCodeChangeStatus,
   EPartnerKind,
+  EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
   IPartner,
@@ -22,7 +24,12 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
-import { pageMetaSchema, partnerGroupSchema, partnerSchema } from './support/schemas';
+import {
+  pageMetaSchema,
+  partnerGroupSchema,
+  partnerListItemSchema,
+  partnerSchema,
+} from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
 const ROUNDS = 5;
@@ -58,7 +65,7 @@ describe('partner directory', () => {
     expect(reply.status).toBe(200);
     return {
       codes: z
-        .array(partnerSchema)
+        .array(partnerListItemSchema)
         .parse(reply.data)
         .map(({ code }) => code),
       total: z.object({ meta: pageMetaSchema }).parse(reply.body).meta.total,
@@ -320,6 +327,74 @@ describe('partner directory', () => {
       expect((await get('/partners?source=IMPORT')).code).toBe(EApiErrorCode.ValidationFailed);
     });
 
+    it('finds partners whatever the marks, and by the codes they had, saying which (UC 4.1 bước 3)', async () => {
+      const haiAu = await createPartner({ code: 'DT00200', name: 'Cty Phần mềm Hải Âu' });
+      const merged = await createPartner({ code: 'DT00131', name: 'Phần mềm Hải Âu cũ' });
+      await createPartner({ code: 'KH0001', name: 'Nguyễn Văn Bình', shortName: 'Đức Bình' });
+      // P0-T09 merges and P0-T15 changes codes through the API; here the rows are set by hand, to
+      // test the search alone.
+      await app.prisma.partner.update({
+        where: { id: merged.id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: haiAu.id },
+      });
+      await app.prisma.partnerCodeChange.create({
+        data: {
+          partnerId: haiAu.id,
+          oldCode: 'DT00126',
+          newCode: 'DT00200',
+          reason: 'Khớp mã MISA',
+          approverCompanyId: home.id,
+          status: EPartnerCodeChangeStatus.Approved,
+          submittedById: actor.user.id,
+        },
+      });
+      const found = async (query: string) => {
+        const reply = await get(`/partners?status=${EPartnerStatus.Active}&q=${query}`);
+        expect(reply.status).toBe(200);
+        return z
+          .array(partnerListItemSchema)
+          .parse(reply.data)
+          .map(({ code, searchMatches }) => ({ code, searchMatches }));
+      };
+      const plainly = (code: string) => ({ code, searchMatches: [] });
+      const { MergedCode, OldCode } = EPartnerSearchMatchField;
+
+      // "hai au" finds "Cty Phần mềm Hải Âu"; the marks typed count for nothing either.
+      await expect(found('hai%20au')).resolves.toEqual([plainly('DT00200')]);
+      await expect(found(encodeURIComponent('HẢI ÂU'))).resolves.toEqual([plainly('DT00200')]);
+      await expect(found(encodeURIComponent('Hả'.normalize('NFD')))).resolves.toEqual([
+        plainly('DT00200'),
+      ]);
+      await expect(found('duc%20binh')).resolves.toEqual([plainly('KH0001')]);
+      // 3b and 3c: a partner found by a code it no longer shows says which.
+      await expect(found('dt00131')).resolves.toEqual([
+        {
+          code: 'DT00200',
+          searchMatches: [{ field: MergedCode, value: 'DT00131', bankName: null }],
+        },
+      ]);
+      await expect(found('DT00126')).resolves.toEqual([
+        { code: 'DT00200', searchMatches: [{ field: OldCode, value: 'DT00126', bankName: null }] },
+      ]);
+      // Every code it had that holds the words, in the order of the field.
+      await expect(found('DT001')).resolves.toEqual([
+        {
+          code: 'DT00200',
+          searchMatches: [
+            { field: MergedCode, value: 'DT00131', bankName: null },
+            { field: OldCode, value: 'DT00126', bankName: null },
+          ],
+        },
+      ]);
+      // Found by its own code as well: nothing to explain.
+      await expect(found('DT00')).resolves.toEqual([plainly('DT00200')]);
+      // 4a: filtered on Đã gộp, the merged partner itself.
+      await expect(listPartners(`?status=${EPartnerStatus.Merged}&q=DT00131`)).resolves.toEqual({
+        codes: ['DT00131'],
+        total: 1,
+      });
+    });
+
     it('leaves out the merged partners, or keeps only them', async () => {
       const kept = await createPartner({ code: 'NCC0001', name: 'An Phát' });
       const stopped = await createPartner({ code: 'NCC0002', name: 'An Phát cũ' });
@@ -345,6 +420,36 @@ describe('partner directory', () => {
       ]);
       await expect(codes(`?isMerged=false&status=${EPartnerStatus.Merged}`)).resolves.toEqual([]);
       expect((await get('/partners?isMerged=no')).code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
+    it('saves nothing over an edit someone saved after the page read the partner (FIN-03 mục 6)', async () => {
+      const read = await createPartner({ code: 'NCC0001', name: 'An Phát' });
+      const path = `/partners/${read.id}`;
+
+      const first = await patch(path, { name: 'An Phát 1', expectedUpdatedAt: read.updatedAt });
+      const second = await patch(path, { name: 'An Phát 2', expectedUpdatedAt: read.updatedAt });
+
+      expect(first.status).toBe(200);
+      expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+      expect(partnerSchema.parse((await get(path)).data).name).toBe('An Phát 1');
+      // Two saves of what one page read, at once: one is saved, the other refused.
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const { updatedAt } = partnerSchema.parse((await get(path)).data);
+        const replies = await Promise.all([
+          patch(path, { note: `A${round}`, expectedUpdatedAt: updatedAt }),
+          patch(path, { note: `B${round}`, expectedUpdatedAt: updatedAt }),
+        ]);
+
+        expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+      }
+      // Left out, nothing is checked; a status change carries it as well.
+      expect((await patch(path, { note: 'C' })).status).toBe(200);
+      const { updatedAt } = partnerSchema.parse((await get(path)).data);
+      const stopped = await patch(path, {
+        status: EPartnerStatus.Inactive,
+        expectedUpdatedAt: updatedAt,
+      });
+      expect(partnerSchema.parse(stopped.data).status).toBe(EPartnerStatus.Inactive);
     });
 
     it('changes every field but the code', async () => {
@@ -678,7 +783,7 @@ describe('partner directory', () => {
   describe('aliases', () => {
     const minhAn = { code: 'NCC0001', name: 'Công ty TNHH Vật tư Minh An' };
 
-    it('adds another name to a partner once, case and spaces ignored', async () => {
+    it('adds another name to a partner once, by its "tên chuẩn hóa"', async () => {
       const partner = await createPartner(minhAn);
       const addAlias = async (name: string): Promise<IPartner> => {
         const reply = await post(`/partners/${partner.id}/aliases`, { name });
@@ -688,8 +793,11 @@ describe('partner directory', () => {
 
       await addAlias('  Minh An Co. ');
       await addAlias('Cty Minh An');
-      // Names the partner already carries: one of its aliases, and its own name.
+      // Names the partner already carries by their "tên chuẩn hóa" (QT-22 b): one of its aliases,
+      // whatever the case, marks and legal-form words, and its own name.
       await addAlias('cty   MINH an');
+      await addAlias('Công ty Minh Ân');
+      await addAlias('TNHH');
       const last = await addAlias('CÔNG TY TNHH VẬT TƯ MINH AN');
 
       expect(last.aliases).toEqual(['Cty Minh An', 'Minh An Co.']);

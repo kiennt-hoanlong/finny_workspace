@@ -76,6 +76,19 @@ export class PartnerAccessService {
   }
 
   /**
+   * UC 4.1 bước 3: whoever may edit partners at the working company also finds them by an ID
+   * number, a bank account, a phone or an email. An administrator only sees a person's numbers
+   * masked (QT-34 b), so does not search by them.
+   */
+  async searchesPrivateFields(user: IAuthUser): Promise<boolean> {
+    const held = await this.permissions.findHeld(user.id, user.activeCompanyId);
+    return (
+      hasPermission(held, EAuditModule.Fin03, EPermissionAction.Update) &&
+      !(await this.isAdministrator(user.id))
+    );
+  }
+
+  /**
    * Holds the administrator role at any company. Such a user changes nothing in the directory, and
    * sees a person's numbers masked even when another role would show them (QT-34 b).
    */

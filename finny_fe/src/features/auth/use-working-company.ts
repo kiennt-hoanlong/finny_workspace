@@ -27,8 +27,10 @@ export const useWorkingCompaniesQuery = (isEnabled: boolean) =>
 
 /**
  * Moves the session to another company (FIN-01 UC 4.3). On success the home page opens and every
- * query starts over, so no screen keeps data or permissions of the company left. A refusal keeps
- * the company; the list is read again, because a role taken away is why it was refused (3a).
+ * query starts over, so no screen keeps data or permissions of the company left. The home page is
+ * committed first (`flushSync`): a page still mounted would have its queries asked again at the
+ * new company, and each refused read there logs a rejected access the user never made (NFR 11).
+ * A refusal keeps the company; the list is read again, because a role taken away is why (3a).
  */
 export const useSwitchCompanyMutation = () => {
   const navigate = useNavigate();
@@ -38,7 +40,7 @@ export const useSwitchCompanyMutation = () => {
     mutationFn: switchWorkingCompany,
     onSuccess: async (user) => {
       queryClient.setQueryData(authKeys.session, user);
-      await navigate(APP_PATHS.overview);
+      await navigate(APP_PATHS.overview, { flushSync: true });
       await Promise.all([
         queryClient.resetQueries({ predicate: ({ queryKey }) => queryKey[0] !== authKeys.all[0] }),
         queryClient.invalidateQueries({ queryKey: authKeys.companies }),

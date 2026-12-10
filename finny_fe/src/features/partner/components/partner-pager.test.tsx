@@ -81,6 +81,19 @@ describe('PartnerPager', () => {
     expect(onPageChange.mock.calls).toEqual([[1]]);
   });
 
+  it('tells a screen reader the page it moved to, the focus staying on the button (WCAG 4.1.3)', async () => {
+    renderPager({ total: 120, page: 1 });
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Page 1 of 3');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+    // The same live region with its text changed: what a screen reader reads out.
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('Page 2 of 3');
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveFocus();
+  });
+
   it('leads back to the last page from a page past it', async () => {
     const onPageChange = renderPager({ total: 60, page: 5 });
 

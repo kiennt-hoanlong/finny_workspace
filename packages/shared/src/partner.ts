@@ -278,6 +278,48 @@ export interface IPartner {
   updatedAt: string;
 }
 
+/**
+ * Why a partner is in the result of a search although none of the fields the list shows holds the
+ * words (FIN-03 UC 4.1 bước 3, 3b, 3c). The list writes one line per match under the partner.
+ */
+export const EPartnerSearchMatchField = {
+  /** 3b: the code of a partner merged into this one (QT-14 b). */
+  MergedCode: 'MERGED_CODE',
+  /** 3c: a code this partner had before a code change (QT-25 b). */
+  OldCode: 'OLD_CODE',
+  /** Bước 3, for whoever may edit partners: its ID number, or another one (QT-13.3 f). */
+  IdentityNo: 'IDENTITY_NO',
+  /** Bước 3, for whoever may edit partners: an account number, of an account in use or not. */
+  BankAccount: 'BANK_ACCOUNT',
+  /** Bước 3, for whoever may edit partners. */
+  Phone: 'PHONE',
+  /** Bước 3, for whoever may edit partners. */
+  Email: 'EMAIL',
+} as const;
+
+export type EPartnerSearchMatchField =
+  (typeof EPartnerSearchMatchField)[keyof typeof EPartnerSearchMatchField];
+
+export interface IPartnerSearchMatch {
+  field: EPartnerSearchMatchField;
+  /**
+   * What matched, as stored: a code, a phone, an email, an ID or account number. A person's ID
+   * and account numbers come masked to their last 4 characters (QT-34 a).
+   */
+  value: string;
+  /** The bank of a matched account, by the name the list uses ("Vietcombank"); `null` otherwise. */
+  bankName: string | null;
+}
+
+/** A row of the partner list. */
+export interface IPartnerListItem extends IPartner {
+  /**
+   * Empty without a search, or when the words are in the code, name, short name, an alias or the
+   * tax code. Otherwise the matches that brought the partner in, in the order of `field`.
+   */
+  searchMatches: IPartnerSearchMatch[];
+}
+
 /** Where `POST /partners` is sent from: the partner form, or the picker of a voucher. */
 export type TPartnerFormSource = typeof EPartnerSource.Manual | typeof EPartnerSource.QuickCreate;
 
@@ -330,6 +372,11 @@ export interface IUpdatePartnerInput extends Partial<
   Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds' | 'source'>
 > {
   status?: TPartnerEditableStatus;
+  /**
+   * The `updatedAt` of the partner the page read. Someone saved it since: `409 CHANGED_SINCE_READ`
+   * and nothing is saved ("Hai người sửa cùng lúc"). Left out, nothing is checked.
+   */
+  expectedUpdatedAt?: string;
 }
 
 /** Query of `GET /partners`. Results are in the order of their codes. */
@@ -448,6 +495,8 @@ export interface IUpdatePartnerBankAccountInput {
   branch?: string | null;
   isDefault?: boolean;
   isActive?: boolean;
+  /** The `updatedAt` of the account the page read: as `IUpdatePartnerInput.expectedUpdatedAt`. */
+  expectedUpdatedAt?: string;
 }
 
 export interface IPartnerGroup {
@@ -506,7 +555,13 @@ export interface IPartnerAppliedSetting extends IPartnerCompanySettingValues {
 }
 
 /** Body of `PUT /partners/:id/company-settings/:companyId`: a field left out is `null`. */
-export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingValues>;
+export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingValues> & {
+  /**
+   * The `updatedAt` of the row the page read, `null` when the company had saved nothing: as
+   * `IUpdatePartnerInput.expectedUpdatedAt`. Left out, nothing is checked.
+   */
+  expectedUpdatedAt?: string | null;
+};
 
 /**
  * A row of "Thiết lập theo pháp nhân" on the partner page (UC 4.3 step 2, UC 4.7): one per
@@ -516,6 +571,8 @@ export interface IPartnerCompanySetting {
   company: ICodedRef;
   /** What the company saved; `null` when it saved nothing, shown "mặc định". */
   saved: IPartnerCompanySettingValues | null;
+  /** When the company last saved it; `null` with `saved`. A save sends it back to be checked. */
+  updatedAt: string | null;
   applied: IPartnerAppliedSetting;
   /** "Sửa": the Update cell at that company (QT-19 b), an active company, a partner not merged. */
   canUpdate: boolean;

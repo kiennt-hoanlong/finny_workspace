@@ -1,4 +1,5 @@
-/* Pages under the partner list: add, edit (design 4.2) and detail (design 4.3). */
+/* Pages under the partner list: add, edit (design 4.2), detail (design 4.3) and the merge
+   suggestions (design 4.9). */
 .page {
   display: flex;
   flex-direction: column;
@@ -7,6 +8,12 @@
 
 .title {
   margin: 0;
+}
+
+/* A muted line under the title, e.g. how a list is sorted. */
+.subtitle {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
 }
 
 .skeleton {

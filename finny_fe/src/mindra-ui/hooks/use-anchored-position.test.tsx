@@ -37,8 +37,45 @@ const setAnchorBox = (top: number, left: number) => {
   });
 };
 
+/**
+ * jsdom has no ResizeObserver: this one remembers what it watches, and `resize()` does what a
+ * browser does once a watched element changed size. Undo it with `vi.unstubAllGlobals()`.
+ */
+const stubResizeObserver = () => {
+  const watching = new Set<() => void>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly #notify: () => void;
+
+      constructor(onResize: ResizeObserverCallback) {
+        this.#notify = () => onResize([], this);
+      }
+
+      observe() {
+        watching.add(this.#notify);
+      }
+
+      unobserve() {
+        watching.delete(this.#notify);
+      }
+
+      disconnect() {
+        watching.delete(this.#notify);
+      }
+    },
+  );
+  return {
+    resize: () => watching.forEach((notify) => notify()),
+    watchedCount: () => watching.size,
+  };
+};
+
 describe('useAnchoredPosition', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('places the open popup under its anchor, its margin used as the gap', () => {
     setAnchorBox(300, 200);
@@ -79,5 +116,37 @@ describe('useAnchoredPosition', () => {
     });
     render(<Harness isOpen align="end" />);
     expect(screen.getByTestId('popup').style.left).toBe('200px');
+  });
+
+  it('lines the end edges up again when the open popup grows, keeping its side and top', () => {
+    const resizes = stubResizeObserver();
+    // The anchor's bottom is 168px above the bottom of the viewport: a 115px popup fits below.
+    let popupBox = new DOMRect(0, 0, 220, 115);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getBox(
+      this: HTMLElement,
+    ) {
+      return this.tagName === 'BUTTON'
+        ? new DOMRect(200, window.innerHeight - 200, 100, 32)
+        : popupBox;
+    });
+    render(<Harness isOpen align="end" />);
+    // A count arrives in a menu item: 40px wider, and too tall now to fit below the anchor.
+    popupBox = new DOMRect(0, 0, 260, 200);
+    resizes.resize();
+    const { style, dataset } = screen.getByTestId('popup');
+    expect([style.left, style.top, dataset.side]).toEqual([
+      '40px',
+      `${window.innerHeight - 168}px`,
+      'bottom',
+    ]);
+  });
+
+  it('stops watching the size of the popup once it closes', () => {
+    const resizes = stubResizeObserver();
+    setAnchorBox(300, 200);
+    const { rerender } = render(<Harness isOpen />);
+    const watchedWhileOpen = resizes.watchedCount();
+    rerender(<Harness isOpen={false} />);
+    expect([watchedWhileOpen, resizes.watchedCount()]).toEqual([1, 0]);
   });
 });

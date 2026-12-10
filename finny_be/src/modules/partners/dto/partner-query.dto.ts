@@ -29,7 +29,9 @@ export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQ
   @ApiPropertyOptional({
     maxLength: PARTNER_SEARCH_MAX_LENGTH,
     description:
-      'Part of the code, the name, the short name, an alias or the tax code, case ignored.',
+      'Part of the code, an old code, the name, the short name, an alias or the tax code, case ' +
+      'and Vietnamese marks ignored. Whoever may edit partners also finds them by an ID number, ' +
+      'a bank account, a phone or an email (UC 4.1 bước 3).',
   })
   @IsOptional()
   @Transform(trimText)

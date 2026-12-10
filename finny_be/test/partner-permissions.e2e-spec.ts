@@ -5,6 +5,8 @@ import {
   EAuditModule,
   EAuditRejectionReason,
   ECompanyRole,
+  EPartnerKind,
+  EPartnerSearchMatchField,
   EPartnerStatus,
   EPermissionAction,
   IPartner,
@@ -24,11 +26,12 @@ import {
   loginResultSchema,
   partnerBankAccountSchema,
   partnerGroupSchema,
+  partnerListItemSchema,
   partnerSchema,
   sessionUserSchema,
 } from './support/schemas';
 
-const { Update } = EPermissionAction;
+const { Create, Update } = EPermissionAction;
 
 type TCall = [method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object];
 
@@ -184,6 +187,108 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
     expect(renamedAccount.status).toBe(200);
     expect(deactivated.status).toBe(200);
     expect(partnerSchema.parse(deactivated.data).status).toBe(EPartnerStatus.Inactive);
+  });
+
+  it('keeps the name typed as an alias with the Create cell alone (QT-22 b)', async () => {
+    await allowPartnerDirectory(app, { [ECompanyRole.Manager]: [Create] });
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+
+    const kept = await call(manager, [
+      'post',
+      `/partners/${partner.id}/aliases`,
+      { name: 'Minh An' },
+    ]);
+    const edited = await call(manager, ['patch', `/partners/${partner.id}`, { name: 'Minh An' }]);
+
+    expect(kept.status).toBe(200);
+    expect(partnerSchema.parse(kept.data).aliases).toEqual(['Minh An']);
+    expect([edited.status, edited.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+  });
+
+  it('finds partners by ID and account numbers, phones and emails with the Update cell (UC 4.1 bước 3)', async () => {
+    const [bank] = bankSchema.array().parse((await call(accountant, ['get', '/banks'])).data);
+    await call(accountant, [
+      'patch',
+      `/partners/${partner.id}`,
+      { phone: '024 3888 0002', email: 'KeToan@MinhAn.vn' },
+    ]);
+    const person = partnerSchema.parse(
+      (
+        await call(accountant, [
+          'post',
+          '/partners',
+          partnerBody({
+            code: 'NCC-05',
+            name: 'Trần Thị Hoa',
+            kind: EPartnerKind.Individual,
+            identityNo: '001090012345',
+          }),
+        ])
+      ).data,
+    );
+    // QT-13.3 f: a number taken from a partner merged into this one. Set by hand: P0-T09 merges.
+    await app.prisma.partner.update({
+      where: { id: person.id },
+      data: { otherIdentityNos: ['079090054321'] },
+    });
+    const requester = await registerAt(app, hoanLong, [CompanyRole.REQUESTER]);
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const administrator = await registerAt(app, hoanLong, [CompanyRole.ACCOUNTANT]);
+    await grantRole(app, administrator.user.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+    const found = async (as: ICompanyActor, words: string) => {
+      const reply = await call(as, ['get', `/partners?q=${encodeURIComponent(words)}`]);
+      expect(reply.status).toBe(200);
+      return partnerListItemSchema
+        .array()
+        .parse(reply.data)
+        .map(({ code, searchMatches }) => ({ code, searchMatches }));
+    };
+    const { BankAccount, Email, IdentityNo, Phone } = EPartnerSearchMatchField;
+    const byAccount = {
+      code: 'DT00125',
+      searchMatches: [{ field: BankAccount, value: '0011004567890', bankName: bank?.shortName }],
+    };
+
+    await expect(found(accountant, '0011 0045 67890')).resolves.toEqual([byAccount]);
+    await expect(found(requester, '4567890')).resolves.toEqual([byAccount]);
+    // Spaces, dots and dashes of a phone count for nothing, as in QT-21 b.
+    await expect(found(accountant, '0243888')).resolves.toEqual([
+      {
+        code: 'DT00125',
+        searchMatches: [{ field: Phone, value: '024 3888 0002', bankName: null }],
+      },
+    ]);
+    // Saved in lower case (FIN-01 email rule); looked for in any case.
+    await expect(found(accountant, 'KETOAN@minhan')).resolves.toEqual([
+      {
+        code: 'DT00125',
+        searchMatches: [{ field: Email, value: 'ketoan@minhan.vn', bankName: null }],
+      },
+    ]);
+    // A person's numbers stay masked in the list (QT-34 a), other ID numbers included.
+    await expect(found(accountant, '001090012345')).resolves.toEqual([
+      {
+        code: 'NCC-05',
+        searchMatches: [{ field: IdentityNo, value: '********2345', bankName: null }],
+      },
+    ]);
+    await expect(found(accountant, '079090054321')).resolves.toEqual([
+      {
+        code: 'NCC-05',
+        searchMatches: [{ field: IdentityNo, value: '********4321', bankName: null }],
+      },
+    ]);
+    // View alone, or an administrator (QT-34 b), finds none of them.
+    for (const as of [manager, administrator]) {
+      for (const words of ['0011004567890', '0243888', 'ketoan@', '001090012345']) {
+        await expect(found(as, words)).resolves.toEqual([]);
+      }
+    }
+    // The fields every reader searches still find the partner, with nothing to explain.
+    await expect(found(manager, 'vat tu')).resolves.toEqual([
+      { code: 'DT00125', searchMatches: [] },
+    ]);
   });
 
   it('refuses an administrator any write, even with the accountant role at the working company', async () => {

@@ -60,6 +60,7 @@ import type {
   IPartnerImportPendingRowQuery,
   IPartnerImportRow,
   IPartnerImportRowQuery,
+  IPartnerListItem,
   IPartnerListQuery,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionListQuery,
@@ -109,7 +110,7 @@ const toQueryString = ({ page, q, ...filters }: Record<string, TQueryValue>): st
 
 export const getPartners = async (
   filter: IPartnerListQuery,
-): Promise<IPaginatedResponse<IPartner>> =>
+): Promise<IPaginatedResponse<IPartnerListItem>> =>
   apiClient(`/partners${toQueryString({ ...filter })}`, partnerPageSchema);
 
 /**

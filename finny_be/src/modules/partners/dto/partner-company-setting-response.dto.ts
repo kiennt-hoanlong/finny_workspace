@@ -54,6 +54,14 @@ export class PartnerCompanySettingResponseDto implements IPartnerCompanySetting 
   })
   saved!: PartnerCompanySettingValuesDto | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description: 'When the company last saved it; null with saved. A save sends it back.',
+  })
+  updatedAt!: string | null;
+
   @ApiProperty({ type: PartnerAppliedSettingDto })
   applied!: PartnerAppliedSettingDto;
 

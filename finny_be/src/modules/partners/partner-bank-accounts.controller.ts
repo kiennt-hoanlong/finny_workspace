@@ -82,17 +82,21 @@ export class PartnerBankAccountsController {
     @AuditContext() context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     const { isActive, ...fields } = dto;
+    // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
+    const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');
     if (isActive !== undefined) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }
-    if (isActive === undefined || Object.keys(fields).length > 0) {
+    if (isActive === undefined || edited.length > 0) {
       await this.access.assert(request, actor, EPermissionAction.Update);
     }
     return this.bankAccountsService.update(id, accountId, dto, context);
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'The account is gone; a default account leaves no default' })
+  @ApiNoContentResponse({
+    description: 'The account is gone; the flag of a default account goes on (QT-07 c)',
+  })
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Delete)
   @Delete(':accountId')

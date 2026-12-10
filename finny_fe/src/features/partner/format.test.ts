@@ -1,18 +1,212 @@
-import { EPartnerKind } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPartnerDuplicateSignal,
+  EPartnerKind,
+  EPartnerMergeSuggestionOrigin,
+  EPartnerStatus,
+} from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { partnerFixture } from '@/test-utils';
+import { ApiContractError, ApiError } from '@/lib';
+import {
+  foreignPartnerFixture,
+  inactiveDuplicateSuggestionFixture,
+  individualPartnerFixture,
+  internalCompanyFixture,
+  partnerFixture,
+} from '@/test-utils';
 
 import {
+  formatCompanyNames,
+  formatPartnerBalanceLabel,
+  formatPartnerBalanceValue,
+  formatPartnerDuplicateSignals,
+  formatPartnerDuplicateSummary,
+  formatPartnerLabel,
+  formatPartnerMergeAliases,
+  formatPartnerMergeBasis,
+  formatPartnerMergeCandidate,
   formatPartnerRoles,
   formatPartnerSummary,
+  formatVoucherCounts,
+  getPartnerMergeErrorKey,
   isNewPartnerName,
+  toFindPartnerDuplicatesInput,
+  toPartnerFormValues,
   toUpdatePartnerInput,
 } from './format';
+
+import type { ICodedRef } from '@finny/shared';
 
 import type { TPartnerFormInput } from './schemas';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
+const tEn = createI18n('en').getFixedT('en', 'partner');
+
+const hoanLong: ICodedRef = { id: 'c-1', code: 'HL', name: 'Hoàn Long' };
+
+describe('formatPartnerLabel', () => {
+  it('writes the code, then the name', () => {
+    expect(formatPartnerLabel({ code: 'DT00131', name: 'Cty Minh An' })).toBe(
+      'DT00131 Cty Minh An',
+    );
+  });
+});
+
+describe('formatPartnerMergeBasis', () => {
+  it('names every signal the pair shared, in the order the API sends them', () => {
+    expect(
+      formatPartnerMergeBasis(
+        {
+          signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
+          origin: EPartnerMergeSuggestionOrigin.SystemScan,
+        },
+        tEn,
+      ),
+    ).toBe('Same tax code, Similar name');
+    expect(
+      formatPartnerMergeBasis(
+        {
+          signals: [EPartnerDuplicateSignal.TaxCode],
+          origin: EPartnerMergeSuggestionOrigin.UserSuggested,
+        },
+        t,
+      ),
+    ).toBe('Trùng mã số thuế');
+  });
+
+  it('says how the suggestion came about when the pair shares no signal', () => {
+    expect(
+      formatPartnerMergeBasis(
+        { signals: [], origin: EPartnerMergeSuggestionOrigin.UserSuggested },
+        tEn,
+      ),
+    ).toBe('Suggested by a user');
+    expect(
+      formatPartnerMergeBasis(
+        { signals: [], origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint },
+        tEn,
+      ),
+    ).toBe('Created despite a duplicate hint');
+  });
+});
+
+describe('formatPartnerBalanceLabel', () => {
+  it('names the company the balance is at', () => {
+    expect(formatPartnerBalanceLabel('Hoàn Long', t)).toBe('Công nợ hiện tại tại Hoàn Long');
+  });
+
+  it('names no company for the line of the companies the API does not name', () => {
+    expect(formatPartnerBalanceLabel(null, t)).toBe('Công nợ hiện tại');
+  });
+});
+
+describe('formatPartnerBalanceValue', () => {
+  it('gives the amounts open, as design 4.9 writes them', () => {
+    expect(
+      formatPartnerBalanceValue(
+        { company: hoanLong, receivable: 0, payable: 44_000_000, unpostedVoucherCount: 0 },
+        t,
+      ),
+    ).toBe('Phải trả 44.000.000 đ');
+    expect(
+      formatPartnerBalanceValue(
+        { company: hoanLong, receivable: 15_000_000, payable: 0, unpostedVoucherCount: 2 },
+        t,
+      ),
+    ).toBe('Phải thu 15.000.000 đ · 2 chứng từ chưa ghi sổ');
+    expect(
+      formatPartnerBalanceValue(
+        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 1 },
+        tEn,
+      ),
+    ).toBe('1 unposted voucher');
+  });
+
+  it('writes a count of vouchers as the other figures of the page, with thousands dots', () => {
+    expect(
+      formatPartnerBalanceValue(
+        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 1200 },
+        t,
+      ),
+    ).toBe('1.200 chứng từ chưa ghi sổ');
+  });
+
+  it('says there is nothing open when every figure is 0', () => {
+    expect(
+      formatPartnerBalanceValue(
+        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 0 },
+        t,
+      ),
+    ).toBe('Không có');
+  });
+
+  it('only says something is open where the user may not see the figures (QT-11.1 c)', () => {
+    expect(
+      formatPartnerBalanceValue(
+        { company: hoanLong, receivable: null, payable: null, unpostedVoucherCount: null },
+        t,
+      ),
+    ).toBe('Đối tác còn số dư công nợ tại Hoàn Long');
+  });
+
+  it('says something is open at the other companies of the group (QT-11.1 b)', () => {
+    expect(
+      formatPartnerBalanceValue(
+        { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
+        t,
+      ),
+    ).toBe('Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm');
+  });
+});
+
+describe('formatVoucherCounts', () => {
+  it('gives the total, then the count of each type', () => {
+    expect(formatVoucherCounts([{ voucherType: 'chứng từ chi tiền', count: 2 }])).toBe(
+      '2 (chứng từ chi tiền: 2)',
+    );
+    expect(
+      formatVoucherCounts([
+        { voucherType: 'PAYMENT', count: 1200 },
+        { voucherType: 'RECEIPT', count: 3 },
+      ]),
+    ).toBe('1.203 (PAYMENT: 1.200, RECEIPT: 3)');
+  });
+
+  it('is 0 when no voucher moves', () => {
+    expect(formatVoucherCounts([])).toBe('0');
+  });
+});
+
+describe('formatPartnerMergeAliases', () => {
+  it('lists the names the partner kept takes', () => {
+    expect(formatPartnerMergeAliases(['Cty Minh An', 'Minh An'], t)).toBe('Cty Minh An, Minh An');
+  });
+
+  it('says none when the merge adds no name', () => {
+    expect(formatPartnerMergeAliases([], t)).toBe('Không có');
+  });
+});
+
+/** What the form of `individualPartnerFixture` gives when its masked numbers are left as they came. */
+const UNTOUCHED_INDIVIDUAL_INPUT: TPartnerFormInput = {
+  code: 'DT00130',
+  name: 'Nguyễn Văn An',
+  shortName: null,
+  kind: EPartnerKind.Individual,
+  isCustomer: true,
+  isSupplier: false,
+  isForeign: false,
+  taxCode: '******5678',
+  identityNo: '********2345',
+  internalCompanyId: null,
+  address: null,
+  phone: null,
+  email: null,
+  contactName: null,
+  receivableCreditDays: null,
+  payableCreditDays: 30,
+};
 
 describe('formatPartnerRoles', () => {
   it('names every role the partner has', () => {
@@ -24,6 +218,26 @@ describe('formatPartnerRoles', () => {
 
   it('is empty for a partner with no role', () => {
     expect(formatPartnerRoles({ isCustomer: false, isSupplier: false }, t)).toBe('');
+  });
+});
+
+describe('formatPartnerMergeCandidate', () => {
+  it('joins tax code, roles and status as design 4.9 writes them', () => {
+    expect(formatPartnerMergeCandidate(partnerFixture, t)).toBe(
+      'Mã số thuế 0101234567 · Nhà cung cấp · Đang dùng',
+    );
+    expect(
+      formatPartnerMergeCandidate(
+        { ...partnerFixture, isCustomer: true, status: EPartnerStatus.Inactive },
+        tEn,
+      ),
+    ).toBe('Tax code 0101234567 · Customer, Supplier · Inactive');
+  });
+
+  it('leaves out what the partner does not have, but always says its status', () => {
+    expect(
+      formatPartnerMergeCandidate({ ...partnerFixture, taxCode: null, isSupplier: false }, t),
+    ).toBe('Đang dùng');
   });
 });
 
@@ -44,6 +258,194 @@ describe('formatPartnerSummary', () => {
   });
 });
 
+describe('formatPartnerDuplicateSignals', () => {
+  it('names what a likely duplicate matched on, in the order given (QT-21 d)', () => {
+    expect(
+      formatPartnerDuplicateSignals(
+        [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SameName],
+        t,
+      ),
+    ).toBe('Mã số thuế, Tên');
+    expect(formatPartnerDuplicateSignals([EPartnerDuplicateSignal.Email], t)).toBe('Email');
+  });
+
+  it('has a label for every signal the backend may give', () => {
+    Object.values(EPartnerDuplicateSignal).forEach((signal) => {
+      expect(formatPartnerDuplicateSignals([signal], t)).not.toContain('duplicate.signal');
+    });
+  });
+});
+
+describe('formatPartnerDuplicateSummary', () => {
+  it('gives the tax code and the match of a card, as in the design', () => {
+    expect(formatPartnerDuplicateSummary(inactiveDuplicateSuggestionFixture, t)).toBe(
+      'MST 0101234567 · khớp theo Tên',
+    );
+  });
+
+  it('leaves out a tax code the partner does not have', () => {
+    const { partner } = inactiveDuplicateSuggestionFixture;
+    expect(
+      formatPartnerDuplicateSummary(
+        { ...inactiveDuplicateSuggestionFixture, partner: { ...partner, taxCode: null } },
+        t,
+      ),
+    ).toBe('khớp theo Tên');
+  });
+});
+
+describe('toFindPartnerDuplicatesInput', () => {
+  it('sends the search what it compares, and nothing else (QT-21 a)', () => {
+    expect(
+      toFindPartnerDuplicatesInput({
+        ...UNTOUCHED_INDIVIDUAL_INPUT,
+        taxCode: '8012345678',
+        identityNo: '001090012345',
+        phone: '0243 123 4567',
+        email: 'an@example.vn',
+      }),
+    ).toStrictEqual({
+      name: 'Nguyễn Văn An',
+      kind: EPartnerKind.Individual,
+      taxCode: '8012345678',
+      identityNo: '001090012345',
+      phone: '0243 123 4567',
+      email: 'an@example.vn',
+    });
+  });
+});
+
+describe('formatCompanyNames', () => {
+  it('names the companies of a MISA reminder in the order given (QT-25 d)', () => {
+    expect(formatCompanyNames([hoanLong, { id: 'c-2', code: 'MD', name: 'Mindra' }])).toBe(
+      'Hoàn Long, Mindra',
+    );
+  });
+});
+
+describe('getPartnerMergeErrorKey', () => {
+  /** A refusal of the API, with the code it sends. */
+  const refusal = (code: EApiErrorCode, status = 400) =>
+    new ApiError(status, 'Refused', { code, message: 'Refused' });
+
+  it.each([
+    [EApiErrorCode.PartnerMergeCodeMismatch, 'partner:merge.confirm.codeMismatch'],
+    [EApiErrorCode.PartnerMergeVerificationRequired, 'partner:merge.confirm.verificationRequired'],
+    [EApiErrorCode.PartnerMergeBlocked, 'partner:merge.confirm.blocked'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+  ])('words %s in the terms of UC 4.9 when a merge is refused', (code, key) => {
+    expect(getPartnerMergeErrorKey(refusal(code), 'confirm')).toBe(key);
+  });
+
+  it.each([
+    EApiErrorCode.PartnerMergeSuggestionDecided,
+    EApiErrorCode.PartnerMerged,
+    EApiErrorCode.NotFound,
+  ])('says the data changed when a rejection meets %s', (code) => {
+    expect(getPartnerMergeErrorKey(refusal(code), 'reject')).toBe('partner:merge.changedByOthers');
+  });
+
+  it('says nothing changed only when the API refused a merge with no words of its own (4a)', () => {
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'confirm')).toBe(
+      'partner:merge.confirm.failed',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'confirm')).toBe(
+      'partner:merge.confirm.failed',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'reject')).toBe(
+      'common:error.unexpected',
+    );
+  });
+
+  it('does not say nothing changed when the merge may have gone through', () => {
+    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'confirm')).toBe(
+      'common:error.timeout',
+    );
+    expect(
+      getPartnerMergeErrorKey(
+        new DOMException('The request took too long', 'TimeoutError'),
+        'confirm',
+      ),
+    ).toBe('common:error.timeout');
+    // The answer came, 2xx, in a shape the page does not know.
+    expect(getPartnerMergeErrorKey(new ApiContractError(new Error('Bad shape')), 'confirm')).toBe(
+      'common:error.unexpected',
+    );
+  });
+
+  it('words the failures every page meets as the whole app does', () => {
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PermissionDenied, 403), 'confirm')).toBe(
+      'common:error.forbidden',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject')).toBe(
+      'common:error.forbidden',
+    );
+    expect(getPartnerMergeErrorKey(new TypeError('Failed to fetch'), 'reject')).toBe(
+      'common:error.network',
+    );
+  });
+
+  it.each([
+    [EApiErrorCode.PartnerMergeSamePartner, 'partner:merge.suggest.samePartner'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+  ])('words %s in the terms of UC 4.9 when a suggestion is refused', (code, key) => {
+    expect(getPartnerMergeErrorKey(refusal(code), 'create')).toBe(key);
+  });
+
+  it('words the other failures of a suggestion as the whole app does, 4a included', () => {
+    // Nothing is merged yet: the words of 4a are the merge's own.
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'create')).toBe(
+      'common:error.unexpected',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'create')).toBe(
+      'common:error.forbidden',
+    );
+    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'create')).toBe(
+      'common:error.timeout',
+    );
+    expect(getPartnerMergeErrorKey(new TypeError('Failed to fetch'), 'create')).toBe(
+      'common:error.network',
+    );
+  });
+
+  it('keeps the rules of a merge to the merge', () => {
+    // A rejection is not checked against them: a refusal that names one is unexpected.
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'reject')).toBe(
+      'common:error.unexpected',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'create')).toBe(
+      'common:error.unexpected',
+    );
+    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'reject')).toBe(
+      'common:error.unexpected',
+    );
+  });
+
+  it('gives keys the locales hold, in both languages', () => {
+    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'confirm'))).toBe(
+      'The merge failed and nothing changed. Try again',
+    );
+    expect(
+      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeCodeMismatch), 'confirm'), {
+        code: 'DT00131',
+      }),
+    ).toBe('Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã DT00131');
+    expect(t(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject'))).toBe(
+      'Bạn không có quyền thực hiện thao tác này.',
+    );
+    expect(
+      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create')),
+    ).toBe('Hai đối tác trùng nhau. Hãy chọn một đối tác khác');
+    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMerged, 409), 'create'))).toBe(
+      'Someone else changed this data. Reload the page',
+    );
+  });
+});
+
 describe('isNewPartnerName', () => {
   const partner = { name: 'Công ty TNHH Vật tư Minh An', aliases: ['Cty Minh An'] };
 
@@ -57,46 +459,86 @@ describe('isNewPartnerName', () => {
   });
 });
 
-describe('toUpdatePartnerInput', () => {
-  const person: TPartnerFormInput = {
-    code: 'NCC-05',
-    name: 'Nguyễn Văn An',
-    shortName: null,
-    kind: EPartnerKind.Individual,
-    isCustomer: false,
-    isSupplier: true,
-    taxCode: '******4567',
-    address: null,
-    phone: null,
-    email: null,
-    contactName: null,
-    receivableCreditDays: null,
-    payableCreditDays: null,
-  };
-  const saved = { taxCode: '******4567' };
-
-  it("leaves out an individual's masked tax code left as it came, and the code (QT-34 a)", () => {
-    const input = toUpdatePartnerInput(person, saved);
-
-    expect(input).not.toHaveProperty('taxCode');
-    expect(input).not.toHaveProperty('code');
-    expect(input).toMatchObject({ name: 'Nguyễn Văn An', kind: EPartnerKind.Individual });
+describe('toPartnerFormValues', () => {
+  it('fills the form with an organization, its numbers in full', () => {
+    expect(toPartnerFormValues(partnerFixture)).toMatchObject({
+      kind: EPartnerKind.Organization,
+      isForeign: false,
+      taxCode: '0101234567',
+      identityNo: '',
+      isInternal: false,
+      internalCompanyId: '',
+      savedInternalCompany: null,
+    });
   });
 
-  it('sends a tax code typed in place of the masked one, or the box cleared', () => {
-    expect(toUpdatePartnerInput({ ...person, taxCode: '8001234568' }, saved)).toMatchObject({
-      taxCode: '8001234568',
+  it('fills the numbers of a person as they came, masked: nothing is revealed (QT-34 a)', () => {
+    expect(toPartnerFormValues(individualPartnerFixture)).toMatchObject({
+      kind: EPartnerKind.Individual,
+      taxCode: '******5678',
+      identityNo: '********2345',
     });
-    expect(toUpdatePartnerInput({ ...person, taxCode: null }, saved)).toMatchObject({
-      taxCode: null,
+  });
+
+  it('ticks "Nước ngoài" for a foreign partner, its tax code as it is written there', () => {
+    expect(toPartnerFormValues(foreignPartnerFixture)).toMatchObject({
+      isForeign: true,
+      taxCode: 'GB 123/456',
     });
+  });
+
+  it('ticks "Công ty trong nhóm" with the company the partner stands for', () => {
+    expect(
+      toPartnerFormValues({ ...partnerFixture, internalCompany: internalCompanyFixture }),
+    ).toMatchObject({
+      isInternal: true,
+      internalCompanyId: 'co-mindra',
+      savedInternalCompany: internalCompanyFixture,
+    });
+  });
+});
+
+describe('toUpdatePartnerInput', () => {
+  it('sends neither the code nor a number left masked: the backend keeps them (QT-34 a)', () => {
+    expect(
+      toUpdatePartnerInput(UNTOUCHED_INDIVIDUAL_INPUT, individualPartnerFixture),
+    ).toStrictEqual({
+      name: 'Nguyễn Văn An',
+      shortName: null,
+      kind: EPartnerKind.Individual,
+      isCustomer: true,
+      isSupplier: false,
+      isForeign: false,
+      internalCompanyId: null,
+      address: null,
+      phone: null,
+      email: null,
+      contactName: null,
+      receivableCreditDays: null,
+      payableCreditDays: 30,
+    });
+  });
+
+  it('sends a number typed over its mask, and null for one cleared', () => {
+    expect(
+      toUpdatePartnerInput(
+        { ...UNTOUCHED_INDIVIDUAL_INPUT, taxCode: '8012345679', identityNo: null },
+        individualPartnerFixture,
+      ),
+    ).toMatchObject({ taxCode: '8012345679', identityNo: null });
   });
 
   it("sends an organization's tax code, which never comes masked", () => {
-    const organization = { ...person, kind: EPartnerKind.Organization, taxCode: '0101234567' };
-
-    expect(toUpdatePartnerInput(organization, { taxCode: '0101234567' })).toMatchObject({
+    const organization = {
+      ...UNTOUCHED_INDIVIDUAL_INPUT,
+      kind: EPartnerKind.Organization,
       taxCode: '0101234567',
+      identityNo: null,
+    };
+
+    expect(toUpdatePartnerInput(organization, partnerFixture)).toMatchObject({
+      taxCode: '0101234567',
+      identityNo: null,
     });
   });
 });

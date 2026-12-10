@@ -1,0 +1,212 @@
+import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
+
+import { RequireAuth } from '@/features/auth';
+import {
+  fin03Cells,
+  hoanLongFixture,
+  partnerFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+} from '@/test-utils';
+
+import { EditPartnerPage } from './edit-partner-page';
+import { NewPartnerPage } from './new-partner-page';
+import { PartnerDetailPage } from './partner-detail-page';
+import { PartnerPagesLayout } from './partner-pages-layout';
+import { PartnersPage } from './partners-page';
+import { RouteError } from './route-error';
+
+import type { IScreenCheckInput } from '@finny/shared';
+
+const NO_ACCESS = 'You do not have permission to do this. Contact your administrator';
+
+/**
+ * The partner pages under the guards and the error boundary the router gives them: a page shows
+ * once the session, and with it the cells of the user, is read.
+ */
+const renderAt = (route: string) =>
+  renderWithProviders(
+    <Routes>
+      <Route element={<RequireAuth />}>
+        <Route element={<PartnerPagesLayout />} path="catalogs/partners">
+          <Route index element={<PartnersPage />} />
+          <Route element={<NewPartnerPage />} path="new" />
+          <Route element={<PartnerDetailPage />} path=":id" />
+          <Route element={<EditPartnerPage />} path=":id/edit" />
+        </Route>
+      </Route>
+    </Routes>,
+    { route, errorElement: <RouteError /> },
+  );
+
+const findNoAccess = async () => screen.findByRole('heading', { name: NO_ACCESS });
+
+/** The refusals the pages report for the server to log (FIN-01 NFR 11), refused as it would. */
+const recordScreenChecks = (): IScreenCheckInput[] => {
+  const checks: IScreenCheckInput[] = [];
+  server.use(
+    http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+      checks.push((await request.json()) as IScreenCheckInput);
+      return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+    }),
+  );
+  return checks;
+};
+
+describe('the pages of the directory for a user without View (UC 4.1 4b)', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
+  it.each([
+    '/catalogs/partners',
+    '/catalogs/partners/new',
+    '/catalogs/partners/pt-1',
+    '/catalogs/partners/pt-1/edit',
+  ])('refuses %s, reads no partner, and has the server log it once', async (route) => {
+    const readPartners = vi.fn(() => HttpResponse.json(partnerFixture));
+    server.use(http.get('*/partners', readPartners), http.get('*/partners/:id', readPartners));
+    const checks = recordScreenChecks();
+    signInWith([]);
+    const { queryClient } = renderAt(route);
+
+    expect(await findNoAccess()).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    await waitFor(() => {
+      expect(checks).toHaveLength(1);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    // Once a visit, however often the window comes back or the network returns.
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    expect(checks).toEqual([
+      { module: EAuditModule.Fin03, action: EPermissionAction.View, path: route },
+    ]);
+    expect(readPartners).not.toHaveBeenCalled();
+  });
+});
+
+describe('"Thêm đối tác" for the cells of the user (QT-19 c)', () => {
+  it('opens for a user with Create on FIN-03', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create));
+    renderAt('/catalogs/partners/new');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Add partner' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(NO_ACCESS)).not.toBeInTheDocument();
+  });
+
+  it('is closed to a user without Create, whatever else they hold', async () => {
+    const checks = recordScreenChecks();
+    signInWith(
+      fin03Cells(EPermissionAction.Update, EPermissionAction.Delete, EPermissionAction.Export),
+    );
+    renderAt('/catalogs/partners/new');
+
+    expect(await findNoAccess()).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('region', { name: 'Partner details' })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.Create,
+          path: '/catalogs/partners/new',
+        },
+      ]);
+    });
+  });
+
+  it('still opens while the working company is inactive: only the cell decides', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create), { ...hoanLongFixture, isActive: false });
+    renderAt('/catalogs/partners/new');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Add partner' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('"Sửa đối tác" for the cells of the user (QT-19 d)', () => {
+  it('opens for a user with Update on FIN-03', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+    renderAt('/catalogs/partners/pt-1/edit');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Edit partner' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Partner name')).toHaveValue(partnerFixture.name);
+  });
+
+  it('is closed to a user without Update, and does not read the partner', async () => {
+    const readPartner = vi.fn(() => HttpResponse.json(partnerFixture));
+    server.use(http.get('*/partners/:id', readPartner));
+    const checks = recordScreenChecks();
+    signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Delete));
+    renderAt('/catalogs/partners/pt-1/edit');
+
+    expect(await findNoAccess()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.Update,
+          path: '/catalogs/partners/pt-1/edit',
+        },
+      ]);
+    });
+    expect(readPartner).not.toHaveBeenCalled();
+  });
+
+  it('still opens while the working company is inactive, and says why the save is refused', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update), { ...hoanLongFixture, isActive: false });
+    server.use(
+      http.patch('*/partners/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.CompanyInactive }, { status: 403 }),
+      ),
+    );
+    renderAt('/catalogs/partners/pt-1/edit');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('The partner was not saved');
+    expect(callout).toHaveTextContent(
+      'The company you work in is inactive. You can view, but not change anything.',
+    );
+  });
+});
+
+describe('the partner of the URL, when the backend refuses to show it', () => {
+  it.each([
+    ['/catalogs/partners/pt-1', EApiErrorCode.PermissionDenied],
+    ['/catalogs/partners/pt-1', EApiErrorCode.Forbidden],
+    ['/catalogs/partners/pt-1/edit', EApiErrorCode.PermissionDenied],
+  ])('says %s is closed on a 403 %s, instead of the error page', async (route, code) => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+    server.use(http.get('*/partners/:id', () => HttpResponse.json({ code }, { status: 403 })));
+    renderAt(route);
+
+    expect(await findNoAccess()).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,58 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The badge sits at the right of the first partner. */
+.item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* The card around the list draws the bottom edge. */
+.item:last-child {
+  border-bottom: 0;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+/* One line each: a long name ends with an ellipsis. */
+.title,
+.line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  color: var(--mindra-foreground);
+  text-decoration: none;
+}
+
+/* The whole item opens the compare page, as the row does in the grid. The item is what places
+   it, so the clipping of the link leaves it whole. */
+.title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.line {
+  margin: 0;
+  color: var(--mindra-foreground);
+}
+
+.summary {
+  color: var(--mindra-muted-foreground);
+}

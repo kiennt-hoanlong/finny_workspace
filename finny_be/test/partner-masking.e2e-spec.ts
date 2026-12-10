@@ -13,7 +13,12 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
-import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/schemas';
+import {
+  bankSchema,
+  partnerBankAccountSchema,
+  partnerListItemSchema,
+  partnerSchema,
+} from './support/schemas';
 
 const revealedSchema = z.strictObject({
   identityNo: z.string().nullable(),
@@ -86,7 +91,7 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
     const detail = partnerSchema.parse(
       (await app.api.get(`/partners/${person.id}`, as(accountant))).data,
     );
-    const listed = partnerSchema
+    const listed = partnerListItemSchema
       .array()
       .parse((await app.api.get('/partners?limit=50', as(accountant))).data)
       .find(({ id }) => id === person.id);

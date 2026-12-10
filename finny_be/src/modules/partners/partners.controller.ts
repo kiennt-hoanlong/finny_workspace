@@ -33,7 +33,7 @@ import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
 import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
-import { PartnerResponseDto } from './dto/partner-response.dto';
+import { PartnerListItemResponseDto, PartnerResponseDto } from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
@@ -43,7 +43,7 @@ import {
   TPartnerAccessRequest,
 } from './partner-access.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
-import { IPartnerView } from './partner.view';
+import { IPartnerListItemView, IPartnerView } from './partner.view';
 import { PartnersService } from './partners.service';
 
 /** QT-19: each route names the cell of FIN-03 it needs at the working company. */
@@ -64,11 +64,14 @@ export class PartnersController {
     private readonly access: PartnerAccessService,
   ) {}
 
-  @ApiEnvelope(PartnerResponseDto, { paginated: true })
+  @ApiEnvelope(PartnerListItemResponseDto, { paginated: true })
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get()
-  findAll(@Query() query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
-    return this.partnersService.findAll(query);
+  findAll(
+    @Query() query: PartnerQueryDto,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<PaginatedResult<IPartnerListItemView>> {
+    return this.partnersService.findAll(query, user);
   }
 
   @ApiEnvelope(PartnerResponseDto)
@@ -120,20 +123,26 @@ export class PartnersController {
     @AuditContext() context: IAuditContext,
   ): Promise<IPartnerView> {
     const { status, ...fields } = dto;
+    // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
+    const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');
     if (status !== undefined) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }
-    if (status === undefined || Object.keys(fields).length > 0) {
+    if (status === undefined || edited.length > 0) {
       await this.access.assert(request, actor, EPermissionAction.Update);
     }
     return this.partnersService.update(id, dto, actor.id, context);
   }
 
-  /** Answers with the partner, whether the name was new to it or not. */
+  /**
+   * "Dùng đối tác này" wherever a partner is typed: the Create cell, since keeping the name typed
+   * as an alias needs no Update (QT-22 b). Answers with the partner, whether the name was new to it
+   * or not.
+   */
   @ApiEnvelope(PartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post(':id/aliases')
   addAlias(
     @Param('id', ParseUUIDPipe) id: string,
@@ -190,7 +199,7 @@ export class PartnersController {
     @CurrentUser() actor: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IPartnerExportRow[]> {
-    return this.partnersService.exportRows(query, actor.id, context);
+    return this.partnersService.exportRows(query, actor, context);
   }
 
   /** QT-34 b: "Hiện". The Update cell; an administrator never. Each reveal is logged. */

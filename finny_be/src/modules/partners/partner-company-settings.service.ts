@@ -28,7 +28,7 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
-import { partnerMergedError } from './partner-errors';
+import { assertUnchangedSince, partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
 /** What a company's empty field falls back to (QT-09 b): the partner's own credit days. */
@@ -40,7 +40,11 @@ const PARTNER_DEFAULTS_SELECT = {
 
 const COMPANY_SELECT = { id: true, code: true, name: true, status: true } as const;
 
-const SETTING_SELECT = { id: true, ...PARTNER_COMPANY_SETTING_AUDIT_SELECT } as const;
+const SETTING_SELECT = {
+  id: true,
+  ...PARTNER_COMPANY_SETTING_AUDIT_SELECT,
+  updatedAt: true,
+} as const;
 
 type TSettingRow = Prisma.PartnerCompanySettingGetPayload<{ select: typeof SETTING_SELECT }>;
 
@@ -115,6 +119,7 @@ export class PartnerCompanySettingsService {
         {
           company,
           saved,
+          updatedAt: row ? row.updatedAt.toISOString() : null,
           applied: toAppliedSetting(saved, partner),
           canUpdate:
             hasPermission(cells, EAuditModule.Fin03, EPermissionAction.Update) &&
@@ -174,6 +179,7 @@ export class PartnerCompanySettingsService {
       }
       const where = { partnerId_companyId: { partnerId, companyId } };
       const before = await tx.partnerCompanySetting.findUnique({ where, select: SETTING_SELECT });
+      assertUnchangedSince(before?.updatedAt ?? null, dto.expectedUpdatedAt);
       const entry = (
         action: EAuditAction,
         id: string,
@@ -192,7 +198,13 @@ export class PartnerCompanySettingsService {
             entry(EAuditAction.Delete, before.id, { before: toSettingAuditValues(before) }),
           );
         }
-        return { company, saved: null, applied: toAppliedSetting(null, partner), canUpdate: true };
+        return {
+          company,
+          saved: null,
+          updatedAt: null,
+          applied: toAppliedSetting(null, partner),
+          canUpdate: true,
+        };
       }
       const after = await tx.partnerCompanySetting.upsert({
         where,
@@ -213,7 +225,13 @@ export class PartnerCompanySettingsService {
         }
       }
       const saved = toSavedValues(after);
-      return { company, saved, applied: toAppliedSetting(saved, partner), canUpdate: true };
+      return {
+        company,
+        saved,
+        updatedAt: after.updatedAt.toISOString(),
+        applied: toAppliedSetting(saved, partner),
+        canUpdate: true,
+      };
     });
   }
 }

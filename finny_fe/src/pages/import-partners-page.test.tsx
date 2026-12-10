@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EPartnerDuplicateSignal,
   EPartnerImportRowAction,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -10,16 +11,18 @@ import {
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import writeXlsxFile from 'write-excel-file/browser';
 
-import { authKeys, useSessionQuery } from '@/features/auth';
+import { authKeys, useSessionQuery, useSwitchCompanyMutation } from '@/features/auth';
 import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import {
   hoanLongFixture,
+  mindraFixture,
   partnerImportAssignedCodePageFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
@@ -66,7 +69,8 @@ const renderPage = (searchParams = '', locale: 'en' | 'vi' = 'en') =>
         }
       />
     </Routes>,
-    { route: '/catalogs/partners/import', searchParams, hasUrlMemory: true, locale },
+    // The query reaches the router as well as nuqs, as in the app, where a page reads its address.
+    { route: `/catalogs/partners/import${searchParams}`, searchParams, hasUrlMemory: true, locale },
   );
 
 /** The page once the session is read and the page shown. */
@@ -94,6 +98,18 @@ const beSignedInWith = (...actions: EPermissionAction[]): void => {
       composePermissionCode(EAuditModule.Fin03, action),
     ),
   );
+};
+
+/** The screen checks the page sends, each refused as the server refuses a user without the cell. */
+const recordScreenChecks = (): unknown[] => {
+  const checks: unknown[] = [];
+  server.use(
+    http.post('*/api/backend/access/screen-checks', async ({ request }) => {
+      checks.push(await request.json());
+      return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
+    }),
+  );
+  return checks;
 };
 
 const answerImports = (items: IPartnerImport[]): void => {
@@ -494,17 +510,85 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
 });
 
 describe('ImportPartnersPage, who may use it', () => {
-  it('tells a user who may not create partners that the page is not theirs (QT-19 c)', async () => {
-    beSignedInWith();
-    renderPage();
-
-    expect(
-      await screen.findByRole('heading', {
-        name: 'You do not have permission to do this. Contact your administrator',
+  /** The imports, their rows and the rows awaiting a choice that the page asks for. */
+  const recordImportReads = (): string[] => {
+    const reads: string[] = [];
+    server.use(
+      http.get('*/api/backend/partner-import*', ({ request }) => {
+        reads.push(new URL(request.url).pathname);
+        return HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
       }),
-    ).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Import from Excel' })).not.toBeInTheDocument();
-    await waitFor(() => expect(document.title).toContain('Import from Excel'));
+    );
+    return reads;
+  };
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
+  it.each([
+    ['who may only look at partners', [EPermissionAction.View]],
+    ['with no cell of FIN-03', []],
+  ])(
+    'tells a user %s that the page is not theirs, reads nothing, and has the server log it once (QT-19 c, FIN-01 NFR 11)',
+    async (_who, actions) => {
+      beSignedIn(actions.map((action) => composePermissionCode(EAuditModule.Fin03, action)));
+      const checks = recordScreenChecks();
+      const reads = recordImportReads();
+      const { queryClient } = renderPage('?run=imp-1&tab=pending');
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'You do not have permission to do this. Contact your administrator',
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Import from Excel' })).not.toBeInTheDocument();
+      await waitFor(() => expect(document.title).toContain('Import from Excel'));
+      await waitFor(() => {
+        expect(checks).toHaveLength(1);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      // The page was opened with a query, which the address the server records leaves out: one
+      // with a query is refused unlogged.
+      expect(checks).toEqual([
+        {
+          module: EAuditModule.Fin03,
+          action: EPermissionAction.Create,
+          path: '/catalogs/partners/import',
+        },
+      ]);
+      expect(reads).toEqual([]);
+    },
+  );
+
+  it('logs the refusal once a visit, however often the window comes back or the network returns', async () => {
+    beSignedInWith();
+    const checks = recordScreenChecks();
+    const { queryClient } = renderPage();
+    await waitFor(() => {
+      expect(checks).toHaveLength(1);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(checks).toHaveLength(1);
+  });
+
+  it('opens to a user who may create partners without asking the server about it', async () => {
+    const checks = recordScreenChecks();
+    const { queryClient } = await renderPageSignedIn();
+
+    expect(await screen.findByRole('heading', { name: 'Import from Excel' })).toBeVisible();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(checks).toEqual([]);
   });
 
   it('shows the imports and the rows awaiting, without anything to do, while the company is inactive', async () => {
@@ -536,6 +620,118 @@ describe('ImportPartnersPage, who may use it', () => {
       await screen.findByRole('heading', { name: 'Import DanhBaDoiTac-MISA.xlsx' }),
     ).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Upload a file' })).not.toBeInTheDocument();
+  });
+});
+
+/** The company switch of the app frame (FIN-01 UC 4.3), to Mindra. */
+const SwitchToMindra = () => {
+  const { mutate } = useSwitchCompanyMutation();
+  return (
+    <button onClick={() => mutate(mindraFixture.id)} type="button">
+      switch
+    </button>
+  );
+};
+
+describe('ImportPartnersPage, switching the company', () => {
+  let stopRecording = (): void => undefined;
+
+  afterEach(() => {
+    stopRecording();
+  });
+
+  /**
+   * The switch moves the session to Mindra, where the user holds `atMindra` on FIN-03. Returns
+   * each request sent once the server has switched.
+   */
+  const recordAfterSwitch = (atMindra: EPermissionAction[]): string[] => {
+    const asked: string[] = [];
+    let isSwitched = false;
+    server.use(
+      http.post('*/api/backend/auth/active-company', () => {
+        isSwitched = true;
+        return HttpResponse.json({
+          ...sessionUserFixture,
+          permissions: atMindra.map((action) => composePermissionCode(EAuditModule.Fin03, action)),
+          activeCompany: mindraFixture,
+        });
+      }),
+    );
+    const record = ({ request }: { request: Request }): void => {
+      if (isSwitched) asked.push(`${request.method} ${new URL(request.url).pathname}`);
+    };
+    server.events.on('request:start', record);
+    stopRecording = () => {
+      server.events.removeListener('request:start', record);
+    };
+    return asked;
+  };
+
+  /** The page beside the home page that the switch opens, as the app routes them. */
+  const renderPageWithSwitch = () =>
+    renderWithProviders(
+      <>
+        <SwitchToMindra />
+        <Routes>
+          <Route element={<p>home</p>} path="/" />
+          <Route
+            path="catalogs/partners/import"
+            element={
+              <AfterSession>
+                <ImportPartnersPage />
+              </AfterSession>
+            }
+          />
+        </Routes>
+      </>,
+      { route: '/catalogs/partners/import', hasUrlMemory: true },
+    );
+
+  /** Switches to Mindra, then waits for the switch and for whatever it sets off. */
+  const switchToMindra = async (queryClient: QueryClient): Promise<void> => {
+    await userEvent.click(screen.getByRole('button', { name: 'switch' }));
+    expect(await screen.findByText('home')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+  };
+
+  it('asks nothing at Mindra when a user who was refused the page at Hoàn Long switches to Mindra (FIN-01 NFR 11)', async () => {
+    beSignedInWith();
+    const checks = recordScreenChecks();
+    const askedAfterSwitch = recordAfterSwitch([EPermissionAction.View]);
+    const { queryClient } = renderPageWithSwitch();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'You do not have permission to do this. Contact your administrator',
+      }),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(checks).toHaveLength(1);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    await switchToMindra(queryClient);
+
+    // A check sent now would log, at Mindra, the refusal of a page the user never opened there.
+    expect(askedAfterSwitch).toEqual([]);
+    expect(checks).toHaveLength(1);
+  });
+
+  it('reads nothing at Mindra when a user who may import at Hoàn Long switches to Mindra, where they may not (FIN-01 NFR 11)', async () => {
+    const checks = recordScreenChecks();
+    const askedAfterSwitch = recordAfterSwitch([]);
+    const { queryClient } = renderPageWithSwitch();
+    expect(await screen.findByRole('heading', { name: 'Import from Excel' })).toBeVisible();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    await switchToMindra(queryClient);
+
+    // Mindra opens no catalog for this user: each read sent there once the switch is answered
+    // would be refused and logged.
+    expect(askedAfterSwitch).toEqual([]);
+    expect(checks).toEqual([]);
   });
 });
 
@@ -749,9 +945,28 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     const card = within(await findCard());
 
     // The grid and the phone cards each say so; CSS shows one of them.
+    const notes = card.getAllByText('matched DT00090, which was merged into this partner');
+    expect(notes).toHaveLength(2);
+  });
+
+  it('names what a suggestion matched on in the words of the add form (QT-21 d)', async () => {
+    const [row] = partnerImportPendingRowPageFixture.items;
+    const [suggestion] = partnerImportPendingRowFixture.suggestions;
+    if (!row || !suggestion) throw new Error('The fixtures hold a pending row and its suggestion');
+    const signals = [EPartnerDuplicateSignal.IdentityNo, EPartnerDuplicateSignal.BankAccount];
+    answerPendingRows([{ ...row, suggestions: [{ ...suggestion, signals }] }]);
+    renderPage('?tab=pending');
+    const card = within(await findCard());
+    const suggestions = within(card.getByRole('group', { name: 'Suggested partners for row 5' }));
+
+    const grid = within(suggestions.getByRole('table'));
+    expect(grid.getByRole('columnheader', { name: 'Matched on' })).toBeInTheDocument();
+    expect(grid.getByText('ID number, Account number')).toBeInTheDocument();
     expect(
-      card.getAllByText('Matched DT00090 Vật tư Minh An cũ, a partner merged into this one'),
-    ).toHaveLength(2);
+      within(suggestions.getByRole('list')).getByText(
+        'Tax code 0101234567 · matched on ID number, Account number',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says why when someone else decided the row first', async () => {

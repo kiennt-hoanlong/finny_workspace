@@ -17,7 +17,7 @@ import type { IPartnerBankAccountRowActions } from '../types';
 
 interface IPartnerBankAccountItemsProps {
   accounts: IPartnerBankAccount[];
-  /** Left out for a merged partner: no "…". */
+  /** Left out when the menu would be empty, as for a merged partner: no "…". */
   actions?: IPartnerBankAccountRowActions;
 }
 
