@@ -30,6 +30,9 @@ const otherPartner: IPartner = {
   address: '5 Kim Ma, Ba Dinh, Ha Noi',
 };
 
+/** The one message under the two credit days boxes. */
+const CREDIT_DAYS_MESSAGE = 'Credit days are a whole number from 0 to 999';
+
 const pageOf = (items: IPartner[]): IPaginatedResponse<IPartner> => ({
   items,
   meta: { page: 1, limit: 20, total: items.length, totalPages: 1 },
@@ -187,24 +190,47 @@ describe('CreatePartnerForm', () => {
     });
   });
 
-  it('takes whole days only, up to 999, and points at the box that holds too many', async () => {
+  it.each([
+    { wrong: 'Receivable', right: 'Payable' },
+    { wrong: 'Payable', right: 'Receivable' },
+  ])('takes up to 999 days and points at the $wrong box when it holds more', async (boxes) => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    const right = screen.getByLabelText(boxes.right);
+    const wrong = screen.getByLabelText(boxes.wrong);
+    await userEvent.type(right, '999');
+    await userEvent.type(wrong, '1000');
+    await save();
+
+    expect(await screen.findByText(CREDIT_DAYS_MESSAGE)).toBeInTheDocument();
+    expect(wrong).toBeInvalid();
+    expect(wrong).toHaveAccessibleDescription(CREDIT_DAYS_MESSAGE);
+    expect(wrong).toHaveFocus();
+    expect(right).toBeValid();
+    expect(right).not.toHaveAccessibleDescription();
+    expect(requests).toEqual({ lookups: [], bodies: [] });
+  });
+
+  it('refuses days that are not whole rather than reading "7.5" as 75 (P0-T06.8)', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
 
     await fillSupplier();
     const receivable = screen.getByLabelText('Receivable');
-    await userEvent.type(receivable, '-4x5');
-    expect(receivable).toHaveValue('45');
     const payable = screen.getByLabelText('Payable');
-    await userEvent.type(payable, '1000');
-    await save();
+    await userEvent.type(receivable, '1,5');
+    // Enter sends the form while the box still has the focus.
+    await userEvent.type(payable, '7.5{Enter}');
 
-    const message = 'Credit days are a whole number from 0 to 999';
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    // One message for the pair, both boxes marked, the first one wrong takes the focus.
+    expect(await screen.findAllByText(CREDIT_DAYS_MESSAGE)).toHaveLength(1);
+    expect(receivable).toHaveValue('1,5');
+    expect(payable).toHaveValue('7.5');
+    expect(receivable).toBeInvalid();
     expect(payable).toBeInvalid();
-    expect(payable).toHaveAccessibleDescription(message);
-    expect(payable).toHaveFocus();
-    expect(receivable).toBeValid();
+    expect(receivable).toHaveFocus();
     expect(requests).toEqual({ lookups: [], bodies: [] });
   });
 

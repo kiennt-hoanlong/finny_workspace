@@ -52,8 +52,9 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   phone: partner.phone ?? '',
   email: partner.email ?? '',
   contactName: partner.contactName ?? '',
-  receivableCreditDays: partner.receivableCreditDays,
-  payableCreditDays: partner.payableCreditDays,
+  // A term of 0 days shows as 0: only a partner with no term has an empty box.
+  receivableCreditDays: partner.receivableCreditDays?.toString() ?? '',
+  payableCreditDays: partner.payableCreditDays?.toString() ?? '',
 });
 
 /**

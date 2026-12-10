@@ -96,6 +96,22 @@ describe('EditPartnerForm', () => {
     ]);
   });
 
+  it('keeps a term of 0 days, payment on the day, apart from no term at all', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, receivableCreditDays: 0 }} />,
+    );
+
+    expect(screen.getByLabelText('Receivable')).toHaveValue('0');
+    expect(screen.getByLabelText('Payable')).toHaveValue('');
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({
+      body: { receivableCreditDays: 0, payableCreditDays: null },
+    });
+  });
+
   it('checks the form before saving: nothing is sent while a field is wrong', async () => {
     const updates = answerUpdates();
     const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);

@@ -1,7 +1,7 @@
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldError, FieldLabel, NumberInput } from '@mindra-ui';
+import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
 import styles from './partner-form.module.css';
 
@@ -19,8 +19,9 @@ interface ICreditDaysBoxProps {
 }
 
 /**
- * One box of the pair: a whole number of days, or nothing. `NumberInput` reports a number rather
- * than an input event, so the form reaches it through `Controller` instead of `register`.
+ * One box of the pair: whole days, or nothing. The box keeps the text as typed and the schema
+ * reads it, so a wrong value is shown and refused, never read as something else. `Controller`
+ * tells each box whether its own value is wrong.
  */
 const CreditDaysBox = ({ control, name, id, label, errorId }: ICreditDaysBoxProps) => (
   <div className={styles.creditDaysBox}>
@@ -30,17 +31,14 @@ const CreditDaysBox = ({ control, name, id, label, errorId }: ICreditDaysBoxProp
     <Controller
       control={control}
       name={name}
-      render={({ field: { ref, onBlur, onChange, value }, fieldState: { invalid } }) => (
-        <NumberInput
-          ref={ref}
+      render={({ field, fieldState: { invalid } }) => (
+        <Input
+          {...field}
           aria-describedby={invalid ? errorId : undefined}
           aria-invalid={invalid}
           autoComplete="off"
           id={id}
-          name={name}
-          onBlur={onBlur}
-          onValueChange={onChange}
-          value={value}
+          inputMode="numeric"
         />
       )}
     />

@@ -33,10 +33,15 @@
 }
 
 /* The two credit days boxes share the place design 4.2 gives one box: side by side, each after
-   its short label, so the field stays as tall as its neighbour. */
+   its short label, so the field stays as tall as its neighbour. A box keeps room for its label
+   and three digits: where the column is too narrow for two, the second box goes under the first
+   rather than squeezing the digits out of sight. */
 .creditDays {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--mindra-space-24) + var(--mindra-space-12))), 1fr)
+  );
   gap: var(--mindra-space-3);
 }
 

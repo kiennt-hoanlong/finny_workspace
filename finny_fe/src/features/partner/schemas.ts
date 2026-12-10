@@ -122,15 +122,22 @@ const optionalText = (maxLength: number) =>
     .transform((value) => value || null);
 
 /**
- * A number box of credit days (table 4.2, field 15). The box keeps digits only, so in practice
- * only the upper limit can fail; an empty box is `null`, no term at the partner (QT-09).
+ * A box of credit days (table 4.2, field 15): whole days, typed as text. Anything but digits is
+ * refused, not read, so "7.5" or "1,5" never becomes 75 or 15 days. An empty box is `null`, no
+ * term at the partner (QT-09); 0 is a term, payment on the day.
  */
 const creditDays = z
-  .number()
-  .int({ error: CREDIT_DAYS })
-  .min(0, { error: CREDIT_DAYS })
-  .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
-  .nullable();
+  .string()
+  .trim()
+  .regex(/^\d*$/, { error: CREDIT_DAYS })
+  .transform((value) => (value ? Number(value) : null))
+  // `z.number` also refuses digits too many to hold, which read as Infinity.
+  .pipe(
+    z
+      .number({ error: CREDIT_DAYS })
+      .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
+      .nullable(),
+  );
 
 /**
  * The partner form of design 4.2, shared by "add" and "edit". The code and the tax code leave in
@@ -187,8 +194,8 @@ export const partnerFormSchema = z
   }) satisfies z.ZodType<ICreatePartnerInput>;
 
 /**
- * What the form holds while it is filled in: every text box is a string, empty or not, and a
- * number box a number or `null`.
+ * What the form holds while it is filled in: every box holds a string, empty or not, the credit
+ * days included. The schema reads them when the form is checked.
  */
 export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 

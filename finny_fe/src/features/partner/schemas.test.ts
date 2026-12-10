@@ -20,8 +20,8 @@ const VALUES: TPartnerFormValues = {
   phone: '',
   email: '',
   contactName: '',
-  receivableCreditDays: null,
-  payableCreditDays: null,
+  receivableCreditDays: '',
+  payableCreditDays: '',
 };
 
 /** The first message of each field, as the form shows them. */
@@ -43,7 +43,7 @@ describe('partnerFormSchema', () => {
       taxCode: ' 0101234567-a ',
       address: '  12 Láng Hạ ',
       email: ' ketoan@anphat.vn ',
-      payableCreditDays: 30,
+      payableCreditDays: ' 30 ',
     });
 
     expect(input).toEqual({
@@ -65,11 +65,24 @@ describe('partnerFormSchema', () => {
 
   it('takes each credit term from 0 to 999 days', () => {
     expect(
-      partnerFormSchema.parse({ ...VALUES, receivableCreditDays: 0, payableCreditDays: 999 }),
+      partnerFormSchema.parse({ ...VALUES, receivableCreditDays: '0', payableCreditDays: '999' }),
     ).toMatchObject({ receivableCreditDays: 0, payableCreditDays: 999 });
   });
 
-  it.each([-1, 1.5, 1000])('refuses %j credit days in either box', (days) => {
+  it.each(['-1', '1.5', '7.5', '1,5', '1 000', '30 days', '1000'])(
+    'refuses %j as credit days in either box, rather than reading it',
+    (days) => {
+      expect(
+        getMessages({ ...VALUES, receivableCreditDays: days, payableCreditDays: days }),
+      ).toEqual({
+        receivableCreditDays: 'partner:form.error.creditDays',
+        payableCreditDays: 'partner:form.error.creditDays',
+      });
+    },
+  );
+
+  it('refuses more digits than a number holds rather than taking them for no term', () => {
+    const days = '9'.repeat(400);
     expect(getMessages({ ...VALUES, receivableCreditDays: days, payableCreditDays: days })).toEqual(
       {
         receivableCreditDays: 'partner:form.error.creditDays',
@@ -128,7 +141,13 @@ describe('partnerFormSchema', () => {
 
   it('reports every field in one go, the cross-field rules included', () => {
     expect(
-      getMessages({ ...VALUES, name: '', isSupplier: false, taxCode: '', payableCreditDays: 1000 }),
+      getMessages({
+        ...VALUES,
+        name: '',
+        isSupplier: false,
+        taxCode: '',
+        payableCreditDays: '7.5',
+      }),
     ).toEqual({
       name: 'common:validation.required',
       isCustomer: 'partner:form.error.roleRequired',

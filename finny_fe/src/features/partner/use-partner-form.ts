@@ -25,8 +25,8 @@ const EMPTY_PARTNER_FORM: TPartnerFormValues = {
   phone: '',
   email: '',
   contactName: '',
-  receivableCreditDays: null,
-  payableCreditDays: null,
+  receivableCreditDays: '',
+  payableCreditDays: '',
 };
 
 /** The partner form of design 4.2: empty for a new partner, or filled with the one to edit. */
