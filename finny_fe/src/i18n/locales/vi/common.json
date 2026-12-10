@@ -1,8 +1,28 @@
 {
-  "nav": {
-    "home": "Trang chủ",
-    "products": "Sản phẩm",
-    "login": "Đăng nhập"
+  "sidebar": {
+    "label": "Menu chính",
+    "open": "Mở menu",
+    "collapse": "Thu gọn menu",
+    "expand": "Mở rộng menu",
+    "pinned": "Hay dùng",
+    "pinnedEmpty": "Ghim các chức năng hay dùng tại đây",
+    "modules": "Phân hệ"
+  },
+  "module": {
+    "overview": "Tổng quan",
+    "approvals": "Đề nghị & duyệt",
+    "cash": "Tiền mặt",
+    "bank": "Tiền gửi",
+    "purchasing": "Mua hàng",
+    "sales": "Bán hàng",
+    "tools": "Công cụ dụng cụ",
+    "fixedAssets": "Tài sản cố định",
+    "payroll": "Tiền lương",
+    "tax": "Thuế",
+    "ledger": "Tổng hợp",
+    "reports": "Báo cáo",
+    "catalogs": "Danh mục",
+    "system": "Hệ thống"
   },
   "home": {
     "title": "Finny",
@@ -33,7 +53,7 @@
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
     "logout": "Đăng xuất",
-    "signedInAs": "Xin chào, {{name}}",
+    "account": "Tài khoản {{name}}",
     "invalidCredentials": "Email hoặc mật khẩu không đúng",
     "invalidInput": "Thông tin đăng nhập không hợp lệ",
     "locked": "Bạn nhập sai quá nhiều lần. Thử lại sau {{minutes}} phút.",

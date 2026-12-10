@@ -1,25 +1,12 @@
-import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { APP_NAME } from '@/constants';
 
 import { LocaleSwitcher } from './locale-switcher';
 import styles from './site-header.module.css';
 
-import type { ReactNode } from 'react';
-
-/** `actions` is the slot for feature UI (user menu), so this component stays feature-agnostic. */
-export const SiteHeader = ({ actions }: { actions?: ReactNode }) => {
-  const { t } = useTranslation('common');
-
-  return (
-    <header className={styles.header}>
-      <nav className={styles.nav}>
-        <Link to="/">{t('nav.home')}</Link>
-        <Link to="/products">{t('nav.products')}</Link>
-      </nav>
-      <div className={styles.actions}>
-        {actions}
-        <LocaleSwitcher />
-      </div>
-    </header>
-  );
-};
+/** Header of the pages seen before signing in: the app name and the language switch. */
+export const SiteHeader = () => (
+  <header className={styles.header}>
+    <span className={styles.brand}>{APP_NAME}</span>
+    <LocaleSwitcher />
+  </header>
+);

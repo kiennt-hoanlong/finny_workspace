@@ -1,0 +1,28 @@
+/* Figma app frame: the sidebar at full height beside the header and the page. */
+.frame {
+  display: flex;
+  height: 100dvh;
+}
+
+.sidebar {
+  flex-shrink: 0;
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Figma "Content": the page on the muted background, scrolling under the header. */
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-height: 0;
+  padding: var(--mindra-container-padding);
+  overflow-y: auto;
+  background: var(--mindra-muted);
+}
