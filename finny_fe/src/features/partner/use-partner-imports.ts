@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow } from './api';
 import {
+  isPartnerImportQueryOf,
   isPartnerImportRunning,
   partnerImportAssignedCodeListOptions,
   partnerImportDetailOptions,
@@ -56,7 +57,10 @@ const useReadAgainWhenImportsStop = (shown: readonly IPartnerImport[] | undefine
  * when no page shows it on its own.
  */
 export const usePartnerImportsQuery = (filter: IPartnerImportListQuery) => {
-  const query = useQuery(partnerImportListOptions(filter));
+  const query = useQuery({
+    ...partnerImportListOptions(filter),
+    placeholderData: keepPreviousData,
+  });
   useReadAgainWhenImportsStop(query.data?.items);
   return query;
 };
@@ -72,15 +76,22 @@ export const usePartnerImportQuery = (id: string | undefined) => {
 const isFinished = (partnerImport: IPartnerImport | undefined): partnerImport is IPartnerImport =>
   partnerImport !== undefined && !isPartnerImportRunning(partnerImport);
 
-/** The rows an import did not write. Asked for once it has finished. */
+/**
+ * The rows an import did not write, asked for once it has finished. A page stays shown while
+ * another page of the same import is read, never under another import.
+ */
 export const usePartnerImportRowsQuery = (
   partnerImport: IPartnerImport | undefined,
   filter: IPartnerImportRowQuery,
-) =>
-  useQuery({
-    ...partnerImportRowListOptions(partnerImport?.id ?? '', filter),
+) => {
+  const id = partnerImport?.id ?? '';
+  return useQuery({
+    ...partnerImportRowListOptions(id, filter),
     enabled: isFinished(partnerImport),
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && isPartnerImportQueryOf(previousQuery.queryKey, id) ? previous : undefined,
   });
+};
 
 /** "Dòng được tự cấp mã". Asked for once the import has finished. */
 export const usePartnerImportAssignedCodesQuery = (
@@ -111,9 +122,9 @@ export const useCreatePartnerImportMutation = () => {
   });
 };
 
-/** The "Dòng chờ chọn" tab. */
+/** The "Dòng chờ chọn" tab. The page shown stays while another one is read. */
 export const usePartnerImportPendingRowsQuery = (filter: IPartnerImportPendingRowQuery) =>
-  useQuery(partnerImportPendingRowListOptions(filter));
+  useQuery({ ...partnerImportPendingRowListOptions(filter), placeholderData: keepPreviousData });
 
 /** How many rows wait for a choice: the tab's label, and the "Nhập từ Excel" button. */
 export const usePartnerImportPendingCountQuery = () =>

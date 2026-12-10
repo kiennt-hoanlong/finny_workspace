@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import {
   EApiErrorCode,
   EPartnerImportColumn,
@@ -5,7 +7,7 @@ import {
   EPartnerImportStatus,
 } from '@finny/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import { hasErrorCode, makeQueryClient } from '@/lib';
 import {
@@ -26,6 +28,7 @@ import {
   useCreatePartnerImportMutation,
   usePartnerImportErrorRowsMutation,
   usePartnerImportPendingCountQuery,
+  usePartnerImportPendingRowsQuery,
   usePartnerImportQuery,
   usePartnerImportRowsQuery,
   usePartnerImportsQuery,
@@ -127,6 +130,68 @@ const ErrorFileProbe = () => {
       <p>{`rows ${errorRows.data?.length}`}</p>
     </>
   );
+};
+
+interface IPageViewProps {
+  isPrevious: boolean;
+  label: string;
+  onNext: () => void;
+}
+
+/** A page of a list and the button to the next one, as a pager shows them. */
+const PageView = ({ isPrevious, label, onNext }: IPageViewProps) => (
+  <>
+    <p>{label}</p>
+    <p>{isPrevious ? 'previous page' : ''}</p>
+    <button onClick={onNext} type="button">
+      next
+    </button>
+  </>
+);
+
+const ImportPagesProbe = () => {
+  const [page, setPage] = useState(1);
+  const imports = usePartnerImportsQuery({ page });
+  const onNext = () => setPage(2);
+  const label = `page ${imports.data?.meta.page}`;
+  return <PageView isPrevious={imports.isPlaceholderData} label={label} onNext={onNext} />;
+};
+
+const PendingPagesProbe = () => {
+  const [page, setPage] = useState(1);
+  const rows = usePartnerImportPendingRowsQuery({ page });
+  const onNext = () => setPage(2);
+  const label = `page ${rows.data?.meta.page}`;
+  return <PageView isPrevious={rows.isPlaceholderData} label={label} onNext={onNext} />;
+};
+
+const otherImport = { ...partnerImportFixture, id: 'pi-9' };
+
+const RowPagesProbe = () => {
+  const [shown, setShown] = useState({ partnerImport: partnerImportFixture, page: 1 });
+  const rows = usePartnerImportRowsQuery(shown.partnerImport, { page: shown.page });
+  const onNext = () => setShown(({ partnerImport }) => ({ partnerImport, page: 2 }));
+  const onOther = () => setShown({ partnerImport: otherImport, page: 1 });
+  const label = rows.data
+    ? `${rows.data.items[0]?.importId} page ${rows.data.meta.page}`
+    : 'nothing shown';
+  return (
+    <>
+      <PageView isPrevious={rows.isPlaceholderData} label={label} onNext={onNext} />
+      <button onClick={onOther} type="button">
+        other import
+      </button>
+    </>
+  );
+};
+
+/** The page asked for; any page but the first comes late. */
+const askedPage = async (request: Request, isLate = false): Promise<number> => {
+  const page = Number(new URL(request.url).searchParams.get('page'));
+  if (page > 1 || isLate) {
+    await delay(100);
+  }
+  return page;
 };
 
 /** A page whose total is the number of the read, so each read shows. */
@@ -237,5 +302,54 @@ describe('partner import hooks', () => {
 
     await screen.findByText('rows 2');
     expect(reads()).toBe(2);
+  });
+
+  it.each([
+    ['imports', '*/partner-imports', partnerImportPageFixture, ImportPagesProbe],
+    [
+      'rows waiting',
+      '*/partner-import-rows/pending',
+      partnerImportPendingRowPageFixture,
+      PendingPagesProbe,
+    ],
+  ] as const)('keeps the page of %s shown while the next one is read', async (...cases) => {
+    const [, path, body, Probe] = cases;
+    server.use(
+      http.get(path, async ({ request }) => {
+        const page = await askedPage(request);
+        return HttpResponse.json({ ...body, meta: { ...body.meta, page } });
+      }),
+    );
+
+    renderWithProviders(<Probe />);
+    await screen.findByText('page 1');
+    fireEvent.click(screen.getByRole('button', { name: 'next' }));
+
+    expect(await screen.findByText('previous page')).toBeInTheDocument();
+    expect(screen.getByText('page 1')).toBeInTheDocument();
+    expect(await screen.findByText('page 2')).toBeInTheDocument();
+  });
+
+  it('keeps the rows shown while the next page of the import is read, never under another import', async () => {
+    server.use(
+      http.get<{ id: string }>('*/partner-imports/:id/rows', async ({ params, request }) => {
+        const page = await askedPage(request, params.id !== partnerImportFixture.id);
+        return HttpResponse.json({
+          ...partnerImportRowPageFixture,
+          items: partnerImportRowPageFixture.items.map((row) => ({ ...row, importId: params.id })),
+          meta: { ...partnerImportRowPageFixture.meta, page },
+        });
+      }),
+    );
+
+    renderWithProviders(<RowPagesProbe />);
+    await screen.findByText('pi-1 page 1');
+    fireEvent.click(screen.getByRole('button', { name: 'next' }));
+    expect(await screen.findByText('previous page')).toBeInTheDocument();
+    await screen.findByText('pi-1 page 2');
+    fireEvent.click(screen.getByRole('button', { name: 'other import' }));
+
+    expect(await screen.findByText('nothing shown')).toBeInTheDocument();
+    expect(await screen.findByText('pi-9 page 1')).toBeInTheDocument();
   });
 });
