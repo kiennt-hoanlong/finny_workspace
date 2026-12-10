@@ -1,0 +1,61 @@
+# Plan: Gán vai trò, ma trận quyền, rà soát quyền và phiên
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Shared: bảy vai trò Gửi ngay, khóa cứng Bảng 3.1a, nghĩa ô theo hàng, kiểu dữ liệu và mã lỗi của gán, gỡ, ma trận, rà soát, phiên | — | `packages/shared/src/permission.ts`, `role-admin.ts` (mới), `access-review.ts` (mới), `api-error.ts` |
+| 2 | Quy tắc gán thuần (không DB): đã gán, cặp cấm QT-27, Được kiêm nhiệm QT-36, QT-45.1, tự gán, Tổng giám đốc; trả mã nhánh 3a đến 3i | R01 đến R06, R08, E07 đến E10 | `finny_be/src/modules/roles/role-assignment.rules.ts` (+spec) |
+| 3 | Gán vai trò: kiểm lại trong `serializable`, khóa dòng pháp nhân và người dùng (QT-11a), nghỉ việc 3i, ghi một lần, kết thúc phiên, nhật ký, tin Gửi ngay; route có `@ConfirmPassword` khi có vai trò Gửi ngay | H03, H04, H06, E02 đến E04, E12, R07, R12, R13 | `roles/role-assignments.service.ts`, `roles.controller.ts`, `roles.module.ts` |
+| 4 | Gỡ vai trò: G1b, G2a, G2c kiểm lại trong giao dịch, G2d trả cờ cần hỏi lại, kết thúc phiên, nhật ký, tin | H07 đến H09, E01, E06, E11, E13, E14, R09 đến R11 | `roles/role-removals.service.ts` |
+| 5 | Thông báo kiểm soát: gỡ vai trò, lưu ma trận (QT-40 d), đổi tên vai trò, kết thúc phiên của Tổng giám đốc | H04, H08, H15, H17, H30 | `notifications/notification-kinds.ts`, `notification-templates.ts`, `control-recipients.service.ts` |
+| 6 | Trang chi tiết người dùng trả khối vai trò theo pháp nhân kèm quyền gán, gỡ từng khối, ghi chú Xem báo cáo, ghi chú trưởng phòng | H01, H05, E11, E12, R05 | `users/user-directory.service.ts`, `user-admin.view.ts` |
+| 7 | Ma trận: đọc chín vai trò kèm số người đang giữ, ô theo hàng; quy tắc lưu thuần (QT-30, QT-31, QT-40 e); lưu cả lô theo `roles.version`, nhật ký từng ô, đếm người bị ảnh hưởng | H10, H13, H14, H16, E05, E16 đến E18, E20, R14 đến R17 | `roles/role-matrix.rules.ts` (+spec), `roles/role-matrix.service.ts` |
+| 8 | Sửa tên, mô tả vai trò: trống, trùng tên vai trò, trùng tên mục menu (không phân biệt hoa thường), nhật ký, tin kèm tên gốc | H17, E21, R18, R19 | `roles/role-definitions.service.ts` |
+| 9 | Rà soát quyền: danh sách theo pháp nhân có quyền Xem, lọc, phân trang 50, các dòng cần chú ý trong phạm vi (Đã khóa, kiêm nhiệm, không hồ sơ, không đăng nhập 90 ngày, nghỉ việc, thiếu CCCD, Được kiêm nhiệm chưa rà lại); ghi nhật ký lần In | H18 đến H23, H25, E22, E23 | `access-review/access-review.service.ts`, `access-review.rules.ts` (+spec), controller, module |
+| 10 | Phiên và lượt đăng nhập của người khác: danh sách theo phạm vi, lượt của email không có tài khoản chỉ người có quyền Xem tại HL thấy; kết thúc một phiên, kết thúc tất cả phiên của một người | H26 đến H30, E23 đến E28, R20 | `sessions/sessions.service.ts`, `access-review/session-review.service.ts`, `login-attempt-review.service.ts` |
+| 11 | Test e2e: đồng thời và quy tắc DB (E01 đến E06), quyền theo pháp nhân, khóa cứng gọi thẳng API | E01 đến E06, R13, R16, R20 | `finny_be/test/roles.e2e-spec.ts`, `access-review.e2e-spec.ts` |
+| 12 | Frontend feature `role`: api, queries, hooks, schemas cho gán, gỡ, ma trận, sửa vai trò | — | `finny_fe/src/features/role/*` |
+| 13 | Khối vai trò trên trang chi tiết người dùng: hộp Gán vai trò (vai trò mờ, khung báo lỗi trong hộp), Gỡ có hộp xác nhận và nhập lại mật khẩu, câu báo đã gán | H01 đến H09, E09 đến E15, R07 | `features/user/components/user-roles-*.tsx` |
+| 14 | Trang Vai trò và quyền: danh sách vai trò, ma trận, ô đổi tô nền, đếm ô chưa lưu, tóm tắt khi lưu, hỏi khi rời trang | H10 đến H16, E16 đến E20, R14, R15 | `pages/roles-page.tsx`, `features/role/components/*` |
+| 15 | Trang Rà soát quyền: bộ lọc, "Chỉ hiện dòng cần chú ý", câu 3a, In, bấm dòng mở người dùng | H18 đến H25, E22, E23 | `pages/access-review-page.tsx`, `features/access-review/*` |
+| 16 | Trang Phiên đăng nhập: tab phiên, tab lượt đăng nhập, Kết thúc, kết thúc phiên của mình; nút "Kết thúc tất cả phiên" trên trang người dùng | H26 đến H30, E24 đến E28 | `pages/sessions-page.tsx`, `features/access-review/*`, `features/user/components/user-detail.tsx` |
+| 17 | Thanh tab Quản trị và đường dẫn: thêm Vai trò và quyền, Rà soát quyền, Phiên đăng nhập; locale vi, en | — | `features/access/navigation.ts`, `constants/paths.ts`, `i18n/locales/*` |
+
+## Quyết định kỹ thuật
+
+- Module mới `roles` (gán, gỡ, ma trận, sửa vai trò) và `access-review` (rà soát, phiên, lượt đăng nhập của người khác); `access-control` giữ việc đọc quyền như cũ.
+- Một lần lưu ở hộp Gán vai trò là một request mang nhiều vai trò. Máy chủ kiểm mọi quy tắc trước (chưa hỏi mật khẩu), rồi hỏi mật khẩu khi có vai trò Gửi ngay, rồi kiểm lại trên `tx` và ghi trong một `serializable`, gửi tin sau commit. QT-11a c, d (khóa dòng) được thay bằng giao dịch serializable của Postgres: mọi lệnh ghi liên quan (khóa tài khoản, gán, gỡ vai trò) đều serializable nên hai việc chạy cùng lúc không lách được quy tắc; không dùng `SELECT ... FOR UPDATE`.
+- Lưu ma trận dùng optimistic concurrency trên `roles.version` (không serializable): gửi kèm `version` đã đọc; `updateMany` có điều kiện `version` bằng giá trị đó rồi tăng lên, không khớp thì trả mã dữ liệu đã đổi (E05).
+- Hỏi lại của 3d, 3g, G2d: máy chủ trả mã nhánh cần xác nhận; frontend hỏi rồi gửi lại cùng yêu cầu kèm cờ đã xác nhận. Không có lệnh ghi nào được tự gửi lại.
+- Báo cáo cuối tháng chưa có (US-09): chỉ ghi nhật ký, đủ để báo cáo đọc lại.
+
+## Chờ design, chưa làm trên màn hình (chủ dự án chốt 2026-12-10)
+
+Phần không có design thì ghi lại và không dựng; backend vẫn làm đủ, kiểm bằng unit test và e2e. Đối chiếu lại từng khung Figma khi dựng màn hình; thấy thêm chỗ thiếu thì ghi vào đây.
+
+- Hộp sửa tên, mô tả vai trò (S1a, S1b, Bảng 4.11e): không có khung; chỉ qua API (H17, E21, R18).
+- Câu báo lỗi trong hộp Gán vai trò ngoài 3i (3b, 3c, 3e, 3g nhánh không đánh dấu, 3h, R08): Figma chỉ vẽ khung lỗi của 3i. Phần lớn đã được chặn trước trên màn hình (vai trò mờ, không có nút); riêng 3c, 3g và lần gán gộp vi phạm thì máy chủ từ chối mà hộp không báo gì.
+- Hộp hỏi lại 3g (quản trị viên giữ thêm Quản lý, Người lập phiếu) và G2d (gỡ Quản lý của trưởng phòng): chưa có khung; lần gán hoặc gỡ cần hỏi lại này không làm được trên màn hình, chỉ qua API. Hộp hỏi 3d (Được kiêm nhiệm với Thủ quỹ) có khung ở Figma 736:264859 nên đã dựng.
+- Câu báo lỗi khi gỡ (G1b, G2a, G2c): chưa thấy khung; máy chủ từ chối, hộp gỡ không báo gì.
+
+Rà soát quyền và Phiên đăng nhập (đối chiếu Figma 736:300616, 739:108402, 736:309190, 739:105164, 736:309861, 736:310692 và bản tablet, điện thoại):
+
+- Đầu bản in ghi ngày giờ in và người in (bước 5, H25): không có khung bản in hay print stylesheet. Nút In ghi nhật ký rồi mở hộp in của trình duyệt, in đúng trang đang hiện (tối đa 50 dòng), không có đầu bản in.
+- Bảng rà soát trống khi tắt "Chỉ hiện dòng cần chú ý": chưa có khung; bảng chỉ còn tiêu đề cột và chân trang, không có câu. Thanh tiêu đề thẻ "Dòng cần chú ý · N dòng" chỉ vẽ khi bật ô này, nên khi tắt không hiện.
+- Hộp xác nhận khi kết thúc phiên của người khác (luồng kết thúc phiên bước 1 "rồi xác nhận"): Figma chỉ vẽ hộp K1c cho phiên của mình và đi thẳng từ danh sách sang trạng thái đã kết thúc (739:105164). Màn desktop dùng nút "Kết thúc ▾" như Figma; menu của nút chưa có khung, đang có một mục "Kết thúc phiên này". Điện thoại bấm "Kết thúc" là kết thúc ngay.
+- Câu báo lỗi khi kết thúc phiên hoặc ghi lần in thất bại: chưa có khung; đang hiện khung Callout đỏ với câu chung của `common:error.*` (riêng phiên đã kết thúc từ trước: "Phiên này đã kết thúc từ trước").
+- Lọc "Người dùng" ở tab Phiên đăng nhập (Figma vẽ, Bảng 3.8 có): API `GET /access-review/sessions` chưa nhận tham số người dùng, chưa làm.
+- Cột và bộ lọc "Cách đăng nhập" (Mật khẩu, Qua Lark) ở tab Lượt đăng nhập: không có trong đặc tả và API, chưa làm.
+- Thiết bị dạng "Chrome · Windows": API chỉ có trình duyệt và loại thiết bị, màn hình hiện "Chrome · Máy tính".
+- Ghi chú "Được kiêm nhiệm · giữ quỹ TM-HL": API chưa trả tên nguồn tiền, chỉ hiện "Được kiêm nhiệm". Ghi chú thứ chín "Người giữ quỹ không còn đủ điều kiện" (bước 3) chưa có trong `EAttentionNote`.
+- Khoảng ngày ở tab Lượt đăng nhập: Figma vẽ một ô khoảng ngày; mindra-ui chưa có ô chọn khoảng ngày nên đang dùng hai ô Từ ngày, Đến ngày.
+- Màu nhãn "Hết hạn" của phiên: chưa vẽ, đang dùng màu xám như "Đã kết thúc".
+- Thanh tab Quản trị (Người dùng … Phiên đăng nhập) và ô chọn "Quản trị › …" trên tablet, điện thoại: chưa dựng (mục 17), trang chỉ có breadcrumb.
+- Hộp thông tin ở tab Lượt đăng nhập ghi "Lượt của email không có tài khoản hiện là "không hợp lệ"" theo Figma, nhưng QT-06 b nói chữ "không hợp lệ" là cho chuỗi không phải email. Cần PO chốt câu.
+- Câu 4a (tắt ô Xem khi hàng còn quyền khác): Figma không có chỗ hiện câu; ô Xem chỉ giữ nguyên khi bấm.
+- Câu 4f (bật ô kế toán cho vai trò mình đang giữ) và câu "dữ liệu đã đổi" khi lưu ma trận (E05): chưa có khung; máy chủ từ chối, hộp tóm tắt không báo gì.
+- Nghĩa của từng ô khi rê chuột (UC 4.11 bước 3, Bảng 3.1, 4.11b): Figma chỉ ghi chú "rê chuột vào ô để xem nghĩa", chưa có câu cho từng ô; chưa làm. Chỉ ô khóa cứng có câu (4b đến 4g, khi rê chuột vào ổ khóa).
+- Khung tóm tắt khóa cứng của vai trò dưới ma trận (Figma 736:299744 vẽ cho Tổng giám đốc): chưa có câu cho tám vai trò còn lại; chưa làm.
+- Hai hàng "Lương", "Chốt kỳ" ở Figma ma trận không có trong danh mục ô Release 0 (Bảng 4.11d) nên không hiện. Ngược lại ba cột Khóa kỳ, Đổi chính sách, Xác nhận chênh lệch Figma để "và 5 cột khác" nhưng Release 0 có ô, nên màn hình hiện đủ 11 cột (kéo ngang).
+- "Kết thúc tất cả phiên" trên trang của chính mình (K1d nói hỏi như K1c): chưa có khung ở trang người dùng; nút ẩn trên trang của chính mình.
+- Câu báo thành công khi gỡ vai trò, kết thúc tất cả phiên, lưu ma trận (Bảng 3.6, UC 4.11 bước 6): chưa có khung riêng; đang hiện bằng khung báo của trang (như khung "Đã gán vai trò" ở Figma 739:104622). Cần chủ dự án xác nhận.
+- Ô "Gỡ ⌄" ở cột Thao tác (Figma vẽ dạng nút mở menu): chưa có menu nào được vẽ, nên dựng là nút "Gỡ" mở thẳng hộp gỡ.

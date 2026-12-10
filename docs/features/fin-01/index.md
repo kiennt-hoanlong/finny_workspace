@@ -2,7 +2,7 @@
 
 Đặc tả nguồn: [docs/product/release-0/fin-01/](../../product/release-0/fin-01/README.md) (use case, quy tắc, [sơ đồ use case](../../product/release-0/fin-01/use-cases.md), [biểu đồ tuần tự](../../product/release-0/fin-01/sequences.md)).
 
-Harness intake id: `5` (US-01), `6` (US-02), `7` (US-03), `8` (US-04), `9` (US-05), `10` (US-06), `11` (US-07); đều là spec_slice, lane high_risk. Quyết định: [DEC-002](../../decisions/DEC-002-audit-log-counter-row-and-pii-encryption.md).
+Harness intake id: `5` (US-01), `6` (US-02), `7` (US-03), `8` (US-04), `9` (US-05), `10` (US-06), `11` (US-07), `12` (US-08); đều là spec_slice, lane high_risk. Quyết định: [DEC-002](../../decisions/DEC-002-audit-log-counter-row-and-pii-encryption.md).
 
 ## Stories
 
@@ -17,5 +17,5 @@ Mỗi story ứng với một task Tasky ở Sprint 20 (dự án FINY).
 | 5 | [US-05-doi-mat-khau-va-ho-so-cua-toi](US-05-doi-mat-khau-va-ho-so-cua-toi/US-05-doi-mat-khau-va-ho-so-cua-toi.md) · [TC](US-05-doi-mat-khau-va-ho-so-cua-toi/TC-05-doi-mat-khau-va-ho-so-cua-toi.md) (26 case, 26 PASS) · [plan](US-05-doi-mat-khau-va-ho-so-cua-toi/plan.md) | TASK-1134 | Đổi mật khẩu và Hồ sơ của tôi (UC 4.2, biểu đồ 3 và 11) | US-02 | DONE |
 | 6 | [US-06-quan-ly-nguoi-dung](US-06-quan-ly-nguoi-dung/US-06-quan-ly-nguoi-dung.md) · [TC](US-06-quan-ly-nguoi-dung/TC-06-quan-ly-nguoi-dung.md) (46 case, 45 PASS, 1 BYPASS) · [plan](US-06-quan-ly-nguoi-dung/plan.md) | TASK-1135 | Quản lý người dùng: thêm, sửa, khóa, mở khóa (UC 4.4, 4.5, biểu đồ 5, 6, 12) | US-03, US-04 | DONE |
 | 7 | [US-07-phap-nhan-va-phong-ban](US-07-phap-nhan-va-phong-ban/US-07-phap-nhan-va-phong-ban.md) · [TC](US-07-phap-nhan-va-phong-ban/TC-07-phap-nhan-va-phong-ban.md) (95 case, 85 PASS, 10 BYPASS) · [plan](US-07-phap-nhan-va-phong-ban/plan.md) | TASK-1136 | Khai báo pháp nhân và phòng ban (UC 4.6, 4.7, biểu đồ 13 đến 15) | US-03, US-04, US-06 | DONE |
-| 8 | US-08 (chưa viết) | TASK-1137 | Gán vai trò, ma trận quyền, rà soát quyền và phiên (UC 4.9 đến 4.12, biểu đồ 7, 8, 18, 19) | US-06, US-07 | — |
+| 8 | [US-08-vai-tro-ma-tran-quyen-va-ra-soat](US-08-vai-tro-ma-tran-quyen-va-ra-soat/US-08-vai-tro-ma-tran-quyen-va-ra-soat.md) · [TC](US-08-vai-tro-ma-tran-quyen-va-ra-soat/TC-08-vai-tro-ma-tran-quyen-va-ra-soat.md) (78 case, 78 PENDING) · [plan](US-08-vai-tro-ma-tran-quyen-va-ra-soat/plan.md) | TASK-1137 | Gán vai trò, ma trận quyền, rà soát quyền và phiên (UC 4.9 đến 4.12, biểu đồ 7, 8, 18, 19) | US-03, US-04, US-06, US-07 | DRAFT |
 | 9 | US-09 (chưa viết) | TASK-1138 | Hồ sơ nhân viên, đổi tài khoản nhận lương, nghỉ việc và việc chạy theo giờ (UC 4.8, biểu đồ 9, 10, 16, 17, 21) | US-07 | — |

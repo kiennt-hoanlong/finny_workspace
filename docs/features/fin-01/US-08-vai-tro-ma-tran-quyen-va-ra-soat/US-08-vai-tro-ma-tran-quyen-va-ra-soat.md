@@ -1,0 +1,53 @@
+```yaml
+user_story:
+  id: US-08-vai-tro-ma-tran-quyen-va-ra-soat
+  group: fin-01
+  title: "Gán vai trò theo pháp nhân, cấu hình vai trò và ma trận quyền, rà soát quyền, phiên và lượt đăng nhập"
+  status: DRAFT
+  sources:
+    use_case: "docs/product/release-0/fin-01/uc-4-09-gan-vai-tro-theo-phap-nhan.md, uc-4-10-vai-tro-xem-bao-cao-xem-ca-phap-nhan.md, uc-4-11-cau-hinh-vai-tro-va-ma-tran-quyen.md, uc-4-12-ra-soat-quyen-va-phien-dang-nhap.md"
+    sequence: "docs/product/release-0/fin-01/sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập"
+    rules: "FIN-01 QT-02, QT-03b, QT-06, QT-07, QT-10, QT-11, QT-11a, QT-16, QT-24, QT-25, QT-26, QT-27, QT-27a, QT-29 đến QT-34, QT-36, QT-36c, QT-39, QT-40, QT-41, QT-43.4, QT-43.7, QT-45.1, QT-45.3, QT-46; Bảng 3.1, 3.1a, 3.3a, 3.6, 3.8, 4.11 đến 4.11e"
+    figma: "382:1183, 382:1199, 382:1215, 382:1231"
+  tasky: TASK-1137
+  in_scope: "UC 4.9 gán và gỡ vai trò trên trang chi tiết người dùng (mọi nhánh 3a đến 3i, G1a đến G3a); UC 4.10 ghi chú của vai trò Xem báo cáo trên dòng vai trò; UC 4.11 xem chín vai trò, sửa tên và mô tả, bật tắt ô của ma trận quyền kèm tóm tắt và nhập lại mật khẩu; UC 4.12 bảng rà soát quyền kèm các loại dòng cần chú ý, lọc, in, tab Phiên đăng nhập, tab Lượt đăng nhập, kết thúc một phiên và kết thúc tất cả phiên của một người. Cả backend và frontend, thêm các tab Vai trò và quyền, Rà soát quyền, Phiên đăng nhập vào thanh tab Quản trị."
+  out_of_scope: "Báo cáo ngoại lệ hằng tháng (QT-46 phần báo cáo, việc chạy theo giờ: US-09). Tin Lark cho người giữ vai trò Quản trị khi người giữ quỹ mất điều kiện (G3b, QT-37.3) và dòng cần chú ý 'Người giữ quỹ không còn đủ điều kiện': cần nguồn tiền (FIN-10, Release 1) và Lark (TASK-1149). Số liệu sổ và báo cáo theo QT-26 ở bước 4 của 4.10 (FIN-13, FIN-21). Xóa phiên và lượt đăng nhập theo hạn lưu QT-49 (US-09). Tải tệp căn cứ Được kiêm nhiệm (TASK-1148). Hàng FIN-07 và các phân hệ từ Release 1. Lệnh khôi phục QT-48 (gán vai trò Tổng giám đốc). Các thay đổi của đặc tả sau bản chép local (TASK-1141 đến TASK-1149)."
+  depends_on: [US-03-kiem-quyen-va-chuyen-phap-nhan, US-04-cai-dat-ban-dau-va-thong-bao, US-06-quan-ly-nguoi-dung, US-07-phap-nhan-va-phong-ban]
+  acceptance_criteria:
+    - "Gán vai trò (biểu đồ 7, 3a đến 3i): quản trị viên gán một hoặc nhiều vai trò cho người dùng tại một pháp nhân đang hoạt động; vai trò đã gán, cặp luôn bị cấm và Tổng giám đốc hiện mờ; cặp bất kiêm nhiệm bị chặn, trừ cặp được kiêm nhiệm ở pháp nhân có đánh dấu thì hỏi lại; không tự gán cho mình; không gán được khi hồ sơ nhân viên ở pháp nhân đó đã có ngày nghỉ việc; mọi điều kiện được kiểm lại lúc ghi, một vai trò không đạt thì không vai trò nào được gán (QT-25, QT-27, QT-36, QT-43.7, QT-45)"
+    - "Gỡ vai trò (G1a đến G3a): gỡ sau khi xác nhận, kể cả tự gỡ; không gỡ được Quản trị của quản trị viên đang hoạt động cuối cùng, Kế toán trưởng của người đang đứng tên kế toán trưởng, Tổng giám đốc đang hoạt động cuối cùng, kiểm lại trong cùng giao dịch; gỡ Quản lý của trưởng phòng thì hỏi lại; tài khoản Đã khóa vẫn gỡ được, pháp nhân ngừng hoạt động thì không gán không gỡ (QT-11, QT-11a, QT-16, QT-38, QT-26.1c)"
+    - "Sau mỗi lần gán hoặc gỡ: có hiệu lực ngay, mọi phiên của người đó kết thúc, một dòng nhật ký cho cả lần lưu, gán gỡ một trong bảy vai trò Gửi ngay thì phải nhập lại mật khẩu và Tổng giám đốc nhận ngay thông báo kiểm soát; dòng vai trò Xem báo cáo có ghi chú 'toàn bộ pháp nhân' (QT-03b, QT-07, QT-46.1, 4.10)"
+    - "Vai trò và quyền (biểu đồ 8, 1a, 4a đến 4g): người có quyền Xem thấy chín vai trò kèm số người đang giữ tại pháp nhân đang làm việc và ma trận ô theo Bảng 4.11d, ô khóa cứng không bấm được và có chữ giải thích; chỉ quản trị viên tại Hoàn Long bật tắt ô, ô Xem tự bật và không tắt được khi còn ô khác, không bật thêm ô ở phân hệ có số liệu kế toán cho vai trò mình đang giữ; yêu cầu gửi thẳng vi phạm khóa cứng bị chặn và ghi Bị từ chối (QT-29 đến QT-32, QT-40)"
+    - "Lưu ma trận (bước 5, 6, 5a): hiện tóm tắt ô bật, ô tắt và số người bị ảnh hưởng, nhập lại mật khẩu, ghi nhật ký từng ô, có hiệu lực từ thao tác kế tiếp; hai người lưu cùng lúc thì người sau bị từ chối; lần lưu thuộc Bảng 3.3a thì Tổng giám đốc mọi pháp nhân nhận tin; rời trang khi chưa lưu thì hỏi lại (QT-33, QT-40 d)"
+    - "Sửa vai trò (S1a, S1b): đổi tên và mô tả; tên không trống, không trùng tên vai trò khác hay tên mục menu, không phân biệt hoa thường; đổi tên thì Tổng giám đốc mọi pháp nhân nhận tin kèm tên gốc; không có nút thêm, xóa, tắt vai trò (QT-24)"
+    - "Rà soát quyền (biểu đồ 19, bước 1 đến 5, 3a): bảng mỗi dòng một lần gán vai trò trong các pháp nhân người xem có quyền Xem, lọc theo pháp nhân, vai trò, trạng thái tài khoản và 'Chỉ hiện dòng cần chú ý', mở từ số người đang giữ ở 4.11 thì lọc sẵn; các dòng cần chú ý trong phạm vi được đánh dấu đúng ghi chú; bấm dòng mở trang chi tiết người dùng; In theo bộ lọc có ghi nhật ký (QT-02, QT-10, QT-36, QT-36c, QT-43.4, QT-46.6)"
+    - "Phiên và lượt đăng nhập (K1a đến K1d, QT-06): tab Phiên đăng nhập và Lượt đăng nhập theo cùng phạm vi người dùng, mới nhất ở trên, 50 dòng một trang; lượt của email không có tài khoản chỉ người có quyền Xem tại Hoàn Long thấy; quản trị viên kết thúc một phiên đang mở hoặc mọi phiên của một người sau khi xác nhận, kết thúc phiên của mình thì như đăng xuất, kết thúc phiên của Tổng giám đốc thì Tổng giám đốc khác nhận tin; người chỉ có quyền Xem và pháp nhân ngừng hoạt động thì không có nút Kết thúc (QT-07, QT-16.2, QT-33)"
+  feasibility:
+    verdict: FEASIBLE_WITH_CHANGES
+    gaps:
+      - "Bảng vai trò, ô quyền, gán vai trò theo pháp nhân, phiên, lượt đăng nhập đã có; chưa có route gán, gỡ vai trò (vai trò hiện chỉ được ghi bởi lệnh cài đặt và lúc tạo pháp nhân)"
+      - "Chưa có route đọc, lưu ma trận quyền và sửa tên vai trò; cột version để chặn lưu chồng đã có nhưng chưa dùng"
+      - "Chưa có route rà soát quyền, danh sách phiên và lượt đăng nhập cho quản trị viên, kết thúc phiên của người khác (chỉ có phiên của chính mình ở US-05)"
+      - "Mẫu thông báo kiểm soát mới có gán vai trò; thiếu gỡ vai trò, lưu ma trận, đổi tên vai trò, kết thúc phiên của Tổng giám đốc"
+      - "Frontend: khối vai trò trên trang chi tiết người dùng chỉ đọc; chưa có trang Vai trò và quyền, Rà soát quyền, Phiên đăng nhập"
+    last_verified: 2026-12-10
+```
+
+## Open questions for PO
+
+1. **(đã chốt 2026-12-10) Story theo bản đặc tả nào?**
+   Theo bản chép local (ghi v2.5, nội dung gần v2.22) như các story trước. Chủ dự án quyết chưa cập nhật bản chép lên v2.39 và chưa làm các phần lệch đặc tả (TASK-1141 đến TASK-1149); chỗ lệch của 4.9 đến 4.12 xử lý sau cùng đợt đó.
+
+2. **(non-blocking) Báo cáo ngoại lệ hằng tháng chưa có, các việc "đưa vào báo cáo cuối tháng" ghi ở đâu?**
+   Why it matters: 4.9, 4.11, 4.12 đều nói việc không thuộc danh sách Gửi ngay thì vào báo cáo cuối tháng; báo cáo đó thuộc việc chạy theo giờ của US-09.
+   Best guess: story này chỉ ghi nhật ký truy cập (đủ để báo cáo đọc lại sau); báo cáo cuối tháng lấy từ nhật ký khi US-09 làm.
+
+3. **(non-blocking) Dòng cần chú ý cần dữ liệu chưa có thì hiện thế nào?**
+   Why it matters: "Hồ sơ thiếu số CCCD", "Nhân viên Đã nghỉ việc" cần hồ sơ nhân viên (màn hình ở US-09); "Được kiêm nhiệm chưa rà lại" cần tệp căn cứ (TASK-1148).
+   Best guess: vẫn tính từ bảng hiện có. Chưa có hồ sơ nhân viên nào thì mọi tài khoản có vai trò đều mang ghi chú "Tài khoản không gắn hồ sơ nhân viên"; pháp nhân có đánh dấu mà chưa có tệp thì có dòng "Được kiêm nhiệm chưa rà lại". Đây là đúng với dữ liệu, không phải lỗi.
+
+4. **(non-blocking) Phần nào của 4.9 đến 4.12 Figma chưa vẽ?**
+   Why it matters: theo quyết định ở US-07, phần không có design thì không dựng trên màn hình. Figma có màn hình chính của cả bốn use case (gán, gán bị chặn, đã gán, gỡ; vai trò và quyền, sửa vai trò, tóm tắt khi lưu, rời trang; rà soát, không có dòng cần chú ý, phiên, lượt đăng nhập, kết thúc phiên của mình, kết thúc tất cả phiên), kèm tablet, mobile, nền tối.
+   Best guess: /plan đối chiếu từng nhánh với Figma và liệt kê phần thiếu (thường là các câu báo lỗi) như ở US-07; backend vẫn làm đủ.
+
+Last synced: 2026-12-10
