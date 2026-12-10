@@ -9,6 +9,7 @@ import {
   updatePartnerGroup,
 } from './api';
 import {
+  internalCompanyListOptions,
   partnerDetailOptions,
   partnerGroupKeys,
   partnerGroupListOptions,
@@ -27,6 +28,9 @@ export const usePartnersQuery = (filter: IPartnerListQuery) =>
   useQuery({ ...partnerListOptions(filter), placeholderData: keepPreviousData });
 
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
+
+/** The choices of "Pháp nhân tương ứng" on the partner form (QT-06). */
+export const useInternalCompaniesQuery = () => useQuery(internalCompanyListOptions);
 
 /** A form that offers groups asks for `{ isActive: true }`. */
 export const usePartnerGroupsQuery = (filter: IPartnerGroupListQuery) =>

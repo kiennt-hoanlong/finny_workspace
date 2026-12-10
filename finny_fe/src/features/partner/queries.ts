@@ -3,6 +3,7 @@ import { hashKey, queryOptions } from '@tanstack/react-query';
 
 import {
   getBanks,
+  getInternalCompanies,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
@@ -45,6 +46,10 @@ export const bankKeys = {
   all: ['banks'] as const,
 };
 
+export const internalCompanyKeys = {
+  all: ['internal-companies'] as const,
+};
+
 export const partnerGroupKeys = {
   all: ['partner-groups'] as const,
   lists: () => [...partnerGroupKeys.all, 'list'] as const,
@@ -68,6 +73,13 @@ export const bankListOptions = queryOptions({
   queryFn: getBanks,
   // The catalogue changes with a release, not while the app is open.
   staleTime: Infinity,
+});
+
+export const internalCompanyListOptions = queryOptions({
+  queryKey: internalCompanyKeys.all,
+  queryFn: getInternalCompanies,
+  // Companies are added or stopped rarely, by an administrator.
+  staleTime: 5 * 60_000,
 });
 
 export const partnerBankAccountListOptions = (partnerId: string) =>

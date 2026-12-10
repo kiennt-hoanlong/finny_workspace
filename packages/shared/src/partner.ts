@@ -59,10 +59,13 @@ export const EPartnerSource = {
 export type EPartnerSource = (typeof EPartnerSource)[keyof typeof EPartnerSource];
 
 // The columns are TEXT: these limits are the application's, the same in forms and in the API.
-export const PARTNER_CODE_MAX_LENGTH = 20;
+/** QT-02 a. */
+export const PARTNER_CODE_MAX_LENGTH = 30;
 export const PARTNER_NAME_MAX_LENGTH = 255;
 export const PARTNER_SHORT_NAME_MAX_LENGTH = 100;
 export const PARTNER_TAX_CODE_MAX_LENGTH = 20;
+/** Số giấy tờ (table 4.2, field 16): a citizen ID card has 12 digits, a passport fewer. */
+export const PARTNER_IDENTITY_NO_MAX_LENGTH = 20;
 export const PARTNER_ADDRESS_MAX_LENGTH = 500;
 export const PARTNER_PHONE_MAX_LENGTH = 30;
 export const PARTNER_CONTACT_NAME_MAX_LENGTH = 200;
@@ -99,11 +102,77 @@ export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
  */
 export const normalizePartnerCode = (value: string): string => value.trim().toUpperCase();
 
+/**
+ * QT-02 b: a partner saved without a code is given `DT` and 5 digits, one more than the largest
+ * such code any partner has carried (QT-02 c). Customers and suppliers share the one sequence.
+ */
+export const PARTNER_AUTO_CODE_PATTERN = /^DT\d{5}$/;
+
+export const formatPartnerAutoCode = (sequence: number): string =>
+  `DT${String(sequence).padStart(5, '0')}`;
+
 /** A normalised tax code: digits, letters and dashes (`0101234567`, `0101234567-001`). */
 export const PARTNER_TAX_CODE_PATTERN = /^[0-9A-Z-]+$/;
 
 /** The stored form of a tax code, so one written in lower case still finds its duplicate. */
 export const normalizeTaxCode = (value: string): string => value.trim().toUpperCase();
+
+/** QT-04 c: a company in Vietnam has 10 digits; a branch adds a dash and 3 digits. */
+export const PARTNER_ORGANIZATION_TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
+/** QT-04 c: a person in Vietnam has 10 digits, or the 12 of their ID number since 01/07/2025. */
+export const PARTNER_INDIVIDUAL_TAX_CODE_PATTERN = /^(\d{10}|\d{12})$/;
+
+/** What is wrong with the tax code of a partner (QT-04). */
+export const EPartnerTaxCodeProblem = {
+  /** An organization in Vietnam has none (QT-04 a). */
+  Required: 'REQUIRED',
+  /** Not in the form QT-04 c sets for the kind. */
+  Invalid: 'INVALID',
+} as const;
+
+export type EPartnerTaxCodeProblem =
+  (typeof EPartnerTaxCodeProblem)[keyof typeof EPartnerTaxCodeProblem];
+
+/**
+ * QT-04 for a tax code in its stored form (`normalizeTaxCode`), `null` when it is fine. A foreign
+ * partner's code is the one of its own country: any text up to `PARTNER_TAX_CODE_MAX_LENGTH`.
+ */
+export const partnerTaxCodeProblem = ({
+  kind,
+  isForeign,
+  taxCode,
+}: {
+  kind: EPartnerKind;
+  isForeign: boolean;
+  taxCode: string | null;
+}): EPartnerTaxCodeProblem | null => {
+  if (taxCode === null || taxCode === '') {
+    return kind === EPartnerKind.Organization && !isForeign
+      ? EPartnerTaxCodeProblem.Required
+      : null;
+  }
+  if (isForeign) {
+    return null;
+  }
+  const pattern =
+    kind === EPartnerKind.Organization
+      ? PARTNER_ORGANIZATION_TAX_CODE_PATTERN
+      : PARTNER_INDIVIDUAL_TAX_CODE_PATTERN;
+  return pattern.test(taxCode) ? null : EPartnerTaxCodeProblem.Invalid;
+};
+
+/** Số giấy tờ in its stored form: letters and digits, spaces left out, upper case. */
+export const PARTNER_IDENTITY_NO_PATTERN = /^[0-9A-Z]+$/;
+
+export const normalizeIdentityNo = (value: string): string =>
+  value.replace(/\s/g, '').toUpperCase();
+
+/**
+ * QT-34 a: an individual's numbers (tax code, ID number, bank account) show only their last 4
+ * characters, the rest replaced by `*`. A number of 4 characters or fewer shows as it is.
+ */
+export const maskPartnerNumber = (value: string): string =>
+  value.length <= 4 ? value : `${'*'.repeat(value.length - 4)}${value.slice(-4)}`;
 
 /**
  * The form in which two names of a partner are compared: Unicode NFC, trimmed, inner spaces
@@ -131,7 +200,11 @@ export interface IPartner {
   kind: EPartnerKind;
   isCustomer: boolean;
   isSupplier: boolean;
+  /** Đối tác nước ngoài: the tax code is optional and of any form (QT-04). */
+  isForeign: boolean;
   taxCode: string | null;
+  /** Số giấy tờ: an individual's ID card or passport number; always `null` for an organization. */
+  identityNo: string | null;
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -159,16 +232,22 @@ export interface IPartner {
 
 /**
  * Body of `POST /partners`. A text field left out, empty or `null` is stored as "none".
- * `kind` defaults to `ORGANIZATION`, `isCustomer` and `isSupplier` to `false`.
+ * `kind` defaults to `ORGANIZATION`, `isCustomer`, `isSupplier` and `isForeign` to `false`; at
+ * least one of `isCustomer` and `isSupplier` must be `true`.
  */
 export interface ICreatePartnerInput {
-  code: string;
+  /** Left out, empty or `null`: the partner is given the next `DT` code when it is saved (QT-02). */
+  code?: string | null;
   name: string;
   shortName?: string | null;
   kind?: EPartnerKind;
   isCustomer?: boolean;
   isSupplier?: boolean;
+  isForeign?: boolean;
+  /** Checked against `kind` and `isForeign` by `partnerTaxCodeProblem` (QT-04). */
   taxCode?: string | null;
+  /** Individuals only: an organization's is not kept. */
+  identityNo?: string | null;
   address?: string | null;
   phone?: string | null;
   email?: string | null;

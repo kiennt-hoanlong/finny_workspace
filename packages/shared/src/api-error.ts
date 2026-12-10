@@ -38,8 +38,14 @@ export const EApiErrorCode = {
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
-  /** Another partner is already marked as this company. */
-  PartnerCompanyTaken: 'PARTNER_COMPANY_TAKEN',
+  /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
+  PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
+  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
+  /** The tax code is not in the form QT-04 c sets for the partner's kind. */
+  PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
+  /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
+  PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
   /** Another group already has this code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
   /** A group sent in `groupIds` does not exist or is inactive. */

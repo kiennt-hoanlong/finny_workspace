@@ -16,6 +16,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { partnerBody } from './support/partners';
 import {
   loginResultSchema,
   partnerCodeChangePreviewSchema,
@@ -91,7 +92,7 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
   /** Named without its code: a search by a code finds the partner by that code alone. */
   const createPartnerReply = (code: string): Promise<IReply> => {
     partnerCount += 1;
-    return post('/partners', { code, name: `Đối tác số ${partnerCount}` }, accountant);
+    return post('/partners', partnerBody({ code, name: `Đối tác số ${partnerCount}` }), accountant);
   };
 
   const createPartner = async (code: string): Promise<IPartner> => {

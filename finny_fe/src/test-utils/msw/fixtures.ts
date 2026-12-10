@@ -58,7 +58,9 @@ export const partnerFixture: IPartner = {
   kind: EPartnerKind.Organization,
   isCustomer: false,
   isSupplier: true,
+  isForeign: false,
   taxCode: '0101234567',
+  identityNo: null,
   address: null,
   phone: null,
   email: null,
@@ -90,6 +92,13 @@ export const partnerPageFixture: IPaginatedResponse<IPartner> = {
     },
   ],
   meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
+};
+
+/** One of our companies, as `GET /internal-companies` lists it. */
+export const internalCompanyFixture: ICodedRef = {
+  id: 'co-mindra',
+  code: 'MINDRA',
+  name: 'Mindra Co., Ltd',
 };
 
 export const bankFixture: IBank = {

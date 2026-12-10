@@ -32,8 +32,21 @@ export class PartnerResponseDto implements IPartnerView {
   @ApiProperty()
   isSupplier!: boolean;
 
+  @ApiProperty({
+    description: 'A foreign partner: the tax code is optional and of any form (QT-04).',
+  })
+  isForeign!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   taxCode!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Số giấy tờ: an individual's ID card or passport number; null for an organization.",
+  })
+  identityNo!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   address!: string | null;

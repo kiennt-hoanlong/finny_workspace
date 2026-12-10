@@ -14,6 +14,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { mergeThroughSuggestion } from './support/merge';
+import { partnerBody } from './support/partners';
 import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -45,7 +46,10 @@ describe('partner bank accounts', () => {
     `${accountsPath(partner)}/${id}`;
 
   const createPartner = async (code: string): Promise<IPartner> => {
-    const reply = await post('/partners', { code, name: `Công ty ${code}`, taxCode: '0101234567' });
+    const reply = await post(
+      '/partners',
+      partnerBody({ code, name: `Công ty ${code}`, taxCode: '0101234567' }),
+    );
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
   };

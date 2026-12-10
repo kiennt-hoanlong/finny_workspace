@@ -5,6 +5,7 @@ import { apiClient, emptyResponseSchema } from '@/lib';
 import {
   bankListSchema,
   createPartnerMergeSuggestionResultSchema,
+  internalCompanyListSchema,
   partnerBankAccountListSchema,
   partnerBankAccountSchema,
   partnerCodeChangePreviewSchema,
@@ -28,6 +29,7 @@ import type {
   IAddPartnerAliasInput,
   IApprovePartnerCodeChangeInput,
   IBank,
+  ICodedRef,
   IConfirmPartnerMergeInput,
   ICreatePartnerCodeChangeInput,
   ICreatePartnerGroupInput,
@@ -146,6 +148,10 @@ export const updatePartnerGroup = async ({
   });
 
 /** The bank catalogue, in the order of the short names. */
+/** The companies a partner can be marked as ("Pháp nhân tương ứng"): the active ones, by code. */
+export const getInternalCompanies = async (): Promise<ICodedRef[]> =>
+  apiClient('/internal-companies', internalCompanyListSchema);
+
 export const getBanks = async (): Promise<IBank[]> => apiClient('/banks', bankListSchema);
 
 const bankAccountsPath = (partnerId: string): string =>

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import {
   bankFixture,
   hoanLongFixture,
+  internalCompanyFixture,
   partnerBankAccountFixture,
   partnerCodeChangeApprovedFixture,
   partnerCodeChangeFixture,
@@ -68,6 +69,7 @@ export const handlers = [
     () => new HttpResponse(null, { status: 204 }),
   ),
   http.get('*/banks', () => HttpResponse.json([bankFixture])),
+  http.get('*/internal-companies', () => HttpResponse.json([internalCompanyFixture])),
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),

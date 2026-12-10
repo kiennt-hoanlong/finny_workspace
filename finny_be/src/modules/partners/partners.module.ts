@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { InternalCompaniesController } from './internal-companies.controller';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
 import {
@@ -22,6 +23,7 @@ import { PartnersService } from './partners.service';
     PartnerMergeSuggestionsController,
     PartnerCodeChangeRequestsController,
     PartnerCodeChangesController,
+    InternalCompaniesController,
   ],
   providers: [
     PartnersService,

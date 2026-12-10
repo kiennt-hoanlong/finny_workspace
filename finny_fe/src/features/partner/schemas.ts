@@ -72,7 +72,9 @@ export const partnerSchema = z.object({
   kind: z.enum(EPartnerKind),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
+  isForeign: z.boolean(),
   taxCode: z.string().nullable(),
+  identityNo: z.string().nullable(),
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
@@ -90,6 +92,9 @@ export const partnerSchema = z.object({
 }) satisfies z.ZodType<IPartner>;
 
 export const partnerPageSchema = paginatedSchema(partnerSchema);
+
+/** `GET /internal-companies`: the active companies a partner can stand for (QT-06). */
+export const internalCompanyListSchema = z.array(codedRefSchema);
 
 const bankSchema = z.object({
   id: z.string(),

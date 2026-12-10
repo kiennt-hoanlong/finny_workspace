@@ -9,12 +9,14 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 import { AppException } from '../src/common/exceptions/app.exception';
+import { CreatePartnerDto } from '../src/modules/partners/dto/create-partner.dto';
 import { PartnerGroupsService } from '../src/modules/partners/partner-groups.service';
 import { PartnersService } from '../src/modules/partners/partners.service';
 import { IActor, register } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { partnerBody } from './support/partners';
 import { pageMetaSchema, partnerGroupSchema, partnerSchema } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -36,8 +38,8 @@ describe('partner directory', () => {
     return partnerGroupSchema.parse(reply.data);
   };
 
-  const createPartner = async (body: object): Promise<IPartner> => {
-    const reply = await post('/partners', body);
+  const createPartner = async (body: Record<string, unknown>): Promise<IPartner> => {
+    const reply = await post('/partners', partnerBody(body));
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
   };
@@ -118,7 +120,8 @@ describe('partner directory', () => {
         name: '  Nguyễn Văn An ',
         shortName: '   ',
         kind: EPartnerKind.Individual,
-        taxCode: ' 0101234567-001 ',
+        taxCode: ' 001085012345 ',
+        identityNo: ' 0010 8501 2345 ',
         address: '   ',
         email: ' Ke.Toan@AnPhat.VN ',
         phone: null,
@@ -131,7 +134,9 @@ describe('partner directory', () => {
         shortName: null,
         aliases: [],
         kind: EPartnerKind.Individual,
-        taxCode: '0101234567-001',
+        isForeign: false,
+        taxCode: '001085012345',
+        identityNo: '001085012345',
         address: null,
         email: 'ke.toan@anphat.vn',
         phone: null,
@@ -148,7 +153,11 @@ describe('partner directory', () => {
     it.each([
       ['a code with a space', { code: 'NCC 01' }],
       ['a code with an accent', { code: 'ĐỐI-TÁC' }],
-      ['a code that is too long', { code: 'N'.repeat(21) }],
+      ['a code that is too long', { code: 'N'.repeat(31) }],
+      ['an ID number with a dash', { identityNo: '0010-8501' }],
+      ['an ID number that is too long', { identityNo: '1'.repeat(21) }],
+      ['a tax code that is too long', { taxCode: '1'.repeat(21) }],
+      ['a null foreign flag', { isForeign: null }],
       ['a blank name', { name: '   ' }],
       ['a null kind', { kind: null }],
       ['a group id that is not a uuid', { groupIds: ['VPP'] }],
@@ -168,10 +177,16 @@ describe('partner directory', () => {
 
     it('lets one of two creates with the same code through, never both', async () => {
       const partners = app.get(PartnersService);
+      const anPhat = (round: number): CreatePartnerDto => ({
+        code: `NCC${round}`,
+        name: 'An Phát',
+        isSupplier: true,
+        isForeign: true,
+      });
       for (let round = 1; round <= ROUNDS; round += 1) {
         const outcomes = await Promise.allSettled([
-          partners.create({ code: `NCC${round}`, name: 'An Phát' }, actor.user.id),
-          partners.create({ code: `NCC${round}`, name: 'An Phát' }, actor.user.id),
+          partners.create(anPhat(round), actor.user.id),
+          partners.create(anPhat(round), actor.user.id),
         ]);
 
         expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
@@ -419,9 +434,12 @@ describe('partner directory', () => {
     });
 
     // P0-S2 of the FIN-03 plan.
-    it('marks a partner as one of our companies, one partner per company', async () => {
+    it('marks partners as one of our active companies, several for one company', async () => {
       const mindra = await app.prisma.company.create({
         data: { code: 'MINDRA', name: 'Công ty Mindra' },
+      });
+      const closed = await app.prisma.company.create({
+        data: { code: 'CLOSED', name: 'Công ty đã ngừng', status: 'INACTIVE' },
       });
 
       const internal = await createPartner({
@@ -429,33 +447,187 @@ describe('partner directory', () => {
         name: 'Mindra',
         internalCompanyId: mindra.id,
       });
-      const second = await post('/partners', {
+      // QT-06 b: a second entry of the company stays possible, so the two can be merged.
+      const second = await createPartner({
         code: 'NB-MINDRA-2',
         name: 'Mindra 2',
         internalCompanyId: mindra.id,
       });
-      const unknown = await post('/partners', {
-        code: 'NB-X',
-        name: 'Không rõ',
-        internalCompanyId: randomUUID(),
-      });
+      const refused = [
+        await post('/partners', partnerBody({ code: 'NB-X', internalCompanyId: randomUUID() })),
+        await post('/partners', partnerBody({ code: 'NB-Y', internalCompanyId: closed.id })),
+        await patch(`/partners/${second.id}`, { internalCompanyId: closed.id }),
+      ];
+      const companies = await get('/internal-companies');
 
       expect(internal.internalCompany).toEqual({
         id: mindra.id,
         code: 'MINDRA',
         name: 'Công ty Mindra',
       });
-      expect([second.status, second.code]).toEqual([409, EApiErrorCode.PartnerCompanyTaken]);
-      expect([unknown.status, unknown.code]).toEqual([400, EApiErrorCode.BadRequest]);
+      expect(second.internalCompany?.id).toBe(mindra.id);
+      expect(refused.map((reply) => [reply.status, reply.code])).toEqual([
+        [400, EApiErrorCode.PartnerCompanyUnavailable],
+        [400, EApiErrorCode.PartnerCompanyUnavailable],
+        [400, EApiErrorCode.PartnerCompanyUnavailable],
+      ]);
+      // Only the active companies are offered.
+      expect(companies.data).toEqual([{ id: mindra.id, code: 'MINDRA', name: 'Công ty Mindra' }]);
 
-      // The company goes to another partner only once the first one lets it go.
-      const other = await createPartner({ code: 'NB-MINDRA-2', name: 'Mindra 2' });
-      const taken = await patch(`/partners/${other.id}`, { internalCompanyId: mindra.id });
-      await patch(`/partners/${internal.id}`, { internalCompanyId: null });
-      const moved = await patch(`/partners/${other.id}`, { internalCompanyId: mindra.id });
+      // A company that stops keeps its partners, which stay editable.
+      await app.prisma.company.update({ where: { id: mindra.id }, data: { status: 'INACTIVE' } });
+      const renamed = await patch(`/partners/${internal.id}`, {
+        name: 'Mindra mới',
+        internalCompanyId: mindra.id,
+      });
+      expect(partnerSchema.parse(renamed.data).internalCompany?.id).toBe(mindra.id);
+    });
 
-      expect(taken.code).toBe(EApiErrorCode.PartnerCompanyTaken);
-      expect(partnerSchema.parse(moved.data).internalCompany?.code).toBe('MINDRA');
+    // P0-T06.8: B1 and B2 of UF-1, QT-02.
+    it('gives a partner saved without a code the next DT code, old codes counted', async () => {
+      await createPartner({ code: 'DT00125', name: 'Vật tư Minh An' });
+      await createPartner({ code: 'NCC001', name: 'Mã MISA' });
+      await createPartner({ code: 'DT0019', name: 'Bốn chữ số: không theo dạng' });
+      const renamed = await createPartner({ code: 'DT00140', name: 'Đổi mã' });
+      // An approved code change keeps the old code, which is never given again (QT-02 c).
+      const company = await app.prisma.company.create({ data: { code: 'HL', name: 'Hoàn Long' } });
+      await app.prisma.partner.update({ where: { id: renamed.id }, data: { code: 'NB-140' } });
+      await app.prisma.partnerCodeChange.create({
+        data: {
+          partnerId: renamed.id,
+          oldCode: 'DT00140',
+          newCode: 'NB-140',
+          reason: 'Đổi theo hợp đồng',
+          status: 'APPROVED',
+          closedAt: new Date(),
+          submittedById: actor.user.id,
+          approverCompanyId: company.id,
+        },
+      });
+
+      const blank = await createPartner({ code: '  ', name: 'Công ty CP In Hoa Sen' });
+      const left = await createPartner({ name: 'Không gửi mã' });
+      const nulled = await createPartner({ code: null, name: 'Mã null' });
+      const long = await createPartner({ code: 'X'.repeat(30), name: 'Mã 30 ký tự' });
+
+      expect([blank.code, left.code, nulled.code]).toEqual(['DT00141', 'DT00142', 'DT00143']);
+      expect(long.code).toBe('X'.repeat(30));
+    });
+
+    it('gives partners saved together different codes', async () => {
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const replies = await Promise.all(
+          [1, 2, 3].map((n) => post('/partners', partnerBody({ name: `Đối tác ${round}.${n}` }))),
+        );
+
+        expect(replies.map((reply) => reply.status)).toEqual([201, 201, 201]);
+      }
+      const codes = await app.prisma.partner.findMany({ select: { code: true } });
+      expect(new Set(codes.map(({ code }) => code)).size).toBe(ROUNDS * 3);
+    });
+
+    // P0-T06.8: B3 of UF-1, QT-04; B9.
+    it('asks a tax code of an organization in Vietnam only, in the form of its kind', async () => {
+      const organization = { kind: EPartnerKind.Organization, isCustomer: true };
+      const individual = { kind: EPartnerKind.Individual, isCustomer: true };
+      const create = (code: string, body: object): Promise<IReply> =>
+        post('/partners', { code, name: `Đối tác ${code}`, ...body });
+
+      const accepted = [
+        await create('T1', { ...organization, taxCode: '0101234567' }),
+        await create('T2', { ...organization, taxCode: '0101234567-001' }),
+        await create('T3', { ...organization, isForeign: true }),
+        await create('T4', { ...organization, isForeign: true, taxCode: 'gb 123/456' }),
+        await create('T5', { ...individual }),
+        await create('T6', { ...individual, taxCode: '0101234567' }),
+        await create('T7', { ...individual, taxCode: '001085012345' }),
+      ];
+      const refused = [
+        await create('R1', { ...organization }),
+        await create('R2', { ...organization, taxCode: '010123456' }),
+        await create('R3', { ...organization, taxCode: '001085012345' }),
+        await create('R4', { ...individual, taxCode: '0101234567-001' }),
+        await create('R5', { ...organization, taxCode: '0101234567', isCustomer: false }),
+      ];
+
+      expect(accepted.map((reply) => reply.status)).toEqual([201, 201, 201, 201, 201, 201, 201]);
+      expect(partnerSchema.parse(accepted[3]?.data)).toMatchObject({
+        isForeign: true,
+        taxCode: 'GB 123/456',
+      });
+      expect(refused.map((reply) => reply.code)).toEqual([
+        EApiErrorCode.PartnerTaxCodeRequired,
+        EApiErrorCode.PartnerTaxCodeInvalid,
+        EApiErrorCode.PartnerTaxCodeInvalid,
+        EApiErrorCode.PartnerTaxCodeInvalid,
+        EApiErrorCode.PartnerRoleRequired,
+      ]);
+    });
+
+    it('checks a rule on an update when it changes a field the rule reads', async () => {
+      const partner = await createPartner({
+        code: 'NCC0001',
+        name: 'An Phát',
+        taxCode: '0101234567',
+        isSupplier: true,
+      });
+      // Written before the rules: no role, no tax code.
+      const legacy = await app.prisma.partner.create({
+        data: {
+          code: 'CU-01',
+          name: 'Đối tác cũ',
+          createdById: actor.user.id,
+          updatedById: actor.user.id,
+        },
+      });
+
+      const refused = [
+        await patch(`/partners/${partner.id}`, { taxCode: null }),
+        await patch(`/partners/${partner.id}`, { isSupplier: false }),
+        await patch(`/partners/${partner.id}`, {
+          kind: EPartnerKind.Individual,
+          taxCode: '0101234567-001',
+        }),
+      ];
+      const foreign = await patch(`/partners/${partner.id}`, { isForeign: true, taxCode: null });
+      const legacyRenamed = await patch(`/partners/${legacy.id}`, { name: 'Đối tác cũ, tên mới' });
+
+      expect(refused.map((reply) => reply.code)).toEqual([
+        EApiErrorCode.PartnerTaxCodeRequired,
+        EApiErrorCode.PartnerRoleRequired,
+        EApiErrorCode.PartnerTaxCodeInvalid,
+      ]);
+      expect(partnerSchema.parse(foreign.data)).toMatchObject({ isForeign: true, taxCode: null });
+      expect(legacyRenamed.status).toBe(200);
+    });
+
+    // P0-T06.8: "Số giấy tờ", table 4.2 field 16.
+    it('keeps the ID number of an individual only', async () => {
+      const person = await createPartner({
+        code: 'KH0001',
+        name: 'Nguyễn Văn Bình',
+        kind: EPartnerKind.Individual,
+        identityNo: 'c1234567',
+      });
+      const company = await createPartner({
+        code: 'NCC0001',
+        name: 'An Phát',
+        taxCode: '0101234567',
+        identityNo: '001085012345',
+      });
+
+      const becameCompany = await patch(`/partners/${person.id}`, {
+        kind: EPartnerKind.Organization,
+        taxCode: '0101234567',
+      });
+      const companyGivenOne = await patch(`/partners/${company.id}`, {
+        identityNo: '001085012345',
+      });
+
+      expect(person.identityNo).toBe('C1234567');
+      expect(company.identityNo).toBeNull();
+      expect(partnerSchema.parse(becameCompany.data).identityNo).toBeNull();
+      expect(partnerSchema.parse(companyGivenOne.data).identityNo).toBeNull();
     });
   });
 

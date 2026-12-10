@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
   bankFixture,
+  internalCompanyFixture,
   partnerBankAccountFixture,
   partnerFixture,
   partnerGroupPageFixture,
@@ -17,6 +18,7 @@ import {
   createPartnerBankAccount,
   deletePartnerBankAccount,
   getBanks,
+  getInternalCompanies,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerGroups,
@@ -138,6 +140,7 @@ describe('partner api', () => {
     );
 
     await expect(getBanks()).resolves.toEqual([bankFixture]);
+    await expect(getInternalCompanies()).resolves.toEqual([internalCompanyFixture]);
     await expect(getPartnerBankAccounts(partnerFixture.id)).resolves.toEqual([
       partnerBankAccountFixture,
     ]);

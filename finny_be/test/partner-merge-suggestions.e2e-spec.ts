@@ -20,6 +20,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
@@ -64,7 +65,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     name: string,
     body: object = {},
   ): Promise<IPartner> => {
-    const reply = await post('/partners', { code, name, ...body });
+    const reply = await post('/partners', partnerBody({ code, name, ...body }));
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
   };

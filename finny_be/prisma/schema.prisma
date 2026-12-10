@@ -227,7 +227,8 @@ model Company {
   auditLogs                AuditLog[]
 
   // FIN-03
-  internalPartner            Partner?
+  /// The partners that stand for this company: several until they are merged (QT-06 b).
+  internalPartners           Partner[]
   partnerCodeChangesToDecide PartnerCodeChange[]
   partnerCodeChangeDecisions PartnerCodeChangeApproval[]
 
@@ -623,8 +624,13 @@ model Partner {
   /// One partner can be both: receivables and payables of the same party are offset later.
   isCustomer           Boolean       @default(false)
   isSupplier           Boolean       @default(false)
+  /// Đối tác nước ngoài: the tax code is optional and of any form (QT-04).
+  isForeign            Boolean       @default(false)
   /// Not unique: two rows with one tax code is how a duplicate is found before a merge.
   taxCode              String?
+  /// Số giấy tờ: an individual's ID card or passport number, a signal of a duplicate (QT-21).
+  /// Kept for individuals only: the API clears it for an organization.
+  identityNo           String?
   address              String?
   phone                String?
   email                String?
@@ -639,8 +645,9 @@ model Partner {
   source               PartnerSource @default(MANUAL)
 
   /// Set when the partner is one of our own companies: what makes a transaction with it an
-  /// internal one.
-  internalCompanyId String?  @unique
+  /// internal one. Not unique: two entries of one company can stand for it until they are merged
+  /// (QT-06 b).
+  internalCompanyId String?
   internalCompany   Company? @relation(fields: [internalCompanyId], references: [id], onDelete: Restrict)
 
   /// Set exactly when status is MERGED (CHECK constraint): the partner that replaced this one.
@@ -668,6 +675,8 @@ model Partner {
   codeChangesClosedByMerge PartnerCodeChange[]      @relation("PartnerCodeChangeMergedInto")
 
   @@index([taxCode])
+  @@index([identityNo])
+  @@index([internalCompanyId])
   @@index([mergedIntoId])
   @@map("partners")
 }
