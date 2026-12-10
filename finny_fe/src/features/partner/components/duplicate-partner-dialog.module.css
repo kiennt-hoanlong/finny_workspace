@@ -18,6 +18,11 @@ dialog.dialog {
   color: var(--mindra-muted-foreground);
 }
 
+/* Why "Dùng đối tác này" did not go through, next to the buttons (the design draws no error). */
+.error {
+  margin-top: var(--mindra-space-4);
+}
+
 .footer {
   margin-top: var(--mindra-space-5);
 }
