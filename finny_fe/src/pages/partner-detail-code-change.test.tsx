@@ -1,4 +1,9 @@
-import { EPartnerStatus } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -9,6 +14,7 @@ import {
   partnerFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
@@ -18,15 +24,26 @@ import { PartnerDetailPage } from './partner-detail-page';
 
 import type { IPartner } from '@finny/shared';
 
+const VIEW = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+const UPDATE = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update);
+
 /** DT00126 of design 4.10, whose code `partnerCodeChangeFixture` changes to DT00200. */
 const partner: IPartner = {
   ...partnerFixture,
   ...partnerCodeChangeFixture.partner,
 };
 
-/** The partner page, and the page of the request it sends, in the words of design 4.10. */
-const renderPartnerPage = (shown: IPartner = partner) => {
-  server.use(http.get('*/partners/:id', () => HttpResponse.json(shown)));
+/**
+ * The partner page, and the page of the request it sends, in the words of design 4.10, for a
+ * user who holds `permissions` at Hoàn Long: by default the Update cell that sends a request.
+ */
+const renderPartnerPage = (shown: IPartner = partner, permissions = [VIEW, UPDATE]) => {
+  server.use(
+    http.get('*/partners/:id', () => HttpResponse.json(shown)),
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, permissions }),
+    ),
+  );
   return renderWithProviders(
     <Routes>
       <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
@@ -118,6 +135,22 @@ describe('"Đổi mã" on the partner page', () => {
       '/catalogs/partners/code-changes/pcc-1',
     );
     expect(screen.getByRole('button', { name: 'Đổi mã' })).toBeDisabled();
+  });
+
+  it('is not offered without the Update cell of FIN-03; a waiting request still shows', async () => {
+    stubViewportWidth(1440);
+    server.use(
+      http.get('*/partners/:id/code-changes/pending', () =>
+        HttpResponse.json(partnerCodeChangeFixture),
+      ),
+    );
+    renderPartnerPage(partner, [VIEW]);
+
+    expect(
+      await screen.findByText('Có yêu cầu đổi mã DT00126 thành DT00200 đang chờ duyệt'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đổi mã' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thao tác khác' })).not.toBeInTheDocument();
   });
 
   it('is not offered for a merged partner', async () => {

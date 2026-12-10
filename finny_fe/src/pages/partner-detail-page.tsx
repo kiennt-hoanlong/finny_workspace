@@ -27,7 +27,7 @@ const PartnerDetail = ({ partner }: IPartnerDetailProps) => {
     <article className={styles.page}>
       <PageTitle title={`${partner.code} ${partner.name}`} />
       <PartnerBreadcrumb />
-      <PartnerDetailHeader actions={[changeCode.action]} partner={partner} />
+      <PartnerDetailHeader actions={changeCode.actions} partner={partner} />
       <PartnerPendingCodeChangeNotice partnerId={partner.id} />
       {partner.mergedInto ? <PartnerMergedNotice mergedInto={partner.mergedInto} /> : null}
       <PartnerInfoCard partner={partner} />

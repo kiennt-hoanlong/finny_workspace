@@ -8,6 +8,7 @@ import {
   partnerCodeChangeApprovedFixture,
   partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
+  partnerCodeChangeMergedFixture,
   renderWithProviders,
   server,
   stubModalDialogs,
@@ -357,6 +358,20 @@ describe('PartnerCodeChangePage', () => {
       screen.getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
     ).toHaveAttribute('href', '/catalogs/partners/pt-125');
     expect(getStatus()).toHaveTextContent('Bị từ chối');
+  });
+
+  it('says that the partner was deleted when its deletion rejected the request (QT-12)', async () => {
+    answerChange({
+      ...partnerCodeChangeMergedFixture,
+      mergedInto: null,
+      isPartnerDeleted: true,
+    });
+    renderAt(partnerCodeChangeMergedFixture.id);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã bị xóa');
+    expect(getStatus()).toHaveTextContent('Bị từ chối');
+    expect(screen.queryByRole('link', { name: /DT00126/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it.each([

@@ -117,6 +117,7 @@
       "pending": "A request to change code {{oldCode}} to {{newCode}} is pending approval",
       "view": "View request",
       "merged": "The partner was merged into {{code}}",
+      "partnerDeleted": "The partner was deleted",
       "rejected": "{{actor}} rejected the request",
       "companyInactive": "The company is inactive. Wait until it is active again",
       "misa": "Remember to change this code in the MISA of {{companies}}: {{oldCode}} to {{newCode}}",

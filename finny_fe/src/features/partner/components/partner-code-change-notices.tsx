@@ -58,9 +58,10 @@ const PartnerCodeChangeMisaReminder = ({ change }: IPartnerCodeChangeNoticeProps
 };
 
 /**
- * Why a request was rejected. A request whose partner was merged meanwhile is rejected by
- * nobody (UC 4.10 6a); otherwise the step that was rejected carries the reason. A tablet has
- * no "Ghi chú" column, so the reason is told here on every screen.
+ * Why a request was rejected. A request whose partner was merged (UC 4.10 6a) or deleted (QT-12)
+ * meanwhile is rejected by nobody; otherwise the step that was rejected carries the reason. A
+ * tablet has no "Ghi chú" column, so the reason is told here on every screen. The page of a
+ * deleted partner no longer opens, so nothing links to it.
  */
 const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) => {
   const { t } = useTranslation('partner');
@@ -74,6 +75,9 @@ const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) =
         </Link>
       </Callout>
     );
+  }
+  if (change.isPartnerDeleted) {
+    return <Callout title={t('codeChange.notice.partnerDeleted')} tone="info" />;
   }
   const rejected = change.steps.find(
     ({ status }) => status === EPartnerCodeChangeStepStatus.Rejected,

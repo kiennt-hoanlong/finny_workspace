@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -123,8 +123,8 @@ describe('PartnerCodeChangeDialog', () => {
     ['is the current one', 'dt00126', 'Mã mới phải khác mã hiện tại'],
     [
       'is longer than a code may be',
-      'DT0020000000000000001',
-      'Mã đối tác dài quá 20 ký tự. Hãy nhập mã ngắn hơn',
+      `DT${'0'.repeat(PARTNER_CODE_MAX_LENGTH - 1)}`,
+      `Mã đối tác dài quá ${PARTNER_CODE_MAX_LENGTH} ký tự. Hãy nhập mã ngắn hơn`,
     ],
     [
       'has a character no code may have',

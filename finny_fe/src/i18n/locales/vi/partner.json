@@ -117,6 +117,7 @@
       "pending": "Có yêu cầu đổi mã {{oldCode}} thành {{newCode}} đang chờ duyệt",
       "view": "Xem yêu cầu",
       "merged": "Đối tác đã gộp vào {{code}}",
+      "partnerDeleted": "Đối tác đã bị xóa",
       "rejected": "{{actor}} đã từ chối yêu cầu",
       "companyInactive": "Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại",
       "misa": "Nhớ đổi mã này bên MISA của {{companies}}: {{oldCode}} thành {{newCode}}",
