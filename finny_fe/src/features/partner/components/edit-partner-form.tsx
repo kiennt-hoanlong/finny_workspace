@@ -7,7 +7,7 @@ import { getErrorTextKey, hasErrorCode } from '@/lib';
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
 import { useUpdatePartnerMutation } from '../hooks';
-import { usePartnerForm } from '../use-partner-form';
+import { isPartnerFieldError, setPartnerServerError, usePartnerForm } from '../use-partner-form';
 import { PartnerForm } from './partner-form';
 
 import type { IPartner } from '@finny/shared';
@@ -36,12 +36,16 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
         onSuccess: () => {
           void navigate(partnerPath);
         },
+        onError: (saveError) => {
+          setPartnerServerError(form, saveError);
+        },
       },
     );
   };
 
   const getSaveErrorText = (): string | undefined => {
-    if (!error) return undefined;
+    // A refusal of one box is shown at the box.
+    if (!error || isPartnerFieldError(error)) return undefined;
     if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
     return t(getErrorTextKey(error), { ns: 'common' });
   };

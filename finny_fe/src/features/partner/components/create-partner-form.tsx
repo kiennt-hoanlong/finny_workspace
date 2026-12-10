@@ -6,7 +6,7 @@ import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
-import { usePartnerForm } from '../use-partner-form';
+import { setPartnerServerError, usePartnerForm } from '../use-partner-form';
 import { DuplicatePartnerDialog } from './duplicate-partner-dialog';
 import { PartnerForm } from './partner-form';
 
@@ -27,12 +27,8 @@ export const CreatePartnerForm = () => {
   const flow = useCreatePartnerFlow({
     onCreated: openPartner,
     onUsedExisting: openPartner,
-    onCodeTaken: () => {
-      form.setError(
-        'code',
-        { type: 'server', message: 'partner:form.error.codeTaken' },
-        { shouldFocus: true },
-      );
+    onFieldError: (error) => {
+      setPartnerServerError(form, error);
     },
   });
 

@@ -1,11 +1,10 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EPartnerStatus } from '@finny/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-
-import { hasErrorCode } from '@/lib';
 
 import { isNewPartnerName } from './format';
 import { useAddPartnerAliasMutation, useCreatePartnerMutation } from './hooks';
 import { partnerListOptions } from './queries';
+import { isPartnerFieldError } from './use-partner-form';
 
 import type { IPartner } from '@finny/shared';
 
@@ -21,8 +20,8 @@ interface ICreatePartnerFlowOptions {
   onCreated: (partner: IPartner) => void;
   /** "Dùng đối tác này" went through: nothing was created, the user goes on with this partner. */
   onUsedExisting: (partner: IPartner) => void;
-  /** The backend refused the code: another partner has it. */
-  onCodeTaken: () => void;
+  /** The backend refused one box of the form, e.g. a code another partner has. */
+  onFieldError: (error: Error) => void;
 }
 
 /**
@@ -32,7 +31,7 @@ interface ICreatePartnerFlowOptions {
 export const useCreatePartnerFlow = ({
   onCreated,
   onUsedExisting,
-  onCodeTaken,
+  onFieldError,
 }: ICreatePartnerFlowOptions) => {
   const queryClient = useQueryClient();
   const creation = useCreatePartnerMutation();
@@ -56,7 +55,7 @@ export const useCreatePartnerFlow = ({
     creation.mutate(input, {
       onSuccess: onCreated,
       onError: (error) => {
-        if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) onCodeTaken();
+        if (isPartnerFieldError(error)) onFieldError(error);
       },
     });
   };
@@ -100,10 +99,8 @@ export const useCreatePartnerFlow = ({
     aliasAddition.reset();
   };
 
-  // The form shows a taken code at the code box, not as a failure of the whole save.
-  const saveError = hasErrorCode(creation.error, EApiErrorCode.PartnerCodeTaken)
-    ? null
-    : creation.error;
+  // The form shows a refusal of one box, e.g. a taken code, at the box, not as a failed save.
+  const saveError = isPartnerFieldError(creation.error) ? null : creation.error;
 
   return {
     save,

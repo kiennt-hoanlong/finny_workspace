@@ -91,15 +91,40 @@ const answerAliases = ({ failure, hold }: IAliasAnswers = {}) => {
 const pick = async (dialog: HTMLElement, code: string, view: 'table' | 'list' = 'table') =>
   userEvent.click(within(within(dialog).getByRole(view)).getByLabelText(`Select ${code}`));
 
-/** Fills in a supplier the schema accepts. */
+/** Fills in a supplier the schema accepts. An empty `code` leaves the box as it is. */
 const fillSupplier = async ({ code = 'ncc0001', taxCode = '0101234567' } = {}) => {
-  await userEvent.type(screen.getByLabelText('Partner code'), code);
+  if (code) await userEvent.type(screen.getByLabelText('Partner code'), code);
   await userEvent.type(screen.getByLabelText('Partner name'), 'An Phat Paper Co., Ltd');
-  await userEvent.type(screen.getByLabelText('Tax code'), taxCode);
+  if (taxCode) await userEvent.type(screen.getByLabelText('Tax code'), taxCode);
   await userEvent.click(screen.getByLabelText('Is a supplier'));
 };
 
+const chooseKind = async (kind: 'Organization' | 'Individual') => {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Partner type' }));
+  await userEvent.click(screen.getByRole('option', { name: kind }));
+};
+
+/** Ticks "Công ty trong nhóm", then picks `company` in "Pháp nhân tương ứng" once it is listed. */
+const pickInternalCompany = async (company: string) => {
+  await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Matching company' }));
+  await userEvent.click(await screen.findByRole('option', { name: company }));
+};
+
+/** Answers `POST /partners` with the refusal `code` of the backend. */
+const refuseCreation = (code: EApiErrorCode, status = 400) => {
+  server.use(http.post('*/partners', () => HttpResponse.json({ code }, { status })));
+};
+
 const save = async () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+const NAME_REQUIRED = 'Enter the partner name. Fill in every required field';
+const TAX_CODE_REQUIRED = 'Enter the tax code. Fill in every required field';
+const TAX_CODE_FORMAT =
+  'The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an ' +
+  'organization, 10 or 12 digits for an individual';
+const ROLE_REQUIRED = 'No role is picked. Pick Is a customer, Is a supplier or both';
+const COMPANY_REQUIRED = 'Pick the matching company. Fill in every required field';
 
 beforeAll(stubModalDialogs);
 
@@ -110,13 +135,14 @@ describe('CreatePartnerForm', () => {
 
     await save();
 
-    const code = screen.getByLabelText('Partner code');
-    expect(await screen.findAllByText('This field is required')).toHaveLength(2);
-    expect(code).toBeInvalid();
-    expect(screen.getByLabelText('Partner name')).toBeInvalid();
-    expect(screen.getByText('An organization needs a tax code')).toBeInTheDocument();
-    expect(screen.getByText('Pick at least one role')).toBeInTheDocument();
-    expect(code).toHaveFocus();
+    const name = screen.getByLabelText('Partner name');
+    expect(await screen.findByText(NAME_REQUIRED)).toBeInTheDocument();
+    expect(name).toBeInvalid();
+    expect(name).toHaveFocus();
+    expect(screen.getByText(TAX_CODE_REQUIRED)).toBeInTheDocument();
+    expect(screen.getByText(ROLE_REQUIRED)).toBeInTheDocument();
+    // The code may stay empty: the backend gives the next DT code when it saves (QT-02).
+    expect(screen.getByLabelText('Partner code')).toBeValid();
     expect(requests).toEqual({ lookups: [], bodies: [] });
     expect(router.state.location.pathname).toBe('/');
   });
@@ -125,16 +151,13 @@ describe('CreatePartnerForm', () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
     await save();
-    expect(await screen.findByText('An organization needs a tax code')).toBeInTheDocument();
+    expect(await screen.findByText(TAX_CODE_REQUIRED)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Partner type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Individual' }));
+    await chooseKind('Individual');
     await userEvent.click(screen.getByLabelText('Is a supplier'));
 
-    await waitFor(() =>
-      expect(screen.queryByText('An organization needs a tax code')).not.toBeInTheDocument(),
-    );
-    expect(screen.queryByText('Pick at least one role')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(TAX_CODE_REQUIRED)).not.toBeInTheDocument());
+    expect(screen.queryByText(ROLE_REQUIRED)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Tax code')).not.toBeRequired();
     expect(requests.bodies).toEqual([]);
   });
@@ -155,7 +178,10 @@ describe('CreatePartnerForm', () => {
         kind: 'ORGANIZATION',
         isCustomer: false,
         isSupplier: true,
+        isForeign: false,
         taxCode: '0101234567',
+        identityNo: null,
+        internalCompanyId: null,
         address: null,
         phone: null,
         email: null,
@@ -165,6 +191,216 @@ describe('CreatePartnerForm', () => {
         payableCreditDays: null,
       },
     ]);
+  });
+
+  it('leaves an empty code to the backend, which gives the next DT code (P0-T06.8 B1)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    const code = screen.getByLabelText('Partner code');
+    expect(code).not.toBeRequired();
+    expect(code).toHaveAttribute('placeholder', 'Leave empty to have one assigned');
+
+    await fillSupplier({ code: '' });
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({ code: null });
+  });
+
+  it('says a code longer than 30 characters is too long, and sends nothing (5c)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier({ code: `ncc${'0'.repeat(28)}` });
+    await save();
+
+    expect(
+      await screen.findByText('The partner code is longer than 30 characters. Use a shorter code'),
+    ).toBeInTheDocument();
+    const code = screen.getByLabelText('Partner code');
+    expect(code).toBeInvalid();
+    expect(code).toHaveFocus();
+    expect(requests).toEqual({ lookups: [], bodies: [] });
+  });
+
+  it.each([
+    { taxCode: '', lookups: [], sent: null },
+    { taxCode: 'gb 123/456', lookups: ['GB 123/456'], sent: 'GB 123/456' },
+  ])(
+    'saves a foreign organization with the tax code $taxCode, as QT-04 allows (B3)',
+    async ({ taxCode, lookups, sent }) => {
+      const requests = answerPartners();
+      renderWithProviders(<CreatePartnerForm />);
+      const foreign = screen.getByLabelText('The partner is abroad');
+      expect(foreign).toHaveAccessibleDescription('Ticked: the tax code is optional');
+
+      await userEvent.click(foreign);
+      expect(screen.getByLabelText('Tax code')).not.toBeRequired();
+      await fillSupplier({ code: '', taxCode });
+      await save();
+
+      await waitFor(() => expect(requests.bodies).toHaveLength(1));
+      expect(requests.bodies[0]).toMatchObject({ isForeign: true, taxCode: sent });
+      expect(requests.lookups.map((query) => query.get('taxCode'))).toEqual(lookups);
+    },
+  );
+
+  it('checks the tax code of an individual in Vietnam against QT-04 (5d)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await chooseKind('Individual');
+    await fillSupplier({ taxCode: '0101234567-001' });
+    await save();
+
+    expect(await screen.findByText(TAX_CODE_FORMAT)).toBeInTheDocument();
+    expect(screen.getByLabelText('Tax code')).toHaveFocus();
+    expect(requests).toEqual({ lookups: [], bodies: [] });
+  });
+
+  it('asks "Số giấy tờ" of an individual only, right under the tax code (field 16)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    expect(screen.queryByLabelText('ID number')).not.toBeInTheDocument();
+
+    await chooseKind('Individual');
+    const identityNo = screen.getByLabelText('ID number');
+    expect(identityNo).not.toBeRequired();
+    await userEvent.type(identityNo, ' 001 090 012345 ');
+    await fillSupplier({ taxCode: '' });
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({
+      kind: 'INDIVIDUAL',
+      taxCode: null,
+      identityNo: '001090012345',
+    });
+  });
+
+  it('keeps no ID number for an organization, even one typed before', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await chooseKind('Individual');
+    await userEvent.type(screen.getByLabelText('ID number'), 'not a number!');
+    await chooseKind('Organization');
+    expect(screen.queryByLabelText('ID number')).not.toBeInTheDocument();
+    await fillSupplier();
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({ kind: 'ORGANIZATION', identityNo: null });
+  });
+
+  it('says what is wrong with an ID number', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await chooseKind('Individual');
+    await userEvent.type(screen.getByLabelText('ID number'), 'B-1234567');
+    await fillSupplier({ taxCode: '' });
+    await save();
+
+    expect(
+      await screen.findByText('An ID number has only digits and unaccented letters'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('ID number')).toHaveFocus();
+    expect(requests.bodies).toEqual([]);
+  });
+
+  it('shows at the tax code box that the backend refused it, not as a failed save', async () => {
+    answerPartners();
+    refuseCreation(EApiErrorCode.PartnerTaxCodeInvalid);
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+
+    expect(await screen.findByText(TAX_CODE_FORMAT)).toBeInTheDocument();
+    const taxCode = screen.getByLabelText('Tax code');
+    expect(taxCode).toBeInvalid();
+    expect(taxCode).toHaveFocus();
+    expect(screen.queryByText('The partner was not saved')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('shows the refusal of a user who may not add partners (403)', async () => {
+    answerPartners();
+    refuseCreation(EApiErrorCode.PermissionDenied, 403);
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    expect(screen.getByText('You do not have permission to do this.')).toBeInTheDocument();
+  });
+
+  it('asks which company of the group the partner is, once that is ticked (P0-T08)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    expect(screen.queryByRole('combobox', { name: 'Matching company' })).not.toBeInTheDocument();
+
+    await fillSupplier();
+    await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
+    await save();
+
+    expect(await screen.findByText(COMPANY_REQUIRED)).toBeInTheDocument();
+    const picker = screen.getByRole('combobox', { name: 'Matching company' });
+    expect(picker).toBeInvalid();
+    expect(picker).toHaveFocus();
+    expect(requests.bodies).toEqual([]);
+
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('option', { name: 'Mindra Co., Ltd' }));
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({ internalCompanyId: 'co-mindra' });
+    expect(requests.bodies[0]).not.toHaveProperty('isInternal');
+  });
+
+  it('sends no company once "Công ty trong nhóm" is unticked', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await pickInternalCompany('Mindra Co., Ltd');
+    await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
+    expect(screen.queryByRole('combobox', { name: 'Matching company' })).not.toBeInTheDocument();
+    await save();
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({ internalCompanyId: null });
+  });
+
+  it('shows at the picker that the company is no longer active', async () => {
+    answerPartners();
+    refuseCreation(EApiErrorCode.PartnerCompanyUnavailable);
+    renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await pickInternalCompany('Mindra Co., Ltd');
+    await save();
+
+    expect(
+      await screen.findByText('This company is no longer active. Pick another company'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Matching company' })).toHaveFocus();
+    expect(screen.queryByText('The partner was not saved')).not.toBeInTheDocument();
+  });
+
+  it('says why the companies of the group could not be listed', async () => {
+    server.use(http.get('*/internal-companies', () => HttpResponse.json({}, { status: 503 })));
+    renderWithProviders(<CreatePartnerForm />);
+
+    await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
+
+    expect(
+      await screen.findByText('The service is temporarily unavailable. Please try again later.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Matching company' })).toBeInvalid();
   });
 
   it('sends the short name, the contact person and both credit terms (P0-T06.8)', async () => {
@@ -240,19 +476,17 @@ describe('CreatePartnerForm', () => {
     expect(requests).toEqual({ lookups: [], bodies: [] });
   });
 
-  it('says at the code field that another partner has the code (P0-T06-S1)', async () => {
+  it('says at the code field that another partner has the code (P0-T06-S1, 5c)', async () => {
     answerPartners();
-    server.use(
-      http.post('*/partners', () =>
-        HttpResponse.json({ code: EApiErrorCode.PartnerCodeTaken }, { status: 409 }),
-      ),
-    );
+    refuseCreation(EApiErrorCode.PartnerCodeTaken, 409);
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     await fillSupplier({ taxCode: '0309876543' });
     await save();
 
-    expect(await screen.findByText('Another partner already has this code')).toBeInTheDocument();
+    expect(
+      await screen.findByText('The partner code is already in use. Type another code'),
+    ).toBeInTheDocument();
     const code = screen.getByLabelText('Partner code');
     expect(code).toBeInvalid();
     expect(code).toHaveFocus();

@@ -1,4 +1,4 @@
-import { normalizePartnerNameKey } from '@finny/shared';
+import { EPartnerKind, normalizePartnerNameKey } from '@finny/shared';
 
 import type { IPartner, IUpdatePartnerInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -39,7 +39,22 @@ export const formatPartnerTaxAndAddress = (partner: IPartner, t: TTranslate): st
     .filter(Boolean)
     .join(' · ');
 
-/** A saved partner as the form holds it: a field without a value is an empty text box. */
+/** QT-34 a: an individual's number longer than this comes with `*` in place of the rest. */
+const MASK_VISIBLE_LENGTH = 4;
+
+/**
+ * The mask a number of the partner came with, `null` when it came in full. The form keeps it to
+ * tell a number left as it came, which is not sent, from one typed over it.
+ */
+const getNumberMask = ({ kind }: Pick<IPartner, 'kind'>, value: string | null): string | null =>
+  kind === EPartnerKind.Individual && value !== null && value.length > MASK_VISIBLE_LENGTH
+    ? value
+    : null;
+
+/**
+ * A saved partner as the form holds it: a field without a value is an empty text box. The
+ * numbers of an individual stay masked (QT-34 a): nothing is revealed to fill the form.
+ */
 export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   code: partner.code,
   name: partner.name,
@@ -47,7 +62,14 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   kind: partner.kind,
   isCustomer: partner.isCustomer,
   isSupplier: partner.isSupplier,
+  isForeign: partner.isForeign,
   taxCode: partner.taxCode ?? '',
+  maskedTaxCode: getNumberMask(partner, partner.taxCode),
+  identityNo: partner.identityNo ?? '',
+  maskedIdentityNo: getNumberMask(partner, partner.identityNo),
+  isInternal: partner.internalCompany !== null,
+  internalCompanyId: partner.internalCompany?.id ?? '',
+  savedInternalCompany: partner.internalCompany,
   address: partner.address ?? '',
   phone: partner.phone ?? '',
   email: partner.email ?? '',
@@ -69,6 +91,17 @@ export const isNewPartnerName = (
   return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
 };
 
-/** The body of an update: every field of the form but the code, which only a code change moves. */
-export const toUpdatePartnerInput = ({ code, ...fields }: TPartnerFormInput): IUpdatePartnerInput =>
-  fields;
+/**
+ * The body of an update: every field of the form but the code, which only a code change moves,
+ * and a number left masked, which the backend keeps as it is (QT-34 a).
+ */
+export const toUpdatePartnerInput = ({
+  code,
+  taxCode,
+  identityNo,
+  ...fields
+}: TPartnerFormInput): IUpdatePartnerInput => ({
+  ...fields,
+  ...(taxCode === undefined ? {} : { taxCode }),
+  ...(identityNo === undefined ? {} : { identityNo }),
+});

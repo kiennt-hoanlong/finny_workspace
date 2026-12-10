@@ -1,9 +1,44 @@
-import { createI18n } from '@/i18n';
-import { partnerFixture } from '@/test-utils';
+import { EPartnerKind } from '@finny/shared';
 
-import { formatPartnerRoles, formatPartnerSummary, isNewPartnerName } from './format';
+import { createI18n } from '@/i18n';
+import {
+  foreignPartnerFixture,
+  individualPartnerFixture,
+  internalCompanyFixture,
+  partnerFixture,
+} from '@/test-utils';
+
+import {
+  formatPartnerRoles,
+  formatPartnerSummary,
+  isNewPartnerName,
+  toPartnerFormValues,
+  toUpdatePartnerInput,
+} from './format';
+
+import type { TPartnerFormInput } from './schemas';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
+
+/** What the form of an individual gives when its masked numbers are left as they came. */
+const UNTOUCHED_INDIVIDUAL_INPUT: TPartnerFormInput = {
+  code: 'DT00130',
+  name: 'Nguyễn Văn An',
+  shortName: null,
+  kind: EPartnerKind.Individual,
+  isCustomer: true,
+  isSupplier: false,
+  isForeign: false,
+  taxCode: undefined,
+  identityNo: undefined,
+  internalCompanyId: null,
+  address: null,
+  phone: null,
+  email: null,
+  contactName: null,
+  receivableCreditDays: null,
+  payableCreditDays: 30,
+};
 
 describe('formatPartnerRoles', () => {
   it('names every role the partner has', () => {
@@ -45,5 +80,88 @@ describe('isNewPartnerName', () => {
 
   it('tells a name the partner does not go by yet', () => {
     expect(isNewPartnerName(partner, 'Minh An Materials')).toBe(true);
+  });
+});
+
+describe('toPartnerFormValues', () => {
+  it('fills the form with an organization, its numbers in full', () => {
+    expect(toPartnerFormValues(partnerFixture)).toMatchObject({
+      kind: EPartnerKind.Organization,
+      isForeign: false,
+      taxCode: '0101234567',
+      maskedTaxCode: null,
+      identityNo: '',
+      maskedIdentityNo: null,
+      isInternal: false,
+      internalCompanyId: '',
+      savedInternalCompany: null,
+    });
+  });
+
+  it('keeps the masks a person came with, and reveals nothing (QT-34 a)', () => {
+    expect(toPartnerFormValues(individualPartnerFixture)).toMatchObject({
+      kind: EPartnerKind.Individual,
+      taxCode: '******5678',
+      maskedTaxCode: '******5678',
+      identityNo: '********2345',
+      maskedIdentityNo: '********2345',
+    });
+    // A number of 4 characters or fewer shows in full: there is no mask to keep.
+    expect(
+      toPartnerFormValues({ ...individualPartnerFixture, taxCode: '5678', identityNo: null }),
+    ).toMatchObject({
+      taxCode: '5678',
+      maskedTaxCode: null,
+      identityNo: '',
+      maskedIdentityNo: null,
+    });
+  });
+
+  it('ticks "Nước ngoài" for a foreign partner, its tax code as it is written there', () => {
+    expect(toPartnerFormValues(foreignPartnerFixture)).toMatchObject({
+      isForeign: true,
+      taxCode: 'GB 123/456',
+      maskedTaxCode: null,
+    });
+  });
+
+  it('ticks "Công ty trong nhóm" with the company the partner stands for', () => {
+    expect(
+      toPartnerFormValues({ ...partnerFixture, internalCompany: internalCompanyFixture }),
+    ).toMatchObject({
+      isInternal: true,
+      internalCompanyId: 'co-mindra',
+      savedInternalCompany: internalCompanyFixture,
+    });
+  });
+});
+
+describe('toUpdatePartnerInput', () => {
+  it('sends neither the code nor a number left masked: the backend keeps them (2.1)', () => {
+    expect(toUpdatePartnerInput(UNTOUCHED_INDIVIDUAL_INPUT)).toStrictEqual({
+      name: 'Nguyễn Văn An',
+      shortName: null,
+      kind: EPartnerKind.Individual,
+      isCustomer: true,
+      isSupplier: false,
+      isForeign: false,
+      internalCompanyId: null,
+      address: null,
+      phone: null,
+      email: null,
+      contactName: null,
+      receivableCreditDays: null,
+      payableCreditDays: 30,
+    });
+  });
+
+  it('sends a number typed over its mask, and null for one cleared', () => {
+    expect(
+      toUpdatePartnerInput({
+        ...UNTOUCHED_INDIVIDUAL_INPUT,
+        taxCode: '8012345679',
+        identityNo: null,
+      }),
+    ).toMatchObject({ taxCode: '8012345679', identityNo: null });
   });
 });
