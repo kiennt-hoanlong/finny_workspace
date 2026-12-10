@@ -254,6 +254,39 @@
     "MERGED": "Merged"
   },
   "companySetting": {
+    "title": "Settings per company",
+    "note": "Only the companies you can view",
+    "empty": "There is no company you can view",
+    "column": {
+      "company": "Company",
+      "receivableAccount": "Receivable account",
+      "payableAccount": "Payable account",
+      "creditLimit": "Credit limit",
+      "receivableCreditDays": "Receivable credit days",
+      "payableCreditDays": "Payable credit days",
+      "actions": "Actions"
+    },
+    "defaultMark": "default",
+    "none": "—",
+    "edit": "Edit",
+    "editOf": "Edit the settings at {{company}}",
+    "dialogTitle": "Edit the settings per company",
+    "dialogDescription": "A new debt account applies only to vouchers posted after it is saved; entries already posted do not change.",
+    "field": {
+      "company": "Company",
+      "receivableAccount": "Receivable account",
+      "payableAccount": "Payable account",
+      "creditLimit": "Credit limit",
+      "receivableCreditDays": "Receivable credit days",
+      "payableCreditDays": "Payable credit days"
+    },
+    "placeholder": {
+      "receivable": "Leave empty to use 131",
+      "payable": "Leave empty to use 331",
+      "empty": "Empty"
+    },
+    "daysOverrideHint": "Overrides the partner's default of {{days}} days",
+    "saveFailed": "The settings were not saved",
     "error": {
       "receivableAccount": "The receivable account is not 131 or an account under 131. Choose again",
       "payableAccount": "The payable account is not 331 or an account under 331. Choose again",

@@ -254,6 +254,39 @@
     "MERGED": "Đã gộp"
   },
   "companySetting": {
+    "title": "Thiết lập theo pháp nhân",
+    "note": "Chỉ hiện pháp nhân bạn có quyền Xem",
+    "empty": "Không có pháp nhân nào bạn có quyền Xem",
+    "column": {
+      "company": "Pháp nhân",
+      "receivableAccount": "TK phải thu",
+      "payableAccount": "TK phải trả",
+      "creditLimit": "Hạn mức công nợ",
+      "receivableCreditDays": "Số ngày được nợ phải thu",
+      "payableCreditDays": "Số ngày được nợ phải trả",
+      "actions": "Thao tác"
+    },
+    "defaultMark": "mặc định",
+    "none": "—",
+    "edit": "Sửa",
+    "editOf": "Sửa thiết lập tại {{company}}",
+    "dialogTitle": "Sửa thiết lập theo pháp nhân",
+    "dialogDescription": "Tài khoản công nợ mới chỉ áp dụng cho chứng từ ghi sổ sau lúc lưu; bút toán đã ghi sổ không đổi.",
+    "field": {
+      "company": "Pháp nhân",
+      "receivableAccount": "Tài khoản phải thu",
+      "payableAccount": "Tài khoản phải trả",
+      "creditLimit": "Hạn mức công nợ",
+      "receivableCreditDays": "Số ngày được nợ phải thu",
+      "payableCreditDays": "Số ngày được nợ phải trả"
+    },
+    "placeholder": {
+      "receivable": "Để trống thì dùng 131",
+      "payable": "Để trống thì dùng 331",
+      "empty": "Trống"
+    },
+    "daysOverrideHint": "Ghi đè {{days}} ngày mặc định của đối tác",
+    "saveFailed": "Chưa lưu được thiết lập",
     "error": {
       "receivableAccount": "Tài khoản phải thu không phải 131 hoặc tài khoản chi tiết của 131. Hãy chọn lại",
       "payableAccount": "Tài khoản phải trả không phải 331 hoặc tài khoản chi tiết của 331. Hãy chọn lại",
