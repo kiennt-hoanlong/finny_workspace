@@ -12,6 +12,8 @@ interface IPartnerSectionCardProps {
   note?: string;
   /** Buttons after the note, e.g. "Thêm tài khoản" (design 4.5). A phone keeps them. */
   actions?: ReactNode;
+  /** The content runs edge to edge under the header rule, as a grid does (design 4.5). */
+  isFlush?: boolean;
   children: ReactNode;
 }
 
@@ -24,6 +26,7 @@ export const PartnerSectionCard = ({
   title,
   note,
   actions,
+  isFlush = false,
   children,
 }: IPartnerSectionCardProps) => {
   const titleId = useId();
@@ -37,7 +40,7 @@ export const PartnerSectionCard = ({
         {note ? <p className={cn(styles.note, 'mindra-text-xs-regular')}>{note}</p> : null}
         {actions}
       </div>
-      <div className={styles.body}>{children}</div>
+      <div className={cn(styles.body, isFlush && styles.flush)}>{children}</div>
     </Card>
   );
 };
