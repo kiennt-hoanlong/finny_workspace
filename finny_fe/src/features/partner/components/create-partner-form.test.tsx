@@ -84,9 +84,12 @@ const answerAliases = ({ failure, hold }: IAliasAnswers = {}) => {
   return requests;
 };
 
-/** Picks a partner in the dialog by its radio button, as the keyboard does. */
-const pick = async (dialog: HTMLElement, code: string) =>
-  userEvent.click(within(within(dialog).getByRole('table')).getByLabelText(`Select ${code}`));
+/**
+ * Picks a partner in the dialog by its radio button: in the table of a wide screen, where the row
+ * takes the click too, or in the cards of a phone, where the radio is all there is.
+ */
+const pick = async (dialog: HTMLElement, code: string, view: 'table' | 'list' = 'table') =>
+  userEvent.click(within(within(dialog).getByRole(view)).getByLabelText(`Select ${code}`));
 
 /** Fills in a supplier the schema accepts. */
 const fillSupplier = async ({ code = 'ncc0001', taxCode = '0101234567' } = {}) => {
@@ -174,6 +177,9 @@ describe('CreatePartnerForm', () => {
     expect(pair).toContainElement(payable);
     expect(receivable).toHaveValue('');
     expect(payable).toHaveValue('');
+    // A phone opens its keypad of digits.
+    expect(receivable).toHaveAttribute('inputmode', 'numeric');
+    expect(payable).toHaveAttribute('inputmode', 'numeric');
 
     await fillSupplier();
     await userEvent.type(screen.getByLabelText('Short name'), ' An Phat ');
@@ -322,15 +328,23 @@ describe('CreatePartnerForm', () => {
     expect(within(dialog).getByRole('button', { name: 'Use this partner' })).toBeEnabled();
   });
 
-  it('gives the reason of any other failure for the partner it is about, and starts clean', async () => {
+  it('gives the reason of another failure for the partner it is about, then Escape closes', async () => {
     answerPartners([existingPartner, otherPartner]);
-    answerAliases({ failure: () => HttpResponse.json({}, { status: 503 }) });
+    const answer = Promise.withResolvers<undefined>();
+    const aliases = answerAliases({
+      failure: () => HttpResponse.json({}, { status: 503 }),
+      hold: answer.promise,
+    });
     renderWithProviders(<CreatePartnerForm />);
 
     await fillSupplier();
     await save();
     const dialog = await screen.findByRole('dialog');
+    await pick(dialog, 'DT00126');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    await within(dialog).findByRole('button', { name: 'Saving…' });
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    answer.resolve(undefined);
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('This partner could not be used');
@@ -338,14 +352,35 @@ describe('CreatePartnerForm', () => {
       'The service is temporarily unavailable. Please try again later.',
     );
     expect(alert).not.toHaveTextContent(/merged/);
-    await pick(dialog, 'DT00126');
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(aliases).toEqual([{ id: 'pt-126', body: { name: 'An Phat Paper Co., Ltd' } }]);
+    // The reason is about DT00126: it goes with another pick and comes back with DT00126.
     await pick(dialog, 'DT00125');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    await pick(dialog, 'DT00126');
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
 
+    // The request is over: Escape closes the dialog again, and the next one starts clean.
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await save();
     expect(within(await screen.findByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('lets Escape go when the form goes away while "Use this partner" is saved', async () => {
+    answerPartners([existingPartner]);
+    const answer = Promise.withResolvers<undefined>();
+    answerAliases({ hold: answer.promise });
+    const { unmount } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+    await within(dialog).findByRole('button', { name: 'Saving…' });
+    unmount();
+
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+    answer.resolve(undefined);
   });
 
   it('waits while "Use this partner" is saved: no button, no other pick, no Escape', async () => {
@@ -368,6 +403,8 @@ describe('CreatePartnerForm', () => {
     // Held back before the browser makes it a request to close the dialog.
     expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
     await userEvent.keyboard('{Escape}');
+    // A request to close that comes another way, e.g. the back gesture of a phone, is refused.
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
     expect(screen.getByRole('dialog')).toBe(dialog);
 
     answer.resolve(undefined);
@@ -391,7 +428,8 @@ describe('CreatePartnerForm', () => {
       'Pick the partner to use. Using an existing partner creates no new one; the name ' +
         '"An Phat Paper Co., Ltd" is kept as another name for the partner you pick.',
     );
-    await pick(dialog, 'DT00126');
+    // The cards of a phone: no row takes the click, the radio alone makes the pick.
+    await pick(dialog, 'DT00126', 'list');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-126'));
@@ -407,6 +445,10 @@ describe('CreatePartnerForm', () => {
     await fillSupplier();
     await save();
     const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleDescription(
+      'Pick the partner to use. Using an existing partner creates no new one; the name ' +
+        '"An Phat Paper Co., Ltd" is kept as another name for the partner you pick.',
+    );
     await pick(dialog, 'DT00126');
 
     expect(dialog).toHaveAccessibleDescription(
@@ -416,6 +458,20 @@ describe('CreatePartnerForm', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-126'));
     expect(aliases).toEqual([]);
+  });
+
+  it('saves the name for the partner picked when only another one goes by it', async () => {
+    answerPartners([existingPartner, { ...otherPartner, aliases: ['AN PHAT PAPER CO., LTD'] }]);
+    const aliases = answerAliases();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await fillSupplier();
+    await save();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-125'));
+    expect(aliases).toEqual([{ id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } }]);
   });
 
   it('creates the partner anyway on "No, create a new one" (P0-T06-S2)', async () => {

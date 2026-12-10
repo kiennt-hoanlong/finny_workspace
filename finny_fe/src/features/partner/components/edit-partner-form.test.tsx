@@ -96,21 +96,31 @@ describe('EditPartnerForm', () => {
     ]);
   });
 
-  it('keeps a term of 0 days, payment on the day, apart from no term at all', async () => {
-    const updates = answerUpdates();
-    renderWithProviders(
-      <EditPartnerForm partner={{ ...partnerFixture, receivableCreditDays: 0 }} />,
-    );
+  it.each([
+    {
+      box: 'Receivable',
+      otherBox: 'Payable',
+      terms: { receivableCreditDays: 0, payableCreditDays: null },
+    },
+    {
+      box: 'Payable',
+      otherBox: 'Receivable',
+      terms: { receivableCreditDays: null, payableCreditDays: 0 },
+    },
+  ])(
+    'keeps a $box term of 0 days, payment on the day, apart from no term at all',
+    async ({ box, otherBox, terms }) => {
+      const updates = answerUpdates();
+      renderWithProviders(<EditPartnerForm partner={{ ...partnerFixture, ...terms }} />);
 
-    expect(screen.getByLabelText('Receivable')).toHaveValue('0');
-    expect(screen.getByLabelText('Payable')).toHaveValue('');
-    await save();
+      expect(screen.getByLabelText(box)).toHaveValue('0');
+      expect(screen.getByLabelText(otherBox)).toHaveValue('');
+      await save();
 
-    await waitFor(() => expect(updates).toHaveLength(1));
-    expect(updates[0]).toMatchObject({
-      body: { receivableCreditDays: 0, payableCreditDays: null },
-    });
-  });
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).toMatchObject({ body: terms });
+    },
+  );
 
   it('checks the form before saving: nothing is sent while a field is wrong', async () => {
     const updates = answerUpdates();
