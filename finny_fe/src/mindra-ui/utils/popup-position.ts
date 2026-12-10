@@ -14,6 +14,20 @@ interface IPopupPositionInput {
   gap: number;
 }
 
+interface IPopupLeftInput {
+  /** Viewport box of the element the popup opens from. */
+  anchor: { left: number; right: number };
+  popupWidth: number;
+  viewportWidth: number;
+  align: TPopupAlign;
+}
+
+/** Viewport left of a popup lined up with its anchor by `align`, never past an edge of the viewport. */
+export const getPopupLeft = ({ anchor, popupWidth, viewportWidth, align }: IPopupLeftInput) => {
+  const wantedLeft = align === 'start' ? anchor.left : anchor.right - popupWidth;
+  return Math.max(0, Math.min(wantedLeft, viewportWidth - popupWidth));
+};
+
 /**
  * Viewport coordinates of a `position: fixed` popup. It opens on `side` when it fits there,
  * flips to the other side when only that one fits, else keeps the side with more room; it
@@ -34,7 +48,11 @@ export const getPopupPosition = ({
   if (!fits(side)) actualSide = fits(other) || room[other] > room[side] ? other : side;
 
   const top = actualSide === 'bottom' ? anchor.bottom + gap : anchor.top - gap - popup.height;
-  const wantedLeft = align === 'start' ? anchor.left : anchor.right - popup.width;
-  const left = Math.max(0, Math.min(wantedLeft, viewport.width - popup.width));
+  const left = getPopupLeft({
+    anchor,
+    popupWidth: popup.width,
+    viewportWidth: viewport.width,
+    align,
+  });
   return { top, left, side: actualSide };
 };

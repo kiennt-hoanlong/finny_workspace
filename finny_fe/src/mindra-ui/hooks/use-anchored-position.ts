@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 
-import { getPopupPosition } from '../utils';
+import { getPopupLeft, getPopupPosition } from '../utils';
 
 import type { RefObject } from 'react';
 
@@ -42,9 +42,25 @@ const placePopup = (
 };
 
 /**
+ * Lines a popup whose size changed while open (a count that arrives in a menu item) up with its
+ * anchor again. Only `left` moves: the popup keeps its side and top, so it never jumps over the
+ * anchor under the pointer (a calendar going to a month with one more week).
+ */
+const realignPopup = (anchor: HTMLElement, popup: HTMLElement, align: TPopupAlign) => {
+  const left = getPopupLeft({
+    anchor: anchor.getBoundingClientRect(),
+    popupWidth: popup.getBoundingClientRect().width,
+    viewportWidth: window.innerWidth,
+    align,
+  });
+  popup.style.setProperty('left', `${left}px`);
+};
+
+/**
  * Keeps an open `position: fixed` popup next to its anchor, so no scrolling or clipping
  * container (grid, sidebar, dialog body) can cut it. Writes the position straight to the
- * popup's style before paint and again on every scroll and resize; nothing re-renders.
+ * popup's style before paint and again on every scroll and resize, and lines it up again along
+ * the row when its own size changes; nothing re-renders.
  */
 export const useAnchoredPosition = ({
   isOpen,
@@ -61,9 +77,16 @@ export const useAnchoredPosition = ({
     update();
     window.addEventListener('scroll', update, true);
     window.addEventListener('resize', update);
+    // Without a ResizeObserver (jsdom, old browsers) the popup keeps the place it opened at.
+    const resizeObserver =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(() => realignPopup(anchor, popup, align))
+        : undefined;
+    resizeObserver?.observe(popup);
     return () => {
       window.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
+      resizeObserver?.disconnect();
     };
   }, [isOpen, anchorRef, popupRef, side, align]);
 };

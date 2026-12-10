@@ -98,6 +98,8 @@ handlers to it; the trigger's own handlers still run.
 
 - Popups are `position: fixed` next to their anchor (`side` bottom / top, `align` start / end), flip when there
   is no room, stay inside the viewport and follow scrolling, so no scrolling container or grid cell clips them.
+  When their size changes while open (a count that arrives in a menu item), they line up with the anchor again
+  along the row and keep their side and top.
 - Escape or a press outside closes them; Escape gives the focus back to the trigger and does not close a
   `Dialog` around them.
 - The gap to the trigger is 4px; set `--popup-gap` in a class passed as `className` to change it (App Header
