@@ -258,7 +258,7 @@ describe('usePartnerStatusAction', () => {
       const user = userEvent.setup();
       signInWith(fin03Cells(EPermissionAction.Delete));
       const backend = servePartner(partnerFixture);
-      // An administrator holds the cell's buttons but not the right (QT-19).
+      // The cell was taken away after the session was read: its button still shows (QT-19).
       backend.refusal = { status: 403, code: EApiErrorCode.PermissionDenied };
       renderPage();
 

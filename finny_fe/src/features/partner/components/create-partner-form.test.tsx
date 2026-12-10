@@ -438,7 +438,8 @@ describe('CreatePartnerForm', () => {
   });
 
   it('shows the refusal of the search for likely duplicates, and creates nothing', async () => {
-    // An administrator still sees "Lưu": the backend refuses the search first (403).
+    // Create was taken away after the session was read: "Lưu" still shows, and the backend
+    // refuses the search first (403).
     const requests = answerPartners();
     server.use(
       http.post('*/partners/duplicate-suggestions', () =>

@@ -328,7 +328,7 @@ describe('usePartnerDeleteAction', () => {
     it('shows a refusal in the dialog in the common words, the dialog staying open', async () => {
       const user = userEvent.setup();
       signInWith(fin03Cells(EPermissionAction.Delete));
-      // An administrator holds the cell's buttons but not the right (QT-19).
+      // The cell was taken away after the session was read: its button still shows (QT-19).
       failDeletion(403, EApiErrorCode.PermissionDenied);
       const { router } = renderPage();
 
