@@ -25,6 +25,8 @@ export type TLoginErrorKey =
 export interface ILoginErrorText {
   key: TLoginErrorKey;
   lockedUntil?: Date;
+  /** With `auth.lockStarted`: how many wrong passwords started the lock. */
+  failedAttempts?: number;
 }
 
 export interface IPasswordConfirmationErrorText {

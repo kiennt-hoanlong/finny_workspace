@@ -15,7 +15,7 @@ import {
   DialogTitle,
   Field,
   FieldLabel,
-  Input,
+  LimitedInput,
 } from '@mindra-ui';
 
 import { getPasswordConfirmationErrorText } from '../format';
@@ -55,13 +55,17 @@ export const OwnPasswordField = ({ registration }: { registration: UseFormRegist
       <FieldLabel className={styles.required} htmlFor={PASSWORD_ID}>
         {t('auth.confirmPassword.ownPassword')}
       </FieldLabel>
-      <Input
+      <LimitedInput
         aria-describedby={HINT_ID}
         aria-required="true"
         autoComplete="current-password"
         id={PASSWORD_ID}
         maxLength={LOGIN_PASSWORD_MAX_LENGTH}
         type="password"
+        cutNote={t('input.cut', {
+          field: t('auth.confirmPassword.ownPassword'),
+          max: LOGIN_PASSWORD_MAX_LENGTH,
+        })}
         {...registration}
       />
       <p className={cn(styles.hint, 'mindra-text-xs-regular')} id={HINT_ID}>

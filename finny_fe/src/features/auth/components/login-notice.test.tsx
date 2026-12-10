@@ -28,7 +28,13 @@ describe('LoginNotice', () => {
       '5b',
       { code: ELoginNotice.NoActiveRole, defaultCompanyName: null },
       null,
-      'Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên',
+      'Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên',
+    ],
+    [
+      '5c',
+      { code: ELoginNotice.Resigned, defaultCompanyName: null },
+      null,
+      'Bạn đã nghỉ việc ở mọi công ty nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự',
     ],
     [
       '5d, default company inactive',
@@ -45,11 +51,6 @@ describe('LoginNotice', () => {
   ])('shows the message of branch %s', async (_branch, notice, activeCompany, text) => {
     await renderLandingPage(notice, activeCompany);
     expect(await screen.findByText(text)).toBeInTheDocument();
-  });
-
-  it('shows nothing to a resigned user (5c)', async () => {
-    await renderLandingPage({ code: ELoginNotice.Resigned, defaultCompanyName: null }, null);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('shows nothing on a visit that does not come from a login', async () => {

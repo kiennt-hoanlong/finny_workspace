@@ -47,7 +47,13 @@ export const getLoginErrorText = (error: unknown, attemptedAt: number): ILoginEr
   if (!LOCK_CODES.includes(error.code)) return { key };
   const lockedUntil = getLockedUntil(error, attemptedAt);
   // A lock that does not say when it ends cannot be written as "locked until".
-  return lockedUntil ? { key, lockedUntil } : { key: 'auth.rateLimited' };
+  if (!lockedUntil) return { key: 'auth.rateLimited' };
+  const { failedAttempts } = error;
+  if (error.code !== EApiErrorCode.LoginLockStarted) return { key, lockedUntil };
+  // 3b names the number of wrong passwords; without it, the message of 3c still says the end.
+  return failedAttempts === undefined
+    ? { key: 'auth.locked', lockedUntil }
+    : { key, lockedUntil, failedAttempts };
 };
 
 /** What the dialog that asks for the password again says about a refusal (FIN-01 UC 4.2, 2f). */

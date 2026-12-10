@@ -1,10 +1,14 @@
+import { useState } from 'react';
+
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
+import { hasUnsavedChanges } from '@/lib';
 import { AppHeaderAvatar, ArrowLeftIcon, MenuItem, UsersIcon } from '@mindra-ui';
 
 import { PROFILE_PATH } from '../config';
 import { useLogoutMutation, useSessionQuery } from '../hooks';
+import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 
 /** "TA" for "Trần An", "NB" for "Nguyễn Văn Bình": the first letters of the first and last words. */
 const getInitials = (name: string): string => {
@@ -26,6 +30,15 @@ export const UserMenu = () => {
   const { data: user } = useSessionQuery();
   const { mutate: logout, isPending } = useLogoutMutation();
   const navigate = useNavigate();
+  const [isAskingToLogOut, setIsAskingToLogOut] = useState(false);
+  const handleLogout = (): void => {
+    if (hasUnsavedChanges()) setIsAskingToLogOut(true);
+    else logout();
+  };
+  const handleConfirmLogout = (): void => {
+    setIsAskingToLogOut(false);
+    logout();
+  };
   const handleOpenProfile = (): void => {
     void navigate(PROFILE_PATH);
   };
@@ -33,17 +46,26 @@ export const UserMenu = () => {
   if (!user) return null;
 
   return (
-    <AppHeaderAvatar
-      initials={getInitials(user.name)}
-      label={t('auth.account', { name: user.name })}
-      name={user.name}
-    >
-      <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>
-        {t('auth.profile')}
-      </MenuItem>
-      <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={() => logout()}>
-        {t('auth.logout')}
-      </MenuItem>
-    </AppHeaderAvatar>
+    <>
+      <AppHeaderAvatar
+        initials={getInitials(user.name)}
+        label={t('auth.account', { name: user.name })}
+        name={user.name}
+      >
+        <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>
+          {t('auth.profile')}
+        </MenuItem>
+        <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={handleLogout}>
+          {t('auth.logout')}
+        </MenuItem>
+      </AppHeaderAvatar>
+      <UnsavedChangesDialog
+        confirmLabel={t('auth.logoutUnsaved.confirm')}
+        isOpen={isAskingToLogOut}
+        onConfirm={handleConfirmLogout}
+        onStay={() => setIsAskingToLogOut(false)}
+        title={t('auth.logoutUnsaved.title')}
+      />
+    </>
   );
 };

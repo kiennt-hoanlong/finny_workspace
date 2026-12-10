@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { hasUnsavedChanges } from '@/lib';
 import {
   createdUserFixture,
   renderWithProviders,
@@ -49,6 +50,17 @@ const save = async (): Promise<void> =>
   userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
 describe('CreateUserDialog', () => {
+  it('reports unsaved input while something is typed, and none once the dialog is gone (v2.39)', async () => {
+    const { unmount } = renderForm();
+    expect(hasUnsavedChanges()).toBe(false);
+
+    await fill('Họ và tên', 'Trưởng bộ phận QC');
+    expect(hasUnsavedChanges()).toBe(true);
+
+    unmount();
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
   it('is the dialog of the design: title, what happens to the password, the fields (H04)', () => {
     renderForm();
     expect(screen.getByRole('dialog', { name: 'Thêm người dùng' })).toHaveTextContent(
@@ -66,8 +78,10 @@ describe('CreateUserDialog', () => {
     renderForm();
     const company = screen.getByRole('combobox', { name: 'Pháp nhân mặc định' });
     expect(company).toBeDisabled();
-    expect(company).toHaveTextContent('Chọn sau khi gán vai trò');
-    expect(screen.getByText('Chọn được khi người này có vai trò đầu tiên')).toBeInTheDocument();
+    expect(company).toHaveTextContent('Tự điền ở lần gán vai trò đầu tiên');
+    expect(
+      screen.getByText('Chỉ chọn trong các pháp nhân người này có vai trò'),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
   });
 
@@ -115,20 +129,32 @@ describe('CreateUserDialog', () => {
     },
   );
 
-  it.each(['0912-345-678 (văn phòng)', '1'.repeat(31)])(
-    'refuses the phone number %s (3d, R02)',
-    async (phone) => {
-      const bodies = answerCreate();
-      renderForm();
-      await fill('Email', 'qc@mindra.vn');
-      await fill('Họ và tên', 'Trưởng bộ phận QC');
-      await fill('Số điện thoại', phone);
-      await save();
+  it.each(['0912-345-678 (văn phòng)'])('refuses the phone number %s (3d, R02)', async (phone) => {
+    const bodies = answerCreate();
+    renderForm();
+    await fill('Email', 'qc@mindra.vn');
+    await fill('Họ và tên', 'Trưởng bộ phận QC');
+    await fill('Số điện thoại', phone);
+    await save();
 
-      expect(await screen.findByText(PHONE_INVALID)).toBeInTheDocument();
-      expect(bodies).toEqual([]);
-    },
-  );
+    expect(await screen.findByText(PHONE_INVALID)).toBeInTheDocument();
+    expect(bodies).toEqual([]);
+  });
+
+  it('takes no more than the limit of a box, and says so when a paste is cut (NFR 8, v2.39)', async () => {
+    renderForm();
+    await fill('Số điện thoại', '1'.repeat(31));
+    expect(screen.getByLabelText('Số điện thoại')).toHaveValue('1'.repeat(30));
+
+    await userEvent.clear(screen.getByLabelText('Họ và tên'));
+    await userEvent.click(screen.getByLabelText('Họ và tên'));
+    await userEvent.paste('N'.repeat(201));
+
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('N'.repeat(200));
+    expect(
+      screen.getByText('Họ và tên tối đa 200 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
 
   it('reports a wrong email and a wrong phone number together (R02)', async () => {
     answerCreate();

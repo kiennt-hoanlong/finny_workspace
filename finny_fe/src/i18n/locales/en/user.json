@@ -11,6 +11,7 @@
     "atCompany": "At {{company}}",
     "create": "Add user",
     "search": "Search by name or email",
+    "searchField": "The search box",
     "empty": "No rows match the search and filters",
     "total": "Total: {{total}}",
     "filter": {
@@ -50,8 +51,8 @@
     "phone": "Phone number",
     "phoneHint": "Digits and spaces only, up to {{max}} characters",
     "defaultCompany": "Default company",
-    "defaultCompanyLater": "Chosen after a role is given",
-    "defaultCompanyLaterHint": "Can be chosen once this person holds a first role",
+    "defaultCompanyLater": "Filled in at the first role assignment",
+    "defaultCompanyLaterHint": "Only the companies where this person holds a role can be chosen",
     "save": "Save",
     "saving": "Saving…",
     "cancel": "Cancel",
@@ -84,11 +85,11 @@
     "none": "—",
     "cannotDelete": "An account cannot be deleted. Lock it when it is no longer used",
     "department": "Department at {{company}}",
-    "defaultCompanyLater": "Chosen after a role is given",
+    "defaultCompanyLater": "Filled in at the first role assignment",
     "actions": "Account actions",
     "moreActions": "More actions",
     "tempLockTitle": "Temporarily locked until {{until}} for IP address {{ip}}",
-    "tempLockText": "The wrong password was entered 5 times in a row at {{at}}. Open sessions stay: {{sessions}}."
+    "tempLockText": "The wrong password was entered {{attempts}} times in a row at {{at}}. Open sessions stay: {{sessions}}."
   },
   "action": {
     "edit": "Edit",
@@ -101,7 +102,7 @@
     "stale": "The account has changed, so this could not be done. The page now shows the latest details"
   },
   "reissue": {
-    "confirm": "A new temporary password, valid for 24 hours, will be sent to {{email}}. The password this person uses now stops working.",
+    "confirm": "Issue a new temporary password to {{name}}? It goes to {{email}} and every session of this person ends",
     "done": "Sent a new temporary password to {{email}}, valid until {{validUntil}}",
     "notMailed": "The new temporary password could not be sent to {{email}}. Use Issue temporary password again"
   },
@@ -135,7 +136,7 @@
   },
   "unlock": {
     "title": "Unlock account",
-    "confirm": "{{name}} becomes Active again and receives a new temporary password at {{email}}.",
+    "confirm": "Unlock the account of {{name}}? A new temporary password will be sent to {{email}}",
     "done": "Unlocked the account of {{name}}. The temporary password was sent to {{email}}",
     "notMailed": "Unlocked the account of {{name}}. The temporary password could not be sent to {{email}}. Use Issue temporary password",
     "resigned": "This person has resigned. Ask someone holding the HR role to record their return to work first",

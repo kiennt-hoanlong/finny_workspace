@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { formatClockTime } from '@/lib';
+import { formatClockTime, useUnsavedChanges } from '@/lib';
 import { Button, buttonVariants, Callout, FieldGroup } from '@mindra-ui';
 
 import { PROFILE_PATH } from '../config';
@@ -41,11 +41,12 @@ export const ChangePasswordForm = () => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<TChangePasswordFormInput>({
     resolver: zodResolver(changePasswordFormSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
+  useUnsavedChanges(isDirty);
   const isTemporary = user?.mustChangePassword === true;
 
   // Every empty field is marked, but the message names only the first one (2e).
@@ -59,6 +60,8 @@ export const ChangePasswordForm = () => {
   };
   const getFieldProps = (field: TPasswordField) => ({
     id: `change-password-${field}`,
+    // The current password is checked as typed at login; a new one follows the policy (QT-03 a).
+    maxLength: field === 'currentPassword' ? LOGIN_PASSWORD_MAX_LENGTH : PASSWORD_MAX_LENGTH,
     label: t(LABEL_KEYS[field]),
     isInvalid: Boolean(errors[field]),
     errorText: getErrorText(field),
@@ -77,7 +80,6 @@ export const ChangePasswordForm = () => {
         {error ? <ChangePasswordError attemptedAt={attemptedAt} error={error} /> : null}
         <ChangePasswordField
           autoComplete="current-password"
-          maxLength={LOGIN_PASSWORD_MAX_LENGTH}
           {...getFieldProps('currentPassword')}
         />
         <ChangePasswordField

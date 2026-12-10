@@ -38,14 +38,18 @@ export const UserDetail = ({ user }: { user: IUserDetail }) => {
           {formatUserSubtitle(user, company)}
         </p>
       </header>
-      {user.temporaryLocks.map(({ ip, lockedAt, lockedUntil }) => (
+      {user.temporaryLocks.map(({ ip, lockedAt, lockedUntil, failedAttempts }) => (
         <Callout
           key={ip}
           className={styles.wrapCallout}
           title={t('detail.tempLockTitle', { until: formatTime(lockedUntil), ip })}
           tone="warning"
         >
-          {t('detail.tempLockText', { at: formatTime(lockedAt), sessions: user.openSessionCount })}
+          {t('detail.tempLockText', {
+            at: formatTime(lockedAt),
+            sessions: user.openSessionCount,
+            attempts: failedAttempts,
+          })}
         </Callout>
       ))}
       {actions.notices.map(({ tone, text, detail, standings }) => (

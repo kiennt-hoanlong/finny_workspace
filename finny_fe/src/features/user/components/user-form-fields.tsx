@@ -1,4 +1,4 @@
-import { PHONE_MAX_LENGTH, USER_NAME_MAX_LENGTH } from '@finny/shared';
+import { EMAIL_MAX_LENGTH, PHONE_MAX_LENGTH, USER_NAME_MAX_LENGTH } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,7 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
@@ -51,6 +52,7 @@ export const UserFormFields = ({
   isEmailOnly = false,
 }: IUserFormFieldsProps) => {
   const { t } = useTranslation('user');
+  const { t: tCommon } = useTranslation('common');
   const { errors } = form.formState;
   const email = useWatch({ control: form.control, name: 'email' });
   const isEmailTaken = takenEmail !== null && email.trim() === takenEmail;
@@ -62,13 +64,15 @@ export const UserFormFields = ({
         <FieldLabel className={styles.required} htmlFor="user-email">
           {t('form.email')}
         </FieldLabel>
-        <Input
+        <LimitedInput
           aria-invalid={Boolean(errors.email) || isEmailTaken}
           aria-required="true"
           autoComplete="off"
           className={cn(isEmailLocked && styles.readOnly)}
+          cutNote={tCommon('input.cut', { field: t('form.email'), max: EMAIL_MAX_LENGTH })}
           id="user-email"
           inputMode="email"
+          maxLength={EMAIL_MAX_LENGTH}
           readOnly={isEmailLocked}
           {...form.register('email')}
         />
@@ -86,12 +90,14 @@ export const UserFormFields = ({
         <FieldLabel className={styles.required} htmlFor="user-name">
           {t('form.name')}
         </FieldLabel>
-        <Input
+        <LimitedInput
           aria-invalid={Boolean(errors.name)}
           aria-required="true"
           autoComplete="off"
           className={cn(isEmailOnly && styles.readOnly)}
+          cutNote={tCommon('input.cut', { field: t('form.name'), max: USER_NAME_MAX_LENGTH })}
           id="user-name"
+          maxLength={USER_NAME_MAX_LENGTH}
           placeholder={t('form.namePlaceholder')}
           readOnly={isEmailOnly}
           {...form.register('name')}
@@ -104,13 +110,15 @@ export const UserFormFields = ({
       </Field>
       <Field data-invalid={Boolean(errors.phone)}>
         <FieldLabel htmlFor="user-phone">{t('form.phone')}</FieldLabel>
-        <Input
+        <LimitedInput
           aria-describedby="user-phone-hint"
           aria-invalid={Boolean(errors.phone)}
           autoComplete="off"
           className={cn(isEmailOnly && styles.readOnly)}
+          cutNote={tCommon('input.cut', { field: t('form.phone'), max: PHONE_MAX_LENGTH })}
           id="user-phone"
           inputMode="tel"
+          maxLength={PHONE_MAX_LENGTH}
           readOnly={isEmailOnly}
           {...form.register('phone')}
         />

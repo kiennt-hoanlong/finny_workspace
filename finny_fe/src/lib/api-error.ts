@@ -37,6 +37,9 @@ export class ApiError extends Error {
   /** On a 429 that knows when it ends. */
   public readonly retryAfterSeconds: number | undefined;
 
+  /** On `LOGIN_LOCK_STARTED`: how many wrong passwords in a row started the lock. */
+  public readonly failedAttempts: number | undefined;
+
   public readonly body: unknown;
 
   /** Every field of a form that breaks a business rule (`FIELDS_REJECTED`), all at once. */
@@ -62,6 +65,9 @@ export class ApiError extends Error {
     this.retryAfterSeconds = typeof retryAfterSeconds === 'number' ? retryAfterSeconds : undefined;
     this.fieldErrors = readFieldErrors(body);
     this.mentions = readStrings(readField(body, 'mentions'));
+
+    const failedAttempts = readField(body, 'failedAttempts');
+    this.failedAttempts = typeof failedAttempts === 'number' ? failedAttempts : undefined;
     const ownRequestId = readField(body, 'requestId');
     this.requestId = typeof ownRequestId === 'string' ? ownRequestId : (requestId ?? undefined);
   }

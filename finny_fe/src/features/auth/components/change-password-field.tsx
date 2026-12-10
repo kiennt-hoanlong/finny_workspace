@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 
 interface IChangePasswordFieldProps extends Omit<ComponentProps<'input'>, 'type'> {
   id: string;
+  maxLength: number;
   label: string;
   isInvalid: boolean;
   /** Shown under the field; an invalid field may have none (FIN-01 UC 4.2, 2e). */
@@ -26,7 +27,7 @@ export const ChangePasswordField = ({
     <FieldLabel className={styles.required} htmlFor={id}>
       {label}
     </FieldLabel>
-    <PasswordInput aria-invalid={isInvalid} id={id} {...input} />
+    <PasswordInput aria-invalid={isInvalid} fieldName={label} id={id} {...input} />
     {hint && !errorText ? <p className={styles.hint}>{hint}</p> : null}
     <FieldError>{errorText}</FieldError>
   </Field>

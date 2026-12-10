@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { formatCompanyLabel } from '@/features/auth';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useUnsavedChanges } from '@/lib';
 import {
   Button,
   Callout,
@@ -12,6 +12,7 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
@@ -37,19 +38,21 @@ import type { TProfileFormInput } from '../schemas';
  */
 export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
   const { t } = useTranslation(['profile', 'common']);
+  const { t: tCommon } = useTranslation('common');
   const { mutate, isPending, isSuccess, error } = useUpdateMyProfileMutation();
   const {
     register,
     handleSubmit,
     reset,
     resetField,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<TProfileFormInput>({
     resolver: zodResolver(profileFormSchema),
     // What the user is typing survives a profile read again in the background.
     values: toProfileFormValues(profile),
     resetOptions: { keepDirtyValues: true },
   });
+  useUnsavedChanges(isDirty);
   const phoneLimit = { max: PHONE_MAX_LENGTH };
   const previousLogin = profile.previousLoginAt
     ? formatProfileTime(profile.previousLoginAt)
@@ -84,11 +87,13 @@ export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
           </Field>
           <Field data-invalid={Boolean(errors.phone)}>
             <FieldLabel htmlFor="profile-phone">{t('account.phone')}</FieldLabel>
-            <Input
+            <LimitedInput
               aria-invalid={Boolean(errors.phone)}
               autoComplete="tel"
+              cutNote={tCommon('input.cut', { field: t('account.phone'), max: PHONE_MAX_LENGTH })}
               id="profile-phone"
               inputMode="tel"
+              maxLength={PHONE_MAX_LENGTH}
               {...register('phone')}
             />
             {errors.phone?.message ? (
