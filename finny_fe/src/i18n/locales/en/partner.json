@@ -34,6 +34,9 @@
     "next": "Next page",
     "empty": "No partner in use yet",
     "noMatch": "No partner matches the search and filters",
+    "notFound": "No matching partner",
+    "notFoundTryOther": "Try other keywords",
+    "notFoundAskAccountant": "Try other keywords, or ask an accountant to add the partner",
     "clearFilters": "Clear filters",
     "column": {
       "code": "Code",

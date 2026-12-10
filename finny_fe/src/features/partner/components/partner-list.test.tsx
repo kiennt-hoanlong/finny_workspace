@@ -1,9 +1,22 @@
-import { EApiErrorCode, EPartnerSearchMatchField, EPartnerStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPartnerSearchMatchField,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { partnerFixture, partnerPageFixture, renderWithProviders, server } from '@/test-utils';
+import { authKeys } from '@/features/auth';
+import {
+  fin03Cells,
+  partnerFixture,
+  partnerPageFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+} from '@/test-utils';
 
 import { PartnerList } from './partner-list';
 
@@ -156,8 +169,9 @@ describe('PartnerList', () => {
     const requests = answerPartners(emptyPage);
     renderList('?q=zzz&role=supplier&status=all');
 
+    expect(await screen.findByText('No matching partner')).toBeInTheDocument();
     expect(
-      await screen.findByText('No partner matches the search and filters'),
+      screen.getByText('Try other keywords, or ask an accountant to add the partner'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
@@ -167,6 +181,58 @@ describe('PartnerList', () => {
     expect(requests[1]?.has('q')).toBe(false);
     expect(requests[1]?.has('isSupplier')).toBe(false);
     expect(requests[1]?.get('status')).toBe(EPartnerStatus.Active);
+  });
+
+  it('offers whoever may create partners to add one when the search finds none (3a)', async () => {
+    signInWith(fin03Cells(EPermissionAction.Create));
+    answerPartners(emptyPage);
+    renderList('?q=sao+mai', 'vi');
+
+    expect(await screen.findByRole('link', { name: 'Thêm đối tác' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/new',
+    );
+    // "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác", on two lines as in design 4.1.
+    expect(screen.getByText('Không tìm thấy đối tác phù hợp')).toBeInTheDocument();
+    expect(screen.getByText('Hãy thử từ khóa khác')).toBeInTheDocument();
+    expect(screen.queryByText(/nhờ kế toán/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xoá bộ lọc' })).toBeInTheDocument();
+  });
+
+  it('tells anyone else to ask an accountant when the search finds none (3a)', async () => {
+    signInWith(fin03Cells());
+    answerPartners(emptyPage);
+    const { queryClient } = renderList('?q=sao+mai', 'vi');
+
+    expect(await screen.findByText('Không tìm thấy đối tác phù hợp')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(queryClient.getQueryState(authKeys.session)?.status).toBe('success'),
+    );
+    expect(
+      screen.getByText('Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Thêm đối tác' })).not.toBeInTheDocument();
+  });
+
+  it('keeps its words when only the filters hide every partner', async () => {
+    answerPartners(emptyPage);
+    renderList('?role=supplier');
+
+    expect(
+      await screen.findByText('No partner matches the search and filters'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+    expect(screen.queryByText('No matching partner')).not.toBeInTheDocument();
+  });
+
+  it('does not say nothing was found on a page past the last one of a search', async () => {
+    answerPartners({ items: [], meta: { page: 3, limit: 50, total: 2, totalPages: 1 } });
+    renderList('?q=minh+an&page=3');
+
+    expect(
+      await screen.findByText('No partner matches the search and filters'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No matching partner')).not.toBeInTheDocument();
   });
 
   it('moves between pages when there is more than one', async () => {

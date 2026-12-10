@@ -34,6 +34,9 @@
     "next": "Trang sau",
     "empty": "Chưa có đối tác nào đang dùng",
     "noMatch": "Không có đối tác khớp từ khoá và bộ lọc",
+    "notFound": "Không tìm thấy đối tác phù hợp",
+    "notFoundTryOther": "Hãy thử từ khóa khác",
+    "notFoundAskAccountant": "Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới",
     "clearFilters": "Xoá bộ lọc",
     "column": {
       "code": "Mã",
