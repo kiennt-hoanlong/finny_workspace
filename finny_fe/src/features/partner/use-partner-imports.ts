@@ -22,7 +22,7 @@ import type {
   IPartnerImportPendingRowQuery,
   IPartnerImportRowQuery,
 } from '@finny/shared';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryClient, QueryFilters, QueryKey } from '@tanstack/react-query';
 
 /**
  * The imports whose stop was read again, per client. Several queries can show one import and each
@@ -49,9 +49,23 @@ const keepPageOf =
     previousQuery && isPageOfList(previousQuery.queryKey, listKey) ? previous : undefined;
 
 /**
- * Once an import that `shown` had running stops, reads again what it wrote: the imports and
- * their rows, the rows waiting for a choice and the partners. A stop is read again once, however
- * many queries show it.
+ * Reads again what a stopped import wrote: the imports and their rows, the rows waiting for a
+ * choice and the partners. A read already on its way was asked before the stop, and TanStack would
+ * hand out its answer as fresh (to a query read for the first time even when told to cancel), so
+ * those reads are cancelled first.
+ */
+const readAgainAfterStop = async (queryClient: QueryClient): Promise<void> => {
+  const written: readonly QueryFilters[] = [
+    { queryKey: partnerImportKeys.all },
+    { queryKey: partnerKeys.lists() },
+  ];
+  await Promise.all(written.map(async (filters) => queryClient.cancelQueries(filters)));
+  await Promise.all(written.map(async (filters) => queryClient.invalidateQueries(filters)));
+};
+
+/**
+ * Once an import that `shown` had running stops, reads again what it wrote. A stop is read again
+ * once, however many queries show it.
  */
 const useReadAgainWhenImportsStop = (shown: readonly IPartnerImport[] | undefined): void => {
   const queryClient = useQueryClient();
@@ -65,14 +79,7 @@ const useReadAgainWhenImportsStop = (shown: readonly IPartnerImport[] | undefine
       .map(({ id }) => id);
     running.current = new Set(shown.filter(isPartnerImportRunning).map(({ id }) => id));
     if (claimStops(queryClient, stopped)) {
-      void queryClient.invalidateQueries(
-        { queryKey: partnerImportKeys.all },
-        { cancelRefetch: false },
-      );
-      void queryClient.invalidateQueries(
-        { queryKey: partnerKeys.lists() },
-        { cancelRefetch: false },
-      );
+      void readAgainAfterStop(queryClient);
     }
   }, [shown, queryClient]);
 };
