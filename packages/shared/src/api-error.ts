@@ -68,8 +68,8 @@ export const EApiErrorCode = {
   /** The merge suggestion no longer waits: someone decided on it first. */
   PartnerMergeSuggestionDecided: 'PARTNER_MERGE_SUGGESTION_DECIDED',
   /**
-   * An import has more rows than `PARTNER_IMPORT_MAX_ROWS`, or more data than the server takes
-   * (UC 4.6 2b): no import was made.
+   * The body of an import is larger than `PARTNER_IMPORT_MAX_BODY_BYTES` (UC 4.6 2b): no import
+   * was made. More rows than `PARTNER_IMPORT_MAX_ROWS` is `VALIDATION_FAILED`.
    */
   PartnerImportTooLarge: 'PARTNER_IMPORT_TOO_LARGE',
   /** The import row no longer waits for a choice: someone decided on it first. */

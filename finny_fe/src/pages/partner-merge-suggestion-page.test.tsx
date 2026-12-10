@@ -796,7 +796,9 @@ describe('PartnerMergeSuggestionPage', () => {
     );
     renderAt(`${SUGGESTIONS_PATH}/pms-1`);
 
-    expect(await screen.findByText('Bạn không có quyền xem trang này')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
+    ).toBeInTheDocument();
   });
 
   describe('when the server fails', () => {

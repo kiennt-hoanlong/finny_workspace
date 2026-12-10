@@ -28,6 +28,7 @@ import type { ILoginNotice } from '@finny/shared';
 const SESSION_ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
 const renderApp = (route: string) => {
@@ -128,7 +129,7 @@ describe('the frames', () => {
   });
 
   it('opens the partner list inside the frame, under the catalogs', async () => {
-    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS, CREATE_PARTNERS] });
     renderApp('/catalogs/partners');
 
     expect(
@@ -146,7 +147,8 @@ describe('the frames', () => {
     });
     expect(buttons.map((button) => button.textContent)).toEqual([
       'Đề xuất gộp (3)',
-      'Nhập từ Excel',
+      // With the rows awaiting a choice, once they are read.
+      expect.stringMatching(/^Nhập từ Excel/),
       'Thêm đối tác',
     ]);
   });

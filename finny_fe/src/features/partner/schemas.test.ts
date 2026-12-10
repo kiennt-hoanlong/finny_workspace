@@ -6,6 +6,7 @@ import {
 
 import {
   createPartnerMergeSuggestSchema,
+  editPartnerFormSchema,
   partnerCompanySettingFormSchema,
   partnerFormSchema,
 } from './schemas';
@@ -235,5 +236,23 @@ describe('partnerCompanySettingFormSchema', () => {
       ['creditLimit', 'partner:companySetting.error.amountFormat'],
       ['receivableCreditDays', 'partner:companySetting.error.daysFormat'],
     ]);
+  });
+});
+
+describe('editPartnerFormSchema', () => {
+  const person: TPartnerFormValues = {
+    ...VALUES,
+    kind: EPartnerKind.Individual,
+    taxCode: '******4567',
+  };
+  const schema = editPartnerFormSchema({ taxCode: '******4567' });
+
+  it("takes an individual's masked tax code left as it came (QT-34 a)", () => {
+    expect(schema.parse(person).taxCode).toBe('******4567');
+  });
+
+  it('refuses a masked tax code once changed, and the masked text in a new partner', () => {
+    expect(schema.safeParse({ ...person, taxCode: '*****4567' }).success).toBe(false);
+    expect(partnerFormSchema.safeParse(person).success).toBe(false);
   });
 });

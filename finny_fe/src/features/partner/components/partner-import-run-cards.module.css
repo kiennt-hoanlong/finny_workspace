@@ -1,0 +1,51 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  width: 100%;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border: 0;
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The card around the list draws the bottom edge. */
+.list > li:last-child > .item {
+  border-bottom: 0;
+}
+
+.selected {
+  background: var(--mindra-muted);
+}
+
+.item:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: -3px;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+/* A file name without spaces, as MISA writes them, breaks instead of running under the badge. */
+.title {
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  color: var(--mindra-muted-foreground);
+}

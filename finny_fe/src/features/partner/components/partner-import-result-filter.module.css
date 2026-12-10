@@ -1,0 +1,21 @@
+/* A phone (design 4.6, Mobile) lists every row that was not written, without the filter; once
+   a link narrows the list, it shows and keeps it, to widen the list again. */
+.filter {
+  display: none;
+}
+
+.active {
+  display: block;
+}
+
+/* Design 4.6, step 1: 220px at least; the select grows to its longest text, as in English. */
+.select {
+  min-width: 13.75rem;
+  max-width: 100%;
+}
+
+@media (width >= 48rem) {
+  .filter {
+    display: block;
+  }
+}

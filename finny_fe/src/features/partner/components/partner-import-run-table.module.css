@@ -1,0 +1,104 @@
+/* Fixed layout: the header cells give the columns their width. A title or a cell longer than
+   its column breaks into lines: the time is what tells two imports of one file apart, and a
+   1280px screen or the English titles leave too little room for one line. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid th,
+.grid td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The card around the table draws the bottom edge, and cuts what passes it: the last row keeps
+   room under its content for the focus ring (3px, 1px off) of the import's button or of the
+   download link, which a label in two lines or a 28px button would push out. */
+.grid tbody tr:last-child > td {
+  height: calc(var(--mindra-grid-row-height) + var(--mindra-space-1));
+  padding-bottom: var(--mindra-space-1);
+  border-bottom: 0;
+}
+
+.grid tbody tr {
+  cursor: pointer;
+}
+
+/* The import a row reads, as plain text: the whole row picks it, the button is for the keyboard. */
+.pick {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* The column of the download button needs no visible title. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A link in a cell starts where the text of the other cells starts. */
+.download {
+  padding-inline: 0;
+}
+
+/* Tablet (design 4.6, Tablet): 90px, the file takes the rest, 120px, 90px. */
+.source,
+.pending {
+  width: 5.625rem;
+}
+
+.uploader {
+  width: 7.5rem;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* Desktop (design 4.6, step 1): every column. */
+@media (width >= 80rem) {
+  .wideOnly {
+    display: table-cell;
+  }
+
+  .uploader {
+    width: 8.125rem;
+  }
+
+  .status {
+    width: 7.5rem;
+  }
+
+  /* "Download error file" fits on one line. */
+  .files {
+    width: 9rem;
+  }
+
+  .total,
+  .error {
+    width: 3.75rem;
+  }
+
+  .imported {
+    width: 6.25rem;
+  }
+
+  .skipped {
+    width: 5rem;
+  }
+}
