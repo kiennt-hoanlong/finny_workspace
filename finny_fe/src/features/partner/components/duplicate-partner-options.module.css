@@ -1,5 +1,6 @@
-/* Up to 20 partners (QT-21 e): the list scrolls, the buttons under it stay in sight. */
-.options {
+/* Up to 20 partners (QT-21 e): in the dialog the list scrolls, the buttons under it stay in
+   sight. A row awaiting a choice grows with its card instead. */
+.dialog {
   min-height: 0;
   overflow-y: auto;
 }
@@ -39,7 +40,7 @@
   color: var(--mindra-muted-foreground);
 }
 
-/* A phone (design 4.2, Mobile) gets one card per partner; wider screens get the grid. */
+/* A phone (design 4.2 and 4.6, Mobile) gets one card per partner; wider screens get the grid. */
 .grid {
   display: none;
 }
@@ -61,6 +62,10 @@
   border: var(--mindra-border-width-1) solid var(--mindra-border);
   border-radius: var(--mindra-radius-md);
   background: var(--mindra-muted);
+}
+
+/* Only a card that can be picked takes the click. */
+.pickable {
   cursor: pointer;
 }
 
@@ -128,14 +133,37 @@
     cursor: pointer;
   }
 
-  /* Tablet (design 4.2, Tablet): 96px for the code, 144px for the match; the name takes the
-     rest. */
-  .code {
+  /* Tablet, design 4.2 (the dialog): the grid's checkbox column for the pick, 96px for the code,
+     144px for the match. The name takes the rest. */
+  .dialog .code {
     width: 6rem;
   }
 
-  .signals {
+  .dialog .signals {
     width: 9rem;
+  }
+
+  /* Tablet, design 4.6 (a row awaiting a choice): 48px for the pick, its radio at the start of
+     the column as the text of the other cells, 100px for the code, 160px for the match. The name
+     takes the rest. */
+  .pendingRow th.pick {
+    width: var(--mindra-space-12);
+  }
+
+  .pendingRow td.pick {
+    text-align: start;
+  }
+
+  .pendingRow td.pick > * {
+    vertical-align: baseline;
+  }
+
+  .pendingRow .code {
+    width: 6.25rem;
+  }
+
+  .pendingRow .signals {
+    width: 10rem;
   }
 
   .wideOnly {
@@ -143,17 +171,26 @@
   }
 }
 
-/* Desktop adds the tax code, 120px, and the address, 200px. */
+/* Desktop adds the tax code and the address: 120px and 200px in the dialog, 130px and 240px in
+   a row awaiting a choice. */
 @media (width >= 80rem) {
   .wideOnly {
     display: table-cell;
   }
 
-  .taxCode {
+  .dialog .taxCode {
     width: 7.5rem;
   }
 
-  .address {
+  .dialog .address {
     width: 12.5rem;
+  }
+
+  .pendingRow .taxCode {
+    width: 8.125rem;
+  }
+
+  .pendingRow .address {
+    width: 15rem;
   }
 }

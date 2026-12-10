@@ -7,10 +7,11 @@ import { BREAKPOINT_QUERIES, Button, Card, cn, useMediaQuery } from '@mindra-ui'
 
 import { formatPartnerImportPendingMeta, formatPartnerImportPendingTitle } from '../import-format';
 import { usePartnerImportRowChoice } from '../use-partner-import-row-choice';
+import { DuplicatePartnerOptions } from './duplicate-partner-options';
+import { PartnerConfirmDialog } from './partner-confirm-dialog';
 import styles from './partner-import-pending-card.module.css';
 import { PartnerImportPendingFields } from './partner-import-pending-fields';
-import { PartnerImportConfirmDialog, PartnerImportSkipDialog } from './partner-import-row-dialogs';
-import { PartnerImportSuggestionOptions } from './partner-import-suggestion-options';
+import { PartnerImportSkipDialog } from './partner-import-row-dialogs';
 
 import type { IPartnerImportPendingRow } from '@finny/shared';
 
@@ -47,7 +48,7 @@ export const PartnerImportPendingCard = ({
       : '';
   const blockedText =
     prompt === 'blocked' && selected
-      ? t('import.pending.reactivate.blocked', { code: selected.partner.code })
+      ? t('duplicate.reactivate.blocked', { code: selected.partner.code })
       : '';
   const lostText = choice.isPickLost ? t('import.pending.error.notFound') : '';
   // While the skip dialog is open, it tells why the row was not skipped.
@@ -67,6 +68,18 @@ export const PartnerImportPendingCard = ({
     </Button>,
   ];
   const shownActions = isWide ? actions : actions.toReversed();
+  // QT-22 g and d, asked as the add form asks them: "Hủy" sends nothing.
+  const renderQuestion = (kind: 'reactivate' | 'internal', code: string, onConfirm: () => void) => (
+    <PartnerConfirmDialog
+      cancelLabel={t('form.cancel')}
+      confirmLabel={t(`duplicate.${kind}.confirm`)}
+      isPending={isResolving}
+      onCancel={choice.closePrompt}
+      onConfirm={onConfirm}
+      pendingLabel={t('form.saving')}
+      title={t(`duplicate.${kind}.title`, { code })}
+    />
+  );
 
   return (
     <Card aria-labelledby={titleId} className={styles.card} role="region">
@@ -87,9 +100,10 @@ export const PartnerImportPendingCard = ({
           <p className={cn(styles.question, 'mindra-text-sm-medium')}>{question}</p>
         ) : null}
         {row.suggestions.length > 0 ? (
-          <PartnerImportSuggestionOptions
+          <DuplicatePartnerOptions
+            label={t('import.pending.suggestions', { row: row.rowNumber })}
+            layout="pendingRow"
             onSelect={canChoose ? choice.select : undefined}
-            rowNumber={row.rowNumber}
             selectedId={canChoose ? selected?.partner.id : undefined}
             suggestions={row.suggestions}
           />
@@ -110,22 +124,12 @@ export const PartnerImportPendingCard = ({
           rowNumber={row.rowNumber}
         />
       ) : null}
-      {prompt === 'reactivate' && selected ? (
-        <PartnerImportConfirmDialog
-          confirmText={t('import.pending.reactivate.confirm')}
-          onCancel={choice.closePrompt}
-          onConfirm={choice.reactivate}
-          title={t('import.pending.reactivate.title', { code: selected.partner.code })}
-        />
-      ) : null}
-      {prompt === 'internal' && internal ? (
-        <PartnerImportConfirmDialog
-          confirmText={t('import.pending.internal.confirm')}
-          onCancel={choice.closePrompt}
-          onConfirm={choice.confirmNew}
-          title={t('import.pending.internal.title', { code: internal.partner.code })}
-        />
-      ) : null}
+      {prompt === 'reactivate' && selected
+        ? renderQuestion('reactivate', selected.partner.code, choice.reactivate)
+        : null}
+      {prompt === 'internal' && internal
+        ? renderQuestion('internal', internal.partner.code, choice.confirmNew)
+        : null}
     </Card>
   );
 };

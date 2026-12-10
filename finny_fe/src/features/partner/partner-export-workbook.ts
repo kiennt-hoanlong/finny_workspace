@@ -1,5 +1,7 @@
 import { PARTNER_IMPORT_FLAG_WORDS } from '@finny/shared';
 
+import { headerCell, textCell } from './workbook';
+
 import type { IPartnerExportRow } from '@finny/shared';
 import type { TFunction } from 'i18next';
 import type { Cell, Row } from 'write-excel-file/browser';
@@ -17,23 +19,11 @@ interface IPartnerExportColumn {
   toCell: (row: IPartnerExportRow, t: TTranslate) => Cell;
 }
 
-/** Excel's "Text" number format: `0101234567` keeps its leading zero. */
-const TEXT_FORMAT = '@';
-
 /** A "yes" of the role columns: the first word Finny's own import reads as yes. */
 const FLAG_MARK = PARTNER_IMPORT_FLAG_WORDS.yes[0];
 
 /** QT-35 d: the groups of a partner as their codes, separated by commas. */
 const GROUP_SEPARATOR = ',';
-
-const headerCell = (text: string): Cell => ({ value: text, type: String, fontWeight: 'bold' });
-
-/** Digits kept as text, an empty cell too: the type is what lets the format apply to it. */
-const textCell = (text: string | null): Cell => ({
-  value: text ?? undefined,
-  type: String,
-  format: TEXT_FORMAT,
-});
 
 const flagCell = (isSet: boolean): Cell => (isSet ? FLAG_MARK : null);
 

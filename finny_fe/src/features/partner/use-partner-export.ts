@@ -11,8 +11,7 @@ import { buildPartnerExportSheets, getPartnerExportFileName } from './partner-ex
 import { toPartnerListFilter } from './search-params';
 import { saveWorkbook } from './workbook';
 
-/** Why the last export gave no file: the API did not give the rows, or the file was not written. */
-type TPartnerExportFailure = { step: 'read'; error: unknown } | { step: 'write' };
+import type { TWorkbookFailure } from './workbook';
 
 /** "Xuất ra Excel" of the partner list, shared by the title row's button and the "…" item. */
 export interface IPartnerExport {
@@ -32,7 +31,7 @@ export const usePartnerExport = (): IPartnerExport => {
   const [params] = usePartnerListParams();
   const { mutateAsync, reset } = useExportPartnersMutation();
   const [isExporting, setIsExporting] = useState(false);
-  const [failure, setFailure] = useState<TPartnerExportFailure | null>(null);
+  const [failure, setFailure] = useState<TWorkbookFailure | null>(null);
   // A second click lands before the button is disabled: it must not ask for a second file.
   const isBusy = useRef(false);
 
@@ -60,7 +59,7 @@ export const usePartnerExport = (): IPartnerExport => {
 
   const getErrorText = (): string => {
     if (!failure) return '';
-    if (failure.step === 'write') return t('export.fileFailed');
+    if (failure.step === 'write') return t('workbook.fileFailed');
     if (hasErrorCode(failure.error, EApiErrorCode.PartnerExportTooLarge))
       return t('export.tooLarge', { max: formatVnNumber(PARTNER_EXPORT_MAX_ROWS, 0) });
     return t(getErrorTextKey(failure.error), { ns: 'common' });

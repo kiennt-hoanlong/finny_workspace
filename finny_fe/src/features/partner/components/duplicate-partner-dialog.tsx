@@ -95,6 +95,8 @@ export const DuplicatePartnerDialog = ({
       </DialogHeader>
       <DuplicatePartnerOptions
         disabled={isBusy}
+        label={t('duplicate.suggestions')}
+        layout="dialog"
         onSelect={setSelectedId}
         selectedId={partner.id}
         suggestions={suggestions}

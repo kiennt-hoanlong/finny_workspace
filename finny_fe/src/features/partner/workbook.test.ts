@@ -4,7 +4,7 @@ import { waitFor } from '@testing-library/react';
 import { createI18n } from '@/i18n';
 
 import { buildPartnerExportSheets } from './partner-export-workbook';
-import { saveWorkbook } from './workbook';
+import { saveWorkbook, textCell } from './workbook';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 
@@ -26,6 +26,18 @@ const sheets = buildPartnerExportSheets(
   ],
   t,
 );
+
+describe('textCell', () => {
+  it('keeps digits as text, and formats an empty cell as text whether it is left out or null', () => {
+    const empty = { value: undefined, type: String, format: '@' };
+
+    expect(textCell('0101234567')).toEqual({ value: '0101234567', type: String, format: '@' });
+    // A blank row of the import template, a cell an import row lacks, a value an export row lacks.
+    expect(textCell()).toEqual(empty);
+    expect(textCell(undefined)).toEqual(empty);
+    expect(textCell(null)).toEqual(empty);
+  });
+});
 
 describe('saveWorkbook, with the real writer', () => {
   afterEach(() => {

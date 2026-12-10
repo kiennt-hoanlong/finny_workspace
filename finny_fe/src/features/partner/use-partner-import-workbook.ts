@@ -8,16 +8,13 @@ import {
   buildPartnerImportErrorFile,
   buildPartnerImportTemplate,
   getPartnerImportErrorFileName,
-  savePartnerImportWorkbook,
   toPartnerImportErrorFileRows,
 } from './import-workbook';
+import { saveWorkbook } from './workbook';
 
 import type { IPartnerImport, IPartnerImportRow } from '@finny/shared';
 
-import type { TWorkbookSheet } from './import-workbook';
-
-/** Why the last file was not saved: the API did not give its rows, or the file was not written. */
-type TWorkbookFailure = { step: 'read'; error: unknown } | { step: 'write' };
+import type { TWorkbookFailure, TWorkbookSheet } from './workbook';
 
 /**
  * Files the import page builds in the browser: the template ("Tải tệp mẫu") and the rows an
@@ -38,7 +35,7 @@ export const usePartnerImportWorkbook = () => {
     setFailure(null);
     try {
       const sheets = await build();
-      await savePartnerImportWorkbook(sheets, fileName).catch(() => {
+      await saveWorkbook(sheets, fileName).catch(() => {
         setFailure({ step: 'write' });
       });
     } catch (error) {
@@ -68,7 +65,7 @@ export const usePartnerImportWorkbook = () => {
 
   const getErrorText = (): string => {
     if (!failure) return '';
-    if (failure.step === 'write') return t('import.fileFailed');
+    if (failure.step === 'write') return t('workbook.fileFailed');
     return t(getErrorTextKey(failure.error), { ns: 'common' });
   };
 

@@ -186,9 +186,9 @@ const TAX_CODE_FORMAT =
 const ROLE_REQUIRED = 'No role is picked. Pick Is a customer, Is a supplier or both';
 const COMPANY_REQUIRED = 'Pick the matching company. Fill in every required field';
 const INTERNAL_PROMPT =
-  'This tax code belongs to DT00141, a company of the group. The new partner will not be ' +
-  'marked as a company of the group. Create it anyway?';
-const REACTIVATE_PROMPT = 'Partner DT00140 is not in use. Use it again?';
+  'This tax code belongs to DT00141, a group company. The new partner will not be marked as a ' +
+  'group company. Create it anyway?';
+const REACTIVATE_PROMPT = 'Partner DT00140 is inactive. Use it again?';
 
 beforeAll(stubModalDialogs);
 
@@ -889,11 +889,11 @@ describe('CreatePartnerForm', () => {
     expect(within(merged).getByText('Email')).toBeInTheDocument();
     const inactive = within(table).getByRole('row', { name: /DT00140/ });
     expect(
-      within(inactive).getByText('Công ty TNHH Vật tư Minh An (not in use)'),
+      within(inactive).getByText('Công ty TNHH Vật tư Minh An (Inactive)'),
     ).toBeInTheDocument();
     const cards = within(dialog).getByRole('list');
     expect(
-      within(cards).getByText('DT00140 · Công ty TNHH Vật tư Minh An (not in use)'),
+      within(cards).getByText('DT00140 · Công ty TNHH Vật tư Minh An (Inactive)'),
     ).toBeInTheDocument();
     expect(
       within(cards).getByText('matched DT00131, which was merged into this partner'),
@@ -1022,7 +1022,7 @@ describe('CreatePartnerForm', () => {
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('This partner could not be used');
     expect(alert).toHaveTextContent(
-      'Partner DT00140 is not in use. Ask an accountant to use it again',
+      'Partner DT00140 is inactive. Ask an accountant to make it active again',
     );
     expect(screen.getAllByRole('dialog')).toEqual([dialog]);
     expect(sent).toEqual([]);

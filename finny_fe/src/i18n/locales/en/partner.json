@@ -67,7 +67,9 @@
       "isSupplier": "Is a supplier",
       "groups": "Groups"
     },
-    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again",
+    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again"
+  },
+  "workbook": {
     "fileFailed": "The file could not be created. Try again"
   },
   "role": {
@@ -157,7 +159,7 @@
     "signal": {
       "TAX_CODE": "Tax code",
       "IDENTITY_NO": "ID number",
-      "BANK_ACCOUNT": "Bank account",
+      "BANK_ACCOUNT": "Account number",
       "SAME_NAME": "Name",
       "SIMILAR_NAME": "Similar name",
       "PHONE": "Phone",
@@ -165,20 +167,20 @@
     },
     "matchedOn": "matched on {{signals}}",
     "matchedMerged": "matched {{code}}, which was merged into this partner",
-    "inactiveName": "{{name}} (not in use)",
+    "inactiveName": "{{name}} (Inactive)",
     "back": "Back to editing",
     "createNew": "No, create a new one",
     "useExisting": "Use this partner",
     "useFailed": "This partner could not be used",
     "merged": "This partner was merged into another one and can no longer be used",
     "internal": {
-      "title": "This tax code belongs to {{code}}, a company of the group. The new partner will not be marked as a company of the group. Create it anyway?",
+      "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Create it anyway?",
       "confirm": "Create"
     },
     "reactivate": {
-      "title": "Partner {{code}} is not in use. Use it again?",
+      "title": "Partner {{code}} is inactive. Use it again?",
       "confirm": "Use again",
-      "blocked": "Partner {{code}} is not in use. Ask an accountant to use it again"
+      "blocked": "Partner {{code}} is inactive. Ask an accountant to make it active again"
     }
   },
   "detail": {
@@ -448,7 +450,6 @@
     "downloadTemplate": "Download template",
     "templateFileName": "Partner-import-template.xlsx",
     "errorFilePrefix": "Error-rows",
-    "fileFailed": "The file could not be created. Try again",
     "tabs": {
       "label": "Parts of the import page",
       "runs": "Imports",
@@ -603,18 +604,6 @@
         "all": "All"
       },
       "suggestions": "Suggested partners for row {{row}}",
-      "signalsColumn": "Matched on",
-      "matchedBy": "matched on {{signals}}",
-      "matchedMerged": "Matched {{partner}}, a partner merged into this one",
-      "signal": {
-        "TAX_CODE": "Tax code",
-        "IDENTITY_NO": "Identity number",
-        "BANK_ACCOUNT": "Account number",
-        "SAME_NAME": "Name",
-        "SIMILAR_NAME": "Similar name",
-        "PHONE": "Phone",
-        "EMAIL": "Email"
-      },
       "skip": "Skip this row",
       "empty": "No rows awaiting a choice",
       "emptyHint": "A row that looks like an existing partner shows up here, to use that partner, create a new one or skip the row",
@@ -627,15 +616,6 @@
         "required": "Enter the reason for skipping",
         "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
       },
-      "reactivate": {
-        "title": "Partner {{code}} is inactive. Use it again?",
-        "confirm": "Use again",
-        "blocked": "Partner {{code}} is inactive. Ask an accountant to make it active again"
-      },
-      "internal": {
-        "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Create it anyway?",
-        "confirm": "Create"
-      },
       "done": {
         "USE_EXISTING": "{{title}}: used partner {{code}}",
         "CREATE_NEW": "{{title}}: created partner {{code}}",
@@ -646,9 +626,7 @@
         "decided": "Someone else changed this data. Reload the page",
         "merged": "The partner you chose was merged into another one. Check the suggestions and choose again",
         "notFound": "The partner you chose is no longer in the directory. Choose another partner, create a new one or skip the row"
-      },
-      "inactiveName": "{{name}} (Inactive)",
-      "pickColumn": "Pick"
+      }
     },
     "column": {
       "code": "Partner code",

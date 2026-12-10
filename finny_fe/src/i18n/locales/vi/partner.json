@@ -67,7 +67,9 @@
       "isSupplier": "Là nhà cung cấp",
       "groups": "Nhóm"
     },
-    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại",
+    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại"
+  },
+  "workbook": {
     "fileFailed": "Không tạo được tệp. Hãy thử lại"
   },
   "role": {
@@ -448,7 +450,6 @@
     "downloadTemplate": "Tải tệp mẫu",
     "templateFileName": "Mau-nhap-doi-tac.xlsx",
     "errorFilePrefix": "Dong-loi",
-    "fileFailed": "Không tạo được tệp. Hãy thử lại",
     "tabs": {
       "label": "Phần của trang nhập",
       "runs": "Lượt nhập",
@@ -603,18 +604,6 @@
         "all": "Tất cả"
       },
       "suggestions": "Đối tác gợi ý cho dòng {{row}}",
-      "signalsColumn": "Khớp theo",
-      "matchedBy": "khớp theo {{signals}}",
-      "matchedMerged": "Khớp với {{partner}}, đối tác đã gộp vào đối tác này",
-      "signal": {
-        "TAX_CODE": "Mã số thuế",
-        "IDENTITY_NO": "Số giấy tờ",
-        "BANK_ACCOUNT": "Số tài khoản",
-        "SAME_NAME": "Tên",
-        "SIMILAR_NAME": "Tên gần giống",
-        "PHONE": "Điện thoại",
-        "EMAIL": "Email"
-      },
       "skip": "Bỏ qua dòng này",
       "empty": "Không có dòng nào chờ chọn",
       "emptyHint": "Dòng giống một đối tác đã có sẽ hiện ở đây để chọn dùng đối tác đó, tạo mới hoặc bỏ qua",
@@ -627,15 +616,6 @@
         "required": "Hãy nhập lý do bỏ qua",
         "tooLong": "Lý do dài quá {{max}} ký tự. Hãy viết ngắn hơn"
       },
-      "reactivate": {
-        "title": "Đối tác {{code}} đang Ngừng dùng. Dùng lại đối tác này?",
-        "confirm": "Dùng lại",
-        "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
-      },
-      "internal": {
-        "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn tạo mới?",
-        "confirm": "Tạo mới"
-      },
       "done": {
         "USE_EXISTING": "{{title}}: đã dùng đối tác {{code}}",
         "CREATE_NEW": "{{title}}: đã tạo đối tác {{code}}",
@@ -646,9 +626,7 @@
         "decided": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
         "merged": "Đối tác vừa chọn đã gộp vào đối tác khác. Hãy xem lại gợi ý rồi chọn lại",
         "notFound": "Đối tác vừa chọn không còn trong danh bạ. Hãy chọn đối tác khác, tạo mới hoặc bỏ qua dòng này"
-      },
-      "inactiveName": "{{name}} (Ngừng dùng)",
-      "pickColumn": "Chọn"
+      }
     },
     "column": {
       "code": "Mã đối tác",
