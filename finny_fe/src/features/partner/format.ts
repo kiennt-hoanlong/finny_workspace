@@ -1,10 +1,32 @@
-import type { IPartner, IUpdatePartnerInput } from '@finny/shared';
+import type {
+  ICodedRef,
+  IPartner,
+  IPartnerMergeSuggestionSummary,
+  IUpdatePartnerInput,
+} from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TPartnerFormInput, TPartnerFormValues } from './schemas';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
+
+/** A partner named by its code, then its name, as the merge pages name it: "DT00131 Cty Minh An". */
+export const formatPartnerLabel = ({ code, name }: Pick<ICodedRef, 'code' | 'name'>): string =>
+  `${code} ${name}`;
+
+/**
+ * "Căn cứ" of a merge suggestion: the duplicate signals the pair shared, strongest first as the API
+ * sends them, "Trùng mã số thuế, Tên gần giống". A pair a user put together may share none; the way
+ * the suggestion came about stands in for them then, "Người dùng đề xuất".
+ */
+export const formatPartnerMergeBasis = (
+  { signals, origin }: Pick<IPartnerMergeSuggestionSummary, 'signals' | 'origin'>,
+  t: TTranslate,
+): string =>
+  signals.length > 0
+    ? signals.map((signal) => t(`merge.signal.${signal}`)).join(', ')
+    : t(`merge.basisByOrigin.${origin}`);
 
 /** Roles of a partner as the list names them, e.g. "Khách hàng, Nhà cung cấp". */
 export const formatPartnerRoles = (

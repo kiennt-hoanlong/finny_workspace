@@ -4,8 +4,8 @@
   gap: var(--mindra-space-3);
 }
 
-/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Nhập từ Excel" for a "…"
-   menu and gives "Thêm đối tác" a row of its own under the subtitle. */
+/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Đề xuất gộp (N)" and
+   "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a row of its own under the subtitle. */
 .header {
   display: grid;
   grid-template-areas:
@@ -37,6 +37,10 @@
   margin: 0;
 }
 
+.merge {
+  grid-area: merge;
+}
+
 .import {
   grid-area: import;
 }
@@ -66,6 +70,7 @@
     content: '‹' / '';
   }
 
+  .merge,
   .import {
     display: none;
   }
@@ -84,12 +89,14 @@
     gap: var(--mindra-space-4);
   }
 
+  /* The order of UC 4.1: "Đề xuất gộp (N)", "Nhập từ Excel", "Thêm đối tác". For a user who
+     may not view the merge suggestions, the merge column stays empty: one gap more, no button. */
   .header {
     grid-template-areas:
-      'crumbs crumbs crumbs'
-      'title import create'
-      'subtitle subtitle subtitle';
-    grid-template-columns: minmax(0, 1fr) auto auto;
+      'crumbs crumbs crumbs crumbs'
+      'title merge import create'
+      'subtitle subtitle subtitle subtitle';
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     row-gap: var(--mindra-space-4);
   }
 

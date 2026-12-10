@@ -110,7 +110,49 @@
   },
   "merge": {
     "listTitle": "Đề xuất gộp",
+    "entryCount": "Đề xuất gộp ({{total}})",
     "oldestFirst": "Cũ nhất ở trên",
+    "firstPartner": "Đối tác thứ nhất",
+    "secondPartner": "Đối tác thứ hai",
+    "status": {
+      "PENDING": "Chờ xác nhận",
+      "MERGED": "Đã gộp",
+      "REJECTED": "Từ chối"
+    },
+    "signal": {
+      "TAX_CODE": "Trùng mã số thuế",
+      "IDENTITY_NO": "Trùng số giấy tờ",
+      "BANK_ACCOUNT": "Trùng số tài khoản ngân hàng",
+      "SAME_NAME": "Trùng tên",
+      "SIMILAR_NAME": "Tên gần giống",
+      "PHONE": "Trùng điện thoại",
+      "EMAIL": "Trùng email"
+    },
+    "basisByOrigin": {
+      "SYSTEM_SCAN": "Hệ thống tự rà",
+      "USER_SUGGESTED": "Người dùng đề xuất",
+      "CREATED_DESPITE_HINT": "Tạo mới dù có gợi ý trùng"
+    },
+    "origin": {
+      "SYSTEM_SCAN": "Hệ thống tự rà",
+      "USER_SUGGESTED": "Người dùng bấm Đề xuất gộp",
+      "CREATED_DESPITE_HINT": "Tạo mới dù có gợi ý trùng"
+    },
+    "list": {
+      "count_one": "{{total}} đề xuất",
+      "count_other": "{{total}} đề xuất",
+      "deciderHint": "Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận",
+      "originNote": "Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, tạo mới dù có gợi ý trùng.",
+      "createdBySystem": "Hệ thống",
+      "empty": "Không có đề xuất gộp nào chờ xác nhận",
+      "noMatch": "Không có đề xuất nào khớp bộ lọc",
+      "column": {
+        "basis": "Căn cứ",
+        "origin": "Cách sinh",
+        "createdBy": "Người tạo",
+        "createdAt": "Ngày tạo"
+      }
+    },
     "confirm": {
       "title": "Xác nhận",
       "verification": "Nội dung xác minh",

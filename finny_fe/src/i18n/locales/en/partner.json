@@ -110,7 +110,49 @@
   },
   "merge": {
     "listTitle": "Merge suggestions",
+    "entryCount": "Merge suggestions ({{total}})",
     "oldestFirst": "Oldest first",
+    "firstPartner": "First partner",
+    "secondPartner": "Second partner",
+    "status": {
+      "PENDING": "Pending",
+      "MERGED": "Merged",
+      "REJECTED": "Rejected"
+    },
+    "signal": {
+      "TAX_CODE": "Same tax code",
+      "IDENTITY_NO": "Same ID number",
+      "BANK_ACCOUNT": "Same bank account",
+      "SAME_NAME": "Same name",
+      "SIMILAR_NAME": "Similar name",
+      "PHONE": "Same phone",
+      "EMAIL": "Same email"
+    },
+    "basisByOrigin": {
+      "SYSTEM_SCAN": "System scan",
+      "USER_SUGGESTED": "Suggested by a user",
+      "CREATED_DESPITE_HINT": "Created despite a duplicate hint"
+    },
+    "origin": {
+      "SYSTEM_SCAN": "System scan",
+      "USER_SUGGESTED": "A user clicked Suggest merge",
+      "CREATED_DESPITE_HINT": "Created despite a duplicate hint"
+    },
+    "list": {
+      "count_one": "{{total}} suggestion",
+      "count_other": "{{total}} suggestions",
+      "deciderHint": "Only accountants and chief accountants see the confirm button",
+      "originNote": "Origin is one of three: system scan, a user clicked Suggest merge, created despite a duplicate hint.",
+      "createdBySystem": "System",
+      "empty": "No merge suggestion is waiting for a decision",
+      "noMatch": "No merge suggestion matches the filter",
+      "column": {
+        "basis": "Basis",
+        "origin": "Origin",
+        "createdBy": "Created by",
+        "createdAt": "Created on"
+      }
+    },
     "confirm": {
       "title": "Confirm",
       "verification": "Verification note",

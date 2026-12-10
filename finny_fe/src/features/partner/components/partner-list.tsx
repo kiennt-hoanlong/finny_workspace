@@ -58,6 +58,7 @@ export const PartnerList = ({ loading, renderError }: IPartnerListProps) => {
   const hasRows = items.length > 0;
   // A page past the last one also comes back empty: the way out is the same.
   const isNarrowed = isPartnerListFiltered(params) || meta.total > 0;
+  const emptyText = isNarrowed ? t('list.noMatch') : t('list.empty');
 
   return (
     <>
@@ -72,7 +73,10 @@ export const PartnerList = ({ loading, renderError }: IPartnerListProps) => {
             <PartnerCardList className={styles.cards} partners={items} />
           </>
         ) : (
-          <PartnerListEmpty narrowed={isNarrowed} onClearFilters={handleClearFilters} />
+          <PartnerListEmpty
+            message={emptyText}
+            onClearFilters={isNarrowed ? handleClearFilters : undefined}
+          />
         )}
       </Card>
       {hasRows ? <PartnerListFooter meta={meta} onPageChange={handleChangePage} /> : null}

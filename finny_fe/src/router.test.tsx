@@ -137,6 +137,38 @@ describe('the frames', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+    // UC 4.1, step 7: the suggestions waiting, first of the buttons.
+    expect(await screen.findByRole('link', { name: 'Đề xuất gộp (3)' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/merge-suggestions',
+    );
+    const buttons = screen.getAllByRole('link', {
+      name: /^(Đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
+    });
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Đề xuất gộp (3)',
+      'Nhập từ Excel',
+      'Thêm đối tác',
+    ]);
+  });
+
+  it('shows no merge suggestions on the partner list to a user who may not view them', async () => {
+    let suggestionReads = 0;
+    server.use(
+      http.get('*/partner-merge-suggestions', () => {
+        suggestionReads += 1;
+      }),
+    );
+    beSignedIn();
+    renderApp('/catalogs/partners');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đề xuất gộp/ })).not.toBeInTheDocument();
+    // The partners are read on the same render: once they show, a count would have been asked.
+    expect(await screen.findByRole('heading', { level: 2, name: '2 đối tác' })).toBeInTheDocument();
+    expect(suggestionReads).toBe(0);
   });
 
   it('opens the merge suggestions inside the frame, under the catalogs', async () => {

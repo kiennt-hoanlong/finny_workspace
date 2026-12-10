@@ -1,0 +1,8 @@
+/* Previous / next under a list; at the right of the line it sits on. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+  color: var(--mindra-muted-foreground);
+}

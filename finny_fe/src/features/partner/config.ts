@@ -10,6 +10,10 @@ export const IMPORT_PARTNERS_PATH = `${PARTNERS_PATH}/import`;
 /** The merge suggestions waiting for an accountant (design 4.9). */
 export const PARTNER_MERGE_SUGGESTIONS_PATH = `${PARTNERS_PATH}/merge-suggestions`;
 
+/** The compare page of one merge suggestion, where it is confirmed or rejected (design 4.9). */
+export const getPartnerMergeSuggestionPath = (id: string): string =>
+  `${PARTNER_MERGE_SUGGESTIONS_PATH}/${encodeURIComponent(id)}`;
+
 export const getPartnerPath = (id: string): string => `${PARTNERS_PATH}/${encodeURIComponent(id)}`;
 
 export const getEditPartnerPath = (id: string): string => `${getPartnerPath(id)}/edit`;
