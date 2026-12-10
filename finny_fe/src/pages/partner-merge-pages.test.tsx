@@ -5,7 +5,7 @@ import {
   EPartnerMergeSuggestionStatus,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -216,6 +216,16 @@ describe('the merge pages, behind the FIN-03 View cell (FIN-01 NFR 11)', () => {
       expect(checks).toEqual([
         { module: EAuditModule.Fin03, action: EPermissionAction.View, path: route },
       ]);
+      expect(reads).toEqual([]);
+
+      // Nor again when the tab comes back or the network returns: still one line this visit.
+      act(() => {
+        window.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('offline'));
+        window.dispatchEvent(new Event('online'));
+      });
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(checks).toHaveLength(1);
       expect(reads).toEqual([]);
     },
   );
