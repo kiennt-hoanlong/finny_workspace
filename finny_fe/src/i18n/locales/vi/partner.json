@@ -5,6 +5,8 @@
     "catalog": "Danh mục",
     "subtitle": "dùng chung mọi pháp nhân",
     "import": "Nhập từ Excel",
+    "importPending_one": "Nhập từ Excel ({{total}} dòng chờ chọn)",
+    "importPending_other": "Nhập từ Excel ({{total}} dòng chờ chọn)",
     "create": "Thêm đối tác",
     "more": "Thao tác khác",
     "taxCodeValue": "MST {{value}}",
@@ -79,6 +81,10 @@
     "addressPlaceholder": "Địa chỉ trên hóa đơn",
     "emailPlaceholder": "Email nhận chứng từ",
     "phonePlaceholder": "Số điện thoại",
+    "shortNamePlaceholder": "Tên gọi ngắn để tìm nhanh",
+    "contactNamePlaceholder": "Họ tên người liên hệ",
+    "receivableCreditDays": "Phải thu",
+    "payableCreditDays": "Phải trả",
     "cancel": "Hủy",
     "save": "Lưu",
     "saving": "Đang lưu…",
@@ -90,19 +96,24 @@
       "taxCodeFormat": "Mã số thuế chỉ gồm chữ số, chữ không dấu và dấu -",
       "taxCodeRequired": "Tổ chức phải có mã số thuế",
       "roleRequired": "Chọn ít nhất một tư cách",
+      "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được"
     }
   },
   "duplicate": {
     "title": "Có phải là {{code}} {{name}}?",
     "titleMany": "Mã số thuế này đã có ở {{total}} đối tác",
-    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
-    "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
+    "description": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác.",
+    "descriptionKnownName": "Mã số thuế vừa nhập trùng với đối tác đã có. Dùng đối tác này thì không tạo mới.",
+    "descriptionMany": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới; tên \"{{name}}\" lưu thành tên gọi khác của đối tác được chọn.",
+    "descriptionManyKnownName": "Chọn đối tác muốn dùng. Dùng đối tác đã có thì không tạo mới.",
     "matches": "Đối tác trùng mã số thuế",
     "select": "Chọn {{code}}",
     "basis": "Căn cứ gợi ý: trùng mã số thuế",
     "createNew": "Không phải, tạo mới",
-    "useExisting": "Dùng đối tác này"
+    "useExisting": "Dùng đối tác này",
+    "useFailed": "Chưa dùng được đối tác này",
+    "merged": "Đối tác này đã gộp vào đối tác khác nên không dùng được nữa"
   },
   "codeChange": {
     "title": "Yêu cầu đổi mã",
@@ -296,6 +307,273 @@
       "negative": "Hạn mức công nợ và số ngày được nợ không được âm. Hãy nhập số từ 0 trở lên",
       "amountFormat": "Hạn mức công nợ là số tiền, tối đa 2 chữ số thập phân",
       "daysFormat": "Số ngày được nợ là số nguyên từ 0 đến 999"
+    }
+  },
+  "import": {
+    "title": "Nhập từ Excel",
+    "downloadTemplate": "Tải tệp mẫu",
+    "templateFileName": "Mau-nhap-doi-tac.xlsx",
+    "errorFilePrefix": "Dong-loi",
+    "fileFailed": "Không tạo được tệp. Hãy thử lại",
+    "tabs": {
+      "label": "Phần của trang nhập",
+      "runs": "Lượt nhập",
+      "pending": "Dòng chờ chọn",
+      "pendingCount": "Dòng chờ chọn · {{total}}"
+    },
+    "upload": {
+      "title": "Tải tệp lên",
+      "limit": "Tối đa {{rows}} dòng hoặc {{megabytes}} MB",
+      "field": "Tệp Excel theo mẫu",
+      "drop": "Kéo tệp vào đây hoặc bấm để chọn",
+      "choose": "Chọn tệp .xlsx",
+      "remove": "Gỡ",
+      "submit": "Tải lên",
+      "submitting": "Đang tải lên…",
+      "note": "Dòng có mã đã có trong danh bạ sẽ bị bỏ qua, không cập nhật. Muốn sửa đối tác đã có thì sửa ở trang chi tiết",
+      "problem": {
+        "noFile": "Chưa chọn tệp. Hãy chọn tệp Excel theo mẫu",
+        "invalidTemplate": "Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại",
+        "tooLarge": "Tệp quá {{rows}} dòng hoặc quá {{megabytes}} MB. Hãy chia thành nhiều tệp nhỏ hơn",
+        "bodyTooLarge": "Tệp có quá nhiều dữ liệu để gửi một lần. Hãy chia thành nhiều tệp nhỏ hơn",
+        "noRows": "Tệp chưa có dòng dữ liệu nào. Hãy nhập ít nhất một dòng",
+        "readFailed": "Không đọc được tệp. Hãy thử lại",
+        "fileChanged": "Tệp đã thay đổi hoặc không còn ở chỗ cũ sau khi chọn. Hãy chọn lại tệp",
+        "numberCell": "Ô {{cell}} (cột {{column}}) là số hoặc ngày nên Excel có thể đã đổi giá trị, như bỏ số 0 ở đầu. Hãy định dạng cột này là Text rồi gõ lại",
+        "formulaCell": "Ô {{cell}} có công thức chưa tính ra giá trị. Hãy mở tệp bằng Excel rồi lưu lại, hoặc dán lại dạng giá trị (Paste Values)",
+        "errorCell": "Ô {{cell}} đang báo lỗi {{error}}. Hãy sửa công thức hoặc giá trị ở ô này rồi tải tệp lên lại"
+      },
+      "removeFile": "Gỡ tệp {{name}}"
+    },
+    "runs": {
+      "title": "Danh sách lượt nhập",
+      "note": "Mới nhất ở trên",
+      "empty": "Chưa có lượt nhập nào",
+      "emptyHint": "Tải tệp mẫu, nhập đối tác vào rồi tải lên",
+      "system": "Hệ thống",
+      "nameAndTime": "{{name}} · {{time}}",
+      "summary": "{{uploader}} · {{rows}}: {{imported}} thành công, {{errors}}, {{skipped}} bỏ qua, {{pending}} chờ chọn",
+      "rowCount_one": "{{total}} dòng",
+      "rowCount_other": "{{total}} dòng",
+      "errorCount_one": "{{total}} lỗi",
+      "errorCount_other": "{{total}} lỗi",
+      "downloadErrors": "Tải tệp lỗi",
+      "column": {
+        "source": "Nguồn",
+        "file": "Tệp hoặc hệ thống, thời điểm",
+        "uploader": "Người tải",
+        "status": "Trạng thái",
+        "total": "Tổng",
+        "imported": "Thành công",
+        "error": "Lỗi",
+        "skipped": "Bỏ qua",
+        "pending": "Chờ chọn",
+        "actions": "Tệp"
+      },
+      "downloadErrorsOf": "Tải tệp lỗi của lượt nhập {{name}}",
+      "pagination": "Chuyển trang danh sách lượt nhập"
+    },
+    "source": {
+      "EXCEL": "Excel",
+      "SYNC": "Đồng bộ"
+    },
+    "status": {
+      "PENDING": "Đang chờ",
+      "PROCESSING": "Đang xử lý",
+      "COMPLETED": "Hoàn tất",
+      "FAILED": "Thất bại"
+    },
+    "result": {
+      "title": "Lượt nhập {{name}}",
+      "total": "Tổng số dòng",
+      "imported": "Thành công",
+      "error": "Lỗi",
+      "skipped": "Bỏ qua",
+      "pending": "Chờ chọn",
+      "running": "Hệ thống đang đọc từng dòng. Kết quả tự hiện khi xong",
+      "stopped": "Dừng ở dòng {{row}} của {{last}}",
+      "failedTitle": "Lượt nhập {{name}} thất bại ở dòng {{row}}. Hãy tải lại tệp",
+      "failedNote": "Các dòng đã chạy trước dòng {{row}} vẫn giữ kết quả. Tải tệp lỗi để xem dòng nào chưa nhập.",
+      "announceRunning": "Lượt nhập {{name}}: {{status}}",
+      "announceDone": "Lượt nhập {{name}}: {{status}}. Tổng số dòng {{total}}, thành công {{imported}}, lỗi {{error}}, bỏ qua {{skipped}}, chờ chọn {{pending}}"
+    },
+    "rows": {
+      "title": "Dòng lỗi, bỏ qua, chờ chọn",
+      "note": "Dòng Đã nhập không liệt kê",
+      "filter": "Kết quả",
+      "filterValue": "Kết quả: {{value}}",
+      "empty": "Không có dòng nào cần xem lại",
+      "item": "Dòng {{row}}",
+      "column": {
+        "row": "Dòng",
+        "code": "Mã đối tác",
+        "name": "Tên đối tác",
+        "result": "Kết quả",
+        "reason": "Lý do",
+        "suggestion": "Đối tác gợi ý"
+      },
+      "reason": {
+        "REQUIRED": "Chưa nhập {{column}}. Hãy nhập đủ các trường bắt buộc",
+        "ROLE_REQUIRED": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
+        "CODE_TOO_LONG": "Mã đối tác dài quá {{codeMax}} ký tự. Hãy nhập mã ngắn hơn",
+        "INVALID_TAX_CODE": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số hoặc dạng 0123456789-001 với tổ chức, 10 hoặc 12 chữ số với cá nhân",
+        "BANK_NOT_FOUND": "Ngân hàng không có trong danh mục",
+        "INVALID_BANK_ACCOUNT_NO": "Số tài khoản phải gồm 6 đến 20 chữ số",
+        "GROUP_NOT_FOUND": "Nhóm đối tác {{value}} chưa có trong danh mục. Hãy thêm nhóm trước khi nhập",
+        "GROUP_INACTIVE": "Nhóm đối tác {{value}} đang ngừng dùng. Hãy ghi nhóm khác hoặc dùng lại nhóm trước khi nhập",
+        "TOO_MANY_GROUPS": "Dòng ghi quá {{groupsMax}} nhóm. Hãy bớt còn tối đa {{groupsMax}} nhóm",
+        "TOO_LONG": "{{column}} dài quá giới hạn. Hãy nhập ngắn hơn",
+        "INVALID_VALUE": "{{column}} không đúng định dạng. Hãy xem trang hướng dẫn của tệp mẫu",
+        "CODE_EXISTS": "Mã đối tác đã tồn tại",
+        "PENDING_IN_EARLIER_IMPORT": "Đối tác đang chờ chọn ở lượt nhập trước",
+        "USED_EXISTING": "Đã dùng đối tác {{value}}",
+        "SKIPPED_BY_USER": "Người dùng bỏ qua: {{value}}",
+        "DUPLICATE_SUGGESTED": "Xử lý ở thẻ Dòng chờ chọn",
+        "NOT_PROCESSED": "Chưa nhập: lượt nhập dừng trước dòng này"
+      },
+      "suggestionMore": "{{partner}} và {{more}} đối tác khác",
+      "tooLong": "{{column}} dài quá {{max}} ký tự. Hãy nhập ngắn hơn",
+      "result": {
+        "IMPORTED": "Đã nhập",
+        "ERROR": "Lỗi",
+        "SKIPPED": "Bỏ qua",
+        "PENDING": "Chờ chọn"
+      },
+      "pagination": "Chuyển trang danh sách dòng"
+    },
+    "assigned": {
+      "title": "Dòng được tự cấp mã",
+      "item": "Dòng {{row}}: {{name}}, mã mới {{code}}",
+      "more_one": "Và {{total}} dòng khác",
+      "more_other": "Và {{total}} dòng khác"
+    },
+    "pending": {
+      "title": {
+        "EXCEL": "Dòng {{row}}, lượt nhập {{name}} ({{source}}, {{time}})",
+        "SYNC": "Dòng {{row}}, lượt đồng bộ {{name}} ({{source}}, {{time}})"
+      },
+      "codeInFile": {
+        "EXCEL": "Mã trong tệp {{code}}",
+        "SYNC": "Mã bên {{name}} {{code}}"
+      },
+      "syncNote": "Chọn xong hệ thống lưu liên kết mã với {{name}}.",
+      "nameInFile": "Tên trong tệp",
+      "noValue": "Chưa có",
+      "rememberTitle": "Kế toán chọn Không phải, tạo mới thì cặp này được ghi nhớ",
+      "rememberNote": "Hệ thống không gợi ý lại cặp đã ghi nhớ. Người không phải kế toán chọn tạo mới thì hệ thống tạo đề xuất gộp chờ kế toán quyết.",
+      "filter": {
+        "source": "Nguồn",
+        "sourceValue": "Nguồn: {{value}}",
+        "run": "Lượt nhập",
+        "runValue": "Lượt nhập: {{value}}",
+        "all": "Tất cả"
+      },
+      "suggestions": "Đối tác gợi ý cho dòng {{row}}",
+      "signalsColumn": "Khớp theo",
+      "matchedBy": "khớp theo {{signals}}",
+      "matchedMerged": "Khớp với {{partner}}, đối tác đã gộp vào đối tác này",
+      "signal": {
+        "TAX_CODE": "Mã số thuế",
+        "IDENTITY_NO": "Số giấy tờ",
+        "BANK_ACCOUNT": "Số tài khoản",
+        "SAME_NAME": "Tên",
+        "SIMILAR_NAME": "Tên gần giống",
+        "PHONE": "Điện thoại",
+        "EMAIL": "Email"
+      },
+      "skip": "Bỏ qua dòng này",
+      "empty": "Không có dòng nào chờ chọn",
+      "emptyHint": "Dòng giống một đối tác đã có sẽ hiện ở đây để chọn dùng đối tác đó, tạo mới hoặc bỏ qua",
+      "skipDialog": {
+        "title": "Bỏ qua dòng {{row}}?",
+        "description": "Hệ thống không tạo đối tác, không lưu tên gọi khác và ghi lý do vào nhật ký.",
+        "reason": "Lý do bỏ qua",
+        "placeholder": "Ví dụ: Đối tác đã ngừng giao dịch",
+        "confirm": "Bỏ qua dòng",
+        "required": "Hãy nhập lý do bỏ qua",
+        "tooLong": "Lý do dài quá {{max}} ký tự. Hãy viết ngắn hơn"
+      },
+      "reactivate": {
+        "title": "Đối tác {{code}} đang Ngừng dùng. Dùng lại đối tác này?",
+        "confirm": "Dùng lại",
+        "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
+      },
+      "internal": {
+        "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn tạo mới?",
+        "confirm": "Tạo mới"
+      },
+      "done": {
+        "USE_EXISTING": "{{title}}: đã dùng đối tác {{code}}",
+        "CREATE_NEW": "{{title}}: đã tạo đối tác {{code}}",
+        "SKIP": "{{title}}: đã bỏ qua",
+        "notCreated": "{{title}} không tạo được đối tác và chuyển sang {{result}}. Lý do: {{reason}}"
+      },
+      "error": {
+        "decided": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
+        "merged": "Đối tác vừa chọn đã gộp vào đối tác khác. Hãy xem lại gợi ý rồi chọn lại",
+        "notFound": "Đối tác vừa chọn không còn trong danh bạ. Hãy chọn đối tác khác, tạo mới hoặc bỏ qua dòng này"
+      },
+      "inactiveName": "{{name}} (Ngừng dùng)",
+      "pickColumn": "Chọn"
+    },
+    "column": {
+      "code": "Mã đối tác",
+      "name": "Tên đối tác",
+      "shortName": "Tên viết tắt",
+      "kind": "Loại đối tác",
+      "isForeign": "Nước ngoài",
+      "taxCode": "Mã số thuế",
+      "isCustomer": "Là khách hàng",
+      "isSupplier": "Là nhà cung cấp",
+      "address": "Địa chỉ",
+      "email": "Email",
+      "phone": "Điện thoại",
+      "contactName": "Người liên hệ",
+      "receivableCreditDays": "Số ngày được nợ phải thu",
+      "payableCreditDays": "Số ngày được nợ phải trả",
+      "identityNo": "Số giấy tờ",
+      "groupCodes": "Nhóm",
+      "note": "Ghi chú",
+      "bankShortName": "Ngân hàng",
+      "bankAccountNo": "Số tài khoản",
+      "bankAccountHolder": "Chủ tài khoản",
+      "bankBranch": "Chi nhánh"
+    },
+    "sheet": {
+      "data": "Đối tác",
+      "guide": "Hướng dẫn"
+    },
+    "guide": {
+      "title": "Hướng dẫn nhập đối tác từ Excel",
+      "intro": "Nhập mỗi đối tác một dòng ở trang đầu tiên, ngay dưới dòng tiêu đề. Không đổi tên cột; cột có dấu * là bắt buộc.",
+      "limit": "Mỗi tệp tối đa {{rows}} dòng hoặc {{megabytes}} MB.",
+      "existing": "Dòng có mã đã có trong danh bạ sẽ bị bỏ qua, không cập nhật. Muốn sửa đối tác đã có thì sửa ở trang chi tiết.",
+      "columnHeader": "Cột",
+      "howHeader": "Cách nhập",
+      "maxHeader": "Số ký tự tối đa",
+      "column": {
+        "code": "Mã đang dùng bên MISA, tối đa {{codeMax}} ký tự: chữ không dấu, chữ số và các dấu . _ -, bắt đầu bằng chữ hoặc số. Để trống thì hệ thống tự cấp mã. Ví dụ: DT00125",
+        "name": "Bắt buộc. Tên đầy đủ theo đăng ký kinh doanh hoặc giấy tờ tùy thân. Ví dụ: Công ty TNHH Vật tư Minh An",
+        "shortName": "Tên gọi ngắn để tìm nhanh. Ví dụ: Minh An",
+        "kind": "Bắt buộc. Gõ Tổ chức hoặc Cá nhân",
+        "isForeign": "Gõ x nếu đối tác ở nước ngoài; khi đó mã số thuế không bắt buộc",
+        "taxCode": "Bắt buộc với tổ chức trong nước. Tổ chức trong nước: 10 chữ số, hoặc dạng 0123456789-001. Cá nhân trong nước: 10 hoặc 12 chữ số. Đối tác nước ngoài: mã số thuế hoặc số đăng ký kinh doanh ở nước sở tại",
+        "isCustomer": "Gõ x nếu bán hàng cho đối tác. Mỗi đối tác phải là khách hàng, nhà cung cấp, hoặc cả hai",
+        "isSupplier": "Gõ x nếu mua hàng của đối tác",
+        "address": "Địa chỉ trên hóa đơn. Ví dụ: 12 Láng Hạ, Đống Đa, Hà Nội",
+        "email": "Một địa chỉ email hợp lệ, nhận chứng từ và đối chiếu công nợ",
+        "phone": "Số điện thoại. Ví dụ: 0243 123 4567",
+        "contactName": "Họ tên hoặc chức danh người liên hệ",
+        "receivableCreditDays": "Số ngày được nợ mặc định của khoản phải thu (131): số nguyên từ 0 đến {{creditDaysMax}}. Để trống nếu đối tác không có số ngày mặc định; 0 là đến hạn ngay ngày chứng từ",
+        "payableCreditDays": "Số ngày được nợ mặc định của khoản phải trả (331): số nguyên từ 0 đến {{creditDaysMax}}. Để trống nếu đối tác không có số ngày mặc định; 0 là đến hạn ngay ngày chứng từ. Ví dụ: 30",
+        "identityNo": "Chỉ nhập với cá nhân: số căn cước công dân hoặc số hộ chiếu",
+        "groupCodes": "Mã nhóm đối tác đang dùng, gõ đúng như trong danh mục, kể cả chữ hoa và chữ thường. Nhiều nhóm thì cách nhau bằng dấu phẩy, tối đa {{groupsMax}} nhóm. Ví dụ: VT, XD",
+        "note": "Lưu ý về đối tác. Ví dụ: Chỉ nhận chuyển khoản",
+        "bankShortName": "Tên viết tắt của ngân hàng, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản",
+        "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ số, từ 6 đến 20 chữ số",
+        "bankAccountHolder": "Bắt buộc khi thêm tài khoản. Tên in trên tài khoản",
+        "bankBranch": "Không bắt buộc. Chi nhánh mở tài khoản"
+      }
     }
   }
 }

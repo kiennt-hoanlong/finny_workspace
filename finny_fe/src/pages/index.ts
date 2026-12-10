@@ -2,6 +2,7 @@ export * from './app-layout';
 export * from './change-password-page';
 export * from './edit-partner-page';
 export * from './home-page';
+export * from './import-partners-page';
 export * from './login-page';
 export * from './new-partner-page';
 export * from './not-found-page';

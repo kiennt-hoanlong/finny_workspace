@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { BACKEND_PROXY_PATH } from '@/lib/endpoints';
 
 import { authRoutes } from './auth-routes';
-import { forwardToBackend } from './backend-proxy';
+import { forwardToBackend, limitBackendBody } from './backend-proxy';
 import { logger } from './logger';
 import { assignRequestId, respondWithError } from './request-context';
 
@@ -33,7 +33,7 @@ export const createApp = (): Hono<IAppEnv> => {
 
   app.get('/api/health', (context) => context.json({ status: 'ok', uptime: process.uptime() }));
   app.route('/api/auth', authRoutes);
-  app.all(`${BACKEND_PROXY_PATH}/*`, forwardToBackend);
+  app.all(`${BACKEND_PROXY_PATH}/*`, limitBackendBody, forwardToBackend);
   app.all('/api/*', (context) => respondWithError(context, 404, 'Not found'));
 
   return app;

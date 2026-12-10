@@ -1,7 +1,8 @@
+import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
@@ -13,7 +14,7 @@ import type { IPartner } from '@finny/shared';
 
 /**
  * "Thêm đối tác" of design 4.2. Saving opens the new partner; a tax code another partner
- * already has first brings up the "Có phải là …?" dialog.
+ * already has first brings up the "Có phải là …?" dialog, and using that partner opens it.
  */
 export const CreatePartnerForm = () => {
   const { t } = useTranslation(['partner', 'common']);
@@ -25,6 +26,7 @@ export const CreatePartnerForm = () => {
   };
   const flow = useCreatePartnerFlow({
     onCreated: openPartner,
+    onUsedExisting: openPartner,
     onCodeTaken: () => {
       form.setError(
         'code',
@@ -33,6 +35,12 @@ export const CreatePartnerForm = () => {
       );
     },
   });
+
+  const getAliasErrorText = (): string | undefined => {
+    if (!flow.aliasError) return undefined;
+    if (hasErrorCode(flow.aliasError, EApiErrorCode.PartnerMerged)) return t('duplicate.merged');
+    return t(getErrorTextKey(flow.aliasError), { ns: 'common' });
+  };
 
   return (
     <>
@@ -45,10 +53,14 @@ export const CreatePartnerForm = () => {
       />
       {flow.duplicates ? (
         <DuplicatePartnerDialog
+          errorPartnerId={flow.aliasPartnerId}
+          errorText={getAliasErrorText()}
+          isBusy={flow.isAddingAlias}
           matches={flow.duplicates.matches}
           onCreateNew={flow.createAnyway}
           onDismiss={flow.dismissDuplicates}
-          onUseExisting={openPartner}
+          onUseExisting={flow.chooseExisting}
+          typedName={flow.duplicates.input.name}
         />
       ) : null}
     </>

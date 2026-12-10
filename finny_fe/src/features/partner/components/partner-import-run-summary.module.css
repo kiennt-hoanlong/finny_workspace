@@ -1,0 +1,65 @@
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* Two tiles a line on a phone (design 4.6, Mobile), five from a tablet up. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-space-4);
+  border: var(--mindra-card-border-width) solid var(--mindra-border);
+  border-radius: var(--mindra-card-radius);
+  background: var(--mindra-card);
+  box-shadow: var(--mindra-card-shadow);
+}
+
+.label {
+  color: var(--mindra-muted-foreground);
+}
+
+.value {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.danger {
+  color: var(--mindra-destructive);
+}
+
+/* Design 4.6, step 1: 16px between the blocks and five tiles a line from a tablet up. */
+@media (width >= 48rem) {
+  .summary {
+    gap: var(--mindra-space-4);
+  }
+
+  .stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

@@ -15,6 +15,7 @@ import {
   EPartnerMergeSuggestionStatus,
   EPartnerSource,
   EPartnerStatus,
+  isMaskedPartnerNumber,
   normalizeBankAccountNo,
   normalizePartnerCode,
   normalizeTaxCode,
@@ -27,12 +28,15 @@ import {
   PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
   PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_TAX_CODE_PATTERN,
 } from '@finny/shared';
@@ -358,6 +362,8 @@ export const createPartnerMergeSuggestionResultSchema = z.object({
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';
 const TOO_LONG = 'partner:form.error.tooLong';
+/** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
+const CREDIT_DAYS = 'partner:form.error.creditDays';
 
 /** A text box that may stay empty: blank means "none", which the backend stores as `null`. */
 const optionalText = (maxLength: number) =>
@@ -368,56 +374,94 @@ const optionalText = (maxLength: number) =>
     .transform((value) => value || null);
 
 /**
+ * A box of credit days (table 4.2, field 15): whole days, typed as text. Anything but digits is
+ * refused, not read, so "7.5" or "1,5" never becomes 75 or 15 days. An empty box is `null`, no
+ * term at the partner (QT-09); 0 is a term, payment on the day.
+ */
+const creditDays = z
+  .string()
+  .trim()
+  .regex(/^\d*$/, { error: CREDIT_DAYS })
+  .transform((value) => (value ? Number(value) : null))
+  // `z.number` also refuses digits too many to hold, which read as Infinity.
+  .pipe(
+    z
+      .number({ error: CREDIT_DAYS })
+      .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
+      .nullable(),
+  );
+
+/**
  * The partner form of design 4.2, shared by "add" and "edit". The code and the tax code leave in
  * their stored form, as the backend would turn them. `satisfies`: what the form produces must
- * stay a valid body for the backend.
+ * stay a valid body for the backend. `maskedTaxCode`: on "edit", an individual's tax code as the
+ * API shows it (QT-34 a), which the box may keep as it came.
  */
-export const partnerFormSchema = z
-  .object({
-    code: z
-      .string()
-      .overwrite(normalizePartnerCode)
-      .min(1, { error: REQUIRED })
-      .max(PARTNER_CODE_MAX_LENGTH, { error: TOO_LONG })
-      .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' }),
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: REQUIRED })
-      .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
-    kind: z.enum(EPartnerKind),
-    isCustomer: z.boolean(),
-    isSupplier: z.boolean(),
-    taxCode: z
-      .string()
-      .overwrite(normalizeTaxCode)
-      .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG })
-      .refine((value) => value === '' || PARTNER_TAX_CODE_PATTERN.test(value), {
-        error: 'partner:form.error.taxCodeFormat',
-      })
-      .transform((value) => value || null),
-    address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
-    phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
-    email: z
-      .string()
-      .trim()
-      .refine((value) => value === '' || z.email().safeParse(value).success, {
-        error: 'common:validation.email',
-      })
-      .transform((value) => value || null),
-  })
-  // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
-  .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
-    path: ['isCustomer'],
-    error: 'partner:form.error.roleRequired',
-  })
-  // "Bắt buộc với tổ chức": an individual may have no tax code.
-  .refine(({ kind, taxCode }) => kind !== EPartnerKind.Organization || Boolean(taxCode), {
-    path: ['taxCode'],
-    error: 'partner:form.error.taxCodeRequired',
-  }) satisfies z.ZodType<ICreatePartnerInput>;
+const composePartnerFormSchema = (maskedTaxCode: string | null) =>
+  z
+    .object({
+      code: z
+        .string()
+        .overwrite(normalizePartnerCode)
+        .min(1, { error: REQUIRED })
+        .max(PARTNER_CODE_MAX_LENGTH, { error: TOO_LONG })
+        .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' }),
+      name: z
+        .string()
+        .trim()
+        .min(1, { error: REQUIRED })
+        .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
+      shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
+      kind: z.enum(EPartnerKind),
+      isCustomer: z.boolean(),
+      isSupplier: z.boolean(),
+      taxCode: z
+        .string()
+        .overwrite(normalizeTaxCode)
+        .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG })
+        .refine(
+          (value) =>
+            value === '' || value === maskedTaxCode || PARTNER_TAX_CODE_PATTERN.test(value),
+          { error: 'partner:form.error.taxCodeFormat' },
+        )
+        .transform((value) => value || null),
+      address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
+      phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
+      email: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || z.email().safeParse(value).success, {
+          error: 'common:validation.email',
+        })
+        .transform((value) => value || null),
+      contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
+      receivableCreditDays: creditDays,
+      payableCreditDays: creditDays,
+    })
+    // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
+    .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
+      path: ['isCustomer'],
+      error: 'partner:form.error.roleRequired',
+    })
+    // "Bắt buộc với tổ chức": an individual may have no tax code.
+    .refine(({ kind, taxCode }) => kind !== EPartnerKind.Organization || Boolean(taxCode), {
+      path: ['taxCode'],
+      error: 'partner:form.error.taxCodeRequired',
+    }) satisfies z.ZodType<ICreatePartnerInput>;
 
-/** What the form holds while it is filled in: every text box is a string, empty or not. */
+export const partnerFormSchema = composePartnerFormSchema(null);
+
+/**
+ * The form of "edit": an individual's masked tax code left as it came is valid, and
+ * `toUpdatePartnerInput` leaves it out of the body, so the saved number stays.
+ */
+export const editPartnerFormSchema = ({ taxCode }: Pick<IPartner, 'taxCode'>) =>
+  composePartnerFormSchema(taxCode !== null && isMaskedPartnerNumber(taxCode) ? taxCode : null);
+
+/**
+ * What the form holds while it is filled in: every box holds a string, empty or not, the credit
+ * days included. The schema reads them when the form is checked.
+ */
 export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /** What a valid form produces: the body of `POST /partners`. */
@@ -577,3 +621,32 @@ export const partnerCompanySettingFormSchema = z.object({
 }) satisfies z.ZodType<TUpdatePartnerCompanySettingInput>;
 
 export type TPartnerCompanySettingFormValues = z.input<typeof partnerCompanySettingFormSchema>;
+
+/**
+ * The upload card of design 4.6: one file to read. Whether it is the template within the limits
+ * is judged when it is read, as only reading tells.
+ */
+export const partnerImportUploadSchema = z.object({
+  file: z
+    .instanceof(File)
+    .nullable()
+    .pipe(z.instanceof(File, { error: 'partner:import.upload.problem.noFile' })),
+});
+
+/** What the upload card holds: nothing until a file is chosen. */
+export type TPartnerImportUploadValues = z.input<typeof partnerImportUploadSchema>;
+
+export type TPartnerImportUploadInput = z.output<typeof partnerImportUploadSchema>;
+
+/** "Bỏ qua dòng này" (UC 4.6 step 6): the reason goes into the log, so it is required. */
+export const partnerImportSkipSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:import.pending.skipDialog.required' })
+    .max(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH, {
+      error: 'partner:import.pending.skipDialog.tooLong',
+    }),
+});
+
+export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;

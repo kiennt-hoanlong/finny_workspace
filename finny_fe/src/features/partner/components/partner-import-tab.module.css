@@ -1,0 +1,43 @@
+/* The content of a tab of design 4.6: cards one under the other. */
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+/* The cards of a page, spaced as the blocks of the tab. */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+/* What an earlier page or filter found fades while the next one is read, unless it comes quickly. */
+.stale {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.2s;
+}
+
+/* No row waits for a choice. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  text-align: center;
+}
+
+.emptyTitle,
+.emptyHint {
+  margin: 0;
+}
+
+.emptyHint {
+  color: var(--mindra-muted-foreground);
+}
+
+@media (width >= 48rem) {
+  .tab {
+    gap: var(--mindra-space-4);
+  }
+}

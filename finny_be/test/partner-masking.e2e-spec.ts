@@ -112,6 +112,24 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
     expect(JSON.stringify(hints.data)).not.toContain('8001234567');
   });
 
+  it("refuses a masked number sent back as a tax code, a foreign person's too (a)", async () => {
+    const madeForeign = await app.api.patch(`/partners/${person.id}`, {
+      ...as(accountant),
+      body: { isForeign: true },
+    });
+    expect(madeForeign.status).toBe(200);
+
+    const sentBack = await app.api.patch(`/partners/${person.id}`, {
+      ...as(accountant),
+      body: { name: 'Nguyễn Văn An', taxCode: person.taxCode },
+    });
+
+    expect(person.taxCode).toBe('******4567');
+    expect([sentBack.status, sentBack.code]).toEqual([400, EApiErrorCode.PartnerTaxCodeInvalid]);
+    const saved = await app.prisma.partner.findUniqueOrThrow({ where: { id: person.id } });
+    expect(saved.taxCode).toBe('8001234567');
+  });
+
   it('shows the numbers in full to the Update cell, never to an administrator, and logs it (b)', async () => {
     await addAccount(person, '0011004567890');
     const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);

@@ -36,6 +36,7 @@
     "network": "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
     "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+    "companyInactive": "Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
     "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
     "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang"

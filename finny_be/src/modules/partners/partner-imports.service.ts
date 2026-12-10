@@ -60,6 +60,7 @@ import {
 } from './partner-import.view';
 import { toPartnerMatchName } from './partner-match.rules';
 import { isAccountant } from './partner-roles';
+import { LIVE_PARTNER } from './partner-scope';
 
 const { PENDING, ERROR } = PartnerImportRowResult;
 const AUTO_CODE_ATTEMPTS = 5;
@@ -197,11 +198,13 @@ export class PartnerImportsService {
   async findRows(
     id: string,
     { page, limit, skip, result }: PartnerImportRowQueryDto,
+    viewerId: string,
   ): Promise<PaginatedResult<IPartnerImportRow>> {
-    await this.assertImportExists(id);
+    const masksCells = await this.masksCellsOf(id, viewerId);
     return this.findRowPage(
       { importId: id, result: result ?? { in: [...PARTNER_IMPORT_REVIEW_RESULTS] } },
       { page, limit, skip },
+      masksCells,
     );
   }
 
@@ -209,16 +212,21 @@ export class PartnerImportsService {
   async findAssignedCodes(
     id: string,
     { page, limit, skip }: PartnerImportRowQueryDto,
+    viewerId: string,
   ): Promise<PaginatedResult<IPartnerImportRow>> {
-    await this.assertImportExists(id);
-    return this.findRowPage({ importId: id, isCodeAssigned: true }, { page, limit, skip });
+    const masksCells = await this.masksCellsOf(id, viewerId);
+    return this.findRowPage(
+      { importId: id, isCodeAssigned: true },
+      { page, limit, skip },
+      masksCells,
+    );
   }
 
   /** The error file: the rows in error, and the rows a failed import never reached (3a). */
-  async findErrorRows(id: string): Promise<IPartnerImportRow[]> {
+  async findErrorRows(id: string, viewerId: string): Promise<IPartnerImportRow[]> {
     const record = await this.prisma.partnerImport.findUnique({
       where: { id },
-      select: { status: true },
+      select: { status: true, createdById: true },
     });
     if (!record) {
       throw importNotFoundError();
@@ -230,7 +238,8 @@ export class PartnerImportsService {
       select: PARTNER_IMPORT_ROW_SELECT,
     });
     const suggestions = await SuggestionReader.load(this.prisma, []);
-    return rows.map((row) => toPartnerImportRowView(row, suggestions));
+    const masksCells = record.createdById !== viewerId;
+    return rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells));
   }
 
   /** "Dòng chờ chọn": the rows of every import that wait, newest import first. */
@@ -298,7 +307,7 @@ export class PartnerImportsService {
         }
       }
     }
-    return this.findRow(id);
+    return this.findRow(id, actor.id);
   }
 
   private async decideRow(
@@ -335,12 +344,13 @@ export class PartnerImportsService {
     decision: IDecision,
     context: IAuditContext,
   ): Promise<void> {
-    const suggestions = await SuggestionReader.load(tx, [row]);
-    if (partnerId === undefined || !suggestions.shownIds(row.suggestions).includes(partnerId)) {
+    if (partnerId === undefined) {
       throw new BadRequestException('The partner is not one the row suggests');
     }
-    const partner = await tx.partner.findUniqueOrThrow({
-      where: { id: partnerId },
+    // A partner merged or deleted since the page was read is answered so, as the page explains:
+    // the suggestions already show the partner kept in its place, or no longer show it.
+    const partner = await tx.partner.findFirst({
+      where: { id: partnerId, ...LIVE_PARTNER },
       select: {
         id: true,
         code: true,
@@ -349,8 +359,15 @@ export class PartnerImportsService {
         aliases: { select: { name: true } },
       },
     });
+    if (!partner) {
+      throw new NotFoundException('Partner not found');
+    }
     if (partner.status === EPartnerStatus.Merged) {
       throw partnerMergedError();
+    }
+    const suggestions = await SuggestionReader.load(tx, [row]);
+    if (!suggestions.shownIds(row.suggestions).includes(partnerId)) {
+      throw new BadRequestException('The partner is not one the row suggests');
     }
     if (partner.status === EPartnerStatus.Inactive) {
       if (reactivate !== true) {
@@ -456,17 +473,19 @@ export class PartnerImportsService {
     }
   }
 
-  private async findRow(id: string): Promise<IPartnerImportRow> {
+  private async findRow(id: string, viewerId: string): Promise<IPartnerImportRow> {
     const row = await this.prisma.partnerImportRow.findUniqueOrThrow({
       where: { id },
-      select: PARTNER_IMPORT_ROW_SELECT,
+      select: { ...PARTNER_IMPORT_ROW_SELECT, import: { select: { createdById: true } } },
     });
-    return toPartnerImportRowView(row, await SuggestionReader.load(this.prisma, [row]));
+    const suggestions = await SuggestionReader.load(this.prisma, [row]);
+    return toPartnerImportRowView(row, suggestions, row.import.createdById !== viewerId);
   }
 
   private async findRowPage(
     where: Prisma.PartnerImportRowWhereInput,
     { page, limit, skip }: Pick<PartnerImportRowQueryDto, 'page' | 'limit' | 'skip'>,
+    masksCells: boolean,
   ): Promise<PaginatedResult<IPartnerImportRow>> {
     const [rows, total] = await Promise.all([
       this.prisma.partnerImportRow.findMany({
@@ -480,16 +499,25 @@ export class PartnerImportsService {
     ]);
     const suggestions = await SuggestionReader.load(this.prisma, rows);
     return new PaginatedResult(
-      rows.map((row) => toPartnerImportRowView(row, suggestions)),
+      rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells)),
       total,
       { page, limit },
     );
   }
 
-  private async assertImportExists(id: string): Promise<void> {
-    const found = await this.prisma.partnerImport.count({ where: { id } });
-    if (found === 0) {
+  /**
+   * Whether `viewerId` reads an individual's numbers in the import's rows masked, as anyone but
+   * who uploaded the file does (QT-34 a, b). The uploader reads them as typed, to fix them in the
+   * error file (UC 4.6 step 7): the file was theirs.
+   */
+  private async masksCellsOf(id: string, viewerId: string): Promise<boolean> {
+    const record = await this.prisma.partnerImport.findUnique({
+      where: { id },
+      select: { createdById: true },
+    });
+    if (!record) {
       throw importNotFoundError();
     }
+    return record.createdById !== viewerId;
   }
 }

@@ -14,16 +14,18 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
-import { createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
+import { createCompany, grantRole, ICompanyActor, registerAt, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
+  loginResultSchema,
   partnerBankAccountSchema,
   partnerGroupSchema,
   partnerSchema,
+  sessionUserSchema,
 } from './support/schemas';
 
 const { Update } = EPermissionAction;
@@ -137,10 +139,12 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       ['get', `/partners/${partner.id}/bank-accounts`],
       ['get', '/internal-companies'],
       ['get', '/partner-merge-suggestions'],
+      ['get', '/partner-imports'],
+      ['get', '/partner-import-rows/pending'],
     ]);
     const refused = await statusesOf(manager, writes);
 
-    expect(reads).toEqual(Array(6).fill(200));
+    expect(reads).toEqual(Array(8).fill(200));
     expect(refused).toEqual(Array(writes.length).fill(403));
     const logged = await rejections();
     expect(logged).toHaveLength(writes.length);
@@ -194,14 +198,36 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       partnerBody({ code: null, name: 'Mới' }),
     ]);
     const edited = await call(both, ['patch', `/partners/${partner.id}`, { name: 'Minh An' }]);
+    const imported = await call(both, [
+      'post',
+      '/partner-imports',
+      { fileName: 'DanhBa.xlsx', rows: [] },
+    ]);
+    const resolved = await call(both, [
+      'post',
+      `/partner-import-rows/${randomUUID()}/resolve`,
+      { action: 'SKIP' },
+    ]);
+    const session = sessionUserSchema.parse((await call(both, ['get', '/auth/me'])).data);
+    const signedIn = loginResultSchema.parse((await signIn(app, both.user.email)).data);
 
     expect(read.status).toBe(200);
     expect([created.status, created.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
-    expect(edited.status).toBe(403);
+    expect([edited.status, imported.status, resolved.status]).toEqual([403, 403, 403]);
+    const refused = { reason: EAuditRejectionReason.AdministratorRole };
     expect(await rejections()).toMatchObject([
-      { after: { attempted: 'FIN-03.create', reason: EAuditRejectionReason.AdministratorRole } },
-      { after: { attempted: 'FIN-03.update', reason: EAuditRejectionReason.AdministratorRole } },
+      { after: { attempted: 'FIN-03.create', ...refused } },
+      { after: { attempted: 'FIN-03.update', ...refused } },
+      { after: { attempted: 'FIN-03.create', ...refused } },
+      { after: { attempted: 'FIN-03.create', ...refused } },
     ]);
+    // FIN-03 §1 in the session as well, so the pages hide the buttons the server refuses.
+    for (const { permissions } of [session, signedIn.user]) {
+      expect(permissions).toContain('FIN-03.view');
+      expect(permissions.filter((code) => /^FIN-03\.(create|update|delete)$/.test(code))).toEqual(
+        [],
+      );
+    }
   });
 
   it('refuses a write that names another working company (FIN-01 QT-08 d, e)', async () => {

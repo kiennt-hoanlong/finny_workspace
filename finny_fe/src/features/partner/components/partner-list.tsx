@@ -11,24 +11,13 @@ import { PartnerListFooter } from './partner-list-footer';
 import styles from './partner-list.module.css';
 import { PartnerTable } from './partner-table';
 
-import type { ReactNode } from 'react';
+import type { IPartnerListSlots } from '../types';
 
-interface IPartnerListErrorProps {
-  onRetry: () => void;
-  /** Lets the user quote the failed request in a report. */
-  requestId?: string;
-}
-
-/** A feature may not import the app's common components, so the page hands them in. */
-interface IPartnerListProps {
-  /** Shown while the first page loads. */
-  loading: ReactNode;
-  /** Shown in place of the card when the list cannot be loaded. */
-  renderError: (props: IPartnerListErrorProps) => ReactNode;
-}
-
-/** Result card of design 4.1 (Figma 191:853) and the line under it. */
-export const PartnerList = ({ loading, renderError }: IPartnerListProps) => {
+/**
+ * Result card of design 4.1 (Figma 191:853) and the line under it. `loading` stands in while the
+ * first page loads, `renderError` in place of the card.
+ */
+export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
   const [params, setParams] = usePartnerListParams();
   const query = usePartnersQuery(toPartnerListQuery(params));

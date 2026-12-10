@@ -3,8 +3,10 @@ import {
   decodeConfirmPassword,
   EApiErrorCode,
   LOGIN_PASSWORD_MAX_LENGTH,
+  PARTNER_IMPORT_MAX_BODY_BYTES,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
+import { bodyLimit } from 'hono/body-limit';
 import { getCookie } from 'hono/cookie';
 import { z } from 'zod';
 
@@ -74,6 +76,28 @@ const readForwardedHeaders = (request: Request): Record<string, string> | null =
  * the confirmation password of a write. A 401 is returned as-is; the browser client refreshes
  * once and retries.
  */
+/** `POST /partner-imports` through here: the one large body the backend takes. */
+const PARTNER_IMPORT_UPLOAD_PATH = `${BACKEND_PROXY_PATH}/partner-imports`;
+
+/**
+ * Refuses a body larger than the backend takes on any route before it is read into memory. The
+ * backend holds the other routes to a smaller limit of its own; an import of partners too large
+ * gets the code the import page explains.
+ */
+export const limitBackendBody = bodyLimit({
+  maxSize: PARTNER_IMPORT_MAX_BODY_BYTES,
+  onError: (context) => {
+    const isImportUpload =
+      context.req.method === 'POST' && context.req.path === PARTNER_IMPORT_UPLOAD_PATH;
+    return respondWithError(
+      context,
+      413,
+      `A request takes at most ${PARTNER_IMPORT_MAX_BODY_BYTES} bytes`,
+      isImportUpload ? EApiErrorCode.PartnerImportTooLarge : undefined,
+    );
+  },
+});
+
 export const forwardToBackend = async (context: TAppContext): Promise<Response> => {
   const { pathname, search } = new URL(context.req.url);
   const path = normalisePath(pathname.slice(BACKEND_PROXY_PATH.length));

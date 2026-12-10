@@ -13,6 +13,8 @@ interface IDuplicatePartnerOptionsProps {
   matches: IPartner[];
   selectedId: string;
   onSelect: (id: string) => void;
+  /** The choice is fixed: "Dùng đối tác này" is being saved for the partner picked. */
+  disabled?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ export const DuplicatePartnerOptions = ({
   matches,
   selectedId,
   onSelect,
+  disabled = false,
 }: IDuplicatePartnerOptionsProps) => {
   const { t } = useTranslation('partner');
   const groupName = useId();
@@ -35,6 +38,7 @@ export const DuplicatePartnerOptions = ({
       aria-label={t('duplicate.select', { code: partner.code })}
       checked={partner.id === selectedId}
       className={styles.radio}
+      disabled={disabled}
       name={name}
       onChange={() => onSelect(partner.id)}
       type="radio"
@@ -58,7 +62,7 @@ export const DuplicatePartnerOptions = ({
               key={partner.id}
               className={styles.option}
               isSelected={partner.id === selectedId}
-              onClick={() => onSelect(partner.id)}
+              onClick={disabled ? undefined : () => onSelect(partner.id)}
             >
               <GridCell>
                 {renderRadio(partner, `${groupName}-grid`)}

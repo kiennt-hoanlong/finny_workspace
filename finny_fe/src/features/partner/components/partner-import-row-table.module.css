@@ -1,0 +1,63 @@
+/* Fixed layout: the header cells give the columns their width. The reason and the partner
+   suggested break into lines: the end of a reason says how to correct the row, and a tooltip
+   reaches neither a touch screen nor the keyboard. A code or a name too long for its column
+   ends with an ellipsis, its full text in the tooltip, and is in the error file in full. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grid td.wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The card around the table draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Tablet (design 4.6, Tablet): 60px, 100px, 110px; the reason takes the rest. */
+.row {
+  width: 3.75rem;
+}
+
+.code {
+  width: 6.25rem;
+}
+
+.result {
+  width: 6.875rem;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* Desktop (design 4.6, step 1): 70px, 120px, 170px, 120px, the reason, 280px. */
+@media (width >= 80rem) {
+  .wideOnly {
+    display: table-cell;
+  }
+
+  .row {
+    width: 4.375rem;
+  }
+
+  .code,
+  .result {
+    width: 7.5rem;
+  }
+
+  .name {
+    width: 10.625rem;
+  }
+
+  .suggestion {
+    width: 17.5rem;
+  }
+}

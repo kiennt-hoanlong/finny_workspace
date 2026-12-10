@@ -1,0 +1,32 @@
+/* A phone (design 4.6, Mobile) picks the tab in a select; wider screens get the line tabs. */
+.list {
+  display: none;
+}
+
+.select {
+  width: 100%;
+}
+
+.panel {
+  margin-top: var(--mindra-space-3);
+}
+
+/* The panel takes the focus for the keyboard; the tabs above already show which one it is. */
+.panel:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 2px;
+}
+
+@media (width >= 48rem) {
+  .list {
+    display: flex;
+  }
+
+  .select {
+    display: none;
+  }
+
+  .panel {
+    margin-top: var(--mindra-space-4);
+  }
+}

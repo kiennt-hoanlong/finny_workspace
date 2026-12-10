@@ -16,8 +16,9 @@ export const PARTNER_IMPORT_MAX_ROWS = 5000;
 export const PARTNER_IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;
 /**
  * The largest body `POST /partner-imports` takes. The rows of a 5 MB file come out larger as JSON,
- * past 10 MB for 5000 full rows, so the backend, the frontend server and the proxy in front of it
- * take this much on that route; a larger body is answered 413 `PARTNER_IMPORT_TOO_LARGE`.
+ * past 10 MB for 5000 full rows. The backend takes this much on that route and the frontend server
+ * on any route; a larger body is answered 413 `PARTNER_IMPORT_TOO_LARGE`. nginx takes 1 MB more, so
+ * that answer, not its own page, reaches the browser.
  */
 export const PARTNER_IMPORT_MAX_BODY_BYTES = 32 * 1024 * 1024;
 export const PARTNER_IMPORT_FILE_NAME_MAX_LENGTH = 255;
