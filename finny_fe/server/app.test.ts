@@ -21,7 +21,7 @@ const user = {
   name: 'Demo',
   email: 'demo@example.com',
   role: 'USER',
-  activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', isActive: true },
+  activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', shortName: null, isActive: true },
   mustChangePassword: false,
   permissions: ['FIN-01.view'],
 };

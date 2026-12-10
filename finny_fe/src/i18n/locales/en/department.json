@@ -1,0 +1,74 @@
+{
+  "breadcrumb": "Breadcrumb",
+  "admin": "Administration",
+  "status": {
+    "ACTIVE": "In use",
+    "INACTIVE": "Not in use"
+  },
+  "page": {
+    "title": "Departments",
+    "subtitle": "Department tree of {{company}}.",
+    "subtitleActions": "Edit, Stop using, Delete and Change history apply to the selected row."
+  },
+  "column": {
+    "code": "Code",
+    "name": "Name",
+    "head": "Head",
+    "employees": "Employees",
+    "status": "Status"
+  },
+  "action": {
+    "history": "Change history",
+    "edit": "Edit",
+    "deactivate": "Stop using",
+    "delete": "Delete",
+    "create": "Add department",
+    "more": "More actions"
+  },
+  "form": {
+    "createTitle": "Add department",
+    "editTitle": "Edit department {{code}}",
+    "editDescription": "{{name}} · {{company}}",
+    "company": "Legal entity",
+    "code": "Department code",
+    "name": "Department name",
+    "parent": "Parent department",
+    "head": "Head",
+    "headPlaceholder": "Choose a head",
+    "headHint": "Only people with a working employee record at {{company}} linked to a sign-in account",
+    "headNotManager": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. Ask an administrator if the role should be assigned",
+    "headNotManagerDetail": "You can still save.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "error": {
+      "codeTaken": "This department code is already used in this legal entity. Choose another code"
+    }
+  },
+  "delete": {
+    "title": "Delete department",
+    "confirm": "Delete department {{name}}? This cannot be undone"
+  },
+  "history": {
+    "title": "Change history · {{code}} {{name}}",
+    "description": "Newest first",
+    "createdUnder": "{{record}} · under {{parent}}",
+    "close": "Close",
+    "column": {
+      "at": "Time",
+      "actor": "By",
+      "change": "Change",
+      "before": "Before",
+      "after": "After"
+    },
+    "change": {
+      "CREATED": "Added the department",
+      "DEACTIVATED": "Stopped using",
+      "REACTIVATED": "Used again"
+    },
+    "field": {
+      "NAME": "Renamed",
+      "PARENT": "Changed the parent department",
+      "HEAD": "Changed the head"
+    }
+  }
+}

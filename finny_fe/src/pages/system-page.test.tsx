@@ -26,7 +26,7 @@ const renderPage = async (permissions: string[]) => {
 };
 
 describe('SystemPage', () => {
-  it('shows the "Người dùng" tile to someone with View on FIN-01, as the design draws it', async () => {
+  it('shows the tiles of FIN-01 to someone with View on FIN-01, as the design draws them', async () => {
     await renderPage([view(EAuditModule.Fin01)]);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Hệ thống' })).toBeInTheDocument();
@@ -34,23 +34,38 @@ describe('SystemPage', () => {
       screen.getByText('Quản trị · Mindra · mục bạn thấy tùy vai trò tại pháp nhân đang làm việc'),
     ).toBeInTheDocument();
     const section = screen.getByRole('region', { name: 'Người dùng và phân quyền' });
-    expect(within(section).getByText('1 mục')).toBeInTheDocument();
-    const tile = within(section).getByRole('listitem');
-    expect(within(tile).getByText('Người dùng')).toBeInTheDocument();
+    expect(within(section).getByText('2 mục')).toBeInTheDocument();
+    const [users, companies] = within(section).getAllByRole('listitem');
+    expect(users).toHaveTextContent(
+      'Người dùngTài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân',
+    );
     expect(
-      within(tile).getByText('Tài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân'),
-    ).toBeInTheDocument();
-    expect(within(tile).getByRole('link', { name: 'Mở Người dùng' })).toHaveAttribute(
+      within(users as HTMLElement).getByRole('link', { name: 'Mở Người dùng' }),
+    ).toHaveAttribute('href', '/system/users');
+    expect(companies).toHaveTextContent(
+      'Pháp nhânHoàn Long, Mindra, kế toán trưởng, Được kiêm nhiệm',
+    );
+    expect(
+      within(companies as HTMLElement).getByRole('link', { name: 'Mở Pháp nhân' }),
+    ).toHaveAttribute('href', '/system/companies');
+  });
+
+  it('shows the "Phòng ban" tile to someone with View on FIN-01-HR (H31)', async () => {
+    await renderPage([view(EAuditModule.Fin01Hr)]);
+
+    const tile = await screen.findByRole('listitem');
+    expect(tile).toHaveTextContent('Phòng banCây phòng ban và trưởng phòng của từng pháp nhân');
+    expect(within(tile).getByRole('link', { name: 'Mở Phòng ban' })).toHaveAttribute(
       'href',
-      '/system/users',
+      '/system/departments',
     );
   });
 
-  it('shows one tile, whatever else the user may view', async () => {
+  it('shows the three built tiles, whatever else the user may view', async () => {
     await renderPage(Object.values(EAuditModule).map(view));
 
     await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getAllByRole('region')).toHaveLength(1);
   });
 

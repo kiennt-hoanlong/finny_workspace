@@ -1,0 +1,83 @@
+{
+  "breadcrumb": "Breadcrumb",
+  "admin": "Administration",
+  "yes": "Yes",
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "regime": {
+    "TT99": "Circular 99"
+  },
+  "list": {
+    "title": "Legal entities",
+    "create": "Add legal entity",
+    "column": {
+      "code": "Code",
+      "name": "Name",
+      "taxCode": "Tax code",
+      "parent": "Parent company",
+      "ownershipRatio": "Ownership (%)",
+      "dualRole": "Dual roles allowed",
+      "status": "Status"
+    }
+  },
+  "detail": {
+    "infoTab": "General information",
+    "infoTitle": "General information",
+    "ownershipRatio": "Parent company's ownership",
+    "percent": "{{ratio}}%",
+    "status": "Status"
+  },
+  "evidence": {
+    "title": "Evidence files",
+    "note": "Newest first. If a wrong file was uploaded, upload the right one; files are never removed",
+    "inUse": "In use",
+    "column": {
+      "fileName": "File name",
+      "uploadedAt": "Uploaded on",
+      "uploadedBy": "Uploaded by",
+      "inUse": "In use"
+    }
+  },
+  "action": {
+    "edit": "Edit",
+    "deactivate": "Deactivate"
+  },
+  "form": {
+    "createTitle": "Add legal entity",
+    "createDescription": "Accounting currency VND and accounting regime Circular 99 are filled in and cannot be changed.",
+    "editTitle": "Edit legal entity {{code}}",
+    "code": "Legal entity code",
+    "shortName": "Short name",
+    "name": "Name",
+    "namePlaceholder": "Enter the legal entity name",
+    "taxCode": "Tax code",
+    "currency": "Accounting currency",
+    "address": "Address",
+    "parent": "Parent company",
+    "ownershipRatio": "Parent company's ownership (%)",
+    "chiefAccountant": "Chief accountant",
+    "legalRepresentative": "Legal representative",
+    "regime": "Accounting regime",
+    "dualRole": "Dual roles allowed",
+    "dualRoleHint": "Lets one person hold Accountant or Chief accountant together with Cashier, and an administrator also hold Manager, Requester",
+    "evidence": "Evidence file",
+    "evidenceDrop": "Drop a file here or click to choose",
+    "evidenceInUse": "Evidence file in use · {{type}}, {{size}} · new files are uploaded on the legal entity page",
+    "save": "Save",
+    "cancel": "Cancel",
+    "error": {
+      "required": "{{field}} is missing. Fill in every required field",
+      "codeTaken": "This legal entity code is already used. Choose another code",
+      "taxCodeInvalid": "The tax code is not valid. Enter 10 digits, or 13 digits such as 0109876543-001",
+      "evidenceMissing": "There is no valid evidence file for dual roles. Upload the company's self-declaration, as a PDF or an image, at most 20 MB",
+      "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them"
+    }
+  },
+  "deactivate": {
+    "title": "Deactivate legal entity {{code}}?",
+    "description": "{{sessions}} sessions working at {{name}} will end. Every write to the data of {{name}} is blocked, except the four tasks still allowed while inactive.",
+    "reactivate": "To use it again, click Reactivate on this page."
+  }
+}

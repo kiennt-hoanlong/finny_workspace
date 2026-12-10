@@ -4,7 +4,7 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
-import { CanWrite, usePermission } from '@/features/access';
+import { AdminTabs, CanWrite, usePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { CreateUserDialog, UserBreadcrumb, UserList, UserListToolbar } from '@/features/user';
 import { Badge, Button, cn } from '@mindra-ui';
@@ -30,6 +30,7 @@ export const UsersPage = () => {
     <section className={styles.page}>
       <PageTitle title={t('list.title')} />
       <UserBreadcrumb isList />
+      <AdminTabs />
       <header className={styles.header}>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
         {company ? (

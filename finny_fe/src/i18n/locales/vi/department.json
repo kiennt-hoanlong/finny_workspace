@@ -1,0 +1,74 @@
+{
+  "breadcrumb": "Đường dẫn",
+  "admin": "Quản trị",
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "page": {
+    "title": "Phòng ban",
+    "subtitle": "Cây phòng ban của {{company}}.",
+    "subtitleActions": "Sửa, Ngừng dùng, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn."
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên",
+    "head": "Trưởng phòng",
+    "employees": "Số nhân viên",
+    "status": "Trạng thái"
+  },
+  "action": {
+    "history": "Lịch sử thay đổi",
+    "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "delete": "Xóa",
+    "create": "Thêm phòng ban",
+    "more": "Thao tác khác"
+  },
+  "form": {
+    "createTitle": "Thêm phòng ban",
+    "editTitle": "Sửa phòng ban {{code}}",
+    "editDescription": "{{name}} · {{company}}",
+    "company": "Pháp nhân",
+    "code": "Mã phòng ban",
+    "name": "Tên phòng ban",
+    "parent": "Phòng ban cha",
+    "head": "Trưởng phòng",
+    "headPlaceholder": "Chọn trưởng phòng",
+    "headHint": "Chỉ hiện người có hồ sơ Đang làm việc ở {{company}} và đã nối tài khoản đăng nhập",
+    "headNotManager": "Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò",
+    "headNotManagerDetail": "Vẫn lưu được.",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "error": {
+      "codeTaken": "Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác"
+    }
+  },
+  "delete": {
+    "title": "Xóa phòng ban",
+    "confirm": "Xóa phòng ban {{name}}? Việc này không hoàn tác được"
+  },
+  "history": {
+    "title": "Lịch sử thay đổi · {{code}} {{name}}",
+    "description": "Mới nhất ở trên",
+    "createdUnder": "{{record}} · thuộc {{parent}}",
+    "close": "Đóng",
+    "column": {
+      "at": "Thời điểm",
+      "actor": "Người thao tác",
+      "change": "Việc",
+      "before": "Trước",
+      "after": "Sau"
+    },
+    "change": {
+      "CREATED": "Thêm phòng ban",
+      "DEACTIVATED": "Ngừng dùng",
+      "REACTIVATED": "Dùng lại"
+    },
+    "field": {
+      "NAME": "Đổi tên",
+      "PARENT": "Đổi phòng ban cha",
+      "HEAD": "Đổi trưởng phòng"
+    }
+  }
+}

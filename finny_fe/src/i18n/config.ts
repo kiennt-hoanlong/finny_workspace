@@ -7,7 +7,14 @@ export const LOCALE_COOKIE = 'NEXT_LOCALE';
 export const LOCALE_COOKIE_MAX_AGE_MINUTES = 60 * 24 * 365;
 
 /** Namespaces preloaded for every page. Each namespace = one JSON file per locale. */
-export const LIST_NS_I18N = ['common', 'partner', 'profile', 'user'] as const;
+export const LIST_NS_I18N = [
+  'common',
+  'partner',
+  'profile',
+  'user',
+  'company',
+  'department',
+] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 
 export type TLocaleResources = Record<TNamespace, Record<string, unknown>>;

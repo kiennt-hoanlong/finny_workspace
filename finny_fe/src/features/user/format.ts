@@ -145,6 +145,7 @@ const composeStandingNotices = (standings: IUserStanding[], t: TTranslate): IUse
     return {
       tone: 'warning',
       text: t(`lock.standing.${kind}.sentence`, { items }),
+      standings: standings.filter((standing) => standing.kind === kind),
       // The design draws a second line for a department head only.
       detail:
         kind === EUserStandingKind.DepartmentHead

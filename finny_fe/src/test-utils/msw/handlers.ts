@@ -3,7 +3,15 @@ import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
+  companyCreateOptionsFixture,
+  companyDetailFixture,
+  companyEditOptionsFixture,
+  companyListActionsFixture,
+  companyPageFixture,
   createdUserFixture,
+  departmentFormOptionsFixture,
+  departmentHistoryFixture,
+  departmentTreeFixture,
   hoanLongFixture,
   myProfileFixture,
   partnerBankAccountFixture,
@@ -56,6 +64,8 @@ const decideSuggestion = (
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
 };
 
+const departmentFormOptions = () => HttpResponse.json(departmentFormOptionsFixture);
+const department = () => HttpResponse.json(departmentTreeFixture.rows[0]);
 const issueTemporaryPassword = () => HttpResponse.json(temporaryPasswordIssueFixture);
 const lockUser = () => HttpResponse.json(userLockResultFixture);
 
@@ -186,4 +196,37 @@ export const handlers = [
     '*/api/backend/users/:id/temporary-lock',
     () => new HttpResponse(null, { status: 204 }),
   ),
+  http.get('*/api/backend/companies', () => HttpResponse.json(companyPageFixture)),
+  // Before `*/companies/:id`, which would take `actions` and `form-options` for an id.
+  http.get('*/api/backend/companies/actions', () => HttpResponse.json(companyListActionsFixture)),
+  http.get('*/api/backend/companies/form-options', () =>
+    HttpResponse.json(companyCreateOptionsFixture),
+  ),
+  http.get('*/api/backend/companies/:id', () => HttpResponse.json(companyDetailFixture)),
+  http.get('*/api/backend/companies/:id/form-options', () =>
+    HttpResponse.json(companyEditOptionsFixture),
+  ),
+  http.get('*/api/backend/companies/:id/deactivation-preview', () =>
+    HttpResponse.json({ openSessionCount: 3 }),
+  ),
+  http.post('*/api/backend/companies', () =>
+    HttpResponse.json(companyDetailFixture, { status: 201 }),
+  ),
+  http.patch('*/api/backend/companies/:id', () => HttpResponse.json(companyDetailFixture)),
+  http.post('*/api/backend/companies/:id/deactivate', () =>
+    HttpResponse.json(companyDetailFixture),
+  ),
+  http.get('*/api/backend/departments', () => HttpResponse.json(departmentTreeFixture)),
+  // Before `*/departments/:id/...`.
+  http.get('*/api/backend/departments/form-options', departmentFormOptions),
+  http.get('*/api/backend/departments/:id/form-options', departmentFormOptions),
+  http.get('*/api/backend/departments/:id/history', () =>
+    HttpResponse.json(departmentHistoryFixture),
+  ),
+  http.post('*/api/backend/departments', () =>
+    HttpResponse.json(departmentTreeFixture.rows[0], { status: 201 }),
+  ),
+  http.patch('*/api/backend/departments/:id', department),
+  http.post('*/api/backend/departments/:id/deactivate', department),
+  http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
 ];

@@ -1,8 +1,8 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 
-import { SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
+import { ADMIN_TABS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
 
-import { getVisibleModules, getVisibleSystemSections } from './navigation';
+import { getVisibleAdminTabs, getVisibleModules, getVisibleSystemSections } from './navigation';
 
 import type { ISidebarModule, ISystemSection } from '@/constants';
 
@@ -75,15 +75,24 @@ describe('getVisibleSystemSections', () => {
           },
         ];
 
-  it('holds only the tiles whose screen exists: the users today', () => {
-    expect(SYSTEM_SECTIONS.map(({ id, tiles }) => [id, tiles.map((tile) => tile.id)])).toEqual([
-      ['access', ['users']],
+  it('holds only the tiles whose screen exists: users, companies and departments', () => {
+    expect(
+      SYSTEM_SECTIONS.map(({ id, tiles }) => [id, tiles.map((tile) => [tile.id, tile.path])]),
+    ).toEqual([
+      [
+        'access',
+        [
+          ['users', '/system/users'],
+          ['companies', '/system/companies'],
+          ['departments', '/system/departments'],
+        ],
+      ],
     ]);
-    expect(USERS?.path).toBe('/system/users');
   });
 
   it('shows a tile only with View on its module (QT-33)', () => {
-    expect(tileIds([view(EAuditModule.Fin01)])).toEqual(['users']);
+    expect(tileIds([view(EAuditModule.Fin01)])).toEqual(['users', 'companies']);
+    expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
     expect(tileIds([view(EAuditModule.Fin21)])).toEqual([]);
     expect(tileIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
       [],
@@ -97,5 +106,22 @@ describe('getVisibleSystemSections', () => {
     expect(sections.map(({ id, tiles }) => [id, tiles.map((tile) => tile.id)])).toEqual([
       ['other', ['built']],
     ]);
+  });
+});
+
+describe('getVisibleAdminTabs', () => {
+  const tabIds = (permissions: string[]): string[] =>
+    getVisibleAdminTabs(ADMIN_TABS, permissions).map(({ id }) => id);
+
+  it('shows the tab of each built screen the user may view (H31)', () => {
+    expect(tabIds([view(EAuditModule.Fin01), view(EAuditModule.Fin01Hr)])).toEqual([
+      'users',
+      'companies',
+      'departments',
+    ]);
+    expect(tabIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
+    expect(tabIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
+      [],
+    );
   });
 });

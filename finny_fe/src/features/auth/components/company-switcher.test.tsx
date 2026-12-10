@@ -90,6 +90,17 @@ describe('CompanySwitcher', () => {
     expect(options.map((option) => option.getAttribute('aria-checked'))).toEqual(['true', 'false']);
   });
 
+  it('names each company by code and short name, the name when it has none (Figma 736:361822)', async () => {
+    const hoanLong = { ...hoanLongFixture, name: 'Công ty Hoàn Long', shortName: 'Hoàn Long' };
+    const mindra = { ...mindraFixture, name: 'Công ty Mindra' };
+    renderTopBar({ companies: [hoanLong, mindra], activeCompany: hoanLong });
+    await openCompanyList(/: HL · Hoàn Long$/);
+    expect(screen.getAllByRole('menuitemradio').map((option) => option.textContent)).toEqual([
+      'HL · Hoàn Long',
+      'MDR · Công ty Mindra',
+    ]);
+  });
+
   it('switches to the chosen company, opens the home page and starts every query over (H04)', async () => {
     const asked = acceptSwitchTo(mindraFixture);
     const { router, queryClient } = renderTopBar();

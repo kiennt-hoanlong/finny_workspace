@@ -339,3 +339,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* A company or a department named in a sentence: it opens its page. */
+.inlineLink {
+  color: var(--mindra-primary);
+}

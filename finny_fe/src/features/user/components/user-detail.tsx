@@ -8,6 +8,7 @@ import { Callout, cn } from '@mindra-ui';
 import { formatUserSubtitle } from '../format';
 import { useArrivalNotices } from '../hooks';
 import { useUserActions } from '../use-user-actions';
+import { StandingNoticeTitle } from './standing-notice-title';
 import { UserActionButtons } from './user-action-buttons';
 import { UserInfoCard } from './user-info-card';
 import { UserStatusBadge } from './user-status-badge';
@@ -46,8 +47,13 @@ export const UserDetail = ({ user }: { user: IUserDetail }) => {
           {t('detail.tempLockText', { at: formatTime(lockedAt), sessions: user.openSessionCount })}
         </Callout>
       ))}
-      {actions.notices.map(({ tone, text, detail }) => (
-        <Callout key={text} className={styles.wrapCallout} title={text} tone={tone}>
+      {actions.notices.map(({ tone, text, detail, standings }) => (
+        <Callout
+          key={text}
+          className={styles.wrapCallout}
+          title={standings ? <StandingNoticeTitle standings={standings} /> : text}
+          tone={tone}
+        >
           {detail}
         </Callout>
       ))}

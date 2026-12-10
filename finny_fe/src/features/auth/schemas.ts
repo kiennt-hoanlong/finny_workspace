@@ -26,6 +26,7 @@ export const workingCompanySchema = z.object({
   id: z.string(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
   isActive: z.boolean(),
 }) satisfies z.ZodType<IWorkingCompany>;
 

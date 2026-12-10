@@ -1,13 +1,13 @@
 import { hasPermission } from '@finny/shared';
 
-import { SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
+import { ADMIN_TABS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
 import { useSessionQuery } from '@/features/auth';
 
-import { getVisibleModules, getVisibleSystemSections } from './navigation';
+import { getVisibleAdminTabs, getVisibleModules, getVisibleSystemSections } from './navigation';
 
 import type { EAuditModule, EPermissionAction } from '@finny/shared';
 
-import type { ISidebarModule, ISystemSection } from '@/constants';
+import type { IAdminTab, ISidebarModule, ISystemSection } from '@/constants';
 
 /**
  * Whether the user holds the permission at the working company. `false` for a guest and while
@@ -29,3 +29,7 @@ export const useSidebarModules = (): ISidebarModule[] =>
 /** The tiles of the "Hệ thống" overview for the user at the working company. */
 export const useSystemSections = (): ISystemSection[] =>
   getVisibleSystemSections(SYSTEM_SECTIONS, useSessionQuery().data?.permissions ?? []);
+
+/** The tabs of the "Quản trị" bar for the user at the working company. */
+export const useAdminTabs = (): IAdminTab[] =>
+  getVisibleAdminTabs(ADMIN_TABS, useSessionQuery().data?.permissions ?? []);

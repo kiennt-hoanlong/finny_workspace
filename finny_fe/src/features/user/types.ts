@@ -1,4 +1,4 @@
-import type { IUpdateUserInput } from '@finny/shared';
+import type { IUpdateUserInput, IUserStanding } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 export interface IUpdateUserVariables {
@@ -12,6 +12,11 @@ export interface IUserNotice {
   text: string;
   /** A second line under `text`, where the design draws one. */
   detail?: string;
+  /**
+   * The records of one kind that still name a locked user (UC 4.5, 5a): `text` is then shown with
+   * each company and department as a link.
+   */
+  standings?: IUserStanding[];
 }
 
 export interface IUserListErrorProps {

@@ -144,7 +144,24 @@
       "users": {
         "title": "Người dùng",
         "description": "Tài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân"
+      },
+      "companies": {
+        "title": "Pháp nhân",
+        "description": "Hoàn Long, Mindra, kế toán trưởng, Được kiêm nhiệm"
+      },
+      "departments": {
+        "title": "Phòng ban",
+        "description": "Cây phòng ban và trưởng phòng của từng pháp nhân"
       }
+    }
+  },
+  "admin": {
+    "title": "Quản trị",
+    "tabOption": "Quản trị › {{tab}}",
+    "tab": {
+      "users": "Người dùng",
+      "companies": "Pháp nhân",
+      "departments": "Phòng ban"
     }
   }
 }

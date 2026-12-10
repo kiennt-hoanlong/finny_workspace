@@ -438,24 +438,75 @@ describe('UserDetail', () => {
       expect(
         await screen.findByText(`Đã khóa tài khoản ${NAME}, kết thúc 0 phiên đăng nhập`),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          'Người này đang là kế toán trưởng của Hoàn Long, kế toán trưởng của Mindra. Hãy chọn người khác thay',
-        ),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          'Người này đang là trưởng phòng Bộ phận Kinh doanh của Hoàn Long. Đã báo bộ phận Nhân sự',
-        ),
-      ).toBeInTheDocument();
+      const titles = screen
+        .getAllByRole('status')
+        .map((notice) => notice.querySelector('p')?.textContent);
+      expect(titles.slice(1)).toEqual([
+        'Người này đang là kế toán trưởng của Hoàn Long, kế toán trưởng của Mindra. Hãy chọn người khác thay',
+        'Người này đang là trưởng phòng Bộ phận Kinh doanh của Hoàn Long. Đã báo bộ phận Nhân sự',
+        'Người này đang là người đại diện theo pháp luật của Mindra. Hãy chọn người khác thay',
+      ]);
       expect(
         screen.getByText('Hãy nhờ bộ phận Nhân sự chọn trưởng phòng khác.'),
       ).toBeInTheDocument();
+    });
+
+    it('links each company to its page and each department to its row on the tree (H32)', async () => {
+      const result: IUserLockResult = {
+        endedSessionCount: 0,
+        standings: [
+          {
+            kind: EUserStandingKind.ChiefAccountant,
+            companyId: 'c-2',
+            companyName: 'Mindra',
+            departmentId: null,
+            departmentName: null,
+          },
+          {
+            kind: EUserStandingKind.DepartmentHead,
+            companyId: 'c-2',
+            companyName: 'Mindra',
+            departmentId: 'd-qc',
+            departmentName: 'Bộ phận QC',
+          },
+        ],
+      };
+      answerAction('lock', () => HttpResponse.json(result));
+      await renderAccount();
+      await press('Khóa tài khoản');
+      await press('Khóa');
+
+      await screen.findByRole('link', { name: 'Bộ phận QC' });
       expect(
-        screen.getByText(
-          'Người này đang là người đại diện theo pháp luật của Mindra. Hãy chọn người khác thay',
-        ),
-      ).toBeInTheDocument();
+        screen.getAllByRole('link', { name: 'Mindra' }).map((link) => link.getAttribute('href')),
+      ).toEqual(['/system/companies/c-2', '/system/companies/c-2']);
+      expect(screen.getByRole('link', { name: 'Bộ phận QC' })).toHaveAttribute(
+        'href',
+        '/system/departments?department=d-qc',
+      );
+    });
+
+    it('leaves a department of another company than the working one as plain text (H32)', async () => {
+      const result: IUserLockResult = {
+        endedSessionCount: 0,
+        standings: [
+          {
+            kind: EUserStandingKind.DepartmentHead,
+            companyId: 'c-1',
+            companyName: 'Hoàn Long',
+            departmentId: 'd-hl',
+            departmentName: 'Phòng Kế toán',
+          },
+        ],
+      };
+      answerAction('lock', () => HttpResponse.json(result));
+      await renderAccount();
+      await press('Khóa tài khoản');
+      await press('Khóa');
+
+      await screen.findByRole('link', { name: 'Hoàn Long' });
+      expect(screen.getByText('Phòng Kế toán', { exact: false })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Phòng Kế toán' })).not.toBeInTheDocument();
     });
 
     it('tells a last administrator why, without the question (2a, R08)', async () => {

@@ -1,0 +1,83 @@
+{
+  "breadcrumb": "Đường dẫn",
+  "admin": "Quản trị",
+  "yes": "Có",
+  "status": {
+    "ACTIVE": "Đang hoạt động",
+    "INACTIVE": "Ngừng hoạt động"
+  },
+  "regime": {
+    "TT99": "Thông tư 99"
+  },
+  "list": {
+    "title": "Pháp nhân",
+    "create": "Thêm pháp nhân",
+    "column": {
+      "code": "Mã",
+      "name": "Tên",
+      "taxCode": "Mã số thuế",
+      "parent": "Công ty mẹ",
+      "ownershipRatio": "Tỷ lệ sở hữu (%)",
+      "dualRole": "Được kiêm nhiệm",
+      "status": "Trạng thái"
+    }
+  },
+  "detail": {
+    "infoTab": "Thông tin chung",
+    "infoTitle": "Thông tin chung",
+    "ownershipRatio": "Tỷ lệ sở hữu của công ty mẹ",
+    "percent": "{{ratio}}%",
+    "status": "Trạng thái"
+  },
+  "evidence": {
+    "title": "Tệp căn cứ",
+    "note": "Tệp mới ở trên. Tải nhầm thì tải tệp đúng lên, không gỡ tệp",
+    "inUse": "Đang dùng",
+    "column": {
+      "fileName": "Tên tệp",
+      "uploadedAt": "Ngày tải",
+      "uploadedBy": "Người tải",
+      "inUse": "Đang dùng"
+    }
+  },
+  "action": {
+    "edit": "Sửa",
+    "deactivate": "Ngừng hoạt động"
+  },
+  "form": {
+    "createTitle": "Thêm pháp nhân",
+    "createDescription": "Đồng tiền hạch toán VND, chế độ kế toán Thông tư 99 điền sẵn, không đổi được.",
+    "editTitle": "Sửa pháp nhân {{code}}",
+    "code": "Mã pháp nhân",
+    "shortName": "Tên viết tắt",
+    "name": "Tên",
+    "namePlaceholder": "Nhập tên pháp nhân",
+    "taxCode": "Mã số thuế",
+    "currency": "Đồng tiền hạch toán",
+    "address": "Địa chỉ",
+    "parent": "Công ty mẹ",
+    "ownershipRatio": "Tỷ lệ sở hữu của công ty mẹ (%)",
+    "chiefAccountant": "Kế toán trưởng",
+    "legalRepresentative": "Người đại diện theo pháp luật",
+    "regime": "Chế độ kế toán",
+    "dualRole": "Được kiêm nhiệm",
+    "dualRoleHint": "Cho phép một người giữ cặp Kế toán hoặc Kế toán trưởng với Thủ quỹ, và quản trị viên giữ thêm Quản lý, Người lập phiếu",
+    "evidence": "Tệp căn cứ",
+    "evidenceDrop": "Kéo tệp vào đây hoặc bấm để chọn",
+    "evidenceInUse": "Tệp căn cứ đang dùng · {{type}}, {{size}} · tệp mới tải ở trang chi tiết pháp nhân",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "error": {
+      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
+      "codeTaken": "Mã pháp nhân đã được dùng. Hãy chọn mã khác",
+      "taxCodeInvalid": "Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001",
+      "evidenceMissing": "Chưa có tệp căn cứ hợp lệ cho Được kiêm nhiệm. Hãy tải lên văn bản doanh nghiệp tự xác nhận, dạng PDF hoặc ảnh, tối đa 20 MB",
+      "chiefAccountantRoleMissing": "{{name}} chưa giữ vai trò Kế toán trưởng tại pháp nhân này. Hãy gán vai trò trước khi chọn"
+    }
+  },
+  "deactivate": {
+    "title": "Ngừng hoạt động pháp nhân {{code}}?",
+    "description": "{{sessions}} phiên đang làm việc ở {{name}} sẽ kết thúc. Mọi việc ghi dữ liệu của {{name}} bị chặn, trừ bốn việc vẫn được làm khi ngừng hoạt động.",
+    "reactivate": "Muốn dùng lại, bấm Hoạt động lại ở trang này."
+  }
+}

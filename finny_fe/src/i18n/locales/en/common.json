@@ -144,7 +144,24 @@
       "users": {
         "title": "Users",
         "description": "Login accounts, locking and unlocking, roles by company"
+      },
+      "companies": {
+        "title": "Legal entities",
+        "description": "Hoàn Long, Mindra, chief accountant, dual roles allowed"
+      },
+      "departments": {
+        "title": "Departments",
+        "description": "Department tree and heads of each legal entity"
       }
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "tabOption": "Administration › {{tab}}",
+    "tab": {
+      "users": "Users",
+      "companies": "Legal entities",
+      "departments": "Departments"
     }
   }
 }

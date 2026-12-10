@@ -1,6 +1,6 @@
 import { EPermissionAction, hasPermission } from '@finny/shared';
 
-import type { ISidebarModule, ISystemSection } from '@/constants';
+import type { IAdminTab, ISidebarModule, ISystemSection } from '@/constants';
 
 /**
  * The modules of the side menu a user holding `permissions` at the working company may open
@@ -35,3 +35,10 @@ export const getVisibleSystemSections = (
       ),
     }))
     .filter(({ tiles }) => tiles.length > 0);
+
+/** The tabs of the "Quản trị" bar a user holding `permissions` may open (FIN-01 QT-33). */
+export const getVisibleAdminTabs = (
+  tabs: readonly IAdminTab[],
+  permissions: readonly string[],
+): IAdminTab[] =>
+  tabs.filter(({ viewModule }) => hasPermission(permissions, viewModule, EPermissionAction.View));

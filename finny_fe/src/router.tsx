@@ -6,11 +6,16 @@ import {
   PROFILE_PATH,
   RequireAuth,
 } from '@/features/auth';
+import { COMPANIES_PATH } from '@/features/company';
+import { DEPARTMENTS_PATH } from '@/features/department';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
   AppLayout,
   ChangePasswordPage,
+  CompaniesPage,
+  CompanyDetailPage,
+  DepartmentsPage,
   EditPartnerPage,
   HomePage,
   LoginPage,
@@ -73,6 +78,14 @@ export const routes: RouteObject[] = [
                       { path: ':id', element: <UserDetailPage /> },
                     ],
                   },
+                  {
+                    path: COMPANIES_PATH,
+                    children: [
+                      { index: true, element: <CompaniesPage /> },
+                      { path: ':id', element: <CompanyDetailPage /> },
+                    ],
+                  },
+                  { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
                   // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                   { path: PROFILE_PATH, element: <ProfilePage /> },

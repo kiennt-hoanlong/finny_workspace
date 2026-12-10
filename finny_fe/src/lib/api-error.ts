@@ -1,11 +1,28 @@
 import { apiErrorCodeForStatus, isApiErrorCode } from '@finny/shared';
 
-import type { EApiErrorCode } from '@finny/shared';
+import type { EApiErrorCode, IApiFieldError } from '@finny/shared';
 
 const readField = (body: unknown, field: string): unknown =>
   typeof body === 'object' && body !== null && field in body
     ? (body as Record<string, unknown>)[field]
     : undefined;
+
+const readStrings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
+/** One entry of `fieldErrors`, or `null` when it is not in the contract shape. */
+const readFieldError = (entry: unknown): IApiFieldError | null => {
+  const field = readField(entry, 'field');
+  const code = readField(entry, 'code');
+  if (typeof field !== 'string' || !isApiErrorCode(code)) return null;
+  return { field, code, mentions: readStrings(readField(entry, 'mentions')) };
+};
+
+const readFieldErrors = (body: unknown): IApiFieldError[] => {
+  const entries = readField(body, 'fieldErrors');
+  if (!Array.isArray(entries)) return [];
+  return entries.map(readFieldError).filter((entry) => entry !== null);
+};
 
 /**
  * A failed response. `code` says why, and is what callers branch on: the backend and this app's
@@ -22,6 +39,12 @@ export class ApiError extends Error {
 
   public readonly body: unknown;
 
+  /** Every field of a form that breaks a business rule (`FIELDS_REJECTED`), all at once. */
+  public readonly fieldErrors: IApiFieldError[];
+
+  /** What the sentence of the refusal quotes (names or codes), for the codes that send it. */
+  public readonly mentions: string[];
+
   /**
    * The id both servers logged this request under, for the user to quote in a report. From the
    * body, or from the response header when the body is not ours (a proxy's error page).
@@ -37,6 +60,8 @@ export class ApiError extends Error {
     this.code = isApiErrorCode(code) ? code : apiErrorCodeForStatus(status);
     const retryAfterSeconds = readField(body, 'retryAfterSeconds');
     this.retryAfterSeconds = typeof retryAfterSeconds === 'number' ? retryAfterSeconds : undefined;
+    this.fieldErrors = readFieldErrors(body);
+    this.mentions = readStrings(readField(body, 'mentions'));
     const ownRequestId = readField(body, 'requestId');
     this.requestId = typeof ownRequestId === 'string' ? ownRequestId : (requestId ?? undefined);
   }
@@ -48,3 +73,7 @@ export const isApiError = (error: unknown, status?: number): error is ApiError =
 /** True when the failure is one of `codes`. Prefer it to a status: several rules share one status. */
 export const hasErrorCode = (error: unknown, ...codes: EApiErrorCode[]): error is ApiError =>
   error instanceof ApiError && codes.includes(error.code);
+
+/** The fields a refused form names; none for any other failure. */
+export const getFieldErrors = (error: unknown): IApiFieldError[] =>
+  error instanceof ApiError ? error.fieldErrors : [];

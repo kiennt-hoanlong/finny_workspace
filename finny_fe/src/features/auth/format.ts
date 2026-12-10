@@ -82,3 +82,13 @@ export const getChangePasswordErrorText = (
 };
 
 export const formatCompanyLabel = ({ code, name }: IWorkingCompany): string => `${code} · ${name}`;
+
+/** The name a sentence gives a company: its short name, else its name (FIN-01 Bảng 4.6). */
+export const getCompanyShortName = ({
+  shortName,
+  name,
+}: Pick<IWorkingCompany, 'shortName' | 'name'>): string => shortName ?? name;
+
+/** A company in the header switcher (Figma 736:361822): `HL · Hoàn Long`. */
+export const formatCompanyShortLabel = (company: IWorkingCompany): string =>
+  `${company.code} · ${getCompanyShortName(company)}`;
