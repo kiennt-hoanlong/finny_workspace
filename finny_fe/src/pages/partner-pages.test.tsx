@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import { EApiErrorCode, EPartnerStatus, EPermissionAction, maskPartnerNumber } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -7,6 +7,7 @@ import { Route, Routes } from 'react-router';
 import { partnerKeys } from '@/features/partner';
 import {
   fin03Cells,
+  individualPartnerFixture,
   partnerFixture,
   renderWithProviders,
   server,
@@ -225,6 +226,54 @@ describe('EditPartnerPage', () => {
       name: 'An Phat Paper JSC',
       expectedUpdatedAt: partnerFixture.updatedAt,
     });
+  });
+
+  it('checks the numbers of a person against the masks the form was filled with, not a newer read', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/partners/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+      }),
+    );
+    answerPartner(individualPartnerFixture);
+    const { queryClient } = renderAt(`/catalogs/partners/${individualPartnerFixture.id}/edit`);
+    const phone = await screen.findByLabelText('Phone');
+
+    // Someone else types new numbers for the person, and the page reads the partner again in the
+    // background: the numbers come with new masks (QT-34 a).
+    const readSince: IPartner = {
+      ...individualPartnerFixture,
+      taxCode: maskPartnerNumber('8012349999'),
+      identityNo: maskPartnerNumber('001090019999'),
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    answerPartner(readSince);
+    const detailKey = partnerKeys.detail(individualPartnerFixture.id);
+    await queryClient.invalidateQueries({ queryKey: detailKey });
+    expect(queryClient.getQueryData(detailKey)).toMatchObject({
+      taxCode: readSince.taxCode,
+      updatedAt: readSince.updatedAt,
+    });
+
+    await userEvent.type(phone, '0912 345 678');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    // The boxes left with the masks they were filled with stay valid and out of the body. The
+    // server refuses the save for the newer one, and the page says so: no box asks for a number.
+    expect(
+      await screen.findByText('Someone else changed this data. Reload the page'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Type the whole number, without the * signs'),
+    ).not.toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      phone: '0912 345 678',
+      expectedUpdatedAt: individualPartnerFixture.updatedAt,
+    });
+    expect(bodies[0]).not.toHaveProperty('taxCode');
+    expect(bodies[0]).not.toHaveProperty('identityNo');
   });
 
   it('sends a merged partner back to its own page: it can no longer change', async () => {
