@@ -7,7 +7,7 @@ import {
 } from '@finny/shared';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsISO8601, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { trimTextOrNull } from '../../../common/dto/transforms';
 
 /**
@@ -82,4 +82,16 @@ export class UpdatePartnerCompanySettingDto implements TUpdatePartnerCompanySett
   @Min(0)
   @Max(PARTNER_CREDIT_DAYS_MAX)
   payableCreditDays?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description:
+      'The updatedAt of the row the page read, null when the company had saved nothing. ' +
+      'Someone saved since: 409 CHANGED_SINCE_READ, nothing saved. Left out: no check.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string | null;
 }

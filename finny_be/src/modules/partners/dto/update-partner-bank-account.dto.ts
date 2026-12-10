@@ -1,6 +1,6 @@
 import { IUpdatePartnerBankAccountInput } from '@finny/shared';
 import { ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { IsBoolean, IsISO8601 } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { CreatePartnerBankAccountDto } from './create-partner-bank-account.dto';
 
@@ -21,4 +21,14 @@ export class UpdatePartnerBankAccountDto
   @OptionalNotNull()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'The updatedAt the page read. Someone saved the record since: 409 CHANGED_SINCE_READ, ' +
+      'nothing saved. Left out: no check.',
+  })
+  @OptionalNotNull()
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string;
 }

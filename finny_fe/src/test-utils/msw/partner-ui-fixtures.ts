@@ -148,6 +148,7 @@ export const savedCompanySettingFixture: IPartnerCompanySetting = {
     payableCreditDays: partnerFixture.payableCreditDays,
   },
   canUpdate: true,
+  updatedAt: '2027-01-15T02:00:00.000Z',
 };
 
 /** A company where the user may view the directory but not change it (QT-19 b). */

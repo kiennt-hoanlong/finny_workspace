@@ -1,6 +1,12 @@
-import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
+import {
+  EPartnerKind,
+  EPartnerSearchMatchField,
+  EPartnerSource,
+  EPartnerStatus,
+  IPartnerSearchMatch,
+} from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
-import { IPartnerView } from '../partner.view';
+import { IPartnerListItemView, IPartnerView } from '../partner.view';
 import { CodedRefResponseDto } from './coded-ref-response.dto';
 
 /** `IPartnerView` as a class, so Swagger can describe it. */
@@ -112,4 +118,40 @@ export class PartnerResponseDto implements IPartnerView {
 
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: Date;
+}
+
+/** `IPartnerSearchMatch` as a class, so Swagger can describe it. */
+export class PartnerSearchMatchResponseDto implements IPartnerSearchMatch {
+  @ApiProperty({
+    enum: EPartnerSearchMatchField,
+    description:
+      'MERGED_CODE: the code of a partner merged into this one (UC 4.1 3b). OLD_CODE: a code it ' +
+      'had before a code change (3c). The rest are searched only by whoever may edit partners.',
+  })
+  field!: EPartnerSearchMatchField;
+
+  @ApiProperty({
+    example: '0011004567890',
+    description: "What matched. A person's ID and account numbers are masked (QT-34 a).",
+  })
+  value!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Vietcombank',
+    description: 'The short name of the bank of a matched account; null for any other field.',
+  })
+  bankName!: string | null;
+}
+
+/** `IPartnerListItemView` as a class, so Swagger can describe it. */
+export class PartnerListItemResponseDto extends PartnerResponseDto implements IPartnerListItemView {
+  @ApiProperty({
+    type: [PartnerSearchMatchResponseDto],
+    description:
+      'Why a search found the partner, one line each, when its code, name, short name, aliases ' +
+      'and tax code do not hold the words. Empty without a search.',
+  })
+  searchMatches!: PartnerSearchMatchResponseDto[];
 }

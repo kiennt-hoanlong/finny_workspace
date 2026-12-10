@@ -30,6 +30,7 @@ import type {
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerListItem,
   IPartnerRevealedNumbers,
   IWorkingCompany,
 } from '@finny/shared';
@@ -82,9 +83,9 @@ export const partnerFixture: IPartner = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-export const partnerPageFixture: IPaginatedResponse<IPartner> = {
+export const partnerPageFixture: IPaginatedResponse<IPartnerListItem> = {
   items: [
-    partnerFixture,
+    { ...partnerFixture, searchMatches: [] },
     {
       ...partnerFixture,
       id: 'pt-2',
@@ -94,6 +95,7 @@ export const partnerPageFixture: IPaginatedResponse<IPartner> = {
       isSupplier: false,
       taxCode: null,
       groups: [],
+      searchMatches: [],
     },
   ],
   meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
@@ -521,6 +523,7 @@ export const partnerExportRowFixture: IPartnerExportRow = {
 export const partnerCompanySettingFixture: IPartnerCompanySetting = {
   company: { id: hoanLongFixture.id, code: hoanLongFixture.code, name: hoanLongFixture.name },
   saved: null,
+  updatedAt: null,
   applied: {
     receivableAccountCode: '131',
     payableAccountCode: '331',

@@ -35,6 +35,12 @@ export const EApiErrorCode = {
   EmailTaken: 'EMAIL_TAKEN',
   LastAdmin: 'LAST_ADMIN',
 
+  /**
+   * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):
+   * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
+   */
+  ChangedSinceRead: 'CHANGED_SINCE_READ',
+
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
