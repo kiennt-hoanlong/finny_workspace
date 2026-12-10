@@ -139,6 +139,25 @@ describe('the frames', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
+  it('opens a partner inside the frame, with its links under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/pt-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+    const breadcrumb = screen.getByRole('navigation', { name: 'Đường dẫn' });
+    expect(within(breadcrumb).getByRole('link', { name: 'Danh bạ đối tác' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners',
+    );
+    expect(screen.getByRole('link', { name: 'Sửa' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/pt-1/edit',
+    );
+  });
+
   it('keeps the side menu and the header when a page fails', async () => {
     // React Router reports what the boundary caught.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

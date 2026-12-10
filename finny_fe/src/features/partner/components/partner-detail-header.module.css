@@ -45,10 +45,6 @@
   gap: var(--mindra-space-2);
 }
 
-.button {
-  display: none;
-}
-
 /* From a tablet up the code and the name share a line, and the actions keep to the right. */
 @media (width >= 48rem) {
   .header {
@@ -76,16 +72,5 @@
   .actions {
     flex-shrink: 0;
     margin-inline-start: auto;
-  }
-}
-
-/* A desktop has room for each action as a button. */
-@media (width >= 80rem) {
-  .header .button {
-    display: inline-flex;
-  }
-
-  .more {
-    display: none;
   }
 }

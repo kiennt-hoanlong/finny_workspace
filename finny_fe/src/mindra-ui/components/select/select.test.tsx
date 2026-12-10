@@ -276,6 +276,14 @@ describe('Select', () => {
       expect(ref.current?.value).toBe('draft');
     });
 
+    it('moves the focus to the field when code focuses the form element, as react-hook-form does', () => {
+      const handleBlur = vi.fn<() => void>();
+      renderSelect({ onBlur: handleBlur });
+      act(() => getNativeSelect().focus());
+      expect(getTrigger()).toHaveFocus();
+      expect(handleBlur).not.toHaveBeenCalled();
+    });
+
     it('reports leaving the field through onBlur', async () => {
       const handleBlur = vi.fn<(name: string) => void>();
       renderSelect({ onBlur: (event) => handleBlur(event.target.name) });

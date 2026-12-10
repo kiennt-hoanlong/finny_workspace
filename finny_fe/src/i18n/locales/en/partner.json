@@ -46,16 +46,24 @@
     "ORGANIZATION": "Organization",
     "INDIVIDUAL": "Individual"
   },
+  "source": {
+    "MANUAL": "Manual entry",
+    "EXCEL": "Excel import"
+  },
   "field": {
     "code": "Partner code",
     "kind": "Partner type",
     "name": "Partner name",
+    "shortName": "Short name",
     "taxCode": "Tax code",
     "roles": "Roles",
     "address": "Address",
     "email": "Email",
     "phone": "Phone",
-    "internalCompany": "Group company"
+    "internalCompany": "Group company",
+    "contactName": "Contact person",
+    "creditDays": "Default credit days",
+    "aliases": "Other names"
   },
   "form": {
     "createTitle": "Add partner",
@@ -98,10 +106,71 @@
   "detail": {
     "edit": "Edit",
     "infoTitle": "General information",
+    "source": "Source: {{source}}",
     "notInternal": "No",
     "none": "None",
+    "creditDays": "Receivable: {{receivable}} · Payable: {{payable}}",
+    "noCreditTerm": "none",
     "mergedTitle": "This partner was merged into another one",
     "mergedLink": "Open {{code}} {{name}}"
+  },
+  "bank": {
+    "title": "Bank accounts",
+    "note": "The default account is filled in when paying out",
+    "add": "Add account",
+    "empty": "No bank account yet",
+    "column": {
+      "bank": "Bank",
+      "accountNo": "Account number",
+      "accountHolder": "Account holder",
+      "branch": "Branch",
+      "isDefault": "Default",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "yes": "Yes",
+    "defaultMark": "default",
+    "edit": "Edit",
+    "editOf": "Edit {{account}}",
+    "moreOf": "Actions for {{account}}",
+    "setDefault": "Make default",
+    "deactivate": "Stop using",
+    "activate": "Use again",
+    "delete": "Delete",
+    "updateFailed": "The account was not updated",
+    "addTitle": "Add account",
+    "editTitle": "Edit account",
+    "addDescription": "The bank comes from the bank catalogue. Once saved, the bank and the account number cannot change.",
+    "editDescription": "The bank and the account number cannot change. Another account is a new one.",
+    "bankPlaceholder": "Choose a bank",
+    "lookup": {
+      "shortName": "Short name",
+      "name": "Full name",
+      "swiftCode": "SWIFT code",
+      "empty": "No bank matches",
+      "loading": "Loading the bank catalogue…"
+    },
+    "banksFailed": "The bank catalogue could not be loaded",
+    "accountNoHint": "Digits only, 6 to 20 of them",
+    "isDefault": "Default",
+    "isDefaultHint": "Filled in when paying out; ticking it clears the old default account",
+    "isDefaultInactiveHint": "This account is inactive: use it again before making it the default",
+    "isDefaultFirstHint": "The partner's first account is the default",
+    "takenTitle": "This account is already on the list",
+    "takenDescription": "Check the bank and the account number",
+    "saveFailed": "The account was not saved",
+    "deleteTitle": "Delete account {{account}}?",
+    "deleteDescription": "It cannot be brought back.",
+    "deleteDefaultMoves": "It cannot be brought back. The default moves to {{account}}.",
+    "deleteLastDefault": "It cannot be brought back. The partner will have no default account left.",
+    "deleting": "Deleting…",
+    "deleteFailed": "The account was not deleted",
+    "error": {
+      "accountNoFormat": "An account number has 6 to 20 digits",
+      "merged": "This partner was merged into another one, so its accounts cannot change",
+      "inactive": "An inactive account cannot be the default",
+      "notFound": "This account is no longer on the partner's list"
+    }
   },
   "status": {
     "ACTIVE": "In use",

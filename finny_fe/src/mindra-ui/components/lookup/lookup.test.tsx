@@ -92,6 +92,81 @@ describe('Lookup', () => {
     ]);
   });
 
+  it('opens and closes from a press on the ▾, keeping the focus in the field', async () => {
+    const { container } = render(
+      <Lookup
+        aria-label="TK Nợ"
+        codeLabel="Mã"
+        emptyText="Không có kết quả"
+        nameLabel="Tên"
+        options={ACCOUNTS}
+      />,
+    );
+    const chevron = container.querySelector('svg');
+    if (!chevron) throw new Error('The field has no ▾');
+
+    await userEvent.click(chevron);
+    expect(getInput()).toHaveFocus();
+    expect(getInput()).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(chevron);
+    expect(getInput()).toHaveFocus();
+    expect(getInput()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('puts the best matches first with rankOption, the others in the order of the options', async () => {
+    render(
+      <Lookup
+        aria-label="Mã"
+        codeLabel="Mã"
+        emptyText="Không có kết quả"
+        filterOption={(option, query) => `${option.code} ${option.name}`.includes(query)}
+        nameLabel="Tên"
+        rankOption={(option, query) => (option.code === query ? 0 : 1)}
+        options={[
+          { value: 'xab', code: 'XAB', name: 'Một' },
+          { value: 'abc', code: 'ABC', name: 'Hai' },
+          { value: 'ab', code: 'AB', name: 'Ba' },
+          { value: 'y', code: 'Y', name: 'Bốn AB' },
+          { value: 'z', code: 'Z', name: 'Năm' },
+        ]}
+      />,
+    );
+    const field = screen.getByRole('combobox', { name: 'Mã' });
+    await userEvent.click(field);
+    expect(getOptionTexts()).toEqual(['XABMột', 'ABCHai', 'ABBa', 'YBốn AB', 'ZNăm']);
+
+    await userEvent.type(field, 'AB');
+    expect(getOptionTexts()).toEqual(['ABBa', 'XABMột', 'ABCHai', 'YBốn AB']);
+    await userEvent.keyboard('{Enter}');
+    expect(field).toHaveValue('AB');
+  });
+
+  it('shows the column of detailLabel between the code and the name', async () => {
+    render(
+      <Lookup
+        aria-label="Ngân hàng"
+        codeLabel="Tên viết tắt"
+        detailLabel="Mã SWIFT"
+        emptyText="Không có kết quả"
+        nameLabel="Tên đầy đủ"
+        options={[
+          { value: 'b1', code: 'Vietcombank', detail: 'BFTVVNVX', name: 'Ngân hàng Ngoại Thương' },
+          { value: 'b2', code: 'Woori', name: 'Ngân hàng Woori' },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Ngân hàng' }));
+
+    expect(screen.getByText('Tên viết tắt').parentElement?.textContent).toBe(
+      'Tên viết tắtMã SWIFTTên đầy đủ',
+    );
+    expect(getOptionTexts()).toEqual([
+      'VietcombankBFTVVNVXNgân hàng Ngoại Thương',
+      'WooriNgân hàng Woori',
+    ]);
+  });
+
   it('says so when nothing matches', async () => {
     renderLookup();
     await userEvent.type(getInput(), 'zzz');

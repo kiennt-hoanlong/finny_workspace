@@ -1,0 +1,124 @@
+import { useRef, useState } from 'react';
+
+import { EPartnerStatus } from '@finny/shared';
+import { flushSync } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+
+import { Button, Callout } from '@mindra-ui';
+
+import { getBankAccountErrorText } from '../bank-account-format';
+import {
+  usePartnerBankAccountsQuery,
+  useUpdatePartnerBankAccountMutation,
+} from '../use-partner-bank-accounts';
+import { AddPartnerBankAccountDialog } from './add-partner-bank-account-dialog';
+import { DeletePartnerBankAccountDialog } from './delete-partner-bank-account-dialog';
+import { EditPartnerBankAccountDialog } from './edit-partner-bank-account-dialog';
+import styles from './partner-bank-account-card.module.css';
+import { PartnerBankAccountContent } from './partner-bank-account-content';
+import { PartnerSectionCard } from './partner-section-card';
+
+import type { IPartner, IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
+
+import type { IPartnerBankAccountRowActions } from '../types';
+
+interface IPartnerBankAccountCardProps {
+  partner: IPartner;
+}
+
+/**
+ * Card "Tài khoản ngân hàng" of the partner page (design 4.5, P0-T17): the default account is
+ * the one a payment fills in. A merged partner can no longer change, so its card only reads.
+ */
+export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
+  const { t } = useTranslation('partner');
+  const accounts = usePartnerBankAccountsQuery(partner.id);
+  const update = useUpdatePartnerBankAccountMutation();
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  /** The add dialog, while open: whether the partner had no account at all as it opened. */
+  const [adding, setAdding] = useState<{ isFirstAccount: boolean } | null>(null);
+  const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
+  const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
+  const isReadOnly = partner.status === EPartnerStatus.Merged;
+
+  const handleUpdate = (
+    account: IPartnerBankAccount,
+    input: IUpdatePartnerBankAccountInput,
+  ): void => {
+    update.mutate({ partnerId: partner.id, accountId: account.id, input });
+  };
+  // A dialog starts another task: the failure of an earlier menu choice is old news by then.
+  const clearUpdateError = (): void => {
+    if (update.isError) update.reset();
+  };
+  const handleAdd = (): void => {
+    clearUpdateError();
+    // An inactive account counts too (QT-07 b). A list still on its way, or one that failed to
+    // be read again, is not taken as empty.
+    setAdding({ isFirstAccount: accounts.isSuccess && accounts.data.length === 0 });
+  };
+  // The row went, and with it the button the dialog would give the focus back to. Once the
+  // dialog has closed, "Thêm tài khoản" takes the focus instead of the page.
+  const handleDeleted = (): void => {
+    flushSync(() => setDeleting(null));
+    addButtonRef.current?.focus();
+  };
+  const rowActions: IPartnerBankAccountRowActions = {
+    isBusy: update.isPending,
+    onEdit: (account) => {
+      clearUpdateError();
+      setEditing(account);
+    },
+    onUpdate: handleUpdate,
+    onDelete: (account) => {
+      clearUpdateError();
+      setDeleting(account);
+    },
+  };
+  const addButton = (
+    <Button ref={addButtonRef} onClick={handleAdd} size="sm" variant="outline">
+      {t('bank.add')}
+    </Button>
+  );
+
+  return (
+    <PartnerSectionCard
+      isFlush
+      actions={isReadOnly ? undefined : addButton}
+      note={t('bank.note')}
+      title={t('bank.title')}
+    >
+      {update.isError ? (
+        <Callout className={styles.notice} title={t('bank.updateFailed')} tone="destructive">
+          {getBankAccountErrorText(update.error, t)}
+        </Callout>
+      ) : null}
+      <PartnerBankAccountContent
+        actions={isReadOnly ? undefined : rowActions}
+        partnerId={partner.id}
+      />
+      {adding ? (
+        <AddPartnerBankAccountDialog
+          isFirstAccount={adding.isFirstAccount}
+          onClose={() => setAdding(null)}
+          partnerId={partner.id}
+        />
+      ) : null}
+      {editing ? (
+        <EditPartnerBankAccountDialog
+          account={editing}
+          onClose={() => setEditing(null)}
+          partnerId={partner.id}
+        />
+      ) : null}
+      {deleting ? (
+        <DeletePartnerBankAccountDialog
+          account={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={handleDeleted}
+          partnerId={partner.id}
+        />
+      ) : null}
+    </PartnerSectionCard>
+  );
+};

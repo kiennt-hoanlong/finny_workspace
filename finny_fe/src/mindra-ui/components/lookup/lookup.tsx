@@ -7,10 +7,10 @@ import groupStyles from '../input/input-group.module.css';
 import { LookupMenu } from './lookup-menu';
 import { getNextActiveIndex, getVisibleOptions } from './lookup-view';
 
-import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+import type { ComponentProps, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
 import type { TPopupAlign } from '../../utils';
-import type { ILookupOption, TLookupFilter } from './lookup-view';
+import type { ILookupOption, TLookupFilter, TLookupRank } from './lookup-view';
 
 type TLookupProps = Omit<
   ComponentProps<'input'>,
@@ -24,6 +24,8 @@ type TLookupProps = Omit<
   /** Column headers of the menu, e.g. "Mã" and "Tên". */
   codeLabel: string;
   nameLabel: string;
+  /** Header of a third column, between the code and the name, filled from `option.detail`. */
+  detailLabel?: string;
   emptyText: ReactNode;
   /** Set while the caller loads options for the typed query (server search). */
   isLoading?: boolean;
@@ -31,6 +33,8 @@ type TLookupProps = Omit<
   onQueryChange?: (query: string) => void;
   /** Defaults to: code starts with the query, or name contains it (accents ignored). */
   filterOption?: TLookupFilter;
+  /** Orders the matches of the typed query, e.g. an exact code before a word of a name. */
+  rankOption?: TLookupRank;
   /** Edge of the field the menu lines up with (Figma Align): `start` (default) or `end`. */
   align?: TPopupAlign;
 };
@@ -47,11 +51,13 @@ export const Lookup = ({
   onValueChange,
   codeLabel,
   nameLabel,
+  detailLabel,
   emptyText,
   isLoading = false,
   loadingText,
   onQueryChange,
   filterOption,
+  rankOption,
   align = 'start',
   className,
   onBlur,
@@ -69,7 +75,7 @@ export const Lookup = ({
   useAnchoredPosition({ isOpen, anchorRef: fieldRef, popupRef: menuRef, side: 'bottom', align });
 
   const selected = options.find((option) => option.value === current);
-  const visible = getVisibleOptions(options, query, filterOption);
+  const visible = getVisibleOptions(options, query, filterOption, rankOption);
   const getOptionId = (index: number) => `${listboxId}-option-${index}`;
   const activeOption = isOpen ? visible[activeIndex] : undefined;
 
@@ -93,6 +99,19 @@ export const Lookup = ({
     setCurrent(option.value);
     onValueChange?.(option.value, option);
     close();
+  };
+
+  // A press on the field around the text box (its edge, the ▾) works as on a Select: the text box
+  // takes the focus and the list opens or closes. A press in the list keeps the focus in the field
+  // and leaves the choice to the rows.
+  const handleFieldMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    const input = event.currentTarget.querySelector('input');
+    if (event.button !== 0 || !input || input.disabled || event.target === input) return;
+    event.preventDefault();
+    if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+    input.focus();
+    if (isOpen) close();
+    else open();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -119,7 +138,12 @@ export const Lookup = ({
   const status = isLoading ? loadingText : visible.length === 0 && emptyText;
 
   return (
-    <div ref={fieldRef} className={cn(groupStyles.group, className)}>
+    <div
+      ref={fieldRef}
+      className={cn(groupStyles.group, className)}
+      onMouseDown={handleFieldMouseDown}
+      role="presentation"
+    >
       <input
         aria-activedescendant={activeOption ? getOptionId(activeIndex) : undefined}
         aria-autocomplete="list"
@@ -153,6 +177,7 @@ export const Lookup = ({
           ref={menuRef}
           activeIndex={activeIndex}
           codeLabel={codeLabel}
+          detailLabel={detailLabel}
           getOptionId={getOptionId}
           listboxId={listboxId}
           nameLabel={nameLabel}

@@ -1,0 +1,8 @@
+/* Wider columns than the 56px code column of Figma's Lookup: the longest short name
+   ("StandardChartered") takes 119px and every SWIFT code has 8 letters, 77px at most. Each row
+   shows the full name (QT-31 d), so it wraps instead of being cut. */
+.lookup {
+  --lookup-code-width: calc(var(--mindra-space-16) * 2);
+  --lookup-detail-width: calc(var(--mindra-space-12) + var(--mindra-space-10));
+  --lookup-name-white-space: normal;
+}
