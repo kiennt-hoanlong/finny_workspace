@@ -113,6 +113,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* The radio fills its narrow cell to the pixel: clipped, it would trail an ellipsis and lose
+     its focus ring. */
+  .grid td.pick {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
   .grid tbody tr:last-child > td {
     border-bottom: 0;
   }

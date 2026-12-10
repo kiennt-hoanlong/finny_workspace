@@ -86,7 +86,9 @@ export const DuplicatePartnerOptions = ({
               isSelected={suggestion.partner.id === selectedId}
               onClick={disabled ? undefined : () => onSelect(suggestion.partner.id)}
             >
-              <GridCell type="checkbox">{renderRadio(suggestion, `${groupName}-grid`)}</GridCell>
+              <GridCell className={styles.pick} type="checkbox">
+                {renderRadio(suggestion, `${groupName}-grid`)}
+              </GridCell>
               <GridCell className={styles.wrap}>{suggestion.partner.code}</GridCell>
               <GridCell className={styles.wrap}>
                 <span className={styles.name}>
