@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import compression from 'compression';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
+import { useJsonBodies } from './common/http/json-body';
 import { TEnv } from './config/env.schema';
 
 export function configureApp(app: NestExpressApplication): void {
@@ -17,6 +18,7 @@ export function configureApp(app: NestExpressApplication): void {
   app.set('trust proxy', trustedProxies.length > 0 ? trustedProxies : false);
   app.use(helmet());
   app.use(compression());
+  useJsonBodies(app);
 
   const origins = config
     .get('CORS_ORIGINS', { infer: true })

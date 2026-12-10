@@ -1,6 +1,6 @@
 import { EPartnerKind } from '@finny/shared';
 
-import { partnerFormSchema } from './schemas';
+import { partnerCompanySettingFormSchema, partnerFormSchema } from './schemas';
 
 import type { TPartnerFormValues } from './schemas';
 
@@ -90,5 +90,60 @@ describe('partnerFormSchema', () => {
       isCustomer: 'partner:form.error.roleRequired',
       taxCode: 'partner:form.error.taxCodeRequired',
     });
+  });
+});
+
+describe('partnerCompanySettingFormSchema', () => {
+  const empty = {
+    receivableAccountCode: '',
+    payableAccountCode: '',
+    creditLimit: '',
+    receivableCreditDays: '',
+    payableCreditDays: '',
+  };
+  const errorsOf = (values: typeof empty) =>
+    partnerCompanySettingFormSchema
+      .safeParse(values)
+      .error?.issues.map(({ path, message }) => [path.join('.'), message]);
+
+  it('gives the body of UC 4.7: an empty box as null, the days as numbers', () => {
+    expect(
+      partnerCompanySettingFormSchema.parse({
+        ...empty,
+        receivableAccountCode: ' 1311 ',
+        creditLimit: '500000000',
+        receivableCreditDays: '45',
+      }),
+    ).toEqual({
+      receivableAccountCode: '1311',
+      payableAccountCode: null,
+      creditLimit: '500000000',
+      receivableCreditDays: 45,
+      payableCreditDays: null,
+    });
+  });
+
+  it('names the accounts of 3a and 3b, and a negative number of 3c', () => {
+    expect(
+      errorsOf({
+        ...empty,
+        receivableAccountCode: '331',
+        payableAccountCode: '1311',
+        creditLimit: '-1',
+        payableCreditDays: '-5',
+      }),
+    ).toEqual([
+      ['receivableAccountCode', 'partner:companySetting.error.receivableAccount'],
+      ['payableAccountCode', 'partner:companySetting.error.payableAccount'],
+      ['creditLimit', 'partner:companySetting.error.negative'],
+      ['payableCreditDays', 'partner:companySetting.error.negative'],
+    ]);
+  });
+
+  it('names the format of an amount or of days that is not negative but wrong', () => {
+    expect(errorsOf({ ...empty, creditLimit: '1.234', receivableCreditDays: '1000' })).toEqual([
+      ['creditLimit', 'partner:companySetting.error.amountFormat'],
+      ['receivableCreditDays', 'partner:companySetting.error.daysFormat'],
+    ]);
   });
 });

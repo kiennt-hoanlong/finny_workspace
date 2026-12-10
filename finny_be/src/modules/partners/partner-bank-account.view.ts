@@ -1,6 +1,7 @@
-import { IPartnerBankAccount } from '@finny/shared';
+import { EPartnerKind, IPartnerBankAccount } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { BANK_VIEW_SELECT } from '../banks/bank.view';
+import { maskPersonNumber } from './partner.view';
 
 /** `IPartnerBankAccount` before it is written as JSON, where the dates become strings. */
 export interface IPartnerBankAccountView extends Omit<
@@ -36,3 +37,12 @@ export const PARTNER_BANK_ACCOUNT_ORDER: Prisma.PartnerBankAccountOrderByWithRel
   { isDefault: 'desc' },
   ...PARTNER_BANK_ACCOUNT_ADDED_ORDER,
 ];
+
+/** QT-34 a, d: a person's account number shows its last 4 digits; an organization's, in full. */
+export const maskAccountOf = <T extends { accountNo: string }>(
+  kind: EPartnerKind,
+  account: T,
+): T => ({
+  ...account,
+  accountNo: maskPersonNumber(kind, account.accountNo),
+});

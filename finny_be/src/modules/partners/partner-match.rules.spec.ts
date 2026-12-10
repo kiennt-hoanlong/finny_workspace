@@ -5,6 +5,8 @@ const partner = (name: string, change: Partial<IMatchablePartner> = {}): IMatcha
   name,
   aliases: [],
   taxCode: null,
+  identityNo: null,
+  internalCompanyId: null,
   phone: null,
   email: null,
   bankAccounts: [],
@@ -68,6 +70,30 @@ describe('partner match rules (QT-21)', () => {
       expect(findSharedSignals(first, partner('Minh An'))).toEqual([
         EPartnerDuplicateSignal.SameName,
       ]);
+    });
+
+    it('finds the shared ID number after the tax code', () => {
+      const first = partner('Nguyễn Văn A', {
+        taxCode: '001085012345',
+        identityNo: '001085012345',
+      });
+      const second = partner('Trần Văn B', { taxCode: '001085012345', identityNo: '001085012345' });
+
+      expect(findSharedSignals(first, second)).toEqual([
+        EPartnerDuplicateSignal.TaxCode,
+        EPartnerDuplicateSignal.IdentityNo,
+      ]);
+    });
+
+    it('counts two partners of one company of the group as one tax code (QT-06 c)', () => {
+      const first = partner('Mindra', { internalCompanyId: 'co-mindra' });
+      const second = partner('Hoàn Long', {
+        internalCompanyId: 'co-mindra',
+        taxCode: '0101234567',
+      });
+
+      expect(findSharedSignals(first, second)).toEqual([EPartnerDuplicateSignal.TaxCode]);
+      expect(findSharedSignals(first, partner('Khác', { internalCompanyId: 'co-hl' }))).toEqual([]);
     });
 
     it('matches nothing on empty or missing values', () => {

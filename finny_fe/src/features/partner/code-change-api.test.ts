@@ -19,6 +19,7 @@ import {
   createPartnerCodeChange,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
+  getPartnerCodeChangesWaitingForMe,
   getPendingPartnerCodeChange,
   rejectPartnerCodeChange,
   withdrawPartnerCodeChange,
@@ -48,6 +49,14 @@ describe('partner code change API', () => {
     expect(change.steps.map(({ status }) => status)).toEqual([
       EPartnerCodeChangeStepStatus.Skipped,
       EPartnerCodeChangeStepStatus.Waiting,
+    ]);
+  });
+
+  it('lists the requests waiting for the caller to decide', async () => {
+    const changes = await getPartnerCodeChangesWaitingForMe();
+
+    expect(changes.map(({ id, viewer }) => [id, viewer.decidableRole])).toEqual([
+      [partnerCodeChangeAtChiefAccountantFixture.id, ECompanyRole.ChiefAccountant],
     ]);
   });
 

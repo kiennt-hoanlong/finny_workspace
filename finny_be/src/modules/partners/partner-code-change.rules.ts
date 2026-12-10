@@ -6,6 +6,7 @@ import {
   PARTNER_CODE_CHANGE_STEP_ROLES,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
+import { vietnamDay } from '../../common/jobs/daily-time';
 
 /**
  * UC 4.10: where a code change request stands. Pure functions over what the service reads, so the
@@ -20,7 +21,7 @@ import {
 
 const { ChiefAccountant, Ceo } = ECompanyRole;
 const { Skipped, Waiting, Upcoming, Approved, Rejected, Undecided } = EPartnerCodeChangeStepStatus;
-const { SubmitterHoldsRole, NoOtherHolder } = EPartnerCodeChangeSkipReason;
+const { SubmitterHoldsRole, NoOtherHolder, RemindedTwice } = EPartnerCodeChangeSkipReason;
 
 const STEP_ROLES: readonly ECompanyRole[] = PARTNER_CODE_CHANGE_STEP_ROLES;
 
@@ -46,6 +47,8 @@ export interface ICodeChangeFacts {
   /** The submitter's roles at that company when sending (QT-24.3). */
   submitterRoles: readonly ECompanyRole[];
   decisions: readonly ICodeChangeDecision[];
+  /** The chief accountant step passed on: reminded twice, decided by nobody (QT-24.2 e). */
+  isChiefAccountantPassedOn: boolean;
 }
 
 /** An active user holding the role of a step at a company. */
@@ -119,6 +122,9 @@ const resolveChiefAccountantStep = (
   const decision = decisionOn(facts, ChiefAccountant);
   if (decision) {
     return decidedStep(decision);
+  }
+  if (facts.isChiefAccountantPassedOn) {
+    return stepState(ChiefAccountant, companyId, Skipped, RemindedTwice);
   }
   if (!facts.isPending) {
     // The CEO step was decided while this one was not: it had passed on (QT-24.2 e).
@@ -237,4 +243,84 @@ export const findCodeChangeViewerRights = (
     canWithdraw: isOpen && viewerId === facts.submittedById,
     decidableRole: isOpen ? findDecidableRole(facts, steps, viewerId, deciders) : null,
   };
+};
+
+/**
+ * Who may decide the step that waits: every active holder of its role at its company, but the
+ * submitter (QT-24.3) and whoever decided the other step (QT-24.2 d). They are told when the step
+ * comes up and reminded while it waits (QT-24.4 a, c).
+ */
+export const findWaitingStepDeciderIds = (
+  facts: ICodeChangeFacts,
+  steps: readonly ICodeChangeStepState[],
+  { holders }: ICodeChangeDeciders,
+): string[] => {
+  const waiting = steps.find(({ status }) => status === Waiting);
+  if (!waiting) {
+    return [];
+  }
+  const decided = new Set(
+    steps.flatMap(({ decision }) => (decision ? [decision.decidedById] : [])),
+  );
+  return [
+    ...new Set(
+      holders
+        .filter(
+          ({ userId, role, companyId }) =>
+            role === waiting.role &&
+            companyId === waiting.companyId &&
+            userId !== facts.submittedById &&
+            !decided.has(userId),
+        )
+        .map(({ userId }) => userId),
+    ),
+  ];
+};
+
+/** QT-24.2 e: the chief accountant step passes on once reminded this often, in vain. */
+export const CODE_CHANGE_REMINDERS_BEFORE_PASSING_ON = 2;
+
+export interface ICodeChangeReminderInput {
+  /**
+   * The step passes to the next one after reminders nobody answered: the chief accountant step,
+   * when a CEO step follows it. With the CEO step skipped (the submitter holds the role) there is
+   * nobody to pass it to, and the reminders go on.
+   */
+  canPassOn: boolean;
+  /** When the step came up: the request sent, the step before decided, or passed on. */
+  waitingSince: Date;
+  /** The reminders already sent for the step, and when the last one was. */
+  remindersSent: number;
+  lastRemindedAt: Date | null;
+  /** "Số ngày nhắc lại" (QT-24.4 b). */
+  everyDays: number;
+  now: Date;
+}
+
+export type TCodeChangeReminderAction =
+  { kind: 'NONE' } | { kind: 'REMIND'; seq: number; waitedDays: number } | { kind: 'PASS_ON' };
+
+/**
+ * What the 08:00 run does for the step that waits (QT-24.4 a, d), in days of the calendar in
+ * Vietnam. A reminder once the step, or its last reminder, is "Số ngày nhắc lại" days old, saying
+ * how many days the step has waited. Where a third reminder of the chief accountant step would be
+ * due, the step passes to the CEO step instead (QT-24.2 e). A run missed for days sends one
+ * reminder, and the next comes "Số ngày nhắc lại" days after it.
+ */
+export const decideCodeChangeReminder = ({
+  canPassOn,
+  waitingSince,
+  remindersSent,
+  lastRemindedAt,
+  everyDays,
+  now,
+}: ICodeChangeReminderInput): TCodeChangeReminderAction => {
+  const today = vietnamDay(now);
+  if (today - vietnamDay(lastRemindedAt ?? waitingSince) < everyDays) {
+    return { kind: 'NONE' };
+  }
+  if (canPassOn && remindersSent >= CODE_CHANGE_REMINDERS_BEFORE_PASSING_ON) {
+    return { kind: 'PASS_ON' };
+  }
+  return { kind: 'REMIND', seq: remindersSent + 1, waitedDays: today - vietnamDay(waitingSince) };
 };

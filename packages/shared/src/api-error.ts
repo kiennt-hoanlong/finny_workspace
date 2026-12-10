@@ -38,14 +38,25 @@ export const EApiErrorCode = {
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
-  /** Another partner is already marked as this company. */
-  PartnerCompanyTaken: 'PARTNER_COMPANY_TAKEN',
+  /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
+  PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
+  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
+  /** The tax code is not in the form QT-04 c sets for the partner's kind. */
+  PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
+  /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
+  PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
   /** Another group already has this code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
   /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
   PartnerMerged: 'PARTNER_MERGED',
+  /**
+   * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
+   * (UC 4.8 3b, QT-12 a).
+   */
+  PartnerInConfirmedMerge: 'PARTNER_IN_CONFIRMED_MERGE',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
@@ -76,6 +87,8 @@ export const EApiErrorCode = {
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
+  /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
+  PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

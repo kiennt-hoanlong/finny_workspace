@@ -3,10 +3,13 @@ import { hashKey, queryOptions } from '@tanstack/react-query';
 
 import {
   getBanks,
+  getInternalCompanies,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
+  getPartnerCodeChangesWaitingForMe,
+  getPartnerCompanySettings,
   getPartnerGroups,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
@@ -37,12 +40,17 @@ export const partnerKeys = {
   list: (filter: IPartnerListQuery) => [...partnerKeys.lists(), filter] as const,
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
+  companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
 };
 
 export const bankKeys = {
   all: ['banks'] as const,
+};
+
+export const internalCompanyKeys = {
+  all: ['internal-companies'] as const,
 };
 
 export const partnerGroupKeys = {
@@ -70,10 +78,23 @@ export const bankListOptions = queryOptions({
   staleTime: Infinity,
 });
 
+export const internalCompanyListOptions = queryOptions({
+  queryKey: internalCompanyKeys.all,
+  queryFn: getInternalCompanies,
+  // Companies are added or stopped rarely, by an administrator.
+  staleTime: 5 * 60_000,
+});
+
 export const partnerBankAccountListOptions = (partnerId: string) =>
   queryOptions({
     queryKey: partnerKeys.bankAccounts(partnerId),
     queryFn: async () => getPartnerBankAccounts(partnerId),
+  });
+
+export const partnerCompanySettingListOptions = (partnerId: string) =>
+  queryOptions({
+    queryKey: partnerKeys.companySettings(partnerId),
+    queryFn: async () => getPartnerCompanySettings(partnerId),
   });
 
 /** How often an import that has not finished is read again. */
@@ -153,6 +174,7 @@ export const partnerCodeChangeKeys = {
   detail: (id: string) => [...partnerCodeChangeKeys.all, 'detail', id] as const,
   /** The caller's working company is not in the key: switching it resets every query. */
   preview: () => [...partnerCodeChangeKeys.all, 'preview'] as const,
+  waitingForMe: () => [...partnerCodeChangeKeys.all, 'waiting-for-me'] as const,
 };
 
 export const pendingPartnerCodeChangeOptions = (partnerId: string) =>
@@ -170,6 +192,11 @@ export const partnerCodeChangeDetailOptions = (id: string) =>
 export const partnerCodeChangePreviewOptions = queryOptions({
   queryKey: partnerCodeChangeKeys.preview(),
   queryFn: getPartnerCodeChangePreview,
+});
+
+export const partnerCodeChangesWaitingForMeOptions = queryOptions({
+  queryKey: partnerCodeChangeKeys.waitingForMe(),
+  queryFn: getPartnerCodeChangesWaitingForMe,
 });
 
 export const partnerMergeSuggestionKeys = {

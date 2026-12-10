@@ -6,6 +6,11 @@ import {
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
   EPartnerIdentityField,
+  EPartnerImportColumn,
+  EPartnerImportRowReason,
+  EPartnerImportRowResult,
+  EPartnerImportSource,
+  EPartnerImportStatus,
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
@@ -21,7 +26,11 @@ import {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerDuplicateSuggestion,
   IPartnerGroup,
+  IPartnerImport,
+  IPartnerImportPendingRow,
+  IPartnerImportRow,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   ITokenPair,
@@ -96,7 +105,10 @@ export const partnerSchema = z.strictObject({
   kind: z.enum([EPartnerKind.Organization, EPartnerKind.Individual]),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
+  isForeign: z.boolean(),
   taxCode: z.string().nullable(),
+  identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.email().nullable(),
@@ -105,7 +117,7 @@ export const partnerSchema = z.strictObject({
   payableCreditDays: z.number().int().nonnegative().nullable(),
   note: z.string().nullable(),
   status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
-  source: z.enum([EPartnerSource.Manual, EPartnerSource.Excel]),
+  source: z.enum(EPartnerSource),
   internalCompany: codedRefSchema.nullable(),
   mergedInto: codedRefSchema.nullable(),
   groups: z.array(codedRefSchema),
@@ -137,7 +149,11 @@ export const bankSchema = z.strictObject({
 export const partnerBankAccountSchema = z.strictObject({
   id: z.uuid(),
   bank: bankSchema,
-  accountNo: z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
+  // The account of a person comes back masked but for its last 4 digits (QT-34 a).
+  accountNo: z.union([
+    z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
+    z.string().regex(/^\*{2,16}\d{4}$/),
+  ]),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),
   isDefault: z.boolean(),
@@ -246,6 +262,7 @@ export const partnerCodeChangeSchema = z.strictObject({
   closedAt: z.iso.datetime().nullable(),
   steps: z.array(codeChangeStepSchema),
   mergedInto: codedRefSchema.nullable(),
+  isPartnerDeleted: z.boolean(),
   misaCompanies: z.array(codedRefSchema),
   viewer: z.strictObject({
     canWithdraw: z.boolean(),
@@ -263,3 +280,60 @@ export const partnerCodeChangePreviewSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IPartnerCodeChangePreview>;
+
+export const partnerDuplicateSuggestionSchema = z.strictObject({
+  partner: codedRefSchema.extend({
+    taxCode: z.string().nullable(),
+    address: z.string().nullable(),
+    status: partnerSchema.shape.status,
+    isInternal: z.boolean(),
+  }),
+  signals: z.array(z.enum(EPartnerDuplicateSignal)).nonempty(),
+  matchedMerged: codedRefSchema.nullable(),
+}) satisfies z.ZodType<IPartnerDuplicateSuggestion>;
+
+export const partnerImportSchema = z.strictObject({
+  id: z.uuid(),
+  source: z.enum(EPartnerImportSource),
+  fileName: z.string().nullable(),
+  externalSystem: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  createdBy: userRefSchema.nullable(),
+  status: z.enum(EPartnerImportStatus),
+  totalRows: z.number().int().positive(),
+  lastRowNumber: z.number().int().positive(),
+  importedCount: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  skippedCount: z.number().int().nonnegative(),
+  pendingCount: z.number().int().nonnegative(),
+  failedAtRowNumber: z.number().int().positive().nullable(),
+  hasSourceFile: z.literal(false),
+}) satisfies z.ZodType<IPartnerImport>;
+
+export const partnerImportRowSchema = z.strictObject({
+  id: z.uuid(),
+  importId: z.uuid(),
+  rowNumber: z.number().int().positive(),
+  result: z.enum(EPartnerImportRowResult).nullable(),
+  reason: z
+    .strictObject({
+      code: z.enum(EPartnerImportRowReason),
+      column: z.enum(EPartnerImportColumn).nullable(),
+      value: z.string().nullable(),
+    })
+    .nullable(),
+  cells: z.partialRecord(z.enum(EPartnerImportColumn), z.string()),
+  partner: codedRefSchema.nullable(),
+  isCodeAssigned: z.boolean(),
+  suggestions: z.array(partnerDuplicateSuggestionSchema),
+}) satisfies z.ZodType<IPartnerImportRow>;
+
+export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
+  import: partnerImportSchema.pick({
+    id: true,
+    source: true,
+    fileName: true,
+    externalSystem: true,
+    createdAt: true,
+  }),
+}) satisfies z.ZodType<IPartnerImportPendingRow>;

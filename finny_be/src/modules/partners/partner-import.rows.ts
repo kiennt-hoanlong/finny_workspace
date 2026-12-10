@@ -1,0 +1,218 @@
+import {
+  EApiErrorCode,
+  EPartnerImportColumn,
+  EPartnerImportRowReason,
+  EPartnerSource,
+  IPartnerImportRowReasonDetail,
+  TPartnerImportCells,
+} from '@finny/shared';
+import { HttpStatus } from '@nestjs/common';
+import { PartnerImportRowResult, Prisma } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
+import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
+import { IDuplicateProbe, IStoredSuggestion } from './partner-duplicates';
+import {
+  checkImportRow,
+  IImportCatalogues,
+  IImportEntry,
+  splitGroupCodes,
+} from './partner-import-row.rules';
+import { toPartnerMatchName } from './partner-match.rules';
+import { insertPartner } from './partners.service';
+
+/** A row's one result (QT-15), as it is written. */
+export interface IRowOutcome {
+  result: PartnerImportRowResult;
+  reason: IPartnerImportRowReasonDetail | null;
+  partnerId: string | null;
+  isCodeAssigned: boolean;
+  suggestions: IStoredSuggestion[];
+  /** A row left waiting: what a later import compares its rows with (UC 4.6 step 4c). */
+  waiting: IImportEntry | null;
+}
+
+const NO_OUTCOME = {
+  reason: null,
+  partnerId: null,
+  isCodeAssigned: false,
+  suggestions: [],
+  waiting: null,
+} as const satisfies Omit<IRowOutcome, 'result'>;
+
+export const rowReason = (
+  code: EPartnerImportRowReason,
+  value: string | null = null,
+): IPartnerImportRowReasonDetail => ({ code, column: null, value });
+
+export const errorOutcome = (reason: IPartnerImportRowReasonDetail): IRowOutcome => ({
+  ...NO_OUTCOME,
+  result: PartnerImportRowResult.ERROR,
+  reason,
+});
+
+export const skippedOutcome = (reason: IPartnerImportRowReasonDetail): IRowOutcome => ({
+  ...NO_OUTCOME,
+  result: PartnerImportRowResult.SKIPPED,
+  reason,
+});
+
+export const pendingOutcome = (
+  entry: IImportEntry,
+  suggestions: IStoredSuggestion[],
+): IRowOutcome => ({
+  ...NO_OUTCOME,
+  result: PartnerImportRowResult.PENDING,
+  reason: rowReason(EPartnerImportRowReason.DuplicateSuggested),
+  suggestions,
+  waiting: entry,
+});
+
+export const importedOutcome = (partnerId: string, isCodeAssigned: boolean): IRowOutcome => ({
+  ...NO_OUTCOME,
+  result: PartnerImportRowResult.IMPORTED,
+  partnerId,
+  isCodeAssigned,
+});
+
+/** What the outcome writes on the row, every column of a result set again. */
+export const toRowData = (
+  outcome: IRowOutcome,
+): Prisma.PartnerImportRowUncheckedUpdateManyInput => {
+  const matchName = outcome.waiting ? toPartnerMatchName(outcome.waiting.name) : '';
+  return {
+    result: outcome.result,
+    reasonCode: outcome.reason?.code ?? null,
+    reasonColumn: outcome.reason?.column ?? null,
+    reasonValue: outcome.reason?.value ?? null,
+    partnerId: outcome.partnerId,
+    isCodeAssigned: outcome.isCodeAssigned,
+    suggestions: outcome.suggestions.map(({ partnerId, signals, matchedMergedId }) => ({
+      partnerId,
+      signals,
+      matchedMergedId,
+    })),
+    matchName: matchName === '' ? null : matchName,
+    taxCode: outcome.waiting?.taxCode ?? null,
+    identityNo: outcome.waiting?.identityNo ?? null,
+  };
+};
+
+export const importRowDecidedError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerImportRowDecided,
+    'The row no longer waits for a choice',
+  );
+
+/** The banks and groups a row names, read in the transaction that checks it. */
+export const loadCatalogues = async (
+  tx: Prisma.TransactionClient,
+  cells: TPartnerImportCells,
+): Promise<IImportCatalogues> => {
+  const groupCodes = splitGroupCodes(cells[EPartnerImportColumn.GroupCodes]);
+  const bankShortName = cells[EPartnerImportColumn.BankShortName]?.trim() ?? '';
+  const groups =
+    groupCodes.length === 0
+      ? []
+      : await tx.partnerGroup.findMany({
+          where: { code: { in: groupCodes } },
+          select: { id: true, code: true, isActive: true },
+        });
+  const banks =
+    bankShortName === ''
+      ? []
+      : await tx.bank.findMany({
+          where: { shortName: { equals: bankShortName, mode: Prisma.QueryMode.insensitive } },
+          select: { id: true, shortName: true },
+        });
+  return {
+    groups: new Map(groups.map(({ id, code, isActive }) => [code, { id, isActive }])),
+    banks: new Map(banks.map(({ id, shortName }) => [shortName.toLowerCase(), id])),
+  };
+};
+
+/**
+ * UC 4.6 step 4a and 4b: the checks of the row, then its code. A row that passes them is the
+ * partner it would create; any other gets its result here.
+ */
+export const checkRowAgainstDirectory = async (
+  tx: Prisma.TransactionClient,
+  cells: TPartnerImportCells,
+): Promise<IImportEntry | IRowOutcome> => {
+  const check = checkImportRow(cells, await loadCatalogues(tx, cells));
+  if (check.reason) {
+    return errorOutcome(check.reason);
+  }
+  // QT-16 b: a code a partner carries, or carried before a code change, is never taken again.
+  if (check.entry.code !== null && (await isPartnerCodeTaken(tx, check.entry.code))) {
+    return skippedOutcome(rowReason(EPartnerImportRowReason.CodeExists));
+  }
+  return check.entry;
+};
+
+export const isRowOutcome = (value: IImportEntry | IRowOutcome): value is IRowOutcome =>
+  'result' in value;
+
+/**
+ * UC 4.6 step 4c: a row with the name, tax code or ID number of a row of an earlier import that
+ * still waits for a choice is skipped, so one partner is not asked about twice.
+ */
+export const isWaitingInEarlierImport = async (
+  tx: Prisma.TransactionClient,
+  earlierThan: Date,
+  entry: IImportEntry,
+): Promise<boolean> => {
+  const matchName = toPartnerMatchName(entry.name);
+  const same: Prisma.PartnerImportRowWhereInput[] = [
+    ...(matchName === '' ? [] : [{ matchName }]),
+    ...(entry.taxCode === null ? [] : [{ taxCode: entry.taxCode }]),
+    ...(entry.identityNo === null ? [] : [{ identityNo: entry.identityNo }]),
+  ];
+  if (same.length === 0) {
+    return false;
+  }
+  const waiting = await tx.partnerImportRow.count({
+    where: {
+      result: PartnerImportRowResult.PENDING,
+      import: { createdAt: { lt: earlierThan } },
+      OR: same,
+    },
+  });
+  return waiting > 0;
+};
+
+export const toDuplicateProbe = (entry: IImportEntry): IDuplicateProbe => ({
+  name: entry.name,
+  taxCode: entry.taxCode,
+  identityNo: entry.identityNo,
+  bankAccountNo: entry.bankAccount?.accountNo ?? null,
+  phone: entry.phone,
+  email: entry.email,
+});
+
+/**
+ * UC 4.6 step 4e: the partner of the row, from Excel, given a code when the row had none, with
+ * its bank account as the default one (QT-28 c).
+ */
+export const createImportedPartner = async (
+  tx: Prisma.TransactionClient,
+  { code, groupIds, bankAccount, ...fields }: IImportEntry,
+  actorId: string,
+): Promise<{ id: string; code: string; name: string }> => {
+  const partner = await insertPartner(
+    tx,
+    {
+      code: code ?? (await nextPartnerAutoCode(tx)),
+      groupIds,
+      fields,
+      source: EPartnerSource.Excel,
+    },
+    actorId,
+  );
+  if (bankAccount) {
+    await tx.partnerBankAccount.create({
+      data: { partnerId: partner.id, ...bankAccount, isDefault: true },
+    });
+  }
+  return partner;
+};

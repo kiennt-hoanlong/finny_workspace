@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
   ENotificationKind,
+  IPartnerCodeChangedControlNotice,
+  IPartnerCodeChangeNotice,
+  IPartnerCodeChangeRejectedNotice,
+  IPartnerCodeChangeReminderNotice,
+  IPartnerMergedControlNotice,
   ITemporaryLockNotice,
   ITemporaryPasswordReissuedNotice,
 } from './notification-kinds';
@@ -60,6 +65,57 @@ const composeReissuedMail = (notice: ITemporaryPasswordReissuedNotice): TMailCon
   text: `${notice.actor} vừa cấp lại mật khẩu tạm trên tài khoản của ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
 });
 
+const withLink = (text: string, link: string | null): string =>
+  link === null ? text : `${text}: ${link}`;
+
+/** FIN-03 QT-24.4 c, word for word but the company, which the request names in full. */
+const composeCodeChangeTurnMail = (notice: IPartnerCodeChangeNotice): TMailContent => ({
+  subject: 'Finny: yêu cầu đổi mã chờ bạn duyệt',
+  text: withLink(
+    `Có yêu cầu đổi mã ${notice.oldCode} thành ${notice.newCode} của ${notice.companyName} chờ bạn duyệt`,
+    notice.link,
+  ),
+});
+
+/** FIN-03 UC 4.10 4c. */
+const composeCodeChangeReminderMail = (notice: IPartnerCodeChangeReminderNotice): TMailContent => ({
+  subject: 'Finny: nhắc duyệt yêu cầu đổi mã',
+  text: withLink(
+    `Yêu cầu đổi mã ${notice.oldCode} thành ${notice.newCode} đã chờ duyệt ${notice.waitedDays} ngày. Hãy duyệt hoặc từ chối`,
+    notice.link,
+  ),
+});
+
+/** FIN-03 UC 4.10 4a: the submitter learns the outcome, with the reason. */
+const composeCodeChangeRejectedMail = (notice: IPartnerCodeChangeRejectedNotice): TMailContent => ({
+  subject: 'Finny: yêu cầu đổi mã bị từ chối',
+  text: withLink(
+    `Yêu cầu đổi mã ${notice.oldCode} thành ${notice.newCode} của ${notice.companyName} bị từ chối, mã giữ nguyên. Lý do: ${notice.reason}`,
+    notice.link,
+  ),
+});
+
+/** FIN-03 QT-32 d: "Đã gộp DT00131 vào DT00125", and a line for each account moved. */
+const composePartnerMergedMail = (notice: IPartnerMergedControlNotice): TMailContent => ({
+  subject: 'Finny: thông báo kiểm soát, gộp đối tác',
+  text: [
+    `Đã gộp ${notice.merged.code} vào ${notice.kept.code} (${notice.kept.name}). ` +
+      `Đối tác bị gộp: ${notice.merged.name}. ` +
+      `Người xác nhận: ${notice.actorName}, lúc ${formatDateTime(new Date(notice.mergedAt))}`,
+    ...(notice.movedAccounts.length > 0 ? ['Tài khoản ngân hàng chuyển sang:'] : []),
+    ...notice.movedAccounts.map(({ bank, lastDigits }) => `${bank}, số cuối ${lastDigits}`),
+  ].join('\n'),
+});
+
+/** FIN-03 QT-32 b, c. */
+const composePartnerCodeChangedMail = (notice: IPartnerCodeChangedControlNotice): TMailContent => ({
+  subject: 'Finny: thông báo kiểm soát, đổi mã đối tác',
+  text:
+    `Đổi mã đối tác ${notice.oldCode} thành ${notice.newCode} (${notice.partnerName}) có hiệu lực, ` +
+    `theo yêu cầu ở ${notice.companyName}. ` +
+    `Người duyệt bước cuối: ${notice.actorName}, lúc ${formatDateTime(new Date(notice.changedAt))}`,
+});
+
 const isoMoment = z.iso.datetime();
 
 // What the database holds of a notice is read back as unknown JSON.
@@ -77,6 +133,40 @@ const reissuedNoticeSchema = z.object({
   at: isoMoment,
 }) satisfies z.ZodType<ITemporaryPasswordReissuedNotice>;
 
+const codeChangeNoticeSchema = z.object({
+  oldCode: z.string(),
+  newCode: z.string(),
+  companyName: z.string(),
+  link: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerCodeChangeNotice>;
+
+const codeChangeReminderNoticeSchema = codeChangeNoticeSchema.extend({
+  waitedDays: z.number().int().positive(),
+}) satisfies z.ZodType<IPartnerCodeChangeReminderNotice>;
+
+const noticeRefSchema = z.object({ code: z.string(), name: z.string() });
+
+const partnerMergedNoticeSchema = z.object({
+  actorName: z.string(),
+  mergedAt: isoMoment,
+  merged: noticeRefSchema,
+  kept: noticeRefSchema,
+  movedAccounts: z.array(z.object({ bank: z.string(), lastDigits: z.string() })),
+}) satisfies z.ZodType<IPartnerMergedControlNotice>;
+
+const partnerCodeChangedNoticeSchema = z.object({
+  actorName: z.string(),
+  changedAt: isoMoment,
+  oldCode: z.string(),
+  newCode: z.string(),
+  partnerName: z.string(),
+  companyName: z.string(),
+}) satisfies z.ZodType<IPartnerCodeChangedControlNotice>;
+
+const codeChangeRejectedNoticeSchema = codeChangeNoticeSchema.extend({
+  reason: z.string(),
+}) satisfies z.ZodType<IPartnerCodeChangeRejectedNotice>;
+
 /**
  * The mail of a notice that is sent from what the database holds of it. Throws for a kind that
  * is never stored (a temporary password) and for a payload that does not fit its kind.
@@ -87,6 +177,16 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
       return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
     case ENotificationKind.TemporaryPasswordReissued:
       return composeReissuedMail(reissuedNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangeTurn:
+      return composeCodeChangeTurnMail(codeChangeNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangeReminder:
+      return composeCodeChangeReminderMail(codeChangeReminderNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangeRejected:
+      return composeCodeChangeRejectedMail(codeChangeRejectedNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerMergedControl:
+      return composePartnerMergedMail(partnerMergedNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangedControl:
+      return composePartnerCodeChangedMail(partnerCodeChangedNoticeSchema.parse(payload));
     default:
       throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

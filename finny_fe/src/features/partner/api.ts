@@ -5,10 +5,16 @@ import { apiClient, emptyResponseSchema } from '@/lib';
 import {
   bankListSchema,
   createPartnerMergeSuggestionResultSchema,
+  internalCompanyListSchema,
   partnerBankAccountListSchema,
   partnerBankAccountSchema,
+  partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerCompanySettingListSchema,
+  partnerCompanySettingSchema,
+  partnerDuplicateSuggestionListSchema,
+  partnerExportRowListSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
   partnerImportPageSchema,
@@ -20,6 +26,7 @@ import {
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
   partnerPageSchema,
+  partnerRevealedNumbersSchema,
   partnerSchema,
   pendingPartnerCodeChangeSchema,
 } from './schemas';
@@ -28,6 +35,7 @@ import type {
   IAddPartnerAliasInput,
   IApprovePartnerCodeChangeInput,
   IBank,
+  ICodedRef,
   IConfirmPartnerMergeInput,
   ICreatePartnerCodeChangeInput,
   ICreatePartnerGroupInput,
@@ -35,10 +43,14 @@ import type {
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
+  IFindPartnerDuplicatesInput,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCompanySetting,
+  IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
   IPartnerGroup,
   IPartnerGroupListQuery,
   IPartnerImport,
@@ -52,10 +64,13 @@ import type {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
+  IPartnerRevealedNumbers,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
+  IRemovePartnerAliasInput,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
+  TPartnerExportQuery,
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
 
@@ -65,6 +80,7 @@ import type {
   ICreatePartnerBankAccountVariables,
   IPartnerBankAccountRef,
   IUpdatePartnerBankAccountVariables,
+  IUpdatePartnerCompanySettingVariables,
   IUpdateVariables,
 } from './types';
 
@@ -96,11 +112,36 @@ export const getPartners = async (
 ): Promise<IPaginatedResponse<IPartner>> =>
   apiClient(`/partners${toQueryString({ ...filter })}`, partnerPageSchema);
 
+/**
+ * QT-36: "Xuất ra Excel", the partners under the filters of the list, "Ngày tạo" included. Each
+ * call is a line of the audit log, so it is sent on a click; the page writes the MISA file.
+ */
+export const exportPartners = async (filter: TPartnerExportQuery): Promise<IPartnerExportRow[]> =>
+  apiClient(`/partners/export${toQueryString({ ...filter })}`, partnerExportRowListSchema, {
+    method: 'POST',
+  });
+
 export const getPartnerById = async (id: string): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema);
 
+/**
+ * "Lưu" on the "Thêm đối tác" form: `notDuplicateOfIds` names the suggestions the user answered
+ * "Không phải, tạo mới" to (QT-22 e, f).
+ */
 export const createPartner = async (input: ICreatePartnerInput): Promise<IPartner> =>
   apiClient('/partners', partnerSchema, { method: 'POST', body: JSON.stringify(input) });
+
+/**
+ * "Có phải là …?" (QT-21): the partners the form's partner may be, strongest first, at most
+ * `PARTNER_DUPLICATE_SUGGESTIONS_MAX`. A read sent as POST, so ID numbers stay out of the address.
+ */
+export const findPartnerDuplicates = async (
+  input: IFindPartnerDuplicatesInput,
+): Promise<IPartnerDuplicateSuggestion[]> =>
+  apiClient('/partners/duplicate-suggestions', partnerDuplicateSuggestionListSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 
 /** A field left out keeps its value; `groupIds` replaces the groups. The code never changes here. */
 export const updatePartner = async ({
@@ -125,6 +166,32 @@ export const addPartnerAlias = async ({
     body: JSON.stringify(input),
   });
 
+/** QT-18: removes an alias, by the name the partner lists; answers with the partner. */
+export const removePartnerAlias = async ({
+  id,
+  input,
+}: IUpdateVariables<IRemovePartnerAliasInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases/remove`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/**
+ * UC 4.8 "Xóa": `PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge. The partner and
+ * its accounts and aliases are gone; its code stays taken.
+ */
+export const deletePartner = async (id: string): Promise<void> =>
+  apiClient(`/partners/${encodeURIComponent(id)}`, emptyResponseSchema, { method: 'DELETE' });
+
+/**
+ * QT-34 b: "Hiện" on the partner page, for the Update cell. Each call is a line of the audit log,
+ * so it is sent on a click, never to fill a page.
+ */
+export const revealPartnerNumbers = async (id: string): Promise<IPartnerRevealedNumbers> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/reveal`, partnerRevealedNumbersSchema, {
+    method: 'POST',
+  });
+
 export const getPartnerGroups = async (
   filter: IPartnerGroupListQuery,
 ): Promise<IPaginatedResponse<IPartnerGroup>> =>
@@ -146,6 +213,10 @@ export const updatePartnerGroup = async ({
   });
 
 /** The bank catalogue, in the order of the short names. */
+/** The companies a partner can be marked as ("Pháp nhân tương ứng"): the active ones, by code. */
+export const getInternalCompanies = async (): Promise<ICodedRef[]> =>
+  apiClient('/internal-companies', internalCompanyListSchema);
+
 export const getBanks = async (): Promise<IBank[]> => apiClient('/banks', bankListSchema);
 
 const bankAccountsPath = (partnerId: string): string =>
@@ -178,6 +249,27 @@ export const updatePartnerBankAccount = async ({
 
 export const deletePartnerBankAccount = async (account: IPartnerBankAccountRef): Promise<void> =>
   apiClient(bankAccountPath(account), emptyResponseSchema, { method: 'DELETE' });
+
+const companySettingsPath = (partnerId: string): string =>
+  `/partners/${encodeURIComponent(partnerId)}/company-settings`;
+
+/** "Thiết lập theo pháp nhân": a row per company where the user may see the directory. */
+export const getPartnerCompanySettings = async (
+  partnerId: string,
+): Promise<IPartnerCompanySetting[]> =>
+  apiClient(companySettingsPath(partnerId), partnerCompanySettingListSchema);
+
+/** UC 4.7 "Lưu": a field left empty takes the default; every field empty, all of them. */
+export const updatePartnerCompanySetting = async ({
+  partnerId,
+  companyId,
+  input,
+}: IUpdatePartnerCompanySettingVariables): Promise<IPartnerCompanySetting> =>
+  apiClient(
+    `${companySettingsPath(partnerId)}/${encodeURIComponent(companyId)}`,
+    partnerCompanySettingSchema,
+    { method: 'PUT', body: JSON.stringify(input) },
+  );
 
 const importPath = (id: string): string => `/partner-imports/${encodeURIComponent(id)}`;
 
@@ -273,6 +365,10 @@ export const getPartnerCodeChangeById = async (id: string): Promise<IPartnerCode
 /** The steps a request of the caller would go through at their working company. */
 export const getPartnerCodeChangePreview = async (): Promise<IPartnerCodeChangePreview> =>
   apiClient('/partner-code-changes/preview', partnerCodeChangePreviewSchema);
+
+/** "Đề nghị chờ tôi duyệt": the requests whose waiting step the caller decides, oldest first. */
+export const getPartnerCodeChangesWaitingForMe = async (): Promise<IPartnerCodeChange[]> =>
+  apiClient('/partner-code-changes/waiting-for-me', partnerCodeChangeListSchema);
 
 /** Approves the step named in `input`; answers with the request as it stands after. */
 export const approvePartnerCodeChange = async ({
