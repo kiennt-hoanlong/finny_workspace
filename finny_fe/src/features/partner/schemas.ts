@@ -27,6 +27,7 @@ import {
   PARTNER_CODE_PATTERN,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
@@ -529,3 +530,32 @@ export const partnerCompanySettingFormSchema = z.object({
 }) satisfies z.ZodType<TUpdatePartnerCompanySettingInput>;
 
 export type TPartnerCompanySettingFormValues = z.input<typeof partnerCompanySettingFormSchema>;
+
+/**
+ * The upload card of design 4.6: one file to read. Whether it is the template within the limits
+ * is judged when it is read, as only reading tells.
+ */
+export const partnerImportUploadSchema = z.object({
+  file: z
+    .instanceof(File)
+    .nullable()
+    .pipe(z.instanceof(File, { error: 'partner:import.upload.problem.noFile' })),
+});
+
+/** What the upload card holds: nothing until a file is chosen. */
+export type TPartnerImportUploadValues = z.input<typeof partnerImportUploadSchema>;
+
+export type TPartnerImportUploadInput = z.output<typeof partnerImportUploadSchema>;
+
+/** "Bỏ qua dòng này" (UC 4.6 step 6): the reason goes into the log, so it is required. */
+export const partnerImportSkipSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:import.pending.skipDialog.required' })
+    .max(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH, {
+      error: 'partner:import.pending.skipDialog.tooLong',
+    }),
+});
+
+export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;

@@ -109,7 +109,10 @@ describe('PartnerList', () => {
 
     const pager = await screen.findByRole('navigation', { name: 'Pages' });
     expect(within(pager).getByText('Page 1 of 3')).toBeInTheDocument();
-    expect(within(pager).getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    expect(within(pager).getByRole('button', { name: 'Previous page' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByText('1–50 of 120 · 50 rows per page · sorted by code')).toBeInTheDocument();
 
     await userEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
