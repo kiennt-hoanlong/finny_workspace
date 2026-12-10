@@ -344,6 +344,7 @@ describe('AuthService', () => {
             ...view,
             activeCompany: company,
             permissions: ['FIN-01.view'],
+            isAdministrator: false,
             mustChangePassword: false,
           },
           notice,
@@ -436,7 +437,7 @@ describe('AuthService', () => {
       expect(permissions.findHeld).toHaveBeenCalledWith(account.id, company.id);
     });
 
-    it("leaves FIN-03's write cells out of an administrator's session (FIN-03 §1)", async () => {
+    it("leaves FIN-03's write cells out of an administrator's session, and says why (FIN-03 §1)", async () => {
       sessions.switchCompany.mockResolvedValue(true);
       workingCompany.findById.mockResolvedValue(company);
       workingCompany.isAdministrator.mockResolvedValue(true);
@@ -451,6 +452,7 @@ describe('AuthService', () => {
 
       await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
         permissions: ['FIN-01.view', 'FIN-03.export', 'FIN-03.view'],
+        isAdministrator: true,
       });
     });
 

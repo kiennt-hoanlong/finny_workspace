@@ -78,6 +78,7 @@ export const sessionUserSchema = userSchema.extend({
   activeCompany: workingCompanySchema.nullable(),
   mustChangePassword: z.boolean(),
   permissions: z.array(z.string()),
+  isAdministrator: z.boolean(),
 }) satisfies z.ZodType<TSessionUser>;
 
 export const loginResultSchema = tokenPairSchema.extend({

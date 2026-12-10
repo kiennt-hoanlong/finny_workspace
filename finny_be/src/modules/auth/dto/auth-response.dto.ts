@@ -34,6 +34,13 @@ export class SessionUserResponseDto extends UserResponseDto implements TSessionU
 
   @ApiProperty({ type: [String], example: ['FIN-01.view'] })
   permissions!: string[];
+
+  @ApiProperty({
+    description:
+      'Holds the Quản trị role at any company: FIN-03 refuses them every write, so `permissions` ' +
+      'lists none of FIN-03, and its pages say why (FIN-03 §1, UC 4.2 1a)',
+  })
+  isAdministrator!: boolean;
 }
 
 class LoginNoticeResponseDto implements ILoginNotice {

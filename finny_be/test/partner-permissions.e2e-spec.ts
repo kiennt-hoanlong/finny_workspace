@@ -326,13 +326,19 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       { after: { attempted: 'FIN-03.create', ...refused } },
       { after: { attempted: 'FIN-03.create', ...refused } },
     ]);
-    // FIN-03 §1 in the session as well, so the pages hide the buttons the server refuses.
-    for (const { permissions } of [session, signedIn.user]) {
+    // FIN-03 §1 in the session as well, so the pages hide the buttons the server refuses, and
+    // say why when one is opened all the same (UC 4.2 1a).
+    for (const { permissions, isAdministrator } of [session, signedIn.user]) {
       expect(permissions).toContain('FIN-03.view');
       expect(permissions.filter((code) => /^FIN-03\.(create|update|delete)$/.test(code))).toEqual(
         [],
       );
+      expect(isAdministrator).toBe(true);
     }
+    const accountantSession = sessionUserSchema.parse(
+      (await call(accountant, ['get', '/auth/me'])).data,
+    );
+    expect(accountantSession.isAdministrator).toBe(false);
   });
 
   it('refuses a write that names another working company (FIN-01 QT-08 d, e)', async () => {
