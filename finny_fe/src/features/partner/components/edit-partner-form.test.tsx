@@ -31,6 +31,10 @@ describe('EditPartnerForm', () => {
       address: '12 Lang Ha, Dong Da, Ha Noi',
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
+      shortName: 'An Phat',
+      contactName: 'Ms Lan',
+      receivableCreditDays: 15,
+      payableCreditDays: 30,
     };
     renderWithProviders(<EditPartnerForm partner={partner} />);
 
@@ -48,16 +52,26 @@ describe('EditPartnerForm', () => {
     expect(screen.getByLabelText('Address')).toHaveValue('12 Lang Ha, Dong Da, Ha Noi');
     expect(screen.getByLabelText('Email')).toHaveValue('ketoan@anphat.test');
     expect(screen.getByLabelText('Phone')).toHaveValue('0243 123 4567');
+    expect(screen.getByLabelText('Short name')).toHaveValue('An Phat');
+    expect(screen.getByLabelText('Contact person')).toHaveValue('Ms Lan');
+    expect(screen.getByLabelText('Receivable')).toHaveValue('15');
+    expect(screen.getByLabelText('Payable')).toHaveValue('30');
   });
 
   it('saves the fields of the form, never the code, and goes back to the partner', async () => {
     const updates = answerUpdates();
-    const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+    const { router } = renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, receivableCreditDays: 15 }} />,
+    );
 
     const name = screen.getByLabelText('Partner name');
     await userEvent.clear(name);
     await userEvent.type(name, '  An Phat Paper JSC ');
     await userEvent.type(screen.getByLabelText('Phone'), '0243 123 4567');
+    await userEvent.type(screen.getByLabelText('Contact person'), 'Ms Lan');
+    // An emptied box takes the term away.
+    await userEvent.clear(screen.getByLabelText('Receivable'));
+    await userEvent.type(screen.getByLabelText('Payable'), '30');
     await save();
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
@@ -73,10 +87,40 @@ describe('EditPartnerForm', () => {
           address: null,
           phone: '0243 123 4567',
           email: null,
+          shortName: null,
+          contactName: 'Ms Lan',
+          receivableCreditDays: null,
+          payableCreditDays: 30,
         },
       },
     ]);
   });
+
+  it.each([
+    {
+      box: 'Receivable',
+      otherBox: 'Payable',
+      terms: { receivableCreditDays: 0, payableCreditDays: null },
+    },
+    {
+      box: 'Payable',
+      otherBox: 'Receivable',
+      terms: { receivableCreditDays: null, payableCreditDays: 0 },
+    },
+  ])(
+    'keeps a $box term of 0 days, payment on the day, apart from no term at all',
+    async ({ box, otherBox, terms }) => {
+      const updates = answerUpdates();
+      renderWithProviders(<EditPartnerForm partner={{ ...partnerFixture, ...terms }} />);
+
+      expect(screen.getByLabelText(box)).toHaveValue('0');
+      expect(screen.getByLabelText(otherBox)).toHaveValue('');
+      await save();
+
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).toMatchObject({ body: terms });
+    },
+  );
 
   it('checks the form before saving: nothing is sent while a field is wrong', async () => {
     const updates = answerUpdates();
