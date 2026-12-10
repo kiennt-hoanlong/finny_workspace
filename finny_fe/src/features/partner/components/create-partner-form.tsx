@@ -15,7 +15,7 @@ import type { IPartner } from '@finny/shared';
 /**
  * "Thêm đối tác" of design 4.2. Saving opens the new partner; a partner that looks like one
  * already in the directory first brings up the "Có phải là …?" dialog (QT-21), and using that
- * partner opens it.
+ * partner opens it, once the user said whether to fill in what it lacks (QT-22 c).
  */
 export const CreatePartnerForm = () => {
   const { t } = useTranslation(['partner', 'common']);
@@ -32,7 +32,7 @@ export const CreatePartnerForm = () => {
       setPartnerServerError(form, error);
     },
   });
-  const { choice } = flow;
+  const { choice, supplement } = flow;
 
   return (
     <>
@@ -65,6 +65,21 @@ export const CreatePartnerForm = () => {
           onConfirm={choice.confirmPrompt}
           pendingLabel={t('form.saving')}
           title={t(`duplicate.${choice.prompt.kind}.title`, { code: choice.prompt.partner.code })}
+        />
+      ) : null}
+      {/* QT-22 c, once the name is kept. With no "Hủy", Escape is "Bỏ qua". */}
+      {supplement.question ? (
+        <PartnerConfirmDialog
+          cancelLabel={t('supplement.skip')}
+          confirmLabel={t('supplement.confirm')}
+          description={supplement.description}
+          error={supplement.error}
+          isConfirmDisabled={supplement.isConfirmDisabled}
+          isPending={supplement.isPending}
+          onCancel={supplement.skip}
+          onConfirm={supplement.confirm}
+          pendingLabel={t('form.saving')}
+          title={t('supplement.title')}
         />
       ) : null}
     </>

@@ -3,6 +3,7 @@ import {
   EPartnerSearchMatchField,
   isMaskedPartnerNumber,
   normalizePartnerNameKey,
+  partnerTaxCodeProblem,
 } from '@finny/shared';
 
 import { formatVnd, getErrorTextKey, isApiError } from '@/lib';
@@ -305,6 +306,30 @@ export const isNewPartnerName = (
 ): boolean => {
   const key = normalizePartnerNameKey(typed);
   return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
+};
+
+/** What "Bổ sung" of QT-22 c fills in: the tax code, the address, or both. */
+export type TPartnerSupplementInput = Pick<IUpdatePartnerInput, 'taxCode' | 'address'>;
+
+/**
+ * "Bổ sung thông tin còn thiếu?" (QT-22 c): what the form typed that the partner used still lacks,
+ * the body of "Bổ sung" without its version. Empty: there is nothing to ask. A tax code that does
+ * not fit the kind and the country of that partner (QT-04) is left out: the backend would refuse it.
+ */
+export const toPartnerSupplementInput = (
+  partner: Pick<IPartner, 'kind' | 'isForeign' | 'taxCode' | 'address'>,
+  typed: Pick<TPartnerFormInput, 'taxCode' | 'address'>,
+): TPartnerSupplementInput => {
+  const { kind, isForeign } = partner;
+  const fillsTaxCode =
+    partner.taxCode === null &&
+    typed.taxCode !== null &&
+    partnerTaxCodeProblem({ kind, isForeign, taxCode: typed.taxCode }) === null;
+  const fillsAddress = partner.address === null && typed.address !== null;
+  return {
+    ...(fillsTaxCode ? { taxCode: typed.taxCode } : {}),
+    ...(fillsAddress ? { address: typed.address } : {}),
+  };
 };
 
 /** Whether a number box still holds the mask its saved number came with (QT-34 a). */

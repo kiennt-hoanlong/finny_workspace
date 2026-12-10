@@ -196,6 +196,22 @@
       "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
     }
   },
+  "supplement": {
+    "title": "Bổ sung thông tin còn thiếu?",
+    "description": {
+      "taxCode": "{{code}} {{name}} chưa có Mã số thuế. Bấm Bổ sung để điền Mã số thuế {{taxCode}} vào đối tác này; tên \"{{typedName}}\" lưu thành tên gọi khác.",
+      "address": "{{code}} {{name}} chưa có Địa chỉ. Bấm Bổ sung để điền Địa chỉ \"{{address}}\" vào đối tác này; tên \"{{typedName}}\" lưu thành tên gọi khác.",
+      "both": "{{code}} {{name}} chưa có Mã số thuế và Địa chỉ. Bấm Bổ sung để điền Mã số thuế {{taxCode}} và Địa chỉ \"{{address}}\" vào đối tác này; tên \"{{typedName}}\" lưu thành tên gọi khác."
+    },
+    "descriptionKnownName": {
+      "taxCode": "{{code}} {{name}} chưa có Mã số thuế. Bấm Bổ sung để điền Mã số thuế {{taxCode}} vào đối tác này.",
+      "address": "{{code}} {{name}} chưa có Địa chỉ. Bấm Bổ sung để điền Địa chỉ \"{{address}}\" vào đối tác này.",
+      "both": "{{code}} {{name}} chưa có Mã số thuế và Địa chỉ. Bấm Bổ sung để điền Mã số thuế {{taxCode}} và Địa chỉ \"{{address}}\" vào đối tác này."
+    },
+    "skip": "Bỏ qua",
+    "confirm": "Bổ sung",
+    "failed": "Chưa bổ sung được thông tin"
+  },
   "detail": {
     "edit": "Sửa",
     "deactivate": "Ngừng dùng",

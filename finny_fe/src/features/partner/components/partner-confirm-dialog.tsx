@@ -21,7 +21,10 @@ export interface IPartnerConfirmDialogError {
 interface IPartnerConfirmDialogProps {
   title: string;
   description?: string;
-  /** "Không" on the partner page (UC 4.3, 4.8), "Hủy" for the prompts of the form (QT-22). */
+  /**
+   * "Không" on the partner page (UC 4.3, 4.8), "Hủy" for the prompts of the form (QT-22), "Bỏ qua"
+   * for the question of QT-22 c.
+   */
   cancelLabel: string;
   confirmLabel: string;
   /** The confirm button while the request runs, e.g. "Đang xóa…". */
@@ -30,6 +33,8 @@ interface IPartnerConfirmDialogProps {
   tone?: 'destructive' | 'default';
   /** The request was sent: it cannot be called back, so the dialog waits for it. */
   isPending: boolean;
+  /** The confirm button stays off: sending again could only be refused as the last try was. */
+  isConfirmDisabled?: boolean;
   error?: IPartnerConfirmDialogError | null;
   onConfirm: () => void;
   /** The cancel button, Escape or a click outside: nothing is sent. Never while pending. */
@@ -38,8 +43,8 @@ interface IPartnerConfirmDialogProps {
 
 /**
  * A question asked before a change of the partner directory: "Xóa DT00125?", "Ngừng dùng …?",
- * "Xóa tên gọi khác …?" and the prompts of the duplicate dialog. The browser's `confirm()` is
- * not used (conventions 4).
+ * "Xóa tên gọi khác …?", the prompts of the duplicate dialog and "Bổ sung thông tin còn thiếu?".
+ * The browser's `confirm()` is not used (conventions 4).
  */
 export const PartnerConfirmDialog = ({
   title,
@@ -49,6 +54,7 @@ export const PartnerConfirmDialog = ({
   pendingLabel,
   tone = 'default',
   isPending,
+  isConfirmDisabled = false,
   error,
   onConfirm,
   onCancel,
@@ -74,7 +80,7 @@ export const PartnerConfirmDialog = ({
         <Button disabled={isPending} onClick={onCancel} variant="outline">
           {cancelLabel}
         </Button>
-        <Button disabled={isPending} onClick={onConfirm} variant={tone}>
+        <Button disabled={isPending || isConfirmDisabled} onClick={onConfirm} variant={tone}>
           {isPending ? pendingLabel : confirmLabel}
         </Button>
       </DialogFooter>
