@@ -102,6 +102,8 @@ handlers to it; the trigger's own handlers still run.
   along the row and keep their side and top.
 - Escape or a press outside closes them; Escape gives the focus back to the trigger and does not close a
   `Dialog` around them.
+- Popups nest (a `DateInput` calendar, a `Select` or a `Menu` inside a `Popover`): Escape closes only the
+  popup opened last, the innermost one, and the next Escape the one under it.
 - The gap to the trigger is 4px; set `--popup-gap` in a class passed as `className` to change it (App Header
   popups use 8px).
 - Single-choice lists use `type="radio"` items, on/off lists `type="checkbox"`.

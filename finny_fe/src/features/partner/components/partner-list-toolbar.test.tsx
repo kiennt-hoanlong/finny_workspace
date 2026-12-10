@@ -129,6 +129,25 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     expect(dayOf(first, '2027-01-26')).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('closes only the calendar on Escape, then the panel on the next Escape', async () => {
+    renderDirectory();
+    const panel = await openCreated('Created: All');
+
+    await userEvent.click(panel.getByRole('button', { name: 'Pick the first day' }));
+    const calendar = screen.getByRole('dialog', { name: 'Pick the first day' });
+    expect(calendar.contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard('{Escape}');
+
+    expect(calendar).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Created' })).toBeInTheDocument();
+    expect(panel.getByLabelText('From')).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: 'Created' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Created: All' })).toHaveFocus();
+  });
+
   it('keeps the days of the URL, and clears them', async () => {
     const requests = renderDirectory('?createdFrom=2027-01-01&createdTo=2027-01-31&page=2');
 

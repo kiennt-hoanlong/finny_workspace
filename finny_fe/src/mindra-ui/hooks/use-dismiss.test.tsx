@@ -29,6 +29,31 @@ const Harness = ({
   );
 };
 
+/** A popup inside another one and opened after it, as a Date Input calendar in a Popover. */
+const NestedHarness = ({
+  isInnerOpen,
+  onDismiss,
+}: {
+  isInnerOpen: boolean;
+  onDismiss: (popup: 'outer' | 'inner', reason: TDismissReason) => void;
+}) => {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  useDismiss({ isOpen: true, refs: [outerRef], onDismiss: (reason) => onDismiss('outer', reason) });
+  useDismiss({
+    isOpen: isInnerOpen,
+    refs: [innerRef],
+    onDismiss: (reason) => onDismiss('inner', reason),
+  });
+  return (
+    <div ref={outerRef}>
+      <div ref={innerRef}>
+        <button type="button">Trong lịch</button>
+      </div>
+    </div>
+  );
+};
+
 describe('useDismiss', () => {
   it('dismisses on a pointer press outside the trigger and the popup', () => {
     const onDismiss = vi.fn();
@@ -58,6 +83,23 @@ describe('useDismiss', () => {
       key: 'Escape',
     });
     expect(isNotPrevented).toBe(false);
+  });
+
+  it('leaves Escape to the popup opened last, then to the one under it', () => {
+    const onDismiss = vi.fn();
+    const { rerender } = render(<NestedHarness isInnerOpen={false} onDismiss={onDismiss} />);
+    rerender(<NestedHarness isInnerOpen onDismiss={onDismiss} />);
+    const day = screen.getByRole('button', { name: 'Trong lịch' });
+
+    expect(fireEvent.keyDown(day, { key: 'Escape' })).toBe(false);
+    expect(onDismiss.mock.calls).toEqual([['inner', 'escape']]);
+
+    rerender(<NestedHarness isInnerOpen={false} onDismiss={onDismiss} />);
+    fireEvent.keyDown(day, { key: 'Escape' });
+    expect(onDismiss.mock.calls).toEqual([
+      ['inner', 'escape'],
+      ['outer', 'escape'],
+    ]);
   });
 
   it('does nothing while closed', () => {
