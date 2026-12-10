@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { cn, Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { PartnerCheckField } from './partner-check-field';
+import { PartnerCreditDaysField } from './partner-credit-days-field';
 import styles from './partner-form.module.css';
 import { PartnerTextField } from './partner-text-field';
 
@@ -175,14 +176,13 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
         placeholder={t('form.contactNamePlaceholder')}
         {...register('contactName')}
       />
-      <PartnerTextField
-        autoComplete="off"
-        className={styles.number}
-        error={getErrorText(errors.creditDays?.message, PARTNER_CREDIT_DAYS_MAX)}
+      <PartnerCreditDaysField
+        control={control}
         id={`${id}-credit-days`}
-        inputMode="numeric"
-        label={t('field.creditDays')}
-        {...register('creditDays')}
+        error={getErrorText(
+          errors.receivableCreditDays?.message ?? errors.payableCreditDays?.message,
+          PARTNER_CREDIT_DAYS_MAX,
+        )}
       />
     </div>
   );

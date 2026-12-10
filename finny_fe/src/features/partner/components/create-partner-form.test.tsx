@@ -131,46 +131,56 @@ describe('CreatePartnerForm', () => {
         email: null,
         shortName: null,
         contactName: null,
-        creditDays: 0,
+        receivableCreditDays: null,
+        payableCreditDays: null,
       },
     ]);
   });
 
-  it('sends the short name, the contact person and the credit days (P0-T06.8)', async () => {
+  it('sends the short name, the contact person and both credit terms (P0-T06.8)', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
-    const creditDays = screen.getByLabelText('Default credit days');
-    expect(creditDays).toHaveValue('0');
+    const receivable = screen.getByLabelText('Receivable');
+    const payable = screen.getByLabelText('Payable');
+    const pair = screen.getByRole('group', { name: 'Default credit days' });
+    expect(pair).toContainElement(receivable);
+    expect(pair).toContainElement(payable);
+    expect(receivable).toHaveValue('');
+    expect(payable).toHaveValue('');
 
     await fillSupplier();
     await userEvent.type(screen.getByLabelText('Short name'), ' An Phat ');
     await userEvent.type(screen.getByLabelText('Contact person'), 'Ms Lan');
-    await userEvent.clear(creditDays);
-    await userEvent.type(creditDays, '45');
+    await userEvent.type(payable, '30');
     await save();
 
     await waitFor(() => expect(requests.bodies).toHaveLength(1));
     expect(requests.bodies[0]).toMatchObject({
       shortName: 'An Phat',
       contactName: 'Ms Lan',
-      creditDays: 45,
+      receivableCreditDays: null,
+      payableCreditDays: 30,
     });
   });
 
-  it('takes the credit days in whole days only', async () => {
+  it('takes whole days only, up to 999, and points at the box that holds too many', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
 
     await fillSupplier();
-    const creditDays = screen.getByLabelText('Default credit days');
-    await userEvent.clear(creditDays);
-    await userEvent.type(creditDays, '1.5');
+    const receivable = screen.getByLabelText('Receivable');
+    await userEvent.type(receivable, '-4x5');
+    expect(receivable).toHaveValue('45');
+    const payable = screen.getByLabelText('Payable');
+    await userEvent.type(payable, '1000');
     await save();
 
-    expect(
-      await screen.findByText('Credit days are a whole number from 0 to 999'),
-    ).toBeInTheDocument();
-    expect(creditDays).toBeInvalid();
+    const message = 'Credit days are a whole number from 0 to 999';
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(payable).toBeInvalid();
+    expect(payable).toHaveAccessibleDescription(message);
+    expect(payable).toHaveFocus();
+    expect(receivable).toBeValid();
     expect(requests).toEqual({ lookups: [], bodies: [] });
   });
 

@@ -76,6 +76,8 @@
     "phonePlaceholder": "Số điện thoại",
     "shortNamePlaceholder": "Tên gọi ngắn để tìm nhanh",
     "contactNamePlaceholder": "Họ tên người liên hệ",
+    "receivableCreditDays": "Phải thu",
+    "payableCreditDays": "Phải trả",
     "cancel": "Hủy",
     "save": "Lưu",
     "saving": "Đang lưu…",

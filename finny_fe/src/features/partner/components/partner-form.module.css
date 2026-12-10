@@ -32,9 +32,26 @@
   color: var(--mindra-muted-foreground);
 }
 
-/* A number sits at the right of its box, e.g. the credit days. */
-.number {
-  text-align: end;
+/* The two credit days boxes share the place design 4.2 gives one box: side by side, each after
+   its short label, so the field stays as tall as its neighbour. */
+.creditDays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+}
+
+.creditDaysBox {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+/* The title names the pair, so the label of each box reads lighter. Two classes, to win over
+   the label style of mindra-ui. */
+.creditDaysBox .creditDaysLabel {
+  flex: none;
+  color: var(--mindra-muted-foreground);
+  font-weight: var(--mindra-font-weight-regular);
 }
 
 /* A group of checkboxes under one title, e.g. "Tư cách". */

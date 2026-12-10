@@ -20,7 +20,8 @@ const VALUES: TPartnerFormValues = {
   phone: '',
   email: '',
   contactName: '',
-  creditDays: '0',
+  receivableCreditDays: null,
+  payableCreditDays: null,
 };
 
 /** The first message of each field, as the form shows them. */
@@ -42,7 +43,7 @@ describe('partnerFormSchema', () => {
       taxCode: ' 0101234567-a ',
       address: '  12 Láng Hạ ',
       email: ' ketoan@anphat.vn ',
-      creditDays: ' 30 ',
+      payableCreditDays: 30,
     });
 
     expect(input).toEqual({
@@ -57,20 +58,24 @@ describe('partnerFormSchema', () => {
       phone: null,
       email: 'ketoan@anphat.vn',
       contactName: null,
-      creditDays: 30,
+      receivableCreditDays: null,
+      payableCreditDays: 30,
     });
   });
 
-  it('reads the credit days as whole days, an empty box as 0', () => {
-    expect(partnerFormSchema.parse({ ...VALUES, creditDays: '' }).creditDays).toBe(0);
-    expect(partnerFormSchema.parse({ ...VALUES, creditDays: '045' }).creditDays).toBe(45);
-    expect(partnerFormSchema.parse({ ...VALUES, creditDays: '999' }).creditDays).toBe(999);
+  it('takes each credit term from 0 to 999 days', () => {
+    expect(
+      partnerFormSchema.parse({ ...VALUES, receivableCreditDays: 0, payableCreditDays: 999 }),
+    ).toMatchObject({ receivableCreditDays: 0, payableCreditDays: 999 });
   });
 
-  it.each(['-1', '1.5', '1 000', '30 ngày', '1000'])('refuses %j credit days', (creditDays) => {
-    expect(getMessages({ ...VALUES, creditDays })).toEqual({
-      creditDays: 'partner:form.error.creditDays',
-    });
+  it.each([-1, 1.5, 1000])('refuses %j credit days in either box', (days) => {
+    expect(getMessages({ ...VALUES, receivableCreditDays: days, payableCreditDays: days })).toEqual(
+      {
+        receivableCreditDays: 'partner:form.error.creditDays',
+        payableCreditDays: 'partner:form.error.creditDays',
+      },
+    );
   });
 
   it('keeps the short name and the contact person within their limits', () => {
@@ -123,12 +128,12 @@ describe('partnerFormSchema', () => {
 
   it('reports every field in one go, the cross-field rules included', () => {
     expect(
-      getMessages({ ...VALUES, name: '', isSupplier: false, taxCode: '', creditDays: '-5' }),
+      getMessages({ ...VALUES, name: '', isSupplier: false, taxCode: '', payableCreditDays: 1000 }),
     ).toEqual({
       name: 'common:validation.required',
       isCustomer: 'partner:form.error.roleRequired',
       taxCode: 'partner:form.error.taxCodeRequired',
-      creditDays: 'partner:form.error.creditDays',
+      payableCreditDays: 'partner:form.error.creditDays',
     });
   });
 });

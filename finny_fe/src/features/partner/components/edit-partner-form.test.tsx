@@ -33,7 +33,8 @@ describe('EditPartnerForm', () => {
       email: 'ketoan@anphat.test',
       shortName: 'An Phat',
       contactName: 'Ms Lan',
-      creditDays: 30,
+      receivableCreditDays: 15,
+      payableCreditDays: 30,
     };
     renderWithProviders(<EditPartnerForm partner={partner} />);
 
@@ -53,21 +54,24 @@ describe('EditPartnerForm', () => {
     expect(screen.getByLabelText('Phone')).toHaveValue('0243 123 4567');
     expect(screen.getByLabelText('Short name')).toHaveValue('An Phat');
     expect(screen.getByLabelText('Contact person')).toHaveValue('Ms Lan');
-    expect(screen.getByLabelText('Default credit days')).toHaveValue('30');
+    expect(screen.getByLabelText('Receivable')).toHaveValue('15');
+    expect(screen.getByLabelText('Payable')).toHaveValue('30');
   });
 
   it('saves the fields of the form, never the code, and goes back to the partner', async () => {
     const updates = answerUpdates();
-    const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+    const { router } = renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, receivableCreditDays: 15 }} />,
+    );
 
     const name = screen.getByLabelText('Partner name');
     await userEvent.clear(name);
     await userEvent.type(name, '  An Phat Paper JSC ');
     await userEvent.type(screen.getByLabelText('Phone'), '0243 123 4567');
     await userEvent.type(screen.getByLabelText('Contact person'), 'Ms Lan');
-    const creditDays = screen.getByLabelText('Default credit days');
-    await userEvent.clear(creditDays);
-    await userEvent.type(creditDays, '30');
+    // An emptied box takes the term away.
+    await userEvent.clear(screen.getByLabelText('Receivable'));
+    await userEvent.type(screen.getByLabelText('Payable'), '30');
     await save();
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
@@ -85,7 +89,8 @@ describe('EditPartnerForm', () => {
           email: null,
           shortName: null,
           contactName: 'Ms Lan',
-          creditDays: 30,
+          receivableCreditDays: null,
+          payableCreditDays: 30,
         },
       },
     ]);

@@ -122,6 +122,17 @@ const optionalText = (maxLength: number) =>
     .transform((value) => value || null);
 
 /**
+ * A number box of credit days (table 4.2, field 15). The box keeps digits only, so in practice
+ * only the upper limit can fail; an empty box is `null`, no term at the partner (QT-09).
+ */
+const creditDays = z
+  .number()
+  .int({ error: CREDIT_DAYS })
+  .min(0, { error: CREDIT_DAYS })
+  .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
+  .nullable();
+
+/**
  * The partner form of design 4.2, shared by "add" and "edit". The code and the tax code leave in
  * their stored form, as the backend would turn them. `satisfies`: what the form produces must
  * stay a valid body for the backend.
@@ -161,13 +172,8 @@ export const partnerFormSchema = z
       })
       .transform((value) => value || null),
     contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
-    // Whole days typed in a text box. An empty box is 0, the backend's default.
-    creditDays: z
-      .string()
-      .trim()
-      .regex(/^\d*$/, { error: CREDIT_DAYS })
-      .transform((value) => Number(value))
-      .pipe(z.number().max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })),
+    receivableCreditDays: creditDays,
+    payableCreditDays: creditDays,
   })
   // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
   .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
@@ -180,7 +186,10 @@ export const partnerFormSchema = z
     error: 'partner:form.error.taxCodeRequired',
   }) satisfies z.ZodType<ICreatePartnerInput>;
 
-/** What the form holds while it is filled in: every text box is a string, empty or not. */
+/**
+ * What the form holds while it is filled in: every text box is a string, empty or not, and a
+ * number box a number or `null`.
+ */
 export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
 /** What a valid form produces: the body of `POST /partners`. */

@@ -76,6 +76,8 @@
     "phonePlaceholder": "Phone number",
     "shortNamePlaceholder": "A short name to find the partner quickly",
     "contactNamePlaceholder": "Full name of the contact person",
+    "receivableCreditDays": "Receivable",
+    "payableCreditDays": "Payable",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving…",
