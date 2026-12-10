@@ -23,6 +23,7 @@ describe('CreatePartnerDto', () => {
     const { dto, refused } = await read(CreatePartnerDto, {
       code: '  ncc-01.a_b ',
       name: '  Công ty An Phát ',
+      shortName: '   ',
       taxCode: ' 0101234567-abc ',
       address: '   ',
       phone: '',
@@ -34,6 +35,7 @@ describe('CreatePartnerDto', () => {
     expect(dto).toMatchObject({
       code: 'NCC-01.A_B',
       name: 'Công ty An Phát',
+      shortName: null,
       taxCode: '0101234567-ABC',
       address: null,
       phone: null,
@@ -57,6 +59,7 @@ describe('CreatePartnerDto', () => {
     ['code', { code: 42 }],
     ['name', { name: '   ' }],
     ['name', { name: null }],
+    ['shortName', { shortName: 'x'.repeat(101) }],
     ['kind', { kind: null }],
     ['kind', { kind: 'COMPANY' }],
     ['isCustomer', { isCustomer: 'yes' }],

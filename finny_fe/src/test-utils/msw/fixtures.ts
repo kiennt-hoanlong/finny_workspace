@@ -1,4 +1,4 @@
-import { EPartnerKind, EPartnerStatus, EProductStatus } from '@finny/shared';
+import { EPartnerKind, EPartnerSource, EPartnerStatus, EProductStatus } from '@finny/shared';
 
 import type { IPartner, IPartnerDuplicateGroup, IPartnerGroup, IProduct } from '@finny/shared';
 
@@ -37,6 +37,8 @@ export const partnerFixture: IPartner = {
   id: 'pt-1',
   code: 'NCC0001',
   name: 'An Phat Paper Co., Ltd',
+  shortName: null,
+  aliases: [],
   kind: EPartnerKind.Organization,
   isCustomer: false,
   isSupplier: true,
@@ -46,6 +48,7 @@ export const partnerFixture: IPartner = {
   email: null,
   note: null,
   status: EPartnerStatus.Active,
+  source: EPartnerSource.Manual,
   internalCompany: null,
   mergedInto: null,
   groups: [{ id: partnerGroupFixture.id, code: partnerGroupFixture.code, name: 'Office supplies' }],

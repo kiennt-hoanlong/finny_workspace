@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerKind } from '@finny/shared';
+import { EApiErrorCode, EPartnerKind, EPartnerSource } from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, hasErrorCode } from '@/lib';
@@ -11,6 +11,7 @@ import {
 } from '@/test-utils';
 
 import {
+  addPartnerAlias,
   createPartner,
   getPartnerById,
   getPartnerDuplicates,
@@ -44,6 +45,8 @@ describe('partner api', () => {
       isSupplier: false,
       status: undefined,
       groupId: '',
+      isInternal: false,
+      source: EPartnerSource.Excel,
     });
 
     expect(page).toEqual(partnerPageFixture);
@@ -53,6 +56,8 @@ describe('partner api', () => {
       kind: EPartnerKind.Individual,
       isCustomer: 'true',
       isSupplier: 'false',
+      isInternal: 'false',
+      source: EPartnerSource.Excel,
     });
   });
 
@@ -135,5 +140,23 @@ describe('partner api', () => {
     }).catch((reason: unknown) => reason);
 
     expect(hasErrorCode(error, EApiErrorCode.PartnerMerged)).toBe(true);
+  });
+
+  it('adds a name to the partner it names, and answers with the partner', async () => {
+    let sent: { id: unknown; body: unknown } | undefined;
+    server.use(
+      http.post('*/partners/:id/aliases', async ({ params, request }) => {
+        sent = { id: params.id, body: await request.json() };
+        return HttpResponse.json({ ...partnerFixture, aliases: ['Cty An Phat'] });
+      }),
+    );
+
+    const partner = await addPartnerAlias({
+      id: partnerFixture.id,
+      input: { name: 'Cty An Phat' },
+    });
+
+    expect(partner.aliases).toEqual(['Cty An Phat']);
+    expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Cty An Phat' } });
   });
 });

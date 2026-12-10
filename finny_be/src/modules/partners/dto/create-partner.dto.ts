@@ -7,6 +7,7 @@ import {
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PHONE_MAX_LENGTH,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_TAX_CODE_PATTERN,
 } from '@finny/shared';
@@ -40,6 +41,9 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   @MinLength(1)
   @MaxLength(PARTNER_NAME_MAX_LENGTH)
   name!: string;
+
+  @OptionalTextField(PARTNER_SHORT_NAME_MAX_LENGTH)
+  shortName?: string | null;
 
   @ApiPropertyOptional({ enum: EPartnerKind, default: EPartnerKind.Organization })
   @OptionalNotNull()

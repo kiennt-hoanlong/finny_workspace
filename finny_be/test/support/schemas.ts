@@ -1,5 +1,6 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   EPartnerStatus,
   EUserRole,
   ICodedRef,
@@ -51,6 +52,8 @@ export const partnerSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
+  aliases: z.array(z.string()),
   kind: z.enum([EPartnerKind.Organization, EPartnerKind.Individual]),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
@@ -60,6 +63,7 @@ export const partnerSchema = z.strictObject({
   email: z.email().nullable(),
   note: z.string().nullable(),
   status: z.enum([EPartnerStatus.Active, EPartnerStatus.Inactive, EPartnerStatus.Merged]),
+  source: z.enum([EPartnerSource.Manual, EPartnerSource.Excel]),
   internalCompany: codedRefSchema.nullable(),
   mergedInto: codedRefSchema.nullable(),
   groups: z.array(codedRefSchema),
