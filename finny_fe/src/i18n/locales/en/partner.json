@@ -679,9 +679,9 @@
         "receivableCreditDays": "Default credit days for receivables (131): a whole number from 0 to {{creditDaysMax}}. Leave it empty when the partner has no default; 0 means due on the voucher date",
         "payableCreditDays": "Default credit days for payables (331): a whole number from 0 to {{creditDaysMax}}. Leave it empty when the partner has no default; 0 means due on the voucher date. Example: 30",
         "identityNo": "Individuals only: citizen identity number or passport number",
-        "groupCodes": "Codes of active partner groups, written exactly as in the catalog, upper and lower case included. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
+        "groupCodes": "Codes of active partner groups, as in the catalog. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
         "note": "A remark about the partner. Example: Bank transfer only",
-        "bankShortName": "The short name of the bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder",
+        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. The file takes no account at a foreign bank: add such an account on the partner's detail page",
         "bankAccountNo": "Required with an account. Digits only, 6 to 20 digits",
         "bankAccountHolder": "Required with an account. The name on the account",
         "bankBranch": "Optional. The branch that holds the account"

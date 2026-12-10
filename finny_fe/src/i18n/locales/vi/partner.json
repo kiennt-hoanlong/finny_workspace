@@ -679,9 +679,9 @@
         "receivableCreditDays": "Số ngày được nợ mặc định của khoản phải thu (131): số nguyên từ 0 đến {{creditDaysMax}}. Để trống nếu đối tác không có số ngày mặc định; 0 là đến hạn ngay ngày chứng từ",
         "payableCreditDays": "Số ngày được nợ mặc định của khoản phải trả (331): số nguyên từ 0 đến {{creditDaysMax}}. Để trống nếu đối tác không có số ngày mặc định; 0 là đến hạn ngay ngày chứng từ. Ví dụ: 30",
         "identityNo": "Chỉ nhập với cá nhân: số căn cước công dân hoặc số hộ chiếu",
-        "groupCodes": "Mã nhóm đối tác đang dùng, gõ đúng như trong danh mục, kể cả chữ hoa và chữ thường. Nhiều nhóm thì cách nhau bằng dấu phẩy, tối đa {{groupsMax}} nhóm. Ví dụ: VT, XD",
+        "groupCodes": "Mã nhóm đối tác đang dùng, như trong danh mục. Nhiều nhóm thì cách nhau bằng dấu phẩy, tối đa {{groupsMax}} nhóm. Ví dụ: VT, XD",
         "note": "Lưu ý về đối tác. Ví dụ: Chỉ nhận chuyển khoản",
-        "bankShortName": "Tên viết tắt của ngân hàng, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản",
+        "bankShortName": "Tên viết tắt của ngân hàng trong nước, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản. Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác",
         "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ số, từ 6 đến 20 chữ số",
         "bankAccountHolder": "Bắt buộc khi thêm tài khoản. Tên in trên tài khoản",
         "bankBranch": "Không bắt buộc. Chi nhánh mở tài khoản"
