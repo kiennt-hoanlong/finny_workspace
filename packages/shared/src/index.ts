@@ -1,3 +1,4 @@
+export * from './access-review';
 export * from './api-error';
 export * from './api-response';
 export * from './audit-log';
@@ -13,5 +14,6 @@ export * from './partner-merge-suggestion';
 export * from './permission';
 export * from './profile';
 export * from './record-history';
+export * from './role-admin';
 export * from './user';
 export * from './user-admin';

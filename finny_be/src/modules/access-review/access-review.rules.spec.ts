@@ -1,0 +1,205 @@
+import { EAttentionNote, ECompanyRole, EReviewAccountStatus } from '@finny/shared';
+import {
+  composeReviewRows,
+  filterReviewRows,
+  IReviewAccount,
+  IReviewInput,
+} from './access-review.rules';
+
+const NOW = new Date('2027-04-05T03:00:00.000Z');
+const HL = {
+  id: 'hl',
+  code: 'HL',
+  name: 'Hoàn Long',
+  isDualRoleAllowed: false,
+  newestEvidenceAt: null,
+};
+const MDR = {
+  id: 'mdr',
+  code: 'MDR',
+  name: 'Mindra',
+  isDualRoleAllowed: false,
+  newestEvidenceAt: null,
+};
+
+const account = (overrides: Partial<IReviewAccount> = {}): IReviewAccount => ({
+  id: 'u1',
+  name: 'Trưởng bộ phận QC',
+  status: EReviewAccountStatus.Active,
+  isResigned: false,
+  hasEmployeeRecord: true,
+  lastSeenAt: new Date('2027-04-01T00:00:00.000Z'),
+  ...overrides,
+});
+
+const compose = (overrides: Partial<IReviewInput> = {}): IReviewInput => ({
+  accounts: [account()],
+  assignments: [
+    {
+      userId: 'u1',
+      companyId: 'mdr',
+      role: ECompanyRole.Manager,
+      assignedByName: 'Quản trị viên',
+      assignedAt: new Date('2027-01-05T00:00:00.000Z'),
+    },
+  ],
+  companies: [HL, MDR],
+  employeesWithoutCitizenId: [],
+  roleNames: new Map([
+    [ECompanyRole.Manager, 'Quản lý'],
+    [ECompanyRole.Accountant, 'Kế toán'],
+    [ECompanyRole.Cashier, 'Thủ quỹ'],
+  ]),
+  now: NOW,
+  ...overrides,
+});
+
+const notesOf = (input: IReviewInput) => composeReviewRows(input).map(({ notes }) => notes);
+
+describe('composeReviewRows (FIN-01 UC 4.12, steps 1 and 3)', () => {
+  it('makes one row per assignment, with no note when nothing needs attention (H18)', () => {
+    const rows = composeReviewRows(compose());
+    expect(rows).toEqual([
+      expect.objectContaining({
+        userName: 'Trưởng bộ phận QC',
+        companyName: 'Mindra',
+        roleName: 'Quản lý',
+        assignedByName: 'Quản trị viên',
+        notes: [],
+      }),
+    ]);
+  });
+
+  it('marks a locked account still holding roles (QT-10, H20)', () => {
+    expect(
+      notesOf(compose({ accounts: [account({ status: EReviewAccountStatus.Locked })] })),
+    ).toEqual([[EAttentionNote.LockedWithRoles]]);
+  });
+
+  it('marks an account without an employee record (QT-02 c, H23)', () => {
+    expect(notesOf(compose({ accounts: [account({ hasEmployeeRecord: false })] }))).toEqual([
+      [EAttentionNote.NoEmployeeRecord],
+    ]);
+  });
+
+  it('counts 90 days from the last login: day 90 no note, day 91 a note (QT-46.6, kiểm thêm 5)', () => {
+    const at = (iso: string) =>
+      compose({
+        accounts: [account({ lastSeenAt: new Date('2027-01-04T02:00:00.000Z') })],
+        now: new Date(iso),
+      });
+    expect(notesOf(at('2027-04-04T03:00:00.000Z'))).toEqual([[]]);
+    expect(notesOf(at('2027-04-05T03:00:00.000Z'))).toEqual([[EAttentionNote.Inactive90Days]]);
+  });
+
+  it('does not mark a locked account as not logged in for 90 days', () => {
+    const notes = notesOf(
+      compose({
+        accounts: [
+          account({ status: EReviewAccountStatus.Locked, lastSeenAt: new Date('2026-01-01') }),
+        ],
+      }),
+    );
+    expect(notes).toEqual([[EAttentionNote.LockedWithRoles]]);
+  });
+
+  it('marks every row of a person holding a dual-role pair (QT-36, H21)', () => {
+    const assignments = [ECompanyRole.Accountant, ECompanyRole.Cashier].map((role) => ({
+      userId: 'u1',
+      companyId: 'hl',
+      role,
+      assignedByName: null,
+      assignedAt: NOW,
+    }));
+    expect(notesOf(compose({ assignments }))).toEqual([
+      [EAttentionNote.DualRole],
+      [EAttentionNote.DualRole],
+    ]);
+  });
+
+  it('shows resignation instead of the locked note (QT-43.4)', () => {
+    expect(
+      notesOf(
+        compose({ accounts: [account({ isResigned: true, status: EReviewAccountStatus.Locked })] }),
+      ),
+    ).toEqual([[EAttentionNote.ResignedWithRoles]]);
+    expect(notesOf(compose({ accounts: [account({ isResigned: true })] }))).toEqual([
+      [EAttentionNote.ResignedAccountOpen],
+    ]);
+  });
+
+  it('adds a row of its own for a dual-role company without a recent evidence file (QT-36c, H22)', () => {
+    const fresh = { ...HL, isDualRoleAllowed: true, newestEvidenceAt: new Date('2026-10-01') };
+    const stale = { ...MDR, isDualRoleAllowed: true, newestEvidenceAt: new Date('2026-04-04') };
+    const rows = composeReviewRows(compose({ companies: [fresh, stale] }));
+    const own = rows.filter((row) => row.role === null);
+    expect(own).toEqual([
+      expect.objectContaining({
+        companyName: 'Mindra',
+        userName: null,
+        assignedByName: null,
+        notes: [EAttentionNote.DualRoleNotReviewed],
+      }),
+    ]);
+  });
+
+  it('adds a row of its own per employee record without a citizen id (QT-21)', () => {
+    const rows = composeReviewRows(
+      compose({
+        employeesWithoutCitizenId: [
+          { id: 'e1', companyId: 'mdr', label: 'NV012 Trưởng bộ phận QC' },
+        ],
+      }),
+    );
+    expect(rows.at(-1)).toMatchObject({
+      employeeLabel: 'NV012 Trưởng bộ phận QC',
+      notes: [EAttentionNote.MissingCitizenId],
+    });
+  });
+});
+
+describe('filterReviewRows (UC 4.12, step 2)', () => {
+  const rows = composeReviewRows(
+    compose({
+      accounts: [
+        account(),
+        account({ id: 'u2', name: 'Thành Be', status: EReviewAccountStatus.Locked }),
+      ],
+      assignments: [
+        {
+          userId: 'u1',
+          companyId: 'mdr',
+          role: ECompanyRole.Manager,
+          assignedByName: null,
+          assignedAt: NOW,
+        },
+        {
+          userId: 'u2',
+          companyId: 'hl',
+          role: ECompanyRole.Accountant,
+          assignedByName: null,
+          assignedAt: NOW,
+        },
+      ],
+      employeesWithoutCitizenId: [{ id: 'e1', companyId: 'mdr', label: 'NV012' }],
+    }),
+  );
+
+  it('narrows by company, role, status and attention (H19, H20)', () => {
+    expect(filterReviewRows(rows, { companyId: 'hl' }).map((row) => row.userName)).toEqual([
+      'Thành Be',
+    ]);
+    expect(filterReviewRows(rows, { role: ECompanyRole.Manager })).toHaveLength(1);
+    expect(filterReviewRows(rows, { accountStatus: EReviewAccountStatus.Locked })).toHaveLength(1);
+    expect(filterReviewRows(rows, { onlyAttention: true }).map((row) => row.notes[0])).toEqual([
+      EAttentionNote.LockedWithRoles,
+      EAttentionNote.MissingCitizenId,
+    ]);
+  });
+
+  it('keeps the rows of their own out of a role filter', () => {
+    expect(filterReviewRows(rows, { role: ECompanyRole.Accountant }).every((row) => row.role)).toBe(
+      true,
+    );
+  });
+});

@@ -63,7 +63,7 @@ export class ControlRecipientsService {
     return [...new Set(everyDirector)].filter((id) => id !== subjectId);
   }
 
-  /** A role given on screen or by the system (Bảng 3.3a, the rows of 4.9): by that role. */
+  /** A role given or removed on screen (Bảng 3.3a, the rows of 4.9): by that role. */
   async findForRoleAssignment(
     tx: Prisma.TransactionClient,
     subjectId: string,
@@ -105,6 +105,11 @@ export class ControlRecipientsService {
       directorsByCompany: await this.findDirectors(tx),
       chiefAccountantIds: chiefAccountants.map(({ userId }) => userId),
     });
+  }
+
+  /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */
+  async findEveryDirector(tx: Prisma.TransactionClient): Promise<string[]> {
+    return [...new Set([...(await this.findDirectors(tx)).values()].flat())];
   }
 
   private async findDirectors(tx: Prisma.TransactionClient): Promise<Map<string, string[]>> {

@@ -17,6 +17,8 @@ import {
   INameChangedNotice,
   TCompanyOfficer,
   TOfficerChange,
+  IRoleCellsNotice,
+  IRoleRenamedNotice,
   IPasswordChangedNotice,
   IRoleAssignedNotice,
   ITemporaryLockNotice,
@@ -288,6 +290,69 @@ const composeAccountControlMail = (kind: string, payload: unknown): TMailContent
   }
 };
 
+const roleCellsSchema = z.object({
+  actor: z.string(),
+  roleName: z.string(),
+  cells: z.array(z.object({ module: z.string(), action: z.string() })).min(1),
+  at: isoMoment,
+}) satisfies z.ZodType<IRoleCellsNotice>;
+
+const roleRenamedSchema = z.object({
+  actor: z.string(),
+  originalName: z.string(),
+  oldName: z.string(),
+  newName: z.string(),
+  at: isoMoment,
+}) satisfies z.ZodType<IRoleRenamedNotice>;
+
+/** How a mail names an action of the matrix (FIN-01 QT-29). */
+const ACTION_LABELS: Readonly<Record<string, string>> = {
+  view: 'Xem',
+  create: 'Tạo',
+  update: 'Sửa',
+  delete: 'Xóa',
+  export: 'Xuất dữ liệu',
+  post: 'Ghi sổ',
+  unpost: 'Bỏ ghi sổ',
+  lock_period: 'Khóa kỳ',
+  reopen: 'Mở lại',
+  change_policy: 'Đổi chính sách',
+  confirm_difference: 'Xác nhận chênh lệch',
+};
+
+/** The control notices about roles and the matrix (FIN-01 UC 4.9, 4.11, 4.12). */
+const composeRoleControlMail = (kind: string, payload: unknown): TMailContent | null => {
+  switch (kind) {
+    case ENotificationKind.RoleRemovedControl: {
+      const notice = roleAssignedSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `gỡ vai trò ${notice.roleName} của ${notice.accountName} tại ${notice.companyName}`,
+      );
+    }
+    case ENotificationKind.RoleCellsSwitchedOnControl: {
+      const notice = roleCellsSchema.parse(payload);
+      const cells = notice.cells
+        .map(({ module, action }) => `${ACTION_LABELS[action] ?? action} ở ${module}`)
+        .join(', ');
+      return composeControlMail(notice, `bật quyền ${cells} cho vai trò ${notice.roleName}`);
+    }
+    case ENotificationKind.RoleRenamedControl: {
+      const notice = roleRenamedSchema.parse(payload);
+      return composeControlMail(
+        notice,
+        `đổi tên vai trò ${notice.originalName} từ ${notice.oldName} sang ${notice.newName}`,
+      );
+    }
+    case ENotificationKind.SessionEndedControl: {
+      const notice = accountChangeSchema.parse(payload);
+      return composeControlMail(notice, `kết thúc phiên đăng nhập của ${notice.accountName}`);
+    }
+    default:
+      return null;
+  }
+};
+
 const composeSecurityMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
     case ENotificationKind.TemporaryLock:
@@ -311,6 +376,7 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
   const content =
     composeSecurityMail(kind, payload) ??
     composeAccountControlMail(kind, payload) ??
+    composeRoleControlMail(kind, payload) ??
     composeOrganisationControlMail(kind, payload);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);

@@ -1,0 +1,164 @@
+import {
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EReviewAccountStatus,
+  IAccessReviewFilters,
+  IAccessReviewQuery,
+  IAccessReviewRow,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { EmployeeStatus, UserStatus } from '@prisma/client';
+import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { displayCompanyName } from '../../common/rules/company-name';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { RoleCompanyAccessService } from '../roles/role-company-access.service';
+import { findRoleNames } from '../roles/role-names';
+import { RESIGNED_USER_WHERE } from '../users/active-user';
+import { composeReviewRows, filterReviewRows } from './access-review.rules';
+
+/**
+ * "Rà soát quyền" (FIN-01 UC 4.12, sequence diagram 19): who holds which role at which company,
+ * within the companies where the viewer holds the View cell of FIN-01, with the notes of step 3.
+ * The rows are few (people times roles), so they are built and filtered in memory.
+ */
+@Injectable()
+export class AccessReviewService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: RoleCompanyAccessService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  async findPage(
+    user: IAuthUser,
+    query: Required<Pick<IAccessReviewQuery, 'page' | 'limit'>> & IAccessReviewQuery,
+  ): Promise<PaginatedResult<IAccessReviewRow>> {
+    const rows = filterReviewRows(await this.findRows(user), query);
+    const skip = (query.page - 1) * query.limit;
+    return new PaginatedResult(rows.slice(skip, skip + query.limit), rows.length, query);
+  }
+
+  /** Step 2: the companies the viewer reviews and the nine roles. */
+  async findFilters(user: IAuthUser): Promise<IAccessReviewFilters> {
+    const [companies, names] = await Promise.all([
+      this.access.findViewedCompanies(user.id),
+      findRoleNames(this.prisma),
+    ]);
+    return {
+      companies: companies.map((company) => ({
+        id: company.id,
+        name: displayCompanyName(company),
+      })),
+      roles: [...names].map(([role, name]) => ({ role, name })),
+    };
+  }
+
+  /** Step 5: a print is logged, with the filters it was made under. */
+  async recordPrint(
+    user: IAuthUser,
+    query: IAccessReviewQuery,
+    audit: IAuditContext,
+  ): Promise<void> {
+    await this.prisma.$transaction((tx) =>
+      this.auditLog.record(tx, audit, {
+        action: EAuditAction.Export,
+        objectType: EAuditObjectType.Screen,
+        module: EAuditModule.Fin01,
+        objectId: null,
+        companyId: user.activeCompanyId,
+        after: {
+          screen: 'access-review',
+          companyId: query.companyId ?? null,
+          role: query.role ?? null,
+          accountStatus: query.accountStatus ?? null,
+          onlyAttention: query.onlyAttention === true,
+        },
+      }),
+    );
+  }
+
+  private async findRows(user: IAuthUser): Promise<IAccessReviewRow[]> {
+    const companies = await this.access.findViewedCompanies(user.id);
+    const companyIds = companies.map(({ id }) => id);
+    const [assignments, evidences, employees, roleNames] = await Promise.all([
+      this.prisma.userCompanyRole.findMany({
+        where: { companyId: { in: companyIds } },
+        select: {
+          userId: true,
+          companyId: true,
+          role: true,
+          assignedAt: true,
+          assignedBy: { select: { name: true } },
+        },
+      }),
+      this.prisma.companyDualRoleEvidence.groupBy({
+        by: ['companyId'],
+        where: { companyId: { in: companyIds } },
+        _max: { uploadedAt: true },
+      }),
+      this.prisma.employee.findMany({
+        where: { companyId: { in: companyIds }, citizenId: null, status: EmployeeStatus.ACTIVE },
+        orderBy: { code: 'asc' },
+        select: { id: true, companyId: true, code: true, fullName: true },
+      }),
+      findRoleNames(this.prisma),
+    ]);
+    const userIds = [...new Set(assignments.map(({ userId }) => userId))];
+    const [accounts, resigned] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          lastLoginAt: true,
+          createdAt: true,
+          _count: { select: { employees: true } },
+        },
+      }),
+      this.prisma.user.findMany({
+        where: { id: { in: userIds }, ...RESIGNED_USER_WHERE },
+        select: { id: true },
+      }),
+    ]);
+    const resignedIds = new Set(resigned.map(({ id }) => id));
+    const newestEvidence = new Map(
+      evidences.map(({ companyId, _max }) => [companyId, _max.uploadedAt]),
+    );
+    return composeReviewRows({
+      accounts: accounts.map((account) => ({
+        id: account.id,
+        name: account.name,
+        status:
+          account.status === UserStatus.LOCKED
+            ? EReviewAccountStatus.Locked
+            : EReviewAccountStatus.Active,
+        isResigned: resignedIds.has(account.id),
+        hasEmployeeRecord: account._count.employees > 0,
+        lastSeenAt: account.lastLoginAt ?? account.createdAt,
+      })),
+      assignments: assignments.map(({ assignedBy, ...assignment }) => ({
+        ...assignment,
+        assignedByName: assignedBy?.name ?? null,
+      })),
+      companies: companies.map((company) => ({
+        id: company.id,
+        code: company.code,
+        name: displayCompanyName(company),
+        isDualRoleAllowed: company.allowDualRoles,
+        newestEvidenceAt: newestEvidence.get(company.id) ?? null,
+      })),
+      employeesWithoutCitizenId: employees.map(({ id, companyId, code, fullName }) => ({
+        id,
+        companyId,
+        label: `${code} ${fullName}`,
+      })),
+      roleNames,
+      now: new Date(),
+    });
+  }
+}

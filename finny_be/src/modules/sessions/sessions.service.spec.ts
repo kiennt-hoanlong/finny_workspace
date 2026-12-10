@@ -1,4 +1,4 @@
-import { EUserRole } from '@finny/shared';
+import { ESessionState, EUserRole } from '@finny/shared';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, SessionEndReason } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
@@ -13,7 +13,13 @@ const LIVE = { endedAt: null, expiresAt: { gt: NOW } };
 
 describe('SessionsService', () => {
   const prisma = {
-    session: { create: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
+    session: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
+      updateMany: jest.fn(),
+    },
     $queryRaw: jest.fn(),
   };
   const config = { get: (key: string) => SETTINGS[key] } as unknown as ConfigService<TEnv, true>;
@@ -118,15 +124,16 @@ describe('SessionsService', () => {
     });
   });
 
-  it('ends every open session of a user on the client of the change that causes it', async () => {
+  it('ends every open session of a user on the client of the change that causes it, and counts them', async () => {
     const tx = { session: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) } };
 
-    await service.endAllOf(
+    const ended = await service.endAllOf(
       'user-1',
       { reason: SessionEndReason.ROLE_CHANGED },
       tx as unknown as Prisma.TransactionClient,
     );
 
+    expect(ended).toBe(2);
     expect(tx.session.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', endedAt: null },
       data: {
@@ -172,6 +179,101 @@ describe('SessionsService', () => {
         },
       });
       expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the sessions of other users (FIN-01 UC 4.12)', () => {
+    const row = {
+      id: SESSION_ID,
+      userId: 'user-1',
+      user: { name: 'Trưởng bộ phận QC' },
+      ip: '203.0.113.10',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36',
+      activeCompany: { name: 'Mindra', shortName: null },
+      createdAt: new Date('2026-06-01T08:00:00.000Z'),
+      lastActivityAt: new Date('2026-06-01T11:50:00.000Z'),
+      expiresAt: new Date('2026-06-01T12:20:00.000Z'),
+      endedAt: null,
+    };
+
+    it('pages the open sessions of the users, newest first (H26)', async () => {
+      prisma.session.findMany.mockResolvedValue([row]);
+      prisma.session.count.mockResolvedValue(1);
+
+      const page = await service.findPageOf(['user-1'], ESessionState.Open, { skip: 0, take: 50 });
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: { in: ['user-1'] }, ...LIVE },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip: 0,
+          take: 50,
+        }),
+      );
+      expect(page).toEqual({
+        total: 1,
+        sessions: [
+          expect.objectContaining({
+            id: SESSION_ID,
+            userName: 'Trưởng bộ phận QC',
+            workingCompanyName: 'Mindra',
+            state: ESessionState.Open,
+            endsBy: new Date('2026-06-01T20:00:00.000Z'),
+          }),
+        ],
+      });
+    });
+
+    it.each([
+      [ESessionState.Expired, { endedAt: null, expiresAt: { lte: NOW } }],
+      [ESessionState.Ended, { endedAt: { not: null } }],
+    ])('filters %s sessions', async (state, where) => {
+      prisma.session.findMany.mockResolvedValue([]);
+      prisma.session.count.mockResolvedValue(0);
+
+      await service.findPageOf(['user-1'], state, { skip: 0, take: 50 });
+
+      expect(prisma.session.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: { in: ['user-1'] }, ...where } }),
+      );
+    });
+
+    it('tells an expired and an ended session apart', async () => {
+      prisma.session.findMany.mockResolvedValue([
+        { ...row, expiresAt: new Date('2026-06-01T11:00:00.000Z') },
+        { ...row, endedAt: NOW, expiresAt: NOW },
+      ]);
+      prisma.session.count.mockResolvedValue(2);
+
+      const { sessions } = await service.findPageOf(['user-1'], undefined, { skip: 0, take: 50 });
+
+      expect(sessions.map(({ state }) => state)).toEqual([
+        ESessionState.Expired,
+        ESessionState.Ended,
+      ]);
+    });
+
+    it('ends a live session only when its owner is among the users (H28, R20)', async () => {
+      const ended = await service.endOneOfAny(['user-1'], SESSION_ID, {
+        reason: SessionEndReason.ENDED_BY_ADMIN,
+        endedById: 'admin-1',
+      });
+
+      expect(ended).toBe(true);
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: SESSION_ID,
+          userId: { in: ['user-1'] },
+          expiresAt: { gt: NOW },
+          endedAt: null,
+        },
+        data: {
+          endedAt: NOW,
+          expiresAt: NOW,
+          endReason: SessionEndReason.ENDED_BY_ADMIN,
+          endedById: 'admin-1',
+        },
+      });
     });
   });
 });

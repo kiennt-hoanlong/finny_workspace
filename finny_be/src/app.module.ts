@@ -10,6 +10,7 @@ import { CommonModule } from './common/common.module';
 import { TEnv, validateEnv } from './config/env.schema';
 import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
+import { AccessReviewModule } from './modules/access-review/access-review.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
@@ -18,6 +19,7 @@ import { DepartmentsModule } from './modules/departments/departments.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { RolesModule } from './modules/roles/roles.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UserAdminModule } from './modules/users/user-admin.module';
 import { UsersModule } from './modules/users/users.module';
@@ -75,6 +77,8 @@ import { RedisModule } from './redis/redis.module';
     CompaniesModule,
     DepartmentsModule,
     PartnersModule,
+    RolesModule,
+    AccessReviewModule,
     BanksModule,
     ProfileModule,
     AuditLogModule,

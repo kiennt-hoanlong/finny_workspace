@@ -37,5 +37,6 @@ import { UsersModule } from './users.module';
     UserLocksService,
     TemporaryPasswordMailService,
   ],
+  exports: [UserScopeService],
 })
 export class UserAdminModule {}

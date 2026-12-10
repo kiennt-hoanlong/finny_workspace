@@ -19,6 +19,10 @@ export const ENotificationKind = {
   CompanyReactivatedControl: 'CONTROL_COMPANY_REACTIVATED',
   DepartmentHeadSetControl: 'CONTROL_DEPARTMENT_HEAD_SET',
   DepartmentHeadRemovedControl: 'CONTROL_DEPARTMENT_HEAD_REMOVED',
+  RoleRemovedControl: 'CONTROL_ROLE_REMOVED',
+  RoleCellsSwitchedOnControl: 'CONTROL_ROLE_CELLS_SWITCHED_ON',
+  RoleRenamedControl: 'CONTROL_ROLE_RENAMED',
+  SessionEndedControl: 'CONTROL_SESSION_ENDED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -61,6 +65,23 @@ export interface IEmergencyLockNotice extends IAccountChangeNotice {
   companiesWithoutAdministrator: string[];
 }
 
+/** Cells switched on for a role in the rows told at once (QT-40 d). */
+export interface IRoleCellsNotice {
+  actor: string;
+  roleName: string;
+  cells: { module: string; action: string }[];
+  at: string;
+}
+
+/** A role renamed (QT-24): the original name, then the old and the new display names. */
+export interface IRoleRenamedNotice {
+  actor: string;
+  originalName: string;
+  oldName: string;
+  newName: string;
+  at: string;
+}
+
 export interface IPasswordChangedNotice {
   at: string;
 }
@@ -78,7 +99,7 @@ export interface IAccountLockedNotice {
   isEmergency: boolean;
 }
 
-/** The creator of a company was given the administrator role there (QT-45.3 b). */
+/** Roles given or removed at a company (UC 4.9, QT-45.3 b): every role of one save, listed. */
 export interface IRoleAssignedNotice extends IAccountChangeNotice {
   /** The display name, with the original one in brackets when they differ (QT-24 d). */
   roleName: string;
@@ -143,4 +164,8 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyReactivatedControl]: ICompanyNotice;
   [ENotificationKind.DepartmentHeadSetControl]: IDepartmentHeadSetNotice;
   [ENotificationKind.DepartmentHeadRemovedControl]: IDepartmentHeadRemovedNotice;
+  [ENotificationKind.RoleRemovedControl]: IRoleAssignedNotice;
+  [ENotificationKind.RoleCellsSwitchedOnControl]: IRoleCellsNotice;
+  [ENotificationKind.RoleRenamedControl]: IRoleRenamedNotice;
+  [ENotificationKind.SessionEndedControl]: IAccountChangeNotice;
 }

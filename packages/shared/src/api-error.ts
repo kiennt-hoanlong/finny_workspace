@@ -105,6 +105,45 @@ export const EApiErrorCode = {
   /** An employee record, working or not, or a child department names it (6a). */
   DepartmentInUse: 'DEPARTMENT_IN_USE',
 
+  // FIN-01 roles and the permission matrix (UC 4.9 to 4.11). `mentions` carry the names the
+  // sentence of the branch needs.
+  /** The person already holds the role there (3a). `mentions`: the role. */
+  RoleAlreadyAssigned: 'ROLE_ALREADY_ASSIGNED',
+  /** A pair barred at one company (3b, 3c, QT-27). `mentions`: the two roles. */
+  RolePairForbidden: 'ROLE_PAIR_FORBIDDEN',
+  /** An administrator may only also hold Manager and Requester (3b, QT-45.1 b). */
+  AdministratorExtraRoleForbidden: 'ADMINISTRATOR_EXTRA_ROLE_FORBIDDEN',
+  /** Manager or Requester with Administrator at a company without dual roles (3g). */
+  AdministratorExtraRoleNeedsDualRoles: 'ADMINISTRATOR_EXTRA_ROLE_NEEDS_DUAL_ROLES',
+  /** A pair allowed by the dual-role mark: send again with the confirmation (3d, 3g). */
+  DualRoleConfirmationRequired: 'DUAL_ROLE_CONFIRMATION_REQUIRED',
+  /** Nobody assigns a role to themselves (3e, QT-45.3). */
+  RoleSelfAssignment: 'ROLE_SELF_ASSIGNMENT',
+  /** The director role is only given by the recovery command (3h). */
+  CeoRoleNotAssignable: 'CEO_ROLE_NOT_ASSIGNABLE',
+  /** The employee record there has a resignation date (3i). `mentions`: the date, the company. */
+  RoleHolderResigned: 'ROLE_HOLDER_RESIGNED',
+  /** The person stands as chief accountant of the company (G2a). */
+  RoleHolderIsChiefAccountant: 'ROLE_HOLDER_IS_CHIEF_ACCOUNTANT',
+  /** The manager heads departments there: send again with the confirmation (G2d). */
+  DepartmentHeadConfirmationRequired: 'DEPARTMENT_HEAD_CONFIRMATION_REQUIRED',
+  /** The role is not held there any more: someone removed it first. */
+  RoleNotAssigned: 'ROLE_NOT_ASSIGNED',
+  /** Someone saved the role's matrix or name after the page was loaded. */
+  RoleChanged: 'ROLE_CHANGED',
+  /** View cannot go off while another action of the row is on (4a, QT-30 b). */
+  ViewCellRequired: 'VIEW_CELL_REQUIRED',
+  /** The cell is a hard lock (Bảng 3.1a). */
+  CellHardLocked: 'CELL_HARD_LOCKED',
+  /** An accounting cell switched on for a role the caller holds (4f, QT-40 e). */
+  OwnRoleCellForbidden: 'OWN_ROLE_CELL_FORBIDDEN',
+  /** The cell does not exist on that row (Bảng 4.11d). */
+  CellNotInCatalogue: 'CELL_NOT_IN_CATALOGUE',
+  /** Another role already has the name, ignoring case (S1b). `mentions`: that role. */
+  RoleNameTaken: 'ROLE_NAME_TAKEN',
+  /** The name is the name of a menu item (S1b). `mentions`: the menu item. */
+  RoleNameIsMenuName: 'ROLE_NAME_IS_MENU_NAME',
+
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',

@@ -1,3 +1,4 @@
+import { ESessionState } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, SessionEndReason } from '@prisma/client';
@@ -31,6 +32,15 @@ export interface IOpenSession {
   startedAt: Date;
   /** The session ends here at the latest, however active it stays. */
   endsBy: Date;
+}
+
+/** A session as the review screen lists it (FIN-01 UC 4.12). */
+export interface IReviewedSession extends IOpenSession {
+  userId: string;
+  userName: string;
+  workingCompanyName: string | null;
+  lastActivityAt: Date;
+  state: ESessionState;
 }
 
 type TOwnerRow = Pick<
@@ -190,8 +200,103 @@ export class SessionsService {
     userId: string,
     end: ISessionEnd,
     client: Prisma.TransactionClient = this.prisma,
-  ): Promise<void> {
-    await this.endWhere(client, { userId }, end);
+  ): Promise<number> {
+    return this.endWhere(client, { userId }, end);
+  }
+
+  /**
+   * The sessions of these users, newest first, narrowed to one state: open (live), expired (its
+   * time ran out) or ended (by logout or by someone). For the review screen of FIN-01 UC 4.12.
+   */
+  async findPageOf(
+    userIds: string[],
+    state: ESessionState | undefined,
+    page: { skip: number; take: number },
+  ): Promise<{ sessions: IReviewedSession[]; total: number }> {
+    const now = new Date();
+    const where: Prisma.SessionWhereInput = {
+      userId: { in: userIds },
+      ...this.stateWhere(state, now),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.session.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        ...page,
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { name: true } },
+          ip: true,
+          userAgent: true,
+          activeCompany: { select: { name: true, shortName: true } },
+          createdAt: true,
+          lastActivityAt: true,
+          expiresAt: true,
+          endedAt: true,
+        },
+      }),
+      this.prisma.session.count({ where }),
+    ]);
+    const sessions = rows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      userName: row.user.name,
+      ip: row.ip,
+      userAgent: row.userAgent,
+      workingCompanyName: row.activeCompany
+        ? (row.activeCompany.shortName ?? row.activeCompany.name)
+        : null,
+      startedAt: row.createdAt,
+      lastActivityAt: row.lastActivityAt,
+      endsBy: new Date(row.createdAt.getTime() + this.maxSeconds * 1000),
+      state: this.findState(row, now),
+    }));
+    return { sessions, total };
+  }
+
+  /** Ends one live session, only if its owner is one of these users. `false`: no such session. */
+  async endOneOfAny(
+    userIds: string[],
+    id: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const ended = await this.endWhere(
+      client,
+      { id, userId: { in: userIds }, expiresAt: { gt: new Date() } },
+      end,
+    );
+    return ended === 1;
+  }
+
+  /** Whose session it is: the owner of a session, live or not. */
+  async findOwnerId(id: string): Promise<string | null> {
+    const session = await this.prisma.session.findFirst({
+      where: { id },
+      select: { userId: true },
+    });
+    return session?.userId ?? null;
+  }
+
+  private stateWhere(state: ESessionState | undefined, now: Date): Prisma.SessionWhereInput {
+    switch (state) {
+      case ESessionState.Open:
+        return { endedAt: null, expiresAt: { gt: now } };
+      case ESessionState.Expired:
+        return { endedAt: null, expiresAt: { lte: now } };
+      case ESessionState.Ended:
+        return { endedAt: { not: null } };
+      default:
+        return {};
+    }
+  }
+
+  private findState(row: { endedAt: Date | null; expiresAt: Date }, now: Date): ESessionState {
+    if (row.endedAt !== null) {
+      return ESessionState.Ended;
+    }
+    return row.expiresAt > now ? ESessionState.Open : ESessionState.Expired;
   }
 
   private async endWhere(

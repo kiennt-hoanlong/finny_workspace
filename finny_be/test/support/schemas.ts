@@ -514,3 +514,65 @@ export const departmentFormOptionsSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IDepartmentFormOptions>;
+
+// FIN-01 UC 4.11 and 4.12 (US-08).
+
+export const accessReviewRowSchema = z.strictObject({
+  key: z.string(),
+  userId: z.uuid().nullable(),
+  userName: z.string().nullable(),
+  accountStatus: z.enum(['ACTIVE', 'LOCKED']).nullable(),
+  companyId: z.uuid(),
+  companyName: z.string(),
+  role: z.enum(ECompanyRole).nullable(),
+  roleName: z.string().nullable(),
+  employeeLabel: z.string().nullable(),
+  assignedByName: z.string().nullable(),
+  assignedAt: z.iso.datetime().nullable(),
+  notes: z.array(z.string()),
+});
+
+export const reviewSessionSchema = z.strictObject({
+  id: z.uuid(),
+  userId: z.uuid(),
+  userName: z.string(),
+  device: z.string(),
+  browser: z.string().nullable(),
+  ip: z.string().nullable(),
+  workingCompanyName: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+  lastActivityAt: z.iso.datetime(),
+  endsBy: z.iso.datetime(),
+  state: z.enum(['OPEN', 'EXPIRED', 'ENDED']),
+  isCurrent: z.boolean(),
+  canEnd: z.boolean(),
+});
+
+export const reviewLoginAttemptSchema = z.strictObject({
+  id: z.uuid(),
+  attemptedAt: z.iso.datetime(),
+  emailInput: z.string().nullable(),
+  userName: z.string().nullable(),
+  result: z.enum(['SUCCESS', 'FAILED']),
+  failureReason: z.string().nullable(),
+  ip: z.string(),
+});
+
+export const sessionsEndedSchema = z.strictObject({ endedCount: z.number().int() });
+
+export const roleMatrixSavedSchema = z.strictObject({
+  switchedOnCount: z.number().int(),
+  switchedOffCount: z.number().int(),
+});
+
+export const roleMatrixPageSchema = z.strictObject({
+  roles: z.array(
+    z.strictObject({
+      role: z.enum(ECompanyRole),
+      name: z.string(),
+      description: z.string().nullable(),
+      holderCount: z.number().int(),
+    }),
+  ),
+  canEdit: z.boolean(),
+});
