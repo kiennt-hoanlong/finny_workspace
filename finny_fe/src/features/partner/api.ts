@@ -9,7 +9,6 @@ import {
   partnerBankAccountSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
-  partnerDuplicatePageSchema,
   partnerGroupPageSchema,
   partnerGroupSchema,
   partnerImportPageSchema,
@@ -36,13 +35,10 @@ import type {
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
-  IMergePartnersInput,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
-  IPartnerDuplicateGroup,
-  IPartnerDuplicateQuery,
   IPartnerGroup,
   IPartnerGroupListQuery,
   IPartnerImport,
@@ -113,22 +109,6 @@ export const updatePartner = async ({
 }: IUpdateVariables<IUpdatePartnerInput>): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema, {
     method: 'PATCH',
-    body: JSON.stringify(input),
-  });
-
-/** Partners that share a tax code, a page of tax codes at a time. */
-export const getPartnerDuplicates = async (
-  filter: IPartnerDuplicateQuery,
-): Promise<IPaginatedResponse<IPartnerDuplicateGroup>> =>
-  apiClient(`/partners/duplicates${toQueryString({ ...filter })}`, partnerDuplicatePageSchema);
-
-/** Folds `input.sourceIds` into the partner `id`, and answers with that partner. */
-export const mergePartners = async ({
-  id,
-  input,
-}: IUpdateVariables<IMergePartnersInput>): Promise<IPartner> =>
-  apiClient(`/partners/${encodeURIComponent(id)}/merge`, partnerSchema, {
-    method: 'POST',
     body: JSON.stringify(input),
   });
 

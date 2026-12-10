@@ -13,6 +13,7 @@ import { IActor, register } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { mergeThroughSuggestion } from './support/merge';
 import { bankSchema, partnerBankAccountSchema, partnerSchema } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -314,7 +315,7 @@ describe('partner bank accounts', () => {
     const account = await addAccount(merged, '0011004567890');
     const stopped = await addAccount(merged, '0022004567890');
     await patch(accountPath(merged, stopped), { isActive: false });
-    expect((await post(`/partners/${kept.id}/merge`, { sourceIds: [merged.id] })).status).toBe(200);
+    await mergeThroughSuggestion(app, kept, merged);
 
     const refused = [
       await post(accountsPath(merged), accountBody('0033004567890')),

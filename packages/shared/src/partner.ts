@@ -73,8 +73,6 @@ export const PARTNER_NOTE_MAX_LENGTH = 1000;
 export const PARTNER_SEARCH_MAX_LENGTH = 100;
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
-/** Partners one merge folds into the partner kept. */
-export const PARTNER_MERGE_SOURCES_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
 export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
@@ -213,30 +211,6 @@ export interface IPartnerListQuery {
   /** `false`: leaves out merged partners, as a picker does (UC 4.9 1b). `true`: only those. */
   isMerged?: boolean;
   source?: EPartnerSource;
-}
-
-/** Query of `GET /partners/duplicates`: one page of tax codes, in their order. */
-export interface IPartnerDuplicateQuery {
-  page?: number;
-  limit?: number;
-}
-
-/** Partners that carry the same tax code, likely one party entered twice. */
-export interface IPartnerDuplicateGroup {
-  taxCode: string;
-  /** Two or more, merged partners left out, in the order of their codes. */
-  partners: IPartner[];
-}
-
-/**
- * Body of `POST /partners/:id/merge`, where `:id` is the partner kept. Each source becomes
- * `MERGED` and read-only, and the partner kept takes the active groups and bank accounts it
- * lacks. Refused with `PARTNER_MERGED` when one of the partners is already merged,
- * `PARTNER_CODE_CHANGE_PENDING` when a source waits for a code change, and
- * `PARTNER_MERGE_INVALID` when a source is one of our own companies or is the partner kept.
- */
-export interface IMergePartnersInput {
-  sourceIds: string[];
 }
 
 /**

@@ -1,0 +1,99 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
+import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
+import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
+import {
+  CreatePartnerMergeSuggestionResultResponseDto,
+  PartnerMergeSuggestionResponseDto,
+  PartnerMergeSuggestionSummaryResponseDto,
+} from './dto/partner-merge-suggestion-response.dto';
+import { RejectPartnerMergeSuggestionDto } from './dto/reject-partner-merge-suggestion.dto';
+import {
+  ICreatePartnerMergeSuggestionResultView,
+  IPartnerMergeSuggestionSummaryView,
+  IPartnerMergeSuggestionView,
+} from './partner-merge-suggestion.view';
+import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
+
+/**
+ * UC 4.9. Any signed-in user lists, reads and suggests, until the FIN-01 permissions arrive
+ * (P0-T18). Confirming and rejecting need the accountant or chief accountant role at the working
+ * company (QT-19 f).
+ */
+@ApiTags('partner-merge-suggestions')
+@ApiBearerAuth()
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@Controller('partner-merge-suggestions')
+export class PartnerMergeSuggestionsController {
+  constructor(private readonly suggestions: PartnerMergeSuggestionsService) {}
+
+  @ApiEnvelope(PartnerMergeSuggestionSummaryResponseDto, { paginated: true })
+  @Get()
+  findAll(
+    @Query() query: PartnerMergeSuggestionQueryDto,
+  ): Promise<PaginatedResult<IPartnerMergeSuggestionSummaryView>> {
+    return this.suggestions.findAll(query);
+  }
+
+  @ApiEnvelope(PartnerMergeSuggestionResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @Get(':id')
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() viewer: IAuthUser,
+  ): Promise<IPartnerMergeSuggestionView> {
+    return this.suggestions.findOne(id, viewer);
+  }
+
+  /** 201 also when the pair already had a suggestion waiting: `isExisting` then says so. */
+  @ApiEnvelope(CreatePartnerMergeSuggestionResultResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @Post()
+  create(
+    @Body() dto: CreatePartnerMergeSuggestionDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<ICreatePartnerMergeSuggestionResultView> {
+    return this.suggestions.create(dto, actor);
+  }
+
+  /** Answers with the suggestion, now MERGED. */
+  @ApiEnvelope(PartnerMergeSuggestionResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/confirm')
+  confirm(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmPartnerMergeDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerMergeSuggestionView> {
+    return this.suggestions.confirm(id, dto, actor);
+  }
+
+  /** Answers with the suggestion, now REJECTED. */
+  @ApiEnvelope(PartnerMergeSuggestionResponseDto)
+  @ApiErrors(HttpStatus.FORBIDDEN, HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/reject')
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectPartnerMergeSuggestionDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<IPartnerMergeSuggestionView> {
+    return this.suggestions.reject(id, dto, actor);
+  }
+}

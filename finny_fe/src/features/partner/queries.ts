@@ -7,7 +7,6 @@ import {
   getPartnerById,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
-  getPartnerDuplicates,
   getPartnerGroups,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
@@ -21,7 +20,6 @@ import {
 } from './api';
 
 import type {
-  IPartnerDuplicateQuery,
   IPartnerGroupListQuery,
   IPartnerImport,
   IPartnerImportAssignedCodeQuery,
@@ -38,8 +36,6 @@ export const partnerKeys = {
   lists: () => [...partnerKeys.all, 'list'] as const,
   list: (filter: IPartnerListQuery) => [...partnerKeys.lists(), filter] as const,
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
-  duplicates: (filter: IPartnerDuplicateQuery) =>
-    [...partnerKeys.all, 'duplicates', filter] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
@@ -60,12 +56,6 @@ export const partnerListOptions = (filter: IPartnerListQuery) =>
 
 export const partnerDetailOptions = (id: string) =>
   queryOptions({ queryKey: partnerKeys.detail(id), queryFn: async () => getPartnerById(id) });
-
-export const partnerDuplicateListOptions = (filter: IPartnerDuplicateQuery) =>
-  queryOptions({
-    queryKey: partnerKeys.duplicates(filter),
-    queryFn: async () => getPartnerDuplicates(filter),
-  });
 
 export const partnerGroupListOptions = (filter: IPartnerGroupListQuery) =>
   queryOptions({
