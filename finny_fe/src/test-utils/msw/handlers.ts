@@ -7,6 +7,7 @@ import {
   internalCompanyFixture,
   partnerBankAccountFixture,
   partnerCodeChangeApprovedFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
   partnerCodeChangeFixtures,
   partnerCodeChangePreviewFixture,
@@ -120,6 +121,9 @@ export const handlers = [
   // Before `*/partner-code-changes/:id`, which would take `preview` for an id.
   http.get('*/partner-code-changes/preview', () =>
     HttpResponse.json(partnerCodeChangePreviewFixture),
+  ),
+  http.get('*/partner-code-changes/waiting-for-me', () =>
+    HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture]),
   ),
   http.get<{ id: string }>('*/partner-code-changes/:id', ({ params }) => {
     const change = partnerCodeChangeFixtures.find(({ id }) => id === params.id);

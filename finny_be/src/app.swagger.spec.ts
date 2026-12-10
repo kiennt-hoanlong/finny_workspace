@@ -88,6 +88,7 @@ const PLAIN_LIST_ROUTES = [
   'GET /partner-imports/{id}/error-rows',
   'GET /internal-companies',
   'POST /partners/duplicate-suggestions',
+  'GET /partner-code-changes/waiting-for-me',
 ];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
 const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];

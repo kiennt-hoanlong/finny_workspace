@@ -47,6 +47,7 @@ export const CODE_CHANGE_SELECT = {
   closedAt: true,
   mergedInto: { select: CODED_REF_SELECT },
   misaCompanyIds: true,
+  chiefAccountantPassedAt: true,
   approvals: {
     select: {
       approverRole: true,
@@ -101,6 +102,7 @@ export const toCodeChangeFacts = (row: TCodeChangeRow): ICodeChangeFacts => ({
         ]
       : [],
   ),
+  isChiefAccountantPassedOn: row.chiefAccountantPassedAt !== null,
 });
 
 /** The company of an id a request names: a step's, a decision's, one for MISA. */

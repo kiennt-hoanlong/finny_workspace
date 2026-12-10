@@ -50,6 +50,12 @@ const envShape = z.object({
     // The decoder skips what is not base64, so the text itself is checked too.
     .regex(/^[A-Za-z0-9+/]{43}=$/, { error: 'must be 32 bytes encoded in base64' }),
   CORS_ORIGINS: z.string().default(''),
+  // The address users open Finny at, such as https://finny.hoanlong.vn: a notice links to the
+  // page it is about. Left out, notices carry no link.
+  WEB_APP_URL: z
+    .union([z.url(), z.literal('')])
+    .default('')
+    .transform((value) => value.replace(/\/+$/, '')),
   // Reverse proxies (the frontend server) allowed to name the client in X-Forwarded-For.
   // Addresses only: a hop count or `true` would let any caller of this port forge its address.
   TRUST_PROXY: z

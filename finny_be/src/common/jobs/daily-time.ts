@@ -16,3 +16,7 @@ export const lastDueTime = (now: Date, { hour, minute }: IDailyTime): Date => {
     VIETNAM_OFFSET_MS;
   return new Date(dueToday <= now.getTime() ? dueToday : dueToday - DAY_MS);
 };
+
+/** The day of `moment` in Vietnam, counted from 01/01/1970: two moments of one day share it. */
+export const vietnamDay = (moment: Date): number =>
+  Math.floor((moment.getTime() + VIETNAM_OFFSET_MS) / DAY_MS);

@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
   ENotificationKind,
+  IPartnerCodeChangeNotice,
+  IPartnerCodeChangeReminderNotice,
   ITemporaryLockNotice,
   ITemporaryPasswordReissuedNotice,
 } from './notification-kinds';
@@ -60,6 +62,27 @@ const composeReissuedMail = (notice: ITemporaryPasswordReissuedNotice): TMailCon
   text: `${notice.actor} vừa cấp lại mật khẩu tạm trên tài khoản của ${notice.accountName} lúc ${formatDateTime(new Date(notice.at))}. Hãy xem lại nếu việc này không theo chỉ đạo`,
 });
 
+const withLink = (text: string, link: string | null): string =>
+  link === null ? text : `${text}: ${link}`;
+
+/** FIN-03 QT-24.4 c, word for word but the company, which the request names in full. */
+const composeCodeChangeTurnMail = (notice: IPartnerCodeChangeNotice): TMailContent => ({
+  subject: 'Finny: yêu cầu đổi mã chờ bạn duyệt',
+  text: withLink(
+    `Có yêu cầu đổi mã ${notice.oldCode} thành ${notice.newCode} của ${notice.companyName} chờ bạn duyệt`,
+    notice.link,
+  ),
+});
+
+/** FIN-03 UC 4.10 4c. */
+const composeCodeChangeReminderMail = (notice: IPartnerCodeChangeReminderNotice): TMailContent => ({
+  subject: 'Finny: nhắc duyệt yêu cầu đổi mã',
+  text: withLink(
+    `Yêu cầu đổi mã ${notice.oldCode} thành ${notice.newCode} đã chờ duyệt ${notice.waitedDays} ngày. Hãy duyệt hoặc từ chối`,
+    notice.link,
+  ),
+});
+
 const isoMoment = z.iso.datetime();
 
 // What the database holds of a notice is read back as unknown JSON.
@@ -77,6 +100,17 @@ const reissuedNoticeSchema = z.object({
   at: isoMoment,
 }) satisfies z.ZodType<ITemporaryPasswordReissuedNotice>;
 
+const codeChangeNoticeSchema = z.object({
+  oldCode: z.string(),
+  newCode: z.string(),
+  companyName: z.string(),
+  link: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerCodeChangeNotice>;
+
+const codeChangeReminderNoticeSchema = codeChangeNoticeSchema.extend({
+  waitedDays: z.number().int().positive(),
+}) satisfies z.ZodType<IPartnerCodeChangeReminderNotice>;
+
 /**
  * The mail of a notice that is sent from what the database holds of it. Throws for a kind that
  * is never stored (a temporary password) and for a payload that does not fit its kind.
@@ -87,6 +121,10 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
       return composeTemporaryLockMail(lockNoticeSchema.parse(payload));
     case ENotificationKind.TemporaryPasswordReissued:
       return composeReissuedMail(reissuedNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangeTurn:
+      return composeCodeChangeTurnMail(codeChangeNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerCodeChangeReminder:
+      return composeCodeChangeReminderMail(codeChangeReminderNoticeSchema.parse(payload));
     default:
       throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

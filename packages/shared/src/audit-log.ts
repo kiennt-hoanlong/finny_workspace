@@ -49,6 +49,8 @@ export const EAuditObjectType = {
   Department: 'DEPARTMENT',
   Employee: 'EMPLOYEE',
   PayrollAccountRequest: 'PAYROLL_ACCOUNT_REQUEST',
+  /** FIN-03: a request to change a partner's code (UC 4.10). */
+  PartnerCodeChange: 'PARTNER_CODE_CHANGE',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
 } as const;

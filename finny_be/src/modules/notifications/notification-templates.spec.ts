@@ -37,6 +37,30 @@ describe('notification templates', () => {
     });
   });
 
+  it('words the notices of a code change request as FIN-03 QT-24.4 and UC 4.10 4c do', () => {
+    const notice = {
+      oldCode: 'DT00126',
+      newCode: 'DT00200',
+      companyName: 'Hoàn Long',
+      link: 'https://finny.example/catalogs/partners/code-changes/c-1',
+    };
+
+    expect(composeStoredMail(ENotificationKind.PartnerCodeChangeTurn, notice)).toEqual({
+      subject: 'Finny: yêu cầu đổi mã chờ bạn duyệt',
+      text: 'Có yêu cầu đổi mã DT00126 thành DT00200 của Hoàn Long chờ bạn duyệt: https://finny.example/catalogs/partners/code-changes/c-1',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.PartnerCodeChangeReminder, {
+        ...notice,
+        link: null,
+        waitedDays: 10,
+      }),
+    ).toEqual({
+      subject: 'Finny: nhắc duyệt yêu cầu đổi mã',
+      text: 'Yêu cầu đổi mã DT00126 thành DT00200 đã chờ duyệt 10 ngày. Hãy duyệt hoặc từ chối',
+    });
+  });
+
   it('words the control notice of a reissued temporary password as Bảng 3.3a does', () => {
     expect(
       composeStoredMail(ENotificationKind.TemporaryPasswordReissued, {

@@ -244,6 +244,8 @@ export const partnerCodeChangeSchema = z.object({
 /** A partner's request waiting for approval: `null` when it has none. */
 export const pendingPartnerCodeChangeSchema = partnerCodeChangeSchema.nullable();
 
+export const partnerCodeChangeListSchema = z.array(partnerCodeChangeSchema);
+
 export const partnerCodeChangePreviewSchema = z.object({
   company: partnerCodeChangeCompanySchema,
   steps: z.array(partnerCodeChangeStepSchema.pick({ role: true, company: true, skipReason: true })),

@@ -776,34 +776,38 @@ enum PartnerCodeChangeStatus {
 /// and the `oldCode` of an APPROVED one is never given to another partner (QT-01).
 /// At most one PENDING request per partner (partial unique index in SQL).
 model PartnerCodeChange {
-  id                String                  @id @default(uuid())
-  partnerId         String
-  partner           Partner                 @relation("PartnerCodeChanges", fields: [partnerId], references: [id], onDelete: Restrict)
-  oldCode           String
-  newCode           String
-  reason            String
+  id                      String                  @id @default(uuid())
+  partnerId               String
+  partner                 Partner                 @relation("PartnerCodeChanges", fields: [partnerId], references: [id], onDelete: Restrict)
+  oldCode                 String
+  newCode                 String
+  reason                  String
   /// The request's company: the submitter's working company when sending (QT-24.2 a). Its chief
   /// accountant and CEO decide, unless the CEO step passes to another company (QT-24.2 b).
-  approverCompanyId String
-  approverCompany   Company                 @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
-  status            PartnerCodeChangeStatus @default(PENDING)
-  submittedById     String
-  submittedBy       User                    @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  approverCompanyId       String
+  approverCompany         Company                 @relation(fields: [approverCompanyId], references: [id], onDelete: Restrict)
+  status                  PartnerCodeChangeStatus @default(PENDING)
+  submittedById           String
+  submittedBy             User                    @relation(fields: [submittedById], references: [id], onDelete: Restrict)
   /// The roles the submitter held at the request's company when sending. They decide once which
   /// step is skipped (QT-24.3), whatever the submitter holds later.
-  submitterRoles    CompanyRole[]           @default([])
-  submittedAt       DateTime                @default(now())
+  submitterRoles          CompanyRole[]           @default([])
+  submittedAt             DateTime                @default(now())
   /// When the request left PENDING.
-  closedAt          DateTime?
+  closedAt                DateTime?
   /// Set when the request was rejected because its partner was merged, nobody rejecting it: the
   /// partner kept, "Đối tác đã gộp vào DT00125" (QT-13.6 a). Only on a REJECTED request (CHECK).
-  mergedIntoId      String?
-  mergedInto        Partner?                @relation("PartnerCodeChangeMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedIntoId            String?
+  mergedInto              Partner?                @relation("PartnerCodeChangeMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
   /// Set when the request is approved: the companies whose MISA needs the new code too (QT-25 d).
   /// Kept as it was then, since vouchers and balances change afterwards.
-  misaCompanyIds    String[]                @default([])
+  misaCompanyIds          String[]                @default([])
+  /// When the chief accountant step passed to the CEO step because it was reminded twice and
+  /// nobody decided it (QT-24.2 e). The step then shows as skipped, whoever holds the role.
+  chiefAccountantPassedAt DateTime?
 
   approvals PartnerCodeChangeApproval[]
+  reminders PartnerCodeChangeReminder[]
 
   @@index([partnerId])
   @@index([approverCompanyId, status])
@@ -838,6 +842,24 @@ model PartnerCodeChangeApproval {
   // One decision per role: a second click hits this index.
   @@unique([changeId, approverRole])
   @@map("partner_code_change_approvals")
+}
+
+/// A reminder sent to those who may decide a step that waits too long (QT-24.4 a, d).
+model PartnerCodeChangeReminder {
+  id           String            @id @default(uuid())
+  changeId     String
+  change       PartnerCodeChange @relation(fields: [changeId], references: [id], onDelete: Restrict)
+  /// CHIEF_ACCOUNTANT or CEO (CHECK constraint): the step reminded.
+  approverRole CompanyRole
+  /// 1 for the first reminder of the step, 2 for the second...
+  seq          Int
+  /// "đã chờ duyệt 5 ngày": the days the request had waited at the step.
+  waitedDays   Int
+  sentAt       DateTime          @default(now())
+
+  // Two backends running the 08:00 job at once send a reminder once.
+  @@unique([changeId, approverRole, seq])
+  @@map("partner_code_change_reminders")
 }
 
 enum PartnerMergeSuggestionStatus {

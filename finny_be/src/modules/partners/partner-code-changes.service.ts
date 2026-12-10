@@ -21,10 +21,13 @@ import {
   ApprovePartnerCodeChangeDto,
   RejectPartnerCodeChangeDto,
 } from './dto/decide-partner-code-change.dto';
+import { PartnerCodeChangeNoticesService } from './partner-code-change-notices.service';
 import {
   areCodeChangeStepsDone,
   findCodeChangeViewerRights,
+  findWaitingStepDeciderIds,
   ICodeChangeDeciders,
+  ICodeChangeFacts,
   isCodeChangeStepRole,
   resolveCodeChangeSteps,
 } from './partner-code-change.rules';
@@ -47,7 +50,7 @@ const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
 type TClient = Prisma.TransactionClient;
 
 /** Who could decide the steps now, and the companies the request page names. */
-interface IDecidersContext {
+export interface IDecidersContext {
   deciders: ICodeChangeDeciders;
   companyOf: TCompanyRefOf;
   companies: ReadonlyMap<string, ICodeChangeCompany>;
@@ -107,7 +110,10 @@ const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]
  */
 @Injectable()
 export class PartnerCodeChangesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notices: PartnerCodeChangeNoticesService,
+  ) {}
 
   async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
     const row = await this.prisma.partnerCodeChange.findUnique({
@@ -118,6 +124,28 @@ export class PartnerCodeChangesService {
       throw notFoundError();
     }
     return this.present(row, viewer);
+  }
+
+  /**
+   * "Đề nghị chờ tôi duyệt" (FIN-01 QT-44.7 f): the requests whose waiting step the caller may
+   * decide now, oldest first. Opening one needs no cell of the matrix (QT-24.2 f); a request of
+   * an inactive company waits without anyone deciding it (QT-24.2 g).
+   */
+  async findWaitingFor(viewer: IAuthUser): Promise<IPartnerCodeChangeView[]> {
+    const rows = await this.prisma.partnerCodeChange.findMany({
+      where: { status: Pending, approverCompany: { status: CompanyStatus.ACTIVE } },
+      select: CODE_CHANGE_SELECT,
+      orderBy: { submittedAt: 'asc' },
+    });
+    const context = await this.loadDeciders(this.prisma);
+    return rows.flatMap((row) => {
+      const facts = toCodeChangeFacts(row);
+      const steps = resolveCodeChangeSteps(facts, context.deciders);
+      const rights = findCodeChangeViewerRights(facts, steps, viewer.id, context.deciders, true);
+      return rights.decidableRole === null
+        ? []
+        : [toCodeChangeView(row, steps, rights, context.companyOf)];
+    });
   }
 
   /** The partner's request that waits, or `null` (UC 4.10 3c). */
@@ -148,6 +176,7 @@ export class PartnerCodeChangesService {
         submittedById: viewer.id,
         submitterRoles: await this.rolesAt(this.prisma, viewer.id, companyId),
         decisions: [],
+        isChiefAccountantPassedOn: false,
       },
       context.deciders,
     );
@@ -172,9 +201,9 @@ export class PartnerCodeChangesService {
     actor: IAuthUser,
   ): Promise<IPartnerCodeChangeView> {
     const companyId = requireWorkingCompany(actor);
-    let id: string;
+    let sent: { id: string; noticeIds: string[] };
     try {
-      id = await this.prisma.serializable(async (tx) => {
+      sent = await this.prisma.serializable(async (tx) => {
         await this.assertCompanyActive(tx, companyId);
         const partner = await tx.partner.findUnique({
           where: { id: partnerId },
@@ -203,14 +232,15 @@ export class PartnerCodeChangesService {
             submittedById: actor.id,
             submitterRoles: await this.rolesAt(tx, actor.id, companyId),
           },
-          select: { id: true },
+          select: CODE_CHANGE_SELECT,
         });
-        return change.id;
+        return { id: change.id, noticeIds: await this.tellWaitingStep(tx, change) };
       });
     } catch (error) {
       throw isUniqueViolation(error) ? pendingError() : error;
     }
-    return this.findOne(id, actor);
+    this.notices.dispatch(sent.noticeIds);
+    return this.findOne(sent.id, actor);
   }
 
   /** UC 4.10 steps 4 to 6: after the last step needed, the partner carries the new code. */
@@ -275,8 +305,9 @@ export class PartnerCodeChangesService {
     rejectReason: string | null,
     actor: IAuthUser,
   ): Promise<void> {
+    let noticeIds: string[];
     try {
-      await this.prisma.serializable(async (tx) => {
+      noticeIds = await this.prisma.serializable(async (tx) => {
         const row = await tx.partnerCodeChange.findUnique({
           where: { id },
           select: CODE_CHANGE_SELECT,
@@ -324,20 +355,36 @@ export class PartnerCodeChangesService {
             where: { id },
             data: { status: Rejected, closedAt: decidedAt },
           });
-          return;
+          return [];
         }
         const decision = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
-        const after = resolveCodeChangeSteps(
-          { ...facts, decisions: [...facts.decisions, decision] },
-          deciders,
-        );
+        const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, decision] };
+        const after = resolveCodeChangeSteps(decided, deciders);
         if (areCodeChangeStepsDone(after)) {
           await this.applyNewCode(tx, row, actor.id, decidedAt);
+          return [];
         }
+        return this.notices.recordTurn(
+          tx,
+          row,
+          findWaitingStepDeciderIds(decided, after, deciders),
+        );
       });
     } catch (error) {
       throw toDecideError(error);
     }
+    this.notices.dispatch(noticeIds);
+  }
+
+  /**
+   * QT-24.4 c: tells those who may decide the step that waits now. Returns the notices, to send
+   * once the transaction is saved.
+   */
+  async tellWaitingStep(tx: TClient, row: TCodeChangeRow): Promise<string[]> {
+    const { deciders } = await this.loadDeciders(tx);
+    const facts = toCodeChangeFacts(row);
+    const steps = resolveCodeChangeSteps(facts, deciders);
+    return this.notices.recordTurn(tx, row, findWaitingStepDeciderIds(facts, steps, deciders));
   }
 
   /** UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). */
@@ -382,7 +429,7 @@ export class PartnerCodeChangesService {
   }
 
   /** Every company, and every active holder of the roles of the steps: a handful of rows. */
-  private async loadDeciders(client: TClient): Promise<IDecidersContext> {
+  async loadDeciders(client: TClient): Promise<IDecidersContext> {
     const companies = await client.company.findMany({
       select: { id: true, code: true, name: true, status: true, parentCompanyId: true },
       orderBy: { code: 'asc' },

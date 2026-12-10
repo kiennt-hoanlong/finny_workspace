@@ -8,6 +8,7 @@ import {
   internalCompanyListSchema,
   partnerBankAccountListSchema,
   partnerBankAccountSchema,
+  partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
   partnerDuplicateSuggestionListSchema,
@@ -298,6 +299,10 @@ export const getPartnerCodeChangeById = async (id: string): Promise<IPartnerCode
 /** The steps a request of the caller would go through at their working company. */
 export const getPartnerCodeChangePreview = async (): Promise<IPartnerCodeChangePreview> =>
   apiClient('/partner-code-changes/preview', partnerCodeChangePreviewSchema);
+
+/** "Đề nghị chờ tôi duyệt": the requests whose waiting step the caller decides, oldest first. */
+export const getPartnerCodeChangesWaitingForMe = async (): Promise<IPartnerCodeChange[]> =>
+  apiClient('/partner-code-changes/waiting-for-me', partnerCodeChangeListSchema);
 
 /** Approves the step named in `input`; answers with the request as it stands after. */
 export const approvePartnerCodeChange = async ({

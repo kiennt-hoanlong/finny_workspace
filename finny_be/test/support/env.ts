@@ -20,6 +20,8 @@ const SETTINGS: Readonly<Record<string, string>> = {
   // 32 bytes in base64. A fixed test key: nothing real is ever encrypted with it.
   PII_ENCRYPTION_KEY: 'ZTJlLXBpaS1rZXktMDEyMzQ1Njc4OS1hYmNkZWZnaGk=',
   CORS_ORIGINS: '',
+  // Where the notices of the suite link to.
+  WEB_APP_URL: 'https://finny.test',
   // The suite is the only caller, so it may name the client address (`ip` of a request).
   TRUST_PROXY: '127.0.0.1',
   LOGIN_MAX_ATTEMPTS: '5',

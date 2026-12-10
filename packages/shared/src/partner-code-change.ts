@@ -149,3 +149,10 @@ export interface IPartnerCodeChangePreview {
   company: IPartnerCodeChangeCompany;
   steps: Pick<IPartnerCodeChangeStep, 'role' | 'company' | 'skipReason'>[];
 }
+
+/**
+ * The page of a request in the web application, which notices link to (QT-24.4 c). It follows the
+ * router of finny_fe: `catalogs/partners/code-changes/:changeId`.
+ */
+export const partnerCodeChangePagePath = (changeId: string): string =>
+  `/catalogs/partners/code-changes/${encodeURIComponent(changeId)}`;

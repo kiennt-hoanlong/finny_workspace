@@ -8,6 +8,7 @@ import {
   getPartnerById,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
+  getPartnerCodeChangesWaitingForMe,
   getPartnerGroups,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
@@ -165,6 +166,7 @@ export const partnerCodeChangeKeys = {
   detail: (id: string) => [...partnerCodeChangeKeys.all, 'detail', id] as const,
   /** The caller's working company is not in the key: switching it resets every query. */
   preview: () => [...partnerCodeChangeKeys.all, 'preview'] as const,
+  waitingForMe: () => [...partnerCodeChangeKeys.all, 'waiting-for-me'] as const,
 };
 
 export const pendingPartnerCodeChangeOptions = (partnerId: string) =>
@@ -182,6 +184,11 @@ export const partnerCodeChangeDetailOptions = (id: string) =>
 export const partnerCodeChangePreviewOptions = queryOptions({
   queryKey: partnerCodeChangeKeys.preview(),
   queryFn: getPartnerCodeChangePreview,
+});
+
+export const partnerCodeChangesWaitingForMeOptions = queryOptions({
+  queryKey: partnerCodeChangeKeys.waitingForMe(),
+  queryFn: getPartnerCodeChangesWaitingForMe,
 });
 
 export const partnerMergeSuggestionKeys = {
