@@ -9,6 +9,7 @@ import {
   EPartnerStatus,
   IPartner,
   IPartnerGroup,
+  ISavedPartner,
   IWorkingCompany,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
@@ -25,10 +26,13 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
+  bankSchema,
   pageMetaSchema,
+  partnerBankAccountSchema,
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
+  savedPartnerSchema,
 } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -53,10 +57,10 @@ describe('partner directory', () => {
     return partnerGroupSchema.parse(reply.data);
   };
 
-  const createPartner = async (body: Record<string, unknown>): Promise<IPartner> => {
+  const createPartner = async (body: Record<string, unknown>): Promise<ISavedPartner> => {
     const reply = await post('/partners', partnerBody(body));
     expect(reply.status).toBe(201);
-    return partnerSchema.parse(reply.data);
+    return savedPartnerSchema.parse(reply.data);
   };
 
   /** The codes of one page of `GET /partners`, in its order, and the total of every page. */
@@ -128,7 +132,10 @@ describe('partner directory', () => {
       expect(again.status).toBe(409);
       expect(again.code).toBe(EApiErrorCode.PartnerCodeTaken);
       await expect(listPartners('')).resolves.toEqual({ codes: ['NCC0001'], total: 1 });
-      expect(partnerSchema.parse((await get(`/partners/${created.id}`)).data)).toEqual(created);
+      // The create also tells of the merge suggestions it made: none here. A read has no such list.
+      const { createdMergeSuggestions, ...partner } = created;
+      expect(createdMergeSuggestions).toEqual([]);
+      expect(partnerSchema.parse((await get(`/partners/${created.id}`)).data)).toEqual(partner);
     });
 
     it('stores codes in upper case, and blank text as none', async () => {
@@ -393,6 +400,52 @@ describe('partner directory', () => {
         codes: ['DT00131'],
         total: 1,
       });
+    });
+
+    it('finds a partner by the number of an account it stopped using, saying where (UC 4.1 bước 3)', async () => {
+      const vietcombank = bankSchema
+        .array()
+        .parse((await get('/banks')).data)
+        .find(({ code }) => code === 'VCB');
+      const minhAn = await createPartner({
+        code: 'DT00125',
+        name: 'Công ty TNHH Vật tư Minh An',
+        taxCode: '0101234567',
+      });
+      const added = await post(`/partners/${minhAn.id}/bank-accounts`, {
+        bankId: vietcombank?.id,
+        accountNo: '0011004567890',
+        accountHolder: 'CONG TY TNHH VAT TU MINH AN',
+      });
+      const { id: accountId } = partnerBankAccountSchema.parse(added.data);
+      const stopped = await patch(`/partners/${minhAn.id}/bank-accounts/${accountId}`, {
+        isActive: false,
+      });
+      expect(partnerBankAccountSchema.parse(stopped.data).isActive).toBe(false);
+      const manager = await registerAt(app, home, [CompanyRole.MANAGER]);
+      const found = async (token: string) => {
+        const reply = await app.api.get('/partners?q=0011004567890', { token });
+        expect(reply.status).toBe(200);
+        return z
+          .array(partnerListItemSchema)
+          .parse(reply.data)
+          .map(({ code, searchMatches }) => ({ code, searchMatches }));
+      };
+
+      await expect(found(actor.accessToken)).resolves.toEqual([
+        {
+          code: 'DT00125',
+          searchMatches: [
+            {
+              field: EPartnerSearchMatchField.BankAccount,
+              value: '0011004567890',
+              bankName: 'Vietcombank',
+            },
+          ],
+        },
+      ]);
+      // View alone does not search the numbers, of an account in use or not (QT-19).
+      await expect(found(manager.accessToken)).resolves.toEqual([]);
     });
 
     it('leaves out the merged partners, or keeps only them', async () => {

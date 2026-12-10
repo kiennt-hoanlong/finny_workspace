@@ -294,6 +294,23 @@ export interface IPartner {
   updatedAt: string;
 }
 
+/** A merge suggestion, waiting for an accountant, that saving a partner made. */
+export interface IPartnerSaveMergeSuggestion {
+  id: string;
+  /** The other partner of the pair. */
+  other: ICodedRef;
+}
+
+/**
+ * What `POST /partners` and `PATCH /partners/:id` answer: the partner saved, and the merge
+ * suggestions its save made, for the message after it. A create makes them when someone not an
+ * accountant answers "Không phải, tạo mới" (QT-22 f, UC 4.2 bước 6); an edit, when the scan that
+ * follows it finds a pair (QT-23 b, UC 4.2 luồng sửa bước 4). Empty otherwise.
+ */
+export interface ISavedPartner extends IPartner {
+  createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
+}
+
 /**
  * Why a partner is in the result of a search although none of the fields the list shows holds the
  * words (FIN-03 UC 4.1 bước 3, 3b, 3c). The list writes one line per match under the partner.

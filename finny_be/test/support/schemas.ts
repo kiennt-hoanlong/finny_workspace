@@ -35,7 +35,9 @@ import {
   IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
+  ISavedPartner,
   ITokenPair,
   IUser,
   IUserRef,
@@ -102,6 +104,11 @@ const codedRefSchema = z.strictObject({
   name: z.string(),
 }) satisfies z.ZodType<ICodedRef>;
 
+const partnerSaveMergeSuggestionSchema = z.strictObject({
+  id: z.uuid(),
+  other: codedRefSchema,
+}) satisfies z.ZodType<IPartnerSaveMergeSuggestion>;
+
 export const partnerSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
@@ -129,7 +136,14 @@ export const partnerSchema = z.strictObject({
   groups: z.array(codedRefSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** Only in the answer of a create or an edit: `savedPartnerSchema` requires it. */
+  createdMergeSuggestions: z.array(partnerSaveMergeSuggestionSchema).optional(),
 }) satisfies z.ZodType<IPartner>;
+
+/** What `POST /partners` and `PATCH /partners/:id` answer. */
+export const savedPartnerSchema = partnerSchema.extend({
+  createdMergeSuggestions: z.array(partnerSaveMergeSuggestionSchema),
+}) satisfies z.ZodType<ISavedPartner>;
 
 const partnerSearchMatchSchema = z.strictObject({
   field: z.enum(EPartnerSearchMatchField),

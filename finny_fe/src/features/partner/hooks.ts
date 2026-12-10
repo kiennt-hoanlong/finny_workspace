@@ -11,6 +11,7 @@ import {
   deletePartner,
   exportPartners,
   findPartnerDuplicates,
+  partnerOfSave,
   removePartnerAlias,
   revealPartnerNumbers,
   updatePartner,
@@ -67,7 +68,8 @@ export const useUpdatePartnerMutation = () => {
     mutationFn: updatePartner,
     // Every change looks for duplicates again (merge suggestions), and the terms of the partner
     // are what a company that saved none applies.
-    onSuccess: async (partner) => {
+    onSuccess: async (saved) => {
+      const partner = partnerOfSave(saved);
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
       await Promise.all(
         [
