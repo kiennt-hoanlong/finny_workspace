@@ -30,8 +30,10 @@ interface IPartnerBankAccountCardProps {
 /**
  * Card "Tài khoản ngân hàng" of the partner page (design 4.5, P0-T17): the default account is
  * the one a payment fills in. A merged partner can no longer change, so its card only reads.
- * Otherwise a button shows to the user who holds its cell (QT-19 d, e; UC 4.5, 1a). The backend
- * still refuses an administrator who holds it, and each change shows that refusal.
+ * Otherwise a button shows to the user who holds its cell (QT-19 d, e; UC 4.5, 1a). The session
+ * of an administrator lists no write cell of FIN-03 (FIN-03 §1), so they see no button. The
+ * backend refuses a change (403) only when the cells changed after the session was read, and
+ * each change shows that refusal.
  */
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');

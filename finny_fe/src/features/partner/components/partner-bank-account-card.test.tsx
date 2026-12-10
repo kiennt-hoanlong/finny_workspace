@@ -851,7 +851,10 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
 });
 
 describe('PartnerBankAccountCard when the backend refuses a user it shows the buttons to', () => {
-  /** An administrator holding the cells, whom the session cannot tell apart: a 403. */
+  /**
+   * The cells changed after the session was read: a 403. Not an administrator, whose session lists
+   * no write cell of FIN-03 and so shows them no button.
+   */
   const refuse = () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 });
   const NO_PERMISSION = 'You do not have permission to do this.';
 
