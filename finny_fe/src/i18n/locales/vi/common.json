@@ -38,7 +38,8 @@
     "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     "forbidden": "Bạn không có quyền thực hiện thao tác này.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
-    "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại."
+    "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -48,17 +49,52 @@
   "language": "Ngôn ngữ",
   "auth": {
     "title": "Đăng nhập",
+    "subtitle": "Dùng email công ty mà quản trị viên đã cấp cho bạn.",
     "email": "Email",
     "password": "Mật khẩu",
+    "showPassword": "Hiện",
+    "hidePassword": "Ẩn",
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
+    "forgotPassword": "Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm",
     "logout": "Đăng xuất",
     "account": "Tài khoản {{name}}",
-    "invalidCredentials": "Email hoặc mật khẩu không đúng",
-    "invalidInput": "Thông tin đăng nhập không hợp lệ",
-    "locked": "Bạn nhập sai quá nhiều lần. Thử lại sau {{minutes}} phút.",
+    "emailRequired": "Chưa nhập Email. Hãy nhập đủ email và mật khẩu",
+    "passwordRequired": "Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu",
+    "invalidCredentials": "Email hoặc mật khẩu không đúng. Hãy nhập lại",
+    "lockTitle": "Tài khoản bị khóa tạm",
+    "lockStarted": "Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến {{time}} và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau",
+    "locked": "Tài khoản đang bị khóa tạm đến {{time}}. Hãy thử lại sau",
+    "accountLocked": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên",
+    "accountLockedAdministrator": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất",
+    "temporaryPasswordExpired": "Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại",
+    "temporaryPasswordExpiredAdministrator": "Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất",
     "rateLimited": "Bạn thử quá nhiều lần. Vui lòng thử lại sau.",
-    "unavailable": "Chưa đăng nhập được lúc này. Vui lòng thử lại."
+    "unavailable": "Chưa đăng nhập được lúc này. Vui lòng thử lại.",
+    "sessionEnded": "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại",
+    "notice": {
+      "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên",
+      "defaultCompanyInactive": "{{defaultCompany}} đang ngừng hoạt động nên bạn đang làm việc ở {{activeCompany}}",
+      "noRoleAtDefaultCompany": "Bạn không còn vai trò ở {{defaultCompany}} nên đang làm việc ở {{activeCompany}}"
+    },
+    "changePassword": {
+      "title": "Đổi mật khẩu",
+      "description": "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi dùng tiếp Finny."
+    },
+    "brand": {
+      "tagline": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",
+      "description": "Một tài khoản cho mọi pháp nhân bạn được giao vai trò. Chuyển pháp nhân ngay trên đầu trang.",
+      "copyright": "© 2027 Hoàn Long"
+    },
+    "confirmPassword": {
+      "title": "Xác nhận bằng mật khẩu",
+      "description": "Hãy nhập mật khẩu đang dùng của bạn để tiếp tục.",
+      "password": "Mật khẩu",
+      "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
+      "cancel": "Hủy",
+      "submit": "Xác nhận",
+      "submitting": "Đang kiểm tra…"
+    }
   },
   "forbidden": {
     "title": "Bạn không có quyền xem trang này",
@@ -69,5 +105,19 @@
     "email": "Email không hợp lệ",
     "min": "Tối thiểu {{count}} ký tự",
     "positive": "Giá trị phải lớn hơn 0"
+  },
+  "company": {
+    "switch": "Chuyển pháp nhân làm việc",
+    "menuLabel": "Pháp nhân",
+    "inactive": "Đang ngừng hoạt động",
+    "inactiveNotice": "{{company}} đang ngừng hoạt động. Bạn chỉ xem được, không ghi được",
+    "noRole": "Bạn không còn quyền làm việc ở pháp nhân này. Hãy chọn pháp nhân khác",
+    "noScreens": "Vai trò của bạn tại {{company}} chưa có màn hình nào ở bản hiện tại. Bạn vẫn dùng được trang Hồ sơ của tôi và mục Liên kết tài khoản Lark",
+    "unsaved": {
+      "title": "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?",
+      "description": "Chuyển sang {{company}} sẽ bỏ các thay đổi chưa lưu.",
+      "stay": "Ở lại",
+      "confirm": "Chuyển pháp nhân"
+    }
   }
 }

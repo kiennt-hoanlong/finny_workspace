@@ -31,6 +31,17 @@ describe('getErrorTextKey', () => {
     ['a refusal', apiError(403), 'error.forbidden'],
     ['a backend that is down', apiError(502), 'error.unavailable'],
     ['a backend that is restarting', apiError(503), 'error.unavailable'],
+    ['a missing permission', apiError(403, EApiErrorCode.PermissionDenied), 'error.forbidden'],
+    [
+      'a write at an inactive company',
+      apiError(403, EApiErrorCode.CompanyInactive),
+      'error.forbidden',
+    ],
+    [
+      'a write prepared in another working company (3b)',
+      apiError(409, EApiErrorCode.WorkingCompanyChanged),
+      'error.workingCompanyChanged',
+    ],
   ])('has words for %s', (_case, error, key) => {
     expect(getErrorTextKey(error)).toBe(key);
   });

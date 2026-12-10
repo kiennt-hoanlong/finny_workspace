@@ -1,0 +1,36 @@
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+
+import { formatClockTime } from '@/lib';
+import { Callout } from '@mindra-ui';
+
+import { LOGIN_REASON_PARAM, LOGIN_REASON_SESSION_ENDED } from '../config';
+import { getLoginErrorText } from '../format';
+
+interface ILoginFormAlertProps {
+  error: unknown;
+  attemptedAt: number;
+}
+
+/**
+ * The note above the login fields: why the last attempt was refused or, before any attempt, that
+ * the visitor is here because their session ended.
+ */
+export const LoginFormAlert = ({ error, attemptedAt }: ILoginFormAlertProps) => {
+  const { t, i18n } = useTranslation('common');
+  const [searchParams] = useSearchParams();
+
+  if (error) {
+    const { key, lockedUntil } = getLoginErrorText(error, attemptedAt);
+    if (!lockedUntil) return <Callout title={t(key)} tone="destructive" />;
+    return (
+      <Callout title={t('auth.lockTitle')} tone="destructive">
+        {t(key, { time: formatClockTime(lockedUntil, i18n.language) })}
+      </Callout>
+    );
+  }
+  if (searchParams.get(LOGIN_REASON_PARAM) === LOGIN_REASON_SESSION_ENDED) {
+    return <Callout title={t('auth.sessionEnded')} tone="warning" />;
+  }
+  return null;
+};

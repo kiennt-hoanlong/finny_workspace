@@ -56,7 +56,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 - **Email** khai bằng `@EmailField()` trong DTO. Decorator này chuẩn hoá (bỏ khoảng trắng, chữ thường) ngay ở biên, nên service không chuẩn hoá lại.
 - **Mỗi DTO một file** trong `dto/`. DTO trả về (`*-response.dto.ts`) chỉ để khai Swagger.
 - **Swagger.** Route nào trả body cũng có `@ApiEnvelope(Model)` (thêm `{ paginated: true }` cho danh sách) và `@ApiErrors(...)` cho các status lỗi nó có thể trả.
-- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route, `@Roles(EUserRole.Admin)` giới hạn quyền.
+- **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Việc nhạy cảm gắn thêm `@ConfirmPassword()`. `@Roles` là cách cũ, chỉ còn ở module sản phẩm mẫu.
 - **Biến môi trường** khai trong `config/env.schema.ts` và `.env.example`, đọc qua `ConfigService<TEnv, true>`. Không đọc `process.env` trong code nghiệp vụ.
 - **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/` không import từ `modules/`. File test được miễn.
 - **Thứ tự import (lint).** Thư viện của Node, rồi package ngoài, rồi file trong repo từ xa đến gần (`../..` trước `./`), mỗi nhóm xếp theo bảng chữ cái.
@@ -69,7 +69,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 | --- | --- | --- |
 | Không được trùng | để unique index quyết định, bắt lỗi bằng `isUniqueViolation` | email của user |
 | Đổi trạng thái, hoặc thứ chỉ dùng được một lần | một câu `updateMany` có điều kiện ở `where`, rồi xem `count` | `SessionsService.rotate` |
-| Bộ đếm, giới hạn số lần (Redis) | tăng trước rồi mới xét kết quả (`INCR`), không `GET` rồi `SET` | `LoginAttemptsService.begin` |
+| Bộ đếm, giới hạn số lần | tăng trước rồi mới xét kết quả, trong một câu lệnh (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, hoặc `INCR` của Redis), không đọc rồi ghi | `LoginAttemptsService.begin` |
 | Quy tắc phụ thuộc nhiều dòng | `prisma.serializable(async (tx) => { ... })` | "admin cuối cùng" trong `UsersService` |
 
 Với `prisma.serializable`:
@@ -87,6 +87,16 @@ Với `prisma.serializable`:
 - Muốn đăng xuất một user ở mọi nơi (đổi mật khẩu, đổi quyền, khoá tài khoản): gọi `SessionsService.endAllOf` trong cùng transaction với thay đổi đó.
 - Refresh token dùng một lần. Gửi lại token cũ được coi là token đã lộ và kết thúc phiên đó.
 
+### Nhật ký truy cập
+
+- Mọi thay đổi dữ liệu ghi một dòng nhật ký cho mỗi bản ghi bị tác động, bằng `AuditLogService.record(tx, context, entries)` **trong chính transaction của thay đổi đó**. Hàm bắt buộc nhận `tx`, nên thay đổi và dòng nhật ký cùng được lưu hoặc cùng không.
+- `context` lấy ở controller bằng `@AuditContext()` rồi truyền xuống service; việc chạy không có request dùng `composeSystemAuditContext(source)`.
+- `before`, `after` là bản ghi theo tên trường kỹ thuật. Service tự bỏ mật khẩu, token và tự mã hóa dữ liệu cá nhân; nơi gọi không che, không lọc. Dữ liệu cá nhân truyền vào là **giá trị gốc**, không phải bản đã mã hóa đọc từ database (nếu không sẽ bị mã hóa hai lần). Trường bí mật mới thì thêm tên vào `SECRET_FIELDS` trong `audit-log.rules.ts`.
+- Gọi `record` **sau** các lệnh ghi dữ liệu của transaction, là lệnh cuối: nó giữ khóa dòng đếm của nhật ký tới khi transaction kết thúc, ghi tiếp bảng khác sau đó có thể gây deadlock với transaction khác.
+- Thao tác bị từ chối vì thiếu quyền, khóa cứng, người cuối cùng, cặp vai trò cấm hoặc Được kiêm nhiệm: gọi `recordRejection` trước khi ném lỗi, **ngoài mọi transaction** (nó tự mở transaction riêng; gọi trong transaction đang ghi nhật ký sẽ tự chờ chính mình, gọi trong `prisma.serializable` có thể ghi nhiều dòng).
+- Bảng `audit_logs` chỉ ghi thêm (trigger của database từ chối `UPDATE`, `DELETE`, `TRUNCATE`) và chỉ `AuditLogService` ghi vào. Thao tác hoặc loại đối tượng mới thêm vào `packages/shared/src/audit-log.ts`.
+- Dữ liệu cá nhân lưu ở bảng nào cũng mã hóa bằng `PiiCipherService`; danh sách trường ở `PERSONAL_DATA_FIELDS`.
+
 ### Gọi ra ngoài
 
 - Mọi lời gọi ra ngoài process (SMTP, HTTP tới dịch vụ khác) phải có thời gian chờ. Thư viện thường không đặt sẵn, như nodemailer.
@@ -100,9 +110,9 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 
 | Dấu hiệu | Tách thế nào | Ví dụ trong repo |
 | --- | --- | --- |
-| Một nhóm hàm có dependency và dữ liệu riêng, phần còn lại của service không dùng tới | service riêng theo việc nó làm, cùng module | `LoginAttemptsService` và `RegistrationOtpService` tách khỏi `AuthService` |
+| Một nhóm hàm có dependency và dữ liệu riêng, phần còn lại của service không dùng tới | service riêng theo việc nó làm, cùng module | `LoginAttemptsService` và `WorkingCompanyService` tách khỏi `AuthService` |
 | Một bảng chỉ được phép đọc ghi qua một cửa | service riêng giữ bảng đó; module riêng nếu nhiều module khác cần | `UserCredentialsService`, `SessionsModule` |
-| Controller phục vụ hai nhóm người dùng với quyền khác nhau (khách hàng và admin) | hai controller: `x.controller.ts` và `admin-x.controller.ts`, `@Roles` đặt ở cấp class như `UsersController` | chưa có |
+| Controller phục vụ hai nhóm người dùng với quyền khác nhau (khách hàng và admin) | hai controller: `x.controller.ts` và `admin-x.controller.ts`, `@RequirePermission` đặt ở từng route như `UsersController` | chưa có |
 | Phép tính nghiệp vụ không đọc ghi gì (tính phí, kiểm điều kiện, chuyển trạng thái) | hàm thuần trong `x.rules.ts`, có test riêng không cần mock | chưa có |
 | Service vượt khoảng 300 dòng | tìm một trong các dấu hiệu trên; nếu không có thì tách theo use case (`create-order.service.ts`) | chưa có |
 
@@ -113,7 +123,7 @@ Mặc định mỗi module có một controller và một service. Tách khi g�
 
 | Loại | Đặt ở đâu | Dùng cho |
 | --- | --- | --- |
-| Unit | cạnh file được test, `*.spec.ts`. Chạy bằng `pnpm test` | logic của một service, với Prisma giả và `FakeRedis` |
+| Unit | cạnh file được test, `*.spec.ts`. Chạy bằng `pnpm test` | logic của một service, với Prisma giả |
 | E2E | `finny_be/test/*.e2e-spec.ts`. Chạy bằng `pnpm test:e2e` | hành vi qua HTTP trên Postgres và Redis thật: phân quyền, phiên, transaction, request đồng thời |
 
 - Quy tắc nào dựa vào database hoặc Redis để đúng (unique, transaction, `updateMany` có điều kiện, bộ đếm) thì phải có test e2e. Bản giả không tái hiện được xung đột giữa hai request.

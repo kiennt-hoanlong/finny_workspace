@@ -12,6 +12,8 @@ export const AUTH_ENDPOINTS = {
   refresh: '/auth/refresh',
   logout: '/auth/logout',
   me: '/auth/me',
+  companies: '/auth/companies',
+  activeCompany: '/auth/active-company',
 } as const;
 
 /** Same-origin endpoints of this app's server the browser calls for the session lifecycle. */

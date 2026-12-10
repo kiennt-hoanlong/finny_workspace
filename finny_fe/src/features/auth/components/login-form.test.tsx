@@ -3,74 +3,187 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { renderWithProviders, server } from '@/test-utils';
+import { formatClockTime } from '@/lib';
+import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { LoginForm } from './login-form';
 
-const user = { id: 'demo-user', name: 'Demo User', email: 'demo@example.com', role: 'USER' };
+import type { TLocale } from '@/i18n';
 
-const fillAndSubmit = async (email: string, password: string): Promise<void> => {
-  await userEvent.type(screen.getByLabelText('Email'), email);
-  await userEvent.type(screen.getByLabelText('Password'), password);
-  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+const LABELS = {
+  en: { email: 'Email', password: 'Password', submit: 'Log in' },
+  vi: { email: 'Email', password: 'Mật khẩu', submit: 'Đăng nhập' },
 };
 
-/** Makes the login fail the way `response` says, then submits valid credentials. */
-const submitAgainst = async (response: () => Response): Promise<void> => {
+const fillAndSubmit = async (email: string, password: string, locale: TLocale = 'en') => {
+  const labels = LABELS[locale];
+  if (email) await userEvent.type(screen.getByLabelText(labels.email), email);
+  if (password) await userEvent.type(screen.getByLabelText(labels.password), password);
+  await userEvent.click(screen.getByRole('button', { name: labels.submit }));
+};
+
+const submitAgainst = async (response: () => Response, locale: TLocale = 'en') => {
   server.use(http.post('*/auth/login', response));
-  renderWithProviders(<LoginForm />);
-  await fillAndSubmit('demo@example.com', 'password123');
+  renderWithProviders(<LoginForm />, { locale });
+  await fillAndSubmit('demo@example.com', 'password123', locale);
 };
+
+const refuse = (code: EApiErrorCode, status: number, retryAfterSeconds?: number) => () =>
+  HttpResponse.json({ code, retryAfterSeconds }, { status });
 
 describe('LoginForm', () => {
-  it('validates on the client before calling the backend', async () => {
-    renderWithProviders(<LoginForm />);
-    await fillAndSubmit('not-an-email', 'short');
-    expect(await screen.findByText('Invalid email address')).toBeInTheDocument();
-  });
+  it.each([
+    ['password', 'demo@example.com', '', 'Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu'],
+    ['email', '', 'password123', 'Chưa nhập Email. Hãy nhập đủ email và mật khẩu'],
+  ] as const)(
+    'marks an empty %s field and sends nothing (2b)',
+    async (field, email, password, message) => {
+      const sent = vi.fn();
+      server.use(
+        http.post('*/auth/login', () => {
+          sent();
+          return HttpResponse.json({}, { status: 500 });
+        }),
+      );
+      renderWithProviders(<LoginForm />, { locale: 'vi' });
+      await fillAndSubmit(email, password, 'vi');
 
-  it('posts credentials to the backend and returns to ?next', async () => {
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.getByLabelText(LABELS.vi[field])).toHaveAttribute('aria-invalid', 'true');
+      expect(sent).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sends a malformed email and a short password on: only the server judges them', async () => {
     let receivedBody: unknown = null;
     server.use(
       http.post('*/auth/login', async ({ request }) => {
         receivedBody = await request.json();
-        return HttpResponse.json({ user });
+        return HttpResponse.json({ code: EApiErrorCode.InvalidCredentials }, { status: 401 });
+      }),
+    );
+    renderWithProviders(<LoginForm />, { locale: 'vi' });
+    await fillAndSubmit('abc', 'x', 'vi');
+
+    expect(
+      await screen.findByText('Email hoặc mật khẩu không đúng. Hãy nhập lại'),
+    ).toBeInTheDocument();
+    expect(receivedBody).toEqual({ email: 'abc', password: 'x' });
+  });
+
+  it('shows and hides the password', async () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi' });
+    const password = screen.getByLabelText('Mật khẩu');
+    expect(password).toHaveAttribute('type', 'password');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hiện' }));
+    expect(password).toHaveAttribute('type', 'text');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ẩn' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('always tells how to get a forgotten password back, and offers no link (2a)', () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi' });
+    expect(
+      screen.getByText('Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('posts the credentials and returns to ?next', async () => {
+    let receivedBody: unknown = null;
+    server.use(
+      http.post('*/auth/login', async ({ request }) => {
+        receivedBody = await request.json();
+        return HttpResponse.json({ user: sessionUserFixture, notice: null });
       }),
     );
     const { router } = renderWithProviders(<LoginForm />, { route: '/login?next=/products/new' });
-    await fillAndSubmit('demo@example.com', 'password123');
+    await fillAndSubmit('  demo@example.com ', 'password123');
     await waitFor(() => expect(router.state.location.pathname).toBe('/products/new'));
     expect(receivedBody).toEqual({ email: 'demo@example.com', password: 'password123' });
   });
 
-  it('shows the backend error for wrong credentials', async () => {
-    await submitAgainst(() =>
-      HttpResponse.json({ code: EApiErrorCode.InvalidCredentials }, { status: 401 }),
-    );
-    expect(await screen.findByText('Incorrect email or password')).toBeInTheDocument();
+  it.each([
+    ['3a', EApiErrorCode.InvalidCredentials, 401, 'Email hoặc mật khẩu không đúng. Hãy nhập lại'],
+    ['3d', EApiErrorCode.AccountLocked, 403, 'Tài khoản đã bị khóa. Hãy liên hệ quản trị viên'],
+    [
+      '3d for an administrator',
+      EApiErrorCode.AccountLockedAdministrator,
+      403,
+      'Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất',
+    ],
+    [
+      '3e',
+      EApiErrorCode.TemporaryPasswordExpired,
+      403,
+      'Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại',
+    ],
+    [
+      '3e for an administrator',
+      EApiErrorCode.TemporaryPasswordExpiredAdministrator,
+      403,
+      'Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất',
+    ],
+  ])('shows the message of branch %s for its error code', async (_branch, code, status, text) => {
+    await submitAgainst(refuse(code, status), 'vi');
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByRole('alert').textContent).toBe(text);
+  });
+
+  describe('temporary lock', () => {
+    const NOW = new Date(2026, 11, 9, 9, 5, 0);
+    const lockEnd = (locale: TLocale): string =>
+      formatClockTime(new Date(2026, 11, 9, 9, 20, 0), locale);
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('says when the lock that this attempt started ends (3b)', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900), 'vi');
+      expect(lockEnd('vi')).toBe('09:20');
+      expect(
+        await screen.findByText(
+          'Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến 09:20 và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('says when a lock already in place ends (3c)', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLocked, 429, 900), 'vi');
+      expect(
+        await screen.findByText('Tài khoản đang bị khóa tạm đến 09:20. Hãy thử lại sau'),
+      ).toBeInTheDocument();
+    });
+
+    it('writes the lock end in English too', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLocked, 429, 900));
+      expect(
+        await screen.findByText(
+          'The account is temporarily locked until 09:20. Please try again later',
+        ),
+      ).toBeInTheDocument();
+    });
   });
 
   it('reads a 401 without a code (a proxy in between) as wrong credentials', async () => {
     await submitAgainst(() => HttpResponse.json({}, { status: 401 }));
-    expect(await screen.findByText('Incorrect email or password')).toBeInTheDocument();
-  });
-
-  it('tells a locked-out visitor how long to wait', async () => {
-    await submitAgainst(() =>
-      HttpResponse.json(
-        { code: EApiErrorCode.LoginLocked, retryAfterSeconds: 870 },
-        { status: 429 },
-      ),
-    );
     expect(
-      await screen.findByText('Too many failed attempts. Try again in 15 min.'),
+      await screen.findByText('Incorrect email or password. Please try again'),
     ).toBeInTheDocument();
   });
 
-  it('does not blame the credentials when the rate limit is hit', async () => {
-    await submitAgainst(() =>
-      HttpResponse.json({ code: EApiErrorCode.RateLimited }, { status: 429 }),
-    );
+  it.each([
+    ['the rate limit is hit', refuse(EApiErrorCode.RateLimited, 429)],
+    ['a lock does not say when it ends', refuse(EApiErrorCode.LoginLocked, 429)],
+  ])('does not blame the credentials when %s', async (_case, response) => {
+    await submitAgainst(response);
     expect(
       await screen.findByText('Too many attempts. Please try again later.'),
     ).toBeInTheDocument();
@@ -79,11 +192,28 @@ describe('LoginForm', () => {
   it.each([
     ['the server fails', () => HttpResponse.json({}, { status: 502 })],
     ['the network fails', () => HttpResponse.error()],
+    ['the server refuses the input', refuse(EApiErrorCode.ValidationFailed, 400)],
     ['the response has an unexpected shape', () => HttpResponse.json({ user: { id: 1 } })],
   ])('asks to try again when %s', async (_case, response) => {
     await submitAgainst(response);
     expect(
       await screen.findByText("Can't log in right now. Please try again."),
     ).toBeInTheDocument();
+  });
+
+  it('tells a user whose session ended why they are on the login page (6a)', () => {
+    renderWithProviders(<LoginForm />, {
+      locale: 'vi',
+      route: '/login?reason=session-ended&next=%2Fproducts',
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại',
+    );
+  });
+
+  it('shows no session message to a visitor who was never signed in', () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi', route: '/login?next=%2Fproducts' });
+    expect(screen.queryByText(/Phiên đăng nhập đã kết thúc/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

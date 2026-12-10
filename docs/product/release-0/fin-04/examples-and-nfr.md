@@ -1,0 +1,62 @@
+# FIN-04 Kết nối hệ thống: ví dụ xuyên suốt và yêu cầu phi chức năng
+
+> Chép từ đặc tả FIN-04 v1.15 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+
+## 5. Ví dụ xuyên suốt
+
+Bối cảnh:
+- Nhóm có hai công ty là Hoàn Long và Mindra, dùng chung một **tổ chức Lark**.
+- Tổng giám đốc Hoàn Long và Giám đốc Mindra cùng giữ **vai trò** Tổng giám đốc ở công ty của mình.
+- Kế toán trưởng là kế toán duy nhất, giữ vai trò Kế toán và Kế toán trưởng ở cả hai công ty.
+- Quản trị viên là **quản trị viên** duy nhất.
+- **Kết nối** EMAIL đã được khai trong bước cài đặt, trước khi tạo **người dùng** đầu tiên (QT-39).
+- Email đăng nhập Finny của Kế toán trưởng khác email Lark của Kế toán trưởng.
+- Tasky đang có 12 **dự án** của Mindra.
+
+| # | Sự kiện | Xử lý của hệ thống | Kết quả sau bước |
+| ---: | --- | --- | --- |
+| 1 | 04/01/2027: Quản trị viên thêm kết nối LARK, loại Lark, nhập **khóa truy cập**. Ô Pháp nhân khóa ở Dùng chung. | **Mã hóa** khóa rồi lưu (QT-05, QT-08). Gửi **thông báo kiểm soát** cho Tổng giám đốc Hoàn Long và Giám đốc Mindra. Mỗi người có một dòng Lark và một dòng email (QT-36). | LARK Đang dùng, dùng chung mọi công ty. Khóa chỉ hiện **dạng che**. Hệ thống tìm thấy tài khoản Lark của hai giám đốc theo email. Vì vậy LARK có 2 liên kết mã loại Người dùng (QT-26). |
+| 2 | Quản trị viên thử thêm kết nối Lark thứ hai, dùng riêng cho Mindra. | Hệ thống đã có kết nối Lark (QT-08). | Bị chặn: "Đã có kết nối Lark LARK, dùng chung cho mọi pháp nhân. Hãy sửa kết nối LARK thay vì thêm mới". |
+| 3 | Quản trị viên thêm kết nối TASKY-MDR: loại Tasky, công ty Mindra, loại dữ liệu Dự án, **chiều** Nhận về, lịch hằng ngày 02:00. | Lưu **cấu hình** và **lịch chạy** (QT-09). Gửi thông báo kiểm soát cho Giám đốc Mindra (QT-36). | TASKY-MDR Đang dùng, thẻ hiện "Chưa đồng bộ lần nào". |
+| 4 | 05/01/2027 02:00: đến giờ chạy theo lịch. | Tạo lượt, người chạy là Hệ thống (QT-10). Nhận 12 dự án: 11 dự án ghi được, 1 dự án thiếu tên bị bỏ qua (QT-12). | Lượt Xong: 12 **bản ghi**, 1 lỗi. Có 11 **liên kết mã** mới. |
+| 5 | Lượt ở bước 4 có lỗi. | Tạo một **thông báo** nhóm Việc cần xử lý cho quản trị viên, tiêu đề "Đồng bộ có lỗi: TASKY-MDR, Dự án". Thông báo kèm **đường dẫn** mở **lượt đồng bộ**, không có số liệu kế toán (QT-15, QT-22, QT-23). | Một thông báo Chờ gửi. |
+| 6 | Gửi cho quản trị viên. | Chưa có liên kết mã. Hệ thống tìm thấy **tài khoản Lark** theo email và lưu liên kết (QT-26). | Đã gửi lúc 02:01, có **mã tin nhắn Lark**. |
+| 7 | 05/01/2027 08:10: Quản trị viên bấm "Mở trong Finny" trên Lark. | Mở đúng lượt đồng bộ, ghi **thời điểm đã đọc** (QT-27). | Thấy **chi tiết lỗi**: dự án mã TSK-4480, lý do "Thiếu tên dự án". |
+| 8 | 06/01/2027 02:00: đến giờ chạy theo lịch, Tasky đang bảo trì. | Không kết nối được (QT-12). | Lượt Lỗi: 0 bản ghi, lý do "Hệ thống ngoài không phản hồi". Quản trị viên nhận thông báo, Đã gửi. |
+| 9 | 06/01/2027 08:30: tên dự án TSK-4480 đã được bổ sung bên Tasky. Quản trị viên mở **lịch sử đồng bộ**, bấm "Chạy lại" ở lượt Lỗi. | Tạo lượt mới, lượt cũ giữ nguyên (QT-13). 11 dự án đã có liên kết được cập nhật, 1 dự án mới được tạo (QT-18). | Lượt Xong: 12 bản ghi, 0 lỗi. Tổng 12 liên kết mã, không dự án nào bị tạo trùng. |
+| 10 | Kế toán trưởng có sẵn quyền Xem trên FIN-04 FIN_Ket noi he thong. Kế toán trưởng tra liên kết mã của dự án DA-012. | Tìm trong liên kết mã của TASKY-MDR. | DA-012 ứng với mã Tasky TSK-4471. Kế toán trưởng không thấy nút "Chạy đồng bộ". |
+| 11 | 12/01/2027 10:00: Kế toán trưởng gộp DT00131 vào DT00125 (FIN-03 FIN_Danh ba doi tac). 10:30: Quản trị viên bật loại dữ liệu **Đối tác**, chiều Nhận về, không đặt lịch, cho LARK. Quản trị viên bấm "Chạy đồng bộ", Lark trả về 3 đối tác. | Đổi cấu hình nên hệ thống gửi thông báo kiểm soát cho hai giám đốc (QT-36). Hệ thống tạo một **lượt nhập** gắn với lượt đồng bộ, không có tệp, gồm 3 dòng (QT-33a). Cả 3 đối tác chưa có liên kết mã. Vì vậy hệ thống không tạo đối tác nào, 3 dòng ghi **Chờ chọn** (QT-33d). 2 đối tác không có **gợi ý trùng**. Đối tác thứ ba là "Cty Minh An", mã số thuế 0101234567, mã bên Lark KH-0087. Mã số thuế này trùng với DT00125 Công ty TNHH Vật tư Minh An và với DT00131 đã gộp. Hệ thống gợi ý DT00125 kèm ghi chú "khớp với DT00131 đã gộp vào đối tác này", không gộp (QT-33e). | Lượt Xong: 3 bản ghi, 0 lỗi, 3 dòng **Chờ chọn**. Màn hình hiện "Đồng bộ xong: 3 bản ghi, 0 lỗi, 3 dòng chờ chọn". LARK có 3 liên kết mã, đều là người dùng. |
+| 12 | 12/01/2027: Kế toán trưởng mở thẻ "Dòng chờ chọn" ở FIN-03 FIN_Danh ba doi tac. Dòng "Cty Minh An" hỏi "Có phải là DT00125 Công ty TNHH Vật tư Minh An?", kèm ghi chú "khớp với DT00131 đã gộp vào đối tác này". Kế toán trưởng chọn "Dùng đối tác này". Ở 2 dòng còn lại, Kế toán trưởng bấm "Tạo mới", chọn loại Tổ chức và tư cách Là khách hàng ở hộp "Bổ sung trước khi tạo". | Lưu liên kết mã giữa DT00125 và mã bên Lark KH-0087 ở kết nối LARK, người tạo là Kế toán trưởng. Dòng "Cty Minh An" chuyển Đã nhập, lý do "Đã liên kết với DT00125". "Cty Minh An" lưu thành **tên gọi khác** của DT00125, không tạo mã mới. Tạo 2 đối tác mới, **nguồn tạo** Đồng bộ, lưu liên kết mã, người tạo là Kế toán trưởng (QT-33d, QT-33f). | LARK có 6 liên kết mã: 3 người dùng và 3 đối tác. Danh bạ không có đối tác trùng. |
+| 13 | 14/01/2027: lượt **đối soát số dư** hằng đêm của Hoàn Long chạy từ 23:00 đến 23:05 và phát hiện chênh lệch (FIN-13 FIN_But toan va so cai). | Tạo thông báo nhóm Việc cần xử lý cho Kế toán trưởng, người có quyền Xác nhận chênh lệch trên FIN-13 của Hoàn Long. Nội dung là "Đối soát số dư của Hoàn Long có lệch ở kỳ 01/2027", không có số tiền (QT-22). Chênh lệch đối soát cũng là sự kiện kiểm soát của FIN-13. Vì vậy Tổng giám đốc Hoàn Long nhận thông báo kiểm soát qua Lark và email (QT-35, Bảng 4.7b). | Hai dòng của Tổng giám đốc Hoàn Long Đã gửi. Dòng của Kế toán trưởng Chờ gửi. |
+| 14 | Gửi cho Kế toán trưởng. | Không có liên kết mã, không tìm thấy tài khoản Lark theo email (QT-26). Hệ thống tự **gửi lại** lúc 23:10, 23:15, 23:20, vẫn lỗi (QT-28.1). Hệ thống gửi ngay cùng nội dung qua email tới email đăng nhập của Kế toán trưởng. Bản email là một thông báo mới kênh Email, nhóm vẫn là Việc cần xử lý (QT-28.2 a). Email tới nơi nên quản trị viên không nhận thông báo nào. Nếu email cũng lỗi sau 3 lần, quản trị viên mới nhận thông báo nhóm Việc cần xử lý "Không gửi được thông báo cho Kế toán trưởng" (QT-28.2 b). | Dòng Lark Gửi lỗi, số lần tự gửi lại 3, lý do "Không tìm thấy tài khoản Lark của người nhận". Dòng Email Đã gửi lúc 23:20. |
+| 15 | 15/01/2027 07:50: Kế toán trưởng đọc email. Dòng cuối thư ghi lý do "Không tìm thấy tài khoản Lark của người nhận" và câu "Hãy vào menu tài khoản › Liên kết tài khoản Lark để nhận tin trên Lark" (QT-28.2 a). Kế toán trưởng làm theo. Kế toán trưởng chọn "Liên kết tài khoản Lark", đăng nhập Lark, bấm "Xác nhận" (4.9). | Kiểm tra tài khoản Lark ou_3b7e92a1 chưa liên kết với ai. Lưu liên kết loại **Người dùng**, người tạo là Kế toán trưởng, ghi nhật ký (QT-16, QT-30, QT-37). Liên kết tạo lần đầu nên không gửi thông báo kiểm soát. | LARK có 7 liên kết mã: 4 người dùng và 3 đối tác. |
+| 16 | 15/01/2027 08:05: Quản trị viên mở "Thông báo đã gửi", lọc Gửi lỗi, bấm "Gửi lại" ở thông báo của bước 14. | Người nhận đã nhận qua Email lúc 23:20, nên hệ thống hỏi "Người nhận đã nhận tin này qua Email. Vẫn gửi lại qua Lark?". Quản trị viên bấm "Gửi lại" để kiểm tra liên kết Lark vừa tạo. Hệ thống **gửi lại** với nguyên nội dung (QT-28.3). | Thông báo chuyển Đã gửi. Kế toán trưởng nhận tin trên Lark. |
+| 17 | 18/01/2027: Quản trị viên đổi email đăng nhập của Trưởng bộ phận QC ở FIN-01 FIN_Quan tri va phan quyen. | FIN-01 yêu cầu gửi **email bảo mật** tới cả địa chỉ cũ và mới (FIN-01 QT-46.5). Hệ thống ghi hai dòng nhóm Bảo mật, kênh Email, mỗi địa chỉ một dòng (QT-21). Trưởng bộ phận QC chỉ giữ Quản lý và Người lập phiếu ở Mindra, không thuộc bảy vai trò ở danh sách Gửi ngay. Vì vậy không có thông báo kiểm soát; lần đổi chỉ vào báo cáo cuối tháng của Mindra (FIN-01 QT-46.1, QT-46.2). | Hai dòng Đã gửi. |
+| 18 | 20/01/2027: Mindra tạm ngừng dùng Tasky. Quản trị viên thử xóa TASKY-MDR. | Kết nối đã có lượt đồng bộ và liên kết mã (QT-07). | Bị chặn: "Kết nối đã có 17 lượt đồng bộ, 12 liên kết mã, không xóa được. Hãy ngừng dùng kết nối nếu không còn cần". |
+| 19 | Quản trị viên bấm "Ngừng dùng". | Chuyển trạng thái, dừng lịch (QT-06). Gửi thông báo kiểm soát cho Giám đốc Mindra (QT-36). | TASKY-MDR Ngừng dùng. Lúc 02:00 ngày 21/01/2027 không có lượt mới. Lịch sử và liên kết mã vẫn tra cứu được. |
+| 20 | Quản trị viên mở trang chi tiết LARK, bấm "Kiểm tra kết nối". | Trang không có nút "Ngừng dùng" và "Xóa" (QT-08). Hệ thống thử kết nối bằng khóa đã lưu, không tạo lượt đồng bộ, ghi nhật ký (QT-40). | Hiện "Kết nối được LARK". |
+| 21 | 25/01/2027: Quản trị viên thêm kết nối TYGIA-NH: loại Ngân hàng, dùng chung, loại dữ liệu **Tỷ giá**, chiều Nhận về, lịch hằng ngày 08:30. Ở FIN-02 FIN_Danh muc ke toan, Kế toán trưởng bật "Tự lấy tỷ giá" cho hai **ngân hàng lấy tỷ giá** của Hoàn Long. Hai ngân hàng là Vietcombank và BIDV, cùng chọn TYGIA-NH. | Lưu kết nối. Một kết nối phục vụ hai ngân hàng (QT-34). Gửi thông báo kiểm soát cho Tổng giám đốc Hoàn Long và Giám đốc Mindra (QT-36). | TYGIA-NH Đang dùng, thẻ hiện "Chưa đồng bộ lần nào". |
+| 22 | 26/01/2027 08:30: đến giờ chạy theo lịch. Hoàn Long chỉ có ngoại tệ USD Đang dùng. | Lấy giá mua chuyển khoản và giá bán chuyển khoản của USD ngày 26/01/2027 ở Vietcombank và ở BIDV. Ngoại tệ khác ngân hàng trả về bị bỏ qua (QT-34 d). Với mỗi ngân hàng, hệ thống ghi vào bảng tỷ giá của FIN-02 ba dòng nguồn Tự lấy từ ngân hàng: Trung bình, Mua, Bán. Hai ngân hàng, mỗi ngân hàng một ngoại tệ, nên có 2 bản ghi. | Lượt Xong: 2 bản ghi, 0 lỗi. Bảng tỷ giá có thêm 6 dòng. |
+| 23 | Quản trị viên thử xóa TYGIA-NH. | Kết nối đã có lượt đồng bộ và đang được 2 ngân hàng lấy tỷ giá chọn (QT-07). | Bị chặn: "Kết nối đã có 1 lượt đồng bộ, đang được 2 ngân hàng lấy tỷ giá dùng, không xóa được. Hãy ngừng dùng kết nối nếu không còn cần". |
+
+Tổng kết kịch bản:
+- Ở bước 18, TASKY-MDR có 17 lượt đồng bộ: 16 lượt chạy theo lịch từ 05/01 đến 20/01/2027 và 1 lượt **chạy lại** thủ công ngày 06/01/2027. 12 liên kết mã đều là dự án.
+- Sau bước 15, LARK có 1 lượt đồng bộ và 7 liên kết mã. Bốn liên kết người dùng là: hai giám đốc ở bước 1, quản trị viên ở bước 6, Kế toán trưởng ở bước 15. Ba liên kết còn lại là đối tác.
+- Trong cả kịch bản, không đối tác nào bị tạo trùng hay bị tự gộp. Không tin nhắn hay email nào chứa số tiền.
+- Mọi lần tạo kết nối, đổi cấu hình, đổi **trạng thái kết nối** đều sinh thông báo kiểm soát gửi Tổng giám đốc qua cả Lark và email. Đó là các bước 1, 3, 11, 19, 21.
+- Các việc này có trong báo cáo ngoại lệ tháng 1/2027 (FIN-21 FIN_Nhat ky va kiem toan). Báo cáo đó cũng có 2 đối tác Kế toán trưởng tạo từ dòng đồng bộ ở bước 12.
+
+
+## 6. Yêu cầu phi chức năng
+
+| STT | Yêu cầu |
+| ---: | --- |
+| 1 | Thời gian theo giờ Việt Nam (UTC+7), kể cả giờ chạy theo lịch và giờ gửi. Ngày hiện dạng dd/mm/yyyy, giờ dạng hh:mm. |
+| 2 | Số dùng dấu chấm phân cách nghìn và dấu phẩy thập phân; tiền là đồng Việt Nam. |
+| 3 | Chạy trên trình duyệt Chrome, Edge, Safari bản mới, trên máy tính. |
+| 4 | Tệp nhập tối đa 5.000 dòng hoặc 5 MB. FIN-04 FIN_Ket noi he thong không có màn hình nhập tệp; giới hạn này áp dụng cho **lượt nhập** của FIN-03. |
+| 5 | Finny dừng đúng giờ chạy của một việc theo lịch thì việc đó chạy bù một lần ngay khi Finny hoạt động trở lại. Áp dụng cho **lượt đồng bộ** theo lịch (4.4) và lần tự **gửi lại** **thông báo** (QT-28.1). |
+| 6 | **Khóa truy cập** lưu ở dạng đã **mã hóa**, không hiện lại, không ghi ra nhật ký, thông báo hay tệp xuất (QT-05). Mật khẩu tạm không lưu ở thông báo (QT-41). |
+| 7 | Hai người sửa cùng lúc: kết nối hoặc liên kết mã đã bị người khác đổi kể từ lúc mình mở thì hệ thống không lưu gì và hiện "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang". Khóa truy cập tính là một phần của kết nối. Theo FIN-01 mục 6 dòng 7. Lý do: kết nối dùng chung sửa được từ hai công ty, lưu đè làm sai giá trị trước trong nhật ký và tin kiểm soát. |
+| 8 | Bàn phím: Tab đi theo thứ tự ô trên màn hình. Ở hộp thoại, Enter là nút chính, Esc là nút Hủy hoặc Không. |
+| 9 | Màu nút và lúc chờ máy chủ theo FIN-01 mục 6 dòng 17, 18. Nút đỏ ở FIN-04: Ngừng dùng, Xóa kết nối, Xóa liên kết mã. Nút đang chờ kết quả đổi chữ và bị khóa: "Đang chạy…" (Chạy đồng bộ), "Đang kiểm tra…" (Kiểm tra kết nối). |

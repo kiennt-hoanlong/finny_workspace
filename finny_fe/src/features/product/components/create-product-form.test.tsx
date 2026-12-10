@@ -1,7 +1,9 @@
+import { EApiErrorCode } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { hasUnsavedChanges } from '@/lib';
 import { productFixture, renderWithProviders, server } from '@/test-utils';
 
 import { CreateProductForm } from './create-product-form';
@@ -73,5 +75,31 @@ describe('CreateProductForm', () => {
     await userEvent.type(screen.getByLabelText('Price'), '12');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+  });
+
+  it('declares its unsaved input, for whoever is about to drop it (2a)', async () => {
+    const { unmount } = renderWithProviders(<CreateProductForm />);
+    expect(hasUnsavedChanges()).toBe(false);
+    await userEvent.type(screen.getByLabelText('Product name'), 'Coffee');
+    expect(hasUnsavedChanges()).toBe(true);
+    unmount();
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('says to reload when the working company changed in another tab (3b)', async () => {
+    server.use(
+      http.post('*/products', () =>
+        HttpResponse.json({ code: EApiErrorCode.WorkingCompanyChanged }, { status: 409 }),
+      ),
+    );
+    const { router } = renderWithProviders(<CreateProductForm />, { locale: 'vi' });
+    await userEvent.type(screen.getByLabelText('Tên sản phẩm'), 'Coffee');
+    await userEvent.clear(screen.getByLabelText('Giá'));
+    await userEvent.type(screen.getByLabelText('Giá'), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(
+      await screen.findByText('Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang'),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 });

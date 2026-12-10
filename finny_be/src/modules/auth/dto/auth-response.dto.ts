@@ -1,7 +1,7 @@
-import { ITokenPair } from '@finny/shared';
+import { ELoginNotice, ILoginNotice, ITokenPair, IWorkingCompany } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserResponseDto } from '../../users/dto/user-response.dto';
-import { IAuthResult } from '../auth.service';
+import { ILoginView, TSessionUserView } from '../auth.service';
 
 export class TokenPairResponseDto implements ITokenPair {
   @ApiProperty()
@@ -11,7 +11,43 @@ export class TokenPairResponseDto implements ITokenPair {
   refreshToken!: string;
 }
 
-export class AuthResultResponseDto extends TokenPairResponseDto implements IAuthResult {
-  @ApiProperty({ type: UserResponseDto })
-  user!: UserResponseDto;
+export class WorkingCompanyResponseDto implements IWorkingCompany {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  isActive!: boolean;
+}
+
+export class SessionUserResponseDto extends UserResponseDto implements TSessionUserView {
+  @ApiProperty({ type: WorkingCompanyResponseDto, nullable: true })
+  activeCompany!: WorkingCompanyResponseDto | null;
+
+  @ApiProperty()
+  mustChangePassword!: boolean;
+
+  @ApiProperty({ type: [String], example: ['FIN-01.view'] })
+  permissions!: string[];
+}
+
+class LoginNoticeResponseDto implements ILoginNotice {
+  @ApiProperty({ enum: ELoginNotice })
+  code!: ELoginNotice;
+
+  @ApiProperty({ type: String, nullable: true })
+  defaultCompanyName!: string | null;
+}
+
+export class LoginResultResponseDto extends TokenPairResponseDto implements ILoginView {
+  @ApiProperty({ type: SessionUserResponseDto })
+  user!: SessionUserResponseDto;
+
+  @ApiProperty({ type: LoginNoticeResponseDto, nullable: true })
+  notice!: LoginNoticeResponseDto | null;
 }

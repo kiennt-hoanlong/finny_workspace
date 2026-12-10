@@ -1,0 +1,56 @@
+{
+  "people": {
+    "ceoHoanLong": {
+      "employeeCode": "NV001",
+      "fullName": "Tổng giám đốc Hoàn Long",
+      "email": "tonggiamdoc@hoanlong.vn",
+      "hireDate": "2026-01-01"
+    },
+    "chiefAccountant": {
+      "employeeCode": "NV002",
+      "fullName": "Kế toán trưởng",
+      "email": "ketoantruong@hoanlong.vn",
+      "hireDate": "2026-01-01"
+    },
+    "hrHead": {
+      "employeeCode": "NV003",
+      "fullName": "Trưởng bộ phận nhân sự",
+      "email": "nhansu@hoanlong.vn",
+      "hireDate": "2026-01-01"
+    },
+    "salesHead": {
+      "employeeCode": "NV004",
+      "fullName": "Trưởng bộ phận kinh doanh",
+      "email": "kinhdoanh@hoanlong.vn",
+      "hireDate": "2026-01-01"
+    },
+    "directorMindra": {
+      "employeeCode": "NV001",
+      "fullName": "Giám đốc Mindra",
+      "email": "giamdoc@mindra.vn",
+      "hireDate": "2026-01-01"
+    },
+    "strategyHead": {
+      "employeeCode": "NV002",
+      "fullName": "Trưởng bộ phận chiến lược",
+      "email": "chienluoc@mindra.vn",
+      "hireDate": "2026-01-01"
+    },
+    "qcHead": {
+      "employeeCode": "NV012",
+      "fullName": "Trưởng bộ phận QC",
+      "email": "qc@mindra.vn",
+      "hireDate": "2026-01-01"
+    },
+    "administrator": {
+      "employeeCode": "NV004",
+      "fullName": "Quản trị viên",
+      "email": "quantri@mindra.vn",
+      "hireDate": "2026-01-01"
+    }
+  },
+  "departmentCodes": {
+    "hoanLong": { "board": "BTGD", "chiefAccountant": "KTT", "hr": "NS", "sales": "KD" },
+    "mindra": { "board": "BGD", "strategy": "CL", "development": "PT", "qc": "QC" }
+  }
+}

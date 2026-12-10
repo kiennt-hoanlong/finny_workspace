@@ -1,3 +1,5 @@
+import { EAuditModule } from '@finny/shared';
+
 import {
   BanknoteIcon,
   BarChartIcon,
@@ -21,11 +23,7 @@ import type { ReactNode } from 'react';
 
 import type { TIconProps } from '@mindra-ui';
 
-/**
- * One module of the side menu. Hiding by permission comes with FIN-01's permission check: an
- * entry will then name the permission that opens it, and `AppSidebar` will leave out the
- * entries the user lacks.
- */
+/** One module of the side menu. */
 export interface ISidebarModule {
   id: string;
   /** Key of the label in the `common` namespace. */
@@ -33,11 +31,18 @@ export interface ISidebarModule {
   /** The entry is marked on this path and on every path under it. */
   path: string;
   icon: (props: TIconProps) => ReactNode;
+  /**
+   * The entry shows to a user who may View any of these permission modules at the working
+   * company (FIN-01 QT-26). Without it the entry shows to everyone: the overview, and the
+   * modules that have no pages yet.
+   */
+  viewModules?: readonly EAuditModule[];
 }
 
 /**
  * Figma "Sidebar" → "Phân hệ", in the order of the design. A module adds its entry here, its
- * path to `APP_PATHS` and its label to `module.*` in every locale; the menu needs no change.
+ * path to `APP_PATHS`, its label to `module.*` in every locale and the permission modules of
+ * its pages to `viewModules`; the menu needs no change.
  */
 export const SIDEBAR_MODULES: ISidebarModule[] = [
   { id: 'overview', labelKey: 'module.overview', path: APP_PATHS.overview, icon: HomeIcon },
@@ -62,6 +67,18 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
   { id: 'tax', labelKey: 'module.tax', path: APP_PATHS.tax, icon: PercentIcon },
   { id: 'ledger', labelKey: 'module.ledger', path: APP_PATHS.ledger, icon: BookIcon },
   { id: 'reports', labelKey: 'module.reports', path: APP_PATHS.reports, icon: BarChartIcon },
-  { id: 'catalogs', labelKey: 'module.catalogs', path: APP_PATHS.catalogs, icon: ListIcon },
-  { id: 'system', labelKey: 'module.system', path: APP_PATHS.system, icon: SettingsIcon },
+  {
+    id: 'catalogs',
+    labelKey: 'module.catalogs',
+    path: APP_PATHS.catalogs,
+    icon: ListIcon,
+    viewModules: [EAuditModule.Fin03],
+  },
+  {
+    id: 'system',
+    labelKey: 'module.system',
+    path: APP_PATHS.system,
+    icon: SettingsIcon,
+    viewModules: [EAuditModule.Fin01, EAuditModule.Fin01Hr, EAuditModule.Fin21],
+  },
 ];

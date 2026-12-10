@@ -16,9 +16,11 @@ describe('user administration', () => {
   const refresh = (actor: IActor): Promise<IReply> =>
     app.api.post('/auth/refresh', { body: { refreshToken: actor.refreshToken } });
   const patchUser = (admin: IActor, id: string, body: object): Promise<IReply> =>
-    app.api.patch(`/users/${id}`, { token: admin.accessToken, body });
-  const deleteUser = (admin: IActor, id: string): Promise<IReply> =>
-    app.api.delete(`/users/${id}`, { token: admin.accessToken });
+    app.api.patch(`/users/${id}`, {
+      token: admin.accessToken,
+      companyId: admin.user.activeCompany?.id,
+      body,
+    });
   const countAdmins = (): Promise<number> =>
     app.prisma.user.count({ where: { role: EUserRole.Admin } });
 
@@ -66,41 +68,16 @@ describe('user administration', () => {
       expect(reply.status).toBe(200);
       expect(reply.data).toMatchObject({ name: 'Renamed' });
     });
-
-    it('refuses the tokens of a deleted user', async () => {
-      const admin = await registerAdmin(app);
-      const user = await register(app);
-
-      expect((await deleteUser(admin, user.user.id)).status).toBe(204);
-
-      expect((await me(user)).status).toBe(401);
-      expect((await refresh(user)).status).toBe(401);
-    });
-
-    it('applies a new role to the requests of sessions opened after it', async () => {
-      const admin = await registerAdmin(app);
-      const user = await register(app);
-      await patchUser(admin, user.user.id, { role: EUserRole.Admin });
-
-      const login = await app.api.post('/auth/login', {
-        body: { email: user.user.email, password: PASSWORD },
-      });
-
-      const { accessToken } = login.data as { accessToken: string };
-      expect((await app.api.get('/users', { token: accessToken })).status).toBe(200);
-    });
   });
 
   describe('the last administrator', () => {
-    it('cannot be demoted, and nobody can delete their own account', async () => {
+    it('cannot be demoted', async () => {
       const admin = await registerAdmin(app);
 
       const demoted = await patchUser(admin, admin.user.id, { role: EUserRole.User });
-      const deleted = await deleteUser(admin, admin.user.id);
 
       expect(demoted.status).toBe(409);
       expect(demoted.code).toBe(EApiErrorCode.LastAdmin);
-      expect(deleted.code).toBe(EApiErrorCode.CannotDeleteSelf);
       await expect(countAdmins()).resolves.toBe(1);
     });
 
@@ -121,22 +98,6 @@ describe('user administration', () => {
         // The loser was run again after the winner committed, and then met the rule.
         expect(refused?.reason).toBeInstanceOf(AppException);
         expect((refused?.reason as AppException).code).toBe(EApiErrorCode.LastAdmin);
-        await expect(countAdmins()).resolves.toBe(1);
-      }
-    });
-
-    it('survives one administrator being deleted while the other is demoted', async () => {
-      const users = app.get(UsersService);
-      for (let round = 1; round <= 5; round += 1) {
-        await resetDatabase(app.prisma);
-        const [first, second] = [await registerAdmin(app), await registerAdmin(app)];
-
-        const outcomes = await Promise.allSettled([
-          users.remove(first.user.id, second.user.id),
-          users.update(second.user.id, { role: EUserRole.User }),
-        ]);
-
-        expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
         await expect(countAdmins()).resolves.toBe(1);
       }
     });
