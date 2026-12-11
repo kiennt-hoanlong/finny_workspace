@@ -6,9 +6,9 @@ import { JobRunnerService } from './job-runner.service';
 import { MonthlyReportJobService } from './monthly-report-job.service';
 import { ResignationJobService } from './resignation-job.service';
 import { RetentionJobService } from './retention-job.service';
-import { ScheduledJobsService } from './scheduled-jobs.service';
+import { SchedulerCronService } from './scheduler-cron.service';
 
-describe('ScheduledJobsService', () => {
+describe('SchedulerCronService', () => {
   const settings: Record<string, string> = {
     JOB_RESIGNATION_CRON: '0 0 * * *',
     JOB_RETENTION_CRON: '* * * * *',
@@ -21,7 +21,7 @@ describe('ScheduledJobsService', () => {
   const resignation = { run: jest.fn().mockResolvedValue(undefined) };
   const retention = { run: jest.fn().mockResolvedValue(undefined) };
   const report = { run: jest.fn().mockResolvedValue(undefined) };
-  const service = new ScheduledJobsService(
+  const service = new SchedulerCronService(
     { get: (key: string) => settings[key] } as unknown as ConfigService<TEnv, true>,
     registry,
     runner as unknown as JobRunnerService,

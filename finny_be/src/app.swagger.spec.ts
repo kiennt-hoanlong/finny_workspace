@@ -26,8 +26,6 @@ import { DepartmentStatusService } from './modules/departments/department-status
 import { DepartmentTreeService } from './modules/departments/department-tree.service';
 import { DepartmentWritesService } from './modules/departments/department-writes.service';
 import { DepartmentsController } from './modules/departments/departments.controller';
-import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
-import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { EmployeeLifecycleService } from './modules/employees/employee-lifecycle.service';
 import { EmployeeReadsService } from './modules/employees/employee-reads.service';
 import { EmployeeWritesService } from './modules/employees/employee-writes.service';
@@ -37,6 +35,8 @@ import { PayrollRequestDecisionsService } from './modules/employees/payroll/payr
 import { PayrollRequestReadsService } from './modules/employees/payroll/payroll-request-reads.service';
 import { PayrollRequestSubmissionsService } from './modules/employees/payroll/payroll-request-submissions.service';
 import { PayrollRequestsController } from './modules/employees/payroll/payroll-requests.controller';
+import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
+import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {

@@ -11,7 +11,7 @@ import { JobRunnerService } from './job-runner.service';
 import { MonthlyReportJobService } from './monthly-report-job.service';
 import { ResignationJobService } from './resignation-job.service';
 import { RetentionJobService } from './retention-job.service';
-import { ScheduledJobsService } from './scheduled-jobs.service';
+import { SchedulerCronService } from './scheduler-cron.service';
 
 /** The jobs Finny runs on its own: 00:00, 02:00 and the monthly report (FIN-01 system-jobs). */
 @Module({
@@ -30,10 +30,10 @@ import { ScheduledJobsService } from './scheduled-jobs.service';
     ResignationJobService,
     RetentionJobService,
     MonthlyReportJobService,
-    ScheduledJobsService,
+    SchedulerCronService,
   ],
   exports: [
-    ScheduledJobsService,
+    SchedulerCronService,
     ResignationJobService,
     RetentionJobService,
     MonthlyReportJobService,

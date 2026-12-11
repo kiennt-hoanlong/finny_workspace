@@ -235,6 +235,8 @@ export interface IPartnerMergeMisaReminderNotice extends IPartnerMisaReminderNot
 export interface IPartnerCodeChangeMisaReminderNotice extends IPartnerMisaReminderNotice {
   oldCode: string;
   newCode: string;
+}
+
 /** QT-44.8: a payroll account set, changed or removed; one notice per address of the owner. */
 export interface IPayrollAccountChangedNotice {
   change: 'SET' | 'CHANGED' | 'REMOVED';

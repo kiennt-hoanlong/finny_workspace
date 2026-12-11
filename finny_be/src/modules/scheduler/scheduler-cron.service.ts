@@ -17,7 +17,7 @@ export type TJobName = '00:00' | '02:00' | 'monthly-report';
  * at a time does it.
  */
 @Injectable()
-export class ScheduledJobsService implements OnModuleInit, OnModuleDestroy {
+export class SchedulerCronService implements OnModuleInit, OnModuleDestroy {
   private readonly jobs: Record<TJobName, { cron: string; work: () => Promise<void> }>;
 
   constructor(
