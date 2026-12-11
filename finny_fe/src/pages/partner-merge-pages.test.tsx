@@ -21,6 +21,7 @@ import {
 
 import { PartnerMergeSuggestionPage } from './partner-merge-suggestion-page';
 import { PartnerMergeSuggestionsPage } from './partner-merge-suggestions-page';
+import { PartnerPagesLayout } from './partner-pages-layout';
 
 /** The list of the suggestions, then the page of one of them. */
 const MERGE_PAGE_PATHS = [
@@ -30,17 +31,16 @@ const MERGE_PAGE_PATHS = [
 const FORBIDDEN = 'You do not have permission to do this. Contact your administrator';
 
 /**
- * The merge pages on the paths the router gives them. What they write to the search params
- * stays, as in a browser.
+ * The merge pages on the paths the router gives them, inside the layout of the directory that
+ * checks FIN-03 View. What they write to the search params stays, as in a browser.
  */
 const renderAt = (route: string) =>
   renderWithProviders(
     <Routes>
-      <Route element={<PartnerMergeSuggestionsPage />} path="catalogs/partners/merge-suggestions" />
-      <Route
-        element={<PartnerMergeSuggestionPage />}
-        path="catalogs/partners/merge-suggestions/:suggestionId"
-      />
+      <Route element={<PartnerPagesLayout />} path="catalogs/partners">
+        <Route element={<PartnerMergeSuggestionsPage />} path="merge-suggestions" />
+        <Route element={<PartnerMergeSuggestionPage />} path="merge-suggestions/:suggestionId" />
+      </Route>
     </Routes>,
     { route, hasUrlMemory: true },
   );
@@ -164,9 +164,9 @@ describe('PartnerMergeSuggestionsPage', () => {
   });
 });
 
-describe('the merge pages, behind the FIN-03 View cell (FIN-01 NFR 11)', () => {
+describe('the merge pages, behind the View cell the directory asks for (QT-19 a, FIN-01 NFR 11)', () => {
   it.each(MERGE_PAGE_PATHS)(
-    'names the tab of %s, and shows nothing of the page, until the session is read',
+    'shows nothing of %s until the session is read, then names the tab by one title',
     async (route) => {
       const session = Promise.withResolvers<undefined>();
       server.use(
@@ -177,7 +177,6 @@ describe('the merge pages, behind the FIN-03 View cell (FIN-01 NFR 11)', () => {
       );
       const { container } = renderAt(route);
 
-      expectTabOfTheList();
       expect(container).toBeEmptyDOMElement();
 
       session.resolve(undefined);
@@ -203,7 +202,6 @@ describe('the merge pages, behind the FIN-03 View cell (FIN-01 NFR 11)', () => {
         'href',
         '/',
       );
-      expectTabOfTheList();
       // Nothing of either page: no way back, no heading of its own, no filter, no partner card.
       expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();

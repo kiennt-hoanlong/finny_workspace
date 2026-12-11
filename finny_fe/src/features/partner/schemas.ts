@@ -69,6 +69,7 @@ import type {
   IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
+  IPartnerForeignBank,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
@@ -80,6 +81,7 @@ import type {
   IPartnerSearchMatch,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
+  ISavedPartner,
   IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
@@ -122,6 +124,14 @@ export const partnerSchema = z.object({
   updatedAt: z.string(),
 }) satisfies z.ZodType<IPartner>;
 
+/**
+ * What a create or an edit answers (`ISavedPartner`). A backend deployed before the list answers
+ * without it: read as no suggestion made.
+ */
+export const savedPartnerSchema = partnerSchema.extend({
+  createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
+}) satisfies z.ZodType<ISavedPartner>;
+
 const partnerSearchMatchSchema = z.object({
   field: z.enum(EPartnerSearchMatchField),
   value: z.string(),
@@ -152,6 +162,11 @@ export const bankListSchema = z.array(bankSchema);
 export const partnerBankAccountSchema = z.object({
   id: z.string(),
   bank: bankSchema,
+  // The backend of the release before answers without it.
+  foreignBank: z
+    .object({ name: z.string(), swiftCode: z.string() })
+    .nullable()
+    .default(null) satisfies z.ZodType<IPartnerForeignBank | null>,
   accountNo: z.string(),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),

@@ -4,7 +4,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useNavigate } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
-import { setWorkingCompanyReader } from '@/lib';
+import { beginWorkingCompanyChange, setWorkingCompanyReader } from '@/lib';
 
 import { switchWorkingCompany } from './api';
 import { authKeys, sessionOptions, workingCompaniesOptions } from './queries';
@@ -31,6 +31,8 @@ export const useWorkingCompaniesQuery = (isEnabled: boolean) =>
  * committed first (`flushSync`): a page still mounted would have its queries asked again at the
  * new company, and each refused read there logs a rejected access the user never made (NFR 11).
  * A refusal keeps the company; the list is read again, because a role taken away is why (3a).
+ * From before the request leaves until it settles, reads that repeat on their own skip their
+ * turn: the server may move the session before this tab hears it did.
  */
 export const useSwitchCompanyMutation = () => {
   const navigate = useNavigate();
@@ -38,6 +40,7 @@ export const useSwitchCompanyMutation = () => {
   return useMutation({
     mutationKey: authKeys.switchCompany,
     mutationFn: switchWorkingCompany,
+    onMutate: () => ({ endChange: beginWorkingCompanyChange() }),
     onSuccess: async (user) => {
       queryClient.setQueryData(authKeys.session, user);
       await navigate(APP_PATHS.overview, { flushSync: true });
@@ -47,6 +50,7 @@ export const useSwitchCompanyMutation = () => {
       ]);
     },
     onError: async () => queryClient.invalidateQueries({ queryKey: authKeys.companies }),
+    onSettled: (_user, _error, _company, change) => change?.endChange(),
   });
 };
 

@@ -207,24 +207,31 @@ export class AuthService {
   }
 
   async me(user: IAuthUser): Promise<TSessionUserView> {
-    const [view, activeCompany, permissions] = await Promise.all([
+    const [view, activeCompany, access] = await Promise.all([
       this.usersService.findOne(user.id),
       this.workingCompany.findById(user.activeCompanyId),
-      this.sessionPermissions(user.id, user.activeCompanyId),
+      this.sessionAccess(user.id, user.activeCompanyId),
     ]);
-    return { ...view, activeCompany, permissions, mustChangePassword: user.mustChangePassword };
+    return { ...view, activeCompany, ...access, mustChangePassword: user.mustChangePassword };
   }
 
   /**
    * The cells the session lists, for the pages to hide what the user may not do. The guards read
-   * the matrix itself; only FIN-03's rule for an administrator is applied here as well (FIN-03 §1).
+   * the matrix itself; only FIN-03's rule for an administrator is applied here as well (FIN-03 §1),
+   * and the session says the user is one, for the pages to give that reason.
    */
-  private async sessionPermissions(userId: string, companyId: string | null): Promise<string[]> {
+  private async sessionAccess(
+    userId: string,
+    companyId: string | null,
+  ): Promise<Pick<ISessionState, 'permissions' | 'isAdministrator'>> {
     const [held, isAdministrator] = await Promise.all([
       this.permissions.findHeld(userId, companyId),
       this.workingCompany.isAdministrator(userId),
     ]);
-    return isAdministrator ? withoutPartnerWrites(held) : held;
+    return {
+      permissions: isAdministrator ? withoutPartnerWrites(held) : held,
+      isAdministrator,
+    };
   }
 
   findSelectableCompanies(user: IAuthUser): Promise<IWorkingCompany[]> {
@@ -325,15 +332,15 @@ export class AuthService {
       return null;
     }
     const activeCompanyId = choice.activeCompany?.id ?? null;
-    const [user, permissions] = await Promise.all([
+    const [user, access] = await Promise.all([
       this.usersService.findOne(found.id),
-      this.sessionPermissions(found.id, activeCompanyId),
+      this.sessionAccess(found.id, activeCompanyId),
     ]);
     return {
       user: {
         ...user,
         activeCompany: choice.activeCompany,
-        permissions,
+        ...access,
         mustChangePassword: found.mustChangePassword,
       },
       notice: choice.notice,

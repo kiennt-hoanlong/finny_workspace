@@ -11,7 +11,7 @@ import {
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 
-import { hasErrorCode, makeQueryClient } from '@/lib';
+import { beginWorkingCompanyChange, hasErrorCode, makeQueryClient } from '@/lib';
 import {
   partnerImportErrorRowFixture,
   partnerImportFixture,
@@ -330,9 +330,73 @@ const stoppingImport = (): IStoppingImport => {
   };
 };
 
+/** Long enough, in real time, for the reads a turn sends to be answered. */
+const TURN_WAIT_MS = 50;
+
+/** Lets `turns` turns of the reads that repeat go by, and their answers come back. */
+const passTurns = async (turns: number): Promise<void> => {
+  await act(async () => {
+    vi.advanceTimersByTime(PARTNER_IMPORT_POLL_MS * turns);
+    await delay(TURN_WAIT_MS);
+  });
+};
+
+/** Answers the reads of the import with a running one, then with `next` from the second on. */
+const answerRunningThen = (next: () => Response): (() => number) => {
+  let count = 0;
+  server.use(
+    http.get('*/partner-imports/:id', () => {
+      count += 1;
+      return count === 1
+        ? HttpResponse.json({ ...partnerImportFixture, status: EPartnerImportStatus.Processing })
+        : next();
+    }),
+  );
+  return () => count;
+};
+
 describe('partner import hooks', () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('skips its turns while this tab moves its session to another company (FIN-01 NFR 11)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const reads = answerRunningThen(() =>
+      HttpResponse.json({ ...partnerImportFixture, status: EPartnerImportStatus.Processing }),
+    );
+    renderWithProviders(<ImportProbe />);
+    await screen.findByText(EPartnerImportStatus.Processing);
+
+    const endChange = beginWorkingCompanyChange();
+    try {
+      await passTurns(2);
+      expect(reads()).toBe(1);
+    } finally {
+      endChange();
+    }
+    await passTurns(1);
+
+    expect(reads()).toBe(2);
+    expect(screen.getByText(EPartnerImportStatus.Processing)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['stops after a refusal: another tab may have moved the session', 403, 2],
+    ['goes on after a failure of the server', 500, 4],
+  ])('reads a running import again, and %s', async (_case, status, readsAfterThreeTurns) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const reads = answerRunningThen(() =>
+      HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status }),
+    );
+    renderWithProviders(<ImportProbe />);
+    await screen.findByText(EPartnerImportStatus.Processing);
+
+    await passTurns(1);
+    await passTurns(1);
+    await passTurns(1);
+
+    expect(reads()).toBe(readsAfterThreeTurns);
   });
 
   it('reads a running import again until it finishes, and only then reads what it wrote', async () => {

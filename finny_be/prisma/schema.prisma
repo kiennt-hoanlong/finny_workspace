@@ -233,6 +233,7 @@ model Company {
   internalPartners           Partner[]
   partnerCodeChangesToDecide PartnerCodeChange[]
   partnerCodeChangeDecisions PartnerCodeChangeApproval[]
+  partnerCodeChangeTurns     PartnerCodeChangeTurn[]
   partnerSettings            PartnerCompanySetting[]
 
   @@map("companies")
@@ -778,22 +779,26 @@ model PartnerAlias {
 }
 
 model PartnerBankAccount {
-  id            String   @id @default(uuid())
-  partnerId     String
-  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  bankId        String
-  bank          Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
-  /// Digits only: `normalizeBankAccountNo` of @finny/shared drops the spaces.
-  accountNo     String
-  branch        String?
+  id               String   @id @default(uuid())
+  partnerId        String
+  partner          Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  bankId           String
+  bank             Bank     @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  /// The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d): both or neither (CHECK).
+  foreignBankName  String?
+  foreignSwiftCode String?
+  /// Digits only, or letters and digits at "Ngân hàng nước ngoài": `normalizeBankAccountNo` of
+  /// @finny/shared drops the spaces.
+  accountNo        String
+  branch           String?
   /// Asked for on every new account; empty only on an account written before it was.
-  accountHolder String?
+  accountHolder    String?
   /// At most one default account per partner (a partial unique index), and only an active one (CHECK).
-  isDefault     Boolean  @default(false)
+  isDefault        Boolean  @default(false)
   /// An inactive account is kept, but no longer offered for a payment.
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([partnerId, bankId, accountNo])
   @@index([bankId])
@@ -844,6 +849,7 @@ model PartnerCodeChange {
 
   approvals PartnerCodeChangeApproval[]
   reminders PartnerCodeChangeReminder[]
+  turns     PartnerCodeChangeTurn[]
 
   @@index([partnerId])
   @@index([approverCompanyId, status])
@@ -896,6 +902,29 @@ model PartnerCodeChangeReminder {
   // Two backends running the 08:00 job at once send a reminder once.
   @@unique([changeId, approverRole, seq])
   @@map("partner_code_change_reminders")
+}
+
+/// A step of a request that came up, as its deciders were told of it ("tới lượt", QT-24.4 c): the
+/// request sent, the chief accountant step approved or passed on, or a step that moved by itself
+/// because who holds its role changed (QT-24.2 b, e). The row of the highest `seq` is the step told
+/// last: a step that waits elsewhere now has moved, and is told and logged once.
+model PartnerCodeChangeTurn {
+  id           String            @id @default(uuid())
+  changeId     String
+  change       PartnerCodeChange @relation(fields: [changeId], references: [id], onDelete: Restrict)
+  /// 1 for the step told when the request was sent, then 2, 3...
+  seq          Int
+  /// CHIEF_ACCOUNTANT or CEO (CHECK constraint): the step that came up.
+  approverRole CompanyRole
+  /// The company whose holders of the role decide the step.
+  companyId    String
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// When it came up: the step has waited since then (QT-24.4 d).
+  toldAt       DateTime          @default(now())
+
+  // Two runs that see one move tell it once: the second hits this index.
+  @@unique([changeId, seq])
+  @@map("partner_code_change_turns")
 }
 
 enum PartnerMergeSuggestionStatus {

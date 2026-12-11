@@ -31,7 +31,7 @@ import {
   sessionUserSchema,
 } from './support/schemas';
 
-const { Create, Update } = EPermissionAction;
+const { Create, Update, View } = EPermissionAction;
 
 type TCall = [method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object];
 
@@ -326,13 +326,89 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       { after: { attempted: 'FIN-03.create', ...refused } },
       { after: { attempted: 'FIN-03.create', ...refused } },
     ]);
-    // FIN-03 §1 in the session as well, so the pages hide the buttons the server refuses.
-    for (const { permissions } of [session, signedIn.user]) {
+    // FIN-03 §1 in the session as well, so the pages hide the buttons the server refuses, and
+    // say why when one is opened all the same (UC 4.2 1a).
+    for (const { permissions, isAdministrator } of [session, signedIn.user]) {
       expect(permissions).toContain('FIN-03.view');
       expect(permissions.filter((code) => /^FIN-03\.(create|update|delete)$/.test(code))).toEqual(
         [],
       );
+      expect(isAdministrator).toBe(true);
     }
+    const accountantSession = sessionUserSchema.parse(
+      (await call(accountant, ['get', '/auth/me'])).data,
+    );
+    expect(accountantSession.isAdministrator).toBe(false);
+  });
+
+  it('refuses a page opened without its cell, one rejected line each time (FIN-01 NFR 11, UC 4.2 1a)', async () => {
+    const cashier = await registerAt(app, hoanLong, [CompanyRole.CASHIER]);
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const administrator = await registerAt(app, hoanLong, [CompanyRole.ACCOUNTANT]);
+    await grantRole(app, administrator.user.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+    const detailPage = `/catalogs/partners/${partner.id}`;
+    const editPage = `${detailPage}/edit`;
+    const newPage = '/catalogs/partners/new';
+    const open = (as: ICompanyActor, action: EPermissionAction, path: string): Promise<IReply> =>
+      call(as, ['post', '/access/screen-checks', { module: EAuditModule.Fin03, action, path }]);
+
+    const refused = [
+      await open(cashier, View, detailPage),
+      await open(manager, Create, newPage),
+      await open(manager, Update, editPage),
+      await open(administrator, Update, editPage),
+      await open(administrator, Update, editPage),
+    ];
+    const opened = [
+      await open(manager, View, detailPage),
+      await open(administrator, View, detailPage),
+    ];
+
+    expect(refused.map(({ status, code }) => [status, code])).toEqual(
+      Array(refused.length).fill([403, EApiErrorCode.PermissionDenied]),
+    );
+    expect(opened.map(({ status }) => status)).toEqual([204, 204]);
+    const { MissingPermission, AdministratorRole } = EAuditRejectionReason;
+    const line = (
+      as: ICompanyActor,
+      path: string,
+      attempted: string,
+      reason: EAuditRejectionReason,
+    ) => ({ actorId: as.user.id, companyId: hoanLong.id, after: { path, attempted, reason } });
+    expect(await rejections()).toEqual([
+      line(cashier, detailPage, 'FIN-03.view', MissingPermission),
+      line(manager, newPage, 'FIN-03.create', MissingPermission),
+      line(manager, editPage, 'FIN-03.update', MissingPermission),
+      line(administrator, editPage, 'FIN-03.update', AdministratorRole),
+      line(administrator, editPage, 'FIN-03.update', AdministratorRole),
+    ]);
+  });
+
+  it('tells the pages the directory cells each one holds, for them to show those buttons only (UC 4.3 bước 4, QT-19 c to e)', async () => {
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    const requester = await registerAt(app, hoanLong, [CompanyRole.REQUESTER]);
+    const cellsOf = async (as: ICompanyActor) => {
+      const { permissions, isAdministrator } = sessionUserSchema.parse(
+        (await call(as, ['get', '/auth/me'])).data,
+      );
+      const cells = permissions.filter((code) => code.startsWith('FIN-03.')).sort();
+      return { cells, isAdministrator };
+    };
+
+    await expect(cellsOf(manager)).resolves.toEqual({
+      cells: ['FIN-03.view'],
+      isAdministrator: false,
+    });
+    // Update without Delete: "Sửa" and "Thêm tài khoản", not "Ngừng dùng" or "Xóa".
+    await expect(cellsOf(requester)).resolves.toEqual({
+      cells: ['FIN-03.update', 'FIN-03.view'],
+      isAdministrator: false,
+    });
+    await expect(cellsOf(accountant)).resolves.toEqual({
+      cells: ['FIN-03.create', 'FIN-03.delete', 'FIN-03.export', 'FIN-03.update', 'FIN-03.view'],
+      isAdministrator: false,
+    });
   });
 
   it('refuses a write that names another working company (FIN-01 QT-08 d, e)', async () => {

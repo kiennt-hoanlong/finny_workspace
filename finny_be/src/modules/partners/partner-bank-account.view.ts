@@ -16,6 +16,8 @@ export interface IPartnerBankAccountView extends Omit<
 export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {
   id: true,
   bank: { select: BANK_VIEW_SELECT },
+  foreignBankName: true,
+  foreignSwiftCode: true,
   accountNo: true,
   accountHolder: true,
   branch: true,
@@ -38,11 +40,22 @@ export const PARTNER_BANK_ACCOUNT_ORDER: Prisma.PartnerBankAccountOrderByWithRel
   ...PARTNER_BANK_ACCOUNT_ADDED_ORDER,
 ];
 
-/** QT-34 a, d: a person's account number shows its last 4 digits; an organization's, in full. */
-export const maskAccountOf = <T extends { accountNo: string }>(
+type TPartnerBankAccountRow = Prisma.PartnerBankAccountGetPayload<{
+  select: typeof PARTNER_BANK_ACCOUNT_VIEW_SELECT;
+}>;
+
+/**
+ * An account as it is shown: the bank typed in at "Ngân hàng nước ngoài" (QT-27.1 d), and the
+ * number of a person's account by its last 4 characters, an organization's in full (QT-34 a, d).
+ */
+export const toAccountView = (
   kind: EPartnerKind,
-  account: T,
-): T => ({
+  { foreignBankName, foreignSwiftCode, accountNo, ...account }: TPartnerBankAccountRow,
+): IPartnerBankAccountView => ({
   ...account,
-  accountNo: maskPersonNumber(kind, account.accountNo),
+  foreignBank:
+    foreignBankName === null || foreignSwiftCode === null
+      ? null
+      : { name: foreignBankName, swiftCode: foreignSwiftCode },
+  accountNo: maskPersonNumber(kind, accountNo),
 });

@@ -79,6 +79,8 @@ const partnerInactiveError = (code: string): AppException =>
 
 interface IWaitingRow {
   id: string;
+  importId: string;
+  rowNumber: number;
   cells: Prisma.JsonValue;
   suggestions: Prisma.JsonValue;
 }
@@ -288,7 +290,14 @@ export class PartnerImportsService {
         await this.prisma.serializable(async (tx) => {
           const row = await tx.partnerImportRow.findUnique({
             where: { id },
-            select: { id: true, result: true, cells: true, suggestions: true },
+            select: {
+              id: true,
+              importId: true,
+              rowNumber: true,
+              result: true,
+              cells: true,
+              suggestions: true,
+            },
           });
           if (!row) {
             throw new NotFoundException('Import row not found');
@@ -324,13 +333,31 @@ export class PartnerImportsService {
       case EPartnerImportRowAction.CreateNew:
         return this.createNew(tx, row, actor, decision, context);
       case EPartnerImportRowAction.Skip:
-        return this.writeDecision(
-          tx,
-          row.id,
-          skippedOutcome(rowReason(EPartnerImportRowReason.SkippedByUser, input.reason ?? null)),
-          decision,
-        );
+        return this.skip(tx, row, input.reason ?? null, decision, context);
     }
+  }
+
+  /**
+   * UC 4.6 step 6, "Bỏ qua dòng này": the row is skipped for the reason given, and the log keeps it
+   * on the import. Nothing is created and no alias kept.
+   */
+  private async skip(
+    tx: Prisma.TransactionClient,
+    row: IWaitingRow,
+    reason: string | null,
+    decision: IDecision,
+    context: IAuditContext,
+  ): Promise<void> {
+    const outcome = skippedOutcome(rowReason(EPartnerImportRowReason.SkippedByUser, reason));
+    await this.writeDecision(tx, row.id, outcome, decision);
+    await this.audit.record(
+      tx,
+      context,
+      partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerImport, row.importId, {
+        before: { rowNumber: row.rowNumber, result: PENDING },
+        after: { rowNumber: row.rowNumber, result: outcome.result, reason },
+      }),
+    );
   }
 
   /**

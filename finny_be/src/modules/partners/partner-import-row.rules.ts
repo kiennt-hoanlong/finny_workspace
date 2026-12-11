@@ -214,14 +214,15 @@ const readIdentityNo = (cells: TPartnerImportCells, kind: EPartnerKind): string 
 };
 
 /**
- * QT-35 d, e: codes separated by commas, each trimmed and counted once, empty pieces left out,
- * matched as the catalogue writes them. An inactive group keeps its partners but takes no new one.
+ * QT-35 d, e: codes separated by commas, each counted once, empty pieces left out. A code is
+ * matched in its stored form, trimmed and in upper case, so `ncc-vt` is the group NCC-VT (Q13). An
+ * inactive group keeps its partners but takes no new one.
  */
 export const splitGroupCodes = (text: string | undefined): string[] => [
   ...new Set(
     (text ?? '')
       .split(',')
-      .map((code) => code.trim())
+      .map(normalizePartnerCode)
       .filter((code) => code !== ''),
   ),
 ];

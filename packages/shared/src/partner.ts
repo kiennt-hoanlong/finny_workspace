@@ -117,14 +117,30 @@ export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PARTNER_BANK_BRANCH_MAX_LENGTH = 255;
 
-/** A bank account number in its stored form: digits only, 6 to 20 of them. */
+/** A bank account number in its stored form: digits only, 6 to 20 of them (QT-27.1 b). */
 export const PARTNER_BANK_ACCOUNT_NO_PATTERN = /^\d{6,20}$/;
 
 /**
- * The stored form of a bank account number: without spaces, so `0011 0045 67890` and
- * `0011004567890` are one number. Apply it before checking the pattern.
+ * The number of an account at "Ngân hàng nước ngoài" in its stored form: letters and digits, at
+ * most 34 of them, as an IBAN such as DE89370400440532013000 (QT-27.1 d).
  */
-export const normalizeBankAccountNo = (value: string): string => value.replace(/\s/g, '');
+export const PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN = /^[A-Z0-9]{1,34}$/;
+
+/**
+ * The stored form of a bank account number: without spaces and in upper case, so
+ * `0011 0045 67890` and `0011004567890` are one number, as are `de89 3704…` and `DE893704…`.
+ * Apply it before checking the pattern.
+ */
+export const normalizeBankAccountNo = (value: string): string =>
+  value.replace(/\s/g, '').toUpperCase();
+
+export const PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH = 255;
+
+/** A SWIFT code in its stored form: 8 or 11 letters and digits (table 4.5, field 1a). */
+export const SWIFT_CODE_PATTERN = /^[A-Z0-9]{8}([A-Z0-9]{3})?$/;
+
+/** The stored form of a SWIFT code: without spaces, in upper case. */
+export const normalizeSwiftCode = (value: string): string => value.replace(/\s/g, '').toUpperCase();
 
 /**
  * What a partner or group code may hold once normalised: letters, digits, dot, dash and
@@ -276,6 +292,23 @@ export interface IPartner {
   groups: ICodedRef[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** A merge suggestion, waiting for an accountant, that saving a partner made. */
+export interface IPartnerSaveMergeSuggestion {
+  id: string;
+  /** The other partner of the pair. */
+  other: ICodedRef;
+}
+
+/**
+ * What `POST /partners` and `PATCH /partners/:id` answer: the partner saved, and the merge
+ * suggestions its save made, for the message after it. A create makes them when someone not an
+ * accountant answers "Không phải, tạo mới" (QT-22 f, UC 4.2 bước 6); an edit, when the scan that
+ * follows it finds a pair (QT-23 b, UC 4.2 luồng sửa bước 4). Empty otherwise.
+ */
+export interface ISavedPartner extends IPartner {
+  createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
 }
 
 /**
@@ -454,10 +487,20 @@ export interface IRemovePartnerAliasInput {
   name: string;
 }
 
+/** The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d). */
+export interface IPartnerForeignBank {
+  /** Such as "Deutsche Bank". */
+  name: string;
+  /** Such as `DEUTDEFF`. */
+  swiftCode: string;
+}
+
 /** A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first. */
 export interface IPartnerBankAccount {
   id: string;
   bank: IBank;
+  /** The bank itself when `bank` is "Ngân hàng nước ngoài" (`isForeignBank`), else `null`. */
+  foreignBank: IPartnerForeignBank | null;
   accountNo: string;
   /** Empty only on an account written before the holder was asked for. */
   accountHolder: string | null;
@@ -475,9 +518,14 @@ export interface IPartnerBankAccount {
  * The same bank and number twice on one partner is refused with `PARTNER_BANK_ACCOUNT_TAKEN`.
  * `isDefault` (default `false`) takes the default from the account that had it. Refused with
  * `PARTNER_MERGED` when the partner is merged, as are a change and a removal.
+ *
+ * At "Ngân hàng nước ngoài" (QT-27.1 d): `foreignBank` is required, the number follows
+ * `PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN`, and a partner not marked foreign is refused with
+ * `PARTNER_BANK_FOREIGN_ONLY`. At any other bank, `foreignBank` is left out.
  */
 export interface ICreatePartnerBankAccountInput {
   bankId: string;
+  foreignBank?: IPartnerForeignBank | null;
   accountNo: string;
   accountHolder: string;
   branch?: string | null;

@@ -25,6 +25,7 @@ const user = {
   activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', isActive: true },
   mustChangePassword: false,
   permissions: ['FIN-01.view'],
+  isAdministrator: false,
 };
 const credentials = { email: user.email, password: 'password123' };
 

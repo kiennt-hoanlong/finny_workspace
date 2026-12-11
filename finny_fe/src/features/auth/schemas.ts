@@ -40,6 +40,8 @@ export const authUserSchema = z.object({
   activeCompany: workingCompanySchema.nullable(),
   mustChangePassword: z.boolean(),
   permissions: z.array(z.string()),
+  // A backend from before the field sends none: the pages then give the common refusal.
+  isAdministrator: z.boolean().default(false),
 }) satisfies z.ZodType<TAuthUser>;
 
 export const loginNoticeSchema = z.object({

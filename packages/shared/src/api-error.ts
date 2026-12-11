@@ -93,6 +93,8 @@ export const EApiErrorCode = {
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
+  /** "Ngân hàng nước ngoài" is for a partner marked foreign only (QT-27.1 d). */
+  PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
 } as const;

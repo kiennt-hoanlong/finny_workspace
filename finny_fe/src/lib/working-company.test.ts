@@ -5,7 +5,11 @@ import { z } from 'zod';
 import { server } from '@/test-utils/msw';
 
 import { apiClient } from './api-client';
-import { setWorkingCompanyReader } from './working-company';
+import {
+  beginWorkingCompanyChange,
+  isWorkingCompanyChanging,
+  setWorkingCompanyReader,
+} from './working-company';
 
 const okSchema = z.object({ ok: z.boolean() });
 
@@ -63,5 +67,20 @@ describe('the working company on requests to the backend', () => {
     await apiClient('/things', okSchema, { method: 'POST', body: '{}' });
     stop();
     expect(getSeen()).toBeNull();
+  });
+});
+
+describe('a change of the working company in this tab', () => {
+  it('lasts until every change begun has ended, each ending counted once', () => {
+    expect(isWorkingCompanyChanging()).toBe(false);
+    const endFirst = beginWorkingCompanyChange();
+    const endSecond = beginWorkingCompanyChange();
+
+    endFirst();
+    endFirst();
+    expect(isWorkingCompanyChanging()).toBe(true);
+
+    endSecond();
+    expect(isWorkingCompanyChanging()).toBe(false);
   });
 });
