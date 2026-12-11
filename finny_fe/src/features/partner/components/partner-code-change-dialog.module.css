@@ -1,0 +1,46 @@
+/* Design 4.10 (Figma 383:23986): 560px wide, 16px under the buttons. */
+dialog.dialog {
+  max-width: 35rem;
+  padding-bottom: var(--mindra-space-4);
+}
+
+/* The rule under the title and the description runs edge to edge. */
+.header {
+  margin: 0 calc(-1 * var(--mindra-dialog-padding));
+  padding: 0 var(--mindra-dialog-padding) var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* 20px under the rule, rows 16px apart; a phone stacks the two codes. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  margin-top: var(--mindra-space-1);
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+}
+
+/* 36px under the last field. */
+.footer {
+  margin-top: var(--mindra-space-5);
+}
+
+/* A phone stacks the buttons, "Gửi duyệt" on top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (width >= 48rem) {
+  .codes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}

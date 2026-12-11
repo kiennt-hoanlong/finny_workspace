@@ -215,6 +215,17 @@ describe('the frames', () => {
     );
   });
 
+  it('opens a code-change request to a user without any cell of FIN-03 (Q21)', async () => {
+    // The CEO who approves it may not see the partner directory.
+    beSignedIn({ ...sessionUserFixture, permissions: [] });
+    renderApp('/catalogs/partners/code-changes/pcc-2');
+
+    expect(
+      await screen.findByRole('region', { name: 'Duyệt bước kế toán trưởng' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Yêu cầu đổi mã' })).toBeInTheDocument();
+  });
+
   it('keeps the side menu and the header when a page fails', async () => {
     // React Router reports what the boundary caught.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -1,0 +1,441 @@
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  ECompanyRole,
+  EPermissionAction,
+} from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
+
+import {
+  partnerCodeChangeApprovedFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
+  partnerCodeChangeFixture,
+  partnerCodeChangeMergedFixture,
+  renderWithProviders,
+  server,
+  sessionUserFixture,
+  stubModalDialogs,
+  stubViewportWidth,
+} from '@/test-utils';
+
+import { PartnerCodeChangePage } from './partner-code-change-page';
+
+import type { IPartnerCodeChange } from '@finny/shared';
+
+const REJECT_REASON = 'Mã DT00210 đã dành cho nhóm khách hàng xuất khẩu';
+const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+
+/**
+ * Lets the viewer see the partner directory. Opening, approving and withdrawing a request need no
+ * cell of FIN-03 (Q21), so the default viewer has none.
+ */
+const allowViewingPartners = (): void => {
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] }),
+    ),
+  );
+};
+
+/** The page on the path the router gives it, in the words of design 4.10. */
+const renderAt = (id: string) =>
+  renderWithProviders(
+    <Routes>
+      <Route element={<PartnerCodeChangePage />} path="catalogs/partners/code-changes/:changeId" />
+    </Routes>,
+    { locale: 'vi', route: `/catalogs/partners/code-changes/${id}` },
+  );
+
+const answerChange = (change: IPartnerCodeChange): void => {
+  server.use(http.get('*/partner-code-changes/:id', () => HttpResponse.json(change)));
+};
+
+/** Keeps the body of every command sent to `path`, which the default handlers answer. */
+const watchCommand = (path: string) => {
+  const bodies: unknown[] = [];
+  server.events.on('request:start', ({ request }) => {
+    if (request.method !== 'POST' || !request.url.endsWith(path)) return;
+    void request
+      .clone()
+      .text()
+      .then((text) => bodies.push(text === '' ? null : JSON.parse(text)));
+  });
+  return bodies;
+};
+
+/** The badge beside the title. A step may carry the same words. */
+const getStatus = () => screen.getByRole('heading', { level: 1 }).nextElementSibling;
+
+/** The cells of the grid row of a step. */
+const getStepCells = (step: string) =>
+  within(screen.getByRole('row', { name: new RegExp(`^${step}`) }))
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+
+beforeAll(stubModalDialogs);
+
+afterEach(() => {
+  server.events.removeAllListeners();
+  vi.unstubAllGlobals();
+});
+
+describe('PartnerCodeChangePage', () => {
+  it('shows a waiting request to its sender as design 4.10 draws it', async () => {
+    stubViewportWidth(1440);
+    allowViewingPartners();
+    renderAt('pcc-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Yêu cầu đổi mã' }),
+    ).toBeInTheDocument();
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.getByText('Công ty CP In Hoa Sen')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Đường dẫn' })).getByText('Yêu cầu đổi mã'),
+    ).toHaveAttribute('aria-current', 'page');
+
+    const request = screen.getByRole('region', { name: 'Yêu cầu' });
+    expect(
+      within(request)
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual([
+      'Hoàn Long',
+      'DT00126',
+      'DT00200',
+      'Thống nhất mã với hợp đồng khung năm 2027',
+      // Times are in Vietnam time: the fixture sent it at 02:00 UTC.
+      'Kế toán trưởng, 15/01/2027 09:00',
+      'Lưu lại, tìm DT00126 vẫn ra đối tác',
+    ]);
+
+    const steps = screen.getByRole('region', { name: 'Các bước duyệt' });
+    expect(
+      within(steps)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Bước', 'Người làm', 'Kết quả', 'Thời điểm', 'Ghi chú']);
+    expect(getStepCells('Bước kế toán trưởng')).toEqual([
+      'Bước kế toán trưởng',
+      '',
+      'Bỏ qua',
+      '',
+      'Bỏ qua, người gửi giữ vai trò Kế toán trưởng',
+    ]);
+    expect(getStepCells('Bước Tổng giám đốc')).toEqual([
+      'Bước Tổng giám đốc',
+      'Tổng giám đốc Hoàn Long',
+      'Đang chờ',
+      '',
+      '',
+    ]);
+
+    expect(screen.getByRole('button', { name: 'Rút yêu cầu' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('Yêu cầu đổi mã DT00126 thành DT00200'));
+  });
+
+  it('keeps three columns of the steps on a tablet', async () => {
+    stubViewportWidth(768);
+    renderAt('pcc-1');
+
+    const steps = await screen.findByRole('region', { name: 'Các bước duyệt' });
+    expect(
+      within(steps)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Bước', 'Người làm', 'Kết quả']);
+  });
+
+  it('lists the steps on a phone, who decided and when under the name of each', async () => {
+    renderAt('pcc-3');
+
+    const steps = await screen.findByRole('region', { name: 'Các bước duyệt' });
+    expect(within(steps).queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Bước kế toán trưởngBỏ qua, người gửi giữ vai trò Kế toán trưởngBỏ qua',
+      'Bước Tổng giám đốcTổng giám đốc Hoàn Long · 16/01/2027 10:30Đã duyệt',
+    ]);
+    expect(getStatus()).toHaveTextContent('Đã duyệt');
+    // The reminder is for the one who has just approved, not for whoever opens the request later.
+    expect(screen.queryByText(/Nhớ đổi mã này bên MISA/)).not.toBeInTheDocument();
+  });
+
+  it('withdraws the request once its sender confirms (UC 4.10 3d)', async () => {
+    const withdrawals = watchCommand('/partner-code-changes/pcc-1/withdraw');
+    renderAt('pcc-1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'Rút yêu cầu đổi mã DT00126 thành DT00200?',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rút yêu cầu' }));
+
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Đã rút'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rút yêu cầu' })).not.toBeInTheDocument();
+    // No code changes, so nothing is said about the old code.
+    expect(screen.queryByText('Mã cũ sau khi đổi')).not.toBeInTheDocument();
+    expect(withdrawals).toEqual([null]);
+  });
+
+  it('leaves the request as it is on "Không"', async () => {
+    const withdrawals = watchCommand('/partner-code-changes/pcc-1/withdraw');
+    renderAt('pcc-1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Không' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(withdrawals).toEqual([]);
+  });
+
+  it('says so when someone decided the request before the withdrawal', async () => {
+    renderAt('pcc-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    answerChange({ ...partnerCodeChangeApprovedFixture, id: 'pcc-1' });
+    server.use(
+      http.post('*/partner-code-changes/:id/withdraw', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerCodeChangeDecided }, { status: 409 }),
+      ),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rút yêu cầu' }));
+
+    expect(await screen.findByText('Yêu cầu vừa được xử lý')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
+    expect(screen.queryByText(/Nhớ đổi mã này bên MISA/)).not.toBeInTheDocument();
+  });
+
+  it('offers the approver whose turn it is the step to decide', async () => {
+    renderAt('pcc-2');
+
+    const decision = await screen.findByRole('region', { name: 'Duyệt bước kế toán trưởng' });
+    expect(
+      within(decision).getByText('Bạn duyệt với vai trò Kế toán trưởng Hoàn Long'),
+    ).toBeInTheDocument();
+    expect(within(decision).getByLabelText('Lý do từ chối')).toHaveAttribute(
+      'placeholder',
+      'Bắt buộc khi từ chối',
+    );
+    expect(screen.queryByRole('button', { name: 'Rút yêu cầu' })).not.toBeInTheDocument();
+  });
+
+  it('asks for the reason before it rejects (UC 4.10 4a)', async () => {
+    const rejections = watchCommand('/partner-code-changes/pcc-2/reject');
+    renderAt('pcc-2');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Từ chối' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa nhập lý do từ chối. Hãy nhập lý do',
+    );
+    expect(screen.getByLabelText('Lý do từ chối')).toBeInvalid();
+    expect(rejections).toEqual([]);
+  });
+
+  it('rejects with the reason, and tells it above the cards', async () => {
+    const rejections = watchCommand('/partner-code-changes/pcc-2/reject');
+    renderAt('pcc-2');
+
+    await userEvent.type(await screen.findByLabelText('Lý do từ chối'), `  ${REJECT_REASON} `);
+    await userEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
+
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Bị từ chối'));
+    expect(rejections).toEqual([{ role: ECompanyRole.ChiefAccountant, reason: REJECT_REASON }]);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('Kế toán trưởng Hoàn Long đã từ chối yêu cầu');
+    expect(notice).toHaveTextContent(REJECT_REASON);
+    expect(
+      screen.queryByRole('region', { name: 'Duyệt bước kế toán trưởng' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('rejects on Enter in the reason box: it never approves', async () => {
+    const approvals = watchCommand('/partner-code-changes/pcc-2/approve');
+    const rejections = watchCommand('/partner-code-changes/pcc-2/reject');
+    renderAt('pcc-2');
+
+    await userEvent.type(await screen.findByLabelText('Lý do từ chối'), 'Sai mã{Enter}');
+
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Bị từ chối'));
+    expect(rejections).toEqual([{ role: ECompanyRole.ChiefAccountant, reason: 'Sai mã' }]);
+    expect(approvals).toEqual([]);
+  });
+
+  it('reminds the one who approved the last step to change the code in MISA (UC 4.10 8)', async () => {
+    const approvals = watchCommand('/partner-code-changes/pcc-2/approve');
+    renderAt('pcc-2');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
+    expect(approvals).toEqual([{ role: ECompanyRole.ChiefAccountant }]);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200',
+    );
+    expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
+  });
+
+  it('approves without the reason an earlier "Từ chối" asked for', async () => {
+    // The next step waits after this one, so MISA is not due yet.
+    server.use(
+      http.post('*/partner-code-changes/:id/approve', () =>
+        HttpResponse.json({
+          ...partnerCodeChangeAtChiefAccountantFixture,
+          viewer: { canWithdraw: false, decidableRole: null },
+        }),
+      ),
+    );
+    renderAt('pcc-2');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Từ chối' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument(),
+    );
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nhớ đổi mã này bên MISA/)).not.toBeInTheDocument();
+  });
+
+  it('says why an approval was not carried out, and keeps the step to decide', async () => {
+    server.use(
+      http.post('*/partner-code-changes/:id/approve', () =>
+        HttpResponse.json({ code: EApiErrorCode.Forbidden }, { status: 403 }),
+      ),
+    );
+    renderAt('pcc-2');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Chưa thực hiện được thao tác');
+    expect(alert).toHaveTextContent('Bạn không có quyền thực hiện thao tác này.');
+    expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
+  });
+
+  it('says when another partner took the new code before the last approval: the request waits on', async () => {
+    answerChange({
+      ...partnerCodeChangeFixture,
+      viewer: { canWithdraw: false, decidableRole: ECompanyRole.Ceo },
+    });
+    server.use(
+      http.post('*/partner-code-changes/:id/approve', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerCodeTaken }, { status: 409 }),
+      ),
+    );
+    renderAt('pcc-1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Chưa thực hiện được thao tác');
+    expect(alert).toHaveTextContent(
+      'Mã mới đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi chọn mã khác',
+    );
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.getByRole('button', { name: 'Từ chối' })).toBeEnabled();
+  });
+
+  it('shows who rejected a request, when and why', async () => {
+    stubViewportWidth(1440);
+    renderAt('pcc-4');
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      `Kế toán trưởng Hoàn Long đã từ chối yêu cầu${REJECT_REASON}`,
+    );
+    expect(getStatus()).toHaveTextContent('Bị từ chối');
+    expect(getStepCells('Bước kế toán trưởng')).toEqual([
+      'Bước kế toán trưởng',
+      'Kế toán trưởng Hoàn Long',
+      'Từ chối',
+      '16/01/2027 08:15',
+      REJECT_REASON,
+    ]);
+    // The request closed before this step: nobody decides it.
+    expect(getStepCells('Bước Tổng giám đốc')).toEqual(['Bước Tổng giám đốc', '', '—', '', '']);
+  });
+
+  it('says where the partner went when a merge rejected the request (UC 4.10 6a)', async () => {
+    allowViewingPartners();
+    renderAt('pcc-6');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã gộp vào DT00125');
+    expect(
+      screen.getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toHaveAttribute('href', '/catalogs/partners/pt-125');
+    expect(getStatus()).toHaveTextContent('Bị từ chối');
+  });
+
+  it('says that the partner was deleted when its deletion rejected the request (QT-12)', async () => {
+    answerChange({
+      ...partnerCodeChangeMergedFixture,
+      mergedInto: null,
+      isPartnerDeleted: true,
+    });
+    renderAt(partnerCodeChangeMergedFixture.id);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã bị xóa');
+    expect(getStatus()).toHaveTextContent('Bị từ chối');
+    expect(screen.queryByRole('link', { name: /DT00126/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('lets an approver without the View cell of FIN-03 decide, with no way into the directory', async () => {
+    renderAt('pcc-2');
+
+    expect(
+      await screen.findByRole('region', { name: 'Duyệt bước kế toán trưởng' }),
+    ).toBeInTheDocument();
+    // UC 4.1 4b: the partner pages would turn this viewer away.
+    expect(screen.queryByRole('navigation', { name: 'Đường dẫn' })).not.toBeInTheDocument();
+  });
+
+  it('names the partner a merge kept, with no link, to a viewer without the View cell', async () => {
+    renderAt('pcc-6');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã gộp vào DT00125');
+    expect(screen.queryByRole('link', { name: /DT00125/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['its sender', partnerCodeChangeFixture],
+    ['its approver', partnerCodeChangeAtChiefAccountantFixture],
+  ])('lets %s do nothing while the company is inactive (UC 4.10 4f)', async (_viewer, change) => {
+    answerChange({ ...change, company: { ...change.company, isActive: false } });
+    renderAt(change.id);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại',
+    );
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['no request has the id', 404, EApiErrorCode.NotFound],
+    ['the id is not one a request can have', 400, EApiErrorCode.BadRequest],
+  ])('shows "not found" when %s', async (_case, status, code) => {
+    server.use(
+      http.get('*/partner-code-changes/:id', () => HttpResponse.json({ code }, { status })),
+    );
+    renderAt('nope');
+
+    expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+  });
+});

@@ -183,8 +183,119 @@
       "blocked": "Partner {{code}} is inactive. Ask an accountant to make it active again"
     }
   },
+  "codeChange": {
+    "title": "Code change request",
+    "pageTitle": "Request to change code {{oldCode}} to {{newCode}}",
+    "status": {
+      "PENDING": "Pending approval",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "notice": {
+      "pending": "A request to change code {{oldCode}} to {{newCode}} is pending approval",
+      "view": "View request",
+      "merged": "The partner was merged into {{code}}",
+      "partnerDeleted": "The partner was deleted",
+      "rejected": "{{actor}} rejected the request",
+      "companyInactive": "The company is inactive. Wait until it is active again",
+      "misa": "Remember to change this code in the MISA of {{companies}}: {{oldCode}} to {{newCode}}",
+      "decided": "The request has just been handled",
+      "decidedDescription": "The page now shows the request as it stands.",
+      "codeTaken": "Another partner now uses the new code. Reject the request so that the sender can choose another one",
+      "failed": "The action could not be completed"
+    },
+    "request": {
+      "title": "Request",
+      "company": "Company of the request",
+      "oldCode": "Old code",
+      "newCode": "New code",
+      "reason": "Reason",
+      "submitter": "Sent by",
+      "submitterValue": "{{who}}, {{time}}",
+      "oldCodeFate": "Old code after the change",
+      "oldCodeKept": "Kept: searching {{oldCode}} still finds the partner"
+    },
+    "steps": {
+      "title": "Approval steps",
+      "note": "One person does not approve both steps",
+      "column": {
+        "step": "Step",
+        "actor": "Done by",
+        "result": "Result",
+        "time": "Time",
+        "note": "Note"
+      },
+      "name": {
+        "CHIEF_ACCOUNTANT": "Chief accountant step",
+        "CEO": "CEO step"
+      },
+      "actor": "{{role}}, {{company}}",
+      "result": {
+        "SKIPPED": "Skipped",
+        "WAITING": "Waiting",
+        "UPCOMING": "Not yet due",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "UNDECIDED": "—"
+      },
+      "skip": {
+        "SUBMITTER_HOLDS_ROLE": "Skipped: the sender holds the {{role}} role",
+        "NO_OTHER_HOLDER": "Skipped: nobody but the sender holds the {{role}} role",
+        "REMINDED_TWICE": "Skipped: reminded twice and nobody approved or rejected"
+      }
+    },
+    "decision": {
+      "title": {
+        "CHIEF_ACCOUNTANT": "Decide the chief accountant step",
+        "CEO": "Decide the CEO step"
+      },
+      "note": "You decide as {{actor}}",
+      "reason": "Reason for rejecting",
+      "reasonPlaceholder": "Required when rejecting",
+      "reasonRequired": "Enter the reason for rejecting",
+      "reject": "Reject",
+      "rejecting": "Rejecting…",
+      "approve": "Approve",
+      "approving": "Approving…"
+    },
+    "dialog": {
+      "title": "Change partner code",
+      "description": "The new code takes effect only once approved.",
+      "approvers": {
+        "both": "The {{first}} and then the {{second}} of {{company}} approve in turn.",
+        "bothApart": "The {{first}} of {{firstCompany}} and then the {{second}} of {{secondCompany}} approve in turn.",
+        "SUBMITTER_HOLDS_ROLE": "You hold the {{skipped}} role at {{company}}, so only the {{approver}} approves.",
+        "NO_OTHER_HOLDER": "Nobody else at {{company}} holds the {{skipped}} role, so only the {{approver}} approves."
+      },
+      "currentCode": "Current code",
+      "newCode": "New code",
+      "reason": "Reason",
+      "reasonPlaceholder": "Say why the code changes",
+      "cancel": "Cancel",
+      "submit": "Send for approval",
+      "submitting": "Sending…",
+      "failed": "The request could not be sent",
+      "error": {
+        "reasonRequired": "Enter the reason for the code change",
+        "codeTooLong": "The partner code is longer than {{max}} characters. Enter a shorter one",
+        "codeTaken": "This partner code is already used. Enter another one",
+        "sameCode": "The new code must differ from the current one",
+        "pending": "The partner already has a code change request pending approval",
+        "merged": "This partner was merged into another one, so its code cannot change"
+      }
+    },
+    "withdraw": {
+      "action": "Withdraw request",
+      "title": "Withdraw the request to change code {{oldCode}} to {{newCode}}?",
+      "description": "The partner keeps the code {{oldCode}}. To change it, send a new request.",
+      "cancel": "No",
+      "submitting": "Withdrawing…"
+    }
+  },
   "detail": {
     "edit": "Edit",
+    "changeCode": "Change code",
     "deactivate": "Stop using",
     "activate": "Use again",
     "delete": "Delete",
