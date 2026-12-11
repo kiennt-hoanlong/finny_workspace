@@ -35,3 +35,18 @@ export const getVnTodayIso = (now = new Date()): string => {
  */
 export const formatVnDateTime = (date: Date): string =>
   `${formatVnDate(date)} ${formatClockTime(date, 'vi', VN_TIME_ZONE)}`;
+
+/** The time of day on the 24-hour clock, in Vietnam time: `09:20`. */
+export const formatVnTime = (date: Date): string => formatClockTime(date, 'vi', VN_TIME_ZONE);
+
+const VN_SECONDS = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZone: VN_TIME_ZONE,
+});
+
+/** A moment to the second, in Vietnam time: `12/01/2027 09:05:41`. */
+export const formatVnDateTimeSeconds = (date: Date): string =>
+  `${formatVnDate(date)} ${VN_SECONDS.format(date)}`;

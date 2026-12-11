@@ -1,8 +1,22 @@
-import { CHANGE_PASSWORD_PATH, GuestOnly, LOGIN_PATH, RequireAuth } from '@/features/auth';
-import { PARTNERS_PATH } from '@/features/partner';
+import { APP_PATHS } from '@/constants';
 import {
+  CHANGE_PASSWORD_PATH,
+  GuestOnly,
+  LOGIN_PATH,
+  PROFILE_PATH,
+  RequireAuth,
+} from '@/features/auth';
+import { COMPANIES_PATH } from '@/features/company';
+import { DEPARTMENTS_PATH } from '@/features/department';
+import { PARTNERS_PATH } from '@/features/partner';
+import { USERS_PATH } from '@/features/user';
+import {
+  AccessReviewPage,
   AppLayout,
   ChangePasswordPage,
+  CompaniesPage,
+  CompanyDetailPage,
+  DepartmentsPage,
   EditPartnerPage,
   HomePage,
   ImportPartnersPage,
@@ -15,8 +29,14 @@ import {
   PartnerMergeSuggestionsPage,
   PartnerPagesLayout,
   PartnersPage,
+  ProfilePage,
+  RolesPage,
   RootLayout,
   RouteError,
+  SessionsPage,
+  SystemPage,
+  UserDetailPage,
+  UsersPage,
 } from '@/pages';
 
 import type { RouteObject } from 'react-router';
@@ -72,7 +92,30 @@ export const routes: RouteObject[] = [
                       { path: 'code-changes/:changeId', element: <PartnerCodeChangePage /> },
                     ],
                   },
+                  // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
+                  { path: APP_PATHS.system, element: <SystemPage /> },
+                  {
+                    path: USERS_PATH,
+                    children: [
+                      { index: true, element: <UsersPage /> },
+                      { path: ':id', element: <UserDetailPage /> },
+                    ],
+                  },
+                  {
+                    path: COMPANIES_PATH,
+                    children: [
+                      { index: true, element: <CompaniesPage /> },
+                      { path: ':id', element: <CompanyDetailPage /> },
+                    ],
+                  },
+                  { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
+                  // FIN-01 UC 4.11 and 4.12.
+                  { path: APP_PATHS.roles, element: <RolesPage /> },
+                  { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
+                  { path: APP_PATHS.sessions, element: <SessionsPage /> },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
+                  // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
+                  { path: PROFILE_PATH, element: <ProfilePage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

@@ -1,0 +1,87 @@
+import { EReviewAccountStatus } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { Checkbox, Select, SelectOption } from '@mindra-ui';
+
+import { useAccessReviewFiltersQuery, useAccessReviewParams } from '../hooks';
+import { accessReviewSearchParams } from '../search-params';
+import styles from './access-review.module.css';
+
+/** Value of the option that keeps everything: a select has no `null`. */
+const ALL = '';
+
+/**
+ * Filters of "Rà soát quyền" (UC 4.12, step 2; Figma 736:300616). The companies and roles are
+ * those the viewer may review. Every change goes back to page 1.
+ */
+export const AccessReviewToolbar = () => {
+  const { t } = useTranslation('accessReview');
+  const [{ companyId, role, accountStatus, onlyAttention }, setParams] = useAccessReviewParams();
+  const { data: filters } = useAccessReviewFiltersQuery();
+  const allText = t('review.filter.all');
+
+  return (
+    <div className={styles.toolbar}>
+      <Select
+        aria-label={t('review.filter.company')}
+        className={styles.filter}
+        value={companyId ?? ALL}
+        onChange={(event) => {
+          void setParams({ companyId: event.target.value || null, page: null });
+        }}
+      >
+        <SelectOption value={ALL}>
+          {t('review.filter.companyValue', { value: allText })}
+        </SelectOption>
+        {filters?.companies.map(({ id, name }) => (
+          <SelectOption key={id} value={id}>
+            {t('review.filter.companyValue', { value: name })}
+          </SelectOption>
+        ))}
+      </Select>
+      <Select
+        aria-label={t('review.filter.role')}
+        className={styles.filter}
+        value={role ?? ALL}
+        onChange={(event) => {
+          const next = accessReviewSearchParams.role.parse(event.target.value);
+          void setParams({ role: next, page: null });
+        }}
+      >
+        <SelectOption value={ALL}>{t('review.filter.roleValue', { value: allText })}</SelectOption>
+        {filters?.roles.map((option) => (
+          <SelectOption key={option.role} value={option.role}>
+            {t('review.filter.roleValue', { value: option.name })}
+          </SelectOption>
+        ))}
+      </Select>
+      <Select
+        aria-label={t('review.filter.accountStatus')}
+        className={styles.filter}
+        value={accountStatus ?? ALL}
+        onChange={(event) => {
+          const next = accessReviewSearchParams.accountStatus.parse(event.target.value);
+          void setParams({ accountStatus: next, page: null });
+        }}
+      >
+        <SelectOption value={ALL}>
+          {t('review.filter.accountStatusValue', { value: allText })}
+        </SelectOption>
+        {Object.values(EReviewAccountStatus).map((value) => (
+          <SelectOption key={value} value={value}>
+            {t('review.filter.accountStatusValue', { value: t(`review.accountStatus.${value}`) })}
+          </SelectOption>
+        ))}
+      </Select>
+      <label className={styles.check}>
+        <Checkbox
+          checked={onlyAttention}
+          onChange={(event) => {
+            void setParams({ onlyAttention: event.target.checked || null, page: null });
+          }}
+        />
+        <span className="mindra-text-sm-medium">{t('review.filter.onlyAttention')}</span>
+      </label>
+    </div>
+  );
+};

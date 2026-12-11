@@ -1,4 +1,5 @@
 import {
+  ECompanyStatus,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -11,7 +12,7 @@ import {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { CompanyStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { composeSystemAuditContext } from '../../common/decorators/audit-context.decorator';
 import { ScheduledJobsService } from '../../common/jobs/scheduled-jobs.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
@@ -185,7 +186,7 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
     scope: TRunScope,
   ): Promise<ICodeChangeReminderRun> {
     const waiting = await this.prisma.partnerCodeChange.findMany({
-      where: { status: Pending, approverCompany: { status: CompanyStatus.ACTIVE } },
+      where: { status: Pending, approverCompany: { status: ECompanyStatus.Active } },
       select: { id: true },
       orderBy: { submittedAt: 'asc' },
     });
@@ -221,7 +222,11 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
           select: REMINDER_SELECT,
         });
         // Decided, withdrawn, or its company stopped since the list was read.
-        if (!row || row.status !== Pending || row.approverCompany.status !== CompanyStatus.ACTIVE) {
+        if (
+          !row ||
+          row.status !== Pending ||
+          row.approverCompany.status !== ECompanyStatus.Active
+        ) {
           return NOTHING_DONE;
         }
         const { deciders } = await this.changes.loadDeciders(tx);

@@ -1,4 +1,5 @@
 import {
+  ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
@@ -19,7 +20,7 @@ import {
   TPartnerExportQuery,
 } from '@finny/shared';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { CompanyStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -235,7 +236,7 @@ const assertCompanyTakesPartners = async (
   companyId: string,
 ): Promise<void> => {
   const active = await tx.company.count({
-    where: { id: companyId, status: CompanyStatus.ACTIVE },
+    where: { id: companyId, status: ECompanyStatus.Active },
   });
   if (active === 0) {
     throw companyUnavailableError();
@@ -410,7 +411,7 @@ export class PartnersService {
   /** The companies a partner can stand for: the active ones (QT-06), by code. */
   findInternalCompanies(): Promise<ICodedRef[]> {
     return this.prisma.company.findMany({
-      where: { status: CompanyStatus.ACTIVE },
+      where: { status: ECompanyStatus.Active },
       select: { id: true, code: true, name: true },
       orderBy: { code: 'asc' },
     });

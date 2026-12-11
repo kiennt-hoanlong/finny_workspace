@@ -14,7 +14,7 @@ const user = {
   name: 'Demo',
   email: 'demo@example.com',
   role: EUserRole.User,
-  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoan Long', isActive: true },
+  activeCompany: { id: 'c-1', code: 'HL', name: 'Hoan Long', shortName: null, isActive: true },
   mustChangePassword: false,
   permissions: [],
 };

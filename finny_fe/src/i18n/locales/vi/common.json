@@ -26,7 +26,8 @@
   },
   "home": {
     "title": "Finny",
-    "description": "Kế toán nội bộ cho các pháp nhân của Hoàn Long"
+    "description": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",
+    "cta": "Xem sản phẩm mẫu"
   },
   "error": {
     "title": "Đã có lỗi xảy ra",
@@ -40,6 +41,7 @@
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
     "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
     "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang",
+    "auditLogWriteFailed": "Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại",
     "changedSinceRead": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang"
   },
   "notFound": {
@@ -53,18 +55,19 @@
     "subtitle": "Dùng email công ty mà quản trị viên đã cấp cho bạn.",
     "email": "Email",
     "password": "Mật khẩu",
-    "showPassword": "Hiện",
-    "hidePassword": "Ẩn",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
     "forgotPassword": "Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm",
     "logout": "Đăng xuất",
     "account": "Tài khoản {{name}}",
+    "profile": "Hồ sơ của tôi",
     "emailRequired": "Chưa nhập Email. Hãy nhập đủ email và mật khẩu",
     "passwordRequired": "Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu",
     "invalidCredentials": "Email hoặc mật khẩu không đúng. Hãy nhập lại",
     "lockTitle": "Tài khoản bị khóa tạm",
-    "lockStarted": "Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến {{time}} và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau",
+    "lockStarted": "Bạn đã nhập sai {{attempts}} lần. Tài khoản bị khóa tạm đến {{time}} và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau",
     "locked": "Tài khoản đang bị khóa tạm đến {{time}}. Hãy thử lại sau",
     "accountLocked": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên",
     "accountLockedAdministrator": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất",
@@ -73,14 +76,28 @@
     "rateLimited": "Bạn thử quá nhiều lần. Vui lòng thử lại sau.",
     "unavailable": "Chưa đăng nhập được lúc này. Vui lòng thử lại.",
     "sessionEnded": "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại",
+    "passwordChanged": "Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới",
     "notice": {
-      "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên",
+      "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên",
       "defaultCompanyInactive": "{{defaultCompany}} đang ngừng hoạt động nên bạn đang làm việc ở {{activeCompany}}",
-      "noRoleAtDefaultCompany": "Bạn không còn vai trò ở {{defaultCompany}} nên đang làm việc ở {{activeCompany}}"
+      "noRoleAtDefaultCompany": "Bạn không còn vai trò ở {{defaultCompany}} nên đang làm việc ở {{activeCompany}}",
+      "resigned": "Bạn đã nghỉ việc ở mọi công ty nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự"
     },
     "changePassword": {
       "title": "Đổi mật khẩu",
-      "description": "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi dùng tiếp Finny."
+      "temporaryNotice": "Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục",
+      "currentPassword": "Mật khẩu hiện tại",
+      "newPassword": "Mật khẩu mới",
+      "confirmPassword": "Nhập lại mật khẩu mới",
+      "newPasswordHint": "Từ {{min}} đến {{max}} ký tự, gồm cả chữ và số",
+      "missing": "Chưa nhập {{field}}. Hãy nhập đủ ba ô mật khẩu",
+      "policy": "Mật khẩu chưa đạt yêu cầu. Hãy dùng từ {{min}} đến {{max}} ký tự, gồm cả chữ và số",
+      "mismatch": "Mật khẩu nhập lại không khớp. Hãy nhập lại",
+      "sameAsCurrent": "Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác",
+      "currentWrong": "Mật khẩu hiện tại không đúng. Hãy nhập lại",
+      "submit": "Đổi mật khẩu",
+      "submitting": "Đang đổi mật khẩu…",
+      "backToProfile": "Quay lại Hồ sơ của tôi"
     },
     "brand": {
       "tagline": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",
@@ -94,7 +111,13 @@
       "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
       "cancel": "Hủy",
       "submit": "Xác nhận",
-      "submitting": "Đang kiểm tra…"
+      "submitting": "Đang kiểm tra…",
+      "ownPassword": "Mật khẩu của bạn",
+      "hint": "Nhập lại mật khẩu của bạn để xác nhận"
+    },
+    "logoutUnsaved": {
+      "title": "Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?",
+      "confirm": "Vẫn đăng xuất"
     }
   },
   "forbidden": {
@@ -103,7 +126,9 @@
   },
   "validation": {
     "required": "Trường này là bắt buộc",
-    "email": "Email không hợp lệ"
+    "email": "Email không hợp lệ",
+    "min": "Tối thiểu {{count}} ký tự",
+    "positive": "Giá trị phải lớn hơn 0"
   },
   "companyRole": {
     "REQUESTER": "Người lập phiếu",
@@ -127,8 +152,59 @@
       "title": "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?",
       "description": "Chuyển sang {{company}} sẽ bỏ các thay đổi chưa lưu.",
       "stay": "Ở lại",
-      "confirm": "Chuyển pháp nhân"
+      "confirm": "Vẫn chuyển"
     }
+  },
+  "system": {
+    "title": "Hệ thống",
+    "subtitle": "Quản trị · {{company}} · mục bạn thấy tùy vai trò tại pháp nhân đang làm việc",
+    "count": "{{count}} mục",
+    "open": "Mở",
+    "openTile": "Mở {{title}}",
+    "section": {
+      "access": "Người dùng và phân quyền"
+    },
+    "tile": {
+      "users": {
+        "title": "Người dùng",
+        "description": "Tài khoản đăng nhập, khóa và mở khóa, gán vai trò theo pháp nhân"
+      },
+      "companies": {
+        "title": "Pháp nhân",
+        "description": "Hoàn Long, Mindra, kế toán trưởng, Được kiêm nhiệm"
+      },
+      "departments": {
+        "title": "Phòng ban",
+        "description": "Cây phòng ban và trưởng phòng của từng pháp nhân"
+      },
+      "roles": {
+        "title": "Vai trò và quyền",
+        "description": "Chín vai trò cố định và ma trận quyền dùng chung cho mọi pháp nhân"
+      },
+      "accessReview": {
+        "title": "Rà soát quyền",
+        "description": "Ai giữ vai trò gì ở pháp nhân nào, các dòng cần chú ý"
+      },
+      "sessions": {
+        "title": "Phiên đăng nhập",
+        "description": "Các phiên đang mở và các lượt đăng nhập, kết thúc phiên đáng ngờ"
+      }
+    }
+  },
+  "admin": {
+    "title": "Quản trị",
+    "tabOption": "Quản trị › {{tab}}",
+    "tab": {
+      "users": "Người dùng",
+      "companies": "Pháp nhân",
+      "departments": "Phòng ban",
+      "roles": "Vai trò và quyền",
+      "accessReview": "Rà soát quyền",
+      "sessions": "Phiên đăng nhập"
+    }
+  },
+  "input": {
+    "cut": "{{field}} tối đa {{max}} ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại"
   },
   "money": {
     "vnd": "{{amount}} đ"

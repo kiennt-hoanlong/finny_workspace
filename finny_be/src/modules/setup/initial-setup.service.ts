@@ -15,8 +15,9 @@ import { composeSystemAuditContext } from '../../common/decorators/audit-context
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
-import { chooseControlRecipients } from '../notifications/notification-recipients.rules';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ITemporaryPassword, TemporaryPasswordService } from '../users/temporary-password.service';
 import { UserCredentialsService } from '../users/user-credentials.service';
@@ -77,6 +78,8 @@ export class InitialSetupService {
     private readonly temporaryPasswords: TemporaryPasswordService,
     private readonly credentials: UserCredentialsService,
     private readonly notifications: NotificationsService,
+    private readonly controlRecipients: ControlRecipientsService,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   async run(input: unknown): Promise<ISetupOutcome> {
@@ -159,6 +162,8 @@ export class InitialSetupService {
       if (!replaced) {
         throw new SetupError('The account changed while this ran; nothing was done');
       }
+      // As a reissue from the screen (QT-47.3 h, QT-05 h): the new password works from every IP.
+      await this.loginAttempts.clear(tx, [user.email]);
       await this.auditLog.record(tx, composeSystemAuditContext(EAuditSource.Setup, runner), {
         action: EAuditAction.Update,
         objectType: EAuditObjectType.User,
@@ -169,7 +174,7 @@ export class InitialSetupService {
         before: { tempPasswordUntil: replaced.previousValidUntil?.toISOString() ?? null },
         after: { tempPasswordUntil: password.validUntil.toISOString(), mustChangePassword: true },
       });
-      const recipients = await this.findControlRecipients(tx, user.id, user.companyRoles);
+      const recipients = await this.controlRecipients.findForAccountChange(tx, user.id);
       return Promise.all(
         recipients.map((recipientUserId) =>
           this.notifications.record(tx, {
@@ -205,29 +210,6 @@ export class InitialSetupService {
 
   private async isSetUp(): Promise<boolean> {
     return (await this.prisma.company.count({ where: { parentCompanyId: null } })) > 0;
-  }
-
-  private async findControlRecipients(
-    tx: Prisma.TransactionClient,
-    subjectId: string,
-    roles: { companyId: string; role: CompanyRole }[],
-  ): Promise<string[]> {
-    const [directors, root] = await Promise.all([
-      tx.userCompanyRole.findMany({
-        where: { role: CompanyRole.CEO, user: { status: UserStatus.ACTIVE } },
-        select: { companyId: true, userId: true },
-      }),
-      tx.company.findFirstOrThrow({ where: { parentCompanyId: null }, select: { id: true } }),
-    ]);
-    const directorsByCompany = new Map<string, string[]>();
-    directors.forEach(({ companyId, userId }) => {
-      directorsByCompany.set(companyId, [...(directorsByCompany.get(companyId) ?? []), userId]);
-    });
-    return chooseControlRecipients({
-      subject: { id: subjectId, roles },
-      directorsByCompany,
-      rootCompanyId: root.id,
-    });
   }
 
   private async create(

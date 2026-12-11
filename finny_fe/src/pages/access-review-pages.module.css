@@ -1,0 +1,45 @@
+/* Pages of FIN-01 UC 4.12: "Rà soát quyền" (Figma 736:300616), "Phiên đăng nhập" (736:309190). */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.description {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* The tabs are a select on a phone (Figma 736:309758). */
+.tabSelect {
+  width: 100%;
+}
+
+.tabList {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .page {
+    gap: var(--mindra-space-4);
+  }
+
+  .tabSelect {
+    display: none;
+  }
+
+  .tabList {
+    display: flex;
+  }
+}

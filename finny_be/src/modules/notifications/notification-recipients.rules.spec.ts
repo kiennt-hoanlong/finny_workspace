@@ -1,6 +1,8 @@
 import { ECompanyRole } from '@finny/shared';
 import {
+  chooseCompanyRecipients,
   chooseControlRecipients,
+  chooseCompanyStatusRecipients,
   chooseRoleRecipients,
   IRoleHeld,
 } from './notification-recipients.rules';
@@ -74,10 +76,140 @@ describe('chooseControlRecipients', () => {
     ]);
   });
 
+  describe('with three companies (QT-46.7 b, QT-26.1c b, Bảng 3.3a row of a director)', () => {
+    const AAA = 'company-aaa';
+    const ZZZ = 'company-zzz';
+    const CEO_AAA = 'ceo-aaa';
+    const CEO_ZZZ = 'ceo-zzz';
+    const THREE: [string, string[]][] = [
+      [AAA, [CEO_AAA]],
+      [HL, [CEO_HL]],
+      [ZZZ, [CEO_ZZZ]],
+    ];
+    /** The director of Hoàn Long, also an accountant at Mindra, which has no director (TC-04 H12). */
+    const rootDirectorAndAccountant: IRoleHeld[] = [
+      { companyId: HL, role: ECompanyRole.Ceo },
+      { companyId: MDR, role: ECompanyRole.Accountant },
+    ];
+
+    it('tells only the director of the other company with the lowest code (H12)', () => {
+      expect(choose(rootDirectorAndAccountant, THREE, CEO_HL)).toEqual([CEO_AAA]);
+    });
+
+    it('skips a company left without an active director (H13)', () => {
+      expect(
+        choose(
+          rootDirectorAndAccountant,
+          [
+            [HL, [CEO_HL]],
+            [ZZZ, [CEO_ZZZ]],
+          ],
+          CEO_HL,
+        ),
+      ).toEqual([CEO_ZZZ]);
+    });
+
+    it('tells only the director of Hoàn Long about the director of another company', () => {
+      expect(choose([{ companyId: ZZZ, role: ECompanyRole.Ceo }], THREE, CEO_ZZZ)).toEqual([
+        CEO_HL,
+      ]);
+    });
+
+    it('tells the director of another company, not a second director of the same one', () => {
+      const CEO_HL_2 = 'ceo-hl-2';
+      expect(
+        choose(
+          [{ companyId: HL, role: ECompanyRole.Ceo }],
+          [
+            [AAA, [CEO_AAA]],
+            [HL, [CEO_HL, CEO_HL_2]],
+          ],
+          CEO_HL,
+        ),
+      ).toEqual([CEO_AAA]);
+    });
+
+    it('still tells every director about an administrator', () => {
+      expect(choose([{ companyId: MDR, role: ECompanyRole.CompanyAdmin }], THREE)).toEqual([
+        CEO_AAA,
+        CEO_HL,
+        CEO_ZZZ,
+      ]);
+    });
+  });
+
   it('tells nobody when the only director is the person it is about', () => {
     expect(choose([{ companyId: HL, role: ECompanyRole.Ceo }], [[HL, [CEO_HL]]], CEO_HL)).toEqual(
       [],
     );
+  });
+});
+
+describe('chooseCompanyRecipients', () => {
+  const NEW = 'company-new';
+  const choose = (
+    companyId: string,
+    directors: [string, string[]][],
+    excludedIds: string[] = [],
+  ): string[] =>
+    chooseCompanyRecipients({
+      companyId,
+      excludedIds,
+      directorsByCompany: new Map(directors),
+      rootCompanyId: HL,
+    });
+
+  it('tells the director of the company', () => {
+    expect(
+      choose(MDR, [
+        [HL, [CEO_HL]],
+        [MDR, [CEO_MDR]],
+      ]),
+    ).toEqual([CEO_MDR]);
+  });
+
+  it('tells the director of the root company while the company has none (Bảng 3.3a)', () => {
+    expect(
+      choose(NEW, [
+        [HL, [CEO_HL]],
+        [MDR, [CEO_MDR]],
+      ]),
+    ).toEqual([CEO_HL]);
+  });
+
+  it('tells the directors of the other companies while the root has none either (FIN-04 QT-35 b)', () => {
+    expect(choose(NEW, [[MDR, [CEO_MDR]]])).toEqual([CEO_MDR]);
+  });
+
+  it('never tells the person the notice is about, and then asks the next in line (QT-46.7)', () => {
+    expect(
+      choose(
+        MDR,
+        [
+          [HL, [CEO_HL]],
+          [MDR, [CEO_MDR]],
+        ],
+        [CEO_MDR],
+      ),
+    ).toEqual([CEO_HL]);
+  });
+
+  it('tells nobody when there is no director left', () => {
+    expect(choose(MDR, [[MDR, [CEO_MDR]]], [CEO_MDR])).toEqual([]);
+  });
+});
+
+describe('chooseCompanyStatusRecipients', () => {
+  it('tells every director and every chief accountant of the company, once each (FIN-04 B5-37)', () => {
+    expect(
+      chooseCompanyStatusRecipients({
+        directorsByCompany: new Map([
+          [HL, [CEO_HL]],
+          [MDR, [CEO_MDR]],
+        ]),
+        chiefAccountantIds: ['chief', CEO_MDR],
+      }),
+    ).toEqual([CEO_HL, CEO_MDR, 'chief']);
   });
 });
 

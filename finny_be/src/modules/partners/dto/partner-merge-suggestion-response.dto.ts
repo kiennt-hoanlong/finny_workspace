@@ -11,6 +11,7 @@ import {
   IPartnerVoucherCount,
 } from '@finny/shared';
 import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 import {
   ICreatePartnerMergeSuggestionResultView,
   IPartnerMergeDecisionView,
@@ -18,7 +19,6 @@ import {
   IPartnerMergeSuggestionSummaryView,
   IPartnerMergeSuggestionView,
 } from '../partner-merge-suggestion.view';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
 import { PartnerBankAccountResponseDto } from './partner-bank-account-response.dto';
 import { PartnerResponseDto } from './partner-response.dto';
 import { UserRefResponseDto } from './user-ref-response.dto';

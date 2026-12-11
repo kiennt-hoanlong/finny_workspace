@@ -11,6 +11,8 @@ const sharedEnums = {
   name: '@prisma/client',
   importNames: [
     'Role',
+    'CompanyStatus',
+    'DepartmentStatus',
     'PartnerKind',
     'PartnerStatus',
     'PartnerCodeChangeStatus',

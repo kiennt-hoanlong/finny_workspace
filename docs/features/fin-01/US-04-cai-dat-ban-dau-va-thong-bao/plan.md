@@ -35,3 +35,15 @@
 - **FIN-04** (nút "Gửi lại", hoặc khi chạy nhiều instance backend): một tin hiện chỉ có một nơi gửi; thêm nơi gửi thứ hai thì phải giành tin bằng một lệnh ghi có điều kiện trước khi gửi.
 - Test H05 so database với chính hằng số ma trận, kèm sáu ô kiểm tay; lần review này đã soát tay đủ 9 vai trò × 7 hàng với Bảng 4.11c.
 - **Hỏi PO trước khi chạy thật**: tên phòng "Bộ phận Kế toán trưởng" chép đúng chữ của QT-47.2 a, nhưng câu nguồn ở đó thiếu phần trưởng phòng trong ngoặc, có thể là lỗi soạn thảo của "Bộ phận Kế toán (Kế toán trưởng)". Tên này sẽ vào nhật ký.
+
+## Bổ sung theo đặc tả v2.39 (TASK-1143)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Người nhận thông báo về người giữ vai trò Tổng giám đốc (cấp lại mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm, đổi họ tên): một Tổng giám đốc theo thứ tự QT-26.1c b, thay cho mọi Tổng giám đốc; vai trò Quản trị vẫn báo mọi Tổng giám đốc | H12, H13, H16, E13 | `finny_be/src/modules/notifications/notification-recipients.rules.ts` (+ spec), `control-recipients.service.ts`, `finny_be/test/user-locks.e2e-spec.ts` |
+| 2 | Đổi tên phòng nạp sẵn thành "Bộ phận Kế toán" | H14 | `finny_be/src/modules/setup/setup-blueprint.ts`, `finny_be/test/setup.e2e-spec.ts` |
+| 3 | Bước gửi lại mật khẩu tạm gọi `loginAttempts.clear` như Cấp mật khẩu tạm | H15, E14 | `finny_be/src/modules/setup/initial-setup.service.ts`, `finny_be/test/setup.e2e-spec.ts` |
+
+- Danh sách Tổng giám đốc đã xếp theo mã pháp nhân, nên bước cuối lấy nhóm đầu tiên khác rỗng sau khi bỏ đối tượng; không thêm truy vấn. Test e2e tạo pháp nhân ngược thứ tự mã để kiểm thứ tự này đến từ database.
+- Dòng Bảng 3.3a về Tổng giám đốc (bản v2.39) thay cho dòng "như dòng đổi email" khi đối tượng giữ vai trò Tổng giám đốc: phần vai trò đó chỉ báo một người.
+- Dòng "Hỏi PO trước khi chạy thật" về tên phòng ở mục trên đã có câu trả lời ở v2.39: tên đúng là "Bộ phận Kế toán".

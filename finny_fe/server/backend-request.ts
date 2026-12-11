@@ -2,9 +2,12 @@ import { REQUEST_ID_HEADER } from '@finny/shared';
 
 import { withJsonHeaders } from '@/lib/http';
 
+import { getClientIp } from './client-ip';
 import { env } from './env';
 import { logger } from './logger';
 import { composeErrorBody } from './request-context';
+
+import type { TAppContext } from './request-context';
 
 const BAD_GATEWAY = 502;
 const GATEWAY_TIMEOUT = 504;
@@ -15,15 +18,29 @@ const isTimeout = (error: unknown): boolean =>
 
 export const NOT_JSON_MESSAGE = 'Content-Type must be application/json';
 
-interface IBackendRequestInit extends RequestInit {
-  accessToken?: string;
+const USER_AGENT_MAX_LENGTH = 512;
+
+/** Whose request a backend call is made for. */
+export interface IRequestOrigin {
   /**
    * The browser's address (`getClientIp`). The backend rate-limits by it, so it is required:
    * a call without it would count against this server's own address, shared by every user.
    */
   clientIp: string | undefined;
+  /** What the browser calls itself: the backend keeps it with the session and the audit log. */
+  userAgent: string | undefined;
   /** This request's id (`assignRequestId`): the backend logs under it too. */
   requestId: string;
+}
+
+export const readRequestOrigin = (context: TAppContext): IRequestOrigin => ({
+  clientIp: getClientIp(context),
+  userAgent: context.req.header('user-agent')?.slice(0, USER_AGENT_MAX_LENGTH),
+  requestId: context.get('requestId'),
+});
+
+interface IBackendRequestInit extends RequestInit, IRequestOrigin {
+  accessToken?: string;
 }
 
 /**
@@ -38,12 +55,14 @@ export const requestBackend = async (
   path: string,
   init: IBackendRequestInit,
 ): Promise<Response> => {
-  const { accessToken, clientIp, requestId, ...requestInit } = init;
+  const { accessToken, clientIp, userAgent, requestId, ...requestInit } = init;
   const headers = withJsonHeaders(requestInit);
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   // Set, never appended or copied from the browser: the backend trusts this header from us.
   if (clientIp) headers.set('X-Forwarded-For', clientIp);
   else headers.delete('X-Forwarded-For');
+  // Without it the backend would record this server's own, the same for every user.
+  if (userAgent) headers.set('User-Agent', userAgent);
   headers.set(REQUEST_ID_HEADER, requestId);
   try {
     return await fetch(`${env.API_URL}${path}`, {

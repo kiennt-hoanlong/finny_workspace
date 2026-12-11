@@ -108,8 +108,15 @@ export class TemporaryLockService {
 
   toError(lock: ILock | null): AppException {
     // No lock left: a login from this pair went through meanwhile. The caller simply tries again.
+    if (lock?.isStarter) {
+      return new TooManyLoginAttemptsException(
+        EApiErrorCode.LoginLockStarted,
+        lock.lockedUntil,
+        this.maxAttempts,
+      );
+    }
     return new TooManyLoginAttemptsException(
-      lock?.isStarter ? EApiErrorCode.LoginLockStarted : EApiErrorCode.LoginLocked,
+      EApiErrorCode.LoginLocked,
       lock?.lockedUntil ?? new Date(),
     );
   }

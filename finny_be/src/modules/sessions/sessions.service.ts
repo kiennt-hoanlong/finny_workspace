@@ -1,3 +1,4 @@
+import { ESessionState } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, SessionEndReason } from '@prisma/client';
@@ -22,6 +23,24 @@ export interface ISessionForRefresh {
 export interface ISessionEnd {
   reason: SessionEndReason;
   endedById?: string | null;
+}
+
+export interface IOpenSession {
+  id: string;
+  ip: string | null;
+  userAgent: string | null;
+  startedAt: Date;
+  /** The session ends here at the latest, however active it stays. */
+  endsBy: Date;
+}
+
+/** A session as the review screen lists it (FIN-01 UC 4.12). */
+export interface IReviewedSession extends IOpenSession {
+  userId: string;
+  userName: string;
+  workingCompanyName: string | null;
+  lastActivityAt: Date;
+  state: ESessionState;
 }
 
 type TOwnerRow = Pick<
@@ -113,6 +132,61 @@ export class SessionsService {
     return count === 1;
   }
 
+  /** The live sessions of a user, oldest first. */
+  async findOpenOf(userId: string): Promise<IOpenSession[]> {
+    const sessions = await this.prisma.session.findMany({
+      where: { userId, endedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, ip: true, userAgent: true, createdAt: true },
+    });
+    return sessions.map(({ createdAt, ...session }) => ({
+      ...session,
+      startedAt: createdAt,
+      endsBy: new Date(createdAt.getTime() + this.maxSeconds * 1000),
+    }));
+  }
+
+  /** How many live sessions a user has: what locking the account will end. */
+  countOpenOf(userId: string, client: Prisma.TransactionClient = this.prisma): Promise<number> {
+    return client.session.count({
+      where: { userId, endedAt: null, expiresAt: { gt: new Date() } },
+    });
+  }
+
+  /** How many live sessions work in a company: what deactivating it will end (QT-16.2 a). */
+  countOpenAt(companyId: string, client: Prisma.TransactionClient = this.prisma): Promise<number> {
+    return client.session.count({
+      where: { activeCompanyId: companyId, endedAt: null, expiresAt: { gt: new Date() } },
+    });
+  }
+
+  /**
+   * Ends every live session working in a company, as deactivating it does (FIN-01 QT-07 d,
+   * QT-16.2 a). Pass the transaction of the deactivation. Answers how many it ended.
+   */
+  endAllAt(
+    companyId: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<number> {
+    return this.endWhere(
+      client,
+      { activeCompanyId: companyId, expiresAt: { gt: new Date() } },
+      end,
+    );
+  }
+
+  /** Ends one live session, only if it is this user's. `false`: there is no such session. */
+  async endOneOf(
+    userId: string,
+    id: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const ended = await this.endWhere(client, { id, userId, expiresAt: { gt: new Date() } }, end);
+    return ended === 1;
+  }
+
   /** Ends one session in place. Not an error when it has already ended. */
   async end(id: string, end: ISessionEnd): Promise<void> {
     await this.endWhere(this.prisma, { id }, end);
@@ -126,20 +200,116 @@ export class SessionsService {
     userId: string,
     end: ISessionEnd,
     client: Prisma.TransactionClient = this.prisma,
-  ): Promise<void> {
-    await this.endWhere(client, { userId }, end);
+  ): Promise<number> {
+    return this.endWhere(client, { userId }, end);
+  }
+
+  /**
+   * The sessions of these users, newest first, narrowed to one state: open (live), expired (its
+   * time ran out) or ended (by logout or by someone). For the review screen of FIN-01 UC 4.12.
+   */
+  async findPageOf(
+    userIds: string[],
+    state: ESessionState | undefined,
+    page: { skip: number; take: number },
+  ): Promise<{ sessions: IReviewedSession[]; total: number }> {
+    const now = new Date();
+    const where: Prisma.SessionWhereInput = {
+      userId: { in: userIds },
+      ...this.stateWhere(state, now),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.session.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        ...page,
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { name: true } },
+          ip: true,
+          userAgent: true,
+          activeCompany: { select: { name: true, shortName: true } },
+          createdAt: true,
+          lastActivityAt: true,
+          expiresAt: true,
+          endedAt: true,
+        },
+      }),
+      this.prisma.session.count({ where }),
+    ]);
+    const sessions = rows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      userName: row.user.name,
+      ip: row.ip,
+      userAgent: row.userAgent,
+      workingCompanyName: row.activeCompany
+        ? (row.activeCompany.shortName ?? row.activeCompany.name)
+        : null,
+      startedAt: row.createdAt,
+      lastActivityAt: row.lastActivityAt,
+      endsBy: new Date(row.createdAt.getTime() + this.maxSeconds * 1000),
+      state: this.findState(row, now),
+    }));
+    return { sessions, total };
+  }
+
+  /** Ends one live session, only if its owner is one of these users. `false`: no such session. */
+  async endOneOfAny(
+    userIds: string[],
+    id: string,
+    end: ISessionEnd,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const ended = await this.endWhere(
+      client,
+      { id, userId: { in: userIds }, expiresAt: { gt: new Date() } },
+      end,
+    );
+    return ended === 1;
+  }
+
+  /** Whose session it is: the owner of a session, live or not. */
+  async findOwnerId(id: string): Promise<string | null> {
+    const session = await this.prisma.session.findFirst({
+      where: { id },
+      select: { userId: true },
+    });
+    return session?.userId ?? null;
+  }
+
+  private stateWhere(state: ESessionState | undefined, now: Date): Prisma.SessionWhereInput {
+    switch (state) {
+      case ESessionState.Open:
+        return { endedAt: null, expiresAt: { gt: now } };
+      case ESessionState.Expired:
+        return { endedAt: null, expiresAt: { lte: now } };
+      case ESessionState.Ended:
+        return { endedAt: { not: null } };
+      default:
+        return {};
+    }
+  }
+
+  private findState(row: { endedAt: Date | null; expiresAt: Date }, now: Date): ESessionState {
+    if (row.endedAt !== null) {
+      return ESessionState.Ended;
+    }
+    return row.expiresAt > now ? ESessionState.Open : ESessionState.Expired;
   }
 
   private async endWhere(
     client: Prisma.TransactionClient,
     where: Prisma.SessionWhereInput,
     { reason, endedById = null }: ISessionEnd,
-  ): Promise<void> {
+  ): Promise<number> {
     const now = new Date();
-    await client.session.updateMany({
+    const { count } = await client.session.updateMany({
       where: { ...where, endedAt: null },
       // `expiresAt` moves too: the previous backend only reads that column.
       data: { endedAt: now, expiresAt: now, endReason: reason, endedById },
     });
+    return count;
   }
 }

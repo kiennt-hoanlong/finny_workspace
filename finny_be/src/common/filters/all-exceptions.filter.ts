@@ -15,11 +15,19 @@ import {
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { AppException } from '../exceptions/app.exception';
+import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
 import { isPartnerImportUpload } from '../http/json-body';
 
 type TResolvedError = Pick<
   IApiErrorResponse,
-  'statusCode' | 'code' | 'message' | 'errors' | 'retryAfterSeconds'
+  | 'statusCode'
+  | 'code'
+  | 'message'
+  | 'errors'
+  | 'fieldErrors'
+  | 'mentions'
+  | 'retryAfterSeconds'
+  | 'failedAttempts'
 >;
 
 /**
@@ -66,7 +74,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code: resolved.code,
       message: resolved.message,
       ...(resolved.errors ? { errors: resolved.errors } : {}),
+      ...(resolved.fieldErrors ? { fieldErrors: resolved.fieldErrors } : {}),
+      ...(resolved.mentions ? { mentions: resolved.mentions } : {}),
       ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      ...(resolved.failedAttempts ? { failedAttempts: resolved.failedAttempts } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
       requestId: typeof request.id === 'string' ? request.id : undefined,
@@ -109,7 +120,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: exception.getStatus(),
         code: exception.code,
         message: exception.message,
+        fieldErrors: exception.fieldErrors,
+        mentions: exception.mentions,
         retryAfterSeconds: exception.retryAfterSeconds,
+        failedAttempts:
+          exception instanceof TooManyLoginAttemptsException ? exception.failedAttempts : undefined,
       };
     }
 

@@ -1,6 +1,6 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -140,5 +140,12 @@ describe('AppLayout', () => {
       await main.findByText('Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được'),
     ).toBeInTheDocument();
     expect(main.getByText('page body')).toBeInTheDocument();
+  });
+
+  it('keeps a user on a temporary password on the change-password page', async () => {
+    signInAs({ ...user, mustChangePassword: true });
+    const router = renderFrame(1440);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/change-password'));
   });
 });

@@ -1,4 +1,5 @@
 import {
+  ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
@@ -13,7 +14,7 @@ import {
   IWorkingCompany,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus, UserStatus } from '@prisma/client';
+import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { ScheduledJobsService } from '../src/common/jobs/scheduled-jobs.service';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
@@ -549,14 +550,14 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     const sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', accountant);
     await app.prisma.company.update({
       where: { id: hoanLong.id },
-      data: { status: CompanyStatus.INACTIVE },
+      data: { status: ECompanyStatus.Inactive },
     });
 
     expect(await reminders.remindAll(await daysAfterSending(sent, 6))).toEqual(ran(0, 0));
 
     await app.prisma.company.update({
       where: { id: hoanLong.id },
-      data: { status: CompanyStatus.ACTIVE },
+      data: { status: ECompanyStatus.Active },
     });
     expect(await reminders.remindAll(await daysAfterSending(sent, 7))).toEqual(ran(1, 0));
     expect(await app.prisma.partnerCodeChangeReminder.findMany()).toMatchObject([
@@ -580,7 +581,7 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
 
     await app.prisma.company.update({
       where: { id: hoanLong.id },
-      data: { status: CompanyStatus.INACTIVE },
+      data: { status: ECompanyStatus.Inactive },
     });
     expect(await waitingFor(chiefAccountant)).toEqual([]);
   });

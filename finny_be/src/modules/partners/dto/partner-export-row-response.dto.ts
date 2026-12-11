@@ -1,6 +1,6 @@
 import { EPartnerKind, IPartnerExportRow } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
+import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 
 /** QT-36 b: a partner as the MISA template of customers and suppliers takes it. */
 export class PartnerExportRowResponseDto implements IPartnerExportRow {

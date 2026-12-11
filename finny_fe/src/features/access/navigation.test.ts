@@ -1,10 +1,10 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 
-import { SIDEBAR_MODULES } from '@/constants';
+import { ADMIN_TABS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
 
-import { getVisibleModules } from './navigation';
+import { getVisibleAdminTabs, getVisibleModules, getVisibleSystemSections } from './navigation';
 
-import type { ISidebarModule } from '@/constants';
+import type { ISidebarModule, ISystemSection } from '@/constants';
 
 const [OVERVIEW, CATALOGS, SYSTEM] = ['overview', 'catalogs', 'system'].map((id) =>
   SIDEBAR_MODULES.find((entry) => entry.id === id),
@@ -49,5 +49,91 @@ describe('getVisibleModules', () => {
   it('keeps the order of the menu for a user who may open everything', () => {
     const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin21)];
     expect(idsFor(all, SIDEBAR_MODULES)).toEqual(SIDEBAR_MODULES.map(({ id }) => id));
+  });
+});
+
+describe('getVisibleSystemSections', () => {
+  const tileIds = (permissions: string[], sections: readonly ISystemSection[] = SYSTEM_SECTIONS) =>
+    getVisibleSystemSections(sections, permissions).flatMap(({ tiles }) =>
+      tiles.map(({ id }) => id),
+    );
+  const [ACCESS] = SYSTEM_SECTIONS;
+  const USERS = ACCESS?.tiles[0];
+  /** A second section, as a later story will add one: a built screen and one still to come. */
+  const sectionsWith = (viewModule: EAuditModule): ISystemSection[] =>
+    USERS === undefined
+      ? []
+      : [
+          ...SYSTEM_SECTIONS,
+          {
+            id: 'other',
+            titleKey: 'system.section.other',
+            tiles: [
+              { ...USERS, id: 'built', viewModule, path: '/system/built' },
+              { ...USERS, id: 'planned', viewModule, path: undefined },
+            ],
+          },
+        ];
+
+  it('holds only the tiles whose screen exists, FIN-01 ones included', () => {
+    expect(
+      SYSTEM_SECTIONS.map(({ id, tiles }) => [id, tiles.map((tile) => [tile.id, tile.path])]),
+    ).toEqual([
+      [
+        'access',
+        [
+          ['users', '/system/users'],
+          ['companies', '/system/companies'],
+          ['departments', '/system/departments'],
+          ['roles', '/system/roles'],
+          ['accessReview', '/system/access-review'],
+          ['sessions', '/system/sessions'],
+        ],
+      ],
+    ]);
+  });
+
+  it('shows a tile only with View on its module (QT-33)', () => {
+    expect(tileIds([view(EAuditModule.Fin01)])).toEqual([
+      'users',
+      'companies',
+      'roles',
+      'accessReview',
+      'sessions',
+    ]);
+    expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
+    expect(tileIds([view(EAuditModule.Fin21)])).toEqual([]);
+    expect(tileIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
+      [],
+    );
+  });
+
+  it('leaves out a tile without a path and a section without a visible tile', () => {
+    const sections = getVisibleSystemSections(sectionsWith(EAuditModule.Fin04), [
+      view(EAuditModule.Fin04),
+    ]);
+    expect(sections.map(({ id, tiles }) => [id, tiles.map((tile) => tile.id)])).toEqual([
+      ['other', ['built']],
+    ]);
+  });
+});
+
+describe('getVisibleAdminTabs', () => {
+  const tabIds = (permissions: string[]): string[] =>
+    getVisibleAdminTabs(ADMIN_TABS, permissions).map(({ id }) => id);
+
+  it('shows the tab of each built screen the user may view (H31)', () => {
+    expect(tabIds([view(EAuditModule.Fin01), view(EAuditModule.Fin01Hr)])).toEqual([
+      'users',
+      'companies',
+      'departments',
+      'roles',
+      'accessReview',
+      'sessions',
+    ]);
+    expect(tabIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
+    expect(tabIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
+      [],
+    );
   });
 });

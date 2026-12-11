@@ -1,4 +1,5 @@
 import {
+  ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
@@ -13,7 +14,7 @@ import {
   PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { CompanyStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -97,7 +98,7 @@ export class PartnerCompanySettingsService {
     const companies = await this.prisma.company.findMany({
       where: {
         OR: [
-          { status: CompanyStatus.ACTIVE },
+          { status: ECompanyStatus.Active },
           { id: { in: partner.companySettings.map(({ companyId }) => companyId) } },
         ],
       },
@@ -124,7 +125,7 @@ export class PartnerCompanySettingsService {
           canUpdate:
             hasPermission(cells, EAuditModule.Fin03, EPermissionAction.Update) &&
             !isAdministrator &&
-            status === CompanyStatus.ACTIVE &&
+            status === ECompanyStatus.Active &&
             partner.status !== EPartnerStatus.Merged,
         },
       ];
@@ -170,7 +171,7 @@ export class PartnerCompanySettingsService {
         throw new NotFoundException('Company not found');
       }
       const { status, ...company } = found;
-      if (status !== CompanyStatus.ACTIVE) {
+      if (status !== ECompanyStatus.Active) {
         throw new AppException(
           HttpStatus.CONFLICT,
           EApiErrorCode.CompanyInactive,

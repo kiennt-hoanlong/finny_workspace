@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  ECompanyStatus,
   EAuditAction,
   EAuditObjectType,
   ECompanyRole,
@@ -19,7 +20,7 @@ import {
   PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus, UserStatus } from '@prisma/client';
+import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import { PartnerMisaRemindersService } from '../src/modules/partners/partner-misa-reminders.service';
@@ -629,7 +630,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
     await app.prisma.company.update({
       where: { id: hoanLong.id },
-      data: { status: CompanyStatus.INACTIVE },
+      data: { status: ECompanyStatus.Inactive },
     });
 
     const inactive = await confirm(suggestion, body, chief);

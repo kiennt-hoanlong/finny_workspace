@@ -33,3 +33,14 @@
 - **US-02**: mã truy vết sinh một lần phía server cho mỗi request và lưu trên request; hiện lấy từ header `x-request-id` do client gửi, nên client đặt được trùng mã giữa các thao tác, và hai nơi cùng dựng ngữ cảnh trong một request có thể lệch mã.
 - **Story hồ sơ nhân viên**: thêm ngữ cảnh (AAD) vào `PiiCipherService` trước khi dùng cho bảng `employees` (xem DEC-002); nơi gọi nhật ký truyền giá trị gốc, không truyền bản mã đọc từ DB.
 - `record` chưa buộc `objectId` cho thao tác trên bản ghi (QT-09 b): nơi gọi luôn truyền bản ghi vừa ghi trong cùng transaction; xét lại khi có nơi gọi thật.
+
+## Bổ sung theo đặc tả v2.39 (TASK-1143)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Mã lỗi mới `AuditLogWriteFailed` trong `@finny/shared` | — | `packages/shared/src/api-error.ts` |
+| 2 | `AuditLogService.record` bắt lỗi của hai câu lệnh ghi nhật ký và ném `AppException(500, AuditLogWriteFailed)`; giao dịch của thao tác bị hủy | H10, R07 | `finny_be/src/modules/audit-log/audit-log.service.ts` (+ spec), `finny_be/test/users.e2e-spec.ts` (H10, cạnh các helper sửa người dùng) |
+| 3 | Frontend: mã đó đổi thành câu 6a trong bảng câu lỗi chung, thêm khóa ở mọi file locale | H11, R07 | `finny_fe/src/lib/error-text.ts` (+ test), `finny_fe/src/i18n/locales/*/common.json` |
+
+- Bắt lỗi ngay ở hàm ghi nhật ký dùng chung, không ở từng thao tác: mọi phân hệ gọi hàm này đều được câu 6a mà không phải sửa.
+- Dòng nhật ký Bị từ chối (`recordRejection`) cũng đi qua `record`: ghi lỗi thì người dùng nhận câu 6a thay cho câu bị từ chối. Chấp nhận được vì không có dữ liệu nào đổi. Lỗi gốc chỉ được ghi log tên và mã, không ghi message, vì message của Prisma có thể chép giá trị của dòng.

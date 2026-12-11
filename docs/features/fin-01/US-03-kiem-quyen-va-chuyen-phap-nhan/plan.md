@@ -36,3 +36,10 @@
 - Khung trang (thanh bên, trang Tổng quan) chưa dựng theo Figma; mới có phần chọn pháp nhân.
 - Test e2e "applies a new role to the requests of sessions opened after it" của `users.e2e-spec.ts` đã bỏ có chủ ý: `users.role` không còn mở các route `/users`, case R09 kiểm đúng điều ngược lại.
 - Ghi dòng Bị từ chối mà database lỗi thì người gọi nhận lỗi 500 thay vì 403; vẫn là từ chối, chưa có test riêng.
+
+## Bổ sung theo đặc tả v2.39 (TASK-1141)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Nút xác nhận của hộp chuyển pháp nhân ghi Vẫn chuyển | H11 | locale `common` (`company.unsaved.confirm`), `company-switcher.test.tsx` |
+- Release 2026-12-10: H11 FAIL lần đầu cùng nguyên nhân với US-02 H20; sau khi các biểu mẫu FIN-01 báo chưa lưu, chạy lại PASS.

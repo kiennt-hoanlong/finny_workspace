@@ -1,5 +1,16 @@
-import { EApiErrorCode, IApiErrorResponse } from '@finny/shared';
+import { EApiErrorCode, IApiErrorResponse, IApiFieldError } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class ApiFieldErrorDto implements IApiFieldError {
+  @ApiProperty({ description: 'The key of the field in the request body' })
+  field!: string;
+
+  @ApiProperty({ enum: EApiErrorCode })
+  code!: EApiErrorCode;
+
+  @ApiProperty({ type: [String] })
+  mentions!: string[];
+}
 
 /** `IApiErrorResponse` as a class, so Swagger can describe it. */
 export class ApiErrorResponseDto implements IApiErrorResponse {
@@ -18,8 +29,25 @@ export class ApiErrorResponseDto implements IApiErrorResponse {
   @ApiPropertyOptional({ type: [String], description: 'One entry per rejected field' })
   errors?: string[];
 
+  @ApiPropertyOptional({
+    type: [ApiFieldErrorDto],
+    description: 'Every field that breaks a business rule, when `code` is `FIELDS_REJECTED`',
+  })
+  fieldErrors?: ApiFieldErrorDto[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'What the message of the refusal quotes, for the codes whose comment says so',
+  })
+  mentions?: string[];
+
   @ApiPropertyOptional({ description: 'On a 429 that knows when it ends' })
   retryAfterSeconds?: number;
+
+  @ApiPropertyOptional({
+    description: 'On LOGIN_LOCK_STARTED: how many wrong passwords in a row started the lock',
+  })
+  failedAttempts?: number;
 
   @ApiProperty()
   path!: string;

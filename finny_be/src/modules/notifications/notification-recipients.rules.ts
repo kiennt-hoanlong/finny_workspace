@@ -7,14 +7,12 @@ export interface IRoleHeld {
 
 export interface IControlRecipientsInput {
   subject: { id: string; roles: IRoleHeld[] };
+  /** Active directors, in the order of the company codes. */
   directorsByCompany: ReadonlyMap<string, readonly string[]>;
   rootCompanyId: string;
 }
 
-const TOLD_TO_EVERY_DIRECTOR: ReadonlySet<string> = new Set([
-  ECompanyRole.CompanyAdmin,
-  ECompanyRole.Ceo,
-]);
+const TOLD_TO_EVERY_DIRECTOR: ReadonlySet<string> = new Set([ECompanyRole.CompanyAdmin]);
 const TOLD_TO_THE_COMPANY_DIRECTOR: ReadonlySet<string> = new Set([
   ECompanyRole.Accountant,
   ECompanyRole.ChiefAccountant,
@@ -24,24 +22,46 @@ const TOLD_TO_THE_COMPANY_DIRECTOR: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Who a control notice about a change to an account goes to (FIN-01 Bảng 3.3a, the row of a
- * changed email, which a reissued temporary password follows). Each role the person holds adds
- * its recipients: the directors of every company for an administrator or a director, the director
- * of the company (or of the root company when it has none) for the five other roles. The person
- * never gets the notice about themselves; when that leaves nobody, the next in the order of
- * QT-46.7 b is told. Empty: the person holds none of the seven roles, or nobody is left to tell.
+ * Who a control notice about a change to an account goes to (FIN-01 Bảng 3.3a). Each role the
+ * person holds adds its recipients:
+ * - an administrator: the directors of every company;
+ * - a director: one director of another company, in the order of QT-26.1c b (Hoàn Long, then
+ *   the other company with the lowest code that still has an active director), the row of
+ *   Bảng 3.3a about a director;
+ * - the five other roles: the director of the company, or of Hoàn Long when it has none.
+ * The person never gets the notice about themselves; when that leaves nobody, the next in the
+ * order of QT-46.7 b is told. Empty: the person holds none of the seven roles, or nobody is left.
  */
 export const chooseControlRecipients = ({
   subject,
   directorsByCompany,
   rootCompanyId,
 }: IControlRecipientsInput): string[] => {
-  const everyDirector = [...directorsByCompany.values()].flat();
+  const others = (ids: readonly string[]): string[] => [
+    ...new Set(ids.filter((id) => id !== subject.id)),
+  ];
   const directorsOf = (companyId: string): readonly string[] =>
     directorsByCompany.get(companyId) ?? [];
+  // QT-26.1c b: the company, Hoàn Long, then the other companies by code (the map keeps that order).
+  const inDirectorOrder = (companyId: string): string[] =>
+    [directorsOf(companyId), directorsOf(rootCompanyId), ...directorsByCompany.values()]
+      .map(others)
+      .find((ids) => ids.length > 0) ?? [];
+  // Bảng 3.3a, the row about a director: the director of another company, in the same order.
+  const ownDirectorships = new Set(
+    subject.roles.filter(({ role }) => role === ECompanyRole.Ceo).map(({ companyId }) => companyId),
+  );
+  const ofOtherCompanies = (): string[] =>
+    [rootCompanyId, ...directorsByCompany.keys()]
+      .filter((companyId) => !ownDirectorships.has(companyId))
+      .map((companyId) => others(directorsOf(companyId)))
+      .find((ids) => ids.length > 0) ?? [];
   const forRole = ({ companyId, role }: IRoleHeld): readonly string[] => {
     if (TOLD_TO_EVERY_DIRECTOR.has(role)) {
-      return everyDirector;
+      return [...directorsByCompany.values()].flat();
+    }
+    if (role === ECompanyRole.Ceo) {
+      return ofOtherCompanies();
     }
     if (!TOLD_TO_THE_COMPANY_DIRECTOR.has(role)) {
       return [];
@@ -49,23 +69,70 @@ export const chooseControlRecipients = ({
     const own = directorsOf(companyId);
     return own.length > 0 ? own : directorsOf(rootCompanyId);
   };
-  const isWatched = subject.roles.some(
-    ({ role }) => TOLD_TO_EVERY_DIRECTOR.has(role) || TOLD_TO_THE_COMPANY_DIRECTOR.has(role),
+  const watched = subject.roles.filter(
+    ({ role }) =>
+      role === ECompanyRole.Ceo ||
+      TOLD_TO_EVERY_DIRECTOR.has(role) ||
+      TOLD_TO_THE_COMPANY_DIRECTOR.has(role),
   );
-  if (!isWatched) {
+  const [first] = watched;
+  if (!first) {
     return [];
   }
+  const told = others(watched.flatMap(forRole));
+  return told.length > 0 ? told : inDirectorOrder(first.companyId);
+};
+
+export interface ICompanyRecipientsInput {
+  companyId: string;
+  /** The people the notice is about: never told (QT-46.7 a). */
+  excludedIds: readonly string[];
+  directorsByCompany: ReadonlyMap<string, readonly string[]>;
+  rootCompanyId: string;
+}
+
+/**
+ * Who a control notice about one company goes to (Bảng 3.3a, the rows of a chief accountant, a
+ * legal representative, dual roles and a department head): the director of the company; while it
+ * has none, the director of the root company; while the root has none either, the directors of the
+ * other companies (FIN-04 QT-35 b). Without the people the notice is about, the same order is
+ * followed (QT-46.7 b). Empty: nobody is left to tell.
+ */
+export const chooseCompanyRecipients = ({
+  companyId,
+  excludedIds,
+  directorsByCompany,
+  rootCompanyId,
+}: ICompanyRecipientsInput): string[] => {
+  const excluded = new Set(excludedIds);
   const others = (ids: readonly string[]): string[] => [
-    ...new Set(ids.filter((id) => id !== subject.id)),
+    ...new Set(ids.filter((id) => !excluded.has(id))),
   ];
   const fallbacks = [
-    subject.roles.flatMap(forRole),
-    subject.roles.flatMap(({ companyId }) => directorsOf(companyId)),
-    directorsOf(rootCompanyId),
-    everyDirector,
+    directorsByCompany.get(companyId) ?? [],
+    directorsByCompany.get(rootCompanyId) ?? [],
+    [...directorsByCompany.values()].flat(),
   ];
   return fallbacks.map(others).find((ids) => ids.length > 0) ?? [];
 };
+
+export interface ICompanyStatusRecipientsInput {
+  directorsByCompany: ReadonlyMap<string, readonly string[]>;
+  /** The active holders of the chief accountant role at the company. */
+  chiefAccountantIds: readonly string[];
+}
+
+/**
+ * A company deactivated or reactivated (Bảng 3.3a, QT-16.1 d): the directors of every company,
+ * and whoever holds the chief accountant role at that company (FIN-04 v1.28 B5-37). Without an
+ * active chief accountant, the director of the company is told, who already is.
+ */
+export const chooseCompanyStatusRecipients = ({
+  directorsByCompany,
+  chiefAccountantIds,
+}: ICompanyStatusRecipientsInput): string[] => [
+  ...new Set([...[...directorsByCompany.values()].flat(), ...chiefAccountantIds]),
+];
 
 export interface IRoleRecipientsInput {
   /** The companies the message is for, to the holders of the role at each. */

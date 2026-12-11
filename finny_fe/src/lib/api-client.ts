@@ -1,3 +1,6 @@
+import { EApiErrorCode } from '@finny/shared';
+
+import { hasErrorCode } from './api-error';
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
 import { readResponseAs, withJsonHeaders } from './http';
 import { withWorkingCompany } from './working-company';
@@ -57,20 +60,31 @@ const refreshSession = async (): Promise<boolean> => {
   return refreshInFlight;
 };
 
-type TSessionEndListener = () => void;
+type TSessionListener = () => void;
 
-const sessionEndListeners = new Set<TSessionEndListener>();
+const sessionEndListeners = new Set<TSessionListener>();
+const passwordChangeListeners = new Set<TSessionListener>();
+
+const listenWith =
+  (listeners: Set<TSessionListener>) =>
+  (listener: TSessionListener): (() => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
 
 /**
  * Calls `listener` whenever the backend answers 401 and the session could not be refreshed: the
  * session, if there was one, has ended. Returns the function that stops listening.
  */
-export const onSessionEnd = (listener: TSessionEndListener): (() => void) => {
-  sessionEndListeners.add(listener);
-  return () => {
-    sessionEndListeners.delete(listener);
-  };
-};
+export const onSessionEnd = listenWith(sessionEndListeners);
+
+/**
+ * Calls `listener` whenever the backend refuses a request because the user is signed in with a
+ * temporary password (FIN-01 UC 4.2, 1a). Returns the function that stops listening.
+ */
+export const onPasswordChangeRequired = listenWith(passwordChangeListeners);
 
 /**
  * Browser → this app's own server (login, logout). No refresh-and-retry.
@@ -86,7 +100,8 @@ export const bffClient = async <TSchema extends z.ZodType>(
  * Browser → backend, through the same-origin pass-through (`/api/backend/*`), which adds the
  * `Authorization: Bearer` header from the httpOnly cookie. On 401 it refreshes the session
  * once and retries, so an expired access token is invisible to callers. A 401 that remains is
- * also announced to the `onSessionEnd` listeners. A write carries the working company of this
+ * also announced to the `onSessionEnd` listeners, and a refusal for a temporary password to the
+ * `onPasswordChangeRequired` ones. A write carries the working company of this
  * tab (`setWorkingCompanyReader`).
  */
 export const apiClient = async <TSchema extends z.ZodType>(
@@ -99,5 +114,10 @@ export const apiClient = async <TSchema extends z.ZodType>(
   let response = await send(url, request);
   if (response.status === 401 && (await refreshSession())) response = await send(url, request);
   if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
-  return readResponseAs(response, schema);
+  return readResponseAs(response, schema).catch((error: unknown) => {
+    if (hasErrorCode(error, EApiErrorCode.PasswordChangeRequired)) {
+      passwordChangeListeners.forEach((listener) => listener());
+    }
+    throw error;
+  });
 };

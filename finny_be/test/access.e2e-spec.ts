@@ -4,11 +4,12 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditRejectionReason,
+  ECompanyStatus,
   EPermissionAction,
   IWorkingCompany,
   PERMISSION_CATALOGUE,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus, User } from '@prisma/client';
+import { CompanyRole, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { z } from 'zod';
 import { PermissionSyncService } from '../src/modules/access-control/permission-sync.service';
@@ -24,7 +25,7 @@ const { View, Create, Update } = EPermissionAction;
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const IP = '203.0.113.30';
 const WRONG = 'Wrong-passw0rd';
-const NEW_USER = { email: 'new.user@mindra.vn', password: 'Passw0rd!new', name: 'New User' };
+const NEW_USER = { email: 'new.user@mindra.vn', name: 'New User', phone: null };
 
 describe('FIN-01: permissions at the working company, and switching it (UC 4.3)', () => {
   let app: ITestApp;
@@ -231,7 +232,7 @@ describe('FIN-01: permissions at the working company, and switching it (UC 4.3)'
 
     it('H08 lists every company the user holds a role at, inactive ones included, and no other', async () => {
       const { user, token } = await atBoth();
-      const closed = await createCompany(app, { code: 'OLD', status: CompanyStatus.INACTIVE });
+      const closed = await createCompany(app, { code: 'OLD', status: ECompanyStatus.Inactive });
       await grantRole(app, user.id, closed.id);
       await createCompany(app, { code: 'ZZZ' });
 
@@ -246,7 +247,7 @@ describe('FIN-01: permissions at the working company, and switching it (UC 4.3)'
         [Fin01, Create],
       ]);
       const { user, token } = await signInAt(CompanyRole.ACCOUNTANT);
-      const closed = await createCompany(app, { status: CompanyStatus.INACTIVE });
+      const closed = await createCompany(app, { status: ECompanyStatus.Inactive });
       await grantRole(app, user.id, closed.id, CompanyRole.ACCOUNTANT);
 
       const reply = await switchTo(token, closed.id);

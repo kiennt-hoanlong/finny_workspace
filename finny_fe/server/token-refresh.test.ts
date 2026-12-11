@@ -7,7 +7,7 @@ import { refreshTokens } from './token-refresh';
 
 vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 
-const ORIGIN = { clientIp: '203.0.113.10', requestId: 'req-1' };
+const ORIGIN = { clientIp: '203.0.113.10', userAgent: 'Test Browser', requestId: 'req-1' };
 const REFRESH_URL = `${process.env.API_URL}/auth/refresh`;
 
 describe('refreshTokens', () => {

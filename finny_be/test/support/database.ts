@@ -1,3 +1,4 @@
+import { ECompanyRole, ROLE_ORIGINAL_NAMES, ROLE_SEEDED_DESCRIPTIONS } from '@finny/shared';
 import { PrismaClient } from '@prisma/client';
 
 /**
@@ -18,18 +19,11 @@ export const assertTestDatabase = (url: string | undefined): void => {
   }
 };
 
-/** The nine fixed roles, as the migration inserts them: emptying `users` takes them along. */
-const ROLES = [
-  ['REQUESTER', 'Người lập phiếu'],
-  ['ACCOUNTANT', 'Kế toán'],
-  ['CHIEF_ACCOUNTANT', 'Kế toán trưởng'],
-  ['MANAGER', 'Quản lý'],
-  ['CEO', 'Tổng giám đốc'],
-  ['COMPANY_ADMIN', 'Quản trị'],
-  ['REPORT_VIEWER', 'Xem báo cáo'],
-  ['CASHIER', 'Thủ quỹ'],
-  ['HR', 'Nhân sự'],
-] as const;
+/**
+ * The nine fixed roles, as the migrations leave them (names, then the descriptions of
+ * `fin01_role_descriptions`): emptying `users` takes them along.
+ */
+const ROLES = Object.values(ECompanyRole);
 
 /**
  * Empties every table the application writes to. CASCADE takes along every table that points to
@@ -46,9 +40,10 @@ export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
     prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
     prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
     prisma.companyRoleDefinition.createMany({
-      data: ROLES.map(([code, displayName], index) => ({
+      data: ROLES.map((code, index) => ({
         code,
-        displayName,
+        displayName: ROLE_ORIGINAL_NAMES[code],
+        description: ROLE_SEEDED_DESCRIPTIONS[code],
         sortOrder: index + 1,
       })),
     }),

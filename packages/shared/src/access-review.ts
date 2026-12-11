@@ -1,0 +1,131 @@
+import { ESessionDevice } from './profile';
+import { ECompanyRole } from './permission';
+
+/** The notes of "Rà soát quyền" that mark a row for attention (FIN-01 UC 4.12, step 3). */
+export const EAttentionNote = {
+  /** The account holds a role and is linked to no employee record (QT-02 c). */
+  NoEmployeeRecord: 'NO_EMPLOYEE_RECORD',
+  /** Dual roles allowed with no evidence file, or the newest one older than 12 months (QT-36c). */
+  DualRoleNotReviewed: 'DUAL_ROLE_NOT_REVIEWED',
+  /** Active, and no successful login (or creation) for more than 90 days (QT-46.6). */
+  Inactive90Days: 'INACTIVE_90_DAYS',
+  /** A pair held under the dual-role mark (QT-36, QT-45.1 d). */
+  DualRole: 'DUAL_ROLE',
+  /** A locked account still holds roles (QT-10). */
+  LockedWithRoles: 'LOCKED_WITH_ROLES',
+  /** Resigned everywhere, the account is locked, the roles remain (QT-43.4). */
+  ResignedWithRoles: 'RESIGNED_WITH_ROLES',
+  /** Resigned everywhere and the account is still open (QT-43.4). */
+  ResignedAccountOpen: 'RESIGNED_ACCOUNT_OPEN',
+  /** An employee record without a citizen id (QT-21). */
+  MissingCitizenId: 'MISSING_CITIZEN_ID',
+} as const;
+
+export type EAttentionNote = (typeof EAttentionNote)[keyof typeof EAttentionNote];
+
+export const EReviewAccountStatus = {
+  Active: 'ACTIVE',
+  Locked: 'LOCKED',
+} as const;
+
+export type EReviewAccountStatus = (typeof EReviewAccountStatus)[keyof typeof EReviewAccountStatus];
+
+/**
+ * One row of the review: an assignment of a role, or a row of its own about a company or an
+ * employee record, which has no role and no assigner.
+ */
+export interface IAccessReviewRow {
+  key: string;
+  userId: string | null;
+  userName: string | null;
+  accountStatus: EReviewAccountStatus | null;
+  companyId: string;
+  companyName: string;
+  role: ECompanyRole | null;
+  roleName: string | null;
+  /** For a row about an employee record: its code and name. */
+  employeeLabel: string | null;
+  assignedByName: string | null;
+  assignedAt: string | null;
+  notes: EAttentionNote[];
+}
+
+export interface IAccessReviewQuery {
+  companyId?: string;
+  role?: ECompanyRole;
+  accountStatus?: EReviewAccountStatus;
+  onlyAttention?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface IAccessReviewFilters {
+  companies: { id: string; name: string }[];
+  roles: { role: ECompanyRole; name: string }[];
+}
+
+export const ESessionState = {
+  Open: 'OPEN',
+  Expired: 'EXPIRED',
+  Ended: 'ENDED',
+} as const;
+
+export type ESessionState = (typeof ESessionState)[keyof typeof ESessionState];
+
+/** One row of the "Phiên đăng nhập" tab (UC 4.12, Bảng 3.8). */
+export interface IReviewSession {
+  id: string;
+  userId: string;
+  userName: string;
+  device: ESessionDevice;
+  browser: string | null;
+  ip: string | null;
+  /** Null: the session has not chosen a working company ("Chưa chọn"). */
+  workingCompanyName: string | null;
+  startedAt: string;
+  lastActivityAt: string;
+  /** The latest it can last, however active it stays (QT-07). */
+  endsBy: string;
+  state: ESessionState;
+  isCurrent: boolean;
+  canEnd: boolean;
+}
+
+export interface ISessionReviewQuery {
+  state?: ESessionState;
+  page?: number;
+  limit?: number;
+}
+
+export const ELoginAttemptResult = {
+  Success: 'SUCCESS',
+  Failed: 'FAILED',
+} as const;
+
+export type ELoginAttemptResult = (typeof ELoginAttemptResult)[keyof typeof ELoginAttemptResult];
+
+/** One row of the "Lượt đăng nhập" tab (UC 4.12, QT-06). Read only. */
+export interface IReviewLoginAttempt {
+  id: string;
+  attemptedAt: string;
+  /** As typed, or "không hợp lệ" for an input that is not an email (QT-06). */
+  emailInput: string | null;
+  userName: string | null;
+  result: ELoginAttemptResult;
+  failureReason: string | null;
+  ip: string;
+}
+
+export interface ILoginAttemptReviewQuery {
+  from?: string;
+  to?: string;
+  email?: string;
+  result?: ELoginAttemptResult;
+  page?: number;
+  limit?: number;
+}
+
+/** What "Kết thúc tất cả phiên" ended (K1d). */
+export interface ISessionsEnded {
+  endedCount: number;
+}

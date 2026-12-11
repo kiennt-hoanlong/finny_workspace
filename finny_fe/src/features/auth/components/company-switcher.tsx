@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { hasUnsavedChanges } from '@/lib';
 import { AppHeaderEntity, Badge, BuildingIcon, MenuGroup, MenuItem } from '@mindra-ui';
 
-import { formatCompanyLabel } from '../format';
+import { formatCompanyLabel, formatCompanyShortLabel } from '../format';
 import { useSessionQuery } from '../hooks';
 import { useSwitchCompanyMutation, useWorkingCompaniesQuery } from '../use-working-company';
 import styles from './company-switcher.module.css';
@@ -38,7 +38,7 @@ export const CompanySwitcher = () => {
     setAskedCompany(null);
   };
 
-  const activeLabel = formatCompanyLabel(activeCompany);
+  const activeLabel = formatCompanyShortLabel(activeCompany);
 
   return (
     <div className={styles.switcher}>
@@ -55,7 +55,7 @@ export const CompanySwitcher = () => {
                 type="radio"
               >
                 <span className={styles.option}>
-                  {formatCompanyLabel(company)}
+                  {formatCompanyShortLabel(company)}
                   {company.isActive ? null : (
                     <Badge variant="secondary">{t('company.inactive')}</Badge>
                   )}
@@ -69,9 +69,16 @@ export const CompanySwitcher = () => {
       )}
       {activeCompany.isActive ? null : <Badge variant="warning">{t('company.inactive')}</Badge>}
       <UnsavedChangesDialog
-        company={askedCompany}
+        confirmLabel={t('company.unsaved.confirm')}
+        isOpen={askedCompany !== null}
         onConfirm={handleConfirmSwitch}
         onStay={() => setAskedCompany(null)}
+        title={t('company.unsaved.title')}
+        description={
+          askedCompany
+            ? t('company.unsaved.description', { company: formatCompanyLabel(askedCompany) })
+            : undefined
+        }
       />
     </div>
   );

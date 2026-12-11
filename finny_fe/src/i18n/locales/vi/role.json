@@ -1,0 +1,124 @@
+{
+  "module": {
+    "FIN-01": "Quản trị hệ thống",
+    "FIN-01-HR": "Nhân viên, phòng ban",
+    "FIN-02": "Danh mục kế toán",
+    "FIN-03": "Danh bạ đối tác",
+    "FIN-04": "Kết nối hệ thống",
+    "FIN-13": "Bút toán và sổ cái",
+    "FIN-21": "Nhật ký và kiểm toán"
+  },
+  "action": {
+    "view": "Xem",
+    "create": "Tạo",
+    "update": "Sửa",
+    "delete": "Xóa",
+    "post": "Ghi sổ",
+    "unpost": "Bỏ ghi sổ",
+    "reopen": "Mở lại",
+    "export": "Xuất dữ liệu",
+    "lock_period": "Khóa kỳ",
+    "change_policy": "Đổi chính sách",
+    "confirm_difference": "Xác nhận chênh lệch"
+  },
+  "companyRoles": {
+    "title": "Vai trò theo pháp nhân",
+    "empty": "Chưa có vai trò ở pháp nhân nào",
+    "company": "{{code}} · {{name}}",
+    "dualRoleMark": "Có đánh dấu Được kiêm nhiệm",
+    "column": {
+      "role": "Vai trò",
+      "note": "Ghi chú",
+      "assignedBy": "Người gán",
+      "assignedAt": "Ngày gán",
+      "actions": "Thao tác"
+    },
+    "reportViewerNote": "Xem báo cáo: toàn bộ pháp nhân",
+    "headNote": "Trưởng phòng {{departments}}",
+    "reportViewerTitle": "Chỉ xem, không sửa",
+    "reportViewerText": "Chọn phòng ban được xem có ở bản sau.",
+    "remove": "Gỡ",
+    "removeLabel": "Gỡ vai trò {{role}}",
+    "assign": "Gán vai trò",
+    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác"
+  },
+  "assign": {
+    "title": "Gán vai trò tại {{company}}",
+    "subtitle": "{{name}} · {{email}}",
+    "roles": "Vai trò",
+    "hint": "Vai trò không tự hết hạn. Người ngoài làm xong việc thì khóa tài khoản ở trang này",
+    "block": {
+      "ASSIGNED": "Đã gán",
+      "FORBIDDEN_PAIR": "Cặp vai trò bị cấm",
+      "CEO": "Không gán trên màn hình"
+    },
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "resigned": "{{name}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy hủy ngày nghỉ việc hoặc chờ người này làm việc lại rồi mới gán vai trò",
+    "notSaved": "Chưa lưu vai trò nào.",
+    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}",
+    "doneDetail": "Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới.",
+    "dualRole": {
+      "title": "Được kiêm nhiệm",
+      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?",
+      "cancel": "Hủy",
+      "confirm": "Vẫn gán"
+    }
+  },
+  "remove": {
+    "title": "Gỡ vai trò",
+    "question": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
+    "submit": "Gỡ",
+    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}"
+  },
+  "endSessions": {
+    "action": "Kết thúc tất cả phiên",
+    "question": "Kết thúc {{count}} phiên đang mở của {{name}}?",
+    "cancel": "Hủy",
+    "submit": "Kết thúc",
+    "done": "Đã kết thúc {{count}} phiên đăng nhập"
+  },
+  "matrix": {
+    "title": "Vai trò và quyền",
+    "unsaved": "{{count}} ô chưa lưu",
+    "intro": "Chín vai trò cố định, dùng chung cho mọi pháp nhân. Số người đang giữ đếm tại {{company}}, không đếm tài khoản Đã khóa.",
+    "roles": "Vai trò",
+    "holders": "{{count}} người",
+    "summary": "{{description}} · {{count}} người đang giữ",
+    "editing": "{{summary}} · đang sửa",
+    "module": "Phân hệ",
+    "cell": "{{action}}, {{module}}",
+    "locked": "Khóa cứng",
+    "legend": "Ô có dấu chọn: bấm để bật, tắt. Ô có ổ khóa: khóa cứng, không bấm được. Ô tô nền: đã đổi, chưa lưu. Ô xám: phân hệ không có hành động này.",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "saved": "Đã cập nhật quyền của vai trò {{role}}: bật {{on}}, tắt {{off}}",
+    "hardLock": {
+      "ADMINISTRATOR_NO_ACCOUNTING": "Vai trò Quản trị không xem, không sửa số liệu kế toán",
+      "POSTING_ACCOUNTANTS_ONLY": "Chỉ vai trò Kế toán, Kế toán trưởng được ghi sổ, bỏ ghi sổ, khóa kỳ",
+      "USER_ADMINISTRATION_ADMINISTRATOR_ONLY": "Chỉ vai trò Quản trị quản lý người dùng, vai trò và pháp nhân",
+      "ADMINISTRATOR_ALWAYS_ON": "Quản trị viên luôn cần quyền này để vào màn hình quản trị",
+      "DIRECTOR_ALWAYS_ON": "Tổng giám đốc luôn xem được rà soát quyền, sổ kế toán và nhật ký",
+      "ADMINISTRATOR_NO_HR_WRITE": "Quản trị viên không ghi phòng ban, hồ sơ nhân viên"
+    },
+    "preview": {
+      "title": "Lưu quyền của vai trò {{role}}",
+      "description": "Ma trận quyền dùng chung cho mọi pháp nhân.",
+      "on": "Sẽ bật ({{count}})",
+      "off": "Sẽ tắt ({{count}})",
+      "affected": "Người dùng bị ảnh hưởng",
+      "affectedValue": "{{count}} người đang hoạt động, mọi pháp nhân",
+      "cell": "{{module}} › {{action}}",
+      "notice": "Bật ô ở hàng {{modules}} gửi ngay thông báo kiểm soát cho Tổng giám đốc của mọi pháp nhân",
+      "noticeDetail": "Lần đổi này vào báo cáo cuối tháng.",
+      "submit": "Lưu"
+    },
+    "leave": {
+      "title": "Thay đổi chưa lưu sẽ mất. Vẫn rời đi?",
+      "description": "Có {{count}} ô quyền của vai trò {{role}} chưa lưu.",
+      "stay": "Ở lại",
+      "confirm": "Rời trang"
+    },
+    "holdersOnly": "{{count}} người đang giữ"
+  }
+}

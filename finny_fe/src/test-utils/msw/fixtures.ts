@@ -1,5 +1,9 @@
 import {
+  COMPANY_CURRENCY,
+  EAccountingRegime,
   ECompanyRole,
+  ECompanyStatus,
+  EDepartmentStatus,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
@@ -12,12 +16,26 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
+  ERecordHistoryChange,
+  ERecordHistoryField,
+  ESessionDevice,
+  EUserAccountStatus,
   EUserRole,
 } from '@finny/shared';
 
 import type {
   IBank,
   ICodedRef,
+  ICompanyCreateOptions,
+  ICompanyDetail,
+  ICompanyEditOptions,
+  ICompanyListActions,
+  ICompanyListItem,
+  ICreatedUser,
+  IDepartmentFormOptions,
+  IDepartmentTree,
+  IDepartmentTreeRow,
+  IMyProfile,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
@@ -32,6 +50,12 @@ import type {
   IPartnerImportRow,
   IPartnerListItem,
   IPartnerRevealedNumbers,
+  IRecordHistoryEntry,
+  ITemporaryPasswordIssue,
+  IUserDetail,
+  IUserListFilters,
+  IUserListItem,
+  IUserLockResult,
   IWorkingCompany,
 } from '@finny/shared';
 
@@ -298,6 +322,7 @@ export const hoanLongFixture: IWorkingCompany = {
   id: 'c-1',
   code: 'HL',
   name: 'Hoàn Long',
+  shortName: null,
   isActive: true,
 };
 
@@ -305,6 +330,7 @@ export const mindraFixture: IWorkingCompany = {
   id: 'c-2',
   code: 'MDR',
   name: 'Mindra',
+  shortName: null,
   isActive: true,
 };
 
@@ -357,7 +383,8 @@ export const partnerCodeChangeFixture: IPartnerCodeChange = {
   newCode: 'DT00200',
   reason: 'Thống nhất mã với hợp đồng khung năm 2027',
   status: EPartnerCodeChangeStatus.Pending,
-  company: hoanLongFixture,
+  // A request names its company without the short name of the working company.
+  company: { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long', isActive: true },
   submittedBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
   submitterRoles: [ECompanyRole.ChiefAccountant],
   submittedAt: '2027-01-15T02:00:00.000Z',
@@ -495,6 +522,328 @@ export const partnerCodeChangeFullPreviewFixture: IPartnerCodeChangePreview = {
     { role: ECompanyRole.ChiefAccountant, company: hoanLongRef, skipReason: null },
     { role: ECompanyRole.Ceo, company: hoanLongRef, skipReason: null },
   ],
+};
+
+/** A department head at Mindra with two roles there, signed in on a computer and a phone. */
+export const myProfileFixture: IMyProfile = {
+  email: 'qc@mindra.vn',
+  name: 'QC Lead',
+  phone: '0912 000 111',
+  defaultCompanyId: mindraFixture.id,
+  selectableCompanies: [hoanLongFixture, mindraFixture],
+  previousLoginAt: '2027-01-08T10:42:00.000Z',
+  employments: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      departmentName: 'QC',
+      jobTitle: 'QC Lead',
+      headOf: ['QC', 'Lab'],
+      resignationDate: null,
+    },
+  ],
+  roles: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      role: ECompanyRole.Manager,
+      roleName: 'Manager',
+    },
+    {
+      companyId: hoanLongFixture.id,
+      companyName: 'Hoàn Long',
+      role: ECompanyRole.ReportViewer,
+      roleName: 'Report viewer',
+    },
+  ],
+  sessions: [
+    {
+      id: 's-1',
+      device: ESessionDevice.Computer,
+      browser: 'Chrome',
+      ip: '113.190.25.14',
+      startedAt: '2027-01-11T01:30:00.000Z',
+      endsBy: '2027-01-11T13:30:00.000Z',
+      isCurrent: true,
+    },
+    {
+      id: 's-2',
+      device: ESessionDevice.Phone,
+      browser: null,
+      ip: '113.190.25.14',
+      startedAt: '2027-01-11T01:40:00.000Z',
+      endsBy: '2027-01-11T13:40:00.000Z',
+      isCurrent: false,
+    },
+  ],
+};
+
+/** The QC lead as the user list of Mindra shows them. */
+export const userListItemFixture: IUserListItem = {
+  id: 'u-qc',
+  name: 'Trưởng bộ phận QC',
+  email: 'qc@mindra.vn',
+  departmentName: 'Bộ phận QC',
+  roles: [
+    { role: ECompanyRole.Manager, roleName: 'Quản lý' },
+    { role: ECompanyRole.Requester, roleName: 'Người lập phiếu' },
+  ],
+  lastLoginAt: '2027-01-12T01:02:00.000Z',
+  status: EUserAccountStatus.Active,
+};
+
+export const userPageFixture: IPaginatedResponse<IUserListItem> = {
+  items: [
+    userListItemFixture,
+    {
+      id: 'u-new',
+      name: 'Thành Be',
+      email: 'thanhbe@hoanlong.vn',
+      departmentName: null,
+      roles: [],
+      lastLoginAt: null,
+      status: EUserAccountStatus.Locked,
+    },
+  ],
+  meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+};
+
+export const userFiltersFixture: IUserListFilters = {
+  departments: [{ id: 'd-qc', name: 'Bộ phận QC' }],
+  roles: [
+    { role: ECompanyRole.Manager, roleName: 'Quản lý' },
+    { role: ECompanyRole.CompanyAdmin, roleName: 'Quản trị' },
+  ],
+};
+
+/** The QC lead as an administrator of Mindra sees them: active, two open sessions. */
+export const userDetailFixture: IUserDetail = {
+  id: userListItemFixture.id,
+  email: userListItemFixture.email,
+  name: userListItemFixture.name,
+  phone: '0912 345 678',
+  defaultCompanyId: mindraFixture.id,
+  selectableCompanies: [mindraFixture],
+  status: EUserAccountStatus.Active,
+  lockedAt: null,
+  lastLoginAt: userListItemFixture.lastLoginAt,
+  departmentName: 'Bộ phận QC',
+  jobTitle: 'Trưởng bộ phận QC',
+  temporaryLocks: [],
+  resignations: [],
+  updatedAt: '2027-01-05T02:00:00.000Z',
+  isSelf: false,
+  openSessionCount: 2,
+  roles: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      role: ECompanyRole.Manager,
+      roleName: 'Quản lý',
+    },
+  ],
+  actions: {
+    canEdit: true,
+    canChangeEmail: true,
+    canReissuePassword: true,
+    canLock: true,
+    canUnlock: false,
+    canRemoveTempLock: false,
+    canEmergencyLock: false,
+    canEndSessions: false,
+  },
+  lockBlockers: [],
+  lastAdministratorOf: [],
+};
+
+export const temporaryPasswordIssueFixture: ITemporaryPasswordIssue = {
+  email: userDetailFixture.email,
+  validUntil: '2027-01-06T07:00:00.000Z',
+  isMailed: true,
+};
+
+export const createdUserFixture: ICreatedUser = {
+  ...temporaryPasswordIssueFixture,
+  id: userDetailFixture.id,
+  name: userDetailFixture.name,
+};
+
+export const userLockResultFixture: IUserLockResult = { endedSessionCount: 2, standings: [] };
+
+/** The two companies of the seed (FIN-01 UC 4.6): Hoàn Long, the root, and Mindra below it. */
+export const companyPageFixture: IPaginatedResponse<ICompanyListItem> = {
+  items: [
+    {
+      id: hoanLongFixture.id,
+      code: 'HL',
+      name: 'Công ty Hoàn Long',
+      taxCode: '0101234567',
+      parent: null,
+      ownershipRatio: null,
+      isDualRoleAllowed: true,
+      status: ECompanyStatus.Active,
+    },
+    {
+      id: mindraFixture.id,
+      code: 'MDR',
+      name: 'Công ty TNHH Mindra',
+      taxCode: '0109876543',
+      parent: { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long' },
+      ownershipRatio: '92.00',
+      isDualRoleAllowed: false,
+      status: ECompanyStatus.Inactive,
+    },
+  ],
+  meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+};
+
+export const companyListActionsFixture: ICompanyListActions = { canCreate: true };
+
+export const companyCreateOptionsFixture: ICompanyCreateOptions = {
+  parentCompanies: [{ id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long' }],
+};
+
+/** Mindra as an administrator at Hoàn Long sees it (Figma 739:96211): two evidence files. */
+export const companyDetailFixture: ICompanyDetail = {
+  id: mindraFixture.id,
+  code: 'MDR',
+  name: 'Công ty TNHH Mindra',
+  shortName: 'Mindra',
+  taxCode: '0109876543',
+  address: '25 Duy Tân, Cầu Giấy, Hà Nội',
+  isRoot: false,
+  parent: { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long' },
+  ownershipRatio: '92.00',
+  currency: COMPANY_CURRENCY,
+  accountingRegime: EAccountingRegime.Circular99,
+  chiefAccountant: { id: 'u-kt', name: 'Nguyễn Minh Khoa' },
+  legalRepresentative: { id: 'u-gd', name: 'Lê Quốc Bảo' },
+  isDualRoleAllowed: true,
+  status: ECompanyStatus.Active,
+  evidences: [
+    {
+      id: 'ev-2',
+      fileName: 'Xac-nhan-sieu-nho-2027-ban-ky.pdf',
+      sizeBytes: 319_488,
+      uploadedAt: '2027-01-10T03:00:00.000Z',
+      uploadedByName: 'Trần Đức Toàn',
+      isCurrent: true,
+    },
+    {
+      id: 'ev-1',
+      fileName: 'Xac-nhan-sieu-nho-2027.pdf',
+      sizeBytes: 300_000,
+      uploadedAt: '2027-01-04T03:00:00.000Z',
+      uploadedByName: 'Trần Đức Toàn',
+      isCurrent: false,
+    },
+  ],
+  updatedAt: '2027-01-10T03:00:00.000Z',
+  actions: { canEdit: true, canUploadEvidence: true, canDeactivate: true, canReactivate: false },
+};
+
+export const companyEditOptionsFixture: ICompanyEditOptions = {
+  parentCompanies: [{ id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long' }],
+  chiefAccountants: [
+    { id: 'u-kt', name: 'Nguyễn Minh Khoa', isLocked: false },
+    { id: 'u-lan', name: 'Phạm Thị Lan', isLocked: false },
+  ],
+  legalRepresentatives: [
+    { id: 'u-gd', name: 'Lê Quốc Bảo', isLocked: false },
+    { id: 'u-hiep', name: 'Hiệp', isLocked: false },
+  ],
+};
+
+const departmentRow = (
+  row: Pick<IDepartmentTreeRow, 'id' | 'code' | 'name' | 'parentId' | 'depth'> &
+    Partial<IDepartmentTreeRow>,
+): IDepartmentTreeRow => ({
+  head: null,
+  status: EDepartmentStatus.Active,
+  updatedAt: '2027-01-05T02:00:00.000Z',
+  activeEmployeeCount: 1,
+  actions: { canEdit: true, canDeactivate: true, canReactivate: false, canDelete: true },
+  ...row,
+});
+
+/** The tree of Mindra (Figma 736:295173), as the head of HR sees it. */
+export const departmentTreeFixture: IDepartmentTree = {
+  rows: [
+    departmentRow({
+      id: 'd-bgd',
+      code: 'BGD',
+      name: 'Ban Giám đốc',
+      parentId: null,
+      depth: 0,
+      head: { employeeId: 'e-bao', name: 'Lê Quốc Bảo' },
+      activeEmployeeCount: 2,
+    }),
+    departmentRow({
+      id: 'd-cl',
+      code: 'CL',
+      name: 'Bộ phận Chiến lược',
+      parentId: 'd-bgd',
+      depth: 1,
+    }),
+    departmentRow({
+      id: 'd-kd',
+      code: 'KD',
+      name: 'Bộ phận Kinh doanh',
+      parentId: 'd-bgd',
+      depth: 1,
+      activeEmployeeCount: 0,
+      status: EDepartmentStatus.Inactive,
+      actions: { canEdit: true, canDeactivate: false, canReactivate: true, canDelete: true },
+    }),
+    departmentRow({
+      id: 'd-qc',
+      code: 'QC',
+      name: 'Bộ phận QC',
+      parentId: 'd-bgd',
+      depth: 1,
+      head: { employeeId: 'e-trang', name: 'Đặng Thu Trang' },
+      activeEmployeeCount: 2,
+    }),
+  ],
+  canCreate: true,
+};
+
+export const departmentFormOptionsFixture: IDepartmentFormOptions = {
+  parents: [
+    { id: 'd-bgd', code: 'BGD', name: 'Ban Giám đốc' },
+    { id: 'd-qc', code: 'QC', name: 'Bộ phận QC' },
+  ],
+  heads: [
+    { employeeId: 'e-bao', employeeCode: 'NV001', name: 'Lê Quốc Bảo', isManager: true },
+    { employeeId: 'e-trang', employeeCode: 'NV012', name: 'Đặng Thu Trang', isManager: false },
+  ],
+};
+
+/** The history of QC (Figma 739:97278), newest first. */
+export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> = {
+  items: [
+    {
+      id: 'h-3',
+      occurredAt: '2027-01-10T07:20:00.000Z',
+      actorName: 'Vũ Thị Hạnh',
+      change: ERecordHistoryChange.Updated,
+      field: ERecordHistoryField.Head,
+      before: 'Bùi Thị Ngọc',
+      after: 'Đặng Thu Trang',
+      parentName: null,
+    },
+    {
+      id: 'h-1',
+      occurredAt: '2027-01-05T01:50:00.000Z',
+      actorName: 'Vũ Thị Hạnh',
+      change: ERecordHistoryChange.Created,
+      field: null,
+      before: null,
+      after: 'QC · Phòng QC',
+      parentName: 'Ban Giám đốc',
+    },
+  ],
+  meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
 };
 
 /** "Hiện" on `partnerFixture`: its numbers in full. */

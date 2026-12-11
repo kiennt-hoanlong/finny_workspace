@@ -18,10 +18,13 @@ export const LoginNotice = () => {
   if (notice.code === ELoginNotice.NoActiveRole) {
     return <Callout title={t('auth.notice.noActiveRole')} tone="warning" />;
   }
+  if (notice.code === ELoginNotice.Resigned) {
+    return <Callout title={t('auth.notice.resigned')} tone="warning" />;
+  }
 
   const defaultCompany = notice.defaultCompanyName;
   const activeCompany = user?.activeCompany?.name;
-  // Both remaining messages name the two companies; a resigned user gets no message.
+  // Both remaining messages name the two companies.
   if (!defaultCompany || !activeCompany) return null;
   if (notice.code === ELoginNotice.DefaultCompanyInactive) {
     return (

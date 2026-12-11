@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   ECompanyRole,
+  ECompanyStatus,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
@@ -14,7 +15,7 @@ import {
   IWorkingCompany,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus, UserStatus } from '@prisma/client';
+import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import { createCompany, createUser, grantRole, signIn } from './support/actors';
@@ -869,7 +870,7 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const sent = await send(partner, 'KH-ANPHAT', accountant);
     await app.prisma.company.update({
       where: { id: hoanLong.id },
-      data: { status: CompanyStatus.INACTIVE },
+      data: { status: ECompanyStatus.Inactive },
     });
 
     const replies = await Promise.all([

@@ -21,6 +21,13 @@ export class WorkingCompanyResponseDto implements IWorkingCompany {
   @ApiProperty()
   name!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Shown by the company switcher; empty: the name is shown',
+  })
+  shortName!: string | null;
+
   @ApiProperty()
   isActive!: boolean;
 }

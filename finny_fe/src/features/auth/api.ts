@@ -8,7 +8,7 @@ import {
 
 import { authUserSchema, loginResponseSchema, workingCompaniesSchema } from './schemas';
 
-import type { IWorkingCompany } from '@finny/shared';
+import type { IChangePasswordInput, IWorkingCompany } from '@finny/shared';
 
 import type { TLoginInput } from './schemas';
 import type { ILoginResponse, TAuthUser } from './types';
@@ -22,6 +22,16 @@ export const login = async (input: TLoginInput): Promise<ILoginResponse> =>
 
 export const logout = async (): Promise<void> =>
   bffClient(BFF_AUTH_ENDPOINTS.logout, emptyResponseSchema, { method: 'POST', body: '{}' });
+
+/**
+ * Browser → this app's server, which changes the password at the backend and clears the cookies:
+ * the backend ends every session of the user, this one included.
+ */
+export const changePassword = async (input: IChangePasswordInput): Promise<void> =>
+  bffClient(BFF_AUTH_ENDPOINTS.changePassword, emptyResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 
 /**
  * Who is signed in, according to the backend (GET /auth/me). `apiClient` refreshes an expired

@@ -1,0 +1,55 @@
+{
+  "title": "Hồ sơ của tôi",
+  "changePassword": "Đổi mật khẩu",
+  "account": {
+    "title": "Thông tin tài khoản",
+    "email": "Email",
+    "name": "Họ và tên",
+    "phone": "Số điện thoại",
+    "defaultCompany": "Pháp nhân mặc định",
+    "previousLogin": "Lần đăng nhập gần nhất",
+    "noPreviousLogin": "Chưa có",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu thông tin của bạn",
+    "phoneInvalid": "Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa {{max}} ký tự",
+    "defaultCompanyNotAllowed": "Bạn không còn chọn được pháp nhân này làm mặc định. Hãy chọn pháp nhân khác"
+  },
+  "employments": {
+    "title": "Hồ sơ nhân viên",
+    "company": "Pháp nhân",
+    "department": "Phòng ban",
+    "jobTitle": "Chức danh",
+    "headOf": "Trưởng phòng của",
+    "resignationDate": "Ngày nghỉ việc",
+    "empty": "Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty"
+  },
+  "roles": {
+    "title": "Vai trò tại từng pháp nhân",
+    "company": "Pháp nhân",
+    "role": "Vai trò",
+    "note": "Ghi chú",
+    "reportViewerNote": "Xem báo cáo: toàn bộ pháp nhân",
+    "empty": "Bạn chưa có vai trò ở pháp nhân nào"
+  },
+  "sessions": {
+    "title": "Các phiên đang mở của mình",
+    "device": "Thiết bị",
+    "ip": "Địa chỉ IP",
+    "startedAt": "Thời điểm bắt đầu",
+    "endsBy": "Hết hạn chậm nhất",
+    "action": "Thao tác",
+    "current": "Phiên hiện tại",
+    "end": "Kết thúc",
+    "ending": "Đang kết thúc…",
+    "cancel": "Hủy",
+    "confirm": "Kết thúc phiên trên {{device}}, IP {{ip}}?",
+    "confirmWithoutIp": "Kết thúc phiên trên {{device}}?",
+    "ended": "Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên",
+    "notFound": "Phiên này đã kết thúc từ trước",
+    "cannotEndCurrent": "Không kết thúc được phiên đang dùng ở đây. Hãy dùng Đăng xuất",
+    "phone": "Điện thoại",
+    "tablet": "Máy tính bảng",
+    "computer": "Máy tính"
+  }
+}

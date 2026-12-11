@@ -1,22 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 
-import { onSessionEnd } from '@/lib';
+import { isApiError, onPasswordChangeRequired, onSessionEnd } from '@/lib';
 
-import { login, logout } from './api';
+import { changePassword, login, logout } from './api';
 import {
   CHANGE_PASSWORD_PATH,
   composeLoginPath,
-  getSafeRedirectPath,
+  getLandingPath,
   LOGIN_PATH,
   LOGIN_REASON_SESSION_ENDED,
+  PASSWORD_CHANGED_LOGIN_PATH,
 } from './config';
 import { authKeys, sessionOptions } from './queries';
 import { loginLandingStateSchema } from './schemas';
 
-import type { ILoginNotice } from '@finny/shared';
+import type { IChangePasswordInput, ILoginNotice } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import type { NavigateFunction } from 'react-router';
 
@@ -45,9 +46,7 @@ export const useLoginMutation = (redirectTo: string) => {
     // the guest-only guard never redirects on its own, which would drop the notice.
     onSuccess: async ({ user, notice }) => {
       setSession(queryClient, user);
-      const target = user.mustChangePassword
-        ? CHANGE_PASSWORD_PATH
-        : getSafeRedirectPath(redirectTo, '/');
+      const target = getLandingPath(user, redirectTo, '/');
       await navigate(target, {
         replace: true,
         flushSync: true,
@@ -73,9 +72,10 @@ const leaveSession = async (
   queryClient: QueryClient,
   navigate: NavigateFunction,
   path: string,
+  state: unknown = null,
 ): Promise<void> => {
   setSession(queryClient, null);
-  await navigate(path, { replace: true, flushSync: true });
+  await navigate(path, { replace: true, flushSync: true, state });
 };
 
 export const useLogoutMutation = () => {
@@ -100,10 +100,65 @@ export const useSessionEndRedirect = (): void => {
   useEffect(
     () =>
       onSessionEnd(() => {
-        if (!queryClient.getQueryData(sessionOptions.queryKey)) return;
+        const user = queryClient.getQueryData(sessionOptions.queryKey);
+        if (!user) return;
         const loginPath = composeLoginPath(`${pathname}${search}`, LOGIN_REASON_SESSION_ENDED);
-        void leaveSession(queryClient, navigate, loginPath);
+        void leaveSession(queryClient, navigate, loginPath, { email: user.email });
       }),
     [navigate, queryClient, pathname, search],
+  );
+};
+
+const NO_PASSWORDS: IChangePasswordInput = { currentPassword: '', newPassword: '' };
+
+/**
+ * Changes the password (FIN-01 UC 4.2). The backend ends every session of the user, so success
+ * drops the session here too and opens the login page, which says to log in again. A 401 means
+ * the session had already ended.
+ *
+ * As in `usePasswordConfirmation`, the passwords wait in a ref for the one call: the variables
+ * of a mutation stay in the mutation cache.
+ */
+export const useChangePasswordMutation = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const passwords = useRef(NO_PASSWORDS);
+  const { mutate, isPending, error, submittedAt } = useMutation({
+    mutationFn: async () => changePassword(passwords.current),
+    onSettled: () => {
+      passwords.current = NO_PASSWORDS;
+    },
+    onSuccess: async () => leaveSession(queryClient, navigate, PASSWORD_CHANGED_LOGIN_PATH),
+    onError: async (failure) => {
+      if (!isApiError(failure, 401)) return;
+      const loginPath = composeLoginPath(CHANGE_PASSWORD_PATH, LOGIN_REASON_SESSION_ENDED);
+      await leaveSession(queryClient, navigate, loginPath);
+    },
+  });
+
+  const submit = (input: IChangePasswordInput): void => {
+    passwords.current = input;
+    mutate();
+  };
+  return { submit, isPending, error, attemptedAt: submittedAt };
+};
+
+/**
+ * When the backend refuses a request because the user is on a temporary password, marks the
+ * session so: `PasswordChangeGate` then opens the change-password page (FIN-01 UC 4.2, 1a).
+ */
+export const usePasswordChangeRequired = (): void => {
+  const queryClient = useQueryClient();
+
+  useEffect(
+    () =>
+      onPasswordChangeRequired(() => {
+        // The refusal may arrive while the session is still being read: wait for that read.
+        void queryClient.query(sessionOptions).then((user) => {
+          if (user)
+            queryClient.setQueryData(authKeys.session, { ...user, mustChangePassword: true });
+        });
+      }),
+    [queryClient],
   );
 };

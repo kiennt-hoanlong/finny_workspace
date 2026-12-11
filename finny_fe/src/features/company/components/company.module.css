@@ -1,0 +1,263 @@
+/* Pages and dialogs of FIN-01 UC 4.6 (Figma 382:1129). */
+
+/* Breadcrumb "Quản trị › Pháp nhân". The separator is decoration: the empty alternative text
+   keeps screen readers off it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+}
+
+.back:hover,
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.crumbLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A table runs edge to edge in its card, and scrolls sideways when the screen is narrow.
+   `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.tableCard {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.nameLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.nameLink:hover {
+  text-decoration: underline;
+}
+
+/* Detail: code and name, the status, then the actions on the right. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.detail > * {
+  min-width: 0;
+}
+
+.detailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.detailTitle {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.cardNote {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.infoList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3) var(--mindra-space-4);
+  margin: 0;
+  padding: var(--mindra-space-4);
+}
+
+.infoItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.infoLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.infoValue {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Dialogs (Figma 739:96454, 736:265657): two columns from a tablet up, one on a phone. */
+.dialog {
+  max-width: 45rem;
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.formFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+}
+
+.select {
+  width: 100%;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+  color: var(--mindra-muted-foreground);
+}
+
+.checkField {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--mindra-space-2);
+}
+
+.checkHint {
+  grid-column: 2;
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.fileLabel {
+  margin: 0;
+  color: var(--mindra-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+/* The empty "Tệp căn cứ" box. It takes no file yet (plan B8). */
+.fileDrop {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) dashed var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  color: var(--mindra-muted-foreground);
+}
+
+.fileDropInvalid {
+  border-color: var(--mindra-destructive);
+}
+
+/* The evidence in use, under the mark of the edit dialog. */
+.evidence {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.evidenceText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.evidenceNote {
+  color: var(--mindra-muted-foreground);
+}
+
+.wrapText {
+  overflow-wrap: anywhere;
+}
+
+@media (width < 48rem) {
+  /* A phone stacks the buttons of a form dialog at full width, "Lưu" first. */
+  .dialogFooter {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (width >= 48rem) {
+  .formFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  .infoList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 80rem) {
+  .infoList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.evidenceField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+}
+
+.dialogSkeleton {
+  width: 100%;
+  height: var(--mindra-space-24);
+}
+
+.subCrumb {
+  margin: 0;
+}

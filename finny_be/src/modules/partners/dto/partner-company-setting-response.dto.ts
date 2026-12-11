@@ -4,7 +4,7 @@ import {
   IPartnerCompanySettingValues,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
+import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 
 /** What a company saved for a partner; `null` where it saved nothing. */
 export class PartnerCompanySettingValuesDto implements IPartnerCompanySettingValues {

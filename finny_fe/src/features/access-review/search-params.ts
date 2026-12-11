@@ -1,0 +1,92 @@
+import {
+  ADMIN_LIST_PAGE_SIZE,
+  ECompanyRole,
+  ELoginAttemptResult,
+  EReviewAccountStatus,
+  ESessionState,
+} from '@finny/shared';
+import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+
+import { SESSION_STATE_ALL, SESSIONS_TABS } from './config';
+
+import type {
+  IAccessReviewQuery,
+  ILoginAttemptReviewQuery,
+  ISessionReviewQuery,
+} from '@finny/shared';
+import type { inferParserType } from 'nuqs';
+
+/**
+ * URL state of "Rà soát quyền" (UC 4.12, step 2). The roles page links here with `role` and
+ * `companyId`, so the list opens filtered.
+ */
+export const accessReviewSearchParams = {
+  companyId: parseAsString,
+  role: parseAsStringLiteral(Object.values(ECompanyRole)),
+  accountStatus: parseAsStringLiteral(Object.values(EReviewAccountStatus)),
+  onlyAttention: parseAsBoolean.withDefault(false),
+  page: parseAsInteger.withDefault(1),
+};
+
+export type TAccessReviewParams = inferParserType<typeof accessReviewSearchParams>;
+
+/** The filters of the review, as the list asks for them and as "In" records them. */
+export const toAccessReviewFilter = ({
+  companyId,
+  role,
+  accountStatus,
+  onlyAttention,
+}: TAccessReviewParams): IAccessReviewQuery => ({
+  companyId: companyId ?? undefined,
+  role: role ?? undefined,
+  accountStatus: accountStatus ?? undefined,
+  onlyAttention: onlyAttention || undefined,
+});
+
+export const toAccessReviewQuery = (params: TAccessReviewParams): IAccessReviewQuery => ({
+  ...toAccessReviewFilter(params),
+  page: params.page,
+  limit: ADMIN_LIST_PAGE_SIZE,
+});
+
+/**
+ * URL state of the "Phiên đăng nhập" page: the tab, the page of its list and the filters of
+ * each tab. Sessions open on the open ones (Bảng 3.8).
+ */
+export const sessionsSearchParams = {
+  tab: parseAsStringLiteral(SESSIONS_TABS).withDefault('sessions'),
+  page: parseAsInteger.withDefault(1),
+  state: parseAsStringLiteral([...Object.values(ESessionState), SESSION_STATE_ALL]).withDefault(
+    ESessionState.Open,
+  ),
+  from: parseAsString,
+  to: parseAsString,
+  email: parseAsString.withDefault(''),
+  result: parseAsStringLiteral(Object.values(ELoginAttemptResult)),
+};
+
+export type TSessionsParams = inferParserType<typeof sessionsSearchParams>;
+
+export const toSessionReviewQuery = ({ state, page }: TSessionsParams): ISessionReviewQuery => ({
+  state: state === SESSION_STATE_ALL ? undefined : state,
+  page,
+  limit: ADMIN_LIST_PAGE_SIZE,
+});
+
+/** Days of the date range are whole days in Vietnam time (UTC+7), as the books keep them. */
+const VN_OFFSET = '+07:00';
+
+export const toLoginAttemptQuery = ({
+  from,
+  to,
+  email,
+  result,
+  page,
+}: TSessionsParams): ILoginAttemptReviewQuery => ({
+  from: from ? `${from}T00:00:00.000${VN_OFFSET}` : undefined,
+  to: to ? `${to}T23:59:59.999${VN_OFFSET}` : undefined,
+  email: email.trim() || undefined,
+  result: result ?? undefined,
+  page,
+  limit: ADMIN_LIST_PAGE_SIZE,
+});

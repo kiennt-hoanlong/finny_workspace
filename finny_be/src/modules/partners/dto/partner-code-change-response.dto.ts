@@ -10,8 +10,8 @@ import {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 import { ApiProperty, PickType } from '@nestjs/swagger';
+import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 import { IPartnerCodeChangeStepView, IPartnerCodeChangeView } from '../partner-code-change.view';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
 import { UserRefResponseDto } from './user-ref-response.dto';
 
 const STEP_ROLES = [...PARTNER_CODE_CHANGE_STEP_ROLES];

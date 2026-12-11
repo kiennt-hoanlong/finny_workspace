@@ -26,7 +26,8 @@
   },
   "home": {
     "title": "Finny",
-    "description": "In-house accounting for the companies of Hoàn Long"
+    "description": "In-house accounting for the companies of Hoàn Long",
+    "cta": "Browse sample products"
   },
   "error": {
     "title": "Something went wrong",
@@ -40,6 +41,7 @@
     "unavailable": "The service is temporarily unavailable. Please try again later.",
     "unexpected": "Something went wrong. Please try again.",
     "workingCompanyChanged": "The working company was changed in another tab. Please reload the page",
+    "auditLogWriteFailed": "The audit log could not be written, so the action was not carried out. Please try again",
     "changedSinceRead": "Someone else changed this data. Reload the page"
   },
   "notFound": {
@@ -53,18 +55,19 @@
     "subtitle": "Use the company email your administrator set up for you.",
     "email": "Email",
     "password": "Password",
-    "showPassword": "Show",
-    "hidePassword": "Hide",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "submit": "Log in",
     "submitting": "Logging in…",
     "forgotPassword": "Forgot your password? Ask an administrator for a new temporary password",
     "logout": "Log out",
     "account": "{{name}}'s account",
+    "profile": "My profile",
     "emailRequired": "Email is missing. Enter both your email and your password",
     "passwordRequired": "Password is missing. Enter both your email and your password",
     "invalidCredentials": "Incorrect email or password. Please try again",
     "lockTitle": "Account temporarily locked",
-    "lockStarted": "You entered the wrong password 5 times. The account is temporarily locked until {{time}} and its owner has been notified by email. Please try again later",
+    "lockStarted": "You entered the wrong password {{attempts}} times. The account is temporarily locked until {{time}} and its owner has been notified by email. Please try again later",
     "locked": "The account is temporarily locked until {{time}}. Please try again later",
     "accountLocked": "This account has been locked. Please contact an administrator",
     "accountLockedAdministrator": "This account has been locked. Please contact another administrator, or tell the General Director of Hoàn Long if you are the only administrator",
@@ -73,14 +76,28 @@
     "rateLimited": "Too many attempts. Please try again later.",
     "unavailable": "Can't log in right now. Please try again.",
     "sessionEnded": "Your session has ended. Please log in again",
+    "passwordChanged": "Your password has been changed. Please log in again with the new password",
     "notice": {
-      "noActiveRole": "Your account has no role at any active company. Please contact an administrator",
+      "noActiveRole": "Your account has no role at any company yet. Please contact an administrator",
       "defaultCompanyInactive": "{{defaultCompany}} is inactive, so you are working in {{activeCompany}}",
-      "noRoleAtDefaultCompany": "You no longer have a role at {{defaultCompany}}, so you are working in {{activeCompany}}"
+      "noRoleAtDefaultCompany": "You no longer have a role at {{defaultCompany}}, so you are working in {{activeCompany}}",
+      "resigned": "You have left every company, so you can only view My profile. If you have returned to work, please tell the HR department"
     },
     "changePassword": {
       "title": "Change password",
-      "description": "You are signed in with a temporary password. Change it before you continue using Finny."
+      "temporaryNotice": "You are signed in with a temporary password. Change it before you continue",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Repeat new password",
+      "newPasswordHint": "{{min}} to {{max}} characters, with both letters and digits",
+      "missing": "{{field}} is missing. Fill in all three password fields",
+      "policy": "The password does not meet the requirements. Use {{min}} to {{max}} characters, with both letters and digits",
+      "mismatch": "The repeated password does not match. Please enter it again",
+      "sameAsCurrent": "The new password is the same as the current one. Choose a different password",
+      "currentWrong": "The current password is incorrect. Please try again",
+      "submit": "Change password",
+      "submitting": "Changing password…",
+      "backToProfile": "Back to My profile"
     },
     "brand": {
       "tagline": "In-house accounting for the companies of Hoàn Long",
@@ -94,7 +111,13 @@
       "wrong": "Incorrect password. Please enter your password again",
       "cancel": "Cancel",
       "submit": "Confirm",
-      "submitting": "Checking…"
+      "submitting": "Checking…",
+      "ownPassword": "Your password",
+      "hint": "Enter your password again to confirm"
+    },
+    "logoutUnsaved": {
+      "title": "Unsaved data will be lost. Log out anyway?",
+      "confirm": "Log out anyway"
     }
   },
   "forbidden": {
@@ -103,7 +126,9 @@
   },
   "validation": {
     "required": "This field is required",
-    "email": "Invalid email address"
+    "email": "Invalid email address",
+    "min": "At least {{count}} characters",
+    "positive": "Must be greater than 0"
   },
   "companyRole": {
     "REQUESTER": "Requester",
@@ -127,8 +152,59 @@
       "title": "Unsaved data will be lost. Switch company anyway?",
       "description": "Switching to {{company}} discards your unsaved changes.",
       "stay": "Stay",
-      "confirm": "Switch company"
+      "confirm": "Switch anyway"
     }
+  },
+  "system": {
+    "title": "System",
+    "subtitle": "Administration · {{company}} · what you see depends on your roles at the working company",
+    "count": "{{count}} items",
+    "open": "Open",
+    "openTile": "Open {{title}}",
+    "section": {
+      "access": "Users and permissions"
+    },
+    "tile": {
+      "users": {
+        "title": "Users",
+        "description": "Login accounts, locking and unlocking, roles by company"
+      },
+      "companies": {
+        "title": "Legal entities",
+        "description": "Hoàn Long, Mindra, chief accountant, dual roles allowed"
+      },
+      "departments": {
+        "title": "Departments",
+        "description": "Department tree and heads of each legal entity"
+      },
+      "roles": {
+        "title": "Roles and permissions",
+        "description": "The nine fixed roles and the permission matrix shared by every company"
+      },
+      "accessReview": {
+        "title": "Permission review",
+        "description": "Who holds which role at which company, and the rows that need attention"
+      },
+      "sessions": {
+        "title": "Login sessions",
+        "description": "Open sessions and login attempts; end a suspicious session"
+      }
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "tabOption": "Administration › {{tab}}",
+    "tab": {
+      "users": "Users",
+      "companies": "Legal entities",
+      "departments": "Departments",
+      "roles": "Roles and permissions",
+      "accessReview": "Permission review",
+      "sessions": "Login sessions"
+    }
+  },
+  "input": {
+    "cut": "{{field}} takes at most {{max}} characters. The rest was cut off, please check it"
   },
   "money": {
     "vnd": "{{amount}} đ"

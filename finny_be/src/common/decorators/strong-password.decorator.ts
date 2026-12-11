@@ -3,7 +3,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
-/** Password policy: 8-72 chars with at least one letter and one digit. */
+/** Password policy: 8-128 chars (FIN-01 QT-03 a) with at least one letter and one digit. */
 export const StrongPassword = (): PropertyDecorator =>
   applyDecorators(
     ApiProperty({

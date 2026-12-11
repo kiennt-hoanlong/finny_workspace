@@ -43,6 +43,11 @@ describe('getErrorTextKey', () => {
       'error.workingCompanyChanged',
     ],
     [
+      'a change the audit log could not record (FIN-21 6a)',
+      apiError(500, EApiErrorCode.AuditLogWriteFailed),
+      'error.auditLogWriteFailed',
+    ],
+    [
       'a record someone saved after the page read it',
       apiError(409, EApiErrorCode.ChangedSinceRead),
       'error.changedSinceRead',

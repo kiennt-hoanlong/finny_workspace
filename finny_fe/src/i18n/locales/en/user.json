@@ -1,0 +1,153 @@
+{
+  "breadcrumb": "Breadcrumb",
+  "admin": "Administration",
+  "status": {
+    "ACTIVE": "Active",
+    "TEMP_LOCKED": "Temporarily locked",
+    "LOCKED": "Locked"
+  },
+  "list": {
+    "title": "Users",
+    "atCompany": "At {{company}}",
+    "create": "Add user",
+    "search": "Search by name or email",
+    "searchField": "The search box",
+    "empty": "No rows match the search and filters",
+    "total": "Total: {{total}}",
+    "filter": {
+      "all": "All",
+      "department": "Filter by department",
+      "departmentValue": "Department: {{value}}",
+      "role": "Filter by role",
+      "roleValue": "Role: {{value}}",
+      "status": "Filter by status",
+      "statusValue": "Status: {{value}}"
+    },
+    "column": {
+      "name": "Full name",
+      "email": "Email",
+      "department": "Department",
+      "departmentAt": "Department at {{company}}",
+      "roles": "Roles",
+      "rolesAt": "Roles at {{company}}",
+      "lastLogin": "Last login",
+      "status": "Status"
+    },
+    "pagination": {
+      "first": "First page",
+      "previous": "Previous page",
+      "next": "Next page",
+      "last": "Last page",
+      "pageSize": "Rows per page"
+    }
+  },
+  "form": {
+    "createTitle": "Add user",
+    "editTitle": "Edit user",
+    "createDescription": "Finny sends a temporary password, valid for 24 hours, to this email. The creator never sees the password.",
+    "email": "Email",
+    "name": "Full name",
+    "namePlaceholder": "Enter the full name",
+    "phone": "Phone number",
+    "phoneHint": "Digits and spaces only, up to {{max}} characters",
+    "defaultCompany": "Default company",
+    "defaultCompanyLater": "Filled in at the first role assignment",
+    "defaultCompanyLaterHint": "Only the companies where this person holds a role can be chosen",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "openTakenAccount": "Open this account",
+    "confirmEmailChange": "Enter your password again to change another person's email",
+    "password": "Your password",
+    "emailChangeTitle": "Changing the email ends every session of {{name}}",
+    "emailChangeText": "The system sends a security email to both the old and the new address.",
+    "saved": "Saved the details of {{name}}",
+    "savedWithEmail": "Saved the details of {{name}}. This person has been signed out of every device and notified by email at both the old and the new address",
+    "created": "Created the account of {{name}}. The temporary password was sent to {{email}}, valid until {{validUntil}}",
+    "createdNotMailed": "Created the account of {{name}}. The temporary password email could not be sent to {{email}}. Use Issue temporary password",
+    "error": {
+      "required": "{{field}} is missing. Fill in every required field",
+      "emailInvalid": "The email is not valid. Check it again",
+      "emailTaken": "This email already has an account. Use that account",
+      "emailLocked": "The email of a person holding this role only changes by a document signed by the CEO. Send the document to the development team",
+      "nameTooLong": "The full name is longer than {{max}} characters. Shorten it",
+      "phoneInvalid": "The phone number is not valid. Enter digits and spaces only, up to {{max}} characters",
+      "changed": "Someone else has changed this data. Reload the page",
+      "defaultCompanyNotAllowed": "This person no longer holds a role at the chosen company. Choose another company"
+    },
+    "createdTitle": "Account created"
+  },
+  "detail": {
+    "infoTitle": "Details",
+    "phone": "Phone number",
+    "defaultCompany": "Default company",
+    "lastLogin": "Last login",
+    "none": "—",
+    "cannotDelete": "An account cannot be deleted. Lock it when it is no longer used",
+    "department": "Department at {{company}}",
+    "defaultCompanyLater": "Filled in at the first role assignment",
+    "actions": "Account actions",
+    "moreActions": "More actions",
+    "tempLockTitle": "Temporarily locked until {{until}} for IP address {{ip}}",
+    "tempLockText": "The wrong password was entered {{attempts}} times in a row at {{at}}. Open sessions stay: {{sessions}}."
+  },
+  "action": {
+    "edit": "Edit",
+    "reissue": "Issue temporary password",
+    "lock": "Lock account",
+    "unlock": "Unlock",
+    "removeTempLock": "Remove temporary lock",
+    "emergencyLock": "Emergency lock",
+    "cancel": "Cancel",
+    "stale": "The account has changed, so this could not be done. The page now shows the latest details"
+  },
+  "reissue": {
+    "confirm": "Issue a new temporary password to {{name}}? It goes to {{email}} and every session of this person ends",
+    "done": "Sent a new temporary password to {{email}}, valid until {{validUntil}}",
+    "notMailed": "The new temporary password could not be sent to {{email}}. Use Issue temporary password again"
+  },
+  "lock": {
+    "title": "Lock account",
+    "confirm": "Lock the account of {{name}}? {{sessions}} open sessions will be ended and the temporary lock removed. The owner will be notified by email.",
+    "submit": "Lock",
+    "submitting": "Locking…",
+    "done": "Locked the account of {{name}} and ended {{sessions}} sessions",
+    "blocked": {
+      "ADMINISTRATOR": "{{name}} is the only administrator of {{companies}}. Give the Administrator role to someone else before locking",
+      "CEO": "{{name}} is the only holder of the CEO role at {{companies}}. Ask the development team to give the CEO role to someone else by a signed document before locking"
+    },
+    "standing": {
+      "CHIEF_ACCOUNTANT": {
+        "item": "chief accountant of {{company}}",
+        "sentence": "This person is {{items}}. Choose a replacement"
+      },
+      "LEGAL_REPRESENTATIVE": {
+        "item": "legal representative of {{company}}",
+        "sentence": "This person is {{items}}. Choose a replacement"
+      },
+      "DEPARTMENT_HEAD": {
+        "item": "head of {{department}} at {{company}}",
+        "sentence": "This person is {{items}}. HR has been notified",
+        "detail": "Ask HR to choose another department head."
+      }
+    },
+    "doneTitle": "Account locked",
+    "blockedDetail": "The account has not been locked."
+  },
+  "unlock": {
+    "title": "Unlock account",
+    "confirm": "Unlock the account of {{name}}? A new temporary password will be sent to {{email}}",
+    "done": "Unlocked the account of {{name}}. The temporary password was sent to {{email}}",
+    "notMailed": "Unlocked the account of {{name}}. The temporary password could not be sent to {{email}}. Use Issue temporary password",
+    "resigned": "This person has resigned. Ask someone holding the HR role to record their return to work first",
+    "resignation": "Record {{code}} at {{company}}: resigned from {{date}}."
+  },
+  "removeTempLock": {
+    "done": "Removed the temporary lock of {{name}}"
+  },
+  "emergencyLock": {
+    "confirm": "Emergency lock the account of {{name}}? {{sessions}} open sessions will be ended",
+    "confirmLastAdministrator": "Emergency lock the account of {{name}}? {{sessions}} open sessions will be ended. {{name}} is the only administrator of {{companies}}; after the lock a signed document is needed for the development team to hand over the administrator rights",
+    "done": "Emergency locked the account of {{name}}"
+  }
+}

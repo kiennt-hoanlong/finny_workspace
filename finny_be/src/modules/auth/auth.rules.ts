@@ -26,8 +26,8 @@ export const readLoginEmail = (typed: string): ILoginEmail => {
 
 export interface IWorkingCompanyInput {
   employeeStatuses: EmployeeStatus[];
-  /** Ordered by code: the first one is the fallback. */
-  activeCompanies: IWorkingCompany[];
+  /** Every company the user holds a role at, inactive ones too, ordered by code. */
+  companies: IWorkingCompany[];
   defaultCompany: IWorkingCompany | null;
 }
 
@@ -43,11 +43,12 @@ const withoutCompany = (code: ELoginNotice): IWorkingCompanyChoice => ({
 
 /**
  * The company a login opens in (FIN-01 QT-08 b, UC 4.1 steps 5b to 5d). Someone who resigned
- * (QT-43.4: has employee records and all of them ended) gets none, even with roles left.
+ * (QT-43.4: has employee records and all of them ended) gets none, even with roles left. With roles
+ * at inactive companies only, the first of them by code opens, to view only (5b).
  */
 export const chooseWorkingCompany = ({
   employeeStatuses,
-  activeCompanies,
+  companies,
   defaultCompany,
 }: IWorkingCompanyInput): IWorkingCompanyChoice => {
   const hasResigned =
@@ -56,9 +57,13 @@ export const chooseWorkingCompany = ({
   if (hasResigned) {
     return withoutCompany(ELoginNotice.Resigned);
   }
+  const activeCompanies = companies.filter((company) => company.isActive);
   const [first] = activeCompanies;
   if (!first) {
-    return withoutCompany(ELoginNotice.NoActiveRole);
+    const [firstInactive] = companies;
+    return firstInactive
+      ? { activeCompany: firstInactive, notice: null }
+      : withoutCompany(ELoginNotice.NoActiveRole);
   }
   if (!defaultCompany) {
     return { activeCompany: first, notice: null };

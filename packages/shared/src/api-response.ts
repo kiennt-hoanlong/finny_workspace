@@ -21,6 +21,15 @@ export interface IApiResponse<TData> {
   meta?: IPaginationMeta;
 }
 
+/** A field of a form that breaks a business rule. */
+export interface IApiFieldError {
+  /** The key of the field in the request body, such as `code` or `parentId`. */
+  field: string;
+  code: EApiErrorCode;
+  /** What the message quotes, such as the company that already holds a tax code. May be empty. */
+  mentions: string[];
+}
+
 /** Envelope of every failed response, from the backend and from the frontend's own server. */
 export interface IApiErrorResponse {
   success: false;
@@ -31,8 +40,17 @@ export interface IApiErrorResponse {
   message: string;
   /** One entry per rejected field, when `code` is `VALIDATION_FAILED`. */
   errors?: string[];
+  /** Every field that breaks a business rule, when `code` is `FIELDS_REJECTED`. */
+  fieldErrors?: IApiFieldError[];
+  /**
+   * What the message of a refusal quotes (names or codes, in the order shown), for the codes whose
+   * comment says so.
+   */
+  mentions?: string[];
   /** On a 429 that knows when it ends. Also sent as the `Retry-After` header. */
   retryAfterSeconds?: number;
+  /** On `LOGIN_LOCK_STARTED`: how many wrong passwords in a row started the lock (FIN-01 QT-05). */
+  failedAttempts?: number;
   path: string;
   timestamp: string;
   requestId?: string;

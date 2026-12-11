@@ -12,8 +12,13 @@ import { z } from 'zod';
 
 import { AUTH_ENDPOINTS, BACKEND_PROXY_PATH } from '@/lib/endpoints';
 
-import { isJsonRequest, NOT_JSON_MESSAGE, relayResponse, requestBackend } from './backend-request';
-import { getClientIp } from './client-ip';
+import {
+  isJsonRequest,
+  NOT_JSON_MESSAGE,
+  readRequestOrigin,
+  relayResponse,
+  requestBackend,
+} from './backend-request';
 import { respondWithError } from './request-context';
 import { ACCESS_TOKEN_COOKIE } from './session-cookies';
 
@@ -119,8 +124,7 @@ export const forwardToBackend = async (context: TAppContext): Promise<Response> 
     headers,
     body: isMutation ? await context.req.text() : undefined,
     accessToken: getCookie(context, ACCESS_TOKEN_COOKIE),
-    clientIp: getClientIp(context),
-    requestId: context.get('requestId'),
+    ...readRequestOrigin(context),
   });
   return relayResponse(upstream);
 };

@@ -9,8 +9,8 @@ user_story:
     sequence: "docs/product/release-0/fin-21/sequences.md#1-ghi-một-dòng-nhật-ký"
     rules: "FIN-21 QT-01 đến QT-09, QT-33 a b, QT-34; FIN-01 QT-34, QT-21a (phần che khi hiển thị thuộc FIN-21)"
     figma: "không có màn hình trong story này"
-  tasky: TASK-1130
-  in_scope: "Luồng chính của FIN-21 UC 4.1 và các nhánh 2a, 3a, 5a, 5b, 6a: lưu một dòng nhật ký theo Bảng 4.1, cùng lần lưu với thay đổi dữ liệu. Chưa có phân hệ nào gọi; kiểm bằng test."
+  tasky: TASK-1130, TASK-1143
+  in_scope: "Luồng chính của FIN-21 UC 4.1 và các nhánh 2a, 3a, 5a, 5b, 6a: lưu một dòng nhật ký theo Bảng 4.1, cùng lần lưu với thay đổi dữ liệu. Chưa có phân hệ nào gọi; kiểm bằng test. Bổ sung theo đặc tả v2.39 (TASK-1143): Câu báo 6a nguyên văn ở mọi màn hình FIN-01 đã có khi không ghi được dòng nhật ký (FIN-21 UC 4.1 bước 6a, FIN-21 QT-03)."
   out_of_scope: "Gắn hàm ghi vào từng thao tác (mỗi story FIN-01 tự gắn: Đăng nhập ở US-02, Bị từ chối ở US-03…). Kiểm tra chuỗi hằng đêm, email mã kiểm tra hằng ngày, xóa theo hạn lưu (US-17 và FIN-21). Màn hình xem, lịch sử thay đổi, xuất nhật ký (FIN-21 UC 4.2 đến 4.4). Nhánh 3b đến 3g, 6b thuộc phân hệ kế toán."
   acceptance_criteria:
     - "Chính: một lần ghi tạo đúng một dòng có đủ năm thông tin bắt buộc (số thứ tự, thời điểm, thao tác, loại đối tượng, mã kiểm tra) và các thông tin còn lại của Bảng 4.1 mà thao tác có (QT-04)"
@@ -27,6 +27,7 @@ user_story:
     - "QT-33 b: mã kiểm tra của mỗi dòng tính từ nội dung dòng đó nối với mã của dòng liền trước; tính lại cả chuỗi thì khớp, sửa một dòng thì lệch từ dòng đó"
     - "QT-06: không có đường nào trong hệ thống sửa hay xóa một dòng nhật ký; yêu cầu sửa, xóa hoặc xóa sạch cả bảng gửi thẳng vào database bị từ chối và dòng giữ nguyên"
     - "QT-09: xóa bản ghi nghiệp vụ thì các dòng nhật ký của nó vẫn còn, dòng Xóa giữ toàn bộ giá trị trước khi xóa"
+    - "v2.39 6a: thao tác FIN-01 không ghi được nhật ký thì dữ liệu không đổi, máy chủ trả mã lỗi riêng và màn hình hiện đúng câu 6a thay cho lỗi chung (6a, FIN-21 QT-03)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -35,7 +36,8 @@ user_story:
       - "Chưa có danh sách thao tác (Bảng 4.1b), nguồn và loại đối tượng trong @finny/shared"
       - "Chưa có cách cấp số thứ tự liên tục an toàn khi ghi đồng thời"
       - "Chưa có phần mã hóa dữ liệu cá nhân và khóa mã hóa trong cấu hình; hồ sơ nhân viên (story sau) sẽ dùng chung"
-    last_verified: 2026-12-09
+      - "v2.39: lỗi ghi nhật ký đang trả lỗi chung 500, chưa có mã lỗi riêng và câu 6a ở frontend"
+    last_verified: 2026-12-10
 ```
 
 ## Open questions for PO
@@ -46,4 +48,4 @@ user_story:
 2. **(đã trả lời 2026-12-09) Tên trường trong giá trị trước, giá trị sau lưu theo tên hiển thị hay tên kỹ thuật?**
    Trả lời: lưu tên kỹ thuật. Việc hiện tên cho người đọc là của màn hình FIN-21. Tên hiển thị của vai trò lúc ghi vẫn lưu kèm để làm được ví dụ ở FIN-21 QT-05.
 
-Last synced: 2026-12-09
+Last synced: 2026-12-10

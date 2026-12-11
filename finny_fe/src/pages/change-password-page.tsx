@@ -1,21 +1,26 @@
 import { useTranslation } from 'react-i18next';
 
 import { PageTitle } from '@/components/common';
+import { ChangePasswordForm, useSessionQuery } from '@/features/auth';
+import { cn } from '@mindra-ui';
 
-import styles from './pages.module.css';
+import styles from './change-password-page.module.css';
 
-/**
- * Placeholder: where a user with a temporary password is kept. The form itself comes with US-05;
- * until then the way out is the logout of the account menu.
- */
+/** FIN-01 UC 4.2, the change-password flow (Figma 146:909). */
 export const ChangePasswordPage = () => {
   const { t } = useTranslation('common');
+  const { data: user } = useSessionQuery();
 
   return (
-    <section className={styles.section}>
+    <section className={styles.page}>
       <PageTitle title={t('auth.changePassword.title')} />
-      <h1 className={styles.heading}>{t('auth.changePassword.title')}</h1>
-      <p>{t('auth.changePassword.description')}</p>
+      <header className={styles.heading}>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>
+          {t('auth.changePassword.title')}
+        </h1>
+        <p className={cn(styles.email, 'mindra-text-sm-regular')}>{user?.email}</p>
+      </header>
+      <ChangePasswordForm />
     </section>
   );
 };

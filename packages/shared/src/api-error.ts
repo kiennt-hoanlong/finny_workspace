@@ -31,9 +31,120 @@ export const EApiErrorCode = {
   CompanyInactive: 'COMPANY_INACTIVE',
   PasswordConfirmationRequired: 'PASSWORD_CONFIRMATION_REQUIRED',
   PasswordConfirmationWrong: 'PASSWORD_CONFIRMATION_WRONG',
+  CurrentPasswordWrong: 'CURRENT_PASSWORD_WRONG',
+  NewPasswordSameAsCurrent: 'NEW_PASSWORD_SAME_AS_CURRENT',
+  DefaultCompanyNotAllowed: 'DEFAULT_COMPANY_NOT_ALLOWED',
+  SessionNotFound: 'SESSION_NOT_FOUND',
+  /** The session in use ends by logging out, not from the list of sessions. */
+  CannotEndCurrentSession: 'CANNOT_END_CURRENT_SESSION',
   InvalidRefreshToken: 'INVALID_REFRESH_TOKEN',
   EmailTaken: 'EMAIL_TAKEN',
-  LastAdmin: 'LAST_ADMIN',
+  /** Someone else saved the account after the form was opened. */
+  UserChanged: 'USER_CHANGED',
+  /** The email of a CEO, chief accountant or accountant only changes by a signed document. */
+  EmailChangeForbidden: 'EMAIL_CHANGE_FORBIDDEN',
+  CannotActOnSelf: 'CANNOT_ACT_ON_SELF',
+  UserLocked: 'USER_LOCKED',
+  UserNotLocked: 'USER_NOT_LOCKED',
+  UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
+  /** Locking would leave a company without its last active administrator or CEO. */
+  LastHolder: 'LAST_HOLDER',
+  /** The owner has resigned everywhere: HR records a return to work first. */
+  UserResigned: 'USER_RESIGNED',
+  EmergencyLockNotAllowed: 'EMERGENCY_LOCK_NOT_ALLOWED',
+  /** FIN-21 UC 4.1 step 6a: the audit line could not be written, so the change was not saved. */
+  AuditLogWriteFailed: 'AUDIT_LOG_WRITE_FAILED',
+
+  /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
+  FieldsRejected: 'FIELDS_REJECTED',
+  // From here down to `DepartmentHeadNotLinked`, the codes are answered inside `fieldErrors`, as
+  // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
+  FieldRequired: 'FIELD_REQUIRED',
+  CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
+  /** `mentions`: the code of the company that holds it. */
+  CompanyTaxCodeTaken: 'COMPANY_TAX_CODE_TAKEN',
+  CompanyTaxCodeInvalid: 'COMPANY_TAX_CODE_INVALID',
+  /** No parent, or one that does not exist or is inactive (UC 4.6, 4c). */
+  CompanyParentRequired: 'COMPANY_PARENT_REQUIRED',
+  /** The parent is the company itself or one below it. */
+  CompanyParentCycle: 'COMPANY_PARENT_CYCLE',
+  /** A parent was sent for the root company (QT-15 a). */
+  CompanyRootHasNoParent: 'COMPANY_ROOT_HAS_NO_PARENT',
+  /** Out of range, more than two decimals, not a number, or sent without a parent. */
+  OwnershipRatioInvalid: 'OWNERSHIP_RATIO_INVALID',
+  /** `mentions`: the person, who does not hold the chief accountant role at this company. */
+  ChiefAccountantRoleMissing: 'CHIEF_ACCOUNTANT_ROLE_MISSING',
+  /** Dual roles cannot be turned off: `mentions` lists everyone holding such a pair here (S1c). */
+  DualRoleHoldersRemain: 'DUAL_ROLE_HOLDERS_REMAIN',
+  /** No valid evidence file: none yet, or not a PDF or an image, or too large (S1f). */
+  DualRoleEvidenceInvalid: 'DUAL_ROLE_EVIDENCE_INVALID',
+  DepartmentCodeTaken: 'DEPARTMENT_CODE_TAKEN',
+  /** Another company's, inactive, missing, the department itself or one below it (3c). */
+  DepartmentParentInvalid: 'DEPARTMENT_PARENT_INVALID',
+  /** The record is not a working one of this company (3d). */
+  DepartmentHeadNotEmployed: 'DEPARTMENT_HEAD_NOT_EMPLOYED',
+  /** The record is not linked to an account (3d). */
+  DepartmentHeadNotLinked: 'DEPARTMENT_HEAD_NOT_LINKED',
+
+  /** Someone else changed the company after the page was loaded, its status included. */
+  CompanyChanged: 'COMPANY_CHANGED',
+  /** The caller works in the company they try to deactivate (N1a). */
+  CompanyIsWorkingCompany: 'COMPANY_IS_WORKING_COMPANY',
+  /** The root company is never deactivated (N1b). */
+  CompanyIsRoot: 'COMPANY_IS_ROOT',
+  /** `mentions`: the active companies it is still the parent of (N1c). */
+  CompanyHasActiveSubsidiaries: 'COMPANY_HAS_ACTIVE_SUBSIDIARIES',
+  /** `mentions`: the code of the inactive parent (N3a). */
+  CompanyParentInactive: 'COMPANY_PARENT_INACTIVE',
+  /** No active user holds the administrator role there (N3b). */
+  CompanyHasNoActiveAdministrator: 'COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR',
+  /** Someone else changed the department after the page was loaded, its status included. */
+  DepartmentChanged: 'DEPARTMENT_CHANGED',
+  /** It still has an active child department (5a). */
+  DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
+  /** `mentions`: the code of the inactive parent (5b). */
+  DepartmentParentInactive: 'DEPARTMENT_PARENT_INACTIVE',
+  /** An employee record, working or not, or a child department names it (6a). */
+  DepartmentInUse: 'DEPARTMENT_IN_USE',
+
+  // FIN-01 roles and the permission matrix (UC 4.9 to 4.11). `mentions` carry the names the
+  // sentence of the branch needs.
+  /** The person already holds the role there (3a). `mentions`: the role. */
+  RoleAlreadyAssigned: 'ROLE_ALREADY_ASSIGNED',
+  /** A pair barred at one company (3b, 3c, QT-27). `mentions`: the two roles. */
+  RolePairForbidden: 'ROLE_PAIR_FORBIDDEN',
+  /** An administrator may only also hold Manager and Requester (3b, QT-45.1 b). */
+  AdministratorExtraRoleForbidden: 'ADMINISTRATOR_EXTRA_ROLE_FORBIDDEN',
+  /** Manager or Requester with Administrator at a company without dual roles (3g). */
+  AdministratorExtraRoleNeedsDualRoles: 'ADMINISTRATOR_EXTRA_ROLE_NEEDS_DUAL_ROLES',
+  /** A pair allowed by the dual-role mark: send again with the confirmation (3d, 3g). */
+  DualRoleConfirmationRequired: 'DUAL_ROLE_CONFIRMATION_REQUIRED',
+  /** Nobody assigns a role to themselves (3e, QT-45.3). */
+  RoleSelfAssignment: 'ROLE_SELF_ASSIGNMENT',
+  /** The director role is only given by the recovery command (3h). */
+  CeoRoleNotAssignable: 'CEO_ROLE_NOT_ASSIGNABLE',
+  /** The employee record there has a resignation date (3i). `mentions`: the date, the company. */
+  RoleHolderResigned: 'ROLE_HOLDER_RESIGNED',
+  /** The person stands as chief accountant of the company (G2a). */
+  RoleHolderIsChiefAccountant: 'ROLE_HOLDER_IS_CHIEF_ACCOUNTANT',
+  /** The manager heads departments there: send again with the confirmation (G2d). */
+  DepartmentHeadConfirmationRequired: 'DEPARTMENT_HEAD_CONFIRMATION_REQUIRED',
+  /** The role is not held there any more: someone removed it first. */
+  RoleNotAssigned: 'ROLE_NOT_ASSIGNED',
+  /** Someone saved the role's matrix or name after the page was loaded. */
+  RoleChanged: 'ROLE_CHANGED',
+  /** View cannot go off while another action of the row is on (4a, QT-30 b). */
+  ViewCellRequired: 'VIEW_CELL_REQUIRED',
+  /** The cell is a hard lock (Bảng 3.1a). */
+  CellHardLocked: 'CELL_HARD_LOCKED',
+  /** An accounting cell switched on for a role the caller holds (4f, QT-40 e). */
+  OwnRoleCellForbidden: 'OWN_ROLE_CELL_FORBIDDEN',
+  /** The cell does not exist on that row (Bảng 4.11d). */
+  CellNotInCatalogue: 'CELL_NOT_IN_CATALOGUE',
+  /** Another role already has the name, ignoring case (S1b). `mentions`: that role. */
+  RoleNameTaken: 'ROLE_NAME_TAKEN',
+  /** The name is the name of a menu item (S1b). `mentions`: the menu item. */
+  RoleNameIsMenuName: 'ROLE_NAME_IS_MENU_NAME',
 
   /**
    * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):

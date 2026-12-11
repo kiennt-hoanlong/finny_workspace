@@ -1,0 +1,76 @@
+import { useRef } from 'react';
+
+import { EApiErrorCode } from '@finny/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+
+import { getPasswordConfirmationErrorText, useSessionQuery } from '@/features/auth';
+import { formatClockTime, hasErrorCode } from '@/lib';
+
+import { updateUser } from './api';
+import {
+  composeSavedNotice,
+  getUserSaveErrorTextKey,
+  isSameEmail,
+  PASSWORD_REFUSAL_CODES,
+  toUpdateUserInput,
+} from './format';
+import { userKeys } from './queries';
+
+import type { IUserDetail } from '@finny/shared';
+
+import type { TUserFormInput } from './schemas';
+import type { IUpdateUserVariables, IUserNotice } from './types';
+
+/**
+ * Saves an edited account (FIN-01 UC 4.4, "edit") and hands `onSaved` the sentence of FIN-01
+ * Bảng 3.6. A new email on someone else's account goes with the editor's own password (QT-03b).
+ *
+ * The password does not go through the variables of the mutation, which the mutation cache
+ * keeps: it waits in a ref for the one call and is dropped when the call ends.
+ */
+export const useEditUser = (user: IUserDetail, onSaved: (notices: IUserNotice[]) => void) => {
+  const { t, i18n } = useTranslation('user');
+  const queryClient = useQueryClient();
+  const password = useRef<string | undefined>(undefined);
+  const company = useSessionQuery().data?.activeCompany?.name;
+  const { mutate, isPending, error, variables, submittedAt } = useMutation({
+    mutationFn: async (sent: IUpdateUserVariables) => updateUser(sent, password.current),
+    onSettled: () => {
+      password.current = undefined;
+    },
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(userKeys.detail(saved.id), saved);
+      onSaved([composeSavedNotice(saved, !isSameEmail(saved.email, user.email), t)]);
+      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+    },
+    // The list the form offered is out of date: the account is read again.
+    onError: async (failure) => {
+      if (!hasErrorCode(failure, EApiErrorCode.DefaultCompanyNotAllowed)) return;
+      await queryClient.invalidateQueries({ queryKey: userKeys.detail(user.id) });
+    },
+  });
+
+  const save = ({ password: typed, ...input }: TUserFormInput): void => {
+    const isPasswordNeeded = !user.isSelf && !isSameEmail(input.email, user.email);
+    password.current = isPasswordNeeded ? typed : undefined;
+    mutate({ id: user.id, input: toUpdateUserInput(input, user) });
+  };
+
+  const isEmailTaken = hasErrorCode(error, EApiErrorCode.EmailTaken);
+  const getErrorText = (): string | undefined => {
+    if (!error || isEmailTaken) return undefined;
+    if (!hasErrorCode(error, ...PASSWORD_REFUSAL_CODES))
+      return t(getUserSaveErrorTextKey(error), { company });
+    const { key, lockedUntil } = getPasswordConfirmationErrorText(error, submittedAt);
+    const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
+    return t(`common:${key}`, { time });
+  };
+
+  return {
+    save,
+    isSaving: isPending,
+    errorText: getErrorText(),
+    takenEmail: isEmailTaken && variables ? variables.input.email : null,
+  };
+};

@@ -1,5 +1,15 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, IApiFieldError } from '@finny/shared';
 import { HttpException, HttpStatus } from '@nestjs/common';
+
+/** What an error body carries besides its code and message. */
+export interface IAppExceptionDetails {
+  /** For a 429: how long the client has to wait. Also sent as `Retry-After`. */
+  retryAfterSeconds?: number;
+  /** For `FIELDS_REJECTED`: every field that breaks a business rule. */
+  fieldErrors?: IApiFieldError[];
+  /** What the message of the refusal quotes, in the order shown. */
+  mentions?: string[];
+}
 
 /**
  * An error that names the business rule it breaks. Throw it when a client has to tell the case
@@ -7,13 +17,21 @@ import { HttpException, HttpStatus } from '@nestjs/common';
  * exception filter derives their code from the status.
  */
 export class AppException extends HttpException {
+  readonly retryAfterSeconds?: number;
+
+  readonly fieldErrors?: IApiFieldError[];
+
+  readonly mentions?: string[];
+
   constructor(
     status: HttpStatus,
     readonly code: EApiErrorCode,
     message: string,
-    /** For a 429: how long the client has to wait. Also sent as `Retry-After`. */
-    readonly retryAfterSeconds?: number,
+    { retryAfterSeconds, fieldErrors, mentions }: IAppExceptionDetails = {},
   ) {
     super(message, status);
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.fieldErrors = fieldErrors;
+    this.mentions = mentions;
   }
 }

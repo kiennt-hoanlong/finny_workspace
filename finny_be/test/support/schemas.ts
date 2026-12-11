@@ -1,5 +1,13 @@
 import {
+  COMPANY_CURRENCY,
+  EAccountingRegime,
+  EApiErrorCode,
   ECompanyRole,
+  ECompanyStatus,
+  EDepartmentStatus,
+  ERecordHistoryChange,
+  ERecordHistoryField,
+  ELastHolderKind,
   ELoginNotice,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
@@ -17,10 +25,21 @@ import {
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
+  EUserAccountStatus,
   EUserRole,
+  EUserStandingKind,
+  IApiFieldError,
   IBank,
   ICodedRef,
+  ICompanyDeactivationPreview,
+  ICompanyDetail,
+  ICompanyEditOptions,
+  ICompanyListItem,
+  ICreatedUser,
   ICreatePartnerMergeSuggestionResult,
+  IDepartment,
+  IDepartmentFormOptions,
+  IDepartmentTree,
   ILoginResult,
   IPaginationMeta,
   IPartner,
@@ -35,11 +54,17 @@ import {
   IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IRecordHistoryEntry,
+  ITemporaryPasswordIssue,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
   ISavedPartner,
   ITokenPair,
   IUser,
+  IUserDetail,
+  IUserListFilters,
+  IUserListItem,
+  IUserLockResult,
   IUserRef,
   IWorkingCompany,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
@@ -73,6 +98,7 @@ export const workingCompanySchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
+  shortName: z.string().nullable(),
   isActive: z.boolean(),
 }) satisfies z.ZodType<IWorkingCompany>;
 
@@ -98,7 +124,7 @@ export const pageMetaSchema = z.strictObject({
   totalPages: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IPaginationMeta>;
 
-const codedRefSchema = z.strictObject({
+export const codedRefSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
   name: z.string(),
@@ -315,6 +341,301 @@ export const partnerCodeChangePreviewSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IPartnerCodeChangePreview>;
+
+const userRoleLabelSchema = z.strictObject({ role: z.enum(ECompanyRole), roleName: z.string() });
+
+export const userListItemSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  departmentName: z.string().nullable(),
+  roles: z.array(userRoleLabelSchema),
+  lastLoginAt: z.iso.datetime().nullable(),
+  status: z.enum(EUserAccountStatus),
+}) satisfies z.ZodType<IUserListItem>;
+
+export const userListFiltersSchema = z.strictObject({
+  departments: z.array(z.strictObject({ id: z.uuid(), name: z.string() })),
+  roles: z.array(userRoleLabelSchema),
+}) satisfies z.ZodType<IUserListFilters>;
+
+export const userDetailSchema = z.strictObject({
+  id: z.uuid(),
+  email: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  defaultCompanyId: z.uuid().nullable(),
+  selectableCompanies: z.array(workingCompanySchema),
+  status: z.enum(EUserAccountStatus),
+  lockedAt: z.iso.datetime().nullable(),
+  lastLoginAt: z.iso.datetime().nullable(),
+  departmentName: z.string().nullable(),
+  jobTitle: z.string().nullable(),
+  temporaryLocks: z.array(
+    z.strictObject({
+      ip: z.string(),
+      lockedAt: z.iso.datetime(),
+      lockedUntil: z.iso.datetime(),
+      failedAttempts: z.number().int(),
+    }),
+  ),
+  resignations: z.array(
+    z.strictObject({
+      employeeCode: z.string(),
+      companyName: z.string(),
+      resignationDate: z.iso.date(),
+    }),
+  ),
+  updatedAt: z.iso.datetime(),
+  isSelf: z.boolean(),
+  openSessionCount: z.number().int().nonnegative(),
+  roles: z.array(
+    z.strictObject({
+      companyId: z.uuid(),
+      companyName: z.string(),
+      role: z.enum(ECompanyRole),
+      roleName: z.string(),
+    }),
+  ),
+  actions: z.strictObject({
+    canEdit: z.boolean(),
+    canChangeEmail: z.boolean(),
+    canReissuePassword: z.boolean(),
+    canLock: z.boolean(),
+    canUnlock: z.boolean(),
+    canRemoveTempLock: z.boolean(),
+    canEmergencyLock: z.boolean(),
+    canEndSessions: z.boolean(),
+  }),
+  lockBlockers: z.array(
+    z.strictObject({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()).min(1) }),
+  ),
+  lastAdministratorOf: z.array(z.string()),
+}) satisfies z.ZodType<IUserDetail>;
+
+export const temporaryPasswordIssueSchema = z.strictObject({
+  email: z.string(),
+  validUntil: z.iso.datetime(),
+  isMailed: z.boolean(),
+}) satisfies z.ZodType<ITemporaryPasswordIssue>;
+
+export const createdUserSchema = temporaryPasswordIssueSchema.extend({
+  id: z.uuid(),
+  name: z.string(),
+}) satisfies z.ZodType<ICreatedUser>;
+
+export const userLockResultSchema = z.strictObject({
+  endedSessionCount: z.number().int().nonnegative(),
+  standings: z.array(
+    z.strictObject({
+      kind: z.enum(EUserStandingKind),
+      companyId: z.uuid(),
+      companyName: z.string(),
+      departmentId: z.uuid().nullable(),
+      departmentName: z.string().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<IUserLockResult>;
+
+/** The body of a `FIELDS_REJECTED` refusal: every broken field, with what its message names. */
+export const fieldsRejectedSchema = z.looseObject({
+  code: z.literal(EApiErrorCode.FieldsRejected),
+  fieldErrors: z
+    .array(
+      z.strictObject({
+        field: z.string(),
+        code: z.enum(EApiErrorCode),
+        mentions: z.array(z.string()),
+      }) satisfies z.ZodType<IApiFieldError>,
+    )
+    .min(1),
+});
+
+/** The body of a refusal that names what its message quotes. */
+export const mentionsSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
+
+/** A ratio as answers show it: a percentage with two decimals and a dot (`92.00`). */
+const ownershipRatioSchema = z
+  .string()
+  .regex(/^\d{1,3}\.\d{2}$/)
+  .nullable();
+
+export const companyListItemSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  taxCode: z.string().nullable(),
+  parent: codedRefSchema.nullable(),
+  ownershipRatio: ownershipRatioSchema,
+  isDualRoleAllowed: z.boolean(),
+  status: z.enum(ECompanyStatus),
+}) satisfies z.ZodType<ICompanyListItem>;
+
+const personRefSchema = z.strictObject({ id: z.uuid(), name: z.string() });
+
+export const companyDetailSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  shortName: z.string().nullable(),
+  taxCode: z.string().nullable(),
+  address: z.string().nullable(),
+  isRoot: z.boolean(),
+  parent: codedRefSchema.nullable(),
+  ownershipRatio: ownershipRatioSchema,
+  currency: z.literal(COMPANY_CURRENCY),
+  accountingRegime: z.enum(EAccountingRegime),
+  chiefAccountant: personRefSchema.nullable(),
+  legalRepresentative: personRefSchema.nullable(),
+  isDualRoleAllowed: z.boolean(),
+  status: z.enum(ECompanyStatus),
+  evidences: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      fileName: z.string(),
+      sizeBytes: z.number().int().positive(),
+      uploadedAt: z.iso.datetime(),
+      uploadedByName: z.string(),
+      isCurrent: z.boolean(),
+    }),
+  ),
+  updatedAt: z.iso.datetime(),
+  actions: z.strictObject({
+    canEdit: z.boolean(),
+    canUploadEvidence: z.boolean(),
+    canDeactivate: z.boolean(),
+    canReactivate: z.boolean(),
+  }),
+}) satisfies z.ZodType<ICompanyDetail>;
+
+const personOptionSchema = personRefSchema.extend({ isLocked: z.boolean() });
+
+export const companyEditOptionsSchema = z.strictObject({
+  parentCompanies: z.array(codedRefSchema),
+  chiefAccountants: z.array(personOptionSchema),
+  legalRepresentatives: z.array(personOptionSchema),
+}) satisfies z.ZodType<ICompanyEditOptions>;
+
+export const companyDeactivationPreviewSchema = z.strictObject({
+  openSessionCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<ICompanyDeactivationPreview>;
+
+export const recordHistoryEntrySchema = z.strictObject({
+  id: z.string(),
+  occurredAt: z.iso.datetime(),
+  actorName: z.string().nullable(),
+  change: z.enum(ERecordHistoryChange),
+  field: z.enum(ERecordHistoryField).nullable(),
+  before: z.union([z.string(), z.boolean()]).nullable(),
+  after: z.union([z.string(), z.boolean()]).nullable(),
+  parentName: z.string().nullable(),
+}) satisfies z.ZodType<IRecordHistoryEntry>;
+
+export const departmentSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  parentId: z.uuid().nullable(),
+  head: z.strictObject({ employeeId: z.uuid(), name: z.string() }).nullable(),
+  status: z.enum(EDepartmentStatus),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IDepartment>;
+
+export const departmentTreeSchema = z.strictObject({
+  rows: z.array(
+    departmentSchema.extend({
+      depth: z.number().int().nonnegative(),
+      activeEmployeeCount: z.number().int().nonnegative(),
+      actions: z.strictObject({
+        canEdit: z.boolean(),
+        canDeactivate: z.boolean(),
+        canReactivate: z.boolean(),
+        canDelete: z.boolean(),
+      }),
+    }),
+  ),
+  canCreate: z.boolean(),
+}) satisfies z.ZodType<IDepartmentTree>;
+
+export const departmentFormOptionsSchema = z.strictObject({
+  parents: z.array(codedRefSchema),
+  heads: z.array(
+    z.strictObject({
+      employeeId: z.uuid(),
+      employeeCode: z.string(),
+      name: z.string(),
+      isManager: z.boolean(),
+    }),
+  ),
+}) satisfies z.ZodType<IDepartmentFormOptions>;
+
+// FIN-01 UC 4.11 and 4.12 (US-08).
+
+export const accessReviewRowSchema = z.strictObject({
+  key: z.string(),
+  userId: z.uuid().nullable(),
+  userName: z.string().nullable(),
+  accountStatus: z.enum(['ACTIVE', 'LOCKED']).nullable(),
+  companyId: z.uuid(),
+  companyName: z.string(),
+  role: z.enum(ECompanyRole).nullable(),
+  roleName: z.string().nullable(),
+  employeeLabel: z.string().nullable(),
+  assignedByName: z.string().nullable(),
+  assignedAt: z.iso.datetime().nullable(),
+  notes: z.array(z.string()),
+});
+
+export const reviewSessionSchema = z.strictObject({
+  id: z.uuid(),
+  userId: z.uuid(),
+  userName: z.string(),
+  device: z.string(),
+  browser: z.string().nullable(),
+  ip: z.string().nullable(),
+  workingCompanyName: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+  lastActivityAt: z.iso.datetime(),
+  endsBy: z.iso.datetime(),
+  state: z.enum(['OPEN', 'EXPIRED', 'ENDED']),
+  isCurrent: z.boolean(),
+  canEnd: z.boolean(),
+});
+
+export const reviewLoginAttemptSchema = z.strictObject({
+  id: z.uuid(),
+  attemptedAt: z.iso.datetime(),
+  emailInput: z.string().nullable(),
+  userName: z.string().nullable(),
+  result: z.enum(['SUCCESS', 'FAILED']),
+  failureReason: z.string().nullable(),
+  ip: z.string(),
+});
+
+export const sessionsEndedSchema = z.strictObject({ endedCount: z.number().int() });
+
+export const roleMatrixSavedSchema = z.strictObject({
+  switchedOnCount: z.number().int(),
+  switchedOffCount: z.number().int(),
+});
+
+export const roleMatrixPageSchema = z.strictObject({
+  roles: z.array(
+    z.strictObject({
+      role: z.enum(ECompanyRole),
+      name: z.string(),
+      description: z.string().nullable(),
+      holderCount: z.number().int(),
+    }),
+  ),
+  canEdit: z.boolean(),
+});
+
+/** The body of a refused login once the pair is locked (FIN-01 UC 4.1, 3b and 3c). */
+export const loginLockErrorSchema = z.looseObject({
+  retryAfterSeconds: z.number(),
+  failedAttempts: z.number().optional(),
+});
 
 export const partnerDuplicateSuggestionSchema = z.strictObject({
   partner: codedRefSchema.extend({

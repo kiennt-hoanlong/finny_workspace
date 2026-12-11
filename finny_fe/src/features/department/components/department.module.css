@@ -1,0 +1,154 @@
+/* The department page and its dialogs (FIN-01 UC 4.7; Figma 382:1145). */
+
+/* Breadcrumb "Quản trị › Phòng ban". The separator is decoration: the empty alternative text
+   keeps screen readers off it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* The tree runs edge to edge in its card, and scrolls sideways when the screen is narrow.
+   `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.tableCard {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+/* A row is selected by a click, or by Enter or Space once focused. */
+.row {
+  cursor: pointer;
+}
+
+.row:focus-visible {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: calc(-1 * var(--mindra-border-width-2));
+}
+
+/* Dialogs (Figma 736:295173, 739:97574): two columns from a tablet up, one on a phone. */
+.dialog {
+  max-width: 35rem;
+}
+
+.historyDialog {
+  max-width: 55rem;
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.formFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+}
+
+.select {
+  width: 100%;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+  color: var(--mindra-muted-foreground);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.wrapText {
+  overflow-wrap: anywhere;
+}
+
+.historyFrame {
+  overflow-x: auto;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.skeleton {
+  width: 100%;
+  height: var(--mindra-space-24);
+}
+
+@media (width < 48rem) {
+  /* A phone stacks the buttons of a form dialog at full width, "Lưu" first. */
+  .dialogFooter {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (width >= 48rem) {
+  .screen {
+    gap: var(--mindra-space-4);
+  }
+
+  .formFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}

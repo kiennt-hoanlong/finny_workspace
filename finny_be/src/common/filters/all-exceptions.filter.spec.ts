@@ -21,6 +21,7 @@ import { ThrottlerException, ThrottlerGuard, ThrottlerModule } from '@nestjs/thr
 import { Prisma } from '@prisma/client';
 import { LoginDto } from '../../modules/auth/dto/login.dto';
 import { AppException } from '../exceptions/app.exception';
+import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 interface IScene {
@@ -99,13 +100,55 @@ describe('AllExceptionsFilter', () => {
           HttpStatus.TOO_MANY_REQUESTS,
           EApiErrorCode.LoginLocked,
           'Please wait 42 seconds',
-          42,
+          { retryAfterSeconds: 42 },
         ),
       );
 
       expect(status).toBe(429);
       expect(body).toMatchObject({ code: EApiErrorCode.LoginLocked, retryAfterSeconds: 42 });
       expect(headers['retry-after']).toBe('42');
+    });
+
+    it('sends every rejected field with its code and what its message quotes', () => {
+      const fieldErrors = [
+        { field: 'code', code: EApiErrorCode.FieldRequired, mentions: [] },
+        { field: 'taxCode', code: EApiErrorCode.CompanyTaxCodeTaken, mentions: ['MDR'] },
+      ];
+
+      const { status, body } = answerTo(
+        new AppException(HttpStatus.BAD_REQUEST, EApiErrorCode.FieldsRejected, 'Rejected', {
+          fieldErrors,
+        }),
+      );
+
+      expect(status).toBe(400);
+      expect(body).toMatchObject({ code: EApiErrorCode.FieldsRejected, fieldErrors });
+      expect(body).not.toHaveProperty('mentions');
+    });
+
+    it('sends what the message of a refusal quotes', () => {
+      const { body } = answerTo(
+        new AppException(HttpStatus.CONFLICT, EApiErrorCode.CompanyParentInactive, 'Inactive', {
+          mentions: ['MDR'],
+        }),
+      );
+
+      expect(body).toMatchObject({ code: EApiErrorCode.CompanyParentInactive, mentions: ['MDR'] });
+      expect(body).not.toHaveProperty('fieldErrors');
+    });
+
+    it('says how many wrong passwords started a lock, so the message needs no fixed number (3b)', () => {
+      const until = new Date(Date.now() + 60_000);
+
+      const started = answerTo(
+        new TooManyLoginAttemptsException(EApiErrorCode.LoginLockStarted, until, 3),
+      ).body;
+      const running = answerTo(
+        new TooManyLoginAttemptsException(EApiErrorCode.LoginLocked, until),
+      ).body;
+
+      expect(started).toMatchObject({ code: EApiErrorCode.LoginLockStarted, failedAttempts: 3 });
+      expect(running).not.toHaveProperty('failedAttempts');
     });
   });
 

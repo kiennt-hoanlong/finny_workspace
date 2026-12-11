@@ -1,0 +1,38 @@
+/* Pages of the user list (FIN-01 UC 4.4, 4.5): list, add, edit and the account page. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+/* Figma 736:264762: on a phone "Thêm người dùng" takes a row of its own, at full width. */
+.create {
+  flex-basis: 100%;
+}
+
+.skeleton {
+  width: 100%;
+  height: var(--mindra-space-24);
+}
+
+@media (width >= 48rem) {
+  .page {
+    gap: var(--mindra-space-4);
+  }
+
+  .create {
+    flex-basis: auto;
+    margin-inline-start: auto;
+  }
+}

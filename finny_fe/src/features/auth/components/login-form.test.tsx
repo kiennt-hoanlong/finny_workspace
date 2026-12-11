@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, ELoginNotice } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -28,8 +28,10 @@ const submitAgainst = async (response: () => Response, locale: TLocale = 'en') =
   await fillAndSubmit('demo@example.com', 'password123', locale);
 };
 
-const refuse = (code: EApiErrorCode, status: number, retryAfterSeconds?: number) => () =>
-  HttpResponse.json({ code, retryAfterSeconds }, { status });
+const refuse =
+  (code: EApiErrorCode, status: number, retryAfterSeconds?: number, failedAttempts?: number) =>
+  () =>
+    HttpResponse.json({ code, retryAfterSeconds, failedAttempts }, { status });
 
 describe('LoginForm', () => {
   it.each([
@@ -54,6 +56,28 @@ describe('LoginForm', () => {
     },
   );
 
+  it('says so when a pasted email is cut at the limit (NFR 8, H05, v2.39)', async () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi' });
+    await userEvent.click(screen.getByLabelText(LABELS.vi.email));
+    await userEvent.paste(`${'a'.repeat(250)}@m.vn`);
+
+    expect(screen.getByLabelText(LABELS.vi.email)).toHaveValue(`${'a'.repeat(250)}@m.v`);
+    expect(
+      await screen.findByText('Email tối đa 254 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when a pasted password is cut at the limit (NFR 8, v2.39)', async () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi' });
+    await userEvent.click(screen.getByLabelText(LABELS.vi.password));
+    await userEvent.paste('p'.repeat(129));
+
+    expect(screen.getByLabelText(LABELS.vi.password)).toHaveValue('p'.repeat(128));
+    expect(
+      await screen.findByText('Mật khẩu tối đa 128 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
   it('sends a malformed email and a short password on: only the server judges them', async () => {
     let receivedBody: unknown = null;
     server.use(
@@ -76,10 +100,10 @@ describe('LoginForm', () => {
     const password = screen.getByLabelText('Mật khẩu');
     expect(password).toHaveAttribute('type', 'password');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Hiện' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
     expect(password).toHaveAttribute('type', 'text');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Ẩn' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
     expect(password).toHaveAttribute('type', 'password');
   });
 
@@ -105,6 +129,20 @@ describe('LoginForm', () => {
     await fillAndSubmit('  demo@example.com ', 'password123');
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/new'));
     expect(receivedBody).toEqual({ email: 'demo@example.com', password: 'password123' });
+  });
+
+  it('opens "Hồ sơ của tôi" for an account that has no working company (UC 4.1, 5b; E13)', async () => {
+    server.use(
+      http.post('*/auth/login', () =>
+        HttpResponse.json({
+          user: { ...sessionUserFixture, activeCompany: null },
+          notice: { code: ELoginNotice.NoActiveRole, defaultCompanyName: null },
+        }),
+      ),
+    );
+    const { router } = renderWithProviders(<LoginForm />, { route: '/login' });
+    await fillAndSubmit('demo@example.com', 'password123');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
   });
 
   it.each([
@@ -148,7 +186,7 @@ describe('LoginForm', () => {
     });
 
     it('says when the lock that this attempt started ends (3b)', async () => {
-      await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900), 'vi');
+      await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 5), 'vi');
       expect(lockEnd('vi')).toBe('09:20');
       expect(
         await screen.findByText(
@@ -157,11 +195,51 @@ describe('LoginForm', () => {
       ).toBeInTheDocument();
     });
 
+    it('writes the number of wrong passwords the server counted, not a fixed 5 (3b, E18)', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 3), 'vi');
+      expect(
+        await screen.findByText(
+          'Bạn đã nhập sai 3 lần. Tài khoản bị khóa tạm đến 09:20 và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('falls back to the message of 3c when the server does not say the number', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900), 'vi');
+      expect(
+        await screen.findByText('Tài khoản đang bị khóa tạm đến 09:20. Hãy thử lại sau'),
+      ).toBeInTheDocument();
+    });
+
     it('says when a lock already in place ends (3c)', async () => {
       await submitAgainst(refuse(EApiErrorCode.LoginLocked, 429, 900), 'vi');
       expect(
         await screen.findByText('Tài khoản đang bị khóa tạm đến 09:20. Hãy thử lại sau'),
       ).toBeInTheDocument();
+    });
+
+    it('greys out the login button while the email typed is the one locked (3c, E16)', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLocked, 429, 900), 'vi');
+      const button = screen.getByRole('button', { name: LABELS.vi.submit });
+      await waitFor(() => expect(button).toBeDisabled());
+
+      const email = screen.getByLabelText(LABELS.vi.email);
+      await userEvent.clear(email);
+      await userEvent.type(email, 'other@example.com');
+      expect(button).toBeEnabled();
+
+      await userEvent.clear(email);
+      await userEvent.type(email, ' DEMO@example.com ');
+      expect(button).toBeDisabled();
+    });
+
+    it('turns the login button back on once the lock ends (3c, E17)', async () => {
+      // A lock of one second, on the real clock: fake timers would also stop the request.
+      await submitAgainst(refuse(EApiErrorCode.LoginLocked, 429, 1), 'vi');
+      const button = screen.getByRole('button', { name: LABELS.vi.submit });
+      await waitFor(() => expect(button).toBeDisabled());
+
+      await waitFor(() => expect(button).toBeEnabled(), { timeout: 3000 });
     });
 
     it('writes the lock end in English too', async () => {
@@ -210,6 +288,13 @@ describe('LoginForm', () => {
     });
     expect(screen.getByRole('status')).toHaveTextContent(
       'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại',
+    );
+  });
+
+  it('tells a user who changed their password to log in with the new one', () => {
+    renderWithProviders(<LoginForm />, { locale: 'vi', route: '/login?reason=password-changed' });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới',
     );
   });
 

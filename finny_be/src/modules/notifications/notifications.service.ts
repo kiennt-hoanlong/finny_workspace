@@ -9,6 +9,7 @@ import { ENotificationKind, INotificationPayloads, TNotificationKind } from './n
 import {
   composeStoredMail,
   composeTemporaryPasswordMail,
+  findStoredAddress,
   toMailMessage,
 } from './notification-templates';
 
@@ -86,6 +87,27 @@ export class NotificationsService implements OnModuleDestroy {
       select: { id: true },
     });
     return notice.id;
+  }
+
+  /** The same notice for several people: one row each, so each is sent and retried on its own. */
+  async recordForAll<K extends TStoredKind>(
+    tx: Prisma.TransactionClient,
+    recipientUserIds: string[],
+    notice: Omit<INewNotice<K>, 'recipientUserId'>,
+  ): Promise<string[]> {
+    const noticeIds: string[] = [];
+    // One after the other: a transaction has a single connection.
+    for (const recipientUserId of recipientUserIds) {
+      noticeIds.push(await this.record(tx, { ...notice, recipientUserId }));
+    }
+    return noticeIds;
+  }
+
+  /** `dispatch` for each of them. */
+  dispatchAll(noticeIds: string[]): void {
+    noticeIds.forEach((noticeId) => {
+      this.dispatch(noticeId);
+    });
   }
 
   /**
@@ -188,15 +210,17 @@ export class NotificationsService implements OnModuleDestroy {
     payload: unknown,
     recipientId: string | undefined,
   ): Promise<{ reason: string; canRetry: boolean } | null> {
-    const email = recipientId ? await this.users.findEmail(recipientId) : null;
-    if (!email) {
-      return { reason: 'The notice has no recipient', canRetry: false };
-    }
     let content: Parameters<typeof toMailMessage>[1];
+    let address: string | null;
     try {
       content = composeStoredMail(kind, payload);
+      address = findStoredAddress(kind, payload);
     } catch (error) {
       return { reason: messageOf(error), canRetry: false };
+    }
+    const email = address ?? (recipientId ? await this.users.findEmail(recipientId) : null);
+    if (!email) {
+      return { reason: 'The notice has no recipient', canRetry: false };
     }
     const reason = await this.send(email, content);
     return reason === null ? null : { reason, canRetry: true };

@@ -63,6 +63,7 @@ const ConfirmPasswordForm = ({
         <FieldLabel htmlFor="confirm-password">{t('auth.confirmPassword.password')}</FieldLabel>
         <PasswordInput
           autoComplete="current-password"
+          fieldName={t('auth.confirmPassword.password')}
           id="confirm-password"
           maxLength={LOGIN_PASSWORD_MAX_LENGTH}
           {...register('password')}

@@ -1,0 +1,139 @@
+{
+  "admin": "Quản trị",
+  "breadcrumb": "Đường dẫn",
+  "pagination": {
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng/trang",
+    "total": "Tổng số: {{total}}"
+  },
+  "review": {
+    "title": "Rà soát quyền",
+    "description": "Mỗi dòng là một lần gán vai trò. Bấm vào một dòng để mở trang người dùng và chỉnh vai trò.",
+    "print": "In",
+    "filter": {
+      "all": "Tất cả",
+      "company": "Pháp nhân",
+      "companyValue": "Pháp nhân: {{value}}",
+      "role": "Vai trò",
+      "roleValue": "Vai trò: {{value}}",
+      "accountStatus": "Trạng thái tài khoản",
+      "accountStatusValue": "Trạng thái tài khoản: {{value}}",
+      "onlyAttention": "Chỉ hiện dòng cần chú ý"
+    },
+    "attention": {
+      "title": "Dòng cần chú ý",
+      "count": "{{count}} dòng",
+      "empty": "Không có trường hợp nào cần chú ý",
+      "emptyHint": "Bỏ chọn \"Chỉ hiện dòng cần chú ý\" để xem mọi lần gán vai trò."
+    },
+    "column": {
+      "user": "Người dùng",
+      "accountStatus": "Trạng thái tài khoản",
+      "company": "Pháp nhân",
+      "role": "Vai trò",
+      "notes": "Cần chú ý",
+      "assignedBy": "Người gán",
+      "assignedAt": "Ngày gán"
+    },
+    "accountStatus": {
+      "ACTIVE": "Đang hoạt động",
+      "LOCKED": "Đã khóa"
+    },
+    "note": {
+      "NO_EMPLOYEE_RECORD": "Tài khoản không gắn hồ sơ nhân viên",
+      "DUAL_ROLE_NOT_REVIEWED": "Được kiêm nhiệm chưa rà lại",
+      "INACTIVE_90_DAYS": "Không đăng nhập 90 ngày",
+      "DUAL_ROLE": "Được kiêm nhiệm",
+      "LOCKED_WITH_ROLES": "Tài khoản Đã khóa còn giữ vai trò",
+      "RESIGNED_WITH_ROLES": "Nhân viên Đã nghỉ việc còn vai trò",
+      "RESIGNED_ACCOUNT_OPEN": "Nhân viên Đã nghỉ việc, tài khoản còn mở",
+      "MISSING_CITIZEN_ID": "Hồ sơ thiếu số CCCD"
+    }
+  },
+  "sessions": {
+    "title": "Phiên đăng nhập",
+    "tabs": "Phiên và lượt đăng nhập",
+    "sessionsTab": "Phiên đăng nhập",
+    "attemptsTab": "Lượt đăng nhập",
+    "sessionsDescription": "Phiên hết hạn sau 12 giờ kể từ khi đăng nhập hoặc 30 phút không thao tác, tùy mốc nào tới trước. Dữ liệu phiên lưu 1 năm.",
+    "attemptsDescription": "Lượt đăng nhập chỉ để xem, không sửa hay xóa. Dữ liệu lưu 2 năm.",
+    "filter": {
+      "all": "Tất cả",
+      "state": "Trạng thái",
+      "stateValue": "Trạng thái: {{value}}"
+    },
+    "column": {
+      "user": "Người dùng",
+      "device": "Thiết bị",
+      "ip": "Địa chỉ IP",
+      "company": "Pháp nhân",
+      "startedAt": "Bắt đầu",
+      "lastActivityAt": "Thao tác gần nhất",
+      "endsBy": "Hết hạn chậm nhất",
+      "state": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "state": {
+      "OPEN": "Đang mở",
+      "EXPIRED": "Hết hạn",
+      "ENDED": "Đã kết thúc"
+    },
+    "device": {
+      "PHONE": "Điện thoại",
+      "TABLET": "Máy tính bảng",
+      "COMPUTER": "Máy tính"
+    },
+    "you": "{{name}} (bạn)",
+    "noCompany": "Chưa chọn",
+    "summary": "{{company}} · IP {{ip}} · bắt đầu {{startedAt}} · hết hạn {{endsBy}}",
+    "summaryWithoutIp": "{{company}} · bắt đầu {{startedAt}} · hết hạn {{endsBy}}",
+    "empty": "Không có phiên nào đang mở",
+    "end": "Kết thúc",
+    "endMenu": "Kết thúc phiên của {{name}}",
+    "endSession": "Kết thúc phiên này",
+    "ended": "Đã kết thúc {{count}} phiên đăng nhập",
+    "endedDetail": "Phiên của {{name}} trên {{device}} đã kết thúc lúc {{time}}.",
+    "notFound": "Phiên này đã kết thúc từ trước",
+    "endOwn": {
+      "title": "Kết thúc phiên đang dùng",
+      "question": "Bạn sẽ bị đăng xuất. Tiếp tục?",
+      "cancel": "Hủy",
+      "confirm": "Tiếp tục"
+    }
+  },
+  "attempts": {
+    "email": "Tìm theo email",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "pickDate": "Chọn ngày",
+    "resultValue": "Kết quả: {{value}}",
+    "all": "Tất cả",
+    "notice": "Lượt của email không có tài khoản hiện là \"không hợp lệ\"",
+    "noticeDetail": "Chỉ người có quyền Xem trên Quản trị tại Hoàn Long thấy các lượt này.",
+    "column": {
+      "attemptedAt": "Thời điểm",
+      "email": "Email đã nhập",
+      "user": "Người dùng",
+      "result": "Kết quả",
+      "failureReason": "Lý do thất bại",
+      "ip": "Địa chỉ IP"
+    },
+    "resultLabel": {
+      "SUCCESS": "Thành công",
+      "FAILED": "Thất bại"
+    },
+    "reason": {
+      "WRONG_PASSWORD": "Sai mật khẩu",
+      "UNKNOWN_EMAIL": "Email không có tài khoản",
+      "INVALID_EMAIL": "Email không hợp lệ",
+      "TEMP_LOCKED": "Đang khóa tạm",
+      "ACCOUNT_LOCKED": "Tài khoản đã khóa",
+      "TEMP_PASSWORD_EXPIRED": "Mật khẩu tạm hết hạn"
+    },
+    "empty": "Không có lượt đăng nhập nào trong khoảng ngày đã chọn",
+    "ip": "IP {{ip}}"
+  }
+}

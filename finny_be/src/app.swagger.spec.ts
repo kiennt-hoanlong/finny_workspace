@@ -14,8 +14,18 @@ import { ApiErrorResponseDto } from './common/swagger/api-error-response.dto';
 import { PaginationMetaDto } from './common/swagger/pagination-meta.dto';
 import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
+import { PasswordChangeService } from './modules/auth/password-change.service';
 import { BanksController } from './modules/banks/banks.controller';
 import { BanksService } from './modules/banks/banks.service';
+import { CompaniesController } from './modules/companies/companies.controller';
+import { CompanyCreationService } from './modules/companies/company-creation.service';
+import { CompanyDirectoryService } from './modules/companies/company-directory.service';
+import { CompanyEditsService } from './modules/companies/company-edits.service';
+import { CompanyStatusService } from './modules/companies/company-status.service';
+import { DepartmentStatusService } from './modules/departments/department-status.service';
+import { DepartmentTreeService } from './modules/departments/department-tree.service';
+import { DepartmentWritesService } from './modules/departments/department-writes.service';
+import { DepartmentsController } from './modules/departments/departments.controller';
 import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
 import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
@@ -37,8 +47,13 @@ import { PartnerMergeSuggestionsController } from './modules/partners/partner-me
 import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
+import { ProfileController } from './modules/profile/profile.controller';
+import { ProfileService } from './modules/profile/profile.service';
+import { UserAccountsService } from './modules/users/user-accounts.service';
+import { UserDirectoryService } from './modules/users/user-directory.service';
+import { UserEditsService } from './modules/users/user-edits.service';
+import { UserLocksService } from './modules/users/user-locks.service';
 import { UsersController } from './modules/users/users.controller';
-import { UsersService } from './modules/users/users.service';
 
 const CONTROLLERS = [
   AuthController,
@@ -53,10 +68,16 @@ const CONTROLLERS = [
   PartnerImportRowsController,
   InternalCompaniesController,
   BanksController,
+  ProfileController,
+  CompaniesController,
+  DepartmentsController,
 ];
 const SERVICES = [
   AuthService,
-  UsersService,
+  UserDirectoryService,
+  UserAccountsService,
+  UserEditsService,
+  UserLocksService,
   PartnersService,
   PartnerGroupsService,
   PartnerBankAccountsService,
@@ -66,6 +87,15 @@ const SERVICES = [
   PartnerDuplicateHintsService,
   PartnerAccessService,
   BanksService,
+  PasswordChangeService,
+  ProfileService,
+  CompanyDirectoryService,
+  CompanyCreationService,
+  CompanyEditsService,
+  CompanyStatusService,
+  DepartmentTreeService,
+  DepartmentWritesService,
+  DepartmentStatusService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
@@ -75,6 +105,9 @@ const LIST_ROUTES = [
   'GET /partners',
   'GET /partner-merge-suggestions',
   'GET /partner-groups',
+  'GET /companies',
+  'GET /companies/{id}/history',
+  'GET /departments/{id}/history',
   'GET /partner-imports',
   'GET /partner-imports/{id}/rows',
   'GET /partner-imports/{id}/assigned-codes',
@@ -211,9 +244,40 @@ describe('OpenAPI document', () => {
         ...LIST_ROUTES,
         ...NULLABLE_ROUTES,
         'POST /auth/login',
+        'GET /users/filters',
         'PATCH /users/{id}',
+        'POST /users/{id}/temporary-password',
+        'POST /users/{id}/lock',
+        'POST /users/{id}/unlock',
+        'POST /users/{id}/emergency-lock',
+        'GET /companies/actions',
+        'GET /companies/form-options',
+        'GET /companies/{id}',
+        'GET /companies/{id}/form-options',
+        'GET /companies/{id}/deactivation-preview',
+        'POST /companies',
+        'PATCH /companies/{id}',
+        'POST /companies/{id}/deactivate',
+        'POST /companies/{id}/reactivate',
+        'GET /departments',
+        'GET /departments/form-options',
+        'GET /departments/{id}/form-options',
+        'POST /departments',
+        'PATCH /departments/{id}',
+        'POST /departments/{id}/deactivate',
+        'POST /departments/{id}/reactivate',
       ]),
     );
+  });
+
+  it('has no route that deletes a user (FIN-01 QT-09)', () => {
+    expect(routes.map((route) => route.name)).not.toContain('DELETE /users/{id}');
+  });
+
+  it('has no route that deletes a company or one of its evidence files (QT-16, QT-36c g)', () => {
+    expect(
+      routes.filter(({ name }) => name.startsWith('DELETE /companies')).map(({ name }) => name),
+    ).toEqual([]);
   });
 
   it('documents one success response per route, under the status the route answers with', () => {
@@ -254,7 +318,13 @@ describe('OpenAPI document', () => {
     expect(byRoute(withoutBody, (route) => bodyOf(route, HttpStatus.NO_CONTENT))).toEqual(
       byRoute(withoutBody, () => undefined),
     );
-    expect(withoutBody.map((route) => route.name)).toContain('POST /auth/logout');
+    expect(withoutBody.map((route) => route.name)).toEqual(
+      expect.arrayContaining([
+        'POST /auth/logout',
+        'DELETE /users/{id}/temporary-lock',
+        'DELETE /departments/{id}',
+      ]),
+    );
   });
 
   it('documents at least one error per route, and every error with the shared error body', () => {

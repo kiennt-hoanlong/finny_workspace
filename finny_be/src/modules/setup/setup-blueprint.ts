@@ -56,7 +56,7 @@ export const DEPARTMENTS: readonly IDepartmentBlueprint[] = [
   {
     company: 'hoanLong',
     codeKey: 'chiefAccountant',
-    name: 'Bộ phận Kế toán trưởng',
+    name: 'Bộ phận Kế toán',
     head: 'chiefAccountant',
     members: ['chiefAccountant'],
   },

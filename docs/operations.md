@@ -158,6 +158,10 @@ Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đ�
 - Tin lỗi được tự gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS` (mặc định 5 phút), rồi giữ `FAILED`.
 - Các lần gửi lại được hẹn giờ trong bộ nhớ: backend khởi động lại thì tin đang chờ gửi lại ở nguyên trạng thái `FAILED`, và tin vừa lưu mà chưa kịp gửi ở lại `PENDING`. Sau một lần backend dừng đột ngột, kiểm hai trạng thái này.
 
+### Email mật khẩu tạm
+
+Email có mật khẩu tạm (tạo tài khoản, cấp lại, mở khóa, đổi email) chỉ gửi một lần và không bao giờ tự gửi lại, vì mật khẩu tạm không được lưu ở đâu ngoài email (FIN-04 QT-41). Gửi lỗi thì dòng thông báo ghi `FAILED` kèm lý do, màn hình báo cho quản trị viên, và quản trị viên bấm "Cấp mật khẩu tạm": việc đó sinh mật khẩu mới và một dòng thông báo mới.
+
 ## 10. Image cũ và dung lượng đĩa
 
 Mỗi lần deploy kéo image của app về dưới một tag mới (mã commit). Image của các lần deploy trước phải được xoá, không thì đĩa máy chủ đầy dần và `docker compose pull` báo `no space left on device`.
@@ -182,3 +186,9 @@ df -h /
 docker system df -v                                             # dung lượng từng image, container, volume
 sudo du -xh --max-depth=1 /var/lib /var/log | sort -h | tail -n 15
 ```
+
+## 11. Yêu cầu với PostgreSQL
+
+- Extension `unaccent`: migration `20261210090000_enable_unaccent` tự bật (`CREATE EXTENSION IF NOT EXISTS`). Tài khoản database chạy migration phải có quyền tạo extension; `unaccent` là extension tin cậy nên chủ database tạo được.
+- ICU: danh sách người dùng sắp xếp họ tên theo `COLLATE "vi-x-icu"`, nên PostgreSQL phải được build kèm ICU. Image `postgres:17-alpine` đang dùng có sẵn.
+

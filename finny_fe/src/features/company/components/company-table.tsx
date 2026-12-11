@@ -1,0 +1,57 @@
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
+
+import { getCompanyPath } from '../config';
+import { formatOwnershipRatio } from '../format';
+import { CompanyStatusBadge } from './company-status-badge';
+import styles from './company.module.css';
+
+import type { ICompanyListItem } from '@finny/shared';
+
+/**
+ * The list as frame 736:265657 draws it, with the ownership ratio column (owner's choice, plan
+ * B10). The name opens the company. The ratio stays empty for the root company. "Được kiêm nhiệm"
+ * says "Có" for a marked company and stays empty otherwise.
+ */
+export const CompanyTable = ({ companies }: { companies: ICompanyListItem[] }) => {
+  const { t } = useTranslation('company');
+
+  return (
+    <DataGrid>
+      <GridHead>
+        <GridRow>
+          <GridHeaderCell>{t('list.column.code')}</GridHeaderCell>
+          <GridHeaderCell>{t('list.column.name')}</GridHeaderCell>
+          <GridHeaderCell>{t('list.column.taxCode')}</GridHeaderCell>
+          <GridHeaderCell>{t('list.column.parent')}</GridHeaderCell>
+          <GridHeaderCell type="number">{t('list.column.ownershipRatio')}</GridHeaderCell>
+          <GridHeaderCell>{t('list.column.dualRole')}</GridHeaderCell>
+          <GridHeaderCell>{t('list.column.status')}</GridHeaderCell>
+        </GridRow>
+      </GridHead>
+      <GridBody>
+        {companies.map((company) => (
+          <GridRow key={company.id}>
+            <GridCell>{company.code}</GridCell>
+            <GridCell type="link">
+              <Link className={styles.nameLink} to={getCompanyPath(company.id)}>
+                {company.name}
+              </Link>
+            </GridCell>
+            <GridCell>{company.taxCode}</GridCell>
+            <GridCell>{company.parent?.code}</GridCell>
+            <GridCell type="number">
+              {company.ownershipRatio ? formatOwnershipRatio(company.ownershipRatio) : null}
+            </GridCell>
+            <GridCell>{company.isDualRoleAllowed ? t('yes') : null}</GridCell>
+            <GridCell type="status">
+              <CompanyStatusBadge status={company.status} />
+            </GridCell>
+          </GridRow>
+        ))}
+      </GridBody>
+    </DataGrid>
+  );
+};

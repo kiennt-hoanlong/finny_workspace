@@ -1,0 +1,98 @@
+/* "Vai trò theo pháp nhân" on the account page (FIN-01 UC 4.9, 4.10; Figma 739:104622). */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.title {
+  margin: 0;
+}
+
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.muted {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.note {
+  margin: var(--mindra-space-4);
+}
+
+.remove {
+  padding: 0;
+  height: auto;
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.wrap > * {
+  min-width: 0;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+}
+
+.optionBlocked {
+  opacity: 0.5;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+}
+
+/* A phone (Figma 736:265486) keeps the role and its action; a phone stacks the buttons. */
+@media (width < 48rem) {
+  .wide {
+    display: none;
+  }
+
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

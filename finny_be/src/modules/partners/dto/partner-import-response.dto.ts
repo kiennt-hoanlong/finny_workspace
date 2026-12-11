@@ -12,12 +12,12 @@ import {
   IPartnerImportRowReasonDetail,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
+import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 import {
   IPartnerImportPendingRowView,
   IPartnerImportRefView,
   IPartnerImportView,
 } from '../partner-import.view';
-import { CodedRefResponseDto } from './coded-ref-response.dto';
 import { PartnerImportCellsDto } from './create-partner-import.dto';
 import { UserRefResponseDto } from './user-ref-response.dto';
 

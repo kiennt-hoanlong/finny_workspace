@@ -3,8 +3,18 @@ import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
+  companyCreateOptionsFixture,
+  companyDetailFixture,
+  companyEditOptionsFixture,
+  companyListActionsFixture,
+  companyPageFixture,
+  createdUserFixture,
+  departmentFormOptionsFixture,
+  departmentHistoryFixture,
+  departmentTreeFixture,
   hoanLongFixture,
   internalCompanyFixture,
+  myProfileFixture,
   partnerBankAccountFixture,
   partnerCodeChangeApprovedFixture,
   partnerCodeChangeAtChiefAccountantFixture,
@@ -29,6 +39,11 @@ import {
   partnerPageFixture,
   partnerRevealedNumbersFixture,
   sessionUserFixture,
+  temporaryPasswordIssueFixture,
+  userDetailFixture,
+  userFiltersFixture,
+  userLockResultFixture,
+  userPageFixture,
 } from './fixtures';
 import {
   partnerMergeSuggestionFixture,
@@ -37,8 +52,15 @@ import {
   toMergedSuggestion,
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
+import {
+  companyRolesFixture,
+  composeRoleMatrixFixture,
+  roleMatrixPageFixture,
+  roleMatrixPreviewFixture,
+} from './role-fixtures';
 
 import type {
+  ECompanyRole,
   IConfirmPartnerMergeInput,
   IPartnerMergeSuggestion,
   IRejectPartnerMergeSuggestionInput,
@@ -54,6 +76,11 @@ const decideSuggestion = (
   const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
 };
+
+const departmentFormOptions = () => HttpResponse.json(departmentFormOptionsFixture);
+const department = () => HttpResponse.json(departmentTreeFixture.rows[0]);
+const issueTemporaryPassword = () => HttpResponse.json(temporaryPasswordIssueFixture);
+const lockUser = () => HttpResponse.json(userLockResultFixture);
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
@@ -186,4 +213,62 @@ export const handlers = [
     HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
   ),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
+  http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
+  http.patch('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
+  http.delete('*/api/backend/me/sessions/:id', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/backend/users', () => HttpResponse.json(userPageFixture)),
+  // Before `*/users/:id`, which would take `filters` for an id.
+  http.get('*/api/backend/users/filters', () => HttpResponse.json(userFiltersFixture)),
+  http.get('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
+  http.get('*/api/backend/users/:id/company-roles', () => HttpResponse.json([companyRolesFixture])),
+  http.get('*/api/backend/roles', () => HttpResponse.json(roleMatrixPageFixture)),
+  http.get<{ role: ECompanyRole }>('*/api/backend/roles/:role/matrix', ({ params }) =>
+    HttpResponse.json(composeRoleMatrixFixture(params.role)),
+  ),
+  http.post('*/api/backend/roles/:role/matrix/preview', () =>
+    HttpResponse.json(roleMatrixPreviewFixture),
+  ),
+  http.post('*/api/backend/users', () => HttpResponse.json(createdUserFixture, { status: 201 })),
+  http.patch('*/api/backend/users/:id', () => HttpResponse.json(userDetailFixture)),
+  http.post('*/api/backend/users/:id/temporary-password', issueTemporaryPassword),
+  http.post('*/api/backend/users/:id/unlock', issueTemporaryPassword),
+  http.post('*/api/backend/users/:id/lock', lockUser),
+  http.post('*/api/backend/users/:id/emergency-lock', lockUser),
+  http.delete(
+    '*/api/backend/users/:id/temporary-lock',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.get('*/api/backend/companies', () => HttpResponse.json(companyPageFixture)),
+  // Before `*/companies/:id`, which would take `actions` and `form-options` for an id.
+  http.get('*/api/backend/companies/actions', () => HttpResponse.json(companyListActionsFixture)),
+  http.get('*/api/backend/companies/form-options', () =>
+    HttpResponse.json(companyCreateOptionsFixture),
+  ),
+  http.get('*/api/backend/companies/:id', () => HttpResponse.json(companyDetailFixture)),
+  http.get('*/api/backend/companies/:id/form-options', () =>
+    HttpResponse.json(companyEditOptionsFixture),
+  ),
+  http.get('*/api/backend/companies/:id/deactivation-preview', () =>
+    HttpResponse.json({ openSessionCount: 3 }),
+  ),
+  http.post('*/api/backend/companies', () =>
+    HttpResponse.json(companyDetailFixture, { status: 201 }),
+  ),
+  http.patch('*/api/backend/companies/:id', () => HttpResponse.json(companyDetailFixture)),
+  http.post('*/api/backend/companies/:id/deactivate', () =>
+    HttpResponse.json(companyDetailFixture),
+  ),
+  http.get('*/api/backend/departments', () => HttpResponse.json(departmentTreeFixture)),
+  // Before `*/departments/:id/...`.
+  http.get('*/api/backend/departments/form-options', departmentFormOptions),
+  http.get('*/api/backend/departments/:id/form-options', departmentFormOptions),
+  http.get('*/api/backend/departments/:id/history', () =>
+    HttpResponse.json(departmentHistoryFixture),
+  ),
+  http.post('*/api/backend/departments', () =>
+    HttpResponse.json(departmentTreeFixture.rows[0], { status: 201 }),
+  ),
+  http.patch('*/api/backend/departments/:id', department),
+  http.post('*/api/backend/departments/:id/deactivate', department),
+  http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
 ];

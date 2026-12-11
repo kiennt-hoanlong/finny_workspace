@@ -1,0 +1,89 @@
+import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { mindraFixture, renderWithProviders, server, sessionUserFixture } from '@/test-utils';
+
+import { AccessReviewPage } from './access-review-page';
+import { SessionsPage } from './sessions-page';
+
+const VIEW = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
+const EMPTY_PAGE = {
+  success: true,
+  data: [],
+  meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+};
+
+const renderPage = (page: React.ReactElement, permissions: string[], searchParams = '') => {
+  const paths: string[] = [];
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, activeCompany: mindraFixture, permissions }),
+    ),
+    http.get('*/api/backend/access-review/filters', () =>
+      HttpResponse.json({ success: true, data: { companies: [], roles: [] } }),
+    ),
+    http.get('*/api/backend/access-review*', ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.json(EMPTY_PAGE);
+    }),
+  );
+  renderWithProviders(page, { locale: 'vi', searchParams, hasUrlMemory: true });
+  return paths;
+};
+
+describe('AccessReviewPage', () => {
+  it('shows the review to someone with View on FIN-01 (H18)', async () => {
+    renderPage(<AccessReviewPage />, [VIEW]);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Rà soát quyền' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quản trị' })).toHaveAttribute('href', '/system');
+    expect(
+      screen.getByText(
+        'Mỗi dòng là một lần gán vai trò. Bấm vào một dòng để mở trang người dùng và chỉnh vai trò.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'In' })).toBeInTheDocument();
+  });
+
+  it('is closed without View on FIN-01', async () => {
+    renderPage(<AccessReviewPage />, []);
+
+    expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+  });
+});
+
+describe('SessionsPage', () => {
+  it('opens on the sessions tab and switches to the login attempts (H26, H27)', async () => {
+    const paths = renderPage(<SessionsPage />, [VIEW]);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Phiên đăng nhập' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Phiên đăng nhập' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await screen.findByText('Không có phiên nào đang mở')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Lượt đăng nhập' }));
+
+    expect(
+      await screen.findByText('Lượt đăng nhập chỉ để xem, không sửa hay xóa. Dữ liệu lưu 2 năm.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Lượt của email không có tài khoản hiện là "không hợp lệ"'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(paths.at(-1)).toBe('/api/backend/access-review/login-attempts'));
+  });
+
+  it('is closed without View on FIN-01', async () => {
+    renderPage(<SessionsPage />, []);
+
+    expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+  });
+});

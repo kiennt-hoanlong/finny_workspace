@@ -1,8 +1,18 @@
-import { EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  CONFIRM_PASSWORD_HEADER,
+  decodeConfirmPassword,
+  EAuditModule,
+  EPermissionAction,
+  IUserListFilters,
+  IUserLockResult,
+} from '@finny/shared';
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Headers,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -10,17 +20,55 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { AllowInactiveCompany } from '../../common/decorators/allow-inactive-company.decorator';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
+import { ConfirmPassword } from '../../common/decorators/confirm-password.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
+import {
+  CreatedUserResponseDto,
+  TemporaryPasswordIssueResponseDto,
+} from './dto/temporary-password-issue-response.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UserResponseDto } from './dto/user-response.dto';
-import { IUserView } from './user.view';
-import { UsersService } from './users.service';
+import { UserDetailResponseDto } from './dto/user-detail-response.dto';
+import { UserListQueryDto } from './dto/user-list-query.dto';
+import { UserListFiltersResponseDto, UserListItemResponseDto } from './dto/user-list-response.dto';
+import { UserLockResultResponseDto } from './dto/user-lock-result-response.dto';
+import { UserAccountsService } from './user-accounts.service';
+import {
+  ICreatedUserView,
+  ITemporaryPasswordIssueView,
+  IUserDetailView,
+  IUserListItemView,
+} from './user-admin.view';
+import { UserDirectoryService } from './user-directory.service';
+import { UserEditsService } from './user-edits.service';
+import { UserLocksService } from './user-locks.service';
 
+const { Fin01 } = EAuditModule;
+const { View, Create, Update, Delete: Remove } = EPermissionAction;
+
+const CONFIRM_HEADER = {
+  name: CONFIRM_PASSWORD_HEADER,
+  description: "The caller's own password, URI-encoded (FIN-01 QT-03b)",
+} as const;
+
+/**
+ * "Người dùng" (FIN-01 UC 4.4 and 4.5). There is no route that deletes a user (QT-09). Two routes
+ * carry no cell of the matrix because an active director reaches them without one (QT-10a): the
+ * user page and the emergency lock; their service checks who may. Two routes ask for the caller's
+ * password in their service, not through `@ConfirmPassword()`: an edit only needs it when it
+ * changes the email of someone else, and the emergency lock first checks who is asking.
+ * At an inactive working company the edit only goes through for a change of the email alone
+ * (QT-16.3 b): its service refuses the rest.
+ */
 @ApiTags('users')
 @ApiBearerAuth()
 @ApiErrors(
@@ -31,36 +79,151 @@ import { UsersService } from './users.service';
 )
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly directory: UserDirectoryService,
+    private readonly accounts: UserAccountsService,
+    private readonly edits: UserEditsService,
+    private readonly locks: UserLocksService,
+  ) {}
 
-  @ApiEnvelope(UserResponseDto, { status: HttpStatus.CREATED })
-  @ApiErrors(HttpStatus.CONFLICT)
-  @RequirePermission(EAuditModule.Fin01, EPermissionAction.Create)
-  @Post()
-  create(@Body() dto: CreateUserDto): Promise<IUserView> {
-    return this.usersService.create(dto);
-  }
-
-  @ApiEnvelope(UserResponseDto, { paginated: true })
-  @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
+  @ApiEnvelope(UserListItemResponseDto, { paginated: true })
+  @RequirePermission(Fin01, View)
   @Get()
-  findAll(@Query() query: PaginationQueryDto): Promise<PaginatedResult<IUserView>> {
-    return this.usersService.findAll(query);
+  findPage(
+    @CurrentUser() user: IAuthUser,
+    @Query() query: UserListQueryDto,
+  ): Promise<PaginatedResult<IUserListItemView>> {
+    return this.directory.findPage(user, query);
   }
 
-  @ApiEnvelope(UserResponseDto)
+  @ApiEnvelope(UserListFiltersResponseDto)
+  @RequirePermission(Fin01, View)
+  @Get('filters')
+  findFilters(@CurrentUser() user: IAuthUser): Promise<IUserListFilters> {
+    return this.directory.findFilters(user);
+  }
+
+  @ApiEnvelope(UserDetailResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IUserView> {
-    return this.usersService.findOne(id);
+  findOne(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUserDetailView> {
+    return this.directory.findOne(user, id, audit, path);
   }
 
-  @ApiEnvelope(UserResponseDto)
+  @ApiEnvelope(CreatedUserResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.CONFLICT)
+  @RequirePermission(Fin01, Create)
+  @Post()
+  create(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: CreateUserDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<ICreatedUserView> {
+    return this.accounts.create(user, dto, audit);
+  }
+
+  @ApiEnvelope(UserDetailResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
-  @RequirePermission(EAuditModule.Fin01, EPermissionAction.Update)
+  @ApiHeader({ ...CONFIRM_HEADER, required: false })
+  @RequirePermission(Fin01, Update)
+  @AllowInactiveCompany()
   @Patch(':id')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto): Promise<IUserView> {
-    return this.usersService.update(id, dto);
+  update(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateUserDto,
+    @Headers(CONFIRM_PASSWORD_HEADER) confirmPassword: string | undefined,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUserDetailView> {
+    return this.edits.update(user, id, dto, {
+      confirmPassword: decodeConfirmPassword(confirmPassword),
+      audit,
+      path,
+    });
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(TemporaryPasswordIssueResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @ApiHeader(CONFIRM_HEADER)
+  @RequirePermission(Fin01, Update)
+  @AllowInactiveCompany()
+  @ConfirmPassword()
+  @Post(':id/temporary-password')
+  reissueTemporaryPassword(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<ITemporaryPasswordIssueView> {
+    return this.accounts.reissueTemporaryPassword(user, id, audit);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(UserLockResultResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(Fin01, Remove)
+  @AllowInactiveCompany()
+  @Post(':id/lock')
+  lock(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUserLockResult> {
+    return this.locks.lock(user, id, audit, path);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(TemporaryPasswordIssueResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @ApiHeader(CONFIRM_HEADER)
+  @RequirePermission(Fin01, Remove)
+  @AllowInactiveCompany()
+  @ConfirmPassword()
+  @Post(':id/unlock')
+  unlock(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<ITemporaryPasswordIssueView> {
+    return this.locks.unlock(user, id, audit);
+  }
+
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Every temporary lock of the email is gone' })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(Fin01, Remove)
+  @Delete(':id/temporary-lock')
+  removeTemporaryLock(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<void> {
+    return this.accounts.removeTemporaryLock(user, id, audit);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(UserLockResultResponseDto)
+  @ApiErrors(HttpStatus.CONFLICT)
+  @ApiHeader(CONFIRM_HEADER)
+  @Post(':id/emergency-lock')
+  lockInEmergency(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers(CONFIRM_PASSWORD_HEADER) confirmPassword: string | undefined,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUserLockResult> {
+    return this.locks.lockInEmergency(user, id, {
+      confirmPassword: decodeConfirmPassword(confirmPassword),
+      audit,
+      path,
+    });
   }
 }

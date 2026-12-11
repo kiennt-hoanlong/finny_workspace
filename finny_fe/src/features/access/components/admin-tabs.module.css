@@ -1,0 +1,39 @@
+/* Figma "Tab Line" as links: the current screen is underlined in the primary colour. */
+.tabs {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.tab {
+  margin-bottom: calc(-1 * var(--mindra-border-width-1));
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+  border-bottom: var(--mindra-border-width-2) solid transparent;
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--mindra-foreground);
+}
+
+.active,
+.active:hover {
+  border-bottom-color: var(--mindra-primary);
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.select {
+  width: 100%;
+}
+
+@media (width >= 48rem) {
+  .select {
+    width: 20rem;
+  }
+}

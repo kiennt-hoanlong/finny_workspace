@@ -1,0 +1,250 @@
+import { EApiErrorCode } from '@finny/shared';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { hasUnsavedChanges } from '@/lib';
+import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
+
+import { authKeys } from '../queries';
+import { ChangePasswordForm } from './change-password-form';
+
+const LABELS = {
+  current: 'Mật khẩu hiện tại',
+  next: 'Mật khẩu mới',
+  repeat: 'Nhập lại mật khẩu mới',
+};
+const TEMPORARY = 'Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục';
+const POLICY = 'Mật khẩu chưa đạt yêu cầu. Hãy dùng từ 8 đến 128 ký tự, gồm cả chữ và số';
+const MISMATCH = 'Mật khẩu nhập lại không khớp. Hãy nhập lại';
+const SAME = 'Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác';
+const WRONG = 'Mật khẩu hiện tại không đúng. Hãy nhập lại';
+const CURRENT = 'old-password1';
+const NEXT = 'new-password1';
+
+/** Records every body the change-password endpoint receives. */
+const answerChange = (respond: () => Response): unknown[] => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.post('*/api/auth/change-password', async ({ request }) => {
+      bodies.push(await request.json());
+      return respond();
+    }),
+  );
+  return bodies;
+};
+
+const renderForm = async (mustChangePassword = false) => {
+  server.use(
+    http.get('*/api/backend/auth/me', () =>
+      HttpResponse.json({ ...sessionUserFixture, mustChangePassword }),
+    ),
+  );
+  const view = renderWithProviders(<ChangePasswordForm />, {
+    locale: 'vi',
+    route: '/change-password',
+  });
+  await screen.findByLabelText(LABELS.current);
+  await waitFor(() => expect(view.queryClient.getQueryData(authKeys.session)).toBeTruthy());
+  return view;
+};
+
+const paste = async (label: string, value: string): Promise<void> => {
+  if (!value) return;
+  await userEvent.click(screen.getByLabelText(label));
+  await userEvent.paste(value);
+};
+
+const submit = async (current: string, next: string, repeat: string): Promise<void> => {
+  await paste(LABELS.current, current);
+  await paste(LABELS.next, next);
+  await paste(LABELS.repeat, repeat);
+  await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+};
+
+describe('ChangePasswordForm', () => {
+  it.each([
+    ['current', '', NEXT, NEXT],
+    ['next', CURRENT, '', NEXT],
+    ['repeat', CURRENT, NEXT, ''],
+  ] as const)(
+    'names the empty %s field, marks it and sends nothing (2e)',
+    async (field, current, next, repeat) => {
+      const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
+      await renderForm();
+      await submit(current, next, repeat);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        `Chưa nhập ${LABELS[field]}. Hãy nhập đủ ba ô mật khẩu`,
+      );
+      expect(screen.getByLabelText(LABELS[field])).toHaveAttribute('aria-invalid', 'true');
+      expect(bodies).toEqual([]);
+    },
+  );
+
+  it('reports unsaved input once a password is typed (v2.39, logout step 3)', async () => {
+    await renderForm();
+    expect(hasUnsavedChanges()).toBe(false);
+
+    await userEvent.type(screen.getByLabelText(LABELS.next), 'abc12345');
+
+    expect(hasUnsavedChanges()).toBe(true);
+  });
+
+  it('marks every empty field and names the first one (2e)', async () => {
+    await renderForm();
+    await submit('', '', '');
+
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.map((alert) => alert.textContent)).toEqual([
+      'Chưa nhập Mật khẩu hiện tại. Hãy nhập đủ ba ô mật khẩu',
+    ]);
+    Object.values(LABELS).forEach((label) =>
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true'),
+    );
+  });
+
+  it.each([
+    ['next', 'Mật khẩu mới'],
+    ['repeat', 'Nhập lại mật khẩu mới'],
+  ] as const)(
+    'keeps 128 characters of a longer paste into the %s box and says so (NFR 8, v2.39)',
+    async (box, label) => {
+      await renderForm();
+      await userEvent.click(screen.getByLabelText(LABELS[box]));
+      await userEvent.paste(`a1${'x'.repeat(127)}`);
+
+      expect(screen.getByLabelText(LABELS[box])).toHaveValue(`a1${'x'.repeat(126)}`);
+      expect(
+        await screen.findByText(`${label} tối đa 128 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại`),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['7 characters', 'abcdef1'],
+    ['letters only', 'abcdefghij'],
+    ['digits only', '1234567890'],
+  ])(
+    'refuses a new password of %s with the policy message and sends nothing (2b)',
+    async (_case, next) => {
+      const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
+      await renderForm();
+      await submit(CURRENT, next, next);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(POLICY);
+      expect(screen.getByRole('alert').textContent).toBe(POLICY);
+      expect(screen.getByLabelText(LABELS.next)).toHaveAttribute('aria-invalid', 'true');
+      expect(bodies).toEqual([]);
+    },
+  );
+
+  it('refuses a repeat that differs and sends nothing (2c)', async () => {
+    const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
+    await renderForm();
+    await submit(CURRENT, NEXT, 'new-password2');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MISMATCH);
+    expect(screen.getByLabelText(LABELS.repeat)).toHaveAttribute('aria-invalid', 'true');
+    expect(bodies).toEqual([]);
+  });
+
+  it('refuses a new password equal to the current one and sends nothing (2d)', async () => {
+    const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
+    await renderForm();
+    await submit(CURRENT, CURRENT, CURRENT);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAME);
+    expect(bodies).toEqual([]);
+  });
+
+  it.each([
+    ['8 characters', 'abcdefg1'],
+    ['128 characters', `a1${'x'.repeat(126)}`],
+  ])('sends a new password of %s (E01)', async (_case, next) => {
+    const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
+    await renderForm();
+    await submit(CURRENT, next, next);
+
+    await waitFor(() => expect(bodies).toEqual([{ currentPassword: CURRENT, newPassword: next }]));
+  });
+
+  it.each([
+    ['2a', EApiErrorCode.CurrentPasswordWrong, 403, WRONG],
+    ['2d', EApiErrorCode.NewPasswordSameAsCurrent, 400, SAME],
+    ['2b', EApiErrorCode.ValidationFailed, 400, POLICY],
+  ])(
+    'shows the message of branch %s when the server refuses',
+    async (_branch, code, status, text) => {
+      answerChange(() => HttpResponse.json({ code }, { status }));
+      const { router } = await renderForm();
+      await submit(CURRENT, NEXT, NEXT);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(screen.getByRole('alert').textContent).toBe(text);
+      expect(router.state.location.pathname).toBe('/change-password');
+    },
+  );
+
+  it.each([EApiErrorCode.LoginLockStarted, EApiErrorCode.LoginLocked])(
+    'says until when the account is locked on %s (2a)',
+    async (code) => {
+      answerChange(() => HttpResponse.json({ code, retryAfterSeconds: 600 }, { status: 429 }));
+      await renderForm();
+      await submit(CURRENT, NEXT, NEXT);
+
+      expect(
+        await screen.findByText(/^Tài khoản đang bị khóa tạm đến \d{2}:\d{2}\. Hãy thử lại sau$/),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('drops the session and opens the login page with the message after the change', async () => {
+    const bodies = answerChange(() => new HttpResponse(null, { status: 204 }));
+    const { router, queryClient } = await renderForm();
+    await submit(CURRENT, NEXT, NEXT);
+
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        pathname: '/login',
+        search: '?reason=password-changed',
+      }),
+    );
+    expect(bodies).toEqual([{ currentPassword: CURRENT, newPassword: NEXT }]);
+    expect(queryClient.getQueryData(authKeys.session)).toBeNull();
+    const cached = JSON.stringify(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state),
+    );
+    expect(cached).not.toContain(CURRENT);
+    expect(cached).not.toContain(NEXT);
+  });
+
+  it('opens the login page with the session message when the session has ended', async () => {
+    answerChange(() => HttpResponse.json({}, { status: 401 }));
+    const { router } = await renderForm();
+    await submit(CURRENT, NEXT, NEXT);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(new URLSearchParams(router.state.location.search).get('reason')).toBe('session-ended');
+  });
+
+  it('tells a user on a temporary password to change it, with no way back to the profile (1a)', async () => {
+    await renderForm(true);
+
+    expect(screen.getByRole('status')).toHaveTextContent(TEMPORARY);
+    expect(screen.queryByRole('link', { name: 'Quay lại Hồ sơ của tôi' })).not.toBeInTheDocument();
+  });
+
+  it('offers the way back to the profile to a user who changes the password by choice', async () => {
+    await renderForm();
+
+    expect(screen.queryByText(TEMPORARY)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quay lại Hồ sơ của tôi' })).toHaveAttribute(
+      'href',
+      '/profile',
+    );
+  });
+});

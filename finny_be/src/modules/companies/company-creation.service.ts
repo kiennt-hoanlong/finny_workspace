@@ -1,0 +1,150 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  ECompanyRole,
+  ICompanyDetail,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { displayCompanyName } from '../../common/rules/company-name';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { ControlRecipientsService } from '../notifications/control-recipients.service';
+import { ENotificationKind } from '../notifications/notification-kinds';
+import { NotificationsService } from '../notifications/notifications.service';
+import { UsersService } from '../users/users.service';
+import { composeCompanyEntry } from './company-audit';
+import { checkCodeFree, checkParent, checkTaxCodeFree, sortByField } from './company-checks';
+import { CompanyDirectoryService } from './company-directory.service';
+import {
+  IWriter,
+  orCompanyTaken,
+  STORED_SELECT,
+  toAuditValues,
+  toStoredRatio,
+} from './company-store';
+import { checkCompanyFields } from './company.rules';
+import { CreateCompanyDto } from './dto/create-company.dto';
+
+/** FIN-01 QT-24 a: the original name of the administrator role, kept next to a renamed one. */
+const ADMINISTRATOR_ROLE_NAME = 'Quản trị';
+
+/**
+ * Adding a company (FIN-01 UC 4.6, sequence diagram 13). The fields are checked and the company
+ * written in one serializable transaction, with its audit lines and notices; mails leave after
+ * it. Every broken field is answered at once (`FIELDS_REJECTED`).
+ */
+@Injectable()
+export class CompanyCreationService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly users: UsersService,
+    private readonly directory: CompanyDirectoryService,
+    private readonly notifications: NotificationsService,
+    private readonly controlRecipients: ControlRecipientsService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  /**
+   * Main flow, steps 4 and 5: the company and the administrator role of its creator are saved
+   * together or not at all (QT-45.3 b). The creator's sessions stay open (QT-07 e).
+   */
+  async create(
+    user: IAuthUser,
+    dto: CreateCompanyDto,
+    audit: IAuditContext,
+  ): Promise<ICompanyDetail> {
+    const writer = { user, audit, actor: (await this.users.findOne(user.id)).name };
+    const saved = await orCompanyTaken(
+      this.prisma,
+      () => this.prisma.serializable((tx) => this.createIn(tx, dto, writer)),
+      dto.taxCode,
+    );
+    this.notifications.dispatchAll(saved.noticeIds);
+    return this.directory.findOne(user, saved.id);
+  }
+
+  private async createIn(
+    tx: Prisma.TransactionClient,
+    dto: CreateCompanyDto,
+    { user, actor, audit }: IWriter,
+  ): Promise<{ id: string; noticeIds: string[] }> {
+    const errors = checkCompanyFields({ ...dto, isRoot: false }, () => true);
+    const isClean = (field: string): boolean => errors.every((error) => error.field !== field);
+    // S1f: a creation cannot carry an evidence file yet (plan step 20), so it cannot allow dual roles.
+    if (dto.isDualRoleAllowed) {
+      errors.push(fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid));
+    }
+    if (isClean('code')) {
+      errors.push(...(await checkCodeFree(tx, dto.code)));
+    }
+    if (dto.taxCode !== null && isClean('taxCode')) {
+      errors.push(...(await checkTaxCodeFree(tx, dto.taxCode, null)));
+    }
+    if (dto.parentId !== null) {
+      errors.push(...(await checkParent(tx, null, dto.parentId)));
+    }
+    if (errors.length > 0) {
+      throw fieldsRejected(sortByField(errors));
+    }
+    const company = await tx.company.create({
+      data: {
+        code: dto.code,
+        name: dto.name,
+        shortName: dto.shortName,
+        taxCode: dto.taxCode,
+        parentCompanyId: dto.parentId,
+        ownershipRatio: toStoredRatio(dto.ownershipRatio),
+        allowDualRoles: dto.isDualRoleAllowed,
+      },
+      select: STORED_SELECT,
+    });
+    const role = ECompanyRole.CompanyAdmin;
+    // Assigned by the system: no "assigned by", and the creator's sessions are not ended.
+    await tx.userCompanyRole.create({ data: { userId: user.id, companyId: company.id, role } });
+    const recipients = await this.controlRecipients.findForRoleAssignment(
+      tx,
+      user.id,
+      company.id,
+      role,
+    );
+    const noticeIds = await this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.RoleAssignedControl,
+      payload: {
+        actor,
+        accountName: actor,
+        roleName: await this.findAdministratorRoleName(tx),
+        companyName: displayCompanyName(company),
+        at: new Date().toISOString(),
+      },
+    });
+    await this.auditLog.record(tx, audit, [
+      composeCompanyEntry(EAuditAction.Create, company.id, { after: toAuditValues(company) }),
+      {
+        action: EAuditAction.Create,
+        objectType: EAuditObjectType.UserCompanyRole,
+        module: EAuditModule.Fin01,
+        objectId: `${user.id}:${company.id}:${role}`,
+        companyId: company.id,
+        after: { userId: user.id, companyId: company.id, role },
+      },
+    ]);
+    return { id: company.id, noticeIds };
+  }
+
+  /** The display name, followed by the original one when they differ (QT-24 d). */
+  private async findAdministratorRoleName(tx: Prisma.TransactionClient): Promise<string> {
+    const { displayName } = await tx.companyRoleDefinition.findUniqueOrThrow({
+      where: { code: ECompanyRole.CompanyAdmin },
+      select: { displayName: true },
+    });
+    return displayName === ADMINISTRATOR_ROLE_NAME
+      ? displayName
+      : `${displayName} (${ADMINISTRATOR_ROLE_NAME})`;
+  }
+}

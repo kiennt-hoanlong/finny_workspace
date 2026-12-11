@@ -135,7 +135,7 @@ describe('FIN-01 QT-46 and QT-47: the initial setup and the notices it sends', (
       ).toEqual([
         ['HL', 'BTGD', 'Ban Tổng giám đốc', null],
         ['HL', 'KD', 'Bộ phận Kinh doanh', 'Trưởng bộ phận kinh doanh'],
-        ['HL', 'KTT', 'Bộ phận Kế toán trưởng', 'Kế toán trưởng'],
+        ['HL', 'KTT', 'Bộ phận Kế toán', 'Kế toán trưởng'],
         ['HL', 'NS', 'Bộ phận Nhân sự', 'Trưởng bộ phận nhân sự'],
         ['MDR', 'BGD', 'Ban Giám đốc', null],
         ['MDR', 'CL', 'Bộ phận Chiến lược', 'Trưởng bộ phận chiến lược'],
@@ -371,6 +371,37 @@ describe('FIN-01 QT-46 and QT-47: the initial setup and the notices it sends', (
           /^Đội phát triển, người chạy lệnh Kỹ sư trực, vừa cấp lại mật khẩu tạm trên tài khoản của Quản trị viên lúc \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\. Hãy xem lại nếu việc này không theo chỉ đạo$/,
         );
         expect(mailsTo(ADMIN_EMAIL, 'Finny: thông báo kiểm soát')).toHaveLength(0);
+      });
+
+      it('H15 removes every temporary lock and count of the email, as a reissue does (QT-47.3 h, QT-05 h)', async () => {
+        const otherIp = '203.0.113.41';
+        for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+          await signIn(app, ADMIN_EMAIL, { password: 'Wrong-passw0rd', ip: IP });
+        }
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          await signIn(app, ADMIN_EMAIL, { password: 'Wrong-passw0rd', ip: otherIp });
+        }
+        expect((await signIn(app, ADMIN_EMAIL, { ip: IP })).code).toBe(EApiErrorCode.LoginLocked);
+
+        await setup.resendTemporaryPassword({ email: ADMIN_EMAIL, runBy: 'Kỹ sư trực' });
+
+        expect(await app.prisma.loginFailureCounter.count()).toBe(0);
+        const reply = await signIn(app, ADMIN_EMAIL, {
+          password: mailedPassword(ADMIN_EMAIL),
+          ip: IP,
+        });
+        expect(reply.status).toBe(200);
+      });
+
+      it('E14 runs as usual when the email has no temporary lock', async () => {
+        await setup.resendTemporaryPassword({ email: ADMIN_EMAIL, runBy: 'Kỹ sư trực' });
+
+        expect(await app.prisma.loginFailureCounter.count()).toBe(0);
+        const reply = await signIn(app, ADMIN_EMAIL, {
+          password: mailedPassword(ADMIN_EMAIL),
+          ip: IP,
+        });
+        expect(reply.status).toBe(200);
       });
 
       it('E09 says so when the new password could not be mailed', async () => {

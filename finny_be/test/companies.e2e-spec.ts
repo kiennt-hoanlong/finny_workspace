@@ -1,0 +1,1258 @@
+import {
+  ADMIN_LIST_PAGE_SIZE,
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EAuditRejectionReason,
+  ECompanyStatus,
+  EPermissionAction,
+  ERecordHistoryChange,
+  ERecordHistoryField,
+  IWorkingCompany,
+} from '@finny/shared';
+import { CompanyRole, OutboxStatus, SessionEndReason, User, UserStatus } from '@prisma/client';
+import { z } from 'zod';
+import {
+  createCompany,
+  createUser,
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  setUpGroup,
+  signIn,
+  waitFor,
+} from './support/actors';
+import { IReply } from './support/api';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import {
+  companyDeactivationPreviewSchema,
+  companyDetailSchema,
+  companyEditOptionsSchema,
+  companyListItemSchema,
+  fieldsRejectedSchema,
+  mentionsSchema,
+  pageMetaSchema,
+  recordHistoryEntrySchema,
+} from './support/schemas';
+
+const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
+const ADMIN_IP = '203.0.113.80';
+const USER_IP = '203.0.113.81';
+const WRONG = 'Wrong-passw0rd';
+const TIME = String.raw`\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}`;
+const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
+const TAIL = `lúc ${TIME}\\. Hãy xem lại nếu việc này không theo chỉ đạo$`;
+const NO_ACTIONS = {
+  canEdit: false,
+  canUploadEvidence: false,
+  canDeactivate: false,
+  canReactivate: false,
+};
+
+const pageSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(companyListItemSchema),
+  meta: pageMetaSchema,
+});
+const historySchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(recordHistoryEntrySchema),
+  meta: pageMetaSchema,
+});
+
+/** Today in Vietnam, as the history filter reads days. */
+const vietnamDay = (offsetDays = 0): string =>
+  new Date(Date.now() + 7 * 3_600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
+
+describe('FIN-01 UC 4.6: companies', () => {
+  let app: ITestApp;
+  let group: IGroup;
+  let admin: User;
+  let ceo: User;
+  let director: User;
+  let chief: User;
+  let qc: User;
+  let strategy: User;
+  /** The administrator: holds the role at Hoàn Long and Mindra, works in Mindra. */
+  let qt: ISession;
+
+  const settled = (): Promise<void> =>
+    waitFor(
+      async () =>
+        (await app.prisma.notificationOutbox.count({ where: { status: OutboxStatus.PENDING } })) ===
+        0,
+    );
+  const controlMailsTo = (user: User) =>
+    app.outbox.filter((mail) => mail.to === user.email && mail.subject === CONTROL_SUBJECT);
+  const list = async (session: ISession, query = '') =>
+    pageSchema.parse((await app.api.get(`/companies${query}`, { token: session.token })).body);
+  const detailOf = async (session: ISession, id: string) =>
+    companyDetailSchema.parse(
+      (await app.api.get(`/companies/${id}`, { token: session.token })).data,
+    );
+  const create = (session: ISession, body: object): Promise<IReply> =>
+    app.api.post('/companies', { ...session, body, ip: ADMIN_IP });
+  const edit = (session: ISession, id: string, body: object): Promise<IReply> =>
+    app.api.patch(`/companies/${id}`, { ...session, body, ip: ADMIN_IP });
+  const deactivate = (session: ISession, id: string): Promise<IReply> =>
+    app.api.post(`/companies/${id}/deactivate`, { ...session, ip: ADMIN_IP });
+  const reactivate = (session: ISession, id: string): Promise<IReply> =>
+    app.api.post(`/companies/${id}/reactivate`, { ...session, ip: ADMIN_IP });
+  /** The Add dialog filled in: a company under Hoàn Long, without dual roles. */
+  const newCompany = (changes: object = {}) => ({
+    code: 'X01',
+    name: 'Công ty X',
+    shortName: 'Công ty X',
+    taxCode: null,
+    parentId: group.hoanLong.id,
+    ownershipRatio: '92.00',
+    isDualRoleAllowed: false,
+    ...changes,
+  });
+  /** The Edit dialog as the page would send it back, with some fields changed. */
+  const formOf = async (id: string, changes: object = {}) => {
+    const detail = await detailOf(qt, id);
+    return {
+      name: detail.name,
+      shortName: detail.shortName,
+      taxCode: detail.taxCode,
+      address: detail.address,
+      parentId: detail.parent?.id ?? null,
+      ownershipRatio: detail.ownershipRatio,
+      chiefAccountantId: detail.chiefAccountant?.id ?? null,
+      legalRepresentativeId: detail.legalRepresentative?.id ?? null,
+      isDualRoleAllowed: detail.isDualRoleAllowed,
+      updatedAt: detail.updatedAt,
+      ...changes,
+    };
+  };
+  const fieldErrorsOf = (reply: IReply) =>
+    fieldsRejectedSchema
+      .parse(reply.body)
+      .fieldErrors.map(({ field, code, mentions }) => ({ field, code, mentions }));
+  const fieldCodesOf = (reply: IReply) =>
+    fieldErrorsOf(reply).map(({ field, code }) => [field, code]);
+  const statusOf = async (id: string) =>
+    (await app.prisma.company.findUniqueOrThrow({ where: { id } })).status;
+  const rejections = () =>
+    app.prisma.auditLog.findMany({
+      where: { action: EAuditAction.Rejected },
+      orderBy: { seq: 'asc' },
+    });
+  /** A company made straight in the database, under Hoàn Long unless told otherwise. */
+  const companyX = (data: Parameters<typeof createCompany>[1] = {}): Promise<IWorkingCompany> =>
+    createCompany(app, { code: 'X', name: 'Công ty X', ...data });
+  /** A company made through the API by the administrator, who then holds the role there. */
+  const createdByQt = async (changes: object = {}): Promise<string> => {
+    const reply = await create(qt, newCompany(changes));
+    if (reply.status !== 201) {
+      throw new Error(`create answered ${reply.status}: ${JSON.stringify(reply.body)}`);
+    }
+    return companyDetailSchema.parse(reply.data).id;
+  };
+  const isOpen = async (token: string): Promise<boolean> =>
+    (await app.api.get('/auth/me', { token })).status === 200;
+
+  beforeAll(async () => {
+    app = await startApp();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    app.refusedAddresses.clear();
+    group = await setUpGroup(app);
+    ({
+      administrator: admin,
+      ceoHoanLong: ceo,
+      directorMindra: director,
+      chiefAccountant: chief,
+      qcHead: qc,
+      strategyHead: strategy,
+    } = group.people);
+    qt = await openSession(app, admin.email, { ip: ADMIN_IP });
+  });
+
+  afterEach(() => settled());
+
+  afterAll(() => app.close());
+
+  describe('the list and the page of a company (Bảng 3.8)', () => {
+    it('H01 lists every company by code, 50 to a page, with its parent, ratio and dual roles', async () => {
+      const page = await list(qt);
+
+      expect(page.meta).toEqual({ page: 1, limit: ADMIN_LIST_PAGE_SIZE, total: 2, totalPages: 1 });
+      expect(page.data).toEqual([
+        expect.objectContaining({
+          code: 'HL',
+          parent: null,
+          ownershipRatio: null,
+          isDualRoleAllowed: true,
+        }),
+        expect.objectContaining({
+          code: 'MDR',
+          parent: { id: group.hoanLong.id, code: 'HL', name: 'Hoàn Long' },
+          ownershipRatio: '92.00',
+          isDualRoleAllowed: true,
+          status: ECompanyStatus.Active,
+        }),
+      ]);
+    });
+
+    it('H02 filters the list by status', async () => {
+      const inactive = await companyX({ status: ECompanyStatus.Inactive });
+
+      expect((await list(qt, '?status=ACTIVE')).data.map(({ code }) => code)).toEqual([
+        'HL',
+        'MDR',
+      ]);
+      expect((await list(qt, '?status=INACTIVE')).data.map(({ id }) => id)).toEqual([inactive.id]);
+      expect((await app.api.get('/companies?limit=51', { token: qt.token })).code).toBe(
+        EApiErrorCode.ValidationFailed,
+      );
+    });
+
+    it('H03 shows the administrator at Hoàn Long every write of Mindra, though they work in Mindra', async () => {
+      const mindra = await detailOf(qt, group.mindra.id);
+
+      expect(mindra).toMatchObject({
+        code: 'MDR',
+        isRoot: false,
+        parent: { code: 'HL' },
+        ownershipRatio: '92.00',
+        currency: 'VND',
+        accountingRegime: 'TT99',
+        chiefAccountant: { id: chief.id, name: 'Kế toán trưởng' },
+        legalRepresentative: { id: director.id, name: 'Giám đốc Mindra' },
+        isDualRoleAllowed: true,
+        evidences: [],
+        actions: {
+          canEdit: true,
+          canUploadEvidence: true,
+          canDeactivate: true,
+          canReactivate: false,
+        },
+      });
+      expect((await app.api.get('/companies/actions', { token: qt.token })).data).toEqual({
+        canCreate: true,
+      });
+    });
+
+    it('R20 never offers to deactivate Hoàn Long, refuses it, and refuses it a parent', async () => {
+      const hoanLong = await detailOf(qt, group.hoanLong.id);
+      expect(hoanLong).toMatchObject({ isRoot: true, parent: null });
+      expect(hoanLong.actions.canDeactivate).toBe(false);
+
+      const reply = await deactivate(qt, group.hoanLong.id);
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.CompanyIsRoot);
+
+      const withParent = await edit(
+        qt,
+        group.hoanLong.id,
+        await formOf(group.hoanLong.id, { parentId: group.mindra.id }),
+      );
+      expect(fieldCodesOf(withParent)).toEqual([
+        ['parentId', EApiErrorCode.CompanyRootHasNoParent],
+      ]);
+      expect(await statusOf(group.hoanLong.id)).toBe(ECompanyStatus.Active);
+    });
+
+    it('R02 refuses the list to someone without View of FIN-01', async () => {
+      const atMindra = await openSession(app, qc.email, { ip: USER_IP });
+
+      const reply = await app.api.get('/companies', { token: atMindra.token });
+
+      expect(reply.status).toBe(403);
+      expect(reply.code).toBe(EApiErrorCode.PermissionDenied);
+    });
+
+    it('R18 has no route that deletes a company or an evidence file', async () => {
+      const company = await app.api.delete(`/companies/${group.mindra.id}`, qt);
+      const evidence = await app.api.delete(
+        `/companies/${group.mindra.id}/evidences/${group.mindra.id}`,
+        qt,
+      );
+
+      expect([company.status, evidence.status]).toEqual([404, 404]);
+      expect(await statusOf(group.mindra.id)).toBe(ECompanyStatus.Active);
+    });
+  });
+
+  describe('who may change companies (QT-32)', () => {
+    const { HardLock, MissingPermission } = EAuditRejectionReason;
+    /** Switches a FIN-01 cell of the administrator role off in the matrix (QT-40 b). */
+    const switchOff = (action: EPermissionAction) =>
+      app.prisma.rolePermission.deleteMany({
+        where: {
+          role: CompanyRole.COMPANY_ADMIN,
+          permissionCode: composePermissionCode(EAuditModule.Fin01, action),
+        },
+      });
+
+    it('R01 refuses every write to an administrator of Mindra only and to the director, and logs each', async () => {
+      await grantRole(app, strategy.id, group.mindra.id, CompanyRole.COMPANY_ADMIN);
+      const mindraAdmin = await openSession(app, strategy.email, {
+        ip: USER_IP,
+        companyId: group.mindra.id,
+      });
+      const ceoAtHoanLong = await openSession(app, ceo.email, { ip: USER_IP });
+
+      expect((await app.api.get('/companies/actions', { token: mindraAdmin.token })).data).toEqual({
+        canCreate: false,
+      });
+      expect((await detailOf(mindraAdmin, group.mindra.id)).actions).toEqual(NO_ACTIONS);
+      const inactive = await companyX({ status: ECompanyStatus.Inactive });
+      const replies = [
+        await create(mindraAdmin, newCompany()),
+        await edit(mindraAdmin, group.mindra.id, await formOf(group.mindra.id, { name: 'M' })),
+        await deactivate(mindraAdmin, group.mindra.id),
+        await reactivate(mindraAdmin, inactive.id),
+        await create(ceoAtHoanLong, newCompany({ code: 'X02' })),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual(
+        replies.map(() => [403, EApiErrorCode.PermissionDenied]),
+      );
+      const refused = await rejections();
+      expect(refused).toHaveLength(5);
+      expect(refused.map(({ actorId }) => actorId)).toEqual([
+        strategy.id,
+        strategy.id,
+        strategy.id,
+        strategy.id,
+        ceo.id,
+      ]);
+      expect(refused.every(({ module }) => module === EAuditModule.Fin01)).toBe(true);
+      // The administrator of Mindra would pass with the role at Hoàn Long: a missing permission.
+      // No change of the matrix could let the director through: a hard lock.
+      expect(refused.map(({ after }) => after)).toEqual([
+        { path: '/api/v1/companies', attempted: 'FIN-01.create', reason: MissingPermission },
+        {
+          path: `/api/v1/companies/${group.mindra.id}`,
+          attempted: 'FIN-01.update',
+          reason: MissingPermission,
+        },
+        {
+          path: `/api/v1/companies/${group.mindra.id}/deactivate`,
+          attempted: 'FIN-01.delete',
+          reason: MissingPermission,
+        },
+        {
+          path: `/api/v1/companies/${inactive.id}/reactivate`,
+          attempted: 'FIN-01.delete',
+          reason: MissingPermission,
+        },
+        { path: '/api/v1/companies', attempted: 'FIN-01.create', reason: HardLock },
+      ]);
+      expect(await app.prisma.company.count()).toBe(3);
+    });
+
+    it('R38 follows the Create cell of the administrator role: off, no Add button and the write is refused and logged', async () => {
+      await switchOff(EPermissionAction.Create);
+
+      expect((await app.api.get('/companies/actions', { token: qt.token })).data).toEqual({
+        canCreate: false,
+      });
+      const reply = await create(qt, newCompany());
+
+      expect([reply.status, reply.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+      const refused = await rejections();
+      expect(refused.map(({ actorId, module, after }) => [actorId, module, after])).toEqual([
+        [
+          admin.id,
+          EAuditModule.Fin01,
+          { path: '/api/v1/companies', attempted: 'FIN-01.create', reason: MissingPermission },
+        ],
+      ]);
+      expect(await app.prisma.company.count()).toBe(2);
+      // The other cells still work.
+      expect((await detailOf(qt, group.mindra.id)).actions).toMatchObject({
+        canEdit: true,
+        canDeactivate: true,
+      });
+    });
+
+    it('R39 follows the Delete cell of the administrator role: off, no Deactivate or Reactivate and both are refused and logged', async () => {
+      await switchOff(EPermissionAction.Delete);
+      const inactive = await companyX({ status: ECompanyStatus.Inactive });
+
+      expect((await detailOf(qt, group.mindra.id)).actions).toEqual({
+        ...NO_ACTIONS,
+        canEdit: true,
+        canUploadEvidence: true,
+      });
+      expect((await detailOf(qt, inactive.id)).actions).toEqual(NO_ACTIONS);
+      const replies = [await deactivate(qt, group.mindra.id), await reactivate(qt, inactive.id)];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [403, EApiErrorCode.PermissionDenied],
+        [403, EApiErrorCode.PermissionDenied],
+      ]);
+      expect((await rejections()).map(({ after }) => after)).toEqual([
+        {
+          path: `/api/v1/companies/${group.mindra.id}/deactivate`,
+          attempted: 'FIN-01.delete',
+          reason: MissingPermission,
+        },
+        {
+          path: `/api/v1/companies/${inactive.id}/reactivate`,
+          attempted: 'FIN-01.delete',
+          reason: MissingPermission,
+        },
+      ]);
+      expect(await statusOf(group.mindra.id)).toBe(ECompanyStatus.Active);
+      expect(await statusOf(inactive.id)).toBe(ECompanyStatus.Inactive);
+    });
+
+    it('asks a write for the working company in the header, like every other write', async () => {
+      const reply = await app.api.post('/companies', {
+        token: qt.token,
+        body: newCompany(),
+        ip: ADMIN_IP,
+      });
+
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.WorkingCompanyChanged);
+    });
+  });
+
+  describe('adding a company (sequence diagram 13)', () => {
+    it('H04 H05 H07 saves the company with the administrator role of its creator, keeps the session and tells every director', async () => {
+      const reply = await create(qt, newCompany());
+
+      expect(reply.status).toBe(201);
+      const created = companyDetailSchema.parse(reply.data);
+      expect(created).toMatchObject({
+        code: 'X01',
+        name: 'Công ty X',
+        parent: { id: group.hoanLong.id },
+        ownershipRatio: '92.00',
+        currency: 'VND',
+        accountingRegime: 'TT99',
+        status: ECompanyStatus.Active,
+        isDualRoleAllowed: false,
+        chiefAccountant: null,
+      });
+      const role = await app.prisma.userCompanyRole.findUniqueOrThrow({
+        where: {
+          userId_companyId_role: {
+            userId: admin.id,
+            companyId: created.id,
+            role: CompanyRole.COMPANY_ADMIN,
+          },
+        },
+      });
+      expect(role.assignedById).toBeNull();
+      expect(await isOpen(qt.token)).toBe(true);
+      const lines = await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Create, companyId: created.id },
+        orderBy: { seq: 'asc' },
+      });
+      expect(
+        lines.map(({ objectType, objectId, actorId }) => [objectType, objectId, actorId]),
+      ).toEqual([
+        [EAuditObjectType.Company, created.id, admin.id],
+        [EAuditObjectType.UserCompanyRole, `${admin.id}:${created.id}:COMPANY_ADMIN`, admin.id],
+      ]);
+
+      await settled();
+      const text = new RegExp(
+        `^Quản trị viên vừa gán vai trò Quản trị cho Quản trị viên tại Công ty X ${TAIL}`,
+      );
+      for (const told of [ceo, director]) {
+        expect(controlMailsTo(told).map(({ text: body }) => body)).toEqual([
+          expect.stringMatching(text),
+        ]);
+      }
+      expect(controlMailsTo(admin)).toEqual([]);
+
+      const moved = await app.api.post('/auth/active-company', {
+        token: qt.token,
+        body: { companyId: created.id },
+      });
+      expect(moved.status).toBeLessThan(300);
+      expect((await app.api.get('/companies', { token: qt.token })).status).toBe(200);
+    });
+
+    it('R03 R09 names every missing or malformed field at once and saves nothing', async () => {
+      const reply = await create(qt, newCompany({ code: '', name: '   ', taxCode: '010987654' }));
+
+      expect(reply.status).toBe(400);
+      expect(fieldCodesOf(reply)).toEqual([
+        ['code', EApiErrorCode.FieldRequired],
+        ['name', EApiErrorCode.FieldRequired],
+        ['taxCode', EApiErrorCode.CompanyTaxCodeInvalid],
+      ]);
+      for (const taxCode of ['0109876543001', '01098765ab']) {
+        expect(fieldCodesOf(await create(qt, newCompany({ taxCode })))).toEqual([
+          ['taxCode', EApiErrorCode.CompanyTaxCodeInvalid],
+        ]);
+      }
+      expect(await app.prisma.company.count()).toBe(2);
+    });
+
+    it('R04 R05 refuses a code or a tax code already used, naming the company that has the tax code', async () => {
+      await app.prisma.company.update({
+        where: { id: group.mindra.id },
+        data: { taxCode: '0109876543' },
+      });
+
+      expect(fieldCodesOf(await create(qt, newCompany({ code: 'MDR' })))).toEqual([
+        ['code', EApiErrorCode.CompanyCodeTaken],
+      ]);
+      expect(fieldErrorsOf(await create(qt, newCompany({ taxCode: '0109876543' })))).toEqual([
+        { field: 'taxCode', code: EApiErrorCode.CompanyTaxCodeTaken, mentions: ['MDR'] },
+      ]);
+      const x = await companyX();
+      expect(
+        fieldErrorsOf(await edit(qt, x.id, await formOf(x.id, { taxCode: '0109876543' }))),
+      ).toEqual([{ field: 'taxCode', code: EApiErrorCode.CompanyTaxCodeTaken, mentions: ['MDR'] }]);
+    });
+
+    it('R06 refuses a company without a parent, or under an inactive one', async () => {
+      const inactive = await companyX({ status: ECompanyStatus.Inactive });
+
+      expect(
+        fieldCodesOf(await create(qt, newCompany({ parentId: null, ownershipRatio: null }))),
+      ).toEqual([['parentId', EApiErrorCode.CompanyParentRequired]]);
+      expect(fieldCodesOf(await create(qt, newCompany({ parentId: inactive.id })))).toEqual([
+        ['parentId', EApiErrorCode.CompanyParentRequired],
+      ]);
+      expect(await app.prisma.company.count({ where: { code: 'X01' } })).toBe(0);
+    });
+
+    it('R08 refuses every ratio out of range, with too many decimals or not a number, never rounding', async () => {
+      for (const ownershipRatio of ['0', '100.01', '92.005', 'abc']) {
+        expect(fieldCodesOf(await create(qt, newCompany({ ownershipRatio })))).toEqual([
+          ['ownershipRatio', EApiErrorCode.OwnershipRatioInvalid],
+        ]);
+      }
+      const forRoot = await edit(
+        qt,
+        group.hoanLong.id,
+        await formOf(group.hoanLong.id, { ownershipRatio: '50' }),
+      );
+      expect(fieldCodesOf(forRoot)).toEqual([
+        ['ownershipRatio', EApiErrorCode.OwnershipRatioInvalid],
+      ]);
+    });
+
+    it('R14 refuses dual roles on a new company: no evidence file can come with it yet (S1f)', async () => {
+      const reply = await create(qt, newCompany({ isDualRoleAllowed: true }));
+
+      expect(fieldCodesOf(reply)).toEqual([
+        ['isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid],
+      ]);
+      expect(await app.prisma.company.count({ where: { code: 'X01' } })).toBe(0);
+      expect(await app.prisma.userCompanyRole.count({ where: { userId: admin.id } })).toBe(4);
+    });
+
+    it('R17 refuses a body that sets the currency or the regime', async () => {
+      for (const extra of [{ currency: 'USD' }, { accountingRegime: 'TT200' }]) {
+        const reply = await create(qt, { ...newCompany(), ...extra });
+        expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
+      }
+      expect(await app.prisma.company.count({ where: { code: 'X01' } })).toBe(0);
+    });
+
+    it('E11 E12 takes the longest values, a ratio of 100 and of 0.01, and two companies without tax code', async () => {
+      const first = await create(
+        qt,
+        newCompany({
+          code: 'C'.repeat(20),
+          name: 'Ê'.repeat(255),
+          shortName: 'S'.repeat(100),
+          taxCode: '0109876543-001',
+          ownershipRatio: '100.00',
+        }),
+      );
+      expect(first.status).toBe(201);
+      const created = companyDetailSchema.parse(first.data);
+      expect(created.ownershipRatio).toBe('100.00');
+
+      const edited = await edit(
+        qt,
+        created.id,
+        await formOf(created.id, { ownershipRatio: '0.01' }),
+      );
+      expect(companyDetailSchema.parse(edited.data).ownershipRatio).toBe('0.01');
+
+      const second = await create(qt, newCompany({ code: 'X02', taxCode: null }));
+      const third = await create(qt, newCompany({ code: 'X03', taxCode: null }));
+      expect([second.status, third.status]).toEqual([201, 201]);
+      expect((await create(qt, newCompany({ code: 'C'.repeat(21) }))).code).toBe(
+        EApiErrorCode.ValidationFailed,
+      );
+    });
+
+    it('E01 creates one company and one role when the same code is sent twice at once', async () => {
+      const replies = await Promise.all([
+        create(qt, newCompany({ code: 'SAME' })),
+        create(qt, newCompany({ code: 'SAME' })),
+      ]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
+      const refused = replies.find(({ status }) => status === 400);
+      expect(refused && fieldCodesOf(refused)).toEqual([['code', EApiErrorCode.CompanyCodeTaken]]);
+      const companies = await app.prisma.company.findMany({ where: { code: 'SAME' } });
+      expect(companies).toHaveLength(1);
+      expect(
+        await app.prisma.userCompanyRole.count({ where: { companyId: companies[0]?.id } }),
+      ).toBe(1);
+    });
+
+    it('E02 creates one of two companies sent at once with the same tax code', async () => {
+      const replies = await Promise.all([
+        create(qt, newCompany({ code: 'A01', taxCode: '0101010101' })),
+        create(qt, newCompany({ code: 'B01', taxCode: '0101010101' })),
+      ]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
+      const refused = replies.find(({ status }) => status === 400);
+      expect(refused && fieldCodesOf(refused)).toEqual([
+        ['taxCode', EApiErrorCode.CompanyTaxCodeTaken],
+      ]);
+      expect(await app.prisma.company.count({ where: { taxCode: '0101010101' } })).toBe(1);
+    });
+  });
+
+  describe('editing a company (sequence diagram 14, Sửa)', () => {
+    it('H09 saves at once, keeps the code, logs before and after, and tells nobody', async () => {
+      const reply = await edit(
+        qt,
+        group.mindra.id,
+        await formOf(group.mindra.id, {
+          name: 'Công ty TNHH Mindra',
+          shortName: 'Mindra JSC',
+          address: '25 Duy Tân, Cầu Giấy, Hà Nội',
+          ownershipRatio: '95.5',
+        }),
+      );
+
+      expect(reply.status).toBe(200);
+      expect(companyDetailSchema.parse(reply.data)).toMatchObject({
+        code: 'MDR',
+        name: 'Công ty TNHH Mindra',
+        shortName: 'Mindra JSC',
+        address: '25 Duy Tân, Cầu Giấy, Hà Nội',
+        ownershipRatio: '95.50',
+      });
+      const [line] = await app.prisma.auditLog.findMany({
+        where: { objectId: group.mindra.id, action: EAuditAction.Update },
+      });
+      expect(line?.before).toEqual({
+        name: 'Mindra',
+        shortName: null,
+        address: null,
+        ownershipRatio: '0.92',
+      });
+      expect(line?.after).toEqual({
+        name: 'Công ty TNHH Mindra',
+        shortName: 'Mindra JSC',
+        address: '25 Duy Tân, Cầu Giấy, Hà Nội',
+        ownershipRatio: '0.955',
+      });
+      await settled();
+      expect(app.outbox.filter(({ subject }) => subject === CONTROL_SUBJECT)).toEqual([]);
+    });
+
+    it('R17 refuses a body that changes the code, the currency or the regime', async () => {
+      for (const extra of [{ code: 'NEW' }, { currency: 'USD' }, { accountingRegime: 'TT200' }]) {
+        const reply = await edit(qt, group.mindra.id, {
+          ...(await formOf(group.mindra.id)),
+          ...extra,
+        });
+        expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
+      }
+      expect(await detailOf(qt, group.mindra.id)).toMatchObject({ code: 'MDR', currency: 'VND' });
+    });
+
+    it('refuses a save over a newer one (COMPANY_CHANGED)', async () => {
+      const stale = await formOf(group.mindra.id, { name: 'One' });
+      await edit(qt, group.mindra.id, await formOf(group.mindra.id, { name: 'Two' }));
+
+      const reply = await edit(qt, group.mindra.id, stale);
+
+      expect(reply.code).toBe(EApiErrorCode.CompanyChanged);
+      expect((await detailOf(qt, group.mindra.id)).name).toBe('Two');
+    });
+
+    it('H10 tells the director of Mindra once about a new chief accountant and legal representative', async () => {
+      await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
+
+      const reply = await edit(
+        qt,
+        group.mindra.id,
+        await formOf(group.mindra.id, {
+          chiefAccountantId: qc.id,
+          legalRepresentativeId: strategy.id,
+        }),
+      );
+
+      expect(reply.status).toBe(200);
+      await settled();
+      expect(controlMailsTo(director).map(({ text }) => text)).toEqual([
+        expect.stringMatching(
+          new RegExp(
+            `^Quản trị viên vừa đổi kế toán trưởng của Mindra từ Kế toán trưởng sang Trưởng bộ phận QC, đổi người đại diện theo pháp luật của Mindra từ Giám đốc Mindra sang Trưởng bộ phận chiến lược ${TAIL}`,
+          ),
+        ),
+      ]);
+      expect([...controlMailsTo(ceo), ...controlMailsTo(qc), ...controlMailsTo(strategy)]).toEqual(
+        [],
+      );
+    });
+
+    it('does not tell the person just named, and tells the next in line instead (QT-46.7)', async () => {
+      const x = await companyX();
+      await grantRole(app, director.id, x.id, CompanyRole.CEO);
+
+      await edit(qt, x.id, await formOf(x.id, { legalRepresentativeId: director.id }));
+
+      await settled();
+      expect(controlMailsTo(director)).toEqual([]);
+      expect(controlMailsTo(ceo)).toHaveLength(1);
+    });
+
+    it('E19 tells the director of Hoàn Long about a company without one, and the other director when he is locked', async () => {
+      const x = await companyX();
+      await grantRole(app, chief.id, x.id, CompanyRole.CHIEF_ACCOUNTANT);
+      await grantRole(app, qc.id, x.id, CompanyRole.CHIEF_ACCOUNTANT);
+
+      await edit(qt, x.id, await formOf(x.id, { chiefAccountantId: chief.id }));
+      await settled();
+      expect(controlMailsTo(ceo)).toHaveLength(1);
+      expect(controlMailsTo(director)).toEqual([]);
+
+      await app.prisma.user.update({ where: { id: ceo.id }, data: { status: UserStatus.LOCKED } });
+      await edit(qt, x.id, await formOf(x.id, { chiefAccountantId: qc.id }));
+      await settled();
+      expect(controlMailsTo(director)).toHaveLength(1);
+    });
+
+    it('R10 refuses a chief accountant who does not hold that role at the company, by name', async () => {
+      const reply = await edit(
+        qt,
+        group.mindra.id,
+        await formOf(group.mindra.id, { chiefAccountantId: qc.id }),
+      );
+
+      expect(fieldErrorsOf(reply)).toEqual([
+        {
+          field: 'chiefAccountantId',
+          code: EApiErrorCode.ChiefAccountantRoleMissing,
+          mentions: ['Trưởng bộ phận QC'],
+        },
+      ]);
+      expect((await detailOf(qt, group.mindra.id)).chiefAccountant?.id).toBe(chief.id);
+    });
+
+    it('R12 refuses a locked person as chief accountant and as legal representative', async () => {
+      await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
+      await app.prisma.user.update({ where: { id: qc.id }, data: { status: UserStatus.LOCKED } });
+
+      const reply = await edit(
+        qt,
+        group.mindra.id,
+        await formOf(group.mindra.id, { chiefAccountantId: qc.id, legalRepresentativeId: qc.id }),
+      );
+
+      expect(fieldErrorsOf(reply)).toEqual([
+        {
+          field: 'chiefAccountantId',
+          code: EApiErrorCode.UserLocked,
+          mentions: ['Trưởng bộ phận QC'],
+        },
+        {
+          field: 'legalRepresentativeId',
+          code: EApiErrorCode.UserLocked,
+          mentions: ['Trưởng bộ phận QC'],
+        },
+      ]);
+    });
+
+    it('E15 keeps a locked chief accountant offered and saved until replaced; other locked people are not offered', async () => {
+      await app.prisma.user.updateMany({
+        where: { id: { in: [chief.id, strategy.id] } },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      const options = companyEditOptionsSchema.parse(
+        (await app.api.get(`/companies/${group.mindra.id}/form-options`, { token: qt.token })).data,
+      );
+      expect(options.chiefAccountants.filter(({ isLocked }) => isLocked)).toEqual([
+        { id: chief.id, name: 'Kế toán trưởng', isLocked: true },
+      ]);
+      expect(options.chiefAccountants.map(({ id }) => id)).not.toContain(strategy.id);
+      expect(options.legalRepresentatives.map(({ id }) => id)).not.toContain(chief.id);
+      expect(options.parentCompanies.map(({ code }) => code)).toEqual(['HL']);
+
+      const reply = await edit(
+        qt,
+        group.mindra.id,
+        await formOf(group.mindra.id, { address: 'Hà Nội' }),
+      );
+      expect(reply.status).toBe(200);
+    });
+
+    it('E16 still offers someone under a temporary lock', async () => {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        await signIn(app, qc.email, { ip: USER_IP, password: WRONG });
+      }
+
+      const options = companyEditOptionsSchema.parse(
+        (await app.api.get(`/companies/${group.mindra.id}/form-options`, { token: qt.token })).data,
+      );
+
+      expect(options.chiefAccountants).toContainEqual({
+        id: qc.id,
+        name: 'Trưởng bộ phận QC',
+        isLocked: false,
+      });
+    });
+
+    it('R07 refuses a parent below the company or the company itself', async () => {
+      const parent = await companyX({ code: 'P' });
+      const child = await companyX({ code: 'C', parentCompanyId: parent.id });
+
+      for (const parentId of [child.id, parent.id]) {
+        const reply = await edit(qt, parent.id, await formOf(parent.id, { parentId }));
+        expect(fieldCodesOf(reply)).toEqual([['parentId', EApiErrorCode.CompanyParentCycle]]);
+      }
+      const options = companyEditOptionsSchema.parse(
+        (await app.api.get(`/companies/${parent.id}/form-options`, { token: qt.token })).data,
+      );
+      expect(options.parentCompanies.map(({ code }) => code)).toEqual(['HL', 'MDR']);
+    });
+
+    it('E03 never makes a cycle when two companies are set under each other at once', async () => {
+      const a = await companyX({ code: 'A' });
+      const b = await companyX({ code: 'B' });
+      const [formA, formB] = [
+        await formOf(a.id, { parentId: b.id }),
+        await formOf(b.id, { parentId: a.id }),
+      ];
+
+      const replies = await Promise.all([edit(qt, a.id, formA), edit(qt, b.id, formB)]);
+
+      expect(replies.filter(({ status }) => status === 200).length).toBeLessThanOrEqual(1);
+      const [storedA, storedB] = await Promise.all(
+        [a, b].map(({ id }) => app.prisma.company.findUniqueOrThrow({ where: { id } })),
+      );
+      expect(storedA?.parentCompanyId === b.id && storedB?.parentCompanyId === a.id).toBe(false);
+    });
+
+    it('R13 refuses to edit an inactive company and offers only to reactivate it (S1e)', async () => {
+      const x = await companyX({ status: ECompanyStatus.Inactive });
+
+      expect((await detailOf(qt, x.id)).actions).toEqual({ ...NO_ACTIONS, canReactivate: true });
+      const reply = await edit(qt, x.id, await formOf(x.id, { name: 'Again' }));
+      expect(reply.status).toBe(403);
+      expect(reply.code).toBe(EApiErrorCode.CompanyInactive);
+    });
+  });
+
+  describe('dual roles and evidence files (QT-36, QT-36c)', () => {
+    const storeEvidence = (companyId: string, fileName = 'Xac-nhan-sieu-nho-2027.pdf') =>
+      app.prisma.companyDualRoleEvidence.create({
+        data: { companyId, fileKey: fileName, fileName, sizeBytes: 1024, uploadedById: admin.id },
+      });
+
+    it('R16 refuses to turn dual roles on while the company has no evidence file, and tells nobody', async () => {
+      const x = await companyX();
+
+      const reply = await edit(qt, x.id, await formOf(x.id, { isDualRoleAllowed: true }));
+
+      expect(fieldCodesOf(reply)).toEqual([
+        ['isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid],
+      ]);
+      await settled();
+      expect(app.outbox).toEqual([]);
+    });
+
+    it('H13 turns dual roles on once a file is stored, shows the file in use and tells the director', async () => {
+      const x = await companyX();
+      await storeEvidence(x.id);
+
+      const reply = await edit(qt, x.id, await formOf(x.id, { isDualRoleAllowed: true }));
+
+      expect(reply.status).toBe(200);
+      expect(companyDetailSchema.parse(reply.data).evidences).toEqual([
+        expect.objectContaining({
+          fileName: 'Xac-nhan-sieu-nho-2027.pdf',
+          uploadedByName: 'Quản trị viên',
+          isCurrent: true,
+        }),
+      ]);
+      await settled();
+      expect(controlMailsTo(ceo).map(({ text }) => text)).toEqual([
+        expect.stringMatching(
+          new RegExp(`^Quản trị viên vừa đánh dấu Được kiêm nhiệm cho Công ty X ${TAIL}`),
+        ),
+      ]);
+    });
+
+    it('H14 turns dual roles off while nobody holds a pair they allow; the files stay', async () => {
+      const x = await companyX({ allowDualRoles: true });
+      await storeEvidence(x.id);
+
+      const reply = await edit(qt, x.id, await formOf(x.id, { isDualRoleAllowed: false }));
+
+      expect(reply.status).toBe(200);
+      expect(companyDetailSchema.parse(reply.data)).toMatchObject({
+        isDualRoleAllowed: false,
+        evidences: [expect.objectContaining({ isCurrent: true })],
+      });
+    });
+
+    it('R11 refuses to turn dual roles off, naming everyone holding such a pair, and logs it', async () => {
+      await grantRole(app, chief.id, group.mindra.id, CompanyRole.CASHIER);
+
+      const reply = await edit(
+        qt,
+        group.mindra.id,
+        await formOf(group.mindra.id, { isDualRoleAllowed: false }),
+      );
+
+      expect(fieldErrorsOf(reply)).toEqual([
+        {
+          field: 'isDualRoleAllowed',
+          code: EApiErrorCode.DualRoleHoldersRemain,
+          mentions: ['Kế toán trưởng', 'Quản trị viên'],
+        },
+      ]);
+      expect((await detailOf(qt, group.mindra.id)).isDualRoleAllowed).toBe(true);
+      const [refused] = await rejections();
+      expect(refused).toMatchObject({
+        objectType: EAuditObjectType.Company,
+        objectId: group.mindra.id,
+        companyId: group.mindra.id,
+      });
+      expect(refused?.after).toMatchObject({ reason: EAuditRejectionReason.DualRolesNotAllowed });
+    });
+
+    it('E14 edits a company set up with dual roles and no file, as long as the box is left alone', async () => {
+      const reply = await edit(
+        qt,
+        group.hoanLong.id,
+        await formOf(group.hoanLong.id, { shortName: 'HL Group' }),
+      );
+
+      expect(reply.status).toBe(200);
+    });
+  });
+
+  describe('deactivating and reactivating (sequence diagram 14)', () => {
+    /** X under Hoàn Long, with the administrator and Kế toán trưởng holding roles there. */
+    const setUpX = async (): Promise<string> => {
+      const id = await createdByQt();
+      await grantRole(app, chief.id, id, CompanyRole.CHIEF_ACCOUNTANT);
+      // The notices of the creation are not what these tests count.
+      await settled();
+      app.outbox.length = 0;
+      return id;
+    };
+
+    it('H15 H16 H17 E17 ends every session working there, and only those, then tells the directors and its chief accountant', async () => {
+      const x = await setUpX();
+      await grantRole(app, qc.id, x, CompanyRole.ACCOUNTANT);
+      await grantRole(app, strategy.id, x, CompanyRole.ACCOUNTANT);
+      const atX = [
+        await openSession(app, qc.email, { ip: USER_IP, companyId: x }),
+        await openSession(app, strategy.email, { ip: USER_IP, companyId: x }),
+        await openSession(app, chief.email, { ip: USER_IP, companyId: x }),
+      ];
+      const qcAtMindra = await openSession(app, qc.email, {
+        ip: USER_IP,
+        companyId: group.mindra.id,
+      });
+
+      const preview = companyDeactivationPreviewSchema.parse(
+        (await app.api.get(`/companies/${x}/deactivation-preview`, { token: qt.token })).data,
+      );
+      expect(preview.openSessionCount).toBe(3);
+
+      const reply = await deactivate(qt, x);
+
+      expect(reply.status).toBe(200);
+      expect(companyDetailSchema.parse(reply.data)).toMatchObject({
+        status: ECompanyStatus.Inactive,
+        actions: { ...NO_ACTIONS, canReactivate: true },
+      });
+      for (const session of atX) {
+        expect(await isOpen(session.token)).toBe(false);
+      }
+      expect(await isOpen(qcAtMindra.token)).toBe(true);
+      expect(await isOpen(qt.token)).toBe(true);
+      const ended = await app.prisma.session.findMany({ where: { activeCompanyId: x } });
+      expect(ended.map(({ endReason, endedById }) => [endReason, endedById])).toEqual(
+        atX.map(() => [SessionEndReason.COMPANY_DEACTIVATED, admin.id]),
+      );
+      const [line] = await app.prisma.auditLog.findMany({
+        where: { objectId: x, action: EAuditAction.Update },
+      });
+      expect([line?.before, line?.after]).toEqual([{ status: 'ACTIVE' }, { status: 'INACTIVE' }]);
+
+      await settled();
+      const text = new RegExp(`^Quản trị viên vừa ngừng hoạt động pháp nhân Công ty X ${TAIL}`);
+      for (const told of [ceo, director, chief]) {
+        expect(controlMailsTo(told).map(({ text: body }) => body)).toEqual([
+          expect.stringMatching(text),
+        ]);
+      }
+      expect(controlMailsTo(admin)).toEqual([]);
+    });
+
+    it('H18 lets someone holding a role there pick the inactive company and only look', async () => {
+      const x = await setUpX();
+      await deactivate(qt, x);
+
+      const atX = await openSession(app, admin.email, { ip: USER_IP, companyId: x });
+
+      expect(atX.companyId).toBe(x);
+      expect((await app.api.get('/companies', { token: atX.token })).status).toBe(200);
+      expect((await detailOf(atX, x)).actions).toEqual(NO_ACTIONS);
+      expect((await app.api.get('/companies/actions', { token: atX.token })).data).toEqual({
+        canCreate: false,
+      });
+      const write = await edit(atX, group.mindra.id, await formOf(group.mindra.id, { name: 'M' }));
+      expect(write.code).toBe(EApiErrorCode.CompanyInactive);
+    });
+
+    it('H19 reactivates a company whose parent is active and which has an active administrator', async () => {
+      const x = await setUpX();
+      await deactivate(qt, x);
+      await settled();
+      app.outbox.length = 0;
+
+      const reply = await reactivate(qt, x);
+
+      expect(reply.status).toBe(200);
+      expect(companyDetailSchema.parse(reply.data)).toMatchObject({
+        status: ECompanyStatus.Active,
+        actions: { canEdit: true, canDeactivate: true, canReactivate: false },
+      });
+      await settled();
+      const text = new RegExp(`^Quản trị viên vừa hoạt động lại pháp nhân Công ty X ${TAIL}`);
+      for (const told of [ceo, director, chief]) {
+        expect(controlMailsTo(told).map(({ text: body }) => body)).toEqual([
+          expect.stringMatching(text),
+        ]);
+      }
+    });
+
+    it('R19 refuses to deactivate the company the caller works in, and ends no session', async () => {
+      const x = await setUpX();
+      const atX = await openSession(app, admin.email, { ip: ADMIN_IP, companyId: x });
+
+      const reply = await deactivate(atX, x);
+
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.CompanyIsWorkingCompany);
+      expect(await statusOf(x)).toBe(ECompanyStatus.Active);
+      expect(await isOpen(atX.token)).toBe(true);
+    });
+
+    it('R21 refuses to deactivate the parent of an active company, naming it', async () => {
+      const parent = await companyX({ code: 'P' });
+      await companyX({ code: 'C', name: 'Công ty C', shortName: 'C', parentCompanyId: parent.id });
+
+      const reply = await deactivate(qt, parent.id);
+
+      expect(reply.status).toBe(409);
+      expect(mentionsSchema.parse(reply.body)).toMatchObject({
+        code: EApiErrorCode.CompanyHasActiveSubsidiaries,
+        mentions: ['C'],
+      });
+      expect(await statusOf(parent.id)).toBe(ECompanyStatus.Active);
+    });
+
+    it('R22 refuses to reactivate a company under an inactive parent, naming its code', async () => {
+      const parent = await companyX({ code: 'P', status: ECompanyStatus.Inactive });
+      const child = await companyX({
+        code: 'C',
+        parentCompanyId: parent.id,
+        status: ECompanyStatus.Inactive,
+      });
+      await grantRole(app, admin.id, child.id, CompanyRole.COMPANY_ADMIN);
+
+      const reply = await reactivate(qt, child.id);
+
+      expect(mentionsSchema.parse(reply.body)).toMatchObject({
+        code: EApiErrorCode.CompanyParentInactive,
+        mentions: ['P'],
+      });
+      expect(await statusOf(child.id)).toBe(ECompanyStatus.Inactive);
+    });
+
+    it('R23 refuses to reactivate a company without an active administrator, and logs it', async () => {
+      const x = await companyX({ status: ECompanyStatus.Inactive });
+      await grantRole(app, strategy.id, x.id, CompanyRole.COMPANY_ADMIN);
+      await app.prisma.user.update({
+        where: { id: strategy.id },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      const reply = await reactivate(qt, x.id);
+
+      expect(reply.status).toBe(409);
+      expect(reply.code).toBe(EApiErrorCode.CompanyHasNoActiveAdministrator);
+      expect(await statusOf(x.id)).toBe(ECompanyStatus.Inactive);
+      const [refused] = await rejections();
+      expect(refused).toMatchObject({ objectId: x.id, actorId: admin.id });
+      expect(refused?.after).toMatchObject({ reason: EAuditRejectionReason.LastHolder });
+    });
+
+    it('answers COMPANY_CHANGED for a status already reached', async () => {
+      const x = await companyX();
+
+      expect((await reactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyChanged);
+      await deactivate(qt, x.id);
+      expect((await deactivate(qt, x.id)).code).toBe(EApiErrorCode.CompanyChanged);
+    });
+
+    it('R36 keeps the company inactive when the mail server refuses a notice, and marks it failed', async () => {
+      const x = await setUpX();
+      app.refusedAddresses.add(ceo.email);
+
+      const reply = await deactivate(qt, x);
+
+      expect(reply.status).toBe(200);
+      expect(await statusOf(x)).toBe(ECompanyStatus.Inactive);
+      await waitFor(
+        async () =>
+          (await app.prisma.notificationOutbox.count({
+            where: { recipientUserIds: { has: ceo.id }, status: OutboxStatus.FAILED },
+          })) === 1,
+      );
+      const failed = await app.prisma.notificationOutbox.findFirstOrThrow({
+        where: { recipientUserIds: { has: ceo.id }, status: OutboxStatus.FAILED },
+      });
+      expect(failed.lastError).toContain('refused');
+    });
+
+    it('E06 changes the status once when the same company is deactivated twice at once', async () => {
+      const x = await setUpX();
+
+      const replies = await Promise.all([deactivate(qt, x), deactivate(qt, x)]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+      expect(replies.find(({ status }) => status === 409)?.code).toBe(EApiErrorCode.CompanyChanged);
+      expect(
+        await app.prisma.auditLog.count({ where: { objectId: x, action: EAuditAction.Update } }),
+      ).toBe(1);
+      await settled();
+      expect(controlMailsTo(ceo)).toHaveLength(1);
+    });
+
+    it('E04 never leaves an active company under an inactive parent', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const parent = await companyX({ code: `P${round}` });
+        const child = await companyX({
+          code: `C${round}`,
+          parentCompanyId: parent.id,
+          status: ECompanyStatus.Inactive,
+        });
+        await grantRole(app, admin.id, child.id, CompanyRole.COMPANY_ADMIN);
+
+        await Promise.all([deactivate(qt, parent.id), reactivate(qt, child.id)]);
+
+        const [p, c] = [await statusOf(parent.id), await statusOf(child.id)];
+        expect(p === ECompanyStatus.Inactive && c === ECompanyStatus.Active).toBe(false);
+      }
+    });
+
+    it('E05 never leaves an active company without an active administrator', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const x = await companyX({ code: `X${round}`, status: ECompanyStatus.Inactive });
+        const only = await createUser(app, { name: `Only ${round}` });
+        await grantRole(app, only.id, x.id, CompanyRole.COMPANY_ADMIN);
+        await grantRole(app, only.id, group.mindra.id, CompanyRole.REQUESTER);
+
+        await Promise.all([
+          reactivate(qt, x.id),
+          app.api.post(`/users/${only.id}/lock`, { ...qt, ip: ADMIN_IP }),
+        ]);
+
+        const isActive = (await statusOf(x.id)) === ECompanyStatus.Active;
+        const isLocked =
+          (await app.prisma.user.findUniqueOrThrow({ where: { id: only.id } })).status ===
+          UserStatus.LOCKED;
+        expect(isActive && isLocked).toBe(false);
+        await settled();
+      }
+    });
+
+    it('E18 locks the only active director of an inactive company', async () => {
+      const x = await companyX({ status: ECompanyStatus.Inactive });
+      const only = await createUser(app, { name: 'Giám đốc X' });
+      await grantRole(app, only.id, x.id, CompanyRole.CEO);
+      await grantRole(app, only.id, group.mindra.id, CompanyRole.REQUESTER);
+
+      const reply = await app.api.post(`/users/${only.id}/lock`, { ...qt, ip: ADMIN_IP });
+
+      expect(reply.status).toBe(200);
+    });
+  });
+
+  describe('the change history (QT-34 e)', () => {
+    it('H29 lists the changes of Mindra newest first, with before and after, filtered by days', async () => {
+      await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
+      await edit(qt, group.mindra.id, await formOf(group.mindra.id, { name: 'Mindra JSC' }));
+      await edit(qt, group.mindra.id, await formOf(group.mindra.id, { chiefAccountantId: qc.id }));
+      const ceoAtHoanLong = await openSession(app, ceo.email, { ip: USER_IP });
+      const historyOf = async (query = '') =>
+        historySchema.parse(
+          (
+            await app.api.get(`/companies/${group.mindra.id}/history${query}`, {
+              token: ceoAtHoanLong.token,
+            })
+          ).body,
+        );
+
+      const history = await historyOf();
+
+      expect(
+        history.data.map(({ change, field, before, after, actorName }) => ({
+          change,
+          field,
+          before,
+          after,
+          actorName,
+        })),
+      ).toEqual([
+        {
+          change: ERecordHistoryChange.Updated,
+          field: ERecordHistoryField.ChiefAccountant,
+          before: 'Kế toán trưởng',
+          after: 'Trưởng bộ phận QC',
+          actorName: 'Quản trị viên',
+        },
+        {
+          change: ERecordHistoryChange.Updated,
+          field: ERecordHistoryField.Name,
+          before: 'Mindra',
+          after: 'Mindra JSC',
+          actorName: 'Quản trị viên',
+        },
+        {
+          change: ERecordHistoryChange.Created,
+          field: null,
+          before: null,
+          after: 'MDR · Mindra',
+          actorName: null,
+        },
+      ]);
+      expect(history.meta.limit).toBe(ADMIN_LIST_PAGE_SIZE);
+      expect((await historyOf(`?from=${vietnamDay()}&to=${vietnamDay()}`)).data).toHaveLength(3);
+      expect((await historyOf(`?from=${vietnamDay(1)}`)).data).toEqual([]);
+      expect(
+        (await app.api.get(`/companies/${group.mindra.id}/history?from=05-01-2027`, qt)).code,
+      ).toBe(EApiErrorCode.ValidationFailed);
+    });
+  });
+});

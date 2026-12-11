@@ -1,0 +1,55 @@
+{
+  "title": "My profile",
+  "changePassword": "Change password",
+  "account": {
+    "title": "Account",
+    "email": "Email",
+    "name": "Full name",
+    "phone": "Phone number",
+    "defaultCompany": "Default company",
+    "previousLogin": "Last login",
+    "noPreviousLogin": "None yet",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Your details have been saved",
+    "phoneInvalid": "The phone number is not valid. Use digits and spaces only, up to {{max}} characters",
+    "defaultCompanyNotAllowed": "You can no longer choose this company as your default. Choose another company"
+  },
+  "employments": {
+    "title": "Employee records",
+    "company": "Company",
+    "department": "Department",
+    "jobTitle": "Job title",
+    "headOf": "Head of",
+    "resignationDate": "Resignation date",
+    "empty": "You have no employee record yet. Please contact the HR department if you work for the company"
+  },
+  "roles": {
+    "title": "Roles at each company",
+    "company": "Company",
+    "role": "Role",
+    "note": "Note",
+    "reportViewerNote": "Report viewing: every company",
+    "empty": "You have no role at any company"
+  },
+  "sessions": {
+    "title": "My open sessions",
+    "device": "Device",
+    "ip": "IP address",
+    "startedAt": "Started at",
+    "endsBy": "Ends at the latest",
+    "action": "Action",
+    "current": "This session",
+    "end": "End",
+    "ending": "Ending…",
+    "cancel": "Cancel",
+    "confirm": "End the session on {{device}}, IP {{ip}}?",
+    "confirmWithoutIp": "End the session on {{device}}?",
+    "ended": "The session on that device has ended. If you suspect your password has leaked, change it to end every session",
+    "notFound": "This session had already ended",
+    "cannotEndCurrent": "The session in use cannot be ended here. Use Log out instead",
+    "phone": "Phone",
+    "tablet": "Tablet",
+    "computer": "Computer"
+  }
+}

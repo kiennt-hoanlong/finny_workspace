@@ -5,7 +5,7 @@ import { Controller, Get, HttpStatus } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
-import { CodedRefResponseDto } from './dto/coded-ref-response.dto';
+import { CodedRefResponseDto } from '../../common/swagger/coded-ref-response.dto';
 import { PartnerAccessGuard } from './partner-access.service';
 import { PartnersService } from './partners.service';
 

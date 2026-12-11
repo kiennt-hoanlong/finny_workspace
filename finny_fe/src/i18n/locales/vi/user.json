@@ -1,0 +1,153 @@
+{
+  "breadcrumb": "Đường dẫn",
+  "admin": "Quản trị",
+  "status": {
+    "ACTIVE": "Đang hoạt động",
+    "TEMP_LOCKED": "Tạm khóa",
+    "LOCKED": "Đã khóa"
+  },
+  "list": {
+    "title": "Người dùng",
+    "atCompany": "Tại {{company}}",
+    "create": "Thêm người dùng",
+    "search": "Tìm theo họ tên hoặc email",
+    "searchField": "Ô tìm",
+    "empty": "Không có dòng nào khớp điều kiện tìm, lọc",
+    "total": "Tổng số: {{total}}",
+    "filter": {
+      "all": "Tất cả",
+      "department": "Lọc theo phòng ban",
+      "departmentValue": "Phòng ban: {{value}}",
+      "role": "Lọc theo vai trò",
+      "roleValue": "Vai trò: {{value}}",
+      "status": "Lọc theo trạng thái",
+      "statusValue": "Trạng thái: {{value}}"
+    },
+    "column": {
+      "name": "Họ và tên",
+      "email": "Email",
+      "department": "Phòng ban",
+      "departmentAt": "Phòng ban tại {{company}}",
+      "roles": "Vai trò",
+      "rolesAt": "Vai trò tại {{company}}",
+      "lastLogin": "Lần đăng nhập gần nhất",
+      "status": "Trạng thái"
+    },
+    "pagination": {
+      "first": "Trang đầu",
+      "previous": "Trang trước",
+      "next": "Trang sau",
+      "last": "Trang cuối",
+      "pageSize": "Số dòng/trang"
+    }
+  },
+  "form": {
+    "createTitle": "Thêm người dùng",
+    "editTitle": "Sửa người dùng",
+    "createDescription": "Finny gửi mật khẩu tạm có hạn 24 giờ tới email này. Người tạo không nhìn thấy mật khẩu.",
+    "email": "Email",
+    "name": "Họ và tên",
+    "namePlaceholder": "Nhập họ và tên",
+    "phone": "Số điện thoại",
+    "phoneHint": "Chỉ chữ số và dấu cách, tối đa {{max}} ký tự",
+    "defaultCompany": "Pháp nhân mặc định",
+    "defaultCompanyLater": "Tự điền ở lần gán vai trò đầu tiên",
+    "defaultCompanyLaterHint": "Chỉ chọn trong các pháp nhân người này có vai trò",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "cancel": "Hủy",
+    "openTakenAccount": "Mở tài khoản này",
+    "confirmEmailChange": "Nhập lại mật khẩu của bạn để đổi email của người khác",
+    "password": "Mật khẩu của bạn",
+    "emailChangeTitle": "Đổi email sẽ kết thúc mọi phiên của {{name}}",
+    "emailChangeText": "Hệ thống gửi email bảo mật tới cả địa chỉ cũ và địa chỉ mới.",
+    "saved": "Đã lưu thông tin của {{name}}",
+    "savedWithEmail": "Đã lưu thông tin của {{name}}. Người này đã bị đăng xuất khỏi mọi thiết bị và nhận email báo ở cả địa chỉ cũ và mới",
+    "created": "Đã tạo tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}, hạn dùng đến {{validUntil}}",
+    "createdNotMailed": "Đã tạo tài khoản {{name}}. Chưa gửi được email mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm",
+    "error": {
+      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
+      "emailInvalid": "Email không hợp lệ. Hãy kiểm tra lại",
+      "emailTaken": "Email này đã có tài khoản. Hãy dùng tài khoản đó",
+      "emailLocked": "Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển",
+      "nameTooLong": "Họ và tên dài quá {{max}} ký tự. Hãy rút gọn",
+      "phoneInvalid": "Số điện thoại không hợp lệ. Hãy chỉ nhập chữ số và dấu cách, tối đa {{max}} ký tự",
+      "changed": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
+      "defaultCompanyNotAllowed": "Người này không còn vai trò ở pháp nhân đã chọn. Hãy chọn pháp nhân khác"
+    },
+    "createdTitle": "Đã tạo tài khoản"
+  },
+  "detail": {
+    "infoTitle": "Thông tin",
+    "phone": "Số điện thoại",
+    "defaultCompany": "Pháp nhân mặc định",
+    "lastLogin": "Lần đăng nhập gần nhất",
+    "none": "—",
+    "cannotDelete": "Tài khoản không xóa được. Hãy khóa tài khoản nếu không dùng nữa",
+    "department": "Phòng ban tại {{company}}",
+    "defaultCompanyLater": "Tự điền ở lần gán vai trò đầu tiên",
+    "actions": "Thao tác trên tài khoản",
+    "moreActions": "Thao tác khác",
+    "tempLockTitle": "Tạm khóa đến {{until}} với địa chỉ IP {{ip}}",
+    "tempLockText": "Nhập sai mật khẩu {{attempts}} lần liên tiếp lúc {{at}}. Phiên đang mở giữ nguyên: {{sessions}} phiên."
+  },
+  "action": {
+    "edit": "Sửa",
+    "reissue": "Cấp mật khẩu tạm",
+    "lock": "Khóa tài khoản",
+    "unlock": "Mở khóa",
+    "removeTempLock": "Gỡ khóa tạm",
+    "emergencyLock": "Khóa khẩn",
+    "cancel": "Hủy",
+    "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại"
+  },
+  "reissue": {
+    "confirm": "Cấp mật khẩu tạm mới cho {{name}}? Mật khẩu tạm gửi tới {{email}} và mọi phiên của người này kết thúc",
+    "done": "Đã gửi mật khẩu tạm mới tới {{email}}, hạn dùng đến {{validUntil}}",
+    "notMailed": "Chưa gửi được mật khẩu tạm mới tới {{email}}. Hãy bấm Cấp mật khẩu tạm lần nữa"
+  },
+  "lock": {
+    "title": "Khóa tài khoản",
+    "confirm": "Khóa tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc và khóa tạm được gỡ. Chủ tài khoản sẽ nhận email báo việc khóa.",
+    "submit": "Khóa",
+    "submitting": "Đang khóa…",
+    "done": "Đã khóa tài khoản {{name}}, kết thúc {{sessions}} phiên đăng nhập",
+    "blocked": {
+      "ADMINISTRATOR": "{{name}} là quản trị viên duy nhất của {{companies}}. Hãy gán vai trò Quản trị cho người khác trước khi khóa",
+      "CEO": "{{name}} là người giữ vai trò Tổng giám đốc duy nhất của {{companies}}. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước khi khóa"
+    },
+    "standing": {
+      "CHIEF_ACCOUNTANT": {
+        "item": "kế toán trưởng của {{company}}",
+        "sentence": "Người này đang là {{items}}. Hãy chọn người khác thay"
+      },
+      "LEGAL_REPRESENTATIVE": {
+        "item": "người đại diện theo pháp luật của {{company}}",
+        "sentence": "Người này đang là {{items}}. Hãy chọn người khác thay"
+      },
+      "DEPARTMENT_HEAD": {
+        "item": "trưởng phòng {{department}} của {{company}}",
+        "sentence": "Người này đang là {{items}}. Đã báo bộ phận Nhân sự",
+        "detail": "Hãy nhờ bộ phận Nhân sự chọn trưởng phòng khác."
+      }
+    },
+    "doneTitle": "Đã khóa tài khoản",
+    "blockedDetail": "Tài khoản chưa bị khóa."
+  },
+  "unlock": {
+    "title": "Mở khóa tài khoản",
+    "confirm": "Mở khóa tài khoản {{name}}? Hệ thống sẽ gửi mật khẩu tạm mới tới {{email}}",
+    "done": "Đã mở khóa tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}",
+    "notMailed": "Đã mở khóa tài khoản {{name}}. Chưa gửi được mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm",
+    "resigned": "Người này đã nghỉ việc. Hãy nhờ người giữ vai trò Nhân sự ghi nhận làm việc lại trước",
+    "resignation": "Hồ sơ {{code}} tại {{company}}: nghỉ việc từ {{date}}."
+  },
+  "removeTempLock": {
+    "done": "Đã gỡ khóa tạm cho {{name}}"
+  },
+  "emergencyLock": {
+    "confirm": "Khóa khẩn tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc",
+    "confirmLastAdministrator": "Khóa khẩn tài khoản {{name}}? {{sessions}} phiên đang mở sẽ bị kết thúc. {{name}} là quản trị viên duy nhất của {{companies}}; sau khi khóa cần ký văn bản để đội phát triển giao quyền quản trị",
+    "done": "Đã khóa khẩn tài khoản {{name}}"
+  }
+}

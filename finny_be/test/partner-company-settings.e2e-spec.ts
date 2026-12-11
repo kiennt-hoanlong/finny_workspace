@@ -1,4 +1,5 @@
 import {
+  ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
@@ -8,7 +9,7 @@ import {
   IPartner,
   IWorkingCompany,
 } from '@finny/shared';
-import { CompanyRole, CompanyStatus } from '@prisma/client';
+import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
 import { createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
@@ -207,7 +208,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     expect((await put(director, mindra, saved)).status).toBe(200);
     await app.prisma.company.update({
       where: { id: mindra.id },
-      data: { status: CompanyStatus.INACTIVE },
+      data: { status: ECompanyStatus.Inactive },
     });
 
     const rows = await settingsOf(director);
@@ -277,7 +278,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     );
     await app.prisma.company.update({
       where: { id: mindra.id },
-      data: { status: CompanyStatus.INACTIVE },
+      data: { status: ECompanyStatus.Inactive },
     });
     expect((await put(director, mindra, { creditLimit: '1' })).code).toBe(
       EApiErrorCode.CompanyInactive,
