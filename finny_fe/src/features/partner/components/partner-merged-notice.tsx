@@ -13,12 +13,18 @@ interface IPartnerMergedNoticeProps {
   mergedInto: ICodedRef;
 }
 
-/** Says where a merged partner went. The design draws no merged partner. */
+/**
+ * UC 4.3 1a: the page of a merged partner names the partner it was merged into, and leads there.
+ * The design draws no merged partner, so the Callout is a draft; the sentence is the spec's.
+ */
 export const PartnerMergedNotice = ({ mergedInto }: IPartnerMergedNoticeProps) => {
   const { t } = useTranslation('partner');
 
   return (
-    <Callout title={t('detail.mergedTitle')} tone="info">
+    <Callout
+      title={t('detail.mergedTitle', { code: mergedInto.code, name: mergedInto.name })}
+      tone="info"
+    >
       <Link className={styles.link} to={getPartnerPath(mergedInto.id)}>
         {t('detail.mergedLink', { code: mergedInto.code, name: mergedInto.name })}
       </Link>

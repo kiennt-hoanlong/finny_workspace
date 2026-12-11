@@ -82,8 +82,10 @@ const ActionsOf = ({ partner }: { partner: IPartner }) => {
 };
 
 /**
- * The partner as the server keeps it: a PATCH changes what it was sent, and the bodies are kept.
- * `refusal` answers every PATCH instead, until it is cleared.
+ * The partner as the server keeps it: a PATCH changes what it was sent and gives the partner a new
+ * version, and the bodies are kept. As the backend, it refuses a PATCH that names another version
+ * than the partner's (409 CHANGED_SINCE_READ). `refusal` answers every PATCH instead, until it is
+ * cleared.
  */
 const servePartner = (initial: IPartner) => {
   const state = {
@@ -99,7 +101,12 @@ const servePartner = (initial: IPartner) => {
       if (state.refusal) {
         return HttpResponse.json({ code: state.refusal.code }, { status: state.refusal.status });
       }
-      state.partner = { ...state.partner, ...body };
+      const { expectedUpdatedAt, ...fields } = body;
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== state.partner.updatedAt) {
+        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+      }
+      const updatedAt = new Date(Date.parse(state.partner.updatedAt) + 60_000).toISOString();
+      state.partner = { ...state.partner, ...fields, updatedAt };
       return HttpResponse.json(state.partner);
     }),
   );
@@ -118,7 +125,7 @@ describe('usePartnerStatusAction', () => {
     vi.unstubAllGlobals();
   });
 
-  it('asks before stopping, in the words of UC 4.8, and sends the status alone', async () => {
+  it('asks before stopping, in the words of UC 4.8, and sends the status with the version read', async () => {
     const user = userEvent.setup();
     signInWith(fin03Cells(EPermissionAction.Delete));
     const backend = servePartner(partnerFixture);
@@ -141,8 +148,11 @@ describe('usePartnerStatusAction', () => {
     expect(notice).toHaveTextContent(
       'Không chọn được trên chứng từ mới. Chứng từ đã có giữ nguyên; bấm Dùng lại để chọn lại được.',
     );
-    // The Update cell is not held: any field besides the status would be refused.
-    expect(backend.bodies).toEqual([{ status: EPartnerStatus.Inactive }]);
+    // The Update cell is not held: the body holds the status and the version of the partner the
+    // page read, which needs no cell. Any other field would be refused.
+    expect(backend.bodies).toEqual([
+      { status: EPartnerStatus.Inactive, expectedUpdatedAt: partnerFixture.updatedAt },
+    ]);
   });
 
   it('uses a partner again at once, with no question (UC 4.8, step 2)', async () => {
@@ -156,7 +166,9 @@ describe('usePartnerStatusAction', () => {
     expect(await screen.findByRole('button', { name: 'Stop using' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText('This partner is not in use')).not.toBeInTheDocument();
-    expect(backend.bodies).toEqual([{ status: EPartnerStatus.Active }]);
+    expect(backend.bodies).toEqual([
+      { status: EPartnerStatus.Active, expectedUpdatedAt: inactivePartner.updatedAt },
+    ]);
   });
 
   it('sends nothing when the answer is "Không"', async () => {
@@ -321,6 +333,35 @@ describe('usePartnerStatusAction', () => {
         expect(screen.getByText('Merged')).toBeInTheDocument();
       });
       expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+    });
+
+    it('says someone else saved the partner since the page read it (409), and reads it again', async () => {
+      const user = userEvent.setup();
+      signInWith(fin03Cells(EPermissionAction.Delete));
+      const backend = servePartner(partnerFixture);
+      renderPage('vi');
+
+      await user.click(await screen.findByRole('button', { name: 'Ngừng dùng' }));
+      // Someone else saves the partner while the question is open.
+      backend.partner = {
+        ...partnerFixture,
+        name: 'Công ty CP Giấy An Phát',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      };
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
+
+      const callout = await within(dialog).findByRole('alert');
+      expect(callout).toHaveTextContent('Chưa đổi được trạng thái');
+      expect(callout).toHaveTextContent('Dữ liệu đã được người khác thay đổi. Hãy tải lại trang');
+      expect(backend.bodies).toEqual([
+        { status: EPartnerStatus.Inactive, expectedUpdatedAt: partnerFixture.updatedAt },
+      ]);
+      expect(backend.partner.status).toBe(EPartnerStatus.Active);
+      // Nothing changed, and the page reads the partner again: it shows the other save.
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'NCC0001 Công ty CP Giấy An Phát' }),
+      ).toBeInTheDocument();
     });
   });
 });

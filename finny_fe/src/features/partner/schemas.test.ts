@@ -9,11 +9,13 @@ import {
 import {
   createPartnerMergeSuggestSchema,
   editPartnerFormSchema,
+  partnerBankAccountFormSchema,
   partnerCompanySettingFormSchema,
+  partnerCompanySettingSchema,
   partnerFormSchema,
 } from './schemas';
 
-import type { TPartnerFormValues } from './schemas';
+import type { TPartnerBankAccountFormValues, TPartnerFormValues } from './schemas';
 
 const VALUES: TPartnerFormValues = {
   code: 'NCC0001',
@@ -325,6 +327,54 @@ describe('createPartnerMergeSuggestSchema', () => {
   });
 });
 
+describe('partnerBankAccountFormSchema', () => {
+  const EMPTY_ACCOUNT: TPartnerBankAccountFormValues = {
+    bankId: '',
+    accountNo: '',
+    accountHolder: '',
+    branch: '',
+    isDefault: false,
+  };
+  const ACCOUNT: TPartnerBankAccountFormValues = {
+    ...EMPTY_ACCOUNT,
+    bankId: 'bk-1',
+    accountNo: '0011004567890',
+    accountHolder: 'CONG TY TNHH GIAY AN PHAT',
+  };
+
+  /** The first message of each field, as the dialog "Thêm tài khoản" shows them. */
+  const getAccountMessages = (values: TPartnerBankAccountFormValues): Record<string, string> => {
+    const result = partnerBankAccountFormSchema.safeParse(values);
+    const issues = result.success ? [] : result.error.issues;
+    return Object.fromEntries(
+      issues.toReversed().map((issue) => [issue.path.join('.'), issue.message]),
+    );
+  };
+
+  it('names each required field left empty (UC 4.5, 3b)', () => {
+    expect(getAccountMessages(EMPTY_ACCOUNT)).toEqual({
+      bankId: 'partner:bank.error.bankRequired',
+      accountNo: 'partner:bank.error.accountNoRequired',
+      accountHolder: 'partner:bank.error.accountHolderRequired',
+    });
+  });
+
+  it.each(['12345', '0011-004567', '1'.repeat(21)])(
+    'refuses %j as an account number (UC 4.5, 3c)',
+    (accountNo) => {
+      expect(getAccountMessages({ ...ACCOUNT, accountNo })).toEqual({
+        accountNo: 'partner:bank.error.accountNoFormat',
+      });
+    },
+  );
+
+  it('sends the number without its spaces, as the backend stores it', () => {
+    expect(
+      partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo: '0011 0045 67890' }),
+    ).toMatchObject({ accountNo: '0011004567890' });
+  });
+});
+
 describe('partnerCompanySettingFormSchema', () => {
   const empty = {
     receivableAccountCode: '',
@@ -377,6 +427,35 @@ describe('partnerCompanySettingFormSchema', () => {
       ['creditLimit', 'partner:companySetting.error.amountFormat'],
       ['receivableCreditDays', 'partner:companySetting.error.daysFormat'],
     ]);
+  });
+});
+
+describe('partnerCompanySettingSchema', () => {
+  /** A row as the backend of the release before answers it: with no `updatedAt`. */
+  const rowWithoutVersion = {
+    company: { id: 'co-hl', code: 'HL', name: 'Hoàn Long' },
+    saved: null,
+    applied: {
+      receivableAccountCode: '131',
+      payableAccountCode: '331',
+      creditLimit: null,
+      receivableCreditDays: null,
+      payableCreditDays: 30,
+    },
+    canUpdate: true,
+  };
+
+  it('keeps when the company last saved the row: the version a save sends back', () => {
+    expect(
+      partnerCompanySettingSchema.parse({
+        ...rowWithoutVersion,
+        updatedAt: '2027-01-15T02:00:00.000Z',
+      }).updatedAt,
+    ).toBe('2027-01-15T02:00:00.000Z');
+  });
+
+  it('reads a row with no version, from the backend before, as one never saved', () => {
+    expect(partnerCompanySettingSchema.parse(rowWithoutVersion).updatedAt).toBeNull();
   });
 });
 

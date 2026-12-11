@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { APP_NAME } from '@/constants';
 import { RequireAuth } from '@/features/auth';
 import {
   fin03Cells,
@@ -12,6 +13,7 @@ import {
   partnerFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   signInWith,
 } from '@/test-utils';
 
@@ -24,13 +26,15 @@ import { RouteError } from './route-error';
 
 import type { IScreenCheckInput } from '@finny/shared';
 
+import type { TLocale } from '@/i18n';
+
 const NO_ACCESS = 'You do not have permission to do this. Contact your administrator';
 
 /**
  * The partner pages under the guards and the error boundary the router gives them: a page shows
  * once the session, and with it the cells of the user, is read.
  */
-const renderAt = (route: string) =>
+const renderAt = (route: string, locale?: TLocale) =>
   renderWithProviders(
     <Routes>
       <Route element={<RequireAuth />}>
@@ -42,7 +46,7 @@ const renderAt = (route: string) =>
         </Route>
       </Route>
     </Routes>,
-    { route, errorElement: <RouteError /> },
+    { route, errorElement: <RouteError />, locale },
   );
 
 const findNoAccess = async () => screen.findByRole('heading', { name: NO_ACCESS });
@@ -79,6 +83,8 @@ describe('the pages of the directory for a user without View (UC 4.1 4b)', () =>
 
     expect(await findNoAccess()).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    // The tab is named after the directory, not left to show the address.
+    await waitFor(() => expect(document.title).toBe(`Partner directory | ${APP_NAME}`));
     await waitFor(() => {
       expect(checks).toHaveLength(1);
       expect(queryClient.isFetching()).toBe(0);
@@ -192,6 +198,63 @@ describe('"Sửa đối tác" for the cells of the user (QT-19 d)', () => {
     expect(callout).toHaveTextContent(
       'The company you work in is inactive. You can view, but not change anything.',
     );
+  });
+});
+
+describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" (UC 4.2 1a)', () => {
+  const ADMINISTRATOR_REFUSED =
+    'Users with the Administrator role cannot add, edit or delete partners. Ask an accountant';
+
+  /** The session of a user who holds the Quản trị role: FIN-03 leaves them View alone. */
+  const signInAsAdministrator = () => {
+    server.use(
+      http.get('*/api/backend/auth/me', () =>
+        HttpResponse.json({
+          ...sessionUserFixture,
+          permissions: fin03Cells(),
+          activeCompany: hoanLongFixture,
+          isAdministrator: true,
+        }),
+      ),
+    );
+  };
+
+  it.each([
+    ['/catalogs/partners/new', EPermissionAction.Create],
+    ['/catalogs/partners/pt-1/edit', EPermissionAction.Update],
+  ])('says why at %s, and has the server log the refusal', async (path, action) => {
+    const readPartner = vi.fn(() => HttpResponse.json(partnerFixture));
+    server.use(http.get('*/partners/:id', readPartner));
+    const checks = recordScreenChecks();
+    signInAsAdministrator();
+    renderAt(path);
+
+    expect(await screen.findByRole('heading', { name: ADMINISTRATOR_REFUSED })).toBeInTheDocument();
+    expect(screen.queryByText(NO_ACCESS)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    await waitFor(() => {
+      expect(checks).toEqual([{ module: EAuditModule.Fin03, action, path }]);
+    });
+    expect(readPartner).not.toHaveBeenCalled();
+  });
+
+  it('says it in the words of the spec', async () => {
+    signInAsAdministrator();
+    renderAt('/catalogs/partners/new', 'vi');
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('gives the common refusal to anyone else without the cell', async () => {
+    signInWith(fin03Cells());
+    renderAt('/catalogs/partners/new');
+
+    expect(await findNoAccess()).toBeInTheDocument();
+    expect(screen.queryByText(ADMINISTRATOR_REFUSED)).not.toBeInTheDocument();
   });
 });
 

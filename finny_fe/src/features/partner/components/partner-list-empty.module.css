@@ -11,3 +11,15 @@
 .empty p {
   margin: 0;
 }
+
+/* Design 4.1, step 3: the title in the color of the text, what to do under it in grey. */
+.title {
+  color: var(--mindra-foreground);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mindra-space-2);
+}

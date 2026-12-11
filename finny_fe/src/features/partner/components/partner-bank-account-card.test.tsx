@@ -1,5 +1,5 @@
 import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -9,6 +9,8 @@ import {
   bankFixture,
   fin03Cells,
   hoanLongFixture,
+  individualBankAccountFixture,
+  individualPartnerFixture,
   partnerBankAccountFixture,
   partnerFixture,
   renderWithProviders,
@@ -17,6 +19,7 @@ import {
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
+import { buttonVariants } from '@mindra-ui';
 
 import { PartnerBankAccountCard } from './partner-bank-account-card';
 
@@ -27,6 +30,8 @@ import type {
   IPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
 } from '@finny/shared';
+
+import type { TLocale } from '@/i18n';
 
 const techcombank: IBank = {
   id: 'bk-2',
@@ -79,6 +84,7 @@ const secondAccount: IPartnerBankAccount = {
   branch: 'Hoan Kiem',
   isDefault: false,
   createdAt: '2026-02-01T00:00:00.000Z',
+  updatedAt: '2026-02-01T00:00:00.000Z',
 };
 
 /** A third account, added last. */
@@ -89,11 +95,23 @@ const thirdAccount: IPartnerBankAccount = {
   accountNo: '1500201234567',
   isDefault: false,
   createdAt: '2026-03-01T00:00:00.000Z',
+  updatedAt: '2026-03-01T00:00:00.000Z',
 };
 
 const VCB = 'Vietcombank · 0011004567890';
 const TCB = 'Techcombank · 19034567890123';
 const AGRIBANK = 'Agribank · 1500201234567';
+
+/** QT-27.2 b, under the accounts for a user who may add one. */
+const CHANGE_NUMBER_HINT =
+  'To change an account number: Add account, tick Default, then Stop using the old account';
+const NUMBER_LOCKED = 'A saved account number cannot change. Add a new account';
+const ACCOUNT_NO_FORMAT = 'An account number has digits only, 6 to 20 of them. Type it again';
+const CHANGED_SINCE_READ = 'Someone else changed this data. Reload the page';
+
+/** The `updatedAt` that `serveAccounts` gives the rows its `count`th write changes. */
+const writeTime = (count: number): string =>
+  new Date(Date.UTC(2027, 0, 2, 0, 0, count)).toISOString();
 
 interface IWrite {
   method: string;
@@ -117,16 +135,29 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
  * The partner's accounts kept as the backend keeps them and in its order: a bank and number taken
  * twice is a 409, and an account that is gone is a 404. One default at most, and an active one
  * (QT-07): the first account is the default, ticked or not; a default deleted or taken out of use
- * hands the flag to the active account added first, or to none. Every write is kept, with its body.
+ * hands the flag to the active account added first, or to none. A change that names a version
+ * of the account other than the one stored is a 409 CHANGED_SINCE_READ and saves nothing. The
+ * rows a write changes take its time as their `updatedAt`: `writeTime(n)` for the nth write.
+ * Every write is kept, with its body.
  */
 const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   let accounts = initial;
+  let writeCount = 0;
   const writes: IWrite[] = [];
-  const withDefault = (accountId: string | undefined) =>
-    accounts.map((account) => ({ ...account, isDefault: account.id === accountId }));
   const findAccount = (accountId: string) => accounts.find(({ id }) => id === accountId);
-  const handDefaultOn = () => {
-    accounts = withDefault(accounts.filter(({ isActive }) => isActive).sort(byAddedOrder)[0]?.id);
+  const withDefault = (list: IPartnerBankAccount[], accountId: string | undefined) =>
+    list.map((account) => ({ ...account, isDefault: account.id === accountId }));
+  const handDefaultOn = (list: IPartnerBankAccount[]) =>
+    withDefault(list, list.filter(({ isActive }) => isActive).sort(byAddedOrder)[0]?.id);
+  /** Stores `next`. The row written, and each row the default flag left or reached, change. */
+  const commit = (next: IPartnerBankAccount[], writtenId?: string) => {
+    writeCount += 1;
+    const updatedAt = writeTime(writeCount);
+    accounts = next.map((account) =>
+      account.id === writtenId || account.isDefault !== findAccount(account.id)?.isDefault
+        ? { ...account, updatedAt }
+        : account,
+    );
   };
 
   server.use(
@@ -154,8 +185,8 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
         createdAt: '2027-01-01T00:00:00.000Z',
       };
       const isFirst = accounts.length === 0;
-      accounts = [...accounts, created];
-      if (body.isDefault || isFirst) accounts = withDefault(created.id);
+      const next = [...accounts, created];
+      commit(body.isDefault || isFirst ? withDefault(next, created.id) : next, created.id);
       return HttpResponse.json(findAccount(created.id), { status: 201 });
     }),
     http.patch('*/partners/:id/bank-accounts/:accountId', async ({ request, params }) => {
@@ -164,19 +195,25 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       writes.push({ method: 'PATCH', accountId, body });
       const stored = findAccount(accountId);
       if (!stored) return notFound();
-      const isActive = body.isActive ?? stored.isActive;
-      if (body.isDefault === true && !isActive) {
+      // The version the page read is checked, never stored.
+      const { expectedUpdatedAt, ...fields } = body;
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== stored.updatedAt) {
+        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+      }
+      const isActive = fields.isActive ?? stored.isActive;
+      if (fields.isDefault === true && !isActive) {
         return HttpResponse.json(
           { code: EApiErrorCode.PartnerBankAccountInactive },
           { status: 409 },
         );
       }
-      const isDefault = isActive && (body.isDefault ?? stored.isDefault);
-      if (isDefault && !stored.isDefault) accounts = withDefault(accountId);
-      accounts = accounts.map((account) =>
-        account.id === accountId ? { ...account, ...body, isActive, isDefault } : account,
+      const isDefault = isActive && (fields.isDefault ?? stored.isDefault);
+      const next = (
+        isDefault && !stored.isDefault ? withDefault(accounts, accountId) : accounts
+      ).map((account) =>
+        account.id === accountId ? { ...account, ...fields, isActive, isDefault } : account,
       );
-      if (stored.isDefault && !isActive) handDefaultOn();
+      commit(stored.isDefault && !isActive ? handDefaultOn(next) : next, accountId);
       return HttpResponse.json(findAccount(accountId));
     }),
     http.delete('*/partners/:id/bank-accounts/:accountId', ({ params }) => {
@@ -184,8 +221,8 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       writes.push({ method: 'DELETE', accountId });
       const removed = findAccount(accountId);
       if (!removed) return notFound();
-      accounts = accounts.filter(({ id }) => id !== accountId);
-      if (removed.isDefault) handDefaultOn();
+      const next = accounts.filter(({ id }) => id !== accountId);
+      commit(removed.isDefault ? handDefaultOn(next) : next);
       return new HttpResponse(null, { status: 204 });
     }),
   );
@@ -196,13 +233,14 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
  * The card as the partner page shows it: under `RequireAuth`, so the session, and with it the
  * cells of the user, is read before the card shows.
  */
-const renderCard = (partner: IPartner = partnerFixture) =>
+const renderCard = (partner: IPartner = partnerFixture, locale: TLocale = 'en') =>
   renderWithProviders(
     <Routes>
       <Route element={<RequireAuth />}>
         <Route element={<PartnerBankAccountCard partner={partner} />} path="*" />
       </Route>
     </Routes>,
+    { locale },
   );
 
 const findRow = async (bankName: string) =>
@@ -381,6 +419,8 @@ describe('PartnerBankAccountCard', () => {
     expect(cellTexts(row)).toHaveLength(6);
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // The spec keeps the hint under the accounts whoever looks (QT-27.2 b: "luôn có").
+    expect(screen.getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
   });
 
   it('adds an account, then refuses the same one again (P0-T17-S1)', async () => {
@@ -539,7 +579,9 @@ describe('PartnerBankAccountCard', () => {
 
     // Enter with no row to take does not send the form.
     await userEvent.type(bank, 'vcb{Enter}');
-    expect(within(dialog).queryByText('This field is required')).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByText('Pick the bank. Fill in every required field'),
+    ).not.toBeInTheDocument();
   });
 
   it('says in the field and in its list that the bank catalogue could not be read', async () => {
@@ -565,20 +607,27 @@ describe('PartnerBankAccountCard', () => {
     const dialog = await openAddDialog();
 
     await save(dialog);
-    expect(await within(dialog).findAllByText('This field is required')).toHaveLength(3);
+    // Each empty field says which it is (UC 4.5, 3b): three words, each once.
+    expect(
+      await within(dialog).findByText('Pick the bank. Fill in every required field'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Enter the account number. Fill in every required field'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Enter the account holder. Fill in every required field'),
+    ).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Bank' })).toHaveFocus();
 
     await fillAccount(dialog, { number: '12345' });
     await save(dialog);
-    expect(
-      await within(dialog).findByText('An account number has 6 to 20 digits'),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(ACCOUNT_NO_FORMAT)).toBeInTheDocument();
 
     const number = within(dialog).getByLabelText('Account number');
     await userEvent.clear(number);
     await userEvent.type(number, '0011-004567');
     await save(dialog);
-    expect(within(dialog).getByText('An account number has 6 to 20 digits')).toBeInTheDocument();
+    expect(within(dialog).getByText(ACCOUNT_NO_FORMAT)).toBeInTheDocument();
     expect(writes).toEqual([]);
 
     await userEvent.clear(number);
@@ -602,7 +651,14 @@ describe('PartnerBankAccountCard', () => {
     await waitFor(() => expect(cellTexts(techcombankRow)[4]).toBe('Yes'));
     expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('');
     expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']);
-    expect(writes).toEqual([{ method: 'PATCH', accountId: 'pba-2', body: { isDefault: true } }]);
+    // The change names the version of the row it was chosen on (examples-and-nfr, row 6).
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: { isDefault: true, expectedUpdatedAt: secondAccount.updatedAt },
+      },
+    ]);
   });
 
   it('stops using an account and uses it again (P0-T17-S3)', async () => {
@@ -625,7 +681,11 @@ describe('PartnerBankAccountCard', () => {
     await waitFor(() => expect(cellTexts(row)[5]).toBe('In use'));
     // Back in use, it does not take the flag back.
     expect(cellTexts(row)[4]).toBe('');
-    expect(writes.map(({ body }) => body)).toEqual([{ isActive: false }, { isActive: true }]);
+    // The list was read again after the first change: the second names the version it made.
+    expect(writes.map(({ body }) => body)).toEqual([
+      { isActive: false, expectedUpdatedAt: partnerBankAccountFixture.updatedAt },
+      { isActive: true, expectedUpdatedAt: writeTime(1) },
+    ]);
   });
 
   it('edits an account with its bank and number locked (P0-T17-S3)', async () => {
@@ -636,14 +696,23 @@ describe('PartnerBankAccountCard', () => {
     await chooseFromMenu(`Edit ${TCB}`, 'Edit');
 
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
-    expect(within(dialog).getByRole('combobox', { name: 'Bank' })).toBeDisabled();
-    expect(within(dialog).getByRole('combobox', { name: 'Bank' })).toHaveTextContent('Techcombank');
+    const bank = within(dialog).getByRole('combobox', { name: 'Bank' });
+    expect(bank).toBeDisabled();
+    expect(bank).toHaveTextContent('Techcombank');
     const number = within(dialog).getByLabelText('Account number');
     expect(number).toBeDisabled();
     expect(number).toHaveValue('19034567890123');
+    // Both locked fields say why, in the line under the number (UC 4.5, 4a; QT-27.2 a), which
+    // takes the place of a line under the title.
+    expect(within(dialog).getByText(NUMBER_LOCKED)).toBeVisible();
+    expect(bank).toHaveAccessibleDescription(NUMBER_LOCKED);
+    expect(number).toHaveAccessibleDescription(NUMBER_LOCKED);
+    expect(dialog).not.toHaveAccessibleDescription();
     // An account saved without a holder gets one before it can be saved again (C7).
     await save(dialog);
-    expect(await within(dialog).findByText('This field is required')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('Enter the account holder. Fill in every required field'),
+    ).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Account holder'), '  Ky Thuat Co  ');
     await save(dialog);
 
@@ -652,9 +721,95 @@ describe('PartnerBankAccountCard', () => {
       {
         method: 'PATCH',
         accountId: 'pba-2',
-        body: { accountHolder: 'Ky Thuat Co', branch: 'Hoan Kiem' },
+        body: {
+          accountHolder: 'Ky Thuat Co',
+          branch: 'Hoan Kiem',
+          expectedUpdatedAt: secondAccount.updatedAt,
+        },
       },
     ]);
+  });
+
+  it('sends "Default" from "Edit account" once it is ticked, with the version it was read at', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'Ky Thuat Co');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Default' }));
+    await save(dialog);
+
+    await waitForDialogToClose();
+    // The old default gives the flag up (QT-07 a).
+    await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
+    expect(cellTexts(screen.getByRole('row', { name: /Vietcombank/ }))[4]).toBe('');
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: {
+          accountHolder: 'Ky Thuat Co',
+          branch: 'Hoan Kiem',
+          isDefault: true,
+          expectedUpdatedAt: secondAccount.updatedAt,
+        },
+      },
+    ]);
+  });
+
+  it('says in "Edit account" that someone else changed the account (409), stays open, and the row shows their save', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    let dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    // Meanwhile someone else gives the account a holder; this page read it before.
+    const theirs: IPartnerBankAccount = {
+      ...secondAccount,
+      accountHolder: 'Techcom Co',
+      updatedAt: '2026-06-01T00:00:00.000Z',
+    };
+    const writes = serveAccounts([partnerBankAccountFixture, theirs]);
+
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'Ky Thuat Co');
+    await save(dialog);
+
+    // Nothing is saved over theirs (examples-and-nfr, row 6): the dialog says so and keeps what
+    // was typed, and the list behind it is read again.
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not saved');
+    expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
+    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Ky Thuat Co');
+    await waitFor(() =>
+      expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[2]).toBe('Techcom Co'),
+    );
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: {
+          accountHolder: 'Ky Thuat Co',
+          branch: 'Hoan Kiem',
+          expectedUpdatedAt: secondAccount.updatedAt,
+        },
+      },
+    ]);
+
+    // Opened again, the dialog starts from their save, and saving it goes through.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitForDialogToClose();
+    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Techcom Co');
+    await save(dialog);
+    await waitForDialogToClose();
+    expect(writes[1]?.body).toEqual({
+      accountHolder: 'Techcom Co',
+      branch: 'Hoan Kiem',
+      expectedUpdatedAt: theirs.updatedAt,
+    });
   });
 
   it('locks "Default" for an inactive account and says why', async () => {
@@ -677,18 +832,27 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
+    // The question names the account by its bank and the last 4 digits (UC 4.5, step 6).
     await chooseFromMenu(`Edit ${TCB}`, 'Delete');
-    let dialog = await screen.findByRole('dialog', { name: `Delete account ${TCB}?` });
-    expect(dialog).toHaveAccessibleDescription('It cannot be brought back.');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Delete the Techcombank account ending in 0123?',
+    });
+    expect(dialog).toHaveAccessibleDescription('It cannot be brought back');
+    // "Không" and a red "Xóa".
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveClass(
+      buttonVariants({ variant: 'destructive' }),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitForDialogToClose();
     expect(writes).toEqual([]);
 
     // The default goes to the active account added first, and the question names it (QT-07 c).
     await chooseFromMenu(`Edit ${VCB}`, 'Delete');
-    dialog = await screen.findByRole('dialog', { name: `Delete account ${VCB}?` });
+    dialog = await screen.findByRole('dialog', {
+      name: 'Delete the Vietcombank account ending in 7890?',
+    });
     expect(dialog).toHaveAccessibleDescription(
-      `It cannot be brought back. The default moves to ${TCB}.`,
+      'It cannot be brought back. The default moves to the Techcombank account ending in 0123',
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -707,23 +871,64 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
+    const vietcombankQuestion = 'Delete the Vietcombank account ending in 7890?';
     await chooseFromMenu(`Edit ${VCB}`, 'Delete');
-    let dialog = await screen.findByRole('dialog', { name: `Delete account ${VCB}?` });
+    let dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     // Techcombank was added before Agribank, but it is out of use.
     expect(dialog).toHaveAccessibleDescription(
-      `It cannot be brought back. The default moves to ${AGRIBANK}.`,
+      'It cannot be brought back. The default moves to the Agribank account ending in 4567',
     );
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitForDialogToClose();
 
     await chooseFromMenu(`Edit ${AGRIBANK}`, 'Stop using');
     const agribankRow = await findRow('Agribank');
     await waitFor(() => expect(cellTexts(agribankRow)[5]).toBe('Inactive'));
     await chooseFromMenu(`Edit ${VCB}`, 'Delete');
-    dialog = await screen.findByRole('dialog', { name: `Delete account ${VCB}?` });
+    dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     expect(dialog).toHaveAccessibleDescription(
-      'It cannot be brought back. The partner will have no default account left.',
+      'It cannot be brought back. The partner will have no default account left',
     );
+  });
+
+  it("names a person's account by the last 4 digits its mask keeps (QT-34 a)", async () => {
+    serveAccounts([individualBankAccountFixture]);
+    stubViewportWidth(1440);
+    renderCard(individualPartnerFixture);
+
+    await chooseFromMenu(`Edit Vietcombank · ${individualBankAccountFixture.accountNo}`, 'Delete');
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Delete the Vietcombank account ending in 7654?' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps "No" and "Delete" until the deletion answers', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    const answer = Promise.withResolvers<undefined>();
+    // Holds the deletion back, then leaves it to the accounts above.
+    server.use(http.delete('*/partners/:id/bank-accounts/:accountId', async () => answer.promise));
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete the Techcombank account ending in 0123?',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    // Sent, the deletion cannot be called back: the question waits for it.
+    expect(await within(dialog).findByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'No' })).toBeDisabled();
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBe(dialog);
+
+    answer.resolve(undefined);
+    await waitForDialogToClose();
+    expect(screen.getByRole('button', { name: 'Add account' })).toHaveFocus();
+    expect(screen.queryByRole('row', { name: /Techcombank/ })).not.toBeInTheDocument();
+    expect(writes).toEqual([{ method: 'DELETE', accountId: 'pba-2' }]);
   });
 
   it('takes an account deleted elsewhere as deleted', async () => {
@@ -733,7 +938,9 @@ describe('PartnerBankAccountCard', () => {
     renderCard();
 
     await chooseFromMenu(`Edit ${TCB}`, 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: `Delete account ${TCB}?` });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete the Techcombank account ending in 0123?',
+    });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     await waitForDialogToClose();
@@ -748,6 +955,7 @@ describe('PartnerBankAccountCard', () => {
     ],
     [EApiErrorCode.PartnerBankAccountInactive, 409, 'An inactive account cannot be the default'],
     [EApiErrorCode.NotFound, 404, "This account is no longer on the partner's list"],
+    [EApiErrorCode.ChangedSinceRead, 409, CHANGED_SINCE_READ],
   ])('says why a change from the menu failed: %s', async (code, status, reason) => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
@@ -765,6 +973,69 @@ describe('PartnerBankAccountCard', () => {
     expect(callout).toHaveTextContent(reason);
   });
 
+  it('refuses "Stop using" that someone else did first, writing it once (409)', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await findRow('Techcombank');
+    // Meanwhile someone else stops using Techcombank; this page has not read it.
+    const writes = serveAccounts([
+      partnerBankAccountFixture,
+      { ...secondAccount, isActive: false, updatedAt: '2026-06-01T00:00:00.000Z' },
+    ]);
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Stop using');
+
+    // The later click gets the words of examples-and-nfr, row 6, and the list shows their change.
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not updated');
+    expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
+    await waitFor(() =>
+      expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[5]).toBe('Inactive'),
+    );
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        accountId: 'pba-2',
+        body: { isActive: false, expectedUpdatedAt: secondAccount.updatedAt },
+      },
+    ]);
+  });
+
+  it('keeps "Edit" until a change from the menu has read the accounts again', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+    await findRow('Techcombank');
+    // Holds the list read again after the change, then leaves it to the accounts above.
+    const reread = Promise.withResolvers<undefined>();
+    server.use(http.get('*/partners/:id/bank-accounts', async () => reread.promise));
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+
+    // Vietcombank gives the flag up, so the version on screen is on its way out: a dialog opened
+    // on it would save against it and be refused, as if someone else had changed the account.
+    await openMenu(`Edit ${VCB}`);
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    reread.resolve(undefined);
+    await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
+
+    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await save(dialog);
+    await waitForDialogToClose();
+    expect(writes[1]).toEqual({
+      method: 'PATCH',
+      accountId: 'pba-1',
+      body: {
+        accountHolder: partnerBankAccountFixture.accountHolder,
+        branch: partnerBankAccountFixture.branch,
+        expectedUpdatedAt: writeTime(1),
+      },
+    });
+  });
+
   it('clears a failed menu choice once a dialog opens', async () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
@@ -780,6 +1051,69 @@ describe('PartnerBankAccountCard', () => {
     await openAddDialog();
 
     expect(screen.queryByText('The account was not updated')).not.toBeInTheDocument();
+  });
+
+  it('shows the words of UC 4.5 as the spec writes them', async () => {
+    // Vietcombank is not the default: deleting it takes no flag along.
+    serveAccounts([
+      { ...partnerBankAccountFixture, isDefault: false },
+      { ...secondAccount, isDefault: true },
+    ]);
+    stubViewportWidth(1440);
+    renderCard(partnerFixture, 'vi');
+    const closeDialog = async (dialog: HTMLElement) => {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+      await waitForDialogToClose();
+    };
+
+    // Step 2, QT-27.2 b.
+    const card = await screen.findByRole('region', { name: 'Tài khoản ngân hàng' });
+    expect(
+      within(card).getByText(
+        'Đổi số tài khoản: Thêm tài khoản, đánh dấu Mặc định, rồi Ngừng dùng tài khoản cũ',
+      ),
+    ).toBeInTheDocument();
+
+    // 3b, then 3c.
+    await userEvent.click(within(card).getByRole('button', { name: 'Thêm tài khoản' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Thêm tài khoản' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(
+      await within(dialog).findByText('Chưa nhập Ngân hàng. Hãy nhập đủ các trường bắt buộc'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Chưa nhập Số tài khoản. Hãy nhập đủ các trường bắt buộc'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Chưa nhập Chủ tài khoản. Hãy nhập đủ các trường bắt buộc'),
+    ).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '12345');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(
+      await within(dialog).findByText(
+        'Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại',
+      ),
+    ).toBeInTheDocument();
+    await closeDialog(dialog);
+
+    // 4a.
+    await chooseFromMenu(`Sửa ${VCB}`, 'Sửa');
+    dialog = await screen.findByRole('dialog', { name: 'Sửa tài khoản' });
+    const locked = 'Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới';
+    expect(within(dialog).getByRole('combobox', { name: 'Ngân hàng' })).toHaveAccessibleDescription(
+      locked,
+    );
+    expect(within(dialog).getByLabelText('Số tài khoản')).toHaveAccessibleDescription(locked);
+    await closeDialog(dialog);
+
+    // Step 6.
+    await chooseFromMenu(`Sửa ${VCB}`, 'Xóa');
+    dialog = await screen.findByRole('dialog', {
+      name: 'Xóa tài khoản Vietcombank, số cuối 7890?',
+    });
+    expect(dialog).toHaveAccessibleDescription('Không lấy lại được');
+    expect(within(dialog).getByRole('button', { name: 'Không' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Xóa' })).toBeInTheDocument();
   });
 });
 
@@ -799,6 +1133,29 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
       const card = screen.getByRole('region', { name: 'Bank accounts' });
       expect(within(card).queryByRole('button')).not.toBeInTheDocument();
       expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+      // The hint stays, as for any user (QT-27.2 b: "luôn có").
+      expect(within(card).getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    [1440, 'table'],
+    [375, 'list'],
+  ] as const)(
+    'says under the accounts how to change a number, at %ipx, for Update (QT-27.2 b)',
+    async (width, accountsRole) => {
+      signInWith(fin03Cells(EPermissionAction.Update));
+      serveAccounts([partnerBankAccountFixture, secondAccount]);
+      stubViewportWidth(width);
+      renderCard();
+
+      await findAccounts();
+      const card = screen.getByRole('region', { name: 'Bank accounts' });
+      const hint = within(card).getByText(CHANGE_NUMBER_HINT);
+      // After the accounts, not among them.
+      expect(within(card).getByRole(accountsRole).compareDocumentPosition(hint)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
     },
   );
 
@@ -833,6 +1190,8 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
     // No "Sửa", not even on the button that opens the menu (UC 4.5, 1a).
     expect(screen.queryByRole('button', { name: 'Add account' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    // The hint stays for this user too, as the spec has it always (QT-27.2 b: "luôn có").
+    expect(screen.getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
   });
 
   it('shows no button while the working company is inactive (FIN-01 QT-16.2)', async () => {
@@ -894,7 +1253,9 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
   it('says so in the question of "Delete", which stays open', async () => {
     renderCard();
     await chooseFromMenu(`Edit ${TCB}`, 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: `Delete account ${TCB}?` });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete the Techcombank account ending in 0123?',
+    });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     const callout = await within(dialog).findByRole('alert');

@@ -1,3 +1,4 @@
+import { EPartnerSearchMatchField } from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -22,8 +23,34 @@ describe('PartnerCardList', () => {
     expect(within(customer as HTMLElement).getByText('Customer')).toBeInTheDocument();
   });
 
+  it('shows why the search found a partner under its summary (UC 4.1 bước 3)', () => {
+    renderWithProviders(
+      <PartnerCardList
+        partners={[
+          {
+            ...partnerFixture,
+            searchMatches: [
+              {
+                field: EPartnerSearchMatchField.BankAccount,
+                value: '*********7890',
+                bankName: 'Vietcombank',
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const item = within(screen.getByRole('listitem'));
+    expect(item.getByText('Tax code 0101234567 · Supplier').nextElementSibling).toHaveTextContent(
+      /^Matches account number \*{9}7890 at Vietcombank$/,
+    );
+  });
+
   it('opens the partner', async () => {
-    const { router } = renderWithProviders(<PartnerCardList partners={[partnerFixture]} />);
+    const { router } = renderWithProviders(
+      <PartnerCardList partners={[{ ...partnerFixture, searchMatches: [] }]} />,
+    );
 
     await userEvent.click(screen.getByRole('link'));
 

@@ -15,7 +15,8 @@ import type { ReactNode, SubmitEventHandler } from 'react';
 
 interface IPartnerBankAccountDialogFrameProps {
   title: string;
-  description: string;
+  /** Line under the title, as what "Thêm tài khoản" warns of. Left out, the title stands alone. */
+  description?: string;
   /** Why the last save failed, above the fields. */
   notice?: ReactNode;
   isSaving: boolean;
@@ -44,7 +45,7 @@ export const PartnerBankAccountDialogFrame = ({
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
       <DialogHeader className={styles.header}>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
+        {description ? <DialogDescription>{description}</DialogDescription> : null}
       </DialogHeader>
       <form noValidate onSubmit={onSubmit}>
         <div className={styles.body}>

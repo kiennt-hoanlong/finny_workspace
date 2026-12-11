@@ -13,11 +13,20 @@
     "exporting": "Exporting…",
     "taxCodeValue": "Tax code {{value}}",
     "search": "Search partners",
-    "searchHint": "Searches code, name and tax code",
+    "searchHint": "Searches code, old code, name, short name, other names and tax code",
     "count_one": "{{total}} partner",
     "count_other": "{{total}} partners",
     "matchCount_one": "{{total}} partner matches \"{{q}}\"",
     "matchCount_other": "{{total}} partners match \"{{q}}\"",
+    "match": {
+      "MERGED_CODE": "{{value}} was merged into this partner",
+      "OLD_CODE": "{{value}} is an old code of this partner",
+      "IDENTITY_NO": "Matches ID number {{value}}",
+      "BANK_ACCOUNT": "Matches account number {{value}} at {{bankName}}",
+      "PHONE": "Matches phone number {{value}}",
+      "EMAIL": "Matches email {{value}}"
+    },
+    "matchAccountNoBank": "Matches account number {{value}}",
     "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · sorted by code",
     "pagination": "Pages",
     "page": "Page {{page}} of {{total}}",
@@ -25,6 +34,9 @@
     "next": "Next page",
     "empty": "No partner in use yet",
     "noMatch": "No partner matches the search and filters",
+    "notFound": "No matching partner",
+    "notFoundTryOther": "Try other keywords",
+    "notFoundAskAccountant": "Try other keywords, or ask an accountant to add the partner",
     "clearFilters": "Clear filters",
     "column": {
       "code": "Code",
@@ -106,6 +118,7 @@
   "form": {
     "createTitle": "Add partner",
     "editTitle": "Edit partner",
+    "administratorRefused": "Users with the Administrator role cannot add, edit or delete partners. Ask an accountant",
     "cardTitle": "Partner details",
     "requiredNote": "Fields marked * are required",
     "codeHint": "You may type the code used in MISA, up to {{max}} characters",
@@ -293,6 +306,22 @@
       "submitting": "Withdrawing…"
     }
   },
+  "supplement": {
+    "title": "Fill in the missing details?",
+    "description": {
+      "taxCode": "{{code}} {{name}} has no tax code. Press Fill in to add tax code {{taxCode}} to this partner; the name \"{{typedName}}\" is kept as another name for it.",
+      "address": "{{code}} {{name}} has no address. Press Fill in to add the address \"{{address}}\" to this partner; the name \"{{typedName}}\" is kept as another name for it.",
+      "both": "{{code}} {{name}} has no tax code or address. Press Fill in to add tax code {{taxCode}} and the address \"{{address}}\" to this partner; the name \"{{typedName}}\" is kept as another name for it."
+    },
+    "descriptionKnownName": {
+      "taxCode": "{{code}} {{name}} has no tax code. Press Fill in to add tax code {{taxCode}} to this partner.",
+      "address": "{{code}} {{name}} has no address. Press Fill in to add the address \"{{address}}\" to this partner.",
+      "both": "{{code}} {{name}} has no tax code or address. Press Fill in to add tax code {{taxCode}} and the address \"{{address}}\" to this partner."
+    },
+    "skip": "Skip",
+    "confirm": "Fill in",
+    "failed": "The details were not filled in"
+  },
   "detail": {
     "edit": "Edit",
     "changeCode": "Change code",
@@ -320,7 +349,7 @@
     "none": "None",
     "creditDays": "Receivable: {{receivable}} · Payable: {{payable}}",
     "noCreditTerm": "none",
-    "mergedTitle": "This partner was merged into another one",
+    "mergedTitle": "This partner was merged into {{code}} {{name}}",
     "mergedLink": "Open {{code}} {{name}}"
   },
   "bank": {
@@ -328,6 +357,7 @@
     "note": "The default account is filled in when paying out",
     "add": "Add account",
     "empty": "No bank account yet",
+    "changeNumberHint": "To change an account number: Add account, tick Default, then Stop using the old account",
     "column": {
       "bank": "Bank",
       "accountNo": "Account number",
@@ -350,7 +380,6 @@
     "addTitle": "Add account",
     "editTitle": "Edit account",
     "addDescription": "The bank comes from the bank catalogue. Once saved, the bank and the account number cannot change.",
-    "editDescription": "The bank and the account number cannot change. Another account is a new one.",
     "bankPlaceholder": "Choose a bank",
     "lookup": {
       "shortName": "Short name",
@@ -361,6 +390,7 @@
     },
     "banksFailed": "The bank catalogue could not be loaded",
     "accountNoHint": "Digits only, 6 to 20 of them",
+    "numberLocked": "A saved account number cannot change. Add a new account",
     "isDefault": "Default",
     "isDefaultHint": "Filled in when paying out; ticking it clears the old default account",
     "isDefaultInactiveHint": "This account is inactive: use it again before making it the default",
@@ -368,14 +398,17 @@
     "takenTitle": "This account is already on the list",
     "takenDescription": "Check the bank and the account number",
     "saveFailed": "The account was not saved",
-    "deleteTitle": "Delete account {{account}}?",
-    "deleteDescription": "It cannot be brought back.",
-    "deleteDefaultMoves": "It cannot be brought back. The default moves to {{account}}.",
-    "deleteLastDefault": "It cannot be brought back. The partner will have no default account left.",
+    "deleteTitle": "Delete the {{bank}} account ending in {{digits}}?",
+    "deleteDescription": "It cannot be brought back",
+    "deleteDefaultMoves": "It cannot be brought back. The default moves to the {{bank}} account ending in {{digits}}",
+    "deleteLastDefault": "It cannot be brought back. The partner will have no default account left",
     "deleting": "Deleting…",
     "deleteFailed": "The account was not deleted",
     "error": {
-      "accountNoFormat": "An account number has 6 to 20 digits",
+      "bankRequired": "Pick the bank. Fill in every required field",
+      "accountNoRequired": "Enter the account number. Fill in every required field",
+      "accountHolderRequired": "Enter the account holder. Fill in every required field",
+      "accountNoFormat": "An account number has digits only, 6 to 20 of them. Type it again",
       "merged": "This partner was merged into another one, so its accounts cannot change",
       "inactive": "An inactive account cannot be the default",
       "notFound": "This account is no longer on the partner's list"

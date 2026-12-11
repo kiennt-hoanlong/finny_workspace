@@ -14,6 +14,19 @@
   border-bottom: 0;
 }
 
+/* The name sits on a line of its own, over the lines of `PartnerSearchMatches`, so it ends with
+   its own ellipsis. */
+.name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* DRAFT: a name cell with lines under the name keeps them off the cell's edges. */
+.explained {
+  padding-block: var(--mindra-space-1-5);
+}
+
 /* Tablet (Figma 191:1034): 100px, 120px, 120px; the name takes the rest. */
 .code {
   width: 6.25rem;

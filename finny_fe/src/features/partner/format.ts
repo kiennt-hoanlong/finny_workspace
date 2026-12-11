@@ -1,4 +1,10 @@
-import { EApiErrorCode, isMaskedPartnerNumber, normalizePartnerNameKey } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPartnerSearchMatchField,
+  isMaskedPartnerNumber,
+  normalizePartnerNameKey,
+  partnerTaxCodeProblem,
+} from '@finny/shared';
 
 import { formatVnd, getErrorTextKey, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
@@ -11,6 +17,7 @@ import type {
   IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerSearchMatch,
   IPartnerVoucherCount,
   IUpdatePartnerInput,
 } from '@finny/shared';
@@ -208,6 +215,20 @@ export const formatPartnerSummary = (partner: IPartner, t: TTranslate): string =
     .filter(Boolean)
     .join(' · ');
 
+/**
+ * A line under a partner the search found by something the list does not show (UC 4.1 bước 3,
+ * 3b, 3c), e.g. "DT00131 đã gộp vào đối tác này", "Khớp số tài khoản 0011004567890 tại
+ * Vietcombank". The value shows as the API sends it: a person's numbers come masked (QT-34 a).
+ * An account whose bank has no name drops "tại …".
+ */
+export const formatPartnerSearchMatch = (
+  { field, value, bankName }: IPartnerSearchMatch,
+  t: TTranslate,
+): string =>
+  field === EPartnerSearchMatchField.BankAccount && bankName === null
+    ? t('list.matchAccountNoBank', { value })
+    : t(`list.match.${field}`, { value, bankName });
+
 /** "Khớp theo" of a partner offered as a likely duplicate (QT-21 d), e.g. "Mã số thuế, Tên". */
 export const formatPartnerDuplicateSignals = (
   signals: readonly EPartnerDuplicateSignal[],
@@ -287,20 +308,47 @@ export const isNewPartnerName = (
   return [name, ...aliases].every((known) => normalizePartnerNameKey(known) !== key);
 };
 
+/** What "Bổ sung" of QT-22 c fills in: the tax code, the address, or both. */
+export type TPartnerSupplementInput = Pick<IUpdatePartnerInput, 'taxCode' | 'address'>;
+
+/**
+ * "Bổ sung thông tin còn thiếu?" (QT-22 c): what the form typed that the partner used still lacks,
+ * the body of "Bổ sung" without its version. Empty: there is nothing to ask. A tax code that does
+ * not fit the kind and the country of that partner (QT-04) is left out: the backend would refuse it.
+ */
+export const toPartnerSupplementInput = (
+  partner: Pick<IPartner, 'kind' | 'isForeign' | 'taxCode' | 'address'>,
+  typed: Pick<TPartnerFormInput, 'taxCode' | 'address'>,
+): TPartnerSupplementInput => {
+  const { kind, isForeign } = partner;
+  const fillsTaxCode =
+    partner.taxCode === null &&
+    typed.taxCode !== null &&
+    partnerTaxCodeProblem({ kind, isForeign, taxCode: typed.taxCode }) === null;
+  const fillsAddress = partner.address === null && typed.address !== null;
+  return {
+    ...(fillsTaxCode ? { taxCode: typed.taxCode } : {}),
+    ...(fillsAddress ? { address: typed.address } : {}),
+  };
+};
+
 /** Whether a number box still holds the mask its saved number came with (QT-34 a). */
 const isKeptMask = (typed: string | null, saved: string | null): boolean =>
   typed !== null && typed === saved && isMaskedPartnerNumber(typed);
 
 /**
  * The body of an update: every field of the form but the code, which only a code change moves.
- * An individual's numbers come masked (QT-34 a): left as they came, they are not sent back, so the
- * saved numbers stay.
+ * `filledFrom` is the partner the form was filled from. An individual's numbers came masked from
+ * it (QT-34 a): left as they came, they are not sent back, so the saved numbers stay. Its
+ * `updatedAt` is the version the save is checked against: someone else's save since then is
+ * refused, and nothing is saved ("Hai người sửa cùng lúc").
  */
 export const toUpdatePartnerInput = (
   { code, taxCode, identityNo, ...fields }: TPartnerFormInput,
-  saved: Pick<IPartner, 'taxCode' | 'identityNo'>,
+  filledFrom: Pick<IPartner, 'taxCode' | 'identityNo' | 'updatedAt'>,
 ): IUpdatePartnerInput => ({
   ...fields,
-  ...(isKeptMask(taxCode, saved.taxCode) ? {} : { taxCode }),
-  ...(isKeptMask(identityNo, saved.identityNo) ? {} : { identityNo }),
+  ...(isKeptMask(taxCode, filledFrom.taxCode) ? {} : { taxCode }),
+  ...(isKeptMask(identityNo, filledFrom.identityNo) ? {} : { identityNo }),
+  expectedUpdatedAt: filledFrom.updatedAt,
 });

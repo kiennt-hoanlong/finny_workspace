@@ -62,6 +62,20 @@ describe('PartnerConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it('keeps the confirm button off when told to, and Cancel still works', async () => {
+    const user = userEvent.setup();
+    const { onConfirm, onCancel } = renderDialog({ isConfirmDisabled: true });
+
+    const confirm = screen.getByRole('button', { name: 'Delete' });
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'No' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(2);
+  });
+
   it('shows why the last try failed and stays open', () => {
     renderDialog({ error: { title: 'The partner was not deleted', text: 'Try again' } });
 

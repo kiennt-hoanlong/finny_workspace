@@ -3,6 +3,7 @@ import {
   EPartnerDuplicateSignal,
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
+  EPartnerSearchMatchField,
   EPartnerStatus,
 } from '@finny/shared';
 
@@ -27,16 +28,18 @@ import {
   formatPartnerMergeBasis,
   formatPartnerMergeCandidate,
   formatPartnerRoles,
+  formatPartnerSearchMatch,
   formatPartnerSummary,
   formatVoucherCounts,
   getPartnerMergeErrorKey,
   isNewPartnerName,
   toFindPartnerDuplicatesInput,
   toPartnerFormValues,
+  toPartnerSupplementInput,
   toUpdatePartnerInput,
 } from './format';
 
-import type { ICodedRef } from '@finny/shared';
+import type { ICodedRef, IPartnerSearchMatch } from '@finny/shared';
 
 import type { TPartnerFormInput } from './schemas';
 
@@ -258,6 +261,75 @@ describe('formatPartnerSummary', () => {
   });
 });
 
+describe('formatPartnerSearchMatch', () => {
+  /** A match of a field other than a bank account: the API names no bank for it. */
+  const found = (field: EPartnerSearchMatchField, value: string): IPartnerSearchMatch => ({
+    field,
+    value,
+    bankName: null,
+  });
+  /** A bank account matched, at `bankName`. */
+  const account = (value: string, bankName: string | null): IPartnerSearchMatch => ({
+    field: EPartnerSearchMatchField.BankAccount,
+    value,
+    bankName,
+  });
+
+  it('says a code found was merged into the partner, or is one it had, as UC 4.1 writes it', () => {
+    expect(formatPartnerSearchMatch(found(EPartnerSearchMatchField.MergedCode, 'DT00131'), t)).toBe(
+      'DT00131 đã gộp vào đối tác này',
+    );
+    expect(formatPartnerSearchMatch(found(EPartnerSearchMatchField.OldCode, 'DT00126'), t)).toBe(
+      'DT00126 là mã cũ của đối tác này',
+    );
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.MergedCode, 'DT00131'), tEn),
+    ).toBe('DT00131 was merged into this partner');
+  });
+
+  it('names the bank of an account found, its number as the API sends it (QT-34 a)', () => {
+    expect(formatPartnerSearchMatch(account('0011004567890', 'Vietcombank'), t)).toBe(
+      'Khớp số tài khoản 0011004567890 tại Vietcombank',
+    );
+    expect(formatPartnerSearchMatch(account('*********7890', 'Vietcombank'), t)).toBe(
+      'Khớp số tài khoản *********7890 tại Vietcombank',
+    );
+  });
+
+  it('leaves out "tại …" for an account whose bank has no name', () => {
+    expect(formatPartnerSearchMatch(account('0011004567890', null), t)).toBe(
+      'Khớp số tài khoản 0011004567890',
+    );
+    expect(formatPartnerSearchMatch(account('0011004567890', null), tEn)).toBe(
+      'Matches account number 0011004567890',
+    );
+  });
+
+  it('says which ID number, phone or email the search found, each as it came', () => {
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.IdentityNo, '********2345'), t),
+    ).toBe('Khớp số giấy tờ ********2345');
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.Phone, '024 3888 0002'), t),
+    ).toBe('Khớp số điện thoại 024 3888 0002');
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.Email, 'ketoan@minhan.vn'), t),
+    ).toBe('Khớp email ketoan@minhan.vn');
+    // React escapes the text it shows; the line itself is not HTML (`&#39;`).
+    expect(
+      formatPartnerSearchMatch(found(EPartnerSearchMatchField.Email, "o'brien@minhan.vn"), tEn),
+    ).toBe("Matches email o'brien@minhan.vn");
+  });
+
+  it('has a line for every field the backend may give, in both languages', () => {
+    Object.values(EPartnerSearchMatchField).forEach((field) => {
+      const match = { field, value: 'DT00131', bankName: 'Vietcombank' };
+      expect(formatPartnerSearchMatch(match, t)).not.toContain('list.match');
+      expect(formatPartnerSearchMatch(match, tEn)).not.toContain('list.match');
+    });
+  });
+});
+
 describe('formatPartnerDuplicateSignals', () => {
   it('names what a likely duplicate matched on, in the order given (QT-21 d)', () => {
     expect(
@@ -459,6 +531,73 @@ describe('isNewPartnerName', () => {
   });
 });
 
+describe('toPartnerSupplementInput', () => {
+  /** An organization in Vietnam saved without a tax code or an address. */
+  const lacking = { ...partnerFixture, taxCode: null, address: null };
+  const typed = { taxCode: '0101234567', address: '12 Lang Ha, Dong Da, Ha Noi' };
+
+  it('fills in the tax code and the address the partner lacks, and nothing else (QT-22 c)', () => {
+    expect(toPartnerSupplementInput(lacking, typed)).toStrictEqual(typed);
+  });
+
+  it('asks only for what the partner lacks', () => {
+    expect(
+      toPartnerSupplementInput({ ...lacking, address: '5 Kim Ma, Ba Dinh, Ha Noi' }, typed),
+    ).toStrictEqual({ taxCode: '0101234567' });
+    expect(toPartnerSupplementInput({ ...lacking, taxCode: '0109876543' }, typed)).toStrictEqual({
+      address: '12 Lang Ha, Dong Da, Ha Noi',
+    });
+    // A person's tax code comes masked: the partner has one, so it is never asked.
+    expect(
+      toPartnerSupplementInput({ ...individualPartnerFixture, address: null }, typed),
+    ).toStrictEqual({ address: '12 Lang Ha, Dong Da, Ha Noi' });
+  });
+
+  it('asks nothing of a partner that has both, or when the form typed neither', () => {
+    expect(
+      toPartnerSupplementInput({ ...partnerFixture, address: '5 Kim Ma, Ba Dinh, Ha Noi' }, typed),
+    ).toStrictEqual({});
+    expect(toPartnerSupplementInput(lacking, { taxCode: null, address: null })).toStrictEqual({});
+  });
+
+  it.each([
+    {
+      partner: 'an organization in Vietnam',
+      kind: EPartnerKind.Organization,
+      isForeign: false,
+      taxCode: '0101234567-001',
+    },
+    {
+      partner: 'an individual in Vietnam',
+      kind: EPartnerKind.Individual,
+      isForeign: false,
+      taxCode: '001090012345',
+    },
+    {
+      partner: 'a foreign partner',
+      kind: EPartnerKind.Organization,
+      isForeign: true,
+      taxCode: 'GB 123/456',
+    },
+  ])('takes $taxCode, which fits $partner (QT-04)', ({ kind, isForeign, taxCode }) => {
+    expect(
+      toPartnerSupplementInput({ ...lacking, kind, isForeign }, { taxCode, address: null }),
+    ).toStrictEqual({ taxCode });
+  });
+
+  it('leaves out a tax code the kind of the partner refuses, and still fills the address', () => {
+    expect(
+      toPartnerSupplementInput(
+        { ...lacking, kind: EPartnerKind.Individual },
+        { ...typed, taxCode: '0101234567-001' },
+      ),
+    ).toStrictEqual({ address: '12 Lang Ha, Dong Da, Ha Noi' });
+    expect(
+      toPartnerSupplementInput(lacking, { taxCode: 'GB 123/456', address: null }),
+    ).toStrictEqual({});
+  });
+});
+
 describe('toPartnerFormValues', () => {
   it('fills the form with an organization, its numbers in full', () => {
     expect(toPartnerFormValues(partnerFixture)).toMatchObject({
@@ -516,6 +655,15 @@ describe('toUpdatePartnerInput', () => {
       contactName: null,
       receivableCreditDays: null,
       payableCreditDays: 30,
+      expectedUpdatedAt: individualPartnerFixture.updatedAt,
+    });
+  });
+
+  it('names the version of the partner the form was filled from (expectedUpdatedAt)', () => {
+    const filledFrom = { ...partnerFixture, updatedAt: '2026-03-04T05:06:07.000Z' };
+
+    expect(toUpdatePartnerInput(UNTOUCHED_INDIVIDUAL_INPUT, filledFrom)).toMatchObject({
+      expectedUpdatedAt: '2026-03-04T05:06:07.000Z',
     });
   });
 

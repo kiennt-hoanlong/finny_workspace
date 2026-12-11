@@ -184,8 +184,8 @@ export const removePartnerAlias = async ({
   });
 
 /**
- * UC 4.8 "Xóa": `PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge. The partner and
- * its accounts and aliases are gone; its code stays taken.
+ * UC 4.8 "Xóa": `PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge. The partner, its
+ * accounts, its settings at each company and its aliases are gone; its code stays taken.
  */
 export const deletePartner = async (id: string): Promise<void> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, emptyResponseSchema, { method: 'DELETE' });

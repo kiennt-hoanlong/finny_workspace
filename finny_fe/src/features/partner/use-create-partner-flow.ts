@@ -4,6 +4,7 @@ import { toFindPartnerDuplicatesInput } from './format';
 import { useCreatePartnerMutation, useFindPartnerDuplicatesMutation } from './hooks';
 import { useDuplicatePartnerChoice } from './use-duplicate-partner-choice';
 import { isPartnerFieldError } from './use-partner-form';
+import { usePartnerSupplement } from './use-partner-supplement';
 
 import type { ICreatePartnerInput, IPartner } from '@finny/shared';
 
@@ -12,8 +13,11 @@ import type { IPartnerDuplicates } from './use-duplicate-partner-choice';
 
 interface ICreatePartnerFlowOptions {
   onCreated: (partner: IPartner) => void;
-  /** "Dùng đối tác này" went through: nothing was created, the user goes on with this partner. */
-  onUsedExisting: (partner: Pick<IPartner, 'id'>) => void;
+  /**
+   * "Dùng đối tác này" went through, and so did the question of QT-22 c where it was asked:
+   * nothing was created, the user goes on with this partner.
+   */
+  onUsedExisting: (partner: IPartner) => void;
   /** The backend refused one box of the form, e.g. a code another partner has. */
   onFieldError: (error: Error) => void;
 }
@@ -62,9 +66,24 @@ export const useCreatePartnerFlow = ({
     });
   };
 
+  const supplement = usePartnerSupplement({ onDone: onUsedExisting });
+
+  /**
+   * The name typed is kept for the partner used (QT-22 b). What the form typed that the partner
+   * lacks is asked about first (c): the dialog closes under the question. The question keeps what
+   * it needs of the form.
+   */
+  const goOnWithExisting = (partner: IPartner): void => {
+    if (duplicates && supplement.ask(partner, duplicates.input)) {
+      search.reset();
+      return;
+    }
+    onUsedExisting(partner);
+  };
+
   const choice = useDuplicatePartnerChoice({
     duplicates,
-    onUsedExisting,
+    onUsedExisting: goOnWithExisting,
     onCreateNew: createAnyway,
   });
 
@@ -96,6 +115,7 @@ export const useCreatePartnerFlow = ({
     duplicates,
     dismissDuplicates,
     choice,
+    supplement,
     isSaving: search.isPending || creation.isPending,
     error: search.error ?? saveError,
   };

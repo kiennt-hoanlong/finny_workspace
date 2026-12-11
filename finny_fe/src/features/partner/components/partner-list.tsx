@@ -8,6 +8,7 @@ import { isPartnerListFiltered, toPartnerListQuery } from '../search-params';
 import { PartnerCardList } from './partner-card-list';
 import { PartnerListEmpty } from './partner-list-empty';
 import { PartnerListFooter } from './partner-list-footer';
+import { PartnerListNotFound } from './partner-list-not-found';
 import styles from './partner-list.module.css';
 import { PartnerTable } from './partner-table';
 
@@ -48,6 +49,17 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   // A page past the last one also comes back empty: the way out is the same.
   const isNarrowed = isPartnerListFiltered(params) || meta.total > 0;
   const emptyText = isNarrowed ? t('list.noMatch') : t('list.empty');
+  // 3a: no partner matches the search. Past the last page of a search, partners do match.
+  const isNotFound = q !== '' && meta.total === 0;
+  const renderEmpty = () =>
+    isNotFound ? (
+      <PartnerListNotFound onClearFilters={handleClearFilters} />
+    ) : (
+      <PartnerListEmpty
+        message={emptyText}
+        onClearFilters={isNarrowed ? handleClearFilters : undefined}
+      />
+    );
 
   return (
     <>
@@ -62,10 +74,7 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
             <PartnerCardList className={styles.cards} partners={items} />
           </>
         ) : (
-          <PartnerListEmpty
-            message={emptyText}
-            onClearFilters={isNarrowed ? handleClearFilters : undefined}
-          />
+          renderEmpty()
         )}
       </Card>
       {hasRows ? <PartnerListFooter meta={meta} onPageChange={handleChangePage} /> : null}

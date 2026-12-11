@@ -39,7 +39,8 @@
     "companyInactive": "The company you work in is inactive. You can view, but not change anything.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
     "unexpected": "Something went wrong. Please try again.",
-    "workingCompanyChanged": "The working company was changed in another tab. Please reload the page"
+    "workingCompanyChanged": "The working company was changed in another tab. Please reload the page",
+    "changedSinceRead": "Someone else changed this data. Reload the page"
   },
   "notFound": {
     "title": "Page not found",

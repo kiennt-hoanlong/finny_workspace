@@ -24,17 +24,21 @@ interface IEditPartnerBankAccountDialogProps {
 
 /**
  * What a save sends. "Mặc định" goes only when the user changed it, so that saving the holder
- * does not take the default from an account that was given it in the meantime.
+ * does not take the default from an account that was given it in the meantime. The save names
+ * the version of the account the form was filled from: once someone else has saved the account,
+ * it is refused (409 `CHANGED_SINCE_READ`) rather than written over theirs.
  */
 const toUpdateInput = (
   { isDefault, ...fields }: TPartnerBankAccountEditFormInput,
   account: IPartnerBankAccount,
-): IUpdatePartnerBankAccountInput =>
-  isDefault === account.isDefault ? fields : { ...fields, isDefault };
+): IUpdatePartnerBankAccountInput => {
+  const input = { ...fields, expectedUpdatedAt: account.updatedAt };
+  return isDefault === account.isDefault ? input : { ...input, isDefault };
+};
 
 /**
  * "Sửa" of an account's menu (P0-T17-S3): the add dialog with the bank and the number locked,
- * as its description warns.
+ * and the line under the number says why (UC 4.5, 4a; QT-27.2 a). Both fields point to it.
  */
 export const EditPartnerBankAccountDialog = ({
   partnerId,
@@ -43,6 +47,9 @@ export const EditPartnerBankAccountDialog = ({
 }: IEditPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
+  const numberId = `${id}-account-no`;
+  // The id `PartnerTextField` gives the hint under the number, which the bank points to too.
+  const numberHintId = `${numberId}-hint`;
   const update = useUpdatePartnerBankAccountMutation();
   const {
     register,
@@ -66,7 +73,6 @@ export const EditPartnerBankAccountDialog = ({
 
   return (
     <PartnerBankAccountDialogFrame
-      description={t('bank.editDescription')}
       isSaving={update.isPending}
       notice={notice}
       onClose={onClose}
@@ -78,6 +84,7 @@ export const EditPartnerBankAccountDialog = ({
           <FieldLabel htmlFor={`${id}-bank`}>{t('bank.column.bank')}</FieldLabel>
           <Select
             disabled
+            aria-describedby={numberHintId}
             className={styles.select}
             defaultValue={account.bank.id}
             id={`${id}-bank`}
@@ -88,7 +95,8 @@ export const EditPartnerBankAccountDialog = ({
         <PartnerTextField
           disabled
           defaultValue={account.accountNo}
-          id={`${id}-account-no`}
+          hint={t('bank.numberLocked')}
+          id={numberId}
           label={t('bank.column.accountNo')}
         />
       </div>
