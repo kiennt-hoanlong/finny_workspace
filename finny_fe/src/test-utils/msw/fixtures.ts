@@ -542,6 +542,21 @@ export const myProfileFixture: IMyProfile = {
       resignationDate: null,
     },
   ],
+  personalData: [
+    {
+      companyId: mindraFixture.id,
+      companyName: 'Mindra',
+      payrollAccount: {
+        bank: { id: 'bank-vcb', code: 'VCB', name: 'Vietcombank' },
+        accountNo: '*********6543',
+        holder: 'DANG THU TRANG',
+      },
+      citizenId: '********2345',
+      personalTaxCode: '******4271',
+      socialInsuranceNo: null,
+      pendingRequest: null,
+    },
+  ],
   roles: [
     {
       companyId: mindraFixture.id,

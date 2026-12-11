@@ -22,6 +22,8 @@ export const APP_PATHS = {
   users: '/system/users',
   companies: '/system/companies',
   departments: '/system/departments',
+  employees: '/system/employees',
+  payrollApprovals: '/system/payroll-approvals',
   roles: '/system/roles',
   accessReview: '/system/access-review',
   sessions: '/system/sessions',

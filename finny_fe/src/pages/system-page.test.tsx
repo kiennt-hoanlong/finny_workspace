@@ -53,7 +53,7 @@ describe('SystemPage', () => {
   it('shows the "Phòng ban" tile to someone with View on FIN-01-HR (H31)', async () => {
     await renderPage([view(EAuditModule.Fin01Hr)]);
 
-    const tile = await screen.findByRole('listitem');
+    const tile = (await screen.findAllByRole('listitem'))[0] as HTMLElement;
     expect(tile).toHaveTextContent('Phòng banCây phòng ban và trưởng phòng của từng pháp nhân');
     expect(within(tile).getByRole('link', { name: 'Mở Phòng ban' })).toHaveAttribute(
       'href',
@@ -61,11 +61,11 @@ describe('SystemPage', () => {
     );
   });
 
-  it('shows the six built tiles, whatever else the user may view', async () => {
+  it('shows the seven built tiles, whatever else the user may view', async () => {
     await renderPage(Object.values(EAuditModule).map(view));
 
     await screen.findByRole('heading', { level: 1, name: 'Hệ thống' });
-    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
     expect(screen.getAllByRole('region')).toHaveLength(1);
   });
 

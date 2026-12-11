@@ -1,0 +1,154 @@
+import { EEmployeeWarning } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import {
+  Button,
+  Callout,
+  DateInput,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  formatIsoAsVnDate,
+} from '@mindra-ui';
+
+import { readFieldMessages } from '../format';
+import { useSaveResignationMutation } from '../hooks';
+import { resignationFormSchema } from '../schemas';
+import styles from './employee.module.css';
+import { useRefusalText } from './use-refusal-text';
+import { useWarnedSave } from './use-warned-save';
+
+import type { IEmployeeDetail } from '@finny/shared';
+
+import type { TResignationFormValues } from '../schemas';
+
+interface IResignationDialogProps {
+  employee: IEmployeeDetail;
+  /** "Sửa ngày nghỉ việc" rather than "Ghi nhận nghỉ việc". */
+  isChange: boolean;
+  onClose: () => void;
+  /** The departments the person heads: the page reminds HR to choose new heads (step 2). */
+  onSaved: (headOf: string[], date: string) => void;
+}
+
+/**
+ * "Ghi nhận nghỉ việc" (Figma 739:102431) and "Sửa ngày nghỉ việc" in the same dialog. The questions
+ * of N1c and step 3 show in the dialog, in the warning box Figma draws for the advance (N2), with
+ * "Vẫn lưu" and "Sửa lại".
+ */
+export const ResignationDialog = ({
+  employee,
+  isChange,
+  onClose,
+  onSaved,
+}: IResignationDialogProps) => {
+  const { t } = useTranslation('employee');
+  const refusal = useRefusalText();
+  const warned = useWarnedSave();
+  const save = useSaveResignationMutation();
+  const form = useForm<TResignationFormValues>({
+    resolver: zodResolver(resignationFormSchema),
+    defaultValues: { date: employee.resignationDate ?? '' },
+  });
+  const dateError = readFieldMessages(save.error).find(({ field }) => field === 'date');
+
+  const send = (date: string, acknowledged: EEmployeeWarning[]): void =>
+    save.mutate(
+      { id: employee.id, isChange, input: { date, acknowledged } },
+      {
+        onSuccess: ({ headOf }) => {
+          onSaved(headOf, date);
+          onClose();
+        },
+        onError: (error) => {
+          warned.take(error);
+        },
+      },
+    );
+
+  const warningText = (() => {
+    if (!warned.warning) return null;
+    const [first = '', second = '', third] = warned.warning.mentions;
+    if (warned.warning.code === EEmployeeWarning.ResignationDateFar) {
+      return t('warning.RESIGNATION_DATE_FAR', { date: formatIsoAsVnDate(first) });
+    }
+    const day = formatIsoAsVnDate(second);
+    return third
+      ? t('warning.RESIGNATION_TAKES_EFFECT', { code: first, day, name: third })
+      : t('warning.RESIGNATION_TAKES_EFFECT_UNLINKED', { code: first, day });
+  })();
+  const refusalText = warned.warning || dateError ? null : refusal(save.error);
+
+  return (
+    <Dialog open className={styles.dialog} onOpenChange={onClose}>
+      <form
+        noValidate
+        className={styles.dialogForm}
+        onSubmit={form.handleSubmit(({ date }) => {
+          warned.reset();
+          send(date, []);
+        })}
+      >
+        <DialogHeader>
+          <DialogTitle>{t(isChange ? 'resignation.changeTitle' : 'resignation.title')}</DialogTitle>
+          <DialogDescription>
+            {t('resignation.description', { code: employee.code, name: employee.fullName })}
+          </DialogDescription>
+        </DialogHeader>
+        <div className={styles.dialogBody}>
+          <Field>
+            <FieldLabel htmlFor="resignation-date">{t('resignation.date')}</FieldLabel>
+            <Controller
+              control={form.control}
+              name="date"
+              render={({ field }) => (
+                <DateInput
+                  aria-invalid={dateError ? true : undefined}
+                  id="resignation-date"
+                  onValueChange={(value) => field.onChange(value ?? '')}
+                  pickerLabel={t('pickDate')}
+                  value={field.value || null}
+                />
+              )}
+            />
+            {dateError ? (
+              <FieldError>
+                {t(dateError.key, {
+                  label: t('resignation.date'),
+                  mention: dateError.mentions.join(', '),
+                })}
+              </FieldError>
+            ) : null}
+          </Field>
+          {warningText ? <Callout title={warningText} tone="warning" /> : null}
+          {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
+        </div>
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={warned.warning ? warned.reset : onClose} type="button" variant="outline">
+            {warned.warning ? t('action.fixAgain') : t('action.cancel')}
+          </Button>
+          {warned.warning ? (
+            <Button
+              disabled={save.isPending}
+              onClick={() => send(form.getValues('date'), warned.accept())}
+              type="button"
+            >
+              {t('action.saveAnyway')}
+            </Button>
+          ) : (
+            <Button disabled={save.isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          )}
+        </DialogFooter>
+      </form>
+    </Dialog>
+  );
+};

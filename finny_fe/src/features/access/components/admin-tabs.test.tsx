@@ -52,6 +52,7 @@ describe('AdminTabs', () => {
         ['Người dùng', '/system/users'],
         ['Pháp nhân', '/system/companies'],
         ['Phòng ban', '/system/departments'],
+        ['Nhân viên', '/system/employees'],
         ['Vai trò và quyền', '/system/roles'],
         ['Rà soát quyền', '/system/access-review'],
         ['Phiên đăng nhập', '/system/sessions'],
@@ -59,7 +60,7 @@ describe('AdminTabs', () => {
       expect(within(bar).getByRole('link', { current: 'page' })).toHaveTextContent('Pháp nhân');
     });
 
-    it('shows only "Phòng ban" to a user with View on FIN-01-HR alone (H31)', async () => {
+    it('shows only "Phòng ban" and "Nhân viên" to a user with View on FIN-01-HR alone (H31)', async () => {
       await renderTabs([view(EAuditModule.Fin01Hr)], '/system/departments');
 
       const bar = await screen.findByRole('navigation', { name: 'Quản trị' });
@@ -67,7 +68,7 @@ describe('AdminTabs', () => {
         within(bar)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['Phòng ban']);
+      ).toEqual(['Phòng ban', 'Nhân viên']);
     });
 
     it('shows nothing without a tab to show', async () => {

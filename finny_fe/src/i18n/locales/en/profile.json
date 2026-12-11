@@ -51,5 +51,20 @@
     "phone": "Phone",
     "tablet": "Tablet",
     "computer": "Computer"
+  },
+  "personal": {
+    "at": "At {{company}}",
+    "payrollTitle": "Payroll account",
+    "bank": "Bank",
+    "accountNo": "Account number",
+    "holder": "Account holder",
+    "noPayroll": "No payroll account yet",
+    "pending": "Waiting for approval: payroll account change",
+    "pendingSince": "Sent at {{time}}. The current account is used until a decision.",
+    "payrollNote": "To change your payroll account, give your bank document to HR.",
+    "title": "Personal data",
+    "citizenId": "Citizen ID",
+    "personalTaxCode": "Personal tax code",
+    "socialInsuranceNo": "Social insurance number"
   }
 }

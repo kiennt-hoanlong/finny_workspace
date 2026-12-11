@@ -3,6 +3,7 @@ import { isApiError } from '@/lib';
 import { useMyProfileQuery } from '../hooks';
 import { ProfileAccountForm } from './profile-account-form';
 import { ProfileEmployments } from './profile-employments';
+import { ProfilePersonalData } from './profile-personal-data';
 import { ProfileRoles } from './profile-roles';
 import { ProfileSessions } from './profile-sessions';
 import styles from './profile.module.css';
@@ -30,6 +31,7 @@ export const MyProfile = ({ loading, renderError }: IMyProfileProps) => {
       <div className={styles.columns}>
         <ProfileEmployments employments={profile.employments} />
         <ProfileRoles roles={profile.roles} />
+        <ProfilePersonalData personalData={profile.personalData} />
       </div>
       <ProfileSessions sessions={profile.sessions} />
     </div>

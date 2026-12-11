@@ -85,6 +85,7 @@ describe('getVisibleSystemSections', () => {
           ['users', '/system/users'],
           ['companies', '/system/companies'],
           ['departments', '/system/departments'],
+          ['employees', '/system/employees'],
           ['roles', '/system/roles'],
           ['accessReview', '/system/access-review'],
           ['sessions', '/system/sessions'],
@@ -101,7 +102,7 @@ describe('getVisibleSystemSections', () => {
       'accessReview',
       'sessions',
     ]);
-    expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
+    expect(tileIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments', 'employees']);
     expect(tileIds([view(EAuditModule.Fin21)])).toEqual([]);
     expect(tileIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
       [],
@@ -127,11 +128,12 @@ describe('getVisibleAdminTabs', () => {
       'users',
       'companies',
       'departments',
+      'employees',
       'roles',
       'accessReview',
       'sessions',
     ]);
-    expect(tabIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments']);
+    expect(tabIds([view(EAuditModule.Fin01Hr)])).toEqual(['departments', 'employees']);
     expect(tabIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
       [],
     );

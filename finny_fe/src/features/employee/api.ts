@@ -1,0 +1,207 @@
+import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
+
+import { apiClient, composeConfirmPasswordHeaders, emptyResponseSchema } from '@/lib';
+
+import {
+  employeeDetailSchema,
+  employeeFormOptionsSchema,
+  employeeHistoryPageSchema,
+  employeeListActionsSchema,
+  employeeListPageSchema,
+  payrollApprovalSchema,
+  payrollRequestRowsSchema,
+  pendingApprovalsSchema,
+  resignationRecordedSchema,
+  revealedFieldSchema,
+  submittedPayrollRequestSchema,
+} from './schemas';
+
+import type {
+  EEmployeePersonalField,
+  EPayrollRequestStatus,
+  ICreateEmployeeInput,
+  IEmployeeDetail,
+  IEmployeeFormOptions,
+  IEmployeeListActions,
+  IEmployeeListQuery,
+  IEmployeeListRow,
+  IPayrollApproval,
+  IPayrollRequestRow,
+  IPendingApprovalRow,
+  IRecordHistoryEntry,
+  IResignationRecorded,
+  IRevealedEmployeeField,
+  ISubmittedPayrollRequest,
+} from '@finny/shared';
+
+import type { IPaginatedResponse } from '@/lib';
+
+import type {
+  IDeleteEmployeeVariables,
+  IHistoryRange,
+  IRehireVariables,
+  IResignationVariables,
+  ISubmitPayrollRequestVariables,
+  IUpdateEmployeeVariables,
+} from './types';
+
+const employeePath = (id: string): string => `/employees/${encodeURIComponent(id)}`;
+const requestPath = (id: string): string => `/payroll-requests/${encodeURIComponent(id)}`;
+const asJson = (body: unknown) => ({ body: JSON.stringify(body) });
+
+/** FIN-01 UC 4.8, step 1: a page of the records of the working company, by code (Bảng 3.8). */
+export const getEmployeePage = async (
+  query: IEmployeeListQuery,
+  signal?: AbortSignal,
+): Promise<IPaginatedResponse<IEmployeeListRow>> => {
+  const params = new URLSearchParams();
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== '' && value !== false) params.set(key, String(value));
+  });
+  return apiClient(`/employees?${params.toString()}`, employeeListPageSchema, { signal });
+};
+
+/** 2a: whether the caller may add a record here. */
+export const getEmployeeListActions = async (): Promise<IEmployeeListActions> =>
+  apiClient('/employees/actions', employeeListActionsSchema);
+
+export const getEmployee = async (id: string, signal?: AbortSignal): Promise<IEmployeeDetail> =>
+  apiClient(employeePath(id), employeeDetailSchema, { signal });
+
+export const getEmployeeFormOptions = async (): Promise<IEmployeeFormOptions> =>
+  apiClient('/employees/form-options', employeeFormOptionsSchema);
+
+/** "Lịch sử thay đổi", newest first; `from` and `to` (`YYYY-MM-DD`) narrow it to a range of days. */
+export const getEmployeeHistory = async (
+  id: string,
+  { from, to }: IHistoryRange,
+): Promise<IPaginatedResponse<IRecordHistoryEntry>> => {
+  const params = new URLSearchParams({ page: '1', limit: String(ADMIN_LIST_PAGE_SIZE) });
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  return apiClient(`${employeePath(id)}/history?${params.toString()}`, employeeHistoryPageSchema);
+};
+
+/** "Hiện" (QT-21a d): each call is logged by the backend. */
+export const revealEmployeeField = async ({
+  id,
+  field,
+}: {
+  id: string;
+  field: EEmployeePersonalField;
+}): Promise<IRevealedEmployeeField> =>
+  apiClient(`${employeePath(id)}/reveal`, revealedFieldSchema, {
+    method: 'POST',
+    ...asJson({ field }),
+  });
+
+export const createEmployee = async ({
+  input,
+  password,
+}: {
+  input: ICreateEmployeeInput;
+  password: string;
+}): Promise<IEmployeeDetail> =>
+  apiClient('/employees', employeeDetailSchema, {
+    method: 'POST',
+    ...asJson(input),
+    ...(password ? { headers: composeConfirmPasswordHeaders(password) } : {}),
+  });
+
+export const updateEmployee = async ({
+  id,
+  input,
+}: IUpdateEmployeeVariables): Promise<IEmployeeDetail> =>
+  apiClient(employeePath(id), employeeDetailSchema, { method: 'PATCH', ...asJson(input) });
+
+export const saveResignation = async ({
+  id,
+  input,
+  isChange,
+}: IResignationVariables): Promise<IResignationRecorded> =>
+  apiClient(`${employeePath(id)}/resignation`, resignationRecordedSchema, {
+    method: isChange ? 'PATCH' : 'POST',
+    ...asJson(input),
+  });
+
+export const cancelResignation = async (id: string): Promise<IEmployeeDetail> =>
+  apiClient(`${employeePath(id)}/resignation`, employeeDetailSchema, { method: 'DELETE' });
+
+export const saveRehire = async ({
+  id,
+  input,
+  isChange,
+}: IRehireVariables): Promise<IEmployeeDetail> =>
+  apiClient(`${employeePath(id)}/rehire`, employeeDetailSchema, {
+    method: isChange ? 'PATCH' : 'POST',
+    ...asJson(input),
+  });
+
+export const cancelRehire = async (id: string): Promise<IEmployeeDetail> =>
+  apiClient(`${employeePath(id)}/rehire`, employeeDetailSchema, { method: 'DELETE' });
+
+export const deleteEmployee = async ({
+  id,
+  acknowledged,
+}: IDeleteEmployeeVariables): Promise<void> => {
+  const query = acknowledged.map((code) => `acknowledged=${encodeURIComponent(code)}`).join('&');
+  return apiClient(`${employeePath(id)}${query ? `?${query}` : ''}`, emptyResponseSchema, {
+    method: 'DELETE',
+  });
+};
+
+/** Step Đ5: every request of a record. */
+export const getPayrollRequests = async (
+  employeeId: string,
+  status: EPayrollRequestStatus | '',
+): Promise<IPayrollRequestRow[]> =>
+  apiClient(
+    `${employeePath(employeeId)}/payroll-requests${status ? `?status=${status}` : ''}`,
+    payrollRequestRowsSchema,
+  );
+
+export const submitPayrollRequest = async ({
+  employeeId,
+  input,
+  password,
+}: ISubmitPayrollRequestVariables): Promise<ISubmittedPayrollRequest> =>
+  apiClient(`${employeePath(employeeId)}/payroll-requests`, submittedPayrollRequestSchema, {
+    method: 'POST',
+    ...asJson(input),
+    headers: composeConfirmPasswordHeaders(password),
+  });
+
+export const withdrawPayrollRequest = async (id: string): Promise<void> =>
+  apiClient(`${requestPath(id)}/withdraw`, emptyResponseSchema, { method: 'POST', body: '{}' });
+
+export const getPendingApprovals = async (): Promise<IPendingApprovalRow[]> =>
+  apiClient('/payroll-requests/pending-for-me', pendingApprovalsSchema);
+
+/** D1, D2: opening it is logged by the backend. */
+export const getPayrollApproval = async (id: string): Promise<IPayrollApproval> =>
+  apiClient(requestPath(id), payrollApprovalSchema);
+
+export const approvePayrollRequest = async ({
+  id,
+  password,
+}: {
+  id: string;
+  password: string;
+}): Promise<void> =>
+  apiClient(`${requestPath(id)}/approve`, emptyResponseSchema, {
+    method: 'POST',
+    body: '{}',
+    headers: composeConfirmPasswordHeaders(password),
+  });
+
+export const rejectPayrollRequest = async ({
+  id,
+  reason,
+}: {
+  id: string;
+  reason: string;
+}): Promise<void> =>
+  apiClient(`${requestPath(id)}/reject`, emptyResponseSchema, {
+    method: 'POST',
+    ...asJson({ reason }),
+  });

@@ -13,6 +13,7 @@ import {
   UserMenu,
   WorkingCompanyNotice,
 } from '@/features/auth';
+import { PendingApprovalsMenuItem } from '@/features/employee';
 import { AppHeader, BREAKPOINT_QUERIES, SidebarDrawer, useMediaQuery } from '@mindra-ui';
 
 import styles from './app-layout.module.css';
@@ -50,12 +51,16 @@ export const AppLayout = () => {
       ) : null}
       <div className={styles.column}>
         <AppHeader
-          account={<UserMenu />}
           actions={<LocaleSwitcher />}
           brand={APP_NAME}
           entity={<CompanySwitcher />}
           menuLabel={t('sidebar.open')}
           onMenuClick={isTablet ? undefined : () => setDrawerLocationKey(location.key)}
+          account={
+            <UserMenu>
+              <PendingApprovalsMenuItem />
+            </UserMenu>
+          }
         />
         <main className={styles.main}>
           <LoginNotice />

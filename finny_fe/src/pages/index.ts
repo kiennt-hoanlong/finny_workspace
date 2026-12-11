@@ -24,3 +24,6 @@ export * from './sessions-page';
 export * from './system-page';
 export * from './user-detail-page';
 export * from './users-page';
+export * from './employees-page';
+export * from './employee-detail-page';
+export * from './payroll-approvals-page';

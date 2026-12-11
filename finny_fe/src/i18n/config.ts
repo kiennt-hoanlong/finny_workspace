@@ -14,6 +14,7 @@ export const LIST_NS_I18N = [
   'user',
   'company',
   'department',
+  'employee',
   'role',
   'accessReview',
 ] as const;
