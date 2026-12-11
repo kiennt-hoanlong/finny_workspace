@@ -56,6 +56,8 @@ bash infra/backup-postgres.sh dev daily      # nhãn tự đặt
 15 2 * * * cd ~/app && bash infra/backup-postgres.sh dev daily >> backups/backup.log 2>&1
 ```
 
+**Tệp tải lên chưa nằm trong bản sao lưu.** Giấy tờ ngân hàng của đề nghị đổi tài khoản nhận lương (FIN-01 QT-44.2) nằm trong volume `files` của service `be` (`FILE_STORAGE_DIR`), không nằm trong database. Script sao lưu hiện chỉ chạy `pg_dump`; khôi phục database mà không có volume này thì đề nghị còn nhưng giấy tờ mất. Cần thêm bước sao lưu volume trước khi có dữ liệu thật.
+
 **Chưa có bản sao ngoài máy chủ.** Mọi file sao lưu nằm cùng đĩa với database: hỏng đĩa hoặc mất máy là mất cả hai. Trước khi có dữ liệu thật, cần chép `backups/` sang nơi khác (ví dụ một bucket) và thử khôi phục từ đó.
 
 ## 4. Khôi phục database
@@ -122,6 +124,7 @@ Backend mã hóa dữ liệu cá nhân (CCCD, mã số thuế, số sổ BHXH, s
 - **Mất khóa là mất dữ liệu.** File sao lưu database chỉ chứa bản đã mã hóa. Giữ một bản của khóa ở nơi khác với `backups/` và khác với máy chủ.
 - **Không đổi khóa khi đã có dữ liệu.** Giá trị đã lưu ghi kèm phiên bản khóa (`v1:`), nhưng backend hiện chỉ biết một khóa: đổi giá trị của secret làm mọi dữ liệu đã mã hóa không đọc được nữa. Đổi khóa cần một bản backend đọc được cả khóa cũ lẫn khóa mới và một lần mã hóa lại.
 - **Khôi phục database** (mục 4) phải dùng đúng khóa của thời điểm sao lưu.
+- **Khóa băm `PII_HASH_KEY`:** cạnh mỗi số đã mã hóa, backend lưu một mã băm có khóa để tìm hai hồ sơ trùng số (CCCD, mã số thuế, BHXH, số tài khoản nhận lương). Tạo bằng `openssl rand -base64 32`, khác `PII_ENCRYPTION_KEY`, lưu vào secret `PII_HASH_KEY`. Đổi khóa này làm mọi kiểm tra trùng sai cho tới khi tính lại toàn bộ mã băm, nên cũng không đổi khi đã có dữ liệu.
 
 ## 8. Cài đặt ban đầu
 

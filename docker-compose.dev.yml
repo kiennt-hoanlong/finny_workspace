@@ -31,12 +31,17 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY}
+      PII_HASH_KEY: ${PII_HASH_KEY:?set PII_HASH_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
+      FILE_STORAGE_DIR: /app/finny_be/storage
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
     networks: [default, infra]
     ports:
       - '127.0.0.1:4000:4000'
+    # Bank documents (FIN-01 QT-44.2): back this volume up with the database.
+    volumes:
+      - files:/app/finny_be/storage
 
   fe:
     image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_fe:${FE_TAG:-dev}
@@ -70,3 +75,6 @@ networks:
   infra:
     external: true
     name: ${INFRA_NETWORK:?set INFRA_NETWORK}
+
+volumes:
+  files:

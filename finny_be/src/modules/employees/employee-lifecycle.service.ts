@@ -1,0 +1,444 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EEmployeeStatus,
+  EEmployeeWarning,
+  IEmployeeDetail,
+  IMMEDIATE_NOTICE_ROLES,
+  IResignationRecorded,
+} from '@finny/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
+import { PiiHashService } from '../../common/crypto/pii-hash.service';
+import { fieldsRejected } from '../../common/exceptions/fields-rejected';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { calendarDateOf } from '../../common/rules/calendar';
+import { displayCompanyName } from '../../common/rules/company-name';
+import { isForeignKeyViolation } from '../../database/prisma-errors';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { ControlRecipientsService } from '../notifications/control-recipients.service';
+import { ENotificationKind } from '../notifications/notification-kinds';
+import { NotificationsService } from '../notifications/notifications.service';
+import { RecordResignationDto } from './dto/record-resignation.dto';
+import { RehireDto } from './dto/rehire.dto';
+import { EmployeeAccessService, workingCompanyOf } from './employee-access.service';
+import { EmployeeReadsService } from './employee-reads.service';
+import { composeEmployeeEntry, storeIdentityNumber, toDateColumn } from './employee-store';
+import { employeeRefusal } from './employee.errors';
+import {
+  checkDeletion,
+  checkRehire,
+  checkResignation,
+  isLifecycleActionAllowed,
+  TLifecycleAction,
+} from './employee.rules';
+import { toCalendarDate } from './employee.view';
+import { findOwnerIds } from './payroll/payroll-request-store';
+
+/** The columns pointing at a record that a concurrent write may fill while it is deleted. */
+const REFERENCES = ['employeeId', 'managerId'] as const;
+
+const RECORD_SELECT = {
+  id: true,
+  companyId: true,
+  code: true,
+  fullName: true,
+  status: true,
+  userId: true,
+  citizenIdHash: true,
+  hireDate: true,
+  resignationDate: true,
+  rehireDate: true,
+  personalDataErasedAt: true,
+  bankAccountNo: true,
+  updatedAt: true,
+  user: { select: { name: true } },
+  company: { select: { name: true, shortName: true } },
+} as const satisfies Prisma.EmployeeSelect;
+
+type TRecord = Prisma.EmployeeGetPayload<{ select: typeof RECORD_SELECT }>;
+
+/**
+ * The life of a record (FIN-01 UC 4.8, sequence diagrams 10 and 17): the last working day recorded,
+ * changed or cancelled while the record still works; a return to work, its change or cancellation,
+ * or a resignation date marked as a mistake; deleting a record created by mistake. The 00:00 job
+ * does the rest (QT-43.6). None of these needs the citizen id (QT-21 e), but a record whose numbers
+ * were erased gets it back on its return (QT-21b f).
+ */
+@Injectable()
+export class EmployeeLifecycleService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cipher: PiiCipherService,
+    private readonly hasher: PiiHashService,
+    private readonly auditLog: AuditLogService,
+    private readonly notifications: NotificationsService,
+    private readonly controlRecipients: ControlRecipientsService,
+    private readonly reads: EmployeeReadsService,
+    private readonly access: EmployeeAccessService,
+  ) {}
+
+  /**
+   * Steps 1 to 4 of the resignation flow: N1a and 5k refuse, N1c and step 3 ask first. The record
+   * keeps working until 00:00 after the day. The linked user always hears of it; the director
+   * hears when the record is of a key role or of the caller (QT-23.1a).
+   */
+  async recordResignation(
+    user: IAuthUser,
+    id: string,
+    dto: RecordResignationDto,
+    audit: IAuditContext,
+    action: 'recordResignation' | 'changeResignation' = 'recordResignation',
+  ): Promise<IResignationRecorded> {
+    const companyId = workingCompanyOf(user);
+    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    const today = calendarDateOf(new Date());
+    const { noticeIds, headOf } = await this.prisma.serializable(async (tx) => {
+      const record = await this.findRecord(tx, companyId, id);
+      this.assertAllowed(action, record);
+      const check = checkResignation({
+        code: record.code,
+        hireDate: toCalendarDate(record.hireDate),
+        linkedUserName: record.user?.name ?? null,
+        date: dto.date,
+        today,
+        acknowledged: dto.acknowledged,
+      });
+      if (check.errors.length > 0) {
+        throw fieldsRejected(check.errors);
+      }
+      if (check.warning) {
+        throw employeeRefusal.warning(check.warning.code, check.warning.mentions);
+      }
+      const before = toCalendarDate(record.resignationDate);
+      if (before === dto.date) {
+        return { noticeIds: [], headOf: [] };
+      }
+      await tx.employee.update({
+        where: { id },
+        data: { resignationDate: toDateColumn(dto.date) },
+      });
+      const noticeIds = [
+        ...(await this.recordResignationMail(tx, record, dto.date, false)),
+        ...(await this.recordResignationControl(tx, user, record, dto.date)),
+      ];
+      const headOf = record.userId
+        ? await tx.department.findMany({
+            where: { companyId, headUserId: record.userId },
+            orderBy: { code: 'asc' },
+            select: { name: true },
+          })
+        : [];
+      await this.auditLog.record(
+        tx,
+        audit,
+        composeEmployeeEntry(EAuditAction.Update, id, companyId, {
+          before: { resignationDate: before },
+          after: { resignationDate: dto.date },
+        }),
+      );
+      return { noticeIds, headOf: headOf.map(({ name }) => name) };
+    });
+    this.notifications.dispatchAll(noticeIds);
+    return { employee: await this.reads.findOne(user, id), headOf };
+  }
+
+  /** Step 4: the date goes while the record still works (QT-43.5); the linked user hears. */
+  async cancelResignation(
+    user: IAuthUser,
+    id: string,
+    audit: IAuditContext,
+  ): Promise<IEmployeeDetail> {
+    const companyId = workingCompanyOf(user);
+    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    const noticeIds = await this.prisma.serializable(async (tx) => {
+      const record = await this.findRecord(tx, companyId, id);
+      this.assertAllowed('changeResignation', record);
+      const date = toCalendarDate(record.resignationDate) ?? '';
+      await tx.employee.update({ where: { id }, data: { resignationDate: null } });
+      const noticeIds = await this.recordResignationMail(tx, record, date, true);
+      await this.auditLog.record(
+        tx,
+        audit,
+        composeEmployeeEntry(EAuditAction.Update, id, companyId, {
+          before: { resignationDate: date },
+          after: { resignationDate: null },
+        }),
+      );
+      return noticeIds;
+    });
+    this.notifications.dispatchAll(noticeIds);
+    return this.reads.findOne(user, id);
+  }
+
+  /**
+   * "Làm việc lại", "Sửa ngày làm việc lại" and "Sửa ngày nghỉ ghi nhầm" (QT-23.4, QT-23.4a): a day
+   * that is today or past, or a mistaken resignation, brings the record back at once; the account
+   * stays locked until an administrator opens it.
+   */
+  async rehire(
+    user: IAuthUser,
+    id: string,
+    dto: RehireDto,
+    audit: IAuditContext,
+    action: 'rehire' | 'changeRehire' = 'rehire',
+  ): Promise<IEmployeeDetail> {
+    const companyId = workingCompanyOf(user);
+    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    const today = calendarDateOf(new Date());
+    await this.prisma.serializable(async (tx) => {
+      const record = await this.findRecord(tx, companyId, id);
+      this.assertAllowed(action, record);
+      const resignationDate = toCalendarDate(record.resignationDate);
+      // A mistaken date is marked by "Sửa ngày nghỉ ghi nhầm", never by changing a return date.
+      if (resignationDate === null || (action === 'changeRehire' && dto.isResignationMistaken)) {
+        throw employeeRefusal.stateChanged();
+      }
+      const isErased = record.personalDataErasedAt !== null;
+      const check = checkRehire({
+        resignationDate,
+        isErased,
+        date: dto.date,
+        isResignationMistaken: dto.isResignationMistaken,
+        citizenId: dto.citizenId,
+        today,
+      });
+      if (check.errors.length > 0) {
+        throw fieldsRejected(check.errors);
+      }
+      const restored =
+        isErased && dto.citizenId
+          ? {
+              ...storeIdentityNumber('citizenId', dto.citizenId, this.cipher, this.hasher),
+              personalDataErasedAt: null,
+            }
+          : {};
+      const back = {
+        status: EEmployeeStatus.Active,
+        resignationDate: null,
+        rehireDate: null,
+        resignationProcessedAt: null,
+      };
+      const data: Prisma.EmployeeUpdateInput = dto.isResignationMistaken
+        ? { ...back, ...restored }
+        : check.isImmediate
+          ? { ...back, hireDate: toDateColumn(dto.date), ...restored }
+          : { rehireDate: toDateColumn(dto.date), ...restored };
+      await tx.employee.update({ where: { id }, data });
+      await this.auditLog.record(
+        tx,
+        audit,
+        composeEmployeeEntry(EAuditAction.Update, id, companyId, {
+          before: {
+            status: record.status,
+            resignationDate,
+            rehireDate: toCalendarDate(record.rehireDate),
+            hireDate: toCalendarDate(record.hireDate),
+          },
+          after: {
+            status: check.isImmediate ? EEmployeeStatus.Active : record.status,
+            resignationDate: check.isImmediate ? null : resignationDate,
+            rehireDate: check.isImmediate ? null : dto.date,
+            hireDate:
+              check.isImmediate && !dto.isResignationMistaken
+                ? dto.date
+                : toCalendarDate(record.hireDate),
+            ...(dto.isResignationMistaken ? { resignationMistaken: 'true' } : {}),
+            ...(isErased && dto.citizenId ? { citizenId: dto.citizenId } : {}),
+          },
+        }),
+      );
+    });
+    return this.reads.findOne(user, id);
+  }
+
+  /** "Hủy làm việc lại" (QT-23.4 c): the return date goes, the record stays resigned. */
+  async cancelRehire(user: IAuthUser, id: string, audit: IAuditContext): Promise<IEmployeeDetail> {
+    const companyId = workingCompanyOf(user);
+    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.prisma.serializable(async (tx) => {
+      const record = await this.findRecord(tx, companyId, id);
+      this.assertAllowed('changeRehire', record);
+      const date = toCalendarDate(record.rehireDate) ?? '';
+      await tx.employee.update({ where: { id }, data: { rehireDate: null } });
+      await this.auditLog.record(
+        tx,
+        audit,
+        composeEmployeeEntry(EAuditAction.Update, id, companyId, {
+          before: { rehireDate: date },
+          after: { rehireDate: null },
+        }),
+      );
+    });
+    return this.reads.findOne(user, id);
+  }
+
+  /**
+   * The delete flow (QT-23.2): every reason it cannot go at once (X1b to X1e); otherwise the
+   * question of X1 first, then the delete.
+   */
+  async remove(
+    user: IAuthUser,
+    id: string,
+    acknowledged: readonly string[],
+    audit: IAuditContext,
+  ): Promise<void> {
+    const companyId = workingCompanyOf(user);
+    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    try {
+      await this.deleteRecord(companyId, id, acknowledged, audit);
+    } catch (error) {
+      // A request or a manager link written at the same moment makes the delete fail on its foreign
+      // key. Read again: the checks now see it and refuse with X1b to X1e.
+      if (!REFERENCES.some((field) => isForeignKeyViolation(error, field))) {
+        throw error;
+      }
+      await this.deleteRecord(companyId, id, acknowledged, audit);
+    }
+  }
+
+  private async deleteRecord(
+    companyId: string,
+    id: string,
+    acknowledged: readonly string[],
+    audit: IAuditContext,
+  ): Promise<void> {
+    await this.prisma.serializable(async (tx) => {
+      const record = await this.findRecord(tx, companyId, id);
+      const [requests, managed, headed] = await Promise.all([
+        tx.payrollAccountRequest.count({ where: { employeeId: id } }),
+        tx.employee.findMany({
+          where: { managerId: id },
+          orderBy: { code: 'asc' },
+          select: { code: true },
+        }),
+        record.userId
+          ? tx.department.findMany({
+              where: { companyId, headUserId: record.userId },
+              orderBy: { code: 'asc' },
+              select: { name: true },
+            })
+          : Promise.resolve([]),
+      ]);
+      const errors = checkDeletion({
+        hasPayrollAccount: record.bankAccountNo !== null,
+        hasPayrollRequests: requests > 0,
+        managedCodes: managed.map(({ code }) => code),
+        headedDepartments: headed.map(({ name }) => name),
+      });
+      if (errors.length > 0) {
+        throw fieldsRejected(errors);
+      }
+      if (!acknowledged.includes(EEmployeeWarning.DeleteIrreversible)) {
+        throw employeeRefusal.warning(EApiErrorCode.EmployeeDeleteIrreversible, [
+          record.code,
+          record.fullName,
+          displayCompanyName(record.company),
+        ]);
+      }
+      await tx.employee.delete({ where: { id } });
+      await this.auditLog.record(
+        tx,
+        audit,
+        composeEmployeeEntry(EAuditAction.Delete, id, companyId, {
+          before: { code: record.code, fullName: record.fullName },
+        }),
+      );
+    });
+  }
+
+  /** R29 to R32: the step fits the record's state now, or nothing changes. */
+  private assertAllowed(action: TLifecycleAction, record: TRecord): void {
+    const isAllowed = isLifecycleActionAllowed(action, {
+      status: record.status,
+      resignationDate: toCalendarDate(record.resignationDate),
+      rehireDate: toCalendarDate(record.rehireDate),
+      pendingRequestSenderId: null,
+    });
+    if (!isAllowed) {
+      throw employeeRefusal.stateChanged();
+    }
+  }
+
+  private async findRecord(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+  ): Promise<TRecord> {
+    const record = await tx.employee.findFirst({ where: { id, companyId }, select: RECORD_SELECT });
+    if (!record) {
+      throw new NotFoundException('Employee record not found');
+    }
+    return record;
+  }
+
+  /** QT-23.1a b: the linked user hears of every recording, change and cancellation. */
+  private async recordResignationMail(
+    tx: Prisma.TransactionClient,
+    record: TRecord,
+    lastDay: string,
+    isCancelled: boolean,
+  ): Promise<string[]> {
+    if (record.userId === null) {
+      return [];
+    }
+    return [
+      await this.notifications.record(tx, {
+        kind: ENotificationKind.ResignationRecorded,
+        recipientUserId: record.userId,
+        payload: {
+          isCancelled,
+          employeeCode: record.code,
+          companyName: displayCompanyName(record.company),
+          lastDay,
+          at: new Date().toISOString(),
+        },
+      }),
+    ];
+  }
+
+  /**
+   * QT-23.1a a: the director of the company hears when the linked person holds one of the seven
+   * roles, or when the record is the caller's own (QT-44.4). Never the person it is about.
+   */
+  private async recordResignationControl(
+    tx: Prisma.TransactionClient,
+    caller: IAuthUser,
+    record: TRecord,
+    lastDay: string,
+  ): Promise<string[]> {
+    const [keyRoles, ownerIds] = await Promise.all([
+      record.userId
+        ? tx.userCompanyRole.count({
+            where: { userId: record.userId, role: { in: [...IMMEDIATE_NOTICE_ROLES] } },
+          })
+        : Promise.resolve(0),
+      findOwnerIds(tx, record),
+    ]);
+    if (keyRoles === 0 && !ownerIds.includes(caller.id)) {
+      return [];
+    }
+    const [recipients, actor] = await Promise.all([
+      this.controlRecipients.findForCompanyChange(
+        tx,
+        record.companyId,
+        record.userId ? [record.userId] : [],
+      ),
+      tx.user.findUniqueOrThrow({ where: { id: caller.id }, select: { name: true } }),
+    ]);
+    return this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.ResignationControl,
+      payload: {
+        actor: actor.name,
+        employeeCode: record.code,
+        employeeName: record.fullName,
+        companyName: displayCompanyName(record.company),
+        lastDay,
+        at: new Date().toISOString(),
+      },
+    });
+  }
+}

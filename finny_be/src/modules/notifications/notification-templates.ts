@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
+  composeEmployeeMail,
+  findEmployeeMailAddress,
+  formatDay,
+} from './employee-notice-templates';
+import {
   ECompanyOfficer,
   ENotificationKind,
   IAccountChangeNotice,
@@ -112,10 +117,15 @@ const composeEmailChangedMail = (notice: IEmailChangedNotice): TMailContent => (
   text: `Quản trị viên vừa đổi email đăng nhập Finny của bạn từ ${notice.oldEmail} sang ${notice.newEmail} lúc ${formatDateTime(new Date(notice.at))}. Nếu bạn không yêu cầu việc này, hãy báo ngay Tổng giám đốc`,
 });
 
-const composeAccountLockedMail = (notice: IAccountLockedNotice): TMailContent => ({
-  subject: 'Finny: tài khoản đã khóa',
-  text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}. Nếu bạn không biết lý do, hãy liên hệ quản trị viên`,
-});
+const composeAccountLockedMail = (notice: IAccountLockedNotice): TMailContent => {
+  const reason = notice.lastWorkingDay
+    ? ` vì bạn nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastWorkingDay)}`
+    : '';
+  return {
+    subject: 'Finny: tài khoản đã khóa',
+    text: `Tài khoản Finny của bạn đã bị ${notice.isEmergency ? 'Tổng giám đốc khóa khẩn' : 'khóa'} lúc ${formatDateTime(new Date(notice.at))}${reason}. Nếu bạn không biết lý do, hãy liên hệ quản trị viên`,
+  };
+};
 
 const OFFICER_TITLES: Readonly<Record<TCompanyOfficer, string>> = {
   [ECompanyOfficer.ChiefAccountant]: 'kế toán trưởng',
@@ -258,6 +268,7 @@ const emailChangedSchema = z.object({
 const accountLockedSchema = z.object({
   at: isoMoment,
   isEmergency: z.boolean(),
+  lastWorkingDay: z.iso.date().optional(),
 }) satisfies z.ZodType<IAccountLockedNotice>;
 
 const roleAssignedSchema = accountChangeSchema.extend({
@@ -546,7 +557,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeAccountControlMail(kind, payload) ??
     composeRoleControlMail(kind, payload) ??
     composeOrganisationControlMail(kind, payload) ??
-    composePartnerMail(kind, payload);
+    composePartnerMail(kind, payload) ??
+    composeEmployeeMail(kind, payload, formatDateTime, composeControlMail);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }
@@ -558,7 +570,9 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
  * one: the mail about a changed email also goes to the address that was just replaced.
  */
 export const findStoredAddress = (kind: string, payload: unknown): string | null =>
-  kind === ENotificationKind.EmailChanged ? emailChangedSchema.parse(payload).sendTo : null;
+  kind === ENotificationKind.EmailChanged
+    ? emailChangedSchema.parse(payload).sendTo
+    : findEmployeeMailAddress(kind, payload);
 
 /** Each line of the text a line of the HTML too; the alert first, in red. */
 const toHtml = (text: string): string => escapeHtml(text).replaceAll('\n', '<br>');

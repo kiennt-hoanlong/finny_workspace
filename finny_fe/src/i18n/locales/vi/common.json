@@ -177,6 +177,10 @@
         "title": "Phòng ban",
         "description": "Cây phòng ban và trưởng phòng của từng pháp nhân"
       },
+      "employees": {
+        "title": "Nhân viên",
+        "description": "Hồ sơ nhân viên, tài khoản nhận lương đã che"
+      },
       "roles": {
         "title": "Vai trò và quyền",
         "description": "Chín vai trò cố định và ma trận quyền dùng chung cho mọi pháp nhân"
@@ -198,6 +202,7 @@
       "users": "Người dùng",
       "companies": "Pháp nhân",
       "departments": "Phòng ban",
+      "employees": "Nhân viên",
       "roles": "Vai trò và quyền",
       "accessReview": "Rà soát quyền",
       "sessions": "Phiên đăng nhập"

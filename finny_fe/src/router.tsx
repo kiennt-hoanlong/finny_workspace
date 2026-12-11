@@ -8,6 +8,7 @@ import {
 } from '@/features/auth';
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
+import { EMPLOYEES_PATH } from '@/features/employee';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -18,6 +19,8 @@ import {
   CompanyDetailPage,
   DepartmentsPage,
   EditPartnerPage,
+  EmployeeDetailPage,
+  EmployeesPage,
   HomePage,
   ImportPartnersPage,
   LoginPage,
@@ -29,6 +32,7 @@ import {
   PartnerMergeSuggestionsPage,
   PartnerPagesLayout,
   PartnersPage,
+  PayrollApprovalsPage,
   ProfilePage,
   RolesPage,
   RootLayout,
@@ -109,6 +113,15 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
+                  // FIN-01 UC 4.8.
+                  {
+                    path: EMPLOYEES_PATH,
+                    children: [
+                      { index: true, element: <EmployeesPage /> },
+                      { path: ':id', element: <EmployeeDetailPage /> },
+                    ],
+                  },
+                  { path: APP_PATHS.payrollApprovals, element: <PayrollApprovalsPage /> },
                   // FIN-01 UC 4.11 and 4.12.
                   { path: APP_PATHS.roles, element: <RolesPage /> },
                   { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },

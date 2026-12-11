@@ -1,4 +1,6 @@
 import type { IWorkingCompany } from './auth';
+import type { IPayrollAccount } from './employee';
+import type { EPayrollRequestKind } from './payroll-account-request';
 import type { ECompanyRole } from './permission';
 
 export const PHONE_MAX_LENGTH = 30;
@@ -44,6 +46,21 @@ export interface IProfileSession {
   isCurrent: boolean;
 }
 
+/**
+ * The user's own personal data at one company (QT-21 j, QT-44.2 e): masked, no "Hiện". A change
+ * goes through HR, who sends a request with the bank document.
+ */
+export interface IProfilePersonalData {
+  companyId: string;
+  companyName: string;
+  payrollAccount: IPayrollAccount | null;
+  citizenId: string | null;
+  personalTaxCode: string | null;
+  socialInsuranceNo: string | null;
+  /** The user's own request waiting for approval, if one does. */
+  pendingRequest: { kind: EPayrollRequestKind; submittedAt: string } | null;
+}
+
 /** The answer of `GET /me/profile` and `PATCH /me/profile`. */
 export interface IMyProfile {
   email: string;
@@ -56,6 +73,7 @@ export interface IMyProfile {
   /** The successful login before the one in use; `null` when there is none. */
   previousLoginAt: string | null;
   employments: IProfileEmployment[];
+  personalData: IProfilePersonalData[];
   roles: IProfileRole[];
   sessions: IProfileSession[];
 }

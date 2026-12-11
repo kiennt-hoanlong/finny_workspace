@@ -118,7 +118,7 @@ describe('department page', () => {
       within(tabs)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Phòng ban']);
+    ).toEqual(['Phòng ban', 'Nhân viên']);
   });
 
   it('closes and opens a branch', async () => {

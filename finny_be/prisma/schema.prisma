@@ -68,6 +68,8 @@ model User {
   employees                 Employee[]
   payrollRequestsSubmitted  PayrollAccountRequest[]   @relation("PayrollRequestSubmittedBy")
   payrollRequestsDecided    PayrollAccountRequest[]   @relation("PayrollRequestDecidedBy")
+  formerEmployees           Employee[]                @relation("EmployeeFormerUser")
+  storedFilesUploaded       StoredFile[]              @relation("StoredFileUploadedBy")
   auditLogs                 AuditLog[]
 
   // FIN-03
@@ -229,6 +231,7 @@ model Company {
   departments              Department[]
   employees                Employee[]
   payrollRequestsToApprove PayrollAccountRequest[]
+  monthlyReportRuns        MonthlyReportRun[]
   auditLogs                AuditLog[]
 
   // FIN-03
@@ -407,30 +410,49 @@ enum EmployeeStatus {
 /// `citizenId`, `personalTaxCode`, `socialInsuranceNo` and `bankAccountNo` hold ciphertext written
 /// by the application, never the plain value.
 model Employee {
-  id                String         @id @default(uuid())
-  companyId         String
-  company           Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  code              String
-  fullName          String
-  userId            String?
-  user              User?          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  departmentId      String
-  department        Department     @relation("EmployeeDepartment", fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
-  jobTitle          String?
-  managerId         String?
-  manager           Employee?      @relation("EmployeeManager", fields: [companyId, managerId], references: [companyId, id], onDelete: Restrict)
-  citizenId         String?
-  personalTaxCode   String?
-  socialInsuranceNo String?
-  bankId            String?
-  bank              Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
-  bankAccountNo     String?
-  bankAccountHolder String?
-  hireDate          DateTime?      @db.Date
-  resignationDate   DateTime?      @db.Date
-  status            EmployeeStatus @default(ACTIVE)
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  id                      String         @id @default(uuid())
+  companyId               String
+  company                 Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code                    String
+  fullName                String
+  userId                  String?
+  user                    User?          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  departmentId            String
+  department              Department     @relation("EmployeeDepartment", fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
+  jobTitle                String?
+  managerId               String?
+  manager                 Employee?      @relation("EmployeeManager", fields: [companyId, managerId], references: [companyId, id], onDelete: Restrict)
+  citizenId               String?
+  personalTaxCode         String?
+  socialInsuranceNo       String?
+  bankId                  String?
+  bank                    Bank?          @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  bankAccountNo           String?
+  bankAccountHolder       String?
+  hireDate                DateTime?      @db.Date
+  resignationDate         DateTime?      @db.Date
+  /// The day the record works again (QT-23.4); it stays resigned until then.
+  rehireDate              DateTime?      @db.Date
+  status                  EmployeeStatus @default(ACTIVE)
+  /// Set once the 00:00 job has handled the resignation (QT-43.6 c); cleared by a return to work.
+  resignationProcessedAt  DateTime?
+  /// When an approved request last set, changed or removed the payroll account (Bảng 4.8 row 14).
+  payrollAccountChangedAt DateTime?
+  /// The personal numbers were erased at the end of their retention (QT-21b).
+  personalDataErasedAt    DateTime?
+  /// The account linked before the current one, and when it was unlinked: a security mail about the
+  /// payroll account reaches it for 90 days (QT-44.8 c).
+  formerUserId            String?
+  formerUser              User?          @relation("EmployeeFormerUser", fields: [formerUserId], references: [id], onDelete: Restrict)
+  formerUserUnlinkedAt    DateTime?
+  /// Keyed hashes of the personal numbers (PiiHashService): the ciphertext cannot be compared, and
+  /// QT-21 f, QT-44.4 and QT-44.7b need to find equal numbers.
+  citizenIdHash           String?
+  personalTaxCodeHash     String?
+  socialInsuranceNoHash   String?
+  bankAccountNoHash       String?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
 
   reports                Employee[]              @relation("EmployeeManager")
   headOf                 Department[]            @relation("DepartmentHead")
@@ -438,12 +460,25 @@ model Employee {
 
   @@unique([companyId, code])
   @@unique([companyId, userId])
+  // Two empty numbers never collide: Postgres treats NULLs as distinct.
+  @@unique([companyId, citizenIdHash])
+  @@unique([companyId, personalTaxCodeHash])
+  @@unique([companyId, socialInsuranceNoHash])
   // Target of the composite foreign keys that stay inside one company.
   @@unique([companyId, id])
+  @@index([citizenIdHash])
+  @@index([bankAccountNoHash])
+  @@index([status, resignationDate])
   @@index([companyId, departmentId])
   @@index([companyId, managerId])
   @@index([userId])
   @@map("employees")
+}
+
+enum PayrollAccountRequestKind {
+  ADD
+  CHANGE
+  REMOVE
 }
 
 enum PayrollAccountRequestStatus {
@@ -464,11 +499,19 @@ model PayrollAccountRequest {
   oldBank           Bank?                       @relation("PayrollRequestOldBank", fields: [oldBankId], references: [id], onDelete: Restrict)
   oldAccountNo      String?
   oldHolder         String?
-  newBankId         String
-  newBank           Bank                        @relation("PayrollRequestNewBank", fields: [newBankId], references: [id], onDelete: Restrict)
-  newAccountNo      String
-  newHolder         String
-  reason            String
+  kind              PayrollAccountRequestKind   @default(CHANGE)
+  /// Empty for a removal (QT-44.2 h); a check constraint requires them for the other kinds.
+  newBankId         String?
+  newBank           Bank?                       @relation("PayrollRequestNewBank", fields: [newBankId], references: [id], onDelete: Restrict)
+  newAccountNo      String?
+  newHolder         String?
+  /// Keyed hash of the new number, to warn about another record using it (QT-44.7b).
+  newAccountNoHash  String?
+  /// Empty for the request a new record starts with (UC 4.8 step 4).
+  reason            String?
+  /// The bank document; empty once erased with the personal numbers (QT-21b d).
+  documentId        String?                     @unique
+  document          StoredFile?                 @relation(fields: [documentId], references: [id], onDelete: Restrict)
   /// Who may approve, fixed at submission.
   approverRole      CompanyRole
   approverCompanyId String
@@ -481,10 +524,54 @@ model PayrollAccountRequest {
   decidedBy         User?                       @relation("PayrollRequestDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
   decidedAt         DateTime?
   rejectReason      String?
+  withdrawnAt       DateTime?
 
   @@index([employeeId])
   @@index([approverCompanyId, status])
+  @@index([newAccountNoHash])
   @@map("payroll_account_requests")
+}
+
+/// A file kept by FileStorageService. A bank document is uploaded first and attached to a payroll
+/// request when it is sent; one left unattached is removed by the 02:00 job.
+model StoredFile {
+  id           String   @id @default(uuid())
+  /// Where the file storage keeps the bytes.
+  storageKey   String   @unique
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  uploadedById String
+  uploadedBy   User     @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedAt   DateTime @default(now())
+
+  payrollAccountRequest PayrollAccountRequest?
+
+  @@index([uploadedAt])
+  @@map("stored_files")
+}
+
+/// One sent monthly exception report per company and month (QT-46.3 f): a job that runs again sends
+/// nothing twice.
+model MonthlyReportRun {
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// The first day of the month reported.
+  month     DateTime @db.Date
+  sentAt    DateTime @default(now())
+
+  @@id([companyId, month])
+  @@map("monthly_report_runs")
+}
+
+/// One row per scheduled job: a run takes the lease with a conditional update, so only one process
+/// runs a job at a time (FIN-01 QT-43.6 d), whatever instance or connection it comes from.
+model JobLease {
+  name        String   @id
+  lockedUntil DateTime
+  lockedBy    String?
+
+  @@map("job_leases")
 }
 
 enum OutboxStatus {

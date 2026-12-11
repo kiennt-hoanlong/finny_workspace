@@ -1,11 +1,43 @@
-import { ESessionDevice } from '@finny/shared';
+import { EPayrollRequestKind, ESessionDevice, IProfilePersonalData } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkingCompanyResponseDto } from '../../auth/dto/auth-response.dto';
+import { PayrollAccountResponseDto } from '../../employees/dto/employee-response.dto';
 import {
   UserEmploymentResponseDto,
   UserRoleResponseDto,
 } from '../../users/dto/user-affiliation-response.dto';
 import { IMyProfileView, IProfileSessionView } from '../profile.view';
+
+class OwnPendingRequestResponseDto {
+  @ApiProperty({ enum: EPayrollRequestKind })
+  kind!: EPayrollRequestKind;
+
+  @ApiProperty({ format: 'date-time' })
+  submittedAt!: string;
+}
+
+class ProfilePersonalDataResponseDto implements IProfilePersonalData {
+  @ApiProperty({ format: 'uuid' })
+  companyId!: string;
+
+  @ApiProperty()
+  companyName!: string;
+
+  @ApiProperty({ type: PayrollAccountResponseDto, nullable: true })
+  payrollAccount!: PayrollAccountResponseDto | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Masked' })
+  citizenId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Masked' })
+  personalTaxCode!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Masked' })
+  socialInsuranceNo!: string | null;
+
+  @ApiProperty({ type: OwnPendingRequestResponseDto, nullable: true })
+  pendingRequest!: OwnPendingRequestResponseDto | null;
+}
 
 class ProfileSessionResponseDto implements IProfileSessionView {
   @ApiProperty({ format: 'uuid' })
@@ -60,6 +92,9 @@ export class MyProfileResponseDto implements IMyProfileView {
 
   @ApiProperty({ type: [UserEmploymentResponseDto] })
   employments!: UserEmploymentResponseDto[];
+
+  @ApiProperty({ type: [ProfilePersonalDataResponseDto], description: 'Masked; QT-21 j' })
+  personalData!: ProfilePersonalDataResponseDto[];
 
   @ApiProperty({ type: [UserRoleResponseDto] })
   roles!: UserRoleResponseDto[];

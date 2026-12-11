@@ -3,6 +3,7 @@ import { EAuditModule } from '@finny/shared';
 import {
   BuildingIcon,
   FileCheckIcon,
+  FileTextIcon,
   GridIcon,
   HistoryIcon,
   LockIcon,
@@ -60,6 +61,7 @@ export const SYSTEM_SECTIONS: ISystemSection[] = [
       tile('users', UsersIcon, EAuditModule.Fin01, APP_PATHS.users),
       tile('companies', BuildingIcon, EAuditModule.Fin01, APP_PATHS.companies),
       tile('departments', GridIcon, EAuditModule.Fin01Hr, APP_PATHS.departments),
+      tile('employees', FileTextIcon, EAuditModule.Fin01Hr, APP_PATHS.employees),
       tile('roles', LockIcon, EAuditModule.Fin01, APP_PATHS.roles),
       tile('accessReview', FileCheckIcon, EAuditModule.Fin01, APP_PATHS.accessReview),
       tile('sessions', HistoryIcon, EAuditModule.Fin01, APP_PATHS.sessions),
@@ -98,6 +100,12 @@ export const ADMIN_TABS: IAdminTab[] = [
     id: 'departments',
     labelKey: 'admin.tab.departments',
     path: APP_PATHS.departments,
+    viewModule: EAuditModule.Fin01Hr,
+  },
+  {
+    id: 'employees',
+    labelKey: 'admin.tab.employees',
+    path: APP_PATHS.employees,
     viewModule: EAuditModule.Fin01Hr,
   },
   {

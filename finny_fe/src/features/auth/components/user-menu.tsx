@@ -10,6 +10,8 @@ import { PROFILE_PATH } from '../config';
 import { useLogoutMutation, useSessionQuery } from '../hooks';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 
+import type { ReactNode } from 'react';
+
 /** "TA" for "Trần An", "NB" for "Nguyễn Văn Bình": the first letters of the first and last words. */
 const getInitials = (name: string): string => {
   const words = name.trim().split(/\s+/);
@@ -22,10 +24,10 @@ const getInitials = (name: string): string => {
 
 /**
  * Figma "Account Trigger" with "Menu / Tài khoản": the signed-in user's initials, opening their
- * name, their profile (FIN-01 UC 4.2, open to every user) and the logout. The settings items come
- * with those features.
+ * name, their profile (FIN-01 UC 4.2, open to every user), the items other features add after it
+ * (`children`, such as "Đề nghị chờ tôi duyệt") and the logout.
  */
-export const UserMenu = () => {
+export const UserMenu = ({ children }: { children?: ReactNode }) => {
   const { t } = useTranslation('common');
   const { data: user } = useSessionQuery();
   const { mutate: logout, isPending } = useLogoutMutation();
@@ -55,6 +57,7 @@ export const UserMenu = () => {
         <MenuItem icon={<UsersIcon />} onSelect={handleOpenProfile}>
           {t('auth.profile')}
         </MenuItem>
+        {children}
         <MenuItem disabled={isPending} icon={<ArrowLeftIcon />} onSelect={handleLogout}>
           {t('auth.logout')}
         </MenuItem>

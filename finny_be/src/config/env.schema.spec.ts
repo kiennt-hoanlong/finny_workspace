@@ -5,6 +5,7 @@ const valid = {
   REDIS_URL: 'redis://localhost:6379/0',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   PII_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+  PII_HASH_KEY: Buffer.alloc(32, 2).toString('base64'),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
 };
 
@@ -29,6 +30,10 @@ describe('validateEnv', () => {
     ).toThrow(/PII_ENCRYPTION_KEY/);
     expect(() => validateEnv({ ...valid, PII_ENCRYPTION_KEY: undefined })).toThrow(
       /PII_ENCRYPTION_KEY/,
+    );
+    expect(() => validateEnv({ ...valid, PII_HASH_KEY: undefined })).toThrow(/PII_HASH_KEY/);
+    expect(() => validateEnv({ ...valid, PII_HASH_KEY: 'c2hvcnQ=' })).toThrow(
+      /PII_HASH_KEY: must be 32 bytes encoded in base64/,
     );
   });
 

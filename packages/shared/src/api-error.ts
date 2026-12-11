@@ -151,6 +151,76 @@ export const EApiErrorCode = {
    * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
    */
   ChangedSinceRead: 'CHANGED_SINCE_READ',
+  // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
+  // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
+  EmployeeCodeTaken: 'EMPLOYEE_CODE_TAKEN',
+  /** The account is linked to another record of this company (5c). `mentions`: its code. */
+  EmployeeUserTaken: 'EMPLOYEE_USER_TAKEN',
+  /** A citizen id, tax code or social insurance number of another record (5d). `mentions`: code. */
+  EmployeeNumberTaken: 'EMPLOYEE_NUMBER_TAKEN',
+  CitizenIdInvalid: 'CITIZEN_ID_INVALID',
+  SocialInsuranceNoInvalid: 'SOCIAL_INSURANCE_NO_INVALID',
+  PersonalTaxCodeInvalid: 'PERSONAL_TAX_CODE_INVALID',
+  /** 5e, Đ2b: 6 to 20 digits once spaces and dashes are dropped. */
+  BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
+  /** 5k: the year is before 2000 or after next year. */
+  EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
+  /** 5f: the manager is the record itself. */
+  EmployeeManagerSelf: 'EMPLOYEE_MANAGER_SELF',
+  /** 5f: the manager does not work at this company. `mentions`: the manager's code. */
+  EmployeeManagerNotWorking: 'EMPLOYEE_MANAGER_NOT_WORKING',
+  /** 5f: the department is inactive or of another company. `mentions`: its name. */
+  EmployeeDepartmentUnavailable: 'EMPLOYEE_DEPARTMENT_UNAVAILABLE',
+  /** 5i: the linked account cannot change, the record has a resignation date. `mentions`: it. */
+  EmployeeLinkHasResignation: 'EMPLOYEE_LINK_HAS_RESIGNATION',
+  /** 5i: the person resigned and the account is still open. */
+  EmployeeLinkAccountOpen: 'EMPLOYEE_LINK_ACCOUNT_OPEN',
+  /** 5i: the record resigned and has a payroll account or a request. */
+  EmployeeLinkHasPayroll: 'EMPLOYEE_LINK_HAS_PAYROLL',
+  /** 5i: a payroll request waits for approval (QT-43.7 f). */
+  EmployeeLinkHasPendingRequest: 'EMPLOYEE_LINK_HAS_PENDING_REQUEST',
+  /** 5i: the linked account holds the chief accountant role (QT-43.7 c). */
+  EmployeeLinkChiefAccountant: 'EMPLOYEE_LINK_CHIEF_ACCOUNTANT',
+  /** Đ2c: bank, number and holder all equal the account in use. */
+  PayrollAccountUnchanged: 'PAYROLL_ACCOUNT_UNCHANGED',
+  /** Đ2h: no bank document attached. */
+  BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
+  /** Đ2h: not a PDF or an image, or larger than 20 MB, or not one this caller uploaded. */
+  BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
+  /** N1a: the resignation date is before the hire date. */
+  ResignationBeforeHire: 'RESIGNATION_BEFORE_HIRE',
+  /** L1a: the return date is not after the resignation date. `mentions`: that date. */
+  RehireNotAfterResignation: 'REHIRE_NOT_AFTER_RESIGNATION',
+  /** X1b: the record has a payroll account. */
+  EmployeeHasPayrollAccount: 'EMPLOYEE_HAS_PAYROLL_ACCOUNT',
+  /** X1c: the record has had a payroll request, in any state. */
+  EmployeeHasPayrollRequests: 'EMPLOYEE_HAS_PAYROLL_REQUESTS',
+  /** X1d: `mentions`: the codes of the records it manages. */
+  EmployeeIsManager: 'EMPLOYEE_IS_MANAGER',
+  /** X1e: `mentions`: the names of the departments it heads. */
+  EmployeeIsDepartmentHead: 'EMPLOYEE_IS_DEPARTMENT_HEAD',
+
+  /** Someone else changed the record after the page was loaded. */
+  EmployeeChanged: 'EMPLOYEE_CHANGED',
+  /** The action does not fit the record's state now (N1b, N4a, L1b, L3a). */
+  EmployeeStateChanged: 'EMPLOYEE_STATE_CHANGED',
+  // Warnings that do not block: sent again with the code in `acknowledged` (`EEmployeeWarning`).
+  /** 5j, Đ2f. `mentions`: the code of the record that uses the account. */
+  PayrollAccountInUse: 'PAYROLL_ACCOUNT_IN_USE',
+  /** Đ2g. `mentions`: the code of the record the account waits for. */
+  PayrollAccountPending: 'PAYROLL_ACCOUNT_PENDING',
+  /** N1c. `mentions`: the date. */
+  ResignationDateFar: 'RESIGNATION_DATE_FAR',
+  /** Step 3. `mentions`: the code, the day it takes effect, the name of the linked account. */
+  ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
+  /** X1. `mentions`: the code, the name, the company. */
+  EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
+  /** Đ1a, Đ2e: the record already has a request waiting for approval. */
+  PayrollRequestPending: 'PAYROLL_REQUEST_PENDING',
+  /** Đ3a, D3b: the request was decided or withdrawn first. */
+  PayrollRequestClosed: 'PAYROLL_REQUEST_CLOSED',
+  /** D3e: the account in use changed after the request was sent. */
+  PayrollAccountChangedSinceRequest: 'PAYROLL_ACCOUNT_CHANGED_SINCE_REQUEST',
 
   // FIN-03 partner directory.
   /** Another partner already has this code. */

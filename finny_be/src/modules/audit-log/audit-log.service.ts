@@ -119,6 +119,57 @@ export class AuditLogService {
     }
   }
 
+  /**
+   * QT-49, QT-49b: removes the oldest lines, in one unbroken run from the start of the chain, up to
+   * the first line not past `before`; then logs the removal with the number and hash of the last
+   * line removed, from which the lines left are checked. The database refuses any other removal:
+   * this one sets the flag its trigger allows for this transaction only. Answers how many went.
+   */
+  async purgeBefore(
+    tx: Prisma.TransactionClient,
+    context: IAuditContext,
+    before: Date,
+  ): Promise<number> {
+    const firstKept = await tx.auditLog.findFirst({
+      where: { occurredAt: { gte: before } },
+      orderBy: { seq: 'asc' },
+      select: { seq: true },
+    });
+    const range: Prisma.AuditLogWhereInput = firstKept ? { seq: { lt: firstKept.seq } } : {};
+    const [last, first] = await Promise.all([
+      tx.auditLog.findFirst({
+        where: range,
+        orderBy: { seq: 'desc' },
+        select: { seq: true, hash: true, occurredAt: true },
+      }),
+      tx.auditLog.findFirst({
+        where: range,
+        orderBy: { seq: 'asc' },
+        select: { occurredAt: true },
+      }),
+    ]);
+    if (!last || !first) {
+      return 0;
+    }
+    await tx.$executeRaw`SELECT set_config('finny.audit_retention_purge', 'on', true)`;
+    const { count } = await tx.auditLog.deleteMany({ where: { seq: { lte: last.seq } } });
+    await tx.$executeRaw`SELECT set_config('finny.audit_retention_purge', 'off', true)`;
+    await this.record(tx, context, {
+      action: EAuditAction.RetentionPurge,
+      objectType: EAuditObjectType.Screen,
+      companyId: null,
+      after: {
+        table: 'audit_logs',
+        count,
+        from: first.occurredAt.toISOString(),
+        to: last.occurredAt.toISOString(),
+        lastDeletedSeq: last.seq,
+        lastDeletedHash: last.hash,
+      },
+    });
+    return count;
+  }
+
   private async writeLines(
     tx: Prisma.TransactionClient,
     context: IAuditContext,

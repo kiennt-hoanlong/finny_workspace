@@ -5,6 +5,7 @@ import {
   EApiErrorCode,
   EAuditModule,
   EAuditRejectionReason,
+  ECompanyRole,
   EPermissionAction,
   hasPermission,
   WORKING_COMPANY_HEADER,
@@ -22,7 +23,10 @@ import {
   GROUP_ADMINISTRATOR_KEY,
   TGroupWriteAction,
 } from '../../../common/decorators/require-group-administrator.decorator';
-import { NO_ADMINISTRATOR_KEY } from '../../../common/decorators/require-hr-write.decorator';
+import {
+  NO_ADMINISTRATOR_KEY,
+  REQUIRED_ROLE_KEY,
+} from '../../../common/decorators/require-hr-write.decorator';
 import {
   IRequiredPermission,
   PERMISSION_KEY,
@@ -58,6 +62,8 @@ interface IPersonRules {
   /** The FIN-01 cell a change to the data shared by the group needs at the root company. */
   groupAction: TGroupWriteAction | undefined;
   refusesAdministrators: boolean;
+  /** The role an employee write also needs at the working company (QT-23.1). */
+  requiredRole: ECompanyRole | undefined;
 }
 
 /**
@@ -108,6 +114,10 @@ export class AccessGuard implements CanActivate {
         refusesAdministrators:
           this.reflector.getAllAndOverride<boolean | undefined>(NO_ADMINISTRATOR_KEY, targets) ===
           true,
+        requiredRole: this.reflector.getAllAndOverride<ECompanyRole | undefined>(
+          REQUIRED_ROLE_KEY,
+          targets,
+        ),
       });
       if (!READ_METHODS.has(request.method)) {
         const mayBeInactive = this.reflector.getAllAndOverride<boolean | undefined>(
@@ -148,13 +158,20 @@ export class AccessGuard implements CanActivate {
     request: TAccessRequest,
     user: IAuthUser,
     { module, action }: IRequiredPermission,
-    { groupAction, refusesAdministrators }: IPersonRules,
+    { groupAction, refusesAdministrators, requiredRole }: IPersonRules,
   ): Promise<void> {
     if (groupAction) {
       await this.assertGroupAdministrator(request, user, groupAction);
     }
     if (refusesAdministrators && (await this.workingCompany.isAdministrator(user.id))) {
       await this.reject(request, module, action, EAuditRejectionReason.HardLock);
+    }
+    // QT-23.1: some writes also need a role at the working company, not only a cell of it.
+    if (
+      requiredRole &&
+      !(await this.permissions.holdsRole(user.id, user.activeCompanyId, requiredRole))
+    ) {
+      await this.reject(request, module, action, EAuditRejectionReason.MissingPermission);
     }
   }
 

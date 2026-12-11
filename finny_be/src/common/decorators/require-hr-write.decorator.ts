@@ -1,8 +1,9 @@
-import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { EAuditModule, ECompanyRole, EPermissionAction } from '@finny/shared';
 import { applyDecorators, SetMetadata } from '@nestjs/common';
 import { RequirePermission } from './require-permission.decorator';
 
 export const NO_ADMINISTRATOR_KEY = 'refuseAdministrators';
+export const REQUIRED_ROLE_KEY = 'requiredCompanyRole';
 
 type THrWriteAction =
   | typeof EPermissionAction.Create
@@ -18,3 +19,10 @@ export const RequireHrWrite = (action: THrWriteAction): MethodDecorator & ClassD
     RequirePermission(EAuditModule.Fin01Hr, action),
     SetMetadata(NO_ADMINISTRATOR_KEY, true),
   );
+
+/**
+ * A write on an employee record (FIN-01 QT-23.1): as `RequireHrWrite`, and the caller holds the HR
+ * role at the working company. A cell switched on for another role is not enough (UC 4.8 row 4).
+ */
+export const RequireEmployeeWrite = (action: THrWriteAction): MethodDecorator & ClassDecorator =>
+  applyDecorators(RequireHrWrite(action), SetMetadata(REQUIRED_ROLE_KEY, ECompanyRole.Hr));

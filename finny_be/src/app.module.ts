@@ -16,10 +16,12 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
+import { EmployeesModule } from './modules/employees/employees.module';
 import { HealthModule } from './modules/health/health.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UserAdminModule } from './modules/users/user-admin.module';
 import { UsersModule } from './modules/users/users.module';
@@ -76,6 +78,8 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     CompaniesModule,
     DepartmentsModule,
+    EmployeesModule,
+    SchedulerModule,
     PartnersModule,
     RolesModule,
     AccessReviewModule,

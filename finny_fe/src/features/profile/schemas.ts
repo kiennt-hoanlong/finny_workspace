@@ -1,9 +1,21 @@
-import { ECompanyRole, ESessionDevice, PHONE_MAX_LENGTH, PHONE_PATTERN } from '@finny/shared';
+import {
+  ECompanyRole,
+  EPayrollRequestKind,
+  ESessionDevice,
+  PHONE_MAX_LENGTH,
+  PHONE_PATTERN,
+} from '@finny/shared';
 import { z } from 'zod';
 
 import { workingCompanySchema } from '@/features/auth';
 
-import type { IMyProfile, IProfileEmployment, IProfileRole, IProfileSession } from '@finny/shared';
+import type {
+  IMyProfile,
+  IProfileEmployment,
+  IProfilePersonalData,
+  IProfileRole,
+  IProfileSession,
+} from '@finny/shared';
 
 const profileEmploymentSchema = z.object({
   companyId: z.string(),
@@ -13,6 +25,23 @@ const profileEmploymentSchema = z.object({
   headOf: z.array(z.string()),
   resignationDate: z.string().nullable(),
 }) satisfies z.ZodType<IProfileEmployment>;
+
+const codedRefSchema = z.object({ id: z.string(), code: z.string(), name: z.string() });
+
+/** The owner's personal data at one company, masked (QT-21 j). */
+const profilePersonalDataSchema = z.object({
+  companyId: z.string(),
+  companyName: z.string(),
+  payrollAccount: z
+    .object({ bank: codedRefSchema, accountNo: z.string(), holder: z.string() })
+    .nullable(),
+  citizenId: z.string().nullable(),
+  personalTaxCode: z.string().nullable(),
+  socialInsuranceNo: z.string().nullable(),
+  pendingRequest: z
+    .object({ kind: z.enum(EPayrollRequestKind), submittedAt: z.string() })
+    .nullable(),
+}) satisfies z.ZodType<IProfilePersonalData>;
 
 export const profileRoleSchema = z.object({
   companyId: z.string(),
@@ -39,6 +68,7 @@ export const myProfileSchema = z.object({
   selectableCompanies: z.array(workingCompanySchema),
   previousLoginAt: z.string().nullable(),
   employments: z.array(profileEmploymentSchema),
+  personalData: z.array(profilePersonalDataSchema),
   roles: z.array(profileRoleSchema),
   sessions: z.array(profileSessionSchema),
 }) satisfies z.ZodType<IMyProfile>;

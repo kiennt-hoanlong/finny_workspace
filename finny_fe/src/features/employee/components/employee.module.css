@@ -1,0 +1,291 @@
+/* "Nhân viên" (FIN-01 UC 4.8, Figma 382:1161): list, record page, dialogs. */
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.muted {
+  color: var(--mindra-muted-foreground);
+}
+
+/* List (Figma 739:101223): a phone stacks the search and the filters. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.filterField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+.toolbar .filter {
+  width: 100%;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2) var(--mindra-space-4);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  cursor: pointer;
+}
+
+.listCard {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardHeader h2 {
+  margin: 0;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.nameLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.nameLink:hover {
+  text-decoration: underline;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.pagination {
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* Record page (Figma 736:295904; tablet 736:296225, phone 736:296500). */
+.recordHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.recordHeader h1 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-4);
+}
+
+.pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3);
+  margin: 0;
+}
+
+.pair {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+}
+
+.pair dt {
+  color: var(--mindra-muted-foreground);
+}
+
+.pair dd {
+  margin: 0;
+  text-align: end;
+}
+
+.revealRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.revealRow > :first-child {
+  flex: 1;
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.pendingCallout {
+  flex: 1;
+}
+
+.pendingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+}
+
+.headerAside {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+/* Dialogs. */
+.dialog {
+  width: min(100%, 40rem);
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3);
+}
+
+.dialogFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.compare th,
+.compare td {
+  padding: var(--mindra-space-2);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  text-align: start;
+}
+
+.blockedList {
+  margin: 0;
+  padding-inline-start: var(--mindra-space-4);
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  .search {
+    flex: 1 1 10rem;
+    max-width: 20rem;
+  }
+
+  .flags {
+    align-self: center;
+  }
+
+  .toolbar .filter {
+    width: 13.75rem;
+  }
+
+  .actions {
+    margin-inline-start: auto;
+  }
+
+  .fieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pairs.twoColumns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width < 80rem) {
+  .wideOnly {
+    display: none;
+  }
+}
+
+@media (width >= 80rem) {
+  .layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .layout > .wide {
+    grid-column: 1 / -1;
+  }
+}

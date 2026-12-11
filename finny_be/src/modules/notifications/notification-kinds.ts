@@ -41,6 +41,13 @@ export const ENotificationKind = {
   PartnerMergeMisaReminder: 'PARTNER_MERGE_MISA_REMINDER',
   /** FIN-03 QT-25 d: to the submitter and those chief accountants, change the code in MISA too. */
   PartnerCodeChangeMisaReminder: 'PARTNER_CODE_CHANGE_MISA_REMINDER',
+  PayrollAccountChanged: 'PAYROLL_ACCOUNT_CHANGED',
+  ResignationRecorded: 'RESIGNATION_RECORDED',
+  ResignationControl: 'CONTROL_RESIGNATION',
+  PayrollAccountDuplicateControl: 'CONTROL_PAYROLL_ACCOUNT_DUPLICATE',
+  CompanyLostLastHolderControl: 'CONTROL_COMPANY_LOST_LAST_HOLDER',
+  JobFailed: 'JOB_FAILED',
+  MonthlyReport: 'MONTHLY_REPORT',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -115,6 +122,8 @@ export interface IEmailChangedNotice {
 export interface IAccountLockedNotice {
   at: string;
   isEmergency: boolean;
+  /** Set when the lock came from a resignation (QT-43.2): the last working day, `YYYY-MM-DD`. */
+  lastWorkingDay?: string;
 }
 
 /** Roles given or removed at a company (UC 4.9, QT-45.3 b): every role of one save, listed. */
@@ -228,6 +237,67 @@ export interface IPartnerCodeChangeMisaReminderNotice extends IPartnerMisaRemind
   newCode: string;
 }
 
+/** QT-44.8: a payroll account set, changed or removed; one notice per address of the owner. */
+export interface IPayrollAccountChangedNotice {
+  change: 'SET' | 'CHANGED' | 'REMOVED';
+  employeeCode: string;
+  companyName: string;
+  /** Empty for a removal. The number is masked. */
+  bankName: string | null;
+  accountNo: string | null;
+  holder: string | null;
+  at: string;
+  sendTo: string;
+}
+
+/** QT-23.1a b: a last working day recorded, changed or cancelled, told to the linked user. */
+export interface IResignationRecordedNotice {
+  isCancelled: boolean;
+  employeeCode: string;
+  companyName: string;
+  /** `YYYY-MM-DD`. */
+  lastDay: string;
+  at: string;
+}
+
+/** QT-23.1a a: told to the director. */
+export interface IResignationControlNotice extends IControlNotice {
+  employeeCode: string;
+  employeeName: string;
+  companyName: string;
+  lastDay: string;
+}
+
+/** QT-44.7b a: an approved account that pays another record. The number is masked. */
+export interface IPayrollAccountDuplicateNotice extends IControlNotice {
+  accountNo: string;
+  employeeCode: string;
+  employeeName: string;
+  companyName: string;
+  otherCode: string;
+}
+
+/** QT-43.2c: companies left without an active administrator or director by a resignation. */
+export interface ICompanyLostLastHolderNotice {
+  personName: string;
+  lost: 'ADMINISTRATOR' | 'CEO';
+  companyNames: string[];
+}
+
+/** QT-43.6a: a scheduled job failed. */
+export interface IJobFailedNotice {
+  jobName: string;
+  at: string;
+}
+
+/** QT-46.2: the monthly exception report of one company, as text lines. */
+export interface IMonthlyReportNotice {
+  companyName: string;
+  /** `YYYY-MM`. */
+  month: string;
+  lines: string[];
+}
+
 /** What a stored notice of each kind carries. A temporary password is never among it. */
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
@@ -262,4 +332,11 @@ export interface INotificationPayloads {
   [ENotificationKind.PartnerCodeChangedControl]: IPartnerCodeChangedControlNotice;
   [ENotificationKind.PartnerMergeMisaReminder]: IPartnerMergeMisaReminderNotice;
   [ENotificationKind.PartnerCodeChangeMisaReminder]: IPartnerCodeChangeMisaReminderNotice;
+  [ENotificationKind.PayrollAccountChanged]: IPayrollAccountChangedNotice;
+  [ENotificationKind.ResignationRecorded]: IResignationRecordedNotice;
+  [ENotificationKind.ResignationControl]: IResignationControlNotice;
+  [ENotificationKind.PayrollAccountDuplicateControl]: IPayrollAccountDuplicateNotice;
+  [ENotificationKind.CompanyLostLastHolderControl]: ICompanyLostLastHolderNotice;
+  [ENotificationKind.JobFailed]: IJobFailedNotice;
+  [ENotificationKind.MonthlyReport]: IMonthlyReportNotice;
 }

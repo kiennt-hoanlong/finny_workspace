@@ -12,6 +12,10 @@ export const ERecordHistoryChange = {
   Reactivated: 'REACTIVATED',
   /** A company only: `after` is the file name. */
   EvidenceUploaded: 'EVIDENCE_UPLOADED',
+  /** An employee record turned resigned at 00:00 after its last working day. */
+  Resigned: 'RESIGNED',
+  /** An employee record works again. */
+  Rehired: 'REHIRED',
 } as const;
 
 export type ERecordHistoryChange = (typeof ERecordHistoryChange)[keyof typeof ERecordHistoryChange];
@@ -27,6 +31,20 @@ export const ERecordHistoryField = {
   LegalRepresentative: 'LEGAL_REPRESENTATIVE',
   DualRoleAllowed: 'DUAL_ROLE_ALLOWED',
   Head: 'HEAD',
+  // An employee record (FIN-01 Bảng 4.8). Personal numbers show their last four digits only.
+  Account: 'ACCOUNT',
+  Department: 'DEPARTMENT',
+  JobTitle: 'JOB_TITLE',
+  Manager: 'MANAGER',
+  CitizenId: 'CITIZEN_ID',
+  PersonalTaxCode: 'PERSONAL_TAX_CODE',
+  SocialInsuranceNo: 'SOCIAL_INSURANCE_NO',
+  PayrollBank: 'PAYROLL_BANK',
+  PayrollAccountNo: 'PAYROLL_ACCOUNT_NO',
+  PayrollHolder: 'PAYROLL_HOLDER',
+  HireDate: 'HIRE_DATE',
+  ResignationDate: 'RESIGNATION_DATE',
+  RehireDate: 'REHIRE_DATE',
 } as const;
 
 export type ERecordHistoryField = (typeof ERecordHistoryField)[keyof typeof ERecordHistoryField];

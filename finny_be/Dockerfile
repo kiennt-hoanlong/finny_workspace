@@ -38,6 +38,8 @@ COPY --from=build /app/finny_be/dist ./finny_be/dist
 COPY finny_be/prisma ./finny_be/prisma
 COPY finny_be/package.json ./finny_be/
 WORKDIR /app/finny_be
+# Uploaded files (FILE_STORAGE_DIR). A named volume mounted here starts with this owner.
+RUN mkdir -p storage && chown node:node storage
 USER node
 EXPOSE 4000
 # Apply pending migrations first; `exec` replaces the shell so node receives SIGTERM directly.

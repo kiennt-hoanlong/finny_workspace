@@ -14,6 +14,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { EmployeeProfileService } from '../employees/employee-profile.service';
 import { IOpenSession, SessionsService } from '../sessions/sessions.service';
 import { UserAffiliationsService } from '../users/user-affiliations.service';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
@@ -33,16 +34,18 @@ export class ProfileService {
     private readonly workingCompany: WorkingCompanyService,
     private readonly auditLog: AuditLogService,
     private readonly affiliations: UserAffiliationsService,
+    private readonly employeeProfile: EmployeeProfileService,
   ) {}
 
   async find(user: IAuthUser): Promise<IMyProfileView> {
-    const [account, companies, employments, roles, sessions] = await Promise.all([
+    const [account, companies, employments, personalData, roles, sessions] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: user.id },
         select: { email: true, name: true, phone: true, defaultCompanyId: true },
       }),
       this.workingCompany.findSelectable(user.id),
       this.affiliations.findEmployments(user.id),
+      this.employeeProfile.findOwn(user.id),
       this.affiliations.findRoles(user.id),
       this.sessions.findOpenOf(user.id),
     ]);
@@ -57,6 +60,7 @@ export class ProfileService {
       selectableCompanies,
       previousLoginAt: await this.findPreviousLogin(user, sessions),
       employments,
+      personalData,
       roles,
       sessions: sessions.map(({ userAgent, ...session }) => ({
         ...session,

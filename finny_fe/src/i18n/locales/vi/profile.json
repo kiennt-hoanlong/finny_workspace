@@ -51,5 +51,20 @@
     "phone": "Điện thoại",
     "tablet": "Máy tính bảng",
     "computer": "Máy tính"
+  },
+  "personal": {
+    "at": "Tại {{company}}",
+    "payrollTitle": "Tài khoản nhận lương",
+    "bank": "Ngân hàng",
+    "accountNo": "Số tài khoản",
+    "holder": "Chủ tài khoản",
+    "noPayroll": "Chưa có tài khoản nhận lương",
+    "pending": "Chờ duyệt: đổi tài khoản nhận lương",
+    "pendingSince": "Gửi lúc {{time}}. Tài khoản đang dùng vẫn được dùng tới khi có quyết định.",
+    "payrollNote": "Muốn đổi tài khoản nhận lương, hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự.",
+    "title": "Dữ liệu cá nhân",
+    "citizenId": "Số CCCD",
+    "personalTaxCode": "Mã số thuế cá nhân",
+    "socialInsuranceNo": "Số sổ BHXH"
   }
 }

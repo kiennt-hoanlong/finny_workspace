@@ -14,6 +14,8 @@ export interface ITestApp {
   api: IApi;
   /** Calls from the root, for what is not versioned (`/api/health`). */
   root: IApi;
+  /** `http://127.0.0.1:<port>/api/v1`, for a call the JSON helpers cannot make (a file upload). */
+  baseUrl: string;
   prisma: PrismaService;
   /** Every mail the application sent, oldest first. Nothing leaves the process. */
   outbox: IMailMessage[];
@@ -58,6 +60,7 @@ export const startApp = async (): Promise<ITestApp> => {
   return {
     api: createApi(`${url}/api/v1`),
     root: createApi(url),
+    baseUrl: `${url}/api/v1`,
     prisma,
     outbox,
     refusedAddresses,

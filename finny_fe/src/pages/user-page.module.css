@@ -21,6 +21,12 @@
   flex-basis: 100%;
 }
 
+/* "Chỉ người giữ vai trò Nhân sự thêm, sửa được" in place of the add button (FIN-01 UC 4.8, 2a). */
+.viewOnly {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
 .skeleton {
   width: 100%;
   height: var(--mindra-space-24);

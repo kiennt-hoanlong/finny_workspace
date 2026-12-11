@@ -258,6 +258,8 @@ export const handlers = [
   http.post('*/api/backend/companies/:id/deactivate', () =>
     HttpResponse.json(companyDetailFixture),
   ),
+  // The account menu asks on every page (FIN-01 UC 4.8): nothing waits by default.
+  http.get('*/api/backend/payroll-requests/pending-for-me', () => HttpResponse.json([])),
   http.get('*/api/backend/departments', () => HttpResponse.json(departmentTreeFixture)),
   // Before `*/departments/:id/...`.
   http.get('*/api/backend/departments/form-options', departmentFormOptions),

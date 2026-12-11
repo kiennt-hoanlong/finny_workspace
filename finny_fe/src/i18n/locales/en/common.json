@@ -177,6 +177,10 @@
         "title": "Departments",
         "description": "Department tree and heads of each legal entity"
       },
+      "employees": {
+        "title": "Employees",
+        "description": "Employee records, masked payroll accounts"
+      },
       "roles": {
         "title": "Roles and permissions",
         "description": "The nine fixed roles and the permission matrix shared by every company"
@@ -198,6 +202,7 @@
       "users": "Users",
       "companies": "Legal entities",
       "departments": "Departments",
+      "employees": "Employees",
       "roles": "Roles and permissions",
       "accessReview": "Permission review",
       "sessions": "Login sessions"
