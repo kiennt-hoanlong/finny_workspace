@@ -2,12 +2,17 @@ import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   ECompanyStatus,
+  EAuditAction,
+  EAuditObjectType,
+  ECompanyRole,
   EPartnerCodeChangeStatus,
   EPartnerDuplicateSignal,
   EPartnerIdentityField,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerSearchMatchField,
   EPartnerStatus,
+  EPermissionAction,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
   IPartnerMergeSuggestion,
@@ -15,16 +20,20 @@ import {
   PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
+import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
+import { PartnerMisaRemindersService } from '../src/modules/partners/partner-misa-reminders.service';
 import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
   pageMetaSchema,
+  partnerListItemSchema,
   partnerMergeSuggestionSchema,
   partnerMergeSuggestionSummarySchema,
   partnerSchema,
@@ -38,6 +47,8 @@ const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 interface ISignedIn {
   id: string;
   token: string;
+  /** The working company, sent with each write (FIN-01 QT-08 d). */
+  companyId: string;
 }
 
 describe('FIN-03 UC 4.9: merge suggestions', () => {
@@ -52,20 +63,20 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     const user = await createUser(app, { defaultCompanyId: company.id, name: `Người ${role}` });
     await grantRole(app, user.id, company.id, role);
     const session = loginResultSchema.parse((await signIn(app, user.email)).data);
-    return { id: user.id, token: session.accessToken };
+    return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
   const get = (path: string, as: ISignedIn = accountant): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn = accountant): Promise<IReply> =>
-    app.api.post(path, { token: as.token, body });
+    app.api.post(path, { token: as.token, companyId: as.companyId, body });
 
   const createPartner = async (
     code: string,
     name: string,
     body: object = {},
   ): Promise<IPartner> => {
-    const reply = await post('/partners', { code, name, ...body });
+    const reply = await post('/partners', partnerBody({ code, name, ...body }));
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
   };
@@ -143,6 +154,8 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    // A requester who may suggest a merge (QT-19 c), and decides none (QT-19 f).
+    await allowPartnerDirectory(app, { [ECompanyRole.Requester]: [EPermissionAction.Create] });
     hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
     accountant = await signInAt(hoanLong, CompanyRole.ACCOUNTANT);
     requester = await signInAt(hoanLong, CompanyRole.REQUESTER);
@@ -241,7 +254,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     const picker = await get('/partners?isMerged=false');
     expect(
       z
-        .array(partnerSchema)
+        .array(partnerListItemSchema)
         .parse(picker.data)
         .map(({ code }) => code),
     ).toEqual(['DT00125']);
@@ -261,6 +274,39 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     const again = await confirm(suggestion, { keepPartnerId: kept.id, typedCode: 'DT00131' });
 
     expect(statusAndCode(again)).toEqual([409, EApiErrorCode.PartnerMergeSuggestionDecided]);
+  });
+
+  it('finds the kept partner by the code of the one merged into it, and never gives that code to a new partner (QT-14 a, b)', async () => {
+    const kept = await createPartner('DT00125', 'Công ty TNHH Vật tư Minh An');
+    const merged = await createPartner('DT00131', 'Cty Minh An');
+    const { suggestion } = await suggest(merged, kept);
+    expect(
+      (await confirm(suggestion, { keepPartnerId: kept.id, typedCode: 'DT00131' })).status,
+    ).toBe(200);
+
+    const found = await get(`/partners?status=${EPartnerStatus.Active}&q=DT00131`);
+    const reply = await post(
+      '/partners',
+      partnerBody({ code: 'DT00131', name: 'Công ty Minh An' }),
+    );
+
+    // QT-14 b: the list writes "DT00131 đã gộp vào đối tác này" under DT00125.
+    expect(
+      z
+        .array(partnerListItemSchema)
+        .parse(found.data)
+        .map(({ code, searchMatches }) => ({ code, searchMatches })),
+    ).toEqual([
+      {
+        code: 'DT00125',
+        searchMatches: [
+          { field: EPartnerSearchMatchField.MergedCode, value: 'DT00131', bankName: null },
+        ],
+      },
+    ]);
+    // QT-14 a, QT-01: the code stays with the partner merged.
+    expect(statusAndCode(reply)).toEqual([409, EApiErrorCode.PartnerCodeTaken]);
+    await expect(app.prisma.partner.count()).resolves.toBe(2);
   });
 
   it('rejects the waiting suggestions and code change of the partner merged, and repoints the ones merged into it (QT-13.5, QT-13.6)', async () => {
@@ -317,6 +363,151 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     expect(change.closedAt).toBeInstanceOf(Date);
   });
 
+  it('moves nothing and leaves the suggestion waiting when the merge fails halfway (UC 4.9 4a)', async () => {
+    const kept = await createPartner('DT00125', 'Công ty TNHH Vật tư Minh An', {
+      taxCode: '0101234567',
+      isSupplier: true,
+    });
+    const merged = await createPartner('DT00131', 'Cty Minh An', {
+      taxCode: '0101234567',
+      phone: '0243 888 0002',
+    });
+    const other = await createPartner('DT00150', 'Minh An Hà Nội');
+    await addBankAccount(merged, '0011004567890');
+    const withOther = (await suggest(merged, other)).suggestion;
+    const pair = (await suggest(merged, kept)).suggestion;
+    await app.prisma.partnerCodeChange.create({
+      data: {
+        partnerId: merged.id,
+        oldCode: 'DT00131',
+        newCode: 'DT-MINHAN',
+        reason: 'Chuẩn hoá mã theo tên viết tắt',
+        approverCompanyId: hoanLong.id,
+        submittedById: requester.id,
+      },
+    });
+    const partnersBefore = await Promise.all([findPartner(kept), findPartner(merged)]);
+    const countsBefore = await Promise.all([
+      app.prisma.notificationOutbox.count(),
+      app.prisma.auditLog.count(),
+    ]);
+    const body = { keepPartnerId: kept.id, typedCode: 'DT00131' };
+    // The last step of the merge fails, after every other write of its transaction.
+    const failure = jest
+      .spyOn(app.get(PartnerMisaRemindersService), 'recordMerge')
+      .mockRejectedValueOnce(new Error('The connection to the database was lost'));
+
+    const reply = await confirm(pair, body);
+    failure.mockRestore();
+
+    expect(statusAndCode(reply)).toEqual([500, EApiErrorCode.Internal]);
+    await expect(read(pair)).resolves.toMatchObject({
+      status: Pending,
+      decision: null,
+      viewer: { canDecide: true },
+    });
+    await expect(read(withOther)).resolves.toMatchObject({ status: Pending, decision: null });
+    await expect(Promise.all([findPartner(kept), findPartner(merged)])).resolves.toEqual(
+      partnersBefore,
+    );
+    await expect(accountNumbersOf(kept)).resolves.toEqual([]);
+    await expect(accountNumbersOf(merged)).resolves.toEqual(['0011004567890']);
+    await expect(
+      app.prisma.partnerCodeChange.findFirstOrThrow({
+        where: { partnerId: merged.id },
+        select: { status: true, closedAt: true, mergedIntoId: true },
+      }),
+    ).resolves.toEqual({
+      status: EPartnerCodeChangeStatus.Pending,
+      closedAt: null,
+      mergedIntoId: null,
+    });
+    // No notice and no line of the log: they were written in the transaction undone.
+    await expect(
+      Promise.all([app.prisma.notificationOutbox.count(), app.prisma.auditLog.count()]),
+    ).resolves.toEqual(countsBefore);
+
+    // "Hãy thử lại": the same confirmation then merges.
+    const retried = await confirm(pair, body);
+
+    expect(retried.status).toBe(200);
+    expect(partnerMergeSuggestionSchema.parse(retried.data)).toMatchObject({ status: Merged });
+    await expect(findPartner(merged)).resolves.toMatchObject({ status: EPartnerStatus.Merged });
+  });
+
+  it('reminds the chief accountant to merge in MISA too, once, and tells a locked submitter nothing (QT-13.7 c, QT-24.1 e)', async () => {
+    const chief = await signInAt(hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+    const ceo = await signInAt(hoanLong, CompanyRole.CEO);
+    const kept = await createPartner('DT00125', 'Công ty TNHH Vật tư Minh An');
+    const merged = await createPartner('DT00131', 'Cty Minh An');
+    const older = await createPartner('DT00141', 'Minh An cũ');
+    const sendCodeChange = (partner: IPartner, submittedById: string) =>
+      app.prisma.partnerCodeChange.create({
+        data: {
+          partnerId: partner.id,
+          oldCode: partner.code,
+          newCode: `${partner.code}-MOI`,
+          reason: 'Chuẩn hoá mã theo tên viết tắt',
+          approverCompanyId: hoanLong.id,
+          submittedById,
+        },
+      });
+    await sendCodeChange(merged, requester.id);
+    await sendCodeChange(older, accountant.id);
+    await app.prisma.user.update({
+      where: { id: requester.id },
+      data: { status: UserStatus.LOCKED },
+    });
+    const misaReminders = () =>
+      app.prisma.notificationOutbox.findMany({
+        where: { kind: ENotificationKind.PartnerMergeMisaReminder },
+        orderBy: { createdAt: 'asc' },
+      });
+    const rejectedNotices = () =>
+      app.prisma.notificationOutbox.findMany({
+        where: { kind: ENotificationKind.PartnerCodeChangeRejected },
+      });
+    const first = (await suggest(merged, kept)).suggestion;
+
+    expect((await confirm(first, { keepPartnerId: kept.id, typedCode: 'DT00131' })).status).toBe(
+      200,
+    );
+
+    await expect(misaReminders()).resolves.toMatchObject([
+      {
+        recipientUserIds: [chief.id],
+        payload: {
+          companyNames: ['Công ty Hoàn Long'],
+          mergedCode: 'DT00131',
+          keptCode: 'DT00125',
+          link: `https://finny.test/catalogs/partners/merge-suggestions/${first.id}`,
+        },
+      },
+    ]);
+    await expect(rejectedNotices()).resolves.toEqual([]);
+
+    // With no chief accountant left, the CEO of the company (FIN-04 QT-44 c); an active submitter
+    // is told of the request rejected.
+    await app.prisma.user.update({ where: { id: chief.id }, data: { status: UserStatus.LOCKED } });
+    const second = (await suggest(older, kept)).suggestion;
+
+    expect((await confirm(second, { keepPartnerId: kept.id, typedCode: 'DT00141' })).status).toBe(
+      200,
+    );
+
+    const reminded = await misaReminders();
+    expect(reminded.map(({ recipientUserIds }) => recipientUserIds)).toEqual([
+      [chief.id],
+      [ceo.id],
+    ]);
+    await expect(rejectedNotices()).resolves.toMatchObject([
+      {
+        recipientUserIds: [accountant.id],
+        payload: { oldCode: 'DT00141', reason: 'Đối tác đã gộp vào DT00125' },
+      },
+    ]);
+  });
+
   it('blocks a pair that differs in its internal company, which is still rejected and suggested again (QT-13.1, QT-23)', async () => {
     const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
     const internal = await createPartner('DT00141', 'Công ty Mindra', {
@@ -351,6 +542,20 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     await expect(findPartner(outside)).resolves.toMatchObject({ status: EPartnerStatus.Active });
     const twice = await reject(suggestion, 'Lần nữa');
     expect(statusAndCode(twice)).toEqual([409, EApiErrorCode.PartnerMergeSuggestionDecided]);
+    // QT-18: the rejection is logged once, with its reason; the one refused leaves no line.
+    await expect(
+      app.prisma.auditLog.findMany({
+        where: { objectType: EAuditObjectType.PartnerMergeSuggestion, objectId: suggestion.id },
+        select: { action: true, actorId: true, before: true, after: true },
+      }),
+    ).resolves.toEqual([
+      {
+        action: EAuditAction.Update,
+        actorId: accountant.id,
+        before: { status: Pending },
+        after: { status: Rejected, rejectReason: 'Hai đơn vị khác nhau' },
+      },
+    ]);
 
     const renewed = await suggest(outside, internal, requester);
 

@@ -35,7 +35,7 @@ describe('getErrorTextKey', () => {
     [
       'a write at an inactive company',
       apiError(403, EApiErrorCode.CompanyInactive),
-      'error.forbidden',
+      'error.companyInactive',
     ],
     [
       'a write prepared in another working company (3b)',
@@ -46,6 +46,11 @@ describe('getErrorTextKey', () => {
       'a change the audit log could not record (FIN-21 6a)',
       apiError(500, EApiErrorCode.AuditLogWriteFailed),
       'error.auditLogWriteFailed',
+    ],
+    [
+      'a record someone saved after the page read it',
+      apiError(409, EApiErrorCode.ChangedSinceRead),
+      'error.changedSinceRead',
     ],
   ])('has words for %s', (_case, error, key) => {
     expect(getErrorTextKey(error)).toBe(key);

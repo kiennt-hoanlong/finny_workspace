@@ -37,10 +37,12 @@
     "network": "Could not reach the server. Check your connection and try again.",
     "rateLimited": "Too many requests. Please try again in a few minutes.",
     "forbidden": "You do not have permission to do this.",
+    "companyInactive": "The company you work in is inactive. You can view, but not change anything.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
     "unexpected": "Something went wrong. Please try again.",
     "workingCompanyChanged": "The working company was changed in another tab. Please reload the page",
-    "auditLogWriteFailed": "The audit log could not be written, so the action was not carried out. Please try again"
+    "auditLogWriteFailed": "The audit log could not be written, so the action was not carried out. Please try again",
+    "changedSinceRead": "Someone else changed this data. Reload the page"
   },
   "notFound": {
     "title": "Page not found",
@@ -119,7 +121,7 @@
     }
   },
   "forbidden": {
-    "title": "You don't have access to this page",
+    "title": "You do not have permission to do this. Contact your administrator",
     "back": "Back to home"
   },
   "validation": {
@@ -127,6 +129,17 @@
     "email": "Invalid email address",
     "min": "At least {{count}} characters",
     "positive": "Must be greater than 0"
+  },
+  "companyRole": {
+    "REQUESTER": "Requester",
+    "ACCOUNTANT": "Accountant",
+    "CHIEF_ACCOUNTANT": "Chief accountant",
+    "MANAGER": "Manager",
+    "CEO": "CEO",
+    "COMPANY_ADMIN": "Administrator",
+    "REPORT_VIEWER": "Report viewer",
+    "CASHIER": "Cashier",
+    "HR": "HR"
   },
   "company": {
     "switch": "Switch working company",
@@ -192,5 +205,8 @@
   },
   "input": {
     "cut": "{{field}} takes at most {{max}} characters. The rest was cut off, please check it"
+  },
+  "money": {
+    "vnd": "{{amount}} đ"
   }
 }

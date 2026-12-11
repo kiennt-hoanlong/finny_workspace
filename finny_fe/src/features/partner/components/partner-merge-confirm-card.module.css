@@ -1,0 +1,26 @@
+/* The card's body already spaces its parts 16px apart; the form keeps that rhythm. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.irreversible {
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+/* Design 4.9 Mobile (Figma 736:360289): full-width buttons, "Xác nhận gộp" on top. */
+@media (width < 48rem) {
+  .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

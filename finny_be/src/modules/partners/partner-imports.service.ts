@@ -1,0 +1,546 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
+  EPartnerImportColumn,
+  EPartnerImportRowAction,
+  EPartnerImportRowReason,
+  EPartnerStatus,
+  IPartnerImportRow,
+  normalizePartnerNameKey,
+  PARTNER_IMPORT_REVIEW_RESULTS,
+} from '@finny/shared';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  PartnerImportRowResult,
+  PartnerImportSource,
+  PartnerImportStatus,
+  Prisma,
+} from '@prisma/client';
+import { PaginatedResult } from '../../common/dto/paginated-result';
+import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { uniqueViolationFields } from '../../database/prisma-errors';
+import { PrismaService } from '../../database/prisma.service';
+import { CreatePartnerImportDto } from './dto/create-partner-import.dto';
+import {
+  PartnerImportPendingRowQueryDto,
+  PartnerImportQueryDto,
+  PartnerImportRowQueryDto,
+} from './dto/partner-import-query.dto';
+import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
+import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
+import { saveCreatedDespiteHint } from './partner-duplicates';
+import { partnerMergedError } from './partner-errors';
+import {
+  checkRowAgainstDirectory,
+  createImportedPartner,
+  importedOutcome,
+  importRowDecidedError,
+  IRowOutcome,
+  isRowOutcome,
+  rowReason,
+  skippedOutcome,
+  toRowData,
+} from './partner-import.rows';
+import { PartnerImportRunner } from './partner-import.runner';
+import {
+  countImportRows,
+  IPartnerImportPendingRowView,
+  IPartnerImportView,
+  PARTNER_IMPORT_PENDING_ROW_SELECT,
+  PARTNER_IMPORT_ROW_SELECT,
+  PARTNER_IMPORT_SELECT,
+  SuggestionReader,
+  toImportCells,
+  toPartnerImportPendingRowView,
+  toPartnerImportRowView,
+  toPartnerImportView,
+} from './partner-import.view';
+import { carriesName } from './partner-match.rules';
+import { isAccountant } from './partner-roles';
+import { LIVE_PARTNER } from './partner-scope';
+
+const { PENDING, ERROR } = PartnerImportRowResult;
+const AUTO_CODE_ATTEMPTS = 5;
+const ROW_ORDER = {
+  rowNumber: 'asc',
+} as const satisfies Prisma.PartnerImportRowOrderByWithRelationInput;
+
+const importNotFoundError = (): NotFoundException => new NotFoundException('Import not found');
+
+const partnerInactiveError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerInactive,
+    `Partner ${code} is inactive: choose to use it again (QT-22 g)`,
+  );
+
+interface IWaitingRow {
+  id: string;
+  importId: string;
+  rowNumber: number;
+  cells: Prisma.JsonValue;
+  suggestions: Prisma.JsonValue;
+}
+
+interface IDecision {
+  decidedById: string;
+  decidedAt: Date;
+}
+
+/**
+ * UC 4.6: imports of partners from Excel; the controllers check who may (QT-19 c). The rows are
+ * checked by `PartnerImportRunner`.
+ */
+@Injectable()
+export class PartnerImportsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly runner: PartnerImportRunner,
+    private readonly audit: PartnerAuditService,
+  ) {}
+
+  /** UC 4.6 step 2: the import and its rows are saved, waiting; the rows are checked after. */
+  async create(
+    { fileName, rows }: CreatePartnerImportDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerImportView> {
+    const rowNumbers = new Set(rows.map(({ rowNumber }) => rowNumber));
+    if (rowNumbers.size !== rows.length) {
+      throw new BadRequestException('Each row number is sent once');
+    }
+    const created = await this.prisma.$transaction(
+      async (tx) => {
+        const record = await tx.partnerImport.create({
+          data: {
+            source: PartnerImportSource.EXCEL,
+            fileName,
+            totalRows: rows.length,
+            lastRowNumber: Math.max(...rowNumbers),
+            createdById: actorId,
+          },
+          select: PARTNER_IMPORT_SELECT,
+        });
+        await tx.partnerImportRow.createMany({
+          data: rows.map(({ rowNumber, cells }) => ({
+            importId: record.id,
+            rowNumber,
+            cells: toImportCells({ ...cells }),
+          })),
+        });
+        // QT-18 "tải lên lượt nhập": the partners it adds have lines of their own.
+        await this.audit.record(
+          tx,
+          context,
+          partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerImport, record.id, {
+            after: { fileName, totalRows: rows.length },
+          }),
+        );
+        return record;
+      },
+      // Under the 15 s the web server waits for this route (BACKEND_TIMEOUT_MS): a save that
+      // takes longer is undone here, not kept after the browser has been told it failed.
+      { timeout: 10_000 },
+    );
+    this.runner.wake();
+    return toPartnerImportView(created);
+  }
+
+  async findAll({
+    page,
+    limit,
+    skip,
+    source,
+    hasPending,
+  }: PartnerImportQueryDto): Promise<PaginatedResult<IPartnerImportView>> {
+    const waiting = { some: { result: PENDING } };
+    const where: Prisma.PartnerImportWhereInput = {
+      source,
+      ...(hasPending === undefined
+        ? {}
+        : { rows: hasPending ? waiting : { none: { result: PENDING } } }),
+    };
+    const [records, total] = await Promise.all([
+      this.prisma.partnerImport.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take: limit,
+        select: PARTNER_IMPORT_SELECT,
+      }),
+      this.prisma.partnerImport.count({ where }),
+    ]);
+    const counts = await countImportRows(
+      this.prisma,
+      records.map(({ id }) => id),
+    );
+    return new PaginatedResult(
+      records.map((record) => toPartnerImportView(record, counts.get(record.id))),
+      total,
+      { page, limit },
+    );
+  }
+
+  async findOne(id: string): Promise<IPartnerImportView> {
+    const record = await this.prisma.partnerImport.findUnique({
+      where: { id },
+      select: PARTNER_IMPORT_SELECT,
+    });
+    if (!record) {
+      throw importNotFoundError();
+    }
+    const counts = await countImportRows(this.prisma, [id]);
+    return toPartnerImportView(record, counts.get(id));
+  }
+
+  /** The rows the import did not write: in error, skipped and waiting (design 4.6). */
+  async findRows(
+    id: string,
+    { page, limit, skip, result }: PartnerImportRowQueryDto,
+    viewerId: string,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    const masksCells = await this.masksCellsOf(id, viewerId);
+    return this.findRowPage(
+      { importId: id, result: result ?? { in: [...PARTNER_IMPORT_REVIEW_RESULTS] } },
+      { page, limit, skip },
+      masksCells,
+    );
+  }
+
+  /** "Dòng được tự cấp mã": the rows whose partner was given a code. */
+  async findAssignedCodes(
+    id: string,
+    { page, limit, skip }: PartnerImportRowQueryDto,
+    viewerId: string,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    const masksCells = await this.masksCellsOf(id, viewerId);
+    return this.findRowPage(
+      { importId: id, isCodeAssigned: true },
+      { page, limit, skip },
+      masksCells,
+    );
+  }
+
+  /** The error file: the rows in error, and the rows a failed import never reached (3a). */
+  async findErrorRows(id: string, viewerId: string): Promise<IPartnerImportRow[]> {
+    const record = await this.prisma.partnerImport.findUnique({
+      where: { id },
+      select: { status: true, createdById: true },
+    });
+    if (!record) {
+      throw importNotFoundError();
+    }
+    const notReached = record.status === PartnerImportStatus.FAILED ? [{ result: null }] : [];
+    const rows = await this.prisma.partnerImportRow.findMany({
+      where: { importId: id, OR: [{ result: ERROR }, ...notReached] },
+      orderBy: ROW_ORDER,
+      select: PARTNER_IMPORT_ROW_SELECT,
+    });
+    const suggestions = await SuggestionReader.load(this.prisma, []);
+    const masksCells = record.createdById !== viewerId;
+    return rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells));
+  }
+
+  /** "Dòng chờ chọn": the rows of every import that wait, newest import first. */
+  async findPendingRows({
+    page,
+    limit,
+    skip,
+    importId,
+    source,
+  }: PartnerImportPendingRowQueryDto): Promise<PaginatedResult<IPartnerImportPendingRowView>> {
+    const where: Prisma.PartnerImportRowWhereInput = {
+      result: PENDING,
+      importId,
+      ...(source === undefined ? {} : { import: { source } }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.partnerImportRow.findMany({
+        where,
+        orderBy: [{ import: { createdAt: 'desc' } }, { importId: 'asc' }, ROW_ORDER],
+        skip,
+        take: limit,
+        select: PARTNER_IMPORT_PENDING_ROW_SELECT,
+      }),
+      this.prisma.partnerImportRow.count({ where }),
+    ]);
+    const suggestions = await SuggestionReader.load(this.prisma, rows);
+    return new PaginatedResult(
+      rows.map((row) => toPartnerImportPendingRowView(row, suggestions)),
+      total,
+      { page, limit },
+    );
+  }
+
+  /**
+   * UC 4.6 step 6: one of the three buttons of a row waiting. SERIALIZABLE, and the row is written
+   * only while it waits, so two people choosing at once decide it once: the second gets 409.
+   */
+  async resolve(
+    id: string,
+    input: ResolvePartnerImportRowDto,
+    actor: IAuthUser,
+    context: IAuditContext,
+  ): Promise<IPartnerImportRow> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.prisma.serializable(async (tx) => {
+          const row = await tx.partnerImportRow.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              importId: true,
+              rowNumber: true,
+              result: true,
+              cells: true,
+              suggestions: true,
+            },
+          });
+          if (!row) {
+            throw new NotFoundException('Import row not found');
+          }
+          if (row.result !== PENDING) {
+            throw importRowDecidedError();
+          }
+          const decision = { decidedById: actor.id, decidedAt: new Date() };
+          await this.decideRow(tx, row, input, actor, decision, context);
+        });
+        break;
+      } catch (error) {
+        const isCodeGivenTaken = uniqueViolationFields(error).includes('code');
+        if (!isCodeGivenTaken || attempt === AUTO_CODE_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+    return this.findRow(id, actor.id);
+  }
+
+  private async decideRow(
+    tx: Prisma.TransactionClient,
+    row: IWaitingRow,
+    input: ResolvePartnerImportRowDto,
+    actor: IAuthUser,
+    decision: IDecision,
+    context: IAuditContext,
+  ): Promise<void> {
+    switch (input.action) {
+      case EPartnerImportRowAction.UseExisting:
+        return this.useExisting(tx, row, input, decision, context);
+      case EPartnerImportRowAction.CreateNew:
+        return this.createNew(tx, row, actor, decision, context);
+      case EPartnerImportRowAction.Skip:
+        return this.skip(tx, row, input.reason ?? null, decision, context);
+    }
+  }
+
+  /**
+   * UC 4.6 step 6, "Bỏ qua dòng này": the row is skipped for the reason given, and the log keeps it
+   * on the import. Nothing is created and no alias kept.
+   */
+  private async skip(
+    tx: Prisma.TransactionClient,
+    row: IWaitingRow,
+    reason: string | null,
+    decision: IDecision,
+    context: IAuditContext,
+  ): Promise<void> {
+    const outcome = skippedOutcome(rowReason(EPartnerImportRowReason.SkippedByUser, reason));
+    await this.writeDecision(tx, row.id, outcome, decision);
+    await this.audit.record(
+      tx,
+      context,
+      partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerImport, row.importId, {
+        before: { rowNumber: row.rowNumber, result: PENDING },
+        after: { rowNumber: row.rowNumber, result: outcome.result, reason },
+      }),
+    );
+  }
+
+  /**
+   * QT-22 b, g: nothing is created and no account added (QT-28 c). The name of the row becomes an
+   * alias of the partner unless it carries that name already, without the right to edit it.
+   */
+  private async useExisting(
+    tx: Prisma.TransactionClient,
+    row: IWaitingRow,
+    { partnerId, reactivate }: ResolvePartnerImportRowDto,
+    decision: IDecision,
+    context: IAuditContext,
+  ): Promise<void> {
+    if (partnerId === undefined) {
+      throw new BadRequestException('The partner is not one the row suggests');
+    }
+    // A partner merged or deleted since the page was read is answered so, as the page explains:
+    // the suggestions already show the partner kept in its place, or no longer show it.
+    const partner = await tx.partner.findFirst({
+      where: { id: partnerId, ...LIVE_PARTNER },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        status: true,
+        aliases: { select: { name: true } },
+      },
+    });
+    if (!partner) {
+      throw new NotFoundException('Partner not found');
+    }
+    if (partner.status === EPartnerStatus.Merged) {
+      throw partnerMergedError();
+    }
+    const suggestions = await SuggestionReader.load(tx, [row]);
+    if (!suggestions.shownIds(row.suggestions).includes(partnerId)) {
+      throw new BadRequestException('The partner is not one the row suggests');
+    }
+    if (partner.status === EPartnerStatus.Inactive) {
+      if (reactivate !== true) {
+        throw partnerInactiveError(partner.code);
+      }
+      const before = await this.audit.readPartner(tx, partner.id);
+      await tx.partner.update({
+        where: { id: partner.id },
+        data: { status: EPartnerStatus.Active, updatedById: decision.decidedById },
+      });
+      await this.audit.partnerChanged(tx, context, partner.id, before);
+    }
+    const name = toImportCells(row.cells)[EPartnerImportColumn.Name]?.trim() ?? '';
+    if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
+      const nameKey = normalizePartnerNameKey(name);
+      const { count } = await tx.partnerAlias.createMany({
+        data: [{ partnerId: partner.id, name, nameKey, createdById: decision.decidedById }],
+        skipDuplicates: true,
+      });
+      if (count > 0) {
+        const alias = await tx.partnerAlias.findFirstOrThrow({
+          where: { partnerId: partner.id, nameKey },
+          select: { id: true },
+        });
+        await this.audit.record(
+          tx,
+          context,
+          partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
+            after: { partnerId: partner.id, name },
+          }),
+        );
+      }
+    }
+    await this.writeDecision(
+      tx,
+      row.id,
+      {
+        ...skippedOutcome(rowReason(EPartnerImportRowReason.UsedExisting, partner.code)),
+        partnerId: partner.id,
+      },
+      decision,
+    );
+  }
+
+  /**
+   * QT-22 d to f: the row's partner is created as the run would have. An accountant's choice
+   * remembers each pair with a suggestion at once; anybody else's leaves a merge suggestion
+   * waiting for each. The row is checked again first: the directory may have changed meanwhile.
+   */
+  private async createNew(
+    tx: Prisma.TransactionClient,
+    row: IWaitingRow,
+    actor: IAuthUser,
+    decision: IDecision,
+    context: IAuditContext,
+  ): Promise<void> {
+    const entry = await checkRowAgainstDirectory(tx, toImportCells(row.cells));
+    if (isRowOutcome(entry)) {
+      return this.writeDecision(tx, row.id, entry, decision);
+    }
+    const shown = (await SuggestionReader.load(tx, [row])).read(row.suggestions);
+    const partner = await createImportedPartner(tx, entry, actor.id);
+    await this.audit.partnerCreated(tx, context, partner.id);
+    await this.writeDecision(
+      tx,
+      row.id,
+      importedOutcome(partner.id, entry.code === null),
+      decision,
+    );
+    await saveCreatedDespiteHint(
+      tx,
+      partner.id,
+      shown.map(({ partner: suggested, signals }) => ({ partnerId: suggested.id, signals })),
+      { id: actor.id, isAccountant: await isAccountant(tx, actor) },
+    );
+  }
+
+  /** The row's choice, written only while the row waits. */
+  private async writeDecision(
+    tx: Prisma.TransactionClient,
+    rowId: string,
+    outcome: IRowOutcome,
+    decision: IDecision,
+  ): Promise<void> {
+    const { count } = await tx.partnerImportRow.updateMany({
+      where: { id: rowId, result: PENDING },
+      data: {
+        ...toRowData(outcome),
+        // The suggestions stay as the row showed them; a later import no longer compares with it.
+        suggestions: undefined,
+        matchName: null,
+        taxCode: null,
+        identityNo: null,
+        ...decision,
+      },
+    });
+    if (count === 0) {
+      throw importRowDecidedError();
+    }
+  }
+
+  private async findRow(id: string, viewerId: string): Promise<IPartnerImportRow> {
+    const row = await this.prisma.partnerImportRow.findUniqueOrThrow({
+      where: { id },
+      select: { ...PARTNER_IMPORT_ROW_SELECT, import: { select: { createdById: true } } },
+    });
+    const suggestions = await SuggestionReader.load(this.prisma, [row]);
+    return toPartnerImportRowView(row, suggestions, row.import.createdById !== viewerId);
+  }
+
+  private async findRowPage(
+    where: Prisma.PartnerImportRowWhereInput,
+    { page, limit, skip }: Pick<PartnerImportRowQueryDto, 'page' | 'limit' | 'skip'>,
+    masksCells: boolean,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    const [rows, total] = await Promise.all([
+      this.prisma.partnerImportRow.findMany({
+        where,
+        orderBy: ROW_ORDER,
+        skip,
+        take: limit,
+        select: PARTNER_IMPORT_ROW_SELECT,
+      }),
+      this.prisma.partnerImportRow.count({ where }),
+    ]);
+    const suggestions = await SuggestionReader.load(this.prisma, rows);
+    return new PaginatedResult(
+      rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells)),
+      total,
+      { page, limit },
+    );
+  }
+
+  /**
+   * Whether `viewerId` reads an individual's numbers in the import's rows masked, as anyone but
+   * who uploaded the file does (QT-34 a, b). The uploader reads them as typed, to fix them in the
+   * error file (UC 4.6 step 7): the file was theirs.
+   */
+  private async masksCellsOf(id: string, viewerId: string): Promise<boolean> {
+    const record = await this.prisma.partnerImport.findUnique({
+      where: { id },
+      select: { createdById: true },
+    });
+    if (!record) {
+      throw importNotFoundError();
+    }
+    return record.createdById !== viewerId;
+  }
+}

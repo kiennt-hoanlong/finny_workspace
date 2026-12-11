@@ -1,34 +1,75 @@
 import { Module } from '@nestjs/common';
+import { ScheduledJobsModule } from '../../common/jobs/scheduled-jobs.module';
+import { AccessControlModule } from '../access-control/access-control.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { InternalCompaniesController } from './internal-companies.controller';
+import { PartnerAccessService } from './partner-access.service';
+import { PartnerAuditService } from './partner-audit.service';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
+import { PartnerCodeChangeNoticesService } from './partner-code-change-notices.service';
+import { PartnerCodeChangeRemindersService } from './partner-code-change-reminders.service';
 import {
   PartnerCodeChangeRequestsController,
   PartnerCodeChangesController,
 } from './partner-code-changes.controller';
 import { PartnerCodeChangesService } from './partner-code-changes.service';
+import { PartnerCompanySettingsController } from './partner-company-settings.controller';
+import { PartnerCompanySettingsService } from './partner-company-settings.service';
+import { PartnerControlNoticesService } from './partner-control-notices.service';
+import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
+import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import { PartnerGroupsController } from './partner-groups.controller';
 import { PartnerGroupsService } from './partner-groups.service';
+import { PartnerImportRunner } from './partner-import.runner';
+import {
+  PartnerImportRowsController,
+  PartnerImportsController,
+} from './partner-imports.controller';
+import { PartnerImportsService } from './partner-imports.service';
+import { PartnerLinksService } from './partner-links.service';
 import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
+import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
+import { PartnerSearchService } from './partner-search.service';
 import { PartnersController } from './partners.controller';
 import { PartnersService } from './partners.service';
 
 /** FIN-03: the partner directory shared by both companies. */
 @Module({
+  imports: [ScheduledJobsModule, AccessControlModule, AuditLogModule, NotificationsModule],
   controllers: [
     PartnersController,
     PartnerGroupsController,
     PartnerBankAccountsController,
+    PartnerCompanySettingsController,
     PartnerMergeSuggestionsController,
     PartnerCodeChangeRequestsController,
     PartnerCodeChangesController,
+    InternalCompaniesController,
+    PartnerImportsController,
+    PartnerImportRowsController,
   ],
   providers: [
     PartnersService,
     PartnerGroupsService,
     PartnerBankAccountsService,
+    PartnerCompanySettingsService,
     PartnerMergeSuggestionsService,
     PartnerCodeChangesService,
+    PartnerCodeChangeNoticesService,
+    PartnerCodeChangeRemindersService,
+    PartnerControlNoticesService,
+    PartnerMisaRemindersService,
+    PartnerLinksService,
+    PartnerAuditService,
+    PartnerImportsService,
+    PartnerImportRunner,
+    PartnerDuplicateHintsService,
+    PartnerDuplicateScanService,
+    PartnerAccessService,
+    PartnerSearchService,
   ],
 })
 export class PartnersModule {}

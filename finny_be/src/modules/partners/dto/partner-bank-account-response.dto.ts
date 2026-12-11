@@ -1,6 +1,15 @@
+import { IPartnerForeignBank } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { BankResponseDto } from '../../banks/dto/bank-response.dto';
 import { IPartnerBankAccountView } from '../partner-bank-account.view';
+
+export class PartnerForeignBankResponseDto implements IPartnerForeignBank {
+  @ApiProperty({ example: 'Deutsche Bank' })
+  name!: string;
+
+  @ApiProperty({ example: 'DEUTDEFF' })
+  swiftCode!: string;
+}
 
 /** `IPartnerBankAccount` as a class, so Swagger can describe it. */
 export class PartnerBankAccountResponseDto implements IPartnerBankAccountView {
@@ -10,7 +19,18 @@ export class PartnerBankAccountResponseDto implements IPartnerBankAccountView {
   @ApiProperty({ type: BankResponseDto })
   bank!: BankResponseDto;
 
-  @ApiProperty({ example: '0011004567890', description: 'Digits only.' })
+  @ApiProperty({
+    type: PartnerForeignBankResponseDto,
+    nullable: true,
+    description: 'The bank itself when `bank` is "Ngân hàng nước ngoài" (QT-27.1 d), else null.',
+  })
+  foreignBank!: PartnerForeignBankResponseDto | null;
+
+  @ApiProperty({
+    example: '0011004567890',
+    description:
+      'Digits only, or letters and digits at "Ngân hàng nước ngoài". A person\'s shows its last 4 characters (QT-34).',
+  })
   accountNo!: string;
 
   @ApiProperty({

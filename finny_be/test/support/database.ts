@@ -36,7 +36,7 @@ export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
   await prisma.$transaction([
     // The audit log refuses to be emptied; only a test database is ever asked to.
     prisma.$executeRaw`ALTER TABLE "audit_logs" DISABLE TRIGGER "audit_logs_no_truncate"`,
-    prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox" RESTART IDENTITY CASCADE`,
+    prisma.$executeRaw`TRUNCATE TABLE "users", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox", "scheduled_jobs" RESTART IDENTITY CASCADE`,
     prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
     prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
     prisma.companyRoleDefinition.createMany({

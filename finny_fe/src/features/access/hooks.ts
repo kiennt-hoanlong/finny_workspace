@@ -1,9 +1,12 @@
 import { hasPermission } from '@finny/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useLocation } from 'react-router';
 
 import { ADMIN_TABS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
 import { useSessionQuery } from '@/features/auth';
 
 import { getVisibleAdminTabs, getVisibleModules, getVisibleSystemSections } from './navigation';
+import { screenCheckOptions } from './queries';
 
 import type { EAuditModule, EPermissionAction } from '@finny/shared';
 
@@ -20,6 +23,24 @@ export const usePermission = (module: EAuditModule, action: EPermissionAction): 
 export const useWritePermission = (module: EAuditModule, action: EPermissionAction): boolean => {
   const isCompanyActive = useSessionQuery().data?.activeCompany?.isActive === true;
   return usePermission(module, action) && isCompanyActive;
+};
+
+/**
+ * FIN-01 NFR 11 for a page that needs one cell: whether the user may open it, `undefined` until
+ * a signed-in session is read. When they may not, the server is told once, and logs the refusal.
+ */
+export const useScreenPermission = (
+  module: EAuditModule,
+  action: EPermissionAction,
+): boolean | undefined => {
+  const { data: user } = useSessionQuery();
+  const { pathname } = useLocation();
+  const isAllowed = user ? hasPermission(user.permissions, module, action) : undefined;
+  useQuery({
+    ...screenCheckOptions({ module, action, path: pathname }),
+    enabled: isAllowed === false,
+  });
+  return isAllowed;
 };
 
 /** The entries of the side menu for the user at the working company; it follows a switch. */

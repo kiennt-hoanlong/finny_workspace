@@ -146,17 +146,34 @@ export const EApiErrorCode = {
   /** The name is the name of a menu item (S1b). `mentions`: the menu item. */
   RoleNameIsMenuName: 'ROLE_NAME_IS_MENU_NAME',
 
+  /**
+   * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):
+   * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
+   */
+  ChangedSinceRead: 'CHANGED_SINCE_READ',
+
   // FIN-03 partner directory.
   /** Another partner already has this code. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
-  /** Another partner is already marked as this company. */
-  PartnerCompanyTaken: 'PARTNER_COMPANY_TAKEN',
+  /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
+  PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
+  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
+  /** The tax code is not in the form QT-04 c sets for the partner's kind. */
+  PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
+  /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
+  PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
   /** Another group already has this code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
   /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
   PartnerMerged: 'PARTNER_MERGED',
+  /**
+   * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
+   * (UC 4.8 3b, QT-12 a).
+   */
+  PartnerInConfirmedMerge: 'PARTNER_IN_CONFIRMED_MERGE',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
@@ -168,8 +185,8 @@ export const EApiErrorCode = {
   /** The merge suggestion no longer waits: someone decided on it first. */
   PartnerMergeSuggestionDecided: 'PARTNER_MERGE_SUGGESTION_DECIDED',
   /**
-   * An import has more rows than `PARTNER_IMPORT_MAX_ROWS`, or more data than the server takes
-   * (UC 4.6 2b): no import was made.
+   * The body of an import is larger than `PARTNER_IMPORT_MAX_BODY_BYTES` (UC 4.6 2b): no import
+   * was made. More rows than `PARTNER_IMPORT_MAX_ROWS` is `VALIDATION_FAILED`.
    */
   PartnerImportTooLarge: 'PARTNER_IMPORT_TOO_LARGE',
   /** The import row no longer waits for a choice: someone decided on it first. */
@@ -187,6 +204,10 @@ export const EApiErrorCode = {
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
+  /** "Ngân hàng nước ngoài" is for a partner marked foreign only (QT-27.1 d). */
+  PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
+  /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
+  PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

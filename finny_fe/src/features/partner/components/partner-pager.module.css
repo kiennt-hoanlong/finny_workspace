@@ -1,0 +1,16 @@
+/* Previous / next under a list; at the right of the line it sits on. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+  color: var(--mindra-muted-foreground);
+}
+
+/* At either end of the list: looks held, as a disabled button does, but stays focusable. Only the
+   label and the border fade: the opacity of a disabled button would fade the focus ring too. */
+.step[aria-disabled='true'] {
+  border-color: color-mix(in oklch, var(--mindra-input) 50%, transparent);
+  color: color-mix(in oklch, var(--mindra-foreground) 50%, transparent);
+  pointer-events: none;
+}

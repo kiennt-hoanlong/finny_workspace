@@ -2,9 +2,28 @@ import type {
   ICreatePartnerBankAccountInput,
   IPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
+  TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { BREAKPOINT_QUERIES } from '@mindra-ui';
+
+export interface IPartnerListErrorProps {
+  onRetry: () => void;
+  /** Lets the user quote the failed request in a report. */
+  requestId?: string;
+}
+
+/**
+ * What a list of the feature shows in place of its rows. A feature may not import the app's
+ * common components, so the page hands them in.
+ */
+export interface IPartnerListSlots {
+  /** Shown while the list loads. */
+  loading: ReactNode;
+  /** Shown in place of the list when it cannot be loaded. */
+  renderError: (props: IPartnerListErrorProps) => ReactNode;
+}
 
 /** What an update mutation takes: the record to change and the fields that change. */
 export interface IUpdateVariables<TInput> {
@@ -52,12 +71,27 @@ export type TPartnerDetailAction = {
 
 /**
  * What the menu of an account row does (design 4.5): "Sửa" and "Xóa" open a dialog, the other
- * items send their change at once. A merged partner's accounts have no menu.
+ * items send their change at once. Each item shows only to a user who may use it (QT-19 d, e).
+ * A merged partner's accounts have no menu, nor do those of a user who may use no item.
  */
 export interface IPartnerBankAccountRowActions {
-  /** A change from the menu is on its way: the items that send one wait for it. */
+  /** "Sửa" and "Đặt làm mặc định": the Update cell, at an active working company. */
+  canUpdate: boolean;
+  /** "Ngừng dùng", "Dùng lại" and "Xóa": the Delete cell, at an active working company. */
+  canDelete: boolean;
+  /**
+   * A change from the menu is on its way, until the list is read again after it: the items that
+   * send one wait for it, and so does "Sửa", whose dialog saves against the row's version.
+   */
   isBusy: boolean;
   onEdit: (account: IPartnerBankAccount) => void;
   onUpdate: (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput) => void;
   onDelete: (account: IPartnerBankAccount) => void;
+}
+
+/** "Lưu" of the dialog "Sửa thiết lập theo pháp nhân" (UC 4.7): the row of one company. */
+export interface IUpdatePartnerCompanySettingVariables {
+  partnerId: string;
+  companyId: string;
+  input: TUpdatePartnerCompanySettingInput;
 }

@@ -22,19 +22,36 @@ export const toPartnerMatchName = (value: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/**
+ * QT-22 b: a name the partner already carries, so it is not kept again as an alias: its "tên chuẩn
+ * hóa" is that of one of `names`, the partner's name and aliases. A name of legal-form words alone
+ * names no one, so it is never kept either.
+ */
+export const carriesName = (names: readonly string[], name: string): boolean => {
+  const matchName = toPartnerMatchName(name);
+  return matchName === '' || names.some((other) => toPartnerMatchName(other) === matchName);
+};
+
 /** Two match names are close when one lies whole inside the other, word by word (mục 1). */
-const isWithin = (inner: string, outer: string): boolean => ` ${outer} `.includes(` ${inner} `);
+export const isWithin = (inner: string, outer: string): boolean =>
+  ` ${outer} `.includes(` ${inner} `);
 
 /** Phones are compared without spaces, dots and dashes: "024 3888 0002" is "024.3888.0002". */
-const toPhoneKey = (value: string): string => value.replace(/[\s.-]/g, '');
+export const toPhoneKey = (value: string): string => value.replace(/[\s.-]/g, '');
 
-const toEmailKey = (value: string): string => value.trim().toLowerCase();
+/** Emails are compared in any case. */
+export const toEmailKey = (value: string): string => value.trim().toLowerCase();
 
 /** What QT-21 compares of a partner. */
 export interface IMatchablePartner {
   name: string;
   aliases: readonly { name: string }[];
   taxCode: string | null;
+  identityNo: string | null;
+  /** QT-13.3 f: the ID numbers of partners merged into it, compared like its own. */
+  otherIdentityNos?: readonly string[];
+  /** "Công ty trong nhóm": two partners of one company count as one tax code (QT-06 c). */
+  internalCompanyId: string | null;
   phone: string | null;
   email: string | null;
   bankAccounts: readonly { accountNo: string }[];
@@ -57,17 +74,31 @@ const sameKey = (
   return key !== '' && key === toKey(second);
 };
 
+/** Its own ID number and those it took from partners merged into it (QT-13.3 f). */
+export const identityNosOf = ({
+  identityNo,
+  otherIdentityNos = [],
+}: Pick<IMatchablePartner, 'identityNo' | 'otherIdentityNos'>): string[] =>
+  identityNo === null ? [...otherIdentityNos] : [identityNo, ...otherIdentityNos];
+
 /**
  * The QT-21 b signals two partners share, strongest first. A pair with a name in common is not
- * also called close. The ID number (signal 2) waits for the field: partners do not have it yet.
+ * also called close. Two partners of one company of the group share the tax code (QT-06 c).
  */
 export const findSharedSignals = (
   first: IMatchablePartner,
   second: IMatchablePartner,
 ): EPartnerDuplicateSignal[] => {
   const signals: EPartnerDuplicateSignal[] = [];
-  if (sameKey(first.taxCode, second.taxCode, (value) => value)) {
+  if (
+    sameKey(first.taxCode, second.taxCode, (value) => value) ||
+    sameKey(first.internalCompanyId, second.internalCompanyId, (value) => value)
+  ) {
     signals.push(EPartnerDuplicateSignal.TaxCode);
+  }
+  const firstIdentityNos = identityNosOf(first);
+  if (identityNosOf(second).some((identityNo) => firstIdentityNos.includes(identityNo))) {
+    signals.push(EPartnerDuplicateSignal.IdentityNo);
   }
   const accounts = new Set(first.bankAccounts.map(({ accountNo }) => accountNo));
   if (second.bankAccounts.some(({ accountNo }) => accounts.has(accountNo))) {

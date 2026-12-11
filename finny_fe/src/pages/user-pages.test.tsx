@@ -27,7 +27,7 @@ const code = (action: EPermissionAction): string =>
   composePermissionCode(EAuditModule.Fin01, action);
 const VIEW = code(EPermissionAction.View);
 const CREATE = code(EPermissionAction.Create);
-const FORBIDDEN = 'Bạn không có quyền xem trang này';
+const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const NO_ACTIONS = {
   canEdit: false,
   canChangeEmail: false,

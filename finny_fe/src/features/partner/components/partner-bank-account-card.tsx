@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 
-import { EPartnerStatus } from '@finny/shared';
+import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Callout } from '@mindra-ui';
+import { useWritePermission } from '@/features/access';
+import { Button, Callout, cn } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
 import {
@@ -29,23 +30,39 @@ interface IPartnerBankAccountCardProps {
 /**
  * Card "Tài khoản ngân hàng" of the partner page (design 4.5, P0-T17): the default account is
  * the one a payment fills in. A merged partner can no longer change, so its card only reads.
+ * Otherwise a button shows to the user who holds its cell (QT-19 d, e; UC 4.5, 1a). The session
+ * of an administrator lists no write cell of FIN-03 (FIN-03 §1), so they see no button. The
+ * backend refuses a change (403) only when the cells changed after the session was read, and
+ * each change shows that refusal. Under the accounts, the user who may add one reads how a number
+ * changes: a saved one cannot (QT-27.2 b).
  */
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
   const accounts = usePartnerBankAccountsQuery(partner.id);
   const update = useUpdatePartnerBankAccountMutation();
+  const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
+  const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   /** The add dialog, while open: whether the partner had no account at all as it opened. */
   const [adding, setAdding] = useState<{ isFirstAccount: boolean } | null>(null);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
   const isReadOnly = partner.status === EPartnerStatus.Merged;
+  const canAdd = !isReadOnly && canUpdate;
+  const hasRowActions = !isReadOnly && (canUpdate || canDelete);
 
+  // "Đặt làm mặc định", "Ngừng dùng" and "Dùng lại" name the version of the row they were chosen
+  // on: once someone else has saved the account, the change is refused (409 CHANGED_SINCE_READ)
+  // and the list is read again, rather than the later click winning unseen.
   const handleUpdate = (
     account: IPartnerBankAccount,
     input: IUpdatePartnerBankAccountInput,
   ): void => {
-    update.mutate({ partnerId: partner.id, accountId: account.id, input });
+    update.mutate({
+      partnerId: partner.id,
+      accountId: account.id,
+      input: { ...input, expectedUpdatedAt: account.updatedAt },
+    });
   };
   // A dialog starts another task: the failure of an earlier menu choice is old news by then.
   const clearUpdateError = (): void => {
@@ -64,6 +81,8 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
     addButtonRef.current?.focus();
   };
   const rowActions: IPartnerBankAccountRowActions = {
+    canUpdate,
+    canDelete,
     isBusy: update.isPending,
     onEdit: (account) => {
       clearUpdateError();
@@ -84,7 +103,7 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   return (
     <PartnerSectionCard
       isFlush
-      actions={isReadOnly ? undefined : addButton}
+      actions={canAdd ? addButton : undefined}
       note={t('bank.note')}
       title={t('bank.title')}
     >
@@ -94,9 +113,11 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         </Callout>
       ) : null}
       <PartnerBankAccountContent
-        actions={isReadOnly ? undefined : rowActions}
+        actions={hasRowActions ? rowActions : undefined}
         partnerId={partner.id}
       />
+      {/* Always there, for every user and status (QT-27.2 b, UC 4.5 step 2: "luôn có"). */}
+      <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
       {adding ? (
         <AddPartnerBankAccountDialog
           isFirstAccount={adding.isFirstAccount}

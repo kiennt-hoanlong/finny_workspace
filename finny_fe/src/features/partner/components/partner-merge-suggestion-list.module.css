@@ -1,0 +1,61 @@
+/* The table runs edge to edge in the design. `clip`, unlike `hidden`, keeps the sticky header
+   of the grid working against the page. */
+.card {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+/* "1 đề xuất", and at its right who sees the confirm button (Figma 738:10619, 738:10621). */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.count {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* The line under the rows explains the "Cách sinh" column (Figma 738:10655), so it shows only
+   where that column does. */
+.note {
+  display: none;
+  margin: 0;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+  color: var(--mindra-muted-foreground);
+}
+
+/* A phone gets one item per suggestion and no hint, as the partner list; wider screens get the
+   grid. */
+.hint,
+.table {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .hint,
+  .table {
+    display: block;
+  }
+
+  .cards {
+    display: none;
+  }
+}
+
+@media (width >= 80rem) {
+  .note {
+    display: block;
+  }
+}

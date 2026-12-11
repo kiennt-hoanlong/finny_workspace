@@ -1,0 +1,79 @@
+import { useTranslation } from 'react-i18next';
+
+import { cn, Field, FieldError } from '@mindra-ui';
+
+import { PartnerCheckField } from './partner-check-field';
+import styles from './partner-form.module.css';
+
+import type { TPartnerFormApi } from '../use-partner-form';
+
+interface IPartnerFlagFieldsProps {
+  form: TPartnerFormApi;
+  /** Prefix of the ids of the checkboxes. */
+  id: string;
+  rolesError?: string;
+}
+
+/**
+ * Row 4 of design 4.2, three groups of checkboxes: "Tư cách", "Nước ngoài" and "Công ty trong
+ * nhóm" (table 4.2, fields 5 and 7 to 9). Side by side from a tablet up, stacked on a phone.
+ */
+export const PartnerFlagFields = ({ form, id, rolesError }: IPartnerFlagFieldsProps) => {
+  const { t } = useTranslation('partner');
+  const { register } = form;
+
+  return (
+    <div className={cn(styles.checks, styles.wide)}>
+      <Field
+        aria-labelledby={`${id}-roles`}
+        className={styles.checkGroup}
+        data-invalid={Boolean(rolesError)}
+      >
+        <span
+          className={cn(styles.groupTitle, styles.required, 'mindra-text-sm-medium')}
+          id={`${id}-roles`}
+        >
+          {t('field.roles')}
+        </span>
+        {/* One role is enough: either box clears the error the schema puts on the first. */}
+        <PartnerCheckField
+          id={`${id}-customer`}
+          label={t('form.isCustomer')}
+          {...register('isCustomer')}
+        />
+        <PartnerCheckField
+          id={`${id}-supplier`}
+          label={t('form.isSupplier')}
+          {...register('isSupplier', { deps: ['isCustomer'] })}
+        />
+        <FieldError>{rolesError}</FieldError>
+      </Field>
+      <Field aria-labelledby={`${id}-foreign`} className={styles.checkGroup}>
+        <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-foreign`}>
+          {t('field.isForeign')}
+        </span>
+        {/* Abroad, the tax code is neither required nor in the form of Vietnam (QT-04). */}
+        <PartnerCheckField
+          aria-describedby={`${id}-foreign-hint`}
+          id={`${id}-is-foreign`}
+          label={t('form.foreign')}
+          {...register('isForeign', { deps: ['taxCode'] })}
+        />
+        <p className={cn(styles.checkHint, 'mindra-text-xs-regular')} id={`${id}-foreign-hint`}>
+          {t('form.foreignHint')}
+        </p>
+      </Field>
+      <Field aria-labelledby={`${id}-internal`} className={styles.checkGroup}>
+        <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-internal`}>
+          {t('field.internalCompany')}
+        </span>
+        {/* Ticked, the company the partner stands for is picked under the row (QT-06). */}
+        <PartnerCheckField
+          id={`${id}-is-internal`}
+          label={t('form.internal')}
+          {...register('isInternal')}
+        />
+      </Field>
+    </div>
+  );
+};

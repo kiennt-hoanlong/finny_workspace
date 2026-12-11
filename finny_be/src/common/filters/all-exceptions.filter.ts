@@ -1,4 +1,9 @@
-import { apiErrorCodeForStatus, EApiErrorCode, IApiErrorResponse } from '@finny/shared';
+import {
+  apiErrorCodeForStatus,
+  EApiErrorCode,
+  IApiErrorResponse,
+  PARTNER_IMPORT_MAX_BODY_BYTES,
+} from '@finny/shared';
 import {
   ArgumentsHost,
   Catch,
@@ -11,6 +16,7 @@ import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { AppException } from '../exceptions/app.exception';
 import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
+import { isPartnerImportUpload } from '../http/json-body';
 
 type TResolvedError = Pick<
   IApiErrorResponse,
@@ -24,6 +30,23 @@ type TResolvedError = Pick<
   | 'failedAttempts'
 >;
 
+/**
+ * An error of the JSON body parser, before any route: it names the client error to answer with,
+ * such as 413 with type `entity.too.large`. A body that is not JSON reaches here as a 400 already.
+ */
+const readBodyParserError = (
+  exception: unknown,
+): { statusCode: number; type: string; message: string } | null =>
+  exception instanceof Error &&
+  'type' in exception &&
+  typeof exception.type === 'string' &&
+  'status' in exception &&
+  typeof exception.status === 'number' &&
+  exception.status >= 400 &&
+  exception.status < 500
+    ? { statusCode: exception.status, type: exception.type, message: exception.message }
+    : null;
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -32,7 +55,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const request = ctx.getRequest<Request>();
     const response = ctx.getResponse<Response>();
-    const resolved = this.resolve(exception);
+    const resolved = this.resolveBodyError(exception, request) ?? this.resolve(exception);
 
     if (resolved.statusCode >= 500) {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
@@ -68,6 +91,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     const seconds = Number(response.getHeader('Retry-After'));
     return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+  }
+
+  /** P0-T12: an import too large has its own code, which the import page explains. */
+  private resolveBodyError(exception: unknown, request: Request): TResolvedError | null {
+    const error = readBodyParserError(exception);
+    if (error === null) {
+      return null;
+    }
+    const upload = { method: request.method, url: request.originalUrl };
+    if (error.type === 'entity.too.large' && isPartnerImportUpload(upload)) {
+      return {
+        statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+        code: EApiErrorCode.PartnerImportTooLarge,
+        message: `An import takes at most ${PARTNER_IMPORT_MAX_BODY_BYTES} bytes`,
+      };
+    }
+    return {
+      statusCode: error.statusCode,
+      code: apiErrorCodeForStatus(error.statusCode),
+      message: error.message,
+    };
   }
 
   private resolve(exception: unknown): TResolvedError {

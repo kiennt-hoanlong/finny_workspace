@@ -13,22 +13,39 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
+  EPartnerTaxCodeProblem,
+  isMaskedPartnerNumber,
   normalizeBankAccountNo,
+  normalizeIdentityNo,
   normalizePartnerCode,
   normalizeTaxCode,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
   PARTNER_BANK_BRANCH_MAX_LENGTH,
+  PARTNER_CODE_CHANGE_REASON_MAX_LENGTH,
+  PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
+  PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_CREDIT_LIMIT_PATTERN,
+  PARTNER_IDENTITY_NO_MAX_LENGTH,
+  PARTNER_IDENTITY_NO_PATTERN,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
+  PARTNER_MERGE_REJECT_REASON_MAX_LENGTH,
+  PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
+  PARTNER_PAYABLE_ACCOUNT_PATTERN,
   PARTNER_PHONE_MAX_LENGTH,
+  PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
+  PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
-  PARTNER_TAX_CODE_PATTERN,
+  partnerTaxCodeProblem,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -37,23 +54,38 @@ import { paginatedSchema } from '@/lib';
 import type {
   IBank,
   ICodedRef,
+  IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
+  ICreatePartnerCodeChangeInput,
   ICreatePartnerInput,
+  ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
   IPartner,
+  IPartnerAppliedSetting,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCompanySetting,
+  IPartnerCompanySettingValues,
   IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
+  IPartnerForeignBank,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerRevealedNumbers,
+  IPartnerSearchMatch,
+  IRejectPartnerCodeChangeInput,
+  IRejectPartnerMergeSuggestionInput,
+  ISavedPartner,
   IUpdatePartnerBankAccountInput,
   IUserRef,
   TPartnerImportCells,
+  TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -72,7 +104,10 @@ export const partnerSchema = z.object({
   kind: z.enum(EPartnerKind),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
+  isForeign: z.boolean(),
   taxCode: z.string().nullable(),
+  identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
@@ -89,7 +124,30 @@ export const partnerSchema = z.object({
   updatedAt: z.string(),
 }) satisfies z.ZodType<IPartner>;
 
-export const partnerPageSchema = paginatedSchema(partnerSchema);
+/**
+ * What a create or an edit answers (`ISavedPartner`). A backend deployed before the list answers
+ * without it: read as no suggestion made.
+ */
+export const savedPartnerSchema = partnerSchema.extend({
+  createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
+}) satisfies z.ZodType<ISavedPartner>;
+
+const partnerSearchMatchSchema = z.object({
+  field: z.enum(EPartnerSearchMatchField),
+  value: z.string(),
+  bankName: z.string().nullable(),
+}) satisfies z.ZodType<IPartnerSearchMatch>;
+
+/** A row of `GET /partners`: the partner, and why a search found it (UC 4.1 bước 3, 3b, 3c). */
+export const partnerListItemSchema = partnerSchema.extend({
+  // The backend of the release before answers without it.
+  searchMatches: z.array(partnerSearchMatchSchema).default([]),
+}) satisfies z.ZodType<IPartnerListItem>;
+
+export const partnerPageSchema = paginatedSchema(partnerListItemSchema);
+
+/** `GET /internal-companies`: the active companies a partner can stand for (QT-06). */
+export const internalCompanyListSchema = z.array(codedRefSchema);
 
 const bankSchema = z.object({
   id: z.string(),
@@ -104,6 +162,11 @@ export const bankListSchema = z.array(bankSchema);
 export const partnerBankAccountSchema = z.object({
   id: z.string(),
   bank: bankSchema,
+  // The backend of the release before answers without it.
+  foreignBank: z
+    .object({ name: z.string(), swiftCode: z.string() })
+    .nullable()
+    .default(null) satisfies z.ZodType<IPartnerForeignBank | null>,
   accountNo: z.string(),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),
@@ -114,6 +177,30 @@ export const partnerBankAccountSchema = z.object({
 }) satisfies z.ZodType<IPartnerBankAccount>;
 
 export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
+
+/** QT-36 b: a partner as the MISA template of customers and suppliers takes it. */
+export const partnerExportRowSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  kind: z.enum(EPartnerKind),
+  taxCode: z.string().nullable(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  isCustomer: z.boolean(),
+  isSupplier: z.boolean(),
+  groups: z.array(codedRefSchema),
+}) satisfies z.ZodType<IPartnerExportRow>;
+
+export const partnerExportRowListSchema = z.array(partnerExportRowSchema);
+
+/** QT-34 b: "Hiện", the numbers a person's partner shows masked, in full. */
+export const partnerRevealedNumbersSchema = z.object({
+  identityNo: z.string().nullable(),
+  otherIdentityNos: z.array(z.string()),
+  taxCode: z.string().nullable(),
+  bankAccounts: z.array(z.object({ id: z.string(), accountNo: z.string() })),
+}) satisfies z.ZodType<IPartnerRevealedNumbers>;
 
 export const partnerGroupSchema = z.object({
   id: z.string(),
@@ -154,7 +241,7 @@ const partnerImportCellsSchema = z.partialRecord(
   z.string(),
 ) satisfies z.ZodType<TPartnerImportCells>;
 
-const partnerDuplicateSuggestionSchema = z.object({
+export const partnerDuplicateSuggestionSchema = z.object({
   partner: codedRefSchema.extend({
     taxCode: z.string().nullable(),
     address: z.string().nullable(),
@@ -164,6 +251,8 @@ const partnerDuplicateSuggestionSchema = z.object({
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
   matchedMerged: codedRefSchema.nullable(),
 }) satisfies z.ZodType<IPartnerDuplicateSuggestion>;
+
+export const partnerDuplicateSuggestionListSchema = z.array(partnerDuplicateSuggestionSchema);
 
 export const partnerImportRowSchema = z.object({
   id: z.string(),
@@ -227,6 +316,7 @@ export const partnerCodeChangeSchema = z.object({
   closedAt: z.string().nullable(),
   steps: z.array(partnerCodeChangeStepSchema),
   mergedInto: codedRefSchema.nullable(),
+  isPartnerDeleted: z.boolean(),
   misaCompanies: z.array(codedRefSchema),
   viewer: z.object({
     canWithdraw: z.boolean(),
@@ -236,6 +326,8 @@ export const partnerCodeChangeSchema = z.object({
 
 /** A partner's request waiting for approval: `null` when it has none. */
 export const pendingPartnerCodeChangeSchema = partnerCodeChangeSchema.nullable();
+
+export const partnerCodeChangeListSchema = z.array(partnerCodeChangeSchema);
 
 export const partnerCodeChangePreviewSchema = z.object({
   company: partnerCodeChangeCompanySchema,
@@ -309,6 +401,8 @@ export const createPartnerMergeSuggestionResultSchema = z.object({
 /** Messages of the partner form: i18n keys with their namespace, translated when they are shown. */
 const REQUIRED = 'common:validation.required';
 const TOO_LONG = 'partner:form.error.tooLong';
+/** Shown with `{ max: PARTNER_CREDIT_DAYS_MAX }`. */
+const CREDIT_DAYS = 'partner:form.error.creditDays';
 
 /** A text box that may stay empty: blank means "none", which the backend stores as `null`. */
 const optionalText = (maxLength: number) =>
@@ -319,76 +413,206 @@ const optionalText = (maxLength: number) =>
     .transform((value) => value || null);
 
 /**
- * The partner form of design 4.2, shared by "add" and "edit". The code and the tax code leave in
- * their stored form, as the backend would turn them. `satisfies`: what the form produces must
- * stay a valid body for the backend.
+ * A box of credit days (table 4.2, field 15): whole days, typed as text. Anything but digits is
+ * refused, not read, so "7.5" or "1,5" never becomes 75 or 15 days. An empty box is `null`, no
+ * term at the partner (QT-09); 0 is a term, payment on the day.
  */
-export const partnerFormSchema = z
-  .object({
-    code: z
-      .string()
-      .overwrite(normalizePartnerCode)
-      .min(1, { error: REQUIRED })
-      .max(PARTNER_CODE_MAX_LENGTH, { error: TOO_LONG })
-      .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' }),
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: REQUIRED })
-      .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
-    kind: z.enum(EPartnerKind),
-    isCustomer: z.boolean(),
-    isSupplier: z.boolean(),
-    taxCode: z
-      .string()
-      .overwrite(normalizeTaxCode)
-      .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG })
-      .refine((value) => value === '' || PARTNER_TAX_CODE_PATTERN.test(value), {
-        error: 'partner:form.error.taxCodeFormat',
-      })
-      .transform((value) => value || null),
-    address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
-    phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
-    email: z
-      .string()
-      .trim()
-      .refine((value) => value === '' || z.email().safeParse(value).success, {
-        error: 'common:validation.email',
-      })
-      .transform((value) => value || null),
-  })
-  // Design 4.2 marks "Tư cách" as required: a partner is a customer, a supplier or both.
-  .refine(({ isCustomer, isSupplier }) => isCustomer || isSupplier, {
-    path: ['isCustomer'],
-    error: 'partner:form.error.roleRequired',
-  })
-  // "Bắt buộc với tổ chức": an individual may have no tax code.
-  .refine(({ kind, taxCode }) => kind !== EPartnerKind.Organization || Boolean(taxCode), {
-    path: ['taxCode'],
-    error: 'partner:form.error.taxCodeRequired',
-  }) satisfies z.ZodType<ICreatePartnerInput>;
+const creditDays = z
+  .string()
+  .trim()
+  .regex(/^\d*$/, { error: CREDIT_DAYS })
+  .transform((value) => (value ? Number(value) : null))
+  // `z.number` also refuses digits too many to hold, which read as Infinity.
+  .pipe(
+    z
+      .number({ error: CREDIT_DAYS })
+      .max(PARTNER_CREDIT_DAYS_MAX, { error: CREDIT_DAYS })
+      .nullable(),
+  );
 
-/** What the form holds while it is filled in: every text box is a string, empty or not. */
+/** A number typed over its mask that still holds some of its `*` (QT-34 a). */
+const MASKED_NUMBER = 'partner:form.error.maskedNumber';
+
+/** QT-04 problems of a tax code, as UC 4.2 names them: 5a and 5d. */
+const TAX_CODE_MESSAGES: Record<EPartnerTaxCodeProblem, string> = {
+  [EPartnerTaxCodeProblem.Required]: 'partner:form.error.taxCodeRequired',
+  [EPartnerTaxCodeProblem.Invalid]: 'partner:form.error.taxCodeFormat',
+};
+
+/**
+ * The numbers of an individual on "edit", as the API shows them (QT-34 a): a box left with its
+ * mask is valid, and `toUpdatePartnerInput` leaves it out of the body, so the saved number stays.
+ * `null` for a number that came in full or not at all, and for every number on "add".
+ */
+interface IPartnerFormMasks {
+  taxCode: string | null;
+  identityNo: string | null;
+}
+
+const NO_MASKS: IPartnerFormMasks = { taxCode: null, identityNo: null };
+
+/** The mask a saved number came with, `null` when it came in full or not at all. */
+const toMask = (saved: string | null): string | null =>
+  saved !== null && isMaskedPartnerNumber(saved) ? saved : null;
+
+interface ITaxCodeOfForm {
+  kind: EPartnerKind;
+  isForeign: boolean;
+  taxCode: string;
+}
+
+/**
+ * What is wrong with the tax code, `undefined` when nothing is. A mask left as it came is not
+ * sent, so the backend checks the number it holds against the kind and "Nước ngoài" sent.
+ */
+const getTaxCodeMessage = (
+  { kind, isForeign, taxCode }: ITaxCodeOfForm,
+  mask: string | null,
+): string | undefined => {
+  if (taxCode === mask) return undefined;
+  if (isMaskedPartnerNumber(taxCode)) return MASKED_NUMBER;
+  const problem = partnerTaxCodeProblem({ kind, isForeign, taxCode });
+  return problem ? TAX_CODE_MESSAGES[problem] : undefined;
+};
+
+/** What is wrong with "Số giấy tờ" (table 4.2, field 16), `undefined` when nothing is. */
+const getIdentityNoMessage = (identityNo: string, mask: string | null): string | undefined => {
+  if (identityNo === '' || identityNo === mask) return undefined;
+  if (isMaskedPartnerNumber(identityNo)) return MASKED_NUMBER;
+  if (identityNo.length > PARTNER_IDENTITY_NO_MAX_LENGTH) return TOO_LONG;
+  return PARTNER_IDENTITY_NO_PATTERN.test(identityNo)
+    ? undefined
+    : 'partner:form.error.identityNoFormat';
+};
+
+/**
+ * The partner form of design 4.2, shared by "add" and "edit". The code and the numbers leave in
+ * their stored form, as the backend would turn them. `satisfies`: what the form produces must
+ * stay a valid body for the backend, which refuses a key it does not know: the fields only the
+ * form uses (`isInternal`, the saved company) do not leave it.
+ */
+const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
+  z
+    .object({
+      // Empty: the backend gives the next DT code when it saves the partner (QT-02).
+      code: z
+        .string()
+        .overwrite(normalizePartnerCode)
+        .max(PARTNER_CODE_MAX_LENGTH, { error: 'partner:form.error.codeTooLong' })
+        .refine((value) => value === '' || PARTNER_CODE_PATTERN.test(value), {
+          error: 'partner:form.error.codeFormat',
+        })
+        .transform((value) => value || null),
+      name: z
+        .string()
+        .trim()
+        .min(1, { error: 'partner:form.error.nameRequired' })
+        .max(PARTNER_NAME_MAX_LENGTH, { error: TOO_LONG }),
+      shortName: optionalText(PARTNER_SHORT_NAME_MAX_LENGTH),
+      kind: z.enum(EPartnerKind),
+      isCustomer: z.boolean(),
+      isSupplier: z.boolean(),
+      isForeign: z.boolean(),
+      taxCode: z
+        .string()
+        .overwrite(normalizeTaxCode)
+        .max(PARTNER_TAX_CODE_MAX_LENGTH, { error: TOO_LONG }),
+      // Checked with the kind below: the box of an organization is hidden and blocks nothing.
+      identityNo: z.string().overwrite(normalizeIdentityNo),
+      /** "Đối tác là pháp nhân khác trong nhóm": shows the company to pick. */
+      isInternal: z.boolean(),
+      internalCompanyId: z.string(),
+      /** The company the partner came with: the picker keeps it after the company stops. */
+      savedInternalCompany: codedRefSchema.nullable(),
+      address: optionalText(PARTNER_ADDRESS_MAX_LENGTH),
+      phone: optionalText(PARTNER_PHONE_MAX_LENGTH),
+      email: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || z.email().safeParse(value).success, {
+          error: 'common:validation.email',
+        })
+        .transform((value) => value || null),
+      contactName: optionalText(PARTNER_CONTACT_NAME_MAX_LENGTH),
+      receivableCreditDays: creditDays,
+      payableCreditDays: creditDays,
+    })
+    .superRefine((form, ctx) => {
+      const addIssue = (path: keyof typeof form, message: string | undefined): void => {
+        if (message) ctx.addIssue({ code: 'custom', path: [path], message });
+      };
+      // 5b: a partner is a customer, a supplier or both (QT-03).
+      if (!form.isCustomer && !form.isSupplier) {
+        addIssue('isCustomer', 'partner:form.error.roleRequired');
+      }
+      addIssue('taxCode', getTaxCodeMessage(form, masks.taxCode));
+      // The box shows for an individual only.
+      if (form.kind === EPartnerKind.Individual) {
+        addIssue('identityNo', getIdentityNoMessage(form.identityNo, masks.identityNo));
+      }
+      // Table 4.2, field 10: shown and required when the partner is one of our companies.
+      if (form.isInternal && !form.internalCompanyId) {
+        addIssue('internalCompanyId', 'partner:form.error.internalCompanyRequired');
+      }
+    })
+    .transform(
+      ({
+        taxCode,
+        identityNo,
+        isInternal,
+        internalCompanyId,
+        savedInternalCompany,
+        ...fields
+      }) => ({
+        ...fields,
+        taxCode: taxCode || null,
+        // Table 4.2, field 16: an organization keeps no ID number.
+        identityNo: fields.kind === EPartnerKind.Individual ? identityNo || null : null,
+        internalCompanyId: isInternal ? internalCompanyId : null,
+      }),
+    ) satisfies z.ZodType<ICreatePartnerInput>;
+
+export const partnerFormSchema = composePartnerFormSchema(NO_MASKS);
+
+/**
+ * The form of "edit": an individual's tax code and "Số giấy tờ" come masked (QT-34 a). Left as
+ * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
+ * numbers stay; typed over, they must be whole numbers again.
+ */
+export const editPartnerFormSchema = ({
+  taxCode,
+  identityNo,
+}: Pick<IPartner, 'taxCode' | 'identityNo'>) =>
+  composePartnerFormSchema({ taxCode: toMask(taxCode), identityNo: toMask(identityNo) });
+
+/**
+ * What the form holds while it is filled in: every box holds a string, empty or not, the credit
+ * days included. The schema reads them when the form is checked.
+ */
 export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 
-/** What a valid form produces: the body of `POST /partners`. */
+/**
+ * What a valid form produces: the body of `POST /partners`. On "edit", `toUpdatePartnerInput` makes
+ * the body of `PATCH /partners/:id` of it.
+ */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
 /**
  * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
- * stores it; the holder is required, as the design marks it.
+ * stores it; the holder is required, as the design marks it. A required field left empty is
+ * named in its message (UC 4.5, 3b), as the partner form names its own.
  */
 export const partnerBankAccountFormSchema = z.object({
-  bankId: z.string().min(1, { error: REQUIRED }),
+  bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),
   accountNo: z
     .string()
     .overwrite(normalizeBankAccountNo)
-    .min(1, { error: REQUIRED })
+    .min(1, { error: 'partner:bank.error.accountNoRequired' })
     .regex(PARTNER_BANK_ACCOUNT_NO_PATTERN, { error: 'partner:bank.error.accountNoFormat' }),
   accountHolder: z
     .string()
     .trim()
-    .min(1, { error: REQUIRED })
+    .min(1, { error: 'partner:bank.error.accountHolderRequired' })
     .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
   branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
   isDefault: z.boolean(),
@@ -409,3 +633,242 @@ export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pic
 
 export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccountEditFormSchema>;
 export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;
+
+/**
+ * The send dialog of design 4.10 ("Đổi mã đối tác"), for a partner that carries `currentCode`.
+ * The new code is checked as the code box of form 4.2 is. UC 4.10 words the errors of a code
+ * that is too long (3a) and of a missing reason (3b).
+ */
+export const createPartnerCodeChangeFormSchema = (currentCode: string) =>
+  z.object({
+    newCode: z
+      .string()
+      .overwrite(normalizePartnerCode)
+      .min(1, { error: REQUIRED })
+      .max(PARTNER_CODE_MAX_LENGTH, { error: 'partner:codeChange.dialog.error.codeTooLong' })
+      .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' })
+      .refine((value) => value !== currentCode, {
+        error: 'partner:codeChange.dialog.error.sameCode',
+      }),
+    reason: z
+      .string()
+      .trim()
+      .min(1, { error: 'partner:codeChange.dialog.error.reasonRequired' })
+      .max(PARTNER_CODE_CHANGE_REASON_MAX_LENGTH, { error: TOO_LONG }),
+  }) satisfies z.ZodType<ICreatePartnerCodeChangeInput>;
+
+type TPartnerCodeChangeFormSchema = ReturnType<typeof createPartnerCodeChangeFormSchema>;
+
+export type TPartnerCodeChangeFormValues = z.input<TPartnerCodeChangeFormSchema>;
+
+/** What a valid dialog produces: the body of `POST /partners/:id/code-changes`. */
+export type TPartnerCodeChangeFormInput = z.output<TPartnerCodeChangeFormSchema>;
+
+/**
+ * "Từ chối" on the decision card of design 4.10: the reason is required then (UC 4.10 4a, 5a).
+ * "Duyệt" sends nothing from the form.
+ */
+export const partnerCodeChangeRejectFormSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:codeChange.decision.reasonRequired' })
+    .max(PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+}) satisfies z.ZodType<Pick<IRejectPartnerCodeChangeInput, 'reason'>>;
+
+export type TPartnerCodeChangeRejectFormValues = z.infer<typeof partnerCodeChangeRejectFormSchema>;
+
+/** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
+export const partnerMergeRejectSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:merge.reject.reasonRequired' })
+    .max(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+}) satisfies z.ZodType<IRejectPartnerMergeSuggestionInput>;
+
+export type TPartnerMergeRejectValues = z.infer<typeof partnerMergeRejectSchema>;
+
+interface IPartnerMergeConfirmRules {
+  /** Code of the partner that is merged into the other, as stored. */
+  mergedCode: string;
+  /** The two partners' tax codes or document numbers differ (QT-13.2). */
+  needsVerification: boolean;
+}
+
+/**
+ * The "Xác nhận" card of design 4.9: the code of the partner being merged, typed again
+ * (exception 3c), and a verification note when the identities differ (exception 3b). The code
+ * leaves in its stored form, so "dt00131" confirms DT00131. The page adds the partner kept to
+ * make the body of the confirm request.
+ */
+export const createPartnerMergeConfirmSchema = ({
+  mergedCode,
+  needsVerification,
+}: IPartnerMergeConfirmRules) =>
+  z.object({
+    // The box shows only while the identities differ. A note left in it when it goes away is
+    // neither checked nor sent.
+    verificationNote: z
+      .string()
+      .trim()
+      .refine((value) => !needsVerification || value !== '', {
+        error: 'partner:merge.confirm.verificationRequired',
+      })
+      .refine(
+        (value) => !needsVerification || value.length <= PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH,
+        { error: TOO_LONG },
+      )
+      .transform((value) => (needsVerification && value !== '' ? value : undefined)),
+    typedCode: z
+      .string()
+      .overwrite(normalizePartnerCode)
+      .refine((value) => value === mergedCode, { error: 'partner:merge.confirm.codeMismatch' }),
+  }) satisfies z.ZodType<Omit<IConfirmPartnerMergeInput, 'keepPartnerId'>>;
+
+type TPartnerMergeConfirmSchema = ReturnType<typeof createPartnerMergeConfirmSchema>;
+
+/** What the "Xác nhận" card holds while it is filled in. */
+export type TPartnerMergeConfirmValues = z.input<TPartnerMergeConfirmSchema>;
+
+/** What a valid "Xác nhận" card produces; the page adds the partner kept. */
+export type TPartnerMergeConfirmInput = z.output<TPartnerMergeConfirmSchema>;
+
+/**
+ * The dialog "Đề xuất gộp" of design 4.9 Bước 2, opened on the page of `firstPartnerId`: the
+ * partner to pair it with. That partner itself is refused as soon as it is picked (exception 1a).
+ * A valid pick makes the body of the create request.
+ */
+export const createPartnerMergeSuggestSchema = (firstPartnerId: string) =>
+  z
+    .object({
+      secondPartnerId: z
+        .string()
+        .min(1, { error: REQUIRED })
+        .refine((id) => id !== firstPartnerId, { error: 'partner:merge.suggest.samePartner' }),
+    })
+    .transform(({ secondPartnerId }) => ({
+      firstPartnerId,
+      secondPartnerId,
+    })) satisfies z.ZodType<ICreatePartnerMergeSuggestionInput>;
+
+/** What the dialog "Đề xuất gộp" holds: the id of the partner picked, `''` before a pick. */
+export type TPartnerMergeSuggestValues = z.input<
+  ReturnType<typeof createPartnerMergeSuggestSchema>
+>;
+
+/**
+ * The router navigation state of a compare page opened by "Tạo đề xuất" when the pair already had
+ * a suggestion waiting (exception 1d): that suggestion opens instead of a new one.
+ */
+export const partnerMergeLandingStateSchema = z.object({
+  mergeSuggestionNotice: z.literal('existing'),
+});
+
+export type TPartnerMergeLandingState = z.infer<typeof partnerMergeLandingStateSchema>;
+
+const partnerCompanySettingValuesSchema = z.object({
+  receivableAccountCode: z.string().nullable(),
+  payableAccountCode: z.string().nullable(),
+  creditLimit: z.string().nullable(),
+  receivableCreditDays: z.number().nullable(),
+  payableCreditDays: z.number().nullable(),
+}) satisfies z.ZodType<IPartnerCompanySettingValues>;
+
+/** A row of "Thiết lập theo pháp nhân" (UC 4.3 step 2, UC 4.7). */
+export const partnerCompanySettingSchema = z.object({
+  company: codedRefSchema,
+  saved: partnerCompanySettingValuesSchema.nullable(),
+  // The backend of the release before answers without it.
+  updatedAt: z.string().nullable().default(null),
+  applied: partnerCompanySettingValuesSchema.extend({
+    receivableAccountCode: z.string(),
+    payableAccountCode: z.string(),
+  }) satisfies z.ZodType<IPartnerAppliedSetting>,
+  canUpdate: z.boolean(),
+}) satisfies z.ZodType<IPartnerCompanySetting>;
+
+export const partnerCompanySettingListSchema = z.array(partnerCompanySettingSchema);
+
+const COMPANY_SETTING_ERROR = 'partner:companySetting.error';
+
+/** A box of an account: empty takes the default, else `pattern` with the message of UC 4.7. */
+const accountCodeField = (pattern: RegExp, error: string) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value === '' || pattern.test(value), { error })
+    .transform((value) => value || null);
+
+/** UC 4.7 3c names a negative number; another wrong text gets the format of the field. */
+const notNegative = (value: string): boolean => !value.startsWith('-');
+
+const creditDaysField = z
+  .string()
+  .trim()
+  .refine(notNegative, { error: `${COMPANY_SETTING_ERROR}.negative` })
+  .refine(
+    (value) =>
+      !notNegative(value) ||
+      value === '' ||
+      (/^\d+$/.test(value) && Number(value) <= PARTNER_CREDIT_DAYS_MAX),
+    { error: `${COMPANY_SETTING_ERROR}.daysFormat` },
+  )
+  .transform((value) => (value === '' ? null : Number(value)));
+
+/**
+ * The dialog "Sửa thiết lập theo pháp nhân" (UC 4.7, Bảng 4.7), its boxes as typed. Every box
+ * empty brings the company back to the defaults.
+ */
+export const partnerCompanySettingFormSchema = z.object({
+  receivableAccountCode: accountCodeField(
+    PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
+    `${COMPANY_SETTING_ERROR}.receivableAccount`,
+  ),
+  payableAccountCode: accountCodeField(
+    PARTNER_PAYABLE_ACCOUNT_PATTERN,
+    `${COMPANY_SETTING_ERROR}.payableAccount`,
+  ),
+  creditLimit: z
+    .string()
+    .trim()
+    .refine(notNegative, { error: `${COMPANY_SETTING_ERROR}.negative` })
+    .refine(
+      (value) => !notNegative(value) || value === '' || PARTNER_CREDIT_LIMIT_PATTERN.test(value),
+      { error: `${COMPANY_SETTING_ERROR}.amountFormat` },
+    )
+    .transform((value) => value || null),
+  receivableCreditDays: creditDaysField,
+  payableCreditDays: creditDaysField,
+}) satisfies z.ZodType<TUpdatePartnerCompanySettingInput>;
+
+export type TPartnerCompanySettingFormValues = z.input<typeof partnerCompanySettingFormSchema>;
+
+/**
+ * The upload card of design 4.6: one file to read. Whether it is the template within the limits
+ * is judged when it is read, as only reading tells.
+ */
+export const partnerImportUploadSchema = z.object({
+  file: z
+    .instanceof(File)
+    .nullable()
+    .pipe(z.instanceof(File, { error: 'partner:import.upload.problem.noFile' })),
+});
+
+/** What the upload card holds: nothing until a file is chosen. */
+export type TPartnerImportUploadValues = z.input<typeof partnerImportUploadSchema>;
+
+export type TPartnerImportUploadInput = z.output<typeof partnerImportUploadSchema>;
+
+/** "Bỏ qua dòng này" (UC 4.6 step 6): the reason goes into the log, so it is required. */
+export const partnerImportSkipSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:import.pending.skipDialog.required' })
+    .max(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH, {
+      error: 'partner:import.pending.skipDialog.tooLong',
+    }),
+});
+
+export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;

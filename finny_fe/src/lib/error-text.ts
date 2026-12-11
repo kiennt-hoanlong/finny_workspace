@@ -8,7 +8,9 @@ export type TErrorTextKey =
   | 'error.network'
   | 'error.rateLimited'
   | 'error.forbidden'
+  | 'error.companyInactive'
   | 'error.workingCompanyChanged'
+  | 'error.changedSinceRead'
   | 'error.unavailable'
   | 'error.auditLogWriteFailed'
   | 'error.unexpected';
@@ -19,8 +21,10 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.RateLimited]: 'error.rateLimited',
   [EApiErrorCode.Forbidden]: 'error.forbidden',
   [EApiErrorCode.PermissionDenied]: 'error.forbidden',
-  [EApiErrorCode.CompanyInactive]: 'error.forbidden',
+  [EApiErrorCode.CompanyInactive]: 'error.companyInactive',
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
+  // The record was saved by someone else since the page read it: trying again cannot help.
+  [EApiErrorCode.ChangedSinceRead]: 'error.changedSinceRead',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
   [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
 };

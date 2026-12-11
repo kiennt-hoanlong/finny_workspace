@@ -75,7 +75,9 @@ describe('SystemPage', () => {
   ])('says there is nothing to see with %s', async (_case, permissions) => {
     await renderPage(permissions);
 
-    expect(await screen.findByText('Bạn không có quyền xem trang này')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 });

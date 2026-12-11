@@ -1,0 +1,69 @@
+/* The look of the toolbar's Select fields beside it (Figma "Input"), with their chevron. */
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+  height: var(--mindra-input-height);
+  padding-inline: var(--mindra-input-padding-x);
+  border: var(--mindra-input-border-width) solid var(--mindra-input);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-background);
+  box-shadow: var(--mindra-input-shadow);
+  color: var(--mindra-foreground);
+  font-size: var(--mindra-input-font-size);
+  line-height: var(--mindra-font-line-height-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.trigger[aria-expanded='true'],
+.trigger:focus-visible {
+  border-color: var(--mindra-ring);
+}
+
+.value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trigger svg {
+  flex-shrink: 0;
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The calendar of each day opens under its field. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  width: 20rem;
+  padding: var(--mindra-space-3);
+}
+
+.days {
+  display: grid;
+  gap: var(--mindra-space-3);
+}
+
+.clear {
+  align-self: flex-end;
+}
+
+/* A phone sets the Select fields in 16px (iOS zooms into smaller fields): the same here, and
+   the two days one under the other, as 16px dates do not fit side by side. */
+@media (width < 48rem) {
+  .trigger {
+    font-size: var(--mindra-font-size-lg);
+  }
+}
+
+@media (width >= 48rem) {
+  .days {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

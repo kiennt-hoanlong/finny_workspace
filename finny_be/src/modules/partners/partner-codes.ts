@@ -1,4 +1,4 @@
-import { EPartnerCodeChangeStatus } from '@finny/shared';
+import { EPartnerCodeChangeStatus, formatPartnerAutoCode } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /**
@@ -24,4 +24,22 @@ export const isPartnerCodeTaken = async (
     where: { oldCode: code, status: EPartnerCodeChangeStatus.Approved, partnerId: anotherPartner },
   });
   return carriedBefore > 0;
+};
+
+/**
+ * QT-02 c: the code a partner saved without one is given: one more than the largest `DT` code of
+ * 5 digits a partner carries, or carried before a code change. Read in the transaction that
+ * writes the partner; nothing is reserved (QT-02 b), so a partner saved at the same moment can be
+ * given the same code, and the unique index on `partners.code` turns the second one away.
+ */
+export const nextPartnerAutoCode = async (tx: Prisma.TransactionClient): Promise<string> => {
+  const rows = await tx.$queryRaw<{ largest: number | null }[]>`
+    SELECT max(substring("code" FROM 3)::int) AS "largest"
+    FROM (
+      SELECT "code" FROM "partners" WHERE "code" ~ '^DT[0-9]{5}$'
+      UNION ALL
+      SELECT "oldCode" FROM "partner_code_changes"
+      WHERE "status" = 'APPROVED' AND "oldCode" ~ '^DT[0-9]{5}$'
+    ) AS "codes"`;
+  return formatPartnerAutoCode((rows[0]?.largest ?? 0) + 1);
 };

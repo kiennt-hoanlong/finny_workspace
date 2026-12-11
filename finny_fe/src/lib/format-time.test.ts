@@ -4,6 +4,7 @@ import {
   formatVnDateTime,
   formatVnDateTimeSeconds,
   formatVnTime,
+  getVnTodayIso,
 } from './format-time';
 
 describe('formatClockTime', () => {
@@ -35,5 +36,19 @@ describe('formatVnTime and formatVnDateTimeSeconds', () => {
     expect(formatVnDateTimeSeconds(new Date('2027-01-12T02:05:41.000Z'))).toBe(
       '12/01/2027 09:05:41',
     );
+  });
+});
+
+describe('getVnTodayIso', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('gives the day in Vietnam time as ISO, wherever the computer is set', () => {
+    // On a computer set to Vietnam time its own day is the day of the books, so the test sets it to
+    // UTC, where 17:00 UTC is still 4 February.
+    vi.stubEnv('TZ', 'UTC');
+    expect(getVnTodayIso(new Date('2027-02-04T16:59:00.000Z'))).toBe('2027-02-04');
+    expect(getVnTodayIso(new Date('2027-02-04T17:00:00.000Z'))).toBe('2027-02-05');
   });
 });

@@ -1,12 +1,17 @@
 import { EPartnerImportStatus } from '@finny/shared';
 import { hashKey, queryOptions } from '@tanstack/react-query';
 
+import { isApiError, isWorkingCompanyChanging } from '@/lib';
+
 import {
   getBanks,
+  getInternalCompanies,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
+  getPartnerCodeChangesWaitingForMe,
+  getPartnerCompanySettings,
   getPartnerGroups,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
@@ -29,7 +34,7 @@ import type {
   IPartnerListQuery,
   IPartnerMergeSuggestionListQuery,
 } from '@finny/shared';
-import type { QueryKey } from '@tanstack/react-query';
+import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
 export const partnerKeys = {
   all: ['partners'] as const,
@@ -37,12 +42,17 @@ export const partnerKeys = {
   list: (filter: IPartnerListQuery) => [...partnerKeys.lists(), filter] as const,
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
+  companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
 };
 
 export const bankKeys = {
   all: ['banks'] as const,
+};
+
+export const internalCompanyKeys = {
+  all: ['internal-companies'] as const,
 };
 
 export const partnerGroupKeys = {
@@ -70,10 +80,23 @@ export const bankListOptions = queryOptions({
   staleTime: Infinity,
 });
 
+export const internalCompanyListOptions = queryOptions({
+  queryKey: internalCompanyKeys.all,
+  queryFn: getInternalCompanies,
+  // Companies are added or stopped rarely, by an administrator.
+  staleTime: 5 * 60_000,
+});
+
 export const partnerBankAccountListOptions = (partnerId: string) =>
   queryOptions({
     queryKey: partnerKeys.bankAccounts(partnerId),
     queryFn: async () => getPartnerBankAccounts(partnerId),
+  });
+
+export const partnerCompanySettingListOptions = (partnerId: string) =>
+  queryOptions({
+    queryKey: partnerKeys.companySettings(partnerId),
+    queryFn: async () => getPartnerCompanySettings(partnerId),
   });
 
 /** How often an import that has not finished is read again. */
@@ -109,22 +132,40 @@ const withoutPage = (part: unknown): unknown =>
 export const isPageOfList = (queryKey: QueryKey, listKey: QueryKey): boolean =>
   hashKey(queryKey.map(withoutPage)) === hashKey(listKey.map(withoutPage));
 
+/**
+ * The read of a query that repeats on its own. While this tab moves its session to another
+ * company, a turn keeps the data the query holds: the server could judge the read at the new
+ * company and log a refusal the user never made (FIN-01 NFR 11).
+ */
+const readInTurn = async <TData>(
+  { client, queryKey }: Pick<QueryFunctionContext, 'client' | 'queryKey'>,
+  read: () => Promise<TData>,
+): Promise<TData> =>
+  (isWorkingCompanyChanging() ? client.getQueryData<TData>(queryKey) : undefined) ?? read();
+
+/**
+ * The next turn of a read that repeats, while `isRunning`. A refusal (4xx) stops it: asking again
+ * gets the same answer, and the server logs each one (another tab may have moved the session).
+ */
+const nextTurn = (isRunning: boolean, error: Error | null): number | false =>
+  isRunning && !(isApiError(error) && error.status < 500) ? PARTNER_IMPORT_POLL_MS : false;
+
 /** Read again while an import of the page runs: its status and counts move. */
 export const partnerImportListOptions = (filter: IPartnerImportListQuery) =>
   queryOptions({
     queryKey: partnerImportKeys.list(filter),
-    queryFn: async () => getPartnerImports(filter),
+    queryFn: async (context) => readInTurn(context, async () => getPartnerImports(filter)),
     refetchInterval: ({ state }) =>
-      state.data?.items.some(isPartnerImportRunning) ? PARTNER_IMPORT_POLL_MS : false,
+      nextTurn(state.data?.items.some(isPartnerImportRunning) ?? false, state.error),
   });
 
 /** Read again until the import is completed or failed. */
 export const partnerImportDetailOptions = (id: string) =>
   queryOptions({
     queryKey: partnerImportKeys.detail(id),
-    queryFn: async () => getPartnerImportById(id),
+    queryFn: async (context) => readInTurn(context, async () => getPartnerImportById(id)),
     refetchInterval: ({ state }) =>
-      state.data && isPartnerImportRunning(state.data) ? PARTNER_IMPORT_POLL_MS : false,
+      nextTurn(state.data ? isPartnerImportRunning(state.data) : false, state.error),
   });
 
 export const partnerImportRowListOptions = (id: string, filter: IPartnerImportRowQuery) =>
@@ -153,6 +194,7 @@ export const partnerCodeChangeKeys = {
   detail: (id: string) => [...partnerCodeChangeKeys.all, 'detail', id] as const,
   /** The caller's working company is not in the key: switching it resets every query. */
   preview: () => [...partnerCodeChangeKeys.all, 'preview'] as const,
+  waitingForMe: () => [...partnerCodeChangeKeys.all, 'waiting-for-me'] as const,
 };
 
 export const pendingPartnerCodeChangeOptions = (partnerId: string) =>
@@ -170,6 +212,11 @@ export const partnerCodeChangeDetailOptions = (id: string) =>
 export const partnerCodeChangePreviewOptions = queryOptions({
   queryKey: partnerCodeChangeKeys.preview(),
   queryFn: getPartnerCodeChangePreview,
+});
+
+export const partnerCodeChangesWaitingForMeOptions = queryOptions({
+  queryKey: partnerCodeChangeKeys.waitingForMe(),
+  queryFn: getPartnerCodeChangesWaitingForMe,
 });
 
 export const partnerMergeSuggestionKeys = {

@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerIdentityField, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerIdentityField, EPartnerKind, EPartnerStatus } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import {
   findAliasesAdded,
@@ -17,12 +17,15 @@ const candidate = (code: string, change: Partial<IMergeCandidate> = {}): IMergeC
   code,
   name: `Đối tác ${code}`,
   status: EPartnerStatus.Active,
+  kind: EPartnerKind.Organization,
   createdAt: new Date('2027-01-05T02:00:00Z'),
   internalCompanyId: null,
   isCustomer: false,
   isSupplier: false,
   shortName: null,
   taxCode: null,
+  identityNo: null,
+  otherIdentityNos: [],
   address: null,
   email: null,
   phone: null,
@@ -33,6 +36,7 @@ const candidate = (code: string, change: Partial<IMergeCandidate> = {}): IMergeC
   aliases: [],
   groups: [],
   bankAccounts: [],
+  companySettings: [],
   ...change,
 });
 
@@ -43,6 +47,8 @@ const member = (groupId: string, isActive = true): IMergeMembership => ({
 
 const account = (bankId: string, accountNo: string, isActive = true): IMergeBankAccount => ({
   bankId,
+  foreignBankName: null,
+  foreignSwiftCode: null,
   accountNo,
   branch: null,
   accountHolder: null,
@@ -120,6 +126,25 @@ describe('partner merge rules (QT-13)', () => {
       expect(findIdentityMismatches(kept, merged)).toEqual([]);
     });
 
+    it('calls the ID numbers mismatched too (QT-13.2 a)', () => {
+      const person = (code: string, identityNo: string | null) =>
+        candidate(code, { kind: EPartnerKind.Individual, identityNo });
+
+      expect(
+        findIdentityMismatches(person('KH-05', '001090012345'), person('KH-09', '001090099999')),
+      ).toEqual([EPartnerIdentityField.IdentityNo]);
+      expect(
+        findIdentityMismatches(person('KH-05', '001090012345'), person('KH-09', null)),
+      ).toEqual([]);
+      expect(
+        findMergeRefusal(
+          person('KH-05', '001090012345'),
+          person('KH-09', '001090099999'),
+          confirmation('KH-09'),
+        )?.code,
+      ).toBe(EApiErrorCode.PartnerMergeVerificationRequired);
+    });
+
     it('blocks a pair marked as different companies, or one marked and one not', () => {
       const hoanLong = candidate('A', { internalCompanyId: 'hoan-long' });
 
@@ -170,6 +195,18 @@ describe('partner merge rules (QT-13)', () => {
         receivableCreditDays: 30,
         isCustomer: true,
       });
+    });
+
+    it('fills an empty ID number of an individual only (QT-13.3 e)', () => {
+      const mergedOne = candidate('KH-09', {
+        kind: EPartnerKind.Individual,
+        identityNo: '001090012345',
+      });
+
+      expect(
+        planMerge(candidate('KH-05', { kind: EPartnerKind.Individual }), mergedOne).fill,
+      ).toEqual({ identityNo: '001090012345' });
+      expect(planMerge(candidate('DT00125'), mergedOne).fill).toEqual({});
     });
 
     it('takes the active groups and the bank accounts the partner kept lacks', () => {

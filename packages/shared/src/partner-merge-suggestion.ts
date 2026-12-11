@@ -31,7 +31,11 @@ export const EPartnerMergeSuggestionOrigin = {
   SystemScan: 'SYSTEM_SCAN',
   /** "Đề xuất gộp" on a partner's page. */
   UserSuggested: 'USER_SUGGESTED',
-  /** Someone not an accountant chose "Không phải, tạo mới" beside a duplicate hint (QT-22 f). */
+  /**
+   * Someone chose "Không phải, tạo mới" beside a duplicate hint. Someone not an accountant leaves
+   * it waiting (QT-22 f); an accountant's choice remembers the pair at once (e): the suggestion is
+   * then REJECTED by them, without a reason.
+   */
   CreatedDespiteHint: 'CREATED_DESPITE_HINT',
 } as const;
 
@@ -124,7 +128,10 @@ export interface IPartnerMergeDecision {
   /** `null`: closed by the system, a partner of the pair having been merged elsewhere (QT-13.6 b). */
   decidedBy: IUserRef | null;
   decidedAt: string;
-  /** Rejected by a person: the reason (QT-23 d). */
+  /**
+   * Rejected by a person: the reason (QT-23 d). `null` also when an accountant chose "Không phải,
+   * tạo mới", origin CREATED_DESPITE_HINT: the pair was remembered without one (QT-22 e).
+   */
   rejectReason: string | null;
   /** Rejected by the system: the partner kept by that other merge, "Đối tác đã gộp vào DT00125". */
   mergedElsewhereInto: ICodedRef | null;
@@ -207,3 +214,10 @@ export interface IConfirmPartnerMergeInput {
 export interface IRejectPartnerMergeSuggestionInput {
   reason: string;
 }
+
+/**
+ * The page of a suggestion in the web application, which notices of a merge link to (QT-13.7). It
+ * follows the router of finny_fe: `catalogs/partners/merge-suggestions/:suggestionId`.
+ */
+export const partnerMergeSuggestionPagePath = (suggestionId: string): string =>
+  `/catalogs/partners/merge-suggestions/${encodeURIComponent(suggestionId)}`;

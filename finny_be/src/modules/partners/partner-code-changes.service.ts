@@ -1,5 +1,7 @@
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
   ECompanyRole,
   ECompanyStatus,
   EPartnerCodeChangeDecision,
@@ -14,18 +16,27 @@ import {
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserStatus } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { IAuditEntry } from '../audit-log/audit-log.service';
 import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
 import {
   ApprovePartnerCodeChangeDto,
   RejectPartnerCodeChangeDto,
 } from './dto/decide-partner-code-change.dto';
+import { PartnerAuditService, partnerAuditEntry, TAuditValues } from './partner-audit.service';
+import {
+  ICodeChangeNoticeSubject,
+  PartnerCodeChangeNoticesService,
+} from './partner-code-change-notices.service';
 import {
   areCodeChangeStepsDone,
   findCodeChangeViewerRights,
+  findWaitingStepDeciderIds,
   ICodeChangeDeciders,
+  ICodeChangeFacts,
   isCodeChangeStepRole,
   resolveCodeChangeSteps,
 } from './partner-code-change.rules';
@@ -40,15 +51,31 @@ import {
   toCompanyView,
 } from './partner-code-change.view';
 import { isPartnerCodeTaken } from './partner-codes';
+import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
+import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
+import { LIVE_PARTNER } from './partner-scope';
 
 const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
 
 /** Reads go through the client or a transaction alike. */
 type TClient = Prisma.TransactionClient;
 
+/** QT-18: a line about a request, which belongs to the company it was sent at. */
+const codeChangeEntry = (
+  action: EAuditAction,
+  change: { id: string; approverCompanyId: string },
+  before: TAuditValues | null,
+  after: TAuditValues,
+): IAuditEntry =>
+  partnerAuditEntry(action, EAuditObjectType.PartnerCodeChange, change.id, {
+    companyId: change.approverCompanyId,
+    before,
+    after,
+  });
+
 /** Who could decide the steps now, and the companies the request page names. */
-interface IDecidersContext {
+export interface IDecidersContext {
   deciders: ICodeChangeDeciders;
   companyOf: TCompanyRefOf;
   companies: ReadonlyMap<string, ICodeChangeCompany>;
@@ -98,9 +125,9 @@ const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]
     .map(({ id }) => id);
 
 /**
- * UC 4.10: code change requests. Anyone signed in reads them and sends one for a partner at their
- * working company, until the FIN-01 permissions arrive (P0-T18). The steps are decided by role,
- * not by permission (QT-24.2 c): `partner-code-change.rules.ts` says who decides which.
+ * UC 4.10: code change requests. Anyone signed in reads one (QT-24.2 f); sending one for a partner
+ * at the working company needs the Update cell, which the controller checks. The steps are decided
+ * by role, not by permission (QT-24.2 c): `partner-code-change.rules.ts` says who decides which.
  *
  * Every command runs in a serializable transaction that reads the request and who holds the roles,
  * then writes: of two people deciding the same step at once, or of a decision and a withdrawal,
@@ -108,7 +135,13 @@ const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]
  */
 @Injectable()
 export class PartnerCodeChangesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notices: PartnerCodeChangeNoticesService,
+    private readonly controlNotices: PartnerControlNoticesService,
+    private readonly misaReminders: PartnerMisaRemindersService,
+    private readonly audit: PartnerAuditService,
+  ) {}
 
   async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
     const row = await this.prisma.partnerCodeChange.findUnique({
@@ -121,10 +154,32 @@ export class PartnerCodeChangesService {
     return this.present(row, viewer);
   }
 
+  /**
+   * "Đề nghị chờ tôi duyệt" (FIN-01 QT-44.7 f): the requests whose waiting step the caller may
+   * decide now, oldest first. Opening one needs no cell of the matrix (QT-24.2 f); a request of
+   * an inactive company waits without anyone deciding it (QT-24.2 g).
+   */
+  async findWaitingFor(viewer: IAuthUser): Promise<IPartnerCodeChangeView[]> {
+    const rows = await this.prisma.partnerCodeChange.findMany({
+      where: { status: Pending, approverCompany: { status: ECompanyStatus.Active } },
+      select: CODE_CHANGE_SELECT,
+      orderBy: { submittedAt: 'asc' },
+    });
+    const context = await this.loadDeciders(this.prisma);
+    return rows.flatMap((row) => {
+      const facts = toCodeChangeFacts(row);
+      const steps = resolveCodeChangeSteps(facts, context.deciders);
+      const rights = findCodeChangeViewerRights(facts, steps, viewer.id, context.deciders, true);
+      return rights.decidableRole === null
+        ? []
+        : [toCodeChangeView(row, steps, rights, context.companyOf)];
+    });
+  }
+
   /** The partner's request that waits, or `null` (UC 4.10 3c). */
   async findPending(partnerId: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView | null> {
     const partner = await this.prisma.partner.findUnique({
-      where: { id: partnerId },
+      where: { id: partnerId, ...LIVE_PARTNER },
       select: { codeChanges: { where: { status: Pending }, select: CODE_CHANGE_SELECT } },
     });
     if (!partner) {
@@ -149,6 +204,7 @@ export class PartnerCodeChangesService {
         submittedById: viewer.id,
         submitterRoles: await this.rolesAt(this.prisma, viewer.id, companyId),
         decisions: [],
+        isChiefAccountantPassedOn: false,
       },
       context.deciders,
     );
@@ -171,14 +227,15 @@ export class PartnerCodeChangesService {
     partnerId: string,
     { newCode, reason }: CreatePartnerCodeChangeDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
     const companyId = requireWorkingCompany(actor);
-    let id: string;
+    let sent: { id: string; noticeIds: string[] };
     try {
-      id = await this.prisma.serializable(async (tx) => {
+      sent = await this.prisma.serializable(async (tx) => {
         await this.assertCompanyActive(tx, companyId);
         const partner = await tx.partner.findUnique({
-          where: { id: partnerId },
+          where: { id: partnerId, ...LIVE_PARTNER },
           select: { code: true, status: true },
         });
         if (!partner) {
@@ -204,14 +261,34 @@ export class PartnerCodeChangesService {
             submittedById: actor.id,
             submitterRoles: await this.rolesAt(tx, actor.id, companyId),
           },
-          select: { id: true },
+          select: CODE_CHANGE_SELECT,
         });
-        return change.id;
+        await this.audit.record(
+          tx,
+          context,
+          codeChangeEntry(EAuditAction.Create, change, null, {
+            partnerId,
+            oldCode: change.oldCode,
+            newCode,
+            reason,
+            submitterRoles: change.submitterRoles,
+          }),
+        );
+        const { deciders } = await this.loadDeciders(tx);
+        const noticeIds = await this.tellWaitingStep(
+          tx,
+          change,
+          toCodeChangeFacts(change),
+          deciders,
+          change.submittedAt,
+        );
+        return { id: change.id, noticeIds };
       });
     } catch (error) {
       throw isUniqueViolation(error) ? pendingError() : error;
     }
-    return this.findOne(id, actor);
+    this.notices.dispatch(sent.noticeIds);
+    return this.findOne(sent.id, actor);
   }
 
   /** UC 4.10 steps 4 to 6: after the last step needed, the partner carries the new code. */
@@ -219,8 +296,9 @@ export class PartnerCodeChangesService {
     id: string,
     { role }: ApprovePartnerCodeChangeDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
-    await this.decide(id, role, null, actor);
+    await this.decide(id, role, null, actor, context);
     return this.findOne(id, actor);
   }
 
@@ -229,17 +307,24 @@ export class PartnerCodeChangesService {
     id: string,
     { role, reason }: RejectPartnerCodeChangeDto,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
-    await this.decide(id, role, reason, actor);
+    await this.decide(id, role, reason, actor, context);
     return this.findOne(id, actor);
   }
 
   /** UC 4.10 3d: only the submitter, while the request waits. */
-  async withdraw(id: string, actor: IAuthUser): Promise<IPartnerCodeChangeView> {
+  async withdraw(
+    id: string,
+    actor: IAuthUser,
+    context: IAuditContext,
+  ): Promise<IPartnerCodeChangeView> {
     await this.prisma.serializable(async (tx) => {
       const change = await tx.partnerCodeChange.findUnique({
         where: { id },
         select: {
+          id: true,
+          approverCompanyId: true,
           status: true,
           submittedById: true,
           approverCompany: { select: { status: true } },
@@ -261,6 +346,11 @@ export class PartnerCodeChangesService {
         where: { id },
         data: { status: Withdrawn, closedAt: new Date() },
       });
+      await this.audit.record(
+        tx,
+        context,
+        codeChangeEntry(EAuditAction.Update, change, { status: Pending }, { status: Withdrawn }),
+      );
     });
     return this.findOne(id, actor);
   }
@@ -275,9 +365,11 @@ export class PartnerCodeChangesService {
     role: TPartnerCodeChangeStepRole,
     rejectReason: string | null,
     actor: IAuthUser,
+    context: IAuditContext,
   ): Promise<void> {
+    let noticeIds: string[];
     try {
-      await this.prisma.serializable(async (tx) => {
+      noticeIds = await this.prisma.serializable(async (tx) => {
         const row = await tx.partnerCodeChange.findUnique({
           where: { id },
           select: CODE_CHANGE_SELECT,
@@ -320,51 +412,118 @@ export class PartnerCodeChangesService {
             companyId: waiting.companyId,
           },
         });
-        if (!isApproved) {
+        if (rejectReason !== null) {
           await tx.partnerCodeChange.update({
             where: { id },
             data: { status: Rejected, closedAt: decidedAt },
           });
-          return;
+          await this.audit.record(
+            tx,
+            context,
+            codeChangeEntry(
+              EAuditAction.Update,
+              row,
+              { status: Pending },
+              { status: Rejected, role, rejectReason },
+            ),
+          );
+          // UC 4.10 4a: the submitter learns the outcome.
+          return this.notices.recordRejected(tx, [row], rejectReason);
         }
         const decision = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
-        const after = resolveCodeChangeSteps(
-          { ...facts, decisions: [...facts.decisions, decision] },
-          deciders,
+        const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, decision] };
+        const after = resolveCodeChangeSteps(decided, deciders);
+        const isDone = areCodeChangeStepsDone(after);
+        await this.audit.record(
+          tx,
+          context,
+          codeChangeEntry(
+            EAuditAction.Approve,
+            row,
+            { status: Pending },
+            { status: isDone ? Approved : Pending, role },
+          ),
         );
-        if (areCodeChangeStepsDone(after)) {
-          await this.applyNewCode(tx, row, actor.id, decidedAt);
+        if (isDone) {
+          return this.applyNewCode(tx, row, actor.id, decidedAt, context);
         }
+        return this.tellWaitingStep(tx, row, decided, deciders, decidedAt);
       });
     } catch (error) {
       throw toDecideError(error);
     }
+    this.notices.dispatch(noticeIds);
   }
 
-  /** UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). */
+  /**
+   * QT-24.4 c: tells those who may decide the step that waits now, which came up at `toldAt`, and
+   * keeps the turn. Returns the notices, to send once the transaction is saved.
+   */
+  async tellWaitingStep(
+    tx: TClient,
+    change: ICodeChangeNoticeSubject,
+    facts: ICodeChangeFacts,
+    deciders: ICodeChangeDeciders,
+    toldAt: Date,
+  ): Promise<string[]> {
+    const steps = resolveCodeChangeSteps(facts, deciders);
+    const waiting = steps.find(({ status }) => status === EPartnerCodeChangeStepStatus.Waiting);
+    // A request that waits has one step waiting; one that does not has nobody to tell.
+    if (!waiting) {
+      return [];
+    }
+    return this.notices.recordTurn(
+      tx,
+      change,
+      { role: waiting.role, companyId: waiting.companyId, toldAt },
+      findWaitingStepDeciderIds(facts, steps, deciders),
+    );
+  }
+
+  /**
+   * UC 4.10 steps 6 and 8: the partner takes the new code and keeps the old one (QT-25). Returns
+   * the control notices to every CEO (QT-32 b) and the reminder to change the code in MISA too
+   * (QT-25 d), to send once the transaction is saved.
+   */
   private async applyNewCode(
     tx: TClient,
     row: TCodeChangeRow,
     actorId: string,
     decidedAt: Date,
-  ): Promise<void> {
+    context: IAuditContext,
+  ): Promise<string[]> {
     // Another partner may have taken the code since the request was sent.
     if (await isPartnerCodeTaken(tx, row.newCode, row.partner.id)) {
       throw partnerCodeTakenError();
     }
+    const before = await this.audit.readPartner(tx, row.partner.id);
     await tx.partner.update({
       where: { id: row.partner.id },
       data: { code: row.newCode, updatedById: actorId },
     });
+    // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
+    const misaCompanyIds = [row.approverCompanyId];
     await tx.partnerCodeChange.update({
       where: { id: row.id },
-      data: {
-        status: Approved,
-        closedAt: decidedAt,
-        // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
-        misaCompanyIds: [row.approverCompanyId],
-      },
+      data: { status: Approved, closedAt: decidedAt, misaCompanyIds },
     });
+    await this.audit.partnerChanged(tx, context, row.partner.id, before);
+    const controlIds = await this.controlNotices.recordCodeChanged(tx, {
+      actorId,
+      changedAt: decidedAt,
+      oldCode: row.oldCode,
+      newCode: row.newCode,
+      partnerName: row.partner.name,
+      companyName: row.approverCompany.name,
+    });
+    const misaIds = await this.misaReminders.recordCodeChange(tx, {
+      changeId: row.id,
+      companyIds: misaCompanyIds,
+      oldCode: row.oldCode,
+      newCode: row.newCode,
+      submittedById: row.submittedById,
+    });
+    return [...controlIds, ...misaIds];
   }
 
   private async present(row: TCodeChangeRow, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
@@ -383,7 +542,7 @@ export class PartnerCodeChangesService {
   }
 
   /** Every company, and every active holder of the roles of the steps: a handful of rows. */
-  private async loadDeciders(client: TClient): Promise<IDecidersContext> {
+  async loadDeciders(client: TClient): Promise<IDecidersContext> {
     const companies = await client.company.findMany({
       select: { id: true, code: true, name: true, status: true, parentCompanyId: true },
       orderBy: { code: 'asc' },

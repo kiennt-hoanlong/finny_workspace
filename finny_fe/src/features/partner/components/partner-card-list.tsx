@@ -6,16 +6,20 @@ import { cn } from '@mindra-ui';
 import { getPartnerPath } from '../config';
 import { formatPartnerSummary } from '../format';
 import styles from './partner-card-list.module.css';
+import { PartnerSearchMatches } from './partner-search-matches';
 import { PartnerStatusBadge } from './partner-status-badge';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartnerListItem } from '@finny/shared';
 
 interface IPartnerCardListProps {
-  partners: IPartner[];
+  partners: IPartnerListItem[];
   className?: string;
 }
 
-/** Rows of design 4.1 on a phone (Figma 191:1122): one item per partner instead of a grid row. */
+/**
+ * Rows of design 4.1 on a phone (Figma 191:1122): one item per partner instead of a grid row.
+ * Under the summary, why the search found the partner, if by something the item does not show.
+ */
 export const PartnerCardList = ({ partners, className }: IPartnerCardListProps) => {
   const { t } = useTranslation('partner');
 
@@ -33,6 +37,7 @@ export const PartnerCardList = ({ partners, className }: IPartnerCardListProps) 
             <p className={cn(styles.summary, 'mindra-text-xs-regular')}>
               {formatPartnerSummary(partner, t)}
             </p>
+            <PartnerSearchMatches matches={partner.searchMatches} />
           </div>
           <PartnerStatusBadge status={partner.status} />
         </li>

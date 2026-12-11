@@ -1,13 +1,23 @@
 import { EApiErrorCode, EPartnerKind } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { partnerFixture, renderWithProviders, server } from '@/test-utils';
+import {
+  individualPartnerFixture,
+  internalCompanyFixture,
+  partnerFixture,
+  renderWithProviders,
+  server,
+} from '@/test-utils';
 
+import { partnerKeys } from '../queries';
 import { EditPartnerForm } from './edit-partner-form';
 
 import type { IPartner } from '@finny/shared';
+
+/** A company of the group that has stopped since: `GET /internal-companies` no longer lists it. */
+const stoppedCompany = { id: 'co-old', code: 'OLD', name: 'Old Trading Co., Ltd' };
 
 /** Keeps the body of every `PATCH /partners/:id` and answers with the saved partner. */
 const answerUpdates = () => {
@@ -21,7 +31,36 @@ const answerUpdates = () => {
   return bodies;
 };
 
+/** Answers `PATCH /partners/:id` with the refusal `code` of the backend, and keeps the bodies. */
+const refuseUpdates = (code: EApiErrorCode, status = 400) => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch('*/partners/:id', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ code }, { status });
+    }),
+  );
+  return bodies;
+};
+
+/** Counts the requests for the numbers of a person in full ("Hiện"): the form makes none. */
+const countReveals = () => {
+  const reveals: unknown[] = [];
+  server.use(
+    http.post('*/partners/:id/reveal', ({ params }) => {
+      reveals.push(params.id);
+      return HttpResponse.json({});
+    }),
+  );
+  return reveals;
+};
+
 const save = async () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+const MASKED_NUMBER = 'Type the whole number, without the * signs';
+const TAX_CODE_FORMAT =
+  'The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an ' +
+  'organization, 10 or 12 digits for an individual';
 
 describe('EditPartnerForm', () => {
   it('opens with the saved partner and a code that cannot change (P0-T06-S4)', () => {
@@ -31,6 +70,10 @@ describe('EditPartnerForm', () => {
       address: '12 Lang Ha, Dong Da, Ha Noi',
       phone: '0243 123 4567',
       email: 'ketoan@anphat.test',
+      shortName: 'An Phat',
+      contactName: 'Ms Lan',
+      receivableCreditDays: 15,
+      payableCreditDays: 30,
     };
     renderWithProviders(<EditPartnerForm partner={partner} />);
 
@@ -48,16 +91,30 @@ describe('EditPartnerForm', () => {
     expect(screen.getByLabelText('Address')).toHaveValue('12 Lang Ha, Dong Da, Ha Noi');
     expect(screen.getByLabelText('Email')).toHaveValue('ketoan@anphat.test');
     expect(screen.getByLabelText('Phone')).toHaveValue('0243 123 4567');
+    expect(screen.getByLabelText('Short name')).toHaveValue('An Phat');
+    expect(screen.getByLabelText('Contact person')).toHaveValue('Ms Lan');
+    expect(screen.getByLabelText('Receivable')).toHaveValue('15');
+    expect(screen.getByLabelText('Payable')).toHaveValue('30');
+    expect(screen.getByLabelText('The partner is abroad')).not.toBeChecked();
+    expect(screen.getByLabelText('The partner is another company of the group')).not.toBeChecked();
+    expect(screen.queryByLabelText('ID number')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Matching company' })).not.toBeInTheDocument();
   });
 
   it('saves the fields of the form, never the code, and goes back to the partner', async () => {
     const updates = answerUpdates();
-    const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+    const { router } = renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, receivableCreditDays: 15 }} />,
+    );
 
     const name = screen.getByLabelText('Partner name');
     await userEvent.clear(name);
     await userEvent.type(name, '  An Phat Paper JSC ');
     await userEvent.type(screen.getByLabelText('Phone'), '0243 123 4567');
+    await userEvent.type(screen.getByLabelText('Contact person'), 'Ms Lan');
+    // An emptied box takes the term away.
+    await userEvent.clear(screen.getByLabelText('Receivable'));
+    await userEvent.type(screen.getByLabelText('Payable'), '30');
     await save();
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
@@ -69,14 +126,48 @@ describe('EditPartnerForm', () => {
           kind: EPartnerKind.Organization,
           isCustomer: false,
           isSupplier: true,
+          isForeign: false,
           taxCode: '0101234567',
+          identityNo: null,
+          internalCompanyId: null,
           address: null,
           phone: '0243 123 4567',
           email: null,
+          shortName: null,
+          contactName: 'Ms Lan',
+          receivableCreditDays: null,
+          payableCreditDays: 30,
+          expectedUpdatedAt: '2026-01-01T00:00:00.000Z',
         },
       },
     ]);
   });
+
+  it.each([
+    {
+      box: 'Receivable',
+      otherBox: 'Payable',
+      terms: { receivableCreditDays: 0, payableCreditDays: null },
+    },
+    {
+      box: 'Payable',
+      otherBox: 'Receivable',
+      terms: { receivableCreditDays: null, payableCreditDays: 0 },
+    },
+  ])(
+    'keeps a $box term of 0 days, payment on the day, apart from no term at all',
+    async ({ box, otherBox, terms }) => {
+      const updates = answerUpdates();
+      renderWithProviders(<EditPartnerForm partner={{ ...partnerFixture, ...terms }} />);
+
+      expect(screen.getByLabelText(box)).toHaveValue('0');
+      expect(screen.getByLabelText(otherBox)).toHaveValue('');
+      await save();
+
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).toMatchObject({ body: terms });
+    },
+  );
 
   it('checks the form before saving: nothing is sent while a field is wrong', async () => {
     const updates = answerUpdates();
@@ -86,10 +177,165 @@ describe('EditPartnerForm', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'not-an-email');
     await save();
 
-    expect(await screen.findByText('An organization needs a tax code')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Enter the tax code. Fill in every required field'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInvalid();
     expect(updates).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('opens a person with the numbers masked as they came, and asks for nothing in full', () => {
+    const reveals = countReveals();
+    renderWithProviders(<EditPartnerForm partner={individualPartnerFixture} />);
+
+    expect(screen.getByLabelText('Tax code')).toHaveValue('******5678');
+    expect(screen.getByLabelText('ID number')).toHaveValue('********2345');
+    expect(reveals).toEqual([]);
+  });
+
+  it('leaves out of the save the numbers of a person left masked (QT-34, 2.1)', async () => {
+    const updates = answerUpdates();
+    const reveals = countReveals();
+    renderWithProviders(<EditPartnerForm partner={individualPartnerFixture} />);
+
+    await userEvent.type(screen.getByLabelText('Phone'), '0912 345 678');
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    const [{ body }] = updates as [{ body: Record<string, unknown> }];
+    expect(body).toMatchObject({ kind: EPartnerKind.Individual, phone: '0912 345 678' });
+    expect(body).not.toHaveProperty('taxCode');
+    expect(body).not.toHaveProperty('identityNo');
+    expect(reveals).toEqual([]);
+  });
+
+  it('refuses a number typed over its mask that still holds a *', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(<EditPartnerForm partner={individualPartnerFixture} />);
+
+    const taxCode = screen.getByLabelText('Tax code');
+    await userEvent.type(taxCode, '{Backspace}9');
+    await userEvent.type(screen.getByLabelText('ID number'), '{Backspace}');
+    await save();
+
+    expect(await screen.findAllByText(MASKED_NUMBER)).toHaveLength(2);
+    expect(taxCode).toBeInvalid();
+    expect(taxCode).toHaveFocus();
+    expect(screen.getByLabelText('ID number')).toBeInvalid();
+    expect(updates).toEqual([]);
+  });
+
+  it('sends a number typed in full over its mask, and null for one cleared', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(<EditPartnerForm partner={individualPartnerFixture} />);
+
+    const taxCode = screen.getByLabelText('Tax code');
+    await userEvent.clear(taxCode);
+    await userEvent.type(taxCode, '8012345679');
+    await userEvent.clear(screen.getByLabelText('ID number'));
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ body: { taxCode: '8012345679', identityNo: null } });
+  });
+
+  it('leaves a masked tax code to the backend when a person becomes an organization (2.1)', async () => {
+    const updates = refuseUpdates(EApiErrorCode.PartnerTaxCodeInvalid);
+    const { router } = renderWithProviders(<EditPartnerForm partner={individualPartnerFixture} />);
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Partner type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Organization' }));
+    await save();
+
+    // The backend checks the full number it holds against the new kind, and refuses it (5d).
+    expect(await screen.findByText(TAX_CODE_FORMAT)).toBeInTheDocument();
+    const taxCode = screen.getByLabelText('Tax code');
+    expect(taxCode).toBeInvalid();
+    expect(taxCode).toHaveFocus();
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ kind: EPartnerKind.Organization, identityNo: null });
+    expect(updates[0]).not.toHaveProperty('taxCode');
+    expect(screen.queryByText('The partner was not saved')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('leaves out the masked tax code of a person abroad too, any text there being a tax code', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(
+      <EditPartnerForm partner={{ ...individualPartnerFixture, isForeign: true }} />,
+    );
+    expect(screen.getByLabelText('The partner is abroad')).toBeChecked();
+
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ body: { isForeign: true } });
+    expect(updates[0]).not.toHaveProperty('body.taxCode');
+  });
+
+  it('keeps the company a partner stands for, even one that has stopped (P0-T08)', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, internalCompany: stoppedCompany }} />,
+    );
+
+    expect(screen.getByLabelText('The partner is another company of the group')).toBeChecked();
+    const picker = screen.getByRole('combobox', { name: 'Matching company' });
+    expect(picker).toHaveTextContent('Old Trading Co., Ltd');
+    await userEvent.click(picker);
+    const list = await screen.findByRole('listbox');
+    expect(
+      await within(list).findByRole('option', { name: 'Mindra Co., Ltd' }),
+    ).toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: 'Old Trading Co., Ltd' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ body: { internalCompanyId: 'co-old' } });
+  });
+
+  it('clears the company once "Công ty trong nhóm" is unticked', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, internalCompany: internalCompanyFixture }} />,
+    );
+
+    await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ body: { internalCompanyId: null } });
+    expect(updates[0]).not.toHaveProperty('body.isInternal');
+  });
+
+  it('shows at the picker that the company picked is no longer active', async () => {
+    refuseUpdates(EApiErrorCode.PartnerCompanyUnavailable);
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+
+    await userEvent.click(screen.getByLabelText('The partner is another company of the group'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Matching company' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Mindra Co., Ltd' }));
+    await save();
+
+    expect(
+      await screen.findByText('This company is no longer active. Pick another company'),
+    ).toBeInTheDocument();
+    const picker = screen.getByRole('combobox', { name: 'Matching company' });
+    expect(picker).toBeInvalid();
+    expect(picker).toHaveFocus();
+    expect(screen.queryByText('The partner was not saved')).not.toBeInTheDocument();
+  });
+
+  it('shows the refusal of a user who may not edit partners (403)', async () => {
+    refuseUpdates(EApiErrorCode.PermissionDenied, 403);
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+
+    await save();
+
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    expect(screen.getByText('You do not have permission to do this.')).toBeInTheDocument();
   });
 
   it('says that a partner merged in the meantime can no longer change', async () => {
@@ -107,6 +353,41 @@ describe('EditPartnerForm', () => {
     );
     expect(router.state.location.pathname).toBe('/');
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('says someone else saved the partner since it was read (409 CHANGED_SINCE_READ) and keeps what was typed', async () => {
+    const updates = refuseUpdates(EApiErrorCode.ChangedSinceRead, 409);
+    const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />, {
+      locale: 'vi',
+    });
+
+    const name = screen.getByLabelText('Tên đối tác');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Công ty CP Giấy An Phát');
+    await userEvent.type(screen.getByLabelText('Điện thoại'), '0243 123 4567');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('Chưa lưu được đối tác');
+    expect(callout).toHaveTextContent('Dữ liệu đã được người khác thay đổi. Hãy tải lại trang');
+    expect(updates).toEqual([
+      expect.objectContaining({ expectedUpdatedAt: partnerFixture.updatedAt }),
+    ]);
+    expect(name).toHaveValue('Công ty CP Giấy An Phát');
+    expect(screen.getByLabelText('Điện thoại')).toHaveValue('0243 123 4567');
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
+  it('reads the partner again after a 409 CHANGED_SINCE_READ', async () => {
+    refuseUpdates(EApiErrorCode.ChangedSinceRead, 409);
+    const { queryClient } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+    queryClient.setQueryData(partnerKeys.detail('pt-1'), partnerFixture);
+
+    await save();
+
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    expect(queryClient.getQueryState(partnerKeys.detail('pt-1'))?.isInvalidated).toBe(true);
   });
 
   it('shows why another failed save did not go through', async () => {

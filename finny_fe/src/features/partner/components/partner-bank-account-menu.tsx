@@ -14,33 +14,43 @@ interface IPartnerBankAccountMenuProps {
 }
 
 /**
- * Items of an account's menu (design 4.5), the same behind "Sửa ▾" and behind "…" (Q-C1). Only
- * an account in use can become the default.
+ * Items of an account's menu (design 4.5), the same behind "Sửa ▾" and behind "…" (Q-C1), each
+ * for the user who holds its cell (QT-19 d, e). Only an account in use can become the default.
+ * While a change from the menu is on its way, "Sửa" waits too: its dialog saves against the
+ * version of the row it opens on, which that change may be about to replace.
  */
 export const PartnerBankAccountMenuItems = ({ account, actions }: IPartnerBankAccountMenuProps) => {
   const { t } = useTranslation('partner');
-  const { isBusy, onEdit, onUpdate, onDelete } = actions;
-  const canBeDefault = account.isActive && !account.isDefault;
+  const { canUpdate, canDelete, isBusy, onEdit, onUpdate, onDelete } = actions;
+  const canBeDefault = canUpdate && account.isActive && !account.isDefault;
   const switchLabel = account.isActive ? t('bank.deactivate') : t('bank.activate');
 
   return (
     <>
-      <MenuItem onSelect={() => onEdit(account)}>{t('bank.edit')}</MenuItem>
+      {canUpdate ? (
+        <MenuItem disabled={isBusy} onSelect={() => onEdit(account)}>
+          {t('bank.edit')}
+        </MenuItem>
+      ) : null}
       {canBeDefault ? (
         <MenuItem disabled={isBusy} onSelect={() => onUpdate(account, { isDefault: true })}>
           {t('bank.setDefault')}
         </MenuItem>
       ) : null}
-      <MenuItem
-        disabled={isBusy}
-        onSelect={() => onUpdate(account, { isActive: !account.isActive })}
-      >
-        {switchLabel}
-      </MenuItem>
-      <MenuSeparator />
-      <MenuItem onSelect={() => onDelete(account)} variant="destructive">
-        {t('bank.delete')}
-      </MenuItem>
+      {canDelete ? (
+        <>
+          <MenuItem
+            disabled={isBusy}
+            onSelect={() => onUpdate(account, { isActive: !account.isActive })}
+          >
+            {switchLabel}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem onSelect={() => onDelete(account)} variant="destructive">
+            {t('bank.delete')}
+          </MenuItem>
+        </>
+      ) : null}
     </>
   );
 };

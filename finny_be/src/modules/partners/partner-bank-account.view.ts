@@ -1,6 +1,7 @@
-import { IPartnerBankAccount } from '@finny/shared';
+import { EPartnerKind, IPartnerBankAccount } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { BANK_VIEW_SELECT } from '../banks/bank.view';
+import { maskPersonNumber } from './partner.view';
 
 /** `IPartnerBankAccount` before it is written as JSON, where the dates become strings. */
 export interface IPartnerBankAccountView extends Omit<
@@ -15,6 +16,8 @@ export interface IPartnerBankAccountView extends Omit<
 export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {
   id: true,
   bank: { select: BANK_VIEW_SELECT },
+  foreignBankName: true,
+  foreignSwiftCode: true,
   accountNo: true,
   accountHolder: true,
   branch: true,
@@ -36,3 +39,23 @@ export const PARTNER_BANK_ACCOUNT_ORDER: Prisma.PartnerBankAccountOrderByWithRel
   { isDefault: 'desc' },
   ...PARTNER_BANK_ACCOUNT_ADDED_ORDER,
 ];
+
+type TPartnerBankAccountRow = Prisma.PartnerBankAccountGetPayload<{
+  select: typeof PARTNER_BANK_ACCOUNT_VIEW_SELECT;
+}>;
+
+/**
+ * An account as it is shown: the bank typed in at "Ngân hàng nước ngoài" (QT-27.1 d), and the
+ * number of a person's account by its last 4 characters, an organization's in full (QT-34 a, d).
+ */
+export const toAccountView = (
+  kind: EPartnerKind,
+  { foreignBankName, foreignSwiftCode, accountNo, ...account }: TPartnerBankAccountRow,
+): IPartnerBankAccountView => ({
+  ...account,
+  foreignBank:
+    foreignBankName === null || foreignSwiftCode === null
+      ? null
+      : { name: foreignBankName, swiftCode: foreignSwiftCode },
+  accountNo: maskPersonNumber(kind, accountNo),
+});

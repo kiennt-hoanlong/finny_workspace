@@ -9,7 +9,7 @@ import { AccessReviewPage } from './access-review-page';
 import { SessionsPage } from './sessions-page';
 
 const VIEW = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
-const FORBIDDEN = 'Bạn không có quyền xem trang này';
+const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const EMPTY_PAGE = {
   success: true,
   data: [],

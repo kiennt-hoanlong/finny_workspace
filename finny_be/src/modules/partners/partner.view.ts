@@ -1,10 +1,26 @@
-import { IPartner } from '@finny/shared';
+import {
+  EPartnerKind,
+  IPartner,
+  IPartnerListItem,
+  IPartnerSaveMergeSuggestion,
+  maskPartnerNumber,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /** `IPartner` before it is written as JSON, where the dates become strings. */
 export interface IPartnerView extends Omit<IPartner, 'createdAt' | 'updatedAt'> {
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** `IPartnerListItem` before it is written as JSON. */
+export interface IPartnerListItemView extends IPartnerView {
+  searchMatches: IPartnerListItem['searchMatches'];
+}
+
+/** `ISavedPartner` before it is written as JSON. */
+export interface ISavedPartnerView extends IPartnerView {
+  createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
 }
 
 const CODED_REF_SELECT = { id: true, code: true, name: true } as const;
@@ -19,7 +35,10 @@ export const PARTNER_VIEW_SELECT = {
   kind: true,
   isCustomer: true,
   isSupplier: true,
+  isForeign: true,
   taxCode: true,
+  identityNo: true,
+  otherIdentityNos: true,
   address: true,
   phone: true,
   email: true,
@@ -41,9 +60,22 @@ export const PARTNER_VIEW_SELECT = {
 
 type TPartnerRow = Prisma.PartnerGetPayload<{ select: typeof PARTNER_VIEW_SELECT }>;
 
+/**
+ * QT-34 a: a number of a person's partner shows its last 4 digits, wherever the partner is shown;
+ * "Hiện" reads it in full. An organization's numbers show as they are.
+ */
+export const maskPersonNumber = (kind: EPartnerKind, value: string): string =>
+  kind === EPartnerKind.Individual ? maskPartnerNumber(value) : value;
+
 /** The aliases flattened to their names, the memberships to the groups themselves. */
 export const toPartnerView = ({ aliases, groups, ...partner }: TPartnerRow): IPartnerView => ({
   ...partner,
+  taxCode: partner.taxCode === null ? null : maskPersonNumber(partner.kind, partner.taxCode),
+  identityNo:
+    partner.identityNo === null ? null : maskPersonNumber(partner.kind, partner.identityNo),
+  otherIdentityNos: partner.otherIdentityNos.map((identityNo) =>
+    maskPersonNumber(partner.kind, identityNo),
+  ),
   aliases: aliases.map(({ name }) => name),
   groups: groups.map(({ group }) => group),
 });

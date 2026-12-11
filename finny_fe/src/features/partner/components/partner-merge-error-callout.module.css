@@ -1,0 +1,4 @@
+/* Takes the focus for the alert it holds: its focus ring follows the corners of the alert. */
+.frame {
+  border-radius: var(--mindra-radius-md);
+}

@@ -1,0 +1,87 @@
+.picker {
+  position: relative;
+}
+
+/* The input stays in the page for the keyboard and screen readers; the box below shows it. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding-inline: var(--mindra-input-padding-x);
+  border: var(--mindra-input-border-width) solid var(--mindra-input);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-background);
+  transition:
+    border-color 0.1s,
+    background-color 0.1s;
+}
+
+/* A phone (design 4.6, Mobile) shows a box like an input: "Chọn tệp .xlsx". */
+.dropZone {
+  min-height: var(--mindra-input-height);
+  color: var(--mindra-muted-foreground);
+  cursor: pointer;
+}
+
+.chosen {
+  min-height: var(--mindra-space-12);
+  color: var(--mindra-foreground);
+}
+
+.invalid {
+  border-color: var(--mindra-destructive);
+}
+
+.dragging .box {
+  border-color: var(--mindra-ring);
+  background: var(--mindra-accent);
+}
+
+.input:focus-visible + .box {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+.icon {
+  flex: none;
+  width: var(--mindra-space-4);
+  height: var(--mindra-space-4);
+}
+
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* From a tablet up, a dashed zone to drop the file on (design 4.6, step 3): 44px high. */
+@media (width >= 48rem) {
+  .dropZone {
+    min-height: calc(var(--mindra-space-10) + var(--mindra-space-1));
+    border-style: dashed;
+    color: var(--mindra-foreground);
+  }
+
+  .wideOnly {
+    display: inline;
+  }
+
+  .phoneOnly {
+    display: none;
+  }
+}

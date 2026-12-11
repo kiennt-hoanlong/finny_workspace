@@ -12,6 +12,7 @@ import {
   IPartnerBankAccountView,
   PARTNER_BANK_ACCOUNT_ORDER,
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
+  toAccountView,
 } from './partner-bank-account.view';
 import {
   findAliasesAdded,
@@ -148,7 +149,7 @@ const toMergeSideView = (row: TMergeSideRow, other: TMergeSideRow): IPartnerMerg
   const { bankAccounts, ...partner } = row;
   return {
     partner: toPartnerView(partner),
-    bankAccounts,
+    bankAccounts: bankAccounts.map((account) => toAccountView(row.kind, account)),
     balances: [],
     ifMerged: {
       unpostedVouchers: [],

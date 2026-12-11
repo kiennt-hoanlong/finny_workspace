@@ -133,7 +133,9 @@ describe('company pages', () => {
     it('is closed to a user without View on FIN-01 (R02)', async () => {
       renderApp('/system/companies', []);
 
-      expect(await screen.findByText('Bạn không có quyền xem trang này')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
+      ).toBeInTheDocument();
     });
   });
 

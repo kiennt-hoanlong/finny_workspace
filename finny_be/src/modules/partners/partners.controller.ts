@@ -1,4 +1,13 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 import {
+  IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
+  IPartnerRevealedNumbers,
+} from '@finny/shared';
+import { Req } from '@nestjs/common';
+import { UseGuards } from '@nestjs/common';
+import {
+  Delete,
   Body,
   Controller,
   Get,
@@ -10,68 +19,203 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
-import { PartnerQueryDto } from './dto/partner-query.dto';
-import { PartnerResponseDto } from './dto/partner-response.dto';
+import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
+import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
+import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
+import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
+import {
+  PartnerListItemResponseDto,
+  PartnerResponseDto,
+  SavedPartnerResponseDto,
+} from './dto/partner-response.dto';
+import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
+import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
-import { IPartnerView } from './partner.view';
+import {
+  PartnerAccessGuard,
+  PartnerAccessService,
+  TPartnerAccessRequest,
+} from './partner-access.service';
+import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
+import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from './partner.view';
 import { PartnersService } from './partners.service';
 
-/** Any signed-in user, until the FIN-01 permissions arrive (P0-T18). */
+/** QT-19: each route names the cell of FIN-03 it needs at the working company. */
 @ApiTags('partners')
 @ApiBearerAuth()
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.TOO_MANY_REQUESTS)
+@ApiErrors(
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+  HttpStatus.TOO_MANY_REQUESTS,
+)
+@UseGuards(PartnerAccessGuard)
 @Controller('partners')
 export class PartnersController {
-  constructor(private readonly partnersService: PartnersService) {}
+  constructor(
+    private readonly partnersService: PartnersService,
+    private readonly duplicateHints: PartnerDuplicateHintsService,
+    private readonly access: PartnerAccessService,
+  ) {}
 
-  @ApiEnvelope(PartnerResponseDto, { paginated: true })
+  @ApiEnvelope(PartnerListItemResponseDto, { paginated: true })
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get()
-  findAll(@Query() query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
-    return this.partnersService.findAll(query);
+  findAll(
+    @Query() query: PartnerQueryDto,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<PaginatedResult<IPartnerListItemView>> {
+    return this.partnersService.findAll(query, user);
   }
 
   @ApiEnvelope(PartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerView> {
     return this.partnersService.findOne(id);
   }
 
-  @ApiEnvelope(PartnerResponseDto, { status: HttpStatus.CREATED })
+  @ApiEnvelope(SavedPartnerResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post()
-  create(@Body() dto: CreatePartnerDto, @CurrentUser() actor: IAuthUser): Promise<IPartnerView> {
-    return this.partnersService.create(dto, actor.id);
+  create(
+    @Body() dto: CreatePartnerDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<ISavedPartnerView> {
+    return this.partnersService.create(dto, actor, context);
   }
 
-  @ApiEnvelope(PartnerResponseDto)
+  /**
+   * "Có phải là …?" (QT-21): asked by the "Thêm đối tác" form before it saves. A read, sent as a
+   * body so that ID numbers stay out of addresses and their logs.
+   */
+  @ApiEnvelope(PartnerDuplicateSuggestionResponseDto, { isArray: true })
+  @HttpCode(HttpStatus.OK)
+  @ApiErrors(HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
+  @Post('duplicate-suggestions')
+  findDuplicates(@Body() dto: FindPartnerDuplicatesDto): Promise<IPartnerDuplicateSuggestion[]> {
+    return this.duplicateHints.find(dto);
+  }
+
+  @ApiEnvelope(SavedPartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  /**
+   * The fields need the Update cell; `status`, which deactivates or reactivates, the Delete cell
+   * (QT-19 d, e). A form that only edits leaves `status` out.
+   */
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Patch(':id')
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePartnerDto,
     @CurrentUser() actor: IAuthUser,
-  ): Promise<IPartnerView> {
-    return this.partnersService.update(id, dto, actor.id);
+    @Req() request: TPartnerAccessRequest,
+    @AuditContext() context: IAuditContext,
+  ): Promise<ISavedPartnerView> {
+    const { status, ...fields } = dto;
+    // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
+    const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');
+    if (status !== undefined) {
+      await this.access.assert(request, actor, EPermissionAction.Delete);
+    }
+    if (status === undefined || edited.length > 0) {
+      await this.access.assert(request, actor, EPermissionAction.Update);
+    }
+    return this.partnersService.update(id, dto, actor.id, context);
   }
 
-  /** Answers with the partner, whether the name was new to it or not. */
+  /**
+   * "Dùng đối tác này" wherever a partner is typed: the Create cell, since keeping the name typed
+   * as an alias needs no Update (QT-22 b). Answers with the partner, whether the name was new to it
+   * or not.
+   */
   @ApiEnvelope(PartnerResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Post(':id/aliases')
   addAlias(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddPartnerAliasDto,
     @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
   ): Promise<IPartnerView> {
-    return this.partnersService.addAlias(id, dto, actor.id);
+    return this.partnersService.addAlias(id, dto, actor.id, context);
+  }
+
+  /** QT-18: answers with the partner, without the alias. */
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Post(':id/aliases/remove')
+  removeAlias(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RemovePartnerAliasDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.partnersService.removeAlias(id, dto, actor.id, context);
+  }
+
+  /**
+   * UC 4.8 "Xóa": `409 PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge,
+   * `PARTNER_MERGED` for a merged one. Its code stays taken (QT-12 d).
+   */
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The partner is gone, with its accounts and aliases' })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Delete)
+  @Delete(':id')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<void> {
+    return this.partnersService.remove(id, actor.id, context);
+  }
+
+  /**
+   * QT-36: "Xuất ra Excel", the partners the list shows under these filters, for the Export cell.
+   * A POST: each export is a line of the audit log. The browser writes the MISA file.
+   */
+  @ApiEnvelope(PartnerExportRowResponseDto, { isArray: true })
+  @ApiErrors(HttpStatus.UNPROCESSABLE_ENTITY)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Export)
+  @Post('export')
+  exportRows(
+    @Query() query: PartnerExportQueryDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerExportRow[]> {
+    return this.partnersService.exportRows(query, actor, context);
+  }
+
+  /** QT-34 b: "Hiện". The Update cell; an administrator never. Each reveal is logged. */
+  @ApiEnvelope(PartnerRevealedNumbersResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Post(':id/reveal')
+  reveal(
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerRevealedNumbers> {
+    return this.partnersService.reveal(id, context);
   }
 }

@@ -29,6 +29,7 @@ import type { ILoginNotice } from '@finny/shared';
 const SESSION_ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
 const renderApp = (route: string) => {
@@ -129,13 +130,70 @@ describe('the frames', () => {
   });
 
   it('opens the partner list inside the frame, under the catalogs', async () => {
-    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS, CREATE_PARTNERS] });
     renderApp('/catalogs/partners');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Danh bạ đối tác' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+    // UC 4.1, step 7: the suggestions waiting, first of the buttons.
+    expect(await screen.findByRole('link', { name: 'Đề xuất gộp (3)' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners/merge-suggestions',
+    );
+    const buttons = screen.getAllByRole('link', {
+      name: /^(Đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
+    });
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Đề xuất gộp (3)',
+      // With the rows awaiting a choice, once they are read.
+      expect.stringMatching(/^Nhập từ Excel/),
+      'Thêm đối tác',
+    ]);
+  });
+
+  it('shows no merge suggestions to a user who may not view the partners', async () => {
+    let suggestionReads = 0;
+    server.use(
+      http.get('*/partner-merge-suggestions', () => {
+        suggestionReads += 1;
+      }),
+    );
+    beSignedIn();
+    renderApp('/catalogs/partners');
+
+    // The partner pages ask for View (QT-19 a): the list itself is refused, count and all.
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đề xuất gộp/ })).not.toBeInTheDocument();
+    expect(suggestionReads).toBe(0);
+  });
+
+  it('opens the merge suggestions inside the frame, under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/merge-suggestions');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đề xuất gộp' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
+  });
+
+  it('opens a merge suggestion inside the frame, under the catalogs', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    renderApp('/catalogs/partners/merge-suggestions/pms-1');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đề xuất gộp' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
   });
 
@@ -158,6 +216,17 @@ describe('the frames', () => {
     );
   });
 
+  it('opens a code-change request to a user without any cell of FIN-03 (Q21)', async () => {
+    // The CEO who approves it may not see the partner directory.
+    beSignedIn({ ...sessionUserFixture, permissions: [] });
+    renderApp('/catalogs/partners/code-changes/pcc-2');
+
+    expect(
+      await screen.findByRole('region', { name: 'Duyệt bước kế toán trưởng' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Yêu cầu đổi mã' })).toBeInTheDocument();
+  });
+
   it('keeps the side menu and the header when a page fails', async () => {
     // React Router reports what the boundary caught.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -174,10 +243,11 @@ describe('the frames', () => {
 describe('login and what follows it', () => {
   it('shows the login notice once, on the page the login opens', async () => {
     beGuest();
-    acceptLoginOf(sessionUserFixture, {
-      code: ELoginNotice.NoRoleAtDefaultCompany,
-      defaultCompanyName: 'Mindra',
-    });
+    // With View on FIN-03, so that the partner list opens after the notice.
+    acceptLoginOf(
+      { ...sessionUserFixture, permissions: [VIEW_PARTNERS] },
+      { code: ELoginNotice.NoRoleAtDefaultCompany, defaultCompanyName: 'Mindra' },
+    );
     const { router } = renderApp('/login');
     await logIn();
 
@@ -353,8 +423,9 @@ describe('a temporary password (FIN-01 UC 4.2, 1a)', () => {
 
   it('sends a user there when the backend refuses a request for that reason', async () => {
     beSignedIn();
+    // The first request the directory sends is its screen check (FIN-01 NFR 11).
     server.use(
-      http.get('*/api/backend/partners', () =>
+      http.post('*/api/backend/access/screen-checks', () =>
         HttpResponse.json({ code: EApiErrorCode.PasswordChangeRequired }, { status: 403 }),
       ),
     );
@@ -417,14 +488,20 @@ describe('the working company in the app frame', () => {
 
   it('sends the company of this tab with a write, and the new one after a switch (H04)', async () => {
     const companies: (string | null)[] = [];
-    const user = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+    // Partners may be edited at both companies; the system screens open at Hoàn Long only.
+    const editPartners = [
+      VIEW_PARTNERS,
+      composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update),
+    ];
+    const viewSystem = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+    const user = { ...sessionUserFixture, permissions: [...editPartners, viewSystem] };
     beSignedIn(user);
     server.use(
       http.get('*/api/backend/auth/companies', () =>
         HttpResponse.json([hoanLongFixture, mindraFixture]),
       ),
       http.post('*/api/backend/auth/active-company', () =>
-        HttpResponse.json({ ...user, permissions: [], activeCompany: mindraFixture }),
+        HttpResponse.json({ ...user, permissions: editPartners, activeCompany: mindraFixture }),
       ),
       http.patch('*/api/backend/partners/:id', ({ request }) => {
         companies.push(request.headers.get(WORKING_COMPANY_HEADER));
@@ -437,17 +514,58 @@ describe('the working company in the app frame', () => {
       await waitFor(() => expect(companies).toHaveLength(sent));
     };
     await save(1);
-    expect(sideMenuLabels()).toContain('Danh mục');
+    expect(sideMenuLabels()).toContain('Hệ thống');
 
     await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByRole('button', { name: /MDR · Mindra/ })).toBeInTheDocument();
-    // The roles at Mindra open no catalog: the side menu follows the switch.
-    expect(sideMenuLabels()).not.toContain('Danh mục');
+    // The roles at Mindra open no system screen: the side menu follows the switch.
+    expect(sideMenuLabels()).not.toContain('Hệ thống');
 
     await router.navigate('/catalogs/partners/pt-1/edit');
     await save(2);
     expect(companies).toEqual([hoanLongFixture.id, mindraFixture.id]);
+  });
+
+  it('reads nothing of the page left at the new company after a switch (FIN-01 NFR 11)', async () => {
+    const readsAfterSwitch: string[] = [];
+    let isSwitched = false;
+    const user = { ...sessionUserFixture, permissions: [VIEW_PARTNERS] };
+    beSignedIn(user);
+    server.use(
+      http.get('*/api/backend/auth/companies', () =>
+        HttpResponse.json([hoanLongFixture, mindraFixture]),
+      ),
+      http.post('*/api/backend/auth/active-company', () => {
+        isSwitched = true;
+        return HttpResponse.json({ ...user, permissions: [], activeCompany: mindraFixture });
+      }),
+    );
+    const recordRead = ({ request }: { request: Request }): void => {
+      const { pathname } = new URL(request.url);
+      if (isSwitched && request.method === 'GET' && pathname.includes('/partner')) {
+        readsAfterSwitch.push(pathname);
+      }
+    };
+    server.events.on('request:start', recordRead);
+    try {
+      const { router, queryClient } = renderApp('/catalogs/partners');
+      expect((await screen.findAllByText('An Phat Paper Co., Ltd')).length).toBeGreaterThan(0);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      await userEvent.click(screen.getByRole('button', { name: /HL · Hoàn Long/ }));
+      await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+
+      // Mindra opens no catalog for this user: a read sent there would be refused and logged.
+      expect(readsAfterSwitch).toEqual([]);
+    } finally {
+      server.events.removeListener('request:start', recordRead);
+    }
   });
 });

@@ -5,34 +5,34 @@ import { getErrorTextKey } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
-import { usePartnerForm } from '../use-partner-form';
+import { setPartnerServerError, usePartnerForm } from '../use-partner-form';
 import { DuplicatePartnerDialog } from './duplicate-partner-dialog';
+import { PartnerConfirmDialog } from './partner-confirm-dialog';
 import { PartnerForm } from './partner-form';
 
 import type { IPartner } from '@finny/shared';
 
 /**
- * "Thêm đối tác" of design 4.2. Saving opens the new partner; a tax code another partner
- * already has first brings up the "Có phải là …?" dialog.
+ * "Thêm đối tác" of design 4.2. Saving opens the new partner; a partner that looks like one
+ * already in the directory first brings up the "Có phải là …?" dialog (QT-21), and using that
+ * partner opens it, once the user said whether to fill in what it lacks (QT-22 c).
  */
 export const CreatePartnerForm = () => {
   const { t } = useTranslation(['partner', 'common']);
   const navigate = useNavigate();
   const form = usePartnerForm();
 
-  const openPartner = (partner: IPartner): void => {
-    void navigate(getPartnerPath(partner.id));
+  const openPartner = ({ id }: Pick<IPartner, 'id'>): void => {
+    void navigate(getPartnerPath(id));
   };
   const flow = useCreatePartnerFlow({
     onCreated: openPartner,
-    onCodeTaken: () => {
-      form.setError(
-        'code',
-        { type: 'server', message: 'partner:form.error.codeTaken' },
-        { shouldFocus: true },
-      );
+    onUsedExisting: openPartner,
+    onFieldError: (error) => {
+      setPartnerServerError(form, error);
     },
   });
+  const { choice, supplement } = flow;
 
   return (
     <>
@@ -45,10 +45,41 @@ export const CreatePartnerForm = () => {
       />
       {flow.duplicates ? (
         <DuplicatePartnerDialog
-          matches={flow.duplicates.matches}
-          onCreateNew={flow.createAnyway}
+          error={choice.existingError}
+          isBusy={choice.isAddingAlias}
+          onCreateNew={choice.createNew}
           onDismiss={flow.dismissDuplicates}
-          onUseExisting={openPartner}
+          onUseExisting={choice.chooseExisting}
+          suggestions={flow.duplicates.suggestions}
+          typedName={flow.duplicates.input.name}
+        />
+      ) : null}
+      {/* QT-22 d and g, asked over the dialog, which stays under them. */}
+      {choice.prompt ? (
+        <PartnerConfirmDialog
+          cancelLabel={t('form.cancel')}
+          confirmLabel={t(`duplicate.${choice.prompt.kind}.confirm`)}
+          error={choice.promptError}
+          isPending={choice.isPromptPending}
+          onCancel={choice.cancelPrompt}
+          onConfirm={choice.confirmPrompt}
+          pendingLabel={t('form.saving')}
+          title={t(`duplicate.${choice.prompt.kind}.title`, { code: choice.prompt.partner.code })}
+        />
+      ) : null}
+      {/* QT-22 c, once the name is kept. With no "Hủy", Escape is "Bỏ qua". */}
+      {supplement.question ? (
+        <PartnerConfirmDialog
+          cancelLabel={t('supplement.skip')}
+          confirmLabel={t('supplement.confirm')}
+          description={supplement.description}
+          error={supplement.error}
+          isConfirmDisabled={supplement.isConfirmDisabled}
+          isPending={supplement.isPending}
+          onCancel={supplement.skip}
+          onConfirm={supplement.confirm}
+          pendingLabel={t('form.saving')}
+          title={t('supplement.title')}
         />
       ) : null}
     </>

@@ -50,6 +50,12 @@ const envShape = z.object({
     // The decoder skips what is not base64, so the text itself is checked too.
     .regex(/^[A-Za-z0-9+/]{43}=$/, { error: 'must be 32 bytes encoded in base64' }),
   CORS_ORIGINS: z.string().default(''),
+  // The address users open Finny at, such as https://finny.hoanlong.vn: a notice links to the
+  // page it is about. Left out, notices carry no link.
+  WEB_APP_URL: z
+    .union([z.url(), z.literal('')])
+    .default('')
+    .transform((value) => value.replace(/\/+$/, '')),
   // Reverse proxies (the frontend server) allowed to name the client in X-Forwarded-For.
   // Addresses only: a hop count or `true` would let any caller of this port forge its address.
   TRUST_PROXY: z
@@ -63,6 +69,12 @@ const envShape = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
   // A notice that could not be sent is tried again after this long (FIN-04 QT-28.1: 5 minutes).
   NOTIFICATION_RETRY_SECONDS: z.coerce.number().int().positive().default(300),
+  // The daily jobs (the duplicate scan at 01:00, the code change reminder at 08:00). Off in the
+  // e2e suite, which runs them itself: a scan of its own would change what a test sees.
+  SCHEDULED_JOBS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(10),

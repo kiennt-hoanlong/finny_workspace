@@ -1,26 +1,34 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
   ECompanyRole,
   ECompanyStatus,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
+  EPartnerSearchMatchField,
   IPartner,
   IPartnerCodeChange,
+  EPermissionAction,
   IWorkingCompany,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
+import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
 import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { mergeThroughSuggestion } from './support/merge';
+import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerListItemSchema,
   partnerSchema,
 } from './support/schemas';
 
@@ -39,6 +47,8 @@ const REASON = 'Chuẩn hoá mã theo tên viết tắt';
 interface ISignedIn {
   id: string;
   token: string;
+  /** The working company, sent with each write (FIN-01 QT-08 d). */
+  companyId: string;
 }
 
 /** A row of "Các bước duyệt", with its company by code. */
@@ -80,19 +90,19 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const user = await createUser(app, { defaultCompanyId: company.id, name });
     await Promise.all(roles.map((role) => grantRole(app, user.id, company.id, role)));
     const session = loginResultSchema.parse((await signIn(app, user.email)).data);
-    return { id: user.id, token: session.accessToken };
+    return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
-  const get = (path: string, as: ISignedIn): Promise<IReply> =>
+  const get = (path: string, as: Pick<ISignedIn, 'token'>): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn): Promise<IReply> =>
-    app.api.post(path, { token: as.token, body });
+    app.api.post(path, { token: as.token, companyId: as.companyId, body });
 
   let partnerCount = 0;
   /** Named without its code: a search by a code finds the partner by that code alone. */
   const createPartnerReply = (code: string): Promise<IReply> => {
     partnerCount += 1;
-    return post('/partners', { code, name: `Đối tác số ${partnerCount}` }, accountant);
+    return post('/partners', partnerBody({ code, name: `Đối tác số ${partnerCount}` }), accountant);
   };
 
   const createPartner = async (code: string): Promise<IPartner> => {
@@ -156,12 +166,52 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
 
   const statusAndCode = ({ status, code }: IReply): [number, string | undefined] => [status, code];
 
+  /** The page of a request, which its notices link to. */
+  const linkOf = ({ id }: IPartnerCodeChange): string =>
+    `https://finny.test/catalogs/partners/code-changes/${id}`;
+
+  /** What told a submitter that their request was rejected (UC 4.10 4a). */
+  const rejectionNotices = () =>
+    app.prisma.notificationOutbox.findMany({
+      where: { kind: ENotificationKind.PartnerCodeChangeRejected },
+      select: { recipientUserIds: true, payload: true },
+    });
+
+  /** Who was reminded to change the code in MISA too, an id for each notice (QT-25 d). */
+  const misaReminderRecipients = async (): Promise<string[]> => {
+    const notices = await app.prisma.notificationOutbox.findMany({
+      where: { kind: ENotificationKind.PartnerCodeChangeMisaReminder },
+      select: { recipientUserIds: true },
+    });
+    return notices.flatMap(({ recipientUserIds }) => recipientUserIds).sort();
+  };
+
+  /** The texts of the mails sent to a user under `subject`: mails go out after the answer. */
+  const mailsTo = async ({ id }: ISignedIn, subject: string): Promise<string[]> => {
+    const { email } = await app.prisma.user.findUniqueOrThrow({
+      where: { id },
+      select: { email: true },
+    });
+    const texts = (): string[] =>
+      app.outbox
+        .filter((mail) => mail.to === email && mail.subject === subject)
+        .map(({ text }) => text);
+    for (let round = 0; round < 80 && texts().length === 0; round += 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+    }
+    return texts();
+  };
+
   beforeAll(async () => {
     app = await startApp();
   });
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    // A CEO may send a request too where the matrix gives the role the Update cell (QT-19 d).
+    await allowPartnerDirectory(app, { [ECompanyRole.Ceo]: [EPermissionAction.Update] });
     hoanLong = await createCompany(app, { code: 'HL', name: 'Công ty Hoàn Long' });
     accountant = await signInAt(hoanLong, [CompanyRole.ACCOUNTANT], 'Kế toán Hoàn Long');
     chiefAccountant = await signInAt(
@@ -263,11 +313,35 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const found = await get('/partners?q=KH0007', accountant);
     expect(
       z
-        .array(partnerSchema)
+        .array(partnerListItemSchema)
         .parse(found.data)
         .map(({ id }) => id),
     ).toEqual([partner.id]);
     await expect(pendingOf(partner, ceo)).resolves.toBeNull();
+  });
+
+  it('finds the partner by the code it had, saying the code is an old one (QT-25 b)', async () => {
+    const partner = await createPartner('KH0007');
+    const sent = await send(partner, 'KH-ANPHAT', accountant);
+    decided(await approve(sent, ChiefAccountant, chiefAccountant));
+    decided(await approve(sent, Ceo, ceo));
+
+    const found = await get('/partners?q=KH0007', accountant);
+
+    // The list writes "KH0007 là mã cũ của đối tác này" under KH-ANPHAT.
+    expect(
+      z
+        .array(partnerListItemSchema)
+        .parse(found.data)
+        .map(({ code, searchMatches }) => ({ code, searchMatches })),
+    ).toEqual([
+      {
+        code: 'KH-ANPHAT',
+        searchMatches: [
+          { field: EPartnerSearchMatchField.OldCode, value: 'KH0007', bankName: null },
+        ],
+      },
+    ]);
   });
 
   it('skips the chief accountant step when a chief accountant sends: only the CEO approves (P0-S5)', async () => {
@@ -333,6 +407,90 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     ]);
     await expect(pendingOf(partner, accountant)).resolves.toBeNull();
     expect((await sendReply(partner, 'KH-ANPHAT', accountant)).status).toBe(201);
+  });
+
+  it('tells the submitter once, with the reason, that the chief accountant rejected the request (UC 4.10 4a)', async () => {
+    const partner = await createPartner('KH0007');
+    const sent = await send(partner, 'KH-ANPHAT', accountant);
+    const reason = 'KH-ANPHAT đã dành cho khách hàng khác';
+
+    decided(await reject(sent, ChiefAccountant, reason, chiefAccountant));
+
+    await expect(rejectionNotices()).resolves.toEqual([
+      {
+        recipientUserIds: [accountant.id],
+        payload: {
+          oldCode: 'KH0007',
+          newCode: 'KH-ANPHAT',
+          companyName: 'Công ty Hoàn Long',
+          reason,
+          link: linkOf(sent),
+        },
+      },
+    ]);
+    await expect(mailsTo(accountant, 'Finny: yêu cầu đổi mã bị từ chối')).resolves.toEqual([
+      'Yêu cầu đổi mã KH0007 thành KH-ANPHAT của Công ty Hoàn Long bị từ chối, mã giữ nguyên. ' +
+        `Lý do: ${reason}: ${linkOf(sent)}`,
+    ]);
+  });
+
+  it('lets the CEO reject at their step with a reason only: the code stays and the submitter is told (UC 4.10 5a)', async () => {
+    const partner = await createPartner('KH0007');
+    const sent = await send(partner, 'KH-ANPHAT', accountant);
+    decided(await approve(sent, ChiefAccountant, chiefAccountant));
+    const reason = 'KH-ANPHAT chưa có bên MISA';
+
+    const blank = await reject(sent, Ceo, '   ', ceo);
+
+    expect(statusAndCode(blank)).toEqual([400, EApiErrorCode.ValidationFailed]);
+    const waiting = await read(sent, ceo);
+    expect(waiting).toMatchObject({ status: Pending, viewer: { decidableRole: Ceo } });
+    expect(stepsOf(waiting)).toEqual([
+      stepRow(ChiefAccountant, STEP_APPROVED),
+      stepRow(Ceo, Waiting),
+    ]);
+    await expect(rejectionNotices()).resolves.toEqual([]);
+
+    const rejected = decided(await reject(sent, Ceo, reason, ceo));
+
+    expect(rejected).toMatchObject({
+      status: Rejected,
+      partner: { code: 'KH0007' },
+      viewer: { canWithdraw: false, decidableRole: null },
+    });
+    expect(rejected.closedAt).not.toBeNull();
+    expect(stepsOf(rejected)).toEqual([
+      stepRow(ChiefAccountant, STEP_APPROVED),
+      stepRow(Ceo, STEP_REJECTED),
+    ]);
+    expect(rejected.steps[1]).toMatchObject({ decidedBy: { id: ceo.id }, rejectReason: reason });
+    await expect(codeOf(partner)).resolves.toBe('KH0007');
+    await expect(pendingOf(partner, accountant)).resolves.toBeNull();
+    await expect(rejectionNotices()).resolves.toEqual([
+      {
+        recipientUserIds: [accountant.id],
+        payload: {
+          oldCode: 'KH0007',
+          newCode: 'KH-ANPHAT',
+          companyName: 'Công ty Hoàn Long',
+          reason,
+          link: linkOf(sent),
+        },
+      },
+    ]);
+    // QT-18: the rejection is logged; the blank one left nothing.
+    await expect(
+      app.prisma.auditLog.findMany({
+        where: {
+          objectType: EAuditObjectType.PartnerCodeChange,
+          objectId: sent.id,
+          action: EAuditAction.Update,
+        },
+        select: { actorId: true, after: true },
+      }),
+    ).resolves.toMatchObject([
+      { actorId: ceo.id, after: { status: Rejected, role: Ceo, rejectReason: reason } },
+    ]);
   });
 
   it('lets one of two chief accountants deciding at once decide: the other is told it was decided', async () => {
@@ -477,6 +635,49 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     ]);
   });
 
+  it('refuses the codes of a deleted partner, and a new code longer than 30 characters (UC 4.10 3a, QT-02 a)', async () => {
+    const partner = await createPartner('KH0007');
+    // KH0009 became KH-SAOMAI, then was deleted: it keeps both codes (QT-12 d).
+    const deleted = await createPartner('KH0009');
+    decided(await approve(await send(deleted, 'KH-SAOMAI', chiefAccountant), Ceo, ceo));
+    const removed = await app.api.delete(`/partners/${deleted.id}`, {
+      token: accountant.token,
+      companyId: accountant.companyId,
+    });
+    expect(removed.status).toBe(204);
+    const longest = 'KH-'.padEnd(30, 'A');
+
+    const [byCode, byOldCode, tooLong] = [
+      await sendReply(partner, 'KH-SAOMAI', accountant),
+      await sendReply(partner, 'kh0009', accountant),
+      await sendReply(partner, `${longest}A`, accountant),
+    ];
+
+    expect([byCode, byOldCode, tooLong].map(statusAndCode)).toEqual([
+      [409, EApiErrorCode.PartnerCodeTaken],
+      [409, EApiErrorCode.PartnerCodeTaken],
+      [400, EApiErrorCode.ValidationFailed],
+    ]);
+    // The length of the new code is the one fault named.
+    expect(z.object({ errors: z.array(z.string()) }).parse(tooLong.body).errors).toEqual([
+      'newCode must be shorter than or equal to 30 characters',
+    ]);
+    await expect(pendingOf(partner, accountant)).resolves.toBeNull();
+    await expect(send(partner, longest, accountant)).resolves.toMatchObject({ newCode: longest });
+  });
+
+  it('refuses the code of a partner merged into it, as Q19 of the FIN-03 plan leaves that for later (UC 4.10 3a)', async () => {
+    const kept = await createPartner('DT00015');
+    const merged = await createPartner('KH-03');
+    await mergeThroughSuggestion(app, kept, merged);
+
+    const reply = await sendReply(kept, 'KH-03', chiefAccountant);
+
+    expect(statusAndCode(reply)).toEqual([409, EApiErrorCode.PartnerCodeTaken]);
+    await expect(pendingOf(kept, chiefAccountant)).resolves.toBeNull();
+    await expect(codeOf(kept)).resolves.toBe('DT00015');
+  });
+
   it('refuses the last approval when another partner took the code meanwhile, and the request still waits', async () => {
     const partner = await createPartner('KH0007');
     const sent = await send(partner, 'KH-ANPHAT', chiefAccountant);
@@ -514,6 +715,7 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const atHoanLong = await send(await createPartner('KH0007'), 'KH-ANPHAT', chiefAccountant);
     const switched = await post('/auth/active-company', { companyId: mindra.id }, chiefAccountant);
     expect(switched.status).toBe(200);
+    chiefAccountant.companyId = mindra.id;
 
     const atMindra = await send(await createPartner('KH0008'), 'KH-SAOMAI', chiefAccountant);
 
@@ -575,6 +777,91 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       stepRow(Ceo, Waiting, 'HL'),
     ]);
     expect(decided(await approve(sent, Ceo, ceo))).toMatchObject({ status: Approved });
+  });
+
+  describe('sent by the head of sales, a requester given the Update cell (UC 4.10 check 2, 4)', () => {
+    let mindra: IWorkingCompany;
+    let director: ISignedIn;
+
+    /**
+     * Manager and requester at Hoàn Long, requester at Mindra (FIN-03 §1), working at `company`:
+     * holds the role of no step, so sends and never decides.
+     */
+    const signInSalesHead = async (company: IWorkingCompany): Promise<ISignedIn> => {
+      const salesHead = await signInAt(
+        company,
+        [CompanyRole.REQUESTER],
+        'Trưởng bộ phận kinh doanh',
+      );
+      const other = company.id === hoanLong.id ? mindra : hoanLong;
+      await grantRole(app, salesHead.id, other.id, CompanyRole.REQUESTER);
+      await grantRole(app, salesHead.id, hoanLong.id, CompanyRole.MANAGER);
+      return salesHead;
+    };
+
+    beforeEach(async () => {
+      await allowPartnerDirectory(app, { [ECompanyRole.Requester]: [EPermissionAction.Update] });
+      mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+      director = await signInAt(mindra, [CompanyRole.CEO], 'Giám đốc Mindra');
+      // The chief accountant holds the role at both companies (FIN-03 §1).
+      await grantRole(app, chiefAccountant.id, mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
+    });
+
+    it('waits for the chief accountant, then the CEO, and reminds the sender and the chief accountant of MISA once each', async () => {
+      const salesHead = await signInSalesHead(hoanLong);
+      const partner = await createPartner('DT00127');
+
+      const sent = await send(partner, 'DT00210', salesHead);
+
+      expect(stepsOf(sent)).toEqual([stepRow(ChiefAccountant, Waiting), stepRow(Ceo, Upcoming)]);
+      await expect(read(sent, ceo)).resolves.toMatchObject({ viewer: { decidableRole: null } });
+      expect(statusAndCode(await approve(sent, Ceo, ceo))).toEqual([
+        409,
+        EApiErrorCode.PartnerCodeChangeDecided,
+      ]);
+
+      decided(await approve(sent, ChiefAccountant, chiefAccountant));
+
+      await expect(codeOf(partner)).resolves.toBe('DT00127');
+      await expect(read(sent, ceo)).resolves.toMatchObject({ viewer: { decidableRole: Ceo } });
+
+      expect(decided(await approve(sent, Ceo, ceo))).toMatchObject({
+        status: Approved,
+        partner: { code: 'DT00210' },
+      });
+      await expect(codeOf(partner)).resolves.toBe('DT00210');
+      await expect(misaReminderRecipients()).resolves.toEqual(
+        [salesHead.id, chiefAccountant.id].sort(),
+      );
+    });
+
+    it('reminds the sender and the director of MISA once each when Mindra has no chief accountant left (FIN-04 QT-44)', async () => {
+      const salesHead = await signInSalesHead(mindra);
+      const partner = await createPartner('DT00127');
+      const sent = await send(partner, 'DT00210', salesHead);
+      expect(stepsOf(sent)).toEqual([
+        stepRow(ChiefAccountant, Waiting, 'MDR'),
+        stepRow(Ceo, Upcoming, 'MDR'),
+      ]);
+      decided(await approve(sent, ChiefAccountant, chiefAccountant));
+      await app.prisma.user.update({
+        where: { id: chiefAccountant.id },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      const approved = decided(await approve(sent, Ceo, director));
+
+      expect(approved).toMatchObject({
+        status: Approved,
+        partner: { code: 'DT00210' },
+        misaCompanies: [{ code: 'MDR' }],
+      });
+      expect(stepsOf(approved)).toEqual([
+        stepRow(ChiefAccountant, STEP_APPROVED, 'MDR'),
+        stepRow(Ceo, STEP_APPROVED, 'MDR'),
+      ]);
+      await expect(misaReminderRecipients()).resolves.toEqual([salesHead.id, director.id].sort());
+    });
   });
 
   it('blocks every command while the request company is inactive (UC 4.10 4f)', async () => {
@@ -672,7 +959,6 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     const byChiefAccountant = await get('/partner-code-changes/preview', chiefAccountant);
     const byAccountant = await get('/partner-code-changes/preview', accountant);
     const withoutCompany = await get('/partner-code-changes/preview', {
-      id: noCompany.id,
       token: session.accessToken,
     });
 

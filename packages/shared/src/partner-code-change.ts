@@ -112,6 +112,11 @@ export interface IPartnerCodeChange {
    */
   mergedInto: ICodedRef | null;
   /**
+   * The partner was deleted: a request waiting was rejected then, nobody rejecting it, "Đối tác đã
+   * bị xóa" (QT-12 c). The partner keeps its code and name here; its page no longer opens.
+   */
+  isPartnerDeleted: boolean;
+  /**
    * Empty until the request is approved; then the companies whose MISA needs the new code too
    * (QT-25 d), for "Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200". The screen
    * shows that once, to the approver of the last step, right after approving.
@@ -149,3 +154,10 @@ export interface IPartnerCodeChangePreview {
   company: IPartnerCodeChangeCompany;
   steps: Pick<IPartnerCodeChangeStep, 'role' | 'company' | 'skipReason'>[];
 }
+
+/**
+ * The page of a request in the web application, which notices link to (QT-24.4 c). It follows the
+ * router of finny_fe: `catalogs/partners/code-changes/:changeId`.
+ */
+export const partnerCodeChangePagePath = (changeId: string): string =>
+  `/catalogs/partners/code-changes/${encodeURIComponent(changeId)}`;

@@ -1,23 +1,71 @@
 import {
+  ECompanyStatus,
   EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
   EPartnerCodeChangeStatus,
+  EPartnerKind,
+  EPartnerMergeSuggestionStatus,
+  EPartnerSource,
   EPartnerStatus,
+  EPartnerTaxCodeProblem,
+  ICodedRef,
+  IPartnerExportRow,
+  IPartnerRevealedNumbers,
+  IPartnerSaveMergeSuggestion,
   normalizePartnerNameKey,
+  PARTNER_EXPORT_MAX_ROWS,
+  partnerTaxCodeProblem,
+  TPartnerExportQuery,
 } from '@finny/shared';
-import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
-import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
-import { PartnerQueryDto } from './dto/partner-query.dto';
+import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
+import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
-import { isPartnerCodeTaken } from './partner-codes';
-import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
-import { IPartnerView, PARTNER_VIEW_SELECT, toPartnerView } from './partner.view';
+import { PartnerAccessService } from './partner-access.service';
+import {
+  auditTaxCode,
+  PARTNER_COMPANY_SETTING_AUDIT_SELECT,
+  PartnerAuditService,
+  partnerAuditEntry,
+  toSettingAuditValues,
+} from './partner-audit.service';
+import { PARTNER_BANK_ACCOUNT_ORDER } from './partner-bank-account.view';
+import {
+  CODE_CHANGE_NOTICE_SELECT,
+  PartnerCodeChangeNoticesService,
+} from './partner-code-change-notices.service';
+import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
+import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
+import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
+import {
+  assertUnchangedSince,
+  partnerCodeTakenError,
+  partnerInConfirmedMergeError,
+  partnerMergedError,
+} from './partner-errors';
+import { carriesName } from './partner-match.rules';
+import { LIVE_PARTNER } from './partner-scope';
+import { IPartnerSearch, PartnerSearchService } from './partner-search.service';
+import {
+  IPartnerListItemView,
+  IPartnerView,
+  ISavedPartnerView,
+  maskPersonNumber,
+  PARTNER_VIEW_SELECT,
+  toPartnerView,
+} from './partner.view';
 
 /** `true`: the partners that are one of our own companies. `false`: every other partner. */
 const toInternalFilter = (isInternal: boolean): Prisma.PartnerWhereInput =>
@@ -31,33 +79,26 @@ const toMergedFilter = (isMerged: boolean): Prisma.PartnerWhereInput => ({
   status: isMerged ? EPartnerStatus.Merged : { not: EPartnerStatus.Merged },
 });
 
-const toWhere = ({
-  q,
-  taxCode,
-  kind,
-  status,
-  isCustomer,
-  isSupplier,
-  groupId,
-  isInternal,
-  isMerged,
-  source,
-}: PartnerQueryDto): Prisma.PartnerWhereInput => {
-  const text = q
-    ? { contains: escapeLikePattern(q), mode: Prisma.QueryMode.insensitive }
-    : undefined;
-  const anyName = text && [
-    { code: text },
-    // QT-25 b: an old code still finds the partner that carried it.
-    { codeChanges: { some: { status: EPartnerCodeChangeStatus.Approved, oldCode: text } } },
-    { name: text },
-    { shortName: text },
-    { taxCode: text },
-    { aliases: { some: { name: text } } },
-  ];
+const toWhere = (
+  {
+    taxCode,
+    kind,
+    status,
+    isCustomer,
+    isSupplier,
+    groupId,
+    isInternal,
+    isMerged,
+    source,
+    createdFrom,
+    createdTo,
+  }: TPartnerExportQuery,
+  search: IPartnerSearch | null,
+): Prisma.PartnerWhereInput => {
   // Prisma leaves out a condition whose value is `undefined`.
   return {
-    ...(anyName ? { OR: anyName } : {}),
+    ...LIVE_PARTNER,
+    ...(search ? { id: { in: search.ids } } : {}),
     ...(taxCode ? { taxCode } : {}),
     kind,
     status,
@@ -67,26 +108,187 @@ const toWhere = ({
     ...(groupId ? { groups: { some: { groupId } } } : {}),
     ...(isInternal === undefined ? {} : toInternalFilter(isInternal)),
     ...(isMerged === undefined ? {} : { AND: [toMergedFilter(isMerged)] }),
+    ...(createdFrom || createdTo
+      ? {
+          createdAt: {
+            ...(createdFrom ? { gte: vietnamDayStart(createdFrom) } : {}),
+            ...(createdTo ? { lt: vietnamDayEnd(createdTo) } : {}),
+          },
+        }
+      : {}),
   };
 };
 
+/** QT-36 b: the columns of the MISA template, and nothing else. */
+const PARTNER_EXPORT_SELECT = {
+  code: true,
+  name: true,
+  kind: true,
+  taxCode: true,
+  address: true,
+  phone: true,
+  email: true,
+  isCustomer: true,
+  isSupplier: true,
+  groups: {
+    select: { group: { select: { id: true, code: true, name: true } } },
+    orderBy: { group: { code: 'asc' } },
+  },
+} as const satisfies Prisma.PartnerSelect;
+
+/** QT-12 c: why the code change requests of a deleted partner were rejected. */
+const PARTNER_DELETED_REASON = 'Đối tác đã bị xóa';
+
+/** What a deletion reads: what it checks, and the partner as it was for the audit log. */
+const DELETION_SELECT = {
+  code: true,
+  name: true,
+  shortName: true,
+  kind: true,
+  status: true,
+  isCustomer: true,
+  isSupplier: true,
+  isForeign: true,
+  taxCode: true,
+  identityNo: true,
+  address: true,
+  phone: true,
+  email: true,
+  contactName: true,
+  internalCompanyId: true,
+  aliases: { select: { name: true } },
+  bankAccounts: {
+    select: {
+      bankId: true,
+      foreignBankName: true,
+      foreignSwiftCode: true,
+      accountNo: true,
+      isDefault: true,
+    },
+  },
+  companySettings: { select: PARTNER_COMPANY_SETTING_AUDIT_SELECT },
+  groups: { select: { groupId: true } },
+} as const satisfies Prisma.PartnerSelect;
+
+/** QT-02 b: a partner given a code may meet one saved at the same moment; it tries again. */
+const AUTO_CODE_ATTEMPTS = 5;
+
+const companyUnavailableError = (): AppException =>
+  new AppException(
+    HttpStatus.BAD_REQUEST,
+    EApiErrorCode.PartnerCompanyUnavailable,
+    'The company does not exist or is inactive',
+  );
+
 /** The rules the database holds for a partner write, as the errors a client reads. */
 const toWriteError = (error: unknown): unknown => {
-  const fields = uniqueViolationFields(error);
-  if (fields.includes('code')) {
+  if (uniqueViolationFields(error).includes('code')) {
     return partnerCodeTakenError();
   }
-  if (fields.includes('internalCompanyId')) {
-    return new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.PartnerCompanyTaken,
-      'Another partner is already this company',
-    );
-  }
   if (isForeignKeyViolation(error, 'internalCompanyId')) {
-    return new BadRequestException('Company not found');
+    return companyUnavailableError();
   }
   return error;
+};
+
+/** What the fields of a partner must keep together. */
+interface IPartnerRuleFields {
+  kind: EPartnerKind;
+  isForeign: boolean;
+  taxCode: string | null;
+  isCustomer: boolean;
+  isSupplier: boolean;
+}
+
+/** UC 4.2 step 3: a partner is a customer, a supplier, or both. */
+const assertHasRole = ({ isCustomer, isSupplier }: IPartnerRuleFields): void => {
+  if (!isCustomer && !isSupplier) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      EApiErrorCode.PartnerRoleRequired,
+      'A partner is a customer, a supplier or both',
+    );
+  }
+};
+
+/** QT-04: the tax code its kind and country need. */
+const assertTaxCode = (partner: IPartnerRuleFields): void => {
+  const problem = partnerTaxCodeProblem(partner);
+  if (problem === EPartnerTaxCodeProblem.Required) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      EApiErrorCode.PartnerTaxCodeRequired,
+      'An organization in Vietnam needs a tax code',
+    );
+  }
+  if (problem === EPartnerTaxCodeProblem.Invalid) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      EApiErrorCode.PartnerTaxCodeInvalid,
+      'The tax code is not in the form the partner kind needs',
+    );
+  }
+};
+
+/** QT-06: a partner stands for an active company. A company that stops later keeps its partners. */
+const assertCompanyTakesPartners = async (
+  tx: Prisma.TransactionClient,
+  companyId: string,
+): Promise<void> => {
+  const active = await tx.company.count({
+    where: { id: companyId, status: ECompanyStatus.Active },
+  });
+  if (active === 0) {
+    throw companyUnavailableError();
+  }
+};
+
+/** The fields of `POST /partners` as they are stored, `code` left for the caller to decide. */
+export type TNewPartnerFields = Omit<CreatePartnerDto, 'code' | 'groupIds' | 'notDuplicateOfIds'>;
+
+/**
+ * Writes a new partner under every rule of a partner the API takes, in the caller's transaction:
+ * an import adds its partners through it too. `code` is already free (QT-01) or freshly given
+ * (QT-02); a taken one still meets the unique index.
+ */
+export const insertPartner = async (
+  tx: Prisma.TransactionClient,
+  {
+    code,
+    groupIds,
+    fields,
+    source,
+  }: { code: string; groupIds: string[]; fields: TNewPartnerFields; source: EPartnerSource },
+  actorId: string,
+): Promise<IPartnerView> => {
+  const kind = fields.kind ?? EPartnerKind.Organization;
+  const rules: IPartnerRuleFields = {
+    kind,
+    isForeign: fields.isForeign ?? false,
+    taxCode: fields.taxCode ?? null,
+    isCustomer: fields.isCustomer ?? false,
+    isSupplier: fields.isSupplier ?? false,
+  };
+  assertHasRole(rules);
+  assertTaxCode(rules);
+  if (fields.internalCompanyId) {
+    await assertCompanyTakesPartners(tx, fields.internalCompanyId);
+  }
+  await assertGroupsTakeMembers(tx, groupIds);
+  const partner = await tx.partner.create({
+    data: {
+      ...fields,
+      code,
+      // Table 4.2 field 16: an organization's ID number is not kept.
+      identityNo: kind === EPartnerKind.Individual ? fields.identityNo : null,
+      source,
+      createdById: actorId,
+      updatedById: actorId,
+      groups: { create: groupIds.map((groupId) => ({ groupId })) },
+    },
+    select: PARTNER_VIEW_SELECT,
+  });
+  return toPartnerView(partner);
 };
 
 /** An inactive group keeps its partners but takes no new one; an unknown one takes none either. */
@@ -111,10 +313,24 @@ const assertGroupsTakeMembers = async (
 
 @Injectable()
 export class PartnersService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(PartnersService.name);
 
-  async findAll(query: PartnerQueryDto): Promise<PaginatedResult<IPartnerView>> {
-    const where = toWhere(query);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly duplicateHints: PartnerDuplicateHintsService,
+    private readonly duplicateScan: PartnerDuplicateScanService,
+    private readonly audit: PartnerAuditService,
+    private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
+    private readonly access: PartnerAccessService,
+    private readonly search: PartnerSearchService,
+  ) {}
+
+  async findAll(
+    query: PartnerQueryDto,
+    user: IAuthUser,
+  ): Promise<PaginatedResult<IPartnerListItemView>> {
+    const search = await this.searchFor(query, user);
+    const where = toWhere(query, search);
     const [partners, total] = await this.prisma.$transaction([
       this.prisma.partner.findMany({
         where,
@@ -125,12 +341,85 @@ export class PartnersService {
       }),
       this.prisma.partner.count({ where }),
     ]);
-    return new PaginatedResult(partners.map(toPartnerView), total, query);
+    return new PaginatedResult(
+      partners.map((partner) => ({
+        ...toPartnerView(partner),
+        searchMatches: search?.matchesOf(partner.id) ?? [],
+      })),
+      total,
+      query,
+    );
+  }
+
+  /**
+   * UC 4.1 bước 3: what the words of the search find. The directory holds thousands of partners,
+   * so the list filters on the ids found. `null` without words.
+   */
+  private async searchFor(
+    { q }: TPartnerExportQuery,
+    user: IAuthUser,
+  ): Promise<IPartnerSearch | null> {
+    if (!q) {
+      return null;
+    }
+    const withPrivateFields = await this.access.searchesPrivateFields(user);
+    return this.search.find(q, { withPrivateFields });
+  }
+
+  /**
+   * QT-36: the partners the list shows under these filters, "Ngày tạo" included, for "Xuất ra
+   * Excel". The export is a line of the audit log, with its filters and how many it held. An
+   * administrator gets a person's tax code masked (QT-34 b).
+   */
+  async exportRows(
+    query: PartnerExportQueryDto,
+    actor: IAuthUser,
+    context: IAuditContext,
+  ): Promise<IPartnerExportRow[]> {
+    const masksPersons = await this.access.isAdministrator(actor.id);
+    const search = await this.searchFor(query, actor);
+    return this.prisma.$transaction(async (tx) => {
+      const partners = await tx.partner.findMany({
+        where: toWhere(query, search),
+        select: PARTNER_EXPORT_SELECT,
+        orderBy: { code: 'asc' },
+        take: PARTNER_EXPORT_MAX_ROWS + 1,
+      });
+      if (partners.length > PARTNER_EXPORT_MAX_ROWS) {
+        throw new AppException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          EApiErrorCode.PartnerExportTooLarge,
+          `More than ${PARTNER_EXPORT_MAX_ROWS} partners match the filters`,
+        );
+      }
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Export, EAuditObjectType.Partner, null, {
+          after: { filters: { ...query }, rowCount: partners.length },
+        }),
+      );
+      return partners.map(({ groups, taxCode, ...partner }) => ({
+        ...partner,
+        taxCode:
+          masksPersons && taxCode !== null ? maskPersonNumber(partner.kind, taxCode) : taxCode,
+        groups: groups.map(({ group }) => group),
+      }));
+    });
+  }
+
+  /** The companies a partner can stand for: the active ones (QT-06), by code. */
+  findInternalCompanies(): Promise<ICodedRef[]> {
+    return this.prisma.company.findMany({
+      where: { status: ECompanyStatus.Active },
+      select: { id: true, code: true, name: true },
+      orderBy: { code: 'asc' },
+    });
   }
 
   async findOne(id: string): Promise<IPartnerView> {
     const partner = await this.prisma.partner.findUnique({
-      where: { id },
+      where: { id, ...LIVE_PARTNER },
       select: PARTNER_VIEW_SELECT,
     });
     if (!partner) {
@@ -140,56 +429,136 @@ export class PartnersService {
   }
 
   /**
-   * The unique indexes decide a taken code or company, so two requests for one code cannot both
-   * succeed; an old code is read first (QT-01). Serializable because the groups are read before
-   * the memberships are written.
+   * The unique index decides a taken code, so two requests for one code cannot both succeed; an
+   * old code is read first (QT-01). Without a code the partner is given the next one (QT-02), and
+   * tries again when a partner saved at the same moment took it. Serializable because the groups
+   * and the company are read before the partner is written. The answer to the duplicate dialog is
+   * written with the partner (QT-22 e, f), and the suggestions it leaves waiting are answered.
    */
   async create(
-    { groupIds = [], ...fields }: CreatePartnerDto,
-    actorId: string,
-  ): Promise<IPartnerView> {
-    try {
-      return await this.prisma.serializable(async (tx) => {
-        if (await isPartnerCodeTaken(tx, fields.code)) {
-          throw partnerCodeTakenError();
-        }
-        await assertGroupsTakeMembers(tx, groupIds);
-        const partner = await tx.partner.create({
-          data: {
-            ...fields,
-            createdById: actorId,
-            updatedById: actorId,
-            groups: { create: groupIds.map((groupId) => ({ groupId })) },
-          },
-          select: PARTNER_VIEW_SELECT,
+    {
+      code,
+      groupIds = [],
+      notDuplicateOfIds = [],
+      source = EPartnerSource.Manual,
+      ...fields
+    }: CreatePartnerDto,
+    actor: IAuthUser,
+    context: IAuditContext,
+  ): Promise<ISavedPartnerView> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.prisma.serializable(async (tx) => {
+          if (code && (await isPartnerCodeTaken(tx, code))) {
+            throw partnerCodeTakenError();
+          }
+          const partner = await insertPartner(
+            tx,
+            {
+              code: code || (await nextPartnerAutoCode(tx)),
+              groupIds,
+              fields,
+              source,
+            },
+            actor.id,
+          );
+          const createdMergeSuggestions = await this.duplicateHints.saveNotDuplicateOf(
+            tx,
+            partner.id,
+            notDuplicateOfIds,
+            actor,
+          );
+          await this.audit.partnerCreated(tx, context, partner.id);
+          return { ...partner, createdMergeSuggestions };
         });
-        return toPartnerView(partner);
-      });
-    } catch (error) {
-      throw toWriteError(error);
+      } catch (error) {
+        const codeGivenWasTaken = !code && uniqueViolationFields(error).includes('code');
+        if (!codeGivenWasTaken || attempt === AUTO_CODE_ATTEMPTS) {
+          throw toWriteError(error);
+        }
+      }
     }
   }
 
   /**
    * Serializable: the write depends on the status and the groups read just before it, and a
-   * merge running at the same time must not be undone by it.
+   * merge running at the same time must not be undone by it. Once saved, the partner is scanned
+   * for duplicates (QT-23 b), and the suggestions the scan made are answered with it.
    */
   async update(
     id: string,
-    { groupIds, ...fields }: UpdatePartnerDto,
+    dto: UpdatePartnerDto,
     actorId: string,
+    context: IAuditContext,
+  ): Promise<ISavedPartnerView> {
+    const partner = await this.write(id, dto, actorId, context);
+    return { ...partner, createdMergeSuggestions: await this.scanAfterEdit(id) };
+  }
+
+  /**
+   * The suggestions the scan made, for the message after the edit (UC 4.2 luồng sửa bước 4). A
+   * failed scan leaves the edit saved and tells of none: the nightly scan finds the pairs instead.
+   */
+  private async scanAfterEdit(id: string): Promise<IPartnerSaveMergeSuggestion[]> {
+    try {
+      return await this.duplicateScan.scanPartner(id);
+    } catch (error) {
+      this.logger.error(
+        `The duplicate scan after an edit of partner ${id} failed`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return [];
+    }
+  }
+
+  private async write(
+    id: string,
+    { groupIds, expectedUpdatedAt, ...fields }: UpdatePartnerDto,
+    actorId: string,
+    context: IAuditContext,
   ): Promise<IPartnerView> {
     try {
       return await this.prisma.serializable(async (tx) => {
         const current = await tx.partner.findUnique({
-          where: { id },
-          select: { status: true, groups: { select: { groupId: true } } },
+          where: { id, ...LIVE_PARTNER },
+          select: {
+            status: true,
+            kind: true,
+            isForeign: true,
+            taxCode: true,
+            isCustomer: true,
+            isSupplier: true,
+            internalCompanyId: true,
+            groups: { select: { groupId: true } },
+            updatedAt: true,
+          },
         });
         if (!current) {
           throw new NotFoundException('Partner not found');
         }
         if (current.status === EPartnerStatus.Merged) {
           throw partnerMergedError();
+        }
+        assertUnchangedSince(current.updatedAt, expectedUpdatedAt);
+        const before = await this.audit.readPartner(tx, id);
+        // A rule is checked when the request changes a field it reads: a partner saved before the
+        // rule keeps its other fields editable.
+        const next: IPartnerRuleFields = {
+          kind: fields.kind ?? current.kind,
+          isForeign: fields.isForeign ?? current.isForeign,
+          taxCode: fields.taxCode === undefined ? current.taxCode : fields.taxCode,
+          isCustomer: fields.isCustomer ?? current.isCustomer,
+          isSupplier: fields.isSupplier ?? current.isSupplier,
+        };
+        if (fields.isCustomer !== undefined || fields.isSupplier !== undefined) {
+          assertHasRole(next);
+        }
+        if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
+          assertTaxCode(next);
+        }
+        const { internalCompanyId } = fields;
+        if (internalCompanyId && internalCompanyId !== current.internalCompanyId) {
+          await assertCompanyTakesPartners(tx, internalCompanyId);
         }
         // Only the groups the partner joins now must be active: it may stay in an inactive one.
         const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
@@ -199,6 +568,8 @@ export class PartnersService {
           where: { id },
           data: {
             ...fields,
+            // Table 4.2 field 16: an organization's ID number is not kept.
+            ...(next.kind === EPartnerKind.Organization ? { identityNo: null } : {}),
             updatedById: actorId,
             groups: groupIds && {
               deleteMany: { groupId: { notIn: groupIds } },
@@ -207,6 +578,7 @@ export class PartnersService {
           },
           select: PARTNER_VIEW_SELECT,
         });
+        await this.audit.partnerChanged(tx, context, id, before);
         return toPartnerView(partner);
       });
     } catch (error) {
@@ -215,16 +587,22 @@ export class PartnersService {
   }
 
   /**
-   * A name the partner already carries changes nothing: its own name is checked here, its aliases
-   * by the unique index on the partner and the name key, which also keeps a name once when two
-   * requests add it together. Serializable because the status and the name are read first.
+   * QT-22 b: "Dùng đối tác này" keeps the name typed as an alias, unless the partner already
+   * carries it by its "tên chuẩn hóa" (the import card does the same). The unique index on the
+   * partner and the name key keeps a name once when two requests add it together. Serializable
+   * because the status and the names are read first.
    */
-  async addAlias(id: string, { name }: AddPartnerAliasDto, actorId: string): Promise<IPartnerView> {
+  async addAlias(
+    id: string,
+    { name }: AddPartnerAliasDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerView> {
     const nameKey = normalizePartnerNameKey(name);
     return this.prisma.serializable(async (tx) => {
       const partner = await tx.partner.findUnique({
-        where: { id },
-        select: { name: true, status: true },
+        where: { id, ...LIVE_PARTNER },
+        select: { name: true, status: true, aliases: { select: { name: true } } },
       });
       if (!partner) {
         throw new NotFoundException('Partner not found');
@@ -232,15 +610,207 @@ export class PartnersService {
       if (partner.status === EPartnerStatus.Merged) {
         throw partnerMergedError();
       }
-      if (normalizePartnerNameKey(partner.name) !== nameKey) {
-        await tx.partnerAlias.createMany({
+      if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
+        const { count } = await tx.partnerAlias.createMany({
           data: [{ partnerId: id, name, nameKey, createdById: actorId }],
           skipDuplicates: true,
         });
+        if (count > 0) {
+          const alias = await tx.partnerAlias.findFirstOrThrow({
+            where: { partnerId: id, nameKey },
+            select: { id: true },
+          });
+          await this.audit.record(
+            tx,
+            context,
+            partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
+              after: { partnerId: id, name },
+            }),
+          );
+        }
       }
       return toPartnerView(
         await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
       );
+    });
+  }
+
+  /**
+   * QT-18: an alias removed, by the name the partner lists (case and spaces ignored). The Update
+   * cell, which the controller checks. Answers with the partner.
+   */
+  async removeAlias(
+    id: string,
+    { name }: RemovePartnerAliasDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.prisma.serializable(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id, ...LIVE_PARTNER },
+        select: { status: true },
+      });
+      if (!partner) {
+        throw new NotFoundException('Partner not found');
+      }
+      if (partner.status === EPartnerStatus.Merged) {
+        throw partnerMergedError();
+      }
+      const alias = await tx.partnerAlias.findFirst({
+        where: { partnerId: id, nameKey: normalizePartnerNameKey(name) },
+        select: { id: true, name: true },
+      });
+      if (!alias) {
+        throw new NotFoundException('The partner has no such alias');
+      }
+      await tx.partnerAlias.delete({ where: { id: alias.id } });
+      const view = await tx.partner.update({
+        where: { id },
+        data: { updatedById: actorId },
+        select: PARTNER_VIEW_SELECT,
+      });
+      await this.audit.record(tx, context, {
+        action: EAuditAction.Delete,
+        objectType: EAuditObjectType.PartnerAlias,
+        module: EAuditModule.Fin03,
+        objectId: alias.id,
+        companyId: null,
+        before: { partnerId: id, name: alias.name },
+        after: null,
+      });
+      return toPartnerView(view);
+    });
+  }
+
+  /**
+   * UC 4.8 steps 3 and 4, QT-12. Finny has no vouchers and no opening balances yet (3a, 3c), so
+   * only a confirmed merge keeps a partner from deletion (3b). What goes with it: its bank
+   * accounts, its settings at each company, aliases and group memberships (step 3, QT-20 c), and
+   * its merge suggestions waiting or rejected, which hold its remembered pairs (QT-12 c). A code
+   * change waiting is rejected and its submitter told. The row stays, its contact details
+   * cleared, to hold its codes (QT-12 d).
+   * Serializable: what is checked is read first, and an error undoes all of it (4a).
+   */
+  async remove(id: string, actorId: string, context: IAuditContext): Promise<void> {
+    const noticeIds = await this.prisma.serializable(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id, ...LIVE_PARTNER },
+        select: DELETION_SELECT,
+      });
+      if (!partner) {
+        throw new NotFoundException('Partner not found');
+      }
+      if (partner.status === EPartnerStatus.Merged) {
+        throw partnerMergedError();
+      }
+      const confirmedMerges = await tx.partnerMergeSuggestion.count({
+        where: {
+          status: EPartnerMergeSuggestionStatus.Merged,
+          OR: [{ firstPartnerId: id }, { secondPartnerId: id }],
+        },
+      });
+      // QT-13.5: a partner merged into one merged into this one points at this one.
+      const mergedInto = await tx.partner.count({ where: { mergedIntoId: id } });
+      if (confirmedMerges > 0 || mergedInto > 0) {
+        throw partnerInConfirmedMergeError();
+      }
+      await tx.partnerBankAccount.deleteMany({ where: { partnerId: id } });
+      await tx.partnerCompanySetting.deleteMany({ where: { partnerId: id } });
+      await tx.partnerAlias.deleteMany({ where: { partnerId: id } });
+      await tx.partnerGroupMember.deleteMany({ where: { partnerId: id } });
+      await tx.partnerMergeSuggestion.deleteMany({
+        where: {
+          status: { not: EPartnerMergeSuggestionStatus.Merged },
+          OR: [{ firstPartnerId: id }, { secondPartnerId: id }],
+        },
+      });
+      const deletedAt = new Date();
+      const waitingChanges = await tx.partnerCodeChange.findMany({
+        where: { partnerId: id, status: EPartnerCodeChangeStatus.Pending },
+        select: CODE_CHANGE_NOTICE_SELECT,
+      });
+      await tx.partnerCodeChange.updateMany({
+        where: { partnerId: id, status: EPartnerCodeChangeStatus.Pending },
+        data: { status: EPartnerCodeChangeStatus.Rejected, closedAt: deletedAt },
+      });
+      await tx.partner.update({
+        where: { id },
+        data: {
+          deletedAt,
+          updatedById: actorId,
+          identityNo: null,
+          address: null,
+          phone: null,
+          email: null,
+          contactName: null,
+          note: null,
+          // An individual's tax code is personal data; an organization's is not.
+          ...(partner.kind === EPartnerKind.Individual ? { taxCode: null } : {}),
+        },
+      });
+      const { aliases, bankAccounts, companySettings, groups, taxCode, ...fields } = partner;
+      // The requests closed with it, as a person rejecting them would leave them.
+      await this.audit.record(
+        tx,
+        context,
+        waitingChanges.map((change) =>
+          partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerCodeChange, change.id, {
+            companyId: change.approverCompanyId,
+            before: { status: EPartnerCodeChangeStatus.Pending },
+            after: { status: EPartnerCodeChangeStatus.Rejected, reason: PARTNER_DELETED_REASON },
+          }),
+        ),
+      );
+      await this.audit.record(tx, context, {
+        action: EAuditAction.Delete,
+        objectType: EAuditObjectType.Partner,
+        module: EAuditModule.Fin03,
+        objectId: id,
+        companyId: null,
+        before: {
+          ...fields,
+          ...auditTaxCode(fields.kind, taxCode),
+          aliases: aliases.map(({ name }) => name),
+          bankAccounts,
+          companySettings: companySettings.map(toSettingAuditValues),
+          groupIds: groups.map(({ groupId }) => groupId),
+        },
+        after: null,
+      });
+      return this.codeChangeNotices.recordRejected(tx, waitingChanges, PARTNER_DELETED_REASON);
+    });
+    this.codeChangeNotices.dispatch(noticeIds);
+  }
+
+  /**
+   * QT-34 b: "Hiện", for the Update cell; an administrator never (the guard). Each reveal is a
+   * line of the log, without the numbers it showed.
+   */
+  async reveal(id: string, context: IAuditContext): Promise<IPartnerRevealedNumbers> {
+    return this.prisma.$transaction(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id, ...LIVE_PARTNER },
+        select: {
+          identityNo: true,
+          otherIdentityNos: true,
+          taxCode: true,
+          bankAccounts: {
+            select: { id: true, accountNo: true },
+            orderBy: PARTNER_BANK_ACCOUNT_ORDER,
+          },
+        },
+      });
+      if (!partner) {
+        throw new NotFoundException('Partner not found');
+      }
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Reveal, EAuditObjectType.Partner, id, {
+          after: { fields: ['identityNo', 'otherIdentityNos', 'taxCode', 'accountNo'] },
+        }),
+      );
+      return partner;
     });
   }
 }

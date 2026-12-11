@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '@mindra-ui';
-
 import { formatPartnerRoles } from '../format';
-import styles from './partner-info-card.module.css';
+import { PartnerFieldList } from './partner-field-list';
 import { PartnerSectionCard } from './partner-section-card';
 
 import type { IPartner } from '@finny/shared';
@@ -28,8 +26,8 @@ const formatCreditDays = (partner: IPartner, t: TFunction<'partner'>): string =>
 
 /**
  * Card "Thông tin chung" of design 4.3 (Figma 383:23724): label and value pairs in the order of
- * the design, three to a row on a desktop, two on a tablet, one on a phone. The header tells how
- * the partner came into the directory.
+ * the design, laid out by `PartnerFieldList`; a missing value reads "Chưa có". The header tells
+ * how the partner came into the directory.
  */
 export const PartnerInfoCard = ({ partner }: IPartnerInfoCardProps) => {
   const { t } = useTranslation('partner');
@@ -62,16 +60,9 @@ export const PartnerInfoCard = ({ partner }: IPartnerInfoCardProps) => {
       note={t('detail.source', { source: t(`source.${partner.source}`) })}
       title={t('detail.infoTitle')}
     >
-      <dl className={styles.list}>
-        {items.map(({ label, value }) => (
-          <div key={label} className={styles.item}>
-            <dt className={cn(styles.label, 'mindra-text-xs-regular')}>{label}</dt>
-            <dd className={cn(styles.value, 'mindra-text-sm-medium')}>
-              {value ?? t('detail.none')}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <PartnerFieldList
+        fields={items.map(({ label, value }) => ({ label, value: value ?? t('detail.none') }))}
+      />
     </PartnerSectionCard>
   );
 };

@@ -1,5 +1,26 @@
-/* The highlight shows the pick; the radio button stays out of sight. */
+/* Up to 20 partners (QT-21 e): in the dialog the list scrolls, the buttons under it stay in
+   sight. A row awaiting a choice grows with its card instead. */
+.dialog {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The pick: a radio button, and the highlight of its row or card. */
 .radio {
+  flex: none;
+  width: var(--mindra-checkbox-size);
+  height: var(--mindra-checkbox-size);
+  margin: 0;
+  accent-color: var(--mindra-primary);
+  cursor: pointer;
+}
+
+.radio:disabled {
+  cursor: default;
+}
+
+/* The column of the radio buttons needs no visible title. */
+.hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -8,7 +29,18 @@
   white-space: nowrap;
 }
 
-/* A phone (design 4.2, Mobile) gets one card per partner; wider screens get the grid. */
+.name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.merged,
+.summary {
+  color: var(--mindra-muted-foreground);
+}
+
+/* A phone (design 4.2 and 4.6, Mobile) gets one card per partner; wider screens get the grid. */
 .grid {
   display: none;
 }
@@ -24,13 +56,25 @@
 
 .card {
   display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-0-5);
+  align-items: center;
+  gap: var(--mindra-space-3);
   padding: var(--mindra-space-3) var(--mindra-space-4);
   border: var(--mindra-border-width-1) solid var(--mindra-border);
   border-radius: var(--mindra-radius-md);
   background: var(--mindra-muted);
+}
+
+/* Only a card that can be picked takes the click. */
+.pickable {
   cursor: pointer;
+}
+
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
 }
 
 .picked {
@@ -38,14 +82,10 @@
   background: var(--mindra-selection);
 }
 
-.summary {
-  color: var(--mindra-muted-foreground);
-}
-
-.card:has(.radio:focus-visible),
-.option:has(.radio:focus-visible) {
-  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
-  outline-offset: 1px;
+/* The pick is fixed while "Dùng đối tác này" is saved: nothing to click. */
+.card:has(.radio:disabled),
+.option:has(.radio:disabled) {
+  cursor: default;
 }
 
 @media (width >= 48rem) {
@@ -53,8 +93,10 @@
     display: none;
   }
 
-  /* Fixed layout: the header cells give the columns their width and a long name ends with an
-     ellipsis. The frame draws the outer edge, so the last row needs none. */
+  /* Fixed layout: the header cells give the columns their width. The code, the name and the
+     match break into lines, as they are what the choice is made on; a long address ends with
+     an ellipsis, its full text in the tooltip. The frame draws the outer edge, so the last row
+     needs none. */
   .grid {
     display: block;
     border: var(--mindra-border-width-1) solid var(--mindra-border);
@@ -71,6 +113,18 @@
     text-overflow: ellipsis;
   }
 
+  .grid td.wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The radio fills its narrow cell to the pixel: clipped, it would trail an ellipsis and lose
+     its focus ring. */
+  .grid td.pick {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
   .grid tbody tr:last-child > td {
     border-bottom: 0;
   }
@@ -79,24 +133,64 @@
     cursor: pointer;
   }
 
-  /* Tablet: 100px for the code, 130px for the tax code; the name takes the rest. */
-  .code {
+  /* Tablet, design 4.2 (the dialog): the grid's checkbox column for the pick, 96px for the code,
+     144px for the match. The name takes the rest. */
+  .dialog .code {
+    width: 6rem;
+  }
+
+  .dialog .signals {
+    width: 9rem;
+  }
+
+  /* Tablet, design 4.6 (a row awaiting a choice): 48px for the pick, its radio at the start of
+     the column as the text of the other cells, 100px for the code, 160px for the match. The name
+     takes the rest. */
+  .pendingRow th.pick {
+    width: var(--mindra-space-12);
+  }
+
+  .pendingRow td.pick {
+    text-align: start;
+  }
+
+  .pendingRow td.pick > * {
+    vertical-align: baseline;
+  }
+
+  .pendingRow .code {
     width: 6.25rem;
   }
 
-  .taxCode {
-    width: 8.125rem;
+  .pendingRow .signals {
+    width: 10rem;
   }
 
-  .address {
+  .wideOnly {
     display: none;
   }
 }
 
-/* Desktop adds the address, 220px. */
+/* Desktop adds the tax code and the address: 120px and 200px in the dialog, 130px and 240px in
+   a row awaiting a choice. */
 @media (width >= 80rem) {
-  .address {
+  .wideOnly {
     display: table-cell;
-    width: 13.75rem;
+  }
+
+  .dialog .taxCode {
+    width: 7.5rem;
+  }
+
+  .dialog .address {
+    width: 12.5rem;
+  }
+
+  .pendingRow .taxCode {
+    width: 8.125rem;
+  }
+
+  .pendingRow .address {
+    width: 15rem;
   }
 }

@@ -4,19 +4,23 @@ import {
   TPartnerEditableStatus,
 } from '@finny/shared';
 import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { IsIn, IsISO8601 } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { CreatePartnerDto } from './create-partner.dto';
 
 /**
  * Every field may be left out, and keeps its value then. `null` still meets the validators
  * (`skipNullProperties: false`), so it clears only the fields that have a "none".
- * The code is not here: it changes only through an approved code change.
+ * The code is not here: it changes only through an approved code change. Nor is
+ * `notDuplicateOfIds`: an edit is scanned for duplicates once it is saved (QT-23 b).
  */
 export class UpdatePartnerDto
-  extends PartialType(OmitType(CreatePartnerDto, ['code'] as const), {
-    skipNullProperties: false,
-  })
+  extends PartialType(
+    OmitType(CreatePartnerDto, ['code', 'notDuplicateOfIds', 'source'] as const),
+    {
+      skipNullProperties: false,
+    },
+  )
   implements IUpdatePartnerInput
 {
   @ApiPropertyOptional({
@@ -26,4 +30,14 @@ export class UpdatePartnerDto
   @OptionalNotNull()
   @IsIn(PARTNER_EDITABLE_STATUSES)
   status?: TPartnerEditableStatus;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'The updatedAt the page read. Someone saved the record since: 409 CHANGED_SINCE_READ, ' +
+      'nothing saved. Left out: no check.',
+  })
+  @OptionalNotNull()
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string;
 }

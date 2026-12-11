@@ -3,6 +3,7 @@ import {
   CONFIRM_PASSWORD_HEADER,
   EApiErrorCode,
   ELoginNotice,
+  PARTNER_IMPORT_MAX_BODY_BYTES,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
@@ -24,6 +25,7 @@ const user = {
   activeCompany: { id: COMPANY_ID, code: 'HL', name: 'Hoan Long', shortName: null, isActive: true },
   mustChangePassword: false,
   permissions: ['FIN-01.view'],
+  isAdministrator: false,
 };
 const credentials = { email: user.email, password: 'password123' };
 
@@ -428,6 +430,27 @@ describe('/api/backend/*', () => {
       expect(response.status).toBe(404);
     },
   );
+
+  it('refuses a body larger than the backend takes before the backend sees it', async () => {
+    let reached = false;
+    server.use(
+      http.post(`${API}/partner-imports`, () => {
+        reached = true;
+        return HttpResponse.json({ success: true, data: {} });
+      }),
+    );
+    const response = await app.request('/api/backend/partner-imports', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: 'x'.repeat(PARTNER_IMPORT_MAX_BODY_BYTES + 1),
+    });
+    await expectErrorBody(response, {
+      statusCode: 413,
+      code: EApiErrorCode.PartnerImportTooLarge,
+      path: '/api/backend/partner-imports',
+    });
+    expect(reached).toBe(false);
+  });
 
   it('forwards the working company and the confirmation password of a write', async () => {
     let seen: Record<string, string | null> = {};

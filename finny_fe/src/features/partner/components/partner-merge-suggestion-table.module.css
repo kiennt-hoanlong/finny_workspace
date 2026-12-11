@@ -1,0 +1,57 @@
+/* Fixed layout: the header cells give the columns their width and a long name ends with an
+   ellipsis. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The card around the table, or the line under it, draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* The whole row opens the compare page. */
+.row {
+  cursor: pointer;
+}
+
+/* Tablet (plan §1.5): the two partners share what the basis and the status leave. */
+.basis {
+  width: 9.375rem;
+}
+
+.status {
+  width: 8.75rem;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* Desktop (Figma 738:10617): 170, 254, 150, 200, 130, 110 and 140px of 1154px. The second
+   partner takes the rest; the first and the origin keep their share on a narrower screen. */
+@media (width >= 80rem) {
+  .first {
+    width: 14.73%;
+  }
+
+  .origin {
+    width: 17.33%;
+  }
+
+  .createdBy {
+    width: 8.125rem;
+  }
+
+  .createdAt {
+    width: 6.875rem;
+  }
+
+  .wideOnly {
+    display: table-cell;
+  }
+}

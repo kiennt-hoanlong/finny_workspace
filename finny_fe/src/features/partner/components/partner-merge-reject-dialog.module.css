@@ -1,0 +1,31 @@
+/* Design 4.9 Bước 7 (Figma 739:110359): 560px wide, and 16px under the buttons. */
+dialog.dialog {
+  max-width: 35rem;
+  padding-bottom: var(--mindra-space-4);
+}
+
+/* The rule under the title and the description runs edge to edge, 20px above the reason. */
+.header {
+  gap: var(--mindra-space-1);
+  margin: 0 calc(-1 * var(--mindra-dialog-padding)) var(--mindra-space-1);
+  padding: 0 var(--mindra-dialog-padding) var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.footer {
+  margin-top: var(--mindra-space-5);
+}
+
+/* A phone stacks the buttons, "Lưu" on top, like the other dialogs of the partner pages. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

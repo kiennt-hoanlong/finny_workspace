@@ -344,6 +344,7 @@ describe('AuthService', () => {
             ...view,
             activeCompany: company,
             permissions: ['FIN-01.view'],
+            isAdministrator: false,
             mustChangePassword: false,
           },
           notice,
@@ -434,6 +435,25 @@ describe('AuthService', () => {
       });
       expect(sessions.switchCompany).toHaveBeenCalledWith('session-1', account.id, company.id);
       expect(permissions.findHeld).toHaveBeenCalledWith(account.id, company.id);
+    });
+
+    it("leaves FIN-03's write cells out of an administrator's session, and says why (FIN-03 §1)", async () => {
+      sessions.switchCompany.mockResolvedValue(true);
+      workingCompany.findById.mockResolvedValue(company);
+      workingCompany.isAdministrator.mockResolvedValue(true);
+      permissions.findHeld.mockResolvedValue([
+        'FIN-01.view',
+        'FIN-03.create',
+        'FIN-03.delete',
+        'FIN-03.export',
+        'FIN-03.update',
+        'FIN-03.view',
+      ]);
+
+      await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
+        permissions: ['FIN-01.view', 'FIN-03.export', 'FIN-03.view'],
+        isAdministrator: true,
+      });
     });
 
     it('refuses when the session did not move: the user holds no role there', async () => {

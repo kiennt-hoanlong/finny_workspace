@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   Button,
-  cn,
+  Callout,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -12,67 +12,110 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
+import { isNewPartnerName } from '../format';
+import { useHoldEscape } from '../use-hold-escape';
 import styles from './duplicate-partner-dialog.module.css';
 import { DuplicatePartnerOptions } from './duplicate-partner-options';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartnerDuplicateSuggestion } from '@finny/shared';
+
+import type { IDuplicatePartnerChoiceError } from '../use-duplicate-partner-choice';
 
 interface IDuplicatePartnerDialogProps {
-  /** Partners that already carry the tax code typed on the form: at least one. */
-  matches: IPartner[];
+  /** The partners the form may duplicate, strongest first (QT-21 e): at least one. */
+  suggestions: IPartnerDuplicateSuggestion[];
+  /** The name typed on the form, which becomes another name of the partner used. */
+  typedName: string;
+  /** "Dùng đối tác này" is being saved: the dialog waits for it. */
+  isBusy: boolean;
+  /** Why "Dùng đối tác này" did not go through: shown only while that partner is picked. */
+  error: IDuplicatePartnerChoiceError | null;
   /** "Dùng đối tác này": nothing is created, the user goes on with the partner picked. */
-  onUseExisting: (partner: IPartner) => void;
+  onUseExisting: (suggestion: IPartnerDuplicateSuggestion) => void;
   /** "Không phải, tạo mới". */
   onCreateNew: () => void;
-  /** Escape: back to the form, nothing created. */
+  /** "Quay lại sửa" or Escape: back to the form, nothing created. */
   onDismiss: () => void;
 }
 
 /**
- * Dialog "Có phải là …?" of design 4.2 (Figma 383:23708), shown before a partner is created with
- * a tax code another partner already has. The design draws one match; with several the user
- * picks one, the first by default.
+ * The description, by the number of partners offered and by whether the name typed on the form
+ * is new to the partner picked: a name it already goes by is not saved again.
+ */
+const DESCRIPTION_KEYS = {
+  single: { newName: 'duplicate.description', knownName: 'duplicate.descriptionKnownName' },
+  many: { newName: 'duplicate.descriptionMany', knownName: 'duplicate.descriptionManyKnownName' },
+} as const;
+
+/**
+ * Dialog "Có phải là …?" of design 4.2 (Figma 191:1396, UC 4.2 5e), shown before a partner that
+ * looks like one already in the directory is created (QT-21). One row per partner offered, the
+ * first picked; the title names the partner picked.
  */
 export const DuplicatePartnerDialog = ({
-  matches,
+  suggestions,
+  typedName,
+  isBusy,
+  error,
   onUseExisting,
   onCreateNew,
   onDismiss,
 }: IDuplicatePartnerDialogProps) => {
   const { t } = useTranslation('partner');
   const [selectedId, setSelectedId] = useState<string>();
-  const selected = matches.find(({ id }) => id === selectedId) ?? matches[0];
+  // The request cannot be called back, so the dialog waits for it.
+  useHoldEscape(isBusy);
+  const selected = suggestions.find(({ partner }) => partner.id === selectedId) ?? suggestions[0];
 
   if (!selected) return null;
 
-  const isSingle = matches.length === 1;
+  const { partner } = selected;
+  // A partner offered lists no other names: only its name tells one the backend would not save.
+  const nameKey = isNewPartnerName({ name: partner.name, aliases: [] }, typedName)
+    ? 'newName'
+    : 'knownName';
+  const descriptionKey = DESCRIPTION_KEYS[suggestions.length === 1 ? 'single' : 'many'][nameKey];
   const handleUseExisting = (): void => {
     onUseExisting(selected);
   };
+  // Any other request to close waits for the request too, like the buttons do.
+  const handleOpenChange = (): void => {
+    if (!isBusy) onDismiss();
+  };
+  // A reason is about the partner the request was for, not about another one picked since.
+  const errorText = error?.partnerId === partner.id ? error.text : undefined;
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onDismiss}>
+    <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
       <DialogHeader className={styles.header}>
         <DialogTitle>
-          {isSingle
-            ? t('duplicate.title', { code: selected.code, name: selected.name })
-            : t('duplicate.titleMany', { total: matches.length })}
+          {t('duplicate.title', { code: partner.code, name: partner.name })}
         </DialogTitle>
-        <DialogDescription>
-          {isSingle ? t('duplicate.description') : t('duplicate.descriptionMany')}
-        </DialogDescription>
+        <DialogDescription>{t(descriptionKey, { name: typedName })}</DialogDescription>
       </DialogHeader>
       <DuplicatePartnerOptions
-        matches={matches}
+        disabled={isBusy}
+        label={t('duplicate.suggestions')}
+        layout="dialog"
         onSelect={setSelectedId}
-        selectedId={selected.id}
+        selectedId={partner.id}
+        suggestions={suggestions}
       />
-      <p className={cn(styles.basis, 'mindra-text-xs-regular')}>{t('duplicate.basis')}</p>
+      {errorText ? (
+        <Callout className={styles.error} title={t('duplicate.useFailed')} tone="destructive">
+          {errorText}
+        </Callout>
+      ) : null}
       <DialogFooter className={styles.footer}>
-        <Button onClick={onCreateNew} variant="outline">
+        <Button disabled={isBusy} onClick={onDismiss} variant="outline">
+          {t('duplicate.back')}
+        </Button>
+        <Button disabled={isBusy} onClick={onCreateNew} variant="outline">
           {t('duplicate.createNew')}
         </Button>
-        <Button onClick={handleUseExisting}>{t('duplicate.useExisting')}</Button>
+        <Button disabled={isBusy} onClick={handleUseExisting}>
+          {isBusy ? t('form.saving') : t('duplicate.useExisting')}
+        </Button>
       </DialogFooter>
     </Dialog>
   );

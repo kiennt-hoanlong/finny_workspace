@@ -19,10 +19,15 @@ import {
   DepartmentsPage,
   EditPartnerPage,
   HomePage,
+  ImportPartnersPage,
   LoginPage,
   NewPartnerPage,
   NotFoundPage,
+  PartnerCodeChangePage,
   PartnerDetailPage,
+  PartnerMergeSuggestionPage,
+  PartnerMergeSuggestionsPage,
+  PartnerPagesLayout,
   PartnersPage,
   ProfilePage,
   RolesPage,
@@ -66,10 +71,25 @@ export const routes: RouteObject[] = [
                   {
                     path: PARTNERS_PATH,
                     children: [
-                      { index: true, element: <PartnersPage /> },
-                      { path: 'new', element: <NewPartnerPage /> },
-                      { path: ':id', element: <PartnerDetailPage /> },
-                      { path: ':id/edit', element: <EditPartnerPage /> },
+                      {
+                        // Every page of the directory needs View on FIN-03 (QT-19 a).
+                        element: <PartnerPagesLayout />,
+                        children: [
+                          { index: true, element: <PartnersPage /> },
+                          { path: 'new', element: <NewPartnerPage /> },
+                          { path: 'import', element: <ImportPartnersPage /> },
+                          { path: 'merge-suggestions', element: <PartnerMergeSuggestionsPage /> },
+                          {
+                            path: 'merge-suggestions/:suggestionId',
+                            element: <PartnerMergeSuggestionPage />,
+                          },
+                          { path: ':id', element: <PartnerDetailPage /> },
+                          { path: ':id/edit', element: <EditPartnerPage /> },
+                        ],
+                      },
+                      // A code-change request needs no cell of FIN-03: the CEO who approves it may
+                      // not see the directory (Q21).
+                      { path: 'code-changes/:changeId', element: <PartnerCodeChangePage /> },
                     ],
                   },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).

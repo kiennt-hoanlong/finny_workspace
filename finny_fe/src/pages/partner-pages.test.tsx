@@ -1,10 +1,19 @@
-import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerStatus, EPermissionAction, maskPartnerNumber } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
-import { partnerFixture, renderWithProviders, server, stubViewportWidth } from '@/test-utils';
+import { partnerKeys } from '@/features/partner';
+import {
+  fin03Cells,
+  individualPartnerFixture,
+  partnerFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+  stubViewportWidth,
+} from '@/test-utils';
 
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
@@ -40,10 +49,16 @@ afterEach(() => {
 });
 
 describe('NewPartnerPage', () => {
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Create));
+  });
+
   it('shows the form under its title, with the way back to the list', async () => {
     renderAt('/catalogs/partners/new');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Add partner' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Add partner' }),
+    ).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(breadcrumb).getByText('Catalogs')).toBeInTheDocument();
     expect(within(breadcrumb).getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
@@ -56,14 +71,11 @@ describe('NewPartnerPage', () => {
   });
 
   it('opens the partner it has just created (P0-T06-S1)', async () => {
-    server.use(
-      http.get('*/partners', () =>
-        HttpResponse.json({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } }),
-      ),
-    );
+    // No partner looks like this one (QT-21): it is created at once.
+    server.use(http.post('*/partners/duplicate-suggestions', () => HttpResponse.json([])));
     const { router } = renderAt('/catalogs/partners/new');
 
-    await userEvent.type(screen.getByLabelText('Partner code'), 'ncc0001');
+    await userEvent.type(await screen.findByLabelText('Partner code'), 'ncc0001');
     await userEvent.type(screen.getByLabelText('Partner name'), 'An Phat Paper Co., Ltd');
     await userEvent.type(screen.getByLabelText('Tax code'), '0101234567');
     await userEvent.click(screen.getByLabelText('Is a supplier'));
@@ -96,7 +108,7 @@ describe('PartnerDetailPage', () => {
       '/catalogs/partners',
     );
     expect(screen.getByRole('region', { name: 'General information' })).toBeInTheDocument();
-    expect(screen.queryByText('This partner was merged into another one')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^This partner was merged into/)).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toContain('NCC0001 An Phat Paper Co., Ltd'));
   });
 
@@ -108,6 +120,9 @@ describe('PartnerDetailPage', () => {
       'href',
       '/catalogs/partners/pt-9',
     );
+    expect(
+      screen.getByText('This partner was merged into NCC0009 An Phat Group'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
@@ -152,6 +167,10 @@ describe('PartnerDetailPage', () => {
 });
 
 describe('EditPartnerPage', () => {
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+  });
+
   it('saves a change made from the detail page, which then shows it (P0-T06-S4)', async () => {
     // A desktop, where "Edit" is a button of the title row.
     stubViewportWidth(1440);
@@ -175,6 +194,86 @@ describe('EditPartnerPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper JSC' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
+  });
+
+  it('checks the save against the partner as the form was filled, not a newer read in the background', async () => {
+    const savedSince = '2026-01-02T00:00:00.000Z';
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/partners/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(partnerFixture);
+      }),
+    );
+    answerPartner(partnerFixture);
+    const { queryClient } = renderAt('/catalogs/partners/pt-1/edit');
+    const name = await screen.findByLabelText('Partner name');
+
+    // Someone else saves the partner, and the page reads it again in the background, as it does
+    // when the tab comes back into focus.
+    answerPartner({ ...partnerFixture, phone: '0243 999 8888', updatedAt: savedSince });
+    await queryClient.invalidateQueries({ queryKey: partnerKeys.detail('pt-1') });
+    expect(queryClient.getQueryData(partnerKeys.detail('pt-1'))).toMatchObject({
+      updatedAt: savedSince,
+    });
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'An Phat Paper JSC');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      name: 'An Phat Paper JSC',
+      expectedUpdatedAt: partnerFixture.updatedAt,
+    });
+  });
+
+  it('checks the numbers of a person against the masks the form was filled with, not a newer read', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/partners/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+      }),
+    );
+    answerPartner(individualPartnerFixture);
+    const { queryClient } = renderAt(`/catalogs/partners/${individualPartnerFixture.id}/edit`);
+    const phone = await screen.findByLabelText('Phone');
+
+    // Someone else types new numbers for the person, and the page reads the partner again in the
+    // background: the numbers come with new masks (QT-34 a).
+    const readSince: IPartner = {
+      ...individualPartnerFixture,
+      taxCode: maskPartnerNumber('8012349999'),
+      identityNo: maskPartnerNumber('001090019999'),
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    answerPartner(readSince);
+    const detailKey = partnerKeys.detail(individualPartnerFixture.id);
+    await queryClient.invalidateQueries({ queryKey: detailKey });
+    expect(queryClient.getQueryData(detailKey)).toMatchObject({
+      taxCode: readSince.taxCode,
+      updatedAt: readSince.updatedAt,
+    });
+
+    await userEvent.type(phone, '0912 345 678');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    // The boxes left with the masks they were filled with stay valid and out of the body. The
+    // server refuses the save for the newer one, and the page says so: no box asks for a number.
+    expect(
+      await screen.findByText('Someone else changed this data. Reload the page'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Type the whole number, without the * signs'),
+    ).not.toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      phone: '0912 345 678',
+      expectedUpdatedAt: individualPartnerFixture.updatedAt,
+    });
+    expect(bodies[0]).not.toHaveProperty('taxCode');
+    expect(bodies[0]).not.toHaveProperty('identityNo');
   });
 
   it('sends a merged partner back to its own page: it can no longer change', async () => {

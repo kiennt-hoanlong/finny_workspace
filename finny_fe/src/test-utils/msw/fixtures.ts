@@ -41,10 +41,15 @@ import type {
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
   IPartnerCodeChangeStep,
+  IPartnerCompanySetting,
+  IPartnerDuplicateSuggestion,
+  IPartnerExportRow,
   IPartnerGroup,
   IPartnerImport,
   IPartnerImportPendingRow,
   IPartnerImportRow,
+  IPartnerListItem,
+  IPartnerRevealedNumbers,
   IRecordHistoryEntry,
   ITemporaryPasswordIssue,
   IUserDetail,
@@ -82,7 +87,10 @@ export const partnerFixture: IPartner = {
   kind: EPartnerKind.Organization,
   isCustomer: false,
   isSupplier: true,
+  isForeign: false,
   taxCode: '0101234567',
+  identityNo: null,
+  otherIdentityNos: [],
   address: null,
   phone: null,
   email: null,
@@ -99,9 +107,9 @@ export const partnerFixture: IPartner = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-export const partnerPageFixture: IPaginatedResponse<IPartner> = {
+export const partnerPageFixture: IPaginatedResponse<IPartnerListItem> = {
   items: [
-    partnerFixture,
+    { ...partnerFixture, searchMatches: [] },
     {
       ...partnerFixture,
       id: 'pt-2',
@@ -111,9 +119,17 @@ export const partnerPageFixture: IPaginatedResponse<IPartner> = {
       isSupplier: false,
       taxCode: null,
       groups: [],
+      searchMatches: [],
     },
   ],
   meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
+};
+
+/** One of our companies, as `GET /internal-companies` lists it. */
+export const internalCompanyFixture: ICodedRef = {
+  id: 'co-mindra',
+  code: 'MINDRA',
+  name: 'Mindra Co., Ltd',
 };
 
 export const bankFixture: IBank = {
@@ -128,6 +144,7 @@ export const bankFixture: IBank = {
 export const partnerBankAccountFixture: IPartnerBankAccount = {
   id: 'pba-1',
   bank: bankFixture,
+  foreignBank: null,
   accountNo: '0011004567890',
   accountHolder: 'An Phat Paper Co., Ltd',
   branch: null,
@@ -236,6 +253,23 @@ export const partnerImportSkippedRowFixture: IPartnerImportRow = {
 };
 
 /** Row 5 of the example: the tax code of DT00125, and a name close to its name. */
+/** "Có phải là …?" for "Cty Minh An" with the tax code of DT00125 (QT-21 d). */
+export const partnerDuplicateSuggestionFixtures: IPartnerDuplicateSuggestion[] = [
+  {
+    partner: {
+      id: 'pt-125',
+      code: 'DT00125',
+      name: 'Công ty TNHH Vật tư Minh An',
+      taxCode: '0101234567',
+      address: '12 Láng Hạ, Đống Đa, Hà Nội',
+      status: EPartnerStatus.Active,
+      isInternal: false,
+    },
+    signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
+    matchedMerged: null,
+  },
+];
+
 export const partnerImportPendingRowFixture: IPartnerImportRow = {
   ...partnerImportErrorRowFixture,
   id: 'pir-5',
@@ -249,21 +283,7 @@ export const partnerImportPendingRowFixture: IPartnerImportRow = {
     [EPartnerImportColumn.TaxCode]: '0101234567',
     [EPartnerImportColumn.IsSupplier]: 'x',
   },
-  suggestions: [
-    {
-      partner: {
-        id: 'pt-125',
-        code: 'DT00125',
-        name: 'Công ty TNHH Vật tư Minh An',
-        taxCode: '0101234567',
-        address: '12 Láng Hạ, Đống Đa, Hà Nội',
-        status: EPartnerStatus.Active,
-        isInternal: false,
-      },
-      signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
-      matchedMerged: null,
-    },
-  ],
+  suggestions: partnerDuplicateSuggestionFixtures,
 };
 
 /** What `GET /partner-imports/:id/rows` lists of the example: rows 3, 4 and 5. */
@@ -322,6 +342,7 @@ export const sessionUserFixture: TAuthUser = {
   activeCompany: hoanLongFixture,
   mustChangePassword: false,
   permissions: [],
+  isAdministrator: false,
 };
 
 const hoanLongRef: ICodedRef = {
@@ -362,7 +383,8 @@ export const partnerCodeChangeFixture: IPartnerCodeChange = {
   newCode: 'DT00200',
   reason: 'Thống nhất mã với hợp đồng khung năm 2027',
   status: EPartnerCodeChangeStatus.Pending,
-  company: hoanLongFixture,
+  // A request names its company without the short name of the working company.
+  company: { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long', isActive: true },
   submittedBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
   submitterRoles: [ECompanyRole.ChiefAccountant],
   submittedAt: '2027-01-15T02:00:00.000Z',
@@ -372,6 +394,7 @@ export const partnerCodeChangeFixture: IPartnerCodeChange = {
     { ...codeChangeStep, role: ECompanyRole.Ceo, status: EPartnerCodeChangeStepStatus.Waiting },
   ],
   mergedInto: null,
+  isPartnerDeleted: false,
   misaCompanies: [],
   viewer: { canWithdraw: true, decidableRole: null },
 };
@@ -821,4 +844,43 @@ export const departmentHistoryFixture: IPaginatedResponse<IRecordHistoryEntry> =
     },
   ],
   meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+};
+
+/** "Hiện" on `partnerFixture`: its numbers in full. */
+export const partnerRevealedNumbersFixture: IPartnerRevealedNumbers = {
+  identityNo: null,
+  otherIdentityNos: [],
+  taxCode: partnerFixture.taxCode,
+  bankAccounts: [
+    { id: partnerBankAccountFixture.id, accountNo: partnerBankAccountFixture.accountNo },
+  ],
+};
+
+/** "Xuất ra Excel" of the list that holds `partnerFixture`. */
+export const partnerExportRowFixture: IPartnerExportRow = {
+  code: partnerFixture.code,
+  name: partnerFixture.name,
+  kind: partnerFixture.kind,
+  taxCode: partnerFixture.taxCode,
+  address: partnerFixture.address,
+  phone: partnerFixture.phone,
+  email: partnerFixture.email,
+  isCustomer: partnerFixture.isCustomer,
+  isSupplier: partnerFixture.isSupplier,
+  groups: partnerFixture.groups,
+};
+
+/** "Thiết lập theo pháp nhân" of `partnerFixture` at Hoàn Long: nothing saved, the defaults. */
+export const partnerCompanySettingFixture: IPartnerCompanySetting = {
+  company: { id: hoanLongFixture.id, code: hoanLongFixture.code, name: hoanLongFixture.name },
+  saved: null,
+  updatedAt: null,
+  applied: {
+    receivableAccountCode: '131',
+    payableAccountCode: '331',
+    creditLimit: null,
+    receivableCreditDays: partnerFixture.receivableCreditDays,
+    payableCreditDays: partnerFixture.payableCreditDays,
+  },
+  canUpdate: true,
 };

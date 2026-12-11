@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -7,7 +9,7 @@ import { getErrorTextKey, hasErrorCode } from '@/lib';
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
 import { useUpdatePartnerMutation } from '../hooks';
-import { usePartnerForm } from '../use-partner-form';
+import { isPartnerFieldError, setPartnerServerError, usePartnerForm } from '../use-partner-form';
 import { PartnerForm } from './partner-form';
 
 import type { IPartner } from '@finny/shared';
@@ -20,28 +22,37 @@ interface IEditPartnerFormProps {
 
 /**
  * "Sửa đối tác": the form of design 4.2 filled with a saved partner (the design draws no edit
- * screen). The code is locked; saving or "Hủy" goes back to the partner.
+ * screen). The code is locked; saving or "Hủy" goes back to the partner. A save over someone
+ * else's newer one is refused (409), and the form stays as it was typed.
  */
 export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const { t } = useTranslation(['partner', 'common']);
   const navigate = useNavigate();
-  const form = usePartnerForm(partner);
+  // The form edits the partner as it was when the form was filled, not the copy the page holds:
+  // a read in the background (the tab coming back into focus) must move neither the version the
+  // save is checked against nor the masks the number boxes are compared with.
+  const [filledFrom] = useState(partner);
+  const form = usePartnerForm(filledFrom);
   const { mutate, isPending, error } = useUpdatePartnerMutation();
   const partnerPath = getPartnerPath(partner.id);
 
   const handleSave = (input: TPartnerFormInput): void => {
     mutate(
-      { id: partner.id, input: toUpdatePartnerInput(input) },
+      { id: partner.id, input: toUpdatePartnerInput(input, filledFrom) },
       {
         onSuccess: () => {
           void navigate(partnerPath);
+        },
+        onError: (saveError) => {
+          setPartnerServerError(form, saveError);
         },
       },
     );
   };
 
   const getSaveErrorText = (): string | undefined => {
-    if (!error) return undefined;
+    // A refusal of one box is shown at the box.
+    if (!error || isPartnerFieldError(error)) return undefined;
     if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
     return t(getErrorTextKey(error), { ns: 'common' });
   };

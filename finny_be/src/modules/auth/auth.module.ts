@@ -13,6 +13,8 @@ import { AccessGuard } from './guards/access.guard';
 import { LoginAttemptsService } from './login-attempts.service';
 import { PasswordChangeService } from './password-change.service';
 import { PasswordConfirmationService } from './password-confirmation.service';
+import { ScreenAccessController } from './screen-access.controller';
+import { ScreenAccessService } from './screen-access.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
@@ -27,7 +29,7 @@ import { WorkingCompanyService } from './working-company.service';
     PassportModule,
     JwtModule.register({}),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, ScreenAccessController],
   providers: [
     AuthService,
     LoginAttemptsService,
@@ -35,6 +37,7 @@ import { WorkingCompanyService } from './working-company.service';
     TemporaryLockService,
     PasswordConfirmationService,
     PasswordChangeService,
+    ScreenAccessService,
     JwtStrategy,
     // Registered here, after the guards of CommonModule: it needs the user the JWT guard sets.
     { provide: APP_GUARD, useClass: AccessGuard },

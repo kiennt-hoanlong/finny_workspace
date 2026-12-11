@@ -26,6 +26,8 @@ import { DepartmentStatusService } from './modules/departments/department-status
 import { DepartmentTreeService } from './modules/departments/department-tree.service';
 import { DepartmentWritesService } from './modules/departments/department-writes.service';
 import { DepartmentsController } from './modules/departments/departments.controller';
+import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
+import { PartnerAccessService } from './modules/partners/partner-access.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {
@@ -33,8 +35,14 @@ import {
   PartnerCodeChangesController,
 } from './modules/partners/partner-code-changes.controller';
 import { PartnerCodeChangesService } from './modules/partners/partner-code-changes.service';
+import { PartnerDuplicateHintsService } from './modules/partners/partner-duplicate-hints.service';
 import { PartnerGroupsController } from './modules/partners/partner-groups.controller';
 import { PartnerGroupsService } from './modules/partners/partner-groups.service';
+import {
+  PartnerImportRowsController,
+  PartnerImportsController,
+} from './modules/partners/partner-imports.controller';
+import { PartnerImportsService } from './modules/partners/partner-imports.service';
 import { PartnerMergeSuggestionsController } from './modules/partners/partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './modules/partners/partner-merge-suggestions.service';
 import { PartnersController } from './modules/partners/partners.controller';
@@ -56,6 +64,9 @@ const CONTROLLERS = [
   PartnerMergeSuggestionsController,
   PartnerCodeChangeRequestsController,
   PartnerCodeChangesController,
+  PartnerImportsController,
+  PartnerImportRowsController,
+  InternalCompaniesController,
   BanksController,
   ProfileController,
   CompaniesController,
@@ -72,6 +83,9 @@ const SERVICES = [
   PartnerBankAccountsService,
   PartnerMergeSuggestionsService,
   PartnerCodeChangesService,
+  PartnerImportsService,
+  PartnerDuplicateHintsService,
+  PartnerAccessService,
   BanksService,
   PasswordChangeService,
   ProfileService,
@@ -94,9 +108,23 @@ const LIST_ROUTES = [
   'GET /companies',
   'GET /companies/{id}/history',
   'GET /departments/{id}/history',
+  'GET /partner-imports',
+  'GET /partner-imports/{id}/rows',
+  'GET /partner-imports/{id}/assigned-codes',
+  'GET /partner-import-rows/pending',
 ];
 /** Short lists that are answered whole, without paging. */
-const PLAIN_LIST_ROUTES = ['GET /auth/companies', 'GET /banks', 'GET /partners/{id}/bank-accounts'];
+const PLAIN_LIST_ROUTES = [
+  'GET /auth/companies',
+  'GET /banks',
+  'GET /partners/{id}/bank-accounts',
+  'GET /partners/{id}/company-settings',
+  'GET /partner-imports/{id}/error-rows',
+  'GET /internal-companies',
+  'POST /partners/duplicate-suggestions',
+  'POST /partners/export',
+  'GET /partner-code-changes/waiting-for-me',
+];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
 const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
 

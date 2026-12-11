@@ -8,27 +8,17 @@ import { isPartnerListFiltered, toPartnerListQuery } from '../search-params';
 import { PartnerCardList } from './partner-card-list';
 import { PartnerListEmpty } from './partner-list-empty';
 import { PartnerListFooter } from './partner-list-footer';
+import { PartnerListNotFound } from './partner-list-not-found';
 import styles from './partner-list.module.css';
 import { PartnerTable } from './partner-table';
 
-import type { ReactNode } from 'react';
+import type { IPartnerListSlots } from '../types';
 
-interface IPartnerListErrorProps {
-  onRetry: () => void;
-  /** Lets the user quote the failed request in a report. */
-  requestId?: string;
-}
-
-/** A feature may not import the app's common components, so the page hands them in. */
-interface IPartnerListProps {
-  /** Shown while the first page loads. */
-  loading: ReactNode;
-  /** Shown in place of the card when the list cannot be loaded. */
-  renderError: (props: IPartnerListErrorProps) => ReactNode;
-}
-
-/** Result card of design 4.1 (Figma 191:853) and the line under it. */
-export const PartnerList = ({ loading, renderError }: IPartnerListProps) => {
+/**
+ * Result card of design 4.1 (Figma 191:853) and the line under it. `loading` stands in while the
+ * first page loads, `renderError` in place of the card.
+ */
+export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
   const [params, setParams] = usePartnerListParams();
   const query = usePartnersQuery(toPartnerListQuery(params));
@@ -58,6 +48,18 @@ export const PartnerList = ({ loading, renderError }: IPartnerListProps) => {
   const hasRows = items.length > 0;
   // A page past the last one also comes back empty: the way out is the same.
   const isNarrowed = isPartnerListFiltered(params) || meta.total > 0;
+  const emptyText = isNarrowed ? t('list.noMatch') : t('list.empty');
+  // 3a: no partner matches the search. Past the last page of a search, partners do match.
+  const isNotFound = q !== '' && meta.total === 0;
+  const renderEmpty = () =>
+    isNotFound ? (
+      <PartnerListNotFound onClearFilters={handleClearFilters} />
+    ) : (
+      <PartnerListEmpty
+        message={emptyText}
+        onClearFilters={isNarrowed ? handleClearFilters : undefined}
+      />
+    );
 
   return (
     <>
@@ -72,7 +74,7 @@ export const PartnerList = ({ loading, renderError }: IPartnerListProps) => {
             <PartnerCardList className={styles.cards} partners={items} />
           </>
         ) : (
-          <PartnerListEmpty narrowed={isNarrowed} onClearFilters={handleClearFilters} />
+          renderEmpty()
         )}
       </Card>
       {hasRows ? <PartnerListFooter meta={meta} onPageChange={handleChangePage} /> : null}
