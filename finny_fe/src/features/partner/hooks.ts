@@ -80,6 +80,14 @@ export const useUpdatePartnerMutation = () => {
         ].map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
     },
+    // Someone saved the partner since the page read it, and nothing was saved: the partner is read
+    // again, so the pages show their save. The edit form keeps the version it was filled from, so
+    // its save is refused until the page is reloaded, as the message asks.
+    onError: (error, { id }) => {
+      if (hasErrorCode(error, EApiErrorCode.ChangedSinceRead)) {
+        void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(id) });
+      }
+    },
   });
 };
 

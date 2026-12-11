@@ -296,10 +296,28 @@ describe('PartnerMergedNotice', () => {
       <PartnerMergedNotice mergedInto={{ id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' }} />,
     );
 
-    expect(screen.getByText('This partner was merged into another one')).toBeInTheDocument();
+    expect(
+      screen.getByText('This partner was merged into NCC0009 An Phat Group'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open NCC0009 An Phat Group' })).toHaveAttribute(
       'href',
       '/catalogs/partners/pt-9',
     );
+  });
+
+  it('says it in the words of UC 4.3 1a', () => {
+    renderWithProviders(
+      <PartnerMergedNotice
+        mergedInto={{ id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' }}
+      />,
+      { locale: 'vi' },
+    );
+
+    expect(
+      screen.getByText('Đối tác này đã gộp vào DT00125 Công ty TNHH Vật tư Minh An'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toHaveAttribute('href', '/catalogs/partners/pt-125');
   });
 });

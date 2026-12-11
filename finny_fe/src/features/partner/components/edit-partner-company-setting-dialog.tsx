@@ -45,9 +45,16 @@ export const EditPartnerCompanySettingDialog = ({
   const isSaving = update.isPending;
   useHoldEscape(isSaving);
 
+  // The save names the version of the row the dialog was filled from, `null` for a company that
+  // had saved nothing (the server then checks that it still has not): someone else's save since
+  // is refused, and nothing is saved.
   const handleSave = form.handleSubmit((input) => {
     update.mutate(
-      { partnerId: partner.id, companyId: setting.company.id, input },
+      {
+        partnerId: partner.id,
+        companyId: setting.company.id,
+        input: { ...input, expectedUpdatedAt: setting.updatedAt },
+      },
       { onSuccess: onClose },
     );
   });

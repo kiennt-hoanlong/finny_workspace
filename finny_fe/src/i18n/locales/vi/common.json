@@ -39,7 +39,8 @@
     "companyInactive": "Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
     "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
-    "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang"
+    "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang",
+    "changedSinceRead": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -103,6 +104,17 @@
   "validation": {
     "required": "Trường này là bắt buộc",
     "email": "Email không hợp lệ"
+  },
+  "companyRole": {
+    "REQUESTER": "Người lập phiếu",
+    "ACCOUNTANT": "Kế toán",
+    "CHIEF_ACCOUNTANT": "Kế toán trưởng",
+    "MANAGER": "Quản lý",
+    "CEO": "Tổng giám đốc",
+    "COMPANY_ADMIN": "Quản trị",
+    "REPORT_VIEWER": "Xem báo cáo",
+    "CASHIER": "Thủ quỹ",
+    "HR": "Nhân sự"
   },
   "company": {
     "switch": "Chuyển pháp nhân làm việc",

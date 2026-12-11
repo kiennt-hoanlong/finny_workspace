@@ -26,6 +26,8 @@ import {
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
   PARTNER_BANK_BRANCH_MAX_LENGTH,
+  PARTNER_CODE_CHANGE_REASON_MAX_LENGTH,
+  PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH,
   PARTNER_CODE_CHANGE_STEP_ROLES,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CODE_PATTERN,
@@ -54,6 +56,7 @@ import type {
   ICodedRef,
   IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
+  ICreatePartnerCodeChangeInput,
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
@@ -76,6 +79,7 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
   IPartnerSearchMatch,
+  IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   ISavedPartner,
   IUpdatePartnerBankAccountInput,
@@ -595,19 +599,20 @@ export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
 /**
  * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
- * stores it; the holder is required, as the design marks it.
+ * stores it; the holder is required, as the design marks it. A required field left empty is
+ * named in its message (UC 4.5, 3b), as the partner form names its own.
  */
 export const partnerBankAccountFormSchema = z.object({
-  bankId: z.string().min(1, { error: REQUIRED }),
+  bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),
   accountNo: z
     .string()
     .overwrite(normalizeBankAccountNo)
-    .min(1, { error: REQUIRED })
+    .min(1, { error: 'partner:bank.error.accountNoRequired' })
     .regex(PARTNER_BANK_ACCOUNT_NO_PATTERN, { error: 'partner:bank.error.accountNoFormat' }),
   accountHolder: z
     .string()
     .trim()
-    .min(1, { error: REQUIRED })
+    .min(1, { error: 'partner:bank.error.accountHolderRequired' })
     .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
   branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
   isDefault: z.boolean(),
@@ -628,6 +633,50 @@ export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pic
 
 export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccountEditFormSchema>;
 export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;
+
+/**
+ * The send dialog of design 4.10 ("Đổi mã đối tác"), for a partner that carries `currentCode`.
+ * The new code is checked as the code box of form 4.2 is. UC 4.10 words the errors of a code
+ * that is too long (3a) and of a missing reason (3b).
+ */
+export const createPartnerCodeChangeFormSchema = (currentCode: string) =>
+  z.object({
+    newCode: z
+      .string()
+      .overwrite(normalizePartnerCode)
+      .min(1, { error: REQUIRED })
+      .max(PARTNER_CODE_MAX_LENGTH, { error: 'partner:codeChange.dialog.error.codeTooLong' })
+      .regex(PARTNER_CODE_PATTERN, { error: 'partner:form.error.codeFormat' })
+      .refine((value) => value !== currentCode, {
+        error: 'partner:codeChange.dialog.error.sameCode',
+      }),
+    reason: z
+      .string()
+      .trim()
+      .min(1, { error: 'partner:codeChange.dialog.error.reasonRequired' })
+      .max(PARTNER_CODE_CHANGE_REASON_MAX_LENGTH, { error: TOO_LONG }),
+  }) satisfies z.ZodType<ICreatePartnerCodeChangeInput>;
+
+type TPartnerCodeChangeFormSchema = ReturnType<typeof createPartnerCodeChangeFormSchema>;
+
+export type TPartnerCodeChangeFormValues = z.input<TPartnerCodeChangeFormSchema>;
+
+/** What a valid dialog produces: the body of `POST /partners/:id/code-changes`. */
+export type TPartnerCodeChangeFormInput = z.output<TPartnerCodeChangeFormSchema>;
+
+/**
+ * "Từ chối" on the decision card of design 4.10: the reason is required then (UC 4.10 4a, 5a).
+ * "Duyệt" sends nothing from the form.
+ */
+export const partnerCodeChangeRejectFormSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:codeChange.decision.reasonRequired' })
+    .max(PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH, { error: TOO_LONG }),
+}) satisfies z.ZodType<Pick<IRejectPartnerCodeChangeInput, 'reason'>>;
+
+export type TPartnerCodeChangeRejectFormValues = z.infer<typeof partnerCodeChangeRejectFormSchema>;
 
 /** "Không phải một đối tượng" of design 4.9: the reason is required (exception 3a). */
 export const partnerMergeRejectSchema = z.object({

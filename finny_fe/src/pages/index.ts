@@ -6,6 +6,7 @@ export * from './import-partners-page';
 export * from './login-page';
 export * from './new-partner-page';
 export * from './not-found-page';
+export * from './partner-code-change-page';
 export * from './partner-detail-page';
 export * from './partner-pages-layout';
 export * from './partner-merge-suggestion-page';

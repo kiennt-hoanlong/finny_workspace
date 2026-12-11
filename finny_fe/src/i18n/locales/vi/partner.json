@@ -13,11 +13,20 @@
     "exporting": "Đang xuất…",
     "taxCodeValue": "MST {{value}}",
     "search": "Tìm đối tác",
-    "searchHint": "Tìm trong mã, tên, mã số thuế",
+    "searchHint": "Tìm trong mã, mã cũ, tên, tên viết tắt, tên gọi khác, mã số thuế",
     "count_one": "{{total}} đối tác",
     "count_other": "{{total}} đối tác",
     "matchCount_one": "{{total}} đối tác khớp \"{{q}}\"",
     "matchCount_other": "{{total}} đối tác khớp \"{{q}}\"",
+    "match": {
+      "MERGED_CODE": "{{value}} đã gộp vào đối tác này",
+      "OLD_CODE": "{{value}} là mã cũ của đối tác này",
+      "IDENTITY_NO": "Khớp số giấy tờ {{value}}",
+      "BANK_ACCOUNT": "Khớp số tài khoản {{value}} tại {{bankName}}",
+      "PHONE": "Khớp số điện thoại {{value}}",
+      "EMAIL": "Khớp email {{value}}"
+    },
+    "matchAccountNoBank": "Khớp số tài khoản {{value}}",
     "footer": "{{from}}–{{to}} / {{total}} · {{pageSize}} dòng mỗi trang · sắp theo mã tăng dần",
     "pagination": "Chuyển trang",
     "page": "Trang {{page}} / {{total}}",
@@ -25,6 +34,9 @@
     "next": "Trang sau",
     "empty": "Chưa có đối tác nào đang dùng",
     "noMatch": "Không có đối tác khớp từ khoá và bộ lọc",
+    "notFound": "Không tìm thấy đối tác phù hợp",
+    "notFoundTryOther": "Hãy thử từ khóa khác",
+    "notFoundAskAccountant": "Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới",
     "clearFilters": "Xoá bộ lọc",
     "column": {
       "code": "Mã",
@@ -106,6 +118,7 @@
   "form": {
     "createTitle": "Thêm đối tác",
     "editTitle": "Sửa đối tác",
+    "administratorRefused": "Người giữ vai trò Quản trị không thêm, sửa, xóa đối tác được. Hãy nhờ kế toán",
     "cardTitle": "Thông tin đối tác",
     "requiredNote": "Dấu * là trường bắt buộc",
     "codeHint": "Có thể gõ mã đang dùng bên MISA, tối đa {{max}} ký tự",
@@ -183,8 +196,135 @@
       "blocked": "Đối tác {{code}} đang Ngừng dùng. Hãy nhờ kế toán dùng lại đối tác này"
     }
   },
+  "codeChange": {
+    "title": "Yêu cầu đổi mã",
+    "pageTitle": "Yêu cầu đổi mã {{oldCode}} thành {{newCode}}",
+    "status": {
+      "PENDING": "Chờ duyệt",
+      "APPROVED": "Đã duyệt",
+      "REJECTED": "Bị từ chối",
+      "WITHDRAWN": "Đã rút"
+    },
+    "notice": {
+      "pending": "Có yêu cầu đổi mã {{oldCode}} thành {{newCode}} đang chờ duyệt",
+      "view": "Xem yêu cầu",
+      "merged": "Đối tác đã gộp vào {{code}}",
+      "partnerDeleted": "Đối tác đã bị xóa",
+      "rejected": "{{actor}} đã từ chối yêu cầu",
+      "companyInactive": "Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại",
+      "misa": "Nhớ đổi mã này bên MISA của {{companies}}: {{oldCode}} thành {{newCode}}",
+      "decided": "Yêu cầu vừa được xử lý",
+      "decidedDescription": "Trang đã hiện trạng thái mới của yêu cầu.",
+      "codeTaken": "Mã mới đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi chọn mã khác",
+      "failed": "Chưa thực hiện được thao tác"
+    },
+    "request": {
+      "title": "Yêu cầu",
+      "company": "Công ty của yêu cầu",
+      "oldCode": "Mã cũ",
+      "newCode": "Mã mới",
+      "reason": "Lý do",
+      "submitter": "Người gửi",
+      "submitterValue": "{{who}}, {{time}}",
+      "oldCodeFate": "Mã cũ sau khi đổi",
+      "oldCodeKept": "Lưu lại, tìm {{oldCode}} vẫn ra đối tác"
+    },
+    "steps": {
+      "title": "Các bước duyệt",
+      "note": "Một người không duyệt cả hai bước",
+      "column": {
+        "step": "Bước",
+        "actor": "Người làm",
+        "result": "Kết quả",
+        "time": "Thời điểm",
+        "note": "Ghi chú"
+      },
+      "name": {
+        "CHIEF_ACCOUNTANT": "Bước kế toán trưởng",
+        "CEO": "Bước Tổng giám đốc"
+      },
+      "actor": "{{role}} {{company}}",
+      "result": {
+        "SKIPPED": "Bỏ qua",
+        "WAITING": "Đang chờ",
+        "UPCOMING": "Chưa tới lượt",
+        "APPROVED": "Đã duyệt",
+        "REJECTED": "Từ chối",
+        "UNDECIDED": "—"
+      },
+      "skip": {
+        "SUBMITTER_HOLDS_ROLE": "Bỏ qua, người gửi giữ vai trò {{role}}",
+        "NO_OTHER_HOLDER": "Bỏ qua, không còn ai khác người gửi giữ vai trò {{role}}",
+        "REMINDED_TWICE": "Bỏ qua, đã nhắc hai lần mà chưa ai duyệt hay từ chối"
+      }
+    },
+    "decision": {
+      "title": {
+        "CHIEF_ACCOUNTANT": "Duyệt bước kế toán trưởng",
+        "CEO": "Duyệt bước Tổng giám đốc"
+      },
+      "note": "Bạn duyệt với vai trò {{actor}}",
+      "reason": "Lý do từ chối",
+      "reasonPlaceholder": "Bắt buộc khi từ chối",
+      "reasonRequired": "Chưa nhập lý do từ chối. Hãy nhập lý do",
+      "reject": "Từ chối",
+      "rejecting": "Đang từ chối…",
+      "approve": "Duyệt",
+      "approving": "Đang duyệt…"
+    },
+    "dialog": {
+      "title": "Đổi mã đối tác",
+      "description": "Mã mới chỉ có hiệu lực khi duyệt xong.",
+      "approvers": {
+        "both": "{{first}} rồi {{second}} của {{company}} lần lượt duyệt.",
+        "bothApart": "{{first}} {{firstCompany}} rồi {{second}} {{secondCompany}} lần lượt duyệt.",
+        "SUBMITTER_HOLDS_ROLE": "Bạn giữ vai trò {{skipped}} ở {{company}} nên chỉ cần {{approver}} duyệt.",
+        "NO_OTHER_HOLDER": "{{company}} không còn ai khác giữ vai trò {{skipped}} nên chỉ cần {{approver}} duyệt."
+      },
+      "currentCode": "Mã hiện tại",
+      "newCode": "Mã mới",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Nêu lý do đổi mã",
+      "cancel": "Hủy",
+      "submit": "Gửi duyệt",
+      "submitting": "Đang gửi…",
+      "failed": "Chưa gửi được yêu cầu",
+      "error": {
+        "reasonRequired": "Chưa nhập lý do đổi mã. Hãy nhập lý do",
+        "codeTooLong": "Mã đối tác dài quá {{max}} ký tự. Hãy nhập mã ngắn hơn",
+        "codeTaken": "Mã đối tác đã được dùng. Hãy nhập mã khác",
+        "sameCode": "Mã mới phải khác mã hiện tại",
+        "pending": "Đối tác đang có một yêu cầu đổi mã chờ duyệt",
+        "merged": "Đối tác này đã gộp vào đối tác khác nên không đổi mã được"
+      }
+    },
+    "withdraw": {
+      "action": "Rút yêu cầu",
+      "title": "Rút yêu cầu đổi mã {{oldCode}} thành {{newCode}}?",
+      "description": "Mã đối tác giữ nguyên {{oldCode}}. Muốn đổi mã thì gửi yêu cầu mới.",
+      "cancel": "Không",
+      "submitting": "Đang rút…"
+    }
+  },
+  "supplement": {
+    "title": "Bổ sung thông tin còn thiếu?",
+    "description": {
+      "taxCode": "{{code}} {{name}} chưa có Mã số thuế. Bấm Bổ sung để điền Mã số thuế {{taxCode}} vào đối tác này; tên \"{{typedName}}\" lưu thành tên gọi khác.",
+      "address": "{{code}} {{name}} chưa có Địa chỉ. Bấm Bổ sung để điền Địa chỉ \"{{address}}\" vào đối tác này; tên \"{{typedName}}\" lưu thành tên gọi khác.",
+      "both": "{{code}} {{name}} chưa có Mã số thuế và Địa chỉ. Bấm Bổ sung để điền Mã số thuế {{taxCode}} và Địa chỉ \"{{address}}\" vào đối tác này; tên \"{{typedName}}\" lưu thành tên gọi khác."
+    },
+    "descriptionKnownName": {
+      "taxCode": "{{code}} {{name}} chưa có Mã số thuế. Bấm Bổ sung để điền Mã số thuế {{taxCode}} vào đối tác này.",
+      "address": "{{code}} {{name}} chưa có Địa chỉ. Bấm Bổ sung để điền Địa chỉ \"{{address}}\" vào đối tác này.",
+      "both": "{{code}} {{name}} chưa có Mã số thuế và Địa chỉ. Bấm Bổ sung để điền Mã số thuế {{taxCode}} và Địa chỉ \"{{address}}\" vào đối tác này."
+    },
+    "skip": "Bỏ qua",
+    "confirm": "Bổ sung",
+    "failed": "Chưa bổ sung được thông tin"
+  },
   "detail": {
     "edit": "Sửa",
+    "changeCode": "Đổi mã",
     "deactivate": "Ngừng dùng",
     "activate": "Dùng lại",
     "delete": "Xóa",
@@ -209,7 +349,7 @@
     "none": "Chưa có",
     "creditDays": "Phải thu: {{receivable}} · Phải trả: {{payable}}",
     "noCreditTerm": "trống",
-    "mergedTitle": "Đối tác này đã gộp vào đối tác khác",
+    "mergedTitle": "Đối tác này đã gộp vào {{code}} {{name}}",
     "mergedLink": "Mở {{code}} {{name}}"
   },
   "bank": {
@@ -217,6 +357,7 @@
     "note": "Tài khoản mặc định điền sẵn khi chi tiền",
     "add": "Thêm tài khoản",
     "empty": "Chưa có tài khoản ngân hàng",
+    "changeNumberHint": "Đổi số tài khoản: Thêm tài khoản, đánh dấu Mặc định, rồi Ngừng dùng tài khoản cũ",
     "column": {
       "bank": "Ngân hàng",
       "accountNo": "Số tài khoản",
@@ -239,7 +380,6 @@
     "addTitle": "Thêm tài khoản",
     "editTitle": "Sửa tài khoản",
     "addDescription": "Ngân hàng chọn từ danh mục ngân hàng. Sau khi lưu không sửa được ngân hàng và số tài khoản.",
-    "editDescription": "Ngân hàng và số tài khoản không sửa được. Tài khoản khác thì thêm tài khoản mới.",
     "bankPlaceholder": "Chọn ngân hàng",
     "lookup": {
       "shortName": "Tên viết tắt",
@@ -250,6 +390,7 @@
     },
     "banksFailed": "Chưa tải được danh mục ngân hàng",
     "accountNoHint": "Chỉ gồm chữ số, 6 đến 20 chữ số",
+    "numberLocked": "Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới",
     "isDefault": "Mặc định",
     "isDefaultHint": "Tài khoản điền sẵn khi chi tiền; đánh dấu thì tài khoản mặc định cũ tự bỏ",
     "isDefaultInactiveHint": "Tài khoản đang ngừng dùng: dùng lại rồi mới đặt làm mặc định được",
@@ -257,14 +398,17 @@
     "takenTitle": "Tài khoản này đã có trong danh sách",
     "takenDescription": "Hãy kiểm tra lại ngân hàng và số tài khoản",
     "saveFailed": "Chưa lưu được tài khoản",
-    "deleteTitle": "Xóa tài khoản {{account}}?",
-    "deleteDescription": "Không lấy lại được.",
-    "deleteDefaultMoves": "Không lấy lại được. Tài khoản mặc định sẽ chuyển sang {{account}}.",
-    "deleteLastDefault": "Không lấy lại được. Đối tác sẽ không còn tài khoản mặc định.",
-    "deleting": "Đang xoá…",
-    "deleteFailed": "Chưa xoá được tài khoản",
+    "deleteTitle": "Xóa tài khoản {{bank}}, số cuối {{digits}}?",
+    "deleteDescription": "Không lấy lại được",
+    "deleteDefaultMoves": "Không lấy lại được. Tài khoản mặc định sẽ chuyển sang {{bank}}, số cuối {{digits}}",
+    "deleteLastDefault": "Không lấy lại được. Đối tác sẽ không còn tài khoản mặc định",
+    "deleting": "Đang xóa…",
+    "deleteFailed": "Chưa xóa được tài khoản",
     "error": {
-      "accountNoFormat": "Số tài khoản phải gồm 6 đến 20 chữ số",
+      "bankRequired": "Chưa nhập Ngân hàng. Hãy nhập đủ các trường bắt buộc",
+      "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập đủ các trường bắt buộc",
+      "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập đủ các trường bắt buộc",
+      "accountNoFormat": "Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại",
       "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được tài khoản",
       "inactive": "Tài khoản đang ngừng dùng không đặt làm mặc định được",
       "notFound": "Tài khoản này không còn trong danh sách của đối tác"

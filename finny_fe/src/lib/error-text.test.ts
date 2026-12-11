@@ -42,6 +42,11 @@ describe('getErrorTextKey', () => {
       apiError(409, EApiErrorCode.WorkingCompanyChanged),
       'error.workingCompanyChanged',
     ],
+    [
+      'a record someone saved after the page read it',
+      apiError(409, EApiErrorCode.ChangedSinceRead),
+      'error.changedSinceRead',
+    ],
   ])('has words for %s', (_case, error, key) => {
     expect(getErrorTextKey(error)).toBe(key);
   });

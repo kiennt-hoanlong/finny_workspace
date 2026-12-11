@@ -11,6 +11,7 @@ import {
   server,
 } from '@/test-utils';
 
+import { partnerKeys } from '../queries';
 import { EditPartnerForm } from './edit-partner-form';
 
 import type { IPartner } from '@finny/shared';
@@ -136,6 +137,7 @@ describe('EditPartnerForm', () => {
           contactName: 'Ms Lan',
           receivableCreditDays: null,
           payableCreditDays: 30,
+          expectedUpdatedAt: '2026-01-01T00:00:00.000Z',
         },
       },
     ]);
@@ -351,6 +353,41 @@ describe('EditPartnerForm', () => {
     );
     expect(router.state.location.pathname).toBe('/');
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('says someone else saved the partner since it was read (409 CHANGED_SINCE_READ) and keeps what was typed', async () => {
+    const updates = refuseUpdates(EApiErrorCode.ChangedSinceRead, 409);
+    const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />, {
+      locale: 'vi',
+    });
+
+    const name = screen.getByLabelText('Tên đối tác');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Công ty CP Giấy An Phát');
+    await userEvent.type(screen.getByLabelText('Điện thoại'), '0243 123 4567');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('Chưa lưu được đối tác');
+    expect(callout).toHaveTextContent('Dữ liệu đã được người khác thay đổi. Hãy tải lại trang');
+    expect(updates).toEqual([
+      expect.objectContaining({ expectedUpdatedAt: partnerFixture.updatedAt }),
+    ]);
+    expect(name).toHaveValue('Công ty CP Giấy An Phát');
+    expect(screen.getByLabelText('Điện thoại')).toHaveValue('0243 123 4567');
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+  });
+
+  it('reads the partner again after a 409 CHANGED_SINCE_READ', async () => {
+    refuseUpdates(EApiErrorCode.ChangedSinceRead, 409);
+    const { queryClient } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+    queryClient.setQueryData(partnerKeys.detail('pt-1'), partnerFixture);
+
+    await save();
+
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+    expect(queryClient.getQueryState(partnerKeys.detail('pt-1'))?.isInvalidated).toBe(true);
   });
 
   it('shows why another failed save did not go through', async () => {

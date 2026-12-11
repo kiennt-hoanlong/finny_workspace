@@ -9,6 +9,7 @@ import {
   LoginPage,
   NewPartnerPage,
   NotFoundPage,
+  PartnerCodeChangePage,
   PartnerDetailPage,
   PartnerMergeSuggestionPage,
   PartnerMergeSuggestionsPage,
@@ -49,19 +50,26 @@ export const routes: RouteObject[] = [
                   { index: true, element: <HomePage /> },
                   {
                     path: PARTNERS_PATH,
-                    // Every page of the directory needs View on FIN-03 (QT-19 a).
-                    element: <PartnerPagesLayout />,
                     children: [
-                      { index: true, element: <PartnersPage /> },
-                      { path: 'new', element: <NewPartnerPage /> },
-                      { path: 'import', element: <ImportPartnersPage /> },
-                      { path: 'merge-suggestions', element: <PartnerMergeSuggestionsPage /> },
                       {
-                        path: 'merge-suggestions/:suggestionId',
-                        element: <PartnerMergeSuggestionPage />,
+                        // Every page of the directory needs View on FIN-03 (QT-19 a).
+                        element: <PartnerPagesLayout />,
+                        children: [
+                          { index: true, element: <PartnersPage /> },
+                          { path: 'new', element: <NewPartnerPage /> },
+                          { path: 'import', element: <ImportPartnersPage /> },
+                          { path: 'merge-suggestions', element: <PartnerMergeSuggestionsPage /> },
+                          {
+                            path: 'merge-suggestions/:suggestionId',
+                            element: <PartnerMergeSuggestionPage />,
+                          },
+                          { path: ':id', element: <PartnerDetailPage /> },
+                          { path: ':id/edit', element: <EditPartnerPage /> },
+                        ],
                       },
-                      { path: ':id', element: <PartnerDetailPage /> },
-                      { path: ':id/edit', element: <EditPartnerPage /> },
+                      // A code-change request needs no cell of FIN-03: the CEO who approves it may
+                      // not see the directory (Q21).
+                      { path: 'code-changes/:changeId', element: <PartnerCodeChangePage /> },
                     ],
                   },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
