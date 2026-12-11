@@ -49,6 +49,8 @@ export interface IApiErrorResponse {
   mentions?: string[];
   /** On a 429 that knows when it ends. Also sent as the `Retry-After` header. */
   retryAfterSeconds?: number;
+  /** On `LOGIN_LOCK_STARTED`: how many wrong passwords in a row started the lock (FIN-01 QT-05). */
+  failedAttempts?: number;
   path: string;
   timestamp: string;
   requestId?: string;

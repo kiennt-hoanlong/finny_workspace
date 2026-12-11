@@ -40,21 +40,21 @@ export class ControlRecipientsService {
 
   /**
    * What is only reported about a director (Bảng 3.3a: a removed temporary lock, a changed name):
-   * the directors of the other companies. Empty when the person holds no director role.
+   * one director in the order of QT-26.1c b. Empty when the person holds no director role.
    */
   async findForDirectorChange(tx: Prisma.TransactionClient, subjectId: string): Promise<string[]> {
     const held = await tx.userCompanyRole.findMany({
       where: { userId: subjectId, role: CompanyRole.CEO },
-      select: { companyId: true },
+      select: { companyId: true, role: true },
     });
     if (held.length === 0) {
       return [];
     }
-    const own = new Set(held.map(({ companyId }) => companyId));
-    const elsewhere = [...(await this.findDirectors(tx))].flatMap(([companyId, ids]) =>
-      own.has(companyId) ? [] : ids,
-    );
-    return [...new Set(elsewhere)].filter((id) => id !== subjectId);
+    return chooseControlRecipients({
+      subject: { id: subjectId, roles: held },
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
   }
 
   /** An emergency lock (QT-10a c): the directors of every company, whoever of them pressed it. */

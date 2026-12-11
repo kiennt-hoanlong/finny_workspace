@@ -159,7 +159,7 @@ describe('CompanySwitcher', () => {
       await openCompanyList();
       await userEvent.click(screen.getByRole('menuitemradio', { name: /MDR · Mindra/ }));
       const dialog = screen.getByRole('dialog', { name: UNSAVED });
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Chuyển pháp nhân' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn chuyển' }));
       await waitFor(() => expect(router.state.location.pathname).toBe('/'));
       expect(asked).toHaveLength(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

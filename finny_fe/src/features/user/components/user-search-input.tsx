@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { Input } from '@mindra-ui';
+import { LimitedInput } from '@mindra-ui';
 
 import { USER_SEARCH_MAX_LENGTH } from '../api';
 import { useUserListParams } from '../hooks';
@@ -14,6 +14,7 @@ import { USER_SEARCH_DEBOUNCE_MS } from '../search-params';
  */
 export const UserSearchInput = ({ className }: { className?: string }) => {
   const { t } = useTranslation('user');
+  const { t: tCommon } = useTranslation('common');
   const [{ q }, setParams] = useUserListParams();
   const [text, setText] = useState(q);
   const [shownQ, setShownQ] = useState(q);
@@ -32,14 +33,15 @@ export const UserSearchInput = ({ className }: { className?: string }) => {
   }, [text, q, setParams]);
 
   return (
-    <Input
+    <LimitedInput
       aria-label={t('list.search')}
-      className={className}
+      cutNote={tCommon('input.cut', { field: t('list.searchField'), max: USER_SEARCH_MAX_LENGTH })}
       maxLength={USER_SEARCH_MAX_LENGTH}
       onChange={(event) => setText(event.target.value)}
       placeholder={t('list.search')}
       type="search"
       value={text}
+      wrapperClassName={className}
     />
   );
 };

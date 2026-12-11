@@ -1,5 +1,5 @@
-Last run: 2026-12-09
-Last synced: 2026-12-09
+Last run: 2026-12-10
+Last synced: 2026-12-10
 
 <!-- Mode: Backend (Integration) -->
 <!-- Nguồn: docs/product/release-0/fin-01/sequences.md#20-cài-đặt-ban-đầu-và-lệnh-khôi-phục, docs/product/release-0/fin-01/rules.md (QT-46, QT-47, Bảng 3.3a, 3.3d, 3.5) -->
@@ -36,5 +36,12 @@ Dữ liệu chung: database trống (chỉ có chín vai trò và danh mục ô 
 | R03 | QT-47.3 i | Chạy bước gửi lại cho quản trị viên đã từng đăng nhập | Script dừng; mật khẩu của người đó không đổi | PASS |
 | R04 | QT-47.3 g | Chạy bước gửi lại cho email không tồn tại, và cho người không giữ vai trò Quản trị | Script dừng; không đổi gì | PASS |
 | R05 | QT-47.3 h | Chạy bước gửi lại mà không nhập họ tên người chạy | Script dừng; không đổi gì | PASS |
+| H12 | QT-46.7 b | v2.39. Ba pháp nhân: Hoàn Long (Tổng giám đốc A), AAA (Tổng giám đốc B), ZZZ (Tổng giám đốc C); Mindra không có Tổng giám đốc. A giữ thêm vai trò Kế toán ở Mindra; quản trị viên cấp lại mật khẩu tạm cho A | Thông báo kiểm soát chỉ tới B (pháp nhân khác có mã nhỏ nhất), không tới C, không tới A | PASS |
+| H13 | QT-46.7 b | v2.39. Như H12 nhưng AAA không có Tổng giám đốc đang hoạt động (B bị khóa) | Thông báo chỉ tới C | PASS |
+| H14 | QT-47.2 a | v2.39. Chạy script cài đặt với tệp mẫu | Phòng của Kế toán trưởng ở Hoàn Long tên "Bộ phận Kế toán", trưởng phòng là Kế toán trưởng; không còn phòng "Bộ phận Kế toán trưởng" | PASS |
+| H15 | QT-47.3 h | v2.39. Quản trị viên chưa từng đăng nhập, cặp email và IP1 đang khóa tạm, cặp email và IP2 có 3 lần sai; chạy bước gửi lại | Mọi khóa tạm và số lần sai của email đó bị xóa; quản trị viên đăng nhập được ngay từ IP1 bằng mật khẩu tạm mới | PASS |
+| H16 | Bảng 3.3a | v2.39. Ba pháp nhân như H12 (AAA, Hoàn Long, ZZZ, tạo ngược thứ tự mã); quản trị viên làm việc ở Hoàn Long gỡ khóa tạm của Tổng giám đốc Hoàn Long | Thông báo kiểm soát chỉ tới Tổng giám đốc của AAA; Giám đốc Mindra và Tổng giám đốc ZZZ không nhận | PASS |
+| E13 | QT-46.7 c | v2.39. Chỉ có một Tổng giám đốc đang hoạt động trong cả nhóm và chính người đó là đối tượng của tin | Không có thông báo nào vào hàng chờ; thao tác vẫn lưu và có dòng nhật ký | PASS |
+| E14 | QT-47.3 h | v2.39. Bước gửi lại cho quản trị viên không có khóa tạm nào | Chạy được như H07 cũ; không lỗi vì không có gì để gỡ | PASS |
 
 Cách chạy ngày 2026-12-09: mọi case chạy trên Postgres thật trong `finny_be/test/setup.e2e-spec.ts` (E06 và E12 là test của quy tắc chọn người nhận và của phần gửi tin). Ngoài ra script đã build (`node dist/setup.js`) được chạy tay trên một database trống với một máy chủ thư giả nhận thư thật qua SMTP: cài đặt (H01 đến H07), chạy lần hai (E01), đăng nhập qua HTTP bằng mật khẩu lấy từ thư (H08), năm lần đăng nhập sai để nhận thư khóa tạm (H11), gửi lại thành công (H10), gửi lại khi máy chủ thư tắt (E09, script thoát mã 2), và ba ca từ chối R03 đến R05 (script thoát mã 1).

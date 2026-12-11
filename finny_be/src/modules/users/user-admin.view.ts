@@ -9,6 +9,7 @@ export interface IUserTemporaryLockView {
   ip: string;
   lockedAt: Date;
   lockedUntil: Date;
+  failedAttempts: number;
 }
 
 export interface IUserDetailView extends Omit<

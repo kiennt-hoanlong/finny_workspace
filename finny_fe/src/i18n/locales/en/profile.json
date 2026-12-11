@@ -22,7 +22,7 @@
     "jobTitle": "Job title",
     "headOf": "Head of",
     "resignationDate": "Resignation date",
-    "empty": "You have no employee record at any company"
+    "empty": "You have no employee record yet. Please contact the HR department if you work for the company"
   },
   "roles": {
     "title": "Roles at each company",

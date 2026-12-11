@@ -29,7 +29,12 @@ import {
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { loginResultSchema, sessionUserSchema, tokenPairSchema } from './support/schemas';
+import {
+  loginLockErrorSchema,
+  loginResultSchema,
+  sessionUserSchema,
+  tokenPairSchema,
+} from './support/schemas';
 
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const LOCK_MINUTES = Number(process.env.LOGIN_LOCK_MINUTES);
@@ -111,7 +116,12 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       const stored = await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(stored.lastLoginAt).not.toBeNull();
       expect(await attemptsOf(user.email)).toMatchObject([
-        { userId: user.id, result: LoginResult.SUCCESS, failureReason: null, ip: IP1 },
+        {
+          userId: user.id,
+          result: LoginResult.SUCCESS,
+          failureReason: null,
+          ip: IP1,
+        },
       ]);
       expect(await auditLines(EAuditAction.Login)).toMatchObject([
         { actorId: user.id, companyId: null, objectId: null, before: null, after: null, ip: IP1 },
@@ -206,10 +216,23 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       expect(result.notice).toBeNull();
     });
 
-    it('H09 opens no company for a user without a role at an active company', async () => {
-      const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
+    it('H15 opens the first inactive company by code, to view only, when no active one is left (5b, v2.39)', async () => {
+      const later = await createCompany(app, { code: 'ZZ9', status: ECompanyStatus.Inactive });
+      const earlier = await createCompany(app, { code: 'AA9', status: ECompanyStatus.Inactive });
+      const user = await createUser(app, { defaultCompanyId: later.id });
+      await grantRole(app, user.id, later.id);
+      await grantRole(app, user.id, earlier.id);
+
+      const result = loginResultSchema.parse((await login(user.email)).data);
+
+      expect(result.user.activeCompany).toEqual(earlier);
+      expect(result.user.activeCompany?.isActive).toBe(false);
+      expect(result.notice).toBeNull();
+      expect((await sessionsOf(user.id))[0]?.activeCompanyId).toBe(earlier.id);
+    });
+
+    it('H16 opens no company for a user without any role (5b, v2.39)', async () => {
       const user = await createUser(app);
-      await grantRole(app, user.id, inactive.id);
 
       const result = loginResultSchema.parse((await login(user.email)).data);
 
@@ -290,7 +313,10 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       expect(reply.code).toBe(EApiErrorCode.TemporaryPasswordExpired);
       expect(forAdministrator.code).toBe(EApiErrorCode.TemporaryPasswordExpiredAdministrator);
       expect(await attemptsOf(user.email)).toMatchObject([
-        { result: LoginResult.FAILED, failureReason: LoginFailureReason.TEMP_PASSWORD_EXPIRED },
+        {
+          result: LoginResult.FAILED,
+          failureReason: LoginFailureReason.TEMP_PASSWORD_EXPIRED,
+        },
       ]);
       expect(await sessionsOf(user.id)).toHaveLength(0);
       // The password was right: this is not a wrong try.
@@ -402,7 +428,9 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       );
       expect(last?.status).toBe(429);
       expect(last?.code).toBe(EApiErrorCode.LoginLockStarted);
-      const { retryAfterSeconds } = last?.body as { retryAfterSeconds: number };
+      const { retryAfterSeconds, failedAttempts } = loginLockErrorSchema.parse(last?.body);
+      // E18 (v2.39): the message of 3b takes the number from the configuration.
+      expect(failedAttempts).toBe(MAX_ATTEMPTS);
       expect(retryAfterSeconds).toBeGreaterThan(LOCK_MINUTES * 60 - 5);
       expect(retryAfterSeconds).toBeLessThanOrEqual(LOCK_MINUTES * 60);
 

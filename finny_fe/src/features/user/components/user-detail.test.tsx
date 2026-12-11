@@ -164,11 +164,11 @@ describe('UserDetail', () => {
       lastLoginAt: null,
     });
     expect(await screen.findByText('Chưa có vai trò ở pháp nhân nào')).toBeInTheDocument();
-    expect(screen.getByText('Chọn sau khi gán vai trò')).toBeInTheDocument();
+    expect(screen.getByText('Tự điền ở lần gán vai trò đầu tiên')).toBeInTheDocument();
     expect(screen.getAllByText('—')).toHaveLength(3);
   });
 
-  it('says until when and for which address each temporary lock holds (Figma 736:330071)', async () => {
+  it('says until when, for which address and after how many wrong passwords each temporary lock holds (Figma 736:330071, E09)', async () => {
     await renderAccount({
       ...userDetailFixture,
       status: EUserAccountStatus.TempLocked,
@@ -177,18 +177,20 @@ describe('UserDetail', () => {
           ip: '171.244.8.30',
           lockedAt: '2027-01-12T02:05:00.000Z',
           lockedUntil: '2027-01-12T02:20:00.000Z',
+          failedAttempts: 3,
         },
         {
           ip: '10.0.0.7',
           lockedAt: '2027-01-12T02:10:00.000Z',
           lockedUntil: '2027-01-12T02:25:00.000Z',
+          failedAttempts: 3,
         },
       ],
     });
     const notes = screen.getAllByRole('status');
     expect(notes).toHaveLength(2);
     expect(notes[0]).toHaveTextContent(
-      /^Tạm khóa đến \d{2}:20 với địa chỉ IP 171\.244\.8\.30Nhập sai mật khẩu 5 lần liên tiếp lúc \d{2}:05\. Phiên đang mở giữ nguyên: 2 phiên\.$/,
+      /^Tạm khóa đến \d{2}:20 với địa chỉ IP 171\.244\.8\.30Nhập sai mật khẩu 3 lần liên tiếp lúc \d{2}:05\. Phiên đang mở giữ nguyên: 2 phiên\.$/,
     );
     expect(notes[1]).toHaveTextContent('10.0.0.7');
   });
@@ -296,8 +298,9 @@ describe('UserDetail', () => {
       await renderAccount();
       await press('Cấp mật khẩu tạm');
 
+      // The question of v2.39 (H22).
       expect(screen.getByRole('dialog', { name: 'Cấp mật khẩu tạm' })).toHaveTextContent(
-        'Gửi mật khẩu tạm mới tới qc@mindra.vn, hạn dùng 24 giờ. Mật khẩu đang dùng của người này hết hiệu lực.',
+        `Cấp mật khẩu tạm mới cho ${NAME}? Mật khẩu tạm gửi tới qc@mindra.vn và mọi phiên của người này kết thúc`,
       );
       expect(screen.getByText('Nhập lại mật khẩu của bạn để xác nhận')).toBeInTheDocument();
       await confirmWith('password123', 'Cấp mật khẩu tạm');
@@ -609,8 +612,9 @@ describe('UserDetail', () => {
       await renderAccount(locked);
       await press('Mở khóa');
 
+      // The question of v2.39 (H23).
       expect(screen.getByRole('dialog', { name: 'Mở khóa tài khoản' })).toHaveTextContent(
-        `${NAME} về Đang hoạt động và nhận mật khẩu tạm mới qua qc@mindra.vn`,
+        `Mở khóa tài khoản ${NAME}? Hệ thống sẽ gửi mật khẩu tạm mới tới qc@mindra.vn`,
       );
       await confirmWith('password123', 'Mở khóa');
 
@@ -701,6 +705,19 @@ describe('UserDetail', () => {
 
       expect(await screen.findByText(`Đã khóa khẩn tài khoản ${NAME}`)).toBeInTheDocument();
       expect(passwords).toEqual(['password123']);
+    });
+
+    it('stays on the account, now locked, without the button (K2, v2.39, H25)', async () => {
+      answerAction('emergency-lock', () => HttpResponse.json(userLockResultFixture));
+      const { setAccount, router } = await renderAccount(withActions({ canEmergencyLock: true }));
+      const page = router.state.location.pathname;
+      setAccount(withActions({}, { status: EUserAccountStatus.Locked }));
+      await press('Khóa khẩn');
+      await confirmWith('password123', 'Khóa khẩn');
+
+      expect(await screen.findByText(`Đã khóa khẩn tài khoản ${NAME}`)).toBeInTheDocument();
+      await waitFor(() => expect(actionNames()).not.toContain('Khóa khẩn'));
+      expect(router.state.location.pathname).toBe(page);
     });
 
     it('leaves the last part out when another administrator remains', async () => {

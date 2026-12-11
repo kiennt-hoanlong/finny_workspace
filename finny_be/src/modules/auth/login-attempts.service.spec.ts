@@ -15,7 +15,7 @@ const IP = '203.0.113.10';
 describe('LoginAttemptsService', () => {
   const prisma = {
     $queryRaw: jest.fn(),
-    loginFailureCounter: { updateMany: jest.fn() },
+    loginFailureCounter: { updateMany: jest.fn(), findMany: jest.fn() },
     loginAttempt: { create: jest.fn() },
   };
   const tx = {
@@ -106,6 +106,31 @@ describe('LoginAttemptsService', () => {
 
       await expect(service.lock(txClient, HASH, IP)).resolves.toBeNull();
     });
+  });
+
+  it('tells, for each running lock, how many wrong passwords started it (QT-05, v2.39)', async () => {
+    prisma.loginFailureCounter.findMany.mockResolvedValue([
+      { ip: IP, lockedUntil: LOCK_END, attempts: 3 },
+    ]);
+
+    await expect(service.findLocks('qc@mindra.vn')).resolves.toEqual([
+      {
+        ip: IP,
+        lockedUntil: LOCK_END,
+        lockedAt: new Date(LOCK_END.getTime() - 15 * 60_000),
+        failedAttempts: 3,
+      },
+    ]);
+  });
+
+  it('never says more wrong passwords than the limit, though tries sent together count past it', async () => {
+    prisma.loginFailureCounter.findMany.mockResolvedValue([
+      { ip: IP, lockedUntil: LOCK_END, attempts: 6 },
+    ]);
+
+    const [lock] = await service.findLocks('qc@mindra.vn');
+
+    expect(lock?.failedAttempts).toBe(5);
   });
 
   it('gives a try back only while the pair is not locked', async () => {

@@ -25,11 +25,11 @@ export const LoginFormAlert = ({ error, attemptedAt }: ILoginFormAlertProps) => 
   const [searchParams] = useSearchParams();
 
   if (error) {
-    const { key, lockedUntil } = getLoginErrorText(error, attemptedAt);
+    const { key, lockedUntil, failedAttempts } = getLoginErrorText(error, attemptedAt);
     if (!lockedUntil) return <Callout title={t(key)} tone="destructive" />;
     return (
       <Callout title={t('auth.lockTitle')} tone="destructive">
-        {t(key, { time: formatClockTime(lockedUntil, i18n.language) })}
+        {t(key, { time: formatClockTime(lockedUntil, i18n.language), attempts: failedAttempts })}
       </Callout>
     );
   }

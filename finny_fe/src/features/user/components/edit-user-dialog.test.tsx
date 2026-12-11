@@ -306,6 +306,36 @@ describe('EditUserDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('keeps the dialog and what was typed when the audit log could not be written (FIN-21 6a)', async () => {
+    answerSave(() =>
+      HttpResponse.json({ code: EApiErrorCode.AuditLogWriteFailed }, { status: 500 }),
+    );
+    const { onSaved, onClose } = renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    expect(
+      await screen.findByText(
+        'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Phạm Thị Lan');
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps the general message for any other server error (FIN-21 6a, R07)', async () => {
+    answerSave(() => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 }));
+    renderDialog();
+    await retype('Họ và tên', 'Phạm Thị Lan');
+    await save();
+
+    expect(await screen.findByText('Đã có lỗi xảy ra. Vui lòng thử lại.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại'),
+    ).not.toBeInTheDocument();
+  });
+
   it('says the new email already has an account (3c)', async () => {
     answerSave(() => HttpResponse.json({ code: EApiErrorCode.EmailTaken }, { status: 409 }));
     renderDialog();

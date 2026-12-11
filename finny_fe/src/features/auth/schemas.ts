@@ -116,3 +116,9 @@ export const loginResponseSchema = z.object({
 
 /** The router navigation state of the page a login opens. */
 export const loginLandingStateSchema = z.object({ loginNotice: loginNoticeSchema });
+
+/**
+ * The router navigation state of the login page after a session ended (FIN-01 UC 4.1, 6a): the
+ * email to fill in again. In the state, not the address, since an email is personal data.
+ */
+export const loginReturnStateSchema = z.object({ email: z.string() });

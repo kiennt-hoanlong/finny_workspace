@@ -1,0 +1,58 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EAuditSource,
+} from '@finny/shared';
+import { HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
+import { composeSystemAuditContext } from '../../common/decorators/audit-context.decorator';
+import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditLogService, IAuditEntry } from './audit-log.service';
+
+const CONTEXT: IAuditContext = composeSystemAuditContext(EAuditSource.Setup, 'Kỹ sư trực');
+const ENTRY: IAuditEntry = {
+  action: EAuditAction.Update,
+  module: EAuditModule.Fin01,
+  objectType: EAuditObjectType.User,
+  objectId: 'user-1',
+  companyId: null,
+  before: { phone: '0901' },
+  after: { phone: '0902' },
+};
+
+/** A transaction whose write of the head row fails with `error`. */
+const failingTx = (error: Error): Prisma.TransactionClient =>
+  ({
+    auditLogHead: { update: () => Promise.reject(error) },
+  }) as unknown as Prisma.TransactionClient;
+
+describe('AuditLogService.record (FIN-21 UC 4.1 step 6a)', () => {
+  const service = new AuditLogService(
+    {} as PrismaService,
+    { encrypt: (value: string) => value } as unknown as PiiCipherService,
+  );
+
+  it('answers AUDIT_LOG_WRITE_FAILED when the line cannot be written', async () => {
+    const failure = service.record(failingTx(new Error('connection lost')), CONTEXT, ENTRY);
+
+    await expect(failure).rejects.toBeInstanceOf(AppException);
+    await expect(failure).rejects.toMatchObject({
+      code: EApiErrorCode.AuditLogWriteFailed,
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+    });
+  });
+
+  it('lets a serialization failure through, so the transaction can run again', async () => {
+    const collision = new Prisma.PrismaClientKnownRequestError('write conflict', {
+      code: 'P2034',
+      clientVersion: 'test',
+    });
+
+    await expect(service.record(failingTx(collision), CONTEXT, ENTRY)).rejects.toBe(collision);
+  });
+});

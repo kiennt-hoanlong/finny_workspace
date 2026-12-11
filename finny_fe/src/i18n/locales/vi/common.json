@@ -26,7 +26,8 @@
   },
   "home": {
     "title": "Finny",
-    "description": "Kế toán nội bộ cho các pháp nhân của Hoàn Long"
+    "description": "Kế toán nội bộ cho các pháp nhân của Hoàn Long",
+    "cta": "Xem sản phẩm mẫu"
   },
   "error": {
     "title": "Đã có lỗi xảy ra",
@@ -38,7 +39,8 @@
     "forbidden": "Bạn không có quyền thực hiện thao tác này.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
     "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
-    "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang"
+    "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang",
+    "auditLogWriteFailed": "Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -51,8 +53,8 @@
     "subtitle": "Dùng email công ty mà quản trị viên đã cấp cho bạn.",
     "email": "Email",
     "password": "Mật khẩu",
-    "showPassword": "Hiện",
-    "hidePassword": "Ẩn",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
     "forgotPassword": "Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm",
@@ -63,7 +65,7 @@
     "passwordRequired": "Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu",
     "invalidCredentials": "Email hoặc mật khẩu không đúng. Hãy nhập lại",
     "lockTitle": "Tài khoản bị khóa tạm",
-    "lockStarted": "Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến {{time}} và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau",
+    "lockStarted": "Bạn đã nhập sai {{attempts}} lần. Tài khoản bị khóa tạm đến {{time}} và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau",
     "locked": "Tài khoản đang bị khóa tạm đến {{time}}. Hãy thử lại sau",
     "accountLocked": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên",
     "accountLockedAdministrator": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất",
@@ -74,9 +76,10 @@
     "sessionEnded": "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại",
     "passwordChanged": "Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới",
     "notice": {
-      "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào đang hoạt động. Hãy liên hệ quản trị viên",
+      "noActiveRole": "Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên",
       "defaultCompanyInactive": "{{defaultCompany}} đang ngừng hoạt động nên bạn đang làm việc ở {{activeCompany}}",
-      "noRoleAtDefaultCompany": "Bạn không còn vai trò ở {{defaultCompany}} nên đang làm việc ở {{activeCompany}}"
+      "noRoleAtDefaultCompany": "Bạn không còn vai trò ở {{defaultCompany}} nên đang làm việc ở {{activeCompany}}",
+      "resigned": "Bạn đã nghỉ việc ở mọi công ty nên chỉ xem được Hồ sơ của tôi. Nếu bạn đã đi làm lại, hãy báo bộ phận Nhân sự"
     },
     "changePassword": {
       "title": "Đổi mật khẩu",
@@ -109,6 +112,10 @@
       "submitting": "Đang kiểm tra…",
       "ownPassword": "Mật khẩu của bạn",
       "hint": "Nhập lại mật khẩu của bạn để xác nhận"
+    },
+    "logoutUnsaved": {
+      "title": "Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?",
+      "confirm": "Vẫn đăng xuất"
     }
   },
   "forbidden": {
@@ -117,7 +124,9 @@
   },
   "validation": {
     "required": "Trường này là bắt buộc",
-    "email": "Email không hợp lệ"
+    "email": "Email không hợp lệ",
+    "min": "Tối thiểu {{count}} ký tự",
+    "positive": "Giá trị phải lớn hơn 0"
   },
   "company": {
     "switch": "Chuyển pháp nhân làm việc",
@@ -130,7 +139,7 @@
       "title": "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?",
       "description": "Chuyển sang {{company}} sẽ bỏ các thay đổi chưa lưu.",
       "stay": "Ở lại",
-      "confirm": "Chuyển pháp nhân"
+      "confirm": "Vẫn chuyển"
     }
   },
   "system": {
@@ -180,5 +189,8 @@
       "accessReview": "Rà soát quyền",
       "sessions": "Phiên đăng nhập"
     }
+  },
+  "input": {
+    "cut": "{{field}} tối đa {{max}} ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại"
   }
 }

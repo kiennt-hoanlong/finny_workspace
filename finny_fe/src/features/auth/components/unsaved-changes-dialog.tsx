@@ -9,39 +9,40 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { formatCompanyLabel } from '../format';
-
-import type { IWorkingCompany } from '@finny/shared';
-
 interface IUnsavedChangesDialogProps {
-  company: IWorkingCompany | null;
+  isOpen: boolean;
+  title: string;
+  description?: string;
+  confirmLabel: string;
   onStay: () => void;
   onConfirm: () => void;
 }
 
-/** Asks before a change of the working company drops unsaved input (FIN-01 UC 4.3, 2a). */
+/**
+ * Asks before an action drops unsaved input: a change of the working company (FIN-01 UC 4.3, 2a)
+ * or a logout (UC 4.1, logout step 3). "Ở lại" keeps the input as it is.
+ */
 export const UnsavedChangesDialog = ({
-  company,
+  isOpen,
+  title,
+  description,
+  confirmLabel,
   onStay,
   onConfirm,
 }: IUnsavedChangesDialogProps) => {
   const { t } = useTranslation('common');
 
   return (
-    <Dialog onOpenChange={onStay} open={company !== null}>
+    <Dialog onOpenChange={onStay} open={isOpen}>
       <DialogHeader>
-        <DialogTitle>{t('company.unsaved.title')}</DialogTitle>
-        {company ? (
-          <DialogDescription>
-            {t('company.unsaved.description', { company: formatCompanyLabel(company) })}
-          </DialogDescription>
-        ) : null}
+        <DialogTitle>{title}</DialogTitle>
+        {description ? <DialogDescription>{description}</DialogDescription> : null}
       </DialogHeader>
       <DialogFooter>
         <Button onClick={onStay} variant="outline">
           {t('company.unsaved.stay')}
         </Button>
-        <Button onClick={onConfirm}>{t('company.unsaved.confirm')}</Button>
+        <Button onClick={onConfirm}>{confirmLabel}</Button>
       </DialogFooter>
     </Dialog>
   );

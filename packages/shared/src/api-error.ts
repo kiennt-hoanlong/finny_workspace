@@ -52,6 +52,8 @@ export const EApiErrorCode = {
   /** The owner has resigned everywhere: HR records a return to work first. */
   UserResigned: 'USER_RESIGNED',
   EmergencyLockNotAllowed: 'EMERGENCY_LOCK_NOT_ALLOWED',
+  /** FIN-21 UC 4.1 step 6a: the audit line could not be written, so the change was not saved. */
+  AuditLogWriteFailed: 'AUDIT_LOG_WRITE_FAILED',
 
   /** One or more fields of a form break a business rule: `fieldErrors` names each, with its code. */
   FieldsRejected: 'FIELDS_REJECTED',

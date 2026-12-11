@@ -1,5 +1,5 @@
-Last run: 2026-12-09
-Last synced: 2026-12-09
+Last run: 2026-12-10
+Last synced: 2026-12-10
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-03-chuyen-phap-nhan-lam-viec.md, docs/product/release-0/fin-01/sequences.md#2-một-thao-tác-sau-khi-đăng-nhập, #4-chuyển-pháp-nhân-làm-việc -->
@@ -36,5 +36,6 @@ Dữ liệu chung: hai pháp nhân đang hoạt động Hoàn Long và Mindra. N
 | R07 | QT-03b | A gọi thẳng máy chủ việc nhạy cảm, không kèm mật khẩu | Bị từ chối, không lưu | PASS |
 | R08 | 5b | Người có phiên không có pháp nhân đang làm việc gọi một việc cần ô quyền | Bị từ chối | PASS |
 | R09 | QT-31 | Tài khoản mang quyền ADMIN cũ nhưng không có ô quyền nào gọi quản trị người dùng | Bị từ chối: quyền cũ không còn tác dụng trên các route này | PASS |
+| H11 | 2a | v2.39. Đang nhập dở biểu mẫu, chọn pháp nhân khác | Hộp hỏi có hai nút Ở lại và Vẫn chuyển; Vẫn chuyển thì bỏ dữ liệu và chuyển | PASS |
 
 Cách chạy ngày 2026-12-09: các case H04, H06, H07, H08, E03, E05, R03 chạy trên Chrome thật qua `pw`, với backend và frontend trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case phía máy chủ chạy qua HTTP trên Postgres thật trong `finny_be/test/access.e2e-spec.ts`. Các case chưa có màn hình thật để bấm (H05 menu theo quyền, H09, E06, R06, R07 hộp hỏi lại mật khẩu, E02 câu báo 3b) kiểm bằng test của frontend cùng test e2e của máy chủ, vì các màn hình FIN-01 dùng chúng thuộc story sau.

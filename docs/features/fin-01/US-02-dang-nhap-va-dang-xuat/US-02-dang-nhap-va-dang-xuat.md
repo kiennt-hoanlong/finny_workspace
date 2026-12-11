@@ -9,9 +9,9 @@ user_story:
     sequence: "docs/product/release-0/fin-01/sequences.md#1-đăng-nhập"
     rules: "FIN-01 QT-01, QT-03 f, QT-05 a đến d và g, QT-06, QT-07 a b f, QT-08 a b, QT-10 b, QT-43.4; FIN-21 Bảng 4.2 dòng 12 và 19"
     figma: "382:706"
-  tasky: TASK-1131
-  in_scope: "Luồng chính, luồng đăng xuất và các nhánh 2a, 2b, 3a đến 3e, 5a (phần chặn), 5b đến 5d, 6a của UC 4.1, cả backend và màn hình đăng nhập. Gỡ luồng tự đăng ký bằng OTP và route xóa người dùng. Mã truy vết của mỗi request do server sinh."
-  out_of_scope: "Màn hình đổi mật khẩu và trang Hồ sơ của tôi (US-05; story này chỉ chặn và chuyển hướng tới đó). Gửi email khóa tạm (US-04; story này chỉ xếp tin vào hàng chờ). 6b, kiểm quyền từng màn hình và chuyển pháp nhân trong phiên (US-03). Cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm và QT-05 h (US-06). QT-05 e f ở đổi mật khẩu và hỏi lại mật khẩu (US-05, US-03). Xem và kết thúc phiên của người khác (US-08). Xóa lượt đăng nhập hết hạn lưu (US-09). Bỏ cột `users.role`, `emailVerifiedAt` (US-03 và release sau)."
+  tasky: TASK-1131, TASK-1141
+  in_scope: "Luồng chính, luồng đăng xuất và các nhánh 2a, 2b, 3a đến 3e, 5a (phần chặn), 5b đến 5d, 6a của UC 4.1, cả backend và màn hình đăng nhập. Gỡ luồng tự đăng ký bằng OTP và route xóa người dùng. Mã truy vết của mỗi request do server sinh. Bổ sung theo đặc tả v2.39 (TASK-1141, TASK-1142): Phần đăng nhập, đăng xuất của TASK-1141: vào pháp nhân ngừng hoạt động để xem khi không còn pháp nhân đang hoạt động (5b, QT-08 b); câu 5a, 5b, 5c mới; nút Đăng nhập mờ khi email đang khóa tạm (3c); câu khóa tạm lấy số lần theo cấu hình; ô Email giữ địa chỉ khi phiên hết hạn (6a); hỏi trước khi đăng xuất khi còn biểu mẫu chưa lưu; nút Hiện mật khẩu, Ẩn mật khẩu."
+  out_of_scope: "Màn hình đổi mật khẩu và trang Hồ sơ của tôi (US-05; story này chỉ chặn và chuyển hướng tới đó). Gửi email khóa tạm (US-04; story này chỉ xếp tin vào hàng chờ). 6b, kiểm quyền từng màn hình và chuyển pháp nhân trong phiên (US-03). Cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm và QT-05 h (US-06). QT-05 e f ở đổi mật khẩu và hỏi lại mật khẩu (US-05, US-03). Xem và kết thúc phiên của người khác (US-08). Xóa lượt đăng nhập hết hạn lưu (US-09). Bỏ cột `users.role`, `emailVerifiedAt` (US-03 và release sau). Nhánh 3f, QT-05b (email khi một email bị sai 20 lần trong 1 giờ, thuộc TASK-1142): không làm. Chủ dự án quyết định ngày 2026-12-10: email khóa tạm khi sai 5 lần ở màn hình đăng nhập (QT-05 b) là đủ cảnh báo; lệch đặc tả, cần báo BA. Cách đăng nhập của mỗi lượt (QT-06 e, TASK-1142): làm cùng đăng nhập qua Lark ở FIN-04, vì hiện chỉ có đăng nhập bằng mật khẩu (chủ dự án quyết định ngày 2026-12-10); TASK-1142 đánh dấu bị chặn."
   depends_on: [US-01-nhat-ky-truy-cap]
   acceptance_criteria:
     - "Đăng nhập đúng email và mật khẩu (email không phân biệt hoa thường) tạo phiên với pháp nhân đang làm việc, ghi lượt thành công và một dòng nhật ký Đăng nhập, rồi mở trang sau đăng nhập hiện có; trang chủ theo pháp nhân chưa có (Chính, QT-01, QT-06)"
@@ -22,6 +22,12 @@ user_story:
     - "Pháp nhân đang làm việc được chọn theo pháp nhân mặc định hoặc pháp nhân thay thế; người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân; đang dùng mật khẩu tạm thì chỉ đổi mật khẩu, xem hồ sơ của mình và đăng xuất được, mở lại trang đăng nhập cũng bị đưa về trang đổi mật khẩu (5a đến 5d, QT-08 b, QT-43.4)"
     - "Màn hình đăng nhập luôn có dòng hướng dẫn quên mật khẩu; không còn đường tự đăng ký tài khoản, tự đặt lại mật khẩu, xóa người dùng hay sửa, xóa lượt đăng nhập (2a, QT-06 d, FIN-21 QT-09)"
     - "Mã truy vết trên dòng nhật ký do server sinh, giá trị client gửi trong header không được dùng (FIN-21 QT-02)"
+    - "v2.39 5b, QT-08 b: người chỉ còn vai trò ở pháp nhân ngừng hoạt động thì vào pháp nhân ngừng hoạt động đầu tiên theo mã, chỉ xem, thấy câu 4.3 bước 3c; người không có vai trò nào thấy câu 5b mới, chỉ mở được Hồ sơ của tôi (5b, QT-08 b)"
+    - "v2.39 5a, 5c: người đã nghỉ việc ở mọi công ty thấy câu 5c; người dùng mật khẩu tạm thấy câu 5a trên màn hình đổi mật khẩu (5a, 5c)"
+    - "v2.39 3c: nút Đăng nhập mờ khi ô Email là email đang khóa tạm, đổi email thì bật lại; câu khóa tạm nêu số lần theo cấu hình, không viết cứng (3c, QT-05)"
+    - "v2.39 6a: phiên hết hạn thì màn hình đăng nhập giữ email vừa dùng, ô Mật khẩu trống (6a)"
+    - "v2.39 Đăng xuất bước 3: còn biểu mẫu chưa lưu thì hỏi trước khi đăng xuất; Ở lại giữ nguyên dữ liệu, Vẫn đăng xuất thì đăng xuất (Đăng xuất, bước 3)"
+    - "v2.39 Bảng 4.1 dòng 2: ô Mật khẩu có nút ghi Hiện mật khẩu, Ẩn mật khẩu"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -32,7 +38,9 @@ user_story:
       - "Còn route tự đăng ký (`register`, `register/request-otp`) và `DELETE /users/:id`; mã truy vết đang lấy từ header của client"
       - "Màn hình đăng nhập chưa có dòng quên mật khẩu, câu báo theo từng nhánh và giờ hết khóa"
       - "`.claude/rules/security-backend.md` đang mô tả khóa theo email trong Redis; sửa cho khớp sau khi làm"
-    last_verified: 2026-12-09
+      - "v2.39: đăng nhập khi chỉ còn pháp nhân ngừng hoạt động đang trả phiên không có pháp nhân và câu 5b cũ; chưa có câu 5c; câu khóa tạm viết cứng 5 lần"
+      - "v2.39: nút Đăng nhập chưa mờ theo email đang khóa tạm; phiên hết hạn chưa giữ email; đăng xuất chưa hỏi khi còn biểu mẫu chưa lưu"
+    last_verified: 2026-12-10
 ```
 
 ## Open questions for PO
@@ -53,4 +61,8 @@ user_story:
    Why it matters: khóa tạm theo cặp email và IP nên người A nhập sai email của người B năm lần sẽ chặn B đăng nhập từ văn phòng trong 15 phút.
    Best guess: làm đúng QT-05, đây là hành vi đặc tả chấp nhận; phiên đang mở của B không bị ảnh hưởng.
 
-Last synced: 2026-12-09
+5. **(non-blocking) Figma có vẽ hộp hỏi trước khi đăng xuất và nhãn nút Hiện mật khẩu, Ẩn mật khẩu chưa?**
+   Why it matters: Đặc tả v2.39 thêm hai phần này; chưa có design thì phải dựng theo mẫu có sẵn.
+   Best guess: dùng lại hộp hỏi khi chuyển pháp nhân và nút mắt hiện có, chỉ đổi nhãn; kiểm Figma ở /plan và báo nếu thiếu.
+
+Last synced: 2026-12-10

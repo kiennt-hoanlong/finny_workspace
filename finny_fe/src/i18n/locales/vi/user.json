@@ -11,6 +11,7 @@
     "atCompany": "Tại {{company}}",
     "create": "Thêm người dùng",
     "search": "Tìm theo họ tên hoặc email",
+    "searchField": "Ô tìm",
     "empty": "Không có dòng nào khớp điều kiện tìm, lọc",
     "total": "Tổng số: {{total}}",
     "filter": {
@@ -50,8 +51,8 @@
     "phone": "Số điện thoại",
     "phoneHint": "Chỉ chữ số và dấu cách, tối đa {{max}} ký tự",
     "defaultCompany": "Pháp nhân mặc định",
-    "defaultCompanyLater": "Chọn sau khi gán vai trò",
-    "defaultCompanyLaterHint": "Chọn được khi người này có vai trò đầu tiên",
+    "defaultCompanyLater": "Tự điền ở lần gán vai trò đầu tiên",
+    "defaultCompanyLaterHint": "Chỉ chọn trong các pháp nhân người này có vai trò",
     "save": "Lưu",
     "saving": "Đang lưu…",
     "cancel": "Hủy",
@@ -84,11 +85,11 @@
     "none": "—",
     "cannotDelete": "Tài khoản không xóa được. Hãy khóa tài khoản nếu không dùng nữa",
     "department": "Phòng ban tại {{company}}",
-    "defaultCompanyLater": "Chọn sau khi gán vai trò",
+    "defaultCompanyLater": "Tự điền ở lần gán vai trò đầu tiên",
     "actions": "Thao tác trên tài khoản",
     "moreActions": "Thao tác khác",
     "tempLockTitle": "Tạm khóa đến {{until}} với địa chỉ IP {{ip}}",
-    "tempLockText": "Nhập sai mật khẩu 5 lần liên tiếp lúc {{at}}. Phiên đang mở giữ nguyên: {{sessions}} phiên."
+    "tempLockText": "Nhập sai mật khẩu {{attempts}} lần liên tiếp lúc {{at}}. Phiên đang mở giữ nguyên: {{sessions}} phiên."
   },
   "action": {
     "edit": "Sửa",
@@ -101,7 +102,7 @@
     "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại"
   },
   "reissue": {
-    "confirm": "Gửi mật khẩu tạm mới tới {{email}}, hạn dùng 24 giờ. Mật khẩu đang dùng của người này hết hiệu lực.",
+    "confirm": "Cấp mật khẩu tạm mới cho {{name}}? Mật khẩu tạm gửi tới {{email}} và mọi phiên của người này kết thúc",
     "done": "Đã gửi mật khẩu tạm mới tới {{email}}, hạn dùng đến {{validUntil}}",
     "notMailed": "Chưa gửi được mật khẩu tạm mới tới {{email}}. Hãy bấm Cấp mật khẩu tạm lần nữa"
   },
@@ -135,7 +136,7 @@
   },
   "unlock": {
     "title": "Mở khóa tài khoản",
-    "confirm": "{{name}} về Đang hoạt động và nhận mật khẩu tạm mới qua {{email}}.",
+    "confirm": "Mở khóa tài khoản {{name}}? Hệ thống sẽ gửi mật khẩu tạm mới tới {{email}}",
     "done": "Đã mở khóa tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}",
     "notMailed": "Đã mở khóa tài khoản {{name}}. Chưa gửi được mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm",
     "resigned": "Người này đã nghỉ việc. Hãy nhờ người giữ vai trò Nhân sự ghi nhận làm việc lại trước",

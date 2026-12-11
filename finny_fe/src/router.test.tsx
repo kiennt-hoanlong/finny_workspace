@@ -253,6 +253,23 @@ describe('a session that ended (6a)', () => {
     expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument();
   });
 
+  it('keeps the email of the ended session in the field, never in the address (6a, v2.39)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    const { router } = renderApp('/catalogs/partners');
+    expect(await screen.findByRole('button', { name: ACCOUNT })).toBeInTheDocument();
+
+    beGuest();
+    server.use(http.get('*/api/backend/partners', unauthenticated));
+    await userEvent.type(await screen.findByRole('searchbox'), 'x');
+
+    expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveValue(sessionUserFixture.email);
+    expect(screen.getByLabelText('Mật khẩu')).toHaveValue('');
+    expect(router.state.location.search).not.toContain(
+      encodeURIComponent(sessionUserFixture.email),
+    );
+  });
+
   it('sends a user whose session ended on a protected page to the login page with the message', async () => {
     beSignedIn();
     const { router, queryClient } = renderApp('/change-password');

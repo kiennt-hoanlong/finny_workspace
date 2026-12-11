@@ -72,9 +72,10 @@ const leaveSession = async (
   queryClient: QueryClient,
   navigate: NavigateFunction,
   path: string,
+  state: unknown = null,
 ): Promise<void> => {
   setSession(queryClient, null);
-  await navigate(path, { replace: true, flushSync: true });
+  await navigate(path, { replace: true, flushSync: true, state });
 };
 
 export const useLogoutMutation = () => {
@@ -99,9 +100,10 @@ export const useSessionEndRedirect = (): void => {
   useEffect(
     () =>
       onSessionEnd(() => {
-        if (!queryClient.getQueryData(sessionOptions.queryKey)) return;
+        const user = queryClient.getQueryData(sessionOptions.queryKey);
+        if (!user) return;
         const loginPath = composeLoginPath(`${pathname}${search}`, LOGIN_REASON_SESSION_ENDED);
-        void leaveSession(queryClient, navigate, loginPath);
+        void leaveSession(queryClient, navigate, loginPath, { email: user.email });
       }),
     [navigate, queryClient, pathname, search],
   );

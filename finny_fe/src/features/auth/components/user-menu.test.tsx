@@ -2,9 +2,17 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { useUnsavedChanges } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { UserMenu } from './user-menu';
+
+const ASK = 'Dữ liệu chưa lưu sẽ mất. Vẫn đăng xuất?';
+
+const DirtyForm = () => {
+  useUnsavedChanges(true);
+  return null;
+};
 
 const signInAs = (name: string): void => {
   server.use(
@@ -32,7 +40,57 @@ describe('UserMenu', () => {
     expect(menu).toHaveTextContent('Trần An');
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
 
+    // Nothing unsaved: no question (E19).
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
+
+  describe('with unsaved input in a form (v2.39, logout step 3)', () => {
+    const renderWithDirtyForm = () => {
+      signInAs('Trần An');
+      const loggedOut = vi.fn();
+      server.use(
+        http.post('*/api/auth/logout', () => {
+          loggedOut();
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const view = renderWithProviders(
+        <>
+          <DirtyForm />
+          <UserMenu />
+        </>,
+        { locale: 'vi', route: '/catalogs' },
+      );
+      return { ...view, loggedOut };
+    };
+    const askToLogOut = async (): Promise<HTMLElement> => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản Trần An' }));
+      const menu = screen.getByRole('menu', { name: 'Tài khoản Trần An' });
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
+      return screen.getByRole('dialog', { name: ASK });
+    };
+
+    it('asks first, and stays logged in on "Ở lại" (H20)', async () => {
+      const { router, loggedOut } = renderWithDirtyForm();
+      const dialog = await askToLogOut();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(loggedOut).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/catalogs');
+    });
+
+    it('logs out on "Vẫn đăng xuất" (H21)', async () => {
+      const { router, loggedOut } = renderWithDirtyForm();
+      const dialog = await askToLogOut();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn đăng xuất' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+      expect(loggedOut).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('opens the profile page from the menu, above the logout (FIN-01 UC 4.2)', async () => {

@@ -154,6 +154,36 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
 
   afterAll(() => app.close());
 
+  describe('when the audit line cannot be written (FIN-21 UC 4.1 step 6a)', () => {
+    const breakAuditLog = async (): Promise<void> => {
+      await app.prisma.$executeRaw`
+        CREATE OR REPLACE FUNCTION e2e_refuse_audit_line() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'audit log unavailable'; END $$ LANGUAGE plpgsql`;
+      await app.prisma.$executeRaw`
+        CREATE TRIGGER e2e_refuse_audit_line BEFORE INSERT ON audit_logs
+        FOR EACH ROW EXECUTE FUNCTION e2e_refuse_audit_line()`;
+    };
+    const repairAuditLog = async (): Promise<void> => {
+      await app.prisma.$executeRaw`DROP TRIGGER IF EXISTS e2e_refuse_audit_line ON audit_logs`;
+      await app.prisma.$executeRaw`DROP FUNCTION IF EXISTS e2e_refuse_audit_line()`;
+    };
+
+    afterEach(repairAuditLog);
+
+    it('H10 saves nothing and answers AUDIT_LOG_WRITE_FAILED', async () => {
+      const form = await formOf(qt, qc.id, { phone: '0999 000 111' });
+      const notices = await app.prisma.notificationOutbox.count();
+      await breakAuditLog();
+
+      const reply = await edit(qt, qc.id, form);
+
+      expect(reply.status).toBe(500);
+      expect(reply.code).toBe(EApiErrorCode.AuditLogWriteFailed);
+      expect((await reload(qc)).phone).toBe(qc.phone);
+      expect(await app.prisma.notificationOutbox.count()).toBe(notices);
+    });
+  });
+
   describe('the list (Bảng 3.8)', () => {
     it('H01 lists the users of the working company by name, 50 to a page, with department, roles and status', async () => {
       const page = await list(qt);

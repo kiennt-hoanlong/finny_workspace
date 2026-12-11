@@ -40,6 +40,8 @@ export interface IRemovedLock {
 
 export interface IRunningLock extends IRemovedLock {
   lockedAt: Date;
+  /** How many wrong passwords in a row started the lock (FIN-01 QT-05 b). */
+  failedAttempts: number;
 }
 
 interface ICounterRow {
@@ -183,11 +185,19 @@ export class LoginAttemptsService {
     const counters = await this.prisma.loginFailureCounter.findMany({
       where: { emailHash: LoginAttemptsService.hashEmail(email), lockedUntil: { gt: new Date() } },
       orderBy: [{ lockedUntil: 'asc' }, { ip: 'asc' }],
-      select: { ip: true, lockedUntil: true },
+      select: { ip: true, lockedUntil: true, attempts: true },
     });
-    return counters.flatMap(({ ip, lockedUntil }) =>
+    return counters.flatMap(({ ip, lockedUntil, attempts }) =>
       lockedUntil
-        ? [{ ip, lockedUntil, lockedAt: new Date(lockedUntil.getTime() - this.lockSeconds * 1000) }]
+        ? [
+            {
+              ip,
+              lockedUntil,
+              lockedAt: new Date(lockedUntil.getTime() - this.lockSeconds * 1000),
+              // Tries sent together are counted past the limit, but only that many were checked.
+              failedAttempts: Math.min(attempts, this.maxAttempts),
+            },
+          ]
         : [],
     );
   }

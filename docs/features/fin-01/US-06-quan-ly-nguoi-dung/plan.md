@@ -35,3 +35,17 @@
 - **Liên kết tới pháp nhân và phòng ban** trong các dòng "đang đứng tên" (5a): chờ có trang Pháp nhân, Phòng ban (US-07).
 - **Báo quản trị viên khi một thông báo gửi lỗi hẳn** (FIN-04 QT-28.2 b, QT-41 d): thuộc phần hạ tầng thông báo của FIN-04, chưa có.
 
+## Bổ sung theo đặc tả v2.39 (TASK-1144)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Câu hỏi xác nhận Cấp mật khẩu tạm, Mở khóa theo v2.39 | H22, H23 | locale `user` (`reissue.confirm`, `unlock.confirm`), test hộp hỏi |
+| 2 | Kiểm Gỡ khóa tạm không hỏi, Khóa khẩn ở lại trang chi tiết (đã có, thêm test nếu thiếu) | H24, H25 | `user-detail.test.tsx` |
+| 3 | Chữ gợi ý ô Pháp nhân mặc định | H26 | locale `user` (`form.defaultCompanyLater`, `detail.defaultCompanyLater`) |
+| 4 | Trang chi tiết trả số lần sai của từng khóa tạm; câu khóa tạm dùng số đó | E09 | `finny_be/src/modules/auth/login-attempts.service.ts` (`findLocks`), `user-admin.view.ts`, `packages/shared/src/user-admin.ts`, `finny_fe/src/features/user` (schema, câu), locale `user` |
+
+- Giữ họ tên lúc ghi trong nhật ký (Bảng 4.4 dòng 2) hoãn tới khi gộp US-07, theo quyết định của chủ dự án ngày 2026-12-10.
+- Chữ gợi ý theo cách đoán đã ghi ở câu hỏi PO: "Tự điền ở lần gán vai trò đầu tiên".
+- Số lần trong câu khóa tạm không vượt `LOGIN_MAX_ATTEMPTS`: các lượt gửi cùng lúc có thể đếm quá ngưỡng nhưng chỉ chừng đó mật khẩu được kiểm (review).
+- Dòng gợi ý dưới ô Pháp nhân mặc định đổi theo Bảng 4.4 dòng 4: "Chỉ chọn trong các pháp nhân người này có vai trò" (review).
+- Giới hạn đã biết (review): trang chi tiết hiện "Tự điền ở lần gán vai trò đầu tiên" khi không có pháp nhân nào chọn được, kể cả người có vai trò mà mọi pháp nhân đều ngừng hoạt động; API chi tiết chưa trả thông tin có vai trò ở đâu hay không.

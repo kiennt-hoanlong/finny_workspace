@@ -10,10 +10,18 @@ import {
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { AppException } from '../exceptions/app.exception';
+import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
 
 type TResolvedError = Pick<
   IApiErrorResponse,
-  'statusCode' | 'code' | 'message' | 'errors' | 'fieldErrors' | 'mentions' | 'retryAfterSeconds'
+  | 'statusCode'
+  | 'code'
+  | 'message'
+  | 'errors'
+  | 'fieldErrors'
+  | 'mentions'
+  | 'retryAfterSeconds'
+  | 'failedAttempts'
 >;
 
 @Catch()
@@ -46,6 +54,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ...(resolved.fieldErrors ? { fieldErrors: resolved.fieldErrors } : {}),
       ...(resolved.mentions ? { mentions: resolved.mentions } : {}),
       ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      ...(resolved.failedAttempts ? { failedAttempts: resolved.failedAttempts } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
       requestId: typeof request.id === 'string' ? request.id : undefined,
@@ -70,6 +79,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         fieldErrors: exception.fieldErrors,
         mentions: exception.mentions,
         retryAfterSeconds: exception.retryAfterSeconds,
+        failedAttempts:
+          exception instanceof TooManyLoginAttemptsException ? exception.failedAttempts : undefined,
       };
     }
 

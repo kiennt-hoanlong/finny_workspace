@@ -40,3 +40,25 @@
 - Giờ hết khóa tính theo đồng hồ của ứng dụng, còn lúc kiểm thì theo đồng hồ của database; hai đồng hồ lệch thì thời gian khóa lệch theo.
 - Sau đăng nhập màn hình mở trang Sản phẩm; trang chủ theo pháp nhân đang làm việc chưa có và tên pháp nhân chưa hiện trên đầu trang (US-03, chuyển pháp nhân).
 - Giới hạn `AUTH_THROTTLE_LIMIT` (10 lần đăng nhập mỗi phút cho một IP) chặn trước cả bộ đếm khóa tạm khi nhiều người chung một IP đăng nhập dồn dập; câu báo lúc đó là câu chung "thử quá nhiều lần".
+
+## Bổ sung theo đặc tả v2.39 (TASK-1141)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Chọn pháp nhân lúc đăng nhập: không còn pháp nhân đang hoạt động thì lấy pháp nhân ngừng hoạt động đầu tiên theo mã (QT-08 b) | H15, R15 | `finny_be/src/modules/auth/auth.rules.ts` (+ spec), `working-company.service.ts` |
+| 2 | Câu 5b mới, câu 5c cho mã `Resigned` đã có | H16, H17 | `finny_fe/src/features/auth/components/login-notice.tsx` (+ test), locale `common` |
+| 3 | Câu 5a trên màn hình đổi mật khẩu sau đăng nhập (kiểm, sửa nếu thiếu) | H18 | `finny_fe/src/features/auth/components/change-password-form.tsx` |
+| 4 | Câu 3b lấy số lần theo cấu hình: lỗi 429 của lần khóa đầu mang thêm `failedAttempts` | E18 | `packages/shared/src/api-response.ts`, `finny_be/src/common/exceptions/too-many-login-attempts.exception.ts`, `all-exceptions.filter.ts`, `finny_fe/src/lib/api-error.ts`, `features/auth/format.ts`, locale |
+| 5 | Nút Đăng nhập mờ khi ô Email là email đang khóa tạm, tự bật lại khi hết khóa | E16, E17 | `finny_fe/src/features/auth/components/login-form.tsx` (+ test), `hooks.ts` |
+| 6 | Phiên hết hạn: màn hình đăng nhập giữ email qua state của router (không qua URL) | H19 | `finny_fe/src/features/auth/hooks.ts`, `login-form.tsx`, `schemas.ts` |
+| 7 | Đăng xuất hỏi khi còn biểu mẫu chưa lưu | H20, H21, E19 | `finny_fe/src/features/auth/components/user-menu.tsx` (+ test), hộp hỏi dùng chung với chuyển pháp nhân |
+| 8 | Nhãn nút Hiện mật khẩu, Ẩn mật khẩu | H22 | locale `common` (`auth.showPassword`, `auth.hidePassword`) |
+
+- Hộp hỏi khi đăng xuất chưa có trong Figma: dựng theo hộp hỏi khi chuyển pháp nhân (cùng Dialog, nút Ở lại bên trái). Nhãn nút ô mật khẩu theo chữ đặc tả v2.39 "Hiện mật khẩu", "Ẩn mật khẩu" (Figma đang vẽ chữ ngắn hơn).
+- Email giữ lại khi phiên hết hạn đi qua state của router, không đặt trên URL, vì email là dữ liệu cá nhân.
+- Việc 3: câu 5a đã có từ US-05 cùng test của nó (`change-password-form.test.tsx`), không phải sửa.
+- Test e2e H09 cũ (khẳng định phiên không có pháp nhân khi chỉ còn pháp nhân ngừng hoạt động) được thay bằng H15, H16; TC H09 đánh BYPASS.
+- Hộp hỏi khi chuyển pháp nhân (`UnsavedChangesDialog`) nhận tiêu đề, mô tả, nhãn nút qua props để dùng chung cho đăng xuất.
+- Biểu đồ hoạt động của UC 4.1 (nút "Có vai trò ở pháp nhân đang hoạt động và chưa nghỉ việc?" → Không → chỉ mở Hồ sơ của tôi) lệch với chữ của 5b và QT-08 b bản v2.39. Code theo chữ; cần báo BA sửa biểu đồ.
+- Giới hạn đã biết (review): nút Đăng nhập chỉ nhớ email của lần bị khóa gần nhất. Bị khóa với email A, gửi thử email B, rồi gõ lại A thì nút bật; máy chủ vẫn từ chối bằng câu 3c nên không sai về an toàn.
+- Release 2026-12-10: H20, H21 FAIL lần đầu vì không biểu mẫu FIN-01 nào báo chưa lưu; sửa bằng `useUnsavedChanges` ở form Hồ sơ của tôi, hộp Thêm/Sửa người dùng (`use-user-form.ts`) và form Đổi mật khẩu, chạy lại PASS.

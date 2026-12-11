@@ -61,7 +61,12 @@ export const userDetailSchema = z.object({
   departmentName: z.string().nullable(),
   jobTitle: z.string().nullable(),
   temporaryLocks: z.array(
-    z.object({ ip: z.string(), lockedAt: z.string(), lockedUntil: z.string() }),
+    z.object({
+      ip: z.string(),
+      lockedAt: z.string(),
+      lockedUntil: z.string(),
+      failedAttempts: z.number(),
+    }),
   ),
   resignations: z.array(
     z.object({ employeeCode: z.string(), companyName: z.string(), resignationDate: z.string() }),

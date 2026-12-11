@@ -1,6 +1,6 @@
 # FIN-01 UC 4.3 Chuyển pháp nhân làm việc
 
-> Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.3 Chuyển pháp nhân làm việc
 
@@ -16,7 +16,7 @@
 | Tác nhân | **Người dùng** |
 | Mô tả ngắn | Người dùng làm việc ở nhiều **pháp nhân** chuyển qua lại giữa các pháp nhân mà không phải đăng nhập lại. |
 | Điều kiện kích hoạt | Người dùng bấm vào tên **pháp nhân đang làm việc** trên thanh trên cùng. |
-| Điều kiện trước | Người dùng đã đăng nhập và giữ **vai trò** ở ít nhất một pháp nhân **đang hoạt động**. Người chỉ có một pháp nhân chỉ thấy tên pháp nhân, không chọn được (1a). <br>Chọn được khi có vai trò ở từ hai pháp nhân, kể cả pháp nhân ngừng hoạt động. Pháp nhân ngừng hoạt động chỉ để xem (QT-16.2). |
+| Điều kiện trước | Người dùng đã đăng nhập và giữ **vai trò** ở ít nhất một pháp nhân, kể cả pháp nhân ngừng hoạt động. Người chỉ có một pháp nhân chỉ thấy tên pháp nhân, không chọn được (1a). <br>Chọn được khi có vai trò ở từ hai pháp nhân, kể cả pháp nhân ngừng hoạt động. Pháp nhân ngừng hoạt động chỉ để xem (QT-16.2). |
 | Quy tắc áp dụng | QT-08, QT-16, QT-26 |
 | Kết quả | Phiên ghi pháp nhân đang làm việc mới. <br>Mọi màn hình hiện dữ liệu và **quyền** theo pháp nhân đó. |
 | Kết quả khi không thành công | Giữ nguyên pháp nhân đang làm việc. <br>Câu báo theo luồng ngoại lệ. |
@@ -58,7 +58,7 @@
 **Luồng ngoại lệ**
 
 1. 1a. Người dùng chỉ có vai trò ở một pháp nhân, tính cả pháp nhân ngừng hoạt động: tên pháp nhân hiện dạng chữ, không bấm được.
-2. 2a. Người dùng đang nhập dở một biểu mẫu chưa lưu: hệ thống hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?"; chọn "Ở lại" thì không chuyển.
+2. 2a. Người dùng đang nhập dở một biểu mẫu chưa lưu: hệ thống hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?" với hai nút "Ở lại" và "Vẫn chuyển". Chọn "Ở lại" thì không chuyển. Chọn "Vẫn chuyển" thì bỏ dữ liệu đang nhập và chuyển.
 3. 3a. Vai trò của người dùng tại pháp nhân vừa chọn đã bị gỡ: hiện "Bạn không còn quyền làm việc ở pháp nhân này. Hãy chọn pháp nhân khác", giữ nguyên pháp nhân đang làm việc và cập nhật lại danh sách.
 4. 3b. Người dùng mở Finny ở nhiều tab và chuyển pháp nhân ở một tab: mọi yêu cầu ghi mang theo pháp nhân đang làm việc lúc mở biểu mẫu (QT-08). Ở tab cũ, lúc bấm lưu mà pháp nhân đã khác, hệ thống không lưu gì và hiện "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang".
 5. 3c. Pháp nhân vừa chọn đang ngừng hoạt động: hệ thống vẫn chuyển. Thanh trên cùng có nhãn Đang ngừng hoạt động, mọi nút ghi bị ẩn trừ bốn việc ở QT-16.3, và hiện "Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được" (QT-16.2).

@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { hasUnsavedChanges } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { authKeys } from '../queries';
@@ -81,6 +82,15 @@ describe('ChangePasswordForm', () => {
     },
   );
 
+  it('reports unsaved input once a password is typed (v2.39, logout step 3)', async () => {
+    await renderForm();
+    expect(hasUnsavedChanges()).toBe(false);
+
+    await userEvent.type(screen.getByLabelText(LABELS.next), 'abc12345');
+
+    expect(hasUnsavedChanges()).toBe(true);
+  });
+
   it('marks every empty field and names the first one (2e)', async () => {
     await renderForm();
     await submit('', '', '');
@@ -95,8 +105,24 @@ describe('ChangePasswordForm', () => {
   });
 
   it.each([
+    ['next', 'Mật khẩu mới'],
+    ['repeat', 'Nhập lại mật khẩu mới'],
+  ] as const)(
+    'keeps 128 characters of a longer paste into the %s box and says so (NFR 8, v2.39)',
+    async (box, label) => {
+      await renderForm();
+      await userEvent.click(screen.getByLabelText(LABELS[box]));
+      await userEvent.paste(`a1${'x'.repeat(127)}`);
+
+      expect(screen.getByLabelText(LABELS[box])).toHaveValue(`a1${'x'.repeat(126)}`);
+      expect(
+        await screen.findByText(`${label} tối đa 128 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại`),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each([
     ['7 characters', 'abcdef1'],
-    ['129 characters', `a1${'x'.repeat(127)}`],
     ['letters only', 'abcdefghij'],
     ['digits only', '1234567890'],
   ])(

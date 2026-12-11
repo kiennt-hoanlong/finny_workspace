@@ -64,6 +64,18 @@ const chooseOption = async (field: string, option: string): Promise<void> => {
 };
 
 describe('UserList', () => {
+  it('keeps the search to its limit and says so when a paste is cut (NFR 8, v2.39)', async () => {
+    renderList();
+    const box = screen.getByRole('searchbox');
+    await userEvent.click(box);
+    await userEvent.paste('q'.repeat(255));
+
+    expect(box).toHaveValue('q'.repeat(254));
+    expect(
+      await screen.findByText('Ô tìm tối đa 254 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the columns of Bảng 3.8, 50 rows to a page (H01)', async () => {
     const requests = renderList();
 

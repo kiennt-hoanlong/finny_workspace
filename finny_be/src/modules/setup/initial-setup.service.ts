@@ -15,6 +15,7 @@ import { composeSystemAuditContext } from '../../common/decorators/audit-context
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -78,6 +79,7 @@ export class InitialSetupService {
     private readonly credentials: UserCredentialsService,
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   async run(input: unknown): Promise<ISetupOutcome> {
@@ -160,6 +162,8 @@ export class InitialSetupService {
       if (!replaced) {
         throw new SetupError('The account changed while this ran; nothing was done');
       }
+      // As a reissue from the screen (QT-47.3 h, QT-05 h): the new password works from every IP.
+      await this.loginAttempts.clear(tx, [user.email]);
       await this.auditLog.record(tx, composeSystemAuditContext(EAuditSource.Setup, runner), {
         action: EAuditAction.Update,
         objectType: EAuditObjectType.User,

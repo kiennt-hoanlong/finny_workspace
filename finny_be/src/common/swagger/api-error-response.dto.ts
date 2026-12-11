@@ -44,6 +44,11 @@ export class ApiErrorResponseDto implements IApiErrorResponse {
   @ApiPropertyOptional({ description: 'On a 429 that knows when it ends' })
   retryAfterSeconds?: number;
 
+  @ApiPropertyOptional({
+    description: 'On LOGIN_LOCK_STARTED: how many wrong passwords in a row started the lock',
+  })
+  failedAttempts?: number;
+
   @ApiProperty()
   path!: string;
 

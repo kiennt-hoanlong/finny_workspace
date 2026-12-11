@@ -155,7 +155,7 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
       />
       <PasswordActionDialog
         {...reissue.dialog}
-        description={t('reissue.confirm', { email })}
+        description={t('reissue.confirm', { name, email })}
         submitLabel={t('action.reissue')}
         title={t('action.reissue')}
       />

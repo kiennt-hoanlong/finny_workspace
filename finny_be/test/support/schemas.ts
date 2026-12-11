@@ -324,6 +324,7 @@ export const userDetailSchema = z.strictObject({
       ip: z.string(),
       lockedAt: z.iso.datetime(),
       lockedUntil: z.iso.datetime(),
+      failedAttempts: z.number().int(),
     }),
   ),
   resignations: z.array(
@@ -576,4 +577,10 @@ export const roleMatrixPageSchema = z.strictObject({
     }),
   ),
   canEdit: z.boolean(),
+});
+
+/** The body of a refused login once the pair is locked (FIN-01 UC 4.1, 3b and 3c). */
+export const loginLockErrorSchema = z.looseObject({
+  retryAfterSeconds: z.number(),
+  failedAttempts: z.number().optional(),
 });

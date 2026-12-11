@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { formatVnDateTime } from '@/lib';
+import { formatVnDateTime, hasUnsavedChanges } from '@/lib';
 import { mindraFixture, myProfileFixture, renderWithProviders, server } from '@/test-utils';
 
 import { MyProfile } from './my-profile';
@@ -101,6 +101,15 @@ describe('MyProfile', () => {
     ]);
   });
 
+  it('says to ask HR when the user has no employee record (H1c, v2.39)', async () => {
+    await renderProfile({ ...myProfileFixture, employments: [] });
+    expect(
+      await screen.findByText(
+        'Bạn chưa có hồ sơ nhân viên. Hãy liên hệ bộ phận Nhân sự nếu bạn là nhân viên của công ty',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('adds the resignation date column only when an employment has one', async () => {
     await renderProfile({
       ...myProfileFixture,
@@ -160,6 +169,19 @@ describe('MyProfile', () => {
   });
 
   describe('saving', () => {
+    it('reports unsaved input while the phone is edited, and none once it is saved (v2.39, logout step 3)', async () => {
+      answerSave((body) => HttpResponse.json({ ...myProfileFixture, ...(body as object) }));
+      await renderProfile();
+      expect(hasUnsavedChanges()).toBe(false);
+
+      await typePhone('0912 345 678');
+      expect(hasUnsavedChanges()).toBe(true);
+
+      await save();
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      await waitFor(() => expect(hasUnsavedChanges()).toBe(false));
+    });
+
     it('saves the phone and the default company, then says so (H07)', async () => {
       const bodies = answerSave((body) =>
         HttpResponse.json({ ...myProfileFixture, ...(body as object) }),
@@ -181,7 +203,6 @@ describe('MyProfile', () => {
     it.each([
       ['a letter', '0912 abc'],
       ['a plus sign', '+84912345678'],
-      ['31 characters', '1'.repeat(31)],
     ])('refuses a phone with %s and sends nothing (H3a, R07)', async (_case, value) => {
       const bodies = answerSave(() => HttpResponse.json(myProfileFixture));
       await renderProfile();
@@ -192,6 +213,18 @@ describe('MyProfile', () => {
       expect(screen.getByRole('alert').textContent).toBe(PHONE_INVALID);
       expect(screen.getByLabelText('Số điện thoại')).toHaveAttribute('aria-invalid', 'true');
       expect(bodies).toEqual([]);
+    });
+
+    it('keeps 30 of 31 characters and says so on a longer paste (NFR 8, v2.39)', async () => {
+      await renderProfile();
+      const phoneBox = screen.getByLabelText('Số điện thoại');
+      await userEvent.clear(phoneBox);
+      await userEvent.paste('1'.repeat(31));
+
+      expect(phoneBox).toHaveValue('1'.repeat(30));
+      expect(
+        screen.getByText('Số điện thoại tối đa 30 ký tự. Phần thừa đã bị cắt, hãy kiểm tra lại'),
+      ).toBeInTheDocument();
     });
 
     it.each([

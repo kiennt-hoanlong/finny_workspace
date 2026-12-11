@@ -78,6 +78,8 @@ export interface IUserTemporaryLock {
   /** When the wrong password that started the lock was typed. */
   lockedAt: string;
   lockedUntil: string;
+  /** How many wrong passwords in a row started the lock (FIN-01 QT-05 b). */
+  failedAttempts: number;
 }
 
 export interface IUserResignation {

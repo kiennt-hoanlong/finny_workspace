@@ -10,6 +10,7 @@ export type TErrorTextKey =
   | 'error.forbidden'
   | 'error.workingCompanyChanged'
   | 'error.unavailable'
+  | 'error.auditLogWriteFailed'
   | 'error.unexpected';
 
 const GATEWAY_TIMEOUT = 504;
@@ -21,6 +22,7 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.CompanyInactive]: 'error.forbidden',
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
+  [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
 };
 
 /** By name, not by class: a DOMException is not an `Error` in every environment. */

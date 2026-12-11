@@ -42,6 +42,11 @@ describe('getErrorTextKey', () => {
       apiError(409, EApiErrorCode.WorkingCompanyChanged),
       'error.workingCompanyChanged',
     ],
+    [
+      'a change the audit log could not record (FIN-21 6a)',
+      apiError(500, EApiErrorCode.AuditLogWriteFailed),
+      'error.auditLogWriteFailed',
+    ],
   ])('has words for %s', (_case, error, key) => {
     expect(getErrorTextKey(error)).toBe(key);
   });

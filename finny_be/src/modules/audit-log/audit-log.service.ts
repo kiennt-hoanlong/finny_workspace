@@ -1,8 +1,16 @@
-import { EAuditAction, EAuditModule, EAuditObjectType, EAuditRejectionReason } from '@finny/shared';
-import { Injectable } from '@nestjs/common';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EAuditRejectionReason,
+} from '@finny/shared';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
+import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { isSerializationFailure } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import {
   computeAuditHash,
@@ -56,6 +64,14 @@ const assertKnown = (entry: IAuditEntry): void => {
   }
 };
 
+/** What a failed write was, without its message: a Prisma message can quote the values. */
+const describeFailure = (error: unknown): string => {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return `${error.name} ${error.code}`;
+  }
+  return error instanceof Error ? error.name : typeof error;
+};
+
 /**
  * The audit log: the only code that writes `audit_logs`.
  *
@@ -65,6 +81,8 @@ const assertKnown = (entry: IAuditEntry): void => {
  */
 @Injectable()
 export class AuditLogService {
+  private readonly logger = new Logger(AuditLogService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: PiiCipherService,
@@ -85,7 +103,27 @@ export class AuditLogService {
       return;
     }
     list.forEach(assertKnown);
+    try {
+      await this.writeLines(tx, context, list);
+    } catch (error) {
+      // A collision is not a failure of the log: `prisma.serializable` runs the transaction again.
+      if (isSerializationFailure(error)) {
+        throw error;
+      }
+      this.logger.error(`Audit line not written: ${describeFailure(error)}`);
+      throw new AppException(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        EApiErrorCode.AuditLogWriteFailed,
+        'The audit line could not be written; the change was not saved',
+      );
+    }
+  }
 
+  private async writeLines(
+    tx: Prisma.TransactionClient,
+    context: IAuditContext,
+    list: IAuditEntry[],
+  ): Promise<void> {
     const head = await tx.auditLogHead.update({
       where: { id: HEAD_ID },
       data: { lastSeq: { increment: list.length } },
