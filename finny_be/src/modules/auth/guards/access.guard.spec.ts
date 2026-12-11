@@ -1,6 +1,7 @@
 import {
   CONFIRM_PASSWORD_HEADER,
   EApiErrorCode,
+  ECompanyRole,
   EAuditModule,
   EAuditRejectionReason,
   EPermissionAction,
@@ -11,7 +12,10 @@ import { Reflector } from '@nestjs/core';
 import { ALLOW_INACTIVE_COMPANY_KEY } from '../../../common/decorators/allow-inactive-company.decorator';
 import { CONFIRM_PASSWORD_KEY } from '../../../common/decorators/confirm-password.decorator';
 import { GROUP_ADMINISTRATOR_KEY } from '../../../common/decorators/require-group-administrator.decorator';
-import { NO_ADMINISTRATOR_KEY } from '../../../common/decorators/require-hr-write.decorator';
+import {
+  NO_ADMINISTRATOR_KEY,
+  REQUIRED_ROLE_KEY,
+} from '../../../common/decorators/require-hr-write.decorator';
 import { PERMISSION_KEY } from '../../../common/decorators/require-permission.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { PermissionsService } from '../../access-control/permissions.service';
@@ -39,6 +43,7 @@ interface IRoute {
   mayBeInactive?: boolean;
   groupAction?: EPermissionAction;
   refusesAdministrators?: boolean;
+  requiredRole?: ECompanyRole;
   method?: string;
   headers?: Record<string, string>;
   signedIn?: boolean;
@@ -50,6 +55,7 @@ describe('AccessGuard', () => {
     findHeld: jest.fn(),
     findHeldAtRoot: jest.fn(),
     isRootAdministrator: jest.fn(),
+    holdsRole: jest.fn(),
   };
   const workingCompany = { findById: jest.fn(), isAdministrator: jest.fn() };
   const passwordConfirmation = { confirm: jest.fn() };
@@ -68,6 +74,7 @@ describe('AccessGuard', () => {
     mayBeInactive,
     groupAction,
     refusesAdministrators,
+    requiredRole,
     method = 'POST',
     headers = { [WORKING_COMPANY_HEADER]: COMPANY.id },
     signedIn = true,
@@ -81,6 +88,9 @@ describe('AccessGuard', () => {
       }
       if (key === NO_ADMINISTRATOR_KEY) {
         return refusesAdministrators;
+      }
+      if (key === REQUIRED_ROLE_KEY) {
+        return requiredRole;
       }
       return key === ALLOW_INACTIVE_COMPANY_KEY
         ? mayBeInactive
@@ -342,6 +352,44 @@ describe('AccessGuard', () => {
         expect.anything(),
         expect.objectContaining({ reason: EAuditRejectionReason.MissingPermission }),
       );
+    });
+  });
+
+  describe('a write on an employee record (QT-23.1)', () => {
+    const route = {
+      permission: UPDATE_DEPARTMENTS,
+      refusesAdministrators: true,
+      requiredRole: ECompanyRole.Hr,
+    };
+
+    beforeEach(() => {
+      permissions.findHeld.mockResolvedValue(['FIN-01-HR.view', 'FIN-01-HR.update']);
+      permissions.holdsRole.mockResolvedValue(true);
+    });
+
+    it('lets the holder of the HR role at the working company through', async () => {
+      await expect(check(route)).resolves.toBe(true);
+      expect(permissions.holdsRole).toHaveBeenCalledWith(user.id, COMPANY.id, ECompanyRole.Hr);
+    });
+
+    it('refuses a cell switched on for another role, and logs the refusal (R02)', async () => {
+      permissions.holdsRole.mockResolvedValue(false);
+
+      await expect(check(route)).resolves.toBe(EApiErrorCode.PermissionDenied);
+      expect(auditLog.recordRejection).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          attempted: 'FIN-01-HR.update',
+          reason: EAuditRejectionReason.MissingPermission,
+        }),
+      );
+    });
+
+    it('does not ask about the role on a route that names none', async () => {
+      await expect(
+        check({ permission: UPDATE_DEPARTMENTS, refusesAdministrators: true }),
+      ).resolves.toBe(true);
+      expect(permissions.holdsRole).not.toHaveBeenCalled();
     });
   });
 });

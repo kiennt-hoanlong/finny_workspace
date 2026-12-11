@@ -1,0 +1,602 @@
+import { EApiErrorCode, ECompanyRole, EEmployeeStatus, EEmployeeWarning } from '@finny/shared';
+import {
+  checkDeletion,
+  checkEmployeeFields,
+  checkLinkChange,
+  checkRehire,
+  checkResignation,
+  composeEmployeeCaller,
+  computeEmployeeActions,
+  IEmployeeFieldsInput,
+  IEmployeeState,
+  isLifecycleActionAllowed,
+  TLifecycleAction,
+} from './employee.rules';
+
+const TODAY = '2027-01-18';
+
+const valid: IEmployeeFieldsInput = {
+  code: 'NV020',
+  fullName: 'Nguyễn Văn A',
+  userId: null,
+  departmentId: 'dep-1',
+  citizenId: '001190012345',
+  personalTaxCode: '8123456789',
+  socialInsuranceNo: '0123456789',
+  hireDate: '2027-01-05',
+  payrollAccount: null,
+};
+
+const codesOf = (errors: { field: string; code: string }[]): string[] =>
+  errors.map(({ field, code }) => `${field}:${code}`);
+
+describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
+  const all = (): boolean => true;
+
+  it('accepts a complete record', () => {
+    expect(checkEmployeeFields(valid, all, TODAY)).toEqual([]);
+  });
+
+  it('reports every missing required field at once (R04)', () => {
+    const errors = checkEmployeeFields(
+      { ...valid, code: ' ', fullName: '', departmentId: '', citizenId: null },
+      all,
+      TODAY,
+    );
+
+    expect(codesOf(errors)).toEqual([
+      'code:FIELD_REQUIRED',
+      'fullName:FIELD_REQUIRED',
+      'departmentId:FIELD_REQUIRED',
+      'citizenId:FIELD_REQUIRED',
+    ]);
+  });
+
+  it('does not ask for a name when an account is linked: it comes from the account (QT-21l)', () => {
+    expect(checkEmployeeFields({ ...valid, fullName: '', userId: 'u-1' }, all, TODAY)).toEqual([]);
+  });
+
+  it('checks the format of each personal number (R10)', () => {
+    const errors = checkEmployeeFields(
+      {
+        ...valid,
+        citizenId: '00119001234',
+        socialInsuranceNo: '012345678',
+        personalTaxCode: '81234567890',
+      },
+      all,
+      TODAY,
+    );
+
+    expect(codesOf(errors)).toEqual([
+      'citizenId:CITIZEN_ID_INVALID',
+      'personalTaxCode:PERSONAL_TAX_CODE_INVALID',
+      'socialInsuranceNo:SOCIAL_INSURANCE_NO_INVALID',
+    ]);
+  });
+
+  it('accepts a 12-digit tax code: the citizen id serves as one since 2025', () => {
+    expect(checkEmployeeFields({ ...valid, personalTaxCode: '001190012345' }, all, TODAY)).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a hire date before 2000 or after next year, and takes both bounds (E14)', () => {
+    expect(codesOf(checkEmployeeFields({ ...valid, hireDate: '1999-12-31' }, all, TODAY))).toEqual([
+      'hireDate:EMPLOYEE_DATE_YEAR_INVALID',
+    ]);
+    expect(codesOf(checkEmployeeFields({ ...valid, hireDate: '2029-01-01' }, all, TODAY))).toEqual([
+      'hireDate:EMPLOYEE_DATE_YEAR_INVALID',
+    ]);
+    expect(checkEmployeeFields({ ...valid, hireDate: '2000-01-01' }, all, TODAY)).toEqual([]);
+    expect(checkEmployeeFields({ ...valid, hireDate: '2028-12-31' }, all, TODAY)).toEqual([]);
+  });
+
+  describe('a payroll account typed on a new record (step 4)', () => {
+    const account = {
+      bankId: 'bank-1',
+      accountNo: '0011-0098-76543',
+      holder: 'NGUYEN VAN A',
+      documentId: 'doc-1',
+    };
+
+    it('accepts dashes and spaces in the number (QT-44.1 d)', () => {
+      expect(checkEmployeeFields({ ...valid, payrollAccount: account }, all, TODAY)).toEqual([]);
+    });
+
+    it('wants all three pieces and the document (5a, Đ2h)', () => {
+      const errors = checkEmployeeFields(
+        {
+          ...valid,
+          payrollAccount: { bankId: '', accountNo: '0011009876543', holder: ' ', documentId: '' },
+        },
+        all,
+        TODAY,
+      );
+
+      expect(codesOf(errors)).toEqual([
+        'payrollAccount.bankId:FIELD_REQUIRED',
+        'payrollAccount.holder:FIELD_REQUIRED',
+        'payrollAccount.documentId:BANK_DOCUMENT_REQUIRED',
+      ]);
+    });
+
+    it('refuses a number of fewer than 6 or more than 20 digits, or with letters (R08)', () => {
+      for (const accountNo of ['12345', '1'.repeat(21), '00110098765A']) {
+        expect(
+          codesOf(
+            checkEmployeeFields(
+              { ...valid, payrollAccount: { ...account, accountNo } },
+              all,
+              TODAY,
+            ),
+          ),
+        ).toEqual(['payrollAccount.accountNo:BANK_ACCOUNT_NO_INVALID']);
+      }
+    });
+  });
+
+  it('only checks the fields it is told to: an edit checks what changed (QT-22)', () => {
+    const errors = checkEmployeeFields(
+      { ...valid, citizenId: '123', hireDate: '1990-01-01' },
+      (field) => field === 'fullName',
+      TODAY,
+    );
+
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('checkLinkChange (5i, QT-43.7)', () => {
+  const free = {
+    status: EEmployeeStatus.Active,
+    resignationDate: null,
+    isAccountOpen: true,
+    hasPayrollAccountOrRequest: false,
+    hasPendingRequest: false,
+    isChiefAccountant: false,
+  };
+
+  it('lets a working record without anything pending change its account', () => {
+    expect(checkLinkChange(free)).toBeNull();
+  });
+
+  it('keeps the account of a record with a resignation date, even a past one', () => {
+    expect(checkLinkChange({ ...free, resignationDate: '2027-01-20' })).toEqual({
+      field: 'userId',
+      code: EApiErrorCode.EmployeeLinkHasResignation,
+      mentions: ['2027-01-20'],
+    });
+  });
+
+  it('keeps the account of a resigned record while the account is open', () => {
+    expect(
+      checkLinkChange({ ...free, status: EEmployeeStatus.Resigned, resignationDate: '2027-01-20' })
+        ?.code,
+    ).toBe(EApiErrorCode.EmployeeLinkAccountOpen);
+  });
+
+  it('keeps the account of a resigned record that has a payroll account or a request', () => {
+    expect(
+      checkLinkChange({
+        ...free,
+        status: EEmployeeStatus.Resigned,
+        resignationDate: '2027-01-20',
+        isAccountOpen: false,
+        hasPayrollAccountOrRequest: true,
+      })?.code,
+    ).toBe(EApiErrorCode.EmployeeLinkHasPayroll);
+  });
+
+  it('lets a resigned record with a locked account and no payroll data change it', () => {
+    expect(
+      checkLinkChange({
+        ...free,
+        status: EEmployeeStatus.Resigned,
+        resignationDate: '2027-01-20',
+        isAccountOpen: false,
+      }),
+    ).toBeNull();
+  });
+
+  it('keeps the account while a request waits (QT-43.7 f), and of a chief accountant (c)', () => {
+    expect(checkLinkChange({ ...free, hasPendingRequest: true })?.code).toBe(
+      EApiErrorCode.EmployeeLinkHasPendingRequest,
+    );
+    expect(checkLinkChange({ ...free, isChiefAccountant: true })?.code).toBe(
+      EApiErrorCode.EmployeeLinkChiefAccountant,
+    );
+  });
+});
+
+describe('checkDeletion (X1b to X1e, QT-23.2)', () => {
+  const unused = {
+    hasPayrollAccount: false,
+    hasPayrollRequests: false,
+    managedCodes: [],
+    headedDepartments: [],
+  };
+
+  it('lets a record nothing uses go', () => {
+    expect(checkDeletion(unused)).toEqual([]);
+  });
+
+  it('lists every reason at once, in the order X1b to X1e (R26)', () => {
+    const errors = checkDeletion({
+      hasPayrollAccount: true,
+      hasPayrollRequests: true,
+      managedCodes: ['NV012', 'NV013'],
+      headedDepartments: ['Bộ phận QC'],
+    });
+
+    expect(errors.map(({ code, mentions }) => [code, mentions])).toEqual([
+      [EApiErrorCode.EmployeeHasPayrollAccount, []],
+      [EApiErrorCode.EmployeeHasPayrollRequests, []],
+      [EApiErrorCode.EmployeeIsManager, ['NV012', 'NV013']],
+      [EApiErrorCode.EmployeeIsDepartmentHead, ['Bộ phận QC']],
+    ]);
+  });
+});
+
+describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
+  const record = { code: 'NV012', hireDate: '2027-01-05', linkedUserName: 'Trưởng bộ phận QC' };
+
+  it('saves a future last working day without asking anything (H24)', () => {
+    expect(
+      checkResignation({ ...record, date: '2027-01-20', today: TODAY, acknowledged: [] }),
+    ).toEqual({
+      errors: [],
+      warning: null,
+    });
+  });
+
+  it('refuses a day before the hire date (N1a)', () => {
+    expect(
+      codesOf(
+        checkResignation({ ...record, date: '2027-01-04', today: TODAY, acknowledged: [] }).errors,
+      ),
+    ).toEqual(['date:RESIGNATION_BEFORE_HIRE']);
+  });
+
+  it('refuses a year out of range (5k)', () => {
+    expect(
+      codesOf(
+        checkResignation({
+          ...record,
+          hireDate: null,
+          date: '1999-12-31',
+          today: TODAY,
+          acknowledged: [],
+        }).errors,
+      ),
+    ).toEqual(['date:EMPLOYEE_DATE_YEAR_INVALID']);
+  });
+
+  it('asks before a day more than 90 days from today, either way, and not at 90 (E08)', () => {
+    expect(
+      checkResignation({ ...record, date: '2027-04-19', today: TODAY, acknowledged: [] }).warning,
+    ).toEqual({ code: EEmployeeWarning.ResignationDateFar, mentions: ['2027-04-19'] });
+    expect(
+      checkResignation({ ...record, date: '2027-04-18', today: TODAY, acknowledged: [] }).warning,
+    ).toBeNull();
+    expect(
+      checkResignation({
+        ...record,
+        date: '2027-04-19',
+        today: TODAY,
+        acknowledged: [EEmployeeWarning.ResignationDateFar],
+      }).warning,
+    ).toBeNull();
+  });
+
+  it('asks before today or a past day: the record turns resigned at 00:00 tomorrow (H25)', () => {
+    expect(
+      checkResignation({ ...record, date: TODAY, today: TODAY, acknowledged: [] }).warning,
+    ).toEqual({
+      code: EEmployeeWarning.ResignationTakesEffect,
+      mentions: ['NV012', '2027-01-19', 'Trưởng bộ phận QC'],
+    });
+    expect(
+      checkResignation({
+        ...record,
+        linkedUserName: null,
+        date: '2027-01-10',
+        today: TODAY,
+        acknowledged: [],
+      }).warning,
+    ).toEqual({ code: EEmployeeWarning.ResignationTakesEffect, mentions: ['NV012', '2027-01-19'] });
+  });
+
+  it('asks the far-date question first, then the one about today', () => {
+    const far = checkResignation({
+      ...record,
+      hireDate: '2026-01-01',
+      date: '2026-09-01',
+      today: TODAY,
+      acknowledged: [],
+    });
+    expect(far.warning?.code).toBe(EEmployeeWarning.ResignationDateFar);
+
+    const next = checkResignation({
+      ...record,
+      hireDate: '2026-01-01',
+      date: '2026-09-01',
+      today: TODAY,
+      acknowledged: [EEmployeeWarning.ResignationDateFar],
+    });
+    expect(next.warning?.code).toBe(EEmployeeWarning.ResignationTakesEffect);
+  });
+});
+
+describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
+  const resigned = { resignationDate: '2027-01-20', isErased: false };
+
+  it('takes a day after the resignation date, now or later', () => {
+    expect(
+      checkRehire({
+        ...resigned,
+        date: '2027-03-01',
+        isResignationMistaken: false,
+        citizenId: null,
+        today: TODAY,
+      }),
+    ).toEqual({
+      errors: [],
+      isImmediate: false,
+    });
+    expect(
+      checkRehire({
+        ...resigned,
+        date: '2027-01-21',
+        isResignationMistaken: false,
+        citizenId: null,
+        today: '2027-02-01',
+      }).isImmediate,
+    ).toBe(true);
+  });
+
+  it('refuses the resignation date itself or a day before it (R25)', () => {
+    expect(
+      codesOf(
+        checkRehire({
+          ...resigned,
+          date: '2027-01-20',
+          isResignationMistaken: false,
+          citizenId: null,
+          today: TODAY,
+        }).errors,
+      ),
+    ).toEqual(['date:REHIRE_NOT_AFTER_RESIGNATION']);
+  });
+
+  it('wants a date unless the resignation was a mistake, which takes effect at once (H30)', () => {
+    expect(
+      codesOf(
+        checkRehire({
+          ...resigned,
+          date: null,
+          isResignationMistaken: false,
+          citizenId: null,
+          today: TODAY,
+        }).errors,
+      ),
+    ).toEqual(['date:FIELD_REQUIRED']);
+    expect(
+      checkRehire({
+        ...resigned,
+        date: null,
+        isResignationMistaken: true,
+        citizenId: null,
+        today: TODAY,
+      }),
+    ).toEqual({
+      errors: [],
+      isImmediate: true,
+    });
+  });
+
+  it('asks for the citizen id again when the numbers were erased (E16)', () => {
+    expect(
+      codesOf(
+        checkRehire({
+          resignationDate: '2027-01-20',
+          isErased: true,
+          date: null,
+          isResignationMistaken: true,
+          citizenId: null,
+          today: TODAY,
+        }).errors,
+      ),
+    ).toEqual(['citizenId:FIELD_REQUIRED']);
+    expect(
+      checkRehire({
+        resignationDate: '2027-01-20',
+        isErased: true,
+        date: null,
+        isResignationMistaken: true,
+        citizenId: '001190012345',
+        today: TODAY,
+      }).errors,
+    ).toEqual([]);
+  });
+});
+
+describe('computeEmployeeActions (2a, 2b, N1b, N4a, L1b, L3a, Đ1a)', () => {
+  const hr = {
+    canCreate: true,
+    canWrite: true,
+    canDelete: true,
+    canReveal: true,
+    canOpenDocuments: true,
+    callerId: 'hr-1',
+  };
+  const viewer = {
+    canCreate: false,
+    canWrite: false,
+    canDelete: false,
+    canReveal: false,
+    canOpenDocuments: false,
+    callerId: 'admin-1',
+  };
+  const working = {
+    status: EEmployeeStatus.Active,
+    resignationDate: null,
+    rehireDate: null,
+    pendingRequestSenderId: null,
+  };
+
+  it('gives a viewer no write button (R01)', () => {
+    expect(computeEmployeeActions(viewer, working)).toEqual({
+      canEdit: false,
+      canDelete: false,
+      canRecordResignation: false,
+      canChangeResignation: false,
+      canRehire: false,
+      canChangeRehire: false,
+      canReveal: false,
+      canRequestPayrollChange: false,
+      canWithdrawPayrollRequest: false,
+      canOpenDocuments: false,
+    });
+  });
+
+  it('offers HR the resignation on a working record without a date', () => {
+    const actions = computeEmployeeActions(hr, working);
+
+    expect(actions).toMatchObject({
+      canEdit: true,
+      canDelete: true,
+      canRecordResignation: true,
+      canChangeResignation: false,
+      canRehire: false,
+      canRequestPayrollChange: true,
+    });
+  });
+
+  it('swaps it for change and cancel once a date is recorded (N1b)', () => {
+    expect(computeEmployeeActions(hr, { ...working, resignationDate: '2027-01-20' })).toMatchObject(
+      {
+        canRecordResignation: false,
+        canChangeResignation: true,
+      },
+    );
+  });
+
+  it('offers a return to work on a resigned record, then change and cancel of it (N4a, L1b)', () => {
+    const resigned = {
+      ...working,
+      status: EEmployeeStatus.Resigned,
+      resignationDate: '2027-01-20',
+    };
+
+    expect(computeEmployeeActions(hr, resigned)).toMatchObject({
+      canChangeResignation: false,
+      canRehire: true,
+      canChangeRehire: false,
+    });
+    expect(computeEmployeeActions(hr, { ...resigned, rehireDate: '2027-03-01' })).toMatchObject({
+      canRehire: false,
+      canChangeRehire: true,
+    });
+  });
+
+  it('hides the request buttons while one waits; only its sender may withdraw it (Đ1a)', () => {
+    expect(
+      computeEmployeeActions(hr, { ...working, pendingRequestSenderId: 'hr-1' }),
+    ).toMatchObject({
+      canRequestPayrollChange: false,
+      canWithdrawPayrollRequest: true,
+    });
+    expect(
+      computeEmployeeActions(hr, { ...working, pendingRequestSenderId: 'hr-2' }),
+    ).toMatchObject({
+      canRequestPayrollChange: false,
+      canWithdrawPayrollRequest: false,
+    });
+  });
+});
+
+describe('composeEmployeeCaller (QT-23.1, QT-31.6, QT-21a d g, QT-44.2 g)', () => {
+  const base = {
+    callerId: 'u-1',
+    roles: [ECompanyRole.Hr],
+    held: ['FIN-01-HR.view', 'FIN-01-HR.create', 'FIN-01-HR.update', 'FIN-01-HR.delete'],
+    isAdministrator: false,
+    isCompanyActive: true,
+  };
+
+  it('lets HR with the cells write, delete, reveal and open documents', () => {
+    expect(composeEmployeeCaller(base)).toEqual({
+      callerId: 'u-1',
+      canCreate: true,
+      canWrite: true,
+      canDelete: true,
+      canReveal: true,
+      canOpenDocuments: true,
+    });
+  });
+
+  it('gives a cell without the HR role no write (R02)', () => {
+    expect(composeEmployeeCaller({ ...base, roles: [ECompanyRole.Accountant] })).toMatchObject({
+      canCreate: false,
+      canWrite: false,
+      canDelete: false,
+      canReveal: false,
+    });
+  });
+
+  it('lets the chief accountant reveal and open documents, not write', () => {
+    expect(
+      composeEmployeeCaller({
+        ...base,
+        roles: [ECompanyRole.ChiefAccountant],
+        held: ['FIN-01-HR.view'],
+      }),
+    ).toMatchObject({ canWrite: false, canReveal: true, canOpenDocuments: true });
+  });
+
+  it('gives an administrator anywhere no write and no "Hiện", whatever else they hold (R01, R28)', () => {
+    expect(composeEmployeeCaller({ ...base, isAdministrator: true })).toMatchObject({
+      canCreate: false,
+      canWrite: false,
+      canDelete: false,
+      canReveal: false,
+    });
+  });
+
+  it('writes nothing at an inactive company (QT-16.2)', () => {
+    expect(composeEmployeeCaller({ ...base, isCompanyActive: false })).toMatchObject({
+      canCreate: false,
+      canWrite: false,
+      canDelete: false,
+      canReveal: true,
+    });
+  });
+});
+
+describe('isLifecycleActionAllowed (R29 to R32)', () => {
+  const working = {
+    status: EEmployeeStatus.Active,
+    resignationDate: null,
+    rehireDate: null,
+    pendingRequestSenderId: null,
+  };
+  const leaving = { ...working, resignationDate: '2027-01-20' };
+  const resigned = { ...leaving, status: EEmployeeStatus.Resigned };
+  const returning = { ...resigned, rehireDate: '2027-03-01' };
+  const all: TLifecycleAction[] = [
+    'recordResignation',
+    'changeResignation',
+    'rehire',
+    'changeRehire',
+  ];
+  const allowed = (state: IEmployeeState) =>
+    all.filter((action) => isLifecycleActionAllowed(action, state));
+
+  it('allows on each state only what its buttons offer', () => {
+    expect(allowed(working)).toEqual(['recordResignation']);
+    expect(allowed(leaving)).toEqual(['changeResignation']);
+    expect(allowed(resigned)).toEqual(['rehire']);
+    expect(allowed(returning)).toEqual(['changeRehire']);
+  });
+});

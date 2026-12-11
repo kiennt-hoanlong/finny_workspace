@@ -19,6 +19,7 @@ const SETTINGS: Readonly<Record<string, string>> = {
   SESSION_IDLE_MINUTES: '30',
   // 32 bytes in base64. A fixed test key: nothing real is ever encrypted with it.
   PII_ENCRYPTION_KEY: 'ZTJlLXBpaS1rZXktMDEyMzQ1Njc4OS1hYmNkZWZnaGk=',
+  PII_HASH_KEY: 'ZTJlLXBpaS1oYXNoLWtleS0wMTIzNDU2Nzg5LWFiY2Q=',
   CORS_ORIGINS: '',
   // Where the notices of the suite link to.
   WEB_APP_URL: 'https://finny.test',

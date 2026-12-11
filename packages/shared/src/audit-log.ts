@@ -22,6 +22,8 @@ export const EAuditAction = {
   BackupRestore: 'BACKUP_RESTORE',
   EmergencyLock: 'EMERGENCY_LOCK',
   TempLock: 'TEMP_LOCK',
+  /** A scheduled job failed or stuck (FIN-01 QT-43.6a): it goes in the monthly report of the root. */
+  JobFailed: 'JOB_FAILED',
 } as const;
 
 export type EAuditAction = (typeof EAuditAction)[keyof typeof EAuditAction];
@@ -67,6 +69,10 @@ export const EAuditObjectType = {
   PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
+  /** A run of a scheduled job (00:00, 02:00, the monthly report). */
+  ScheduledJob: 'SCHEDULED_JOB',
+  StoredFile: 'STORED_FILE',
+  LoginAttempt: 'LOGIN_ATTEMPT',
 } as const;
 
 export type EAuditObjectType = (typeof EAuditObjectType)[keyof typeof EAuditObjectType];

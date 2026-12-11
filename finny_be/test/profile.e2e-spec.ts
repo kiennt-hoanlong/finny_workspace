@@ -4,6 +4,7 @@ import {
   EAuditObjectType,
   ECompanyRole,
   ECompanyStatus,
+  EPayrollRequestKind,
   ESessionDevice,
   IWorkingCompany,
   PASSWORD_MAX_LENGTH,
@@ -42,6 +43,26 @@ const profileSchema = z.strictObject({
       jobTitle: z.string().nullable(),
       headOf: z.array(z.string()),
       resignationDate: z.string().nullable(),
+    }),
+  ),
+  // FIN-01 UC 4.8 (QT-21 j): the owner's numbers, masked, and their waiting request.
+  personalData: z.array(
+    z.strictObject({
+      companyId: z.string(),
+      companyName: z.string(),
+      payrollAccount: z
+        .strictObject({
+          bank: z.strictObject({ id: z.string(), code: z.string(), name: z.string() }),
+          accountNo: z.string(),
+          holder: z.string(),
+        })
+        .nullable(),
+      citizenId: z.string().nullable(),
+      personalTaxCode: z.string().nullable(),
+      socialInsuranceNo: z.string().nullable(),
+      pendingRequest: z
+        .strictObject({ kind: z.enum(EPayrollRequestKind), submittedAt: z.iso.datetime() })
+        .nullable(),
     }),
   ),
   roles: z.array(

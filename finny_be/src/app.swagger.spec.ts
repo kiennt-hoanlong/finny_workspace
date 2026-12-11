@@ -28,6 +28,15 @@ import { DepartmentWritesService } from './modules/departments/department-writes
 import { DepartmentsController } from './modules/departments/departments.controller';
 import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
 import { PartnerAccessService } from './modules/partners/partner-access.service';
+import { EmployeeLifecycleService } from './modules/employees/employee-lifecycle.service';
+import { EmployeeReadsService } from './modules/employees/employee-reads.service';
+import { EmployeeWritesService } from './modules/employees/employee-writes.service';
+import { EmployeesController } from './modules/employees/employees.controller';
+import { BankDocumentsService } from './modules/employees/payroll/bank-documents.service';
+import { PayrollRequestDecisionsService } from './modules/employees/payroll/payroll-request-decisions.service';
+import { PayrollRequestReadsService } from './modules/employees/payroll/payroll-request-reads.service';
+import { PayrollRequestSubmissionsService } from './modules/employees/payroll/payroll-request-submissions.service';
+import { PayrollRequestsController } from './modules/employees/payroll/payroll-requests.controller';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {
@@ -71,6 +80,8 @@ const CONTROLLERS = [
   ProfileController,
   CompaniesController,
   DepartmentsController,
+  EmployeesController,
+  PayrollRequestsController,
 ];
 const SERVICES = [
   AuthService,
@@ -96,6 +107,13 @@ const SERVICES = [
   DepartmentTreeService,
   DepartmentWritesService,
   DepartmentStatusService,
+  EmployeeReadsService,
+  EmployeeWritesService,
+  EmployeeLifecycleService,
+  BankDocumentsService,
+  PayrollRequestSubmissionsService,
+  PayrollRequestDecisionsService,
+  PayrollRequestReadsService,
 ];
 const VERBS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
@@ -112,6 +130,7 @@ const LIST_ROUTES = [
   'GET /partner-imports/{id}/rows',
   'GET /partner-imports/{id}/assigned-codes',
   'GET /partner-import-rows/pending',
+  'GET /employees/{id}/history',
 ];
 /** Short lists that are answered whole, without paging. */
 const PLAIN_LIST_ROUTES = [
@@ -124,7 +143,11 @@ const PLAIN_LIST_ROUTES = [
   'POST /partners/duplicate-suggestions',
   'POST /partners/export',
   'GET /partner-code-changes/waiting-for-me',
+  'GET /employees/{id}/payroll-requests',
+  'GET /payroll-requests/pending-for-me',
 ];
+/** The routes that answer a file itself (a bank document): no envelope, no JSON. */
+const FILE_ROUTES = ['GET /payroll-requests/{id}/document'];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
 const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
 
@@ -266,6 +289,17 @@ describe('OpenAPI document', () => {
         'PATCH /departments/{id}',
         'POST /departments/{id}/deactivate',
         'POST /departments/{id}/reactivate',
+        'GET /employees',
+        'GET /employees/{id}',
+        'POST /employees',
+        'PATCH /employees/{id}',
+        'POST /employees/{id}/resignation',
+        'PATCH /employees/{id}/resignation',
+        'POST /employees/{id}/rehire',
+        'PATCH /employees/{id}/rehire',
+        'POST /employee-documents',
+        'POST /employees/{id}/payroll-requests',
+        'POST /payroll-requests/{id}/approve',
       ]),
     );
   });
@@ -290,7 +324,9 @@ describe('OpenAPI document', () => {
 
   it('documents every body as { success, data }, and a list as a page with meta', () => {
     const withBody = routes.filter(
-      (route) => route.answersWith !== (HttpStatus.NO_CONTENT as number),
+      (route) =>
+        route.answersWith !== (HttpStatus.NO_CONTENT as number) &&
+        !FILE_ROUTES.includes(route.name),
     );
     // A list is documented as a whole page. The list routes have to be one.
     const isPage = (route: IRoute): boolean =>
@@ -308,6 +344,15 @@ describe('OpenAPI document', () => {
     const documented = byRoute(withBody, (route) => bodyOf(route, route.answersWith));
 
     expect(documented).toEqual(byRoute(withBody, shapeOf));
+  });
+
+  it('documents the file routes as a file, not as JSON', () => {
+    const files = routes.filter((route) => FILE_ROUTES.includes(route.name));
+
+    expect(files.map((route) => route.name)).toEqual(FILE_ROUTES);
+    expect(byRoute(files, (route) => bodyOf(route, route.answersWith))).toEqual(
+      byRoute(files, () => undefined),
+    );
   });
 
   it('documents no body for the routes that answer 204', () => {

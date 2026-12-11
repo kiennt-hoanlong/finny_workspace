@@ -155,6 +155,35 @@ export class LoginAttemptsService {
     });
   }
 
+  /** QT-49a a: removes the login attempts recorded before `before`, with the span they covered. */
+  async removeAttemptsBefore(
+    before: Date,
+  ): Promise<{ count: number; from: Date | null; to: Date | null }> {
+    const where = { attemptedAt: { lt: before } };
+    const span = await this.prisma.loginAttempt.aggregate({
+      where,
+      _min: { attemptedAt: true },
+      _max: { attemptedAt: true },
+    });
+    const { count } = await this.prisma.loginAttempt.deleteMany({ where });
+    return { count, from: span._min.attemptedAt, to: span._max.attemptedAt };
+  }
+
+  /**
+   * Removes the counts of pairs that are not locked and failed for the last time before `before`:
+   * an email typed once, made up or mistyped, would otherwise stay for good (QT-49a). Answers how
+   * many went.
+   */
+  async removeStale(before: Date): Promise<number> {
+    const { count } = await this.prisma.loginFailureCounter.deleteMany({
+      where: {
+        updatedAt: { lt: before },
+        OR: [{ lockedUntil: null }, { lockedUntil: { lt: new Date() } }],
+      },
+    });
+    return count;
+  }
+
   /**
    * Removes the temporary locks of an email at every IP address, and its counts with them, in one
    * statement that deletes nothing unless a pair is locked now. Answers the locks that were

@@ -46,6 +46,7 @@ const AFTER_ONLY: ReadonlySet<EAuditAction> = new Set([
   EAuditAction.Rejected,
   EAuditAction.BackupRestore,
   EAuditAction.TempLock,
+  EAuditAction.JobFailed,
 ]);
 
 /**

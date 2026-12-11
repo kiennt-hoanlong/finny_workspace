@@ -37,6 +37,15 @@ export class PermissionsService {
     return held > 0;
   }
 
+  /** Whether the user holds the role at the company, whatever cells it has. */
+  async holdsRole(userId: string, companyId: string | null, role: ECompanyRole): Promise<boolean> {
+    if (companyId === null) {
+      return false;
+    }
+    const held = await this.prisma.userCompanyRole.count({ where: { userId, companyId, role } });
+    return held > 0;
+  }
+
   private async findCells(holding: Prisma.UserCompanyRoleWhereInput): Promise<string[]> {
     const cells = await this.prisma.rolePermission.findMany({
       where: { roleDefinition: { holders: { some: holding } } },

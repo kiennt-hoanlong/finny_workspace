@@ -1,0 +1,34 @@
+import {
+  addDays,
+  calendarDateOf,
+  daysBetween,
+  endOfFiscalYearPlus,
+  firstOfMonth,
+} from './calendar';
+
+describe('calendar dates', () => {
+  it('reads the day in Viet Nam, not in UTC', () => {
+    // 23:30 UTC on 20/01 is already 06:30 on 21/01 in Viet Nam.
+    expect(calendarDateOf(new Date('2027-01-20T23:30:00Z'))).toBe('2027-01-21');
+    expect(calendarDateOf(new Date('2027-01-20T16:59:59Z'))).toBe('2027-01-20');
+  });
+
+  it('adds days across a month and a year', () => {
+    expect(addDays('2027-01-31', 1)).toBe('2027-02-01');
+    expect(addDays('2027-12-31', 1)).toBe('2028-01-01');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+  });
+
+  it('counts calendar days between two dates, signed', () => {
+    expect(daysBetween('2027-01-20', '2027-04-20')).toBe(90);
+    expect(daysBetween('2027-04-20', '2027-01-20')).toBe(-90);
+  });
+
+  it('gives the first day of a date’s month', () => {
+    expect(firstOfMonth('2027-02-15')).toBe('2027-02-01');
+  });
+
+  it('gives the first day after the calendar year of a date, plus some years (QT-49 example)', () => {
+    expect(endOfFiscalYearPlus('2027-03-15', 10)).toBe('2038-01-01');
+  });
+});

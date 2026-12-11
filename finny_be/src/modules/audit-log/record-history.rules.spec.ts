@@ -9,6 +9,7 @@ import {
   COMPANY_HISTORY_FIELDS,
   composeHistoryRange,
   DEPARTMENT_HISTORY_FIELDS,
+  EMPLOYEE_HISTORY_FIELDS,
   explodeHistoryLine,
   formatHistoryRatio,
   IHistoryLine,
@@ -165,6 +166,8 @@ describe('record history rules', () => {
         ['user-1', 'Trưởng bộ phận QC'],
         ['user-2', 'Quản trị viên'],
       ]),
+      EMPLOYEE: new Map<string, string>(),
+      BANK: new Map<string, string>(),
     };
 
     expect(
@@ -189,7 +192,13 @@ describe('record history rules', () => {
         }),
         DEPARTMENT_HISTORY_FIELDS,
       );
-    const names = { COMPANY: new Map(), DEPARTMENT: new Map(), USER: new Map() };
+    const names = {
+      COMPANY: new Map(),
+      DEPARTMENT: new Map(),
+      USER: new Map(),
+      EMPLOYEE: new Map(),
+      BANK: new Map(),
+    };
     const departmentNames = new Map([['department-1', 'Ban Giám đốc']]);
 
     expect(
@@ -214,5 +223,88 @@ describe('record history rules', () => {
       lt: new Date('2027-01-06T17:00:00.000Z'),
     });
     expect(composeHistoryRange(undefined, undefined)).toBeUndefined();
+  });
+
+  describe('an employee record (FIN-01 UC 4.8, QT-21a b)', () => {
+    const decrypt = (stored: string): string => stored.replace(/^enc:/, '');
+    const employeeLine = (overrides: Partial<IHistoryLine>): IHistoryLine =>
+      line({ objectType: EAuditObjectType.Employee, ...overrides });
+
+    it('names a new record by its code and full name', () => {
+      const rows = explodeHistoryLine(
+        employeeLine({
+          action: EAuditAction.Create,
+          after: { code: 'NV012', fullName: 'Trưởng bộ phận QC' },
+        }),
+        EMPLOYEE_HISTORY_FIELDS,
+        decrypt,
+      );
+
+      expect(rows).toEqual([
+        expect.objectContaining({
+          change: ERecordHistoryChange.Created,
+          after: 'NV012 · Trưởng bộ phận QC',
+        }),
+      ]);
+    });
+
+    it('shows a personal number by its last four digits, before and after', () => {
+      const rows = explodeHistoryLine(
+        employeeLine({
+          before: { bankAccountNo: 'enc:0011009876543', bankId: 'vcb' },
+          after: { bankAccountNo: 'enc:1903456789012', bankId: 'tcb' },
+        }),
+        EMPLOYEE_HISTORY_FIELDS,
+        decrypt,
+      );
+
+      expect(
+        rows.map(({ field, before, after, reference }) => [field, before, after, reference]),
+      ).toEqual([
+        [ERecordHistoryField.PayrollBank, 'vcb', 'tcb', 'BANK'],
+        [ERecordHistoryField.PayrollAccountNo, '*********6543', '*********9012', null],
+      ]);
+      expect(JSON.stringify(rows)).not.toContain('0011009876543');
+    });
+
+    it('names the account, the department and the manager by reference', () => {
+      const rows = explodeHistoryLine(
+        employeeLine({
+          before: { userId: null, departmentId: 'dep-1', managerId: null },
+          after: { userId: 'user-1', departmentId: 'dep-2', managerId: 'emp-1' },
+        }),
+        EMPLOYEE_HISTORY_FIELDS,
+        decrypt,
+      );
+
+      expect(rows.map(({ field, reference }) => [field, reference])).toEqual([
+        [ERecordHistoryField.Account, 'USER'],
+        [ERecordHistoryField.Department, 'DEPARTMENT'],
+        [ERecordHistoryField.Manager, 'EMPLOYEE'],
+      ]);
+    });
+
+    it.each([
+      ['ACTIVE', 'RESIGNED', ERecordHistoryChange.Resigned],
+      ['RESIGNED', 'ACTIVE', ERecordHistoryChange.Rehired],
+    ])('shows a status going from %s to %s as %s', (before, after, change) => {
+      const rows = explodeHistoryLine(
+        employeeLine({ before: { status: before }, after: { status: after } }),
+        EMPLOYEE_HISTORY_FIELDS,
+        decrypt,
+      );
+
+      expect(rows).toEqual([expect.objectContaining({ change, field: null })]);
+    });
+
+    it('gives no row for a revealed number: showing is not a change', () => {
+      expect(
+        explodeHistoryLine(
+          employeeLine({ action: EAuditAction.Reveal, after: { field: 'citizenId' } }),
+          EMPLOYEE_HISTORY_FIELDS,
+          decrypt,
+        ),
+      ).toEqual([]);
+    });
   });
 });

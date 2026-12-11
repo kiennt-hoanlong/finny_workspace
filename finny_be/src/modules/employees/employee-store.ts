@@ -1,0 +1,42 @@
+import { EAuditAction, EAuditModule, EAuditObjectType } from '@finny/shared';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
+import { PiiHashService } from '../../common/crypto/pii-hash.service';
+import { IAuditEntry } from '../audit-log/audit-log.service';
+
+/** An employee record as its audit lines keep it: technical names, personal numbers in clear. */
+export type TEmployeeValues = Record<string, string | null>;
+
+export const composeEmployeeEntry = (
+  action: EAuditAction,
+  id: string,
+  companyId: string,
+  values: { before?: TEmployeeValues; after?: TEmployeeValues },
+): IAuditEntry => ({
+  action,
+  objectType: EAuditObjectType.Employee,
+  module: EAuditModule.Fin01Hr,
+  objectId: id,
+  companyId,
+  before: values.before ? { ...values.before } : null,
+  after: values.after ? { ...values.after } : null,
+});
+
+/** The three identity numbers a form writes. */
+export const IDENTITY_FIELDS = ['citizenId', 'personalTaxCode', 'socialInsuranceNo'] as const;
+
+export type TIdentityField = (typeof IDENTITY_FIELDS)[number];
+
+/** A personal number as stored: its ciphertext and the hash that finds an equal one. */
+export const storeIdentityNumber = (
+  field: TIdentityField,
+  value: string | null,
+  cipher: PiiCipherService,
+  hasher: PiiHashService,
+): Record<string, string | null> => ({
+  [field]: value === null ? null : cipher.encrypt(value),
+  [`${field}Hash`]: hasher.hashOrNull(value),
+});
+
+/** `YYYY-MM-DD` as a `DATE` column takes it. */
+export const toDateColumn = (day: string | null): Date | null =>
+  day === null ? null : new Date(`${day}T00:00:00.000Z`);

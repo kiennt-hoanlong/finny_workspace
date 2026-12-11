@@ -4,12 +4,13 @@ import {
   ERecordHistoryChange,
   ERecordHistoryField,
   IRecordHistoryEntry,
+  maskPersonalNumber,
   TRecordHistoryValue,
 } from '@finny/shared';
 import { formatOwnershipRatio } from '../../common/rules/ownership-ratio';
 
 /** The kinds of record a history value can point to. */
-export type TReferenceKind = 'COMPANY' | 'DEPARTMENT' | 'USER';
+export type TReferenceKind = 'COMPANY' | 'DEPARTMENT' | 'USER' | 'EMPLOYEE' | 'BANK';
 
 /** How the name of each related record is shown, by id. */
 export type TReferenceNames = Record<TReferenceKind, ReadonlyMap<string, string>>;
@@ -20,6 +21,8 @@ export interface IHistoryField {
   key: string;
   reference?: TReferenceKind;
   isRatio?: boolean;
+  /** Personal data, stored encrypted: shown by its last four digits (QT-21a b). */
+  isPersonal?: boolean;
 }
 
 /** One audit line about the record, with the name of who acted. */
@@ -60,9 +63,29 @@ export const DEPARTMENT_HISTORY_FIELDS: readonly IHistoryField[] = [
   { field: ERecordHistoryField.Head, key: 'headUserId', reference: 'USER' },
 ];
 
+/** The fields of an employee record, in the order of its form (FIN-01 Bảng 4.8). */
+export const EMPLOYEE_HISTORY_FIELDS: readonly IHistoryField[] = [
+  { field: ERecordHistoryField.Name, key: 'fullName' },
+  { field: ERecordHistoryField.Account, key: 'userId', reference: 'USER' },
+  { field: ERecordHistoryField.Department, key: 'departmentId', reference: 'DEPARTMENT' },
+  { field: ERecordHistoryField.JobTitle, key: 'jobTitle' },
+  { field: ERecordHistoryField.Manager, key: 'managerId', reference: 'EMPLOYEE' },
+  { field: ERecordHistoryField.PersonalTaxCode, key: 'personalTaxCode', isPersonal: true },
+  { field: ERecordHistoryField.CitizenId, key: 'citizenId', isPersonal: true },
+  { field: ERecordHistoryField.SocialInsuranceNo, key: 'socialInsuranceNo', isPersonal: true },
+  { field: ERecordHistoryField.PayrollBank, key: 'bankId', reference: 'BANK' },
+  { field: ERecordHistoryField.PayrollAccountNo, key: 'bankAccountNo', isPersonal: true },
+  { field: ERecordHistoryField.PayrollHolder, key: 'bankAccountHolder' },
+  { field: ERecordHistoryField.HireDate, key: 'hireDate' },
+  { field: ERecordHistoryField.ResignationDate, key: 'resignationDate' },
+  { field: ERecordHistoryField.RehireDate, key: 'rehireDate' },
+];
+
 const STATUS_CHANGES: Readonly<Record<string, ERecordHistoryChange>> = {
   'ACTIVE>INACTIVE': ERecordHistoryChange.Deactivated,
   'INACTIVE>ACTIVE': ERecordHistoryChange.Reactivated,
+  'ACTIVE>RESIGNED': ERecordHistoryChange.Resigned,
+  'RESIGNED>ACTIVE': ERecordHistoryChange.Rehired,
 };
 
 const valuesOf = (json: unknown): Record<string, unknown> =>
@@ -91,6 +114,7 @@ export const composeCodedName = (code: string, name: string): string => `${code}
 export const explodeHistoryLine = (
   line: IHistoryLine,
   fields: readonly IHistoryField[],
+  decrypt: (stored: string) => string = (stored) => stored,
 ): IRawHistoryRow[] => {
   const before = valuesOf(line.before);
   const after = valuesOf(line.after);
@@ -110,7 +134,9 @@ export const explodeHistoryLine = (
   if (line.objectType === EAuditObjectType.CompanyDualRoleEvidence) {
     add(ERecordHistoryChange.EvidenceUploaded, { after: toValue(after.fileName) });
   } else if (line.action === EAuditAction.Create) {
-    const { code, name, parentId } = after;
+    const { code, parentId } = after;
+    // An employee record keeps its name as `fullName`.
+    const name = after.name ?? after.fullName;
     add(ERecordHistoryChange.Created, {
       after:
         typeof code === 'string' && typeof name === 'string' ? composeCodedName(code, name) : null,
@@ -124,12 +150,16 @@ export const explodeHistoryLine = (
     if (statusChange) {
       add(statusChange);
     }
-    fields.forEach(({ field, key, reference, isRatio }) => {
+    fields.forEach(({ field, key, reference, isRatio, isPersonal }) => {
       if (!(key in after) || before[key] === after[key]) {
         return;
       }
-      const show = (value: unknown): TRecordHistoryValue =>
-        isRatio ? formatHistoryRatio(value) : toValue(value);
+      const show = (value: unknown): TRecordHistoryValue => {
+        if (isPersonal) {
+          return typeof value === 'string' ? maskPersonalNumber(decrypt(value)) : null;
+        }
+        return isRatio ? formatHistoryRatio(value) : toValue(value);
+      };
       add(ERecordHistoryChange.Updated, {
         field,
         before: show(before[key]),
@@ -154,6 +184,8 @@ export const collectHistoryReferences = (
     COMPANY: new Set(),
     DEPARTMENT: new Set(),
     USER: new Set(),
+    EMPLOYEE: new Set(),
+    BANK: new Set(),
   };
   rows.forEach(({ reference, before, after, createdUnderId }) => {
     if (createdUnderId) {
@@ -167,7 +199,13 @@ export const collectHistoryReferences = (
       });
     }
   });
-  return { COMPANY: [...ids.COMPANY], DEPARTMENT: [...ids.DEPARTMENT], USER: [...ids.USER] };
+  return {
+    COMPANY: [...ids.COMPANY],
+    DEPARTMENT: [...ids.DEPARTMENT],
+    USER: [...ids.USER],
+    EMPLOYEE: [...ids.EMPLOYEE],
+    BANK: [...ids.BANK],
+  };
 };
 
 /**

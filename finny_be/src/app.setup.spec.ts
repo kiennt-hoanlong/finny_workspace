@@ -14,6 +14,7 @@ const REQUIRED_ENV = {
   REDIS_URL: 'redis://localhost:6379/0',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   PII_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+  PII_HASH_KEY: Buffer.alloc(32, 2).toString('base64'),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
 };
 

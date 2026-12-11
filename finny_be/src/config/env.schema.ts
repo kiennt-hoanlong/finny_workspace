@@ -49,6 +49,19 @@ const envShape = z.object({
     .string()
     // The decoder skips what is not base64, so the text itself is checked too.
     .regex(/^[A-Za-z0-9+/]{43}=$/, { error: 'must be 32 bytes encoded in base64' }),
+  // Keys the hashes that find equal personal numbers (FIN-01 QT-21 f): 32 random bytes in base64,
+  // not the encryption key. Changing it breaks every duplicate check until the hashes are rebuilt.
+  PII_HASH_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]{43}=$/, { error: 'must be 32 bytes encoded in base64' }),
+  // When the scheduled jobs run, as cron expressions read in Viet Nam time (FIN-01 QT-43.6,
+  // QT-49, QT-46.2). Development may set `* * * * *` to try a job within a minute; every job reads
+  // what is due from the data, so running it more often does nothing twice.
+  JOB_RESIGNATION_CRON: z.string().min(1).default('0 0 * * *'),
+  JOB_RETENTION_CRON: z.string().min(1).default('0 2 * * *'),
+  JOB_MONTHLY_REPORT_CRON: z.string().min(1).default('30 0 1 * *'),
+  // Where uploaded files (bank documents) are kept: a volume that is backed up with the database.
+  FILE_STORAGE_DIR: z.string().min(1).default('./storage'),
   CORS_ORIGINS: z.string().default(''),
   // The address users open Finny at, such as https://finny.hoanlong.vn: a notice links to the
   // page it is about. Left out, notices carry no link.

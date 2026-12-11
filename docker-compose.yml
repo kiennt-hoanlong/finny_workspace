@@ -60,6 +60,7 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-me-32chars}
       # Local development only: a fixed, public key. Real environments set their own.
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-bG9jYWwtZGV2LXBpaS1rZXktY2hhbmdlLW1lLTMyYnk=}
+      PII_HASH_KEY: ${PII_HASH_KEY:-bG9jYWwtZGV2LXBpaS1oYXNoLWtleS1jaGFuZ2UtbWU=}
 
   fe:
     profiles: [app]

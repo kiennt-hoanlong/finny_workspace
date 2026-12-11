@@ -205,6 +205,31 @@ export class SessionsService {
   }
 
   /**
+   * QT-49a b: removes the sessions that ended before `before`. A session ends at the earliest of
+   * its revocation, its expiry and `idleMs` after its last activity (QT-07). Answers how many went
+   * and the span of their starts.
+   */
+  async removeEndedBefore(
+    before: Date,
+    idleMs: number,
+  ): Promise<{ count: number; from: Date | null; to: Date | null }> {
+    const where: Prisma.SessionWhereInput = {
+      OR: [
+        { endedAt: { lt: before } },
+        { expiresAt: { lt: before } },
+        { lastActivityAt: { lt: new Date(before.getTime() - idleMs) } },
+      ],
+    };
+    const span = await this.prisma.session.aggregate({
+      where,
+      _min: { createdAt: true },
+      _max: { createdAt: true },
+    });
+    const { count } = await this.prisma.session.deleteMany({ where });
+    return { count, from: span._min.createdAt, to: span._max.createdAt };
+  }
+
+  /**
    * The sessions of these users, newest first, narrowed to one state: open (live), expired (its
    * time ran out) or ended (by logout or by someone). For the review screen of FIN-01 UC 4.12.
    */

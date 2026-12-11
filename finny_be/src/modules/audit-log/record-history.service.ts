@@ -1,6 +1,7 @@
 import { EAuditAction, EAuditObjectType, IRecordHistoryEntry } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PrismaService } from '../../database/prisma.service';
 import { RecordHistoryQueryDto } from './dto/record-history-query.dto';
@@ -10,6 +11,7 @@ import {
   composeCodedName,
   composeHistoryRange,
   DEPARTMENT_HISTORY_FIELDS,
+  EMPLOYEE_HISTORY_FIELDS,
   explodeHistoryLine,
   IHistoryField,
   IRawHistoryRow,
@@ -20,11 +22,13 @@ import {
 /** The record a history is about. Its caller has checked the record exists and may be seen. */
 export type THistorySubject =
   | { objectType: typeof EAuditObjectType.Company; id: string }
-  | { objectType: typeof EAuditObjectType.Department; id: string };
+  | { objectType: typeof EAuditObjectType.Department; id: string }
+  | { objectType: typeof EAuditObjectType.Employee; id: string };
 
 const FIELDS: Record<THistorySubject['objectType'], readonly IHistoryField[]> = {
   [EAuditObjectType.Company]: COMPANY_HISTORY_FIELDS,
   [EAuditObjectType.Department]: DEPARTMENT_HISTORY_FIELDS,
+  [EAuditObjectType.Employee]: EMPLOYEE_HISTORY_FIELDS,
 };
 
 /** A company's history also shows its evidence files (FIN-01 Bảng 3.8, QT-36c). */
@@ -44,7 +48,10 @@ const linesOf = ({ objectType, id }: THistorySubject): Prisma.AuditLogWhereInput
  */
 @Injectable()
 export class RecordHistoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cipher: PiiCipherService,
+  ) {}
 
   /**
    * A record has few lines, and one line can give several rows: every line in the range is read,
@@ -72,7 +79,11 @@ export class RecordHistoryService {
       },
     });
     const rows = lines.flatMap(({ actor, ...line }) =>
-      explodeHistoryLine({ ...line, actorName: actor?.name ?? null }, FIELDS[subject.objectType]),
+      explodeHistoryLine(
+        { ...line, actorName: actor?.name ?? null },
+        FIELDS[subject.objectType],
+        (stored) => this.cipher.decrypt(stored),
+      ),
     );
     const shown = rows.slice(skip, skip + limit);
     const { names, departmentNames } = await this.findNames(shown);
@@ -98,6 +109,14 @@ export class RecordHistoryService {
       where: { id: { in: ids.USER } },
       select: { id: true, name: true },
     });
+    const employees = await this.prisma.employee.findMany({
+      where: { id: { in: ids.EMPLOYEE } },
+      select: { id: true, code: true, fullName: true },
+    });
+    const banks = await this.prisma.bank.findMany({
+      where: { id: { in: ids.BANK } },
+      select: { id: true, shortName: true },
+    });
     const coded = (records: { id: string; code: string; name: string }[]) =>
       new Map(records.map(({ id, code, name }) => [id, composeCodedName(code, name)]));
     return {
@@ -105,6 +124,8 @@ export class RecordHistoryService {
         COMPANY: coded(companies),
         DEPARTMENT: coded(departments),
         USER: new Map(users.map(({ id, name }) => [id, name])),
+        EMPLOYEE: coded(employees.map(({ id, code, fullName }) => ({ id, code, name: fullName }))),
+        BANK: new Map(banks.map(({ id, shortName }) => [id, shortName])),
       },
       departmentNames: new Map(departments.map(({ id, name }) => [id, name])),
     };
