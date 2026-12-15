@@ -1,6 +1,6 @@
 # FIN-02 UC 4.2 Thêm, sửa và ngừng dùng tài khoản
 
-> Chép từ đặc tả FIN-02 v1.8 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.2 Thêm, sửa và ngừng dùng tài khoản
 
@@ -18,66 +18,33 @@
 | Kết quả | Tài khoản mới ở trạng thái Đang dùng; hoặc tài khoản được sửa, ngừng dùng, xóa. |
 | Kết quả khi thất bại | Dữ liệu không đổi, không ghi nhật ký. Hệ thống hiện câu báo ở luồng ngoại lệ. |
 
-**Wireframe: Biểu mẫu Thêm tài khoản con và hộp thoại cảnh báo chưa có quy chế**
-
-```wireframe
-<div class="wf-screen">
-  <div class="wf-top">Finny · Hoàn Long <span class="wf-right">Kế toán trưởng ▾</span></div>
-  <div class="wf-main">
-    <div class="wf-head">
-      <h4>Thêm tài khoản con</h4>
-      <small>Danh mục › Hệ thống tài khoản › 6417</small>
-    </div>
-    <div class="wf-form">
-      <div class="wf-f"><label>Phạm vi <i>*</i></label><span class="wf-rad">Dùng chung cả nhóm</span> <span class="wf-rad on">Riêng của pháp nhân</span></div>
-      <div class="wf-f"><label>Pháp nhân <i>*</i></label><span class="wf-in sel">Hoàn Long</span></div>
-      <div class="wf-f"><label>Số hiệu tài khoản <i>*</i></label><span class="wf-in">64171</span></div>
-      <div class="wf-f"><label>Tài khoản cấp trên <i>*</i></label><span class="wf-in ro">6417</span> <b class="wf-n">2</b></div>
-      <div class="wf-f full"><label>Tên tài khoản <i>*</i></label><span class="wf-in">Phí sàn thương mại điện tử</span></div>
-      <div class="wf-f full"><label>Tên tiếng Anh</label><span class="wf-in">E-commerce platform fees</span></div>
-      <div class="wf-f"><label>Cấp <i>*</i></label><span class="wf-in ro">3</span></div>
-      <div class="wf-f"><label>Loại tài khoản <i>*</i></label><span class="wf-in sel">Chi phí</span></div>
-      <div class="wf-f"><label>Tính chất số dư <i>*</i></label><span class="wf-in sel">Dư Nợ</span></div>
-      <div class="wf-f"><label>Được hạch toán <i>*</i></label><span class="wf-rad on">Có</span> <span class="wf-rad">Không</span> <b class="wf-n">5</b></div>
-      <div class="wf-f full"><label>Chiều theo dõi <i>*</i></label><span class="wf-chk on">Bắt buộc phòng ban</span> <span class="wf-chk on">Bắt buộc hạng mục chi phí</span> <span class="wf-chk">Theo dõi đối tượng công nợ</span> <span class="wf-chk">Theo dõi nguyên tệ</span><small>Chiều theo dõi thừa hưởng được bật sẵn và khóa, không tắt được</small></div>
-      <div class="wf-f"><label>Mức kiểm soát lập tay <i>*</i></label><span class="wf-in sel">Tự do</span></div>
-    </div>
-    <div class="wf-more">… và 6 trường khác (Bảng 4.2)</div>
-    <div class="wf-foot"><button class="wf-b">Hủy</button><button class="wf-b primary">Lưu</button> <b class="wf-n">3</b></div>
-  </div>
-</div>
-<div class="wf-dlg">
-  <h5>Chưa có quy chế về tài khoản <b class="wf-n">4e</b></h5>
-  <p>Tài khoản mở thêm ngoài Phụ lục II Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về tài khoản. Hãy khai báo quy chế hoặc chọn Vẫn lưu</p>
-  <div class="wf-foot"><button class="wf-b">Khai báo quy chế</button><button class="wf-b primary">Vẫn lưu</button></div>
-</div>
-<p class="wf-cap">Trạng thái: bấm Lưu khi Hoàn Long chưa có quy chế hạch toán kế toán chủ đề Tài khoản; chọn "Vẫn lưu" thì tài khoản 64171 được lưu ở trạng thái Đang dùng.</p>
-```
-
 **Luồng chính (thêm mới)**
 
-1. Người dùng chọn một tài khoản trên cây, bấm "Thêm tài khoản con".
-2. Hệ thống mở biểu mẫu, điền sẵn **tài khoản cấp trên** và cấp. Cấp = cấp của tài khoản cấp trên + 1. Hệ thống cũng điền sẵn **loại tài khoản**, **tính chất số dư** và các **chiều theo dõi** lấy từ tài khoản cấp trên. Chiều theo dõi thừa hưởng được bật sẵn và khóa, không tắt được (QT-08).
+1. Người dùng chọn một tài khoản trên cây, bấm "Thêm tài khoản con". Tài khoản Ngừng dùng không có nút này. Tài khoản cấp trên đã có bút toán vẫn có nút; bấm "Lưu" thì hệ thống báo như 4d. Trước khi chọn, người dùng tìm, lọc cây như 4.1 bước 3, 4.
+2. Hệ thống mở biểu mẫu, điền sẵn **tài khoản cấp trên** và cấp. Cấp = cấp của tài khoản cấp trên + 1. Hệ thống cũng điền sẵn **loại tài khoản**, **tính chất số dư** và các **chiều theo dõi** lấy từ tài khoản cấp trên. Chiều theo dõi thừa hưởng được bật sẵn và khóa, không tắt được (QT-08). Hệ thống điền sẵn "Khoản mục tiền tệ có gốc ngoại tệ" theo tài khoản cấp trên; người dùng đổi được. Ô "Khóa ghi sổ" mặc định Không. Cấp trên đang khóa thì tài khoản con vẫn bị khóa theo (QT-11 d). Phạm vi điền sẵn theo Bảng 4.2 dòng 1; Pháp nhân điền sẵn công ty đang làm việc.
 3. Người dùng chọn phạm vi "Dùng chung cả nhóm" hoặc "Riêng của pháp nhân". Người dùng nhập các trường theo Bảng 4.2, rồi bấm "Lưu".
-4. Hệ thống kiểm tra dữ liệu (các bước 4a đến 4e).
+4. Hệ thống kiểm tra dữ liệu (các bước 4a đến 4g).
 5. Hệ thống lưu tài khoản ở trạng thái Đang dùng. Tài khoản mới dùng chung: tài khoản cấp trên không còn được **hạch toán** trực tiếp ở mọi công ty. Tài khoản mới là tài khoản riêng: tài khoản cấp trên chỉ thôi hạch toán trực tiếp ở công ty đó. Công ty khác vẫn ghi vào tài khoản cấp trên (QT-07).
-6. Hệ thống ghi nhật ký, hiện "Đã thêm tài khoản 64171" và đưa tài khoản mới vào cây.
+6. Hệ thống ghi nhật ký, hiện "Đã thêm tài khoản 64171" và đưa tài khoản mới vào cây. Biểu mẫu đóng, dòng tài khoản mới được chọn sẵn (QT-93 a).
 
 **Luồng ngoại lệ**
 
 - 4a. Thiếu trường bắt buộc: hệ thống đánh dấu đỏ trường thiếu, hiện "Chưa nhập Tên tài khoản. Hãy nhập Tên tài khoản", không lưu.
 - 4b. Số hiệu đã có trong **tài khoản dùng chung** hoặc trong tài khoản riêng của công ty đó: hệ thống hiện "Số hiệu tài khoản đã tồn tại. Hãy nhập số hiệu khác", không lưu (QT-05).
+- 4b1. Số hiệu của tài khoản dùng chung mới trùng số hiệu tài khoản riêng của một công ty khác: hệ thống hiện "Số hiệu 13881 đang là tài khoản riêng của Hoàn Long. Hãy nhập số hiệu khác", không lưu (QT-05 c).
 - 4c. Tài khoản riêng không có tài khoản cấp trên: hệ thống hiện "Tài khoản riêng của pháp nhân chưa có tài khoản cấp trên. Hãy chọn tài khoản cấp trên", không lưu (QT-06).
-- 4d. Tài khoản cấp trên đã có **bút toán**: hệ thống hiện "Tài khoản 6427 đã có bút toán, không mở tài khoản con được. Hãy mở tài khoản mới cùng cấp và ngừng dùng tài khoản cũ khi số dư bằng 0", không lưu (QT-09). Với **tài khoản con** riêng, hệ thống chỉ xét bút toán của công ty đó. Với tài khoản con dùng chung, hệ thống xét bút toán của mọi công ty.
+- 4d. Tài khoản cấp trên đã có **bút toán** (kể cả bút toán Nháp; bút toán Đã hủy không tính, QT-09 a): hệ thống hiện "Tài khoản 6427 đã có bút toán, không mở tài khoản con được. Hãy mở tài khoản mới cùng cấp và ngừng dùng tài khoản cũ khi số dư bằng 0", không lưu (QT-09). Với **tài khoản con** riêng, hệ thống chỉ xét bút toán của công ty đó. Với tài khoản con dùng chung, hệ thống xét bút toán của mọi công ty.
 - 4e. Thiếu quy chế về tài khoản: hiện hộp thoại "Tài khoản mở thêm ngoài Phụ lục II Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về tài khoản. Hãy khai báo quy chế hoặc chọn Vẫn lưu". Quy chế ở đây là quy chế hạch toán kế toán chủ đề Tài khoản của công ty. Người dùng chọn "Vẫn lưu" hoặc "Khai báo quy chế" (QT-12). Chọn nút nào hệ thống cũng lưu tài khoản. Chọn "Vẫn lưu" thì việc này vào báo cáo ngoại lệ (QT-85). Chọn "Khai báo quy chế" thì lưu xong hệ thống mở use case 4.7.
+- 4f. Số hiệu tài khoản con không bắt đầu bằng số hiệu tài khoản cấp trên: hệ thống hiện "Số hiệu tài khoản con phải bắt đầu bằng 6417. Hãy nhập lại", không lưu (QT-05 d).
+- 4g. Tài khoản dùng chung chọn cấp trên là tài khoản riêng: hệ thống hiện "Tài khoản dùng chung không nằm dưới tài khoản riêng 13881 của Hoàn Long. Hãy chọn tài khoản cấp trên dùng chung", không lưu (QT-06).
 - 5a. Tài khoản 4111 là ngoại lệ: tài khoản này vẫn giữ đánh dấu "Được hạch toán" dù có tài khoản con `41111`, `41112`. Người dùng không bỏ được đánh dấu này (QT-64).
 
 **Luồng sửa**
 
 1. Người dùng mở chi tiết tài khoản, bấm "Sửa".
-2. Hệ thống mở biểu mẫu với dữ liệu hiện tại. Nếu tài khoản đã có bút toán, hệ thống khóa các ô số hiệu, loại tài khoản, tính chất số dư, tài khoản cấp trên, "Được hạch toán". Khi đó các chiều theo dõi đang bật cũng không tắt được (QT-09).
+2. Hệ thống mở biểu mẫu với dữ liệu hiện tại. Nếu tài khoản đã có bút toán (QT-09 a, kể cả bút toán Nháp), hệ thống khóa các ô số hiệu, loại tài khoản, tính chất số dư, tài khoản cấp trên, "Được hạch toán". Hệ thống cũng khóa ô phạm vi và pháp nhân. Khi đó các chiều theo dõi đang bật cũng không tắt được (QT-09).
 3. Người dùng sửa tên, tên tiếng Anh, bật thêm chiều theo dõi. Người dùng cũng đổi được đánh dấu "Khoản mục tiền tệ có gốc ngoại tệ" và "Khóa ghi sổ", rồi bấm "Lưu". Chỉ người có quyền Đổi chính sách đổi được ô "Mức kiểm soát lập tay" (QT-81).
-4. Hệ thống kiểm tra như bước 4 của luồng thêm mới, rồi lưu và ghi nhật ký giá trị trước, sau. Bật thêm một chiều theo dõi ở tài khoản cấp trên thì các tài khoản con được bật theo (QT-08). Người dùng đổi mức kiểm soát lập tay hoặc bỏ "Khóa ghi sổ" thì hệ thống gửi **thông báo kiểm soát** cho Tổng giám đốc (QT-84). Việc này vào báo cáo ngoại lệ (QT-85).
+4. Hệ thống kiểm tra như bước 4 của luồng thêm mới, rồi lưu, hiện "Đã lưu tài khoản 64171" và trả màn hình theo QT-93 a. Hệ thống ghi nhật ký giá trị trước, sau. Bật thêm một chiều theo dõi ở tài khoản cấp trên thì các tài khoản con được bật theo (QT-08). Người dùng đổi mức kiểm soát lập tay hoặc bỏ "Khóa ghi sổ" thì hệ thống gửi **thông báo kiểm soát** cho Tổng giám đốc (QT-84). Việc này vào báo cáo ngoại lệ (QT-85).
 
 **Luồng ngoại lệ (sửa)**
 
@@ -87,17 +54,19 @@
 
 **Luồng ngừng dùng, dùng lại và xóa**
 
-1. Người dùng bấm "Ngừng dùng". Hệ thống kiểm tra **số dư** của tài khoản bằng 0 (QT-10), rồi hỏi xác nhận. Sau khi người dùng xác nhận, hệ thống chuyển trạng thái sang Ngừng dùng.
-2. Người dùng bấm "Dùng lại" trên tài khoản Ngừng dùng thì trạng thái trở về Đang dùng.
-3. Người dùng bấm "Xóa". Hệ thống kiểm tra tài khoản chưa được dùng ở đâu, hỏi xác nhận rồi xóa tài khoản. Nếu tài khoản cấp trên không còn tài khoản con nào thì tài khoản cấp trên được hạch toán trực tiếp trở lại.
+1. Người dùng bấm "Ngừng dùng". Hệ thống kiểm tra **số dư** của tài khoản bằng 0 (QT-10), rồi hỏi xác nhận. Sau khi người dùng xác nhận, hệ thống chuyển trạng thái sang Ngừng dùng. Hộp xác nhận theo QT-93 d. Xong thì hệ thống hiện "Đã ngừng dùng tài khoản 64171", dòng vẫn được chọn.
+2. Người dùng bấm "Dùng lại" trên tài khoản Ngừng dùng thì trạng thái trở về Đang dùng. Hệ thống hiện "Đã dùng lại tài khoản 64171".
+3. Người dùng bấm "Xóa". Hệ thống kiểm tra tài khoản chưa được dùng ở đâu, hỏi xác nhận rồi xóa tài khoản. Nếu tài khoản cấp trên không còn tài khoản con nào thì tài khoản cấp trên được hạch toán trực tiếp trở lại. Hệ thống hiện "Đã xóa tài khoản 64171" và chọn sẵn tài khoản cấp trên (QT-93 b).
 
 **Luồng ngoại lệ (ngừng dùng, dùng lại và xóa)**
 
-- 1a. Tài khoản còn số dư: hệ thống hiện "Tài khoản còn số dư 12.500.000 đồng tại Hoàn Long nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước", kèm liên kết "Xem sổ" (4.1 bước 5), không đổi trạng thái.
+- 1a. Tài khoản còn số dư: hệ thống hiện "Tài khoản còn số dư 12.500.000 đ tại Hoàn Long nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước". Số dư tổng bằng 0 mà một đối tượng công nợ còn dư thì hiện "Tài khoản 131 còn số dư theo đối tượng công nợ tại Hoàn Long (An Phát dư Nợ 5.000.000 đ) nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước". Tài khoản dùng chung còn số dư ở công ty khác thì hiện "Tài khoản 1388 còn số dư tại Mindra nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước" (QT-10 c). Các câu này kèm liên kết "Xem sổ" (4.1 bước 5), không đổi trạng thái. Công ty mà người xem không có quyền Xem thì câu chỉ nêu "còn số dư ở một công ty khác", không nêu tên công ty và không có liên kết (như 1c). Người không có quyền Xem ở FIN-13 FIN_But toan va so cai thấy "Tài khoản còn số dư tại Hoàn Long nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước", không có số tiền, không có liên kết.
 - 1b. Tài khoản còn tài khoản con Đang dùng: hệ thống hiện "Tài khoản còn tài khoản con Đang dùng. Hãy ngừng dùng các tài khoản con trước", không đổi trạng thái.
-- 3a. Tài khoản đã được dùng trong bút toán, **số dư đầu kỳ** hoặc **danh mục** khác (chỉ cần một): hiện "Tài khoản đã được dùng nên không xóa được. Hãy ngừng dùng tài khoản này", không xóa (QT-02).
+- 1c. Tài khoản đang gắn ở danh mục khác còn Đang dùng (xét ở mọi công ty nếu là tài khoản dùng chung): hệ thống hiện "Tài khoản 1121 đang được dùng ở nguồn tiền VCB-HL. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước", kèm danh sách các mục, không đổi trạng thái. Mục thuộc công ty mà người xem không có quyền Xem thì danh sách chỉ ghi số lượng mục, không hiện mã và tên.
+- 2a. Tài khoản cấp trên đang Ngừng dùng: hệ thống hiện "Tài khoản cấp trên 6417 đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước", không đổi trạng thái.
+- 3a. Tài khoản đã được dùng trong bút toán hoặc **danh mục** khác (chỉ cần một): hiện "Tài khoản đã được dùng nên không xóa được. Hãy ngừng dùng tài khoản này", không xóa (QT-02).
 
-Ghi chú: Finny không dời bút toán cũ sang tài khoản khác như chức năng Chuyển tài khoản hạch toán của MISA. Lý do: bút toán đã ghi sổ không sửa (FIN-13), và kỳ đã khóa có mã kiểm tra sổ (QT-22). Muốn đổi tài khoản thì mở tài khoản mới, lập bút toán chuyển số dư ở FIN-13, rồi ngừng dùng tài khoản cũ khi số dư bằng 0.
+Ghi chú: Finny không dời bút toán cũ sang tài khoản khác như chức năng Chuyển tài khoản hạch toán của MISA. Lý do: Finny không đổi tài khoản hàng loạt trên bút toán cũ, và kỳ đã khóa có mã kiểm tra sổ (QT-22). Muốn đổi tài khoản thì mở tài khoản mới, lập bút toán chuyển số dư ở FIN-13, rồi ngừng dùng tài khoản cũ khi số dư bằng 0.
 
 **Kiểm thêm khi nghiệm thu**
 
@@ -110,19 +79,20 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 3 | Tài khoản 1121 đang Nhạy cảm. | Kế toán trưởng thêm tài khoản con 11211. | Tài khoản con nhận sẵn mức Nhạy cảm. |
 | 4 | Tài khoản 11211 dưới 1121 đang Nhạy cảm. | Kế toán trưởng đặt 11211 sang Chặn. | Lưu được, vì Chặn chặt hơn Nhạy cảm. |
 | 5 | Tài khoản 136 đang khóa ghi sổ. | Lập bút toán. | Không chọn được tài khoản 136 (QT-11). |
-| 6 | Một tài khoản đang ở mức Chặn. | Lập tay một dòng bút toán vào tài khoản đó. | Hệ thống không nhận dòng này. Kiểm cùng FIN-13 FIN_But toan va so cai. |
+| 6 | Một tài khoản đang ở mức Chặn. | Lập tay một dòng bút toán vào tài khoản đó. | Hệ thống không nhận dòng này, hiện "Tài khoản 11211 ở mức Chặn, không lập tay được. Hãy chọn tài khoản khác" (QT-81 d). Kiểm cùng FIN-13 FIN_But toan va so cai. |
 | 7 | Tài khoản 4132 đang khóa ghi sổ; 4131 không khóa. | Lập bút toán, tìm tài khoản 4132 rồi tài khoản 4131. | Không chọn được 4132. Chọn được 4131 để ghi đánh giá lại ngoại tệ cuối kỳ (QT-11 b). |
+| 8 | Tài khoản 642 đang khóa ghi sổ; tài khoản con 6421 có ô Khóa ghi sổ là Không, 6422 có ô là Có. | Thêm tài khoản con 6423, rồi bỏ khóa 642 (có quy chế làm căn cứ). | 6423 mới có ô mặc định Không. Trước khi bỏ khóa, cả ba con không chọn được. Sau khi bỏ khóa, chọn được 6421 và 6423, không chọn được 6422 (QT-11 d). |
 
 **Bảng 4.2 Dữ liệu nhập của tài khoản**
 
 | STT | Trường dữ liệu | Mô tả | Kiểu, độ dài, định dạng | Bắt buộc | Ví dụ |
 | ---: | --- | --- | --- | --- | --- |
-| 1 | Phạm vi | Dùng chung cả nhóm hoặc Riêng của pháp nhân | Ô chọn | Có | Riêng của pháp nhân |
-| 2 | Pháp nhân | Chỉ hiện và bắt buộc khi phạm vi là Riêng của pháp nhân. | Ô chọn công ty Đang dùng | Tùy trường 1 | Hoàn Long |
+| 1 | Phạm vi | Dùng chung cả nhóm hoặc Riêng của pháp nhân. Mặc định theo tài khoản cấp trên: cấp trên riêng thì Riêng của pháp nhân; cấp trên dùng chung thì Riêng của pháp nhân đang chọn, người dùng đổi được. Khóa khi tài khoản đã có bút toán (QT-09). | Ô chọn | Có | Riêng của pháp nhân |
+| 2 | Pháp nhân | Chỉ hiện và bắt buộc khi phạm vi là Riêng của pháp nhân. Điền sẵn công ty đang làm việc. Khóa khi tài khoản đã có bút toán (QT-09). | Ô chọn công ty Đang dùng | Tùy trường 1 | Hoàn Long |
 | 3 | **Số hiệu tài khoản** | Duy nhất theo QT-05 | Chữ, tối đa 20 ký tự, chỉ chữ số | Có | 64171 |
 | 4 | Tên tài khoản | | Chữ, tối đa 255 ký tự | Có | Phí sàn thương mại điện tử |
 | 5 | Tên tiếng Anh | | Chữ, tối đa 255 ký tự | Không | E-commerce platform fees |
-| 6 | Tài khoản cấp trên | Bắt buộc với tài khoản riêng (QT-06) | Ô chọn tài khoản | Tùy trường 1 | 6417 |
+| 6 | Tài khoản cấp trên | Bắt buộc với tài khoản riêng (QT-06). Tài khoản dùng chung chỉ chọn được cấp trên là tài khoản dùng chung (4g) | Ô chọn tài khoản | Tùy trường 1 | 6417 |
 | 7 | Cấp | Hệ thống tự tính theo tài khoản cấp trên | Số nguyên, hệ thống tính | Có | 3 |
 | 8 | Loại tài khoản | Tài sản, Nợ phải trả, Vốn chủ sở hữu, Doanh thu, Chi phí, Thu nhập khác, Chi phí khác, Xác định kết quả kinh doanh. | Ô chọn | Có | Chi phí |
 | 9 | Tính chất số dư | **Dư Nợ**, **Dư Có**, Lưỡng tính | Ô chọn | Có | Dư Nợ |
@@ -131,11 +101,10 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 12 | Theo dõi **nguyên tệ** | Ghi thêm số tiền nguyên tệ | Ô đánh dấu, Có hoặc Không | Có | Không |
 | 13 | Bắt buộc nhân viên | Dùng cho 141, 334, 3388 với nhân viên | Ô đánh dấu, Có hoặc Không | Có | Không |
 | 14 | Bắt buộc phòng ban | Dùng cho 641, 642, 622, 627 | Ô đánh dấu, Có hoặc Không | Có | Có |
-| 15 | Bắt buộc **dự án** | Dùng cho 154, 621, 622, 632 của dịch vụ theo dự án. | Ô đánh dấu, Có hoặc Không | Có | Không |
+| 15 | Bắt buộc **dự án** | Bật thì dòng bút toán vào tài khoản này phải có dự án; ô Dự án chỉ hiện khi dòng chọn hạng mục "Chi phí cho dự án". Hệ thống không tự bật và không ép chọn dự án theo tài khoản 154, 621, 622, 632 (FIN-13 QT-14a f). | Ô đánh dấu, Có hoặc Không | Có | Không |
 | 16 | Bắt buộc **hạng mục chi phí** | Dùng cho 641, 642, 621, 622, 627, 811 | Ô đánh dấu, Có hoặc Không | Có | Có |
 | 17 | Bắt buộc **nguồn tiền** | Dùng cho 111, 112 | Ô đánh dấu, Có hoặc Không | Có | Không |
-| 18 | **Khoản mục tiền tệ có gốc ngoại tệ** | Được **đánh giá lại ngoại tệ cuối kỳ** (FIN-19 FIN_Chot ky). | Ô đánh dấu, Có hoặc Không | Có | Không |
-| 19 | **Khóa ghi sổ** | Không cho chọn trên bút toán (QT-11). Bỏ đánh dấu thì phải chọn quy chế làm căn cứ. | Ô đánh dấu, Có hoặc Không | Có | Không |
-| 20 | Quy chế căn cứ bỏ khóa ghi sổ | Quy chế hạch toán kế toán cho phép dùng lại tài khoản đang khóa ghi sổ. | Ô chọn quy chế | Khi bỏ trường 19 | 01/2027/QC-HL |
+| 18 | **Khoản mục tiền tệ có gốc ngoại tệ** | Được **đánh giá lại ngoại tệ cuối kỳ** (FIN-19 FIN_Chot ky, từ Release 3). Điền sẵn theo tài khoản cấp trên. | Ô đánh dấu, Có hoặc Không | Có | Không |
+| 19 | **Khóa ghi sổ** | Không cho chọn trên bút toán (QT-11). Bỏ đánh dấu thì phải chọn quy chế làm căn cứ. Khi thêm, ô mặc định Không. Tài khoản cấp trên đang khóa thì tài khoản con bị khóa theo, dù ô này là Không. Bỏ khóa cấp trên thì tài khoản con chọn được, trừ tài khoản con có ô này là Có (QT-11 d). | Ô đánh dấu, Có hoặc Không | Có | Không |
+| 20 | Quy chế căn cứ bỏ khóa ghi sổ | Quy chế hạch toán kế toán cho phép dùng lại tài khoản đang khóa ghi sổ. Chọn trong quy chế của công ty có chủ đề Tài khoản. Chưa có quy chế thì ô trống, kèm liên kết "Khai báo quy chế" mở 4.7. | Ô chọn quy chế | Khi bỏ trường 19 | 01/2027/QC-HL |
 | 21 | Mức kiểm soát lập tay | Tự do, Nhạy cảm, Chặn. Hệ thống điền sẵn mức của tài khoản cấp trên. Người dùng chỉ đặt được mức bằng hoặc chặt hơn. Chỉ người có quyền Đổi chính sách đổi được (QT-81). | Ô chọn | Có | Tự do |
-
