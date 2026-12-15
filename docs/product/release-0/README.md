@@ -1,6 +1,6 @@
 # Release 0: mục lục tra cứu
 
-Bản chép để tra cứu của [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88) (lấy ngày 2026-12-09) và [Figma](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697). Bản gốc là artifact; BA cập nhật thì chép lại.
+Bản chép để tra cứu của [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88) (lấy ngày 2026-12-09; FIN-02 và FIN-13 lấy lại ngày 2026-12-15) và [Figma](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697). Bản gốc là artifact; BA cập nhật thì chép lại.
 
 ## Cách tra
 
@@ -15,10 +15,10 @@ Bản chép để tra cứu của [tài liệu bàn giao R0](https://claude.ai/a
 | Phân hệ | Tên | Đặc tả | Figma |
 | --- | --- | --- | --- |
 | [FIN-01](fin-01/README.md) | Quản trị hệ thống và phân quyền | v2.5 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697) |
-| [FIN-02](fin-02/README.md) | Danh mục kế toán | v1.8 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-697) |
+| [FIN-02](fin-02/README.md) | Danh mục kế toán | v1.68 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-697) |
 | [FIN-03](fin-03/README.md) | Danh bạ đối tác | v1.5 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-23689) |
 | [FIN-04](fin-04/README.md) | Kết nối hệ thống | v1.15 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=384-697) |
-| [FIN-13](fin-13/README.md) | Bút toán và sổ cái | v1.9 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=385-697) |
+| [FIN-13](fin-13/README.md) | Bút toán và sổ cái | v1.39 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=385-697) |
 | [FIN-21](fin-21/README.md) | Nhật ký và kiểm toán | v1.16 | [page](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=386-697) |
 
 ## Chương chung (BA)

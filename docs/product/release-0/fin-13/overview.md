@@ -1,6 +1,49 @@
 # FIN-13 Bút toán và sổ cái: bối cảnh và tổng quan
 
-> Chép từ đặc tả FIN-13 v1.9 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-13 v1.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+
+Tài liệu này đặc tả chức năng **Bút toán** và **sổ cái** của Finny. Đây là nơi mọi **nghiệp vụ** kế toán được ghi thành bút toán **Nợ**, **Có**. Bút toán được cấp số, cập nhật **số dư** và hiện trên **sổ kế toán**. Ở Release 0 chỉ có một nguồn bút toán: bút toán kế toán lập thủ công. Từ Release 1, phiếu, hóa đơn, bảng lương và các **chứng từ** khác đều **ghi sổ** qua **phân hệ** này. Vì vậy các quy tắc chung cho mọi bút toán được định nghĩa tại đây. Đó là **cân đối Nợ Có**, kỳ đang mở, **số chứng từ**, **tệp đính kèm**, không xóa, và sửa sau khi ghi sổ thì có lý do và có nhật ký.
+
+**Ngày:** 11/12/2026 · **Phiên bản:** v1.39 (Dọn lớp 1 ngày 11/12/2026: QT-73 a đủ bảy tài khoản lưỡng tính theo FIN-02 QT-26 a, QT-14a e và QT-14b dẫn FIN-02 QT-07, QT-38, QT-39 d, QT-40 b, QT-64, QT-11 e nhãn Thiếu tệp khi đổi Cần đính kèm theo FIN-02 QT-46 e) · v1.38 (Sửa lỗi chéo lớp 9 vòng 2 ngày 11/12/2026: hủy bút toán đã xuất MISA gắn nhãn Cần xuất lại QT-28 f, câu thiếu tỷ giá 4.2 ngoại lệ 5b và 4.4 ngoại lệ 6g, dãy số đã đóng sang mục Danh mục của báo cáo ngoại lệ QT-71 b) · v1.37 (Sửa lỗi chéo lớp 9 ngày 11/12/2026: quyền nút Xuất sang MISA, bảy ô quyền, ngoại lệ xuất MISA, nhập bù, mức Chặn, bỏ ghép hóa đơn) · **Release:** 0 · **Đối tượng đọc:** BA, QC, dev, kế toán trưởng
+
+**Trong phạm vi:**
+
+- **Sổ Nhật ký chung**: một màn duy nhất để xem, lọc, tìm, mở chi tiết bút toán, xem **bảng kê bút toán đã hủy** và xuất sang MISA. Màn này thay màn liệt kê bút toán trước đây.
+- Gắn **chỉ tiêu lưu chuyển tiền** cho từng **dòng tiền** khi ghi sổ. Kế toán xem, sửa chỉ tiêu trước khi khóa kỳ, có danh sách dòng tiền Chưa phân loại.
+- Lập, sửa, xóa bút toán nháp; **gợi ý định khoản**.
+- Ghi sổ, cấp **số bút toán** và cấp số chứng từ theo **quy tắc đánh số chứng từ**.
+- Tự lập **Phiếu kế toán** cho bút toán không có chứng từ bên ngoài.
+- Sửa bút toán đã ghi sổ thẳng trên phiếu gốc khi kỳ chưa khóa, bắt buộc có lý do, nhật ký giữ bản trước và bản sau. Ghi đảo chỉ khi quy định bắt buộc phải đảo. Hủy bút toán.
+- Sổ cái, **sổ chi tiết**; **bảng cân đối số phát sinh** và **số dư theo đối tượng**, có nút "Xuất Excel" theo bộ lọc đang chọn (QT-38).
+- **Truy vết** từ số dư tới bút toán và tệp chứng từ.
+- Sửa **sai sót** của năm đã phát hành **báo cáo tài chính**.
+- Kiểm soát **bút toán lập tay** vào **tài khoản nhạy cảm**: cần có tệp đính kèm. Thiếu tệp thì vẫn ghi sổ, bút toán hiện nhãn "Thiếu tệp", lọc được ở Sổ Nhật ký chung và có dòng trong báo cáo ngoại lệ hằng tháng (QT-11, QT-68).
+- **Nhập bảng lương nhập bù từ Excel**: nhập lương từng nhân viên của các tháng từ kỳ đầu tiên (ví dụ 07/2025) tới hết 2026 bằng tệp Excel phiếu lương, hệ thống sinh bút toán theo từng nhân viên, kế toán kiểm rồi ghi sổ (4.16, QT-82).
+- **Đối soát số dư** và so mã kiểm tra hằng đêm; thủ tục **tính lại số dư từ sổ**.
+- Các sự kiện của FIN-13 FIN_But toan va so cai phát sinh **thông báo kiểm soát** và mục trong **báo cáo ngoại lệ hằng tháng**.
+
+**Ngoài phạm vi (mô tả ở …):**
+
+- Phân quyền, **vai trò**, **ma trận quyền**, người nhận thông báo, khai báo **kế toán trưởng** của **pháp nhân** (FIN-01 FIN_Quan tri va phan quyen).
+- **Hệ thống tài khoản**, **kỳ kế toán**, khóa và **mở lại kỳ**, **loại chứng từ** và quy định đính kèm (FIN-02 FIN_Danh muc ke toan).
+- Màn hình thiết lập quy tắc đánh số chứng từ, **nghiệp vụ mẫu**, **nguồn tiền** (FIN-02).
+- **Tỷ giá** và danh sách ngân hàng lấy tỷ giá (FIN-02).
+- **Lựa chọn chính sách kế toán**, **tham số kiểm soát**, **mức kiểm soát lập tay** của tài khoản (FIN-02).
+- Danh bạ **đối tác** và **gộp đối tác** (FIN-03 FIN_Danh ba doi tac).
+- Gửi thông báo qua Lark và email (FIN-04 FIN_Ket noi he thong).
+- Lưu tệp đính kèm, **nhật ký truy cập**, màn hình **xác nhận của Tổng giám đốc** và báo cáo ngoại lệ hằng tháng (FIN-21 FIN_Nhat ky va kiem toan).
+- Bút toán sinh từ phiếu, thu chi, hóa đơn, lương, tài sản, từ Release 1 trở đi. Các phân hệ này là FIN-05 FIN_He thong phieu, FIN-06 FIN_Quy trinh duyet, FIN-10 FIN_Ngan quy va nguon tien. Ngoài ra còn FIN-08 FIN_Chi phi va phai tra, FIN-09 FIN_Doanh thu va phai thu. Cuối cùng là FIN-07 FIN_Luong, FIN-11 FIN_Tai san va cong cu dung cu.
+- Sổ quỹ, sổ tiền gửi ngân hàng và đối chiếu sao kê ngân hàng (FIN-10, FIN-19 FIN_Chot ky).
+- **Chốt kỳ** và bút toán **kết chuyển** (FIN-19).
+- Lập **version MISA** của sổ và chuyển sổ sang MISA (FIN-20 FIN_Chuyen so MISA, Release 3).
+- **Báo cáo tài chính**, kể cả **báo cáo lưu chuyển tiền tệ** riêng và hợp nhất (FIN-14 FIN_Bao cao tai chinh va hop nhat).
+- **Bảng nối chỉ tiêu lưu chuyển tiền** và cảnh báo dòng tiền Chưa phân loại khi khóa kỳ (FIN-02).
+- Số dư đầu kỳ và số dư chi tiết đầu kỳ (tạm ứng, công nợ, lương, tài sản): đã bỏ theo quyết định họp 10/12/2026. Kỳ đầu tiên là tháng công ty có phát sinh đầu tiên (ví dụ 07/2025), số dư đầu kỳ bằng 0, chứng từ từ kỳ đầu tiên tới hết 2026 nhập bù. Hợp đồng đang chạy nhập ở FIN-22 FIN_Mua hang, hợp đồng lao động nhập ở FIN-07. Lương nhập bù của các tháng này nhập ở FIN-13 (4.16); FIN-07 Release 3 chỉ tính lương từ 01/2027 và không nhập lại các tháng đã nhập ở đây.
+- Hai phép so của đối soát số dư: với chứng từ công nợ và với giao dịch tiền. Hai phép so có khi phân hệ tương ứng phát hành; phép so tiền có từ Release 1.
+- Chặn bút toán lập tay vào **tài khoản** 111, 112, 113: từ Release 1, khi tiền chỉ ghi sổ qua phiếu thu chi.
+- Xuất Excel của Sổ Nhật ký chung và của bảng kê bút toán đã hủy ra tệp thường. Xuất Sổ Nhật ký chung sang MISA làm ngay ở màn Sổ Nhật ký chung (4.7), không còn use case riêng ở FIN-02 (quyết định họp 10/12/2026). In sổ và Xuất Excel của sổ cái, sổ chi tiết, bảng cân đối số phát sinh, số dư theo đối tượng có ngay ở Release 0, theo ô Xem (4.7, 4.8; quyết định 10/12/2026).
+- Nhập bút toán bất kỳ từ Excel. Lý do: dễ đi vòng qua kiểm tra tài khoản nhạy cảm và nhãn Thiếu tệp (QT-68). Ngoại lệ duy nhất là nhập bảng lương nhập bù ở 4.16, có mẫu tệp và bảng nối tài khoản cố định.
+- Ghi sổ nhiều bút toán một lần. Lý do: mỗi bút toán phải qua đủ kiểm tra ở 4.4 và có thông báo kiểm soát riêng. Ngoại lệ duy nhất là ghi sổ một lần nhập bảng lương nhập bù ở 4.16; mỗi bút toán của lần nhập vẫn qua đủ kiểm tra ở 4.4.
 
 ## 1. Bối cảnh và thuật ngữ
 
@@ -15,16 +58,13 @@ Kế toán trưởng là người làm kế toán duy nhất của cả hai côn
 
 Ban lãnh đạo cần số liệu tức thời. Vì vậy Finny cập nhật **số dư** **ngay khi ghi sổ**, không chờ tính lại cuối kỳ. Mỗi đêm Finny tự **đối soát số dư** với sổ để phát hiện sai lệch.
 
-Luật Kế toán không cho làm mất dấu vết số liệu đã ghi. Vì vậy **bút toán** đã **ghi sổ** không sửa, không xóa trực tiếp. Khi bấm "Sửa, đảo hoặc hủy" trên một bút toán đã ghi sổ, kế toán chọn một trong hai cách:
-
-- **Ghi điều chỉnh**: dùng được ở mọi trường hợp, trừ một trường hợp của bút toán **số dư đầu kỳ** nêu ở 4.5 bước 1b.
-- **Bỏ ghi sổ** có lưu vết: khi doanh nghiệp cho phép và bút toán đủ điều kiện.
+Luật Kế toán không cho làm mất dấu vết số liệu đã ghi. Vì vậy **bút toán** đã **ghi sổ** không xóa. Kỳ chưa khóa thì kế toán sửa thẳng bút toán đã ghi sổ, kể cả sai số tiền, bắt buộc ghi lý do; nhật ký giữ bản trước và bản sau. Ghi đảo chỉ dùng khi quy định bắt buộc phải đảo. Kỳ đã khóa thì phải mở lại kỳ trước.
 
 Bút toán nào cũng phải có **chứng từ**. Bút toán không có chứng từ bên ngoài thì hệ thống tự lập **Phiếu kế toán**.
 
-Trước khi dùng Finny, kế toán chuyển số dư cuối ngày 31/12/2026 từ MISA sang làm **số dư đầu kỳ**. Số dư đầu kỳ chỉ được ghi sổ sau khi Tổng giám đốc xác nhận.
+Kỳ đầu tiên dùng Finny là tháng công ty có phát sinh đầu tiên (ví dụ 07/2025) và số dư đầu kỳ của kỳ đó bằng 0, vì chứng từ từ kỳ đầu tiên tới hết 2026 nhập bù vào Finny; từ 01/01/2027 dùng hằng ngày. Từ năm sau, hệ thống tự chuyển số dư khi khóa kỳ cuối năm.
 
-Vì một người vừa lập vừa ghi sổ, Finny gửi Tổng giám đốc **thông báo kiểm soát** ngay khi có việc nhạy cảm. Việc nhạy cảm gồm: bỏ ghi sổ, hủy, đảo, mở lại số dư đầu kỳ, **bút toán lập tay** lớn vào **tài khoản nhạy cảm**, sổ bị lệch. Mỗi tháng Finny lập báo cáo ngoại lệ để Tổng giám đốc rà lại.
+Vì một người vừa lập vừa ghi sổ, Finny gửi Tổng giám đốc **thông báo kiểm soát** ngay khi có việc nhạy cảm. Việc nhạy cảm gồm: đảo, sổ bị lệch. Sửa bút toán đã ghi sổ và hủy chỉ ghi lý do và nhật ký, không gửi tin. Mỗi tháng Finny lập báo cáo ngoại lệ để Tổng giám đốc rà lại.
 
 | Thuật ngữ | Nghĩa |
 | --- | --- |
@@ -46,51 +86,43 @@ Vì một người vừa lập vừa ghi sổ, Finny gửi Tổng giám đốc *
 | **Dư Nợ** | Số dư nằm ở bên Nợ, khi tổng ghi Nợ lớn hơn tổng ghi Có. Thường gặp ở tài khoản tiền, tài sản và chi phí. Ví dụ: tài khoản 112 của Mindra dư Nợ 800.000.000 đ nghĩa là Mindra đang có 800.000.000 đ trong ngân hàng. |
 | **Dư Có** | Số dư nằm ở bên Có, khi tổng ghi Có lớn hơn tổng ghi Nợ. Thường gặp ở tài khoản nợ phải trả và vốn chủ sở hữu. Ví dụ: tài khoản 331 của Mindra dư Có 120.000.000 đ nghĩa là Mindra còn nợ nhà cung cấp 120.000.000 đ. |
 | **Số dư cuối kỳ** | Số dư của tài khoản tại lúc kết thúc một kỳ, tính từ số dư đầu kỳ và số phát sinh trong kỳ. Ví dụ: tài khoản 331 dư Có đầu kỳ 120.000.000 đ, phát sinh Nợ 25.000.000 đ, phát sinh Có 35.200.000 đ. Số dư cuối kỳ = 120.000.000 − 25.000.000 + 35.200.000 = dư Có 130.200.000 đ. |
-| **Số lũy kế** | Số cộng dồn của một số liệu từ đầu năm tới một thời điểm. Ví dụ: doanh thu tháng 1 là 100.000.000 đ, tháng 2 là 150.000.000 đ thì số lũy kế đến hết tháng 2 là 250.000.000 đ. |
 | **Bút toán lập tay** | Bút toán do người dùng tự nhập từng dòng, không sinh ra từ chứng từ nguồn nào. Còn gọi là bút toán thủ công; tiếng Anh: manual journal entry. Ví dụ: Kế toán trưởng tự nhập bút toán thuê văn phòng của Mindra Nợ 6427, Nợ 133, Có 331. |
-| **Chứng từ nguồn** | Bản ghi trên Finny sinh ra bút toán, như đợt số dư đầu kỳ, phiếu chi, hóa đơn, bảng lương, lần chạy khấu hao. Chứng từ nguồn không phải giấy tờ bên ngoài; giấy tờ bên ngoài là chứng từ gốc. Bút toán lập tay không có chứng từ nguồn; Release 0 chỉ có một loại là đợt số dư đầu kỳ. Ví dụ: đợt số dư đầu kỳ năm 2027 của Mindra là chứng từ nguồn của bút toán BT-2027-00001. |
-| **Lượt ghi sổ** | Một lần ghi sổ đã định sẵn của một chứng từ nguồn; mỗi lượt chỉ sinh một bút toán. Tiếng Anh: posting event. Lượt ghi sổ là tên của sự kiện kế toán, không phải số đếm lần bấm. Đa số chứng từ nguồn có một lượt; bảng lương, lần chốt kỳ có nhiều lượt. Ví dụ: đợt số dư đầu kỳ có một lượt ghi sổ, nên bấm xác nhận hai lần cũng chỉ có một bút toán số dư đầu kỳ. |
-| **Ghi sổ** | Thao tác đưa một bút toán nháp chính thức vào sổ kế toán. Khi ghi sổ, hệ thống cấp số bút toán, cập nhật số dư và khóa nội dung. Từ lúc đó bút toán không sửa, không xóa trực tiếp được. Muốn sửa sai thì bỏ ghi sổ hoặc ghi điều chỉnh. Ghi sổ là một hành động trong ma trận quyền, chỉ có ở hàng FIN-13 FIN_But toan va so cai. Hành động này chỉ bật được cho vai trò Kế toán, Kế toán trưởng (FIN-01 QT-31.2). Ví dụ: Kế toán trưởng ghi sổ bút toán thuê văn phòng 33.000.000 đồng của Hoàn Long. Bút toán nhận số BT-2027-00002 và số dư tài khoản 331 tăng 33.000.000 đồng. Tiếng Anh: post. |
+| **Chứng từ nguồn** | Bản ghi trên Finny sinh ra bút toán, như phiếu chi, hóa đơn, bảng lương, lần chạy khấu hao. Chứng từ nguồn không phải giấy tờ bên ngoài; giấy tờ bên ngoài là chứng từ gốc. Bút toán lập tay không có chứng từ nguồn; Release 0 chưa có chứng từ nguồn nào. Ví dụ: phiếu chi PC-2027-00012 là chứng từ nguồn của bút toán ghi sổ từ phiếu đó (từ Release 1). |
+| **Lượt ghi sổ** | Một lần ghi sổ đã định sẵn của một chứng từ nguồn; mỗi lượt chỉ sinh một bút toán. Tiếng Anh: posting event. Lượt ghi sổ là tên của sự kiện kế toán, không phải số đếm lần bấm. Đa số chứng từ nguồn có một lượt; bảng lương, lần chốt kỳ có nhiều lượt. Ví dụ: phiếu chi có một lượt ghi sổ, nên bấm ghi sổ hai lần cũng chỉ có một bút toán. |
+| **Ghi sổ** | Thao tác đưa một bút toán nháp chính thức vào sổ kế toán. Khi ghi sổ, hệ thống cấp số bút toán, cập nhật số dư và khóa nội dung. Từ lúc đó bút toán không xóa; muốn sửa sai thì sửa thẳng khi kỳ chưa khóa (QT-19). Ghi sổ là một hành động trong ma trận quyền, chỉ có ở hàng FIN-13 FIN_But toan va so cai. Hành động này chỉ bật được cho vai trò Kế toán, Kế toán trưởng (FIN-01 QT-31.2). Ví dụ: Kế toán trưởng ghi sổ bút toán thuê văn phòng 33.000.000 đồng của Hoàn Long. Bút toán nhận số BT-2027-00001 và số dư tài khoản 331 tăng 33.000.000 đồng. Tiếng Anh: post. |
 | **Số bút toán** | Số thứ tự hệ thống cấp cho bút toán khi ghi sổ lần đầu. Số này liên tục trong năm của từng pháp nhân, không bỏ số, không cấp lại (QT-08). Số bút toán khác với số chứng từ là số của giấy tờ làm căn cứ. Ví dụ: bút toán thứ 15 của Mindra năm 2027 có số bút toán BT-2027-00015 và số chứng từ PC-2027-00012. |
-| **Trạng thái bút toán** | Cho biết bút toán đang ở bước nào: Nháp, Đã ghi sổ, Đã bị đảo, Đã hủy. Chỉ bút toán Đã ghi sổ và Đã bị đảo được tính vào sổ và số dư. |
-| **Loại bút toán** | Phân loại do hệ thống tự ghi theo cách bút toán sinh ra. Có sáu loại: Thông thường, Số dư đầu kỳ, Điều chỉnh chênh lệch, Đảo, Kết chuyển, Hệ thống tự sinh. Ví dụ: bút toán lập tay có loại Thông thường. |
-| **Ghi điều chỉnh** | Cách sửa một bút toán đã ghi sổ bằng việc lập thêm bút toán mới, không sửa trực tiếp bút toán cũ. Nhờ vậy sổ giữ nguyên dấu vết. Có hai dạng: bút toán đảo và bút toán điều chỉnh chênh lệch. Ví dụ: bút toán BT-2027-00002 ghi thiếu 2.200.000 đ được sửa bằng bút toán mới BT-2027-00004. |
-| **Bút toán gốc** | Bút toán đã ghi sổ bị sai, là bút toán mà bút toán đảo hoặc bút toán điều chỉnh chênh lệch trỏ về. Ví dụ: BT-2027-00005 là bút toán gốc của bút toán đảo BT-2027-00006. |
-| **Bút toán đảo** | Bút toán mới ghi ngược lại toàn bộ một bút toán đã ghi sổ để triệt tiêu nó. Tài khoản và số tiền giữ nguyên, bên Nợ và bên Có đổi chỗ cho nhau. Ví dụ: bút toán gốc Nợ 6423, Có 111 4.000.000 đ thì bút toán đảo là Nợ 111, Có 6423 4.000.000 đ. Tiếng Anh: reversing entry. |
-| **Bút toán điều chỉnh chênh lệch** | Bút toán mới chỉ ghi phần chênh giữa số đúng và số đã ghi. Bút toán này dùng khi bút toán gốc chỉ sai số tiền. Thao tác lập bút toán này gọi là điều chỉnh chênh lệch. Ví dụ: đã ghi Nợ 6427 30.000.000 đ, số đúng là 32.000.000 đ. Bút toán điều chỉnh chênh lệch ghi thêm Nợ 6427 2.000.000 đ. |
-| **Ghi đỏ** | Ghi một số tiền âm để giảm số đã ghi thừa, giữ nguyên bên Nợ, bên Có của dòng. Còn gọi là ghi số âm. Finny chỉ dùng trong bút toán điều chỉnh chênh lệch. Ví dụ: đã ghi Nợ 6427 30.000.000 đ, số đúng là 28.000.000 đ thì ghi đỏ Nợ 6427 -2.000.000 đ. |
-| **Bỏ ghi sổ** | Thao tác đưa một bút toán đã ghi sổ về trạng thái Nháp để sửa rồi ghi sổ lại, hoặc để hủy. Bút toán giữ nguyên số bút toán và số chứng từ. Số dư bị trừ lại phần của bút toán (QT-27). Hệ thống lưu bản chụp nội dung cũ, người làm, thời điểm và lý do bắt buộc. Chỉ làm được khi đủ điều kiện ở QT-25, trong đó có:<br>- Lựa chọn "Cho phép bỏ ghi sổ" đang bật. <br>- Người làm có quyền Bỏ ghi sổ (ô riêng, tách khỏi Ghi sổ). <br>- Kỳ của bút toán đang mở. <br>Ví dụ: bút toán BT-2027-00003 ghi 20.000.000 đồng, số đúng là 25.000.000 đồng. Kế toán trưởng bỏ ghi sổ, sửa số tiền rồi ghi sổ lại; bút toán vẫn giữ số BT-2027-00003. Tiếng Anh: unpost. |
-| **Hủy bút toán** | Chấm dứt hiệu lực của một bút toán đã bỏ ghi sổ. Bút toán chuyển sang trạng thái Đã hủy, giữ nguyên số và các dòng nhưng không thể hiện trên sổ. Bút toán đã hủy không khôi phục được. Tiếng Anh: void. Ví dụ: bút toán BT-2027-00007 ghi trùng một khoản chi 4.000.000 đ. Kế toán bỏ ghi sổ rồi hủy; số BT-2027-00007 không cấp lại cho bút toán khác. |
-| **Bảng kê bút toán đã hủy** | Danh sách mọi bút toán Đã hủy của một pháp nhân. Mỗi dòng ghi số bút toán, người hủy, thời điểm hủy và lý do. Bảng này cho thấy vì sao dãy số bút toán trên sổ có số bị thiếu. Ví dụ: Sổ Nhật ký chung nhảy từ BT-2027-00006 sang BT-2027-00008. Bảng kê có dòng BT-2027-00007, lý do "Ghi trùng khoản chi". |
-| **Bản chụp** | Bản sao nguyên trạng nội dung bút toán tại một thời điểm. Hệ thống lưu bản này trước khi nội dung bị thay đổi, để sau này tra cứu. Tiếng Anh: snapshot. Ví dụ: bản chụp của BT-2027-00003 trước khi bỏ ghi sổ cho thấy số tiền cũ là 20.000.000 đ. |
-| **Mã kiểm tra bút toán** | Chuỗi 64 ký tự hệ thống tính ra từ mọi thông tin của bút toán và các dòng của nó. Thông tin tính mã gồm cả số bút toán, người lập, người ghi sổ và thời điểm ghi sổ. Thông tin đổi dù một ký tự thì mã cũng đổi. Tiếng Anh: hash. Finny lưu mã này mỗi lần ghi sổ. Mỗi đêm Finny tính lại để so, nhằm phát hiện bút toán bị sửa trái phép. Mã không tính trên hai thứ: trạng thái bút toán, và dấu vết cập nhật (người sửa cuối, thời điểm sửa cuối). Việc đảo chỉ đổi trạng thái bút toán gốc từ Đã ghi sổ sang Đã bị đảo. Vì vậy việc đảo không làm đổi mã kiểm tra của bút toán gốc. Việc đảo cũng không làm đổi mã kiểm tra sổ của kỳ đã khóa (QT-31). <br>Ví dụ 1: BT-2027-00003 ghi 20.000.000 đ có mã bắt đầu bằng 9f2c…. Kế toán bỏ ghi sổ, sửa thành 25.000.000 đ và ghi sổ lại. Mã mới là 41ab…; mã cũ lưu trong lịch sử bỏ ghi sổ. <br>Ví dụ 2: BT-2027-00005 ghi 4.000.000 đ có mã bắt đầu bằng 7d30…. Sau khi bị đảo bằng BT-2027-00006, trạng thái của nó thành Đã bị đảo nhưng mã vẫn là 7d30…. |
+| **Trạng thái bút toán** | Cho biết bút toán đang ở bước nào: Nháp, Đã ghi sổ, Đã bị đảo, Đã hủy. Chỉ bút toán Đã ghi sổ và Đã bị đảo được tính vào sổ và số dư. Bút toán Đã bị đảo chỉ có khi quy định bắt buộc phải đảo (QT-21). |
+| **Loại bút toán** | Phân loại do hệ thống tự ghi theo cách bút toán sinh ra. Có bốn loại: Thông thường, Đảo, Kết chuyển, Hệ thống tự sinh. Ví dụ: bút toán lập tay có loại Thông thường. |
+| **Sửa thẳng** | Cách sửa bút toán ghi sai: sửa trực tiếp trên phiếu gốc khi kỳ chưa khóa, kể cả bút toán Đã ghi sổ và sai số tiền. Bắt buộc ghi lý do. Nhật ký giữ bản trước và bản sau. Không lập bút toán đảo hay bút toán chênh lệch để sửa lỗi nhập. Ví dụ: BT-2027-00002 ghi 20.000.000 đ, số đúng là 25.000.000 đ; kỳ 01/2027 chưa khóa nên Kế toán trưởng sửa thẳng hai dòng thành 25.000.000 đ, lý do "Nhập sai số tiền ủy nhiệm chi". |
+| **Bút toán gốc** | Bút toán đã ghi sổ bị sai, là bút toán mà bút toán đảo trỏ về. Ví dụ: BT-2027-00010 là bút toán gốc của bút toán đảo BT-2027-00011. |
+| **Bút toán đảo** | Bút toán mới ghi ngược toàn bộ một bút toán đã ghi sổ để triệt tiêu nó. Chỉ dùng khi quy định bắt buộc phải đảo (QT-21), không dùng để sửa lỗi nhập. Tài khoản và số tiền giữ nguyên, bên Nợ và bên Có đổi chỗ cho nhau. Ví dụ: doanh thu đã ghi nhận và xuất hóa đơn rồi không còn được ghi nhận, bút toán gốc Nợ 131, Có 511 10.000.000 đ thì bút toán đảo là Nợ 511, Có 131 10.000.000 đ. Tiếng Anh: reversing entry. |
+| **Hủy bút toán** | Chấm dứt hiệu lực của một bút toán đã ghi sổ, ngay trên phiếu gốc khi kỳ chưa khóa (QT-28). Bút toán chuyển sang trạng thái Đã hủy, giữ nguyên số và các dòng nhưng không thể hiện trên sổ. Bút toán đã hủy không khôi phục được. Tiếng Anh: void. Ví dụ: bút toán BT-2027-00003 ghi trùng một khoản chi 4.000.000 đ. Kế toán hủy kèm lý do; số BT-2027-00003 không cấp lại cho bút toán khác. |
+| **Bảng kê bút toán đã hủy** | Danh sách mọi bút toán Đã hủy của một pháp nhân. Mỗi dòng ghi số bút toán, người hủy, thời điểm hủy và lý do. Bảng này cho thấy vì sao dãy số bút toán trên sổ có số bị thiếu. Ví dụ: Sổ Nhật ký chung nhảy từ BT-2027-00002 sang BT-2027-00004. Bảng kê có dòng BT-2027-00003, lý do "Ghi trùng khoản chi". |
+| **Bản chụp** | Bản sao nguyên trạng nội dung bút toán tại một thời điểm. Hệ thống lưu bản trước khi nội dung bị sửa, để sau này tra cứu. Tiếng Anh: snapshot. Ví dụ: bản chụp của BT-2027-00002 trước khi sửa cho thấy số tiền cũ là 20.000.000 đ. |
+| **Mã kiểm tra bút toán** | Chuỗi 64 ký tự hệ thống tính ra từ mọi thông tin của bút toán và các dòng của nó. Thông tin tính mã gồm cả số bút toán, người lập, người ghi sổ và thời điểm ghi sổ. Thông tin đổi dù một ký tự thì mã cũng đổi. Tiếng Anh: hash. Finny lưu mã này mỗi lần ghi sổ. Mỗi đêm Finny tính lại để so, nhằm phát hiện bút toán bị sửa trái phép. Mã không tính trên hai thứ: trạng thái bút toán, và dấu vết cập nhật (người sửa cuối, thời điểm sửa cuối). Việc đảo chỉ đổi trạng thái bút toán gốc từ Đã ghi sổ sang Đã bị đảo. Vì vậy việc đảo không làm đổi mã kiểm tra của bút toán gốc. Việc đảo cũng không làm đổi mã kiểm tra sổ của kỳ đã khóa (QT-31). <br>Ví dụ: BT-2027-00002 ghi 20.000.000 đ có mã bắt đầu bằng 9f2c…. Kế toán sửa thẳng thành 25.000.000 đ. Mã mới là 41ab…; mã cũ lưu cùng bản trước trong lịch sử sửa. |
 | **Nhảy số bút toán** | Số bút toán trong một năm không liên tục, thiếu một số ở giữa. Trên Finny bút toán đã có số không xóa được, kể cả khi hủy vẫn giữ số, nên nhảy số nghĩa là có người xóa bút toán ngoài Finny. Mỗi đêm hệ thống kiểm tra; thấy nhảy số thì mở sự cố sửa dữ liệu (QT-31). Tiếng Anh: sequence gap. Ví dụ: Mindra có BT-2027-00031 và BT-2027-00033 nhưng không có BT-2027-00032. |
-| **Mã kiểm tra sổ của kỳ** | Một mã kiểm tra tính khi khóa kỳ. Hệ thống tính mã nối tiếp mọi bút toán đã có số của kỳ, theo thứ tự số bút toán, cùng với mã kiểm tra sổ của kỳ liền trước. Mỗi loại bút toán góp vào mã như sau:<br>- Đã ghi sổ và Đã bị đảo: góp số bút toán và mã kiểm tra bút toán. <br>- Đã hủy: góp số bút toán kèm dấu đã hủy. <br>- Nháp chưa có số: không tính. <br>Mỗi lần khóa kỳ, mã này được gửi cho Tổng giám đốc trong thông báo kiểm soát để có một bản lưu bên ngoài. Mỗi đêm hệ thống tính lại mã để so. Sửa trái phép bất kỳ bút toán nào của kỳ đã khóa hoặc của kỳ trước đó đều làm mã này không còn khớp. Đảo một bút toán của kỳ đã khóa thì mã này không đổi. Lý do: bút toán gốc chỉ đổi trạng thái, còn bút toán đảo ghi vào kỳ đang mở. Ví dụ: khi khóa kỳ 01/2027 của Mindra, hệ thống tính mã nối sáu bút toán BT-2027-00001 đến BT-2027-00006. Hệ thống lưu một mã cho kỳ 01/2027. Khi khóa kỳ 02/2027, mã của kỳ 02 được tính có gồm mã của kỳ 01. |
+| **Mã kiểm tra sổ của kỳ** | Một mã kiểm tra tính khi khóa kỳ. Hệ thống tính mã nối tiếp mọi bút toán đã có số của kỳ, theo thứ tự số bút toán, cùng với mã kiểm tra sổ của kỳ liền trước. Mỗi loại bút toán góp vào mã như sau:<br>- Đã ghi sổ và Đã bị đảo: góp số bút toán và mã kiểm tra bút toán. <br>- Đã hủy: góp số bút toán kèm dấu đã hủy. <br>- Nháp chưa có số: không tính. <br>Mỗi lần khóa kỳ, mã này được gửi cho Tổng giám đốc trong thông báo kiểm soát để có một bản lưu bên ngoài. Mỗi đêm hệ thống tính lại mã để so. Sửa trái phép bất kỳ bút toán nào của kỳ đã khóa hoặc của kỳ trước đó đều làm mã này không còn khớp. Đảo một bút toán của kỳ đã khóa thì mã này không đổi. Lý do: bút toán gốc chỉ đổi trạng thái, còn bút toán đảo ghi vào kỳ đang mở. Sửa thẳng một bút toán của kỳ đã khóa thì phải mở lại kỳ, nên mã được tính lại khi khóa lại. Ví dụ: khi khóa kỳ 01/2027 của Mindra, hệ thống tính mã nối ba bút toán BT-2027-00001 đến BT-2027-00003. Hệ thống lưu một mã cho kỳ 01/2027. Khi khóa kỳ 02/2027, mã của kỳ 02 được tính có gồm mã của kỳ 01. |
 | **Sổ cái** | Sổ của từng tài khoản, gồm số dư đầu kỳ, từng dòng phát sinh kèm tài khoản đối ứng và số dư cuối kỳ (mẫu S03b-DN). Tiếng Anh: general ledger. Ví dụ: sổ cái tài khoản 331 kỳ 01/2027 của Mindra cho thấy dư Có đầu kỳ 120.000.000 đ. Sổ cái tiếp theo liệt kê các lần ghi Nợ, ghi Có trong tháng và dư Có cuối kỳ 130.200.000 đ. |
 | **Sổ chi tiết** | Sổ cái của một tài khoản nhưng chỉ lấy một phần dòng. Đó là các dòng thuộc một đối tượng, phòng ban, dự án, hạng mục chi phí hoặc nguồn tiền. Còn gọi là sổ kế toán chi tiết. Ví dụ: sổ chi tiết tài khoản 331 theo đối tác Minh An tại Hoàn Long tháng 01/2027. Sổ này liệt kê 4 hóa đơn mua, tổng 44.000.000 đ. |
 | **Số dư theo đối tượng** | Số dư của một tài khoản chia theo từng đối tác hoặc nhân viên. Tổng các đối tượng bằng số dư của tài khoản. Ví dụ: tài khoản 331 dư Có 130.200.000 đ gồm Minh An 95.000.000 đ và Sông Hồng 35.200.000 đ. |
-| **Truy vết** | Đi ngược từ một con số tổng hợp về các bút toán và chứng từ đã tạo ra nó. Người dùng bấm lần lượt trên màn hình. Tiếng Anh: drill-down. Ví dụ:<br>1. Bấm vào dư Có 130.200.000 đ của tài khoản 331 trên bảng cân đối số phát sinh để mở sổ cái 331. <br>2. Lọc theo đối tác Sông Hồng để có sổ chi tiết. <br>3. Bấm dòng của bút toán BT-2027-00002. <br>4. Bấm tệp hợp đồng thuê. |
-| **Đợt số dư đầu kỳ** | Một lần nhập toàn bộ số dư đầu kỳ của một pháp nhân cho một năm tài chính. Số dư chuyển từ sổ cũ sang khi bắt đầu ghi sổ trên Finny. Ngày chốt số dư là ngày liền trước kỳ đầu tiên dùng Finny (FIN-02 QT-14.1). Đợt có bốn trạng thái:<br>- Đang nhập. <br>- Chờ Tổng giám đốc xác nhận: kế toán đã xác nhận, đợt bị khóa. <br>- Đã xác nhận: Tổng giám đốc đã xác nhận, hệ thống sinh và ghi sổ bút toán số dư đầu kỳ. <br>- Đã mở lại. <br>Mở lại đợt để sửa cần quyền Mở lại trên FIN-13, nạp sẵn chỉ cho vai trò Kế toán trưởng (QT-50). Ví dụ: đợt số dư đầu kỳ năm 2027 của Mindra, ngày chốt 31/12/2026, có tổng dư Nợ và tổng dư Có cùng bằng 1.380.000.000 đồng. Kế toán trưởng xác nhận, rồi Giám đốc Mindra xác nhận thì đợt mới được ghi sổ. Ở FIN-02 FIN_Danh muc ke toan, kỳ đầu tiên dùng Finny chỉ khóa được khi đợt đã được Tổng giám đốc xác nhận (FIN-02 QT-66 e). |
-| **Ngày chốt số dư** | Ngày lấy số liệu ở hệ thống cũ để chuyển sang Finny, là ngày liền trước kỳ đầu tiên dùng Finny. Ví dụ: Mindra dùng Finny từ 01/01/2027 thì ngày chốt số dư là 31/12/2026. |
-| **Chi tiết đầu kỳ** | Danh sách từng khoản cụ thể tạo nên một dòng số dư đầu kỳ. Danh sách này nhập ở release sau, khi phân hệ tương ứng phát hành. Ví dụ: dư Nợ đầu kỳ 220.000.000 đ của tài khoản 131 với Sao Việt gồm hai hóa đơn chưa thu 120.000.000 đ và 100.000.000 đ. |
+| **Truy vết** | Đi ngược từ một con số tổng hợp về các bút toán và chứng từ đã tạo ra nó. Người dùng bấm lần lượt trên màn hình. Tiếng Anh: drill-down. Ví dụ:<br>1. Bấm vào dư Có 130.200.000 đ của tài khoản 331 trên bảng cân đối số phát sinh để mở sổ cái 331. <br>2. Lọc theo đối tác Sông Hồng để có sổ chi tiết. <br>3. Bấm dòng của bút toán BT-2027-00001. <br>4. Bấm tệp hợp đồng thuê. |
 | **Gợi ý định khoản** | Danh sách cặp tài khoản Nợ, Có hệ thống đề xuất khi lập bút toán. Gợi ý lấy từ lịch sử ghi sổ của pháp nhân và từ nghiệp vụ mẫu. Ví dụ: gõ diễn giải "Thuê văn phòng tháng 2" thì hệ thống gợi ý Nợ 6427, Có 331. |
 | **Lượt đối soát** | Một lần chạy đối soát số dư cho một pháp nhân. Trạng thái: Đang chạy, Xong, Lỗi. Ví dụ: lượt đêm 25/01/2027 của Mindra chạy từ 23:00 đến 23:05, trạng thái Xong, 0 dòng lệch. |
 | **Dòng chênh lệch** | Một số dư bị lệch mà lượt đối soát tìm ra. Dòng ghi rõ kỳ, tài khoản, đối tượng, số dư đang lưu, số dư tính lại. Trạng thái: Chưa xử lý, Đã xử lý. Theo QT-58, dòng chuyển sang Đã xử lý khi có một trong ba việc:<br>- Người có quyền Xác nhận chênh lệch đánh dấu, kèm ghi chú xử lý. <br>- Người có quyền đó chạy **tính lại số dư từ sổ**. <br>- Lượt sau không còn lệch ở cùng kỳ, tài khoản, đối tượng: hệ thống tự đóng. <br>Ví dụ: dòng lệch 200.000 đ của tài khoản 331 kỳ 01/2027. |
 | **Tính lại số dư từ sổ** | Thủ tục kế toán trưởng chạy khi đối soát số dư báo lệch do lỗi hệ thống. Hệ thống tính lại số dư đang lưu của mọi kỳ, kể cả kỳ đã khóa, từ các dòng bút toán trên sổ. Thủ tục không sửa bút toán nào, nên không phải mở lại kỳ (QT-76). Ví dụ: số dư đang lưu của 331 là 130.200.000 đ, các dòng bút toán cộng lại 130.000.000 đ. Sau thủ tục, số dư đang lưu thành 130.000.000 đ. |
 | **Chốt kỳ** | Chuỗi việc kế toán làm vào cuối kỳ để ra số liệu cuối cùng của kỳ. Chuỗi gồm: kiểm tra, đối chiếu, lập bút toán kết chuyển rồi khóa kỳ. Làm ở FIN-19 FIN_Chot ky, Release 0 chưa có. |
-| **Sai sót trọng yếu** | Sai sót của năm trước đủ lớn để làm người đọc báo cáo tài chính hiểu sai, theo VAS 29. Kế toán trưởng quyết định sai sót nào là trọng yếu. Sai sót trọng yếu của năm đã phát hành báo cáo tài chính điều chỉnh qua tài khoản 4211. Tài khoản 4211 là lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước. Sai sót này không điều chỉnh qua doanh thu, chi phí của năm phát hiện (QT-24.2). Ví dụ: năm 2028 phát hiện năm 2027 ghi thiếu 50.000.000 đ chi phí thuê văn phòng. Kế toán ghi Nợ 4211, Có 331. |
-| **Ô quyền** | Một ô của ma trận quyền, là giao của một vai trò với một hành động trên một phân hệ. Ô bật thì vai trò đó được làm việc đó. Quản trị viên tại Hoàn Long bật, tắt ô ở FIN-01. Ngoại lệ là các **khóa cứng** ở Bảng khóa cứng FIN-01 (FIN-01 Bảng 3.1a). Ví dụ: ô Mở lại trên FIN-13 nạp sẵn bật cho vai trò Kế toán trưởng, tắt cho vai trò Kế toán. |
-| **Quyền Mở lại** | Quyền đưa một dữ liệu đã chốt về trạng thái sửa được. Ô Mở lại trên FIN-02 là mở lại kỳ đã khóa. Ô Mở lại trên FIN-13 là mở lại đợt số dư đầu kỳ đã xác nhận (FIN-01 QT-39). Ô trên FIN-13 nạp sẵn chỉ bật cho vai trò Kế toán trưởng. Ví dụ: ngày 27/01/2027 Kế toán trưởng dùng quyền Mở lại trên FIN-13 để mở lại đợt số dư đầu kỳ năm 2027 của Mindra. Kế toán trưởng sửa dòng 131 từ 220.000.000 đ thành 225.000.000 đ. |
+| **Sai sót trọng yếu** | Sai sót của năm trước đủ lớn để làm người đọc báo cáo tài chính hiểu sai, theo VAS 29. Kế toán trưởng quyết định sai sót nào là trọng yếu. Sai sót trọng yếu của năm đã phát hành báo cáo tài chính điều chỉnh qua tài khoản 4211. Tài khoản 4211 là lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước. Sai sót này không điều chỉnh qua doanh thu, chi phí của năm phát hiện (QT-24.2). Ví dụ: năm 2028 phát hiện năm 2027 ghi thiếu 50.000.000 đ chi phí thuê văn phòng. Kế toán ghi Nợ 4211, Có 331 (từ Release 2 ghi bằng chứng từ điều chỉnh của FIN-08 FIN_Chi phi va phai tra, QT-24.2 f). |
+| **Ô quyền** | Một ô của ma trận quyền, là giao của một vai trò với một hành động trên một phân hệ. Ô bật thì vai trò đó được làm việc đó. Quản trị viên tại Hoàn Long bật, tắt ô ở FIN-01. Ngoại lệ là các **khóa cứng** ở Bảng khóa cứng FIN-01 (FIN-01 Bảng 3.1a). Ví dụ: ô Ghi sổ trên FIN-13 nạp sẵn bật cho cả vai trò Kế toán và Kế toán trưởng, tắt cho vai trò Quản lý. |
 | **Quyền Xác nhận chênh lệch** | Quyền xử lý **dòng chênh lệch** của đối soát số dư. Người có quyền đánh dấu đã xử lý kèm ghi chú, hoặc chạy tính lại số dư từ sổ (FIN-01 QT-41). Ô này trên FIN-13 nạp sẵn bật cho vai trò Kế toán trưởng. Ví dụ: lượt đối soát báo tài khoản 331 lệch 200.000 đ. Kế toán trưởng tìm ra nguyên nhân là lỗi hệ thống và chạy tính lại số dư từ sổ; dòng lệch được đóng. |
-| **Version gốc, version MISA** | Hai bản của cùng một bộ sổ. Version gốc là sổ ghi trên Finny theo Thông tư 99, gồm mọi bút toán của tài liệu này. Version MISA là bản chuyển từ version gốc sang hệ thống tài khoản Thông tư 133 để đẩy sang MISA. Version MISA làm ở FIN-20 (Release 3). Ví dụ: bút toán BT-2027-00002 ở version gốc ghi Nợ 6427; bản version MISA của nó ghi Nợ 6422 theo tài khoản MISA. |
-| **Tài khoản nhạy cảm** | Tài khoản được đặt mức Nhạy cảm ở FIN-02, vì bút toán lập tay ghi vào dễ bị dùng để che sai phạm. Bút toán lập tay có dòng vào tài khoản này chịu ba điều (QT-68):<br>- Bắt buộc có tệp đính kèm. <br>- Được liệt kê trong báo cáo ngoại lệ. <br>- Từ mức báo Tổng giám đốc trở lên thì Tổng giám đốc nhận thông báo kiểm soát. <br>Danh sách nạp sẵn gồm 111, 112, 113, 131, 138, 141, 331, 333, 334, 338, 341, 411, 421, 511, 515, 711, 811 và các tài khoản con. Ví dụ: Kế toán trưởng ghi bút toán lập tay Nợ 331, Có 112 25.000.000 đ cho Mindra. Giám đốc Mindra nhận thông báo kiểm soát. |
-| **Ghi lùi ngày** | Ghi sổ một bút toán có ngày hạch toán sớm hơn ngày thực tế bấm ghi sổ. Lùi quá số ngày cho phép (tham số kiểm soát, nạp sẵn 10 ngày) thì phải nhập lý do ghi lùi ngày (QT-69). Ví dụ: ngày 25/01/2027 kế toán ghi sổ bút toán có ngày hạch toán 05/01/2027, lùi 20 ngày, nên phải nhập lý do. |
-| **Tệp bằng chứng số dư** | Tệp chứng minh số dư đầu kỳ của một quỹ hoặc một tài khoản ngân hàng tại ngày chốt số dư. Dòng 111 kèm biên bản kiểm quỹ. Dòng 112 kèm sao kê hoặc giấy xác nhận số dư của ngân hàng. Số ghi trên bằng chứng phải bằng số dư của dòng (QT-47). Ví dụ: dòng 112 Vietcombank Mindra 800.000.000 đ kèm tệp sao kê ngày 31/12/2026 ghi số dư 800.000.000 đ. |
+| **Version gốc, version MISA** | Hai bản của cùng một bộ sổ. Version gốc là sổ ghi trên Finny theo Thông tư 99, gồm mọi bút toán của tài liệu này. Version MISA là bản chuyển từ version gốc sang hệ thống tài khoản Thông tư 133 để đẩy sang MISA. Version MISA làm ở FIN-20 (Release 3). Ví dụ: bút toán BT-2027-00001 ở version gốc ghi Nợ 6427; bản version MISA của nó ghi Nợ 6422 theo tài khoản MISA. |
+| **Tài khoản nhạy cảm** | Tài khoản được đặt mức Nhạy cảm ở FIN-02 FIN_Danh muc ke toan, vì bút toán lập tay ghi vào dễ bị dùng để che sai phạm. Bút toán lập tay có dòng vào tài khoản này chịu hai điều (QT-68):<br>- Cần có tệp đính kèm. Thiếu tệp thì vẫn ghi sổ được, bút toán hiện nhãn "Thiếu tệp". <br>- Được liệt kê trong báo cáo ngoại lệ. <br>Danh sách nạp sẵn gồm 111, 112, 113, 131, 138, 141, 331, 333, 334, 338, 341, 411, 421, 511, 515, 711, 811 và các tài khoản con. Ví dụ: Kế toán trưởng ghi bút toán lập tay Nợ 331, Có 112 25.000.000 đ cho Mindra. Giám đốc Mindra nhận thông báo kiểm soát. |
+| **Thiếu tệp** | Nhãn hiện trên bút toán thiếu tệp đính kèm mà quy định yêu cầu: loại chứng từ "Cần đính kèm tệp gốc" (QT-11), bút toán lập tay vào tài khoản nhạy cảm (QT-68), bút toán dùng tỷ giá hợp đồng (QT-70). Nhãn không chặn việc nộp, ghi sổ hay sửa. Nhãn mất khi đã gắn tệp. Bút toán thiếu tệp lọc được ở Sổ Nhật ký chung và có dòng trong báo cáo ngoại lệ hằng tháng (QT-71 b). Hệ thống không có ô "lý do thiếu tệp" riêng. Ví dụ: BT-2027-00001 ghi sổ khi chưa gắn hợp đồng thuê, hiện nhãn "Thiếu tệp" cho tới khi kế toán gắn tệp. |
 | **Đóng dãy số** | Việc hệ thống ngừng cấp số của một dãy số chứng từ khi kỳ cuối của chu kỳ đánh số bị khóa. Số cuối của dãy được ghi lại và liệt kê trong báo cáo ngoại lệ. Mở lại kỳ thì dãy mở lại (QT-10). Ví dụ: khóa kỳ 12/2027 thì dãy Phiếu kế toán năm 2027 của Mindra đóng ở số cuối PKT-2027-00153. |
 | **Xác nhận chênh lệch** | Hành động trong ma trận quyền, ở Release 0 chỉ có ở hàng FIN-13. Hành động này đánh dấu đã xử lý một dòng chênh lệch do đối soát số dư tìm ra, bắt buộc kèm ghi chú nguyên nhân. Cùng quyền này dùng để chạy "Tính lại số dư từ sổ" khi lệch do lỗi hệ thống. Ô nạp sẵn cho vai trò Kế toán trưởng (QT-76). Mỗi lần xác nhận ghi một dòng nhật ký: giá trị trước là Chưa xử lý, giá trị sau là Đã xử lý kèm ghi chú. Ví dụ: lượt đối soát đêm 14/01/2027 báo tài khoản 331 của Hoàn Long lệch 200.000 đồng. Kế toán trưởng ghi nguyên nhân rồi đánh dấu đã xử lý. Tiếng Anh: resolve difference. |
-| **Số dư đầu kỳ** | Số dư tại ngày đầu của một kỳ, bằng số dư cuối của kỳ liền trước. Kỳ đầu tiên dùng Finny bắt đầu 01/01/2027; số dư đầu kỳ của kỳ này chuyển từ sổ cũ (Excel, MISA) sang. Ví dụ: quỹ TM-HL còn 30.000.000 đ cuối ngày 31/12/2026 thì số dư đầu kỳ ngày 01/01/2027 là 30.000.000 đ. |
+| **Số dư đầu kỳ** | Số dư tại ngày đầu của một kỳ, bằng số dư cuối của kỳ liền trước. Kỳ đầu tiên dùng Finny là tháng công ty có phát sinh đầu tiên (ví dụ 07/2025) và số dư đầu kỳ của kỳ này bằng 0, vì không có khoản nào có trước kỳ đó. Từ kỳ thứ hai, số dư đầu kỳ do hệ thống tự mang sang (QT-33). Ví dụ: quỹ TM-HL còn 30.000.000 đ cuối ngày 31/12/2026 thì số dư đầu kỳ ngày 01/01/2027 là 30.000.000 đ. |
 | **Bút toán** | Một lần ghi vào sổ kế toán, gồm các dòng Nợ và các dòng Có, tổng Nợ bằng tổng Có. Ví dụ: ghi sổ hóa đơn mua 22.000.000 đ sinh một bút toán ghi Có tài khoản 331 của Đức Hưng 22.000.000 đ. |
-
+| **Dòng tiền** | Phần số tiền của một dòng bút toán ghi vào tài khoản tiền 111, 112, 113, ứng với một tài khoản đối ứng. Ghi Nợ tài khoản tiền là tiền vào, ghi Có là tiền ra. Mỗi dòng tiền mang một chỉ tiêu lưu chuyển tiền của mẫu B03 (QT-78). Ví dụ: bút toán Nợ 331 / Có 1121 20.000.000 đ có một dòng tiền ra 20.000.000 đ, chỉ tiêu 02. |
+| **Dòng tiền nội bộ** | Dòng tiền đi giữa Hoàn Long và Mindra, nhận ra nhờ dấu Nội bộ trên dòng tiền. Từ Release 4, FIN-14 FIN_Bao cao tai chinh va hop nhat dùng dấu này để loại trừ tiền nội bộ trên báo cáo lưu chuyển tiền tệ hợp nhất (QT-78 h). Ví dụ: Mindra trả Hoàn Long 100.000.000 đ nợ gốc vay; dòng tiền ra của Mindra và dòng tiền vào của Hoàn Long đều mang dấu này. |
 
 ## 2. Tổng quan chức năng
 
@@ -98,20 +130,19 @@ Vì một người vừa lập vừa ghi sổ, Finny gửi Tổng giám đốc *
 
 | Tác nhân | Vai trò nạp sẵn có ô này (FIN-01 Bảng 4.11c) | Mô tả |
 | --- | --- | --- |
-| Người có quyền Xem | Kế toán, **Kế toán trưởng**, Tổng giám đốc, Xem báo cáo | Xem **bút toán** và sổ. Xem **bảng cân đối số phát sinh**, **số dư theo đối tượng**. Xem **bảng kê bút toán đã hủy** và kết quả đối soát. **Truy vết** tới tệp **chứng từ**. |
-| Người có quyền Tạo | Kế toán, Kế toán trưởng | Thêm bút toán nháp. Tạo **đợt số dư đầu kỳ**. Thêm dòng **số dư đầu kỳ** bằng biểu mẫu và nhập từ Excel. Dùng **gợi ý định khoản** khi thêm bút toán. |
-| Người có quyền Sửa | Kế toán, Kế toán trưởng | Sửa bút toán nháp, sửa dòng số dư đầu kỳ, gắn tệp bằng chứng vào đợt. Dùng gợi ý định khoản khi sửa bút toán. |
-| Người có quyền Xóa | Kế toán, Kế toán trưởng | Xóa bút toán nháp chưa từng **ghi sổ**. Xóa dòng số dư đầu kỳ. Xóa đợt số dư đầu kỳ chưa xác nhận lần nào. |
-| Người có quyền Ghi sổ | Kế toán, Kế toán trưởng | Ghi sổ bút toán. Sửa bút toán đã ghi sổ theo cách A (**ghi điều chỉnh**: đảo, điều chỉnh chênh lệch). Gửi đợt số dư đầu kỳ cho Tổng giám đốc xác nhận. |
-| Người có quyền **Bỏ ghi sổ** | Kế toán, Kế toán trưởng | Sửa bút toán đã ghi sổ theo cách B: bỏ ghi sổ để sửa hoặc hủy. |
-| Người có **quyền Mở lại** | Kế toán trưởng | Mở lại đợt số dư đầu kỳ đã xác nhận. |
+| Người có quyền Xem | Kế toán, **Kế toán trưởng**, Tổng giám đốc, Xem báo cáo | Xem **bút toán** và sổ. Xem **bảng cân đối số phát sinh**, **số dư theo đối tượng**. Xem **bảng kê bút toán đã hủy** và kết quả đối soát. **Truy vết** tới tệp **chứng từ**. In sổ, bảng kê, phiếu kế toán. Từ Release 1, trao đổi trên bút toán. |
+| Người có quyền Tạo | Kế toán, Kế toán trưởng | Thêm bút toán nháp. Dùng **gợi ý định khoản** khi thêm bút toán. Nhân bản, lập lại bút toán đúng sau khi ghi đảo. Nhập tệp Excel bảng lương nhập bù, xóa lần nhập chưa ghi sổ (4.16). |
+| Người có quyền Sửa | Kế toán, Kế toán trưởng | Sửa bút toán nháp. Dùng gợi ý định khoản khi sửa bút toán. |
+| Người có quyền Xóa | Kế toán, Kế toán trưởng | Xóa bút toán nháp chưa từng **ghi sổ**. |
+| Người có quyền Ghi sổ | Kế toán, Kế toán trưởng | Ghi sổ bút toán, lưu và ghi sổ. Ghi đảo khi quy định bắt buộc phải đảo. Sửa chỉ tiêu lưu chuyển tiền trên dòng tiền khi kỳ còn mở (QT-79). Ghi sổ lần nhập bảng lương nhập bù (4.16). |
+| Người có quyền **Sửa, hủy bút toán đã ghi sổ** | Kế toán, Kế toán trưởng | Sửa thẳng bút toán đã ghi sổ ở kỳ chưa khóa, hủy bút toán, hủy lần nhập bảng lương nhập bù đã ghi sổ (QT-25, QT-28, 4.16). |
 | Người có **quyền Xác nhận chênh lệch** | Kế toán trưởng | Nhận tin Lark khi **đối soát số dư** có dòng lệch. Đánh dấu đã xử lý **dòng chênh lệch** kèm ghi chú. Chạy **tính lại số dư từ sổ**. |
-| Tổng giám đốc | Theo **vai trò**, không theo **ô quyền** | Xác nhận hoặc từ chối đợt số dư đầu kỳ. Xác nhận hoặc từ chối **bút toán lập tay** có **tỷ giá** lệch quá mức chặn. Màn hình xác nhận ở FIN-21 FIN_Nhat ky va kiem toan. Nhận **thông báo kiểm soát**. Xác nhận đã xem **báo cáo ngoại lệ hằng tháng** (FIN-21). |
-| Hệ thống | | Cấp **số bút toán** và **số chứng từ**. Tự lập **Phiếu kế toán**. Cập nhật **số dư** khi ghi sổ. Lưu **mã kiểm tra bút toán**. Chạy **đối soát số dư** và so mã kiểm tra hằng đêm. Gửi tin Lark và thông báo kiểm soát. |
+| Tổng giám đốc | Theo **vai trò**, không theo **ô quyền** | Nhận **thông báo kiểm soát**. Xác nhận đã xem **báo cáo ngoại lệ hằng tháng** (FIN-21 FIN_Nhat ky va kiem toan). |
+| Hệ thống | | Cấp **số bút toán** và **số chứng từ**. Tự lập **Phiếu kế toán**. Cập nhật **số dư** khi ghi sổ, sửa, hủy. Lưu **mã kiểm tra bút toán**. Đánh dấu "Cần xuất lại" trên bút toán đã xuất MISA mà bị sửa hoặc bị hủy. Mang số dư sang năm sau khi khóa kỳ cuối năm. Chạy **đối soát số dư** và so mã kiểm tra hằng đêm. Gắn chỉ tiêu lưu chuyển tiền cho dòng tiền khi ghi sổ (QT-78). Gửi tin Lark và thông báo kiểm soát. |
 
-Tác nhân gọi theo ô quyền ở hàng FIN-13 FIN_But toan va so cai của **ma trận quyền** (FIN-01 QT-29, FIN-01 Bảng 4.11d). Hàng này không có ô Duyệt, Xuất dữ liệu. Ô nạp sẵn và cách đổi ô theo FIN-01 Bảng 4.11c. Khóa cứng theo Bảng khóa cứng FIN-01 FIN_Quan tri va phan quyen (FIN-01 Bảng 3.1a), trong đó:
+Tác nhân gọi theo ô quyền ở hàng FIN-13 FIN_But toan va so cai của **ma trận quyền** (FIN-01 QT-29, FIN-01 Bảng 4.11d). Hàng này không có ô Duyệt, Xuất dữ liệu, Mở lại. Nút "Xuất sang MISA" ở Sổ Nhật ký chung hiện cho người có quyền Xuất dữ liệu ở hàng FIN-02 FIN_Danh muc ke toan, nạp sẵn Kế toán và Kế toán trưởng (FIN-02 QT-89 a, FIN-01 Bảng 4.11c ghi chú 3, QT-61). Ô nạp sẵn và cách đổi ô theo FIN-01 Bảng 4.11c. Khóa cứng theo Bảng khóa cứng FIN-01 FIN_Quan tri va phan quyen (FIN-01 Bảng 3.1a), trong đó:
 
-- Ô Ghi sổ, Bỏ ghi sổ chỉ bật được cho vai trò Kế toán và Kế toán trưởng.
+- Ô Ghi sổ, Sửa, hủy bút toán đã ghi sổ chỉ bật được cho vai trò Kế toán và Kế toán trưởng.
 - Ô Xem của vai trò Tổng giám đốc luôn bật.
 
 Quyền tính theo từng **pháp nhân** (FIN-01 QT-26). Vai trò Quản lý, Người lập phiếu, Thủ quỹ, Nhân sự, Quản trị không có ô nào trên FIN-13 ở Release 0.
@@ -119,7 +150,7 @@ Quyền tính theo từng **pháp nhân** (FIN-01 QT-26). Vai trò Quản lý, N
 Người không có quyền Xem trên FIN-13 tại công ty đang làm việc thấy như sau. Quy định này áp cho mọi use case.
 
 - Menu không có nhóm "Kế toán".
-- Mở thẳng đường dẫn của Bút toán, Sổ cái, Số dư, Số dư đầu kỳ hoặc Đối soát số dư: hiện câu ở 4.1 ngoại lệ 1a, không hiện số liệu.
+- Mở thẳng đường dẫn của Sổ Nhật ký chung, Sổ cái, Số dư hoặc Đối soát số dư: hiện câu ở 4.7 ngoại lệ 1a, không hiện số liệu.
 - Mở thẳng đường dẫn của việc cần quyền khác, như Thêm hay Ghi sổ: hiện câu chung "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên" (FIN-01 mục 6 dòng 11).
 - Người giữ vai trò Quản trị: hiện "Vai trò Quản trị không xem, không sửa số liệu kế toán", như FIN-02 4.1 ngoại lệ 4b.
 - Mọi trường hợp trên ghi một dòng nhật ký truy cập loại Bị từ chối.
@@ -128,9 +159,9 @@ Bút toán, sổ và số dư luôn là của công ty đang làm việc (FIN-01
 
 Tình trạng hiện tại của Hoàn Long và Mindra:
 
-- Kế toán trưởng là người làm kế toán duy nhất, giữ cả vai trò Kế toán và Kế toán trưởng ở hai công ty. Kế toán trưởng tự lập, tự ghi sổ, tự bỏ ghi sổ. Kế toán trưởng cũng là người mở lại đợt số dư đầu kỳ và người xử lý chênh lệch đối soát. Vì chỉ có một người có quyền Ghi sổ, lựa chọn "Soát xét bút toán lập tay" được để ở trạng thái tắt (QT-17).
+- Kế toán trưởng là người làm kế toán duy nhất, giữ cả vai trò Kế toán và Kế toán trưởng ở hai công ty. Kế toán trưởng tự lập, tự ghi sổ, tự sửa bút toán đã ghi sổ ở kỳ chưa khóa. Kế toán trưởng cũng là người xử lý chênh lệch đối soát (QT-17).
 - Hiện hai công ty chưa có thủ quỹ. FIN-02 FIN_Danh muc ke toan điền sẵn Kế toán trưởng làm **người giữ quỹ** của mọi **nguồn tiền** (FIN-02 QT-80 c). Nếu công ty giao quỹ cho người giữ vai trò Thủ quỹ, người đó không có ô nào trên FIN-13 ở Release 0 và chỉ bàn giao biên bản kiểm quỹ cho kế toán. FIN-13 không kiểm tra người giữ quỹ khi ghi sổ.
-- Tổng giám đốc Hoàn Long và Giám đốc Mindra (giữ vai trò Tổng giám đốc ở Mindra) xác nhận đợt số dư đầu kỳ ở công ty mình. Hai người cũng nhận thông báo kiểm soát của FIN-13 ở công ty mình.
+- Tổng giám đốc Hoàn Long và Giám đốc Mindra nhận thông báo kiểm soát của FIN-13 ở công ty mình.
 
 ### 2.2 Biểu đồ use case tổng quan
 
@@ -141,25 +172,25 @@ flowchart LR
     SU([Quyền Sửa])
     XO([Quyền Xóa])
     GS([Quyền Ghi sổ])
-    TGD([Tổng giám đốc])
-    BG([Quyền Bỏ ghi sổ])
-    ML([Quyền Mở lại])
+    BG([Quyền Sửa, hủy bút toán đã ghi sổ])
     XC([Quyền Xác nhận chênh lệch])
     HT([Hệ thống])
-    UC1(Xem danh sách và chi tiết bút toán)
+    UC1(Xem danh sách và chi tiết bút toán, đã gộp vào UC7)
     UC2(Lập bút toán nháp)
     UC3(Dùng gợi ý định khoản)
     UC4(Ghi sổ bút toán)
-    UC5(Cách A, đảo và điều chỉnh bút toán đã ghi sổ)
-    UC6(Cách B, bỏ ghi sổ để sửa hoặc hủy bút toán)
-    UC7(Xem Sổ Nhật ký chung và sổ cái)
+    UC5(Sửa thẳng, hủy và ghi đảo bút toán đã ghi sổ)
+    UC6(Đã bỏ, gộp vào UC5)
+    UC7(Xem Sổ Nhật ký chung và sổ cái, xuất sang MISA)
     UC8(Xem bảng cân đối số phát sinh và số dư theo đối tượng)
     UC9(Truy vết từ số dư tới bút toán và chứng từ)
-    UC10(Nhập số dư đầu kỳ bằng biểu mẫu)
-    UC11(Nhập số dư đầu kỳ từ Excel)
-    UC12(Xác nhận và mở lại số dư đầu kỳ)
+    UC10(Số dư đầu kỳ bằng biểu mẫu, đã bỏ)
+    UC11(Số dư đầu kỳ từ Excel, đã bỏ)
+    UC12(Xác nhận và mở lại số dư đầu kỳ, đã bỏ)
     UC13(Đối soát số dư hằng đêm và xử lý chênh lệch)
-    NX --- UC1
+    UC14(Xem và sửa chỉ tiêu lưu chuyển tiền)
+    UC15(Trang Nạp số liệu ban đầu, đã bỏ)
+    UC16(Nhập bảng lương nhập bù từ Excel)
     NX --- UC7
     NX --- UC8
     NX --- UC9
@@ -168,22 +199,20 @@ flowchart LR
     XO --- UC2
     TA --- UC3
     SU --- UC3
-    TA --- UC10
-    SU --- UC10
-    XO --- UC10
-    TA --- UC11
-    TGD --- UC12
     GS --- UC4
     GS --- UC5
-    GS --- UC12
+    BG --- UC5
     NX --- UC13
     XC --- UC13
-    BG --- UC6
-    ML --- UC12
     HT --- UC4
-    HT --- UC12
     HT --- UC13
+    NX --- UC14
+    GS --- UC14
+    HT --- UC14
+    TA --- UC16
+    GS --- UC16
+    BG --- UC16
+    HT --- UC16
 ```
 
-Use case 4.5 và 4.6 dùng chung một điểm vào. Nút "Sửa, đảo hoặc hủy" trên **bút toán** đã **ghi sổ** mở hộp thoại "Chọn cách sửa" với hai lựa chọn: cách A và cách B (mục 4.5).
-
+Use case 4.5 gồm ba việc: sửa thẳng bút toán đã ghi sổ ở kỳ chưa khóa, hủy bút toán, và ghi đảo khi quy định bắt buộc. Use case 4.1 gộp vào 4.7. Use case 4.6, 4.10, 4.11, 4.12, 4.15 đã bỏ theo quyết định họp 10/12/2026; sơ đồ trên trang cần vẽ lại. Use case 4.16 (Nhập bảng lương nhập bù từ Excel) thêm theo quyết định bổ sung 10/12/2026; sơ đồ trên trang cần thêm use case này.
