@@ -36,6 +36,8 @@ services:
       # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
       FILE_STORAGE_DIR: /app/finny_be/storage
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
+      # The address users open (GitHub Environment variable WEB_APP_URL): notices link to it.
+      WEB_APP_URL: ${WEB_APP_URL:-}
     networks: [default, infra]
     ports:
       - '127.0.0.1:4000:4000'
