@@ -285,6 +285,9 @@ jobs:
           if app config --services | grep -qx nginx; then
             [ -f certs/server.crt ] && [ -f certs/server.key ] ||
               { echo "missing certs/server.crt or certs/server.key on the VM" >&2; exit 1; }
+            # acme.sh writes the Let's Encrypt challenges here. Made by this user, not by Docker,
+            # which would create it as root.
+            mkdir -p acme-webroot
           fi
 
           # Never start an empty database next to an existing one by mistake.

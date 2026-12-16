@@ -58,7 +58,15 @@ services:
     ports:
       - '127.0.0.1:3000:3000'
 
-  # The only service open to the internet. Needs ./certs/server.{crt,key} on the VM:
+  # The only service open to the internet. Needs ./certs/server.{crt,key} on the VM: a Let's Encrypt
+  # certificate that acme.sh (installed for the deploy user) issues and renews by cron. It proves each
+  # domain with files in ./acme-webroot, which nginx serves on port 80. Once per set of domains:
+  #   ~/.acme.sh/acme.sh --issue --server letsencrypt -w ~/app/acme-webroot -d <domain> [-d <domain>]
+  #   ~/.acme.sh/acme.sh --install-cert -d <first domain> --key-file ~/app/certs/server.key \
+  #     --fullchain-file ~/app/certs/server.crt \
+  #     --reloadcmd "cd ~/app && docker compose -f docker-compose.dev.yml --env-file .env \
+  #       --env-file tags.env exec -T nginx nginx -s reload"
+  # Until a domain points at the VM, a self-signed certificate will do:
   #   openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout certs/server.key \
   #     -out certs/server.crt -subj "/CN=<IP>" -addext "subjectAltName=IP:<IP>"
   nginx:
@@ -72,6 +80,7 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/etc/nginx/certs:ro
+      - ./acme-webroot:/var/www/acme:ro
 
 networks:
   infra:
