@@ -1,6 +1,6 @@
 # FIN-02 UC 4.2 Thêm, sửa và ngừng dùng tài khoản
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.2 Thêm, sửa và ngừng dùng tài khoản
 
@@ -108,3 +108,113 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 19 | **Khóa ghi sổ** | Không cho chọn trên bút toán (QT-11). Bỏ đánh dấu thì phải chọn quy chế làm căn cứ. Khi thêm, ô mặc định Không. Tài khoản cấp trên đang khóa thì tài khoản con bị khóa theo, dù ô này là Không. Bỏ khóa cấp trên thì tài khoản con chọn được, trừ tài khoản con có ô này là Có (QT-11 d). | Ô đánh dấu, Có hoặc Không | Có | Không |
 | 20 | Quy chế căn cứ bỏ khóa ghi sổ | Quy chế hạch toán kế toán cho phép dùng lại tài khoản đang khóa ghi sổ. Chọn trong quy chế của công ty có chủ đề Tài khoản. Chưa có quy chế thì ô trống, kèm liên kết "Khai báo quy chế" mở 4.7. | Ô chọn quy chế | Khi bỏ trường 19 | 01/2027/QC-HL |
 | 21 | Mức kiểm soát lập tay | Tự do, Nhạy cảm, Chặn. Hệ thống điền sẵn mức của tài khoản cấp trên. Người dùng chỉ đặt được mức bằng hoặc chặt hơn. Chỉ người có quyền Đổi chính sách đổi được (QT-81). | Ô chọn | Có | Tự do |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm tài khoản con**
+
+```mermaid
+flowchart TD
+S([Chọn tài khoản trên cây, bấm Thêm tài khoản con]) --> A["Điền sẵn tài khoản cấp trên, cấp, loại, tính chất số dư,<br/>chiều theo dõi. Chiều thừa hưởng bật sẵn, không tắt được.<br/>Phạm vi theo Bảng 4.2, pháp nhân là công ty đang làm việc<br/>QT-08, QT-11"]:::s
+A --> B["Chọn Dùng chung cả nhóm hoặc Riêng của pháp nhân,<br/>nhập theo Bảng 4.2, bấm Lưu"]:::u
+B --> C{"Thiếu trường<br/>bắt buộc?"}
+C -->|Có| X1["Tô đỏ trường thiếu, không lưu.<br/>Ngoại lệ 4a"]:::x
+C -->|Không| D{"Số hiệu đã có trong tài khoản dùng chung<br/>hoặc tài khoản riêng của công ty đó?<br/>QT-05"}
+D -->|Có| X2["Không lưu.<br/>Ngoại lệ 4b"]:::x
+D -->|Không| D2{"Tài khoản dùng chung mới trùng số hiệu<br/>tài khoản riêng của công ty khác?<br/>QT-05"}
+D2 -->|Có| X7["Không lưu.<br/>Ngoại lệ 4b1"]:::x
+D2 -->|Không| F{"Tài khoản riêng mà không có<br/>tài khoản cấp trên?<br/>QT-06"}
+F -->|Có| X3["Không lưu.<br/>Ngoại lệ 4c"]:::x
+F -->|Không| F2{"Số hiệu con không bắt đầu bằng<br/>số hiệu tài khoản cấp trên?<br/>QT-05"}
+F2 -->|Có| X5["Không lưu.<br/>Ngoại lệ 4f"]:::x
+F2 -->|Không| F3{"Tài khoản dùng chung mà cấp trên<br/>là tài khoản riêng?<br/>QT-06"}
+F3 -->|Có| X6["Không lưu.<br/>Ngoại lệ 4g"]:::x
+F3 -->|Không| G{"Tài khoản cấp trên đã có bút toán,<br/>kể cả Nháp?<br/>QT-09"}
+G -->|Có| X4["Không lưu.<br/>Ngoại lệ 4d"]:::x
+G -->|Không| H{"Tài khoản ngoài Phụ lục II Thông tư 99<br/>và công ty chưa có quy chế<br/>chủ đề Tài khoản?<br/>QT-12"}
+H -->|Có| H1{"Hộp thoại cảnh báo.<br/>Người dùng chọn?<br/>Ngoại lệ 4e"}
+H1 -->|Khai báo quy chế| K
+H1 -->|Vẫn lưu| H3["Ghi vào báo cáo ngoại lệ<br/>QT-85"]:::s --> K
+H -->|Không| K["Lưu ở trạng thái Đang dùng. Tài khoản cấp trên thôi hạch toán trực tiếp:<br/>ở mọi công ty nếu tài khoản mới dùng chung, chỉ ở công ty đó nếu riêng.<br/>Riêng 4111 vẫn hạch toán được, ngoại lệ 5a<br/>QT-07, QT-64"]:::s
+K --> L["Ghi nhật ký, hiện Đã thêm tài khoản, đưa vào cây,<br/>chọn sẵn dòng mới<br/>QT-62, QT-93"]:::s
+L --> M{"Đã chọn Khai báo quy chế?"}
+M -->|Có| M1["Mở khai báo quy chế ở 4.7"]:::s --> E1([Kết thúc]):::e
+M -->|Không| E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Sửa tài khoản**
+
+```mermaid
+flowchart TD
+S([Mở chi tiết tài khoản, bấm Sửa]) --> A{"Tài khoản đã có bút toán,<br/>kể cả Nháp?<br/>QT-09"}
+A -->|Có| A1["Khóa số hiệu, loại, tính chất số dư, tài khoản cấp trên,<br/>Được hạch toán, phạm vi, pháp nhân.<br/>Chiều theo dõi đang bật không tắt được"]:::s --> B
+A -->|Không| B["Sửa tên, bật thêm chiều theo dõi, đổi đánh dấu, bấm Lưu.<br/>Mức kiểm soát lập tay chỉ người có quyền Đổi chính sách đổi được<br/>QT-63, QT-81"]:::u
+B --> C{"Bỏ Khóa ghi sổ mà chưa chọn<br/>quy chế làm căn cứ?<br/>QT-11"}
+C -->|Có| X1["Không lưu.<br/>Ngoại lệ 3a"]:::x
+C -->|Không| D{"Mức kiểm soát của tài khoản con<br/>lỏng hơn tài khoản cấp trên?<br/>QT-81"}
+D -->|Có| X2["Không lưu.<br/>Ngoại lệ 3b"]:::x
+D -->|Không| D3{"Người không có quyền Đổi chính sách<br/>mà gửi lệnh đổi mức kiểm soát lập tay?<br/>QT-81"}
+D3 -->|Có| X3["Từ chối, không lưu.<br/>Ngoại lệ 3c"]:::x
+D3 -->|Không| F["Kiểm như luồng thêm, lưu, hiện Đã lưu tài khoản,<br/>ghi nhật ký giá trị trước và sau.<br/>Bật chiều theo dõi ở tài khoản cấp trên thì tài khoản con bật theo<br/>QT-08, QT-62, QT-93"]:::s
+F --> G{"Đổi mức kiểm soát lập tay<br/>hoặc bỏ Khóa ghi sổ?"}
+G -->|Có| G1["Gửi thông báo kiểm soát<br/>cho Tổng giám đốc, vào báo cáo<br/>ngoại lệ<br/>QT-84, QT-85"]:::s --> E1([Kết thúc]):::e
+G -->|Không| E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Ngừng dùng, dùng lại và xóa**
+
+```mermaid
+flowchart TD
+S([Bấm Ngừng dùng]) --> N1{"Số dư bằng 0 ở mọi công ty,<br/>kể cả theo đối tượng công nợ?<br/>QT-10"}
+N1 -->|Không| X1["Không đổi trạng thái, kèm liên kết Xem sổ.<br/>Ngoại lệ 1a"]:::x
+N1 -->|Có| N2{"Còn tài khoản con<br/>Đang dùng?"}
+N2 -->|Có| X2["Không đổi trạng thái.<br/>Ngoại lệ 1b"]:::x
+N2 -->|Không| N2b{"Còn danh mục khác<br/>đang gắn, còn Đang dùng?"}
+N2b -->|Có| X4["Không đổi trạng thái, hiện danh sách mục.<br/>Ngoại lệ 1c"]:::x
+N2b -->|Không| N3["Hỏi xác nhận, chuyển Ngừng dùng,<br/>ghi nhật ký, hiện Đã ngừng dùng tài khoản<br/>QT-62, QT-93"]:::s --> E1([Kết thúc]):::e
+R([Bấm Dùng lại ở tài khoản Ngừng dùng]) --> R0{"Tài khoản cấp trên<br/>đang Ngừng dùng?"}
+R0 -->|Có| X5["Không đổi trạng thái.<br/>Ngoại lệ 2a"]:::x
+R0 -->|Không| R1["Trở về Đang dùng, ghi nhật ký,<br/>hiện Đã dùng lại tài khoản<br/>QT-62"]:::s --> E2([Kết thúc]):::e
+D([Bấm Xóa]) --> D1{"Đã dùng trong bút toán<br/>hoặc danh mục khác?<br/>QT-02"}
+D1 -->|Có| X3["Không xóa, hướng dẫn ngừng dùng.<br/>Ngoại lệ 3a"]:::x
+D1 -->|Không| D2["Hỏi xác nhận, xóa, ghi nhật ký. Tài khoản cấp trên hết tài khoản con<br/>thì được hạch toán trực tiếp trở lại, được chọn sẵn<br/>QT-07, QT-62, QT-93"]:::s --> E3([Kết thúc]):::e
+
+class R e
+class D e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

@@ -1,6 +1,6 @@
 # FIN-02 UC 4.10 Khai báo loại chứng từ và quy định đính kèm
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.10 Khai báo loại chứng từ và quy định đính kèm
 
@@ -82,3 +82,83 @@ Bốn trường 3, 8, 9, 10 hợp thành gợi ý đánh số mặc định củ
 | 1 | Phạm vi | Mọi pháp nhân (quy định chung), hoặc một công ty (quy định riêng) | Ô chọn | Có | Mọi pháp nhân |
 | 2 | Cần đính kèm | Cần có tệp gốc đính kèm; thiếu tệp vẫn ghi sổ được, chứng từ hiện nhãn "Thiếu tệp". Dòng quy định chung tạo khi lưu loại chứng từ, mặc định Có. | Ô đánh dấu, Có hoặc Không | Có | Có |
 | 3 | Ghi chú | | Chữ, nhiều dòng | Không | Đính kèm bản chụp phiếu chi đã ký |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm loại chứng từ và quy định đính kèm**
+
+```mermaid
+flowchart TD
+S([Người có quyền Tạo bấm Thêm loại chứng từ, hoặc người có quyền Sửa<br/>bấm Sửa ở chi tiết; nhập Bảng 4.10a, bấm Lưu]) --> A{"Mã loại chứng từ<br/>đã tồn tại?<br/>QT-43"}
+A -->|Có| X1["Không lưu.<br/>Ngoại lệ 3a"]:::x
+A -->|Không| A2{"Chưa nhập Tên<br/>loại chứng từ?"}
+A2 -->|Có| X5["Không lưu.<br/>Ngoại lệ 3g"]:::x
+A2 -->|Không| B{"Chưa chọn<br/>thời hạn lưu trữ?<br/>QT-44"}
+B -->|Có| X2["Không lưu.<br/>Ngoại lệ 3c"]:::x
+B -->|Không| B2{"Sửa giảm thời hạn lưu trữ<br/>của loại đã có chứng từ?<br/>QT-44"}
+B2 -->|Có| X6["Không lưu.<br/>Ngoại lệ 3h"]:::x
+B2 -->|Không| B3{"Chọn 5 năm cho loại dùng<br/>trực tiếp để ghi sổ?<br/>QT-44"}
+B3 -->|Có| X7["Không lưu.<br/>Ngoại lệ 3i"]:::x
+B3 -->|Không| C{"Mẫu số gợi ý thiếu phần số thứ tự, thiếu năm, tháng<br/>theo chu kỳ, có tiền tố mà ô Tiền tố để trống,<br/>hoặc độ dài phần số ngoài 3 đến 10?<br/>QT-71"}
+C -->|Có| X3["Không lưu, báo lỗi như 4.17.<br/>Ngoại lệ 3d"]:::x
+C -->|Không| D{"Đánh dấu Mẫu tự thiết kế mà chưa có<br/>quy chế chủ đề Chứng từ?<br/>QT-45"}
+D -->|Có| D1{"Hộp thoại cảnh báo:<br/>người dùng chọn gì?<br/>Ngoại lệ 3b. Loại dùng chung thì xét mọi công ty đang hoạt động<br/>QT-45 b"}
+D1 -->|Khai báo quy chế| F
+D1 -->|Vẫn lưu| D3["Ghi vào báo cáo ngoại lệ<br/>QT-85"]:::s --> F
+D -->|Không| F["Lưu ở trạng thái Đang dùng, ghi nhật ký. Thêm mới thì tạo sẵn<br/>dòng quy định chung, Cần đính kèm mặc định Có, mở chi tiết.<br/>Sửa gợi ý đánh số chỉ dùng cho công ty chưa cấp số, Ngoại lệ 3e.<br/>Đổi thời hạn lưu trữ thì gửi thông báo kiểm soát<br/>QT-62, QT-73, QT-84"]:::s
+F --> F2{"Đã chọn Khai báo quy chế?"}
+F2 -->|Có| F3["Mở khai báo quy chế ở 4.7"]:::s --> E1([Kết thúc]):::e
+F2 -->|Không| G["Người có quyền Sửa bật hoặc tắt Cần đính kèm<br/>ở dòng quy định chung hoặc quy định riêng của một công ty,<br/>nhập ghi chú, bấm Lưu<br/>QT-46"]:::u
+G --> H{"Một công ty cần<br/>quy định khác?"}
+H -->|Không| K
+H -->|Có| I["Người có quyền Tạo bấm Thêm quy định riêng,<br/>chọn công ty, bật hoặc tắt Cần đính kèm"]:::u
+I --> J{"Công ty đã có quy định riêng<br/>cho loại chứng từ này?<br/>QT-46"}
+J -->|Có| X4["Không lưu.<br/>Ngoại lệ 5a"]:::x
+J -->|Không| K["Lưu, ghi nhật ký, hiện câu báo. Mỗi lần đổi Cần đính kèm<br/>vào báo cáo ngoại lệ của tháng<br/>QT-46, QT-85"]:::s
+K --> L["Khi ghi sổ ở FIN-13: dùng quy định riêng của công ty nếu có,<br/>không có thì quy định chung. Quy định chỉ quyết định nhãn Thiếu tệp,<br/>không chặn ghi sổ; tắt Cần đính kèm thì nhãn mất ngay<br/>QT-46"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Ngừng dùng và xóa loại chứng từ**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa bấm Ngừng dùng<br/>hoặc Xóa trên một loại chứng từ]) --> A{"Loại là<br/>Phiếu kế toán?<br/>QT-76"}
+A -->|Có| X1["Không ngừng dùng, không xóa.<br/>Ngoại lệ 3f. Ngừng dùng, bước 1a. Xóa, bước 2b"]:::x
+A -->|Không| B{"Bấm nút nào?"}
+B -->|Ngừng dùng| C["Hỏi xác nhận, chuyển Ngừng dùng, ghi nhật ký. Không chọn được<br/>khi lập chứng từ mới. Bấm Dùng lại thì về Đang dùng,<br/>không hỏi xác nhận. Hiện câu báo<br/>QT-02, QT-62, QT-93"]:::s --> E1([Kết thúc]):::e
+B -->|Xóa| D{"Loại chứng từ<br/>đã được dùng?<br/>QT-02"}
+D -->|Có| X2["Không xóa.<br/>Xóa, bước 2a"]:::x
+D -->|Không| FQ{"Hỏi xác nhận xóa. Bấm Xóa?<br/>QT-93"}
+FQ -->|Không| FN["Không xóa, không ghi nhật ký"]:::s --> E4([Kết thúc]):::e
+FQ -->|Có| F["Xóa loại chứng từ cùng các quy định của nó,<br/>ghi nhật ký, hiện Đã xóa loại chứng từ<br/>QT-62"]:::s --> E2([Kết thúc]):::e
+
+R([Người có quyền Xóa bấm Xóa<br/>trên dòng quy định riêng của một công ty]) --> RQ{"Hỏi xác nhận xóa. Bấm Xóa?<br/>QT-93"}
+RQ -->|Không| RN["Không xóa, không ghi nhật ký"]:::s --> E5([Kết thúc]):::e
+RQ -->|Có| R1["Công ty quay về quy định chung, ghi nhật ký,<br/>vào báo cáo ngoại lệ, hiện Đã xóa quy định riêng<br/>QT-62, QT-85"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+class R e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

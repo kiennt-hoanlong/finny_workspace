@@ -1,6 +1,6 @@
 # FIN-02 UC 4.11 Khai báo nghiệp vụ mẫu
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.11 Khai báo nghiệp vụ mẫu
 
@@ -70,3 +70,65 @@ Từ Release 2, các nghiệp vụ mẫu nộp thuế nạp sẵn theo FIN-12 B�
 | 3 | Tài khoản Có | Chọn trong tài khoản dùng chung | Ô chọn tài khoản | Có | 1121 |
 | 4 | Cách tính số tiền | Phần số tiền của **chứng từ** ghi vào dòng. Chọn một trong: Tiền hàng, Tiền thuế GTGT, Tổng tiền thanh toán, Vốn gốc, Phần lãi, Phần lỗ, Tự nhập. Để trống là Tự nhập. | Ô chọn | Không | Tiền hàng |
 | 5 | Diễn giải dòng | | Chữ, nhiều dòng | Không | Tiền thuê chưa thuế |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm và sửa nghiệp vụ mẫu**
+
+```mermaid
+flowchart TD
+S([Người có quyền Tạo bấm Thêm nghiệp vụ mẫu,<br/>hoặc người có quyền Sửa mở một nghiệp vụ, kể cả nạp sẵn]) --> A["Nhập phần chung theo Bảng 4.11a, mã kế tiếp điền sẵn,<br/>và các dòng định khoản theo Bảng 4.11b, bấm Lưu"]:::u
+A --> A1["Ô tài khoản Nợ, Có chỉ hiện<br/>tài khoản dùng chung Đang dùng<br/>QT-04"]:::s
+A1 --> A2{"Chưa nhập<br/>Tên nghiệp vụ?"}
+A2 -->|Có| X4["Không lưu.<br/>Ngoại lệ 4d"]:::x
+A2 -->|Không| A3{"Hai dòng trùng<br/>số thứ tự?"}
+A3 -->|Có| X5["Không lưu.<br/>Ngoại lệ 4e"]:::x
+A3 -->|Không| B{"Mã nghiệp vụ<br/>đã tồn tại?<br/>QT-48"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ 4a"]:::x
+B -->|Không| C{"Chưa có dòng<br/>định khoản nào?<br/>QT-49"}
+C -->|Có| X2["Không lưu.<br/>Ngoại lệ 4b"]:::x
+C -->|Không| D{"Có dòng thiếu tài khoản Nợ<br/>hoặc tài khoản Có?<br/>QT-49"}
+D -->|Có| X3["Không lưu.<br/>Ngoại lệ 4c"]:::x
+D -->|Không| F["Lưu ở trạng thái Đang dùng, ghi nhật ký giá trị trước, sau.<br/>Hiện Đã thêm hoặc Đã lưu nghiệp vụ mẫu, chọn sẵn dòng<br/>QT-62, QT-93"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Ngừng dùng và xóa nghiệp vụ mẫu**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa bấm Ngừng dùng, Dùng lại<br/>hoặc Xóa trên một nghiệp vụ]) --> B{"Bấm nút nào?"}
+B -->|Ngừng dùng| C0{"Hỏi xác nhận.<br/>Bấm Ngừng dùng?<br/>QT-93"}
+C0 -->|Không| C1["Không đổi"]:::s --> E3([Kết thúc]):::e
+C0 -->|Có| C["Chuyển Ngừng dùng, ghi nhật ký. Không còn đưa vào<br/>gợi ý định khoản. Hiện Đã ngừng dùng<br/>QT-02, QT-62"]:::s --> E1([Kết thúc]):::e
+B -->|Dùng lại| R["Về Đang dùng, không hỏi xác nhận,<br/>ghi nhật ký, hiện Đã dùng lại<br/>QT-62"]:::s --> E4([Kết thúc]):::e
+B -->|Xóa| D{"Nghiệp vụ<br/>nạp sẵn?<br/>QT-48"}
+D -->|Có| X1["Không xóa.<br/>Xóa, bước 2a"]:::x
+D -->|Không| F{"Đã có bút toán<br/>dùng nghiệp vụ này?<br/>QT-02"}
+F -->|Có| X2["Không xóa.<br/>Xóa, bước 2b"]:::x
+F -->|Không| G["Hỏi xác nhận, xóa, ghi nhật ký,<br/>hiện Đã xóa nghiệp vụ mẫu<br/>QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

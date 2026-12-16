@@ -1,6 +1,6 @@
 # FIN-02 UC 4.7 Khai báo quy chế và lựa chọn chính sách kế toán
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.7 Khai báo quy chế và lựa chọn chính sách kế toán
 
@@ -147,3 +147,159 @@ Mỗi công ty có một giá trị cho mỗi lựa chọn, dùng cho mọi năm
 | 3 | Mức phải có đề xuất mua (từ Release 2) | Tổng giám đốc | 20.000.000 đ | Số lớn hơn 0. | Mua từ mức này, tính gồm thuế, phải có đề xuất mua được duyệt; số đã mua cộng dồn đạt mức thì chặn đề nghị thanh toán (FIN-22 QT-01, QT-04b). |
 | 4 | Số báo giá tối thiểu (từ Release 2) | Tổng giám đốc | 2 | Số nguyên từ 1 đến 5. | Số báo giá còn hiệu lực của các nhà cung cấp khác nhau khi đạt mức (FIN-22 QT-08). |
 | 5 | Số ngày cộng dồn (từ Release 2) | Tổng giám đốc | 30 ngày | Số nguyên từ 1 đến 90. | Số ngày tính số đã mua cộng dồn của một nhà cung cấp (FIN-22 QT-04a). |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Khai báo quy chế**
+
+```mermaid
+flowchart TD
+S([Mở thẻ Quy chế hạch toán, chọn công ty]) --> A{"Việc cần làm?"}
+A -->|Thêm hoặc sửa| B["Nhập theo Bảng 4.7a, đính kèm<br/>tệp văn bản đã ký, bấm Lưu.<br/>Quy chế đang được dẫn chiếu thì khóa số văn bản,<br/>chủ đề, ngày áp dụng; tệp cũ giữ nhãn Đã thay"]:::u
+B --> B1{"Thiếu trường bắt buộc ở Bảng 4.7a?"}
+B1 -->|Có| X3["Tô đỏ trường thiếu, không lưu.<br/>Quy chế, bước 3c"]:::x
+B1 -->|Không| B2{"Ngày ban hành sau hôm nay?"}
+B2 -->|Có| X4["Không lưu.<br/>Quy chế, bước 3d"]:::x
+B2 -->|Không| B3{"Ngày áp dụng trước ngày ban hành?"}
+B3 -->|Có| X5["Không lưu.<br/>Quy chế, bước 3e"]:::x
+B3 -->|Không| C{"Số văn bản đã có<br/>ở công ty này?<br/>QT-34"}
+C -->|Có| X1["Không lưu.<br/>Quy chế, bước 3a"]:::x
+C -->|Không| C1["Lưu, ghi nhật ký, hiện Đã lưu quy chế,<br/>chọn sẵn dòng quy chế. Sửa quy chế đang được dẫn chiếu<br/>thì vào báo cáo ngoại lệ<br/>QT-62, QT-85, QT-93"]:::s --> E1([Kết thúc]):::e
+A -->|Xóa| D{"Đang được một lựa chọn<br/>chính sách dẫn chiếu?<br/>QT-34"}
+D -->|Có| X2["Không xóa.<br/>Quy chế, bước 3b"]:::x
+D -->|Không| D0{"Hỏi xác nhận xóa quy chế.<br/>Bấm Xóa?<br/>QT-93"}
+D0 -->|Không| D2["Không xóa"]:::s --> E3([Kết thúc]):::e
+D0 -->|Có| D1["Xóa, ghi nhật ký,<br/>hiện Đã xóa quy chế<br/>QT-62"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Đổi lựa chọn chính sách kế toán**
+
+```mermaid
+flowchart TD
+S([Mở thẻ Lựa chọn chính sách, chọn công ty và năm]) --> A{"Có quyền<br/>Đổi chính sách?<br/>QT-63"}
+A -->|Không| A1["Chỉ xem, không có nút.<br/>Gọi thẳng thì từ chối. Ngoại lệ 4a"]:::x --> E1([Kết thúc]):::e
+A -->|Có| D{"Năm đã có bút toán ghi sổ?<br/>QT-36"}
+D -->|Có| X1["Khóa ô giá trị của mọi lựa chọn trong năm,<br/>hướng dẫn khai báo cho năm sau.<br/>Ngoại lệ 5b"]:::x
+D -->|Không| C["Bấm Sửa ở một lựa chọn, chọn giá trị,<br/>nhập lý do nếu khác giá trị nạp sẵn, bấm Lưu"]:::u
+C --> F{"Thiếu căn cứ pháp lý?<br/>QT-35"}
+F -->|Có| X2["Không lưu.<br/>Ngoại lệ 5c"]:::x
+F -->|Không| G{"Khác giá trị nạp sẵn theo luật?<br/>QT-35"}
+G -->|Không| L
+G -->|Có| G2{"Để trống lý do?<br/>QT-35"}
+G2 -->|Có| X4["Không lưu.<br/>Ngoại lệ 5e"]:::x
+G2 -->|Không| H{"Đã gắn quy chế dẫn chiếu?<br/>QT-35"}
+H -->|Không| X3["Không lưu.<br/>Ngoại lệ 5a"]:::x
+H -->|Có| H2{"Quy chế có tệp bản đã ký?"}
+H2 -->|Không| H3["Vẫn lưu, quy chế hiện nhãn Thiếu tệp,<br/>nhắc nên đính kèm tệp. Ngoại lệ 5d"]:::s --> L2
+H2 -->|Có| L2["Gửi thông báo kiểm soát cho Tổng giám đốc<br/>QT-84"]:::s --> L
+L["Lưu, ghi nhật ký Đổi chính sách kèm giá trị trước, sau.<br/>Vào báo cáo ngoại lệ, hiện Đã lưu lựa chọn,<br/>ở lại thẻ đang mở<br/>QT-62, QT-85, QT-93"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Bật, tắt lựa chọn kiểm soát nội bộ**
+
+```mermaid
+flowchart TD
+S([Mở thẻ Lựa chọn chính sách, chọn công ty và năm]) --> A0{"Công ty đã có<br/>năm tài chính?"}
+A0 -->|Chưa| A1["Ô Năm trống, hiện câu báo; người có quyền Tạo<br/>có liên kết mở 4.3. Lựa chọn chính sách, bước 1a"]:::x --> E0([Kết thúc]):::e
+A0 -->|Có| B{"Năm đã có lựa chọn<br/>nào được lưu?<br/>QT-36"}
+B -->|Rồi| B0["Nút Áp dụng cho năm ẩn,<br/>đổi từng lựa chọn bằng Sửa ở 4.7 #2"]:::s --> E1([Kết thúc]):::e
+B -->|Chưa| B1["Hiện giá trị đề xuất: của năm liền trước kèm căn cứ<br/>và quy chế dẫn chiếu; chưa có năm trước thì nạp sẵn theo luật.<br/>Phân hệ khác tạm dùng giá trị này"]:::s
+B1 --> C{"Người có quyền Đổi chính sách<br/>bấm Áp dụng cho năm?<br/>QT-63"}
+C -->|Không| E2([Kết thúc]):::e
+C -->|Có| D{"Có giá trị khác nạp sẵn<br/>mà chưa gắn quy chế?<br/>QT-35"}
+D -->|Có| X1["Không lưu.<br/>Ngoại lệ 5a"]:::x
+D -->|Không| D1["Quy chế thiếu tệp đã ký thì vẫn lưu,<br/>hiện nhãn Thiếu tệp. Ngoại lệ 5d"]:::s
+D1 --> F["Lưu các giá trị cho năm, ghi nhật ký,<br/>hiện Đã áp dụng lựa chọn chính sách năm,<br/>ở lại thẻ Lựa chọn chính sách<br/>QT-62"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Đổi tham số kiểm soát**
+
+```mermaid
+flowchart TD
+S([Người có quyền Đổi chính sách bấm Sửa ở một tham số]) --> A{"Tham số đang có giá trị<br/>Chờ xác nhận?<br/>QT-83"}
+A -->|Có| A1["Nút Sửa bị tắt, hiện đang chờ<br/>Tổng giám đốc xác nhận.<br/>Tham số, bước 3b"]:::x --> E1([Kết thúc]):::e
+A -->|Không| B["Nhập giá trị mới và lý do, bấm Lưu"]:::u
+B --> C{"Giá trị ngoài khoảng ở Bảng 4.7d,<br/>hoặc để trống lý do?"}
+C -->|Có| X1["Không lưu.<br/>Tham số, bước 3a"]:::x
+C -->|Không| D{"Tổng giám đốc xác nhận<br/>khi đổi ngưỡng đang Bật?<br/>QT-88"}
+D -->|Tắt| D1["Có hiệu lực ngay. Ghi nhật ký giá trị cũ, mới,<br/>gửi thông báo kiểm soát cho Tổng giám đốc,<br/>vào báo cáo ngoại lệ, hiện Đã đổi tham số<br/>QT-82, QT-84, QT-85"]:::s --> E2([Kết thúc]):::e
+D -->|Bật| F["Lưu ở Chờ xác nhận, gửi yêu cầu cho Tổng giám đốc,<br/>hiện Đã gửi Tổng giám đốc xác nhận.<br/>Trong lúc chờ vẫn dùng giá trị cũ<br/>QT-82, QT-83"]:::s
+F --> G{"Kết quả đề nghị"}
+G -->|Quá Số ngày nhắc lại| G1["Nhắc lại Tổng giám đốc,<br/>cứ chừng ấy ngày một lần.<br/>Tham số, bước 4b"]:::s --> G
+G -->|Người đề nghị rút| G3["Hiện Đã rút đề nghị,<br/>giá trị cũ giữ nguyên.<br/>Tham số, bước 4c"]:::u --> E5([Kết thúc]):::e
+G -->|Tổng giám đốc từ chối| G2["Giá trị mới không bao giờ có hiệu lực,<br/>người đề nghị nhận tin Lark. Tham số, bước 4a<br/>QT-83"]:::t --> E3([Kết thúc]):::e
+G -->|Tổng giám đốc xác nhận ở FIN-21| H["Có hiệu lực từ lúc xác nhận. Ghi nhật ký giá trị cũ, mới,<br/>người đề nghị nhận tin Lark về kết quả,<br/>vào báo cáo ngoại lệ<br/>QT-84, QT-85"]:::t --> E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Tổng giám đốc đổi lựa chọn của Tổng giám đốc**
+
+```mermaid
+flowchart TD
+S([Bấm Sửa ở nhóm Lựa chọn của Tổng giám đốc]) --> A{"Người bấm đang giữ vai trò<br/>Tổng giám đốc tại công ty?<br/>QT-88"}
+A -->|Không| A1["Nút Sửa bị tắt, kể cả Kế toán trưởng;<br/>gọi thẳng thì từ chối. Quản trị viên không mở được.<br/>Lựa chọn của Tổng giám đốc, bước 2a"]:::x --> E1([Kết thúc]):::e
+A -->|Có| B["Chọn giá trị mới, bấm Lưu.<br/>Không xét ma trận quyền"]:::t
+B --> C{"Số ngày nhắc lại<br/>ngoài 1 đến 30?"}
+C -->|Có| X1["Không lưu.<br/>Lựa chọn của Tổng giám đốc, bước 3a"]:::x
+C -->|Không| D["Lưu, có hiệu lực ngay. Tắt xác nhận khi còn<br/>tham số Chờ xác nhận thì đề nghị đó vẫn chờ: Lựa chọn của Tổng giám đốc, bước 3b.<br/>Ghi nhật ký, gửi thông báo kiểm soát cho Tổng giám đốc và Kế toán trưởng,<br/>vào báo cáo ngoại lệ, hiện Đã lưu lựa chọn<br/>QT-84, QT-85, QT-88"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

@@ -1,6 +1,6 @@
 # FIN-02 UC 4.13 Khai báo loại tiền, tỷ giá và ngân hàng lấy tỷ giá
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.13 Khai báo loại tiền, tỷ giá và ngân hàng lấy tỷ giá
 
@@ -163,3 +163,267 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 6 | Tự lấy tỷ giá | Bật thì hệ thống tự lấy tỷ giá hằng ngày của ngân hàng này (QT-79). | Ô đánh dấu, Có hoặc Không | Có | Không |
 | 7 | Kết nối | Kết nối dùng để lấy tỷ giá. Chỉ liệt kê kết nối loại Ngân hàng đã khai loại dữ liệu Tỷ giá, dùng chung hoặc riêng của công ty đang chọn, không Ngừng dùng (FIN-04 QT-34 f). Bắt buộc khi bật Tự lấy tỷ giá. | Ô chọn kết nối | Tùy trường 6 | |
 | 8 | Lý do đổi ngân hàng mặc định | Bắt buộc khi đổi ngân hàng mặc định của một loại tiền sang ngân hàng khác. | Chữ, nhiều dòng | Tùy trường 4 | Chuyển tài khoản thanh toán chính sang BIDV từ 01/07/2027 |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Loại tiền**
+
+```mermaid
+flowchart TD
+S([Bấm Thêm loại tiền, nhập Bảng 4.13a, bấm Lưu;<br/>hoặc người có quyền Sửa bấm Sửa, đổi tên, số chữ số thập phân]) --> A{"Mã loại tiền<br/>đã tồn tại?<br/>QT-52"}
+A -->|Có| X1["Không lưu.<br/>Loại tiền, bước 2a"]:::x
+A -->|Không| A2{"Mã không đúng<br/>3 chữ cái in hoa?<br/>QT-52"}
+A2 -->|Có| X5["Không lưu.<br/>Loại tiền, bước 2e"]:::x
+A2 -->|Không| A3{"Chưa nhập<br/>Tên loại tiền?"}
+A3 -->|Có| X6["Không lưu.<br/>Loại tiền, bước 2f"]:::x
+A3 -->|Không| B{"Đánh dấu đồng tiền hạch toán<br/>cho loại khác VND?<br/>QT-52"}
+B -->|Có| X2["Không lưu.<br/>Loại tiền, bước 2b"]:::x
+B -->|Không| C["Lưu Đang dùng, ghi nhật ký, hiện Đã thêm<br/>hoặc Đã lưu loại tiền, chọn sẵn dòng<br/>QT-62, QT-93"]:::s --> E1([Kết thúc]):::e
+N([Người có quyền Xóa bấm Ngừng dùng,<br/>Dùng lại hoặc Xóa một loại tiền]) --> N0{"Bấm nút nào?"}
+N0 -->|Ngừng dùng| N1{"Là VND?<br/>QT-52"}
+N1 -->|Có| X3["Không đổi gì.<br/>Loại tiền, bước 2c"]:::x
+N1 -->|Không| N4{"Còn nguồn tiền Đang dùng<br/>gắn vào?"}
+N4 -->|Có| X7["Không đổi trạng thái.<br/>Loại tiền, bước 2g"]:::x
+N4 -->|Không| N5["Hỏi xác nhận, chuyển Ngừng dùng,<br/>ghi nhật ký, hiện Đã ngừng dùng<br/>QT-02, QT-62, QT-93"]:::s --> E3([Kết thúc]):::e
+N0 -->|Dùng lại| N6["Chuyển Đang dùng, ghi nhật ký,<br/>hiện Đã dùng lại loại tiền<br/>QT-62"]:::s --> E4([Kết thúc]):::e
+N0 -->|Xóa| N2{"Loại tiền<br/>đã được dùng?<br/>QT-02"}
+N2 -->|Có| X4["Không xóa.<br/>Loại tiền, bước 2d"]:::x
+N2 -->|Không| N3["Hỏi xác nhận, xóa, ghi nhật ký,<br/>hiện Đã xóa loại tiền<br/>QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+
+class N e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Thêm ngân hàng lấy tỷ giá**
+
+```mermaid
+flowchart TD
+S([Mở thẻ Ngân hàng lấy tỷ giá,<br/>chọn công ty]) --> A["Hiện danh sách. Ngân hàng của các nguồn tiền<br/>ngoại tệ đã có sẵn trong danh sách<br/>QT-77"]:::s
+A --> B["Người có quyền Tạo bấm Thêm ngân hàng,<br/>nhập Bảng 4.13c, bấm Lưu"]:::u
+B --> C{"Trùng công ty, ngân hàng<br/>và loại tiền với dòng đã có?<br/>QT-77"}
+C -->|Có| X1["Không lưu.<br/>Ngoại lệ N3a"]:::x
+C -->|Không| D{"Bật Tự lấy tỷ giá<br/>mà chưa chọn kết nối?<br/>QT-79"}
+D -->|Có| X2["Không lưu.<br/>Ngoại lệ N3b"]:::x
+D -->|Không| D2{"Thứ tự ưu tiên trùng ngân hàng khác<br/>của cùng công ty và loại tiền?"}
+D2 -->|Có| X3["Không lưu.<br/>Ngoại lệ N3c"]:::x
+D2 -->|Không| F["Lưu Đang dùng, ghi nhật ký,<br/>hiện Đã thêm vào danh sách ngân hàng lấy tỷ giá<br/>QT-62"]:::s --> E1([Kết thúc]):::e
+R([Người có quyền Xóa bấm Dùng lại hoặc Xóa<br/>ở một ngân hàng]) --> R0{"Bấm nút nào?"}
+R0 -->|Dùng lại| R1["Chuyển Đang dùng, ghi nhật ký, hiện Đã dùng lại.<br/>Loại tiền đã có ngân hàng mặc định khác thì ngân hàng này<br/>không là mặc định, hiện câu nhắc<br/>QT-77"]:::s --> E2([Kết thúc]):::e
+R0 -->|Xóa| R2{"Ngân hàng đã được dùng<br/>trên chứng từ?<br/>QT-02"}
+R2 -->|Có| X4["Không xóa, hướng dẫn ngừng dùng"]:::x
+R2 -->|Không| R3["Hỏi xác nhận, xóa, ghi nhật ký,<br/>hiện Đã xóa khỏi danh sách<br/>QT-62, QT-93"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Đổi ngân hàng mặc định, ngừng dùng ngân hàng**
+
+```mermaid
+flowchart TD
+S([Người có quyền Sửa đánh dấu<br/>mặc định ở ngân hàng khác]) --> A{"Đã nhập<br/>lý do đổi?<br/>QT-77"}
+A -->|Chưa| X1["Không lưu.<br/>Ngoại lệ N4a"]:::x
+A -->|Rồi| B["Bỏ dấu ở ngân hàng cũ, lưu lý do, ghi nhật ký.<br/>Ngân hàng mới dùng cho chứng từ có ngày từ ngày đổi;<br/>chứng từ trước ngày đổi vẫn dùng ngân hàng cũ<br/>QT-77, QT-62"]:::s --> E1([Kết thúc]):::e
+G([Bỏ dấu ngân hàng mặc định, hoặc<br/>người có quyền Xóa bấm Ngừng dùng]) --> G1{"Là ngân hàng mặc định duy nhất<br/>và công ty đã có giao dịch ngoại tệ?<br/>QT-37"}
+G1 -->|Có| X2["Không lưu.<br/>Ngoại lệ N4b, N6a"]:::x
+G1 -->|Không| G2{"Ngừng dùng mà ngân hàng còn<br/>nguồn tiền ngoại tệ Đang dùng?<br/>QT-77"}
+G2 -->|Có| X3["Không ngừng dùng.<br/>Ngoại lệ N6b"]:::x
+G2 -->|Không| G3["Hỏi xác nhận khi ngừng dùng, lưu, ghi nhật ký.<br/>Ngân hàng Ngừng dùng không còn được chọn tự động;<br/>tỷ giá và chứng từ cũ giữ nguyên<br/>QT-02, QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+
+class G e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Nhập tỷ giá**
+
+```mermaid
+flowchart TD
+S([Bấm Thêm tỷ giá: chọn ngoại tệ, ngày,<br/>ngân hàng công bố, loại tỷ giá]) --> A["Ô ngân hàng điền sẵn ngân hàng mặc định của loại tiền;<br/>chọn được mọi ngân hàng trong danh mục. Ô ngoại tệ không hiện<br/>đồng tiền hạch toán và loại tiền Ngừng dùng<br/>QT-77, QT-54"]:::s
+A --> B{"Loại tỷ giá<br/>là Trung bình?"}
+B -->|Có| B1["Nhập tỷ giá mua và bán chuyển khoản;<br/>hệ thống tính trung bình cộng<br/>QT-53"]:::u
+B -->|Không| B2["Nhập thẳng tỷ giá<br/>Mua hoặc Bán"]:::u
+B1 --> C["Đính kèm tệp chứng cứ nếu có, bấm Lưu<br/>QT-79"]:::u
+B2 --> C
+C --> D{"Trùng loại tiền, ngân hàng,<br/>ngày và loại tỷ giá?<br/>QT-53"}
+D -->|Có| X1["Không lưu.<br/>Ngoại lệ 4a"]:::x
+D -->|Không| F{"Tỷ giá nhỏ hơn<br/>hoặc bằng 0?"}
+F -->|Có| X2["Không lưu.<br/>Ngoại lệ 4b"]:::x
+F -->|Không| G2{"Ngày áp dụng sau hôm nay?"}
+G2 -->|Có| X6["Không lưu.<br/>Ngoại lệ 4e"]:::x
+G2 -->|Không| G3{"Loại Trung bình mà tỷ giá mua chuyển khoản<br/>nhỏ hơn hoặc bằng 0, hoặc lớn hơn tỷ giá bán?"}
+G3 -->|Có| X7["Không lưu.<br/>Ngoại lệ 4f"]:::x
+G3 -->|Không| G{"Chưa có<br/>tệp chứng cứ?<br/>QT-79"}
+G -->|Có| G4["Vẫn lưu, dòng hiện nhãn Thiếu tệp,<br/>nhắc nên đính kèm. Ngoại lệ 4d"]:::s --> H
+G -->|Không| H["Lưu nguồn Nhập tay, ghi nhật ký,<br/>vào báo cáo ngoại lệ tháng, hiện Đã thêm tỷ giá<br/>QT-79, QT-85"]:::s --> E1([Kết thúc]):::e
+Q([Sửa hoặc xóa một dòng tỷ giá]) --> Q1{"Dòng nguồn Tự lấy<br/>từ ngân hàng?<br/>QT-79"}
+Q1 -->|Có| X4["Không sửa, không xóa được;<br/>đã dùng thì có nút Thay dòng sai<br/>QT-79"]:::x
+Q1 -->|Không| Q2{"Đã dùng để tính<br/>trên chứng từ?<br/>QT-03"}
+Q2 -->|Có| X5["Không lưu, hướng dẫn Thay dòng sai.<br/>Ngoại lệ 4c"]:::x
+Q2 -->|Không| Q3["Lưu hoặc xóa (xóa thì hỏi xác nhận, bấm Không<br/>thì không xóa), ghi nhật ký,<br/>không cần Tổng giám đốc xác nhận<br/>QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+
+class Q e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Nhập tỷ giá từ tệp**
+
+```mermaid
+flowchart TD
+S([Người có quyền Tạo bấm Nhập từ tệp,<br/>tải mẫu tệp theo Bảng 4.13b]) --> A["Chọn tệp đã điền, đính kèm một tệp chứng cứ<br/>cho cả lượt nhập, bấm Nhập"]:::u
+A --> A1{"Tệp sai loại<br/>hoặc có mã độc?"}
+A1 -->|Có| X3["Không nhập dòng nào, hiện<br/>tệp không hợp lệ, hãy chọn tệp khác"]:::x
+A1 -->|Không| B{"Tệp quá 5.000 dòng<br/>hoặc 5 MB?"}
+B -->|Có| X1["Không nhập dòng nào.<br/>Nhập từ tệp, bước 2a"]:::x
+B -->|Không| B2{"Hỏi xác nhận nhập số dòng từ tệp.<br/>Bấm Nhập tệp?<br/>QT-93"}
+B2 -->|Không| B3["Không nhập"]:::s --> E2([Kết thúc]):::e
+B2 -->|Có| D["Xét từng dòng: dòng đúng thêm với nguồn Nhập từ tệp;<br/>trùng ngày, ngân hàng, loại tiền, loại tỷ giá với dòng đã có<br/>hoặc dòng trước trong tệp thì bỏ qua; dòng lỗi ghi lý do.<br/>Lỗi hệ thống giữa chừng thì hủy cả lượt<br/>QT-53"]:::s
+D --> C{"Chưa đính kèm<br/>tệp chứng cứ?<br/>QT-79"}
+C -->|Có| C1["Vẫn nhập, các dòng đã thêm hiện nhãn Thiếu tệp,<br/>nhắc nên đính kèm sau. Nhập từ tệp, bước 2b"]:::s --> F
+C -->|Không| C2["Gắn tệp chứng cứ vào từng dòng đã thêm"]:::s --> F
+F["Hiện kết quả từng dòng và số dòng đã thêm, bỏ qua, lỗi.<br/>Ghi nhật ký, dòng đã thêm vào báo cáo ngoại lệ<br/>QT-62, QT-85"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Thay dòng tỷ giá sai**
+
+```mermaid
+flowchart TD
+S([Người có quyền Sửa bấm Thay dòng sai<br/>trên dòng tỷ giá đã dùng để tính<br/>QT-79]) --> A["Nhập tỷ giá đúng, lý do,<br/>tệp chứng cứ, bấm Lưu"]:::u
+A --> B{"Thiếu lý do?"}
+B -->|Có| X1["Không lưu.<br/>Thay dòng sai, bước 2a"]:::x
+B -->|Không| B2{"Hỏi xác nhận thay dòng, nêu số chứng từ<br/>đã dùng dòng cũ. Bấm Thay dòng?<br/>QT-93"}
+B2 -->|Không| B3["Không lưu"]:::s --> E2([Kết thúc]):::e
+B2 -->|Có| B4{"Dòng cũ đã Đã thay<br/>do lệnh trước?"}
+B4 -->|Có| X2["Từ chối, hiện dòng tỷ giá này đã được thay"]:::x
+B4 -->|Không| C["Thêm dòng mới cùng loại tiền, ngân hàng, ngày,<br/>loại tỷ giá; thiếu tệp thì dòng thay hiện nhãn Thiếu tệp.<br/>Dòng cũ thành Đã thay, không còn được chọn;<br/>chứng từ đã ghi sổ giữ tỷ giá đã ghi<br/>QT-03, QT-53"]:::s
+C --> D["Hiện danh sách chứng từ đã dùng dòng cũ để kế toán sửa thẳng<br/>trên phiếu gốc ở FIN-13; kỳ đã khóa thì mở lại kỳ.<br/>Ghi nhật ký, đưa vào báo cáo ngoại lệ<br/>QT-20.1, QT-62, QT-85"]:::s
+D --> T["Gửi thông báo kiểm soát<br/>cho Tổng giám đốc<br/>QT-84"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Tự lấy tỷ giá hằng ngày**
+
+```mermaid
+flowchart TD
+S([Mỗi ngày, với ngân hàng<br/>bật Tự lấy tỷ giá]) --> A{"Lấy tỷ giá qua kết nối<br/>FIN-04 thành công?"}
+A -->|Không| A1["Không tạo dòng; lỗi kết nối ghi nhận, Kế toán trưởng<br/>và quản trị viên được báo theo FIN-04 QT-15.<br/>Người dùng nhập tay nếu cần. Ngoại lệ 5a"]:::s --> E1([Kết thúc]):::e
+A -->|Có| A2{"Ngày đó đã có dòng Nhập tay hoặc<br/>Nhập từ tệp cùng loại tiền, ngân hàng,<br/>loại tỷ giá?"}
+A2 -->|Có| A3["Giữ dòng đã có, không ghi đè<br/>FIN-04 QT-34"]:::s --> E5([Kết thúc]):::e
+A2 -->|Không| B{"Ngày đó đã có dòng<br/>Tự lấy từ ngân hàng?"}
+B -->|Chưa| B1["Thêm dòng nguồn Tự lấy từ ngân hàng<br/>QT-79"]:::s --> E2([Kết thúc]):::e
+B -->|Rồi| C{"Dòng đó đã<br/>dùng để tính?<br/>QT-79"}
+C -->|Chưa| C1["Ghi đè bằng tỷ giá mới,<br/>ghi nhật ký. Ngoại lệ 5b"]:::s --> E3([Kết thúc]):::e
+C -->|Rồi| C2["Giữ nguyên dòng cũ.<br/>Ngoại lệ 5b"]:::s --> E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Chọn tỷ giá khi lập chứng từ ngoại tệ**
+
+```mermaid
+flowchart TD
+S([Lập chứng từ ngoại tệ ở phân hệ khác]) --> A{"Chứng từ đi qua<br/>tài khoản ngân hàng?<br/>QT-78"}
+A -->|Có| A1["Lấy ngân hàng<br/>của nguồn tiền"]:::s
+A -->|Không| B{"Công ty đã có<br/>ngân hàng mặc định?<br/>QT-37"}
+B -->|Chưa| X1["Báo chưa khai báo ngân hàng mặc định,<br/>dẫn về màn hình này. Ngoại lệ N5e"]:::x
+B -->|Rồi| B1{"Ngân hàng mặc định có công bố<br/>tỷ giá loại tiền này?<br/>QT-78"}
+B1 -->|Có| B5["Lấy ngân hàng mặc định"]:::s
+B1 -->|Không bao giờ| B2{"Ngân hàng kế tiếp theo<br/>thứ tự ưu tiên có công bố?<br/>QT-78"}
+B2 -->|Có| B3["Lấy ngân hàng đó.<br/>Ngoại lệ N5c"]:::s
+B2 -->|Không ngân hàng nào| B4["Kế toán tự quy đổi qua đồng tiền trung gian,<br/>nhập tay tỷ giá. Hệ thống không tự quy đổi.<br/>Ngoại lệ N5d"]:::u --> E1([Kết thúc]):::e
+A1 --> C
+B5 --> C
+B3 --> C
+C{"Ngân hàng có tỷ giá<br/>ở ngày chứng từ?"}
+C -->|Có| H["Dùng tỷ giá đó, lưu ngân hàng đã dùng trên chứng từ.<br/>Kế toán đổi được sang ngân hàng khác có tỷ giá ngày đó<br/>QT-78"]:::s --> E2([Kết thúc]):::e
+C -->|Không| C2{"Ngân hàng có dòng tỷ giá nào<br/>trước ngày cần dùng?"}
+C2 -->|Không| X2["Ô tỷ giá để trống; người lập gõ tỷ giá<br/>hoặc nhờ Kế toán trưởng bổ sung dòng tỷ giá.<br/>Ngoại lệ N5f"]:::u --> E4([Kết thúc]):::e
+C2 -->|Có| D1["Dùng dòng gần nhất trước đó của cùng ngân hàng,<br/>dù cũ bao nhiêu ngày, hiện ngày của tỷ giá được dùng.<br/>Ngoại lệ N5a"]:::s --> D2
+D2{"Chứng từ chưa ghi sổ, sau đó ngân hàng<br/>có dòng đúng ngày?"}
+D2 -->|Có| D3["Khi mở lại hoặc ghi sổ hiện đã có tỷ giá đúng ngày,<br/>hãy chọn lại trước khi ghi sổ"]:::s --> E3([Kết thúc]):::e
+D2 -->|Không| H
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

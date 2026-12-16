@@ -1,6 +1,6 @@
 # FIN-02 UC 4.12 Khai báo tài khoản ngầm định
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.12 Khai báo tài khoản ngầm định
 
@@ -52,3 +52,61 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 4 | Vai trò dòng | Chọn một trong 11 giá trị. Nhóm tiền và công nợ: Tiền, Phải trả, Phải thu, **Tạm ứng**. Nhóm thuế: **Thuế giá trị gia tăng** đầu vào, Thuế giá trị gia tăng đầu ra. Nhóm doanh thu và chi phí: Doanh thu, **Giảm trừ doanh thu**, Chi phí. Nhóm tỷ giá: Lãi **chênh lệch tỷ giá**, Lỗ chênh lệch tỷ giá. | Ô chọn | Có | Tiền |
 | 5 | Bên | Nợ hoặc Có | Ô chọn | Có | Có |
 | 6 | Tài khoản | Tài khoản theo **Thông tư 99**. Dòng dùng chung chỉ chọn tài khoản dùng chung (QT-04). | Ô chọn tài khoản | Có | 1111 |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm và sửa tài khoản ngầm định**
+
+```mermaid
+flowchart TD
+S([Người có quyền Tạo bấm Thêm, hoặc người có quyền Sửa<br/>bấm Sửa; nhập Bảng 4.12, bấm Lưu]) --> A["Dòng dùng chung chỉ chọn được tài khoản dùng chung;<br/>dòng riêng của một công ty chọn thêm tài khoản riêng của công ty đó<br/>QT-04"]:::s
+A --> B{"Thiếu vai trò dòng,<br/>bên hoặc tài khoản?"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ 3b"]:::x
+B -->|Không| C{"Trùng công ty, loại chứng từ,<br/>loại nghiệp vụ và vai trò dòng<br/>với một dòng đã có?<br/>QT-50"}
+C -->|Có| X2["Không lưu.<br/>Ngoại lệ 3a"]:::x
+C -->|Không| F["Lưu Đang dùng, ghi nhật ký, vào báo cáo ngoại lệ tháng.<br/>Chỉ áp dụng cho chứng từ lập sau lúc đổi. Hiện câu báo, về danh sách<br/>QT-50, QT-62, QT-85"]:::s --> E1([Kết thúc]):::e
+N([Người có quyền Xóa bấm Ngừng dùng hoặc Dùng lại trên một dòng]) --> N1{"Bấm nút nào?"}
+N1 -->|Ngừng dùng| N2["Hỏi xác nhận, chuyển Ngừng dùng, không còn dùng để điền sẵn.<br/>Ghi nhật ký, vào báo cáo ngoại lệ, hiện Đã ngừng dùng<br/>QT-02, QT-85, QT-93"]:::s --> E2([Kết thúc]):::e
+N1 -->|Dùng lại| N3["Về Đang dùng, không hỏi xác nhận,<br/>ghi nhật ký, hiện Đã dùng lại<br/>QT-62"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Điền sẵn tài khoản khi lập chứng từ**
+
+```mermaid
+flowchart TD
+S([Lập chứng từ ở phân hệ khác]) --> A["Tìm các dòng Đang dùng khớp loại nghiệp vụ<br/>và vai trò dòng, xét lần lượt bốn bậc. Trong mỗi bậc,<br/>dòng đúng loại nghiệp vụ xét trước dòng để trống loại nghiệp vụ<br/>QT-50"]:::s
+A --> B1{"1. Có dòng riêng của công ty,<br/>đúng loại chứng từ?"}
+B1 -->|Không| B2{"2. Có dòng riêng của công ty,<br/>để trống loại chứng từ?"}
+B2 -->|Không| B3{"3. Có dòng dùng chung,<br/>đúng loại chứng từ?"}
+B3 -->|Không| B4{"4. Có dòng dùng chung,<br/>để trống loại chứng từ?"}
+B4 -->|Không| N["Ô tài khoản để trống,<br/>người lập tự chọn.<br/>Ngoại lệ 4a"]:::s --> E1([Kết thúc]):::e
+B1 -->|Có| T
+B2 -->|Có| T
+B3 -->|Có| T
+B4 -->|Có| T["Trong bậc khớp, lấy dòng đúng loại nghiệp vụ trước,<br/>rồi dòng để trống loại nghiệp vụ. Điền tài khoản vào đúng bên<br/>Nợ hoặc Có. Người dùng sửa được trước khi ghi sổ<br/>QT-50"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

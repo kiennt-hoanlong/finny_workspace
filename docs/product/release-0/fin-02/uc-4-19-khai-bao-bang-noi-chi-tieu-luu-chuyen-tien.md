@@ -1,6 +1,6 @@
 # FIN-02 UC 4.19 Khai báo bảng nối chỉ tiêu lưu chuyển tiền
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.19 Khai báo bảng nối chỉ tiêu lưu chuyển tiền
 
@@ -166,3 +166,114 @@ Ghi chú cho kế toán khi kiểm tra bảng:
 - Tiền trả nhà cung cấp tài sản cố định qua 331 thì bảng cho 02. Kế toán thêm dòng có nghiệp vụ mẫu riêng như ví dụ ở wireframe, hoặc sửa trên bút toán.
 
 Sơ đồ luồng của use case này nằm trên trang Release 0, dựng từ luồng chính và luồng ngoại lệ ở trên.
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Xem, thử tra và thêm dòng**
+
+```mermaid
+flowchart TD
+S([Chọn menu Danh mục › Nối lưu chuyển tiền,<br/>hoặc đường dẫn ở mẫu B03]) --> A{"Người mở giữ<br/>vai trò Quản trị?<br/>QT-63"}
+A -->|Có| X1["Không hiện bảng.<br/>Ngoại lệ 1a"]:::x
+A -->|Không| B["Hiện bảng nối dùng chung, sắp theo chiều rồi chỉ tiêu:<br/>chiều, tài khoản đối ứng, nghiệp vụ mẫu, chỉ tiêu,<br/>Nạp sẵn hoặc Tự thêm, người sửa gần nhất<br/>QT-01, QT-90"]:::s
+B --> C["Lọc theo chiều, chỉ tiêu,<br/>tìm theo tài khoản đối ứng"]:::u
+C --> D{"Bấm nút nào?"}
+D -->|Thử tra| T["Chọn chiều, tài khoản đối ứng,<br/>nghiệp vụ mẫu nếu có"]:::u --> T1["Hiện chỉ tiêu sẽ gắn và dòng nối đã khớp;<br/>không dòng nào khớp thì Chưa phân loại<br/>QT-90, QT-92"]:::s --> E1([Kết thúc]):::e
+D -->|Thêm dòng| F["Người có quyền Tạo nhập chiều, tài khoản đối ứng,<br/>nghiệp vụ mẫu nếu có, chỉ tiêu; bấm Lưu.<br/>Ô chỉ tiêu không có dòng tổng<br/>QT-04, QT-63, QT-90"]:::u
+F --> K["Kiểm tra và lưu:<br/>xem hình tiếp theo"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Kiểm tra và lưu dòng ánh xạ**
+
+```mermaid
+flowchart TD
+S([Bấm Lưu ở dòng thêm mới<br/>hoặc dòng đang sửa]) --> A{"Trùng dòng đã có ở cả ba ô:<br/>chiều, tài khoản đối ứng, nghiệp vụ mẫu?<br/>QT-90"}
+A -->|Có| X1["Không lưu.<br/>Ngoại lệ 5a"]:::x
+A -->|Không| B{"Tài khoản đối ứng là<br/>tài khoản riêng?<br/>QT-04"}
+B -->|Có| X2["Không lưu.<br/>Ngoại lệ 5b"]:::x
+B -->|Không| C{"Chỉ tiêu là dòng tổng?<br/>QT-90"}
+C -->|Có| X3["Không lưu.<br/>Ngoại lệ 5c"]:::x
+C -->|Không| D{"Nghiệp vụ mẫu không có dòng tiền<br/>đối ứng tài khoản đã chọn?"}
+D -->|Có| X4["Không lưu.<br/>Ngoại lệ 5d"]:::x
+D -->|Không| F{"Thiếu trường<br/>bắt buộc?"}
+F -->|Có| X5["Không lưu.<br/>Ngoại lệ 5e"]:::x
+F -->|Không| G["Lưu dòng; dòng mới mang nhãn Tự thêm.<br/>Ghi nhật ký giá trị trước và sau,<br/>đưa vào báo cáo ngoại lệ của tháng.<br/>Hiện Đã thêm dòng nối, chọn sẵn dòng mới<br/>QT-62, QT-85, QT-90"]:::s
+G --> H["Dòng tiền ghi sổ từ lúc này dùng bảng mới;<br/>dòng tiền đã ghi sổ giữ chỉ tiêu cũ<br/>QT-90"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Sửa và xóa dòng**
+
+```mermaid
+flowchart TD
+S([Bấm Sửa hoặc Xóa<br/>trên một dòng]) --> A{"Bấm nút nào?"}
+A -->|Sửa| B{"Dòng nạp sẵn?<br/>QT-90"}
+B -->|Có| B1["Chỉ đổi được chỉ tiêu; chiều, tài khoản đối ứng,<br/>nghiệp vụ mẫu giữ nguyên"]:::u --> L
+B -->|Không| B2["Đổi được mọi ô"]:::u --> L
+L["Bấm Lưu: kiểm tra và lưu như hình trên,<br/>ghi nhật ký giá trị trước và sau<br/>QT-62, QT-85"]:::s --> E1([Kết thúc]):::e
+A -->|Xóa| C{"Dòng nạp sẵn?<br/>QT-90"}
+C -->|Có| X1["Không có nút Xóa; gửi thẳng dữ liệu<br/>thì không xóa.<br/>Ngoại lệ 7a"]:::x
+C -->|Không| D["Hỏi xác nhận,<br/>người dùng bấm Xóa dòng"]:::u
+D --> F["Xóa dòng, ghi nhật ký, đưa vào báo cáo ngoại lệ.<br/>Dòng tiền ghi sổ sau đó dùng dòng chung hơn<br/>QT-62, QT-85, QT-90"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Thứ tự gắn chỉ tiêu cho một dòng tiền khi ghi sổ**
+
+```mermaid
+flowchart TD
+S([Dòng tiền được ghi sổ ở FIN-13]) --> A{"Phân hệ lập chứng từ<br/>đã quy định chỉ tiêu?<br/>QT-90"}
+A -->|Có| A1["Dùng chỉ tiêu của phân hệ,<br/>ví dụ tiền chuyển giữa hai công ty ở FIN-10"]:::s --> E1([Kết thúc]):::e
+A -->|Không| B{"Có dòng nối cùng nghiệp vụ mẫu, cùng chiều,<br/>tài khoản đối ứng khớp?<br/>QT-90"}
+B -->|Có| B1["Dùng dòng có tài khoản chi tiết nhất"]:::s --> E2([Kết thúc]):::e
+B -->|Không| C{"Có dòng không nghiệp vụ mẫu, cùng chiều,<br/>tài khoản đối ứng khớp?<br/>QT-90"}
+C -->|Có| C1["Dùng dòng có tài khoản chi tiết nhất,<br/>ví dụ 6421 trước 642"]:::s --> E3([Kết thúc]):::e
+C -->|Không| D["Gắn Chưa phân loại,<br/>cảnh báo trước khi khóa kỳ<br/>QT-92"]:::s --> E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

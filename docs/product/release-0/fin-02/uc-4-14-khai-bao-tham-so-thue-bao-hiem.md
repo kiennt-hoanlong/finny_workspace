@@ -1,6 +1,6 @@
 # FIN-02 UC 4.14 Khai báo tham số thuế, bảo hiểm (từ Release 2)
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.14 Khai báo tham số thuế, bảo hiểm
 
@@ -102,3 +102,88 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 5 | Hiệu lực từ ngày | Chung cho cả biểu | Ngày, dd/mm/yyyy | Có | 01/01/2027 |
 | 6 | Hiệu lực đến ngày | Hệ thống điền khi có biểu mới | Ngày, dd/mm/yyyy | Không | |
 | 7 | Căn cứ pháp lý | Chung cho cả biểu: số hiệu văn bản và điều khoản (QT-56) | Chữ, tối đa 300 ký tự | Có | Luật **Thuế thu nhập cá nhân**, biểu thuế lũy tiến từng phần |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm tham số và đổi mức**
+
+```mermaid
+flowchart TD
+S([Từ Release 2. Người có quyền Tạo bấm Thêm tham số,<br/>hoặc người có quyền Sửa bấm Đổi mức; nhập giá trị,<br/>ngày hiệu lực, căn cứ pháp lý, bấm Lưu]) --> A{"Dữ liệu hợp lệ?<br/>QT-55"}
+A -->|Trùng mã và ngày hiệu lực| X1["Không lưu. Ngoại lệ 2a"]:::x
+A -->|Hết hiệu lực trước ngày hiệu lực| X2["Không lưu. Ngoại lệ 2b"]:::x
+A -->|Thiếu căn cứ pháp lý| X3["Không lưu. Ngoại lệ 2c"]:::x
+A -->|Ngày thuộc kỳ đã khóa| X4["Không lưu. Ngoại lệ 2d"]:::x
+A -->|Giá trị âm hoặc trên 100%| X5["Không lưu. Ngoại lệ 2e"]:::x
+A -->|Chồng khoảng hiệu lực| X6["Không lưu. Ngoại lệ 2f"]:::x
+A -->|Thiếu trường bắt buộc| X12["Không lưu, đánh dấu đỏ trường thiếu.<br/>Ngoại lệ 2g"]:::x
+A -->|Hợp lệ| AH{"Ngày hiệu lực trước hôm nay,<br/>kỳ còn mở?"}
+AH -->|Có| AQ{"Hộp xác nhận nêu số chứng từ đã ghi sổ<br/>từ ngày đó vẫn giữ mức cũ. Bấm Lưu?<br/>Ngoại lệ 2d"}
+AQ -->|Không| AN["Không lưu"]:::s --> E5([Kết thúc]):::e
+AQ -->|Có| B
+AH -->|Không| B["Lưu mức mới Chờ xác nhận, gửi yêu cầu<br/>cho Tổng giám đốc công ty mẹ; phân hệ vẫn dùng mức cũ<br/>QT-55, QT-83"]:::s
+B --> C{"Người đề nghị bấm Rút đề nghị<br/>trước khi có quyết định?"}
+C -->|Có| C1{"Tổng giám đốc đã quyết<br/>(xác nhận hoặc từ chối) trước lúc rút?"}
+C1 -->|Có| X7["Không rút. Ngoại lệ 6a"]:::x
+C1 -->|Không| R["Yêu cầu Đã rút, bỏ mức chờ<br/>QT-55 h"]:::s --> E1([Kết thúc]):::e
+C -->|Không| D{"Tổng giám đốc công ty mẹ<br/>xác nhận?"}:::a
+D -->|Từ chối| X8["Mức mới không có hiệu lực, mức cũ giữ nguyên,<br/>tin Lark cho người đề nghị. Ngoại lệ 5a"]:::x
+D -->|Xác nhận| F["Đóng dòng cũ ngày liền trước ngày hiệu lực mới,<br/>ghi nhật ký, đưa vào báo cáo ngoại lệ<br/>QT-03, QT-85"]:::s --> E2([Kết thúc]):::e
+T([Người có quyền Sửa bấm Thay mức sai<br/>trên mức đã dùng để tính]) --> T1{"Đủ lý do và căn cứ pháp lý?"}
+T1 -->|Không| X9["Không lưu. Thay mức sai, bước 2a"]:::x
+T1 -->|Có| T2["Lưu mức thay thế cùng mã, cùng ngày hiệu lực,<br/>Chờ xác nhận<br/>QT-55, QT-83"]:::s --> T3{"Tổng giám đốc công ty mẹ<br/>xác nhận?"}:::a
+T3 -->|Từ chối| X10["Mức cũ giữ nguyên.<br/>Thay mức sai, bước 4a"]:::x
+T3 -->|Xác nhận| T4["Mức cũ chuyển Đã thay, chứng từ đã ghi sổ<br/>giữ số đã ghi; ghi nhật ký, báo cáo ngoại lệ<br/>QT-85"]:::s --> E3([Kết thúc]):::e
+M([Sửa giá trị hoặc xóa một mức]) --> M1{"Mức đã dùng để tính?<br/>QT-03"}
+M1 -->|Có| X11["Không lưu. Ngoại lệ 3a"]:::x
+M1 -->|Không| M2["Sửa, xóa được, chờ Tổng giám đốc xác nhận<br/>như thêm mức mới<br/>QT-83"]:::s --> E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+class T e
+class M e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Biểu thuế thu nhập cá nhân**
+
+```mermaid
+flowchart TD
+S([Từ Release 2. Người có quyền Tạo mở thẻ Biểu thuế<br/>thu nhập cá nhân, bấm Thêm biểu mới, nhập ngày hiệu lực,<br/>căn cứ pháp lý, các bậc theo Bảng 4.14b, bấm Lưu]) --> A{"Biểu hợp lệ?<br/>QT-56"}
+A -->|Trùng bậc và ngày hiệu lực| X1["Không lưu. Biểu thuế, bước 3a"]:::x
+A -->|Thu nhập đến không lớn hơn thu nhập từ| X2["Không lưu. Biểu thuế, bước 3b"]:::x
+A -->|Thiếu căn cứ pháp lý| X3["Không lưu. Biểu thuế, bước 3c"]:::x
+A -->|Bậc không nối liền bậc trước| X5["Không lưu. Biểu thuế, bước 3e"]:::x
+A -->|Thiếu trường hoặc thuế suất ngoài 0 đến 100| X7["Không lưu. Biểu thuế, bước 3f"]:::x
+A -->|Hợp lệ| B["Lưu cả biểu Chờ xác nhận, gửi một yêu cầu<br/>cho Tổng giám đốc công ty mẹ<br/>QT-56, QT-83"]:::s
+B --> C{"Người đề nghị bấm Rút đề nghị?"}
+C -->|Có| C1{"Tổng giám đốc đã quyết<br/>trước lúc rút?"}
+C1 -->|Có| X8["Không rút. Ngoại lệ 6a"]:::x
+C1 -->|Không| R["Đã rút đề nghị biểu thuế"]:::s --> E1([Kết thúc]):::e
+C -->|Không| D{"Tổng giám đốc công ty mẹ<br/>xác nhận?"}:::a
+D -->|Từ chối| X6["Biểu mới không có hiệu lực, biểu cũ giữ nguyên.<br/>Biểu thuế, bước 4a"]:::x
+D -->|Xác nhận| F["Đóng các bậc của biểu cũ, ghi nhật ký,<br/>đưa biểu mới vào báo cáo ngoại lệ<br/>QT-03, QT-85"]:::s --> E2([Kết thúc]):::e
+M([Sửa một bậc của biểu đã dùng để tính]) --> X4["Không lưu. Biểu thuế, bước 3d<br/>QT-03"]:::x
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+class M e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

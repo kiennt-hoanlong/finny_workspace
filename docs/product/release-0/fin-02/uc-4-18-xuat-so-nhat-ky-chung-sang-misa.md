@@ -1,6 +1,6 @@
 # FIN-02 UC 4.18 Xuất Sổ Nhật ký chung sang MISA (đã chuyển sang FIN-13)
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.18 Xuất Sổ Nhật ký chung sang MISA
 
@@ -35,3 +35,25 @@ Use case này đã chuyển sang FIN-13 FIN_But toan va so cai theo quyết đ�
 | 10 | Trang 3 "So với lượt trước" | Chỉ có khi kỳ đã có lượt xuất. Mỗi dòng có số bút toán, ngày hạch toán và một nhãn: Mới, Đã sửa (Cần xuất lại), Đã đảo hoặc Đã hủy (QT-89 j) | Chữ | BT-2027-00125, 28/03/2027, Mới |
 
 Thứ tự và tên cột của trang 1 theo đúng mẫu tệp nhập chứng từ nghiệp vụ khác của MISA mà công ty đang dùng. Bảng trên chỉ nêu các thông tin bắt buộc phải có.
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng**
+
+```mermaid
+flowchart TD
+S([Xuất Sổ Nhật ký chung sang MISA]) --> A["Use case đã chuyển sang FIN-13 theo quyết định họp 10/12/2026.<br/>Việc xuất làm ở màn hình Sổ nhật ký chung, FIN-13 mục 4.7 bước 11.<br/>FIN-02 giữ quy tắc xuất và bảng nội dung tệp xuất<br/>QT-89"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

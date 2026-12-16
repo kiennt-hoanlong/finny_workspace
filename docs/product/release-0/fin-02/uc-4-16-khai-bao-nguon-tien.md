@@ -1,6 +1,6 @@
 # FIN-02 UC 4.16 Khai báo nguồn tiền
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.16 Khai báo nguồn tiền
 
@@ -96,3 +96,122 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 12 | Mức tồn quỹ tối đa | Số tiền mặt lớn nhất được giữ trong quỹ. FIN-10 kiểm tra mức này từ Release 1. Bắt buộc với quỹ tiền mặt (QT-59) | Số tiền; quỹ tiền mặt phải lớn hơn 0 (3e) | Tùy trường 4 | 50.000.000 (quỹ tiền mặt TM-HL) |
 | 13 | Tệp xác nhận mở tài khoản | Văn bản ngân hàng xác nhận đã mở tài khoản. Cần có khi loại nguồn là Ngân hàng; thiếu tệp vẫn lưu, nguồn tiền hiện nhãn "Thiếu tệp" (QT-59) | **Tệp đính kèm**, tối đa 20 MB | Không | xac-nhan-mo-tk-vcb-hoan-long.pdf |
 | 14 | Trạng thái | Chờ xác nhận, Đang dùng, Ngừng dùng. Hệ thống suy ra, người dùng không nhập. Chờ xác nhận khi lần tạo nguồn tiền còn chờ Tổng giám đốc xác nhận. Ngoài trường hợp đó là Đang dùng hoặc Ngừng dùng, theo đánh dấu đang dùng. Lần tạo bị từ chối hoặc đã rút thì nguồn tiền không còn trong danh mục (QT-59 j) | Chữ, chỉ xem | Có | Chờ xác nhận |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm nguồn tiền**
+
+```mermaid
+flowchart TD
+S([Người có quyền Tạo bấm Thêm nguồn tiền]) --> A["Nhập mã, tên, loại nguồn, ngân hàng, số tài khoản,<br/>loại tiền, tài khoản kế toán, người giữ quỹ điền sẵn<br/>Kế toán trưởng, tệp xác nhận. Bấm Lưu"]:::u
+A --> B{"Mã đã có<br/>ở công ty này?<br/>QT-59"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ 3a"]:::x
+B -->|Không| B2{"Chưa nhập tên, hoặc<br/>chưa chọn tài khoản kế toán?"}
+B2 -->|Có| X5["Không lưu.<br/>Ngoại lệ 3h, 3j"]:::x
+B2 -->|Không| C{"Tài khoản kế toán<br/>ngoài nhóm 111, 112?<br/>QT-60"}
+C -->|Có| X2["Không lưu.<br/>Ngoại lệ 3b"]:::x
+C -->|Không| C2{"Tài khoản không hợp<br/>loại nguồn hoặc loại tiền?"}
+C2 -->|Có| X6["Không lưu.<br/>Ngoại lệ 3i"]:::x
+C2 -->|Không| D{"Thiếu ngân hàng, số tài khoản, mức tồn quỹ<br/>theo loại nguồn, hoặc số âm?<br/>QT-59"}
+D -->|Có| X3["Không lưu.<br/>Ngoại lệ 3c, 3d, 3e"]:::x
+D -->|Không| D2{"Số tài khoản trùng nguồn tiền<br/>khác của cùng công ty?<br/>QT-59"}
+D2 -->|Có| X7["Không lưu. Ngoại lệ 3k"]:::x
+D2 -->|Không| D3{"Số tài khoản trùng nguồn tiền<br/>của công ty khác?"}
+D3 -->|Có| D4["Vẫn lưu, nhắc kiểm tra lại số tài khoản.<br/>Ngoại lệ 3k"]:::s --> F
+D3 -->|Không| F{"Người giữ quỹ<br/>đủ điều kiện?<br/>QT-80"}
+F -->|Không| X4["Không lưu.<br/>Ngoại lệ 3g"]:::x
+F -->|Có| F2["Nguồn ngân hàng thiếu tệp xác nhận thì vẫn lưu,<br/>hiện nhãn Thiếu tệp. Ngoại lệ 3f"]:::s
+F2 --> G["Lưu ở Chờ xác nhận, ghi nhật ký, gửi yêu cầu xác nhận<br/>cho Tổng giám đốc, hiện Đã gửi Tổng giám đốc xác nhận.<br/>Chưa chọn được trên bút toán<br/>QT-59, QT-83, QT-84"]:::s
+G --> H{"Kết quả<br/>đề nghị"}
+H -->|Người đề nghị rút| W{"Tổng giám đốc đã quyết<br/>trước lúc rút?"}
+W -->|Có| W1["Không rút, hiện đề nghị đã được quyết.<br/>Rút đề nghị, bước 2b"]:::x
+W -->|Không| W2["Yêu cầu Đã rút, bỏ nguồn tiền khỏi danh mục,<br/>hiện Đã rút đề nghị<br/>QT-59"]:::u --> E4([Kết thúc]):::e
+H -->|Tổng giám đốc từ chối| H1["Nguồn tiền không bao giờ dùng được, bỏ khỏi danh mục,<br/>người đề nghị nhận tin. Ngoại lệ 4a<br/>QT-83"]:::t --> E1([Kết thúc]):::e
+H -->|Tổng giám đốc xác nhận| I["Đang dùng. Người đề nghị nhận tin Lark về kết quả,<br/>người giữ quỹ nhận tin Lark được giao giữ quỹ<br/>QT-84, QT-80"]:::t
+I --> J{"Ngoại tệ, có ngân hàng, ngân hàng chưa<br/>có trong danh sách của loại tiền?"}
+J -->|Có| J1["Tự thêm ngân hàng vào danh sách<br/>ngân hàng lấy tỷ giá<br/>QT-77"]:::s --> E2([Kết thúc]):::e
+J -->|Không| E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Sửa và đổi người giữ quỹ**
+
+```mermaid
+flowchart TD
+S([Người có quyền Sửa mở một nguồn tiền]) --> A{"Đổi người<br/>giữ quỹ?"}
+A -->|Không| B{"Đã được Tổng giám đốc xác nhận<br/>hoặc đã có dòng bút toán?<br/>QT-59"}
+B -->|Có| B1["Khóa loại nguồn, ngân hàng, số tài khoản, loại tiền,<br/>tài khoản kế toán. Ngoại lệ Sửa 1a"]:::s --> C
+B -->|Không| C["Sửa các trường còn lại, bấm Lưu"]:::u
+C --> D["Lưu ngay, ghi nhật ký, gửi thông báo kiểm soát,<br/>kể cả khi đổi mức tồn quỹ tối đa<br/>QT-59, QT-84"]:::s
+D --> D1{"Đổi mức tồn quỹ tối đa?"}
+D1 -->|Có| D2["Người giữ quỹ nhận tin Lark<br/>mức tồn quỹ vừa được đổi<br/>QT-80"]:::s --> E1([Kết thúc]):::e
+D1 -->|Không| E4([Kết thúc]):::e
+A -->|Có| F["Chọn người giữ quỹ mới<br/>QT-80"]:::u
+F --> F1{"Người được chọn<br/>đủ điều kiện giữ quỹ?"}
+F1 -->|Không| X1["Không lưu.<br/>Đổi người giữ quỹ, bước 2a"]:::x
+F1 -->|Có| G["Việc đổi ở Chờ xác nhận, gửi Tổng giám đốc,<br/>hiện Đã gửi Tổng giám đốc xác nhận đổi người giữ quỹ<br/>QT-80, QT-83"]:::s
+G --> H{"Kết quả<br/>đề nghị"}
+H -->|Người đề nghị rút| H3["Giữ người giữ quỹ cũ, hiện Đã rút đề nghị.<br/>Đã được quyết thì không rút, Rút đề nghị, bước 2b"]:::u --> E5([Kết thúc]):::e
+H -->|Tổng giám đốc xác nhận| H1["Người giữ quỹ mới có hiệu lực, nhận tin Lark giao quỹ;<br/>người giữ quỹ cũ nhận tin Lark bàn giao<br/>QT-80"]:::t --> E2([Kết thúc]):::e
+H -->|Tổng giám đốc từ chối| H2["Việc đổi không có hiệu lực,<br/>người đề nghị nhận tin Lark<br/>QT-83"]:::t --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Ngừng dùng, dùng lại, xóa**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa chọn một nguồn tiền]) --> A{"Làm gì?"}
+A -->|Ngừng dùng| B{"Số dư trên sổ<br/>bằng 0?<br/>QT-59"}
+B -->|Không| X1["Không ngừng dùng, kèm liên kết Xem sổ.<br/>Ngoại lệ Ngừng dùng 3a"]:::x
+B -->|Có| B2{"Hỏi xác nhận ngừng dùng.<br/>Bấm Ngừng dùng?<br/>QT-93"}
+B2 -->|Không| B3["Không gửi đề nghị, không ghi nhật ký"]:::s --> E5([Kết thúc]):::e
+B2 -->|Có| C
+A -->|Dùng lại| C["Đề nghị chờ Tổng giám đốc xác nhận,<br/>hiện Đã gửi Tổng giám đốc xác nhận<br/>QT-59, QT-83"]:::s
+C --> D{"Kết quả<br/>đề nghị"}
+D -->|Người đề nghị rút| D3["Nguồn tiền giữ trạng thái cũ,<br/>hiện Đã rút đề nghị<br/>QT-83"]:::u --> E4([Kết thúc]):::e
+D -->|Tổng giám đốc xác nhận| D4{"Ngừng dùng mà nguồn tiền đã có<br/>số dư khác 0 từ lúc đề nghị?<br/>QT-59"}
+D4 -->|Có| X3["Không xác nhận được.<br/>Xác nhận, bước 2c"]:::x
+D4 -->|Không| D1["Đổi trạng thái, ghi nhật ký.<br/>Ngừng dùng thì không chọn được<br/>trên chứng từ mới<br/>QT-02, QT-62"]:::t --> E1([Kết thúc]):::e
+D -->|Tổng giám đốc từ chối| D2["Giữ trạng thái cũ,<br/>người đề nghị nhận tin Lark<br/>QT-83"]:::t --> E2([Kết thúc]):::e
+A -->|Xóa| F{"Nguồn tiền đã<br/>được dùng?<br/>QT-02"}
+F -->|Có| X2["Không xóa, gợi ý ngừng dùng.<br/>Ngoại lệ Xóa 4a"]:::x
+F -->|Không| GQ{"Hỏi xác nhận xóa nguồn tiền.<br/>Bấm Xóa?<br/>QT-93"}
+GQ -->|Không| GN["Không xóa, không ghi nhật ký"]:::s --> E6([Kết thúc]):::e
+GQ -->|Có| G["Xóa, ghi nhật ký,<br/>hiện Đã xóa nguồn tiền<br/>QT-62"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

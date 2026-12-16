@@ -1,6 +1,6 @@
 # FIN-02 UC 4.17 Thiết lập quy tắc đánh số chứng từ
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.17 Thiết lập quy tắc đánh số chứng từ
 
@@ -111,3 +111,121 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 Cách 1 lấy đúng gợi ý mặc định khai báo ở loại chứng từ (Bảng 4.10a). Vì vậy cách 1 khác nhau giữa các loại chứng từ. Số ví dụ tính theo tiền tố của loại chứng từ đang thiết lập và ngày hiệu lực đang nhập.
 
 Sơ đồ luồng của use case này nằm trên trang Release 0, dựng từ luồng chính và luồng ngoại lệ ở trên.
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Chọn cách đánh số**
+
+```mermaid
+flowchart TD
+S([Người có quyền Sửa bấm Thiết lập ở một loại chứng từ]) --> A{"Quy tắc đã dùng<br/>để cấp số?<br/>QT-73"}
+A -->|Có| X1["Không có nút Thiết lập, chỉ xem.<br/>Ngoại lệ 2a"]:::x
+A -->|Không| B["Hiện các cách gợi ý kèm số ví dụ;<br/>cách đầu là gợi ý mặc định của loại chứng từ<br/>QT-72, QT-43"]:::s
+B --> C{"Gõ số chứng từ<br/>gần nhất?"}
+C -->|Không| F["Chọn một cách gợi ý<br/>hoặc gõ mẫu riêng"]:::u
+C -->|Có| D{"Nhận ra mẫu?"}
+D -->|Không| D1["Báo không nhận ra, giữ nguyên biểu mẫu.<br/>Ngoại lệ 3a"]:::s --> F
+D -->|Có| D2["Điền tiền tố, mẫu số, độ dài, chu kỳ đề xuất theo thành phần.<br/>Số bắt đầu là số tiếp theo; chu kỳ Theo năm, Theo tháng mà<br/>ngày hiệu lực đã sang năm, tháng khác thì số bắt đầu là 1.<br/>Ngoại lệ 3b"]:::s --> G
+F --> G["Chỉnh tiền tố, độ dài, chu kỳ, số bắt đầu,<br/>ngày hiệu lực; số ví dụ hiện lại. Chèn một thành phần<br/>hai lần thì bị chặn ngay, Ngoại lệ 5h. Bấm Lưu<br/>QT-70"]:::u
+G --> H{"Mẫu số đúng luật?<br/>có phần số thứ tự; có năm, tháng<br/>đúng chu kỳ đánh lại<br/>QT-71"}
+H -->|Không| X2["Không lưu.<br/>Ngoại lệ 5a, 5b, 5c"]:::x
+H -->|Có| I{"Độ dài, số bắt đầu, tiền tố hợp lệ,<br/>chưa có quy tắc cùng ngày hiệu lực?<br/>QT-70"}
+I -->|Không| X3["Không lưu.<br/>Ngoại lệ 5d, 5e, 5f, 5g"]:::x
+I -->|Có| J["Lưu ở Đã tự chọn, ghi nhật ký,<br/>hiện số đầu tiên sẽ cấp, chọn sẵn dòng<br/>QT-72, QT-62, QT-93"]:::s
+J --> K["Lần cấp số đầu tiên ở FIN-13 dùng quy tắc<br/>có hiệu lực tại ngày chứng từ, rồi khóa quy tắc.<br/>Chứng từ nhập bù đến hết 2026 giữ số gốc, không khóa<br/>QT-73"]:::s --> E1([Kết thúc]):::e
+N([Chứng từ đầu tiên của loại rời nháp<br/>khi công ty chưa thiết lập]) --> N1["Cấp số theo gợi ý mặc định, khóa quy tắc,<br/>trạng thái vẫn Đang dùng gợi ý.<br/>Ngoại lệ 1a<br/>QT-73"]:::s --> E2([Kết thúc]):::e
+V([Số thứ tự vượt độ dài phần số]) --> V1["Vẫn cấp số, hiện đủ chữ số, không cắt bớt.<br/>Ngoại lệ 7a"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Đổi từ ngày khi quy tắc đã khóa**
+
+```mermaid
+flowchart TD
+S([Người có quyền Sửa bấm Đổi từ ngày]) --> A["Nhập ngày hiệu lực mới, chọn cách đánh số mới<br/>như bước 2 đến 4. Số bắt đầu cố định là 1<br/>QT-73"]:::u
+A --> B{"Ngày mới<br/>trước hôm nay?"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ Đổi từ ngày 3b"]:::x
+B -->|Không| C{"Là ngày đầu chu kỳ kế tiếp?<br/>quy tắc cũ Không đánh lại<br/>thì ngày nào cũng được<br/>QT-73"}
+C -->|Không| X2["Không lưu.<br/>Ngoại lệ Đổi từ ngày 3a"]:::x
+C -->|Có| D{"Qua các kiểm tra<br/>của bước 5?"}
+D -->|Không| X3["Không lưu.<br/>Ngoại lệ 5a đến 5h"]:::x
+D -->|Có| F{"Số đầu tiên trùng<br/>số đã cấp?<br/>QT-74"}
+F -->|Có| X4["Không lưu.<br/>Ngoại lệ Đổi từ ngày 3c"]:::x
+F -->|Không| F2{"Hỏi xác nhận đổi cách đánh số từ ngày.<br/>Bấm Đổi từ ngày?<br/>QT-93"}
+F2 -->|Không| F3["Không lưu"]:::s --> E2([Kết thúc]):::e
+F2 -->|Có| G["Lưu quy tắc mới; quy tắc cũ và số đã cấp giữ nguyên.<br/>Chứng từ từ ngày mới nhận số ở dãy mới; cả hai quy tắc<br/>đều Không đánh lại thì số nối tiếp, chỉ đổi hình thức<br/>QT-73"]:::s
+G --> H["Ghi nhật ký, đưa vào báo cáo ngoại lệ tháng.<br/>Hiện cả hai quy tắc, quy tắc đang áp dụng ở trên,<br/>hiện Đã đổi cách đánh số<br/>QT-62, QT-85"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Thiết lập số bút toán**
+
+```mermaid
+flowchart TD
+S([Người có quyền Sửa bấm Thiết lập ở dòng Số bút toán]) --> A{"Quy tắc đã dùng<br/>để cấp số bút toán?"}
+A -->|Có| A1["Đổi theo luồng Đổi từ ngày"]:::s --> E1([Kết thúc]):::e
+A -->|Không| B["Đổi tiền tố, mẫu số, độ dài phần số.<br/>Chu kỳ cố định Theo năm, số bắt đầu cố định 1<br/>QT-75"]:::u
+B --> C{"Qua các kiểm tra<br/>của bước 5?"}
+C -->|Không| X1["Không lưu.<br/>Ngoại lệ 5a đến 5h"]:::x
+C -->|Có| D["Lưu, ghi nhật ký, hiện Đã thiết lập đánh số bút toán,<br/>ở lại danh sách quy tắc<br/>QT-62"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Xóa quy tắc**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa bấm Xóa trên một quy tắc]) --> A{"Quy tắc đã dùng<br/>để cấp số?<br/>QT-73"}
+A -->|Có| X1["Không xóa.<br/>Ngoại lệ Xóa 2a"]:::x
+A -->|Không| A2{"Hỏi xác nhận xóa quy tắc đánh số.<br/>Bấm Xóa?<br/>QT-93"}
+A2 -->|Không| A3["Không xóa"]:::s --> E3([Kết thúc]):::e
+A2 -->|Có| A4{"Quy tắc bị xóa thay cho<br/>quy tắc liền trước?"}
+A4 -->|Có| B1["Xóa, ghi nhật ký. Quy tắc liền trước bỏ ngày hết hiệu lực,<br/>loại chứng từ dùng tiếp quy tắc đó<br/>QT-72"]:::s --> E1([Kết thúc]):::e
+A4 -->|Không| B["Xóa, ghi nhật ký. Loại chứng từ<br/>quay về gợi ý mặc định<br/>QT-72"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
