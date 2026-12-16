@@ -10,7 +10,7 @@ import { Prisma } from '@prisma/client';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { isSerializationFailure } from '../../database/prisma-errors';
+import { isLockTimeout, isSerializationFailure } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import {
   computeAuditHash,
@@ -106,8 +106,9 @@ export class AuditLogService {
     try {
       await this.writeLines(tx, context, list);
     } catch (error) {
-      // A collision is not a failure of the log: `prisma.serializable` runs the transaction again.
-      if (isSerializationFailure(error)) {
+      // A collision is not a failure of the log: `prisma.serializable` runs the transaction again,
+      // and `LedgerWriteService`, the one caller that limits its waits, says the books are busy.
+      if (isSerializationFailure(error) || isLockTimeout(error)) {
         throw error;
       }
       this.logger.error(`Audit line not written: ${describeFailure(error)}`);

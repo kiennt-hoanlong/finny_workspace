@@ -242,6 +242,9 @@ model Company {
   partnerCodeChangeTurns     PartnerCodeChangeTurn[]
   partnerSettings            PartnerCompanySetting[]
 
+  // FIN-13
+  ledgerState LedgerState?
+
   @@map("companies")
 }
 
@@ -1166,4 +1169,16 @@ model PartnerImportRow {
   @@index([result])
   @@index([partnerId])
   @@map("partner_import_rows")
+}
+
+/// FIN-13: one row per company, the row every write to its books locks first. Only
+/// `LedgerWriteService` writes it.
+model LedgerState {
+  companyId        String   @id
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// The number of its last export to MISA.
+  lastMisaExportNo Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  @@map("ledger_states")
 }

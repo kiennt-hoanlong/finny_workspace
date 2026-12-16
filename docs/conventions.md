@@ -25,13 +25,14 @@ Mọi response đi qua một trong hai hình dạng, khai ở `packages/shared/s
 | Trường hợp | Hình dạng | Ai tạo |
 | --- | --- | --- |
 | Thành công | `{ success: true, data, meta? }` | `ResponseInterceptor`. Controller chỉ trả dữ liệu |
-| Lỗi | `{ success: false, statusCode, code, message, errors?, fieldErrors?, mentions?, retryAfterSeconds?, path, timestamp, requestId }` | `AllExceptionsFilter` ở backend, `respondWithError` ở server của frontend |
+| Lỗi | `{ success: false, statusCode, code, message, errors?, fieldErrors?, mentions?, details?, retryAfterSeconds?, path, timestamp, requestId }` | `AllExceptionsFilter` ở backend, `respondWithError` ở server của frontend |
 
 - **`code`** (`EApiErrorCode`, khai ở `packages/shared/src/api-error.ts`) là thứ để code rẽ nhánh. Không rẽ nhánh theo `message`, và hạn chế rẽ theo `statusCode`: nhiều quy tắc dùng chung một status.
 - **`message`** là tiếng Anh, dành cho log và lập trình viên. Frontend không hiện nó cho người dùng mà đổi `code` sang khoá i18n.
 - **`errors`** chỉ có khi `code` là `VALIDATION_FAILED`: dữ liệu sai kiểu, quá độ dài, có trường lạ (`ValidationPipe`). Mỗi phần tử là một câu tiếng Anh, không để rẽ nhánh.
 - **`fieldErrors`** chỉ có khi `code` là `FIELDS_REJECTED` (400): một biểu mẫu vi phạm quy tắc nghiệp vụ, mọi trường sai được báo cùng lúc. Mỗi phần tử là `{ field, code, mentions }`: `field` là khoá trong body, `code` là mã của quy tắc (`FIELD_REQUIRED`, `COMPANY_CODE_TAKEN`...), `mentions` là những gì câu báo nhắc tới (có thể rỗng). Backend tạo bằng `fieldsRejected([...])` trong `common/exceptions/fields-rejected.ts`; frontend gắn từng câu vào đúng ô.
 - **`mentions`** ở cấp ngoài cùng: những gì câu báo của một lời từ chối nhắc tới (tên, mã), theo thứ tự hiện. Chỉ có ở các mã mà comment trong `api-error.ts` ghi rõ. Backend truyền qua tham số cuối của `AppException`: `new AppException(status, code, message, { mentions })`.
+- **`details`**: mọi điều sai của một yêu cầu, báo cùng lúc, khi danh sách không gắn được vào từng ô như `fieldErrors` (dòng của bút toán, dòng của tệp nhập). Chỉ có ở các mã mà comment trong `api-error.ts` ghi rõ. Mỗi phần tử có `code` riêng của lời từ chối đó (không thuộc `EApiErrorCode`) cùng những gì câu báo cần; kiểu khai trong `@finny/shared`, ví dụ `IJournalIssue`. Backend truyền qua tham số cuối của `AppException`: `{ details }`. Frontend đọc `error.details` bằng schema zod của feature biết mã đó, rồi đổi từng `code` sang khoá i18n.
 - **Thêm một lỗi nghiệp vụ mới:** thêm mã vào `EApiErrorCode`, ném `AppException` với mã đó ở backend, rồi thêm câu thông báo ở frontend.
 - **`requestId`:** server của frontend sinh một id cho mỗi request, gửi sang backend qua header `x-request-id` (`REQUEST_ID_HEADER` trong `@finny/shared`) và trả về trình duyệt cùng header đó. Backend ghi log và trả lỗi theo đúng id này, nên một id tìm được log ở cả hai server. Trang lỗi của frontend hiện id này để người dùng gửi kèm khi báo lỗi.
 
@@ -74,12 +75,20 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 | Đổi trạng thái, hoặc thứ chỉ dùng được một lần | một câu `updateMany` có điều kiện ở `where`, rồi xem `count` | `SessionsService.rotate` |
 | Bộ đếm, giới hạn số lần | tăng trước rồi mới xét kết quả, trong một câu lệnh (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, hoặc `INCR` của Redis), không đọc rồi ghi | `LoginAttemptsService.begin` |
 | Quy tắc phụ thuộc nhiều dòng | `prisma.serializable(async (tx) => { ... })` | "admin cuối cùng" trong `UsersService` |
+| Ghi vào sổ kế toán của một công ty (ghi sổ, sửa thẳng, hủy, ghi đảo, tính lại số dư) | `LedgerWriteService.run(companyId, { audit }, async (tx) => { ... })`: mỗi công ty mỗi lúc một lượt ghi | `modules/journal/ledger-write.service.ts` |
 
 Với `prisma.serializable`:
 
 - Trong callback chỉ dùng `tx`, không dùng `this.prisma`: truy vấn đi ngoài transaction sẽ không được bảo vệ.
 - Callback có thể chạy lại vài lần khi database báo xung đột, nên nó chỉ đọc và ghi database. Gửi mail, ghi Redis, hash mật khẩu đặt ngoài callback.
 - Hai việc phải cùng thành công hoặc cùng thất bại thì đặt chung một transaction. Service khác nhận `tx` qua tham số, như `SessionsService.endAllOf(userId, tx)`.
+
+Với `LedgerWriteService.run`:
+
+- Hai quy tắc đầu của `prisma.serializable` vẫn áp dụng: chỉ dùng `tx`, callback có thể chạy lại. Callback trả `{ result, auditEntries, noticeIds }`; hàm tự ghi nhật ký ở cuối transaction và gửi thông báo sau khi commit.
+- Thứ tự khóa cố định cho mọi phân hệ: sổ của công ty → bút toán (theo id) → kỳ (theo ngày) → tài khoản, nguồn tiền, quy tắc đánh số (theo id) → dãy số → dòng đếm của nhật ký.
+- Khóa dòng tường minh (`FOR UPDATE`, `FOR SHARE`) trên dữ liệu của sổ chỉ viết trong service này và trong các hàm khóa mà FIN-02 export. Mọi kiểm tra trạng thái (kỳ đang mở, tài khoản còn dùng) đọc trên chính dòng vừa khóa.
+- Chờ khóa quá 5 giây, khóa chéo quá 3 lần, hoặc chạy quá giờ: trả `409 LEDGER_BUSY`, không lưu gì. Trùng unique index làm hỏng cả transaction nên bắt ở ngoài `run`.
 
 **Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index, và lần thứ hai trả lại kết quả của lần đầu.
 
