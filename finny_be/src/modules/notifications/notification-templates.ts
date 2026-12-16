@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IMailMessage } from '../../mail/mail.service';
+import { IMailMessage } from '../../mail/mail-transport';
 import {
   composeEmployeeMail,
   findEmployeeMailAddress,
