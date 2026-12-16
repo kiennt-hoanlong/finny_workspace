@@ -4,13 +4,16 @@ Mục lục tra cứu của phân hệ. Mỗi use case một file; mở đúng f
 
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-02](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-697), màn hình lối vào [383:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-700)
-- Bản chép: đặc tả v1.68 ngày 11/12/2026, lấy ngày 2026-12-15. Thay bản v1.8. Bản trước ở đây có `system-jobs.md` (tóm tắt việc hệ thống tự chạy và quy tắc luôn đúng); phần đó nằm ở trang khác của artifact, chưa chép lại cho bản này nên đã bỏ khỏi thư mục.
 
 | File | Nội dung |
 | --- | --- |
 | [overview.md](overview.md) | phiên bản, phạm vi, bối cảnh, thuật ngữ, tác nhân, use case tổng quan, yêu cầu phi chức năng (2.3) |
-| [rules.md](rules.md) | bảng quy tắc QT-xx (tra theo mã: `grep "QT-30 "`) |
+| [rules.md](rules.md) | bảng quy tắc QT-xx (tra theo mã: `grep "QT-30 "`), Bảng 3.1 bảng tin, Bảng 3.2 câu báo |
+| [system-jobs.md](system-jobs.md) | việc chạy theo lịch, dữ liệu nạp sẵn, quy tắc luôn đúng |
 | [examples-and-nfr.md](examples-and-nfr.md) | ví dụ xuyên suốt (kịch bản nghiệm thu) |
+| [use-cases.md](use-cases.md) | sơ đồ use case (Mermaid): ai làm được việc gì, viết tay từ đặc tả |
+| [sequences.md](sequences.md) | biểu đồ tuần tự (Mermaid) của từng luồng: thứ tự kiểm, ai nhận tin, viết tay từ đặc tả |
+| [database.md](database.md) | kế hoạch tạo database: bảng, ràng buộc, thứ tự migration, quyết định cần chốt |
 
 ## Use case
 
@@ -34,4 +37,4 @@ Mục lục tra cứu của phân hệ. Mỗi use case một file; mở đúng f
 | 4.16 | [Khai báo nguồn tiền](uc-4-16-khai-bao-nguon-tien.md) | [383:1095](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-1095) | QT-02, QT-59 đến QT-62, QT-77, QT-80, QT-83 đến QT-85 |
 | 4.17 | [Thiết lập quy tắc đánh số chứng từ](uc-4-17-thiet-lap-quy-tac-danh-so-chung-tu.md) | [383:1111](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-1111) | QT-01, QT-43, QT-62, QT-70 đến QT-76, QT-85 |
 | 4.18 | [Xuất Sổ Nhật ký chung sang MISA (đã chuyển sang FIN-13)](uc-4-18-xuat-so-nhat-ky-chung-sang-misa.md) | [383:1127](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=383-1127) | QT-89 |
-| 4.19 | [Khai báo bảng nối chỉ tiêu lưu chuyển tiền](uc-4-19-khai-bao-bang-noi-chi-tieu-luu-chuyen-tien.md) | — | QT-01, QT-02, QT-04, QT-62, QT-63, QT-85, QT-90, QT-91, QT-92 |
+| 4.19 | [Khai báo bảng nối chỉ tiêu lưu chuyển tiền](uc-4-19-khai-bao-bang-noi-chi-tieu-luu-chuyen-tien.md) | [757:32430](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=757-32430) | QT-01, QT-02, QT-04, QT-62, QT-63, QT-85, QT-90, QT-91, QT-92 |

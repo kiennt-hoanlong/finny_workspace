@@ -83,6 +83,23 @@ model User {
   partnerImports             PartnerImport[]
   partnerImportRowsDecided   PartnerImportRow[]
 
+  lockedAccountingPeriods AccountingPeriod[] @relation("AccountingPeriodLockedBy")
+
+  approvalRequestsMade    ApprovalRequest[] @relation("ApprovalRequestRequester")
+  approvalRequestsDecided ApprovalRequest[] @relation("ApprovalRequestDecidedBy")
+  custodianOfCashSources  CashSource[]      @relation("CashSourceCustodian")
+
+  replacedFiles          ReplacedFile[]          @relation("ReplacedFileReplacedBy")
+  controlSettingsUpdated CompanyControlSetting[] @relation("ControlSettingUpdatedBy")
+
+  periodLockEvents PeriodLockEvent[] @relation("PeriodLockEventActor")
+
+  managedProjects Project[] @relation("ProjectManager")
+
+  cashFlowMappingsUpdated CashFlowMapping[] @relation("CashFlowMappingUpdatedBy")
+
+  misaMappingChoices MisaMappingRule[] @relation("MisaMappingRuleChosenBy")
+
   @@map("users")
 }
 
@@ -242,6 +259,29 @@ model Company {
   partnerCodeChangeTurns     PartnerCodeChangeTurn[]
   partnerSettings            PartnerCompanySetting[]
 
+  accounts Account[]
+
+  /// First day of the first period kept on Finny (QT-14.1). Set once, with the first fiscal year.
+  firstPeriodStart DateTime? @db.Date
+
+  fiscalYears       FiscalYear[]
+  accountingPeriods AccountingPeriod[]
+
+  approvalRequests ApprovalRequest[]
+  cashSources      CashSource[]
+
+  accountingRegulations AccountingRegulation[]
+  controlSettings       CompanyControlSetting[]
+
+  projects Project[]
+
+  voucherAttachmentRules VoucherAttachmentRule[]
+  numberingRules         NumberingRule[]
+
+  defaultAccounts DefaultAccount[]
+
+  misaMappingRules MisaMappingRule[]
+
   @@map("companies")
 }
 
@@ -362,6 +402,8 @@ model Bank {
   // FIN-03
   partnerAccounts PartnerBankAccount[]
 
+  cashSources CashSource[]
+
   @@map("banks")
 }
 
@@ -390,6 +432,8 @@ model Department {
 
   children  Department[] @relation("DepartmentParent")
   employees Employee[]   @relation("EmployeeDepartment")
+
+  misaMappingRules MisaMappingRule[]
 
   @@unique([companyId, code])
   // Target of the composite foreign keys that stay inside one company.
@@ -546,6 +590,14 @@ model StoredFile {
   uploadedAt   DateTime @default(now())
 
   payrollAccountRequest PayrollAccountRequest?
+
+  fiscalYearTaxNotices FiscalYear[] @relation("FiscalYearTaxNotice")
+  fiscalYearStatements FiscalYear[] @relation("FiscalYearStatements")
+
+  cashSourceConfirmations CashSource[] @relation("CashSourceConfirmation")
+
+  regulationSignedFiles AccountingRegulation[] @relation("AccountingRegulationSignedFile")
+  replacedFileRecords   ReplacedFile[]         @relation("ReplacedFileFile")
 
   @@index([uploadedAt])
   @@map("stored_files")
@@ -793,6 +845,10 @@ model Partner {
   mergeSuggestionsClosed   PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionMergedElsewhereInto")
   codeChangesClosedByMerge PartnerCodeChange[]      @relation("PartnerCodeChangeMergedInto")
   importRows               PartnerImportRow[]
+
+  customerProjects Project[]
+
+  misaMappingRules MisaMappingRule[]
 
   @@index([taxCode])
   @@index([identityNo])
@@ -1166,4 +1222,921 @@ model PartnerImportRow {
   @@index([result])
   @@index([partnerId])
   @@map("partner_import_rows")
+}
+
+// FIN-02 Danh mục kế toán. Partial and NULLS NOT DISTINCT unique indexes and CHECK constraints
+// that Prisma cannot describe live in the SQL of the fin02 migrations.
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+  OTHER_INCOME
+  OTHER_EXPENSE
+  RESULT
+}
+
+enum BalanceNature {
+  DEBIT
+  CREDIT
+  BOTH
+}
+
+enum ManualControlLevel {
+  FREE
+  SENSITIVE
+  BLOCKED
+}
+
+enum CatalogStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// The chart of accounts (TT99). No company: shared by the group; a company: that company's own
+/// detail account, always under a parent (QT-06). Shared codes are unique among shared rows (a
+/// partial index); a shared code must not repeat a company's own code, checked in
+/// prisma.serializable. "Được hạch toán" is not stored: an account is postable at a company when
+/// it has no child that is shared or that company's own (QT-07).
+model Account {
+  id                    String             @id @default(uuid())
+  companyId             String?
+  company               Company?           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code                  String             @db.VarChar(20)
+  name                  String             @db.VarChar(255)
+  nameEn                String?            @db.VarChar(255)
+  parentId              String?
+  parent                Account?           @relation("AccountParent", fields: [parentId], references: [id], onDelete: Restrict)
+  level                 Int
+  type                  AccountType
+  /// Empty until the BA sends the full seed file (database.md mục 6).
+  balanceNature         BalanceNature?
+  tracksPartner         Boolean            @default(false)
+  tracksForeignCurrency Boolean            @default(false)
+  requiresEmployee      Boolean            @default(false)
+  requiresDepartment    Boolean            @default(false)
+  requiresProject       Boolean            @default(false)
+  requiresExpenseItem   Boolean            @default(false)
+  requiresCashSource    Boolean            @default(false)
+  isForeignMonetaryItem Boolean            @default(false)
+  isStandard            Boolean            @default(false)
+  postingLocked         Boolean            @default(false)
+  unlockRegulationId    String?
+  manualControlLevel    ManualControlLevel @default(FREE)
+  status                CatalogStatus      @default(ACTIVE)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  children Account[] @relation("AccountParent")
+
+  cashSources CashSource[]
+
+  unlockRegulation AccountingRegulation? @relation(fields: [unlockRegulationId], references: [id], onDelete: Restrict)
+
+  suggestedForExpenseItems ExpenseItem[]
+
+  sampleEntryDebitLines  SampleEntryLine[] @relation("SampleEntryLineDebit")
+  sampleEntryCreditLines SampleEntryLine[] @relation("SampleEntryLineCredit")
+  defaultAccounts        DefaultAccount[]
+
+  reportLineAccounts       ReportLineAccount[] @relation("ReportLineAccountAccount")
+  reportLineContraAccounts ReportLineAccount[] @relation("ReportLineAccountContra")
+  cashFlowMappings         CashFlowMapping[]   @relation("CashFlowMappingContra")
+
+  misaMappingRules MisaMappingRule[]
+
+  @@unique([companyId, code])
+  @@index([parentId, companyId])
+  @@index([companyId, status])
+  @@map("accounts")
+}
+
+enum LockStatus {
+  OPEN
+  LOCKED
+}
+
+/// A company's fiscal year. Years follow one another with no gap or overlap: checked in
+/// prisma.serializable. Opening a year creates its monthly periods in the same transaction.
+model FiscalYear {
+  id              String      @id @default(uuid())
+  companyId       String
+  company         Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  year            Int
+  startDate       DateTime    @db.Date
+  endDate         DateTime    @db.Date
+  status          LockStatus  @default(OPEN)
+  taxNoticeNo     String?     @db.VarChar(50)
+  taxNoticeDate   DateTime?   @db.Date
+  taxNoticeFileId String?
+  taxNoticeFile   StoredFile? @relation("FiscalYearTaxNotice", fields: [taxNoticeFileId], references: [id], onDelete: Restrict)
+  /// Ngày phát hành báo cáo tài chính năm (QT-87). Changing it once filled waits for the CEO.
+  fsIssuedOn      DateTime?   @db.Date
+  fsFileId        String?
+  fsFile          StoredFile? @relation("FiscalYearStatements", fields: [fsFileId], references: [id], onDelete: Restrict)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  periods AccountingPeriod[]
+
+  policyChoices AccountingPolicyChoice[]
+
+  @@unique([companyId, year])
+  // Target of the composite foreign key that keeps a period in its year's company.
+  @@unique([companyId, id])
+  @@map("fiscal_years")
+}
+
+/// A monthly accounting period. Lock and reopen are a conditional updateMany on status, so two
+/// requests at once cannot both succeed. Periods before the company's first period on Finny are
+/// created locked and never reopen (QT-14.1 c).
+model AccountingPeriod {
+  id           String     @id @default(uuid())
+  companyId    String
+  company      Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  fiscalYearId String
+  fiscalYear   FiscalYear @relation(fields: [companyId, fiscalYearId], references: [companyId, id], onDelete: Restrict)
+  number       Int
+  startDate    DateTime   @db.Date
+  endDate      DateTime   @db.Date
+  status       LockStatus @default(OPEN)
+  isPreLocked  Boolean    @default(false)
+  lockedById   String?
+  lockedBy     User?      @relation("AccountingPeriodLockedBy", fields: [lockedById], references: [id], onDelete: Restrict)
+  lockedAt     DateTime?
+  /// Mã kiểm tra sổ of the current lock (QT-22).
+  ledgerHash   String?    @db.Char(64)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  lockEvents PeriodLockEvent[]
+
+  @@unique([fiscalYearId, number])
+  @@unique([companyId, startDate])
+  @@map("accounting_periods")
+}
+
+enum CashSourceKind {
+  CASH
+  BANK
+  E_WALLET
+}
+
+enum CashSourceStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+}
+
+enum ApprovalRequestKind {
+  CASH_SOURCE_CREATE
+  CASH_SOURCE_CUSTODIAN_CHANGE
+  CASH_SOURCE_DEACTIVATE
+  CASH_SOURCE_REACTIVATE
+  CONTROL_SETTING_CHANGE
+  PERIOD_REOPEN
+  FS_ISSUE_DATE_CHANGE
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+/// Currencies, shared by the group. No exchange rate table: a foreign currency line carries the
+/// amount in VND and in the currency, the rate is their quotient (database.md quyết định 9). Only
+/// one base currency (partial index).
+model Currency {
+  code      String        @id @db.Char(3)
+  name      String        @db.VarChar(100)
+  decimals  Int           @default(2)
+  isBase    Boolean       @default(false)
+  status    CatalogStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  cashSources CashSource[]
+
+  misaMappingRules MisaMappingRule[]
+
+  @@map("currencies")
+}
+
+/// A change that takes effect only once a CEO confirms it (QT-83; screen of FIN-21 UC 4.9). The
+/// target is a type and a key, not a foreign key: the kinds point at different tables. One
+/// pending request per target (partial index); the decider is never the requester.
+model ApprovalRequest {
+  id              String                @id @default(uuid())
+  /// Empty for a change shared by the whole group.
+  companyId       String?
+  company         Company?              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  kind            ApprovalRequestKind
+  targetType      String                @db.VarChar(50)
+  targetKey       String
+  summary         String
+  /// Fields with their old and new values; applied to the target on approval.
+  changes         Json
+  reason          String?
+  evidenceFileIds String[]              @default([])
+  requesterId     String
+  requester       User                  @relation("ApprovalRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  status          ApprovalRequestStatus @default(PENDING)
+  decidedById     String?
+  decidedBy       User?                 @relation("ApprovalRequestDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt       DateTime?
+  decisionNote    String?
+  lastRemindedAt  DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([status, createdAt])
+  @@index([companyId, status])
+  @@map("approval_requests")
+}
+
+/// A cash box, bank account or e-wallet of one company. Creating it, changing its custodian,
+/// stopping and restarting it wait for the CEO (approval_requests); a new one is PENDING.
+model CashSource {
+  id                 String           @id @default(uuid())
+  companyId          String
+  company            Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code               String           @db.VarChar(30)
+  name               String           @db.VarChar(200)
+  kind               CashSourceKind
+  bankId             String?
+  bank               Bank?            @relation(fields: [bankId], references: [id], onDelete: Restrict)
+  walletProvider     String?          @db.VarChar(200)
+  accountNumber      String?          @db.VarChar(50)
+  branch             String?          @db.VarChar(255)
+  currencyCode       String           @db.Char(3)
+  currency           Currency         @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  /// An account of group 111 or 112 (QT-60).
+  accountId          String
+  account            Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  custodianUserId    String
+  custodian          User             @relation("CashSourceCustodian", fields: [custodianUserId], references: [id], onDelete: Restrict)
+  minBalance         Decimal?         @db.Decimal(18, 2)
+  maxCashBalance     Decimal?         @db.Decimal(18, 2)
+  confirmationFileId String?
+  confirmationFile   StoredFile?      @relation("CashSourceConfirmation", fields: [confirmationFileId], references: [id], onDelete: Restrict)
+  status             CashSourceStatus @default(PENDING)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@unique([companyId, code])
+  @@index([accountId])
+  @@map("cash_sources")
+}
+
+enum RegulationTopic {
+  VOUCHER
+  ACCOUNT
+  LEDGER
+  EXCHANGE_RATE
+  PROVISION
+  OTHER
+}
+
+enum ReplacedFileOwnerType {
+  REGULATION
+  FISCAL_YEAR
+}
+
+enum AccountingPolicyKey {
+  ACTUAL_EXCHANGE_RATE
+  SETTLEMENT_RATE
+  CASH_CREDIT_RATE
+  GOODS_WITHOUT_INVOICE
+  FIXED_ASSET_THRESHOLD
+  TOOL_ALLOCATION_MAX_MONTHS
+  TOOL_EXPENSE_AT_ONCE
+  PREPAID_ALLOCATION_METHOD
+  TOOL_SALE_UNALLOCATED
+  SERVICE_COST_FLOW
+  CASH_FLOW_METHOD
+}
+
+enum ControlSettingKey {
+  PERIOD_LOCK_DEADLINE_DAY
+  FS_ISSUE_DEADLINE_DAYS
+  CEO_CONFIRMS_THRESHOLD_CHANGE
+  REMINDER_INTERVAL_DAYS
+}
+
+/// Quy chế hạch toán kế toán of one company (QT-34). Referenced by policy choices that differ
+/// from the law and by accounts whose posting lock was lifted; then it cannot be deleted.
+model AccountingRegulation {
+  id           String          @id @default(uuid())
+  companyId    String
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  documentNo   String          @db.VarChar(50)
+  issuedOn     DateTime        @db.Date
+  appliesFrom  DateTime        @db.Date
+  topic        RegulationTopic
+  content      String
+  signedFileId String?
+  signedFile   StoredFile?     @relation("AccountingRegulationSignedFile", fields: [signedFileId], references: [id], onDelete: Restrict)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  policyChoices    AccountingPolicyChoice[]
+  unlockedAccounts Account[]
+
+  @@unique([companyId, documentNo])
+  @@index([companyId, topic])
+  @@map("accounting_regulations")
+}
+
+/// A file that was replaced, kept and shown as "Đã thay" (4.7 bước 3, QT-87 c). ownerId has no
+/// foreign key because it points at a regulation or a fiscal year; the service checks it.
+/// Append only.
+model ReplacedFile {
+  id           String                @id @default(uuid())
+  ownerType    ReplacedFileOwnerType
+  ownerId      String
+  fileId       String
+  file         StoredFile            @relation("ReplacedFileFile", fields: [fileId], references: [id], onDelete: Restrict)
+  replacedAt   DateTime              @default(now())
+  replacedById String
+  replacedBy   User                  @relation("ReplacedFileReplacedBy", fields: [replacedById], references: [id], onDelete: Restrict)
+
+  @@index([ownerType, ownerId, replacedAt])
+  @@map("replaced_files")
+}
+
+/// The value a company chose for one accounting policy in one fiscal year (QT-35). No row until
+/// someone presses "Áp dụng cho năm": the screen shows the suggested value meanwhile, and the
+/// values by law are constants in @finny/shared.
+model AccountingPolicyChoice {
+  id           String                @id @default(uuid())
+  fiscalYearId String
+  fiscalYear   FiscalYear            @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+  policyKey    AccountingPolicyKey
+  value        String
+  legalBasis   String
+  /// Required when the value differs from the law (QT-35 c).
+  regulationId String?
+  regulation   AccountingRegulation? @relation(fields: [regulationId], references: [id], onDelete: Restrict)
+  reason       String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@unique([fiscalYearId, policyKey])
+  @@index([regulationId])
+  @@map("accounting_policy_choices")
+}
+
+/// Control parameters and CEO options of one company, one value for every year (QT-82, QT-88). A
+/// new value that waits for the CEO lives in approval_requests, not here. A company with no row
+/// uses the value set at installation.
+model CompanyControlSetting {
+  id          String            @id @default(uuid())
+  companyId   String
+  company     Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  key         ControlSettingKey
+  value       String
+  updatedById String?
+  updatedBy   User?             @relation("ControlSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([companyId, key])
+  @@map("company_control_settings")
+}
+
+enum PeriodLockAction {
+  LOCK
+  REOPEN
+  REBASELINE
+}
+
+/// History of locks and reopenings of a period (QT-21). Append only: never updated or deleted.
+model PeriodLockEvent {
+  id                    String           @id @default(uuid())
+  periodId              String
+  period                AccountingPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  action                PeriodLockAction
+  actorId               String
+  actor                 User             @relation("PeriodLockEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+  occurredAt            DateTime         @default(now())
+  ledgerHash            String?          @db.Char(64)
+  /// Cash lines left "Chưa phân loại" when the period was locked (QT-92 d).
+  unclassifiedCashCount Int              @default(0)
+  unclassifiedCashTotal Decimal          @default(0) @db.Decimal(18, 2)
+  reason                String?          @db.VarChar(1000)
+
+  @@index([periodId, occurredAt])
+  @@map("period_lock_events")
+}
+
+enum ExpenseNature {
+  DIRECT_SERVICE
+  SELLING
+  ADMIN
+  OTHER
+}
+
+enum CostElement {
+  DIRECT_MATERIAL
+  DIRECT_LABOR
+  OVERHEAD
+}
+
+enum ExpenseItemStatus {
+  NOT_ACTIVATED
+  ACTIVE
+  INACTIVE
+}
+
+enum DocumentRequiredAt {
+  ON_SUBMIT
+  ON_POSTING
+}
+
+/// Expense groups (level 1) and items (level 2), shared by the group (QT-38). A new item is
+/// NOT_ACTIVATED until it has a legal basis, a deduction condition and a required document
+/// (QT-41). nameFold is the name without accents, lower case and single spaces: its unique index
+/// refuses near-duplicate names.
+model ExpenseItem {
+  id                 String            @id @default(uuid())
+  code               String            @unique @db.VarChar(30)
+  name               String            @db.VarChar(255)
+  nameFold           String            @unique
+  parentId           String?
+  parent             ExpenseItem?      @relation("ExpenseItemParent", fields: [parentId], references: [id], onDelete: Restrict)
+  level              Int
+  nature             ExpenseNature
+  /// Required for a DIRECT_SERVICE item, except "Chi phí cho dự án" (QT-39 b).
+  costElement        CostElement?
+  suggestedAccountId String?
+  suggestedAccount   Account?          @relation(fields: [suggestedAccountId], references: [id], onDelete: Restrict)
+  isDeductible       Boolean           @default(true)
+  /// CP-DUAN and LUONG, loaded by the system: their code is fixed and they are never deleted.
+  isSystem           Boolean           @default(false)
+  legalBasis         String?
+  /// Điều kiện để chi phí được trừ; for an item that is not deductible, the reason why (QT-41 b).
+  deductionCondition String?
+  status             ExpenseItemStatus @default(NOT_ACTIVATED)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  children  ExpenseItem[]         @relation("ExpenseItemParent")
+  documents ExpenseItemDocument[]
+
+  sampleEntries SampleEntry[]
+
+  misaMappingRules MisaMappingRule[]
+
+  @@index([parentId])
+  @@map("expense_items")
+}
+
+/// A document an expense item requires (QT-42). Deleted with its item.
+model ExpenseItemDocument {
+  id            String              @id @default(uuid())
+  expenseItemId String
+  expenseItem   ExpenseItem         @relation(fields: [expenseItemId], references: [id], onDelete: Cascade)
+  name          String              @db.VarChar(255)
+  sortOrder     Int
+  isRequired    Boolean             @default(false)
+  requiredAt    DocumentRequiredAt?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([expenseItemId, name])
+  @@map("expense_item_documents")
+}
+
+enum ProjectStatus {
+  IN_PROGRESS
+  CLOSED
+}
+
+/// A project of one company (QT-57). No customer: an internal project, not selectable on
+/// vouchers and without sub items (QT-40). A used project is closed, never deleted (QT-58).
+model Project {
+  id                String        @id @default(uuid())
+  companyId         String
+  company           Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  code              String        @db.VarChar(30)
+  name              String        @db.VarChar(255)
+  customerPartnerId String?
+  customerPartner   Partner?      @relation(fields: [customerPartnerId], references: [id], onDelete: Restrict)
+  managerUserId     String?
+  manager           User?         @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: Restrict)
+  startDate         DateTime?     @db.Date
+  endDate           DateTime?     @db.Date
+  status            ProjectStatus @default(IN_PROGRESS)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  subItems ProjectSubItem[]
+
+  @@unique([companyId, code])
+  @@map("projects")
+}
+
+/// A sub item of one project, the third level of expense items (QT-38 b). It takes its nature,
+/// suggested account, documents and deductibility from "Chi phí cho dự án" (QT-39 d).
+model ProjectSubItem {
+  id        String        @id @default(uuid())
+  projectId String
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code      String        @db.VarChar(30)
+  name      String        @db.VarChar(255)
+  nameFold  String
+  status    CatalogStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@unique([projectId, code])
+  @@unique([projectId, nameFold])
+  @@map("project_sub_items")
+}
+
+enum RetentionPeriod {
+  FIVE_YEARS
+  TEN_YEARS
+  PERMANENT
+}
+
+enum NumberResetCycle {
+  YEARLY
+  MONTHLY
+  NEVER
+}
+
+enum NumberingChoiceStatus {
+  SUGGESTED
+  CUSTOM
+}
+
+/// Voucher types, shared by the group (QT-43). The four default* and suggested* columns are the
+/// numbering a company uses until it sets its own rule (4.17). "Phiếu kế toán" is loaded by the
+/// system and never stopped or deleted (QT-76).
+model VoucherType {
+  id                 String           @id @default(uuid())
+  code               String           @unique @db.VarChar(30)
+  name               String           @db.VarChar(200)
+  tt99FormNo         String?          @db.VarChar(20)
+  isCustomForm       Boolean          @default(false)
+  retention          RetentionPeriod
+  isDirectPosting    Boolean          @default(false)
+  isSystem           Boolean          @default(false)
+  defaultPrefix      String?          @db.VarChar(10)
+  defaultResetCycle  NumberResetCycle @default(YEARLY)
+  suggestedPattern   String?          @db.VarChar(60)
+  suggestedSeqLength Int?
+  status             CatalogStatus    @default(ACTIVE)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  attachmentRules VoucherAttachmentRule[]
+  numberingRules  NumberingRule[]
+
+  sampleEntries   SampleEntry[]
+  defaultAccounts DefaultAccount[]
+
+  @@map("voucher_types")
+}
+
+/// Whether a voucher type needs its original file attached (QT-46). No company: the rule for
+/// every company; a company: its own rule, read first. Unique with NULL counted as equal.
+model VoucherAttachmentRule {
+  id                 String      @id @default(uuid())
+  voucherTypeId      String
+  voucherType        VoucherType @relation(fields: [voucherTypeId], references: [id], onDelete: Cascade)
+  companyId          String?
+  company            Company?    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  attachmentRequired Boolean     @default(true)
+  note               String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@unique([voucherTypeId, companyId])
+  @@map("voucher_attachment_rules")
+}
+
+/// How a company numbers one voucher type, or its journal entries when voucherTypeId is empty
+/// (QT-70 to QT-75). A type with no row uses its suggested numbering; FIN-13 issues the numbers,
+/// keeps the counters and sets lockedAt at the first number given. A locked rule changes only by
+/// a new rule from a later date.
+model NumberingRule {
+  id            String                @id @default(uuid())
+  companyId     String
+  company       Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  voucherTypeId String?
+  voucherType   VoucherType?          @relation(fields: [voucherTypeId], references: [id], onDelete: Restrict)
+  prefix        String?               @db.VarChar(10)
+  pattern       String                @db.VarChar(60)
+  seqLength     Int
+  resetCycle    NumberResetCycle
+  startNumber   Int                   @default(1)
+  effectiveFrom DateTime              @db.Date
+  effectiveTo   DateTime?             @db.Date
+  choiceStatus  NumberingChoiceStatus @default(CUSTOM)
+  lockedAt      DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([companyId, voucherTypeId, effectiveFrom])
+  @@map("numbering_rules")
+}
+
+enum EntryAmountMethod {
+  GOODS_AMOUNT
+  VAT_AMOUNT
+  TOTAL_PAYMENT
+  PRINCIPAL
+  GAIN
+  LOSS
+  MANUAL
+}
+
+enum TransactionKind {
+  CUSTOMER_RECEIPT
+  SUPPLIER_PAYMENT
+  ADVANCE
+  ADVANCE_SETTLEMENT
+  TAX_PAYMENT
+  INTERNAL_TRANSFER
+  OTHER_RECEIPT
+  OTHER_PAYMENT
+}
+
+enum EntryLineRole {
+  CASH
+  PAYABLE
+  RECEIVABLE
+  ADVANCE
+  INPUT_VAT
+  OUTPUT_VAT
+  REVENUE
+  REVENUE_DEDUCTION
+  EXPENSE
+  FX_GAIN
+  FX_LOSS
+}
+
+enum EntrySide {
+  DEBIT
+  CREDIT
+}
+
+/// A sample transaction, shared by the group (QT-48). FIN-13 matches its keywords with an entry's
+/// description to suggest debit and credit accounts. Seeded rows are edited, never deleted.
+model SampleEntry {
+  id            String        @id @default(uuid())
+  code          String        @unique @db.VarChar(30)
+  name          String        @db.VarChar(255)
+  voucherTypeId String?
+  voucherType   VoucherType?  @relation(fields: [voucherTypeId], references: [id], onDelete: Restrict)
+  expenseItemId String?
+  expenseItem   ExpenseItem?  @relation(fields: [expenseItemId], references: [id], onDelete: Restrict)
+  description   String?
+  keywords      String?
+  isSeeded      Boolean       @default(false)
+  status        CatalogStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  lines SampleEntryLine[]
+
+  cashFlowMappings CashFlowMapping[]
+
+  @@map("sample_entries")
+}
+
+/// One debit and credit pair of a sample transaction (QT-49). Shared accounts only (QT-04).
+model SampleEntryLine {
+  id              String             @id @default(uuid())
+  sampleEntryId   String
+  sampleEntry     SampleEntry        @relation(fields: [sampleEntryId], references: [id], onDelete: Cascade)
+  lineNo          Int
+  debitAccountId  String
+  debitAccount    Account            @relation("SampleEntryLineDebit", fields: [debitAccountId], references: [id], onDelete: Restrict)
+  creditAccountId String
+  creditAccount   Account            @relation("SampleEntryLineCredit", fields: [creditAccountId], references: [id], onDelete: Restrict)
+  amountMethod    EntryAmountMethod?
+  description     String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@unique([sampleEntryId, lineNo])
+  @@map("sample_entry_lines")
+}
+
+/// The account filled in on a voucher line by transaction kind and line role (QT-50). Empty
+/// company, voucher type or kind means any; the most specific row wins, a company's own first.
+/// Unique with NULL counted as equal.
+model DefaultAccount {
+  id              String           @id @default(uuid())
+  companyId       String?
+  company         Company?         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  voucherTypeId   String?
+  voucherType     VoucherType?     @relation(fields: [voucherTypeId], references: [id], onDelete: Restrict)
+  transactionKind TransactionKind?
+  lineRole        EntryLineRole
+  side            EntrySide
+  accountId       String
+  account         Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  status          CatalogStatus    @default(ACTIVE)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([companyId, voucherTypeId, transactionKind, lineRole], map: "default_accounts_scope_key")
+  @@map("default_accounts")
+}
+
+enum ReportTemplate {
+  B01
+  B02
+  B03
+}
+
+enum ReportLineMethod {
+  DEBIT_BALANCE
+  CREDIT_BALANCE
+  NET_BALANCE
+  DEBIT_TURNOVER
+  CREDIT_TURNOVER
+  DEBIT_BALANCE_BY_PARTNER
+  CREDIT_BALANCE_BY_PARTNER
+  DEBIT_BALANCE_BY_OBJECT
+  CREDIT_BALANCE_BY_OBJECT
+  DEBIT_BALANCE_BY_SUB_ACCOUNT
+  CREDIT_BALANCE_BY_SUB_ACCOUNT
+  CASH_FLOW_LINE
+  OPENING_DEBIT_BALANCE
+  OPENING_CREDIT_BALANCE
+  OPENING_DEBIT_BALANCE_BY_PARTNER
+  OPENING_CREDIT_BALANCE_BY_PARTNER
+  DEBIT_TURNOVER_EXCL_CLOSING
+  CREDIT_TURNOVER_EXCL_CLOSING
+}
+
+enum ReportSign {
+  PLUS
+  MINUS
+}
+
+enum ReportTerm {
+  SHORT
+  LONG
+  CASH_EQUIVALENT
+  NONE
+}
+
+enum CashFlowDirection {
+  INFLOW
+  OUTFLOW
+}
+
+/// A line of the financial statements B01, B02, B03 (TT99), loaded by the system and read only
+/// (QT-24). A total line adds other lines by its formula; any other line takes its figure from
+/// report_line_accounts.
+model ReportLine {
+  id         String         @id @default(uuid())
+  template   ReportTemplate
+  code       String         @db.VarChar(10)
+  name       String
+  sortOrder  Int
+  /// The line above this one in the tree; empty until the BA file has the column (database.md mục 6).
+  parentId   String?
+  parent     ReportLine?    @relation("ReportLineParent", fields: [parentId], references: [id], onDelete: Restrict)
+  isTotal    Boolean        @default(false)
+  formula    String?
+  isNegative Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  children         ReportLine[]        @relation("ReportLineParent")
+  accounts         ReportLineAccount[]
+  cashFlowMappings CashFlowMapping[]
+
+  @@unique([template, code])
+  @@map("report_lines")
+}
+
+/// Where a report line takes its figure from: an account, read by a method (QT-25, QT-26).
+/// Shared by the group. Seeded rows are not deleted; seeded rows of B03 are not changed either
+/// (QT-91 e). Unique with NULL counted as equal.
+model ReportLineAccount {
+  id              String           @id @default(uuid())
+  reportLineId    String
+  reportLine      ReportLine       @relation(fields: [reportLineId], references: [id], onDelete: Restrict)
+  accountId       String
+  account         Account          @relation("ReportLineAccountAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  method          ReportLineMethod
+  /// Only with a turnover method (4.5 ngoại lệ 5d).
+  contraAccountId String?
+  contraAccount   Account?         @relation("ReportLineAccountContra", fields: [contraAccountId], references: [id], onDelete: Restrict)
+  sign            ReportSign       @default(PLUS)
+  term            ReportTerm       @default(NONE)
+  isSeeded        Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([reportLineId, accountId, method, contraAccountId, term], map: "report_line_accounts_source_key")
+  @@map("report_line_accounts")
+}
+
+/// Which B03 line a cash inflow or outflow goes to, by its contra account and sample entry
+/// (QT-90). FIN-13 reads it when a cash line is posted. "Không tính" is isExcluded with no line.
+/// Unique with NULL counted as equal.
+model CashFlowMapping {
+  id              String            @id @default(uuid())
+  direction       CashFlowDirection
+  contraAccountId String
+  contraAccount   Account           @relation("CashFlowMappingContra", fields: [contraAccountId], references: [id], onDelete: Restrict)
+  sampleEntryId   String?
+  sampleEntry     SampleEntry?      @relation(fields: [sampleEntryId], references: [id], onDelete: Restrict)
+  reportLineId    String?
+  reportLine      ReportLine?       @relation(fields: [reportLineId], references: [id], onDelete: Restrict)
+  isExcluded      Boolean           @default(false)
+  isSeeded        Boolean           @default(false)
+  updatedById     String?
+  updatedBy       User?             @relation("CashFlowMappingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([direction, contraAccountId, sampleEntryId])
+  @@map("cash_flow_mappings")
+}
+
+enum MisaTransferMode {
+  TRANSFER
+  NO_TRANSFER
+}
+
+enum MisaChoiceStatus {
+  NOT_CHOSEN
+  USING_SUGGESTION
+  CUSTOM
+}
+
+/// Accounts open on MISA (TT133), shared by the group (QT-27). Separate from accounts: another
+/// chart, never chosen on an entry.
+model MisaAccount {
+  id        String        @id @default(uuid())
+  code      String        @unique @db.VarChar(20)
+  name      String        @db.VarChar(255)
+  parentId  String?
+  parent    MisaAccount?  @relation("MisaAccountParent", fields: [parentId], references: [id], onDelete: Restrict)
+  status    CatalogStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  children     MisaAccount[]     @relation("MisaAccountParent")
+  mappingRules MisaMappingRule[]
+
+  @@map("misa_accounts")
+}
+
+/// How a Finny account maps to a MISA account (QT-28 to QT-33): a default rule plus rules with
+/// conditions, read in priority order, a company's own rules first. The suggestion is stored as
+/// a code, not a foreign key: it may name a MISA account not yet in the catalogue. FIN-13 sets
+/// firstUsedAt; a used rule changes only by a new rule from a later date. Unique with NULL
+/// counted as equal.
+model MisaMappingRule {
+  id                    String            @id @default(uuid())
+  companyId             String?
+  company               Company?          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  accountId             String
+  account               Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transferMode          MisaTransferMode
+  misaAccountId         String?
+  misaAccount           MisaAccount?      @relation(fields: [misaAccountId], references: [id], onDelete: Restrict)
+  suggestedMisaCode     String?           @db.VarChar(20)
+  suggestedTransferMode MisaTransferMode?
+  choiceStatus          MisaChoiceStatus  @default(NOT_CHOSEN)
+  chosenById            String?
+  chosenBy              User?             @relation("MisaMappingRuleChosenBy", fields: [chosenById], references: [id], onDelete: Restrict)
+  chosenAt              DateTime?
+  effectiveFrom         DateTime          @db.Date
+  effectiveTo           DateTime?         @db.Date
+  firstUsedAt           DateTime?
+  isDefault             Boolean           @default(false)
+  priority              Int               @default(1)
+  expenseItemId         String?
+  expenseItem           ExpenseItem?      @relation(fields: [expenseItemId], references: [id], onDelete: Restrict)
+  departmentId          String?
+  department            Department?       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  partnerId             String?
+  partner               Partner?          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  currencyCode          String?           @db.Char(3)
+  currency              Currency?         @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  conditionNote         String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@unique([companyId, accountId, expenseItemId, departmentId, partnerId, currencyCode, priority, effectiveFrom], map: "misa_mapping_rules_condition_key")
+  @@index([accountId])
+  @@index([misaAccountId])
+  @@map("misa_mapping_rules")
 }

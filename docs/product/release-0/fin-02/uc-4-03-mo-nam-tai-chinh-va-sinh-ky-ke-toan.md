@@ -1,6 +1,6 @@
 # FIN-02 UC 4.3 Mở năm tài chính và sinh kỳ kế toán
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.3 Mở năm tài chính và sinh kỳ kế toán
 
@@ -81,3 +81,116 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 12 | Tệp báo cáo tài chính đã nộp | Bản báo cáo tài chính năm đã nộp. Điền cùng trường 10; thay tệp theo 3c, tệp cũ giữ lại nhãn Đã thay (QT-87 c). Từ Release 4 tệp gắn ở FIN-14 (FIN-14 QT-13), ô này ở FIN-02 chỉ xem. | **Tệp đính kèm**, tối đa 20 MB | Không (nên có khi điền trường 10) | bctc-2027-hoan-long.pdf |
 
 Sơ đồ luồng của use case này nằm trên trang Release 0, dựng từ luồng chính và luồng ngoại lệ ở trên.
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Mở năm tài chính**
+
+```mermaid
+flowchart TD
+S([Bấm Mở năm tài chính]) --> A{"Công ty đã có<br/>năm tài chính nào?"}
+A -->|Chưa| A1["Điền năm hiện tại, bắt đầu 01/01. Hiện ô Kỳ đầu tiên dùng Finny,<br/>mặc định kỳ 1, chỉ Kế toán trưởng chọn được. Ngoại lệ 3a<br/>QT-14.1"]:::s --> C
+A -->|Có| A2["Điền năm kế tiếp, ngày bắt đầu liền sau năm trước,<br/>ngày kết thúc sau đó đúng 12 tháng<br/>QT-13"]:::s --> C
+C["Chế độ kế toán Thông tư 99 và Thông tư 133, chỉ xem.<br/>Nhập theo Bảng 4.3, bấm Lưu<br/>QT-15"]:::u
+C --> D{"Công ty đã có<br/>năm này?<br/>QT-13"}
+D -->|Có| X1["Không lưu.<br/>Ngoại lệ 5a"]:::x
+D -->|Không| F{"Ngày bắt đầu liền sau ngày kết thúc năm trước,<br/>không mở lùi trước năm đầu tiên?<br/>QT-13"}
+F -->|Không| X2["Không lưu.<br/>Ngoại lệ 5b"]:::x
+F -->|Có| D6{"Ô Năm không khớp năm<br/>của ngày kết thúc?<br/>QT-13"}
+D6 -->|Có| X6["Không lưu.<br/>Ngoại lệ 5f"]:::x
+D6 -->|Không| H{"Năm đầu tiên<br/>của công ty?"}
+H -->|Không| D5{"Ngày bắt đầu là ngày đầu quý?<br/>QT-13"}
+D5 -->|Không| X5["Không lưu.<br/>Ngoại lệ 5e"]:::x
+D5 -->|Có| G{"Dài đúng<br/>12 tháng?"}
+G -->|Không| X3["Không lưu.<br/>Ngoại lệ 5c"]:::x
+G -->|Có| T
+H -->|Có| I{"Quá 15 tháng, ngắn hơn 90 ngày,<br/>hoặc kết thúc không phải ngày cuối quý?<br/>QT-13"}
+I -->|Có| X4["Không lưu, câu báo theo từng trường hợp.<br/>Ngoại lệ 5d"]:::x
+I -->|Không| I2{"Dài đúng 12 tháng và<br/>bắt đầu ngày đầu quý?"}
+I2 -->|Có| T
+I2 -->|Không| J{"Hộp hỏi năm đầu khác 12 tháng hoặc<br/>không bắt đầu ngày đầu quý.<br/>Bấm Mở năm?<br/>Ngoại lệ 5d, 5e1"}
+J -->|Không| J0["Không lưu, quay lại biểu mẫu"]:::s --> E1([Kết thúc]):::e
+J -->|Mở năm| T
+T{"Bản chụp thông báo<br/>quá 20 MB?"}
+T -->|Có| X7["Không lưu.<br/>Ngoại lệ 5g"]:::x
+T -->|Không| K["Lưu năm Đang mở, sinh kỳ tháng phủ kín năm, đánh số từ 1.<br/>Năm đầu tiên: kỳ trước kỳ đầu tiên dùng Finny ở trạng thái Đã khóa.<br/>Năm trước đã khóa kỳ cuối năm thì mang số dư sang, không lập bút toán<br/>QT-14, QT-14.1, QT-18"]:::s
+K --> L["Ghi nhật ký, hiện Đã mở năm tài chính,<br/>mở danh sách kỳ<br/>QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Sửa năm và ngày phát hành báo cáo tài chính**
+
+```mermaid
+flowchart TD
+S([Mở một năm, bấm Sửa]) --> A{"Năm đã có bút toán, hoặc có kỳ từng khóa<br/>ngoài kỳ khóa sẵn?<br/>QT-15"}
+A -->|Chưa| A1["Sửa mọi trường trừ pháp nhân và chế độ kế toán.<br/>Ô kỳ đầu tiên chỉ Kế toán trưởng sửa được<br/>QT-14.1"]:::u
+A1 --> A3{"Năm còn nối liền năm sau<br/>và năm trước?<br/>QT-13"}
+A3 -->|Không| X3["Không lưu.<br/>Ngoại lệ 1a, 1b"]:::x
+A3 -->|Có| A4["Kiểm lại như 5a đến 5g, lưu, sinh lại các kỳ chưa khóa.<br/>Kỳ khóa sẵn và lịch sử khóa kỳ giữ nguyên;<br/>đổi kỳ đầu tiên thì sinh lại toàn bộ kỳ năm đầu<br/>QT-14.1, QT-21"]:::s --> A5
+A -->|Có| A2["Khóa ô Năm, ngày bắt đầu, ngày kết thúc. Công ty đã có bút toán ghi sổ,<br/>hoặc năm đầu có kỳ từng khóa ngoài kỳ khóa sẵn,<br/>thì khóa ô Kỳ đầu tiên dùng Finny. Vẫn sửa được thông báo cơ quan thuế<br/>QT-15, QT-14.1"]:::s --> A2b["Sửa thông báo cơ quan thuế, bấm Lưu"]:::u --> A5
+A5["Lưu, ghi nhật ký, hiện Đã lưu năm tài chính<br/>QT-62"]:::s --> E1([Kết thúc]):::e
+P([Đến hết Release 3: điền hoặc sửa ngày phát hành<br/>báo cáo tài chính năm, gắn tệp báo cáo đã nộp, bấm Lưu.<br/>Từ Release 4 ô trống chỉ đọc, ghi nhận ở FIN-14 QT-13]) --> P1{"Xóa trắng ngày<br/>đã điền?<br/>QT-87"}
+P1 -->|Có| X1["Không cho xóa.<br/>Ngoại lệ 3b"]:::x
+P1 -->|Không| P2{"Ngày sau ngày kết thúc năm<br/>và không ở tương lai?<br/>QT-87"}
+P2 -->|Không| X2["Không lưu.<br/>Ngoại lệ 3a"]:::x
+P2 -->|Có| P2b{"Tệp quá 20 MB?"}
+P2b -->|Có| X4["Không lưu.<br/>Ngoại lệ 3e"]:::x
+P2b -->|Không| P3{"Ngày phát hành<br/>đã điền trước đó?"}
+P3 -->|Chưa| P3b{"Chưa gắn tệp báo cáo?"}
+P3b -->|Có| P3c["Vẫn lưu, báo cáo năm hiện nhãn Thiếu tệp,<br/>nhắc nên gắn tệp. Ngoại lệ 3e<br/>QT-87"]:::s --> P4
+P3b -->|Không| P4["Lưu, ghi nhật ký, hiện Đã lưu năm tài chính.<br/>Lần điền đầu gửi thông báo kiểm soát cho Tổng giám đốc<br/>QT-62, QT-84, QT-87"]:::s --> E3([Kết thúc]):::e
+P3 -->|Rồi| P5["Sửa ngày, thay tệp, hoặc cả hai: lưu đề nghị Chờ xác nhận,<br/>hiện Đã gửi Tổng giám đốc xác nhận, ngày cũ vẫn dùng.<br/>Ngoại lệ 3c<br/>QT-83"]:::s --> P6{"Kết quả đề nghị?"}
+P6 -->|Người đề nghị rút| P7["Đề nghị Đã rút, giữ ngày cũ,<br/>hiện Đã rút đề nghị"]:::u --> E4([Kết thúc]):::e
+P6 -->|Tổng giám đốc từ chối| P8["Giữ ngày cũ, người đề nghị nhận tin<br/>QT-83"]:::t --> E5([Kết thúc]):::e
+P6 -->|Tổng giám đốc xác nhận| P9["Dùng ngày, tệp mới. Tệp cũ giữ nhãn Đã thay,<br/>vẫn tải được. Ghi nhật ký, người đề nghị nhận tin Lark<br/>QT-83, QT-87"]:::t --> E6([Kết thúc]):::e
+Q([Năm kết thúc quá 90 ngày,<br/>chưa có ngày phát hành]) --> Q1["Mỗi tuần gửi thông báo kiểm soát cho Tổng giám đốc<br/>tới khi điền. Ngoại lệ 3d<br/>QT-84, QT-87"]:::s --> E7([Kết thúc]):::e
+
+class P e
+class Q e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Xóa năm**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa bấm Xóa trên một năm]) --> D1{"Năm đã có bút toán, chứng từ,<br/>lựa chọn chính sách hoặc lịch sử khóa kỳ?<br/>QT-16"}
+D1 -->|Có| X1["Không xóa.<br/>Ngoại lệ 4a"]:::x
+D1 -->|Không| D2{"Năm nằm giữa<br/>hai năm khác?<br/>QT-16"}
+D2 -->|Có| X2["Không xóa.<br/>Ngoại lệ 4b"]:::x
+D2 -->|Không| D3["Hỏi xác nhận, xóa năm cùng các kỳ,<br/>ghi nhật ký, hiện Đã xóa năm tài chính<br/>QT-16, QT-62"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

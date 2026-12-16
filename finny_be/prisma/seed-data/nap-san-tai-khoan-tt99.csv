@@ -1,0 +1,183 @@
+﻿Số hiệu tài khoản,Tên tài khoản,Tài khoản cấp trên,Loại tài khoản,Khóa ghi sổ,Mức kiểm soát lập tay
+111,Tiền mặt,"",Tài sản,Không,Nhạy cảm
+112,Tiền gửi không kỳ hạn,"",Tài sản,Không,Nhạy cảm
+113,Tiền đang chuyển,"",Tài sản,Không,Nhạy cảm
+121,Chứng khoán kinh doanh,"",Tài sản,Không,Tự do
+128,Đầu tư nắm giữ đến ngày đáo hạn,"",Tài sản,Không,Tự do
+1281,Tiền gửi có kỳ hạn,128,Tài sản,Không,Tự do
+1282,Trái phiếu,128,Tài sản,Không,Tự do
+1283,Cho vay,128,Tài sản,Không,Tự do
+1288,Các khoản đầu tư khác nắm giữ đến ngày đáo hạn,128,Tài sản,Không,Tự do
+131,Phải thu của khách hàng,"",Tài sản,Không,Nhạy cảm
+133,Thuế GTGT được khấu trừ,"",Tài sản,Không,Tự do
+1331,"Thuế GTGT được khấu trừ của hàng hóa, dịch vụ",133,Tài sản,Không,Tự do
+1332,Thuế GTGT được khấu trừ của TSCĐ,133,Tài sản,Không,Tự do
+136,Phải thu nội bộ,"",Tài sản,Có,Tự do
+1361,Vốn kinh doanh ở đơn vị trực thuộc,136,Tài sản,Có,Tự do
+1362,Phải thu nội bộ về chênh lệch tỷ giá,136,Tài sản,Có,Tự do
+1363,Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá,136,Tài sản,Có,Tự do
+1368,Phải thu nội bộ khác,136,Tài sản,Có,Tự do
+138,Phải thu khác,"",Tài sản,Không,Nhạy cảm
+1381,Tài sản thiếu chờ xử lý,138,Tài sản,Không,Nhạy cảm
+1383,Thuế TTĐB của hàng nhập khẩu,138,Tài sản,Không,Nhạy cảm
+1388,Phải thu khác,138,Tài sản,Không,Nhạy cảm
+141,Tạm ứng,"",Tài sản,Không,Nhạy cảm
+151,Hàng mua đang đi đường,"",Tài sản,Không,Tự do
+152,"Nguyên liệu, vật liệu","",Tài sản,Không,Tự do
+153,"Công cụ, dụng cụ","",Tài sản,Không,Tự do
+154,"Chi phí sản xuất, kinh doanh dở dang","",Tài sản,Không,Tự do
+155,Sản phẩm,"",Tài sản,Không,Tự do
+156,Hàng hóa,"",Tài sản,Không,Tự do
+157,Hàng gửi đi bán,"",Tài sản,Không,Tự do
+158,"Nguyên liệu, vật tư tại kho bảo thuế","",Tài sản,Không,Tự do
+171,"Giao dịch mua, bán lại trái phiếu chính phủ","",Tài sản,Không,Tự do
+211,Tài sản cố định hữu hình,"",Tài sản,Không,Tự do
+212,Tài sản cố định thuê tài chính,"",Tài sản,Không,Tự do
+213,Tài sản cố định vô hình,"",Tài sản,Không,Tự do
+214,Hao mòn tài sản cố định,"",Tài sản,Không,Tự do
+2141,Hao mòn TSCĐ hữu hình,214,Tài sản,Không,Tự do
+2142,Hao mòn TSCĐ thuê tài chính,214,Tài sản,Không,Tự do
+2143,Hao mòn TSCĐ vô hình,214,Tài sản,Không,Tự do
+2147,Hao mòn BĐSĐT,214,Tài sản,Không,Tự do
+215,Tài sản sinh học,"",Tài sản,Không,Tự do
+2151,Súc vật nuôi cho sản phẩm định kỳ,215,Tài sản,Không,Tự do
+21511,Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành,2151,Tài sản,Không,Tự do
+21512,Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành,2151,Tài sản,Không,Tự do
+2152,Súc vật nuôi lấy sản phẩm một lần,215,Tài sản,Không,Tự do
+2153,Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần,215,Tài sản,Không,Tự do
+217,Bất động sản đầu tư,"",Tài sản,Không,Tự do
+221,Đầu tư vào công ty con,"",Tài sản,Không,Tự do
+222,"Đầu tư vào công ty liên doanh, liên kết","",Tài sản,Không,Tự do
+228,Đầu tư khác,"",Tài sản,Không,Tự do
+2281,Đầu tư góp vốn vào đơn vị khác,228,Tài sản,Không,Tự do
+2288,Đầu tư khác,228,Tài sản,Không,Tự do
+229,Dự phòng tổn thất tài sản,"",Tài sản,Không,Tự do
+2291,Dự phòng giảm giá chứng khoán kinh doanh,229,Tài sản,Không,Tự do
+2292,Dự phòng tổn thất đầu tư vào đơn vị khác,229,Tài sản,Không,Tự do
+2293,Dự phòng phải thu khó đòi,229,Tài sản,Không,Tự do
+2294,Dự phòng giảm giá hàng tồn kho,229,Tài sản,Không,Tự do
+2295,Dự phòng tổn thất tài sản sinh học,229,Tài sản,Không,Tự do
+241,Xây dựng cơ bản dở dang,"",Tài sản,Không,Tự do
+2411,Mua sắm TSCĐ,241,Tài sản,Không,Tự do
+2412,Xây dựng cơ bản,241,Tài sản,Không,Tự do
+2413,"Sửa chữa, bảo dưỡng định kỳ TSCĐ",241,Tài sản,Không,Tự do
+2414,"Nâng cấp, cải tạo TSCĐ",241,Tài sản,Không,Tự do
+242,Chi phí chờ phân bổ,"",Tài sản,Không,Tự do
+243,Tài sản thuế thu nhập hoãn lại,"",Tài sản,Không,Tự do
+244,"Ký quỹ, ký cược","",Tài sản,Không,Tự do
+331,Phải trả cho người bán,"",Nợ phải trả,Không,Nhạy cảm
+332,"Phải trả cổ tức, lợi nhuận","",Nợ phải trả,Không,Tự do
+333,Thuế và các khoản phải nộp Nhà nước,"",Nợ phải trả,Không,Nhạy cảm
+3331,Thuế giá trị gia tăng phải nộp,333,Nợ phải trả,Không,Nhạy cảm
+33311,Thuế GTGT đầu ra,3331,Nợ phải trả,Không,Nhạy cảm
+33312,Thuế GTGT hàng nhập khẩu,3331,Nợ phải trả,Không,Nhạy cảm
+3332,Thuế tiêu thụ đặc biệt,333,Nợ phải trả,Không,Nhạy cảm
+3333,"Thuế xuất, nhập khẩu",333,Nợ phải trả,Không,Nhạy cảm
+3334,Thuế thu nhập doanh nghiệp,333,Nợ phải trả,Không,Nhạy cảm
+3335,Thuế thu nhập cá nhân,333,Nợ phải trả,Không,Nhạy cảm
+3336,Thuế tài nguyên,333,Nợ phải trả,Không,Nhạy cảm
+3337,"Thuế nhà đất, tiền thuê đất",333,Nợ phải trả,Không,Nhạy cảm
+3338,Thuế bảo vệ môi trường và các loại thuế khác,333,Nợ phải trả,Không,Nhạy cảm
+33381,Thuế bảo vệ môi trường,3338,Nợ phải trả,Không,Nhạy cảm
+33382,Các loại thuế khác,3338,Nợ phải trả,Không,Nhạy cảm
+3339,"Phí, lệ phí và các khoản phải nộp khác",333,Nợ phải trả,Không,Nhạy cảm
+334,Phải trả người lao động,"",Nợ phải trả,Không,Nhạy cảm
+335,Chi phí phải trả,"",Nợ phải trả,Không,Tự do
+336,Phải trả nội bộ,"",Nợ phải trả,Có,Tự do
+3361,Phải trả nội bộ về vốn kinh doanh,336,Nợ phải trả,Có,Tự do
+3362,Phải trả nội bộ về chênh lệch tỷ giá,336,Nợ phải trả,Có,Tự do
+3363,Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa,336,Nợ phải trả,Có,Tự do
+3368,Phải trả nội bộ khác,336,Nợ phải trả,Có,Tự do
+337,Thanh toán theo tiến độ hợp đồng xây dựng,"",Nợ phải trả,Không,Tự do
+338,"Phải trả, phải nộp khác","",Nợ phải trả,Không,Nhạy cảm
+3381,Tài sản thừa chờ giải quyết,338,Nợ phải trả,Không,Nhạy cảm
+3382,Kinh phí công đoàn,338,Nợ phải trả,Không,Nhạy cảm
+3383,Bảo hiểm xã hội,338,Nợ phải trả,Không,Nhạy cảm
+3384,Bảo hiểm y tế,338,Nợ phải trả,Không,Nhạy cảm
+3386,Bảo hiểm thất nghiệp,338,Nợ phải trả,Không,Nhạy cảm
+3387,Doanh thu chờ phân bổ,338,Nợ phải trả,Không,Nhạy cảm
+3388,"Phải trả, phải nộp khác",338,Nợ phải trả,Không,Nhạy cảm
+341,Vay và nợ thuê tài chính,"",Nợ phải trả,Không,Nhạy cảm
+3411,Các khoản đi vay,341,Nợ phải trả,Không,Nhạy cảm
+3412,Nợ thuê tài chính,341,Nợ phải trả,Không,Nhạy cảm
+343,Trái phiếu phát hành,"",Nợ phải trả,Không,Tự do
+3431,Trái phiếu thường,343,Nợ phải trả,Không,Tự do
+3432,Trái phiếu chuyển đổi,343,Nợ phải trả,Không,Tự do
+344,"Nhận ký quỹ, ký cược","",Nợ phải trả,Không,Tự do
+347,Thuế thu nhập hoãn lại phải trả,"",Nợ phải trả,Không,Tự do
+352,Dự phòng phải trả,"",Nợ phải trả,Không,Tự do
+3521,"Dự phòng bảo hành sản phẩm, hàng hóa",352,Nợ phải trả,Không,Tự do
+3522,Dự phòng bảo hành công trình xây dựng,352,Nợ phải trả,Không,Tự do
+3523,Dự phòng tái cơ cấu doanh nghiệp,352,Nợ phải trả,Không,Tự do
+3525,Dự phòng phải trả khác,352,Nợ phải trả,Không,Tự do
+353,"Quỹ khen thưởng, phúc lợi","",Nợ phải trả,Không,Tự do
+3531,Quỹ khen thưởng,353,Nợ phải trả,Không,Tự do
+3532,Quỹ phúc lợi,353,Nợ phải trả,Không,Tự do
+3533,Quỹ phúc lợi đã hình thành TSCĐ,353,Nợ phải trả,Không,Tự do
+3534,Quỹ thưởng ban quản lý điều hành công ty,353,Nợ phải trả,Không,Tự do
+356,Quỹ phát triển khoa học và công nghệ,"",Nợ phải trả,Không,Tự do
+3561,Quỹ phát triển khoa học và công nghệ,356,Nợ phải trả,Không,Tự do
+3562,Quỹ phát triển khoa học và công nghệ đã hình thành tài sản,356,Nợ phải trả,Không,Tự do
+357,Quỹ bình ổn giá,"",Nợ phải trả,Không,Tự do
+411,Vốn đầu tư của chủ sở hữu,"",Vốn chủ sở hữu,Không,Nhạy cảm
+4111,Vốn góp của chủ sở hữu,411,Vốn chủ sở hữu,Không,Nhạy cảm
+41111,Cổ phiếu phổ thông có quyền biểu quyết,4111,Vốn chủ sở hữu,Không,Nhạy cảm
+41112,Cổ phiếu ưu đãi,4111,Vốn chủ sở hữu,Không,Nhạy cảm
+4112,Thặng dư vốn,411,Vốn chủ sở hữu,Không,Nhạy cảm
+4113,Quyền chọn chuyển đổi trái phiếu,411,Vốn chủ sở hữu,Không,Nhạy cảm
+4118,Vốn khác,411,Vốn chủ sở hữu,Không,Nhạy cảm
+412,Chênh lệch đánh giá lại tài sản,"",Vốn chủ sở hữu,Không,Tự do
+413,Chênh lệch tỷ giá hối đoái,"",Vốn chủ sở hữu,Có,Tự do
+414,Quỹ đầu tư phát triển,"",Vốn chủ sở hữu,Không,Tự do
+418,Các quỹ khác thuộc vốn chủ sở hữu,"",Vốn chủ sở hữu,Không,Tự do
+419,Cổ phiếu mua lại của chính mình,"",Vốn chủ sở hữu,Không,Tự do
+421,Lợi nhuận sau thuế chưa phân phối,"",Vốn chủ sở hữu,Không,Nhạy cảm
+4211,Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước,421,Vốn chủ sở hữu,Không,Nhạy cảm
+4212,Lợi nhuận sau thuế chưa phân phối năm nay,421,Vốn chủ sở hữu,Không,Nhạy cảm
+511,Doanh thu bán hàng và cung cấp dịch vụ,"",Doanh thu,Không,Nhạy cảm
+515,Doanh thu hoạt động tài chính,"",Doanh thu,Không,Nhạy cảm
+521,Các khoản giảm trừ doanh thu,"",Doanh thu,Không,Tự do
+621,"Chi phí nguyên liệu, vật liệu trực tiếp","",Chi phí,Không,Tự do
+622,Chi phí nhân công trực tiếp,"",Chi phí,Không,Tự do
+623,Chi phí sử dụng máy thi công,"",Chi phí,Không,Tự do
+6231,Chi phí nhân công,623,Chi phí,Không,Tự do
+6232,Chi phí vật liệu,623,Chi phí,Không,Tự do
+6233,Chi phí dụng cụ sản xuất,623,Chi phí,Không,Tự do
+6234,Chi phí khấu hao máy thi công,623,Chi phí,Không,Tự do
+6237,Chi phí dịch vụ mua ngoài,623,Chi phí,Không,Tự do
+6238,Chi phí bằng tiền khác,623,Chi phí,Không,Tự do
+627,Chi phí sản xuất chung,"",Chi phí,Không,Tự do
+6271,Chi phí nhân viên phân xưởng,627,Chi phí,Không,Tự do
+6272,Chi phí vật liệu,627,Chi phí,Không,Tự do
+6273,Chi phí dụng cụ sản xuất,627,Chi phí,Không,Tự do
+6274,Chi phí khấu hao TSCĐ,627,Chi phí,Không,Tự do
+6275,"Thuế, phí, lệ phí",627,Chi phí,Không,Tự do
+6277,Chi phí dịch vụ mua ngoài,627,Chi phí,Không,Tự do
+6278,Chi phí bằng tiền khác,627,Chi phí,Không,Tự do
+632,Giá vốn hàng bán,"",Chi phí,Không,Tự do
+635,Chi phí tài chính,"",Chi phí,Không,Tự do
+641,Chi phí bán hàng,"",Chi phí,Không,Tự do
+6411,Chi phí nhân viên,641,Chi phí,Không,Tự do
+6412,"Chi phí vật liệu, bao bì",641,Chi phí,Không,Tự do
+6413,"Chi phí dụng cụ, đồ dùng",641,Chi phí,Không,Tự do
+6414,Chi phí khấu hao TSCĐ,641,Chi phí,Không,Tự do
+6415,"Thuế, phí, lệ phí",641,Chi phí,Không,Tự do
+6417,Chi phí dịch vụ mua ngoài,641,Chi phí,Không,Tự do
+6418,Chi phí bằng tiền khác,641,Chi phí,Không,Tự do
+642,Chi phí quản lý doanh nghiệp,"",Chi phí,Không,Tự do
+6421,Chi phí nhân viên quản lý,642,Chi phí,Không,Tự do
+6422,Chi phí vật liệu quản lý,642,Chi phí,Không,Tự do
+6423,Chi phí đồ dùng văn phòng,642,Chi phí,Không,Tự do
+6424,Chi phí khấu hao TSCĐ,642,Chi phí,Không,Tự do
+6425,"Thuế, phí và lệ phí",642,Chi phí,Không,Tự do
+6426,Chi phí dự phòng,642,Chi phí,Không,Tự do
+6427,Chi phí dịch vụ mua ngoài,642,Chi phí,Không,Tự do
+6428,Chi phí bằng tiền khác,642,Chi phí,Không,Tự do
+711,Thu nhập khác,"",Thu nhập khác,Không,Nhạy cảm
+811,Chi phí khác,"",Chi phí khác,Không,Nhạy cảm
+821,Chi phí thuế thu nhập doanh nghiệp,"",Chi phí khác,Không,Tự do
+8211,Chi phí thuế TNDN hiện hành,821,Chi phí khác,Không,Tự do
+82111,Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp,8211,Chi phí khác,Không,Tự do
+82112,Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu,8211,Chi phí khác,Không,Tự do
+8212,Chi phí thuế TNDN hoãn lại,821,Chi phí khác,Không,Tự do
+911,Xác định kết quả kinh doanh,"",Xác định kết quả kinh doanh,Không,Tự do
