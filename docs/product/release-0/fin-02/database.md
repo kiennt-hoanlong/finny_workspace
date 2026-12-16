@@ -52,6 +52,14 @@ Cách duyệt thiết kế (từ 15/12/2026): đi theo từng chức năng trong
 
 Đã tạo bảng ngày 16/12/2026: `finny_be/prisma/schema.prisma` và 11 migration `20261216090100_fin02_accounts` đến `20261216091100_fin02_misa_mapping`, mỗi đợt một migration. Các ràng buộc Prisma không diễn đạt được (unique một phần, unique coi `NULL` là trùng, `CHECK`) viết tay ở cuối từng migration. Dữ liệu nạp sẵn chưa có: làm cùng story của từng đợt. Nhóm F tạo theo đề xuất: giữ `minBalance`, `currencies` dùng mã làm khóa chính.
 
+Thay đổi sau khi đã tạo bảng, theo câu trả lời của BA ngày 16/12/2026 (chưa có migration, làm bằng migration mới trong story của đợt đó, không sửa migration đã merge):
+
+| Bảng | Thay đổi | Lý do | Làm ở |
+| --- | --- | --- | --- |
+| `project_sub_items` | thêm `expenseItemId` (FK `expense_items`, bắt buộc): loại chi phí, một hạng mục cấp 2 đang dùng; hạng mục con lấy hồ sơ bắt buộc và dấu được trừ từ đây, tính chất và tài khoản gợi ý vẫn lấy từ CP-DUAN | BA chọn cách 2 có điều chỉnh; BA sẽ sửa QT-39 d và Bảng 4.15b | story 7 |
+| `voucher_types` | thêm `module` (trống được): phân hệ của Finny lấy từ danh mục phân hệ của FIN-01 (QT-29 b); loại nạp sẵn do hệ thống điền, loại tự thêm kế toán chọn | BA trả lời làm ngay ở Release 0, cả ô và bộ lọc | story 8 |
+| `report_lines` | không đổi: `parentId` nạp từ cột "Chỉ tiêu cấp trên" của tệp mẫu báo cáo 8 cột; B02, B03 để trống | BA chọn cách 1 | story 10 |
+
 ## 2a. Tác nhân và bảng
 
 Mỗi bảng có mặt vì có một tác nhân cần ghi hoặc cần đọc dữ liệu đó. Phần này đi từ tác nhân tới bảng: tác nhân nào làm việc gì thì sinh ra dữ liệu ở bảng nào. Tác nhân là người dùng gọi theo quyền trên hàng FIN-02 (QT-63), Tổng giám đốc, hệ thống, và các phân hệ khác đọc danh mục. Vai trò nạp sẵn đứng sau mỗi quyền: Kế toán có Xem, Tạo, Sửa, Xóa, Khóa kỳ, Xuất dữ liệu; Kế toán trưởng có thêm Mở lại kỳ và Đổi chính sách; Tổng giám đốc có Xem và Mở lại kỳ.

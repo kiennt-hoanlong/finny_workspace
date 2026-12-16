@@ -8,7 +8,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 
 | Thứ tự | Story | Tasky | Phạm vi | Phụ thuộc | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [US-01-he-thong-tai-khoan](US-01-he-thong-tai-khoan/US-01-he-thong-tai-khoan.md) | TASK-1155 | Hệ thống tài khoản: xem, tìm, xuất; thêm, sửa, ngừng dùng, dùng lại, xóa (UC 4.1, 4.2) | FIN-01 US-01, US-03 | DRAFT; chờ BA đính tệp tài khoản mới |
+| 1 | [US-01-he-thong-tai-khoan](US-01-he-thong-tai-khoan/US-01-he-thong-tai-khoan.md) | TASK-1155 | Hệ thống tài khoản: xem, tìm, xuất; thêm, sửa, ngừng dùng, dùng lại, xóa (UC 4.1, 4.2) | FIN-01 US-01, US-03 | in_progress; [TC](US-01-he-thong-tai-khoan/TC-01-he-thong-tai-khoan.md) 17 HAPPY, 11 EDGE, 22 ERROR; nạp sẵn chờ tệp tài khoản mới |
 | 2 | Năm tài chính và kỳ | TASK-1218 | UC 4.3 | FIN-01 | chưa có story |
 | 3 | Loại tiền, nguồn tiền và xác nhận của Tổng giám đốc | TASK-1219 | UC 4.13 phần loại tiền, UC 4.16, QT-83 (màn hình xác nhận theo FIN-21 UC 4.9) | 1 | chưa có story |
 | 4 | Quy chế và chính sách kế toán | TASK-1220 | UC 4.7 | 2, 3 | chưa có story |
@@ -54,9 +54,3 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | US-01 | Cảnh báo thiếu quy chế khi thêm tài khoản (UC 4.2 nhánh 4e); bỏ Khóa ghi sổ kèm quy chế căn cứ (luồng sửa nhánh 3a); khóa ngoại `accounts.unlockRegulationId` | Story 4 |
 | US-01 | Ngừng dùng và xóa bị chặn khi danh mục khác còn dùng tài khoản (UC 4.2 nhánh 1c) | Mỗi story tạo danh mục trỏ tới tài khoản (3, 6, 9, 10, 11) |
 | US-01 | Cột Tài khoản MISA trên cây và trong tệp Excel, giá trị Chưa chọn, Không chuyển (UC 4.1 bước 2, 6, nhánh 2a); các quy tắc chuyển sang MISA trong chi tiết tài khoản (bước 5) | Story 11 |
-
-### Chờ design của BA
-
-| Từ story | Phần màn hình chưa làm |
-| --- | --- |
-| US-01 | Chi tiết tài khoản và lịch sử thay đổi; nút Xuất ra Excel và câu báo sau khi xuất; trạng thái không tìm thấy; nút Dùng lại; hộp xác nhận ngừng dùng và xóa |

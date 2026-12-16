@@ -11,7 +11,7 @@ user_story:
     figma: "383:706, 383:829"
   tasky: TASK-1155
   in_scope: "UC 4.1 cả luồng chính và các nhánh 2b, 3a, 4a, 4b, 6a, 6b. UC 4.2: thêm tài khoản con (4a, 4b, 4b1, 4c, 4f, 4g, 5a), sửa (3b, 3c), ngừng dùng (1b), dùng lại (2a), xóa. Bảng accounts, kiểu dùng chung, mã lỗi, API, nạp 182 tài khoản Thông tư 99 từ tệp của BA, menu Danh mục và trang Hệ thống tài khoản. Kiểm ô quyền FIN-02 (Xem, Tạo, Sửa, Xóa, Đổi chính sách, Xuất dữ liệu), ghi nhật ký, gửi thông báo kiểm soát khi đổi mức kiểm soát lập tay."
-  out_of_scope: "Cột Tài khoản MISA, quy tắc chuyển sang MISA trong chi tiết và nhánh 2a của UC 4.1: làm ở story 11 cùng UC 4.6 (BA đưa UC 4.6 trở lại Release 0 ngày 15/12/2026). Cảnh báo thiếu quy chế 4e, bỏ Khóa ghi sổ kèm quy chế căn cứ và nhánh 3a của luồng sửa (US-04, khi có bảng quy chế). Các luật cần bút toán và số dư, chưa làm vì chưa có bút toán, làm tiếp khi FIN-13 có bút toán (danh sách ở mục Việc để lại của docs/features/fin-02/index.md): 4d, khóa ô khi sửa tài khoản đã có bút toán, 1a, xóa bị chặn vì đã có bút toán, liên kết Xem sổ, không chọn được tài khoản khóa ghi sổ hay mức Chặn trên bút toán. Nhánh 1c và phần 'danh mục khác' của 3a: mỗi story sau thêm phần kiểm của danh mục nó tạo. Phần màn hình chưa có design, chờ design của BA (chốt 15/12/2026): chi tiết tài khoản và lịch sử thay đổi, nút Xuất ra Excel, trạng thái không tìm thấy, nút Dùng lại, hộp xác nhận ngừng dùng và xóa. Máy chủ vẫn làm đủ API; các criterion về xuất, ngừng dùng, dùng lại, xóa và câu 3a kiểm ở mức API cho tới khi có design."
+  out_of_scope: "Cột Tài khoản MISA, quy tắc chuyển sang MISA trong chi tiết và nhánh 2a của UC 4.1: làm ở story 11 cùng UC 4.6 (BA đưa UC 4.6 trở lại Release 0 ngày 15/12/2026). Cảnh báo thiếu quy chế 4e, bỏ Khóa ghi sổ kèm quy chế căn cứ và nhánh 3a của luồng sửa (US-04, khi có bảng quy chế). Các luật cần bút toán và số dư, chưa làm vì chưa có bút toán, làm tiếp khi FIN-13 có bút toán (danh sách ở mục Việc để lại của docs/features/fin-02/index.md): 4d, khóa ô khi sửa tài khoản đã có bút toán, 1a, xóa bị chặn vì đã có bút toán, liên kết Xem sổ, không chọn được tài khoản khóa ghi sổ hay mức Chặn trên bút toán. Nhánh 1c và phần 'danh mục khác' của 3a: mỗi story sau thêm phần kiểm của danh mục nó tạo."
   depends_on: [FIN-01 US-01-nhat-ky-truy-cap, FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan]
   acceptance_criteria:
     - "Người có quyền Xem thấy cây gồm tài khoản dùng chung và tài khoản riêng của công ty đang làm việc, xếp theo số hiệu, mặc định chỉ Đang dùng; mỗi dòng có số hiệu, tên, cấp, loại, tính chất số dư, Được hạch toán, chiều theo dõi đang bật, mức kiểm soát lập tay, trạng thái, nhãn Riêng và biểu tượng khóa; đổi công ty thì cây đổi theo (UC 4.1 bước 1, 2, 4a, QT-01)"
@@ -33,19 +33,20 @@ user_story:
       - "Chưa có bảng quy chế (đợt 4): cột unlockRegulationId tạo sẵn nhưng chưa có khóa ngoại và chưa dùng."
       - "Tệp tài khoản hiện có 182 dòng, thiếu tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh, 4131, 4132, 5111, 5113, 5211 đến 5213; chờ BA đính lại tệp."
       - "Thông báo kiểm soát chưa có loại cho việc đổi mức kiểm soát lập tay; báo cáo ngoại lệ hằng tháng chưa có mục của FIN-02."
-      - "Figma chưa có khung cho chi tiết tài khoản, xuất Excel, trạng thái không tìm thấy, Dùng lại, hộp xác nhận ngừng dùng và xóa."
+      - "Figma chưa có khung cho chi tiết tài khoản, xuất Excel, trạng thái không tìm thấy, Dùng lại, hộp xác nhận ngừng dùng và xóa; BA trả lời 16/12/2026: làm theo đặc tả (chi tiết là bảng mở bên phải từ cây, hộp xác nhận chung QT-93, nút Dùng lại cạnh Ngừng dùng, câu báo lấy đúng chữ 4.1)."
     last_verified: 2026-12-15
 ```
 
 ## Open questions for PO
 
-1. **(blocking) Tệp tài khoản bản mới của BA đã có chưa?**
+1. **(non-blocking cho /plan, chặn việc nạp sẵn) Tệp tài khoản bản mới của BA đã có chưa?**
    Why it matters: tệp hiện có thiếu tính chất số dư và bảy chiều theo dõi, là hai cột hiện trên mỗi dòng của cây và là giá trị điền sẵn khi thêm tài khoản con. Thiếu chúng thì criterion 1, 6 và hai lần kiểm nhánh 511, 521 (kiểm thêm 4.1 #4) không đạt được.
    Kiểm 15/12/2026: BA chưa đính lại, bốn tệp trên tài liệu bàn giao trùng từng byte với bản trong `finny_be/prisma/seed-data/`, đặc tả vẫn v1.68.
    Trả lời 15/12/2026: chờ tệp mới rồi mới làm, không bắt đầu với tệp 182 dòng. Chưa chạy `/plan` cho tới khi BA đính tệp đủ cột (tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh, hai cột MISA) và đủ tài khoản 4131, 4132, 5111, 5113, 5211 đến 5213.
+   Cập nhật 16/12/2026: user quyết định vẫn chạy /plan. Việc nạp sẵn (việc 10 của plan) và các case cần tệp (H17, BYPASS nếu chạy với tệp 182 dòng) chờ tệp. Đã hỏi BA ở [trang câu hỏi](https://claude.ai/artifact/LwmFKnDj5HRUaTt6ULjQcV): Q1 đính tệp trước 18/12/2026, Q2 cột và cách ghi giá trị, Q3 số tài khoản trong đặc tả.
 
-2. **(đã trả lời 15/12/2026) Các phần màn hình chưa có design thì làm theo phần chữ của đặc tả, hay chờ design?**
-   Trả lời: chờ design. Story làm đủ máy chủ và phần màn hình đã có design (cây, biểu mẫu thêm, sửa). Chi tiết tài khoản, nút Xuất ra Excel, trạng thái không tìm thấy, nút Dùng lại và hộp xác nhận ngừng dùng, xóa ghi là chưa làm.
+2. **(đã trả lời 16/12/2026) Các phần màn hình chưa có design thì làm theo phần chữ của đặc tả, hay chờ design?**
+   Ngày 15/12 chọn chờ design. Ngày 16/12 BA trả lời trên trang câu hỏi: làm theo đặc tả. Chi tiết tài khoản là bảng mở bên phải từ cây tài khoản; ngừng dùng và xóa dùng hộp xác nhận chung (QT-93); nút Dùng lại nằm cạnh Ngừng dùng; câu báo không tìm thấy và câu báo xuất Excel lấy đúng chữ của UC 4.1. Story làm cả năm phần này.
 
 3. **(đã trả lời 15/12/2026) Cảnh báo thiếu quy chế (4e) và việc bỏ Khóa ghi sổ để sang story quy chế (US-04) được không?**
    Trả lời: để sang US-04. Ở story này ô Khóa ghi sổ đặt được Có; tài khoản đang khóa chưa bỏ khóa được.
