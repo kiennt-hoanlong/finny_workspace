@@ -1,0 +1,78 @@
+import { queryOptions, skipToken } from '@tanstack/react-query';
+
+import {
+  getBookRate,
+  getJournalEntryCopy,
+  getNextDocumentNumber,
+  getPostingSuggestions,
+  previewJournalEntry,
+} from './api';
+
+import type {
+  IBookRateQuery,
+  IJournalEntryInput,
+  INextDocumentNumberQuery,
+  IPostingSuggestionQuery,
+} from '@finny/shared';
+
+import type { IJournalEntryCopyQuery } from './types';
+
+/** What is read again after any write to the entries of the company. */
+export const journalEntryKeys = {
+  all: ['journal-entries'] as const,
+  preview: (input: IJournalEntryInput | null) =>
+    [...journalEntryKeys.all, 'preview', input] as const,
+  nextDocumentNumber: (query: INextDocumentNumberQuery | null) =>
+    [...journalEntryKeys.all, 'next-document-number', query] as const,
+  postingSuggestions: (query: IPostingSuggestionQuery | null) =>
+    [...journalEntryKeys.all, 'posting-suggestions', query] as const,
+  bookRate: (query: IBookRateQuery | null) =>
+    [...journalEntryKeys.all, 'book-rate', query] as const,
+};
+
+/** Apart from the keys above: a form filled from a copy must not be filled again under the user. */
+export const journalEntryCopyKeys = {
+  all: ['journal-entry-copies'] as const,
+  detail: (query: IJournalEntryCopyQuery | null) => [...journalEntryCopyKeys.all, query] as const,
+};
+
+// Each takes `null` while the form does not say enough to ask: nothing is sent then.
+
+export const journalEntryPreviewOptions = (input: IJournalEntryInput | null) =>
+  queryOptions({
+    queryKey: journalEntryKeys.preview(input),
+    queryFn: input ? async () => previewJournalEntry(input) : skipToken,
+    // Each change of the form is another key: none is worth keeping once the form moved on.
+    gcTime: 0,
+  });
+
+/** The number is only expected: someone else may take it, so it is asked again each time. */
+export const nextDocumentNumberOptions = (query: INextDocumentNumberQuery | null) =>
+  queryOptions({
+    queryKey: journalEntryKeys.nextDocumentNumber(query),
+    queryFn: query ? async () => getNextDocumentNumber(query) : skipToken,
+    staleTime: 0,
+  });
+
+export const postingSuggestionsOptions = (query: IPostingSuggestionQuery | null) =>
+  queryOptions({
+    queryKey: journalEntryKeys.postingSuggestions(query),
+    queryFn: query ? async () => getPostingSuggestions(query) : skipToken,
+  });
+
+/** Every entry posted on the fund source moves it, whoever posts it. */
+export const bookRateOptions = (query: IBookRateQuery | null) =>
+  queryOptions({
+    queryKey: journalEntryKeys.bookRate(query),
+    queryFn: query ? async () => getBookRate(query) : skipToken,
+    staleTime: 0,
+  });
+
+/** Read once each time a form opens: it holds the date and the rates of that moment. */
+export const journalEntryCopyOptions = (query: IJournalEntryCopyQuery | null) =>
+  queryOptions({
+    queryKey: journalEntryCopyKeys.detail(query),
+    queryFn: query ? async () => getJournalEntryCopy(query) : skipToken,
+    staleTime: Infinity,
+    gcTime: 0,
+  });

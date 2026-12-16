@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 
 import { workingCompanySchema } from '@/features/auth';
+import { codedRefSchema } from '@/lib';
 
 import type {
   IMyProfile,
@@ -25,8 +26,6 @@ const profileEmploymentSchema = z.object({
   headOf: z.array(z.string()),
   resignationDate: z.string().nullable(),
 }) satisfies z.ZodType<IProfileEmployment>;
-
-const codedRefSchema = z.object({ id: z.string(), code: z.string(), name: z.string() });
 
 /** The owner's personal data at one company, masked (QT-21 j). */
 const profilePersonalDataSchema = z.object({

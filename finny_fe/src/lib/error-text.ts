@@ -13,6 +13,7 @@ export type TErrorTextKey =
   | 'error.changedSinceRead'
   | 'error.unavailable'
   | 'error.auditLogWriteFailed'
+  | 'error.ledgerBusy'
   | 'error.unexpected';
 
 const GATEWAY_TIMEOUT = 504;
@@ -25,8 +26,10 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   // The record was saved by someone else since the page read it: trying again cannot help.
   [EApiErrorCode.ChangedSinceRead]: 'error.changedSinceRead',
+  [EApiErrorCode.JournalEntryStale]: 'error.changedSinceRead',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
   [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
+  [EApiErrorCode.LedgerBusy]: 'error.ledgerBusy',
 };
 
 /** By name, not by class: a DOMException is not an `Error` in every environment. */

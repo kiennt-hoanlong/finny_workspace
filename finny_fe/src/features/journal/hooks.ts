@@ -1,0 +1,106 @@
+import { useState } from 'react';
+
+import { EApiErrorCode } from '@finny/shared';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { hasErrorCode } from '@/lib';
+
+import {
+  createJournalEntry,
+  deleteJournalEntry,
+  postJournalEntry,
+  updateJournalEntry,
+  uploadJournalFile,
+} from './api';
+import {
+  bookRateOptions,
+  journalEntryCopyOptions,
+  journalEntryKeys,
+  journalEntryPreviewOptions,
+  nextDocumentNumberOptions,
+  postingSuggestionsOptions,
+} from './queries';
+
+import type {
+  IBookRateQuery,
+  ICreateJournalEntryInput,
+  IJournalEntryInput,
+  INextDocumentNumberQuery,
+  IPostingSuggestionQuery,
+} from '@finny/shared';
+
+import type { IJournalEntryCopyQuery } from './types';
+
+/**
+ * What saving the form would find, as it is being filled. Pass a debounced `input`, `null` until it
+ * is complete enough to send. The last answer stays on screen while the next one loads.
+ */
+export const useJournalEntryPreviewQuery = (input: IJournalEntryInput | null) =>
+  useQuery({ ...journalEntryPreviewOptions(input), placeholderData: keepPreviousData });
+
+/** `null` until the form has both a document type and a document date. */
+export const useNextDocumentNumberQuery = (query: INextDocumentNumberQuery | null) =>
+  useQuery(nextDocumentNumberOptions(query));
+
+/** `null` until the form has one of the three things to suggest from. */
+export const usePostingSuggestionsQuery = (query: IPostingSuggestionQuery | null) =>
+  useQuery(postingSuggestionsOptions(query));
+
+/** `null` until the line has a fund source in a foreign currency. */
+export const useBookRateQuery = (query: IBookRateQuery | null) => useQuery(bookRateOptions(query));
+
+/** "Nhân bản" and "Lập lại bút toán đúng"; `null` for a form that starts empty. */
+export const useJournalEntryCopyQuery = (query: IJournalEntryCopyQuery | null) =>
+  useQuery(journalEntryCopyOptions(query));
+
+/**
+ * Reads the entries again after a write. Also after one refused because the entry is no longer what
+ * the page read: someone saved, posted or deleted it since.
+ */
+const useJournalEntryRefresh = () => {
+  const queryClient = useQueryClient();
+  const refresh = async (): Promise<void> =>
+    queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+  const refreshWhenOutdated = (error: Error): void => {
+    const isOutdated = hasErrorCode(
+      error,
+      EApiErrorCode.JournalEntryStale,
+      EApiErrorCode.JournalEntryNotDraft,
+      EApiErrorCode.JournalEntryNotFound,
+    );
+    if (isOutdated) void refresh();
+  };
+  return { onSuccess: refresh, onError: refreshWhenOutdated };
+};
+
+/**
+ * Saves a new draft; with `post`, posts it too. One form makes one entry: a save sent again, after
+ * a timeout or a double click, carries the same key and answers with the entry made the first time.
+ * Once an entry is made the key changes, for the next entry of a form that stays open.
+ */
+export const useCreateJournalEntryMutation = () => {
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const { onSuccess, onError } = useJournalEntryRefresh();
+  return useMutation({
+    mutationFn: async (input: ICreateJournalEntryInput) =>
+      createJournalEntry({ idempotencyKey, input }),
+    onSuccess: async () => {
+      setIdempotencyKey(crypto.randomUUID());
+      await onSuccess();
+    },
+    onError,
+  });
+};
+
+export const useUpdateJournalEntryMutation = () =>
+  useMutation({ mutationFn: updateJournalEntry, ...useJournalEntryRefresh() });
+
+export const useDeleteJournalEntryMutation = () =>
+  useMutation({ mutationFn: deleteJournalEntry, ...useJournalEntryRefresh() });
+
+/** A refusal lists everything wrong at once: `readJournalIssues(error)`. */
+export const usePostJournalEntryMutation = () =>
+  useMutation({ mutationFn: postJournalEntry, ...useJournalEntryRefresh() });
+
+/** Only keeps the file: no entry changes until it is saved with the file in its list. */
+export const useUploadJournalFileMutation = () => useMutation({ mutationFn: uploadJournalFile });

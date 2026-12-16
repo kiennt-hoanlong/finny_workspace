@@ -2,6 +2,8 @@ import {
   CONFIRM_PASSWORD_HEADER,
   decodeConfirmPassword,
   EApiErrorCode,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENCY_KEY_MAX_LENGTH,
   LOGIN_PASSWORD_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
   WORKING_COMPANY_HEADER,
@@ -14,6 +16,7 @@ import { AUTH_ENDPOINTS, BACKEND_PROXY_PATH } from '@/lib/endpoints';
 
 import {
   isJsonRequest,
+  isMultipartRequest,
   NOT_JSON_MESSAGE,
   readRequestOrigin,
   relayResponse,
@@ -61,26 +64,25 @@ const forwardedHeadersSchema = z.object({
       return Boolean(password) && (password?.length ?? 0) <= LOGIN_PASSWORD_MAX_LENGTH;
     })
     .optional(),
+  [IDEMPOTENCY_KEY_HEADER]: z.string().max(IDEMPOTENCY_KEY_MAX_LENGTH).optional(),
 });
 
 /** The headers of the browser that go on to the backend; `null` when one of them is malformed. */
 const readForwardedHeaders = (request: Request): Record<string, string> | null => {
-  const parsed = forwardedHeadersSchema.safeParse({
-    [WORKING_COMPANY_HEADER]: request.headers.get(WORKING_COMPANY_HEADER) ?? undefined,
-    [CONFIRM_PASSWORD_HEADER]: request.headers.get(CONFIRM_PASSWORD_HEADER) ?? undefined,
-  });
+  const parsed = forwardedHeadersSchema.safeParse(
+    Object.fromEntries(
+      Object.keys(forwardedHeadersSchema.shape).map((name) => [
+        name,
+        request.headers.get(name) ?? undefined,
+      ]),
+    ),
+  );
   if (!parsed.success) return null;
   return Object.fromEntries(
     Object.entries(parsed.data).filter((entry): entry is [string, string] => Boolean(entry[1])),
   );
 };
 
-/**
- * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
- * access cookie, the browser's address and the request id, and passes on the working company and
- * the confirmation password of a write. A 401 is returned as-is; the browser client refreshes
- * once and retries.
- */
 /** `POST /partner-imports` through here: the one large body the backend takes. */
 const PARTNER_IMPORT_UPLOAD_PATH = `${BACKEND_PROXY_PATH}/partner-imports`;
 
@@ -103,6 +105,25 @@ export const limitBackendBody = bodyLimit({
   },
 });
 
+/** The routes that take a file, as a `multipart/form-data` body. Every other write is JSON. */
+const FILE_UPLOAD_PATHS = ['/journal-entries/attachments/upload'];
+
+/**
+ * A page of another site can post a form with files but cannot add the working company header, so
+ * asking for it keeps such a post out, as asking for JSON does on the other routes.
+ */
+const isFileUpload = (request: Request, path: string): boolean =>
+  request.method === 'POST' &&
+  FILE_UPLOAD_PATHS.includes(path) &&
+  isMultipartRequest(request) &&
+  request.headers.has(WORKING_COMPANY_HEADER);
+
+/**
+ * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
+ * access cookie, the browser's address and the request id, and passes on the working company, the
+ * confirmation password and the idempotency key of a write. A 401 is returned as-is; the browser
+ * client refreshes once and retries.
+ */
 export const forwardToBackend = async (context: TAppContext): Promise<Response> => {
   const { pathname, search } = new URL(context.req.url);
   const path = normalisePath(pathname.slice(BACKEND_PROXY_PATH.length));
@@ -110,7 +131,8 @@ export const forwardToBackend = async (context: TAppContext): Promise<Response> 
   if (!path || !isForwardable(path, method)) return respondWithError(context, 404, 'Not found');
 
   const isMutation = !['GET', 'HEAD'].includes(method);
-  if (isMutation && !isJsonRequest(context.req.raw)) {
+  const isUpload = isFileUpload(context.req.raw, path);
+  if (isMutation && !isUpload && !isJsonRequest(context.req.raw)) {
     return respondWithError(context, 415, NOT_JSON_MESSAGE);
   }
 
@@ -118,11 +140,14 @@ export const forwardToBackend = async (context: TAppContext): Promise<Response> 
   if (!headers) {
     return respondWithError(context, 400, 'Invalid input', EApiErrorCode.ValidationFailed);
   }
+  // The type of a multipart body names the boundary between its parts, so it goes on as it came.
+  const contentType = isUpload ? context.req.header('content-type') : undefined;
 
   const upstream = await requestBackend(`${path}${search}`, {
     method,
-    headers,
-    body: isMutation ? await context.req.text() : undefined,
+    headers: contentType ? { ...headers, 'content-type': contentType } : headers,
+    // Bytes, not text: a file would not survive being read as text.
+    body: isMutation ? await context.req.arrayBuffer() : undefined,
     accessToken: getCookie(context, ACCESS_TOKEN_COOKIE),
     ...readRequestOrigin(context),
   });

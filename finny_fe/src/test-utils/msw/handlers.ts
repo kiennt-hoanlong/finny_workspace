@@ -46,6 +46,16 @@ import {
   userPageFixture,
 } from './fixtures';
 import {
+  bookRateFixture,
+  journalEntryCopyFixture,
+  journalEntryPreviewFixture,
+  nextDocumentNumberFixture,
+  postedJournalEntryResultFixture,
+  postingSuggestionsFixture,
+  savedJournalEntryFixture,
+  uploadedJournalFileFixture,
+} from './journal-fixtures';
+import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
   partnerMergeSuggestionPageFixture,
@@ -273,4 +283,22 @@ export const handlers = [
   http.patch('*/api/backend/departments/:id', department),
   http.post('*/api/backend/departments/:id/deactivate', department),
   http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/journal-entries', () =>
+    HttpResponse.json(savedJournalEntryFixture, { status: 201 }),
+  ),
+  http.put('*/journal-entries/:id', () => HttpResponse.json(savedJournalEntryFixture)),
+  http.delete('*/journal-entries/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/journal-entries/:id/post', () => HttpResponse.json(postedJournalEntryResultFixture)),
+  http.post('*/journal-entries/validate', () => HttpResponse.json(journalEntryPreviewFixture)),
+  http.get('*/journal-entries/:id/copy-template', () => HttpResponse.json(journalEntryCopyFixture)),
+  http.get('*/journal-entries/next-document-number', () =>
+    HttpResponse.json(nextDocumentNumberFixture),
+  ),
+  http.get('*/journal-entries/posting-suggestions', () =>
+    HttpResponse.json(postingSuggestionsFixture),
+  ),
+  http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.post('*/journal-entries/attachments/upload', () =>
+    HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
+  ),
 ];

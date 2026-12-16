@@ -1,0 +1,180 @@
+import {
+  EApiErrorCode,
+  EJournalEntryCopyKind,
+  EJournalIssueCode,
+  IDEMPOTENCY_KEY_HEADER,
+  JOURNAL_ATTACHMENT_FILE_FIELD,
+} from '@finny/shared';
+import { http, HttpResponse } from 'msw';
+
+import { ApiContractError, ApiError } from '@/lib';
+import {
+  bookRateFixture,
+  journalEntryCopyFixture,
+  journalEntryFixture,
+  journalEntryInputFixture,
+  journalEntryPreviewFixture,
+  journalIssueFixtures,
+  nextDocumentNumberFixture,
+  postedJournalEntryResultFixture,
+  postingSuggestionsFixture,
+  savedJournalEntryFixture,
+  server,
+  uploadedJournalFileFixture,
+} from '@/test-utils';
+
+import {
+  createJournalEntry,
+  deleteJournalEntry,
+  getBookRate,
+  getJournalEntryCopy,
+  getNextDocumentNumber,
+  getPostingSuggestions,
+  postJournalEntry,
+  previewJournalEntry,
+  updateJournalEntry,
+  uploadJournalFile,
+} from './api';
+import { readJournalIssues } from './issues';
+
+const { id } = journalEntryFixture;
+
+/** Every request to the entries, as the backend would receive it. */
+const recordRequests = () => {
+  const requests: { method: string; path: string; body: unknown; key: string | null }[] = [];
+  server.use(
+    http.all(/\/journal-entries/, async ({ request }) => {
+      const url = new URL(request.url);
+      const text = await request.clone().text();
+      requests.push({
+        method: request.method,
+        path: `${url.pathname.replace('/api/backend', '')}${url.search}`,
+        body: text ? (JSON.parse(text) as unknown) : null,
+        key: request.headers.get(IDEMPOTENCY_KEY_HEADER),
+      });
+      // Falls through to the default handlers, which answer.
+    }),
+  );
+  return requests;
+};
+
+describe('journal entry API', () => {
+  it('saves a new draft under its key, and changes, posts and deletes it by its version', async () => {
+    const requests = recordRequests();
+    const update = { ...journalEntryInputFixture, version: 1, post: true };
+
+    const saved = await createJournalEntry({
+      idempotencyKey: 'key-1',
+      input: journalEntryInputFixture,
+    });
+    await updateJournalEntry({ id, input: update });
+    const posted = await postJournalEntry({ id, version: 1 });
+    await deleteJournalEntry({ id, version: 1 });
+
+    expect(requests).toEqual([
+      { method: 'POST', path: '/journal-entries', body: journalEntryInputFixture, key: 'key-1' },
+      { method: 'PUT', path: `/journal-entries/${id}`, body: update, key: null },
+      { method: 'POST', path: `/journal-entries/${id}/post`, body: { version: 1 }, key: null },
+      { method: 'DELETE', path: `/journal-entries/${id}`, body: { version: 1 }, key: null },
+    ]);
+    expect(saved).toEqual(savedJournalEntryFixture);
+    expect(posted).toEqual(postedJournalEntryResultFixture);
+  });
+
+  it('asks what the form needs while it is filled, leaving out what is not given', async () => {
+    const requests = recordRequests();
+    const copyKind = EJournalEntryCopyKind.Duplicate;
+
+    const answers = [
+      await previewJournalEntry(journalEntryInputFixture),
+      await getJournalEntryCopy({ id, copyKind }),
+      await getNextDocumentNumber({ documentTypeId: 'dt-pkt', documentDate: '2027-01-12' }),
+      await getPostingSuggestions({ description: 'thuê văn phòng', partnerId: '' }),
+      await getBookRate({ fundSourceId: 'fs-vcb', postingDate: '2027-01-12' }),
+    ];
+
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'POST /journal-entries/validate',
+      `GET /journal-entries/${id}/copy-template?copyKind=DUPLICATE`,
+      'GET /journal-entries/next-document-number?documentTypeId=dt-pkt&documentDate=2027-01-12',
+      'GET /journal-entries/posting-suggestions?description=thu%C3%AA+v%C4%83n+ph%C3%B2ng',
+      'GET /journal-entries/book-rate?fundSourceId=fs-vcb&postingDate=2027-01-12',
+    ]);
+    expect(answers).toEqual([
+      journalEntryPreviewFixture,
+      journalEntryCopyFixture,
+      nextDocumentNumberFixture,
+      postingSuggestionsFixture,
+      bookRateFixture,
+    ]);
+  });
+
+  it('sends a file as a form, under the type the browser gives it', async () => {
+    let type: string | null = null;
+    let body = '';
+    server.use(
+      http.post('*/journal-entries/attachments/upload', async ({ request }) => {
+        type = request.headers.get('content-type');
+        body = await request.text();
+        return HttpResponse.json(uploadedJournalFileFixture, { status: 201 });
+      }),
+    );
+
+    const uploaded = await uploadJournalFile(new File(['%PDF'], 'hop-dong-thue.pdf'));
+
+    expect(type).toMatch(/^multipart\/form-data; ?boundary=/);
+    expect(body).toContain(`name="${JOURNAL_ATTACHMENT_FILE_FIELD}"`);
+    expect(uploaded).toEqual(uploadedJournalFileFixture);
+  });
+
+  it('refuses an answer that is not what the contract says', async () => {
+    server.use(
+      http.post('*/journal-entries/:id/post', () =>
+        HttpResponse.json({ entry: { ...journalEntryFixture, status: 'LOST' }, notices: [] }),
+      ),
+    );
+
+    await expect(postJournalEntry({ id, version: 1 })).rejects.toBeInstanceOf(ApiContractError);
+  });
+});
+
+describe('readJournalIssues', () => {
+  const refusal = (code: EApiErrorCode, details: unknown): ApiError =>
+    new ApiError(422, 'Refused', { code, details });
+
+  it('reads everything wrong with the entry from the refusal, all at once', async () => {
+    server.use(
+      http.post('*/journal-entries/:id/post', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.JournalEntryPostBlocked, details: journalIssueFixtures },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    const error = await postJournalEntry({ id, version: 1 }).catch((reason: unknown) => reason);
+
+    expect(readJournalIssues(error)).toEqual(journalIssueFixtures);
+  });
+
+  it('leaves out an entry it does not know, and keeps the others', () => {
+    const details = [{ code: 'FROM_A_NEWER_BACKEND', severity: 'ERROR' }, ...journalIssueFixtures];
+
+    const issues = readJournalIssues(refusal(EApiErrorCode.JournalEntryInvalid, details));
+
+    expect(issues.map(({ code }) => code)).toEqual([
+      EJournalIssueCode.PeriodNotOpen,
+      EJournalIssueCode.LineFundSourceRequired,
+    ]);
+  });
+
+  it.each([
+    [
+      'another refusal that lists its own things',
+      refusal(EApiErrorCode.PayrollImportFileInvalid, journalIssueFixtures),
+    ],
+    ['a failure that is not a refusal', new TypeError('Failed to fetch')],
+  ])('is empty for %s', (_case, error) => {
+    expect(readJournalIssues(error)).toEqual([]);
+  });
+});

@@ -1,6 +1,18 @@
 import { z } from 'zod';
 
-import type { IPaginationMeta } from '@finny/shared';
+import type { ICodedRef, IPaginationMeta, IUserRef } from '@finny/shared';
+
+/** A record named by its code: a company, a partner, an account... */
+export const codedRefSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+}) satisfies z.ZodType<ICodedRef>;
+
+export const userRefSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+}) satisfies z.ZodType<IUserRef>;
 
 /** A paginated list once the response envelope is unwrapped (see `readResponse`). */
 export interface IPaginatedResponse<TItem> {
