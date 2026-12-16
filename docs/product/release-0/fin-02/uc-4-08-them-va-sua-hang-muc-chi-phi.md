@@ -1,6 +1,6 @@
 # FIN-02 UC 4.8 Thêm và sửa hạng mục chi phí
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.8 Thêm và sửa hạng mục chi phí
 
@@ -87,3 +87,69 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 2 | Hồ sơ bắt buộc | Đánh dấu nếu **chứng từ** dùng hạng mục này phải có hồ sơ đó. | Ô đánh dấu, Có hoặc Không | Có | Có |
 | 3 | Thứ tự hiển thị | Số nguyên | Số nguyên | Có | 1 |
 | 4 | Cần có lúc | Chỉ dùng khi trường 2 là Có. Lúc nộp phiếu: nhắc khi nộp phiếu. Lúc ghi sổ: nhắc khi bấm Đã chi hoặc ghi sổ phiếu quyết toán. Thiếu tệp ở cả hai lúc đều không chặn, phiếu hiện nhãn "Thiếu tệp". Theo QT-42 c | Ô chọn: Lúc nộp phiếu, Lúc ghi sổ | Tùy trường 2 | Lúc nộp phiếu |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm và sửa hạng mục**
+
+```mermaid
+flowchart TD
+S([Bấm Thêm hạng mục, hoặc mở hạng mục bấm Sửa]) --> S0{"Hạng mục Chi phí cho dự án?<br/>QT-38"}
+S0 -->|Có| X0["Không có nút Sửa; gọi thẳng thì từ chối.<br/>Sửa, xóa, bước 2c"]:::x --> E0([Kết thúc]):::e
+S0 -->|Không| A["Chọn nhóm cha, nhập theo Bảng 4.8a,<br/>thêm dòng hồ sơ theo Bảng 4.8b, bấm Lưu<br/>QT-38, QT-42"]:::u
+A --> B{"Thiếu trường bắt buộc,<br/>hoặc mã hạng mục đã có?<br/>QT-38"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ 5a, 5b"]:::x
+B -->|Không| B2{"Tên trùng hoặc gần trùng<br/>hạng mục đã có, kể cả Ngừng dùng?<br/>QT-38"}
+B2 -->|Có| X7["Không lưu, gợi ý dùng lại hạng mục đã có.<br/>Ngoại lệ 5b1"]:::x
+B2 -->|Không| C{"Nhóm cha là một<br/>hạng mục cấp 2?<br/>QT-38"}
+C -->|Có| X2["Không lưu.<br/>Ngoại lệ 5c"]:::x
+C -->|Không| D{"Sai tính chất chi phí: Trực tiếp dịch vụ<br/>thiếu yếu tố, hoặc Bán hàng, Quản lý<br/>chọn tài khoản 154, 632?<br/>QT-39, QT-40"}
+D -->|Có| X3["Không lưu.<br/>Ngoại lệ 5d, 5e"]:::x
+D -->|Không| D5{"Chi phí khác mà tài khoản gợi ý<br/>ngoài 811?<br/>QT-39 c"}
+D5 -->|Có| X6["Không lưu.<br/>Ngoại lệ 5g"]:::x
+D5 -->|Không| F{"Hai dòng hồ sơ<br/>trùng tên?<br/>QT-42"}
+F -->|Có| X4["Không lưu.<br/>Ngoại lệ 5f"]:::x
+F -->|Không| G{"Sửa hạng mục cấp 2 Đang dùng thành thiếu căn cứ,<br/>điều kiện được trừ hoặc mọi hồ sơ bắt buộc?<br/>Hạng mục không được trừ chỉ cần căn cứ và lý do<br/>QT-41"}
+G -->|Có| X5["Không lưu.<br/>Sửa, bước 1a"]:::x
+G -->|Không| H{"Thêm mới?"}
+H -->|Có| H1["Lưu ở Chưa kích hoạt, ghi nhật ký, hiện Đã thêm hạng mục,<br/>chọn sẵn dòng mới. Kích hoạt ở 4.9<br/>QT-41, QT-93"]:::s --> E1([Kết thúc]):::e
+H -->|Không| K["Lưu, ghi nhật ký giá trị trước, sau, hiện Đã lưu hạng mục.<br/>Đã có bút toán mà đổi tài khoản gợi ý, được trừ, tính chất, yếu tố<br/>thì vào báo cáo ngoại lệ; bút toán đã ghi sổ giữ nguyên<br/>QT-41, QT-85"]:::s --> E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Xóa hạng mục**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa bấm Xóa]) --> S0{"Hạng mục Chi phí cho dự án?<br/>QT-38"}
+S0 -->|Có| X0["Không có nút Xóa; gọi thẳng thì từ chối.<br/>Sửa, xóa, bước 2c"]:::x
+S0 -->|Không| A{"Hạng mục đã được dùng?<br/>QT-02"}
+A -->|Có| X1["Không xóa, hãy ngừng dùng.<br/>Xóa, bước 2a"]:::x
+A -->|Không| B{"Nhóm cấp 1<br/>còn hạng mục cấp 2?"}
+B -->|Có| X2["Không xóa.<br/>Xóa, bước 2b"]:::x
+B -->|Không| C["Hỏi xác nhận, xóa hạng mục cùng các dòng hồ sơ,<br/>ghi nhật ký, hiện Đã xóa hạng mục, chọn sẵn nhóm cha<br/>QT-42, QT-62"]:::s --> E1([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

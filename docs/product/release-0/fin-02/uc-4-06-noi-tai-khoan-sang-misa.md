@@ -1,6 +1,6 @@
 # FIN-02 UC 4.6 Nối tài khoản sang MISA
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.6 Nối tài khoản sang MISA
 
@@ -149,3 +149,119 @@ Gợi ý nạp sẵn theo bảng nối của doanh nghiệp (bản 04/12/2026):
 - các tài khoản cấp 2 của 821 sang 821.
 
 Sơ đồ luồng của use case này nằm trên trang Release 0, dựng từ luồng chính và luồng ngoại lệ ở trên.
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Chọn tài khoản MISA cho một tài khoản Finny**
+
+```mermaid
+flowchart TD
+S([Mở Danh mục, Nối tài khoản MISA]) --> A["Đầu màn hình hiện số tài khoản Chưa chọn. Mỗi tài khoản Finny một dòng:<br/>số hiệu, tên, gợi ý, tài khoản MISA đang chọn, cách chuyển, trạng thái chọn,<br/>người chọn, thời điểm chọn, hiệu lực từ ngày. Tài khoản riêng chưa có<br/>quy tắc riêng hiện theo tài khoản cấp trên. Cờ Thiếu mặc định<br/>QT-04, QT-30, QT-33"]:::s
+A --> B["Lọc, tìm, chọn một dòng. Dòng Chưa chọn xếp trên cùng"]:::u
+B --> C{"Quy tắc đã dùng cho<br/>bút toán đã vào MISA?<br/>QT-32"}
+C -->|Có| C1["Ô chọn bị khóa, hiện câu báo. Đổi bằng<br/>luồng Đổi từ ngày. Ngoại lệ 4b"]:::x --> E0([Kết thúc]):::e
+C -->|Không, nhưng quy tắc đã có trong lượt xuất| C2{"Release 0: người dùng vẫn sửa thẳng<br/>quy tắc đã có trong lượt xuất?<br/>QT-32"}
+C2 -->|Không| E1([Kết thúc]):::e
+C2 -->|Có| C3{"Hỏi xác nhận: tệp xuất lại của kỳ sẽ khác<br/>tệp đã nhập vào MISA. Bấm Vẫn sửa?<br/>Ngoại lệ 4c"}
+C3 -->|Có| C4["Lưu, ghi nhật ký,<br/>hiện Đã lưu quy tắc chuyển<br/>QT-62"]:::s --> E5([Kết thúc]):::e
+C3 -->|Không| C5["Không lưu"]:::s --> E6([Kết thúc]):::e
+C -->|Không| D{"Làm việc nào?"}
+D -->|Dùng gợi ý| D0{"Gợi ý trỏ tới tài khoản MISA<br/>chưa có hoặc Ngừng dùng?"}
+D0 -->|Có| D00["Nút Dùng gợi ý mờ, hiện tài khoản MISA<br/>chưa có trong danh mục, thêm ở thẻ Tài khoản MISA"]:::x --> E7([Kết thúc]):::e
+D0 -->|Không| D1["Lấy đúng gợi ý, kể cả gợi ý Không chuyển.<br/>Trạng thái Đang dùng gợi ý<br/>QT-30"]:::s --> L
+D -->|Chọn Không chuyển| D2["Cách chuyển Không chuyển: bút toán ghi vào tài khoản<br/>không chuyển sang MISA, vào báo cáo của gói chuyển sổ<br/>QT-29"]:::s --> D3
+D -->|Chọn tài khoản MISA khác| F{"Cách chuyển là Chuyển sang MISA<br/>mà chưa chọn tài khoản MISA?<br/>QT-29"}
+F -->|Có| X1["Không lưu.<br/>Ngoại lệ 4a"]:::x
+F -->|Không| F2["Tài khoản MISA là 3388 thì cảnh báo trên dòng,<br/>không chặn lưu"]:::s --> D3
+D3["Lựa chọn khác gợi ý thì Đã tự chọn,<br/>trùng gợi ý thì Đang dùng gợi ý<br/>QT-30"]:::s --> L
+L["Ghi người chọn, thời điểm chọn, nhật ký.<br/>Cập nhật số tài khoản Chưa chọn, vào báo cáo ngoại lệ tháng.<br/>Hiện câu báo, chọn sẵn dòng vừa đổi<br/>QT-62, QT-85, QT-93"]:::s --> E2([Kết thúc]):::e
+X([Người có quyền Xuất dữ liệu bấm Xuất ra Excel]) --> XA{"Bộ lọc còn dòng?"}
+XA -->|Không| XB["Không tạo tệp, hiện Không có dòng nối nào để xuất"]:::x --> E8([Kết thúc]):::e
+XA -->|Có| XC["Xuất dòng, cột đang lọc, ghi nhật ký Xuất dữ liệu,<br/>hiện Đã xuất. Lập tệp lỗi thì báo như 4.1"]:::s --> E9([Kết thúc]):::e
+T([Bấm Thử quy tắc, nhập tài khoản Finny và điều kiện]) --> T1["Xét quy tắc theo thứ tự xét như khi chuyển sổ, hiện tài khoản MISA<br/>và quy tắc khớp; không khớp thì theo quy tắc ngầm định.<br/>Chỉ xem, không lưu, không ghi nhật ký<br/>QT-28"]:::s --> E10([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Thêm, đổi và xóa quy tắc**
+
+```mermaid
+flowchart TD
+S([Mở chi tiết một tài khoản Finny]) --> A{"Việc cần làm?"}
+A -->|Thêm quy tắc| T1["Nhập tài khoản MISA, thứ tự xét, điều kiện,<br/>ghi chú, ngày hiệu lực, phạm vi. Bấm Lưu<br/>QT-28"]:::u
+T1 --> T2{"Trùng công ty, tài khoản, hạng mục, thứ tự xét,<br/>ngày hiệu lực và cả phòng ban, đối tượng công nợ,<br/>loại tiền?<br/>QT-31"}
+T2 -->|Có| X1["Không lưu.<br/>Thêm quy tắc, bước 3a"]:::x
+T2 -->|Không| T4{"Đánh dấu ngầm định mà có điều kiện?<br/>QT-28"}
+T4 -->|Có| X4["Không lưu.<br/>Thêm quy tắc, bước 3b"]:::x
+T4 -->|Không| T5{"Đánh dấu ngầm định cho quy tắc khác<br/>cùng phạm vi, cùng ngày hiệu lực?"}
+T5 -->|Có| T6["Hỏi rồi bỏ đánh dấu ở<br/>quy tắc ngầm định cũ"]:::s --> T3
+T5 -->|Không| T3["Lưu, ghi nhật ký, hiện Đã thêm quy tắc chuyển,<br/>ở lại chi tiết tài khoản<br/>QT-62, QT-93"]:::s --> E1([Kết thúc]):::e
+A -->|Đổi từ ngày| D1["Người có quyền Sửa nhập ngày hiệu lực mới,<br/>tài khoản MISA mới<br/>QT-32"]:::u
+D1 --> D0{"Hỏi xác nhận Đổi quy tắc từ ngày.<br/>Bấm Đổi từ ngày?<br/>QT-93"}
+D0 -->|Không| D00["Không lưu"]:::s --> E5([Kết thúc]):::e
+D0 -->|Có| D2{"Ngày mới sau ngày của dòng<br/>đã dùng để tính?<br/>QT-03"}
+D2 -->|Không| X2["Không lưu.<br/>Đổi từ ngày, bước 2a"]:::x
+D2 -->|Có| D4{"Ngày mới trùng ngày<br/>của dòng đã có?<br/>QT-03"}
+D4 -->|Có| X5["Không lưu.<br/>Đổi từ ngày, bước 2b"]:::x
+D4 -->|Không| D3["Đóng dòng liền trước ở ngày liền trước ngày mới.<br/>Tạo quy tắc mới từ ngày đã nhập, hết hiệu lực ngày liền trước<br/>dòng liền sau nếu có. Hiện Đã đổi quy tắc<br/>QT-03, QT-32"]:::s --> E2([Kết thúc]):::e
+A -->|Xóa quy tắc| R0{"Quy tắc đã dùng cho bút toán đã vào MISA,<br/>hoặc có trong lượt xuất ở Release 0?<br/>QT-32"}
+R0 -->|Có| X6["Không xóa, hướng dẫn Đổi từ ngày.<br/>Xóa quy tắc, bước 2b"]:::x
+R0 -->|Không| R1{"Là quy tắc ngầm định duy nhất<br/>của tài khoản trong phạm vi đang xem?<br/>QT-28"}
+R1 -->|Có| X3["Không xóa.<br/>Xóa quy tắc, bước 2a"]:::x
+R1 -->|Không| R2["Hỏi xác nhận, xóa, ghi nhật ký. Quy tắc bị xóa thay<br/>quy tắc liền trước thì quy tắc liền trước được bỏ ngày hết hiệu lực.<br/>Hiện Đã xóa quy tắc<br/>QT-62, QT-93"]:::s --> E3([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Danh mục tài khoản MISA**
+
+```mermaid
+flowchart TD
+S([Mở thẻ Tài khoản MISA]) --> A["Hiện cây tài khoản MISA nạp sẵn theo<br/>Thông tư 133: mã, tên, cấp trên, trạng thái"]:::s
+A --> B{"Việc cần làm?"}
+B -->|Thêm hoặc sửa| C{"Mã đã tồn tại?<br/>QT-27"}
+C -->|Có| X1["Không lưu.<br/>Tài khoản MISA, bước 2a"]:::x
+C -->|Không| C2{"Sửa mã của tài khoản MISA đã nằm trong<br/>quy tắc đã dùng hoặc lượt xuất?<br/>QT-27"}
+C2 -->|Có| X4["Không lưu, ô mã bị khóa.<br/>Tài khoản MISA, bước 2b"]:::x
+C2 -->|Không| C1["Lưu, ghi nhật ký, hiện Đã thêm hoặc Đã lưu<br/>QT-62"]:::s --> E1([Kết thúc]):::e
+B -->|Xóa| D{"Đã có trong<br/>quy tắc chuyển?<br/>QT-27"}
+D -->|Có| X2["Không xóa, hãy ngừng dùng.<br/>Tài khoản MISA, bước 3a"]:::x
+D -->|Không| D1["Hỏi xác nhận, xóa, ghi nhật ký,<br/>hiện Đã xóa tài khoản MISA<br/>QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+B -->|Ngừng dùng| F0{"Còn quy tắc Đang dùng<br/>trỏ tới?"}
+F0 -->|Có| X3["Không đổi trạng thái, kèm danh sách quy tắc.<br/>Tài khoản MISA, bước 3b"]:::x
+F0 -->|Không| F["Hỏi xác nhận, Ngừng dùng: không hiện trong ô chọn,<br/>quy tắc cũ giữ nguyên. Ghi nhật ký, hiện Đã ngừng dùng<br/>QT-02, QT-62, QT-93"]:::s --> E3([Kết thúc]):::e
+B -->|Dùng lại| G["Trở về Đang dùng, ghi nhật ký,<br/>hiện Đã dùng lại tài khoản MISA<br/>QT-62"]:::s --> E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

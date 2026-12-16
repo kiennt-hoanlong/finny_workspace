@@ -1,6 +1,10 @@
 # FIN-02 Danh mục kế toán: quy tắc nghiệp vụ (QT)
 
+<<<<<<< Updated upstream
 > Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+=======
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+>>>>>>> Stashed changes
 
 ## 3. Quy tắc nghiệp vụ
 

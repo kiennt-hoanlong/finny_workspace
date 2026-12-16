@@ -1,0 +1,62 @@
+# FIN-02 — Danh mục kế toán
+
+Đặc tả nguồn: [docs/product/release-0/fin-02/](../../product/release-0/fin-02/README.md) (use case, [quy tắc](../../product/release-0/fin-02/rules.md), [biểu đồ tuần tự](../../product/release-0/fin-02/sequences.md), [kế hoạch database](../../product/release-0/fin-02/database.md)). Figma: page FIN-02 của file `7PUbmoUj7hNky7AcbRKt8d`, node `383:697`.
+
+Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 story (chốt lại 16/12/2026). Use case 4.13 chỉ làm phần loại tiền: không có danh mục tỷ giá, tỷ giá tính từ số tiền Việt chia số tiền ngoại tệ trên bút toán. Mỗi story là một đợt migration và một task Tasky; story sau chỉ phụ thuộc story trước.
+
+## Stories
+
+| Thứ tự | Story | Tasky | Phạm vi | Phụ thuộc | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [US-01-he-thong-tai-khoan](US-01-he-thong-tai-khoan/US-01-he-thong-tai-khoan.md) | TASK-1155 | Hệ thống tài khoản: xem, tìm, xuất; thêm, sửa, ngừng dùng, dùng lại, xóa (UC 4.1, 4.2) | FIN-01 US-01, US-03 | DRAFT; chờ BA đính tệp tài khoản mới |
+| 2 | Năm tài chính và kỳ | TASK-1218 | UC 4.3 | FIN-01 | chưa có story |
+| 3 | Loại tiền, nguồn tiền và xác nhận của Tổng giám đốc | TASK-1219 | UC 4.13 phần loại tiền, UC 4.16, QT-83 (màn hình xác nhận theo FIN-21 UC 4.9) | 1 | chưa có story |
+| 4 | Quy chế và chính sách kế toán | TASK-1220 | UC 4.7 | 2, 3 | chưa có story |
+| 5 | Khóa và mở lại kỳ | TASK-1221 | UC 4.4 | 2, 3, 4 | chưa có story |
+| 6 | Hạng mục chi phí | TASK-1222 | UC 4.8, 4.9 | 1 | chưa có story |
+| 7 | Dự án và hạng mục con | TASK-1223 | UC 4.15 | 6 | chưa có story |
+| 8 | Loại chứng từ và đánh số chứng từ | TASK-1224 | UC 4.10, 4.17 | 4, 5 | chưa có story |
+| 9 | Nghiệp vụ mẫu và tài khoản ngầm định | TASK-1225 | UC 4.11, 4.12 | 1, 6, 8 | chưa có story |
+| 10 | Chỉ tiêu báo cáo và bảng nối lưu chuyển tiền | TASK-1226 | UC 4.5, 4.19 | 1, 9 | chưa có story |
+| 11 | Nối tài khoản sang MISA | TASK-1227 | UC 4.6 | 1, 3, 6, FIN-03 | chưa có story; chờ đặc tả v1.70 và tệp nạp sẵn về MISA |
+
+## Việc để lại
+
+Phần của một story đã làm nhưng còn thiếu vì thứ nó cần chưa có. Khi thứ đó có thì quay lại làm tiếp, làm xong thì xóa dòng.
+
+### Chờ bút toán và sổ cái (FIN-13)
+
+Lúc làm US-01 chưa có bút toán nên các luật dưới đây của hệ thống tài khoản chưa có code và chưa có test.
+
+| Từ story | Việc còn thiếu | Nguồn |
+| --- | --- | --- |
+| US-01 | Không mở tài khoản con dưới tài khoản đã có bút toán | UC 4.2 nhánh 4d, QT-09 |
+| US-01 | Sửa tài khoản đã có bút toán: khóa số hiệu, loại, tính chất số dư, cấp trên, phạm vi, pháp nhân; không tắt chiều theo dõi đang bật | UC 4.2 luồng sửa, QT-09 |
+| US-01 | Không ngừng dùng tài khoản còn số dư, kể cả số dư theo từng chiều theo dõi; câu báo kèm số dư | UC 4.2 nhánh 1a, QT-10 |
+| US-01 | Không xóa tài khoản đã có bút toán, hiện câu báo hãy ngừng dùng | UC 4.2 luồng xóa |
+| US-01 | Liên kết Xem sổ trong chi tiết tài khoản và trong câu báo còn số dư | UC 4.1 bước 5, UC 4.2 nhánh 1a |
+| US-01 | Bút toán không chọn được tài khoản Khóa ghi sổ, tài khoản không được hạch toán, tài khoản Ngừng dùng; áp mức kiểm soát lập tay | QT-07, QT-84 |
+
+### Chuyển sang FIN-13
+
+Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không chức năng nào của FIN-02 ghi dữ liệu đó (chốt 16/12/2026).
+
+| Việc | Nguồn |
+| --- | --- |
+| Bảng bộ đếm số chứng từ (trước gọi là `number_sequences`) và hàm cấp số, kể cả tạo quy tắc đang dùng gợi ý ở lần cấp số đầu tiên | UC 4.17 bước 7, QT-73, QT-74 a đến c |
+| Đóng dãy số khi khóa kỳ cuối chu kỳ, mở lại dãy khi mở lại kỳ; dãy đã đóng kèm số cuối trong báo cáo ngoại lệ | QT-74 d, e, g |
+| Số thứ tự nối tiếp số đã cấp khi quy tắc cũ và mới đều Không đánh lại | QT-73 d |
+
+### Chờ story khác của FIN-02
+
+| Từ story | Việc còn thiếu | Làm ở |
+| --- | --- | --- |
+| US-01 | Cảnh báo thiếu quy chế khi thêm tài khoản (UC 4.2 nhánh 4e); bỏ Khóa ghi sổ kèm quy chế căn cứ (luồng sửa nhánh 3a); khóa ngoại `accounts.unlockRegulationId` | Story 4 |
+| US-01 | Ngừng dùng và xóa bị chặn khi danh mục khác còn dùng tài khoản (UC 4.2 nhánh 1c) | Mỗi story tạo danh mục trỏ tới tài khoản (3, 6, 9, 10, 11) |
+| US-01 | Cột Tài khoản MISA trên cây và trong tệp Excel, giá trị Chưa chọn, Không chuyển (UC 4.1 bước 2, 6, nhánh 2a); các quy tắc chuyển sang MISA trong chi tiết tài khoản (bước 5) | Story 11 |
+
+### Chờ design của BA
+
+| Từ story | Phần màn hình chưa làm |
+| --- | --- |
+| US-01 | Chi tiết tài khoản và lịch sử thay đổi; nút Xuất ra Excel và câu báo sau khi xuất; trạng thái không tìm thấy; nút Dùng lại; hộp xác nhận ngừng dùng và xóa |

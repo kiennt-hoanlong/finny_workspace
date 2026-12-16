@@ -1,6 +1,6 @@
 # FIN-02 UC 4.15 Khai báo dự án
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.15 Khai báo dự án
 
@@ -84,3 +84,65 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 6 | Ngày bắt đầu | | Ngày, dd/mm/yyyy | Không | 04/01/2027 |
 | 7 | Ngày kết thúc | | Ngày, dd/mm/yyyy | Không | 30/06/2027 |
 | 8 | Trạng thái | Đang thực hiện, Đã đóng. Khi thêm, trạng thái luôn là Đang thực hiện. Trạng thái chỉ đổi bằng nút Đóng dự án và Dùng lại của người có quyền Xóa (bước 4, QT-58). Trong biểu mẫu Sửa ô này chỉ xem. | Chữ, chỉ xem | Có | Đang thực hiện |
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Thêm dự án**
+
+```mermaid
+flowchart TD
+S([Người có quyền Tạo bấm Thêm dự án, hoặc người có quyền Sửa<br/>bấm Sửa: mã khóa khi dự án đã có bút toán, trạng thái chỉ xem]) --> A["Nhập mã, tên, khách hàng, người quản lý,<br/>ngày bắt đầu, ngày kết thúc, bấm Lưu.<br/>Ô khách hàng chỉ hiện đối tác Đang dùng là khách hàng"]:::u
+A --> B{"Thiếu mã<br/>hoặc tên?"}
+B -->|Có| X1["Không lưu.<br/>Ngoại lệ 3c"]:::x
+B -->|Không| C{"Mã đã có<br/>ở công ty này?<br/>QT-57"}
+C -->|Có| X2["Không lưu.<br/>Ngoại lệ 3a"]:::x
+C -->|Không| D{"Ngày kết thúc trước<br/>ngày bắt đầu?"}
+D -->|Có| X3["Không lưu.<br/>Ngoại lệ 3b"]:::x
+D -->|Không| F["Lưu, thêm mới thì ở Đang thực hiện. Ghi nhật ký<br/>giá trị trước, sau. Hiện Đã thêm hoặc Đã lưu dự án,<br/>chọn sẵn dòng<br/>QT-58, QT-62, QT-93"]:::s
+F --> G{"Có khách hàng?"}
+G -->|Không| G1["Dự án nội bộ vẫn lưu: không chọn được ở ô Dự án<br/>trên chứng từ, không thêm được hạng mục con.<br/>Ngoại lệ 3d<br/>QT-40"]:::s --> E1([Kết thúc]):::e
+G -->|Có| E2([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Đóng và xóa dự án**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xóa mở một dự án]) --> A{"Bấm nút nào?"}
+A -->|Đóng dự án| B["Hỏi xác nhận, đổi sang Đã đóng, ghi nhật ký,<br/>hiện Đã đóng dự án. Không chọn được trên chứng từ mới,<br/>chứng từ cũ giữ nguyên<br/>QT-02, QT-62"]:::s --> E1([Kết thúc]):::e
+A -->|Dùng lại| R["Dự án Đã đóng về Đang thực hiện,<br/>ghi nhật ký<br/>QT-58, QT-62"]:::s --> E3([Kết thúc]):::e
+A -->|Xóa| C{"Dự án đã<br/>được dùng?<br/>QT-58"}
+C -->|Có| X1["Không xóa, gợi ý chuyển Đã đóng.<br/>Ngoại lệ 5a"]:::x
+C -->|Không| D["Hỏi xác nhận, xóa, ghi nhật ký,<br/>hiện Đã xóa dự án<br/>QT-62, QT-93"]:::s --> E2([Kết thúc]):::e
+H([Người có quyền Tạo mở một dự án, bấm Thêm hạng mục con]) --> H0{"Dự án đã đóng<br/>hoặc là dự án nội bộ?<br/>QT-58, QT-40"}
+H0 -->|Có| X2["Không có nút; gọi thẳng thì từ chối.<br/>Hạng mục con, bước 1c, 1d"]:::x
+H0 -->|Không| H1["Nhập mã, tên theo Bảng 4.15b, bấm Lưu"]:::u
+H1 --> H2{"Mã đã có trong dự án, hoặc tên<br/>trùng, gần trùng hạng mục con đã có?<br/>QT-57, QT-38"}
+H2 -->|Có| X3["Không lưu.<br/>Hạng mục con, bước 1a, 1b"]:::x
+H2 -->|Không| H3["Lưu Đang dùng, ghi nhật ký, hiện Đã thêm hạng mục con,<br/>chọn sẵn dòng. Sửa tên kiểm như trên; mã khóa khi đã dùng.<br/>Ngừng dùng khi đã dùng, xóa khi chưa dùng, đều hỏi xác nhận;<br/>Dùng lại chỉ khi dự án Đang thực hiện<br/>QT-62, QT-93"]:::s --> E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```

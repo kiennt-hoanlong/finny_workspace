@@ -1,6 +1,6 @@
 # FIN-02 UC 4.4 Khóa và mở lại kỳ kế toán
 
-> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-15. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-02 v1.68 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-14. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
 ### 4.4 Khóa và mở lại kỳ kế toán
 
@@ -123,3 +123,128 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 3 | Lý do | Bắt buộc khi mở lại kỳ. Chữ nhắc trong ô: "Nêu số bút toán cần sửa, không ghi số tiền." Không bắt buộc khi khóa | Chữ, nhiều dòng, tối đa 1.000 ký tự | Tùy trường 2 | Bổ sung hóa đơn tiền điện tháng 12/2027 về muộn |
 
 Sơ đồ luồng của use case này nằm trên trang Release 0, dựng từ luồng chính và luồng ngoại lệ ở trên.
+
+
+
+Màu ô cho biết ai làm. Ô đỏ là chặn, không lưu. Mã như 3a, X1d là luồng ngoại lệ ở trên.
+
+**Sơ đồ luồng: Khóa kỳ**
+
+```mermaid
+flowchart TD
+S([Người có quyền Khóa kỳ bấm Khóa kỳ ở một kỳ Đang mở]) --> S2{"Kỳ đã Đã khóa<br/>do lệnh trước?"}
+S2 -->|Có| S3["Không làm gì, hiện kỳ đã khóa,<br/>hãy tải lại trang<br/>QT-93"]:::x --> E0([Kết thúc]):::e
+S2 -->|Không| B["Chạy ngay một lượt đối soát số dư<br/>FIN-13 QT-55"]:::s
+B --> C["Kiểm tất cả sáu điều kiện rồi báo một lần:<br/>a. mọi kỳ trước đã khóa<br/>b. hết bút toán nháp trong kỳ<br/>d. đối soát vừa chạy xong, không có dòng lệch chưa xử lý<br/>f. công ty đã khai báo Kế toán trưởng<br/>g. báo cáo ngoại lệ của kỳ đã được Tổng giám đốc xác nhận đã xem<br/>h. không có sự cố sửa dữ liệu chưa giải quyết<br/>QT-66, QT-18"]:::s
+C --> D{"Đạt cả<br/>sáu điều kiện?"}
+D -->|Không| X1["Không khóa. Hộp thoại hiện đủ sáu điều kiện Đạt hoặc Chưa đạt,<br/>dòng chưa đạt kèm câu báo và liên kết, nút Khóa kỳ mờ.<br/>Đối soát chạy lỗi thì báo chưa chạy xong, bấm lại sau.<br/>Khóa, bước 3a đến 3i"]:::x
+D -->|Có| D2{"Từ Release 2, 3: còn nghiệm thu chưa ghi sổ (3l)<br/>hoặc mục chốt kỳ Chặn chưa đạt (3j)?"}
+D2 -->|Có| X3["Không khóa, hiện câu báo kèm liên kết.<br/>Khóa, bước 3j, 3l"]:::x
+D2 -->|Không| W["Hộp xác nhận liệt kê sáu điều kiện Đạt.<br/>Chỉ Release 2: chứng từ Chờ hóa đơn hiện dòng cần chú ý,<br/>không chặn, Khóa, bước 3k"]:::s
+W --> W0{"Kỳ còn dòng tiền<br/>Chưa phân loại?<br/>QT-92"}
+W0 -->|Có| W1["Thêm dòng cảnh báo vàng: số dòng, tổng tiền.<br/>Liên kết mở danh sách dòng tiền ở FIN-13<br/>chỉ hiện với người có quyền Xem ở FIN-13.<br/>Không chặn khóa. Khóa, bước 4b"]:::s --> P
+W0 -->|Không| P{"Kỳ trước đang có đề nghị mở lại<br/>chờ xác nhận?<br/>QT-20.3"}
+P -->|Có| P1["Hộp hỏi khóa sẽ làm đề nghị hết hiệu lực,<br/>nút Vẫn khóa và Không.<br/>Khóa, bước 4a"]:::s --> F
+P -->|Không| F{"Nhập lý do nếu cần.<br/>Bấm Khóa kỳ?"}
+F -->|Không| F0["Không đổi gì"]:::s --> E1([Kết thúc]):::e
+F -->|Khóa| G["Kỳ thành Đã khóa, ghi người khóa, thời điểm.<br/>Tính mã kiểm tra sổ nối các bút toán đã có số<br/>của kỳ với mã của kỳ liền trước. Tự đưa vào lưu trữ<br/>tệp chỉ gắn với chứng từ của kỳ<br/>QT-22, FIN-21 QT-28"]:::s
+G -->|Lỗi giữa chừng| X2["Hủy toàn bộ, kỳ vẫn Đang mở.<br/>Khóa, bước 5a"]:::x
+G --> H{"Kỳ cuối của<br/>chu kỳ đánh số?<br/>QT-74"}
+H -->|Có| H1["Đóng các dãy số chứng từ<br/>của chu kỳ đó"]:::s --> H2
+H -->|Không| H2{"Kỳ cuối năm?<br/>QT-18"}
+H2 -->|Có| H3["Mang số dư sang năm sau, không lập bút toán;<br/>năm sau chưa mở thì mang lúc mở"]:::s --> P2
+H2 -->|Không| P2{"Có đề nghị mở lại<br/>đang chờ ở kỳ trước?"}
+P2 -->|Có| P3["Đề nghị chuyển Hết hiệu lực, gửi tin Lark<br/>cho người đề nghị và Tổng giám đốc<br/>QT-20.3"]:::s --> I
+P2 -->|Không| I["Ghi lịch sử Khóa kỳ kèm mã, nhật ký Khóa kỳ.<br/>Có dòng tiền Chưa phân loại thì dòng lịch sử ghi số dòng, tổng tiền,<br/>vào báo cáo ngoại lệ. Hiện Đã khóa kỳ, chọn sẵn dòng kỳ<br/>QT-21, QT-62, QT-92, QT-85, QT-93"]:::s
+I --> J["Gửi thông báo kiểm soát kèm mã cho Tổng giám đốc.<br/>Mã khác lần khóa trước thì kèm danh sách<br/>bút toán thêm, sửa, hủy<br/>QT-84, QT-22"]:::s
+J --> K{"Mọi kỳ của năm<br/>đã khóa?<br/>QT-23"}
+K -->|Có| K1["Năm chuyển Đã khóa"]:::s --> E2([Kết thúc]):::e
+K -->|Không| E3([Kết thúc]):::e
+Q([Tới hạn khóa kỳ mà kỳ chưa khóa]) --> Q1["Mỗi tuần gửi thông báo kiểm soát cho Tổng giám đốc:<br/>số ngày quá hạn, điều kiện chưa đạt. Khóa, quá hạn<br/>QT-86"]:::s --> E4([Kết thúc]):::e
+
+class Q e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Mở lại kỳ**
+
+```mermaid
+flowchart TD
+S([Bấm Mở lại kỳ ở một kỳ Đã khóa]) --> A{"Giữ vai trò đang bật ô quyền<br/>Mở lại tại công ty?<br/>QT-67"}
+A -->|Không| X1["Không có nút; gọi thẳng thì từ chối,<br/>ghi nhật ký Bị từ chối.<br/>Mở lại, bước 1a"]:::x
+A -->|Có| A0{"Kỳ đang Đang mở,<br/>người khác vừa mở xong?"}
+A0 -->|Có| X7["Không có nút; gọi thẳng thì hiện kỳ đang mở,<br/>hãy tải lại trang, không làm gì.<br/>Mở lại, bước 1c"]:::x
+A0 -->|Không| A1{"Kỳ đã có đề nghị mở lại<br/>đang chờ?"}
+A1 -->|Có| X6["Không có nút; gọi thẳng thì không tạo đề nghị thứ hai.<br/>Mở lại, bước 1b"]:::x
+A1 -->|Không| B{"Kỳ nằm trước kỳ<br/>đầu tiên dùng Finny?<br/>QT-14.1"}
+B -->|Có| X2["Không có nút; gọi thẳng thì từ chối.<br/>Mở lại, bước 2b"]:::x
+B -->|Không| C{"Là kỳ đã khóa<br/>sau cùng?<br/>QT-20.1"}
+C -->|Không| X3["Không mở.<br/>Mở lại, bước 2a"]:::x
+C -->|Có| D["Nhập lý do, nêu số bút toán cần sửa,<br/>không ghi số tiền, bấm Mở lại kỳ"]:::u
+D --> D1{"Có lý do?"}
+D1 -->|Không| X4["Không mở.<br/>Mở lại, bước 3a"]:::x
+D1 -->|Có| F{"Năm đã điền ngày phát hành báo cáo tài chính<br/>và người mở không giữ vai trò Tổng giám đốc?<br/>QT-20.2"}
+F -->|Có| F1["Lưu đề nghị Chờ xác nhận, hiện Đã gửi Tổng giám đốc<br/>xác nhận, kỳ vẫn Đã khóa.<br/>Mở lại, bước 4a<br/>QT-83"]:::s
+F -->|Không| G
+F1 --> F2{"Kết quả<br/>đề nghị?"}
+F2 -->|Người đề nghị rút| F5["Đề nghị Đã rút, kỳ giữ Đã khóa,<br/>hiện Đã rút đề nghị mở lại kỳ"]:::u --> E2([Kết thúc]):::e
+F2 -->|Tổng giám đốc từ chối| F3["Kỳ giữ Đã khóa,<br/>người đề nghị nhận tin<br/>QT-83"]:::t --> E3([Kết thúc]):::e
+F2 -->|Tổng giám đốc xác nhận| F4{"Người đề nghị còn quyền<br/>Mở lại kỳ?<br/>QT-20.3"}
+F4 -->|Không| X5["Không mở lại, kỳ vẫn Đã khóa, hiện Không xác nhận được.<br/>Tổng giám đốc từ chối hoặc chờ người đề nghị xử lý.<br/>Mở lại, bước 4b"]:::x
+F4 -->|Có| F6["Gửi thông báo kiểm soát cho Tổng giám đốc<br/>công ty còn lại, không gửi người vừa xác nhận;<br/>người đề nghị nhận tin Lark về kết quả<br/>QT-84 g, Bảng 3.1 dòng 17, 27"]:::s --> G
+G["Kỳ về Đang mở, xóa người khóa, thời điểm, mã ở kỳ;<br/>mã cũ còn trong lịch sử. Mở lại dãy số chứng từ đã đóng.<br/>Kỳ cuối năm thì số dư mang sang tính lại khi khóa lại<br/>QT-22, QT-74, QT-18"]:::s
+G --> H["Ghi lịch sử kèm lý do, nhật ký Mở lại.<br/>Năm đang Đã khóa thì về Đang mở. Hiện Đã mở lại kỳ,<br/>chọn sẵn dòng kỳ<br/>QT-21, QT-23, QT-62, QT-93"]:::s
+H --> I["Gửi ngay thông báo kiểm soát cho Tổng giám đốc:<br/>kỳ, người mở, cùng người nhận thêm. Lý do chỉ xem trong Finny<br/>QT-84"]:::s --> I2{"Người mở là người khác<br/>Kế toán trưởng?"}
+I2 -->|Có| I3["Kế toán trưởng đứng tên nhận tin Lark nhắc sửa và khóa lại,<br/>không nêu số tiền<br/>FIN-04 QT-22"]:::s --> E1([Kết thúc]):::e
+I2 -->|Không| E4([Kết thúc]):::e
+
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
+
+**Sơ đồ luồng: Xem lịch sử và kiểm tra sổ**
+
+```mermaid
+flowchart TD
+S([Người có quyền Xem bấm Lịch sử ở một kỳ]) --> A["Hiện các lần khóa, mở lại, mới nhất ở trên: thao tác, người làm,<br/>thời điểm, lý do, mã kiểm tra sổ. Dòng Khóa kỳ có mã khác lần khóa liền trước<br/>thì gắn nhãn Sổ đã thay đổi so với lần khóa trước;<br/>dòng Lấy mốc mới sau sự cố không gắn nhãn<br/>QT-21, QT-22"]:::s --> E1([Kết thúc]):::e
+T([Bấm Kiểm tra sổ ở một kỳ Đã khóa]) --> T1["Tính lại mã từ các bút toán đang có của kỳ,<br/>so với mã đã lưu<br/>QT-22"]:::s
+T1 --> T2{"Hai mã<br/>trùng nhau?"}
+T2 -->|Có| T2b{"Kỳ đã lấy mốc mới sau sự cố,<br/>hoặc tính lại theo chuỗi mới?<br/>QT-22"}
+T2b -->|Không| T3["Hiện Sổ kỳ khớp với lúc khóa"]:::s --> E2([Kết thúc]):::e
+T2b -->|Có| T3b["Hiện sổ khớp với mốc mới và sự cố đã giải quyết,<br/>hoặc khớp, mã đã tính lại theo mốc mới của kỳ trước"]:::s --> E6([Kết thúc]):::e
+T2 -->|Không| T4{"Công ty đã có sự cố sửa dữ liệu<br/>chưa giải quyết cùng loại kiểm?<br/>Kiểm tra sổ, bước 4a"}
+T4 -->|Chưa| T5["Mở sự cố sửa dữ liệu, gửi thông báo kiểm soát nêu kỳ<br/>và người bấm, ghi nhật ký, hiện sổ đã bị thay đổi sau khi khóa<br/>FIN-21 QT-33.1, QT-84"]:::s --> E3([Kết thúc]):::e
+T4 -->|Đã có| T6["Không mở thêm, không gửi lại thông báo,<br/>hiện sổ đã bị thay đổi sau khi khóa"]:::s --> E5([Kết thúc]):::e
+
+class T e
+classDef u fill:#dbeafe,stroke:#3f8fd6,color:#1c2330
+classDef s fill:#eef0f4,stroke:#7a8599,color:#1c2330
+classDef a fill:#fde9d4,stroke:#c77d2e,color:#1c2330
+classDef h fill:#f6d6b8,stroke:#b5651d,color:#1c2330
+classDef n fill:#d7f2e4,stroke:#2e9e6b,color:#1c2330
+classDef k fill:#ebe0fb,stroke:#8e5bd6,color:#1c2330
+classDef t fill:#fbdcdc,stroke:#d64b4b,color:#1c2330
+classDef x fill:#fde2e2,stroke:#d64b4b,color:#9b1c1c
+classDef e fill:#ffffff,stroke:#7a8599,color:#1c2330
+class S e
+linkStyle default stroke:#3d4a5c,stroke-width:2px
+```
