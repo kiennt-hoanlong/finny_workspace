@@ -9,6 +9,12 @@ export const EPermissionAction = {
   Delete: 'delete',
   Export: 'export',
   Post: 'post',
+  /** FIN-13 QT-61: "Sửa, hủy bút toán đã ghi sổ". */
+  AmendPosted: 'amend_posted',
+  /**
+   * No cell has it any more: `AmendPosted` took its place. It stays here while `role_permissions`
+   * still holds `FIN-13.unpost`, which the release after this one deletes.
+   */
   Unpost: 'unpost',
   LockPeriod: 'lock_period',
   Reopen: 'reopen',
@@ -44,8 +50,7 @@ export const PERMISSION_CATALOGUE: Readonly<Record<EAuditModule, readonly EPermi
   [EAuditModule.Fin13]: [
     ...CRUD,
     EPermissionAction.Post,
-    EPermissionAction.Unpost,
-    EPermissionAction.Reopen,
+    EPermissionAction.AmendPosted,
     EPermissionAction.ConfirmDifference,
   ],
   [EAuditModule.Fin21]: [...CRUD, EPermissionAction.Export],
@@ -115,7 +120,7 @@ export type ECompanyRole = (typeof ECompanyRole)[keyof typeof ECompanyRole];
 
 type TRoleCells = Partial<Record<EAuditModule, readonly EPermissionAction[]>>;
 
-const { View, Update, Delete, Export, Post, Unpost, LockPeriod, Reopen } = EPermissionAction;
+const { View, Update, Delete, Export, Post, AmendPosted, LockPeriod, Reopen } = EPermissionAction;
 const VIEW_ONLY = [View] as const;
 
 const ACCOUNTANT_CELLS = {
@@ -123,7 +128,7 @@ const ACCOUNTANT_CELLS = {
   [EAuditModule.Fin02]: [...CRUD, LockPeriod, Export],
   [EAuditModule.Fin03]: [...CRUD, Export],
   [EAuditModule.Fin04]: VIEW_ONLY,
-  [EAuditModule.Fin13]: [...CRUD, Post, Unpost],
+  [EAuditModule.Fin13]: [...CRUD, Post, AmendPosted],
   [EAuditModule.Fin21]: VIEW_ONLY,
 } satisfies TRoleCells;
 
@@ -146,7 +151,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<ECompanyRole, TRoleCells>
     ],
     [EAuditModule.Fin13]: [
       ...ACCOUNTANT_CELLS[EAuditModule.Fin13],
-      Reopen,
       EPermissionAction.ConfirmDifference,
     ],
     [EAuditModule.Fin21]: [View, Update, Delete, Export],

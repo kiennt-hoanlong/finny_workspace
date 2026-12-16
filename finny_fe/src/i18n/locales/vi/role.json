@@ -14,6 +14,7 @@
     "update": "Sửa",
     "delete": "Xóa",
     "post": "Ghi sổ",
+    "amend_posted": "Sửa, hủy bút toán đã ghi sổ",
     "unpost": "Bỏ ghi sổ",
     "reopen": "Mở lại",
     "export": "Xuất dữ liệu",
@@ -95,7 +96,7 @@
     "saved": "Đã cập nhật quyền của vai trò {{role}}: bật {{on}}, tắt {{off}}",
     "hardLock": {
       "ADMINISTRATOR_NO_ACCOUNTING": "Vai trò Quản trị không xem, không sửa số liệu kế toán",
-      "POSTING_ACCOUNTANTS_ONLY": "Chỉ vai trò Kế toán, Kế toán trưởng được ghi sổ, bỏ ghi sổ, khóa kỳ",
+      "POSTING_ACCOUNTANTS_ONLY": "Chỉ vai trò Kế toán, Kế toán trưởng được ghi sổ, sửa hoặc hủy bút toán đã ghi sổ, khóa kỳ",
       "USER_ADMINISTRATION_ADMINISTRATOR_ONLY": "Chỉ vai trò Quản trị quản lý người dùng, vai trò và pháp nhân",
       "ADMINISTRATOR_ALWAYS_ON": "Quản trị viên luôn cần quyền này để vào màn hình quản trị",
       "DIRECTOR_ALWAYS_ON": "Tổng giám đốc luôn xem được rà soát quyền, sổ kế toán và nhật ký",

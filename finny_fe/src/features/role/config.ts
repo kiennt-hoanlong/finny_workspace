@@ -21,7 +21,7 @@ export const MATRIX_ACTIONS: readonly EPermissionAction[] = [
   EPermissionAction.Update,
   EPermissionAction.Delete,
   EPermissionAction.Post,
-  EPermissionAction.Unpost,
+  EPermissionAction.AmendPosted,
   EPermissionAction.Reopen,
   EPermissionAction.Export,
   EPermissionAction.LockPeriod,

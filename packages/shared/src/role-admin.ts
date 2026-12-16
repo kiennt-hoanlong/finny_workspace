@@ -57,7 +57,7 @@ export const composeRoleNoticeName = (role: ECompanyRole, displayName: string): 
 export const EHardLock = {
   /** QT-31.1, 4b: the administrator role has no cell outside FIN-01, FIN-01-HR, FIN-04. */
   AdministratorNoAccounting: 'ADMINISTRATOR_NO_ACCOUNTING',
-  /** QT-31.2, 4c: posting and closing a period belong to the accountant roles. */
+  /** QT-31.2, 4c: posting, amending what is posted and closing a period belong to the accountant roles. */
   PostingAccountantsOnly: 'POSTING_ACCOUNTANTS_ONLY',
   /** QT-31.3, 4d: only the administrator role writes in FIN-01. */
   UserAdministrationAdministratorOnly: 'USER_ADMINISTRATION_ADMINISTRATOR_ONLY',
@@ -96,7 +96,7 @@ const ACCOUNTANT_ROLES: readonly ECompanyRole[] = [
 
 const isPostingCell = (module: EAuditModule, action: EPermissionAction): boolean =>
   (module === EAuditModule.Fin13 &&
-    (action === EPermissionAction.Post || action === EPermissionAction.Unpost)) ||
+    (action === EPermissionAction.Post || action === EPermissionAction.AmendPosted)) ||
   (module === EAuditModule.Fin02 && action === EPermissionAction.LockPeriod);
 
 const DIRECTOR_VIEW_MODULES: readonly EAuditModule[] = [

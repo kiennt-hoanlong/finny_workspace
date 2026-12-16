@@ -83,6 +83,11 @@ export const planMatrixSave = (check: IMatrixSaveCheck): TMatrixSavePlan => {
   });
   for (const cellCode of [...after]) {
     const { module, action } = parseCode(cellCode);
+    // A cell an earlier release had, or a later one has, is not on the screen: it neither holds
+    // View on nor is in the way of switching it off.
+    if (!hasCell(module, action)) {
+      continue;
+    }
     const viewCode = composePermissionCode(module, EPermissionAction.View);
     if (action === EPermissionAction.View || after.has(viewCode)) {
       continue;
