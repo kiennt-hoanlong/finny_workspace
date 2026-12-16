@@ -278,6 +278,71 @@ export const EApiErrorCode = {
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
+
+  // FIN-13 journal entries. The three that say so carry the whole list of what is wrong in
+  // `details`, each an `IJournalIssue`.
+  /** No such entry at the company the session works in. */
+  JournalEntryNotFound: 'JOURNAL_ENTRY_NOT_FOUND',
+  /** Someone else saved the entry after it was read: the `version` sent is not the current one. */
+  JournalEntryStale: 'JOURNAL_ENTRY_STALE',
+  /** It is no longer a draft. `mentions`: its status, then its entry number. */
+  JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
+  /** The draft cannot be saved. `details`. */
+  JournalEntryInvalid: 'JOURNAL_ENTRY_INVALID',
+  /** The entry cannot be posted, or cannot be posted again as amended. `details`. */
+  JournalEntryPostBlocked: 'JOURNAL_ENTRY_POST_BLOCKED',
+  /** The entry cannot be amended, cancelled or reversed. `details`: `EJournalBlockerCode`. */
+  JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
+  /** An amendment that changes nothing (UC 4.5, 3b). */
+  JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
+  /** The original already has a reversal, a draft included (UC 4.5, 1e). */
+  JournalEntryReversalExists: 'JOURNAL_ENTRY_REVERSAL_EXISTS',
+  /** A draft of a payroll import is posted and deleted with the import, not alone. */
+  JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
+  /** Another write to the books of the company took too long to wait for. Nothing was saved. */
+  LedgerBusy: 'LEDGER_BUSY',
+  /** A tampering incident is open (QT-31 f). `mentions`: the kind of check, the period. */
+  LedgerIncidentOpen: 'LEDGER_INCIDENT_OPEN',
+  /** The company has no chief accountant declared (QT-65). */
+  ChiefAccountantMissing: 'CHIEF_ACCOUNTANT_MISSING',
+  /** FIN-02 is locking the period right now. `mentions`: the period. */
+  PeriodLocking: 'PERIOD_LOCKING',
+  /** A file of a posted entry of a locked period neither comes nor goes (QT-11 f). */
+  AttachmentPeriodLocked: 'ATTACHMENT_PERIOD_LOCKED',
+  AttachmentReasonRequired: 'ATTACHMENT_REASON_REQUIRED',
+  /** Not a voucher file this caller uploaded at this company. */
+  AttachmentFileNotAllowed: 'ATTACHMENT_FILE_NOT_ALLOWED',
+  /** Balances by party were asked of an account that has none. */
+  AccountNotPartyTracked: 'ACCOUNT_NOT_PARTY_TRACKED',
+  LedgerExportEmpty: 'LEDGER_EXPORT_EMPTY',
+  CashFlowLineNotFound: 'CASH_FLOW_LINE_NOT_FOUND',
+  CashFlowLineStale: 'CASH_FLOW_LINE_STALE',
+  /** The parts do not add up to the cash line (UC 4.14). */
+  CashFlowSplitMismatch: 'CASH_FLOW_SPLIT_MISMATCH',
+  CashFlowEntryNotPosted: 'CASH_FLOW_ENTRY_NOT_POSTED',
+  CashFlowIndicatorIsTotal: 'CASH_FLOW_INDICATOR_IS_TOTAL',
+  /** A reversal keeps the indicators of its original (QT-78 f). */
+  CashFlowEntryIsReversal: 'CASH_FLOW_ENTRY_IS_REVERSAL',
+  DiscrepancyNotFound: 'DISCREPANCY_NOT_FOUND',
+  DiscrepancyAlreadyResolved: 'DISCREPANCY_ALREADY_RESOLVED',
+  RecalculationRunning: 'RECALCULATION_RUNNING',
+  PayrollImportNotFound: 'PAYROLL_IMPORT_NOT_FOUND',
+  PayrollImportStale: 'PAYROLL_IMPORT_STALE',
+  PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
+  PayrollImportMonthOutOfRange: 'PAYROLL_IMPORT_MONTH_OUT_OF_RANGE',
+  /** `details`: every row of the file that is wrong (QT-82 d). */
+  PayrollImportFileInvalid: 'PAYROLL_IMPORT_FILE_INVALID',
+  PayrollImportNotDraft: 'PAYROLL_IMPORT_NOT_DRAFT',
+  PayrollImportNotPosted: 'PAYROLL_IMPORT_NOT_POSTED',
+  /** `details`, with the entry each is in. */
+  PayrollImportPostBlocked: 'PAYROLL_IMPORT_POST_BLOCKED',
+  /** `details`, with the entry each is in. */
+  PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
+  MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
+  MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',
+  MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',
+  /** An entry changed while the file was made: ask for the export again. */
+  MisaExportStale: 'MISA_EXPORT_STALE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

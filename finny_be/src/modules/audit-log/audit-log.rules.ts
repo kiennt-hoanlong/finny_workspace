@@ -41,6 +41,7 @@ export interface IAuditValues {
 const AFTER_ONLY: ReadonlySet<EAuditAction> = new Set([
   EAuditAction.Create,
   EAuditAction.Export,
+  EAuditAction.Print,
   EAuditAction.RetentionPurge,
   EAuditAction.Reveal,
   EAuditAction.Rejected,

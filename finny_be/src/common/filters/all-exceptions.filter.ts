@@ -26,6 +26,7 @@ type TResolvedError = Pick<
   | 'errors'
   | 'fieldErrors'
   | 'mentions'
+  | 'details'
   | 'retryAfterSeconds'
   | 'failedAttempts'
 >;
@@ -76,6 +77,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ...(resolved.errors ? { errors: resolved.errors } : {}),
       ...(resolved.fieldErrors ? { fieldErrors: resolved.fieldErrors } : {}),
       ...(resolved.mentions ? { mentions: resolved.mentions } : {}),
+      ...(resolved.details ? { details: resolved.details } : {}),
       ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       ...(resolved.failedAttempts ? { failedAttempts: resolved.failedAttempts } : {}),
       path: request.url,
@@ -122,6 +124,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message: exception.message,
         fieldErrors: exception.fieldErrors,
         mentions: exception.mentions,
+        details: exception.details,
         retryAfterSeconds: exception.retryAfterSeconds,
         failedAttempts:
           exception instanceof TooManyLoginAttemptsException ? exception.failedAttempts : undefined,

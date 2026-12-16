@@ -30,6 +30,15 @@ export interface IApiFieldError {
   mentions: string[];
 }
 
+/**
+ * One of the things wrong with what was sent, when a refusal names them all at once. Each refusal
+ * that lists details says in the comment of its code what else an entry holds (`IJournalIssue`).
+ */
+export interface IApiErrorDetail {
+  /** Which rule, out of the codes of that refusal: not an `EApiErrorCode`. */
+  code: string;
+}
+
 /** Envelope of every failed response, from the backend and from the frontend's own server. */
 export interface IApiErrorResponse {
   success: false;
@@ -47,6 +56,8 @@ export interface IApiErrorResponse {
    * comment says so.
    */
   mentions?: string[];
+  /** Everything that is wrong, all at once, for the codes whose comment says so. */
+  details?: IApiErrorDetail[];
   /** On a 429 that knows when it ends. Also sent as the `Retry-After` header. */
   retryAfterSeconds?: number;
   /** On `LOGIN_LOCK_STARTED`: how many wrong passwords in a row started the lock (FIN-01 QT-05). */

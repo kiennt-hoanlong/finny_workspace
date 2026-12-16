@@ -1,4 +1,4 @@
-import { EApiErrorCode, IApiErrorResponse, IApiFieldError } from '@finny/shared';
+import { EApiErrorCode, IApiErrorDetail, IApiErrorResponse, IApiFieldError } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ApiFieldErrorDto implements IApiFieldError {
@@ -10,6 +10,11 @@ export class ApiFieldErrorDto implements IApiFieldError {
 
   @ApiProperty({ type: [String] })
   mentions!: string[];
+}
+
+export class ApiErrorDetailDto implements IApiErrorDetail {
+  @ApiProperty({ description: 'Which rule is broken, out of the codes of that refusal' })
+  code!: string;
 }
 
 /** `IApiErrorResponse` as a class, so Swagger can describe it. */
@@ -40,6 +45,12 @@ export class ApiErrorResponseDto implements IApiErrorResponse {
     description: 'What the message of the refusal quotes, for the codes whose comment says so',
   })
   mentions?: string[];
+
+  @ApiPropertyOptional({
+    type: [ApiErrorDetailDto],
+    description: 'Everything that is wrong, for the codes whose comment says so (`IJournalIssue`)',
+  })
+  details?: ApiErrorDetailDto[];
 
   @ApiPropertyOptional({ description: 'On a 429 that knows when it ends' })
   retryAfterSeconds?: number;
