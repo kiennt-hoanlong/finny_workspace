@@ -3,7 +3,7 @@ user_story:
   id: US-11-gui-email-qua-nha-cung-cap
   group: fin-01
   title: "Gửi email thật qua nhà cung cấp: mật khẩu tạm tới hộp thư thật, mail service đổi được nhà cung cấp"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-04-them-va-sua-nguoi-dung.md
     sequence:
@@ -43,3 +43,5 @@ user_story:
 2. **(non-blocking) Ai tạo tài khoản Resend, thêm bản ghi DNS và đặt API key vào GitHub environment dev?**
    Why it matters: tiêu chí trên dev chỉ kiểm được khi có ba thứ này; code và unit test làm được trước.
    Best guess: đội hạ tầng, theo mô tả "Đang bị chặn bởi" của TASK-1228.
+
+Last synced: 2026-12-17
