@@ -28,7 +28,6 @@ const ACCOUNT_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountParentRequired,
   EApiErrorCode.AccountCodePrefixMismatch,
   EApiErrorCode.AccountSharedUnderOwn,
-  EApiErrorCode.AccountParentInactive,
   EApiErrorCode.AccountControlLooserThanParent,
   EApiErrorCode.AccountPolicyChangeDenied,
   EApiErrorCode.AccountHasActiveChildren,

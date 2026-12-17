@@ -12,6 +12,7 @@ import {
   EPermissionAction,
 } from '@finny/shared';
 import { CompanyRole, OutboxStatus } from '@prisma/client';
+import { z } from 'zod';
 import {
   allow,
   IGroup,
@@ -24,7 +25,13 @@ import {
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { accountExportSchema, accountSchema, mentionsSchema } from './support/schemas';
+import {
+  accountExportSchema,
+  accountRaisePreviewSchema,
+  accountSchema,
+  mentionsSchema,
+  recordHistoryEntrySchema,
+} from './support/schemas';
 
 const IP = '203.0.113.120';
 const ACCOUNTANT_CELLS = [
@@ -373,6 +380,134 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       expect(stricter.status).toBe(200);
       expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(1);
       expect(await recipients()).toEqual([group.people.ceoHoanLong.id]);
+      expect(await outboxPayloads()).toEqual([
+        expect.objectContaining({ actorRole: 'Kế toán trưởng', raisedCodes: [] }),
+      ]);
+    });
+
+    it('H18 a stricter parent raises every looser child below it, in one save (issue #5)', async () => {
+      const parent = await shared('6417', null);
+      const looser = await own(group.hoanLong.id, '64171', parent.id);
+      const grandchild = await app.prisma.account.create({
+        data: {
+          companyId: group.hoanLong.id,
+          code: '641711',
+          name: 'Cháu',
+          parentId: looser.id,
+          level: 4,
+          type: EAccountType.Expense,
+          balanceNature: EBalanceNature.Debit,
+        },
+      });
+      const stricter = await shared('64172', parent.id, {
+        manualControlLevel: EManualControlLevel.Blocked,
+      });
+      const preview = await app.api.get(
+        `/accounts/${parent.id}/control-raise?level=${EManualControlLevel.Sensitive}`,
+        { token: ktt.token },
+      );
+
+      const reply = await app.api.patch(`/accounts/${parent.id}`, {
+        ...ktt,
+        ip: IP,
+        body: { manualControlLevel: EManualControlLevel.Sensitive },
+      });
+
+      expect(accountRaisePreviewSchema.parse(preview.data)).toEqual({
+        codes: ['64171', '641711'],
+        otherCompanyCount: 0,
+      });
+      expect(reply.status).toBe(200);
+      const levels = await app.prisma.account.findMany({
+        where: { id: { in: [looser.id, grandchild.id, stricter.id] } },
+        orderBy: { code: 'asc' },
+        select: { code: true, manualControlLevel: true },
+      });
+      expect(levels).toEqual([
+        { code: '64171', manualControlLevel: EManualControlLevel.Sensitive },
+        { code: '641711', manualControlLevel: EManualControlLevel.Sensitive },
+        { code: '64172', manualControlLevel: EManualControlLevel.Blocked },
+      ]);
+      expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(3);
+      expect(await outboxPayloads()).toEqual([
+        expect.objectContaining({
+          accountCode: '6417',
+          raisedCodes: ['64171', '641711'],
+          otherCompanyCount: 0,
+        }),
+      ]);
+      const history = await app.api.get(`/accounts/${looser.id}/history`, { token: ktt.token });
+      expect(
+        z
+          .object({ data: z.array(recordHistoryEntrySchema) })
+          .parse(history.body)
+          .data.map(({ after, followedCode }) => ({ after, followedCode })),
+      ).toEqual([{ after: EManualControlLevel.Sensitive, followedCode: '6417' }]);
+    });
+
+    it('H20 own accounts of a company the reader does not see are raised but only counted (issue #14)', async () => {
+      await allow(app, CompanyRole.ACCOUNTANT, [
+        ...ACCOUNTANT_CELLS,
+        [EAuditModule.Fin02, EPermissionAction.ChangePolicy],
+      ]);
+      const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      const asKt = { token: kt.accessToken, companyId: kt.companyId, ip: IP };
+      const parent = await shared('1388', null, {
+        manualControlLevel: EManualControlLevel.Sensitive,
+      });
+      await own(group.hoanLong.id, '13881', parent.id);
+      const ofMindra = await own(group.mindra.id, '13882', parent.id);
+
+      const preview = await app.api.get(
+        `/accounts/${parent.id}/control-raise?level=${EManualControlLevel.Blocked}`,
+        { token: kt.accessToken },
+      );
+      const saved = await app.api.patch(`/accounts/${parent.id}`, {
+        ...asKt,
+        body: { manualControlLevel: EManualControlLevel.Blocked },
+      });
+
+      expect(saved.status).toBe(200);
+      expect(accountRaisePreviewSchema.parse(preview.data)).toEqual({
+        codes: ['13881'],
+        otherCompanyCount: 1,
+      });
+      expect(
+        (await app.prisma.account.findUniqueOrThrow({ where: { id: ofMindra.id } }))
+          .manualControlLevel,
+      ).toBe(EManualControlLevel.Blocked);
+      const told = await outbox();
+      const toldOf = (userId: string) =>
+        told.find(({ recipientUserIds }) => recipientUserIds.includes(userId))?.payload;
+      expect(toldOf(group.people.ceoHoanLong.id)).toMatchObject({
+        raisedCodes: ['13881'],
+        otherCompanyCount: 1,
+      });
+      expect(toldOf(group.people.directorMindra.id)).toMatchObject({
+        raisedCodes: ['13882'],
+        otherCompanyCount: 1,
+      });
+    });
+
+    it('E12 a looser parent leaves its stricter children as they are', async () => {
+      const parent = await shared('6417', null, {
+        manualControlLevel: EManualControlLevel.Sensitive,
+      });
+      const child = await shared('64171', parent.id, {
+        manualControlLevel: EManualControlLevel.Blocked,
+      });
+
+      await app.api.patch(`/accounts/${parent.id}`, {
+        ...ktt,
+        ip: IP,
+        body: { manualControlLevel: EManualControlLevel.Free },
+      });
+
+      expect(
+        (await app.prisma.account.findUniqueOrThrow({ where: { id: child.id } }))
+          .manualControlLevel,
+      ).toBe(EManualControlLevel.Blocked);
+      expect(await outboxPayloads()).toEqual([expect.objectContaining({ raisedCodes: [] })]);
     });
 
     it('H10 a shared account: the CEO of every company is told, by code only', async () => {
@@ -425,6 +560,31 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       expect(child.status).toBe(201);
       expect(stricterChild.code).toBe(EApiErrorCode.AccountPolicyChangeDenied);
       expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(0);
+    });
+
+    it('R16 the children a level would raise are not read without "Đổi chính sách"', async () => {
+      await allow(app, CompanyRole.ACCOUNTANT, ACCOUNTANT_CELLS);
+      const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      const account = await shared('6417', null);
+
+      const reply = await app.api.get(
+        `/accounts/${account.id}/control-raise?level=${EManualControlLevel.Blocked}`,
+        { token: kt.accessToken },
+      );
+
+      expect(reply.status).toBe(403);
+    });
+
+    it('H18 an own account of another company has no children to raise here', async () => {
+      const parent = await shared('1388', null);
+      const ofHoanLong = await own(group.hoanLong.id, '13881', parent.id);
+
+      const reply = await app.api.get(
+        `/accounts/${ofHoanLong.id}/control-raise?level=${EManualControlLevel.Blocked}`,
+        { token: kttMd.token },
+      );
+
+      expect(reply.status).toBe(404);
     });
 
     it('R16 without "Đổi chính sách" the level is refused, nothing sent', async () => {
@@ -496,7 +656,8 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         name: 'X',
       });
 
-      expect(reply.code).toBe(EApiErrorCode.AccountParentInactive);
+      expect(reply.code).toBe(EApiErrorCode.AccountParentNotActive);
+      expect(mentionsOf(reply)).toEqual(['6417']);
     });
   });
 });

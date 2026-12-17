@@ -1,5 +1,6 @@
 import {
   ACCOUNT_TRACKING_FIELDS,
+  composePermissionCode,
   EAccountScope,
   EAuditAction,
   EAuditModule,
@@ -7,6 +8,8 @@ import {
   EManualControlLevel,
   EPermissionAction,
   hasPermission,
+  IAccountRaisePreview,
+  isLooserControlLevel,
   TAccountTracking,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -20,20 +23,30 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
-import { composeAccountEntry, composeUpdateEntries, diffFields } from './account-audit';
+import {
+  composeAccountEntry,
+  composeRaisedEntry,
+  composeUpdateEntries,
+  diffFields,
+} from './account-audit';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import {
   accountCodeOwnedByCompanyError,
   accountCodePrefixError,
   accountCodeTakenError,
   accountControlLooserError,
-  accountParentInactiveError,
+  accountParentNotActiveError,
   accountParentRequiredError,
   accountPolicyChangeDeniedError,
   accountSharedUnderOwnError,
 } from './account-errors';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
-import { hasParentCodePrefix, inheritTracking, isLooserControl } from './account.rules';
+import {
+  findRaisedChildren,
+  hasParentCodePrefix,
+  inheritTracking,
+  splitRaisedCodes,
+} from './account.rules';
 import { ACCOUNT_SELECT, IAccountViewRow, TAccountRow, visibleAt } from './account.view';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
@@ -49,11 +62,34 @@ const PARENT_SELECT = {
 
 type TParentRow = Prisma.AccountGetPayload<{ select: typeof PARENT_SELECT }>;
 
-/** Whether the caller may change a control level, and the company a refusal names (3c). */
+/** What finding the children a level raises reads of every account. */
+const RAISE_SELECT = {
+  id: true,
+  code: true,
+  parentId: true,
+  companyId: true,
+  manualControlLevel: true,
+} as const satisfies Prisma.AccountSelect;
+
+const CHANGE_POLICY = composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
+
+/**
+ * Whether the caller may change a control level, the company a refusal names (3c), and the role
+ * the control notice names when they may (issue #6).
+ */
 interface IPolicyRight {
   mayChange: boolean;
   companyName: string;
+  roleName: string;
 }
+
+/** The children a new level raised (QT-81 c), and a log line each. */
+interface IRaised {
+  accounts: { code: string; companyId: string | null }[];
+  entries: IAuditEntry[];
+}
+
+const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
 
 /** 3c: a level other than the one it starts from needs "Đổi chính sách" (QT-81). */
 const assertPolicyRight = (
@@ -132,7 +168,7 @@ export class AccountWritesService {
       }
       const parent = await this.findParent(tx, account.parentId, companyId);
       const level = dto.manualControlLevel ?? account.manualControlLevel;
-      if (parent && isLooserControl(level, parent.manualControlLevel)) {
+      if (parent && isLooserControlLevel(level, parent.manualControlLevel)) {
         throw accountControlLooserError();
       }
       assertPolicyRight(policy, level, account.manualControlLevel);
@@ -148,27 +184,55 @@ export class AccountWritesService {
         postingLocked: dto.postingLocked ?? account.postingLocked,
       };
       await tx.account.update({ where: { id }, data: { ...fields, manualControlLevel: level } });
+      const isLevelChanged = level !== account.manualControlLevel;
+      const raised = isLevelChanged
+        ? await this.raiseChildren(tx, account, level)
+        : { accounts: [], entries: [] };
       const entries = [
         ...(await this.cascadeTracking(tx, account, tracking)),
         ...composeUpdateEntries(account, fields, level),
+        ...raised.entries,
       ];
-      const ids =
-        level === account.manualControlLevel
-          ? []
-          : await this.notices.recordLevelChanged(tx, {
-              companyId: account.companyId,
-              actorId: user.id,
-              actorName: actor.name,
-              changedAt: new Date(),
-              accountCode: account.code,
-              before: account.manualControlLevel,
-              after: level,
-            });
+      const ids = isLevelChanged
+        ? await this.notices.recordLevelChanged(tx, {
+            companyId: account.companyId,
+            actorId: user.id,
+            actorName: actor.name,
+            actorRole: policy.roleName,
+            changedAt: new Date(),
+            accountCode: account.code,
+            before: account.manualControlLevel,
+            after: level,
+            raised: raised.accounts,
+          })
+        : [];
       await this.auditLog.record(tx, context, entries);
       return ids;
     });
     this.notices.dispatch(noticeIds);
     return this.reads.findOne(user, id);
+  }
+
+  /**
+   * Issue #5: the accounts below that a stricter level would raise with it, for the confirm
+   * dialog of "Sửa". The save reads them again: what it raises is what its notice names.
+   */
+  async previewRaise(
+    id: string,
+    level: EManualControlLevel,
+    user: IAuthUser,
+  ): Promise<IAccountRaisePreview> {
+    const companyId = workingCompanyOf(user);
+    const account = await this.prisma.account.findFirst({
+      where: { id, ...visibleAt(companyId) },
+      select: { id: true },
+    });
+    if (!account) {
+      throw new NotFoundException('Account not found');
+    }
+    const all = await this.prisma.account.findMany({ select: RAISE_SELECT });
+    const seen = await this.permissions.findCompaniesWithCell(this.prisma, [user.id], FIN02_VIEW);
+    return splitRaisedCodes(findRaisedChildren(all, id, level), seen.get(user.id) ?? new Set());
   }
 
   /** The new row, checked in the order of the diagram of UC 4.2: 4b, 4b1, 4c, 4f, 4g, 3b. */
@@ -191,11 +255,11 @@ export class AccountWritesService {
       throw accountSharedUnderOwnError(parent.code, parent.company.name);
     }
     if (parent?.status === ECatalogStatus.Inactive) {
-      throw accountParentInactiveError();
+      throw accountParentNotActiveError(parent.code);
     }
     const parentLevel = parent?.manualControlLevel ?? EManualControlLevel.Free;
     const manualControlLevel = dto.manualControlLevel ?? parentLevel;
-    if (isLooserControl(manualControlLevel, parentLevel)) {
+    if (isLooserControlLevel(manualControlLevel, parentLevel)) {
       throw accountControlLooserError();
     }
     assertPolicyRight(policy, manualControlLevel, parentLevel);
@@ -283,15 +347,44 @@ export class AccountWritesService {
   }
 
   /**
+   * QT-81 c, issue #5: every account below, at any company, looser than the new level is raised to
+   * it in the same transaction; one as strict or stricter keeps its own.
+   */
+  private async raiseChildren(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+    level: EManualControlLevel,
+  ): Promise<IRaised> {
+    const all = await tx.account.findMany({ select: RAISE_SELECT });
+    const raised = findRaisedChildren(all, account.id, level);
+    if (raised.length === 0) {
+      return { accounts: [], entries: [] };
+    }
+    await tx.account.updateMany({
+      where: { id: { in: raised.map((child) => child.id) } },
+      data: { manualControlLevel: level },
+    });
+    return {
+      accounts: raised,
+      entries: raised.map((child) => composeRaisedEntry(child, level, account.code)),
+    };
+  }
+
+  /**
    * 3c: whether the caller holds "Đổi chính sách" at the working company. Read before the
    * transaction, which may run again: the level it is compared with is read inside it.
    */
   private async readPolicyRight(user: IAuthUser, companyId: string): Promise<IPolicyRight> {
     const held = await this.permissions.findHeld(user.id, companyId);
     if (hasPermission(held, EAuditModule.Fin02, EPermissionAction.ChangePolicy)) {
-      return { mayChange: true, companyName: '' };
+      const roleName = await this.permissions.findGrantingRoleName(
+        user.id,
+        companyId,
+        CHANGE_POLICY,
+      );
+      return { mayChange: true, companyName: '', roleName: roleName ?? '' };
     }
     const company = await this.workingCompany.findById(companyId);
-    return { mayChange: false, companyName: company?.name ?? '' };
+    return { mayChange: false, companyName: company?.name ?? '', roleName: '' };
   }
 }

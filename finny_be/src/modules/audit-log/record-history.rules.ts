@@ -143,6 +143,7 @@ export const explodeHistoryLine = (
       after: null,
       reference: null,
       createdUnderId: null,
+      followedCode: null,
       ...rest,
     });
   };
@@ -181,6 +182,7 @@ export const explodeHistoryLine = (
         before: show(before[key]),
         after: show(after[key]),
         reference: reference ?? null,
+        followedCode: typeof after.followedCode === 'string' ? after.followedCode : null,
       });
     });
   }

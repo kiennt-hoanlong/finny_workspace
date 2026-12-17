@@ -98,6 +98,9 @@ const renderAccounts = ({
     http.get('*/api/backend/accounts/:id/history', () =>
       HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
     ),
+    http.get('*/api/backend/accounts/:id/control-raise', () =>
+      HttpResponse.json({ codes: [], otherCompanyCount: 0 }),
+    ),
   );
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -345,6 +348,203 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
       expect(body).toMatchObject({ manualControlLevel: EManualControlLevel.Blocked });
+    });
+
+    it('H18 names the children a stricter level raises, and saves once confirmed', async () => {
+      const patched = vi.fn(() =>
+        HttpResponse.json(makeAccount({ manualControlLevel: EManualControlLevel.Blocked })),
+      );
+      let asked: string | null = null;
+      renderAccounts();
+      server.use(
+        http.get('*/api/backend/accounts/:id/control-raise', ({ request }) => {
+          asked = new URL(request.url).searchParams.get('level');
+          return HttpResponse.json({ codes: ['64171', '64172'], otherCompanyCount: 0 });
+        }),
+        http.patch('*/api/backend/accounts/:id', patched),
+      );
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+      const form = await screen.findByRole('dialog');
+      await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Chặn' }));
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+      const confirm = await screen.findByRole('dialog', {
+        name: 'Đổi 6417 sang Chặn sẽ nâng 2 tài khoản con (64171, 64172) lên Chặn. Tiếp tục?',
+      });
+
+      expect(asked).toBe(EManualControlLevel.Blocked);
+      expect(patched).not.toHaveBeenCalled();
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Nâng và lưu' }));
+      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      expect(patched).toHaveBeenCalledTimes(1);
+    });
+
+    it('H20 counts the own accounts of a company the user does not see (issue #14)', async () => {
+      renderAccounts();
+      server.use(
+        http.get('*/api/backend/accounts/:id/control-raise', () =>
+          HttpResponse.json({ codes: ['64171'], otherCompanyCount: 1 }),
+        ),
+      );
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+      const form = await screen.findByRole('dialog');
+      await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Chặn' }));
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'Đổi 6417 sang Chặn sẽ nâng 2 tài khoản con (64171 và 1 tài khoản của công ty khác) lên Chặn. Tiếp tục?',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('H18 cancelling the raise saves nothing and keeps the form', async () => {
+      const patched = vi.fn();
+      renderAccounts();
+      server.use(
+        http.get('*/api/backend/accounts/:id/control-raise', () =>
+          HttpResponse.json({ codes: ['64171'], otherCompanyCount: 0 }),
+        ),
+        http.patch('*/api/backend/accounts/:id', patched),
+      );
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+      const form = await screen.findByRole('dialog');
+      await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Chặn' }));
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+      const confirm = await screen.findByRole('dialog', { name: /sẽ nâng 1 tài khoản con/ });
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Không' }));
+
+      expect(screen.getByRole('dialog', { name: 'Sửa tài khoản 6417' })).toBeInTheDocument();
+      expect(patched).not.toHaveBeenCalled();
+    });
+
+    it('E12 a looser level asks nothing first', async () => {
+      const preview = vi.fn(() => HttpResponse.json({ codes: [], otherCompanyCount: 0 }));
+      const patched = vi.fn(() => HttpResponse.json(makeAccount()));
+      renderAccounts({ chart: [makeAccount({ parentId: null })] });
+      server.use(
+        http.get('*/api/backend/accounts/:id/control-raise', preview),
+        http.patch('*/api/backend/accounts/:id', patched),
+      );
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+      const form = await screen.findByRole('dialog');
+      await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Tự do' }));
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+
+      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      expect(preview).not.toHaveBeenCalled();
+    });
+
+    it('E02 cuts a pasted name at 255 characters and says so', async () => {
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const name = within(dialog).getByLabelText('Tên tài khoản');
+      await userEvent.click(name);
+      await userEvent.paste('a'.repeat(300));
+
+      expect(name).toHaveValue('a'.repeat(255));
+      expect(
+        within(dialog).getByText(
+          'Tên tài khoản tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('E01 cuts a pasted code at 20 characters and says so; typing stops there', async () => {
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+      await userEvent.click(code);
+      await userEvent.paste('1'.repeat(30));
+
+      expect(code).toHaveValue(`6417${'1'.repeat(16)}`);
+      expect(code).toHaveAttribute('maxLength', '20');
+      expect(
+        within(dialog).getByText(
+          'Số hiệu tài khoản tối đa 20 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('E13 cuts a pasted English name at 255 characters and says so', async () => {
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const nameEn = within(dialog).getByLabelText('Tên tiếng Anh');
+      await userEvent.click(nameEn);
+      await userEvent.paste('a'.repeat(300));
+
+      expect(nameEn).toHaveValue('a'.repeat(255));
+      expect(
+        within(dialog).getByText(
+          'Tên tiếng Anh tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('R22 a code pasted with a letter keeps it, says so and sends nothing', async () => {
+      const posted = vi.fn();
+      server.use(http.post('*/api/backend/accounts', posted));
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+      await userEvent.clear(code);
+      await userEvent.paste('6417A');
+      await userEvent.type(within(dialog).getByLabelText('Tên tài khoản'), 'Phí sàn');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      expect(code).toHaveValue('6417A');
+      expect(
+        await within(dialog).findByText('Số hiệu tài khoản chỉ gồm chữ số. Hãy nhập lại'),
+      ).toBeInTheDocument();
+      expect(posted).not.toHaveBeenCalled();
+    });
+
+    it('M2 pasting into the read-only code of "Sửa" changes nothing', async () => {
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+      const dialog = await screen.findByRole('dialog');
+      const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+      await userEvent.click(code);
+      await userEvent.paste('99');
+
+      expect(code).toHaveValue('6417');
+    });
+
+    it('R06 a code typed with a letter keeps only the digits', async () => {
+      renderAccounts();
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+      const dialog = await screen.findByRole('dialog');
+      const code = within(dialog).getByLabelText('Số hiệu tài khoản');
+      await userEvent.type(code, 'A1');
+
+      expect(code).toHaveValue('64171');
     });
   });
 

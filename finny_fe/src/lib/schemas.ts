@@ -36,6 +36,7 @@ export const recordHistoryPageSchema = paginatedSchema(
     before: z.union([z.string(), z.boolean()]).nullable(),
     after: z.union([z.string(), z.boolean()]).nullable(),
     parentName: z.string().nullable(),
+    followedCode: z.string().nullable(),
   }) satisfies z.ZodType<IRecordHistoryEntry>,
 );
 

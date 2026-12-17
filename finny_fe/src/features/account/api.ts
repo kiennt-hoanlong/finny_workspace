@@ -1,14 +1,20 @@
 import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
 
-import { recordHistoryPageSchema } from '@/features/department';
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, recordHistoryPageSchema } from '@/lib';
 
-import { accountExportSchema, accountListSchema, accountSchema } from './schemas';
+import {
+  accountExportSchema,
+  accountListSchema,
+  accountRaisePreviewSchema,
+  accountSchema,
+} from './schemas';
 import { composeAccountQueryString } from './search-params';
 
 import type {
+  EManualControlLevel,
   IAccountExport,
   IAccountListFilter,
+  IAccountRaisePreview,
   IAccountView,
   ICreateAccountInput,
   IRecordHistoryEntry,
@@ -42,6 +48,18 @@ export const getAccountHistory = async (
     {
       signal,
     },
+  );
+
+/** Issue #5: the children a stricter level would raise, named before "Sửa" saves it. */
+export const getAccountRaisePreview = async (
+  id: string,
+  level: EManualControlLevel,
+  signal?: AbortSignal,
+): Promise<IAccountRaisePreview> =>
+  apiClient(
+    `${accountPath(id)}/control-raise?level=${encodeURIComponent(level)}`,
+    accountRaisePreviewSchema,
+    { signal },
   );
 
 /** UC 4.1 bước 6: the rows of the file. The audit line comes with `recordAccountExport`. */

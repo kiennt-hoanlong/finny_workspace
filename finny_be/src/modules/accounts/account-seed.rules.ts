@@ -3,9 +3,10 @@ import {
   EAccountType,
   EBalanceNature,
   EManualControlLevel,
+  isLooserControlLevel,
 } from '@finny/shared';
 import type { TAccountTracking, TAccountTrackingField } from '@finny/shared';
-import { hasParentCodePrefix, inheritTracking, isLooserControl } from './account.rules';
+import { hasParentCodePrefix, inheritTracking } from './account.rules';
 
 /** One account of the BA's file `nap-san-tai-khoan-tt99.csv`, as the chart stores it. */
 export interface ISeedAccount extends TAccountTracking {
@@ -176,7 +177,7 @@ export const toSeedAccounts = (
     if (!hasParentCodePrefix(code, parent.code)) {
       throw new Error(`Account ${code}: the code does not start with its parent ${parent.code}`);
     }
-    if (isLooserControl(account.manualControlLevel, parent.manualControlLevel)) {
+    if (isLooserControlLevel(account.manualControlLevel, parent.manualControlLevel)) {
       throw new Error(
         `Account ${code}: its control level is looser than its parent ${parent.code}`,
       );

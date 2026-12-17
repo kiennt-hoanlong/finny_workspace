@@ -10,7 +10,7 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import type { IAccountExport, IAccountView } from '@finny/shared';
+import type { IAccountExport, IAccountRaisePreview, IAccountView } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
 export const accountSchema = z.object({
@@ -47,6 +47,11 @@ export const accountExportSchema = z.object({
   rows: accountListSchema,
 }) satisfies z.ZodType<IAccountExport>;
 
+export const accountRaisePreviewSchema = z.object({
+  codes: z.array(z.string()),
+  otherCompanyCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IAccountRaisePreview>;
+
 /**
  * The account form of Bảng 4.2, for "Thêm tài khoản con" and "Sửa" (the code, the scope, the
  * parent, the type and the balance are read-only on an edit). The messages are keys of the
@@ -66,7 +71,7 @@ export const accountFormSchema = z.object({
     .trim()
     .min(1, 'error.nameRequired')
     .max(ACCOUNT_NAME_MAX_LENGTH, 'error.nameTooLong'),
-  nameEn: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH, 'error.nameTooLong'),
+  nameEn: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH, 'error.nameEnTooLong'),
   type: z.enum(EAccountType),
   // A seeded account may have none yet: "Sửa" shows it read only, "Thêm" asks for one.
   balanceNature: z.union([z.enum(EBalanceNature), z.literal('')]),

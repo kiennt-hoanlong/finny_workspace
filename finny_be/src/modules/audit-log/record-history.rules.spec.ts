@@ -48,6 +48,40 @@ describe('record history rules', () => {
     ]);
   });
 
+  it('H18: a level raised with the parent names the parent it followed (issue #5)', () => {
+    const [row, ...rest] = explodeHistoryLine(
+      line({
+        action: EAuditAction.ChangePolicy,
+        objectType: EAuditObjectType.Account,
+        before: { manualControlLevel: 'FREE' },
+        after: { manualControlLevel: 'BLOCKED', followedCode: '6417' },
+      }),
+      ACCOUNT_HISTORY_FIELDS,
+    );
+
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({
+      field: ERecordHistoryField.ManualControlLevel,
+      before: 'FREE',
+      after: 'BLOCKED',
+      followedCode: '6417',
+    });
+  });
+
+  it('a change made on the record itself followed nothing', () => {
+    const [row] = explodeHistoryLine(
+      line({
+        action: EAuditAction.ChangePolicy,
+        objectType: EAuditObjectType.Account,
+        before: { manualControlLevel: 'FREE' },
+        after: { manualControlLevel: 'SENSITIVE' },
+      }),
+      ACCOUNT_HISTORY_FIELDS,
+    );
+
+    expect(row?.followedCode).toBeNull();
+  });
+
   it('shows a creation as one row naming the new record by code and name', () => {
     const rows = explodeHistoryLine(
       line({
@@ -68,6 +102,7 @@ describe('record history rules', () => {
         after: 'MDR · Mindra',
         reference: null,
         createdUnderId: null,
+        followedCode: null,
       },
     ]);
   });

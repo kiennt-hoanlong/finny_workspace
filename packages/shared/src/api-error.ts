@@ -288,15 +288,16 @@ export const EApiErrorCode = {
   AccountCodePrefixMismatch: 'ACCOUNT_CODE_PREFIX_MISMATCH',
   /** 4g: a shared account under an own one. `mentions`: the parent's code, then its company. */
   AccountSharedUnderOwn: 'ACCOUNT_SHARED_UNDER_OWN',
-  /** The parent is inactive: no child is added under it (UC 4.2 bước 1). */
-  AccountParentInactive: 'ACCOUNT_PARENT_INACTIVE',
   /** 3b: a child looser than its parent (QT-81). */
   AccountControlLooserThanParent: 'ACCOUNT_CONTROL_LOOSER_THAN_PARENT',
   /** 3c: the manual control level needs the "Đổi chính sách" cell. `mentions`: the company. */
   AccountPolicyChangeDenied: 'ACCOUNT_POLICY_CHANGE_DENIED',
   /** 1b: an active child is left. */
   AccountHasActiveChildren: 'ACCOUNT_HAS_ACTIVE_CHILDREN',
-  /** 2a: reactivating under an inactive parent. `mentions`: the parent's code. */
+  /**
+   * The parent is inactive: no child is added under it (UC 4.2 bước 1), none reactivated under
+   * it (2a). `mentions`: the parent's code.
+   */
   AccountParentNotActive: 'ACCOUNT_PARENT_NOT_ACTIVE',
   /** The account is no longer in the status the request expects: someone changed it first. */
   AccountStatusChanged: 'ACCOUNT_STATUS_CHANGED',

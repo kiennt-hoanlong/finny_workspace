@@ -96,7 +96,9 @@
     "save": "Lưu",
     "cancel": "Hủy",
     "close": "Đóng",
-    "confirm": "Xác nhận"
+    "confirm": "Xác nhận",
+    "raiseAndSave": "Nâng và lưu",
+    "no": "Không"
   },
   "dialog": {
     "addTitle": "Thêm tài khoản con của {{code}}",
@@ -104,7 +106,12 @@
     "deactivateTitle": "Ngừng dùng tài khoản {{code}}?",
     "deactivateBody": "Tài khoản Ngừng dùng không chọn được khi lập bút toán mới. Bạn dùng lại được sau.",
     "deleteTitle": "Xóa tài khoản {{code}}?",
-    "deleteBody": "Tài khoản bị xóa không khôi phục được."
+    "deleteBody": "Tài khoản bị xóa không khôi phục được.",
+    "raiseTitle_one": "Đổi {{code}} sang {{level}} sẽ nâng {{total}} tài khoản con ({{list}}) lên {{level}}. Tiếp tục?",
+    "raiseTitle_other": "Đổi {{code}} sang {{level}} sẽ nâng {{total}} tài khoản con ({{list}}) lên {{level}}. Tiếp tục?",
+    "raiseOthers_one": "{{count}} tài khoản của công ty khác",
+    "raiseOthers_other": "{{count}} tài khoản của công ty khác",
+    "raiseListAnd": "{{codes}} và {{others}}"
   },
   "notice": {
     "added": "Đã thêm tài khoản {{code}}",
@@ -140,7 +147,8 @@
       "FOREIGN_MONETARY_ITEM": "Khoản mục tiền tệ có gốc ngoại tệ",
       "POSTING_LOCKED": "Khóa ghi sổ",
       "MANUAL_CONTROL_LEVEL": "Mức kiểm soát lập tay"
-    }
+    },
+    "followed": "(nâng theo {{code}})"
   },
   "export": {
     "sheet": "Hệ thống tài khoản",
@@ -152,9 +160,10 @@
   "error": {
     "codeRequired": "Chưa nhập Số hiệu tài khoản. Hãy nhập Số hiệu tài khoản",
     "codeDigits": "Số hiệu tài khoản chỉ gồm chữ số. Hãy nhập lại",
-    "codeTooLong": "Số hiệu tài khoản tối đa 20 chữ số. Hãy nhập lại",
+    "codeTooLong": "Số hiệu tài khoản tối đa 20 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
     "nameRequired": "Chưa nhập Tên tài khoản. Hãy nhập Tên tài khoản",
-    "nameTooLong": "Tên tối đa 255 ký tự. Hãy nhập lại",
+    "nameTooLong": "Tên tài khoản tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "nameEnTooLong": "Tên tiếng Anh tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
     "balanceRequired": "Chưa chọn Tính chất số dư. Hãy chọn Tính chất số dư",
     "exportFailed": "Xuất tệp không thành công. Hãy thử lại",
     "forbidden": "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên",
@@ -165,12 +174,11 @@
     "ACCOUNT_PARENT_REQUIRED": "Tài khoản riêng của pháp nhân chưa có tài khoản cấp trên. Hãy chọn tài khoản cấp trên",
     "ACCOUNT_CODE_PREFIX_MISMATCH": "Số hiệu tài khoản con phải bắt đầu bằng {{parent}}. Hãy nhập lại",
     "ACCOUNT_SHARED_UNDER_OWN": "Tài khoản dùng chung không nằm dưới tài khoản riêng {{parent}} của {{company}}. Hãy chọn tài khoản cấp trên dùng chung",
-    "ACCOUNT_PARENT_INACTIVE": "Tài khoản cấp trên đang Ngừng dùng nên không thêm tài khoản con được. Hãy dùng lại tài khoản cấp trên trước",
     "ACCOUNT_CONTROL_LOOSER_THAN_PARENT": "Tài khoản con không được đặt mức kiểm soát lỏng hơn tài khoản cấp trên. Hãy chọn mức bằng hoặc chặt hơn",
     "ACCOUNT_POLICY_CHANGE_DENIED": "Bạn không có quyền đổi chính sách kế toán tại {{company}}. Hãy liên hệ quản trị viên",
     "ACCOUNT_HAS_ACTIVE_CHILDREN": "Tài khoản còn tài khoản con Đang dùng. Hãy ngừng dùng các tài khoản con trước",
     "ACCOUNT_PARENT_NOT_ACTIVE": "Tài khoản cấp trên {{parent}} đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước",
-    "ACCOUNT_STATUS_CHANGED": "Tài khoản vừa được người khác đổi trạng thái. Hãy tải lại trang",
+    "ACCOUNT_STATUS_CHANGED": "Việc này vừa được người khác làm. Hãy tải lại trang",
     "ACCOUNT_IN_USE": "Tài khoản đã được dùng nên không xóa được. Hãy ngừng dùng tài khoản này",
     "ACCOUNT_EXPORT_EMPTY": "Không có tài khoản nào để xuất. Hãy đổi bộ lọc"
   }

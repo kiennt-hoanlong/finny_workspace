@@ -332,19 +332,22 @@ describe('notification templates', () => {
 
   it('words the control notice of a changed manual control level as Bảng 3.1 row 9 (H10)', () => {
     const notice = {
-      actor: 'Kế toán trưởng',
+      actor: 'Nguyễn Văn A',
+      actorRole: 'Kế toán trưởng',
       at: AT.toISOString(),
       accountCode: '1388',
       isShared: true,
       before: 'SENSITIVE',
       after: 'BLOCKED',
+      raisedCodes: [],
+      otherCompanyCount: 0,
     };
 
     expect(composeStoredMail(ENotificationKind.AccountControlLevelChanged, notice)).toEqual({
       subject: 'Finny: thông báo kiểm soát',
       text:
-        'Kế toán trưởng vừa đổi mức kiểm soát lập tay của tài khoản dùng chung 1388 từ Nhạy cảm ' +
-        'sang Chặn lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+        'Nguyễn Văn A (Kế toán trưởng) vừa đổi mức kiểm soát lập tay của tài khoản dùng chung 1388 ' +
+        'từ Nhạy cảm sang Chặn lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
     });
     expect(
       composeStoredMail(ENotificationKind.AccountControlLevelChanged, {
@@ -353,6 +356,53 @@ describe('notification templates', () => {
         isShared: false,
       }).text,
     ).toContain('của tài khoản 64171 từ');
+  });
+
+  it('H18 names the children raised with the account, in one notice (issue #5)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.AccountControlLevelChanged, {
+        actor: 'Nguyễn Văn A',
+        actorRole: 'Kế toán trưởng',
+        at: AT.toISOString(),
+        accountCode: '6417',
+        isShared: true,
+        before: 'FREE',
+        after: 'BLOCKED',
+        raisedCodes: ['64171', '64172'],
+        otherCompanyCount: 0,
+      }).text,
+    ).toBe(
+      'Nguyễn Văn A (Kế toán trưởng) vừa đổi mức kiểm soát lập tay của tài khoản dùng chung 6417 ' +
+        'từ Tự do sang Chặn, kèm 2 tài khoản con nâng theo: 64171, 64172, lúc 09:15 05/01/2027. ' +
+        'Hãy xem lại nếu việc này không theo chỉ đạo',
+    );
+  });
+
+  it('H20 counts the raised own accounts of another company, never names them (issue #14)', () => {
+    const notice = {
+      actor: 'Nguyễn Văn A',
+      actorRole: 'Kế toán trưởng',
+      at: AT.toISOString(),
+      accountCode: '1388',
+      isShared: true,
+      before: 'SENSITIVE',
+      after: 'BLOCKED',
+      raisedCodes: ['13881'],
+      otherCompanyCount: 1,
+    };
+
+    expect(composeStoredMail(ENotificationKind.AccountControlLevelChanged, notice).text).toBe(
+      'Nguyễn Văn A (Kế toán trưởng) vừa đổi mức kiểm soát lập tay của tài khoản dùng chung 1388 ' +
+        'từ Nhạy cảm sang Chặn, kèm 2 tài khoản con nâng theo: 13881 và 1 tài khoản của công ty ' +
+        'khác, lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+    );
+    expect(
+      composeStoredMail(ENotificationKind.AccountControlLevelChanged, {
+        ...notice,
+        raisedCodes: [],
+        otherCompanyCount: 2,
+      }).text,
+    ).toContain('kèm 2 tài khoản con nâng theo: 2 tài khoản của công ty khác, lúc');
   });
 
   it('never composes a temporary password mail from what is stored', () => {

@@ -12,6 +12,7 @@ import { makeAccount } from '@/test-utils';
 
 import {
   composeCreateInput,
+  composeRaisedList,
   composeUpdateInput,
   describeHistoryEntry,
   getAccountTreeLines,
@@ -115,6 +116,7 @@ describe('describeHistoryEntry (UC 4.1 bước 5)', () => {
     occurredAt: '2027-01-05T02:15:00.000Z',
     actorName: 'Kế toán trưởng',
     parentName: null,
+    followedCode: null,
   };
 
   it('H10: names the field and the levels before and after', () => {
@@ -130,6 +132,22 @@ describe('describeHistoryEntry (UC 4.1 bước 5)', () => {
         t,
       ),
     ).toBe('Mức kiểm soát lập tay: Tự do → Nhạy cảm');
+  });
+
+  it('H18: a level raised with the parent names it', () => {
+    expect(
+      describeHistoryEntry(
+        {
+          ...entry,
+          change: ERecordHistoryChange.Updated,
+          field: ERecordHistoryField.ManualControlLevel,
+          before: 'FREE',
+          after: 'BLOCKED',
+          followedCode: '6417',
+        },
+        t,
+      ),
+    ).toBe('Mức kiểm soát lập tay: Tự do → Chặn (nâng theo 6417)');
   });
 
   it('a switch is Có or Không; a status change is named', () => {
@@ -157,5 +175,21 @@ describe('describeHistoryEntry (UC 4.1 bước 5)', () => {
         t,
       ),
     ).toBe('Ngừng dùng');
+  });
+});
+
+describe('composeRaisedList (issue #14)', () => {
+  const t = createI18n('vi').getFixedT('vi', 'account');
+
+  it('names the codes seen, counts the rest', () => {
+    expect(composeRaisedList({ codes: ['13881'], otherCompanyCount: 1 }, t)).toBe(
+      '13881 và 1 tài khoản của công ty khác',
+    );
+    expect(composeRaisedList({ codes: ['64171', '64172'], otherCompanyCount: 0 }, t)).toBe(
+      '64171, 64172',
+    );
+    expect(composeRaisedList({ codes: [], otherCompanyCount: 2 }, t)).toBe(
+      '2 tài khoản của công ty khác',
+    );
   });
 });

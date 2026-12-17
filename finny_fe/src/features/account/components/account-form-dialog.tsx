@@ -5,16 +5,13 @@ import { usePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
-import {
-  composeCreateInput,
-  composeUpdateInput,
-  getChildFormDefaults,
-  toAccountFormValues,
-} from '../account-view';
-import { useCreateAccountMutation, useUpdateAccountMutation } from '../hooks';
+import { composeCreateInput, getChildFormDefaults, toAccountFormValues } from '../account-view';
+import { useCreateAccountMutation } from '../hooks';
+import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
 import { useAccountCreateForm, useAccountEditForm } from '../use-account-form';
 import { AccountFormFields } from './account-form-fields';
+import { AccountRaiseDialog } from './account-raise-dialog';
 import styles from './account.module.css';
 
 import type { IAccountView } from '@finny/shared';
@@ -119,24 +116,32 @@ interface IEditAccountFormProps {
 const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountFormProps) => {
   const { t } = useTranslation('account');
   const form = useAccountEditForm(toAccountFormValues(account));
-  const { mutate, isPending, error } = useUpdateAccountMutation();
+  const { submit, raise, confirmRaise, cancelRaise, isPending, error } = useAccountEditSave(
+    account,
+    onSaved,
+  );
 
   return (
-    <AccountForm
-      isEdit
-      error={error}
-      form={form}
-      isPending={isPending}
-      onClose={onClose}
-      parent={parent}
-      title={t('dialog.editTitle', { code: account.code })}
-      onSave={(values) =>
-        mutate(
-          { id: account.id, input: composeUpdateInput(account, values) },
-          { onSuccess: onSaved },
-        )
-      }
-    />
+    <>
+      <AccountForm
+        isEdit
+        error={error}
+        form={form}
+        isPending={isPending}
+        onClose={onClose}
+        parent={parent}
+        title={t('dialog.editTitle', { code: account.code })}
+        onSave={(values) => {
+          void submit(values);
+        }}
+      />
+      <AccountRaiseDialog
+        code={account.code}
+        onClose={cancelRaise}
+        onConfirm={confirmRaise}
+        raise={raise}
+      />
+    </>
   );
 };
 

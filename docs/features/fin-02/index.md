@@ -47,6 +47,12 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | Đóng dãy số khi khóa kỳ cuối chu kỳ, mở lại dãy khi mở lại kỳ; dãy đã đóng kèm số cuối trong báo cáo ngoại lệ | QT-74 d, e, g |
 | Số thứ tự nối tiếp số đã cấp khi quy tắc cũ và mới đều Không đánh lại | QT-73 d |
 
+### Chưa làm theo chốt của user
+
+| Từ story | Việc còn thiếu | Nguồn |
+| --- | --- | --- |
+| US-01 | Hai người cùng sửa một tài khoản: lệnh sau bị từ chối, không lưu gì, câu "Tài khoản 6417 đã được {họ tên}, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất". Hiện lệnh sau ghi đè lệnh trước | Issue #7 câu 6 ở finny-tai-lieu-ba, FIN-01 mục 6 dòng 7, FIN-02 mục 6 dòng 6; user chốt để lại 17/12/2026 |
+
 ### Chờ story khác của FIN-02
 
 | Từ story | Việc còn thiếu | Làm ở |

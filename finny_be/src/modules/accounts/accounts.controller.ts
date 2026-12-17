@@ -1,4 +1,9 @@
-import { EAuditModule, EPermissionAction, IRecordHistoryEntry } from '@finny/shared';
+import {
+  EAuditModule,
+  EPermissionAction,
+  IAccountRaisePreview,
+  IRecordHistoryEntry,
+} from '@finny/shared';
 import {
   Body,
   Controller,
@@ -27,12 +32,17 @@ import { AccountStatusService } from './account-status.service';
 import { AccountWritesService } from './account-writes.service';
 import { IAccountViewRow } from './account.view';
 import { AccountQueryDto } from './dto/account-query.dto';
-import { AccountExportResponseDto, AccountResponseDto } from './dto/account-response.dto';
+import { AccountRaiseQueryDto } from './dto/account-raise-query.dto';
+import {
+  AccountExportResponseDto,
+  AccountRaisePreviewResponseDto,
+  AccountResponseDto,
+} from './dto/account-response.dto';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
 const { Fin02 } = EAuditModule;
-const { View, Create, Update, Delete: Remove, Export } = EPermissionAction;
+const { View, Create, Update, Delete: Remove, Export, ChangePolicy } = EPermissionAction;
 
 /**
  * "Hệ thống tài khoản" (FIN-02 UC 4.1, 4.2). Each route names its FIN-02 cell at the working
@@ -113,6 +123,18 @@ export class AccountsController {
     @CurrentUser() user: IAuthUser,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
     return this.reads.findHistory(user, id, query);
+  }
+
+  @ApiEnvelope(AccountRaisePreviewResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequireAccountingPermission(Fin02, ChangePolicy)
+  @Get(':id/control-raise')
+  previewRaise(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: AccountRaiseQueryDto,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<IAccountRaisePreview> {
+    return this.writes.previewRaise(id, query.level, user);
   }
 
   @ApiEnvelope(AccountResponseDto, { status: HttpStatus.CREATED })

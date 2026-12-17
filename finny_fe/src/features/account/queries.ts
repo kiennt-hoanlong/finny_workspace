@@ -1,8 +1,8 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
-import { getAccount, getAccountHistory, getAccounts } from './api';
+import { getAccount, getAccountHistory, getAccountRaisePreview, getAccounts } from './api';
 
-import type { IAccountListFilter } from '@finny/shared';
+import type { EManualControlLevel, IAccountListFilter } from '@finny/shared';
 
 export const accountKeys = {
   all: ['accounts'] as const,
@@ -10,6 +10,8 @@ export const accountKeys = {
   list: (filter: IAccountListFilter) => [...accountKeys.lists(), filter] as const,
   detail: (id: string) => [...accountKeys.all, 'detail', id] as const,
   history: (id: string) => [...accountKeys.detail(id), 'history'] as const,
+  raise: (id: string, level: EManualControlLevel) =>
+    [...accountKeys.detail(id), 'raise', level] as const,
 };
 
 /** The chart under a filter; the rows on screen stay while the next filter loads. */
@@ -25,6 +27,14 @@ export const accountHistoryOptions = (id: string) =>
   queryOptions({
     queryKey: accountKeys.history(id),
     queryFn: async ({ signal }) => getAccountHistory(id, signal),
+    staleTime: 0,
+  });
+
+/** The children below change with every write, by anyone: read again before each save. */
+export const accountRaisePreviewOptions = (id: string, level: EManualControlLevel) =>
+  queryOptions({
+    queryKey: accountKeys.raise(id, level),
+    queryFn: async ({ signal }) => getAccountRaisePreview(id, level, signal),
     staleTime: 0,
   });
 

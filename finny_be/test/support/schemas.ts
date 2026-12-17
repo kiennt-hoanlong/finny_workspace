@@ -4,6 +4,7 @@ import {
   ECatalogStatus,
   EManualControlLevel,
   IAccountExport,
+  IAccountRaisePreview,
   IAccountView,
   COMPANY_CURRENCY,
   EAccountingRegime,
@@ -543,6 +544,7 @@ export const recordHistoryEntrySchema = z.strictObject({
   before: z.union([z.string(), z.boolean()]).nullable(),
   after: z.union([z.string(), z.boolean()]).nullable(),
   parentName: z.string().nullable(),
+  followedCode: z.string().nullable(),
 }) satisfies z.ZodType<IRecordHistoryEntry>;
 
 export const departmentSchema = z.strictObject({
@@ -739,3 +741,8 @@ export const accountExportSchema = z.strictObject({
   exportedBy: z.string(),
   rows: z.array(accountSchema).min(1),
 }) satisfies z.ZodType<IAccountExport>;
+
+export const accountRaisePreviewSchema = z.strictObject({
+  codes: z.array(z.string()),
+  otherCompanyCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IAccountRaisePreview>;

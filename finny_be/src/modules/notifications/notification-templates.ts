@@ -205,14 +205,23 @@ const CONTROL_LEVEL_WORDS: Record<EManualControlLevel, string> = {
   [EManualControlLevel.Blocked]: 'Chặn',
 };
 
-/** FIN-02 Bảng 3.1 row 9. */
-const composeControlLevelMail = (notice: IAccountControlLevelChangedNotice): TMailContent =>
-  composeControlMail(
-    notice,
+/** FIN-02 Bảng 3.1 row 9, with the role of the actor (issue #6) and the children raised (#5). */
+const composeControlLevelMail = (notice: IAccountControlLevelChangedNotice): TMailContent => {
+  const { raisedCodes, otherCompanyCount } = notice;
+  const total = raisedCodes.length + otherCompanyCount;
+  const others = otherCompanyCount > 0 ? [`${otherCompanyCount} tài khoản của công ty khác`] : [];
+  const named = raisedCodes.length > 0 ? [raisedCodes.join(', ')] : [];
+  const raised =
+    total > 0
+      ? `, kèm ${total} tài khoản con nâng theo: ${[...named, ...others].join(' và ')},`
+      : '';
+  return composeControlMail(
+    { ...notice, actor: `${notice.actor} (${notice.actorRole})` },
     `đổi mức kiểm soát lập tay của tài khoản ${notice.isShared ? 'dùng chung ' : ''}` +
       `${notice.accountCode} từ ${CONTROL_LEVEL_WORDS[notice.before]} sang ` +
-      CONTROL_LEVEL_WORDS[notice.after],
+      `${CONTROL_LEVEL_WORDS[notice.after]}${raised}`,
   );
+};
 
 /** "Hoàn Long, Mindra", as QT-25 d names the companies. */
 const joinCompanyNames = (names: readonly string[]): string => names.join(', ');
@@ -544,11 +553,14 @@ const codeChangeMisaReminderNoticeSchema = misaReminderNoticeSchema.extend({
 
 const controlLevelNoticeSchema = z.object({
   actor: z.string(),
+  actorRole: z.string(),
   at: isoMoment,
   accountCode: z.string(),
   isShared: z.boolean(),
   before: z.enum(EManualControlLevel),
   after: z.enum(EManualControlLevel),
+  raisedCodes: z.array(z.string()),
+  otherCompanyCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IAccountControlLevelChangedNotice>;
 
 /** The FIN-02 notices: catalogues of accounting. */

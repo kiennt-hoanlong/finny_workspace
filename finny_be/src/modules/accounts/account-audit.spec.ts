@@ -1,5 +1,5 @@
 import { EAuditAction, EAuditModule, EAuditObjectType, EManualControlLevel } from '@finny/shared';
-import { composeUpdateEntries } from './account-audit';
+import { composeRaisedEntry, composeUpdateEntries } from './account-audit';
 
 const account = {
   id: 'a-64171',
@@ -50,5 +50,19 @@ describe('composeUpdateEntries (QT-62, QT-84)', () => {
     expect(composeUpdateEntries(account, { name: 'Phí sàn' }, EManualControlLevel.Free)).toEqual(
       [],
     );
+  });
+});
+
+describe('composeRaisedEntry (issue #5)', () => {
+  it('H18: a child raised with its parent has a line naming the parent it followed', () => {
+    expect(composeRaisedEntry(account, EManualControlLevel.Blocked, '6417')).toEqual({
+      action: EAuditAction.ChangePolicy,
+      module: EAuditModule.Fin02,
+      objectType: EAuditObjectType.Account,
+      objectId: 'a-64171',
+      companyId: 'hl',
+      before: { manualControlLevel: EManualControlLevel.Free },
+      after: { manualControlLevel: EManualControlLevel.Blocked, followedCode: '6417' },
+    });
   });
 });

@@ -5,10 +5,12 @@ import {
   EManualControlLevel,
   foldSearchText,
   IAccountListFilter,
+  IAccountRaisePreview,
   IAccountView,
-  MANUAL_CONTROL_LEVELS,
+  isLooserControlLevel,
   TAccountTracking,
 } from '@finny/shared';
+import { collectSubtree } from '../../common/rules/tree';
 
 interface IAccountNode {
   id: string;
@@ -38,11 +40,30 @@ export const composePostableIds = (
 export const hasParentCodePrefix = (code: string, parentCode: string): boolean =>
   code.length > parentCode.length && code.startsWith(parentCode);
 
-/** QT-81: a child is never looser than its parent. */
-export const isLooserControl = (
+interface IControlledAccount {
+  id: string;
+  code: string;
+  parentId: string | null;
+  manualControlLevel: EManualControlLevel;
+}
+
+/**
+ * QT-81 c, issue #5: the accounts below `rootId`, at any company, that a new `level` of it raises,
+ * those looser than it. One as strict or stricter keeps its own. By code.
+ */
+export const findRaisedChildren = <T extends IControlledAccount>(
+  accounts: readonly T[],
+  rootId: string,
   level: EManualControlLevel,
-  parentLevel: EManualControlLevel,
-): boolean => MANUAL_CONTROL_LEVELS.indexOf(level) < MANUAL_CONTROL_LEVELS.indexOf(parentLevel);
+): T[] => {
+  const below = collectSubtree(rootId, new Map(accounts.map((a) => [a.id, a.parentId])));
+  return accounts
+    .filter(
+      (a) =>
+        a.id !== rootId && below.has(a.id) && isLooserControlLevel(a.manualControlLevel, level),
+    )
+    .sort((a, b) => a.code.localeCompare(b.code));
+};
 
 /** QT-08: a dimension the parent tracks stays on in the child; the others are as asked. */
 export const inheritTracking = (
@@ -52,6 +73,22 @@ export const inheritTracking = (
   Object.fromEntries(
     ACCOUNT_TRACKING_FIELDS.map((field) => [field, parent[field] || asked[field] === true]),
   ) as TAccountTracking;
+
+/**
+ * Issue #14: what one reader is told of the accounts raised. A shared account, or an own account
+ * of a company the reader sees, by code; the own accounts of the other companies, by count.
+ */
+export const splitRaisedCodes = (
+  raised: readonly { code: string; companyId: string | null }[],
+  visibleCompanyIds: ReadonlySet<string>,
+): IAccountRaisePreview => {
+  const isVisible = ({ companyId }: { companyId: string | null }): boolean =>
+    companyId === null || visibleCompanyIds.has(companyId);
+  return {
+    codes: raised.filter(isVisible).map(({ code }) => code),
+    otherCompanyCount: raised.filter((account) => !isVisible(account)).length,
+  };
+};
 
 export type TFilterableAccount = Pick<
   IAccountView,

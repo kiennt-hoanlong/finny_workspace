@@ -41,6 +41,12 @@ export const MANUAL_CONTROL_LEVELS = [
   EManualControlLevel.Blocked,
 ] as const;
 
+/** QT-81: whether `level` is looser than `than`, as a child may never be looser than its parent. */
+export const isLooserControlLevel = (
+  level: EManualControlLevel,
+  than: EManualControlLevel,
+): boolean => MANUAL_CONTROL_LEVELS.indexOf(level) < MANUAL_CONTROL_LEVELS.indexOf(than);
+
 /** The status of a FIN-02 catalogue entry. */
 export const ECatalogStatus = {
   Active: 'ACTIVE',
@@ -143,4 +149,15 @@ export interface IAccountExport {
   exportedAt: string;
   exportedBy: string;
   rows: IAccountView[];
+}
+
+/**
+ * The accounts below one that a stricter control level would raise with it (QT-81 c): what the
+ * confirm dialog of "Sửa" names before saving (issue #14). The codes of the shared accounts and
+ * of the companies where the reader holds FIN-02 View, in order; the own accounts of the other
+ * companies are only counted.
+ */
+export interface IAccountRaisePreview {
+  codes: string[];
+  otherCompanyCount: number;
 }

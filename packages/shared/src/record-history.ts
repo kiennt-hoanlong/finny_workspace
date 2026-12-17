@@ -86,6 +86,11 @@ export interface IRecordHistoryEntry {
    * since.
    */
   parentName: string | null;
+  /**
+   * A row of an account whose control level was raised with its parent (FIN-02 QT-81 c): the
+   * parent's code, shown as "nâng theo 6417". `null` for every other row.
+   */
+  followedCode: string | null;
 }
 
 /**

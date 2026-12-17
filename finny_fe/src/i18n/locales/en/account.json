@@ -96,7 +96,9 @@
     "save": "Save",
     "cancel": "Cancel",
     "close": "Close",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "raiseAndSave": "Raise and save",
+    "no": "No"
   },
   "dialog": {
     "addTitle": "Add a child account of {{code}}",
@@ -104,7 +106,12 @@
     "deactivateTitle": "Deactivate account {{code}}?",
     "deactivateBody": "An inactive account cannot be chosen on a new entry. You can reactivate it later.",
     "deleteTitle": "Delete account {{code}}?",
-    "deleteBody": "A deleted account cannot be restored."
+    "deleteBody": "A deleted account cannot be restored.",
+    "raiseTitle_one": "Setting {{code}} to {{level}} raises {{total}} child account ({{list}}) to {{level}}. Continue?",
+    "raiseTitle_other": "Setting {{code}} to {{level}} raises {{total}} child accounts ({{list}}) to {{level}}. Continue?",
+    "raiseOthers_one": "{{count}} account of another company",
+    "raiseOthers_other": "{{count}} accounts of other companies",
+    "raiseListAnd": "{{codes}} and {{others}}"
   },
   "notice": {
     "added": "Account {{code}} added",
@@ -140,7 +147,8 @@
       "FOREIGN_MONETARY_ITEM": "Foreign currency monetary item",
       "POSTING_LOCKED": "Posting locked",
       "MANUAL_CONTROL_LEVEL": "Manual entry control"
-    }
+    },
+    "followed": "(raised with {{code}})"
   },
   "export": {
     "sheet": "Chart of accounts",
@@ -152,9 +160,10 @@
   "error": {
     "codeRequired": "Enter the account code",
     "codeDigits": "An account code has digits only. Enter it again",
-    "codeTooLong": "An account code has at most 20 digits. Enter it again",
+    "codeTooLong": "An account code has at most 20 characters; the rest was cut. Check it",
     "nameRequired": "Enter the account name",
-    "nameTooLong": "A name has at most 255 characters. Enter it again",
+    "nameTooLong": "An account name has at most 255 characters; the rest was cut. Check it",
+    "nameEnTooLong": "An English name has at most 255 characters; the rest was cut. Check it",
     "balanceRequired": "Choose the balance",
     "exportFailed": "The file could not be exported. Try again",
     "forbidden": "You do not have permission to do this. Contact your administrator",
@@ -165,12 +174,11 @@
     "ACCOUNT_PARENT_REQUIRED": "An own account of a company needs a parent account. Choose one",
     "ACCOUNT_CODE_PREFIX_MISMATCH": "A child account code must start with {{parent}}. Enter it again",
     "ACCOUNT_SHARED_UNDER_OWN": "A shared account cannot be under the own account {{parent}} of {{company}}. Choose a shared parent account",
-    "ACCOUNT_PARENT_INACTIVE": "The parent account is inactive, so no child can be added. Reactivate the parent account first",
     "ACCOUNT_CONTROL_LOOSER_THAN_PARENT": "A child account cannot have a looser control level than its parent. Choose the same or a stricter level",
     "ACCOUNT_POLICY_CHANGE_DENIED": "You do not have permission to change the accounting policy at {{company}}. Contact your administrator",
     "ACCOUNT_HAS_ACTIVE_CHILDREN": "The account still has active child accounts. Deactivate them first",
     "ACCOUNT_PARENT_NOT_ACTIVE": "The parent account {{parent}} is inactive. Reactivate it first",
-    "ACCOUNT_STATUS_CHANGED": "Someone has just changed the status of this account. Reload the page",
+    "ACCOUNT_STATUS_CHANGED": "Someone else has just done this. Reload the page",
     "ACCOUNT_IN_USE": "The account is in use, so it cannot be deleted. Deactivate it instead",
     "ACCOUNT_EXPORT_EMPTY": "No account to export. Change the filters"
   }

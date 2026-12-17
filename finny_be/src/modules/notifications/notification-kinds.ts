@@ -215,11 +215,23 @@ export interface IPartnerMergedControlNotice {
  * user typed stays out of a notice (QT-84 d). The levels are worded when the mail is.
  */
 export interface IAccountControlLevelChangedNotice extends IControlNotice {
+  /**
+   * The role that gave the actor "Đổi chính sách" at the working company, shown in brackets after
+   * the name (FIN-01 mục 6 dòng 23, issue #6).
+   */
+  actorRole: string;
   accountCode: string;
   /** "tài khoản dùng chung": every company's CEO is told. */
   isShared: boolean;
   before: EManualControlLevel;
   after: EManualControlLevel;
+  /**
+   * The children raised with it (QT-81 c, issue #5): one notice for the whole change. By code
+   * those the recipient sees, shared or own of a company where they hold FIN-02 View; the own
+   * accounts of the other companies only counted (issue #14).
+   */
+  raisedCodes: string[];
+  otherCompanyCount: number;
 }
 
 export interface IPartnerCodeChangedControlNotice {

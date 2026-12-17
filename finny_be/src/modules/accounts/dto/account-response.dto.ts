@@ -4,6 +4,7 @@ import {
   ECatalogStatus,
   EManualControlLevel,
   IAccountExport,
+  IAccountRaisePreview,
   IAccountView,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
@@ -90,4 +91,13 @@ export class AccountExportResponseDto implements IAccountExport {
 
   @ApiProperty({ type: [AccountResponseDto] })
   rows!: AccountResponseDto[];
+}
+
+/** Issue #5: the children a stricter control level would raise, for the confirm dialog. */
+export class AccountRaisePreviewResponseDto implements IAccountRaisePreview {
+  @ApiProperty({ type: [String], example: ['64171', '64172'] })
+  codes!: string[];
+
+  @ApiProperty({ description: 'Own accounts of companies the caller does not see, only counted' })
+  otherCompanyCount!: number;
 }

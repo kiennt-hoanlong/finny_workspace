@@ -6,6 +6,7 @@ import {
 } from '@finny/shared';
 
 import type {
+  IAccountRaisePreview,
   IAccountView,
   ICreateAccountInput,
   IRecordHistoryEntry,
@@ -153,5 +154,42 @@ export const describeHistoryEntry = (
     return entry.field === ERecordHistoryField.ManualControlLevel ? t(`control.${value}`) : value;
   };
   const field = entry.field ? t(`history.field.${entry.field}`) : '';
-  return `${field}: ${show(entry.before)} → ${show(entry.after)}`;
+  const line = `${field}: ${show(entry.before)} → ${show(entry.after)}`;
+  return entry.followedCode
+    ? `${line} ${t('history.followed', { code: entry.followedCode })}`
+    : line;
 };
+
+/**
+ * Issue #14: the children a raise names, "64171, 64172", with the own accounts of the companies
+ * the user does not see only counted: "13881 và 1 tài khoản của công ty khác".
+ */
+export const composeRaisedList = (
+  { codes, otherCompanyCount }: IAccountRaisePreview,
+  t: TFunction<'account'>,
+): string => {
+  const others = t('dialog.raiseOthers', { count: otherCompanyCount });
+  if (otherCompanyCount === 0) return codes.join(', ');
+  if (codes.length === 0) return others;
+  return t('dialog.raiseListAnd', { codes: codes.join(', '), others });
+};
+
+interface IPasteInto {
+  value: string;
+  start: number;
+  end: number;
+  pasted: string;
+  max: number;
+}
+
+/**
+ * Issue #7: text pasted over the selection of a field limited to `max` characters. What is past
+ * the limit is cut, and the field says so.
+ */
+export const composePastedValue = ({ value, start, end, pasted, max }: IPasteInto) => {
+  const next = value.slice(0, start) + pasted + value.slice(end);
+  return { value: next.slice(0, max), isCut: next.length > max };
+};
+
+/** Issue #7 câu 1: a letter typed in the code is not taken. */
+export const keepDigits = (text: string): string => text.replace(/\D/g, '');

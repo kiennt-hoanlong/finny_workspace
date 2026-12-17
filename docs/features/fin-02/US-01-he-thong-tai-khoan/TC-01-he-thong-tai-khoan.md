@@ -32,6 +32,9 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | Ngoài phạm vi | Cột Tài khoản MISA, 2a của UC 4.1, quy tắc chuyển trong chi tiết | — | Story 11 (TASK-1227) |
 | Ngoài phạm vi | Kiểm thêm 4.2 #5 đến #8 (chọn tài khoản trên bút toán) | — | FIN-13 |
 | Câu hỏi mở | Tệp tài khoản đủ cột, cách ghi giá trị, số tài khoản | — | BA trả lời 17/12/2026 (Q1 đến Q3): 195 tài khoản, chờ tệp được đính |
+| Bảng quyết định | Đổi mức cấp trên: chặt hơn với con lỏng hơn, chặt hơn với con chặt bằng hoặc hơn, lỏng hơn (issue #5) | 3/3 cột | H18, H18, E12 |
+| Biên | Dán vượt giới hạn: số hiệu 20, tên 255, tên tiếng Anh 255 (issue #7) | 3/3 | E13, E14 |
+| Ngoài phạm vi | Người khác vừa sửa tài khoản theo cách khác: câu FIN-01 mục 6 dòng 7 (issue #7 câu 6, câu thứ hai) | — | Việc để lại (user chốt 17/12/2026) |
 
 ## Case
 
@@ -87,6 +90,15 @@ Lần chạy 2026-12-17: cài đặt mới trên stack test (dữ liệu cài đ
 | R19 | Ô cấm | Gửi thẳng lệnh thêm con dưới 6417 đang Ngừng dùng | Từ chối, không lưu; trên màn hình 6417 không có nút Thêm tài khoản con | PASS | artifacts/R19-buoc-1-6417-ngung-dung-khong-co-nut-them.png |
 | R20 | Ô cấm | Gửi thẳng lệnh Ngừng dùng ở tài khoản đã Ngừng dùng | Từ chối, không ghi nhật ký | PASS | |
 | R21 | Ô cấm | Gửi thẳng lệnh Dùng lại ở tài khoản Đang dùng | Từ chối, không ghi nhật ký | PASS | |
+| H18 | Issue #5, QT-81 c | 6417 Tự do có con 64171 Tự do (có cháu 641711 Tự do) và 64172 Chặn; KTT đổi 6417 sang Nhạy cảm | Hộp xác nhận "Đổi 6417 sang Nhạy cảm sẽ nâng 2 tài khoản con (64171, 641711) lên Nhạy cảm. Tiếp tục?"; Không thì không lưu; Nâng và lưu thì 64171, 641711 lên Nhạy cảm, 64172 giữ Chặn; một thông báo kiểm soát kèm "2 tài khoản con nâng theo: 64171, 641711"; lịch sử 64171 có dòng "Mức kiểm soát lập tay: Tự do → Nhạy cảm (nâng theo 6417)" | PENDING | |
+| H19 | Issue #6 | KTT đổi mức kiểm soát 64171 | Thông báo mở đầu "{họ tên} (Kế toán trưởng) vừa đổi…" | PENDING | |
+| H20 | Issue #14 | 1388 dùng chung Nhạy cảm có 13881 riêng Hoàn Long, 13882 riêng Mindra; người chỉ có quyền Xem ở Hoàn Long (có Đổi chính sách) đổi 1388 sang Chặn | Hộp xác nhận "Đổi 1388 sang Chặn sẽ nâng 2 tài khoản con (13881 và 1 tài khoản của công ty khác) lên Chặn. Tiếp tục?", nút "Nâng và lưu", "Không"; lưu xong 13881, 13882 đều Chặn; TGĐ Hoàn Long nhận tin "…kèm 2 tài khoản con nâng theo: 13881 và 1 tài khoản của công ty khác…", TGĐ Mindra nhận "…13882 và 1 tài khoản của công ty khác…"; người có quyền Xem ở cả hai công ty thấy "(13881, 13882)" | PENDING | |
+| E12 | Issue #5 | 6417 Nhạy cảm có con 64171 Chặn; KTT đổi 6417 sang Tự do | Không có hộp xác nhận; 64171 giữ Chặn; thông báo không nêu tài khoản con | PENDING | |
+| E13 | Issue #7 câu 3 | Dán 300 ký tự vào ô Tên tài khoản, rồi ô Tên tiếng Anh | Ô giữ 255 ký tự đầu; dưới ô "Tên tài khoản tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại" (ô Tên tiếng Anh: "Tên tiếng Anh tối đa…"); gõ tiếp không thêm được ký tự | PENDING | |
+| E14 | Issue #7 câu 2 | Dán 30 chữ số vào ô Số hiệu tài khoản (đang là 6417) | Ô giữ 20 ký tự; dưới ô "Số hiệu tài khoản tối đa 20 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại" | PENDING | |
+| R22 | Issue #7 câu 1 | Gõ chữ A vào ô Số hiệu tài khoản; rồi dán "6417A" | Gõ: ô không nhận chữ; dán: hiện "Số hiệu tài khoản chỉ gồm chữ số. Hãy nhập lại", không lưu | PENDING | |
+| R23 | Issue #7 câu 5 | Gửi thẳng lệnh thêm con dưới 6417 đang Ngừng dùng | Câu "Tài khoản cấp trên 6417 đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước" | PENDING | |
+| R24 | Issue #7 câu 6 | Hai tab cùng bấm Ngừng dùng ở 64171 | Tab sau nhận "Việc này vừa được người khác làm. Hãy tải lại trang", không lưu gì | PENDING | |
 
 ## Ảnh chụp
 

@@ -33,10 +33,6 @@ export const accountSharedUnderOwnError = (parentCode: string, companyName: stri
     companyName,
   ]);
 
-/** UC 4.2 bước 1: an inactive account has no "Thêm tài khoản con". */
-export const accountParentInactiveError = (): AppException =>
-  conflict(EApiErrorCode.AccountParentInactive, 'The parent account is inactive');
-
 /** 3b (QT-81). */
 export const accountControlLooserError = (): AppException =>
   conflict(
@@ -57,7 +53,7 @@ export const accountPolicyChangeDeniedError = (companyName: string): AppExceptio
 export const accountHasActiveChildrenError = (): AppException =>
   conflict(EApiErrorCode.AccountHasActiveChildren, 'The account has active child accounts');
 
-/** 2a. */
+/** 2a, and UC 4.2 bước 1: an inactive account has no "Thêm tài khoản con" (issue #7 câu 5). */
 export const accountParentNotActiveError = (parentCode: string): AppException =>
   conflict(EApiErrorCode.AccountParentNotActive, 'The parent account is inactive', [parentCode]);
 

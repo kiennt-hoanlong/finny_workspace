@@ -3,13 +3,15 @@ import {
   ECatalogStatus,
   EManualControlLevel,
   IAccountListFilter,
+  isLooserControlLevel,
 } from '@finny/shared';
 import {
   composePostableIds,
   filterAccountTree,
+  findRaisedChildren,
+  splitRaisedCodes,
   hasParentCodePrefix,
   inheritTracking,
-  isLooserControl,
   TFilterableAccount,
 } from './account.rules';
 
@@ -71,17 +73,76 @@ describe('hasParentCodePrefix (4f, QT-05 d)', () => {
   });
 });
 
-describe('isLooserControl (3b, QT-81)', () => {
+describe('findRaisedChildren (issue #5, QT-81 c)', () => {
+  const node = (id: string, parentId: string | null, manualControlLevel: EManualControlLevel) => ({
+    id,
+    code: id,
+    parentId,
+    manualControlLevel,
+  });
+  const rows = [
+    node('6417', null, EManualControlLevel.Free),
+    node('64172', '6417', EManualControlLevel.Free),
+    node('64171', '6417', EManualControlLevel.Sensitive),
+    node('641711', '64171', EManualControlLevel.Free),
+    node('64173', '6417', EManualControlLevel.Blocked),
+    node('6427', null, EManualControlLevel.Free),
+  ];
+
+  it('H18: every account below that is looser than the new level, by code', () => {
+    expect(
+      findRaisedChildren(rows, '6417', EManualControlLevel.Blocked).map(({ code }) => code),
+    ).toEqual(['64171', '641711', '64172']);
+  });
+
+  it('H18: one as strict or stricter keeps its level', () => {
+    expect(
+      findRaisedChildren(rows, '6417', EManualControlLevel.Sensitive).map(({ code }) => code),
+    ).toEqual(['641711', '64172']);
+  });
+
+  it('E12: a looser level raises nothing', () => {
+    expect(findRaisedChildren(rows, '64171', EManualControlLevel.Free)).toEqual([]);
+  });
+});
+
+describe('splitRaisedCodes (issue #14)', () => {
+  const raised = [
+    { code: '13881', companyId: HL },
+    { code: '13882', companyId: MD },
+    { code: '13889', companyId: null },
+  ];
+
+  it('H20: names the shared accounts and those of a company the reader sees, counts the rest', () => {
+    expect(splitRaisedCodes(raised, new Set([HL]))).toEqual({
+      codes: ['13881', '13889'],
+      otherCompanyCount: 1,
+    });
+  });
+
+  it('H20: whoever sees both companies reads every code', () => {
+    expect(splitRaisedCodes(raised, new Set([HL, MD]))).toEqual({
+      codes: ['13881', '13882', '13889'],
+      otherCompanyCount: 0,
+    });
+  });
+});
+
+describe('isLooserControlLevel (3b, QT-81)', () => {
   it('R15: Free under Sensitive is looser', () => {
-    expect(isLooserControl(EManualControlLevel.Free, EManualControlLevel.Sensitive)).toBe(true);
+    expect(isLooserControlLevel(EManualControlLevel.Free, EManualControlLevel.Sensitive)).toBe(
+      true,
+    );
   });
 
   it('R15: Blocked under Sensitive is stricter, so allowed', () => {
-    expect(isLooserControl(EManualControlLevel.Blocked, EManualControlLevel.Sensitive)).toBe(false);
+    expect(isLooserControlLevel(EManualControlLevel.Blocked, EManualControlLevel.Sensitive)).toBe(
+      false,
+    );
   });
 
   it('the same level is allowed', () => {
-    expect(isLooserControl(EManualControlLevel.Sensitive, EManualControlLevel.Sensitive)).toBe(
+    expect(isLooserControlLevel(EManualControlLevel.Sensitive, EManualControlLevel.Sensitive)).toBe(
       false,
     );
   });

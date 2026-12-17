@@ -3,7 +3,7 @@ user_story:
   id: US-01-he-thong-tai-khoan
   group: fin-02
   title: "Hệ thống tài khoản: xem, tìm, xuất Excel; thêm, sửa, ngừng dùng, dùng lại, xóa tài khoản"
-  status: DONE
+  status: IN_PROGRESS
   sources:
     use_case: "docs/product/release-0/fin-02/uc-4-01-xem-va-tim-he-thong-tai-khoan.md, docs/product/release-0/fin-02/uc-4-02-them-sua-va-ngung-dung-tai-khoan.md"
     sequence: "docs/product/release-0/fin-02/sequences.md#11-xem-và-xuất-hệ-thống-tài-khoản, #12-thêm-tài-khoản-con, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản"
@@ -22,7 +22,7 @@ user_story:
     - "Thêm tài khoản con: biểu mẫu điền sẵn cấp trên, cấp, loại, tính chất số dư, chiều theo dõi thừa hưởng (bật sẵn, không tắt được), mức kiểm soát của cấp trên, phạm vi và pháp nhân; lưu xong tài khoản Đang dùng, có trong cây và được chọn sẵn, cấp trên thôi được hạch toán đúng phạm vi (UC 4.2 thêm bước 1 đến 6, QT-07, QT-08, QT-93 a, kiểm thêm #3)"
     - "Biểu mẫu thêm chặn và hiện đúng câu báo khi thiếu trường bắt buộc, số hiệu trùng (trong dùng chung, trong tài khoản riêng cùng công ty, hoặc tài khoản dùng chung trùng tài khoản riêng công ty khác), tài khoản riêng thiếu cấp trên, số hiệu con không bắt đầu bằng số hiệu cấp trên, tài khoản dùng chung nằm dưới tài khoản riêng; hai người cùng thêm một số hiệu thì chỉ một người lưu được (4a, 4b, 4b1, 4c, 4f, 4g, QT-05, QT-06)"
     - "Sửa được tên, tên tiếng Anh, bật thêm chiều theo dõi (tài khoản con bật theo), khoản mục tiền tệ có gốc ngoại tệ, đặt Khóa ghi sổ; nhật ký ghi giá trị trước và sau (UC 4.2 sửa bước 1 đến 4, QT-08, QT-62)"
-    - "Mức kiểm soát lập tay chỉ người có quyền Đổi chính sách đổi được, người khác thấy ô chỉ xem và lệnh gửi thẳng bị từ chối với câu 3c; tài khoản con không đặt được mức lỏng hơn cấp trên; đổi xong Tổng giám đốc nhận thông báo kiểm soát; dữ liệu nạp sẵn có 1121, 131, 3341, 811 ở Nhạy cảm, 6427 ở Tự do (3b, 3c, QT-81, QT-84, kiểm thêm 4.2 #2, #4)"
+    - "Mức kiểm soát lập tay chỉ người có quyền Đổi chính sách đổi được, người khác thấy ô chỉ xem và lệnh gửi thẳng bị từ chối với câu 3c; tài khoản con không đặt được mức lỏng hơn cấp trên; đặt cấp trên chặt hơn thì mọi tài khoản con, cháu đang lỏng hơn nâng theo trong cùng lần lưu, sau hộp xác nhận nêu các tài khoản sẽ nâng (tài khoản riêng của công ty người đổi không có quyền Xem thì chỉ đếm), mỗi tài khoản nâng có dòng lịch sử 'nâng theo'; đổi xong Tổng giám đốc nhận một thông báo kiểm soát mở đầu bằng họ tên và vai trò người đổi, kèm các tài khoản con nâng theo (mỗi Tổng giám đốc thấy số hiệu của công ty mình, đếm phần công ty khác); dữ liệu nạp sẵn có 1121, 131, 3341, 811 ở Nhạy cảm, 6427 ở Tự do (3b, 3c, QT-81, QT-84, kiểm thêm 4.2 #2, #4, issue #5, #6, #14)"
     - "Ngừng dùng bị chặn khi còn tài khoản con Đang dùng; dùng lại bị chặn khi cấp trên đang Ngừng dùng; xóa xong thì cấp trên hết tài khoản con được hạch toán trở lại; mỗi việc ghi nhật ký và hiện đúng câu báo (ngừng dùng bước 1 đến 3, 1b, 2a, QT-02, QT-62)"
     - "Sau khi cài đặt, cây có đủ tài khoản trong tệp nạp sẵn của BA; chạy nạp lại không sinh dòng trùng (system-jobs.md Dữ liệu nạp sẵn, kiểm thêm 4.1 #3)"
   feasibility:
@@ -57,5 +57,23 @@ user_story:
 
 5. **(đã trả lời 15/12/2026) Cột Tài khoản MISA và quy tắc chuyển sang MISA ở UC 4.1 có làm không?**
    Trả lời: có, nhưng không ở story này. BA giữ UC 4.6 trong Release 0 (cần bảng nối để nhập bút toán năm 2025, 2026 từ tệp MISA), nên cột và mục này làm ở story 11 cùng hai bảng MISA.
+
+6. **(đã trả lời 17/12/2026) issue #3 ở finny-tai-lieu-ba: giao diện theo Figma hay theo câu trả lời 16/12?**
+   Trả lời: giữ bản dev đã làm. Thiết kế sửa ba khung Figma cho khớp; biểu mẫu theo Bảng 4.2, không có ô chọn Pháp nhân. Không phải sửa code.
+
+7. **(đã trả lời 17/12/2026) issue #4: năm chỗ chưa có khung Figma.**
+   Trả lời: không cần khung riêng, giữ như dev đã làm (chữ theo đặc tả, cách hiện theo hệ thiết kế chung). Không phải sửa code.
+
+8. **(đã trả lời 17/12/2026, đã làm) issue #5: tài khoản cấp trên đổi sang mức chặt hơn.**
+   Trả lời: tài khoản con, cháu đang lỏng hơn tự nâng lên bằng mức mới trong cùng lần lưu; hộp xác nhận nêu số tài khoản con sẽ nâng; một thông báo kiểm soát gộp; mỗi tài khoản con có một dòng lịch sử "nâng theo". Làm ở việc 12 của [plan.md](plan.md), case H18, E12.
+
+9. **(đã trả lời 17/12/2026, đã làm) issue #6: thông báo đổi mức kiểm soát ghi tên hay chức danh.**
+   Trả lời: họ tên người đổi kèm vai trò trong ngoặc, là vai trò cho người đó quyền Đổi chính sách ở công ty đang làm việc (quy tắc chung FIN-01 mục 6 dòng 23). Làm ở việc 13, case H19.
+
+10. **(đã trả lời 17/12/2026, đã làm trừ một câu) issue #7: sáu câu báo lỗi dev tự viết.**
+    Trả lời: giữ câu 1, 4; sửa câu 2, 3 (ô cắt phần thừa và báo), câu 5 (nêu số hiệu cấp trên), câu 6 (dùng câu chung của Finny). Làm ở việc 14 đến 16, case E13, E14, R22 đến R24. Câu thứ hai của câu 6 (người khác vừa sửa tài khoản theo cách khác) để lại: user chốt 17/12/2026, ghi ở mục Việc để lại của [index.md](../index.md).
+
+11. **(đã trả lời 17/12/2026, đã làm) issue #14 ở finny-tai-lieu-ba: nâng mức theo tài khoản dùng chung có nêu số hiệu tài khoản riêng của công ty khác không.**
+    Trả lời: lựa chọn 2. Vẫn nâng mọi công ty; hộp xác nhận và mỗi tin gửi Tổng giám đốc chỉ nêu số hiệu người xem có quyền Xem, tài khoản riêng của công ty khác ghi "và N tài khoản của công ty khác"; nút "Nâng và lưu", "Không". Báo cáo ngoại lệ hằng tháng theo cùng cách khi FIN-02 có báo cáo đó (chưa có, xem gap ở trên). Case H20.
 
 Last synced: 2026-12-17

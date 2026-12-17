@@ -31,6 +31,18 @@ describe('getAccountErrorText', () => {
     );
   });
 
+  it('R19: a child under an inactive parent names the parent, as 2a does (issue #7 câu 5)', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountParentNotActive, ['6417']))).toBe(
+      'Tài khoản cấp trên 6417 đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước',
+    );
+  });
+
+  it('R20, R21: someone did it first, the common sentence of Finny (issue #7 câu 6)', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountStatusChanged))).toBe(
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
+  });
+
   it('R16: 3c names the company', () => {
     expect(textOf(refusal(403, EApiErrorCode.AccountPolicyChangeDenied, ['Hoàn Long']))).toBe(
       'Bạn không có quyền đổi chính sách kế toán tại Hoàn Long. Hãy liên hệ quản trị viên',

@@ -35,6 +35,22 @@ export const diffFields = (
   };
 };
 
+/**
+ * Issue #5: a child raised with its parent (QT-81 c) has its own Đổi chính sách line, naming the
+ * parent it followed so its history reads "nâng theo 6417".
+ */
+export const composeRaisedEntry = (
+  child: IAuditedAccount,
+  level: EManualControlLevel,
+  followedCode: string,
+): IAuditEntry =>
+  composeAccountEntry(
+    EAuditAction.ChangePolicy,
+    child,
+    { manualControlLevel: child.manualControlLevel },
+    { manualControlLevel: level, followedCode },
+  );
+
 /** QT-62: one line of the fields changed; a new control level is a line of its own (QT-84). */
 export const composeUpdateEntries = (
   account: IAuditedAccount & Record<string, unknown>,

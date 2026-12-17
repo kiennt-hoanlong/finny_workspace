@@ -1,16 +1,10 @@
-import {
-  ACCOUNT_CODE_MAX_LENGTH,
-  ACCOUNT_NAME_MAX_LENGTH,
-  EAccountScope,
-  EAccountType,
-  EBalanceNature,
-  EManualControlLevel,
-} from '@finny/shared';
+import { EAccountScope, EAccountType, EBalanceNature, EManualControlLevel } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, Field, FieldError, FieldLabel, Input, Select, SelectOption } from '@mindra-ui';
 
 import { AccountSwitchFields } from './account-switch-fields';
+import { AccountTextFields } from './account-text-fields';
 import styles from './account.module.css';
 
 import type { IAccountView } from '@finny/shared';
@@ -87,40 +81,7 @@ export const AccountFormFields = <TOutput,>({
         <FieldLabel htmlFor="account-level">{t('field.level')}</FieldLabel>
         <Input readOnly className={styles.readOnly} id="account-level" value={level} />
       </Field>
-      <Field data-invalid={Boolean(errors.code)}>
-        <FieldLabel className={styles.required} htmlFor="account-code">
-          {t('field.code')}
-        </FieldLabel>
-        <Input
-          aria-invalid={Boolean(errors.code)}
-          autoComplete="off"
-          className={cn(isEdit && styles.readOnly)}
-          id="account-code"
-          inputMode="numeric"
-          maxLength={ACCOUNT_CODE_MAX_LENGTH + 1}
-          readOnly={isEdit}
-          {...form.register('code')}
-        />
-        <FieldError>{errorOf(errors.code?.message)}</FieldError>
-      </Field>
-      <Field className={styles.wide} data-invalid={Boolean(errors.name)}>
-        <FieldLabel className={styles.required} htmlFor="account-name">
-          {t('field.name')}
-        </FieldLabel>
-        <Input
-          aria-invalid={Boolean(errors.name)}
-          autoComplete="off"
-          id="account-name"
-          maxLength={ACCOUNT_NAME_MAX_LENGTH + 1}
-          {...form.register('name')}
-        />
-        <FieldError>{errorOf(errors.name?.message)}</FieldError>
-      </Field>
-      <Field className={styles.wide} data-invalid={Boolean(errors.nameEn)}>
-        <FieldLabel htmlFor="account-name-en">{t('field.nameEn')}</FieldLabel>
-        <Input autoComplete="off" id="account-name-en" {...form.register('nameEn')} />
-        <FieldError>{errorOf(errors.nameEn?.message)}</FieldError>
-      </Field>
+      <AccountTextFields form={form} isEdit={isEdit} />
       <Field>
         <FieldLabel className={styles.required} htmlFor="account-type">
           {t('field.type')}
