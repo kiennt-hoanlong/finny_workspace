@@ -96,6 +96,9 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
     });
   const recipients = async () => (await outbox()).flatMap((row) => row.recipientUserIds);
   const outboxPayloads = async () => (await outbox()).map((row) => row.payload);
+  /** The notice one recipient was sent: each is told of the raised children as they see them. */
+  const toldOf = async (userId: string) =>
+    (await outbox()).find(({ recipientUserIds }) => recipientUserIds.includes(userId))?.payload;
 
   beforeAll(async () => {
     app = await startApp();
@@ -429,13 +432,15 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         { code: '64172', manualControlLevel: EManualControlLevel.Blocked },
       ]);
       expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(3);
-      expect(await outboxPayloads()).toEqual([
-        expect.objectContaining({
-          accountCode: '6417',
-          raisedCodes: ['64171', '641711'],
-          otherCompanyCount: 0,
-        }),
-      ]);
+      expect(await toldOf(group.people.ceoHoanLong.id)).toMatchObject({
+        accountCode: '6417',
+        raisedCodes: ['64171', '641711'],
+        otherCompanyCount: 0,
+      });
+      expect(await toldOf(group.people.directorMindra.id)).toMatchObject({
+        raisedCodes: [],
+        otherCompanyCount: 2,
+      });
       const history = await app.api.get(`/accounts/${looser.id}/history`, { token: ktt.token });
       expect(
         z
@@ -476,14 +481,11 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         (await app.prisma.account.findUniqueOrThrow({ where: { id: ofMindra.id } }))
           .manualControlLevel,
       ).toBe(EManualControlLevel.Blocked);
-      const told = await outbox();
-      const toldOf = (userId: string) =>
-        told.find(({ recipientUserIds }) => recipientUserIds.includes(userId))?.payload;
-      expect(toldOf(group.people.ceoHoanLong.id)).toMatchObject({
+      expect(await toldOf(group.people.ceoHoanLong.id)).toMatchObject({
         raisedCodes: ['13881'],
         otherCompanyCount: 1,
       });
-      expect(toldOf(group.people.directorMindra.id)).toMatchObject({
+      expect(await toldOf(group.people.directorMindra.id)).toMatchObject({
         raisedCodes: ['13882'],
         otherCompanyCount: 1,
       });
@@ -507,7 +509,10 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         (await app.prisma.account.findUniqueOrThrow({ where: { id: child.id } }))
           .manualControlLevel,
       ).toBe(EManualControlLevel.Blocked);
-      expect(await outboxPayloads()).toEqual([expect.objectContaining({ raisedCodes: [] })]);
+      expect(await outboxPayloads()).toEqual([
+        expect.objectContaining({ raisedCodes: [], otherCompanyCount: 0 }),
+        expect.objectContaining({ raisedCodes: [], otherCompanyCount: 0 }),
+      ]);
     });
 
     it('H10 a shared account: the CEO of every company is told, by code only', async () => {
