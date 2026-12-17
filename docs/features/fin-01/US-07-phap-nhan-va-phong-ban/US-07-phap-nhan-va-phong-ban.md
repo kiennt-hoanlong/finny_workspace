@@ -66,6 +66,45 @@ Chủ dự án trả lời ngày 2026-12-10. Câu 1 được đổi trong ngày;
    - B9. Trang Phòng ban khi chưa chọn dòng nào (lúc mới mở), và nút "Ngừng dùng" khi dòng đang chọn đã Ngừng dùng (Figma vẽ đúng trạng thái này mà không đổi nút). Nếu để trống: bốn nút Sửa, Ngừng dùng, Xóa, Lịch sử thay đổi không có đối tượng; bấm Ngừng dùng ở dòng đã ngừng thì không có gì xảy ra.
    - B10. Figma tự lệch nhau giữa bộ khung 736 và 739: danh sách pháp nhân có cột "Tỷ lệ sở hữu (%)" (736) hay có tiêu đề thẻ kèm dòng đếm "2 pháp nhân" (739); cây phòng ban có tiêu đề thẻ kèm "5 phòng ban" (739) hay không (736). Chưa trả lời thì không dựng cột, tiêu đề thẻ và dòng đếm; chỉ dựng các cột chung của hai bộ. Tỷ lệ sở hữu vẫn hiện ở trang chi tiết (chung cho hai bộ).
    **Còn mở với chủ dự án, không do thiếu design** (đề xuất ở plan, chưa được trả lời; các việc phụ thuộc làm sau cùng): nơi lưu tệp căn cứ (ổ đĩa gắn vào container hay kho đối tượng) và ai sao lưu; "ảnh" gồm định dạng nào; cách cấp quyền tải xuống; xử lý khi nơi lưu tệp hỏng.
+   **Bổ sung design ngày 2026-12-17** (Figma vẽ lại 4.6 và 4.7 thành các khung 822 đến 824; khung cũ 739:96454 đã bị xóa). Nhánh `feature/fin01/bo-sung-design-phap-nhan-phong-ban` dựng những phần trên đã có design:
+   - Đã làm, pháp nhân:
+     - Bộ lọc Trạng thái ở danh sách.
+     - Tiêu đề thẻ kèm dòng "N pháp nhân · sắp theo mã" (B10).
+     - Cột Được kiêm nhiệm ghi "N người": số người đang giữ cặp vai trò được kiêm nhiệm, nay cùng ý với đặc tả B4-12.
+     - Hộp Thêm đủ trường của Bảng 4.6 (822:11754). Thêm ô Địa chỉ, Chế độ kế toán, Người đại diện theo pháp luật, dấu bắt buộc ở Đồng tiền hạch toán. Ô Kế toán trưởng hiện nhưng không chọn được, chữ gợi ý "Chọn sau, trước khi ghi sổ bút toán đầu tiên", vì pháp nhân chưa tạo thì chưa ai giữ vai trò Kế toán trưởng (QT-38).
+     - Câu báo thành công bằng toast cho thêm, lưu, ngừng hoạt động, hoạt động lại (B2). Thêm xong thì mở trang chi tiết của pháp nhân mới.
+     - Dòng nhắc "chưa có kế toán trưởng" trên trang chi tiết (bước 6, H06).
+     - Tab Lịch sử thay đổi với ô Từ ngày, Đến ngày (B5).
+     - Nhãn Ngừng hoạt động và khung "Pháp nhân đang ngừng hoạt động" (B6).
+     - Nút và hộp xác nhận Hoạt động lại.
+     - Câu từ chối N1a, N3b bằng toast đỏ.
+     - Dòng chữ chỉ xem "Chỉ quản trị viên tại Hoàn Long thêm, sửa, ngừng hoạt động pháp nhân."
+     - Trang chi tiết của Hoàn Long: công ty mẹ "Không có (công ty mẹ của nhóm)", không có dòng tỷ lệ sở hữu.
+     - Được kiêm nhiệm ở trang chi tiết: "Có · N người đang kiêm nhiệm" hoặc "Không".
+     - Thẻ Tệp căn cứ ẩn khi chưa có tệp.
+     - Hộp Sửa theo 822:11920: dòng mô tả, thứ tự ô, khối Tệp căn cứ đang dùng.
+   - Làm thêm theo chỉ đạo của chủ dự án ngày 2026-12-17:
+     - Hộp Sửa của Hoàn Long theo đặc tả 4c (B7): ô Công ty mẹ bị khóa, ghi "Không có (công ty mẹ của nhóm)"; ô tỷ lệ chỉ xem.
+     - Menu "Mở ▾" (B4) có hai mục Xem và Tải xuống, theo bước 4. Backend thêm `GET /companies/:id/evidences/:evidenceId/file`, chỉ cần quyền Xem, không ghi nhật ký (QT-36c f).
+     - Câu báo lỗi chưa vẽ (B1) lấy chữ của đặc tả, hiện như ở các màn khác: dưới ô cho 4a đến 4d, S1c, S1d, S1f; toast đỏ cho N1c, N3a; khung đỏ ở đầu hộp cho lỗi không gắn với ô (thiếu quyền, dữ liệu đã đổi, lỗi hệ thống).
+     - Bản tablet, điện thoại bỏ qua; nền tối dùng token như các màn khác.
+     - Ảnh chụp: `artifacts/1217-*.png`.
+   - Còn thiếu sau lần bổ sung này:
+     - Hộp Tải tệp căn cứ (822:12967) có design. Ô tệp ở hộp Thêm khi đã chọn tệp (B8) cũng đã có mẫu ở hộp tải tệp. Cả hai vẫn chưa làm, vì server Hono của frontend chỉ cho lệnh ghi dạng JSON (chặn CSRF), nên chưa gửi được tệp: cùng chỗ chặn với TASK-1148.
+     - Khối cảnh báo kỳ chưa khóa trong hộp Ngừng hoạt động cần dữ liệu FIN-02.
+     - Nút "Gỡ" cạnh tệp đang dùng trong hộp Sửa (822:11920) trái với QT-36c g "không gỡ tệp", nên chưa làm; chờ chủ dự án quyết.
+   - Đã làm, phòng ban:
+     - Tiêu đề thẻ kèm dòng "N phòng ban" (B10).
+     - Nút Dùng lại thay chỗ Ngừng dùng khi dòng đang chọn đã ngừng dùng (B9, phần nút).
+     - Toast cho lưu, ngừng dùng, dùng lại, xóa (B2).
+     - Câu từ chối 5a, 5b, 6a bằng toast đỏ (B1, phần ba câu này).
+     - Màn hình chưa có phòng ban nào (824:15104).
+     - Chữ xám 6b cho người chỉ xem.
+     - Ô Từ ngày, Đến ngày trong hộp Lịch sử thay đổi.
+     - Dòng "Quản trị ›" bỏ ở cả hai màn, vì khung mới không vẽ.
+     - Câu 3a, 3c, 3d dưới ô của hộp phòng ban, và lưu ý 3e ở cả hộp Thêm (làm thêm 2026-12-17).
+   - Còn thiếu, phòng ban: trang khi chưa chọn dòng nào (phần còn lại của B9).
+
 2. **(đã chốt 2026-12-10) Figma và đặc tả khác nhau: theo Figma.** Thêm, sửa pháp nhân là hộp thoại; hộp Thêm chỉ có các trường Figma vẽ; ô Đồng tiền hạch toán ở hộp Sửa như Figma vẽ; cột Được kiêm nhiệm hiện "Có"; chữ của hộp Ngừng hoạt động, nút "Mở" tệp, chỗ đặt lưu ý 3e và các chữ gợi ý theo Figma. Danh sách chỗ lệch đặc tả ghi ở plan.
 3. **(đã chốt 2026-12-10) Được kiêm nhiệm bật, tắt ở hộp Sửa; tệp căn cứ tải ở trang chi tiết pháp nhân** (khung 736:265657).
    Theo câu 1, trên màn hình làm được: đánh dấu kèm tệp lúc thêm pháp nhân (ô đánh dấu, ô tệp và câu S1f có vẽ; không thấy tệp đã chọn: B8); bật, tắt ở hộp Sửa cho pháp nhân đã có ít nhất một tệp; hộp Sửa hiện tệp đang dùng; bảng Tệp căn cứ ở trang chi tiết liệt kê mọi tệp. Không làm được trên màn hình: tải tệp ở trang chi tiết (B3), nên pháp nhân chưa có tệp nào không bật được đánh dấu; máy chủ từ chối bằng mã của S1f nhưng câu báo đó ở hộp Sửa chưa có design (B1); mở, tải xuống tệp (B4). Hoàn Long và Mindra nạp sẵn có đánh dấu, chưa có tệp: bỏ đánh dấu rồi thì không bật lại được trên màn hình. Qua API thì làm được hết. Phần gửi tệp ở backend làm sau cùng vì chờ các điểm còn mở về nơi lưu tệp.
