@@ -33,6 +33,7 @@ import {
   ICodedRef,
   ICompanyDeactivationPreview,
   ICompanyDetail,
+  ICompanyCreateOptions,
   ICompanyEditOptions,
   ICompanyListItem,
   ICreatedUser,
@@ -468,6 +469,7 @@ export const companyListItemSchema = z.strictObject({
   parent: codedRefSchema.nullable(),
   ownershipRatio: ownershipRatioSchema,
   isDualRoleAllowed: z.boolean(),
+  dualRoleHolderCount: z.number().int().nonnegative(),
   status: z.enum(ECompanyStatus),
 }) satisfies z.ZodType<ICompanyListItem>;
 
@@ -488,6 +490,7 @@ export const companyDetailSchema = z.strictObject({
   chiefAccountant: personRefSchema.nullable(),
   legalRepresentative: personRefSchema.nullable(),
   isDualRoleAllowed: z.boolean(),
+  dualRoleHolderCount: z.number().int().nonnegative(),
   status: z.enum(ECompanyStatus),
   evidences: z.array(
     z.strictObject({
@@ -509,6 +512,11 @@ export const companyDetailSchema = z.strictObject({
 }) satisfies z.ZodType<ICompanyDetail>;
 
 const personOptionSchema = personRefSchema.extend({ isLocked: z.boolean() });
+
+export const companyCreateOptionsSchema = z.strictObject({
+  parentCompanies: z.array(codedRefSchema),
+  legalRepresentatives: z.array(personOptionSchema),
+}) satisfies z.ZodType<ICompanyCreateOptions>;
 
 export const companyEditOptionsSchema = z.strictObject({
   parentCompanies: z.array(codedRefSchema),

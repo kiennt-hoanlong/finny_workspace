@@ -151,6 +151,15 @@ export const findDualRoleHolders = (holdings: readonly IRoleHolding[]): string[]
 };
 
 /**
+ * How many people hold such a pair at a company (list and detail): none counted when the company
+ * does not allow dual roles.
+ */
+export const countDualRoleHolders = (
+  isDualRoleAllowed: boolean,
+  holdings: readonly IRoleHolding[],
+): number => (isDualRoleAllowed ? findDualRoleHolders(holdings).length : 0);
+
+/**
  * Whether the caller may use a cell of FIN-01 on the companies of the group (QT-32, UC 4.6 actors,
  * QT-16.2): the cell, with View, among `groupCells`, from an active working company.
  */

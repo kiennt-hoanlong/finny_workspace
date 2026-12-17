@@ -14,7 +14,8 @@ import {
 
 /**
  * The Add dialog (FIN-01 Bảng 4.6, as Figma draws it). The currency and the regime are set by the
- * system (QT-13, QT-14): a body that carries them is refused. Format, range and uniqueness are
+ * system (QT-13, QT-14) and the chief accountant is chosen later, in the Edit dialog (QT-38 b):
+ * a body that carries them is refused. Format, range and uniqueness are
  * answered by the service, every broken field at once.
  */
 export class CreateCompanyDto implements ICreateCompanyInput {
@@ -30,11 +31,17 @@ export class CreateCompanyDto implements ICreateCompanyInput {
   @NullableTextField()
   taxCode!: string | null;
 
+  @NullableTextField()
+  address!: string | null;
+
   @NullableIdField('The parent company: an active one')
   parentId!: string | null;
 
   @NullableTextField()
   ownershipRatio!: string | null;
+
+  @NullableIdField('An active user')
+  legalRepresentativeId!: string | null;
 
   @ApiProperty({ description: 'Needs an evidence file, which this request cannot carry yet' })
   @IsBoolean()

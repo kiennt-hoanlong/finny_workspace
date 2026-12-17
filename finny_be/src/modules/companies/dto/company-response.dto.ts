@@ -18,6 +18,9 @@ import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.
 
 // The interfaces of @finny/shared as classes, so Swagger can describe them.
 
+const DUAL_ROLE_HOLDER_COUNT =
+  'People holding here a pair of roles only dual roles allow (QT-36a); 0 when not allowed';
+
 export class CompanyListItemResponseDto implements ICompanyListItem {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -39,6 +42,9 @@ export class CompanyListItemResponseDto implements ICompanyListItem {
 
   @ApiProperty()
   isDualRoleAllowed!: boolean;
+
+  @ApiProperty({ description: DUAL_ROLE_HOLDER_COUNT })
+  dualRoleHolderCount!: number;
 
   @ApiProperty({ enum: ECompanyStatus })
   status!: ECompanyStatus;
@@ -134,6 +140,9 @@ export class CompanyDetailResponseDto implements ICompanyDetail {
   @ApiProperty()
   isDualRoleAllowed!: boolean;
 
+  @ApiProperty({ description: DUAL_ROLE_HOLDER_COUNT })
+  dualRoleHolderCount!: number;
+
   @ApiProperty({ enum: ECompanyStatus })
   status!: ECompanyStatus;
 
@@ -161,6 +170,9 @@ export class PersonOptionResponseDto implements IPersonOption {
 export class CompanyCreateOptionsResponseDto implements ICompanyCreateOptions {
   @ApiProperty({ type: [CodedRefResponseDto] })
   parentCompanies!: CodedRefResponseDto[];
+
+  @ApiProperty({ type: [PersonOptionResponseDto], description: 'Active users' })
+  legalRepresentatives!: PersonOptionResponseDto[];
 }
 
 export class CompanyEditOptionsResponseDto implements ICompanyEditOptions {
