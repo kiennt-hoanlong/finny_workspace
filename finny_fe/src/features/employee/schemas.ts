@@ -4,8 +4,6 @@ import {
   EEmployeeStatus,
   EPayrollRequestKind,
   EPayrollRequestStatus,
-  ERecordHistoryChange,
-  ERecordHistoryField,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -19,7 +17,6 @@ import type {
   IPayrollApproval,
   IPayrollRequestRow,
   IPendingApprovalRow,
-  IRecordHistoryEntry,
   IResignationRecorded,
   IRevealedEmployeeField,
   ISubmittedPayrollRequest,
@@ -110,19 +107,6 @@ export const employeeFormOptionsSchema = z.object({
   users: z.array(z.object({ id: z.string(), name: z.string(), email: z.string() })),
   banks: z.array(codedRef),
 }) satisfies z.ZodType<IEmployeeFormOptions>;
-
-export const employeeHistoryPageSchema = paginatedSchema(
-  z.object({
-    id: z.string(),
-    occurredAt: z.string(),
-    actorName: z.string().nullable(),
-    change: z.enum(ERecordHistoryChange),
-    field: z.enum(ERecordHistoryField).nullable(),
-    before: z.union([z.string(), z.boolean()]).nullable(),
-    after: z.union([z.string(), z.boolean()]).nullable(),
-    parentName: z.string().nullable(),
-  }) satisfies z.ZodType<IRecordHistoryEntry>,
-);
 
 export const payrollRequestRowsSchema = z.array(
   z.object({

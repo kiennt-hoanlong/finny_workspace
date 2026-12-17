@@ -696,6 +696,7 @@ export const companyPageFixture: IPaginatedResponse<ICompanyListItem> = {
       parent: null,
       ownershipRatio: null,
       isDualRoleAllowed: true,
+      dualRoleHolderCount: 1,
       status: ECompanyStatus.Active,
     },
     {
@@ -706,6 +707,7 @@ export const companyPageFixture: IPaginatedResponse<ICompanyListItem> = {
       parent: { id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long' },
       ownershipRatio: '92.00',
       isDualRoleAllowed: false,
+      dualRoleHolderCount: 0,
       status: ECompanyStatus.Inactive,
     },
   ],
@@ -716,6 +718,7 @@ export const companyListActionsFixture: ICompanyListActions = { canCreate: true 
 
 export const companyCreateOptionsFixture: ICompanyCreateOptions = {
   parentCompanies: [{ id: hoanLongFixture.id, code: 'HL', name: 'Hoàn Long' }],
+  legalRepresentatives: [{ id: 'u-gd', name: 'Lê Quốc Bảo', isLocked: false }],
 };
 
 /** Mindra as an administrator at Hoàn Long sees it (Figma 739:96211): two evidence files. */
@@ -734,6 +737,7 @@ export const companyDetailFixture: ICompanyDetail = {
   chiefAccountant: { id: 'u-kt', name: 'Nguyễn Minh Khoa' },
   legalRepresentative: { id: 'u-gd', name: 'Lê Quốc Bảo' },
   isDualRoleAllowed: true,
+  dualRoleHolderCount: 2,
   status: ECompanyStatus.Active,
   evidences: [
     {

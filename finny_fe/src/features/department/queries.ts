@@ -7,13 +7,16 @@ import {
   getDepartmentTree,
 } from './api';
 
+import type { IHistoryRange } from '@/lib';
+
 export const departmentKeys = {
   all: ['departments'] as const,
   tree: () => [...departmentKeys.all, 'tree'] as const,
   createOptions: () => [...departmentKeys.all, 'create-options'] as const,
   detail: (id: string) => [...departmentKeys.all, 'detail', id] as const,
   editOptions: (id: string) => [...departmentKeys.detail(id), 'edit-options'] as const,
-  history: (id: string) => [...departmentKeys.detail(id), 'history'] as const,
+  history: (id: string, range: IHistoryRange) =>
+    [...departmentKeys.detail(id), 'history', range] as const,
 };
 
 export const departmentTreeOptions = queryOptions({
@@ -35,9 +38,9 @@ export const departmentEditOptionsOptions = (id: string) =>
     staleTime: 0,
   });
 
-export const departmentHistoryOptions = (id: string) =>
+export const departmentHistoryOptions = (id: string, range: IHistoryRange) =>
   queryOptions({
-    queryKey: departmentKeys.history(id),
-    queryFn: async () => getDepartmentHistory(id),
+    queryKey: departmentKeys.history(id, range),
+    queryFn: async () => getDepartmentHistory(id, range),
     staleTime: 0,
   });

@@ -20,8 +20,9 @@ import {
   Patch,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
@@ -36,6 +37,7 @@ import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto
 import { CompanyCreationService } from './company-creation.service';
 import { CompanyDirectoryService } from './company-directory.service';
 import { CompanyEditsService } from './company-edits.service';
+import { CompanyEvidenceFilesService } from './company-evidence-files.service';
 import { CompanyStatusService } from './company-status.service';
 import { CompanyListQueryDto } from './dto/company-list-query.dto';
 import {
@@ -51,6 +53,7 @@ import { UpdateCompanyDto } from './dto/update-company.dto';
 
 const { Fin01 } = EAuditModule;
 const { View, Create, Update, Delete } = EPermissionAction;
+const BINARY = { type: 'string', format: 'binary' } as const;
 
 /**
  * "Pháp nhân" (FIN-01 UC 4.6). Reading needs View of FIN-01 at the working company; every write
@@ -72,6 +75,7 @@ export class CompaniesController {
     private readonly creation: CompanyCreationService,
     private readonly edits: CompanyEditsService,
     private readonly statuses: CompanyStatusService,
+    private readonly evidenceFiles: CompanyEvidenceFilesService,
   ) {}
 
   @ApiEnvelope(CompanyListItemResponseDto, { paginated: true })
@@ -133,6 +137,29 @@ export class CompaniesController {
     @Query() query: RecordHistoryQueryDto,
   ): Promise<PaginatedResult<IRecordHistoryEntry>> {
     return this.directory.findHistory(id, query);
+  }
+
+  /** UC 4.6 step 4, QT-36c f: one evidence file, opened in the browser or downloaded. */
+  @ApiOkResponse({
+    description: 'The file itself (PDF or image)',
+    content: {
+      'application/pdf': { schema: BINARY },
+      'image/*': { schema: BINARY },
+      'application/octet-stream': { schema: BINARY },
+    },
+  })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(Fin01, View)
+  @Get(':id/evidences/:evidenceId/file')
+  async openEvidence(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('evidenceId', ParseUUIDPipe) evidenceId: string,
+  ): Promise<StreamableFile> {
+    const { bytes, fileName, contentType } = await this.evidenceFiles.open(id, evidenceId);
+    return new StreamableFile(bytes, {
+      type: contentType,
+      disposition: `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    });
   }
 
   @ApiEnvelope(CompanyDetailResponseDto, { status: HttpStatus.CREATED })

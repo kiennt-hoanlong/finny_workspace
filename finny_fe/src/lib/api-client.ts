@@ -2,7 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { hasErrorCode } from './api-error';
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
-import { readResponseAs, withJsonHeaders } from './http';
+import { readResponse, readResponseAs, withJsonHeaders } from './http';
 import { withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
@@ -96,6 +96,16 @@ export const bffClient = async <TSchema extends z.ZodType>(
   init?: RequestInit,
 ): Promise<z.output<TSchema>> => readResponseAs(await send(url, init), schema);
 
+/** Sends to the backend; on 401 refreshes the session once and sends again. */
+const sendToBackend = async (path: string, init?: RequestInit): Promise<Response> => {
+  const url = `${BACKEND_PROXY_PATH}${path}`;
+  const request = withWorkingCompany(init);
+  let response = await send(url, request);
+  if (response.status === 401 && (await refreshSession())) response = await send(url, request);
+  if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
+  return response;
+};
+
 /**
  * Browser → backend, through the same-origin pass-through (`/api/backend/*`), which adds the
  * `Authorization: Bearer` header from the httpOnly cookie. On 401 it refreshes the session
@@ -108,16 +118,20 @@ export const apiClient = async <TSchema extends z.ZodType>(
   path: string,
   schema: TSchema,
   init?: RequestInit,
-): Promise<z.output<TSchema>> => {
-  const url = `${BACKEND_PROXY_PATH}${path}`;
-  const request = withWorkingCompany(init);
-  let response = await send(url, request);
-  if (response.status === 401 && (await refreshSession())) response = await send(url, request);
-  if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
-  return readResponseAs(response, schema).catch((error: unknown) => {
+): Promise<z.output<TSchema>> =>
+  readResponseAs(await sendToBackend(path, init), schema).catch((error: unknown) => {
     if (hasErrorCode(error, EApiErrorCode.PasswordChangeRequired)) {
       passwordChangeListeners.forEach((listener) => listener());
     }
     throw error;
   });
+
+/**
+ * A file the backend serves (`GET`), such as an evidence file: its bytes as a Blob, with the
+ * same session refresh as `apiClient`. A refusal rejects with the ApiError of its JSON body.
+ */
+export const apiFileClient = async (path: string): Promise<Blob> => {
+  const response = await sendToBackend(path);
+  if (!response.ok) await readResponse(response);
+  return response.blob();
 };

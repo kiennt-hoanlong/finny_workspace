@@ -12,4 +12,5 @@ export * from './schemas';
 export * from './use-debounced-value';
 export * from './use-unsaved-changes';
 export * from './working-company';
+export * from './file-download';
 export * from './form-errors';

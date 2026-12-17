@@ -1,8 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
+import { useTranslation } from 'react-i18next';
 
-import { createDepartment, deactivateDepartment, deleteDepartment, updateDepartment } from './api';
+import { useToast } from '@mindra-ui';
+
+import {
+  createDepartment,
+  deactivateDepartment,
+  deleteDepartment,
+  reactivateDepartment,
+  updateDepartment,
+} from './api';
 import { SELECTED_DEPARTMENT_PARAM } from './config';
+import { getDepartmentRefusalText } from './format';
 import {
   departmentCreateOptionsOptions,
   departmentEditOptionsOptions,
@@ -12,7 +22,9 @@ import {
 } from './queries';
 import { departmentPageSearchParams } from './search-params';
 
-import type { IDepartmentTreeRow } from '@finny/shared';
+import type { IDepartment, IDepartmentTreeRow } from '@finny/shared';
+
+import type { IHistoryRange } from '@/lib';
 
 export const useDepartmentTreeQuery = () => useQuery(departmentTreeOptions);
 
@@ -21,7 +33,9 @@ export const useDepartmentCreateOptionsQuery = () => useQuery(departmentCreateOp
 export const useDepartmentEditOptionsQuery = (id: string) =>
   useQuery(departmentEditOptionsOptions(id));
 
-export const useDepartmentHistoryQuery = (id: string) => useQuery(departmentHistoryOptions(id));
+/** The rows of the previous range stay on screen while the next range loads. */
+export const useDepartmentHistoryQuery = (id: string, range: IHistoryRange) =>
+  useQuery({ ...departmentHistoryOptions(id, range), placeholderData: keepPreviousData });
 
 /**
  * The row the buttons act on, kept in the URL so a link opens the page with it selected. An id
@@ -53,4 +67,40 @@ export const useUpdateDepartmentMutation = () => useDepartmentWrite(updateDepart
 
 export const useDeactivateDepartmentMutation = () => useDepartmentWrite(deactivateDepartment);
 
+export const useReactivateDepartmentMutation = () => useDepartmentWrite(reactivateDepartment);
+
 export const useDeleteDepartmentMutation = () => useDepartmentWrite(deleteDepartment);
+
+/** The toast after a write: green with the code of the department, red for a refusal. */
+export const useDepartmentToast = () => {
+  const { t } = useTranslation(['department', 'common']);
+  const { showToast } = useToast();
+  return {
+    showDone: (key: string, { code }: Pick<IDepartment, 'code'>): void =>
+      showToast(t(key, { ns: 'department', code })),
+    showRefusal: (error: unknown): void => {
+      const { key, ns, parent } = getDepartmentRefusalText(error);
+      showToast(t(key, { ns, parent }), 'destructive');
+    },
+  };
+};
+
+/** "Ngừng dùng" and "Dùng lại" act at once on the selected row (UC 4.7, step 5). */
+export const useDepartmentStatusWrites = () => {
+  const deactivate = useDeactivateDepartmentMutation();
+  const reactivate = useReactivateDepartmentMutation();
+  const { showDone, showRefusal } = useDepartmentToast();
+  return {
+    isPending: deactivate.isPending || reactivate.isPending,
+    deactivate: (department: IDepartment): void =>
+      deactivate.mutate(department.id, {
+        onSuccess: () => showDone('toast.deactivated', department),
+        onError: showRefusal,
+      }),
+    reactivate: (department: IDepartment): void =>
+      reactivate.mutate(department.id, {
+        onSuccess: () => showDone('toast.reactivated', department),
+        onError: showRefusal,
+      }),
+  };
+};

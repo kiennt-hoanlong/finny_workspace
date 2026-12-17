@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import {
   checkCompanyFields,
   computeCompanyActions,
+  countDualRoleHolders,
   findChangedCompanyFields,
   findDualRoleHolders,
   ICompanyFields,
@@ -162,6 +163,49 @@ describe('company rules', () => {
           { userId: 'qt', name: 'Quản trị viên', role: Requester },
         ]),
       ).toEqual(['Quản trị viên']);
+    });
+  });
+
+  describe('countDualRoleHolders (list and detail, QT-36a)', () => {
+    const { Accountant, ChiefAccountant, Cashier, CompanyAdmin, Manager, Requester } = ECompanyRole;
+
+    it('counts each person once, even one holding two pairs', () => {
+      expect(
+        countDualRoleHolders(true, [
+          { userId: 'qt', name: 'Quản trị viên', role: CompanyAdmin },
+          { userId: 'qt', name: 'Quản trị viên', role: Manager },
+          { userId: 'qt', name: 'Quản trị viên', role: Requester },
+          { userId: 'qt', name: 'Quản trị viên', role: Accountant },
+          { userId: 'qt', name: 'Quản trị viên', role: Cashier },
+          { userId: 'ktt', name: 'Kế toán trưởng', role: ChiefAccountant },
+          { userId: 'ktt', name: 'Kế toán trưởng', role: Cashier },
+          { userId: 'kt', name: 'Kế toán', role: Accountant },
+        ]),
+      ).toBe(2);
+    });
+
+    it('counts two people sharing a name as two', () => {
+      expect(
+        countDualRoleHolders(true, [
+          { userId: 'a', name: 'Nguyễn An', role: Accountant },
+          { userId: 'a', name: 'Nguyễn An', role: Cashier },
+          { userId: 'b', name: 'Nguyễn An', role: CompanyAdmin },
+          { userId: 'b', name: 'Nguyễn An', role: Manager },
+        ]),
+      ).toBe(2);
+    });
+
+    it('counts nobody at a company that does not allow dual roles', () => {
+      expect(
+        countDualRoleHolders(false, [
+          { userId: 'ktt', name: 'Kế toán trưởng', role: ChiefAccountant },
+          { userId: 'ktt', name: 'Kế toán trưởng', role: Cashier },
+        ]),
+      ).toBe(0);
+    });
+
+    it('counts nobody when no one holds a pair', () => {
+      expect(countDualRoleHolders(true, [])).toBe(0);
     });
   });
 

@@ -65,6 +65,8 @@ Chủ dự án chốt 2026-12-10: phần không có design để trống, không
 - Bộ lọc khoảng ngày của Lịch sử thay đổi (API: việc 4).
 - Bố cục tablet, mobile, nền tối của các khung ngoài "Pháp nhân, sửa" và "Phòng ban, thêm": dùng cách co sẵn có của khung, không thiết kế riêng.
 
+Cập nhật 2026-12-17: Figma đã vẽ phần lớn danh sách trên (khung 822 đến 824). Những gì đã dựng và những gì còn thiếu ghi ở câu hỏi 1 của story, mục "Bổ sung design ngày 2026-12-17".
+
 ## Bị chặn, cần chủ dự án quyết
 
 Bỏ trống thì một luồng đã vẽ bị gãy. Story dựng luồng tới đúng chỗ thiếu rồi dừng; chưa có việc nào cho các điểm này. Chi tiết và hậu quả ở câu hỏi 1 của story.

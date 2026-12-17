@@ -1,6 +1,4 @@
 {
-  "breadcrumb": "Breadcrumb",
-  "admin": "Administration",
   "yes": "Yes",
   "status": {
     "ACTIVE": "Active",
@@ -20,14 +18,28 @@
       "ownershipRatio": "Ownership (%)",
       "dualRole": "Dual roles allowed",
       "status": "Status"
-    }
+    },
+    "cardTitle": "Legal entities",
+    "count": "{{count}} legal entities · sorted by code",
+    "statusFilter": "Status",
+    "allStatuses": "All statuses",
+    "dualRoleCount": "{{count}} people"
   },
   "detail": {
     "infoTab": "General information",
     "infoTitle": "General information",
     "ownershipRatio": "Parent company's ownership",
     "percent": "{{ratio}}%",
-    "status": "Status"
+    "status": "Status",
+    "historyTab": "Change history",
+    "notChosen": "Not chosen",
+    "rootParent": "None (parent of the group)",
+    "dualRoleCount": "Yes · {{count}} people holding dual roles",
+    "noChiefAccountant": "This legal entity has no chief accountant. Choose one before posting the first journal entry",
+    "noChiefAccountantHint": "Assign the Chief accountant role in Users › Assign roles, then choose them in Edit.",
+    "inactiveTitle": "This legal entity is inactive",
+    "inactiveBody": "Every write to the data of {{name}} is blocked, except the four tasks still allowed while inactive. Its information cannot be edited until it is reactivated.",
+    "viewOnly": "Only administrators at Hoàn Long add, edit or deactivate legal entities."
   },
   "evidence": {
     "title": "Evidence files",
@@ -37,12 +49,18 @@
       "fileName": "File name",
       "uploadedAt": "Uploaded on",
       "uploadedBy": "Uploaded by",
-      "inUse": "In use"
-    }
+      "inUse": "In use",
+      "actions": "Actions"
+    },
+    "open": "Open",
+    "openMenu": "Open file {{name}}",
+    "view": "View",
+    "download": "Download"
   },
   "action": {
     "edit": "Edit",
-    "deactivate": "Deactivate"
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate"
   },
   "form": {
     "createTitle": "Add legal entity",
@@ -64,7 +82,6 @@
     "dualRoleHint": "Lets one person hold Accountant or Chief accountant together with Cashier, and an administrator also hold Manager, Requester",
     "evidence": "Evidence file",
     "evidenceDrop": "Drop a file here or click to choose",
-    "evidenceInUse": "Evidence file in use · {{type}}, {{size}} · new files are uploaded on the legal entity page",
     "save": "Save",
     "cancel": "Cancel",
     "error": {
@@ -72,12 +89,66 @@
       "codeTaken": "This legal entity code is already used. Choose another code",
       "taxCodeInvalid": "The tax code is not valid. Enter 10 digits, or 13 digits such as 0109876543-001",
       "evidenceMissing": "There is no valid evidence file for dual roles. Upload the company's self-declaration, as a PDF or an image, at most 20 MB",
-      "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them"
-    }
+      "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them",
+      "taxCodeTaken": "This tax code is already declared for legal entity {{name}}. Check it again",
+      "parentRequired": "No parent company is chosen. Choose an active legal entity",
+      "parentCycle": "This parent company is not valid because it creates a loop between legal entities. Choose another one",
+      "ratioInvalid": "The ownership is not valid. Enter a number above 0 and at most 100, with at most two decimals. Enter it only once a parent company is chosen",
+      "userLocked": "The account of {{name}} is locked. Choose someone else",
+      "dualRoleHoldersRemain": "Dual roles cannot be turned off: {{name}} hold a pair of roles they allow at this legal entity. Remove one of the roles first"
+    },
+    "editDescription": "{{name}} · code, accounting currency and accounting regime are read-only",
+    "chiefAccountantLater": "Choose later, before posting the first journal entry",
+    "evidenceCurrent": "In use · uploading a new file keeps the old one"
   },
   "deactivate": {
     "title": "Deactivate legal entity {{code}}?",
     "description": "{{sessions}} sessions working at {{name}} will end. Every write to the data of {{name}} is blocked, except the four tasks still allowed while inactive.",
     "reactivate": "To use it again, click Reactivate on this page."
+  },
+  "no": "No",
+  "history": {
+    "title": "Change history · {{code}}",
+    "note": "Newest first · {{count}} changes in the chosen dates",
+    "system": "System",
+    "column": {
+      "at": "Time",
+      "actor": "By",
+      "change": "Change",
+      "before": "Before",
+      "after": "After"
+    },
+    "change": {
+      "CREATED": "Added legal entity",
+      "DEACTIVATED": "Deactivated",
+      "REACTIVATED": "Reactivated",
+      "EVIDENCE_UPLOADED": "Uploaded evidence file"
+    },
+    "field": {
+      "NAME": "Changed name",
+      "SHORT_NAME": "Changed short name",
+      "TAX_CODE": "Changed tax code",
+      "ADDRESS": "Changed address",
+      "PARENT": "Changed parent company",
+      "OWNERSHIP_RATIO": "Changed ownership",
+      "CHIEF_ACCOUNTANT": "Changed chief accountant",
+      "LEGAL_REPRESENTATIVE": "Changed legal representative",
+      "DUAL_ROLE_ALLOWED": "Marked dual roles allowed"
+    },
+    "unset": "(none)"
+  },
+  "toast": {
+    "created": "Added legal entity {{code}}. You were given the Administrator role at this legal entity",
+    "saved": "Saved legal entity {{code}}",
+    "deactivated": "Deactivated legal entity {{code}}",
+    "reactivated": "Legal entity {{code}} is active again",
+    "isWorkingCompany": "You are working in this legal entity. Switch to another legal entity before deactivating it",
+    "noActiveAdministrator": "This legal entity has no active administrator. Unlock the account of someone holding the Administrator role here, or ask the Hoàn Long CEO to sign a delegation of administration first",
+    "hasActiveSubsidiaries": "This legal entity is the parent company of {{name}}. Change the parent company of those legal entities first",
+    "parentInactive": "Parent company {{name}} is inactive. Reactivate the parent company first"
+  },
+  "reactivate": {
+    "title": "Reactivate legal entity {{code}}?",
+    "description": "{{name}} can write data as before. The CEO is notified at once. People with roles at {{name}} choose {{name}} again to work there."
   }
 }

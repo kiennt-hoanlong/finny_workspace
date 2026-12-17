@@ -1,6 +1,4 @@
 {
-  "breadcrumb": "Đường dẫn",
-  "admin": "Quản trị",
   "status": {
     "ACTIVE": "Đang dùng",
     "INACTIVE": "Ngừng dùng"
@@ -8,7 +6,10 @@
   "page": {
     "title": "Phòng ban",
     "subtitle": "Cây phòng ban của {{company}}.",
-    "subtitleActions": "Sửa, Ngừng dùng, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn."
+    "subtitleActions": "Sửa, Ngừng dùng, Dùng lại, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn.",
+    "viewOnly": "Chỉ người giữ vai trò Nhân sự thêm, sửa được",
+    "count_one": "{{count}} phòng ban",
+    "count_other": "{{count}} phòng ban"
   },
   "column": {
     "code": "Mã",
@@ -23,7 +24,8 @@
     "deactivate": "Ngừng dùng",
     "delete": "Xóa",
     "create": "Thêm phòng ban",
-    "more": "Thao tác khác"
+    "more": "Thao tác khác",
+    "reactivate": "Dùng lại"
   },
   "form": {
     "createTitle": "Thêm phòng ban",
@@ -41,7 +43,13 @@
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
-      "codeTaken": "Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác"
+      "codeTaken": "Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác",
+      "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
+      "parentInvalid": "Phòng ban cha không hợp lệ vì tạo vòng lặp trong cây phòng ban hoặc đang ngừng dùng. Hãy chọn phòng ban khác",
+      "headNotEmployed": "Người này không có hồ sơ nhân viên đang làm việc tại pháp nhân này. Hãy chọn trưởng phòng khác",
+      "headNotLinked": "Hồ sơ của người này chưa nối tài khoản đăng nhập. Hãy nối tài khoản ở hồ sơ nhân viên trước, hoặc chọn trưởng phòng khác",
+      "headLocked": "Tài khoản {{name}} đã bị khóa. Hãy chọn người khác",
+      "headIsSelf": "Bạn không tự đặt mình làm trưởng phòng được. Hãy nhờ người khác giữ vai trò Nhân sự"
     }
   },
   "delete": {
@@ -70,5 +78,20 @@
       "PARENT": "Đổi phòng ban cha",
       "HEAD": "Đổi trưởng phòng"
     }
+  },
+  "empty": {
+    "title": "Chưa có phòng ban nào",
+    "hint": "Bấm Thêm phòng ban để dựng cây phòng ban của pháp nhân này."
+  },
+  "toast": {
+    "saved": "Đã lưu phòng ban {{code}}",
+    "deactivated": "Đã ngừng dùng phòng ban {{code}}",
+    "reactivated": "Đã dùng lại phòng ban {{code}}",
+    "deleted": "Đã xóa phòng ban {{code}}"
+  },
+  "refusal": {
+    "hasActiveChildren": "Phòng ban còn phòng ban con đang dùng. Hãy ngừng dùng các phòng ban con trước",
+    "parentInactive": "Phòng ban cha {{parent}} đang ngừng dùng. Hãy dùng lại phòng ban cha trước",
+    "inUse": "Phòng ban đã được dùng nên không xóa được. Hãy ngừng dùng phòng ban này"
   }
 }

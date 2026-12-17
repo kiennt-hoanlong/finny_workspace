@@ -23,7 +23,7 @@ import {
 import { employeeNoticeStateSchema } from './schemas';
 import { employeeListSearchParams, toEmployeeListQuery } from './search-params';
 
-import type { IHistoryRange } from './types';
+import type { IHistoryRange } from '@/lib';
 
 export const useEmployeeListParams = () => useQueryStates(employeeListSearchParams);
 

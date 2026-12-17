@@ -1,11 +1,14 @@
-import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
-
-import { apiClient, composeConfirmPasswordHeaders, emptyResponseSchema } from '@/lib';
+import {
+  apiClient,
+  composeConfirmPasswordHeaders,
+  composeHistoryQuery,
+  emptyResponseSchema,
+  recordHistoryPageSchema,
+} from '@/lib';
 
 import {
   employeeDetailSchema,
   employeeFormOptionsSchema,
-  employeeHistoryPageSchema,
   employeeListActionsSchema,
   employeeListPageSchema,
   payrollApprovalSchema,
@@ -34,11 +37,10 @@ import type {
   ISubmittedPayrollRequest,
 } from '@finny/shared';
 
-import type { IPaginatedResponse } from '@/lib';
+import type { IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type {
   IDeleteEmployeeVariables,
-  IHistoryRange,
   IRehireVariables,
   IResignationVariables,
   ISubmitPayrollRequestVariables,
@@ -75,12 +77,11 @@ export const getEmployeeFormOptions = async (): Promise<IEmployeeFormOptions> =>
 export const getEmployeeHistory = async (
   id: string,
   { from, to }: IHistoryRange,
-): Promise<IPaginatedResponse<IRecordHistoryEntry>> => {
-  const params = new URLSearchParams({ page: '1', limit: String(ADMIN_LIST_PAGE_SIZE) });
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
-  return apiClient(`${employeePath(id)}/history?${params.toString()}`, employeeHistoryPageSchema);
-};
+): Promise<IPaginatedResponse<IRecordHistoryEntry>> =>
+  apiClient(
+    `${employeePath(id)}/history?${composeHistoryQuery({ from, to })}`,
+    recordHistoryPageSchema,
+  );
 
 /** "Hiện" (QT-21a d): each call is logged by the backend. */
 export const revealEmployeeField = async ({

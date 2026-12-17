@@ -25,13 +25,15 @@ import { RecordHistoryService } from '../audit-log/record-history.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
-import { computeCompanyActions, mayChangeCompanies } from './company.rules';
+import { computeCompanyActions, IRoleHolding, mayChangeCompanies } from './company.rules';
 import {
   CODED_REF_SELECT,
   COMPANY_DETAIL_SELECT,
   COMPANY_LIST_SELECT,
+  ROLE_HOLDING_SELECT,
   toCompanyDetail,
   toCompanyListItem,
+  toRoleHolding,
 } from './company.view';
 import { CompanyListQueryDto } from './dto/company-list-query.dto';
 
@@ -71,7 +73,14 @@ export class CompanyDirectoryService {
       }),
       this.prisma.company.count({ where }),
     ]);
-    return new PaginatedResult(rows.map(toCompanyListItem), total, { page, limit });
+    const holdings = await this.findRoleHoldings(
+      rows.filter(({ allowDualRoles }) => allowDualRoles).map(({ id }) => id),
+    );
+    return new PaginatedResult(
+      rows.map((row) => toCompanyListItem(row, holdings.get(row.id) ?? [])),
+      total,
+      { page, limit },
+    );
   }
 
   async findListActions(user: IAuthUser): Promise<ICompanyListActions> {
@@ -81,9 +90,15 @@ export class CompanyDirectoryService {
     };
   }
 
-  /** The Add dialog: any active company may be the parent (QT-15 b). */
+  /**
+   * The Add dialog: any active company may be the parent (QT-15 b), any active user the legal
+   * representative (QT-38 f). No chief accountant: nobody holds that role at a new company.
+   */
   async findCreateOptions(): Promise<ICompanyCreateOptions> {
-    return { parentCompanies: await this.findActiveCompanies(new Set()) };
+    return {
+      parentCompanies: await this.findActiveCompanies(new Set()),
+      legalRepresentatives: await this.withCurrent(await this.findActivePeople(), null),
+    };
   }
 
   async findOne(user: IAuthUser, id: string): Promise<ICompanyDetail> {
@@ -124,11 +139,7 @@ export class CompanyDirectoryService {
       id,
       new Map(companies.map((row) => [row.id, row.parentCompanyId])),
     );
-    const people = await this.prisma.user.findMany({
-      where: ACTIVE_USER_WHERE,
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true },
-    });
+    const people = await this.findActivePeople();
     return {
       parentCompanies:
         company.parentCompanyId === null ? [] : await this.findActiveCompanies(below),
@@ -177,6 +188,30 @@ export class CompanyDirectoryService {
       select: CODED_REF_SELECT,
     });
     return companies.filter(({ id }) => !excluded.has(id));
+  }
+
+  /** The roles held at these companies, in one query, by company. */
+  private async findRoleHoldings(companyIds: string[]): Promise<Map<string, IRoleHolding[]>> {
+    if (companyIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.userCompanyRole.findMany({
+      where: { companyId: { in: companyIds } },
+      select: { companyId: true, ...ROLE_HOLDING_SELECT },
+    });
+    const byCompany = new Map<string, IRoleHolding[]>();
+    rows.forEach(({ companyId, ...row }) => {
+      byCompany.set(companyId, [...(byCompany.get(companyId) ?? []), toRoleHolding(row)]);
+    });
+    return byCompany;
+  }
+
+  private async findActivePeople(): Promise<{ id: string; name: string }[]> {
+    return this.prisma.user.findMany({
+      where: ACTIVE_USER_WHERE,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true },
+    });
   }
 
   /** The active users, and the person named now when not among them: kept until replaced. */

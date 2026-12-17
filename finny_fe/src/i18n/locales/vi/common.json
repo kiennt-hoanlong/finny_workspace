@@ -213,5 +213,10 @@
   },
   "money": {
     "vnd": "{{amount}} đ"
+  },
+  "history": {
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "pickDate": "Chọn ngày"
   }
 }
