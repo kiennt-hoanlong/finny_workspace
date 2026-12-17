@@ -3,15 +3,14 @@ import { useRef, useState } from 'react';
 import { EApiErrorCode, PARTNER_EXPORT_MAX_ROWS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, getVnTodayIso, hasErrorCode } from '@/lib';
+import { getErrorTextKey, getVnTodayIso, hasErrorCode, saveWorkbook } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import { useExportPartnersMutation, usePartnerListParams } from './hooks';
 import { buildPartnerExportSheets, getPartnerExportFileName } from './partner-export-workbook';
 import { toPartnerListFilter } from './search-params';
-import { saveWorkbook } from './workbook';
 
-import type { TWorkbookFailure } from './workbook';
+import type { TWorkbookFailure } from '@/lib';
 
 /** "Xuất ra Excel" of the partner list, shared by the title row's button and the "…" item. */
 export interface IPartnerExport {

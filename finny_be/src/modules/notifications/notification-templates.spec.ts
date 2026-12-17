@@ -330,6 +330,31 @@ describe('notification templates', () => {
     });
   });
 
+  it('words the control notice of a changed manual control level as Bảng 3.1 row 9 (H10)', () => {
+    const notice = {
+      actor: 'Kế toán trưởng',
+      at: AT.toISOString(),
+      accountCode: '1388',
+      isShared: true,
+      before: 'SENSITIVE',
+      after: 'BLOCKED',
+    };
+
+    expect(composeStoredMail(ENotificationKind.AccountControlLevelChanged, notice)).toEqual({
+      subject: 'Finny: thông báo kiểm soát',
+      text:
+        'Kế toán trưởng vừa đổi mức kiểm soát lập tay của tài khoản dùng chung 1388 từ Nhạy cảm ' +
+        'sang Chặn lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+    });
+    expect(
+      composeStoredMail(ENotificationKind.AccountControlLevelChanged, {
+        ...notice,
+        accountCode: '64171',
+        isShared: false,
+      }).text,
+    ).toContain('của tài khoản 64171 từ');
+  });
+
   it('never composes a temporary password mail from what is stored', () => {
     expect(() =>
       composeStoredMail(ENotificationKind.TemporaryPassword, { note: 'Đã gửi mật khẩu tạm' }),

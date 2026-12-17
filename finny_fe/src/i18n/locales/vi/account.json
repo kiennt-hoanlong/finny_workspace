@@ -1,0 +1,177 @@
+{
+  "page": {
+    "title": "Hệ thống tài khoản",
+    "subtitle": "Tài khoản dùng chung và tài khoản riêng của {{company}}."
+  },
+  "column": {
+    "code": "Số hiệu",
+    "name": "Tên tài khoản",
+    "level": "Cấp",
+    "type": "Loại tài khoản",
+    "balanceNature": "Tính chất số dư",
+    "isPostable": "Được hạch toán",
+    "tracking": "Chiều theo dõi",
+    "manualControlLevel": "Mức kiểm soát lập tay",
+    "status": "Trạng thái"
+  },
+  "badge": {
+    "own": "Riêng",
+    "locked": "Khóa ghi sổ"
+  },
+  "type": {
+    "ASSET": "Tài sản",
+    "LIABILITY": "Nợ phải trả",
+    "EQUITY": "Vốn chủ sở hữu",
+    "REVENUE": "Doanh thu",
+    "EXPENSE": "Chi phí",
+    "OTHER_INCOME": "Thu nhập khác",
+    "OTHER_EXPENSE": "Chi phí khác",
+    "RESULT": "Xác định kết quả kinh doanh"
+  },
+  "balance": {
+    "DEBIT": "Dư Nợ",
+    "CREDIT": "Dư Có",
+    "BOTH": "Lưỡng tính"
+  },
+  "control": {
+    "FREE": "Tự do",
+    "SENSITIVE": "Nhạy cảm",
+    "BLOCKED": "Chặn"
+  },
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "scope": {
+    "SHARED": "Dùng chung cả nhóm",
+    "COMPANY": "Riêng của pháp nhân"
+  },
+  "tracking": {
+    "tracksPartner": "Đối tượng công nợ",
+    "tracksForeignCurrency": "Nguyên tệ",
+    "requiresEmployee": "Nhân viên",
+    "requiresDepartment": "Phòng ban",
+    "requiresProject": "Dự án",
+    "requiresExpenseItem": "Hạng mục chi phí",
+    "requiresCashSource": "Nguồn tiền"
+  },
+  "field": {
+    "scope": "Phạm vi",
+    "company": "Pháp nhân",
+    "code": "Số hiệu tài khoản",
+    "name": "Tên tài khoản",
+    "nameEn": "Tên tiếng Anh",
+    "parent": "Tài khoản cấp trên",
+    "level": "Cấp",
+    "type": "Loại tài khoản",
+    "balanceNature": "Tính chất số dư",
+    "tracking": "Chiều theo dõi",
+    "trackingInherited": "Chiều thừa hưởng từ tài khoản cấp trên không tắt được",
+    "isForeignMonetaryItem": "Khoản mục tiền tệ có gốc ngoại tệ",
+    "postingLocked": "Khóa ghi sổ",
+    "manualControlLevel": "Mức kiểm soát lập tay",
+    "manualControlReadOnly": "Chỉ người có quyền Đổi chính sách đổi được",
+    "isPostable": "Được hạch toán",
+    "status": "Trạng thái"
+  },
+  "filter": {
+    "search": "Tìm theo số hiệu, tên, tên tiếng Anh",
+    "type": "Loại tài khoản",
+    "status": "Trạng thái",
+    "isPostable": "Được hạch toán",
+    "postingLocked": "Khóa ghi sổ",
+    "ownOnly": "Chỉ tài khoản riêng",
+    "any": "Tất cả",
+    "yes": "Có",
+    "no": "Không",
+    "option": "{{label}}: {{value}}"
+  },
+  "action": {
+    "add": "Thêm tài khoản con",
+    "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "delete": "Xóa",
+    "export": "Xuất ra Excel",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "confirm": "Xác nhận"
+  },
+  "dialog": {
+    "addTitle": "Thêm tài khoản con của {{code}}",
+    "editTitle": "Sửa tài khoản {{code}}",
+    "deactivateTitle": "Ngừng dùng tài khoản {{code}}?",
+    "deactivateBody": "Tài khoản Ngừng dùng không chọn được khi lập bút toán mới. Bạn dùng lại được sau.",
+    "deleteTitle": "Xóa tài khoản {{code}}?",
+    "deleteBody": "Tài khoản bị xóa không khôi phục được."
+  },
+  "notice": {
+    "added": "Đã thêm tài khoản {{code}}",
+    "saved": "Đã lưu tài khoản {{code}}",
+    "deactivated": "Đã ngừng dùng tài khoản {{code}}",
+    "reactivated": "Đã dùng lại tài khoản {{code}}",
+    "deleted": "Đã xóa tài khoản {{code}}",
+    "exported": "Đã xuất {{count}} tài khoản ra Excel"
+  },
+  "empty": "Không tìm thấy tài khoản phù hợp. Hãy đổi từ khóa hoặc bộ lọc",
+  "detail": {
+    "title": "Chi tiết tài khoản",
+    "history": "Lịch sử thay đổi",
+    "historyEmpty": "Chưa có thay đổi nào",
+    "yes": "Có",
+    "no": "Không",
+    "none": "Chưa có"
+  },
+  "history": {
+    "created": "Tạo tài khoản",
+    "deactivated": "Ngừng dùng",
+    "reactivated": "Dùng lại",
+    "field": {
+      "NAME": "Tên tài khoản",
+      "NAME_EN": "Tên tiếng Anh",
+      "TRACKS_PARTNER": "Đối tượng công nợ",
+      "TRACKS_FOREIGN_CURRENCY": "Nguyên tệ",
+      "REQUIRES_EMPLOYEE": "Nhân viên",
+      "REQUIRES_DEPARTMENT": "Phòng ban",
+      "REQUIRES_PROJECT": "Dự án",
+      "REQUIRES_EXPENSE_ITEM": "Hạng mục chi phí",
+      "REQUIRES_CASH_SOURCE": "Nguồn tiền",
+      "FOREIGN_MONETARY_ITEM": "Khoản mục tiền tệ có gốc ngoại tệ",
+      "POSTING_LOCKED": "Khóa ghi sổ",
+      "MANUAL_CONTROL_LEVEL": "Mức kiểm soát lập tay"
+    }
+  },
+  "export": {
+    "sheet": "Hệ thống tài khoản",
+    "company": "Công ty",
+    "exportedAt": "Ngày giờ xuất",
+    "exportedBy": "Người xuất",
+    "fileName": "he-thong-tai-khoan-{{day}}.xlsx"
+  },
+  "error": {
+    "codeRequired": "Chưa nhập Số hiệu tài khoản. Hãy nhập Số hiệu tài khoản",
+    "codeDigits": "Số hiệu tài khoản chỉ gồm chữ số. Hãy nhập lại",
+    "codeTooLong": "Số hiệu tài khoản tối đa 20 chữ số. Hãy nhập lại",
+    "nameRequired": "Chưa nhập Tên tài khoản. Hãy nhập Tên tài khoản",
+    "nameTooLong": "Tên tối đa 255 ký tự. Hãy nhập lại",
+    "balanceRequired": "Chưa chọn Tính chất số dư. Hãy chọn Tính chất số dư",
+    "exportFailed": "Xuất tệp không thành công. Hãy thử lại",
+    "forbidden": "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên",
+    "administrator": "Vai trò Quản trị không xem, không sửa số liệu kế toán. Hãy nhờ Kế toán trưởng nếu cần số liệu",
+    "companyInactive": "{{company}} đang ngừng hoạt động nên chỉ xem được. Hãy chờ công ty hoạt động lại",
+    "ACCOUNT_CODE_TAKEN": "Số hiệu tài khoản đã tồn tại. Hãy nhập số hiệu khác",
+    "ACCOUNT_CODE_OWNED_BY_COMPANY": "Số hiệu {{code}} đang là tài khoản riêng của {{company}}. Hãy nhập số hiệu khác",
+    "ACCOUNT_PARENT_REQUIRED": "Tài khoản riêng của pháp nhân chưa có tài khoản cấp trên. Hãy chọn tài khoản cấp trên",
+    "ACCOUNT_CODE_PREFIX_MISMATCH": "Số hiệu tài khoản con phải bắt đầu bằng {{parent}}. Hãy nhập lại",
+    "ACCOUNT_SHARED_UNDER_OWN": "Tài khoản dùng chung không nằm dưới tài khoản riêng {{parent}} của {{company}}. Hãy chọn tài khoản cấp trên dùng chung",
+    "ACCOUNT_PARENT_INACTIVE": "Tài khoản cấp trên đang Ngừng dùng nên không thêm tài khoản con được. Hãy dùng lại tài khoản cấp trên trước",
+    "ACCOUNT_CONTROL_LOOSER_THAN_PARENT": "Tài khoản con không được đặt mức kiểm soát lỏng hơn tài khoản cấp trên. Hãy chọn mức bằng hoặc chặt hơn",
+    "ACCOUNT_POLICY_CHANGE_DENIED": "Bạn không có quyền đổi chính sách kế toán tại {{company}}. Hãy liên hệ quản trị viên",
+    "ACCOUNT_HAS_ACTIVE_CHILDREN": "Tài khoản còn tài khoản con Đang dùng. Hãy ngừng dùng các tài khoản con trước",
+    "ACCOUNT_PARENT_NOT_ACTIVE": "Tài khoản cấp trên {{parent}} đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước",
+    "ACCOUNT_STATUS_CHANGED": "Tài khoản vừa được người khác đổi trạng thái. Hãy tải lại trang",
+    "ACCOUNT_IN_USE": "Tài khoản đã được dùng nên không xóa được. Hãy ngừng dùng tài khoản này",
+    "ACCOUNT_EXPORT_EMPTY": "Không có tài khoản nào để xuất. Hãy đổi bộ lọc"
+  }
+}

@@ -1,3 +1,4 @@
+import { EManualControlLevel } from '@finny/shared';
 import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail.service';
 import {
@@ -26,6 +27,7 @@ import {
   IRoleRenamedNotice,
   IPasswordChangedNotice,
   IRoleAssignedNotice,
+  IAccountControlLevelChangedNotice,
   IPartnerCodeChangedControlNotice,
   IPartnerCodeChangeMisaReminderNotice,
   IPartnerCodeChangeNotice,
@@ -196,6 +198,21 @@ const composePartnerCodeChangedMail = (notice: IPartnerCodeChangedControlNotice)
     `theo yêu cầu ở ${notice.companyName}. ` +
     `Người duyệt bước cuối: ${notice.actorName}, lúc ${formatDateTime(new Date(notice.changedAt))}`,
 });
+
+const CONTROL_LEVEL_WORDS: Record<EManualControlLevel, string> = {
+  [EManualControlLevel.Free]: 'Tự do',
+  [EManualControlLevel.Sensitive]: 'Nhạy cảm',
+  [EManualControlLevel.Blocked]: 'Chặn',
+};
+
+/** FIN-02 Bảng 3.1 row 9. */
+const composeControlLevelMail = (notice: IAccountControlLevelChangedNotice): TMailContent =>
+  composeControlMail(
+    notice,
+    `đổi mức kiểm soát lập tay của tài khoản ${notice.isShared ? 'dùng chung ' : ''}` +
+      `${notice.accountCode} từ ${CONTROL_LEVEL_WORDS[notice.before]} sang ` +
+      CONTROL_LEVEL_WORDS[notice.after],
+  );
 
 /** "Hoàn Long, Mindra", as QT-25 d names the companies. */
 const joinCompanyNames = (names: readonly string[]): string => names.join(', ');
@@ -525,6 +542,21 @@ const codeChangeMisaReminderNoticeSchema = misaReminderNoticeSchema.extend({
   newCode: z.string(),
 }) satisfies z.ZodType<IPartnerCodeChangeMisaReminderNotice>;
 
+const controlLevelNoticeSchema = z.object({
+  actor: z.string(),
+  at: isoMoment,
+  accountCode: z.string(),
+  isShared: z.boolean(),
+  before: z.enum(EManualControlLevel),
+  after: z.enum(EManualControlLevel),
+}) satisfies z.ZodType<IAccountControlLevelChangedNotice>;
+
+/** The FIN-02 notices: catalogues of accounting. */
+const composeCatalogueMail = (kind: string, payload: unknown): TMailContent | null =>
+  kind === ENotificationKind.AccountControlLevelChanged
+    ? composeControlLevelMail(controlLevelNoticeSchema.parse(payload))
+    : null;
+
 /** The FIN-03 notices: code change requests, merges, and the reminders to do the same in MISA. */
 const composePartnerMail = (kind: string, payload: unknown): TMailContent | null => {
   switch (kind) {
@@ -558,6 +590,7 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeRoleControlMail(kind, payload) ??
     composeOrganisationControlMail(kind, payload) ??
     composePartnerMail(kind, payload) ??
+    composeCatalogueMail(kind, payload) ??
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);

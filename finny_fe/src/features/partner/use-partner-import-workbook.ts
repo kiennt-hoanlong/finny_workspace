@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, saveWorkbook } from '@/lib';
 
 import {
   buildPartnerImportErrorFile,
@@ -10,11 +10,10 @@ import {
   getPartnerImportErrorFileName,
   toPartnerImportErrorFileRows,
 } from './import-workbook';
-import { saveWorkbook } from './workbook';
 
 import type { IPartnerImport, IPartnerImportRow } from '@finny/shared';
 
-import type { TWorkbookFailure, TWorkbookSheet } from './workbook';
+import type { TWorkbookFailure, TWorkbookSheet } from '@/lib';
 
 /**
  * Files the import page builds in the browser: the template ("Tải tệp mẫu") and the rows an

@@ -67,6 +67,8 @@ export const EAuditObjectType = {
   PartnerMergeSuggestion: 'PARTNER_MERGE_SUGGESTION',
   /** FIN-03: what one company sets for a partner (UC 4.7). */
   PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
+  /** FIN-02: an account of the chart (UC 4.2). */
+  Account: 'ACCOUNT',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */

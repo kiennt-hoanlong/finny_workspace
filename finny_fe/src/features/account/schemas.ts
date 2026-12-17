@@ -1,0 +1,104 @@
+import {
+  ACCOUNT_CODE_MAX_LENGTH,
+  ACCOUNT_CODE_PATTERN,
+  ACCOUNT_NAME_MAX_LENGTH,
+  EAccountScope,
+  EAccountType,
+  EBalanceNature,
+  ECatalogStatus,
+  EManualControlLevel,
+} from '@finny/shared';
+import { z } from 'zod';
+
+import type { IAccountExport, IAccountView } from '@finny/shared';
+
+/** Backend responses are external data: parse them against the contract in `@finny/shared`. */
+export const accountSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  nameEn: z.string().nullable(),
+  parentId: z.string().nullable(),
+  level: z.number(),
+  type: z.enum(EAccountType),
+  balanceNature: z.enum(EBalanceNature).nullable(),
+  tracksPartner: z.boolean(),
+  tracksForeignCurrency: z.boolean(),
+  requiresEmployee: z.boolean(),
+  requiresDepartment: z.boolean(),
+  requiresProject: z.boolean(),
+  requiresExpenseItem: z.boolean(),
+  requiresCashSource: z.boolean(),
+  isForeignMonetaryItem: z.boolean(),
+  postingLocked: z.boolean(),
+  manualControlLevel: z.enum(EManualControlLevel),
+  status: z.enum(ECatalogStatus),
+  isOwn: z.boolean(),
+  isPostable: z.boolean(),
+  updatedAt: z.string(),
+}) satisfies z.ZodType<IAccountView>;
+
+export const accountListSchema = z.array(accountSchema);
+
+export const accountExportSchema = z.object({
+  companyName: z.string(),
+  exportedAt: z.string(),
+  exportedBy: z.string(),
+  rows: accountListSchema,
+}) satisfies z.ZodType<IAccountExport>;
+
+/**
+ * The account form of Bảng 4.2, for "Thêm tài khoản con" and "Sửa" (the code, the scope, the
+ * parent, the type and the balance are read-only on an edit). The messages are keys of the
+ * `account` namespace: 4a and the limits of rows 3 to 5.
+ */
+export const accountFormSchema = z.object({
+  scope: z.enum(EAccountScope),
+  parentId: z.string().nullable(),
+  code: z
+    .string()
+    .trim()
+    .min(1, 'error.codeRequired')
+    .max(ACCOUNT_CODE_MAX_LENGTH, 'error.codeTooLong')
+    .regex(ACCOUNT_CODE_PATTERN, 'error.codeDigits'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'error.nameRequired')
+    .max(ACCOUNT_NAME_MAX_LENGTH, 'error.nameTooLong'),
+  nameEn: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH, 'error.nameTooLong'),
+  type: z.enum(EAccountType),
+  // A seeded account may have none yet: "Sửa" shows it read only, "Thêm" asks for one.
+  balanceNature: z.union([z.enum(EBalanceNature), z.literal('')]),
+  tracksPartner: z.boolean(),
+  tracksForeignCurrency: z.boolean(),
+  requiresEmployee: z.boolean(),
+  requiresDepartment: z.boolean(),
+  requiresProject: z.boolean(),
+  requiresExpenseItem: z.boolean(),
+  requiresCashSource: z.boolean(),
+  isForeignMonetaryItem: z.boolean(),
+  postingLocked: z.boolean(),
+  manualControlLevel: z.enum(EManualControlLevel),
+});
+
+/** "Thêm tài khoản con": the balance is required (Bảng 4.2 row 9). */
+export const accountCreateFormSchema = accountFormSchema.transform(
+  ({ balanceNature, ...values }, context) => {
+    if (balanceNature === '') {
+      context.addIssue({
+        code: 'custom',
+        path: ['balanceNature'],
+        message: 'error.balanceRequired',
+      });
+      return z.NEVER;
+    }
+    return { ...values, balanceNature };
+  },
+);
+
+export type TAccountFormValues = z.input<typeof accountFormSchema>;
+/** What "Sửa" submits. */
+export type TAccountFormInput = z.output<typeof accountFormSchema>;
+/** What "Thêm tài khoản con" submits. */
+export type TAccountCreateFormInput = z.output<typeof accountCreateFormSchema>;

@@ -1,6 +1,6 @@
 import type { Cell, Sheet } from 'write-excel-file/browser';
 
-/** A sheet of an `.xlsx` file the browser writes: the export of the list, the import's files. */
+/** A sheet of an `.xlsx` file the browser writes: an export of a list, the import files of FIN-03. */
 export type TWorkbookSheet = Sheet<Blob>;
 
 /** Why the last file was not saved: the API did not give its rows, or the file was not written. */
@@ -30,7 +30,7 @@ export const textCell = (text?: string | null): Cell => ({
  * cannot be written: the caller says so.
  */
 export const saveWorkbook = async (sheets: TWorkbookSheet[], fileName: string): Promise<void> => {
-  // Loaded with the first file only: opening a page of partners does not pay for the writer.
+  // Loaded with the first file only: opening a page does not pay for the writer.
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
   await writeXlsxFile(sheets).toFile(fileName);
 };

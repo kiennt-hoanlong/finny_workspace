@@ -72,7 +72,7 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
     labelKey: 'module.catalogs',
     path: APP_PATHS.catalogs,
     icon: ListIcon,
-    viewModules: [EAuditModule.Fin03],
+    viewModules: [EAuditModule.Fin02, EAuditModule.Fin03],
   },
   {
     id: 'system',

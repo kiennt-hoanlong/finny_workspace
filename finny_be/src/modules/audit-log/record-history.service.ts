@@ -6,6 +6,7 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { PrismaService } from '../../database/prisma.service';
 import { RecordHistoryQueryDto } from './dto/record-history-query.dto';
 import {
+  ACCOUNT_HISTORY_FIELDS,
   collectHistoryReferences,
   COMPANY_HISTORY_FIELDS,
   composeCodedName,
@@ -23,12 +24,14 @@ import {
 export type THistorySubject =
   | { objectType: typeof EAuditObjectType.Company; id: string }
   | { objectType: typeof EAuditObjectType.Department; id: string }
-  | { objectType: typeof EAuditObjectType.Employee; id: string };
+  | { objectType: typeof EAuditObjectType.Employee; id: string }
+  | { objectType: typeof EAuditObjectType.Account; id: string };
 
 const FIELDS: Record<THistorySubject['objectType'], readonly IHistoryField[]> = {
   [EAuditObjectType.Company]: COMPANY_HISTORY_FIELDS,
   [EAuditObjectType.Department]: DEPARTMENT_HISTORY_FIELDS,
   [EAuditObjectType.Employee]: EMPLOYEE_HISTORY_FIELDS,
+  [EAuditObjectType.Account]: ACCOUNT_HISTORY_FIELDS,
 };
 
 /** A company's history also shows its evidence files (FIN-01 Bảng 3.8, QT-36c). */

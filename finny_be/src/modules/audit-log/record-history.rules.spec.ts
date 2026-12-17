@@ -5,6 +5,7 @@ import {
   ERecordHistoryField,
 } from '@finny/shared';
 import {
+  ACCOUNT_HISTORY_FIELDS,
   collectHistoryReferences,
   COMPANY_HISTORY_FIELDS,
   composeHistoryRange,
@@ -30,6 +31,23 @@ const line = (overrides: Partial<IHistoryLine>): IHistoryLine => ({
 });
 
 describe('record history rules', () => {
+  it('H04: an account shows a changed control level and a turned-on dimension (FIN-02)', () => {
+    const rows = explodeHistoryLine(
+      line({
+        action: EAuditAction.ChangePolicy,
+        objectType: EAuditObjectType.Account,
+        before: { manualControlLevel: 'FREE', requiresProject: false, name: 'Phí sàn' },
+        after: { manualControlLevel: 'SENSITIVE', requiresProject: true, name: 'Phí sàn' },
+      }),
+      ACCOUNT_HISTORY_FIELDS,
+    );
+
+    expect(rows.map(({ field, before, after }) => ({ field, before, after }))).toEqual([
+      { field: ERecordHistoryField.RequiresProject, before: false, after: true },
+      { field: ERecordHistoryField.ManualControlLevel, before: 'FREE', after: 'SENSITIVE' },
+    ]);
+  });
+
   it('shows a creation as one row naming the new record by code and name', () => {
     const rows = explodeHistoryLine(
       line({

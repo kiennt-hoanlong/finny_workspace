@@ -8,7 +8,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 
 | Thứ tự | Story | Tasky | Phạm vi | Phụ thuộc | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [US-01-he-thong-tai-khoan](US-01-he-thong-tai-khoan/US-01-he-thong-tai-khoan.md) | TASK-1155 | Hệ thống tài khoản: xem, tìm, xuất; thêm, sửa, ngừng dùng, dùng lại, xóa (UC 4.1, 4.2) | FIN-01 US-01, US-03 | in_progress; [TC](US-01-he-thong-tai-khoan/TC-01-he-thong-tai-khoan.md) 17 HAPPY, 11 EDGE, 22 ERROR; nạp sẵn chờ tệp tài khoản mới |
+| 1 | [US-01-he-thong-tai-khoan](US-01-he-thong-tai-khoan/US-01-he-thong-tai-khoan.md) | TASK-1155 | Hệ thống tài khoản: xem, tìm, xuất; thêm, sửa, ngừng dùng, dùng lại, xóa (UC 4.1, 4.2) | FIN-01 US-01, US-03 | DONE; [TC](US-01-he-thong-tai-khoan/TC-01-he-thong-tai-khoan.md) 17 HAPPY, 11 EDGE, 22 ERROR; release 2026-12-17: 50 PASS; nạp sẵn 195 tài khoản; e2e backend chưa chạy |
 | 2 | Năm tài chính và kỳ | TASK-1218 | UC 4.3 | FIN-01 | chưa có story |
 | 3 | Loại tiền, nguồn tiền và xác nhận của Tổng giám đốc | TASK-1219 | UC 4.13 phần loại tiền, UC 4.16, QT-83 (màn hình xác nhận theo FIN-21 UC 4.9) | 1 | chưa có story |
 | 4 | Quy chế và chính sách kế toán | TASK-1220 | UC 4.7 | 2, 3 | chưa có story |

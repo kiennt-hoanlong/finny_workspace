@@ -3,14 +3,14 @@ user_story:
   id: US-01-he-thong-tai-khoan
   group: fin-02
   title: "Hệ thống tài khoản: xem, tìm, xuất Excel; thêm, sửa, ngừng dùng, dùng lại, xóa tài khoản"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: "docs/product/release-0/fin-02/uc-4-01-xem-va-tim-he-thong-tai-khoan.md, docs/product/release-0/fin-02/uc-4-02-them-sua-va-ngung-dung-tai-khoan.md"
     sequence: "docs/product/release-0/fin-02/sequences.md#11-xem-và-xuất-hệ-thống-tài-khoản, #12-thêm-tài-khoản-con, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản"
     database: "docs/product/release-0/fin-02/database.md, đợt 1 (bảng accounts)"
     figma: "383:706, 383:829"
   tasky: TASK-1155
-  in_scope: "UC 4.1 cả luồng chính và các nhánh 2b, 3a, 4a, 4b, 6a, 6b. UC 4.2: thêm tài khoản con (4a, 4b, 4b1, 4c, 4f, 4g, 5a), sửa (3b, 3c), ngừng dùng (1b), dùng lại (2a), xóa. Bảng accounts, kiểu dùng chung, mã lỗi, API, nạp 182 tài khoản Thông tư 99 từ tệp của BA, menu Danh mục và trang Hệ thống tài khoản. Kiểm ô quyền FIN-02 (Xem, Tạo, Sửa, Xóa, Đổi chính sách, Xuất dữ liệu), ghi nhật ký, gửi thông báo kiểm soát khi đổi mức kiểm soát lập tay."
+  in_scope: "UC 4.1 cả luồng chính và các nhánh 2b, 3a, 4a, 4b, 6a, 6b. UC 4.2: thêm tài khoản con (4a, 4b, 4b1, 4c, 4f, 4g, 5a), sửa (3b, 3c), ngừng dùng (1b), dùng lại (2a), xóa. Bảng accounts, kiểu dùng chung, mã lỗi, API, nạp 195 tài khoản Thông tư 99 từ tệp của BA, menu Danh mục và trang Hệ thống tài khoản. Kiểm ô quyền FIN-02 (Xem, Tạo, Sửa, Xóa, Đổi chính sách, Xuất dữ liệu), ghi nhật ký, gửi thông báo kiểm soát khi đổi mức kiểm soát lập tay."
   out_of_scope: "Cột Tài khoản MISA, quy tắc chuyển sang MISA trong chi tiết và nhánh 2a của UC 4.1: làm ở story 11 cùng UC 4.6 (BA đưa UC 4.6 trở lại Release 0 ngày 15/12/2026). Cảnh báo thiếu quy chế 4e, bỏ Khóa ghi sổ kèm quy chế căn cứ và nhánh 3a của luồng sửa (US-04, khi có bảng quy chế). Các luật cần bút toán và số dư, chưa làm vì chưa có bút toán, làm tiếp khi FIN-13 có bút toán (danh sách ở mục Việc để lại của docs/features/fin-02/index.md): 4d, khóa ô khi sửa tài khoản đã có bút toán, 1a, xóa bị chặn vì đã có bút toán, liên kết Xem sổ, không chọn được tài khoản khóa ghi sổ hay mức Chặn trên bút toán. Nhánh 1c và phần 'danh mục khác' của 3a: mỗi story sau thêm phần kiểm của danh mục nó tạo."
   depends_on: [FIN-01 US-01-nhat-ky-truy-cap, FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan]
   acceptance_criteria:
@@ -31,7 +31,7 @@ user_story:
       - "Chưa có bảng accounts, module backend, kiểu và mã lỗi trong @finny/shared, feature và trang frontend, nhóm menu Danh mục."
       - "Chưa có FIN-13: không có bút toán và số dư, nên các luật QT-09, QT-10 và liên kết Xem sổ chưa kiểm được."
       - "Chưa có bảng quy chế (đợt 4): cột unlockRegulationId tạo sẵn nhưng chưa có khóa ngoại và chưa dùng."
-      - "Tệp tài khoản hiện có 182 dòng, thiếu tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh, 4131, 4132, 5111, 5113, 5211 đến 5213; chờ BA đính lại tệp."
+      - "Tệp tài khoản mới của BA có 195 tài khoản (71 cấp 1, 114 cấp 2, 10 cấp 3), 18 cột, đủ 4131, 4132, 5111, 5113, 5211 đến 5213; BA đính ngày 17/12/2026, đã nạp bằng migration."
       - "Thông báo kiểm soát chưa có loại cho việc đổi mức kiểm soát lập tay; báo cáo ngoại lệ hằng tháng chưa có mục của FIN-02."
       - "Figma chưa có khung cho chi tiết tài khoản, xuất Excel, trạng thái không tìm thấy, Dùng lại, hộp xác nhận ngừng dùng và xóa; BA trả lời 16/12/2026: làm theo đặc tả (chi tiết là bảng mở bên phải từ cây, hộp xác nhận chung QT-93, nút Dùng lại cạnh Ngừng dùng, câu báo lấy đúng chữ 4.1)."
     last_verified: 2026-12-15
@@ -44,6 +44,7 @@ user_story:
    Kiểm 15/12/2026: BA chưa đính lại, bốn tệp trên tài liệu bàn giao trùng từng byte với bản trong `finny_be/prisma/seed-data/`, đặc tả vẫn v1.68.
    Trả lời 15/12/2026: chờ tệp mới rồi mới làm, không bắt đầu với tệp 182 dòng. Chưa chạy `/plan` cho tới khi BA đính tệp đủ cột (tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh, hai cột MISA) và đủ tài khoản 4131, 4132, 5111, 5113, 5211 đến 5213.
    Cập nhật 16/12/2026: user quyết định vẫn chạy /plan. Việc nạp sẵn (việc 10 của plan) và các case cần tệp (H17, BYPASS nếu chạy với tệp 182 dòng) chờ tệp. Đã hỏi BA ở [trang câu hỏi](https://claude.ai/artifact/LwmFKnDj5HRUaTt6ULjQcV): Q1 đính tệp trước 18/12/2026, Q2 cột và cách ghi giá trị, Q3 số tài khoản trong đặc tả.
+   Cập nhật 17/12/2026: BA trả lời Q1 đến Q4. Tệp mới có 195 tài khoản (71 cấp 1, 114 cấp 2, 10 cấp 3), 18 cột, đính trước 18/12/2026; mức kiểm soát lập tay trong tệp chỉ có Tự do hoặc Nhạy cảm; hai cột MISA thuộc story 11. QC kiểm theo số 195. Việc nạp sẵn và H17 chỉ còn chờ tệp được đính.
 
 2. **(đã trả lời 16/12/2026) Các phần màn hình chưa có design thì làm theo phần chữ của đặc tả, hay chờ design?**
    Ngày 15/12 chọn chờ design. Ngày 16/12 BA trả lời trên trang câu hỏi: làm theo đặc tả. Chi tiết tài khoản là bảng mở bên phải từ cây tài khoản; ngừng dùng và xóa dùng hộp xác nhận chung (QT-93); nút Dùng lại nằm cạnh Ngừng dùng; câu báo không tìm thấy và câu báo xuất Excel lấy đúng chữ của UC 4.1. Story làm cả năm phần này.
@@ -56,3 +57,5 @@ user_story:
 
 5. **(đã trả lời 15/12/2026) Cột Tài khoản MISA và quy tắc chuyển sang MISA ở UC 4.1 có làm không?**
    Trả lời: có, nhưng không ở story này. BA giữ UC 4.6 trong Release 0 (cần bảng nối để nhập bút toán năm 2025, 2026 từ tệp MISA), nên cột và mục này làm ở story 11 cùng hai bảng MISA.
+
+Last synced: 2026-12-17

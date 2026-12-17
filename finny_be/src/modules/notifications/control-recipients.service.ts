@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import {
+  chooseCatalogueRecipients,
   chooseCompanyRecipients,
   chooseCompanyStatusRecipients,
   chooseControlRecipients,
@@ -104,6 +105,20 @@ export class ControlRecipientsService {
     return chooseCompanyStatusRecipients({
       directorsByCompany: await this.findDirectors(tx),
       chiefAccountantIds: chiefAccountants.map(({ userId }) => userId),
+    });
+  }
+
+  /** A change to an accounting catalogue entry (FIN-02 Bảng 3.1 rows 9, 10, QT-84 j). */
+  async findForCatalogueChange(
+    tx: Prisma.TransactionClient,
+    companyId: string | null,
+    actorId: string,
+  ): Promise<string[]> {
+    return chooseCatalogueRecipients({
+      companyId,
+      actorId,
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
     });
   }
 

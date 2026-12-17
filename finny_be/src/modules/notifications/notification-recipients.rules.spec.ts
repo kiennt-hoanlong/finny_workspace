@@ -1,5 +1,6 @@
 import { ECompanyRole } from '@finny/shared';
 import {
+  chooseCatalogueRecipients,
   chooseCompanyRecipients,
   chooseControlRecipients,
   chooseCompanyStatusRecipients,
@@ -254,5 +255,39 @@ describe('chooseRoleRecipients', () => {
 
   it('tells nobody when nobody holds the role and no director is left', () => {
     expect(choose([MDR], [], [])).toEqual([]);
+  });
+});
+
+describe('chooseCatalogueRecipients (FIN-02 QT-84 j, Bảng 3.1 row 9)', () => {
+  const directorsByCompany = new Map([
+    [HL, [CEO_HL]],
+    [MDR, [CEO_MDR]],
+  ]);
+  const choose = (companyId: string | null, actorId: string): string[] =>
+    chooseCatalogueRecipients({ companyId, actorId, directorsByCompany, rootCompanyId: HL });
+
+  it('a shared catalogue entry: the CEO of every company', () => {
+    expect(choose(null, SOMEONE)).toEqual([CEO_HL, CEO_MDR]);
+  });
+
+  it("a company's own entry: its CEO", () => {
+    expect(choose(MDR, SOMEONE)).toEqual([CEO_MDR]);
+  });
+
+  it('never the CEO who made the change: the other company is told', () => {
+    expect(choose(HL, CEO_HL)).toEqual([CEO_MDR]);
+    expect(choose(MDR, CEO_MDR)).toEqual([CEO_HL]);
+    expect(choose(null, CEO_HL)).toEqual([CEO_MDR]);
+  });
+
+  it('a company with no active CEO: the CEO of Hoàn Long', () => {
+    expect(
+      chooseCatalogueRecipients({
+        companyId: MDR,
+        actorId: SOMEONE,
+        directorsByCompany: new Map([[HL, [CEO_HL]]]),
+        rootCompanyId: HL,
+      }),
+    ).toEqual([CEO_HL]);
   });
 });

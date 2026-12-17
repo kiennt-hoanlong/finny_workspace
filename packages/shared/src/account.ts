@@ -1,0 +1,146 @@
+/**
+ * FIN-02 chart of accounts (UC 4.1, 4.2): the values and shapes the backend and the frontend both
+ * use. Their types match the enums Prisma generates, so a value added on one side only stops the
+ * build.
+ */
+
+export const EAccountType = {
+  Asset: 'ASSET',
+  Liability: 'LIABILITY',
+  Equity: 'EQUITY',
+  Revenue: 'REVENUE',
+  Expense: 'EXPENSE',
+  OtherIncome: 'OTHER_INCOME',
+  OtherExpense: 'OTHER_EXPENSE',
+  Result: 'RESULT',
+} as const;
+
+export type EAccountType = (typeof EAccountType)[keyof typeof EAccountType];
+
+export const EBalanceNature = {
+  Debit: 'DEBIT',
+  Credit: 'CREDIT',
+  Both: 'BOTH',
+} as const;
+
+export type EBalanceNature = (typeof EBalanceNature)[keyof typeof EBalanceNature];
+
+/** QT-81: how a hand-made journal line into the account is controlled, loosest first. */
+export const EManualControlLevel = {
+  Free: 'FREE',
+  Sensitive: 'SENSITIVE',
+  Blocked: 'BLOCKED',
+} as const;
+
+export type EManualControlLevel = (typeof EManualControlLevel)[keyof typeof EManualControlLevel];
+
+/** The order of `EManualControlLevel`, loosest first: a child is never looser than its parent. */
+export const MANUAL_CONTROL_LEVELS = [
+  EManualControlLevel.Free,
+  EManualControlLevel.Sensitive,
+  EManualControlLevel.Blocked,
+] as const;
+
+/** The status of a FIN-02 catalogue entry. */
+export const ECatalogStatus = {
+  Active: 'ACTIVE',
+  Inactive: 'INACTIVE',
+} as const;
+
+export type ECatalogStatus = (typeof ECatalogStatus)[keyof typeof ECatalogStatus];
+
+/** Bảng 4.2 row 1: shared by the whole group, or a company's own. */
+export const EAccountScope = {
+  Shared: 'SHARED',
+  Company: 'COMPANY',
+} as const;
+
+export type EAccountScope = (typeof EAccountScope)[keyof typeof EAccountScope];
+
+/** The tracking dimensions of Bảng 4.2 rows 11 to 17: a child inherits every one its parent has. */
+export const ACCOUNT_TRACKING_FIELDS = [
+  'tracksPartner',
+  'tracksForeignCurrency',
+  'requiresEmployee',
+  'requiresDepartment',
+  'requiresProject',
+  'requiresExpenseItem',
+  'requiresCashSource',
+] as const;
+
+export type TAccountTrackingField = (typeof ACCOUNT_TRACKING_FIELDS)[number];
+
+export type TAccountTracking = Record<TAccountTrackingField, boolean>;
+
+/** QT-05: digits only. */
+export const ACCOUNT_CODE_PATTERN = /^[0-9]+$/;
+export const ACCOUNT_CODE_MAX_LENGTH = 20;
+export const ACCOUNT_NAME_MAX_LENGTH = 255;
+/** Longest search text (`q`) of the chart. */
+export const ACCOUNT_QUERY_MAX_LENGTH = 100;
+
+/** QT-64: the account stays postable even with children (41111, 41112). */
+export const ALWAYS_POSTABLE_ACCOUNT_CODE = '4111';
+
+export interface IAccountView extends TAccountTracking {
+  id: string;
+  code: string;
+  name: string;
+  nameEn: string | null;
+  parentId: string | null;
+  level: number;
+  type: EAccountType;
+  /** Empty for a seeded account until the BA's full seed file is loaded. */
+  balanceNature: EBalanceNature | null;
+  isForeignMonetaryItem: boolean;
+  postingLocked: boolean;
+  manualControlLevel: EManualControlLevel;
+  status: ECatalogStatus;
+  /** A company's own account ("Riêng"), not one shared by the group. */
+  isOwn: boolean;
+  /** "Được hạch toán" at the working company (QT-07, QT-64). */
+  isPostable: boolean;
+  updatedAt: string;
+}
+
+export interface IAccountListFilter {
+  q?: string;
+  type?: EAccountType;
+  /** Left out: active accounts only (UC 4.1 bước 1). */
+  status?: ECatalogStatus;
+  isPostable?: boolean;
+  postingLocked?: boolean;
+  ownOnly?: boolean;
+}
+
+export interface ICreateAccountInput extends Partial<TAccountTracking> {
+  scope: EAccountScope;
+  parentId?: string | null;
+  code: string;
+  name: string;
+  nameEn?: string | null;
+  type: EAccountType;
+  balanceNature: EBalanceNature;
+  isForeignMonetaryItem?: boolean;
+  postingLocked?: boolean;
+  /** Left out: the parent's level. Set only with the "Đổi chính sách" cell (QT-81). */
+  manualControlLevel?: EManualControlLevel;
+}
+
+export interface IUpdateAccountInput extends Partial<TAccountTracking> {
+  name?: string;
+  nameEn?: string | null;
+  isForeignMonetaryItem?: boolean;
+  /** Only to lock here: unlocking needs a regulation (story of FIN-02 regulations). */
+  postingLocked?: true;
+  /** Needs the "Đổi chính sách" cell (QT-81, 3c). */
+  manualControlLevel?: EManualControlLevel;
+}
+
+/** One row of the Excel export (UC 4.1 bước 6). */
+export interface IAccountExport {
+  companyName: string;
+  exportedAt: string;
+  exportedBy: string;
+  rows: IAccountView[];
+}

@@ -1,0 +1,502 @@
+import {
+  EAccountScope,
+  EAccountType,
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EBalanceNature,
+  ECatalogStatus,
+  ECompanyStatus,
+  EManualControlLevel,
+  EPermissionAction,
+} from '@finny/shared';
+import { CompanyRole, OutboxStatus } from '@prisma/client';
+import {
+  allow,
+  IGroup,
+  ISession,
+  openSession,
+  registerAt,
+  setUpGroup,
+  waitFor,
+} from './support/actors';
+import { IReply } from './support/api';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import { accountExportSchema, accountSchema, mentionsSchema } from './support/schemas';
+
+const IP = '203.0.113.120';
+const ACCOUNTANT_CELLS = [
+  EPermissionAction.View,
+  EPermissionAction.Create,
+  EPermissionAction.Update,
+  EPermissionAction.Delete,
+  EPermissionAction.Export,
+].map((action): [EAuditModule, EPermissionAction] => [EAuditModule.Fin02, action]);
+
+describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
+  let app: ITestApp;
+  let group: IGroup;
+  /** Kế toán trưởng, working in Hoàn Long, holds every FIN-02 cell. */
+  let ktt: ISession;
+  /** A second chief accountant session, for requests sent together. */
+  let ktt2: ISession;
+  /** Kế toán trưởng working in Mindra. */
+  let kttMd: ISession;
+
+  const shared = (code: string, parentId: string | null, rest: object = {}) =>
+    app.prisma.account.create({
+      data: {
+        code,
+        name: `Tài khoản ${code}`,
+        parentId,
+        level: parentId ? 2 : 1,
+        type: EAccountType.Expense,
+        balanceNature: EBalanceNature.Debit,
+        ...rest,
+      },
+    });
+  const own = (companyId: string, code: string, parentId: string) =>
+    app.prisma.account.create({
+      data: {
+        companyId,
+        code,
+        name: `Tài khoản riêng ${code}`,
+        parentId,
+        level: 3,
+        type: EAccountType.Asset,
+        balanceNature: EBalanceNature.Debit,
+      },
+    });
+  const add = (session: ISession, body: object): Promise<IReply> =>
+    app.api.post('/accounts', {
+      ...session,
+      ip: IP,
+      body: { type: EAccountType.Expense, balanceNature: EBalanceNature.Debit, ...body },
+    });
+  const tree = async (session: ISession, query = '') => {
+    const reply = await app.api.get(`/accounts${query}`, { token: session.token });
+    return accountSchema.array().parse(reply.data);
+  };
+  const lines = (action: EAuditAction) =>
+    app.prisma.auditLog.findMany({ where: { action, objectType: EAuditObjectType.Account } });
+  const mentionsOf = (reply: IReply) => mentionsSchema.parse(reply.body).mentions;
+  const outbox = () =>
+    app.prisma.notificationOutbox.findMany({
+      where: { kind: 'CONTROL_ACCOUNT_LEVEL_CHANGED' },
+      select: { recipientUserIds: true, payload: true },
+    });
+  const recipients = async () => (await outbox()).flatMap((row) => row.recipientUserIds);
+  const outboxPayloads = async () => (await outbox()).map((row) => row.payload);
+
+  beforeAll(async () => {
+    app = await startApp();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    group = await setUpGroup(app);
+    const { chiefAccountant } = group.people;
+    ktt = await openSession(app, chiefAccountant.email, { ip: IP, companyId: group.hoanLong.id });
+    ktt2 = await openSession(app, chiefAccountant.email, { ip: IP, companyId: group.hoanLong.id });
+    kttMd = await openSession(app, chiefAccountant.email, { ip: IP, companyId: group.mindra.id });
+  });
+
+  afterEach(() =>
+    waitFor(
+      async () =>
+        (await app.prisma.notificationOutbox.count({ where: { status: OutboxStatus.PENDING } })) ===
+        0,
+    ),
+  );
+
+  afterAll(() => app.close());
+
+  describe('the tree (UC 4.1)', () => {
+    it('H02 computes "Được hạch toán" at the working company', async () => {
+      const parent = await shared('1388', null);
+      await own(group.hoanLong.id, '13881', parent.id);
+
+      const atHl = await tree(ktt);
+      const atMd = await tree(kttMd);
+
+      expect(atHl.map(({ code, isPostable, isOwn }) => [code, isPostable, isOwn])).toEqual([
+        ['1388', false, false],
+        ['13881', true, true],
+      ]);
+      expect(atMd.map(({ code, isPostable }) => [code, isPostable])).toEqual([['1388', true]]);
+    });
+
+    it('R02 refuses whoever holds the administrator role, and logs it', async () => {
+      const admin = await openSession(app, group.people.administrator.email, { ip: IP });
+
+      const reply = await app.api.get('/accounts', { token: admin.token });
+
+      expect(reply.status).toBe(403);
+      expect(await lines(EAuditAction.Rejected)).toHaveLength(0);
+      expect(
+        await app.prisma.auditLog.count({
+          where: { action: EAuditAction.Rejected, module: EAuditModule.Fin02 },
+        }),
+      ).toBe(1);
+    });
+
+    it('E07 an empty filter gives no rows and no line', async () => {
+      await shared('6417', null);
+
+      const empty = await app.api.post('/accounts/export?q=khongtontai', { ...ktt, ip: IP });
+
+      expect(empty.code).toBe(EApiErrorCode.AccountExportEmpty);
+      expect(await lines(EAuditAction.Export)).toHaveLength(0);
+    });
+
+    it('R13 reading the rows logs nothing: a file that fails in the browser leaves no line', async () => {
+      await shared('6417', null);
+
+      const rows = await app.api.post('/accounts/export', { ...ktt, ip: IP });
+
+      expect(accountExportSchema.parse(rows.data).rows.map(({ code }) => code)).toEqual(['6417']);
+      expect(await lines(EAuditAction.Export)).toHaveLength(0);
+    });
+
+    it('H05 logs one line once the browser says the file is written, counting the filtered rows', async () => {
+      await shared('6417', null);
+      await shared('1121', null, { type: EAccountType.Asset });
+
+      await app.api.post('/accounts/export?type=EXPENSE', { ...ktt, ip: IP });
+      const done = await app.api.post('/accounts/export/done?type=EXPENSE', { ...ktt, ip: IP });
+
+      expect(done.status).toBe(204);
+      const logged = await lines(EAuditAction.Export);
+      expect(logged).toHaveLength(1);
+      expect(logged[0]?.after).toMatchObject({ count: 1, filter: { type: EAccountType.Expense } });
+    });
+
+    it('E07 logs nothing for a filter with no rows, even when asked straight', async () => {
+      await shared('6417', null);
+
+      const done = await app.api.post('/accounts/export/done?q=khongtontai', { ...ktt, ip: IP });
+
+      expect(done.code).toBe(EApiErrorCode.AccountExportEmpty);
+      expect(await lines(EAuditAction.Export)).toHaveLength(0);
+    });
+
+    it('R14 refuses to log an export without "Xuất dữ liệu"', async () => {
+      // Trưởng bộ phận kinh doanh: Quản lý at Hoàn Long, View only on FIN-02.
+      const viewer = await openSession(app, group.people.salesHead.email, {
+        ip: IP,
+        companyId: group.hoanLong.id,
+      });
+      const done = await app.api.post('/accounts/export/done', { ...viewer, ip: IP });
+
+      expect(done.status).toBe(403);
+      expect(await lines(EAuditAction.Export)).toHaveLength(0);
+    });
+  });
+
+  describe('adding an account (UC 4.2)', () => {
+    it('H06 adds an own child, inheriting the parent, and logs it', async () => {
+      const parent = await shared('6417', null, {
+        requiresDepartment: true,
+        manualControlLevel: EManualControlLevel.Sensitive,
+      });
+
+      const reply = await add(ktt, {
+        scope: EAccountScope.Company,
+        parentId: parent.id,
+        code: '64171',
+        name: 'Phí sàn thương mại điện tử',
+      });
+
+      expect(reply.status).toBe(201);
+      expect(accountSchema.parse(reply.data)).toMatchObject({
+        level: 2,
+        isOwn: true,
+        requiresDepartment: true,
+        manualControlLevel: EManualControlLevel.Sensitive,
+        status: ECatalogStatus.Active,
+      });
+      expect(await lines(EAuditAction.Create)).toHaveLength(1);
+    });
+
+    it('R07, R08, R09, R09b, E03 apply QT-05 to codes', async () => {
+      const parent = await shared('1388', null);
+      await own(group.hoanLong.id, '13881', parent.id);
+
+      const sharedTaken = await add(ktt, {
+        scope: EAccountScope.Shared,
+        parentId: null,
+        code: '1388',
+        name: 'X',
+      });
+      const ownTaken = await add(ktt, {
+        scope: EAccountScope.Company,
+        parentId: parent.id,
+        code: '13881',
+        name: 'X',
+      });
+      const ownOfOther = await add(ktt, {
+        scope: EAccountScope.Shared,
+        parentId: parent.id,
+        code: '13881',
+        name: 'X',
+      });
+      const sameAtMindra = await add(kttMd, {
+        scope: EAccountScope.Company,
+        parentId: parent.id,
+        code: '13881',
+        name: 'X',
+      });
+
+      expect(sharedTaken.code).toBe(EApiErrorCode.AccountCodeTaken);
+      expect(ownTaken.code).toBe(EApiErrorCode.AccountCodeTaken);
+      expect(ownOfOther.code).toBe(EApiErrorCode.AccountCodeOwnedByCompany);
+      expect(mentionsOf(ownOfOther)).toEqual(['13881', group.hoanLong.name]);
+      expect(sameAtMindra.status).toBe(201);
+    });
+
+    it('R10, R11 refuse a wrong prefix, an own account without parent, a shared one under an own one', async () => {
+      const parent = await shared('6417', null);
+      const ownParent = await own(group.hoanLong.id, '64179', parent.id);
+
+      const prefix = await add(ktt, {
+        scope: EAccountScope.Company,
+        parentId: parent.id,
+        code: '64281',
+        name: 'X',
+      });
+      const noParent = await add(ktt, {
+        scope: EAccountScope.Company,
+        parentId: null,
+        code: '9991',
+        name: 'X',
+      });
+      const underOwn = await add(ktt, {
+        scope: EAccountScope.Shared,
+        parentId: ownParent.id,
+        code: '641791',
+        name: 'X',
+      });
+
+      expect([prefix.code, noParent.code, underOwn.code]).toEqual([
+        EApiErrorCode.AccountCodePrefixMismatch,
+        EApiErrorCode.AccountParentRequired,
+        EApiErrorCode.AccountSharedUnderOwn,
+      ]);
+      expect(mentionsOf(underOwn)).toEqual(['64179', group.hoanLong.name]);
+      expect(await app.prisma.account.count()).toBe(2);
+    });
+
+    it('E09 two requests for the same code: one is saved', async () => {
+      const parent = await shared('6417', null);
+      const body = { scope: EAccountScope.Company, parentId: parent.id, code: '64172', name: 'X' };
+
+      const replies = await Promise.all([add(ktt, body), add(ktt2, body)]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
+      expect(await app.prisma.account.count({ where: { code: '64172' } })).toBe(1);
+    });
+
+    it('E10 a shared and an own account with one code, sent together: one is saved', async () => {
+      const parent = await shared('1388', null);
+
+      const replies = await Promise.all([
+        add(ktt, { scope: EAccountScope.Company, parentId: parent.id, code: '13882', name: 'X' }),
+        add(ktt2, { scope: EAccountScope.Shared, parentId: parent.id, code: '13882', name: 'X' }),
+      ]);
+
+      expect(replies.filter(({ status }) => status === 201)).toHaveLength(1);
+      expect(replies.map(({ code }) => code).filter((code) => code !== undefined)).toEqual([
+        expect.stringMatching(/^ACCOUNT_CODE_(TAKEN|OWNED_BY_COMPANY)$/),
+      ]);
+      expect(await app.prisma.account.count({ where: { code: '13882' } })).toBe(1);
+    });
+
+    it('R12 an inactive company is read only', async () => {
+      await shared('6417', null);
+      await app.prisma.company.update({
+        where: { id: group.mindra.id },
+        data: { status: ECompanyStatus.Inactive },
+      });
+
+      const read = await app.api.get('/accounts', { token: kttMd.token });
+      const write = await add(kttMd, {
+        scope: EAccountScope.Shared,
+        parentId: null,
+        code: '9',
+        name: 'X',
+      });
+
+      expect(read.status).toBe(200);
+      expect(write.code).toBe(EApiErrorCode.CompanyInactive);
+    });
+  });
+
+  describe('editing (UC 4.2 luồng sửa)', () => {
+    it('H09 a dimension turned on reaches every child', async () => {
+      const parent = await shared('6417', null);
+      const child = await own(group.hoanLong.id, '64171', parent.id);
+
+      const reply = await app.api.patch(`/accounts/${parent.id}`, {
+        ...ktt,
+        ip: IP,
+        body: { requiresProject: true },
+      });
+
+      expect(reply.status).toBe(200);
+      expect(
+        (await app.prisma.account.findUniqueOrThrow({ where: { id: child.id } })).requiresProject,
+      ).toBe(true);
+    });
+
+    it('H10, R15 change the control level: never looser than the parent, the CEO told', async () => {
+      const parent = await shared('6417', null, {
+        manualControlLevel: EManualControlLevel.Sensitive,
+      });
+      const child = await own(group.hoanLong.id, '64171', parent.id);
+      await app.prisma.account.update({
+        where: { id: child.id },
+        data: { manualControlLevel: EManualControlLevel.Sensitive },
+      });
+      const patch = (level: EManualControlLevel) =>
+        app.api.patch(`/accounts/${child.id}`, {
+          ...ktt,
+          ip: IP,
+          body: { manualControlLevel: level },
+        });
+
+      const looser = await patch(EManualControlLevel.Free);
+      const stricter = await patch(EManualControlLevel.Blocked);
+
+      expect(looser.code).toBe(EApiErrorCode.AccountControlLooserThanParent);
+      expect(stricter.status).toBe(200);
+      expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(1);
+      expect(await recipients()).toEqual([group.people.ceoHoanLong.id]);
+    });
+
+    it('H10 a shared account: the CEO of every company is told, by code only', async () => {
+      const account = await shared('6417', null);
+
+      await app.api.patch(`/accounts/${account.id}`, {
+        ...ktt,
+        ip: IP,
+        body: { manualControlLevel: EManualControlLevel.Sensitive },
+      });
+
+      expect((await recipients()).sort()).toEqual(
+        [group.people.ceoHoanLong.id, group.people.directorMindra.id].sort(),
+      );
+      expect(JSON.stringify(await outboxPayloads())).not.toContain(account.name);
+    });
+
+    it('R16 without "Đổi chính sách" only the level the account already has is accepted', async () => {
+      await allow(app, CompanyRole.ACCOUNTANT, ACCOUNTANT_CELLS);
+      const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      const parent = await shared('6417', null);
+      const asKt = { token: kt.accessToken, companyId: kt.companyId, ip: IP };
+
+      const same = await app.api.patch(`/accounts/${parent.id}`, {
+        ...asKt,
+        body: { name: 'Đổi tên', manualControlLevel: EManualControlLevel.Free },
+      });
+      const child = await add(
+        { token: kt.accessToken, companyId: kt.companyId, userId: '' },
+        {
+          scope: EAccountScope.Company,
+          parentId: parent.id,
+          code: '64179',
+          name: 'X',
+          manualControlLevel: EManualControlLevel.Free,
+        },
+      );
+      const stricterChild = await add(
+        { token: kt.accessToken, companyId: kt.companyId, userId: '' },
+        {
+          scope: EAccountScope.Company,
+          parentId: parent.id,
+          code: '64178',
+          name: 'X',
+          manualControlLevel: EManualControlLevel.Blocked,
+        },
+      );
+
+      expect(same.status).toBe(200);
+      expect(child.status).toBe(201);
+      expect(stricterChild.code).toBe(EApiErrorCode.AccountPolicyChangeDenied);
+      expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(0);
+    });
+
+    it('R16 without "Đổi chính sách" the level is refused, nothing sent', async () => {
+      await allow(app, CompanyRole.ACCOUNTANT, ACCOUNTANT_CELLS);
+      const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      const account = await shared('6417', null);
+
+      const reply = await app.api.patch(`/accounts/${account.id}`, {
+        token: kt.accessToken,
+        companyId: kt.companyId,
+        ip: IP,
+        body: { manualControlLevel: EManualControlLevel.Blocked },
+      });
+
+      expect(reply.code).toBe(EApiErrorCode.AccountPolicyChangeDenied);
+      expect(mentionsOf(reply)).toEqual([group.hoanLong.name]);
+      expect(await app.prisma.notificationOutbox.count()).toBe(0);
+    });
+  });
+
+  describe('status and deletion', () => {
+    const post = (session: ISession, id: string, step: string) =>
+      app.api.post(`/accounts/${id}/${step}`, { ...session, ip: IP });
+
+    it('R17, H11, R18, H12, R20, R21 move the status by the rules', async () => {
+      const parent = await shared('6417', null);
+      const child = await own(group.hoanLong.id, '64171', parent.id);
+
+      const withChild = await post(ktt, parent.id, 'deactivate');
+      const childOff = await post(ktt, child.id, 'deactivate');
+      const again = await post(ktt, child.id, 'deactivate');
+      await post(ktt, parent.id, 'deactivate');
+      const underInactive = await post(ktt, child.id, 'reactivate');
+      await post(ktt, parent.id, 'reactivate');
+      const back = await post(ktt, child.id, 'reactivate');
+      const active = await post(ktt, child.id, 'reactivate');
+
+      expect(withChild.code).toBe(EApiErrorCode.AccountHasActiveChildren);
+      expect(childOff.status).toBe(200);
+      expect(again.code).toBe(EApiErrorCode.AccountStatusChanged);
+      expect(underInactive.code).toBe(EApiErrorCode.AccountParentNotActive);
+      expect(mentionsOf(underInactive)).toEqual(['6417']);
+      expect(back.status).toBe(200);
+      expect(active.code).toBe(EApiErrorCode.AccountStatusChanged);
+    });
+
+    it('H13 deletes an unused child; the parent is postable again', async () => {
+      const parent = await shared('6417', null);
+      const child = await own(group.hoanLong.id, '64171', parent.id);
+
+      const inUse = await app.api.delete(`/accounts/${parent.id}`, { ...ktt, ip: IP });
+      const removed = await app.api.delete(`/accounts/${child.id}`, { ...ktt, ip: IP });
+
+      expect(inUse.code).toBe(EApiErrorCode.AccountInUse);
+      expect(removed.status).toBe(204);
+      expect((await tree(ktt)).map(({ code, isPostable }) => [code, isPostable])).toEqual([
+        ['6417', true],
+      ]);
+      expect(await lines(EAuditAction.Delete)).toHaveLength(1);
+    });
+
+    it('R19 no child under an inactive account', async () => {
+      const parent = await shared('6417', null, { status: ECatalogStatus.Inactive });
+
+      const reply = await add(ktt, {
+        scope: EAccountScope.Company,
+        parentId: parent.id,
+        code: '64171',
+        name: 'X',
+      });
+
+      expect(reply.code).toBe(EApiErrorCode.AccountParentInactive);
+    });
+  });
+});

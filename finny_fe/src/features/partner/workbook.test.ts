@@ -2,9 +2,9 @@ import { EPartnerKind } from '@finny/shared';
 import { waitFor } from '@testing-library/react';
 
 import { createI18n } from '@/i18n';
+import { saveWorkbook, textCell } from '@/lib';
 
 import { buildPartnerExportSheets } from './partner-export-workbook';
-import { saveWorkbook, textCell } from './workbook';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 

@@ -1,5 +1,6 @@
 import { PARTNER_IMPORT_MAX_ROWS } from '@finny/shared';
 
+import { headerCell, textCell } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import { getPartnerImportColumnLabelKey, PARTNER_IMPORT_COLUMNS } from './import-columns';
@@ -8,13 +9,12 @@ import {
   getPartnerImportLimits,
   getPartnerImportName,
 } from './import-format';
-import { headerCell, textCell } from './workbook';
 
 import type { IPartnerImport, IPartnerImportRow, IPartnerImportRowInput } from '@finny/shared';
 import type { TFunction } from 'i18next';
 import type { Cell, Row } from 'write-excel-file/browser';
 
-import type { TWorkbookSheet } from './workbook';
+import type { TWorkbookSheet } from '@/lib';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
