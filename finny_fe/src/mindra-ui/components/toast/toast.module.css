@@ -1,0 +1,17 @@
+.region {
+  position: fixed;
+  z-index: 60;
+  top: var(--mindra-space-20);
+  right: var(--mindra-space-8);
+  left: var(--mindra-space-8);
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.toast {
+  width: 100%;
+  max-width: 26.25rem;
+  background: var(--mindra-card);
+  pointer-events: auto;
+}

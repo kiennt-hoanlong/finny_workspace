@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   Button,
+  Callout,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -29,15 +30,20 @@ interface IEditCompanyFormProps extends Omit<IEditCompanyDialogProps, 'isOpen'> 
 
 /** Lives only while the dialog is open, and what was typed with it. */
 const EditCompanyForm = ({ company, options, onClose }: IEditCompanyFormProps) => {
-  const { t } = useTranslation('company');
+  const { t } = useTranslation(['company', 'common']);
   const edit = useEditCompany(company, onClose);
 
   return (
     <form noValidate className={styles.dialogForm} onSubmit={edit.save}>
       <DialogHeader>
         <DialogTitle>{t('form.editTitle', { code: company.code })}</DialogTitle>
-        <DialogDescription className={styles.wrapText}>{company.name}</DialogDescription>
+        <DialogDescription className={styles.wrapText}>
+          {t('form.editDescription', { name: company.name })}
+        </DialogDescription>
       </DialogHeader>
+      {edit.saveErrorKey ? (
+        <Callout className={styles.wrapText} title={t(edit.saveErrorKey)} tone="destructive" />
+      ) : null}
       <EditCompanyFields company={company} edit={edit} options={options} />
       <DialogFooter className={styles.dialogFooter}>
         <Button onClick={onClose} type="button" variant="outline">
@@ -61,9 +67,8 @@ const EditCompanyContent = ({ company, onClose }: Omit<IEditCompanyDialogProps, 
 };
 
 /**
- * "Sửa pháp nhân" (FIN-01 UC 4.6, edit flow; Figma 736:265657, tablet 736:266001, phone
- * 736:266284), over the company page. The root company gets the same dialog: its parent list is
- * empty (plan B7).
+ * "Sửa pháp nhân" (FIN-01 UC 4.6, edit flow; Figma 822:11920), over the company page. For the
+ * root company the parent and the ratio are locked (4c, QT-15 a).
  */
 export const EditCompanyDialog = ({ isOpen, ...props }: IEditCompanyDialogProps) => (
   <Dialog className={styles.dialog} onOpenChange={props.onClose} open={isOpen}>

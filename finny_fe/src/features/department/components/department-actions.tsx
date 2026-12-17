@@ -12,8 +12,7 @@ import {
   useMediaQuery,
 } from '@mindra-ui';
 
-import { useDeactivateDepartmentMutation } from '../hooks';
-import { CreateDepartmentDialog } from './create-department-dialog';
+import { useDepartmentStatusWrites } from '../hooks';
 import { DeleteDepartmentDialog } from './delete-department-dialog';
 import { DepartmentHistoryDialog } from './department-history-dialog';
 import styles from './department.module.css';
@@ -27,6 +26,8 @@ interface IDepartmentActionsProps {
   /** The row the actions apply to; none selected, only "Thêm phòng ban" may show. */
   selected: IDepartmentTreeRow | undefined;
   canCreate: boolean;
+  /** Opens "Thêm phòng ban", which the empty tree opens too (Figma 824:15104). */
+  onCreate: () => void;
   /** The selected row was deleted: nothing is selected any more. */
   onDeleted: () => void;
 }
@@ -41,23 +42,28 @@ interface IDepartmentAction {
   run: () => void;
 }
 
-type TOpenDialog = 'history' | 'edit' | 'delete' | 'create' | null;
+type TOpenDialog = 'history' | 'edit' | 'delete' | null;
 
 /**
- * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173). A button shows exactly when the
- * backend says the viewer may use it now: the tree's `canCreate`, the selected row's `actions`;
- * "Lịch sử thay đổi" for any selected row. "Dùng lại" has no design and is not shown.
+ * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
+ * when the backend says the viewer may use it now: the tree's `canCreate`, the selected row's
+ * `actions`; "Lịch sử thay đổi" for any selected row. "Dùng lại" takes the place of "Ngừng dùng"
+ * on an inactive row. A stop or a reuse acts at once and answers with a toast.
  */
-export const DepartmentActions = ({ selected, canCreate, onDeleted }: IDepartmentActionsProps) => {
+export const DepartmentActions = ({
+  selected,
+  canCreate,
+  onCreate,
+  onDeleted,
+}: IDepartmentActionsProps) => {
   const { t } = useTranslation('department');
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
-  const deactivate = useDeactivateDepartmentMutation();
+  const status = useDepartmentStatusWrites();
   const can = selected?.actions;
   const close = (): void => setOpenDialog(null);
   const open = (dialog: TOpenDialog) => () => setOpenDialog(dialog);
 
-  // A refusal (5a) has no sentence yet: the tree stays as it is (plan B1).
   const offered: (IDepartmentAction | false | undefined)[] = [
     selected && {
       id: 'history',
@@ -79,8 +85,17 @@ export const DepartmentActions = ({ selected, canCreate, onDeleted }: IDepartmen
         label: t('action.deactivate'),
         variant: 'outline',
         isKept: false,
-        disabled: deactivate.isPending,
-        run: () => deactivate.mutate(selected.id),
+        disabled: status.isPending,
+        run: () => status.deactivate(selected),
+      },
+    can?.canReactivate &&
+      selected && {
+        id: 'reactivate',
+        label: t('action.reactivate'),
+        variant: 'outline',
+        isKept: false,
+        disabled: status.isPending,
+        run: () => status.reactivate(selected),
       },
     can?.canDelete && {
       id: 'delete',
@@ -94,7 +109,7 @@ export const DepartmentActions = ({ selected, canCreate, onDeleted }: IDepartmen
       label: t('action.create'),
       variant: 'default',
       isKept: true,
-      run: open('create'),
+      run: onCreate,
     },
   ];
   const actions = offered.filter((action): action is IDepartmentAction => Boolean(action));
@@ -152,7 +167,6 @@ export const DepartmentActions = ({ selected, canCreate, onDeleted }: IDepartmen
           />
         </>
       ) : null}
-      <CreateDepartmentDialog isOpen={openDialog === 'create'} onClose={close} />
     </div>
   );
 };

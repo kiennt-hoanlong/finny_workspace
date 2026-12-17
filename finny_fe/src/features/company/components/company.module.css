@@ -17,11 +17,6 @@
   content: '›' / '';
 }
 
-.back {
-  color: var(--mindra-primary);
-}
-
-.back:hover,
 .crumbLink:hover {
   text-decoration: underline;
 }
@@ -62,6 +57,11 @@
 
 .detail > * {
   min-width: 0;
+}
+
+/* A tab panel that is not selected stays hidden although it is a flex column. */
+.detail[hidden] {
+  display: none;
 }
 
 .detailHeader {
@@ -170,6 +170,11 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* The refusal of the mark (S1c, S1f) keeps the colour of every field error. */
+.checkError {
+  grid-column: 2;
+}
+
 .fileLabel {
   margin: 0;
   color: var(--mindra-foreground);
@@ -260,4 +265,19 @@
 
 .subCrumb {
   margin: 0;
+}
+
+/* "Trạng thái" above the list (Figma 822:11343): 220px from a tablet up. */
+.statusFilter {
+  width: 100%;
+}
+
+@media (width >= 48rem) {
+  .statusFilter {
+    width: 13.75rem;
+  }
+}
+
+.notChosen {
+  color: var(--mindra-warning-strong);
 }

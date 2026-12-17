@@ -5,12 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
 import { AdminTabs, usePermission } from '@/features/access';
-import {
-  CompanyBreadcrumb,
-  CompanyList,
-  CreateCompanyDialog,
-  useCompanyListActionsQuery,
-} from '@/features/company';
+import { CompanyList, CreateCompanyDialog, useCompanyListActionsQuery } from '@/features/company';
 import { Button, cn } from '@mindra-ui';
 
 import styles from './admin-page.module.css';
@@ -19,7 +14,7 @@ import styles from './admin-page.module.css';
 const LOADING_ROWS = 2;
 
 /**
- * FIN-01 UC 4.6, step 1 (Figma 739:96454): every company of the group, for a user with View on
+ * FIN-01 UC 4.6, step 1 (Figma 822:11343): every company of the group, for a user with View on
  * FIN-01. "Thêm pháp nhân" shows when the backend says the user may add one (QT-32).
  */
 export const CompaniesPage = () => {
@@ -33,7 +28,6 @@ export const CompaniesPage = () => {
   return (
     <section className={styles.page}>
       <PageTitle title={t('list.title')} />
-      <CompanyBreadcrumb />
       <AdminTabs />
       <header className={styles.header}>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>

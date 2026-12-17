@@ -5,9 +5,11 @@ import { SelectOption } from '@mindra-ui';
 
 import { formatCompanyRef } from '../format';
 import { CompanyDualRoleField } from './company-dual-role-field';
+import { CompanyFixedFields } from './company-fixed-fields';
 import { CompanySelectField, CompanyTextField } from './company-form-field';
 import styles from './company.module.css';
 import { CurrentEvidence } from './current-evidence';
+import { RootParentFields } from './root-parent-fields';
 
 import type { ICompanyDetail, ICompanyEditOptions, IPersonOption } from '@finny/shared';
 
@@ -29,9 +31,9 @@ const renderPeople = (people: IPersonOption[]) => [
 ];
 
 /**
- * The fields of "Sửa pháp nhân", in the order of Figma 736:265657. The code, the currency and
- * the regime are read-only; the currency is the company's own, as on its page: it is never edited
- * (S1a, QT-14) and the PATCH carries none. The evidence in use shows under the mark when the company has one.
+ * The fields of "Sửa pháp nhân", in the order of Figma 822:11920. The code, the currency and the
+ * regime are read-only: they are never edited (S1a, QT-13, QT-14) and the PATCH carries none. The
+ * evidence in use shows under the mark when the company has one.
  */
 export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFieldsProps) => {
   const { t } = useTranslation('company');
@@ -54,44 +56,49 @@ export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFields
       <CompanyTextField
         isRequired
         isWide
+        error={errorText('name', t('form.name'))}
         id="company-name"
         inputProps={{ maxLength: COMPANY_NAME_MAX_LENGTH, ...form.register('name') }}
         label={t('form.name')}
       />
       <CompanyTextField
+        error={errorText('taxCode')}
         id="company-tax-code"
         inputProps={form.register('taxCode')}
         label={t('form.taxCode')}
       />
       <CompanyTextField
-        id="company-currency"
-        inputProps={{ readOnly: true, value: company.currency }}
-        label={t('form.currency')}
-      />
-      <CompanyTextField
-        isWide
         id="company-address"
         inputProps={form.register('address')}
         label={t('form.address')}
       />
-      <CompanySelectField
-        isRequired
-        id="company-parent"
-        label={t('form.parent')}
-        selectProps={form.register('parentId')}
-      >
-        <SelectOption value="" />
-        {options.parentCompanies.map((parent) => (
-          <SelectOption key={parent.id} value={parent.id}>
-            {formatCompanyRef(parent)}
-          </SelectOption>
-        ))}
-      </CompanySelectField>
-      <CompanyTextField
-        id="company-ownership-ratio"
-        inputProps={{ inputMode: 'decimal', ...form.register('ownershipRatio') }}
-        label={t('form.ownershipRatio')}
-      />
+      {company.isRoot ? (
+        <RootParentFields />
+      ) : (
+        <>
+          <CompanySelectField
+            isRequired
+            error={errorText('parentId')}
+            id="company-parent"
+            label={t('form.parent')}
+            selectProps={form.register('parentId')}
+          >
+            <SelectOption value="" />
+            {options.parentCompanies.map((parent) => (
+              <SelectOption key={parent.id} value={parent.id}>
+                {formatCompanyRef(parent)}
+              </SelectOption>
+            ))}
+          </CompanySelectField>
+          <CompanyTextField
+            error={errorText('ownershipRatio')}
+            id="company-ownership-ratio"
+            inputProps={{ inputMode: 'decimal', ...form.register('ownershipRatio') }}
+            label={t('form.ownershipRatio')}
+          />
+        </>
+      )}
+      <CompanyFixedFields />
       <CompanySelectField
         error={errorText('chiefAccountantId')}
         id="company-chief-accountant"
@@ -101,18 +108,17 @@ export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFields
         {renderPeople(options.chiefAccountants)}
       </CompanySelectField>
       <CompanySelectField
+        error={errorText('legalRepresentativeId')}
         id="company-legal-representative"
         label={t('form.legalRepresentative')}
         selectProps={form.register('legalRepresentativeId')}
       >
         {renderPeople(options.legalRepresentatives)}
       </CompanySelectField>
-      <CompanyTextField
-        id="company-regime"
-        inputProps={{ readOnly: true, value: t(`regime.${company.accountingRegime}`) }}
-        label={t('form.regime')}
+      <CompanyDualRoleField
+        error={errorText('isDualRoleAllowed')}
+        inputProps={form.register('isDualRoleAllowed')}
       />
-      <CompanyDualRoleField inputProps={form.register('isDualRoleAllowed')} />
       {current ? <CurrentEvidence evidence={current} /> : null}
     </div>
   );

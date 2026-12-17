@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { useDeleteDepartmentMutation } from '../hooks';
+import { useDeleteDepartmentMutation, useDepartmentToast } from '../hooks';
 import styles from './department.module.css';
 
 import type { IDepartment } from '@finny/shared';
@@ -22,8 +22,8 @@ interface IDeleteDepartmentDialogProps {
 }
 
 /**
- * FIN-01 UC 4.7, step 6 (Figma 739:97021). A department in use (6a) has no sentence yet: the
- * dialog stays as it is (plan B1).
+ * FIN-01 UC 4.7, step 6 (Figma 739:97021). A deleted department is named in a toast (824:14403);
+ * a refusal, such as a department in use (6a, 824:14633), closes the dialog and shows a red toast.
  */
 export const DeleteDepartmentDialog = ({
   department,
@@ -33,8 +33,19 @@ export const DeleteDepartmentDialog = ({
 }: IDeleteDepartmentDialogProps) => {
   const { t } = useTranslation('department');
   const { mutate, isPending } = useDeleteDepartmentMutation();
+  const { showDone, showRefusal } = useDepartmentToast();
 
-  const handleConfirm = (): void => mutate(department.id, { onSuccess: onDeleted });
+  const handleConfirm = (): void =>
+    mutate(department.id, {
+      onSuccess: () => {
+        showDone('toast.deleted', department);
+        onDeleted();
+      },
+      onError: (error) => {
+        onClose();
+        showRefusal(error);
+      },
+    });
 
   return (
     <Dialog onOpenChange={onClose} open={isOpen}>

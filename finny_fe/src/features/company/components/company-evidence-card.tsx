@@ -5,15 +5,22 @@ import { Badge, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow 
 
 import { CompanySection } from './company-section';
 import styles from './company.module.css';
+import { EvidenceOpenMenu } from './evidence-open-menu';
 
 import type { IDualRoleEvidence } from '@finny/shared';
 
 /**
- * Card "Tệp căn cứ" of the company page (Figma 739:96211; FIN-01 QT-36c): every file, newest
- * first, the one in use marked. No file is ever removed, so no row has a button to do it. The
- * menu of "Mở" has no design yet (plan B4), so the column is left out.
+ * Card "Tệp căn cứ" of the company page (Figma 822:12494; FIN-01 QT-36c): every file, newest
+ * first, the one in use marked, each opened with "Mở". No file is ever removed, so no row has a
+ * button to do it.
  */
-export const CompanyEvidenceCard = ({ evidences }: { evidences: IDualRoleEvidence[] }) => {
+export const CompanyEvidenceCard = ({
+  companyId,
+  evidences,
+}: {
+  companyId: string;
+  evidences: IDualRoleEvidence[];
+}) => {
   const { t } = useTranslation('company');
 
   return (
@@ -26,6 +33,7 @@ export const CompanyEvidenceCard = ({ evidences }: { evidences: IDualRoleEvidenc
               <GridHeaderCell>{t('evidence.column.uploadedAt')}</GridHeaderCell>
               <GridHeaderCell>{t('evidence.column.uploadedBy')}</GridHeaderCell>
               <GridHeaderCell>{t('evidence.column.inUse')}</GridHeaderCell>
+              <GridHeaderCell aria-label={t('evidence.column.actions')} />
             </GridRow>
           </GridHead>
           <GridBody>
@@ -38,6 +46,9 @@ export const CompanyEvidenceCard = ({ evidences }: { evidences: IDualRoleEvidenc
                   {evidence.isCurrent ? (
                     <Badge variant="success">{t('evidence.inUse')}</Badge>
                   ) : null}
+                </GridCell>
+                <GridCell>
+                  <EvidenceOpenMenu companyId={companyId} evidence={evidence} />
                 </GridCell>
               </GridRow>
             ))}

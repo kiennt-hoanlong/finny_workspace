@@ -1,6 +1,4 @@
 {
-  "breadcrumb": "Breadcrumb",
-  "admin": "Administration",
   "status": {
     "ACTIVE": "In use",
     "INACTIVE": "Not in use"
@@ -8,7 +6,10 @@
   "page": {
     "title": "Departments",
     "subtitle": "Department tree of {{company}}.",
-    "subtitleActions": "Edit, Stop using, Delete and Change history apply to the selected row."
+    "subtitleActions": "Edit, Stop using, Use again, Delete and Change history apply to the selected row.",
+    "viewOnly": "Only people with the HR role can add and edit",
+    "count_one": "{{count}} department",
+    "count_other": "{{count}} departments"
   },
   "column": {
     "code": "Code",
@@ -23,7 +24,8 @@
     "deactivate": "Stop using",
     "delete": "Delete",
     "create": "Add department",
-    "more": "More actions"
+    "more": "More actions",
+    "reactivate": "Use again"
   },
   "form": {
     "createTitle": "Add department",
@@ -41,7 +43,13 @@
     "save": "Save",
     "cancel": "Cancel",
     "error": {
-      "codeTaken": "This department code is already used in this legal entity. Choose another code"
+      "codeTaken": "This department code is already used in this legal entity. Choose another code",
+      "required": "{{field}} is missing. Fill in every required field",
+      "parentInvalid": "This parent department is not valid because it creates a loop in the tree or is no longer in use. Choose another department",
+      "headNotEmployed": "This person has no working employee record at this legal entity. Choose another head",
+      "headNotLinked": "This person's record is not linked to a sign-in account. Link the account on the employee record first, or choose another head",
+      "headLocked": "The account of {{name}} is locked. Choose someone else",
+      "headIsSelf": "You cannot make yourself the head of a department. Ask someone else who holds the HR role"
     }
   },
   "delete": {
@@ -70,5 +78,20 @@
       "PARENT": "Changed the parent department",
       "HEAD": "Changed the head"
     }
+  },
+  "empty": {
+    "title": "No departments yet",
+    "hint": "Press Add department to build the department tree of this legal entity."
+  },
+  "toast": {
+    "saved": "Department {{code}} saved",
+    "deactivated": "Stopped using department {{code}}",
+    "reactivated": "Department {{code}} is in use again",
+    "deleted": "Department {{code}} deleted"
+  },
+  "refusal": {
+    "hasActiveChildren": "This department still has child departments in use. Stop using the child departments first",
+    "parentInactive": "The parent department {{parent}} is not in use. Use the parent department again first",
+    "inUse": "This department has been used, so it cannot be deleted. Stop using it instead"
   }
 }
