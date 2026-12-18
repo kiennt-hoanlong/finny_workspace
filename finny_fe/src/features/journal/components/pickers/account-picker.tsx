@@ -1,0 +1,84 @@
+import { useTranslation } from 'react-i18next';
+
+import { getErrorTextKey } from '@/lib';
+import { cn, Lookup } from '@mindra-ui';
+
+import { formatCodeAndName, keepEnterInOpenList } from './picker-lookup';
+import styles from './picker.module.css';
+import { useAccountOptions } from './use-account-options';
+
+import type { IAccountListFilter, IAccountView } from '@finny/shared';
+import type { ComponentProps, KeyboardEvent } from 'react';
+
+type TAccountPickerProps = Omit<
+  ComponentProps<typeof Lookup>,
+  | 'options'
+  | 'value'
+  | 'defaultValue'
+  | 'onValueChange'
+  | 'onQueryChange'
+  | 'onOpenChange'
+  | 'codeLabel'
+  | 'nameLabel'
+  | 'detailLabel'
+  | 'emptyText'
+  | 'isLoading'
+  | 'loadingText'
+  | 'filterOption'
+  | 'rankOption'
+  | 'formatSelected'
+> & {
+  /** Id of the account chosen, or `null`. */
+  value: string | null;
+  /** `account`: the row chosen, for what it tracks; left out when the choice is taken away. */
+  onValueChange: (id: string | null, account?: IAccountView) => void;
+  /** Which accounts the list offers. Left out: every account in use. */
+  filter?: IAccountListFilter;
+  /** Emptying the field takes the choice away, as a filter needs. Off: the choice stays. */
+  isClearable?: boolean;
+};
+
+/**
+ * "Tài khoản" of the books, the balances and the entry form (Figma "Lookup"): typing the start of
+ * a number or part of a name narrows the chart, and the field shows "331 · Phải trả cho người bán".
+ * The label around it is the caller's: `id` with a `FieldLabel`, or `aria-label` in a table.
+ */
+export const AccountPicker = ({
+  value,
+  onValueChange,
+  filter,
+  isClearable = false,
+  className,
+  onKeyDown,
+  ...props
+}: TAccountPickerProps) => {
+  const { t } = useTranslation('journal');
+  const { options, findAccount, isLoading, error } = useAccountOptions(filter);
+
+  const handleQueryChange = (text: string): void => {
+    if (isClearable && text === '' && value !== null) onValueChange(null);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    keepEnterInOpenList(event);
+    onKeyDown?.(event);
+  };
+
+  return (
+    <Lookup
+      className={cn(styles.picker, className)}
+      codeLabel={t('pickers.account.code')}
+      emptyText={error ? t(getErrorTextKey(error), { ns: 'common' }) : t('pickers.account.empty')}
+      formatSelected={formatCodeAndName}
+      isLoading={isLoading}
+      loadingText={t('common:loading')}
+      nameLabel={t('pickers.account.name')}
+      onKeyDown={handleKeyDown}
+      onQueryChange={handleQueryChange}
+      onValueChange={(next) => onValueChange(next, findAccount(next))}
+      options={options}
+      value={value}
+      {...props}
+    />
+  );
+};

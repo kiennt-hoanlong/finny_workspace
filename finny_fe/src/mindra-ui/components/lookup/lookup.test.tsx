@@ -222,6 +222,48 @@ describe('Lookup', () => {
     ]);
   });
 
+  it('shows the selected option as formatSelected says while closed, its code while open', async () => {
+    render(
+      <Lookup
+        aria-label="TK Nợ"
+        codeLabel="Mã"
+        defaultValue="a1121"
+        emptyText="Không có kết quả"
+        formatSelected={(option) => `${option.code} · ${option.name}`}
+        nameLabel="Tên"
+        options={ACCOUNTS}
+      />,
+    );
+    const getText = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'TK Nợ' }).value;
+    const closed = getText();
+    await userEvent.click(getInput());
+    const open = getText();
+    await userEvent.keyboard('{Escape}');
+    expect([closed, open, getText()]).toEqual([
+      '1121 · Tiền gửi ngân hàng',
+      '1121',
+      '1121 · Tiền gửi ngân hàng',
+    ]);
+  });
+
+  it('tells the caller when its list opens and when it closes', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Lookup
+        aria-label="TK Nợ"
+        codeLabel="Mã"
+        emptyText="Không có kết quả"
+        nameLabel="Tên"
+        onOpenChange={onOpenChange}
+        options={ACCOUNTS}
+      />,
+    );
+    await userEvent.type(getInput(), '11');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.tab();
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
   describe('menu alignment (Figma Align)', () => {
     afterEach(() => vi.restoreAllMocks());
 
