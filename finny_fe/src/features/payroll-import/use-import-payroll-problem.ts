@@ -2,7 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { formatPeriodMonth } from '@/features/journal-book';
+import { formatMonth } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { composeFileIssueParams, formatSalaryMonth } from './format';
@@ -67,7 +67,7 @@ export const useImportPayrollProblem = ({
   }
   if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthOutOfRange)) {
     const { from, to } = readCatchUpRange(error) ?? catchUp;
-    const range = { from: formatPeriodMonth(from), to: formatPeriodMonth(to) };
+    const range = { from: formatMonth(from), to: formatMonth(to) };
     const text = t('payrollImport:dialog.month.outOfRange', { month, ...range });
     return { ...NOTHING_ELSE, field: 'month', text };
   }
