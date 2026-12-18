@@ -23,10 +23,14 @@ import styles from './entry-form.module.css';
 import { useOpenPeriodHint } from './use-open-period-hint';
 
 import type { IAccountingLookups } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { TDocumentNumberApi } from './use-document-number';
 import type { IEntryFormReport } from './use-entry-form-report';
 import type { TEntryFormApi } from './use-entry-lines';
+
+/** Boxes another flow keeps as the entry has them: "Sửa bút toán" (UF-2) changes neither. */
+export type TEntryLockedField = 'documentTypeId' | 'documentNumber';
 
 interface IGeneralInfoCardProps {
   form: TEntryFormApi;
@@ -36,6 +40,9 @@ interface IGeneralInfoCardProps {
   fieldTexts: IEntryFormReport['fieldTexts'];
   /** The currency or the rate of the entry changed: the lines in a foreign currency follow. */
   onEntryRateChange: () => void;
+  lockedFields: readonly TEntryLockedField[];
+  /** Boxes another flow adds at the end of the card: "Lý do sửa *" of UF-2. */
+  extra?: ReactNode;
 }
 
 /**
@@ -48,6 +55,8 @@ export const GeneralInfoCard = ({
   numbering,
   fieldTexts,
   onEntryRateChange,
+  lockedFields,
+  extra,
 }: IGeneralInfoCardProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
@@ -115,7 +124,12 @@ export const GeneralInfoCard = ({
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-type`}>{t('entryForm.general.documentType')}</FieldLabel>
-          <Select className={styles.select} id={`${id}-type`} {...register('documentTypeId')}>
+          <Select
+            className={styles.select}
+            disabled={lockedFields.includes('documentTypeId')}
+            id={`${id}-type`}
+            {...register('documentTypeId')}
+          >
             <SelectOption value="">{t('entryForm.general.none')}</SelectOption>
             {lookups.documentTypes.map((type) => (
               <SelectOption key={type.id} value={type.id}>
@@ -128,6 +142,7 @@ export const GeneralInfoCard = ({
           <FieldLabel htmlFor={`${id}-number`}>{t('entryForm.general.documentNumber')}</FieldLabel>
           <Input
             aria-invalid={fieldTexts.documentNumber ? true : undefined}
+            disabled={numbering.isLocked}
             id={`${id}-number`}
             maxLength={DOCUMENT_NUMBER_MAX_LENGTH}
             onChange={(event) => numbering.type(event.target.value)}
@@ -137,14 +152,16 @@ export const GeneralInfoCard = ({
           {!fieldTexts.documentNumber && numbering.isExpectedShown ? (
             <p className={noteClass}>{t('entryForm.general.expectedNumber')}</p>
           ) : null}
-          <Button
-            className={styles.systemNumber}
-            onClick={numbering.takeSystemNumber}
-            size="sm"
-            variant="outline"
-          >
-            {t('entryForm.general.useSystemNumber')}
-          </Button>
+          {numbering.isLocked ? null : (
+            <Button
+              className={styles.systemNumber}
+              onClick={numbering.takeSystemNumber}
+              size="sm"
+              variant="outline"
+            >
+              {t('entryForm.general.useSystemNumber')}
+            </Button>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-template`}>{t('entryForm.general.template')}</FieldLabel>
@@ -162,6 +179,7 @@ export const GeneralInfoCard = ({
           onEntryRateChange={onEntryRateChange}
           rateText={fieldTexts.exchangeRate}
         />
+        {extra}
       </div>
     </EntryCard>
   );

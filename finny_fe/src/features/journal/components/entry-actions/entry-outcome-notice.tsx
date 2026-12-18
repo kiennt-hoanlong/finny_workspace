@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import { Callout } from '@mindra-ui';
 
 import styles from './entry-actions.module.css';
-import { getPostedNoteTexts, hasMissingAttachment, isEntryOutcomeState } from './post-outcome';
+import { getJournalNoticeTexts, hasMissingAttachment, isEntryOutcomeState } from './post-outcome';
 import { useRefusedTexts } from './use-refused-texts';
 
 import type { IJournalEntryDetail, IJournalPostResult } from '@finny/shared';
@@ -65,7 +65,7 @@ export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
       title={t('entryActions.outcome.postedTitle', { entryNumber: entry.entryNumber })}
       tone="success"
     >
-      {getPostedNoteTexts(t, notices).map((text) => (
+      {getJournalNoticeTexts(t, notices).map((text) => (
         <p key={text}>{text}</p>
       ))}
     </Callout>

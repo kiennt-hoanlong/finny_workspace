@@ -1,0 +1,169 @@
+import { EJournalEntryInputMode } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import { useUnsavedChanges } from '@/lib';
+import { Callout } from '@mindra-ui';
+
+import { entryFormSchema } from '../../form-schemas';
+import { AttachmentPicker, useAttachmentUploads } from '../pickers';
+import { EntryCard } from './entry-card';
+import styles from './entry-form.module.css';
+import { toJournalEntryInput } from './entry-input';
+import { EntryLinesCard } from './entry-lines-card';
+import { GeneralInfoCard } from './general-info-card';
+import { PostingSuggestionsCard } from './posting-suggestions-card';
+import { useDocumentNumber } from './use-document-number';
+import { useEntryFormReport } from './use-entry-form-report';
+import { useEntryLines } from './use-entry-lines';
+import { useEntryPairs } from './use-entry-pairs';
+import { useEntryPreview } from './use-entry-preview';
+import { useEntryValues } from './use-entry-values';
+import { useForeignLines } from './use-foreign-lines';
+
+import type { IAccountingLookups, IJournalEntryInput } from '@finny/shared';
+import type { ReactNode } from 'react';
+
+import type { TEntryFormValues } from '../../form-schemas';
+import type { IAttachmentFile } from '../pickers';
+import type { TEntryLockedField } from './general-info-card';
+
+export type { TEntryFormValues } from '../../form-schemas';
+export type { TEntryLockedField } from './general-info-card';
+
+/** What the buttons of the place using the form act with. */
+export interface IEntryFormActionsApi<TIntent extends string> {
+  /** Checks the form, then hands the entry it makes to `onSave` with this intent. */
+  save: (intent: TIntent) => () => void;
+  /** A save or an upload is under way: the buttons wait. */
+  isBusy: boolean;
+}
+
+interface IJournalEntryFormProps<TIntent extends string> {
+  lookups: IAccountingLookups;
+  /** What the form opens with: `toEntryFormValues`, `toSavedEntryFormValues`, or a new entry. */
+  defaultValues: TEntryFormValues;
+  /** The files the entry already has: `toAttachmentFiles(entry)`. */
+  initialFiles?: IAttachmentFile[];
+  /** Boxes kept as the entry has them. */
+  lockedFields?: readonly TEntryLockedField[];
+  /** Above the cards: what the user may not do here, say. */
+  notice?: ReactNode;
+  /** At the end of "Thông tin chung": "Lý do sửa *" of UF-2. */
+  generalInfoExtra?: ReactNode;
+  /** What pressing Enter in a box does. */
+  submitIntent: TIntent;
+  /**
+   * Sends the entry. The form does not call the API: the place using it does, and hands back what
+   * it is doing in `isSaving` and why it was refused in `saveError`.
+   */
+  onSave: (input: IJournalEntryInput, intent: TIntent) => void;
+  isSaving: boolean;
+  /** Why the last save was refused: its boxes and lines are marked, the red frame says it all. */
+  saveError: unknown;
+  /** The row of buttons at the bottom. */
+  renderActions: (api: IEntryFormActionsApi<TIntent>) => ReactNode;
+}
+
+/** Brings into view a notice that appears away from the button that caused it. */
+const showOnScreen = (node: HTMLElement | null): void => {
+  node?.scrollIntoView?.({ block: 'nearest' });
+};
+
+const fileIds = (files: IAttachmentFile[] = []): string =>
+  files.map(({ storedFileId }) => storedFileId).join();
+
+/**
+ * The form of a journal entry of design 4.2 (Figma 736:290155): "Thông tin chung", the posting
+ * suggestions, "Các dòng Nợ Có", "Tệp đính kèm", then the buttons the place using it gives. A
+ * refused save marks what is wrong and says it all at once. Used by "Thêm bút toán", "Sửa bút toán
+ * nháp" (UF-1) and "Sửa bút toán" (UF-2).
+ */
+export const JournalEntryForm = <TIntent extends string>({
+  lookups,
+  defaultValues,
+  initialFiles,
+  lockedFields = [],
+  notice,
+  generalInfoExtra,
+  submitIntent,
+  onSave,
+  isSaving,
+  saveError,
+  renderActions,
+}: IJournalEntryFormProps<TIntent>) => {
+  const { t } = useTranslation('journal');
+  const form = useForm<TEntryFormValues>({
+    resolver: zodResolver(entryFormSchema),
+    defaultValues,
+  });
+  const values = useEntryValues(form.control);
+  const lines = useEntryLines(form);
+  const pairs = useEntryPairs(form);
+  const foreign = useForeignLines(form, lines);
+  const numbering = useDocumentNumber(form, lockedFields.includes('documentNumber'));
+  const uploads = useAttachmentUploads({ initialFiles });
+  const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
+  const preview = useEntryPreview(values, extras);
+  const report = useEntryFormReport({
+    errors: form.formState.errors,
+    error: saveError,
+    values,
+    documentNumber: numbering.shown,
+  });
+  useUnsavedChanges(form.formState.isDirty || fileIds(uploads.files) !== fileIds(initialFiles));
+
+  const save = (intent: TIntent) =>
+    form.handleSubmit((typed) => {
+      // Only the rows of the way chosen are sent, so only those are moved up.
+      const rows =
+        typed.inputMode === EJournalEntryInputMode.Pair
+          ? { pairs: pairs.compact() }
+          : { lines: lines.compact() };
+      onSave(toJournalEntryInput({ ...typed, ...rows }, extras), intent);
+    });
+
+  return (
+    <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
+      {notice}
+      <GeneralInfoCard
+        extra={generalInfoExtra}
+        fieldTexts={report.fieldTexts}
+        form={form}
+        lockedFields={lockedFields}
+        lookups={lookups}
+        numbering={numbering}
+        onEntryRateChange={foreign.followEntry}
+      />
+      {report.notice ? (
+        <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
+          {report.notice}
+        </Callout>
+      ) : null}
+      <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+      <EntryLinesCard
+        currencyCode={values.currencyCode}
+        foreign={foreign}
+        lines={lines}
+        lookups={lookups}
+        mode={values.inputMode}
+        onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
+        pairs={pairs}
+        preview={preview}
+        report={report}
+      />
+      <EntryCard title={t('entryForm.attachments.title')}>
+        <AttachmentPicker
+          buttonSide="end"
+          className={styles.attachments}
+          hint={t('entryForm.attachments.hint')}
+          uploads={uploads}
+        />
+      </EntryCard>
+      <div className={styles.actions}>
+        {renderActions({ save, isBusy: isSaving || uploads.isUploading })}
+      </div>
+    </form>
+  );
+};
