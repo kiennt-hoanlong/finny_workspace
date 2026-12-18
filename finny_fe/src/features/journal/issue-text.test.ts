@@ -2,7 +2,7 @@ import { EJournalIssueCode, EJournalIssueSeverity } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
-import { getJournalIssueText } from './journal-issue-text';
+import { formatJournalIssue } from './issue-text';
 
 import type { IJournalIssue } from '@finny/shared';
 
@@ -26,9 +26,9 @@ const issue = (code: IJournalIssue['code'], rest: Partial<IJournalIssue> = {}): 
   ...rest,
 });
 
-describe('getJournalIssueText', () => {
+describe('formatJournalIssue', () => {
   const tell = (value: IJournalIssue) =>
-    getJournalIssueText(createI18n('vi').getFixedT('vi', 'journal'), value, context);
+    formatJournalIssue(createI18n('vi').getFixedT('vi', 'journal'), value, context);
 
   it('names the period, the day and the amount as the books write them', () => {
     expect(tell(issue(EJournalIssueCode.PeriodNotOpen, { params: { period: '2027-01' } }))).toBe(
@@ -63,7 +63,7 @@ describe('getJournalIssueText', () => {
     };
 
     expect(
-      getJournalIssueText(
+      formatJournalIssue(
         createI18n('vi').getFixedT('vi', 'journal'),
         issue(EJournalIssueCode.LineFundSourceRequired, { lineNo: 2 }),
         pairs,
@@ -109,5 +109,19 @@ describe('getJournalIssueText', () => {
 
   it('has no sentence for a code this form does not reach', () => {
     expect(tell(issue(EJournalIssueCode.ReversalOriginalNotPosted))).toBeNull();
+  });
+
+  it('says what the issue carries when no form is around it', () => {
+    const t = createI18n('vi').getFixedT('vi', 'journal');
+
+    expect(
+      formatJournalIssue(
+        t,
+        issue(EJournalIssueCode.LineFundSourceRequired, {
+          lineNo: 3,
+          params: { accountCode: '1121' },
+        }),
+      ),
+    ).toBe('Dòng 3: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền');
   });
 });

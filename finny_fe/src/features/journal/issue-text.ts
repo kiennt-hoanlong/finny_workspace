@@ -1,22 +1,33 @@
 import { EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
 
+import { useSessionQuery } from '@/features/auth';
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
-import { formatMonth } from '../../format';
+import { formatMonth } from './format';
 
-import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
+import type { ICodedRef, IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
-import type { IEntryLineSlot } from './entry-input';
+/** Where a line the server numbers sits on a screen that shows the entry its own way. */
+export interface IJournalIssueLineSlot {
+  /** The row on screen, from 0. A pair of "Cặp Nợ Có" is one row of two lines. */
+  row: number;
+  account: ICodedRef | null;
+  dueDate: string | null;
+}
 
-/** What the sentences quote of the form: the server names a line, the form knows its row. */
-export interface IIssueTextContext {
-  documentDate: string | null;
-  /** Where each line sent sits on the form, by `lineNo` from 1. */
-  slots: IEntryLineSlot[];
+/**
+ * What a screen knows beyond the issue itself, all optional: the sentence then quotes it, and
+ * otherwise says what the issue carries.
+ */
+export interface IJournalIssueContext {
+  documentDate?: string | null;
+  /** By `lineNo` from 1: rows on screen that differ from line numbers, as on the form. */
+  slots?: IJournalIssueLineSlot[];
   /** The document number on screen: typed, or the one expected. */
-  documentNumber: string;
-  companyName: string;
+  documentNumber?: string;
+  companyName?: string;
 }
 
 const asText = (param: TJournalIssueParam | undefined): string =>
@@ -69,18 +80,22 @@ const asList = (param: TJournalIssueParam | undefined): string[] =>
 
 /**
  * The sentence design 4.2 and 4.4 draw for one thing wrong with an entry, or the one of the spec
- * where the design draws none. `null` for a code that has no sentence yet: the row or the box is
- * still marked.
+ * where the design draws none, out of the code, the line and the params of the issue. A screen
+ * that knows more passes it as `context`. `null` for a code that has no sentence yet: a screen
+ * still marks the row or the box.
  */
-export const getJournalIssueText = (
+export const formatJournalIssue = (
   t: TFunction<'journal'>,
   { code, lineNo, field, params = {} }: IJournalIssue,
-  { documentDate, slots, documentNumber, companyName }: IIssueTextContext,
+  context: IJournalIssueContext = {},
 ): string | null => {
-  const slot = lineNo === undefined ? undefined : slots[lineNo - 1];
+  const slot = lineNo === undefined ? undefined : context.slots?.[lineNo - 1];
   // A pair is one row of the form: its two lines are said by the number of the row.
   const rowNo = slot ? slot.row + 1 : lineNo;
   const accountCode = slot?.account?.code ?? asText(params.accountCode);
+  const documentNumber = context.documentNumber ?? asText(params.documentNumber);
+  const documentDate = context.documentDate ?? asText(params.documentDate);
+  const companyName = context.companyName ?? asText(params.companyName);
   const quoted = { lineNo: rowNo, accountCode, number: documentNumber };
 
   switch (code) {
@@ -144,10 +159,21 @@ export const getJournalIssueText = (
     case EJournalIssueCode.LineDueDateBeforeDocumentDate:
       return t('entryForm.issue.LINE_DUE_DATE_BEFORE_DOCUMENT_DATE', {
         lineNo: rowNo,
-        dueDate: asDay(slot?.dueDate),
+        dueDate: asDay(slot?.dueDate ?? asText(params.dueDate)),
         documentDate: asDay(documentDate),
       });
     default:
       return null;
   }
+};
+
+/**
+ * `formatJournalIssue` with the words of the page and the name of the working company, for any
+ * screen that lists what an entry lacks.
+ */
+export const useJournalIssueText = () => {
+  const { t } = useTranslation('journal');
+  const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
+  return (issue: IJournalIssue, context: IJournalIssueContext = {}): string | null =>
+    formatJournalIssue(t, issue, { companyName, ...context });
 };

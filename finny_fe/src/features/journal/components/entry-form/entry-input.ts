@@ -12,7 +12,7 @@ import {
   isBlankEntryPair,
 } from '../../form-schemas';
 
-import type { ICodedRef, IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
+import type { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
 
 import type {
   TEntryFormValues,
@@ -20,6 +20,7 @@ import type {
   TEntryPairFormValues,
   TEntrySideFormValues,
 } from '../../form-schemas';
+import type { IJournalIssueLineSlot } from '../../issue-text';
 import type { IAttachmentFile } from '../pickers';
 
 /** What the form does not hold itself: the number the system expects, the files uploaded. */
@@ -52,13 +53,9 @@ export const compactEntryPairs = (pairs: TEntryPairFormValues[]): TEntryPairForm
 };
 
 /** Where a line the server numbers sits on the form, and what the sentences quote of it. */
-export interface IEntryLineSlot {
-  /** The row of the form, from 0. */
-  row: number;
+export interface IEntryLineSlot extends IJournalIssueLineSlot {
   /** The side of a pair; `null` for a row of "Từng dòng". */
   side: 'debit' | 'credit' | null;
-  account: ICodedRef | null;
-  dueDate: string | null;
 }
 
 /** For each `lineNo` of what is sent, from 1, the row of the form it comes from. */
