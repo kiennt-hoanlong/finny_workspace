@@ -60,7 +60,8 @@
     "next": "Next page",
     "last": "Last page",
     "pageSize": "Rows per page",
-    "total": "Total: {{total}}"
+    "totalRows": "Total rows: {{total}}",
+    "totalRuns": "Total runs: {{total}}"
   },
   "pickers": {
     "account": {

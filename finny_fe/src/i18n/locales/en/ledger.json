@@ -1,1 +1,57 @@
-{}
+{
+  "balances": {
+    "title": "Balances",
+    "tabs": "Tables of the Balances page",
+    "scope": "period {{period}}",
+    "noPeriodTitle": "No accounting period yet",
+    "noPeriodHint": "The company has no accounting period on Finny yet, so there are no balances to show."
+  },
+  "action": {
+    "export": "Export to Excel"
+  },
+  "export": {
+    "empty": "There is no line to export. Change the filters"
+  },
+  "filter": {
+    "inline": "{{label}}: {{value}}",
+    "fromPeriod": "From period",
+    "toPeriod": "To period",
+    "currency": "Currency",
+    "allCurrencies": "All",
+    "account": "Account",
+    "chooseAccount": "Choose an account"
+  },
+  "column": {
+    "account": "Account",
+    "party": "Party",
+    "openingDebit": "Opening debit",
+    "openingCredit": "Opening credit",
+    "periodDebit": "Debit movement",
+    "periodCredit": "Credit movement",
+    "closingDebit": "Closing debit",
+    "closingCredit": "Closing credit"
+  },
+  "total": "Total",
+  "trialBalance": {
+    "title": "Trial balance",
+    "includeZero": "Show accounts without figures",
+    "note": "Accounts without figures are hidden · click a figure to trace it",
+    "noteWithZero": "Click a figure to trace it",
+    "byParty": "View by party",
+    "toggle": "Account {{account}}",
+    "emptyTitle": "No figures yet",
+    "emptyHint": "No account has a balance or a movement in the chosen periods. Turn on \"Show accounts without figures\" to see every account."
+  },
+  "partyBalances": {
+    "title": "Balances by party",
+    "cardTitle": "Balances by party · {{account}}",
+    "note": "Period {{period}} · the total row equals the figures of {{account}} in the trial balance",
+    "footnote": "Click a figure to trace it to the sub-ledger and the entries. A merged partner counts in the row of the partner that was kept.",
+    "notTracked": "Account {{account}} keeps no balance by party. Choose an account that tracks receivables or payables by party",
+    "emptyTitle": "No balances by party yet",
+    "emptyHint": "Choose an account that keeps balances by party, such as 131, 331, 141.",
+    "party": "{{code}} {{name}}",
+    "masked": "Employee (hidden)",
+    "noParty": "No party"
+  }
+}
