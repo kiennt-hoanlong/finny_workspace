@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
+import { ISendOptions, MailSendError } from '../../mail/mail-transport';
 import { MailService } from '../../mail/mail.service';
 import { UsersService } from '../users/users.service';
 import { ENotificationKind, INotificationPayloads, TNotificationKind } from './notification-kinds';
@@ -35,6 +36,11 @@ export interface ITemporaryPasswordMail {
 
 interface IFailure {
   attempts: number;
+  canRetry: boolean;
+}
+
+interface ISendFailure {
+  reason: string;
   canRetry: boolean;
 }
 
@@ -170,7 +176,7 @@ export class NotificationsService implements OnModuleDestroy {
         attempts: 1,
         ...(outcome === null
           ? { status: OutboxStatus.SENT, sentAt: new Date() }
-          : { status: OutboxStatus.FAILED, lastError: outcome }),
+          : { status: OutboxStatus.FAILED, lastError: outcome.reason }),
       },
     });
     return outcome === null;
@@ -187,7 +193,7 @@ export class NotificationsService implements OnModuleDestroy {
     if (!notice || notice.status === OutboxStatus.SENT) {
       return null;
     }
-    const outcome = await this.sendStored(notice.kind, notice.payload, notice.recipientUserIds[0]);
+    const outcome = await this.sendStored(notice);
     const updated = await this.prisma.notificationOutbox.update({
       where: { id: noticeId },
       data: {
@@ -205,11 +211,17 @@ export class NotificationsService implements OnModuleDestroy {
    * What is stored may be anything. A notice nobody can receive, or whose content cannot be
    * read, fails for good: sending it again would fail the same way.
    */
-  private async sendStored(
-    kind: string,
-    payload: unknown,
-    recipientId: string | undefined,
-  ): Promise<{ reason: string; canRetry: boolean } | null> {
+  private async sendStored({
+    id,
+    kind,
+    payload,
+    recipientUserIds: [recipientId],
+  }: {
+    id: string;
+    kind: string;
+    payload: unknown;
+    recipientUserIds: string[];
+  }): Promise<ISendFailure | null> {
     let content: Parameters<typeof toMailMessage>[1];
     let address: string | null;
     try {
@@ -222,20 +234,24 @@ export class NotificationsService implements OnModuleDestroy {
     if (!email) {
       return { reason: 'The notice has no recipient', canRetry: false };
     }
-    const reason = await this.send(email, content);
-    return reason === null ? null : { reason, canRetry: true };
+    // Every try of one notice carries the same key: a try that reached the mail service before
+    // failing on the way back does not lead to a second mail.
+    return this.send(email, content, { idempotencyKey: `notice/${id}` });
   }
 
-  /** `null` when the mail server took the message, the reason otherwise. */
+  /** `null` when the mail service took the message, the failure otherwise. */
   private async send(
     to: string,
     content: Parameters<typeof toMailMessage>[1],
-  ): Promise<string | null> {
+    options?: ISendOptions,
+  ): Promise<ISendFailure | null> {
     try {
-      await this.mail.send(toMailMessage(to, content));
+      await this.mail.send(toMailMessage(to, content), options);
       return null;
     } catch (error) {
-      return messageOf(error);
+      // Only the mail service knows a lasting refusal; anything else may pass.
+      const canRetry = error instanceof MailSendError ? error.isRetryable : true;
+      return { reason: messageOf(error), canRetry };
     }
   }
 

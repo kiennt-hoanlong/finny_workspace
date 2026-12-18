@@ -14,9 +14,9 @@ name: _Deploy
 #               POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET,
 #               PII_ENCRYPTION_KEY (openssl rand -base64 32; never change it once data exists)
 #               PII_HASH_KEY (openssl rand -base64 32, another one; never change it once data exists)
-#               optional MAIL_HOST, MAIL_USER, MAIL_PASS
+#               optional MAIL_HOST, MAIL_USER, MAIL_PASS, RESEND_API_KEY (with MAIL_PROVIDER resend)
 #   variables   IMAGE_PREFIX (ends with "/"), optional DEPLOY_PATH (default: app), LOG_LEVEL,
-#               MAIL_PORT, MAIL_SECURE, MAIL_FROM, TRUST_PROXY (see the compose file),
+#               MAIL_PROVIDER (smtp or resend), MAIL_PORT, MAIL_SECURE, MAIL_FROM, TRUST_PROXY (see the compose file),
 #               WEB_APP_URL (the address users open, e.g. https://finny-dev.duckdns.org: links in notices)
 # One-time on the VM: `docker login` to the registry with a read-only account and SERVER_USER able
 # to run docker without sudo. With an nginx service: <DEPLOY_PATH>/certs/server.{crt,key}, ports 80/443.
@@ -88,6 +88,8 @@ jobs:
           PII_ENCRYPTION_KEY: ${{ secrets.PII_ENCRYPTION_KEY }}
           PII_HASH_KEY: ${{ secrets.PII_HASH_KEY }}
           LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+          MAIL_PROVIDER: ${{ vars.MAIL_PROVIDER }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_HOST: ${{ secrets.MAIL_HOST }}
           MAIL_PORT: ${{ vars.MAIL_PORT }}
           MAIL_SECURE: ${{ vars.MAIL_SECURE }}
@@ -120,13 +122,17 @@ jobs:
             errors+=("PII_HASH_KEY must be 32 bytes in base64 (openssl rand -base64 32)")
           [[ -z "$PII_HASH_KEY" || "$PII_HASH_KEY" != "$PII_ENCRYPTION_KEY" ]] ||
             errors+=("PII_HASH_KEY and PII_ENCRYPTION_KEY must differ")
+          [[ -z "$MAIL_PROVIDER" || "$MAIL_PROVIDER" == smtp || "$MAIL_PROVIDER" == resend ]] ||
+            errors+=("MAIL_PROVIDER must be smtp or resend")
+          [[ "$MAIL_PROVIDER" != resend || -n "$RESEND_API_KEY" ]] ||
+            errors+=("RESEND_API_KEY is required when MAIL_PROVIDER is resend")
           # The backend refuses to start on anything but an absolute URL.
           [[ -z "$WEB_APP_URL" || "$WEB_APP_URL" =~ ^https?://[^[:space:]/]+(/[^[:space:]]*)?$ ]] ||
             errors+=("WEB_APP_URL must be an absolute URL such as https://finny.example.com")
 
           env_keys=(IMAGE_PREFIX POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PII_ENCRYPTION_KEY PII_HASH_KEY
             INFRA_NETWORK
-            PGDATA_VOLUME LOG_LEVEL MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASS MAIL_FROM
+            PGDATA_VOLUME LOG_LEVEL MAIL_PROVIDER RESEND_API_KEY MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASS MAIL_FROM
             TRUST_PROXY WEB_APP_URL)
           for name in "${env_keys[@]}"; do
             # Values are written single-quoted, which Compose reads literally.

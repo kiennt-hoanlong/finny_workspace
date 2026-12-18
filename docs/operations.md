@@ -139,7 +139,7 @@ docker compose exec backend node dist/setup.js --data /run/setup-data.json
 
 - **Tệp dữ liệu** có họ tên, email, mã nhân viên, ngày vào làm của tám người và mã của tám phòng ban. Script kiểm tệp trước; sai chỗ nào thì dừng và nêu chỗ đó, không lưu gì.
 - **Chạy lại** trên database đã cài đặt thì script báo "already set up" và không đổi gì.
-- **Email mật khẩu tạm** cần SMTP thật (`MAIL_*`). Mật khẩu tạm chỉ có trong email, hạn 24 giờ, không lưu ở đâu khác và không tự gửi lại. Sau khi chạy, xem bảng `notification_outbox`: dòng `TEMP_PASSWORD` có `status = FAILED` là email chưa tới.
+- **Email mật khẩu tạm** cần một dịch vụ gửi thư thật (mục 9). Mật khẩu tạm chỉ có trong email, hạn 24 giờ, không lưu ở đâu khác và không tự gửi lại. Sau khi chạy, xem bảng `notification_outbox`: dòng `TEMP_PASSWORD` có `status = FAILED` là email chưa tới.
 - **Gửi lại cho quản trị viên chưa từng đăng nhập** (mật khẩu tạm hết hạn, hoặc email lúc cài đặt bị lỗi):
 
   ```bash
@@ -158,8 +158,23 @@ docker compose exec backend node dist/setup.js --data /run/setup-data.json
 
 Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đổi đã lưu, không qua tiến trình nền. Bảng `notification_outbox` là sổ theo dõi từng tin: `PENDING` (chờ gửi), `SENT`, `FAILED`, kèm số lần thử và lỗi cuối.
 
-- Tin lỗi được tự gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS` (mặc định 5 phút), rồi giữ `FAILED`.
+- Tin lỗi được tự gửi lại 3 lần, cách nhau `NOTIFICATION_RETRY_SECONDS` (mặc định 5 phút), rồi giữ `FAILED`. Lỗi mà dịch vụ gửi thư báo là lâu dài (Resend trả 4xx khác 429, ví dụ domain chưa xác minh) thì không gửi lại: sửa cấu hình trước.
+- Mọi lần gửi của một tin mang cùng khóa chống trùng `notice/<id>`: một lần gửi đã tới Resend nhưng lỗi trên đường về không sinh thêm email khi gửi lại.
 - Các lần gửi lại được hẹn giờ trong bộ nhớ: backend khởi động lại thì tin đang chờ gửi lại ở nguyên trạng thái `FAILED`, và tin vừa lưu mà chưa kịp gửi ở lại `PENDING`. Sau một lần backend dừng đột ngột, kiểm hai trạng thái này.
+
+### Chọn dịch vụ gửi thư
+
+`MAIL_PROVIDER` chọn dịch vụ; mọi dịch vụ dùng chung `MAIL_FROM`.
+
+| `MAIL_PROVIDER` | Biến riêng | Dùng khi |
+| --- | --- | --- |
+| `smtp` (mặc định) | `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASS` | Mailpit ở local và trên dev, hoặc dịch vụ có SMTP (AWS SES SMTP, ...) |
+| `resend` | `RESEND_API_KEY` (secret) | Gửi thư thật qua Resend |
+
+- Chọn `resend` mà thiếu `RESEND_API_KEY` thì backend không khởi động, workflow deploy cũng báo lỗi trước khi deploy.
+- Resend chỉ gửi từ domain đã xác minh (bản ghi SPF, DKIM trong DNS). Chưa có domain thì chỉ gửi được từ `onboarding@resend.dev` tới email chủ tài khoản Resend: đủ để thử ở local, không đủ cho người dùng thật.
+- Bật trên một môi trường: GitHub Environment thêm secret `RESEND_API_KEY`, biến `MAIL_PROVIDER=resend` và `MAIL_FROM` thuộc domain đã xác minh, rồi deploy lại.
+- Thêm dịch vụ khác (AWS SES API, GCP, ...): một lớp mới kế thừa `MailTransport` trong `finny_be/src/mail/`, một giá trị trong `EMailProvider`, biến riêng trong `env.schema.ts` và một nhánh trong `createMailTransport`. Phần gửi thông báo không phải sửa.
 
 ### Email mật khẩu tạm
 
