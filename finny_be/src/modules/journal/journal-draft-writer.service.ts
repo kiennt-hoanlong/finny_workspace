@@ -175,8 +175,11 @@ export class JournalDraftWriterService {
     ];
   }
 
-  /** Api-catalogue 4: a file of another person, company or purpose cannot be linked. */
-  private async assertOwnFiles(
+  /**
+   * Api-catalogue 4: a file of another person, company or purpose cannot be linked. Also asked by
+   * the files of a posted entry (routes 3.2, 3.4, 3.7).
+   */
+  async assertOwnFiles(
     tx: TTx,
     companyId: string,
     added: readonly IJournalAttachmentInput[],

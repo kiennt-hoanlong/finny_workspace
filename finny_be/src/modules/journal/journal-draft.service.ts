@@ -15,7 +15,7 @@ import {
   ISavedJournalEntry,
   IUpdateJournalEntryInput,
 } from '@finny/shared';
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -329,7 +329,8 @@ export class JournalDraftService {
 
   /**
    * Data-design 5.1, last paragraph: a draft of a payroll import keeps its date and its document
-   * type; a reversal changes only its date, its basis and its files, the rest is kept as saved.
+   * type; a reversal changes only its date, its basis and its files, the rest is kept as saved. Its
+   * document date goes with its posting date (QT-21, the CHECK of `journal_entries`).
    */
   private composeEffectiveInput(
     saved: TSavedEntry,
@@ -347,13 +348,10 @@ export class JournalDraftService {
     if (saved.kind !== EJournalEntryKind.Reversal) {
       return input;
     }
-    if (input.post === true) {
-      // Posting a reversal (QT-21, steps 9 and 11 of 5.2) comes with the routes of G3.
-      throw new NotImplementedException('Posting a reversal is not available yet');
-    }
     return {
       ...toEntryInput(saved),
       postingDate: input.postingDate,
+      documentDate: input.postingDate,
       attachments: input.attachments,
     };
   }

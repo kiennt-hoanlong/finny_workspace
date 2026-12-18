@@ -62,7 +62,26 @@ export interface ICashFlowRebuild {
   keepSavedChoices: boolean;
   actorId: string;
   at: Date;
+  /**
+   * An amendment (data-design 5.4 step 10), by `cashFlowGroupKey`: groups whose indicator chosen by
+   * hand is not kept, since their cash or contra accounts changed, or a split of theirs is undone.
+   */
+  resetGroups?: ReadonlySet<string>;
+  /**
+   * An amendment: groups split by hand that are left as they are, every part of them, since their
+   * accounts and their amount did not change (QT-78 g).
+   */
+  untouchedGroups?: ReadonlySet<string>;
 }
+
+/** How a rebuild names one group of one line: the line by its id, which an amendment keeps. */
+export const cashFlowGroupKey = (journalLineId: string, groupNo: number): string =>
+  `${journalLineId}:${groupNo}`;
+
+const FLIPPED_DIRECTION: Readonly<Record<ECashFlowDirection, ECashFlowDirection>> = {
+  [ECashFlowDirection.In]: ECashFlowDirection.Out,
+  [ECashFlowDirection.Out]: ECashFlowDirection.In,
+};
 
 /**
  * The cash lines of an entry (QT-78, data-design 3.6): each line of 111, 112, 113 cut by its contra
@@ -169,8 +188,13 @@ export class JournalCashFlowService {
     const keyOf = (lineNo: number, groupNo: number): string => `${lineNo}:${groupNo}`;
     const editors = new Map<string, IEditor>();
     const kept: ICashFlowChoice[] = [];
+    const isLeftOut = (row: { journalLineId: string; groupNo: number }): boolean => {
+      const key = cashFlowGroupKey(row.journalLineId, row.groupNo);
+      return options.resetGroups?.has(key) === true || options.untouchedGroups?.has(key) === true;
+    };
     if (options.keepSavedChoices) {
       saved.forEach((row) => {
+        if (isLeftOut(row)) return;
         const lineNo = lineNoById.get(row.journalLineId);
         const isChosen = row.source === ECashFlowIndicatorSource.Accountant && row.partNo === 1;
         if (lineNo === undefined || !isChosen) return;
@@ -236,7 +260,70 @@ export class JournalCashFlowService {
       };
       return [{ journalLineId, groupNo: group.groupNo, data }];
     });
-    await this.write(tx, companyId, entryId, saved, rows);
+    await this.write(tx, companyId, entryId, saved, rows, options.untouchedGroups);
+  }
+
+  /**
+   * Data-design 5.2 step 9 for a reversal (QT-78 f): the cash lines of the original as they are now,
+   * the direction turned around, with their indicators and every part an accountant split them
+   * into. The mapping is not read: the reversal undoes what the original reported. A line of the
+   * reversal has the `lineNo` of the line of the original it turns around (5.3).
+   */
+  async copyReversed(
+    tx: TTx,
+    companyId: string,
+    entries: { originalId: string; reversalId: string },
+  ): Promise<void> {
+    const [original, reversalLines] = await Promise.all([
+      tx.cashFlowLine.findMany({
+        where: { journalEntryId: entries.originalId },
+        orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
+        select: {
+          journalLine: { select: { lineNo: true } },
+          groupNo: true,
+          partNo: true,
+          direction: true,
+          amount: true,
+          contraAccountIds: true,
+          contraAccountText: true,
+          contraPartnerId: true,
+          classification: true,
+          indicatorId: true,
+          source: true,
+          autoClassification: true,
+          autoIndicatorId: true,
+          sources: true,
+          editedById: true,
+          editedAt: true,
+          editReason: true,
+        },
+      }),
+      tx.journalEntryLine.findMany({
+        where: { journalEntryId: entries.reversalId },
+        select: { id: true, lineNo: true },
+      }),
+    ]);
+    const lineIdByNo = new Map(reversalLines.map(({ id, lineNo }) => [lineNo, id]));
+    await tx.cashFlowLine.deleteMany({ where: { journalEntryId: entries.reversalId } });
+    const copies = original.flatMap(
+      ({ journalLine, sources, ...row }): Prisma.CashFlowLineCreateManyInput[] => {
+        const journalLineId = lineIdByNo.get(journalLine.lineNo);
+        if (journalLineId === undefined) return [];
+        return [
+          {
+            ...row,
+            sources: sources ?? [],
+            direction: FLIPPED_DIRECTION[row.direction],
+            companyId,
+            journalEntryId: entries.reversalId,
+            journalLineId,
+          },
+        ];
+      },
+    );
+    if (copies.length > 0) {
+      await tx.cashFlowLine.createMany({ data: copies });
+    }
   }
 
   private async write(
@@ -245,16 +332,23 @@ export class JournalCashFlowService {
     entryId: string,
     saved: readonly { id: string; journalLineId: string; groupNo: number; partNo: number }[],
     rows: readonly ICashFlowRow[],
+    untouchedGroups: ReadonlySet<string> = new Set(),
   ): Promise<void> {
     const savedByKey = new Map(
       saved
         .filter(({ partNo }) => partNo === 1)
-        .map((row) => [`${row.journalLineId}:${row.groupNo}`, row.id]),
+        .map((row) => [cashFlowGroupKey(row.journalLineId, row.groupNo), row.id]),
     );
-    const keptIds = new Set<string>();
+    // A split left as it is keeps every one of its rows, untouched.
+    const keptIds = new Set<string>(
+      saved
+        .filter((row) => untouchedGroups.has(cashFlowGroupKey(row.journalLineId, row.groupNo)))
+        .map(({ id }) => id),
+    );
     const created: Prisma.CashFlowLineCreateManyInput[] = [];
     for (const { journalLineId, groupNo, data } of rows) {
-      const id = savedByKey.get(`${journalLineId}:${groupNo}`);
+      if (untouchedGroups.has(cashFlowGroupKey(journalLineId, groupNo))) continue;
+      const id = savedByKey.get(cashFlowGroupKey(journalLineId, groupNo));
       if (id === undefined) {
         created.push({ ...data, companyId, journalEntryId: entryId, journalLineId, groupNo });
         continue;

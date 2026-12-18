@@ -29,7 +29,6 @@ const check = (overrides: Partial<IActionCheck>): IActionCheck => ({
   held: ACCOUNTANT,
   companyIsActive: true,
   periodIsLocked: false,
-  hasReversal: false,
   hasCashFlowLines: false,
   ...overrides,
 });
@@ -74,12 +73,30 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ]);
   });
 
-  it('offers a posted entry of a locked period only print, duplicate and reverse', () => {
+  it('keeps amend, cancel and reverse on a locked period: 3.1 says why (lệ 9, UF-2)', () => {
     expect(
       composeAllowedActions(
         check({ status: EJournalEntryStatus.Posted, periodIsLocked: true, hasCashFlowLines: true }),
       ),
-    ).toEqual([Print, Duplicate, Reverse]);
+    ).toEqual([Print, Duplicate, Amend, Cancel, Reverse]);
+  });
+
+  it('amends and cancels with Sửa hủy, reverses with Ghi sổ', () => {
+    const posted = { status: EJournalEntryStatus.Posted };
+    expect(
+      composeAllowedActions(check({ ...posted, held: cells(EPermissionAction.AmendPosted) })),
+    ).toEqual([Print, Amend, Cancel, EJournalEntryAction.Attach]);
+    expect(
+      composeAllowedActions(check({ ...posted, held: cells(EPermissionAction.Post) })),
+    ).toEqual([Print, Reverse]);
+  });
+
+  it('neither amends, cancels nor reverses a reversal', () => {
+    expect(
+      composeAllowedActions(
+        check({ status: EJournalEntryStatus.Posted, kind: EJournalEntryKind.Reversal }),
+      ),
+    ).toEqual([Print, EJournalEntryAction.Attach]);
   });
 
   it('offers no write on an inactive company (FIN-01 QT-16.2)', () => {
@@ -104,7 +121,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
   it('neither amends nor reverses an entry already reversed, and redoes it', () => {
     expect(
       composeAllowedActions(
-        check({ status: EJournalEntryStatus.Reversed, hasReversal: true, hasCashFlowLines: true }),
+        check({ status: EJournalEntryStatus.Reversed, hasCashFlowLines: true }),
       ),
     ).toEqual([
       Print,

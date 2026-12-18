@@ -110,7 +110,6 @@ export class JournalEntryReadService {
         held: access.held,
         companyIsActive: row.company.status === ECompanyStatus.Active,
         periodIsLocked,
-        hasReversal: related.some(({ relation }) => relation === EJournalEntryRelation.Reversal),
         hasCashFlowLines: row.cashFlowLines.length > 0,
       }),
     };
