@@ -1,1 +1,158 @@
-{}
+{
+  "title": "Đối soát số dư",
+  "breadcrumb": "Đường dẫn",
+  "accounting": "Kế toán",
+  "company": "Công ty: {{company}}",
+  "system": "Hệ thống",
+  "tabs": {
+    "label": "Thẻ của Đối soát số dư",
+    "runs": "Lượt đối soát",
+    "open": "Dòng chưa xử lý",
+    "openCount": "Dòng chưa xử lý · {{count}}"
+  },
+  "kind": {
+    "NIGHTLY": "Hằng đêm",
+    "PERIOD_LOCK": "Khóa kỳ",
+    "RECALCULATION": "Tính lại"
+  },
+  "runStatus": {
+    "RUNNING": "Đang chạy",
+    "DONE": "Xong",
+    "FAILED": "Lỗi"
+  },
+  "lineStatus": {
+    "OPEN": "Chưa xử lý",
+    "RESOLVED": "Đã xử lý"
+  },
+  "filters": {
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "pickDay": "Chọn ngày",
+    "kind": "Loại lượt",
+    "status": "Trạng thái",
+    "all": "Tất cả",
+    "openOnly": "Chỉ lượt có dòng lệch chưa xử lý"
+  },
+  "runs": {
+    "title": "Lượt đối soát",
+    "order": "Mới nhất ở trên",
+    "column": {
+      "kind": "Loại lượt",
+      "startedAt": "Thời điểm bắt đầu",
+      "finishedAt": "Thời điểm kết thúc",
+      "triggeredBy": "Người làm",
+      "status": "Trạng thái",
+      "discrepancyCount": "Số dòng lệch"
+    },
+    "empty": "Chưa có lượt đối soát nào",
+    "emptyFiltered": "Không có lượt đối soát nào khớp bộ lọc",
+    "failedNote": "Lượt Lỗi: quản trị viên nhận tin việc chạy nền bị hỏng, kế toán trưởng nhận tin Lark nhóm Việc cần xử lý; đêm sau hệ thống chạy lượt mới."
+  },
+  "lines": {
+    "title": "Dòng chênh lệch của lượt {{day}}",
+    "pairs": "Ba cặp: phát sinh Nợ, phát sinh Có, số dư cuối kỳ",
+    "closedTitle": "Dòng chênh lệch đã đóng",
+    "remainingTitle": "Dòng chênh lệch còn lại",
+    "count": "{{count}} dòng",
+    "maskedParty": "Nhân viên (đã ẩn)",
+    "openLedger": "Mở sổ cái tài khoản {{account}} kỳ {{period}}",
+    "column": {
+      "period": "Kỳ",
+      "account": "Tài khoản",
+      "party": "Đối tượng",
+      "storedDebit": "Nợ đang lưu",
+      "recomputedDebit": "Nợ tính lại",
+      "storedCredit": "Có đang lưu",
+      "recomputedCredit": "Có tính lại",
+      "storedClosing": "Dư đang lưu",
+      "recomputedClosing": "Dư tính lại",
+      "storedBalance": "Số dư đang lưu",
+      "recomputedBalance": "Số dư tính lại",
+      "difference": "Chênh lệch",
+      "status": "Trạng thái",
+      "resolutionStatus": "Trạng thái xử lý",
+      "firstRun": "Lượt phát hiện đầu tiên",
+      "lastRun": "Lượt gần nhất",
+      "note": "Ghi chú"
+    }
+  },
+  "recalculationRun": {
+    "title": "Lượt tính lại {{time}}",
+    "kind": "Loại lượt",
+    "triggeredBy": "Người làm",
+    "note": "Ghi chú nguyên nhân",
+    "id": "Mã lượt"
+  },
+  "open": {
+    "title": "Dòng chưa xử lý",
+    "order": "Mọi dòng chưa xử lý, sắp theo kỳ, tài khoản, đối tượng",
+    "run": "{{kind}} {{day}}",
+    "empty": "Không có dòng chênh lệch nào chưa xử lý"
+  },
+  "resolve": {
+    "title": "Xử lý chênh lệch",
+    "line": "Dòng {{line}} · lệch {{difference}}",
+    "lineViewOnly": "Dòng {{line}} · lệch {{difference}} · chỉ xem",
+    "note": "Ghi chú xử lý",
+    "notePlaceholder": "Nhập nguyên nhân và cách xử lý",
+    "noteRequired": "Chưa có ghi chú xử lý. Hãy nhập nguyên nhân và cách xử lý",
+    "noteTooLong": "Ghi chú xử lý tối đa {{max}} ký tự",
+    "mark": "Đánh dấu đã xử lý",
+    "recalculate": "Tính lại số dư từ sổ",
+    "hint": "Đã tìm ra và sửa nguyên nhân bằng bút toán: bấm Đánh dấu đã xử lý. Bút toán đúng mà số dư lưu sai: bấm Tính lại số dư từ sổ",
+    "viewOnly": "Bạn chỉ có quyền xem",
+    "marked": "Đã đánh dấu đã xử lý {{count}} dòng chênh lệch",
+    "outdated": "Dòng chênh lệch này vừa được xử lý. Danh sách đã tải lại",
+    "failed": "Chưa đánh dấu được dòng chênh lệch",
+    "filesHint": "Tệp bằng chứng, tối đa {{count}} tệp, mỗi tệp {{size}} MB",
+    "fileLimit": "Mỗi dòng chỉ gắn tối đa {{count}} tệp. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại"
+  },
+  "result": {
+    "label": "Kết quả xử lý",
+    "resolver": "Người xử lý",
+    "note": "Ghi chú xử lý",
+    "by": "{{name}} · {{time}}",
+    "MANUAL": "Đã đánh dấu đã xử lý",
+    "RECALCULATION": "Đã tính lại từ sổ",
+    "AUTO": "Tự đóng vì lượt sau không còn lệch",
+    "files": "Tệp bằng chứng",
+    "download": "Tải tệp {{name}}"
+  },
+  "dialog": {
+    "title": "Tính lại số dư từ sổ",
+    "description": "Số dư đang lưu của {{company}} ở mọi kỳ, kể cả kỳ đã khóa, sẽ được tính lại từ các dòng bút toán. Không bút toán nào bị sửa.",
+    "cancel": "Không",
+    "confirm": "Tính lại"
+  },
+  "callout": {
+    "found": {
+      "title": "Lượt {{day}} có {{count}} dòng lệch",
+      "notified": "Đã báo qua Lark cho người có quyền Xác nhận chênh lệch và gửi thông báo kiểm soát cho Tổng giám đốc.",
+      "periods": "Kỳ {{periods}} chưa khóa được khi còn dòng lệch."
+    },
+    "recalculated": {
+      "title": "Đã tính lại số dư từ sổ của {{company}}, còn 0 dòng lệch",
+      "body": "Lượt tính lại {{time}} đã đóng {{count}} dòng chênh lệch với ghi chú \"Đã tính lại từ sổ\". Nguyên nhân ghi ở lượt."
+    },
+    "remaining": {
+      "title": "Đã tính lại nhưng vẫn còn {{count}} dòng lệch",
+      "body": "Lệch không do số dư đang lưu. Hãy gửi mã lượt cho đội phát triển kiểm tra."
+    },
+    "failed": {
+      "title": "Chưa tính lại được số dư",
+      "body": "Chưa tính lại được số dư, số dư đang lưu không đổi. Hãy thử lại sau ít phút."
+    },
+    "running": {
+      "title": "Đang tính lại số dư từ sổ của {{company}}",
+      "body": "Kết quả hiện ở đây khi lượt tính lại chạy xong."
+    },
+    "alreadyRunning": "Đang tính lại số dư từ sổ của {{company}}. Hãy chờ lượt đang chạy xong",
+    "blocked": {
+      "title": "Chưa tính lại số dư",
+      "ENTRY_CHECKSUM": "Sổ của {{company}} đang lệch mã kiểm tra ở kỳ {{period}}. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư.",
+      "PERIOD_CHECKSUM": "Sổ của {{company}} đang lệch mã kiểm tra ở kỳ {{period}}. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư.",
+      "NUMBER_GAP": "Sổ của {{company}} đang nhảy số bút toán ở kỳ {{period}}. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư.",
+      "other": "Sổ của {{company}} đang có sự cố sửa dữ liệu chưa giải quyết. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư."
+    }
+  }
+}

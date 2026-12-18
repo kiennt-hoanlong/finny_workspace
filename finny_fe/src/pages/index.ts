@@ -38,3 +38,4 @@ export * from './trial-balance-page';
 export * from './party-balances-page';
 export * from './general-ledger-page';
 export * from './sub-ledger-page';
+export * from './reconciliation-page';
