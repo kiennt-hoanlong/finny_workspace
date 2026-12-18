@@ -159,6 +159,31 @@ td.mismatch {
   overflow-wrap: anywhere;
 }
 
+/* The evidence files of a closed line, one name to a row; a name saves its file. */
+.files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `button.` outranks the height and padding of the button whatever order the sheets load in. */
+button.fileName {
+  height: auto;
+  padding: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+
+.fileError {
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
 /* The card "Xử lý chênh lệch" (Figma 736:356150). */
 .form {
   display: flex;

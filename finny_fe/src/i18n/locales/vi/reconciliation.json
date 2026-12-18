@@ -103,7 +103,9 @@
     "viewOnly": "Bạn chỉ có quyền xem",
     "marked": "Đã đánh dấu đã xử lý {{count}} dòng chênh lệch",
     "outdated": "Dòng chênh lệch này vừa được xử lý. Danh sách đã tải lại",
-    "failed": "Chưa đánh dấu được dòng chênh lệch"
+    "failed": "Chưa đánh dấu được dòng chênh lệch",
+    "filesHint": "Tệp bằng chứng, tối đa {{count}} tệp, mỗi tệp {{size}} MB",
+    "fileLimit": "Mỗi dòng chỉ gắn tối đa {{count}} tệp. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại"
   },
   "result": {
     "label": "Kết quả xử lý",
@@ -112,7 +114,9 @@
     "by": "{{name}} · {{time}}",
     "MANUAL": "Đã đánh dấu đã xử lý",
     "RECALCULATION": "Đã tính lại từ sổ",
-    "AUTO": "Tự đóng vì lượt sau không còn lệch"
+    "AUTO": "Tự đóng vì lượt sau không còn lệch",
+    "files": "Tệp bằng chứng",
+    "download": "Tải tệp {{name}}"
   },
   "dialog": {
     "title": "Tính lại số dư từ sổ",

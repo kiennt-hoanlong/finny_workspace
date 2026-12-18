@@ -103,7 +103,9 @@
     "viewOnly": "You can only view",
     "marked": "Marked {{count}} discrepancy line(s) as resolved",
     "outdated": "This discrepancy line has just been resolved. The lists were loaded again",
-    "failed": "The discrepancy line was not marked"
+    "failed": "The discrepancy line was not marked",
+    "filesHint": "Evidence files, at most {{count}} files, {{size}} MB each",
+    "fileLimit": "A line takes at most {{count}} files. Remove one with Remove file, then choose again"
   },
   "result": {
     "label": "Resolution",
@@ -112,7 +114,9 @@
     "by": "{{name}} · {{time}}",
     "MANUAL": "Marked as resolved",
     "RECALCULATION": "Recalculated from the books",
-    "AUTO": "Closed by itself: a later run no longer differs"
+    "AUTO": "Closed by itself: a later run no longer differs",
+    "files": "Evidence files",
+    "download": "Download {{name}}"
   },
   "dialog": {
     "title": "Recalculate balances from the books",
