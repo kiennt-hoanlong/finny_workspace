@@ -9,8 +9,20 @@ import { journalEntryPath } from '../../config';
 import { useAccountingLookupsQuery, useJournalEntryQuery } from '../../hooks';
 import { EntryForm } from './entry-form';
 import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
+import { useEntrySave } from './use-entry-save';
 
+import type { IJournalEntryDetail } from '@finny/shared';
+import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
+
+/** G2 mục 6: an entry posted meanwhile says the number it was given. */
+const getNotEditableText = (
+  t: TFunction<'journal'>,
+  { entryNumber }: Pick<IJournalEntryDetail, 'entryNumber'>,
+): string =>
+  entryNumber === null
+    ? t('entryForm.notEditable.body')
+    : t('entryForm.notEditable.posted', { entryNumber });
 
 interface IEditEntryFormProps {
   entryId: string;
@@ -27,6 +39,9 @@ export const EditEntryForm = ({ entryId, loading, renderError }: IEditEntryFormP
   const { t } = useTranslation('journal');
   const lookups = useAccountingLookupsQuery();
   const entry = useJournalEntryQuery(entryId);
+  const saving = useEntrySave({
+    draft: entry.data ? { id: entry.data.id, version: entry.data.version } : undefined,
+  });
   const failed = [lookups, entry].find((query) => query.isError);
 
   if (failed) {
@@ -40,10 +55,13 @@ export const EditEntryForm = ({ entryId, loading, renderError }: IEditEntryFormP
   const draft = entry.data;
   const entryPath = journalEntryPath(draft.id);
 
-  if (!draft.allowedActions.includes(EJournalEntryAction.EditDraft)) {
+  // "Lưu và ghi sổ" reads the entry again, posted, before its save is done: the form stays open
+  // until the save leads to the entry's page.
+  const isSavedHere = saving.isSaving || saving.isSaved;
+  if (!draft.allowedActions.includes(EJournalEntryAction.EditDraft) && !isSavedHere) {
     return (
       <Callout title={t('entryForm.notEditable.title')} tone="info">
-        <p>{t('entryForm.notEditable.body')}</p>
+        <p>{getNotEditableText(t, draft)}</p>
         <Link className={buttonVariants({ variant: 'outline', size: 'sm' })} to={entryPath}>
           {t('entryForm.notEditable.back')}
         </Link>
@@ -54,9 +72,9 @@ export const EditEntryForm = ({ entryId, loading, renderError }: IEditEntryFormP
     <EntryForm
       cancelTo={entryPath}
       defaultValues={toSavedEntryFormValues(draft)}
-      draft={{ id: draft.id, version: draft.version }}
       initialFiles={toAttachmentFiles(draft)}
       lookups={lookups.data}
+      saving={saving}
     />
   );
 };
