@@ -12,6 +12,7 @@ import { newEntrySearchParams, toEntryCopyQuery } from '../../search-params';
 import { EntryForm } from './entry-form';
 import styles from './entry-form.module.css';
 import { toEntryFormValues } from './entry-source';
+import { useEntrySave } from './use-entry-save';
 
 import type { ReactNode } from 'react';
 
@@ -56,6 +57,10 @@ export const NewEntryForm = ({ loading, renderError }: INewEntryFormProps) => {
   const copyQuery = toEntryCopyQuery(params);
   const lookups = useAccountingLookupsQuery();
   const copy = useJournalEntryCopyQuery(copyQuery);
+  const copyOf = copy.data
+    ? { copiedFromEntryId: copy.data.copiedFromEntryId, copyKind: copy.data.copyKind }
+    : undefined;
+  const saving = useEntrySave({ copyOf });
   const failed = [lookups, copy].find((query) => query.isError);
 
   if (failed) {
@@ -67,12 +72,11 @@ export const NewEntryForm = ({ loading, renderError }: INewEntryFormProps) => {
   }
   if (!lookups.data || (copyQuery && !copy.data)) return loading;
   if (copy.data) {
-    const { copiedFromEntryId, copyKind } = copy.data;
     return (
       <EntryForm
-        copyOf={{ copiedFromEntryId, copyKind }}
         defaultValues={toEntryFormValues(copy.data)}
         lookups={lookups.data}
+        saving={saving}
       />
     );
   }
@@ -83,6 +87,7 @@ export const NewEntryForm = ({ loading, renderError }: INewEntryFormProps) => {
     <EntryForm
       defaultValues={{ ...getNewEntryFormValues(), documentTypeId: defaultType?.id ?? '' }}
       lookups={lookups.data}
+      saving={saving}
     />
   );
 };
