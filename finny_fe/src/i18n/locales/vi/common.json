@@ -219,5 +219,17 @@
     "from": "Từ ngày",
     "to": "Đến ngày",
     "pickDate": "Chọn ngày"
+  },
+  "catalog": {
+    "group": {
+      "accounts": "Tài khoản",
+      "periods": "Kỳ kế toán",
+      "partners": "Đối tác"
+    },
+    "entry": {
+      "accounts": "Hệ thống tài khoản",
+      "fiscalYears": "Năm và kỳ",
+      "partners": "Danh bạ đối tác"
+    }
   }
 }

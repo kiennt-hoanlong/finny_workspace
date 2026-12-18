@@ -1,8 +1,13 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 
-import { ADMIN_TABS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
+import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
 
-import { getVisibleAdminTabs, getVisibleModules, getVisibleSystemSections } from './navigation';
+import {
+  getVisibleAdminTabs,
+  getVisibleCatalogGroups,
+  getVisibleModules,
+  getVisibleSystemSections,
+} from './navigation';
 
 import type { ISidebarModule, ISystemSection } from '@/constants';
 
@@ -144,5 +149,25 @@ describe('getVisibleAdminTabs', () => {
     expect(tabIds([composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create)])).toEqual(
       [],
     );
+  });
+});
+
+describe('getVisibleCatalogGroups', () => {
+  const entryIdsFor = (permissions: string[]): string[][] =>
+    getVisibleCatalogGroups(CATALOG_GROUPS, permissions).map(({ entries }) =>
+      entries.map(({ id }) => id),
+    );
+
+  it('H01 keeps the entries whose module the user may view, by group', () => {
+    expect(entryIdsFor([view(EAuditModule.Fin02), view(EAuditModule.Fin03)])).toEqual([
+      ['accounts'],
+      ['fiscalYears'],
+      ['partners'],
+    ]);
+  });
+
+  it('E14 drops a group left without an entry', () => {
+    expect(entryIdsFor([view(EAuditModule.Fin03)])).toEqual([['partners']]);
+    expect(entryIdsFor([])).toEqual([]);
   });
 });

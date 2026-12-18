@@ -56,3 +56,49 @@ describe('AuditLogService.record (FIN-21 UC 4.1 step 6a)', () => {
     await expect(service.record(failingTx(collision), CONTEXT, ENTRY)).rejects.toBe(collision);
   });
 });
+
+describe('AuditLogService.findLastChange', () => {
+  const service = new AuditLogService({} as PrismaService, {} as PiiCipherService);
+  const query = {
+    objectType: EAuditObjectType.FiscalYear,
+    objectId: 'fy-1',
+    companyId: 'hl',
+    actions: [EAuditAction.Update, EAuditAction.Create],
+  };
+
+  it('reads the newest line of those actions about the record, at that company only', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      occurredAt: new Date('2026-12-01T03:00:00.000Z'),
+      actorId: 'u-1',
+      before: { year: 2025 },
+      actor: { name: 'Trần Thị B' },
+    });
+    const tx = { auditLog: { findFirst } } as unknown as Prisma.TransactionClient;
+
+    await expect(service.findLastChange(tx, query)).resolves.toEqual({
+      occurredAt: new Date('2026-12-01T03:00:00.000Z'),
+      actorId: 'u-1',
+      actorName: 'Trần Thị B',
+      before: { year: 2025 },
+    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          objectType: EAuditObjectType.FiscalYear,
+          objectId: 'fy-1',
+          companyId: 'hl',
+          action: { in: [EAuditAction.Update, EAuditAction.Create] },
+        },
+        orderBy: { seq: 'desc' },
+      }),
+    );
+  });
+
+  it('answers nothing when the log has no such line', async () => {
+    const tx = {
+      auditLog: { findFirst: () => Promise.resolve(null) },
+    } as unknown as Prisma.TransactionClient;
+
+    await expect(service.findLastChange(tx, query)).resolves.toBeNull();
+  });
+});

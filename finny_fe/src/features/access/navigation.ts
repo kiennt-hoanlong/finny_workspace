@@ -1,6 +1,6 @@
 import { EPermissionAction, hasPermission } from '@finny/shared';
 
-import type { IAdminTab, ISidebarModule, ISystemSection } from '@/constants';
+import type { IAdminTab, ICatalogGroup, ISidebarModule, ISystemSection } from '@/constants';
 
 /**
  * The modules of the side menu a user holding `permissions` at the working company may open
@@ -42,3 +42,20 @@ export const getVisibleAdminTabs = (
   permissions: readonly string[],
 ): IAdminTab[] =>
   tabs.filter(({ viewModule }) => hasPermission(permissions, viewModule, EPermissionAction.View));
+
+/**
+ * The "Danh mục" page for a user holding `permissions` at the working company: an entry shows
+ * when the user may View its module; a group left without an entry is dropped.
+ */
+export const getVisibleCatalogGroups = (
+  groups: readonly ICatalogGroup[],
+  permissions: readonly string[],
+): ICatalogGroup[] =>
+  groups
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter(({ viewModule }) =>
+        hasPermission(permissions, viewModule, EPermissionAction.View),
+      ),
+    }))
+    .filter(({ entries }) => entries.length > 0);

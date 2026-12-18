@@ -219,5 +219,17 @@
     "from": "From",
     "to": "To",
     "pickDate": "Pick a date"
+  },
+  "catalog": {
+    "group": {
+      "accounts": "Accounts",
+      "periods": "Accounting periods",
+      "partners": "Partners"
+    },
+    "entry": {
+      "accounts": "Chart of accounts",
+      "fiscalYears": "Years and periods",
+      "partners": "Partner directory"
+    }
   }
 }

@@ -85,6 +85,23 @@ export class PermissionsService {
     return held > 0;
   }
 
+  /**
+   * The roles the user holds at the company, by code, read through the transaction that names
+   * them in a refusal.
+   */
+  async findRolesAt(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    companyId: string,
+  ): Promise<ECompanyRole[]> {
+    const held = await tx.userCompanyRole.findMany({
+      where: { userId, companyId },
+      orderBy: { role: 'asc' },
+      select: { role: true },
+    });
+    return held.map(({ role }) => role);
+  }
+
   private async findCells(holding: Prisma.UserCompanyRoleWhereInput): Promise<string[]> {
     const cells = await this.prisma.rolePermission.findMany({
       where: { roleDefinition: { holders: { some: holding } } },

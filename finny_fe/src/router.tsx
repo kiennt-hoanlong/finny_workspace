@@ -10,6 +10,7 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
+import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -46,6 +47,8 @@ import {
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
+  FiscalYearPeriodsPage,
+  FiscalYearsPage,
   GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
@@ -112,6 +115,14 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
                   // FIN-02 UC 4.1, 4.2.
                   { path: ACCOUNTS_PATH, element: <AccountsPage /> },
+                  // FIN-02 UC 4.3: the years, and the periods of one year.
+                  {
+                    path: FISCAL_YEARS_PATH,
+                    children: [
+                      { index: true, element: <FiscalYearsPage /> },
+                      { path: ':id', element: <FiscalYearPeriodsPage /> },
+                    ],
+                  },
                   {
                     path: PARTNERS_PATH,
                     children: [

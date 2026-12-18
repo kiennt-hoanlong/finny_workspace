@@ -11,6 +11,7 @@ export * from './cash-flow';
 export * from './cash-flow-api';
 export * from './company';
 export * from './department';
+export * from './fiscal-year';
 export * from './employee';
 export * from './general-journal-api';
 export * from './journal-amend-api';

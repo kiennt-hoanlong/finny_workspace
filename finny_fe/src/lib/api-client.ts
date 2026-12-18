@@ -14,18 +14,27 @@ import type { z } from 'zod';
  */
 export const REQUEST_TIMEOUT_MS = 20_000;
 
+export interface IApiRequestInit extends RequestInit {
+  /**
+   * How long this one call waits, for a route known to be slow (the upload of a large file).
+   * Left out: REQUEST_TIMEOUT_MS. The call still ends, and is still never sent again.
+   */
+  timeoutMs?: number;
+}
+
 /**
- * Every request ends: after REQUEST_TIMEOUT_MS it is aborted and rejects with a `TimeoutError`
+ * Every request ends: after REQUEST_TIMEOUT_MS (or its own `timeoutMs`) it is aborted and rejects with a `TimeoutError`
  * (a `DOMException`). A write that timed out may still have been carried out, so nothing here
  * sends it again; a query is retried by the query client like any other failure.
  */
-const send = async (url: string, init?: RequestInit): Promise<Response> => {
+const send = async (url: string, request?: IApiRequestInit): Promise<Response> => {
+  const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = request ?? {};
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort(new DOMException('The request took too long', 'TimeoutError'));
-  }, REQUEST_TIMEOUT_MS);
+  }, timeoutMs);
   // A caller's own signal (a query that was cancelled) still ends the request.
-  const caller = init?.signal;
+  const caller = init.signal;
   const abortWithCaller = (): void => controller.abort(caller?.reason);
   if (caller?.aborted) abortWithCaller();
   caller?.addEventListener('abort', abortWithCaller, { once: true });
@@ -98,9 +107,10 @@ export const bffClient = async <TSchema extends z.ZodType>(
 ): Promise<z.output<TSchema>> => readResponseAs(await send(url, init), schema);
 
 /** Sends to the backend; on 401 refreshes the session once and sends again. */
-const sendToBackend = async (path: string, init?: RequestInit): Promise<Response> => {
+const sendToBackend = async (path: string, init?: IApiRequestInit): Promise<Response> => {
   const url = `${BACKEND_PROXY_PATH}${path}`;
-  const request = withWorkingCompany(init);
+  const { timeoutMs, ...fetchInit } = init ?? {};
+  const request: IApiRequestInit = { ...withWorkingCompany(fetchInit), timeoutMs };
   let response = await send(url, request);
   if (response.status === 401 && (await refreshSession())) response = await send(url, request);
   if (response.status === 401) sessionEndListeners.forEach((listener) => listener());
@@ -118,7 +128,7 @@ const sendToBackend = async (path: string, init?: RequestInit): Promise<Response
 export const apiClient = async <TSchema extends z.ZodType>(
   path: string,
   schema: TSchema,
-  init?: RequestInit,
+  init?: IApiRequestInit,
 ): Promise<z.output<TSchema>> =>
   readResponseAs(await sendToBackend(path, init), schema).catch((error: unknown) => {
     if (hasErrorCode(error, EApiErrorCode.PasswordChangeRequired)) {

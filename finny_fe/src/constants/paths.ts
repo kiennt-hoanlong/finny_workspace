@@ -31,6 +31,7 @@ export const APP_PATHS = {
   catalogs: '/catalogs',
   partners: '/catalogs/partners',
   accounts: '/catalogs/accounts',
+  fiscalYears: '/catalogs/fiscal-years',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',
