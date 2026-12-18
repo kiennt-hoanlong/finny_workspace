@@ -3,10 +3,9 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { LockStatus } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
+import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { composeCatchUpRange, pickCurrentPeriodId } from './accounting-overview.rules';
-
-const toDateOnly = (date: Date): string => date.toISOString().slice(0, 10);
 
 /**
  * The figures of the "Kế toán" page (FIN-13 UC 4.7 bước 12), all of the working company.
@@ -54,8 +53,8 @@ export class AccountingOverviewService {
     return rows.map(({ id, startDate, endDate, status, fiscalYear }) => ({
       id,
       fiscalYear: fiscalYear.year,
-      startDate: toDateOnly(startDate),
-      endDate: toDateOnly(endDate),
+      startDate: fromDateColumn(startDate),
+      endDate: fromDateColumn(endDate),
       isLocked: status === LockStatus.LOCKED,
     }));
   }
@@ -65,6 +64,6 @@ export class AccountingOverviewService {
       where: { id: companyId },
       select: { firstPeriodStart: true },
     });
-    return firstPeriodStart === null ? null : toDateOnly(firstPeriodStart);
+    return firstPeriodStart === null ? null : fromDateColumn(firstPeriodStart);
   }
 }
