@@ -206,7 +206,8 @@
       "employees": "Employees",
       "roles": "Roles and permissions",
       "accessReview": "Permission review",
-      "sessions": "Login sessions"
+      "sessions": "Login sessions",
+      "ceoApprovals": "CEO approvals"
     }
   },
   "input": {
@@ -224,11 +225,14 @@
     "group": {
       "accounts": "Accounts",
       "periods": "Accounting periods",
+      "money": "Money",
       "partners": "Partners"
     },
     "entry": {
       "accounts": "Chart of accounts",
       "fiscalYears": "Years and periods",
+      "currencies": "Currencies",
+      "cashSources": "Cash sources",
       "partners": "Partner directory"
     }
   }

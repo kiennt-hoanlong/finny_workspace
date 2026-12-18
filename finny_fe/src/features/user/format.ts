@@ -130,6 +130,7 @@ const formatStanding = (standing: IUserStanding, t: TTranslate): string =>
   t(`lock.standing.${standing.kind}.item`, {
     company: standing.companyName,
     department: standing.departmentName,
+    source: standing.cashSourceLabel,
   });
 
 /**

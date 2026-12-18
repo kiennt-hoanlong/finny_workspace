@@ -1,12 +1,24 @@
-import { EAuditAction, ECatalogStatus } from '@finny/shared';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  composePermissionCode,
+  EApprovalRequestKind,
+  EApprovalRequestStatus,
+  EApprovalTargetType,
+  EAuditAction,
+  EAuditModule,
+  ECatalogStatus,
+  EPermissionAction,
+} from '@finny/shared';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { composeAccountEntry } from './account-audit';
+import { findCashSourceUse } from './account-cash-use.rules';
 import {
   accountHasActiveChildrenError,
   accountInUseError,
@@ -27,6 +39,7 @@ export class AccountStatusService {
     private readonly prisma: PrismaService,
     private readonly reads: AccountReadsService,
     private readonly auditLog: AuditLogService,
+    private readonly permissions: PermissionsService,
   ) {}
 
   /** 1b: no active child may be left under it. */
@@ -39,6 +52,7 @@ export class AccountStatusService {
       if (activeChildren > 0) {
         throw accountHasActiveChildrenError();
       }
+      await this.assertNoCashSourceUse(tx, account, user, true);
       await this.moveStatus(tx, account, ECatalogStatus.Active, ECatalogStatus.Inactive, context);
     });
     return this.reads.findOne(user, id);
@@ -73,6 +87,7 @@ export class AccountStatusService {
         if ((await tx.account.count({ where: { parentId: id } })) > 0) {
           throw accountInUseError();
         }
+        await this.assertNoCashSourceUse(tx, account, user, false);
         await tx.account.delete({ where: { id } });
         await this.auditLog.record(
           tx,
@@ -85,6 +100,49 @@ export class AccountStatusService {
         throw accountInUseError();
       }
       throw error;
+    }
+  }
+
+  /** UC 4.2 nhánh 1c, issue #19: the cash sources pointing at the account, at any company. */
+  private async assertNoCashSourceUse(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+    user: IAuthUser,
+    isDeactivation: boolean,
+  ): Promise<void> {
+    const sources = await tx.cashSource.findMany({
+      where: { accountId: account.id },
+      select: { id: true, code: true, companyId: true, status: true },
+      orderBy: { code: 'asc' },
+    });
+    if (sources.length === 0) {
+      return;
+    }
+    const reactivating = await tx.approvalRequest.findMany({
+      where: {
+        kind: EApprovalRequestKind.CashSourceReactivate,
+        targetType: EApprovalTargetType.CashSource,
+        targetKey: { in: sources.map((source) => source.id) },
+        status: EApprovalRequestStatus.Pending,
+      },
+      select: { targetKey: true },
+    });
+    const waiting = new Set(reactivating.map((request) => request.targetKey));
+    const seen = await this.permissions.findCompaniesWithCell(
+      tx,
+      [user.id],
+      composePermissionCode(EAuditModule.Fin02, EPermissionAction.View),
+    );
+    const use = findCashSourceUse(
+      account.code,
+      sources.map((source) => ({ ...source, hasPendingReactivation: waiting.has(source.id) })),
+      seen.get(user.id) ?? new Set(),
+      isDeactivation,
+    );
+    if (use) {
+      throw new AppException(HttpStatus.CONFLICT, use.code, 'A cash source uses the account', {
+        mentions: use.mentions,
+      });
     }
   }
 

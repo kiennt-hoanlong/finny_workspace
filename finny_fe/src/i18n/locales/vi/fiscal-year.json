@@ -108,8 +108,6 @@
     "endDateRequired": "Chưa nhập Ngày kết thúc. Hãy nhập Ngày kết thúc",
     "yearDigits": "Năm phải là số gồm 4 chữ số. Hãy nhập lại",
     "taxNoticeNoCut": "Số văn bản thông báo cơ quan thuế tối đa 50 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "taxNoticeFileTooLarge": "Bản chụp thông báo quá 20 MB. Hãy gắn tệp nhỏ hơn",
-    "fsFileTooLarge": "Tệp quá 20 MB. Hãy gắn tệp nhỏ hơn",
     "FISCAL_YEAR_TAKEN": "{{company}} đã có năm tài chính {{year}}. Hãy chọn năm khác",
     "FISCAL_YEAR_START_NOT_CONTIGUOUS": "Năm tài chính phải bắt đầu ngày {{date}}, ngay sau ngày kết thúc của năm {{year}}. Hãy sửa ngày bắt đầu",
     "FISCAL_YEAR_BEFORE_FIRST": "{{company}} đã có năm tài chính từ {{firstYear}}, không mở lùi về năm {{year}}. Hãy chọn năm kế tiếp",
@@ -120,7 +118,6 @@
     "FIRST_FISCAL_YEAR_TOO_SHORT": "Năm đầu ngắn hơn 90 ngày phải cộng vào năm sau. Hãy chọn ngày kết thúc {{date}}",
     "FIRST_FISCAL_YEAR_END_NOT_QUARTER": "Năm tài chính đầu tiên phải kết thúc ngày cuối quý. Hãy chọn ngày kết thúc {{date}}",
     "FISCAL_YEAR_END_NOT_AFTER_START": "Ngày kết thúc phải sau ngày bắt đầu. Hãy sửa ngày kết thúc",
-    "FISCAL_YEAR_FILE_TOO_LARGE": "Tệp quá 20 MB. Hãy gắn tệp nhỏ hơn",
     "FISCAL_YEAR_GAP_WITH_NEXT": "Năm tài chính {{year}} không còn nối liền năm tài chính {{other}}. Hãy sửa ngày kết thúc",
     "FISCAL_YEAR_GAP_WITH_PREVIOUS": "Năm tài chính {{year}} không còn nối liền năm tài chính {{other}}. Hãy sửa ngày bắt đầu",
     "FS_ISSUED_ON_INVALID": "Ngày phát hành phải sau ngày kết thúc năm tài chính và không ở tương lai. Hãy nhập lại ngày phát hành",
@@ -132,6 +129,9 @@
     "FISCAL_YEAR_CHANGED": "Năm tài chính {{year}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "FISCAL_YEAR_REMOVED": "Năm tài chính {{year}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
     "FISCAL_YEAR_CHANGED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
-    "FISCAL_YEAR_REMOVED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang"
+    "FISCAL_YEAR_REMOVED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
+    "fileTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại"
   }
 }

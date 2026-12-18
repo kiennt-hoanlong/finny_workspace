@@ -23,8 +23,6 @@ describe('fiscal year refusals', () => {
   });
 
   it('a file over 20 MB is a 413, the first period of someone else a 403', () => {
-    expect(fiscalYearRefusal.fileTooLarge().getStatus()).toBe(HttpStatus.PAYLOAD_TOO_LARGE);
-    expect(fiscalYearRefusal.fileTooLarge().code).toBe(EApiErrorCode.FiscalYearFileTooLarge);
     expect(
       fiscalYearRefusal
         .rule({ code: EApiErrorCode.FirstPeriodChiefAccountantOnly, mentions: [] })

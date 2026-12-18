@@ -1,0 +1,121 @@
+import { EApiErrorCode, IStoredFileRef, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
+import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AppException } from '../common/exceptions/app.exception';
+import { PrismaService } from '../database/prisma.service';
+import { FileStorageService } from './file-storage.service';
+import { NEVER_ATTACHED_FILE_WHERE } from './unattached-file';
+
+/** A file of any type is never given a type a browser would open as a page. */
+const STORED_CONTENT_TYPE = 'application/octet-stream';
+
+/** An uploaded file as multer hands it over, kept in memory. */
+export interface IUploadedFile {
+  originalname: string;
+  size: number;
+  buffer: Buffer;
+}
+
+export interface IStoredFileContent {
+  bytes: Buffer;
+  fileName: string;
+  contentType: string;
+}
+
+/**
+ * Files uploaded for a FIN-02 or FIN-21 form before it is saved (the confirmation of a cash
+ * source, the evidence of a request to the CEO). Only the uploader attaches one, once; one never
+ * attached is removed by the 02:00 job.
+ */
+@Injectable()
+export class UploadedFilesService {
+  private readonly logger = new Logger(UploadedFilesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: FileStorageService,
+  ) {}
+
+  /**
+   * 3l, 3m: 20 MB at most; a storage that fails leaves no row, and the form keeps what was typed.
+   */
+  async upload(
+    uploadedById: string,
+    { fileName, bytes }: { fileName: string; bytes: Buffer },
+  ): Promise<IStoredFileRef> {
+    // Multer stops a larger file first; this keeps the rule should the limit move.
+    if (bytes.length > UPLOAD_FILE_MAX_BYTES) {
+      throw new AppException(
+        HttpStatus.PAYLOAD_TOO_LARGE,
+        EApiErrorCode.UploadFileTooLarge,
+        'The file is over 20 MB',
+      );
+    }
+    let storageKey: string;
+    try {
+      storageKey = await this.storage.save(bytes);
+    } catch (error) {
+      this.logger.error({ err: error }, 'The file storage did not keep an upload');
+      throw new AppException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        EApiErrorCode.UploadFileNotStored,
+        'The file was not stored',
+      );
+    }
+    return this.prisma.storedFile.create({
+      data: {
+        storageKey,
+        fileName,
+        contentType: STORED_CONTENT_TYPE,
+        sizeBytes: bytes.length,
+        uploadedById,
+      },
+      select: { id: true, fileName: true, sizeBytes: true },
+    });
+  }
+
+  /**
+   * Takes the files for the record being saved: the caller uploaded each and no record ever held
+   * it. One conditional update; `false` when any of them cannot be taken.
+   */
+  async attach(
+    tx: Prisma.TransactionClient,
+    fileIds: readonly string[],
+    userId: string,
+  ): Promise<boolean> {
+    if (fileIds.length === 0) {
+      return true;
+    }
+    const { count } = await tx.storedFile.updateMany({
+      where: { id: { in: [...fileIds] }, uploadedById: userId, ...NEVER_ATTACHED_FILE_WHERE },
+      data: { attachedAt: new Date() },
+    });
+    return count === new Set(fileIds).size;
+  }
+
+  async findRefs(
+    client: Prisma.TransactionClient,
+    ids: readonly string[],
+  ): Promise<IStoredFileRef[]> {
+    return client.storedFile.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, fileName: true, sizeBytes: true },
+      orderBy: { uploadedAt: 'asc' },
+    });
+  }
+
+  async read(fileId: string): Promise<IStoredFileContent> {
+    const stored = await this.prisma.storedFile.findUnique({
+      where: { id: fileId },
+      select: { storageKey: true, fileName: true, contentType: true },
+    });
+    if (!stored) {
+      throw new NotFoundException('File not found');
+    }
+    return {
+      bytes: await this.storage.read(stored.storageKey),
+      fileName: stored.fileName,
+      contentType: stored.contentType,
+    };
+  }
+}

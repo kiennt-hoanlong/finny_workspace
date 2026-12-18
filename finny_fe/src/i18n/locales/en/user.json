@@ -129,6 +129,10 @@
         "item": "head of {{department}} at {{company}}",
         "sentence": "This person is {{items}}. HR has been notified",
         "detail": "Ask HR to choose another department head."
+      },
+      "CUSTODIAN": {
+        "item": "{{source}}",
+        "sentence": "This person keeps the cash of: {{items}}. Choose another custodian"
       }
     },
     "doneTitle": "Account locked",

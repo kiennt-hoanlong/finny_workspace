@@ -54,6 +54,24 @@ export const ENotificationKind = {
   CompanyLostLastHolderControl: 'CONTROL_COMPANY_LOST_LAST_HOLDER',
   JobFailed: 'JOB_FAILED',
   MonthlyReport: 'MONTHLY_REPORT',
+  /** FIN-21 Bảng 3.1 dòng 1: a change waits for the decider (QT-38.1). */
+  ApprovalRequestedControl: 'CONTROL_APPROVAL_REQUESTED',
+  /** FIN-21 Bảng 3.1 dòng 2: it still waits (QT-38.2). */
+  ApprovalReminderControl: 'CONTROL_APPROVAL_REMINDER',
+  /** FIN-21 Bảng 3.1 dòng 8: to the requester, the decision (QT-37.9). */
+  ApprovalDecided: 'APPROVAL_DECIDED',
+  /** FIN-02 Bảng 3.1 dòng 11: a cash source was edited (QT-59 h). */
+  CashSourceChangedControl: 'CONTROL_CASH_SOURCE_CHANGED',
+  /** FIN-02 Bảng 3.1 dòng 20: to the new custodian (QT-80 g). */
+  CashSourceCustodianAssigned: 'CASH_SOURCE_CUSTODIAN_ASSIGNED',
+  /** FIN-02 Bảng 3.1 dòng 21: to the former custodian. */
+  CashSourceCustodianReleased: 'CASH_SOURCE_CUSTODIAN_RELEASED',
+  /** FIN-02 Bảng 3.1 dòng 22: to the custodian, the maximum cash balance changed. */
+  CashSourceMaxBalanceChanged: 'CASH_SOURCE_MAX_BALANCE_CHANGED',
+  /** FIN-01 Bảng 3.3c dòng 3: to the administrators, a custodian lost a role (QT-37.3 b). */
+  CustodianRoleRemoved: 'CUSTODIAN_ROLE_REMOVED',
+  /** FIN-01 Bảng 3.3c dòng 4: to those who may change the custodian (QT-37.3 d). */
+  CustodianIneligible: 'CUSTODIAN_INELIGIBLE',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -335,6 +353,67 @@ export interface IMonthlyReportNotice {
 }
 
 /** What a stored notice of each kind carries. A temporary password is never among it. */
+/** A request waiting for the CEO, as the notices name it: "Tạo nguồn tiền VCB-HL của Hoàn Long". */
+export interface IApprovalRequestedNotice extends IControlNotice {
+  request: string;
+}
+
+export interface IApprovalReminderNotice {
+  request: string;
+  /** When the request was sent. */
+  since: string;
+}
+
+export interface IApprovalDecidedNotice {
+  /** The decider with their role in brackets (FIN-01 mục 6 dòng 23). */
+  decider: string;
+  request: string;
+  isApproved: boolean;
+  at: string;
+}
+
+export interface ICashSourceChangedNotice extends IControlNotice {
+  sourceCode: string;
+  companyName: string;
+  /** Only the maximum cash balance changed: the notice says so (Bảng 3.1 dòng 11). */
+  isMaxBalanceOnly: boolean;
+}
+
+interface ICustodianNoticeBase {
+  sourceCode: string;
+  companyName: string;
+}
+
+export interface ICustodianAssignedNotice extends ICustodianNoticeBase {
+  /** The day the new custodian takes over, yyyy-mm-dd. */
+  fromDay: string;
+  /** Holds View on FIN-02 there: told to open Finny, not to ask the chief accountant. */
+  canViewCatalog: boolean;
+}
+
+export interface ICustodianReleasedNotice extends ICustodianNoticeBase {
+  fromDay: string;
+}
+
+export interface ICustodianMaxBalanceNotice extends ICustodianNoticeBase {
+  canViewCatalog: boolean;
+}
+
+export interface ICustodianRoleRemovedNotice {
+  person: string;
+  roleName: string;
+  /** The names of the cash sources the person held. */
+  sources: string[];
+}
+
+export interface ICustodianIneligibleNotice {
+  person: string;
+  /** Code and name of each cash source the person held. */
+  sources: string[];
+  /** Nobody holds Update on FIN-02 at the company: the CEO is told instead. */
+  isNobodyLeft: boolean;
+}
+
 export interface INotificationPayloads {
   [ENotificationKind.TemporaryPassword]: { note: string };
   [ENotificationKind.TemporaryLock]: ITemporaryLockNotice;
@@ -377,4 +456,13 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyLostLastHolderControl]: ICompanyLostLastHolderNotice;
   [ENotificationKind.JobFailed]: IJobFailedNotice;
   [ENotificationKind.MonthlyReport]: IMonthlyReportNotice;
+  [ENotificationKind.ApprovalRequestedControl]: IApprovalRequestedNotice;
+  [ENotificationKind.ApprovalReminderControl]: IApprovalReminderNotice;
+  [ENotificationKind.ApprovalDecided]: IApprovalDecidedNotice;
+  [ENotificationKind.CashSourceChangedControl]: ICashSourceChangedNotice;
+  [ENotificationKind.CashSourceCustodianAssigned]: ICustodianAssignedNotice;
+  [ENotificationKind.CashSourceCustodianReleased]: ICustodianReleasedNotice;
+  [ENotificationKind.CashSourceMaxBalanceChanged]: ICustodianMaxBalanceNotice;
+  [ENotificationKind.CustodianRoleRemoved]: ICustodianRoleRemovedNotice;
+  [ENotificationKind.CustodianIneligible]: ICustodianIneligibleNotice;
 }

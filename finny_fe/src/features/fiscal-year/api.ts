@@ -1,11 +1,8 @@
 import { apiClient, emptyResponseSchema } from '@/lib';
 
-import { FISCAL_YEAR_FILE_UPLOAD_TIMEOUT_MS } from './config';
-import { readFileAsBase64 } from './file-base64';
 import {
   accountingPeriodListSchema,
   fiscalYearDefaultsSchema,
-  fiscalYearFileSchema,
   fiscalYearListSchema,
   fiscalYearSchema,
 } from './schemas';
@@ -14,10 +11,8 @@ import type {
   IAccountingPeriodView,
   ICreateFiscalYearInput,
   IFiscalYearDefaults,
-  IFiscalYearFile,
   IFiscalYearListFilter,
   IFiscalYearView,
-  IUploadFiscalYearFileInput,
 } from '@finny/shared';
 
 import type { IDeleteFiscalYearVariables, IUpdateFiscalYearVariables } from './types';
@@ -47,22 +42,6 @@ export const getFiscalYearPeriods = async (
   signal?: AbortSignal,
 ): Promise<IAccountingPeriodView[]> =>
   apiClient(`${fiscalYearPath(id)}/periods`, accountingPeriodListSchema, { signal });
-
-/**
- * Puts a file in the store before the year that holds it is saved. As base64 in a JSON body: this
- * app's server passes on JSON writes only (CSRF guard).
- */
-export const uploadFiscalYearFile = async (file: File): Promise<IFiscalYearFile> => {
-  const input: IUploadFiscalYearFileInput = {
-    fileName: file.name,
-    contentBase64: await readFileAsBase64(file),
-  };
-  return apiClient(`${FISCAL_YEARS}/files`, fiscalYearFileSchema, {
-    method: 'POST',
-    body: JSON.stringify(input),
-    timeoutMs: FISCAL_YEAR_FILE_UPLOAD_TIMEOUT_MS,
-  });
-};
 
 export const createFiscalYear = async (input: ICreateFiscalYearInput): Promise<IFiscalYearView> =>
   apiClient(FISCAL_YEARS, fiscalYearSchema, { method: 'POST', body: JSON.stringify(input) });

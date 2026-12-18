@@ -1,4 +1,4 @@
-import { EApiErrorCode, FISCAL_YEAR_FILE_MAX_BYTES } from '@finny/shared';
+import { EApiErrorCode, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -52,14 +52,15 @@ const answerCreate = (db: { years: IFiscalYearView[] }, answers: TRefusal[] = []
   return bodies;
 };
 
-const answerUpload = (status = 201) => {
-  const uploads: { fileName: string; contentBase64: string }[] = [];
+/** Answers `POST /files` (multipart, one file) and keeps the type of each body sent. */
+const answerUpload = (status = 201, code?: EApiErrorCode) => {
+  const uploads: (string | null)[] = [];
   server.use(
-    http.post('*/api/backend/fiscal-years/files', async ({ request }) => {
-      uploads.push((await request.json()) as (typeof uploads)[number]);
-      if (status !== 201) return new HttpResponse(null, { status });
+    http.post('*/api/backend/files', ({ request }) => {
+      uploads.push(request.headers.get('content-type'));
+      if (status !== 201) return HttpResponse.json({ code, mentions: [] }, { status });
       return HttpResponse.json(
-        { id: `f-${uploads.length}`, fileName: uploads.at(-1)?.fileName, sizeBytes: 3 },
+        { id: `f-${uploads.length}`, fileName: 'thong-bao.pdf', sizeBytes: 3 },
         { status: 201 },
       );
     }),
@@ -86,7 +87,7 @@ const save = async () => userEvent.click(screen.getByRole('button', { name: 'Lư
 
 const oversized = (name: string): File => {
   const file = new File(['x'], name, { type: 'application/pdf' });
-  Object.defineProperty(file, 'size', { value: FISCAL_YEAR_FILE_MAX_BYTES + 1 });
+  Object.defineProperty(file, 'size', { value: UPLOAD_FILE_MAX_BYTES + 1 });
   return file;
 };
 
@@ -530,7 +531,9 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       await save();
 
       expect(
-        await screen.findByText('Bản chụp thông báo quá 20 MB. Hãy gắn tệp nhỏ hơn'),
+        await screen.findByText(
+          'Tệp thong-bao.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác',
+        ),
       ).toBeInTheDocument();
       expect(uploads).toEqual([]);
       expect(bodies).toEqual([]);
@@ -544,7 +547,11 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
 
       await save();
 
-      expect(await screen.findByText('Tệp quá 20 MB. Hãy gắn tệp nhỏ hơn')).toBeInTheDocument();
+      expect(
+        await screen.findByText(
+          'Tệp bctc.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác',
+        ),
+      ).toBeInTheDocument();
       expect(bodies).toEqual([]);
     });
   });
@@ -565,7 +572,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       await save();
 
       await waitFor(() => expect(bodies).toHaveLength(1));
-      expect(uploads).toEqual([{ fileName: 'thong-bao.pdf', contentBase64: btoa('pdf') }]);
+      expect(uploads).toEqual([expect.stringMatching(/^multipart\/form-data/)]);
       expect(bodies[0]).toMatchObject({
         taxNoticeNo: '12/TB-HL',
         taxNoticeDate: '2025-07-15',
@@ -599,15 +606,31 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(bodies[1]).toMatchObject({ taxNoticeFileId: 'f-1' });
     });
 
-    it('R32 says the common words when the file store fails, and saves no year', async () => {
+    it('R32 says "Tải tệp không thành công" when the file store fails, and saves no year', async () => {
       const { db } = await openForm();
       const bodies = answerCreate(db);
-      answerUpload(500);
+      answerUpload(503, EApiErrorCode.UploadFileNotStored);
       await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'thong-bao.pdf'));
 
       await save();
 
-      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument();
+      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        'Tải tệp không thành công. Hãy thử lại',
+      );
+      expect(bodies).toEqual([]);
+    });
+
+    it('5g names the file the store refused as too large (413)', async () => {
+      const { db } = await openForm();
+      const bodies = answerCreate(db);
+      answerUpload(413, EApiErrorCode.UploadFileTooLarge);
+      await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'thong-bao.pdf'));
+
+      await save();
+
+      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        'Tệp thong-bao.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác',
+      );
       expect(bodies).toEqual([]);
     });
 

@@ -15,3 +15,15 @@ export const EStoredFilePurpose = {
 } as const;
 
 export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];
+
+/** FIN-01 mục 6 dòng 4: 20 x 1.048.576 bytes. */
+export const UPLOAD_FILE_MAX_BYTES = 20 * 1024 * 1024;
+
+export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
+
+/** A stored file as a form names it. */
+export interface IStoredFileRef {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+}

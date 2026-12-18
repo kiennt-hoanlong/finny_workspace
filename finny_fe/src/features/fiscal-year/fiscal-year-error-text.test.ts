@@ -110,7 +110,13 @@ describe('getFiscalYearErrorText, word for word as UC 4.3 writes it', () => {
       [],
       'Ngày phát hành đã điền không xóa được. Hãy sửa sang ngày đúng nếu điền nhầm',
     ],
-    ['3e', EApiErrorCode.FiscalYearFileTooLarge, [], 'Tệp quá 20 MB. Hãy gắn tệp nhỏ hơn'],
+    [
+      '3e',
+      EApiErrorCode.UploadFileTooLarge,
+      ['bctc.pdf'],
+      'Tệp bctc.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác',
+    ],
+    ['3e', EApiErrorCode.UploadFileNotStored, [], 'Tải tệp không thành công. Hãy thử lại'],
     [
       'QT-93 h',
       EApiErrorCode.FiscalYearFieldLocked,

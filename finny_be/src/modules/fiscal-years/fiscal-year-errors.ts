@@ -25,13 +25,6 @@ export const fiscalYearRefusal = {
       EApiErrorCode.FirstFiscalYearConfirmationRequired,
       'An unusual first fiscal year has to be confirmed',
     ),
-  /** 5g, 3e. */
-  fileTooLarge: () =>
-    new AppException(
-      HttpStatus.PAYLOAD_TOO_LARGE,
-      EApiErrorCode.FiscalYearFileTooLarge,
-      'A file of a fiscal year takes at most 20 MB',
-    ),
   fileNotAttachable: () =>
     conflict(
       EApiErrorCode.FiscalYearFileNotAttachable,

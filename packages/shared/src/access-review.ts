@@ -19,6 +19,8 @@ export const EAttentionNote = {
   ResignedAccountOpen: 'RESIGNED_ACCOUNT_OPEN',
   /** An employee record without a citizen id (QT-21). */
   MissingCitizenId: 'MISSING_CITIZEN_ID',
+  /** A cash source in use whose custodian is no longer eligible (QT-37.3 e). */
+  CustodianIneligible: 'CUSTODIAN_INELIGIBLE',
 } as const;
 
 export type EAttentionNote = (typeof EAttentionNote)[keyof typeof EAttentionNote];
@@ -45,6 +47,8 @@ export interface IAccessReviewRow {
   roleName: string | null;
   /** For a row about an employee record: its code and name. */
   employeeLabel: string | null;
+  /** The cash sources a row is about, code and name: an accountant keeping cash, or its own row. */
+  cashSourceLabel: string | null;
   assignedByName: string | null;
   assignedAt: string | null;
   notes: EAttentionNote[];

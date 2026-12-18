@@ -247,6 +247,12 @@ const lockUser = () => HttpResponse.json(userLockResultFixture);
 
 /** Default happy-path handlers. Override per test with `server.use(...)`. */
 export const handlers = [
+  // FIN-21 UC 4.9 bước 4: nobody takes part in a request to the CEO unless a test says so.
+  http.get('*/approvals/access', () => HttpResponse.json({ isVisible: false })),
+  // The one upload route of every form: the file kept, as the store names it.
+  http.post('*/api/backend/files', () =>
+    HttpResponse.json({ id: 'f-up', fileName: 'tep.pdf', sizeBytes: 3 }, { status: 201 }),
+  ),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),

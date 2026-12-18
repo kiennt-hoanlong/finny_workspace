@@ -317,6 +317,8 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
           companyName: 'Mindra',
           departmentId: null,
           departmentName: null,
+          cashSourceId: null,
+          cashSourceLabel: null,
         },
       ]);
       // About a director, the director of another company is told, not a second director of the

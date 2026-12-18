@@ -3,7 +3,6 @@ import {
   EFiscalYearFileKind,
   EPermissionAction,
   IFiscalYearDefaults,
-  IFiscalYearFile,
 } from '@finny/shared';
 import {
   Body,
@@ -23,7 +22,6 @@ import {
 import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -33,11 +31,9 @@ import { FiscalYearQueryDto, RemoveFiscalYearQueryDto } from './dto/fiscal-year-
 import {
   AccountingPeriodResponseDto,
   FiscalYearDefaultsResponseDto,
-  FiscalYearFileResponseDto,
   FiscalYearResponseDto,
 } from './dto/fiscal-year-response.dto';
 import { UpdateFiscalYearDto } from './dto/update-fiscal-year.dto';
-import { UploadFiscalYearFileDto } from './dto/upload-fiscal-year-file.dto';
 import { FiscalYearFilesService } from './fiscal-year-files.service';
 import { FiscalYearReadsService, workingCompanyOf } from './fiscal-year-reads.service';
 import { FiscalYearWritesService } from './fiscal-year-writes.service';
@@ -94,23 +90,6 @@ export class FiscalYearsController {
   @Get('defaults')
   findDefaults(@CurrentUser() user: IAuthUser): Promise<IFiscalYearDefaults> {
     return this.reads.findDefaults(user);
-  }
-
-  /**
-   * A file for the form that opens a year or the one that edits it, sent as JSON. The route asks
-   * for the View cell; the service asks for Create or Update, and logs a refusal.
-   */
-  @ApiEnvelope(FiscalYearFileResponseDto, { status: HttpStatus.CREATED })
-  @ApiErrors(HttpStatus.CONFLICT, HttpStatus.PAYLOAD_TOO_LARGE)
-  @RequireAccountingPermission(Fin02, View)
-  @Post('files')
-  upload(
-    @Body() dto: UploadFiscalYearFileDto,
-    @CurrentUser() user: IAuthUser,
-    @AuditContext() context: IAuditContext,
-    @RequestPath() path: string,
-  ): Promise<IFiscalYearFile> {
-    return this.files.upload(user, dto, context, path);
   }
 
   @ApiEnvelope(FiscalYearResponseDto)

@@ -1,6 +1,7 @@
 import { EManualControlLevel } from '@finny/shared';
 import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail-transport';
+import { composeCashMail } from './cash-notice-templates';
 import {
   composeEmployeeMail,
   findEmployeeMailAddress,
@@ -628,7 +629,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeOrganisationControlMail(kind, payload) ??
     composePartnerMail(kind, payload) ??
     composeCatalogueMail(kind, payload) ??
-    composeEmployeeMail(kind, payload, formatDateTime, composeControlMail);
+    composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??
+    composeCashMail(kind, payload, formatDateTime);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

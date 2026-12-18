@@ -27,6 +27,16 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
     expect(linksOf('Đối tác')).toEqual([['Danh bạ đối tác', '/catalogs/partners']]);
   });
 
+  it('FIN-02 H18 leads to "Loại tiền" and "Nguồn tiền" under "Tiền tệ"', async () => {
+    renderCatalogs([EAuditModule.Fin02]);
+
+    await screen.findByRole('heading', { level: 1, name: 'Danh mục' });
+    expect(linksOf('Tiền tệ')).toEqual([
+      ['Loại tiền', '/catalogs/currencies'],
+      ['Nguồn tiền', '/catalogs/cash-sources'],
+    ]);
+  });
+
   it('E14 hides the groups of FIN-02 from whoever may only view FIN-03', async () => {
     renderCatalogs([EAuditModule.Fin03]);
 
@@ -34,6 +44,8 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Tài khoản' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Kỳ kế toán' })).not.toBeInTheDocument();
+    // FIN-02 R74: no "Nguồn tiền" without View on FIN-02.
+    expect(screen.queryByRole('link', { name: 'Nguồn tiền' })).not.toBeInTheDocument();
   });
 
   it('hides the partner group from whoever may only view FIN-02', async () => {

@@ -13,12 +13,6 @@ export const composeFiscalYearPath = (id: string): string =>
 /** The search param that names the year selected on the list (QT-93 a, b). */
 export const SELECTED_FISCAL_YEAR_PARAM = 'year';
 
-/**
- * How long the browser waits for the upload of one file: 20 MB as base64 takes longer than the
- * wait of an ordinary call.
- */
-export const FISCAL_YEAR_FILE_UPLOAD_TIMEOUT_MS = 120_000;
-
 const FILE_SEGMENTS: Record<EFiscalYearFileKind, string> = {
   [EFiscalYearFileKind.TaxNotice]: 'tax-notice',
   [EFiscalYearFileKind.Statements]: 'statements',

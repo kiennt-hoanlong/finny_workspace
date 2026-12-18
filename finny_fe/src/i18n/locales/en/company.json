@@ -95,7 +95,8 @@
       "parentCycle": "This parent company is not valid because it creates a loop between legal entities. Choose another one",
       "ratioInvalid": "The ownership is not valid. Enter a number above 0 and at most 100, with at most two decimals. Enter it only once a parent company is chosen",
       "userLocked": "The account of {{name}} is locked. Choose someone else",
-      "dualRoleHoldersRemain": "Dual roles cannot be turned off: {{name}} hold a pair of roles they allow at this legal entity. Remove one of the roles first"
+      "dualRoleHoldersRemain": "Dual roles cannot be turned off: {{name}} hold a pair of roles they allow at this legal entity. Remove one of the roles first",
+      "dualRoleCustodianNotCashier": "Cash source {{name}} is kept by an accountant. Change its custodian to a cashier first"
     },
     "editDescription": "{{name}} · code, accounting currency and accounting regime are read-only",
     "chiefAccountantLater": "Choose later, before posting the first journal entry",

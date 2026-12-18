@@ -84,6 +84,13 @@
   cursor: pointer;
 }
 
+.group {
+  padding: var(--mindra-space-1) var(--mindra-grid-cell-padding-x);
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-xs);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
 .active {
   background: var(--mindra-accent);
   color: var(--mindra-accent-foreground);

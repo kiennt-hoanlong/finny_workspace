@@ -26,6 +26,9 @@ export const LIST_NS_I18N = [
   'journalAmend',
   'cashFlow',
   'fiscalYear',
+  'currency',
+  'cashSource',
+  'approval',
 ] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 

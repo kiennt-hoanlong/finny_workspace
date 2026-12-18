@@ -6,7 +6,7 @@ import {
   ECompanyStatus,
   ELockStatus,
   EPermissionAction,
-  FISCAL_YEAR_FILE_MAX_BYTES,
+  UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
 import { AccountingPolicyKey, CompanyRole, OutboxStatus, PeriodLockAction } from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
@@ -20,7 +20,7 @@ import {
   setUpGroup,
   waitFor,
 } from './support/actors';
-import { IReply } from './support/api';
+import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -78,11 +78,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     return accountingPeriodSchema.array().parse(reply.data);
   };
   const upload = (session: ISession, fileName: string, bytes: Buffer): Promise<IReply> =>
-    app.api.post('/fiscal-years/files', {
-      ...session,
-      ip: IP,
-      body: { fileName, contentBase64: bytes.toString('base64') },
-    });
+    uploadFile(app.baseUrl, session.token, fileName, bytes);
   const uploaded = async (session: ISession, fileName: string, bytes: Buffer) =>
     fiscalYearFileSchema.parse((await upload(session, fileName, bytes)).data);
   /** The answer to a download of the tax notice; the body is a file, not JSON. */
@@ -632,27 +628,13 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('E06, R10 (5g) 20 MB is kept; one byte more is refused by its own code and nothing is kept', async () => {
-      const atLimit = await upload(ktt, 'vua-du.pdf', Buffer.alloc(FISCAL_YEAR_FILE_MAX_BYTES));
-      const overLimit = await upload(
-        ktt,
-        'qua-lon.pdf',
-        Buffer.alloc(FISCAL_YEAR_FILE_MAX_BYTES + 1),
-      );
+      const atLimit = await upload(ktt, 'vua-du.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES));
+      const overLimit = await upload(ktt, 'qua-lon.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES + 1));
 
       expect(atLimit.status).toBe(201);
       expect(overLimit.status).toBe(413);
-      expect(overLimit.code).toBe(EApiErrorCode.FiscalYearFileTooLarge);
+      expect(overLimit.code).toBe(EApiErrorCode.UploadFileTooLarge);
       expect(await app.prisma.storedFile.count()).toBe(1);
-    });
-
-    it('R24 an upload needs Tạo or Sửa: a viewer is refused and it is logged', async () => {
-      const viewer = await registerWith(CompanyRole.MANAGER, []);
-
-      const reply = await upload(viewer, 'a.pdf', Buffer.from('x'));
-
-      expect(reply.status).toBe(403);
-      expect(await rejections()).toBe(1);
-      expect(await app.prisma.storedFile.count()).toBe(0);
     });
   });
 

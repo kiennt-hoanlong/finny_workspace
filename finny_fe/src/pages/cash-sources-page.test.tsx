@@ -1,0 +1,836 @@
+import {
+  EApiErrorCode,
+  EApprovalRequestKind,
+  EApprovalRequestStatus,
+  ECashSourceKind,
+  ECashSourceStatus,
+  ECashSourceWarning,
+  ECatalogStatus,
+  EPermissionAction,
+  UPLOAD_FILE_MAX_BYTES,
+} from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  cashSourceOptionsFixture,
+  hoanLongFixture,
+  makeApprovalRequest,
+  makeCashSource,
+  makeCurrency,
+  renderFin02App,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
+
+import { routes } from '../router';
+
+import type { ICashSource, ICashSourceSaved } from '@finny/shared';
+
+const { View, Create, Update, Delete } = EPermissionAction;
+
+const ROUTE = '/catalogs/cash-sources';
+const VCB = makeCashSource();
+const TM = makeCashSource({
+  id: 'cs-tm',
+  code: 'TM-HL',
+  name: 'Quỹ tiền mặt Hoàn Long',
+  kind: ECashSourceKind.Cash,
+  bank: null,
+  accountNumber: null,
+  branch: null,
+  account: { id: 'a-1111', code: '1111', name: 'Tiền Việt Nam' },
+  custodian: { id: 'u-tq', fullName: 'Lê Thu Hà' },
+  maxCashBalance: 50_000_000,
+  confirmationFile: null,
+});
+const LOCKED = 'Đang chờ Tổng giám đốc xác nhận';
+
+interface IRenderOptions {
+  rows?: ICashSource[];
+  actions?: EPermissionAction[];
+  route?: string;
+}
+
+/** The backend of the list: reads `db.rows`; the test answers the writes it checks. */
+const renderSources = ({
+  rows = [TM, VCB],
+  actions = [View, Create, Update, Delete],
+  route = ROUTE,
+}: IRenderOptions = {}) => {
+  const db = { rows, listSearches: [] as string[] };
+  server.use(
+    http.get('*/api/backend/cash-sources', ({ request }) => {
+      db.listSearches.push(new URL(request.url).search);
+      return HttpResponse.json(db.rows);
+    }),
+    http.get('*/api/backend/cash-sources/options', () =>
+      HttpResponse.json(cashSourceOptionsFixture),
+    ),
+    http.get('*/api/backend/currencies', () =>
+      HttpResponse.json([
+        makeCurrency(),
+        makeCurrency({ code: 'USD', isBase: false, decimals: 2 }),
+      ]),
+    ),
+  );
+  renderFin02App({ routes, route, actions });
+  return db;
+};
+
+const rowOf = async (code: string) => screen.findByRole('row', { name: new RegExp(`^${code} `) });
+
+const press = async (name: string, inside: HTMLElement = document.body) =>
+  userEvent.click(within(inside).getByRole('button', { name }));
+
+/** Opens the "⋯" menu of the row and picks an action in it. */
+const chooseInMenu = async (name: string, row: HTMLElement) => {
+  await userEvent.click(within(row).getByRole('button', { name: /^Thao tác khác của / }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: new RegExp(`^${name}`) }));
+};
+
+/** The items of the "⋯" menu of the row, opened. */
+const openMenu = async (row: HTMLElement) => {
+  await userEvent.click(within(row).getByRole('button', { name: /^Thao tác khác của / }));
+  return screen.findByRole('menu');
+};
+
+const saved = (source: ICashSource, warnings: ECashSourceWarning[] = []): ICashSourceSaved => ({
+  source,
+  warnings,
+});
+
+/** Fills the add form with a bank account VCB2-HL on 1121, the custodian filled in. */
+const fillAddForm = async (dialog: HTMLElement): Promise<void> => {
+  await userEvent.type(within(dialog).getByLabelText('Mã nguồn tiền'), 'VCB2-HL');
+  await userEvent.type(within(dialog).getByLabelText('Tên nguồn tiền'), 'Tiền gửi VCB 2');
+  await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+  await userEvent.click(await screen.findByRole('option', { name: /Vietcombank/ }));
+  await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '0071000999999');
+  await userEvent.click(within(dialog).getByRole('combobox', { name: 'Tài khoản kế toán' }));
+  await userEvent.click(await screen.findByRole('option', { name: /1121/ }));
+};
+
+const openAddForm = async (): Promise<HTMLElement> => {
+  await rowOf('VCB-HL');
+  await press('Thêm nguồn tiền');
+  return screen.findByRole('dialog', { name: 'Thêm nguồn tiền' });
+};
+
+describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
+  beforeAll(() => {
+    // jsdom has no layout: the lookups scroll their highlighted row into view.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  beforeEach(() => {
+    stubModalDialogs();
+  });
+
+  describe('the list', () => {
+    it('H10 shows the columns of bước 1, by code, with the status', async () => {
+      renderSources();
+
+      const row = await rowOf('VCB-HL');
+      expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+        'Mã',
+        'Tên nguồn tiền',
+        'Loại nguồn',
+        'Ngân hàng',
+        'Số tài khoản',
+        'Loại tiền',
+        'Tài khoản kế toán',
+        'Người giữ quỹ',
+        'Trạng thái',
+        'Tệp xác nhận',
+        'Thao tác',
+      ]);
+      expect(
+        within(row)
+          .getAllByRole('cell')
+          .slice(0, 9)
+          .map((cell) => cell.textContent),
+      ).toEqual([
+        'VCB-HL',
+        'Tiền gửi Vietcombank Hoàn Long',
+        'Ngân hàng',
+        'Vietcombank',
+        '0071000123456',
+        'VND',
+        '1121',
+        'Trần Thị Hạnh',
+        'Đang dùng',
+      ]);
+    });
+
+    it('E20 tells the company how to start', async () => {
+      renderSources({ rows: [] });
+
+      expect(
+        await screen.findByText(
+          'Hoàn Long chưa có nguồn tiền. Bấm Thêm nguồn tiền để khai báo trước khi ghi bút toán tiền',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('H14 filters by kind, status and "Thiếu tệp", inactive hidden by default', async () => {
+      const db = renderSources();
+      await rowOf('VCB-HL');
+      expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent(
+        'Tất cả, trừ Ngừng dùng',
+      );
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Loại nguồn' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Ngân hàng' }));
+      await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Ngừng dùng' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Thiếu tệp' }));
+
+      await waitFor(() =>
+        expect(db.listSearches.at(-1)).toBe('?kind=BANK&status=INACTIVE&isMissingFile=true'),
+      );
+      expect(db.listSearches[0]).toBe('');
+    });
+
+    it('H13, H23, E23 show "Thiếu tệp" and "Cần đổi người giữ quỹ"; none on an inactive source', async () => {
+      renderSources({
+        rows: [
+          { ...VCB, isMissingFile: true, confirmationFile: null },
+          { ...TM, needsCustodianChange: true },
+        ],
+      });
+
+      expect(within(await rowOf('VCB-HL')).getByText('Thiếu tệp')).toBeInTheDocument();
+      expect(within(await rowOf('TM-HL')).getByText('Cần đổi người giữ quỹ')).toBeInTheDocument();
+    });
+
+    it('H15 masks the number for View only, and "Hiện" reads it whole', async () => {
+      renderSources({
+        rows: [{ ...VCB, accountNumber: '********3456', isAccountNumberMasked: true }],
+        actions: [View],
+      });
+      server.use(
+        http.get('*/api/backend/cash-sources/:id/account-number', () =>
+          HttpResponse.json({ accountNumber: '0071000123456' }),
+        ),
+      );
+      const row = await rowOf('VCB-HL');
+      expect(row).toHaveTextContent('********3456');
+
+      await press('Hiện số tài khoản VCB-HL', row);
+
+      expect(await within(row).findByText('0071000123456')).toBeInTheDocument();
+      expect(within(row).queryByRole('button', { name: /Hiện/ })).not.toBeInTheDocument();
+    });
+
+    it('E25 shows 50 rows a page, row 51 on page two, and sorts by the header pressed', async () => {
+      const many = Array.from({ length: 51 }, (_, index) => {
+        const number = String(index + 1).padStart(2, '0');
+        return makeCashSource({
+          id: `cs-${number}`,
+          code: `NT-${number}`,
+          name: `Quỹ ${String(52 - index)}`,
+        });
+      });
+      renderSources({ rows: many });
+
+      await rowOf('NT-01');
+      expect(screen.getAllByRole('row')).toHaveLength(51);
+      expect(screen.queryByRole('row', { name: /^NT-51 / })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+      expect(await rowOf('NT-51')).toBeInTheDocument();
+      expect(screen.getAllByRole('row')).toHaveLength(2);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Tên nguồn tiền' }));
+      const first = screen.getAllByRole('row')[1] as HTMLElement;
+      expect(within(first).getAllByRole('cell')[0]).toHaveTextContent('NT-51');
+      expect(screen.getByRole('columnheader', { name: 'Tên nguồn tiền' })).toHaveAttribute(
+        'aria-sort',
+        'ascending',
+      );
+    });
+
+    it('E26 opens the page of the selected source when the link names no page', async () => {
+      const many = Array.from({ length: 60 }, (_, index) => {
+        const number = String(index + 1).padStart(2, '0');
+        return makeCashSource({ id: `cs-${number}`, code: `NT-${number}` });
+      });
+      renderSources({ rows: many, route: `${ROUTE}?source=cs-55` });
+
+      const row = await rowOf('NT-55');
+      expect(row).toHaveAttribute('aria-selected', 'true');
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(row);
+    });
+
+    it('says so when the filters leave no source', async () => {
+      renderSources({ rows: [] });
+      await screen.findByText(/Hoàn Long chưa có nguồn tiền/);
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Thiếu tệp' }));
+
+      expect(
+        await screen.findByText('Không tìm thấy nguồn tiền phù hợp. Hãy đổi bộ lọc'),
+      ).toBeInTheDocument();
+    });
+
+    it('R72 shows no write button to whoever may only view', async () => {
+      renderSources({ actions: [View] });
+
+      await rowOf('VCB-HL');
+      expect(screen.queryByRole('button', { name: 'Thêm nguồn tiền' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Thao tác khác của / })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('locks while the CEO decides (QT-93 f, plan "Khóa khi có đề nghị chờ")', () => {
+    it('R36 a source waiting to be created shows only "Rút đề nghị" to its requester', async () => {
+      renderSources({
+        rows: [
+          makeCashSource({
+            status: ECashSourceStatus.Pending,
+            isConfirmed: false,
+            pendingKinds: [EApprovalRequestKind.CashSourceCreate],
+            withdrawableRequestId: 'ar-1',
+          }),
+        ],
+      });
+
+      const row = await rowOf('VCB-HL');
+      expect(within(row).getByText('Chờ xác nhận')).toBeInTheDocument();
+      expect(
+        within(row)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['Rút đề nghị']);
+    });
+
+    it('R44 dims every action while a new custodian waits, saying why', async () => {
+      renderSources({
+        rows: [{ ...TM, pendingKinds: [EApprovalRequestKind.CashSourceCustodianChange] }],
+      });
+
+      const row = await rowOf('TM-HL');
+      expect(within(row).getByText('Chờ xác nhận đổi người giữ quỹ')).toBeInTheDocument();
+      const edit = within(row).getByRole('button', { name: 'Sửa' });
+      expect(edit).toHaveAttribute('aria-disabled', 'true');
+      expect(edit).toHaveAccessibleDescription(LOCKED);
+      const menu = await openMenu(row);
+      ['Đổi người giữ quỹ', 'Ngừng dùng', 'Xóa'].forEach((name) => {
+        const item = within(menu).getByRole('menuitem', { name: new RegExp(`^${name}`) });
+        expect(item).toBeDisabled();
+        expect(item).toHaveTextContent(LOCKED);
+      });
+      expect(screen.getByText('TM-HL: Chờ xác nhận đổi người giữ quỹ')).toBeInTheDocument();
+    });
+
+    it('R44b, E24 while a stop waits, edit and custodian stay; stop and delete are dimmed', async () => {
+      renderSources({
+        rows: [{ ...VCB, pendingKinds: [EApprovalRequestKind.CashSourceDeactivate] }],
+      });
+
+      const row = await rowOf('VCB-HL');
+      expect(within(row).getByText('Chờ xác nhận ngừng dùng')).toBeInTheDocument();
+      expect(within(row).getByRole('button', { name: 'Sửa' })).not.toHaveAttribute('aria-disabled');
+      const menu = await openMenu(row);
+      const item = (name: string) =>
+        within(menu).getByRole('menuitem', { name: new RegExp(`^${name}`) });
+      expect(
+        [item('Đổi người giữ quỹ'), item('Ngừng dùng'), item('Xóa')].map(
+          (element) => (element as HTMLButtonElement).disabled,
+        ),
+      ).toEqual([false, true, true]);
+    });
+
+    it('R42 an inactive source has "Dùng lại" and no "Đổi người giữ quỹ"', async () => {
+      renderSources({ rows: [{ ...VCB, status: ECashSourceStatus.Inactive }] });
+
+      const row = await rowOf('VCB-HL');
+      const menu = await openMenu(row);
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Dùng lại', 'Xóa']);
+    });
+  });
+
+  describe('"Thêm nguồn tiền" and the send dialog', () => {
+    it('H16, H17 offers 111 and 112 under "Gợi ý" and fills in the chief accountant', async () => {
+      renderSources();
+      const dialog = await openAddForm();
+
+      expect(within(dialog).getByRole('combobox', { name: 'Người giữ quỹ' })).toHaveTextContent(
+        'Trần Thị Hạnh',
+      );
+      expect(within(dialog).getByLabelText('Công ty')).toHaveValue(hoanLongFixture.name);
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Tài khoản kế toán' }));
+      expect(await screen.findByText('Gợi ý')).toBeInTheDocument();
+    });
+
+    it('H13 reminds in yellow that the bank confirmation is missing (3f)', async () => {
+      renderSources();
+      const dialog = await openAddForm();
+
+      expect(
+        within(dialog).getByText(
+          'Chưa có tệp xác nhận mở tài khoản của ngân hàng. Nên đính kèm tệp',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('H12 a cash box has no bank nor account number fields', async () => {
+      renderSources();
+      const dialog = await openAddForm();
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Tiền mặt' }));
+
+      expect(within(dialog).queryByLabelText('Số tài khoản')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText(/Chưa có tệp xác nhận/)).not.toBeInTheDocument();
+    });
+
+    it('R34 does not take a confirmation over 20 MB (3l); the form keeps its data', async () => {
+      renderSources();
+      const dialog = await openAddForm();
+      await userEvent.type(within(dialog).getByLabelText('Mã nguồn tiền'), 'VCB2-HL');
+      const big = new File(['x'], 'xac-nhan-mo-tk.pdf', { type: 'application/pdf' });
+      Object.defineProperty(big, 'size', { value: UPLOAD_FILE_MAX_BYTES + 1 });
+      await userEvent.upload(
+        within(dialog).getByLabelText('Tệp xác nhận mở tài khoản (nên có)'),
+        big,
+      );
+
+      expect(
+        within(dialog).getByText(
+          'Tệp xac-nhan-mo-tk.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Mã nguồn tiền')).toHaveValue('VCB2-HL');
+    });
+
+    it('H11 uploads the confirmation to POST /files before the check, by its id', async () => {
+      renderSources();
+      const checked: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/cash-sources/check', async ({ request }) => {
+          checked.push(await request.json());
+          return HttpResponse.json({ warnings: [] });
+        }),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await userEvent.upload(
+        within(dialog).getByLabelText('Tệp xác nhận mở tài khoản (nên có)'),
+        new File(['pdf'], 'xac-nhan.pdf', { type: 'application/pdf' }),
+      );
+      await press('Lưu', dialog);
+
+      await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      expect(checked).toEqual([expect.objectContaining({ confirmationFileId: 'f-up' })]);
+    });
+
+    it('R35 says "Tải tệp không thành công" when the store does not keep the file (3m)', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/files', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.UploadFileNotStored, mentions: [] },
+            { status: 503 },
+          ),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await userEvent.upload(
+        within(dialog).getByLabelText('Tệp xác nhận mở tài khoản (nên có)'),
+        new File(['pdf'], 'xac-nhan.pdf'),
+      );
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Tải tệp không thành công. Hãy thử lại',
+      );
+    });
+
+    it('R63 the send dialog takes no evidence file over 20 MB and keeps the reason', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () => HttpResponse.json({ warnings: [] })),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Lý do');
+      const big = new File(['x'], 'QuyChe-HL.pdf');
+      Object.defineProperty(big, 'size', { value: UPLOAD_FILE_MAX_BYTES + 1 });
+      await userEvent.upload(within(send).getByLabelText('Tệp căn cứ'), big);
+
+      expect(
+        within(send).getByText(
+          'Tệp QuyChe-HL.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp',
+        ),
+      ).toBeInTheDocument();
+      expect(within(send).getByLabelText(/Lý do/)).toHaveValue('Lý do');
+    });
+
+    it('R29 refuses a code with blanks or marks before sending', async () => {
+      renderSources();
+      const dialog = await openAddForm();
+      await userEvent.type(within(dialog).getByLabelText('Mã nguồn tiền'), 'VCB HL');
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText(
+          'Mã nguồn tiền chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('R20, R22 shows each refused field under it, all at once', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.FieldsRejected,
+              fieldErrors: [
+                { field: 'code', code: EApiErrorCode.CashSourceCodeTaken, mentions: [] },
+                { field: 'accountId', code: EApiErrorCode.CashSourceAccountNotCash, mentions: [] },
+              ],
+            },
+            { status: 400 },
+          ),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText('Mã nguồn tiền đã tồn tại ở công ty này. Hãy nhập mã khác'),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(
+          'Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản 111 hoặc 112',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('H11, R60, E14 checks, then sends with the reason; 3k and 3f are pointed out', async () => {
+      const db = renderSources();
+      const sent: unknown[] = [];
+      const created = makeCashSource({
+        id: 'cs-vcb2',
+        code: 'VCB2-HL',
+        status: ECashSourceStatus.Pending,
+        pendingKinds: [EApprovalRequestKind.CashSourceCreate],
+      });
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () =>
+          HttpResponse.json({
+            warnings: [ECashSourceWarning.MissingFile, ECashSourceWarning.AccountNumberElsewhere],
+          }),
+        ),
+        http.post('*/api/backend/cash-sources', async ({ request }) => {
+          sent.push(await request.json());
+          db.rows = [...db.rows, created];
+          return HttpResponse.json(saved(created), { status: 201 });
+        }),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      expect(send).toHaveTextContent('Tạo nguồn tiền VCB2-HL của Hoàn Long');
+      expect(send).toHaveTextContent(
+        'Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận',
+      );
+      expect(send).toHaveTextContent(
+        'Số tài khoản này đang dùng ở nguồn tiền của một công ty khác. Hãy kiểm tra lại',
+      );
+      await press('Gửi', send);
+      expect(
+        await within(send).findByText('Chưa nhập lý do. Hãy nhập lý do rồi gửi'),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([]);
+
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Mở tài khoản thu tiền');
+      await press('Gửi', send);
+
+      expect(
+        await screen.findByText('Đã gửi Tổng giám đốc xác nhận nguồn tiền VCB2-HL'),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([
+        expect.objectContaining({
+          code: 'VCB2-HL',
+          kind: ECashSourceKind.Bank,
+          bankId: 'bk-1',
+          accountNumber: '0071000999999',
+          accountId: 'a-1121',
+          custodianUserId: 'u-ktt',
+          reason: 'Mở tài khoản thu tiền',
+          evidenceFileIds: [],
+        }),
+      ]);
+      expect(await rowOf('VCB2-HL')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('R66 "Không" closes the send dialog and keeps the form', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () => HttpResponse.json({ warnings: [] })),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Lý do');
+      await press('Không', send);
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
+      ).not.toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Mã nguồn tiền')).toHaveValue('VCB2-HL');
+    });
+
+    it('E43 a pasted reason over 500 characters is cut and says so', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () => HttpResponse.json({ warnings: [] })),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      const reason = within(send).getByLabelText(/Lý do/);
+      await userEvent.click(reason);
+      await userEvent.paste('x'.repeat(600));
+
+      expect(reason).toHaveValue('x'.repeat(500));
+      expect(
+        within(send).getByText('Lý do tối đa 500 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      ).toBeInTheDocument();
+    });
+
+    it('R65 shows 1c in the send dialog when no other CEO may decide', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () => HttpResponse.json({ warnings: [] })),
+        http.post('*/api/backend/cash-sources', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.ApprovalNoDecider, mentions: [] },
+            { status: 409 },
+          ),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Lý do');
+      await press('Gửi', send);
+
+      expect(await within(send).findByRole('alert')).toHaveTextContent(
+        'Không có Tổng giám đốc nào khác để xác nhận thay đổi này. Hãy ký văn bản để đội phát triển gán Tổng giám đốc cho công ty',
+      );
+    });
+  });
+
+  describe('edits and requests of an existing source', () => {
+    it('R40, R43b the code and the five confirmed fields are read only; the edit saves at once', async () => {
+      renderSources();
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch('*/api/backend/cash-sources/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(saved(VCB));
+        }),
+      );
+      await press('Sửa', await rowOf('VCB-HL'));
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền VCB-HL' });
+      [
+        'Mã nguồn tiền',
+        'Loại nguồn',
+        'Ngân hàng',
+        'Số tài khoản',
+        'Loại tiền',
+        'Tài khoản kế toán',
+        'Người giữ quỹ',
+      ].forEach((label) =>
+        expect(within(dialog).getByLabelText(label)).toHaveAttribute('readonly'),
+      );
+      const name = within(dialog).getByLabelText('Tên nguồn tiền');
+      await userEvent.clear(name);
+      await userEvent.type(name, 'VCB Hoàn Long');
+      await press('Lưu', dialog);
+
+      expect(await screen.findByText('Đã lưu nguồn tiền VCB-HL')).toBeInTheDocument();
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          name: 'VCB Hoàn Long',
+          accountNumber: '0071000123456',
+          confirmationFileId: 'f-vcb',
+        }),
+      ]);
+    });
+
+    it('E21 an inactive source edits its name only', async () => {
+      renderSources({ rows: [{ ...VCB, status: ECashSourceStatus.Inactive }] });
+      await press('Sửa', await rowOf('VCB-HL'));
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền VCB-HL' });
+
+      expect(within(dialog).getByLabelText('Tên nguồn tiền')).not.toHaveAttribute('readonly');
+      expect(within(dialog).getByLabelText('Chi nhánh')).toHaveAttribute('readonly');
+      expect(within(dialog).getByLabelText('Mức tồn quỹ tối đa')).toHaveAttribute('readonly');
+    });
+
+    it('H22 sends a new custodian through the send dialog', async () => {
+      renderSources();
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/cash-sources/:id/custodian', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(saved(TM));
+        }),
+      );
+      await chooseInMenu('Đổi người giữ quỹ', await rowOf('TM-HL'));
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi người giữ quỹ' });
+      expect(within(dialog).getByLabelText('Người giữ quỹ hiện tại')).toHaveValue('Lê Thu Hà');
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Người giữ quỹ mới' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Trần Thị Hạnh' }));
+      await press('Lưu', dialog);
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      expect(send).toHaveTextContent('Đổi người giữ quỹ TM-HL của Hoàn Long');
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Thủ quỹ nghỉ việc');
+      await press('Gửi', send);
+
+      expect(
+        await screen.findByText('Đã gửi Tổng giám đốc xác nhận đổi người giữ quỹ TM-HL'),
+      ).toBeInTheDocument();
+      expect(bodies).toEqual([
+        { reason: 'Thủ quỹ nghỉ việc', evidenceFileIds: [], custodianUserId: 'u-ktt' },
+      ]);
+    });
+
+    it('H24 "Ngừng dùng" opens the send dialog in the place of its question', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/:id/deactivate', () => HttpResponse.json(saved(VCB))),
+      );
+      await chooseInMenu('Ngừng dùng', await rowOf('VCB-HL'));
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      expect(send).toHaveTextContent('Ngừng dùng nguồn tiền VCB-HL của Hoàn Long');
+      await userEvent.type(within(send).getByLabelText(/Lý do/), 'Đóng tài khoản');
+      await press('Gửi', send);
+
+      expect(
+        await screen.findByText('Đã gửi Tổng giám đốc xác nhận ngừng dùng nguồn tiền VCB-HL'),
+      ).toBeInTheDocument();
+    });
+
+    it('R51e "Dùng lại" opens nothing while the currency is inactive (issue #25 câu 7)', async () => {
+      renderSources({
+        rows: [
+          makeCashSource({
+            code: 'TCB-USD',
+            currencyCode: 'USD',
+            status: ECashSourceStatus.Inactive,
+          }),
+        ],
+      });
+      server.use(
+        http.get('*/api/backend/currencies', () =>
+          HttpResponse.json([
+            makeCurrency(),
+            makeCurrency({ code: 'USD', isBase: false, status: ECatalogStatus.Inactive }),
+          ]),
+        ),
+      );
+      await chooseInMenu('Dùng lại', await rowOf('TCB-USD'));
+
+      expect(
+        await screen.findByText(
+          'Chưa dùng lại được nguồn tiền TCB-USD: loại tiền USD đã ngừng dùng. Hãy dùng lại loại tiền USD trước',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('H31 withdraws a creation: the source leaves the list', async () => {
+      const pending = makeCashSource({
+        id: 'cs-vcb2',
+        code: 'VCB2-HL',
+        status: ECashSourceStatus.Pending,
+        pendingKinds: [EApprovalRequestKind.CashSourceCreate],
+        withdrawableRequestId: 'ar-1',
+      });
+      const db = renderSources({ rows: [VCB, pending] });
+      server.use(
+        http.post('*/api/backend/approvals/:id/withdraw', () => {
+          db.rows = [VCB];
+          return HttpResponse.json(
+            makeApprovalRequest({ status: EApprovalRequestStatus.Withdrawn }),
+          );
+        }),
+      );
+      await press('Rút đề nghị', await rowOf('VCB2-HL'));
+
+      expect(await screen.findByText('Đã rút đề nghị VCB2-HL')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole('row', { name: /^VCB2-HL / })).not.toBeInTheDocument(),
+      );
+      expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('R52 a request the CEO decided first is not withdrawn (Rút đề nghị 2b)', async () => {
+      renderSources({
+        rows: [
+          {
+            ...TM,
+            withdrawableRequestId: 'ar-2',
+            pendingKinds: [EApprovalRequestKind.CashSourceCustodianChange],
+          },
+        ],
+      });
+      server.use(
+        http.post('*/api/backend/approvals/:id/withdraw', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.ApprovalWithdrawDecided, mentions: [] },
+            { status: 409 },
+          ),
+        ),
+      );
+      await press('Rút đề nghị', await rowOf('TM-HL'));
+
+      expect(
+        await screen.findByText(
+          'Đề nghị đã được Tổng giám đốc quyết nên không rút được. Hãy xem kết quả ở Quản trị › Xác nhận của Tổng giám đốc',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('H26 deletes after the question and selects the row above', async () => {
+      const db = renderSources();
+      server.use(
+        http.delete('*/api/backend/cash-sources/:id', () => {
+          db.rows = [TM];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      await chooseInMenu('Xóa', await rowOf('VCB-HL'));
+      await press('Xóa', screen.getByRole('dialog', { name: 'Xóa nguồn tiền VCB-HL?' }));
+
+      expect(await screen.findByText('Đã xóa nguồn tiền VCB-HL')).toBeInTheDocument();
+      await waitFor(async () =>
+        expect(await rowOf('TM-HL')).toHaveAttribute('aria-selected', 'true'),
+      );
+    });
+  });
+});

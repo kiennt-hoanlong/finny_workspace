@@ -1,5 +1,5 @@
 import { hasPermission } from '@finny/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
 import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
@@ -11,7 +11,7 @@ import {
   getVisibleModules,
   getVisibleSystemSections,
 } from './navigation';
-import { screenCheckOptions } from './queries';
+import { accessKeys, approvalAccessOptions, screenCheckOptions } from './queries';
 
 import type { EAuditModule, EPermissionAction } from '@finny/shared';
 
@@ -48,9 +48,28 @@ export const useScreenPermission = (
   return isAllowed;
 };
 
+/**
+ * Whether the user takes part in a request to the CEO (FIN-21 UC 4.9 bước 4); `false` until the
+ * session and the answer are read.
+ */
+export const useIsApprovalParticipant = (): boolean => {
+  const isSignedIn = useSessionQuery().data !== undefined;
+  return useQuery({ ...approvalAccessOptions(), enabled: isSignedIn }).data?.isVisible === true;
+};
+
+/** Reads again whether the user takes part in a request, once they sent one. */
+export const useRefreshApprovalAccess = (): (() => Promise<void>) => {
+  const queryClient = useQueryClient();
+  return async () => queryClient.invalidateQueries({ queryKey: accessKeys.approvals() });
+};
+
 /** The entries of the side menu for the user at the working company; it follows a switch. */
 export const useSidebarModules = (): ISidebarModule[] =>
-  getVisibleModules(SIDEBAR_MODULES, useSessionQuery().data?.permissions ?? []);
+  getVisibleModules(
+    SIDEBAR_MODULES,
+    useSessionQuery().data?.permissions ?? [],
+    useIsApprovalParticipant(),
+  );
 
 /** The tiles of the "Hệ thống" overview for the user at the working company. */
 export const useSystemSections = (): ISystemSection[] =>
@@ -58,7 +77,11 @@ export const useSystemSections = (): ISystemSection[] =>
 
 /** The tabs of the "Quản trị" bar for the user at the working company. */
 export const useAdminTabs = (): IAdminTab[] =>
-  getVisibleAdminTabs(ADMIN_TABS, useSessionQuery().data?.permissions ?? []);
+  getVisibleAdminTabs(
+    ADMIN_TABS,
+    useSessionQuery().data?.permissions ?? [],
+    useIsApprovalParticipant(),
+  );
 
 /** The groups of the "Danh mục" page for the user at the working company. */
 export const useCatalogGroups = (): ICatalogGroup[] =>

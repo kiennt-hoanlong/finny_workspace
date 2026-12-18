@@ -4,6 +4,7 @@ import { CryptoModule } from '../../common/crypto/crypto.module';
 import { StorageModule } from '../../storage/storage.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { CustodiansModule } from '../custodians/custodians.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { JobFailureService } from './job-failure.service';
@@ -23,6 +24,7 @@ import { SchedulerCronService } from './scheduler-cron.service';
     AuthModule,
     NotificationsModule,
     SessionsModule,
+    CustodiansModule,
   ],
   providers: [
     JobFailureService,

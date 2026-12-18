@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { getUserPath } from '@/features/user';
 import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
-import { formatReviewDate, joinReviewNotes } from '../format';
+import { composeReviewNotes, formatReviewDate, joinReviewNotes } from '../format';
 import { AccessReviewUser } from './access-review-user';
 import styles from './access-review.module.css';
 import { AccountStatusBadge } from './account-status-badge';
@@ -70,9 +70,7 @@ export const AccessReviewTable = ({ rows, className }: IAccessReviewRowsProps) =
               </GridCell>
               <GridCell className={styles.wideOnly}>{row.companyName}</GridCell>
               <GridCell>{row.roleName}</GridCell>
-              <GridCell>
-                {joinReviewNotes(row.notes.map((note) => t(`review.note.${note}`)))}
-              </GridCell>
+              <GridCell>{joinReviewNotes(composeReviewNotes(row, t))}</GridCell>
               <GridCell className={styles.wideOnly}>{row.assignedByName}</GridCell>
               <GridCell className={styles.wideOnly}>{formatReviewDate(row.assignedAt)}</GridCell>
             </GridRow>

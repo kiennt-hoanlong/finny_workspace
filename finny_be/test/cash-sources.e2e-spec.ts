@@ -1,0 +1,697 @@
+import {
+  EAccountType,
+  EApiErrorCode,
+  EApprovalRequestStatus,
+  EAuditAction,
+  EAuditObjectType,
+  ECashSourceWarning,
+} from '@finny/shared';
+import { CashSourceStatus, CompanyRole, UserStatus } from '@prisma/client';
+import { z } from 'zod';
+import { ApprovalsService } from '../src/modules/approvals/approvals.service';
+import {
+  IGroup,
+  ISession,
+  openSession,
+  PASSWORD,
+  registerAt,
+  setUpGroup,
+  waitFor,
+} from './support/actors';
+import { IReply, uploadFile } from './support/api';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+
+const IP = '203.0.113.140';
+
+const sourceSchema = z.looseObject({
+  id: z.uuid(),
+  code: z.string(),
+  status: z.string(),
+  accountNumber: z.string().nullable(),
+  isAccountNumberMasked: z.boolean(),
+  isMissingFile: z.boolean(),
+  pendingKinds: z.array(z.string()),
+  withdrawableRequestId: z.uuid().nullable(),
+});
+const savedSchema = z.looseObject({ source: sourceSchema, warnings: z.array(z.string()) });
+const requestSchema = z.looseObject({
+  id: z.uuid(),
+  status: z.string(),
+  rights: z.object({ canDecide: z.boolean(), canWithdraw: z.boolean() }),
+});
+const fieldCodes = (reply: IReply): string[] =>
+  z
+    .looseObject({ fieldErrors: z.array(z.object({ code: z.string() })) })
+    .parse(reply.body)
+    .fieldErrors.map(({ code }) => code);
+
+describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
+  let app: ITestApp;
+  let group: IGroup;
+  /** Kế toán trưởng at Hoàn Long: every FIN-02 cell, Accountant and Chief accountant roles. */
+  let ktt: ISession;
+  /** Tổng giám đốc Hoàn Long: decides the requests of Hoàn Long. */
+  let tgd: ISession;
+  let accounts: Record<string, string>;
+  let bankId: string;
+
+  const account = async (code: string, parentCode: string | null) => {
+    const row = await app.prisma.account.create({
+      data: {
+        code,
+        name: `Tài khoản ${code}`,
+        parentId: parentCode ? accounts[parentCode] : null,
+        level: parentCode ? 2 : 1,
+        type: EAccountType.Asset,
+      },
+    });
+    accounts[code] = row.id;
+  };
+  const bankDraft = (rest: object = {}) => ({
+    code: 'VCB-HL',
+    name: 'Tiền gửi Vietcombank Hoàn Long',
+    kind: 'BANK',
+    bankId,
+    walletProvider: null,
+    accountNumber: '0071000123456',
+    branch: null,
+    currencyCode: 'VND',
+    accountId: accounts['1121'],
+    custodianUserId: group.people.chiefAccountant.id,
+    minBalance: null,
+    maxCashBalance: null,
+    confirmationFileId: null,
+    ...rest,
+  });
+  const send = (session: ISession, rest: object = {}): Promise<IReply> =>
+    app.api.post('/cash-sources', {
+      ...session,
+      ip: IP,
+      body: { ...bankDraft(rest), reason: 'Mở tài khoản mới' },
+    });
+  const check = (rest: object): Promise<IReply> =>
+    app.api.post('/cash-sources/check', { ...ktt, ip: IP, body: bankDraft(rest) });
+  const sourceOf = (reply: IReply) => savedSchema.parse(reply.data).source;
+  const pendingRequest = (sourceId: string) =>
+    app.prisma.approvalRequest.findFirstOrThrow({
+      where: { targetKey: sourceId, status: EApprovalRequestStatus.Pending },
+    });
+  const approve = (session: ISession, id: string): Promise<IReply> =>
+    app.api.post(`/approvals/${id}/approve`, { ...session, ip: IP, confirmPassword: PASSWORD });
+  const notices = (kind: string) =>
+    app.prisma.notificationOutbox.findMany({
+      where: { kind },
+      select: { recipientUserIds: true, payload: true },
+    });
+  /** A source the CEO already confirmed. */
+  const confirmed = async (rest: object = {}) => {
+    const source = sourceOf(await send(ktt, rest));
+    await approve(tgd, (await pendingRequest(source.id)).id);
+    return source;
+  };
+
+  beforeAll(async () => {
+    app = await startApp();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    group = await setUpGroup(app);
+    accounts = {};
+    await account('111', null);
+    await account('1111', '111');
+    await account('1112', '111');
+    await account('112', null);
+    await account('1121', '112');
+    await account('1122', '112');
+    await account('131', null);
+    await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
+    bankId = (await app.prisma.bank.findFirstOrThrow({ select: { id: true } })).id;
+    const at = { ip: IP, companyId: group.hoanLong.id };
+    ktt = await openSession(app, group.people.chiefAccountant.email, at);
+    tgd = await openSession(app, group.people.ceoHoanLong.email, at);
+  });
+
+  afterEach(() =>
+    waitFor(
+      async () =>
+        (await app.prisma.notificationOutbox.count({ where: { status: 'PENDING' } })) === 0,
+    ),
+  );
+
+  afterAll(() => app.close());
+
+  describe('adding a source (bước 2, 3)', () => {
+    it('H11 H30 waits for the CEO, who is told once without the reason', async () => {
+      const reply = await send(ktt);
+
+      expect(reply.status).toBe(201);
+      const source = sourceOf(reply);
+      expect(source).toMatchObject({
+        status: CashSourceStatus.PENDING,
+        pendingKinds: ['CASH_SOURCE_CREATE'],
+      });
+      expect(source.withdrawableRequestId).not.toBeNull();
+      const told = await notices('CONTROL_APPROVAL_REQUESTED');
+      expect(told).toHaveLength(1);
+      expect(told[0]?.recipientUserIds).toEqual([group.people.ceoHoanLong.id]);
+      expect(JSON.stringify(told[0]?.payload)).not.toContain('Mở tài khoản mới');
+      expect(
+        await app.prisma.auditLog.count({
+          where: { action: EAuditAction.Create, objectType: EAuditObjectType.ApprovalRequest },
+        }),
+      ).toBe(1);
+    });
+
+    it('H13 E14 warns of a missing file and of a number another company uses, and saves', async () => {
+      await app.prisma.cashSource.create({
+        data: {
+          companyId: group.mindra.id,
+          code: 'VCB-MD',
+          name: 'Tiền gửi Mindra',
+          kind: 'BANK',
+          bankId,
+          accountNumber: '0071000123456',
+          currencyCode: 'VND',
+          accountId: accounts['1121'] ?? '',
+          custodianUserId: group.people.chiefAccountant.id,
+          status: CashSourceStatus.ACTIVE,
+        },
+      });
+
+      const reply = await check({});
+
+      expect(z.looseObject({ warnings: z.array(z.string()) }).parse(reply.data).warnings).toEqual([
+        ECashSourceWarning.MissingFile,
+        ECashSourceWarning.AccountNumberElsewhere,
+      ]);
+    });
+
+    it.each([
+      ['R22 131', { accountId: 'acc:131' }, EApiErrorCode.CashSourceAccountNotCash],
+      ['R24 a bank on 1111', { accountId: 'acc:1111' }, EApiErrorCode.CashSourceAccountMismatch],
+      ['R25 USD on 1121', { currencyCode: 'USD' }, EApiErrorCode.CashSourceAccountMismatch],
+      ['R25b VND on 1122', { accountId: 'acc:1122' }, EApiErrorCode.CashSourceAccountMismatch],
+      ['R28 no bank', { bankId: null }, EApiErrorCode.CashSourceBankRequired],
+      [
+        'R27 a cash box with no maximum',
+        { kind: 'CASH', bankId: null, accountNumber: null, accountId: 'acc:1111' },
+        EApiErrorCode.CashSourceMaxBalanceRequired,
+      ],
+      [
+        'R31 a manager as custodian',
+        { custodianUserId: 'person:salesHead' },
+        EApiErrorCode.CashSourceCustodianIneligible,
+      ],
+    ])('%s is refused with its field code', async (_case, rest, code) => {
+      const resolved = Object.fromEntries(
+        Object.entries(rest).map(([key, value]) => {
+          if (typeof value === 'string' && value.startsWith('acc:')) {
+            return [key, accounts[value.slice(4)]];
+          }
+          if (typeof value === 'string' && value.startsWith('person:')) {
+            return [key, group.people[value.slice(7) as 'salesHead'].id];
+          }
+          return [key, value];
+        }),
+      );
+
+      expect(fieldCodes(await check(resolved))).toContain(code);
+    });
+
+    it('E15 a USD bank source on 1122 passes', async () => {
+      expect((await check({ currencyCode: 'USD', accountId: accounts['1122'] })).status).toBe(200);
+    });
+
+    it('R20 R36 a code already active is 3a, one still waiting is 1a', async () => {
+      await confirmed();
+      expect(fieldCodes(await check({ accountNumber: '1' }))).toContain(
+        EApiErrorCode.CashSourceCodeTaken,
+      );
+      await send(ktt, { code: 'VCB2-HL', accountNumber: '2' });
+      expect(fieldCodes(await check({ code: 'VCB2-HL', accountNumber: '3' }))).toContain(
+        EApiErrorCode.ApprovalAlreadyPending,
+      );
+    });
+
+    it('R33 the same account number at the same company is refused, naming the source', async () => {
+      await confirmed();
+      expect(fieldCodes(await check({ code: 'VCB3-HL' }))).toContain(
+        EApiErrorCode.CashSourceAccountNumberTaken,
+      );
+    });
+
+    it('R60 R62 a send with no reason or one over 500 characters creates nothing', async () => {
+      const empty = await app.api.post('/cash-sources', {
+        ...ktt,
+        ip: IP,
+        body: { ...bankDraft(), reason: '  ' },
+      });
+      const long = await app.api.post('/cash-sources', {
+        ...ktt,
+        ip: IP,
+        body: { ...bankDraft(), reason: 'x'.repeat(501) },
+      });
+
+      expect(empty.code).toBe(EApiErrorCode.ApprovalReasonRequired);
+      expect(long.code).toBe(EApiErrorCode.ApprovalReasonTooLong);
+      expect(await app.prisma.cashSource.count()).toBe(0);
+    });
+
+    it('E44 two sends of one code at once give one source and one request', async () => {
+      const replies = await Promise.all([send(ktt), send(ktt, { accountNumber: '9' })]);
+
+      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 400]);
+      expect(await app.prisma.cashSource.count()).toBe(1);
+      expect(await app.prisma.approvalRequest.count()).toBe(1);
+    });
+  });
+
+  describe('the decision (FIN-21 4.9)', () => {
+    it('H40 confirms with the password: active, logged twice with one trace, both told', async () => {
+      const source = sourceOf(await send(ktt));
+      const request = await pendingRequest(source.id);
+
+      const reply = await approve(tgd, request.id);
+
+      expect(requestSchema.parse(reply.data).status).toBe(EApprovalRequestStatus.Approved);
+      expect(
+        (await app.prisma.cashSource.findUniqueOrThrow({ where: { id: source.id } })).status,
+      ).toBe(CashSourceStatus.ACTIVE);
+      const lines = await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Update, objectId: { in: [source.id, request.id] } },
+        select: { traceId: true, module: true },
+      });
+      expect(lines.map(({ module }) => module).sort()).toEqual(['FIN-02', 'FIN-21']);
+      expect(new Set(lines.map(({ traceId }) => traceId)).size).toBe(1);
+      expect(await notices('APPROVAL_DECIDED')).toHaveLength(1);
+      expect(await notices('CASH_SOURCE_CUSTODIAN_ASSIGNED')).toHaveLength(1);
+      expect(await notices('CONTROL_APPROVAL_REQUESTED')).toHaveLength(1);
+    });
+
+    it('R57 a wrong password confirms nothing', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+
+      const reply = await app.api.post(`/approvals/${request.id}/approve`, {
+        ...tgd,
+        ip: IP,
+        confirmPassword: 'wrong-Passw0rd',
+      });
+
+      expect(reply.status).toBeGreaterThanOrEqual(400);
+      expect((await pendingRequest(request.targetKey)).status).toBe(EApprovalRequestStatus.Pending);
+    });
+
+    it('R56 the requester cannot confirm their own request', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+
+      expect((await approve(ktt, request.id)).status).toBe(403);
+    });
+
+    it('H41 R50 a rejection needs a note, and frees the code', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+      const reject = (note?: string) =>
+        app.api.post(`/approvals/${request.id}/reject`, { ...tgd, ip: IP, body: { note } });
+
+      expect((await reject('  ')).code).toBe(EApiErrorCode.ApprovalNoteRequired);
+      expect((await reject('Chưa cần mở')).status).toBe(200);
+      expect(await app.prisma.cashSource.count()).toBe(0);
+      expect((await send(ktt)).status).toBe(201);
+    });
+
+    it('H31 R52 the requester withdraws a waiting request, not a decided one', async () => {
+      const first = sourceOf(await send(ktt));
+      const withdraw = (id: string) =>
+        app.api.post(`/approvals/${id}/withdraw`, { ...ktt, ip: IP });
+
+      expect((await withdraw(first.withdrawableRequestId ?? '')).status).toBe(200);
+      expect(await app.prisma.cashSource.count()).toBe(0);
+      const second = sourceOf(await send(ktt));
+      const request = await pendingRequest(second.id);
+      await approve(tgd, request.id);
+      expect((await withdraw(request.id)).code).toBe(EApiErrorCode.ApprovalWithdrawDecided);
+    });
+
+    it('E41 two confirmations at once: one applies, the other is told it was handled', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+
+      const replies = await Promise.all([approve(tgd, request.id), approve(tgd, request.id)]);
+
+      expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+      expect(await notices('APPROVAL_DECIDED')).toHaveLength(1);
+    });
+
+    it('E41 a confirmation and a rejection at once: one decision, one notice', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+
+      const replies = await Promise.all([
+        approve(tgd, request.id),
+        app.api.post(`/approvals/${request.id}/reject`, {
+          ...tgd,
+          ip: IP,
+          body: { note: 'Không' },
+        }),
+      ]);
+
+      expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+      expect(await notices('APPROVAL_DECIDED')).toHaveLength(1);
+      expect(
+        await app.prisma.auditLog.count({
+          where: { action: EAuditAction.Update, objectType: EAuditObjectType.ApprovalRequest },
+        }),
+      ).toBe(1);
+    });
+
+    it('E45 a withdrawal and a confirmation at once: the source follows the one that won', async () => {
+      const source = sourceOf(await send(ktt));
+      const request = await pendingRequest(source.id);
+
+      const [approved, withdrawn] = await Promise.all([
+        approve(tgd, request.id),
+        app.api.post(`/approvals/${request.id}/withdraw`, { ...ktt, ip: IP }),
+      ]);
+
+      expect([approved.status, withdrawn.status].sort()).toEqual([200, 409]);
+      const left = await app.prisma.cashSource.findUnique({ where: { id: source.id } });
+      expect(left?.status ?? 'GONE').toBe(
+        approved.status === 200 ? CashSourceStatus.ACTIVE : 'GONE',
+      );
+    });
+
+    it('H32 the detail lists the confirmation file of the source with the evidence, and opens it', async () => {
+      const upload = await uploadFile(
+        app.baseUrl,
+        ktt.token,
+        'xac-nhan.pdf',
+        Buffer.from('%PDF-1.4'),
+      );
+      const fileId = z.object({ id: z.uuid() }).parse(upload.data).id;
+      const request = await pendingRequest(
+        sourceOf(await send(ktt, { confirmationFileId: fileId })).id,
+      );
+
+      const detail = z
+        .looseObject({ evidenceFiles: z.array(z.object({ id: z.string(), fileName: z.string() })) })
+        .parse((await app.api.get(`/approvals/${request.id}`, { token: tgd.token })).data);
+
+      expect(detail.evidenceFiles).toEqual([{ id: fileId, fileName: 'xac-nhan.pdf' }]);
+      expect(
+        (await app.api.get(`/approvals/${request.id}/files/${fileId}`, { token: tgd.token }))
+          .status,
+      ).toBe(200);
+    });
+
+    it('R51 a requester locked meanwhile: not confirmed, still waiting', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+      await app.prisma.user.update({
+        where: { id: group.people.chiefAccountant.id },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      expect((await approve(tgd, request.id)).code).toBe(EApiErrorCode.ApprovalRequesterInactive);
+      expect((await pendingRequest(request.targetKey)).status).toBe(EApprovalRequestStatus.Pending);
+    });
+
+    it('H45 R65 a CEO requester goes to the other company, or nowhere when there is none', async () => {
+      await app.prisma.rolePermission.create({
+        data: { role: CompanyRole.CEO, permissionCode: 'FIN-02:CREATE' },
+      });
+      const reply = await send(tgd);
+      const request = await pendingRequest(sourceOf(reply).id);
+      const gdMd = await openSession(app, group.people.directorMindra.email, {
+        ip: IP,
+        companyId: group.mindra.id,
+      });
+
+      expect(
+        requestSchema.parse(
+          (await app.api.get(`/approvals/${request.id}`, { token: gdMd.token })).data,
+        ).rights,
+      ).toEqual({
+        canDecide: true,
+        canWithdraw: false,
+      });
+      await app.prisma.userCompanyRole.deleteMany({
+        where: { userId: group.people.directorMindra.id, role: CompanyRole.CEO },
+      });
+      expect((await send(tgd, { code: 'X-HL', accountNumber: '5' })).code).toBe(
+        EApiErrorCode.ApprovalNoDecider,
+      );
+    });
+
+    it('E42 a CEO of another company does not see the request', async () => {
+      await send(ktt);
+      const gdMd = await openSession(app, group.people.directorMindra.email, {
+        ip: IP,
+        companyId: group.mindra.id,
+      });
+
+      expect((await app.api.get('/approvals', { token: gdMd.token })).data).toEqual([]);
+    });
+  });
+
+  describe('a confirmed source', () => {
+    it('H20 R40 R43b an edit saves at once and tells the CEO; locked fields and the code are refused', async () => {
+      const source = await confirmed();
+      const edit = (rest: object) =>
+        app.api.patch(`/cash-sources/${source.id}`, {
+          ...ktt,
+          ip: IP,
+          body: { ...bankDraft(rest) },
+        });
+
+      expect((await edit({ name: 'VCB Hoàn Long', code: undefined })).status).toBe(200);
+      expect(await notices('CONTROL_CASH_SOURCE_CHANGED')).toHaveLength(1);
+      expect((await edit({ accountNumber: '1', code: undefined })).code).toBe(
+        EApiErrorCode.CashSourceFieldLocked,
+      );
+      expect((await edit({ code: 'VCB1-HL' })).code).toBe(EApiErrorCode.CashSourceCodeLocked);
+    });
+
+    it('H22 R44 E24 a custodian change waits and locks; a stop waiting still lets the name change', async () => {
+      const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      const source = await confirmed();
+      const custodian = (userId: string) =>
+        app.api.post(`/cash-sources/${source.id}/custodian`, {
+          ...ktt,
+          ip: IP,
+          body: { custodianUserId: userId, reason: 'Bàn giao' },
+        });
+
+      expect((await custodian(kt.user.id)).status).toBe(200);
+      expect(
+        (
+          await app.api.patch(`/cash-sources/${source.id}`, {
+            ...ktt,
+            ip: IP,
+            body: bankDraft({ name: 'Mới', code: undefined }),
+          })
+        ).code,
+      ).toBe(EApiErrorCode.ApprovalTargetLocked);
+      await approve(tgd, (await pendingRequest(source.id)).id);
+      await app.api.post(`/cash-sources/${source.id}/deactivate`, {
+        ...ktt,
+        ip: IP,
+        body: { reason: 'Đóng tài khoản' },
+      });
+      expect(
+        (
+          await app.api.patch(`/cash-sources/${source.id}`, {
+            ...ktt,
+            ip: IP,
+            body: bankDraft({ name: 'Mới', code: undefined, custodianUserId: kt.user.id }),
+          })
+        ).status,
+      ).toBe(200);
+      expect((await app.api.delete(`/cash-sources/${source.id}`, { ...ktt, ip: IP })).code).toBe(
+        EApiErrorCode.ApprovalTargetLocked,
+      );
+    });
+
+    it('R41b R42 the same custodian, or an inactive source, cannot change custodian', async () => {
+      const source = await confirmed();
+      const custodian = () =>
+        app.api.post(`/cash-sources/${source.id}/custodian`, {
+          ...ktt,
+          ip: IP,
+          body: { custodianUserId: group.people.chiefAccountant.id, reason: 'x' },
+        });
+
+      expect((await custodian()).code).toBe(EApiErrorCode.CashSourceSameCustodian);
+      await app.prisma.cashSource.update({
+        where: { id: source.id },
+        data: { status: CashSourceStatus.INACTIVE },
+      });
+      expect((await custodian()).code).toBe(EApiErrorCode.CashSourceInactiveLocked);
+    });
+
+    it('R51e a source whose currency stopped is not sent to be used again', async () => {
+      const source = await confirmed({ currencyCode: 'USD', accountId: accounts['1122'] });
+      await app.prisma.cashSource.update({
+        where: { id: source.id },
+        data: { status: CashSourceStatus.INACTIVE },
+      });
+      await app.prisma.currency.update({ where: { code: 'USD' }, data: { status: 'INACTIVE' } });
+
+      const reply = await app.api.post(`/cash-sources/${source.id}/reactivate`, {
+        ...ktt,
+        ip: IP,
+        body: { reason: 'x' },
+      });
+
+      expect(reply.code).toBe(EApiErrorCode.CashSourceReactivateCurrencyInactive);
+      expect(await app.prisma.approvalRequest.count({ where: { status: 'PENDING' } })).toBe(0);
+    });
+
+    it('R80 R51d the account of an active or waiting source is not stopped', async () => {
+      await confirmed();
+      await send(ktt, { code: 'VCB2-HL', accountNumber: '2', accountId: accounts['1121'] });
+      const stop = await app.api.post(`/accounts/${accounts['1121']}/deactivate`, {
+        ...ktt,
+        ip: IP,
+      });
+
+      expect(stop.code).toBe(EApiErrorCode.AccountUsedByPendingCashSource);
+    });
+
+    it('R82 H80 dual roles stay on while an accountant keeps an active source', async () => {
+      await confirmed();
+      const admin = await openSession(app, group.people.administrator.email, {
+        ip: IP,
+        companyId: group.hoanLong.id,
+      });
+      const turnOff = () =>
+        app.api.patch(`/companies/${group.hoanLong.id}`, {
+          ...admin,
+          ip: IP,
+          body: { isDualRoleAllowed: false },
+        });
+
+      expect(fieldCodes(await turnOff())).toContain(EApiErrorCode.DualRoleCustodianNotCashier);
+    });
+  });
+
+  describe('a custodian who stops being eligible (FIN-01 QT-37.3)', () => {
+    /** A Kế toán at Hoàn Long, made custodian of an active source. */
+    const accountantKeeping = async () => {
+      const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+      await confirmed({ custodianUserId: kt.user.id });
+      return kt.user.id;
+    };
+    const admin = () =>
+      openSession(app, group.people.administrator.email, { ip: IP, companyId: group.hoanLong.id });
+
+    it('H90 a removed role tells the administrator and those who may change the custodian', async () => {
+      const keeper = await accountantKeeping();
+      const qt = await admin();
+
+      await app.api.delete(`/users/${keeper}/company-roles/${group.hoanLong.id}/ACCOUNTANT`, {
+        ...qt,
+        ip: IP,
+        confirmPassword: PASSWORD,
+        body: {},
+      });
+
+      expect((await notices('CUSTODIAN_ROLE_REMOVED')).flatMap((n) => n.recipientUserIds)).toEqual([
+        group.people.administrator.id,
+      ]);
+      expect((await notices('CUSTODIAN_INELIGIBLE')).flatMap((n) => n.recipientUserIds)).toEqual([
+        group.people.chiefAccountant.id,
+      ]);
+    });
+
+    it('H91 H94 a lock names the source in the answer and tells who may change it; the profile lists it before', async () => {
+      const keeper = await accountantKeeping();
+      const profile = await openSession(
+        app,
+        (await app.prisma.user.findUniqueOrThrow({ where: { id: keeper } })).email,
+        {
+          ip: IP,
+          companyId: group.hoanLong.id,
+        },
+      );
+      expect(
+        z
+          .looseObject({ custodianOf: z.array(z.looseObject({ label: z.string() })) })
+          .parse((await app.api.get('/me/profile', { token: profile.token })).data)
+          .custodianOf.map(({ label }) => label),
+      ).toEqual(['VCB-HL Tiền gửi Vietcombank Hoàn Long']);
+      const qt = await admin();
+
+      const reply = await app.api.post(`/users/${keeper}/lock`, { ...qt, ip: IP, body: {} });
+
+      expect(
+        z
+          .looseObject({
+            standings: z.array(
+              z.looseObject({ kind: z.string(), cashSourceLabel: z.string().nullable() }),
+            ),
+          })
+          .parse(reply.data)
+          .standings.filter(({ kind }) => kind === 'CUSTODIAN')
+          .map(({ cashSourceLabel }) => cashSourceLabel),
+      ).toEqual(['VCB-HL Tiền gửi Vietcombank Hoàn Long']);
+      expect(await notices('CUSTODIAN_INELIGIBLE')).toHaveLength(1);
+    });
+
+    it('E90 removing Kế toán from the chief accountant keeps them eligible: no notice', async () => {
+      await confirmed();
+      const qt = await admin();
+
+      await app.api.delete(
+        `/users/${group.people.chiefAccountant.id}/company-roles/${group.hoanLong.id}/ACCOUNTANT`,
+        {
+          ...qt,
+          ip: IP,
+          confirmPassword: PASSWORD,
+          body: {},
+        },
+      );
+
+      expect(await notices('CUSTODIAN_ROLE_REMOVED')).toHaveLength(0);
+      expect(await notices('CUSTODIAN_INELIGIBLE')).toHaveLength(0);
+    });
+
+    it('H95 the review shows a row for the source until the custodian changes', async () => {
+      const keeper = await accountantKeeping();
+      await app.prisma.user.update({ where: { id: keeper }, data: { status: UserStatus.LOCKED } });
+      const qt = await admin();
+
+      const rows = z
+        .array(
+          z.looseObject({ notes: z.array(z.string()), cashSourceLabel: z.string().nullable() }),
+        )
+        .parse(
+          z.looseObject({ data: z.unknown() }).parse(
+            (
+              await app.api.get(`/access-review?companyId=${group.hoanLong.id}`, {
+                token: qt.token,
+              })
+            ).body,
+          ).data,
+        );
+
+      expect(
+        rows
+          .filter(({ notes }) => notes.includes('CUSTODIAN_INELIGIBLE'))
+          .map(({ cashSourceLabel }) => cashSourceLabel),
+      ).toEqual(['VCB-HL Tiền gửi Vietcombank Hoàn Long']);
+    });
+  });
+
+  describe('reminders (QT-38.2)', () => {
+    it('H50 E50 E54 reminds on day 5, not day 4, and once when two runs meet', async () => {
+      const request = await pendingRequest(sourceOf(await send(ktt)).id);
+      const created = request.createdAt.getTime();
+      const day = (n: number) => new Date(created + n * 24 * 60 * 60 * 1000);
+      const approvals = app.get(ApprovalsService);
+
+      expect(await approvals.remindDue(day(4))).toBe(0);
+      const runs = await Promise.all([approvals.remindDue(day(5)), approvals.remindDue(day(5))]);
+
+      expect(runs.reduce((sum, count) => sum + count, 0)).toBe(1);
+      expect(await notices('CONTROL_APPROVAL_REMINDER')).toHaveLength(1);
+    });
+  });
+});

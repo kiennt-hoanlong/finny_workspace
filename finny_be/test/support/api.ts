@@ -27,6 +27,31 @@ interface IRequestOptions {
 
 const replySchema = z.looseObject({ data: z.unknown().optional(), code: z.string().optional() });
 
+/** `POST /files` (multipart): the one way a form uploads a file. */
+export const uploadFile = async (
+  baseUrl: string,
+  token: string,
+  fileName: string,
+  bytes: Buffer,
+): Promise<IReply> => {
+  const body = new FormData();
+  body.set('file', new Blob([new Uint8Array(bytes)]), fileName);
+  const response = await fetch(`${baseUrl}/files`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body,
+  });
+  const text = await response.text();
+  const parsed: unknown = text ? JSON.parse(text) : undefined;
+  const envelope = replySchema.safeParse(parsed);
+  return {
+    status: response.status,
+    data: envelope.success ? envelope.data.data : undefined,
+    code: envelope.success ? envelope.data.code : undefined,
+    body: parsed,
+  };
+};
+
 export interface IApi {
   get(path: string, options?: IRequestOptions): Promise<IReply>;
   post(path: string, options?: IRequestOptions): Promise<IReply>;

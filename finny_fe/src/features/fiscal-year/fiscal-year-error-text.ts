@@ -40,6 +40,8 @@ const MENTIONS: Partial<Record<EApiErrorCode, readonly (readonly [string, TMenti
     ['date', 'date'],
   ],
   [EApiErrorCode.FiscalYearNotTwelveMonths]: [['date', 'date']],
+  // 5g, 3e: the store refused the file, named by `uploadFile`.
+  [EApiErrorCode.UploadFileTooLarge]: [['name', 'text']],
   [EApiErrorCode.FirstFiscalYearTooShort]: [['date', 'date']],
   [EApiErrorCode.FirstFiscalYearEndNotQuarter]: [['date', 'date']],
   [EApiErrorCode.FiscalYearGapWithNext]: [
@@ -102,7 +104,8 @@ const OTHER_SOURCE_FIELDS: Partial<
 /** The codes of UC 4.3 that have a sentence of their own. */
 const FISCAL_YEAR_CODES: ReadonlySet<string> = new Set([
   ...Object.keys(FIELD_BY_CODE),
-  EApiErrorCode.FiscalYearFileTooLarge,
+  EApiErrorCode.UploadFileTooLarge,
+  EApiErrorCode.UploadFileNotStored,
   EApiErrorCode.FiscalYearFieldLocked,
   EApiErrorCode.FiscalYearHasData,
   EApiErrorCode.FiscalYearBetweenYears,

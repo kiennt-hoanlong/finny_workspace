@@ -552,6 +552,22 @@ describe('/api/backend/*', () => {
       expect(received).toEqual({ name: 'hop-dong.pdf', bytes });
     });
 
+    it('reaches the backend at the one upload route of every form (POST /files)', async () => {
+      let received: string | null = null;
+      server.use(
+        http.post(`${API}/files`, async ({ request }) => {
+          const file = (await request.formData()).get('file');
+          if (file instanceof File) received = file.name;
+          return HttpResponse.json({ success: true, data: {} }, { status: 201 });
+        }),
+      );
+
+      const response = await upload('/api/backend/files', { [WORKING_COMPANY_HEADER]: COMPANY_ID });
+
+      expect(response.status).toBe(201);
+      expect(received).toBe('hop-dong.pdf');
+    });
+
     it.each([
       ['does not name the working company: another site could post it', uploadPath, {}],
       [

@@ -1,8 +1,8 @@
 import {
   EFiscalYearFileKind,
   ELockStatus,
-  FISCAL_YEAR_FILE_MAX_BYTES,
   TAX_NOTICE_NO_MAX_LENGTH,
+  UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -88,7 +88,7 @@ const formFileSchema = (tooLargeKey: string) =>
       file: z.instanceof(File).nullable(),
     })
     .nullable()
-    .refine((value) => !value?.file || value.file.size <= FISCAL_YEAR_FILE_MAX_BYTES, tooLargeKey);
+    .refine((value) => !value?.file || value.file.size <= UPLOAD_FILE_MAX_BYTES, tooLargeKey);
 
 /**
  * The form of Bảng 4.3, for "Mở năm tài chính" and "Sửa". The messages are keys of the
@@ -103,9 +103,9 @@ export const fiscalYearFormSchema = z
     firstPeriodStart: z.string(),
     taxNoticeNo: z.string().trim().max(TAX_NOTICE_NO_MAX_LENGTH),
     taxNoticeDate: z.string().nullable(),
-    taxNoticeFile: formFileSchema('error.taxNoticeFileTooLarge'),
+    taxNoticeFile: formFileSchema('error.fileTooLarge'),
     fsIssuedOn: z.string().nullable(),
-    fsFile: formFileSchema('error.fsFileTooLarge'),
+    fsFile: formFileSchema('error.fileTooLarge'),
   })
   .superRefine(({ startDate, endDate }, context) => {
     const report = (path: string, message: string): void => {

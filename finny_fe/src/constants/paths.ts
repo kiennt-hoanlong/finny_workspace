@@ -32,6 +32,8 @@ export const APP_PATHS = {
   partners: '/catalogs/partners',
   accounts: '/catalogs/accounts',
   fiscalYears: '/catalogs/fiscal-years',
+  currencies: '/catalogs/currencies',
+  cashSources: '/catalogs/cash-sources',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',
@@ -41,4 +43,11 @@ export const APP_PATHS = {
   roles: '/system/roles',
   accessReview: '/system/access-review',
   sessions: '/system/sessions',
+  ceoApprovals: '/system/ceo-approvals',
 } as const;
+
+/**
+ * The search param of "Danh mục › Nguồn tiền" that names the source selected (QT-93 a): set after
+ * a write, and by the links that lead to a source ("Mở bản ghi đích", the lock of a custodian).
+ */
+export const CASH_SOURCE_PARAM = 'source';

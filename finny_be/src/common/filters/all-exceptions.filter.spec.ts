@@ -273,16 +273,6 @@ describe('AllExceptionsFilter', () => {
       expect(body).toMatchObject({ statusCode: 413, code: EApiErrorCode.PartnerImportTooLarge });
     });
 
-    it('answers a fiscal year file too large with FISCAL_YEAR_FILE_TOO_LARGE (5g, 3e)', () => {
-      const { status, body } = answerTo(tooLarge(), {
-        method: 'POST',
-        url: '/api/v1/fiscal-years/files',
-      });
-
-      expect(status).toBe(413);
-      expect(body).toMatchObject({ statusCode: 413, code: EApiErrorCode.FiscalYearFileTooLarge });
-    });
-
     it('answers any other body too large with its status, not a 500', () => {
       const { status, body } = answerTo(tooLarge(), { method: 'POST', url: '/api/v1/partners' });
 

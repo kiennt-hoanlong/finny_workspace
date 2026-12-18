@@ -58,6 +58,11 @@ describe('getVisibleModules', () => {
     expect(idsFor([view(EAuditModule.Fin02)], ledger)).toEqual([]);
   });
 
+  it('opens the system module to a CEO or a requester without a cell (FIN-21 4.9 bước 4)', () => {
+    expect(getVisibleModules(MENU, [], true).map(({ id }) => id)).toEqual(['overview', 'system']);
+    expect(getVisibleModules(MENU, [], false).map(({ id }) => id)).toEqual(['overview']);
+  });
+
   it('keeps the order of the menu for a user who may open everything', () => {
     const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin13), view(EAuditModule.Fin21)];
     expect(idsFor(all, SIDEBAR_MODULES)).toEqual(SIDEBAR_MODULES.map(({ id }) => id));
@@ -150,6 +155,14 @@ describe('getVisibleAdminTabs', () => {
       [],
     );
   });
+
+  it('shows "Xác nhận của Tổng giám đốc" to a CEO or a requester only (FIN-02 H32, R55)', () => {
+    const forParticipant = getVisibleAdminTabs(ADMIN_TABS, [], true).map(({ id }) => id);
+    expect(forParticipant).toEqual(['ceoApprovals']);
+    expect(
+      getVisibleAdminTabs(ADMIN_TABS, [view(EAuditModule.Fin01)], false).map(({ id }) => id),
+    ).not.toContain('ceoApprovals');
+  });
 });
 
 describe('getVisibleCatalogGroups', () => {
@@ -162,6 +175,7 @@ describe('getVisibleCatalogGroups', () => {
     expect(entryIdsFor([view(EAuditModule.Fin02), view(EAuditModule.Fin03)])).toEqual([
       ['accounts'],
       ['fiscalYears'],
+      ['currencies', 'cashSources'],
       ['partners'],
     ]);
   });

@@ -15,6 +15,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -61,6 +62,7 @@ export class UserLocksService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly custodians: CustodianNoticesService,
   ) {}
 
   /**
@@ -269,6 +271,8 @@ export class UserLocksService {
         })),
       );
     }
+    // UC 4.5 bước 5a, FIN-01 QT-37.3 d: the cash sources the account keeps need a new custodian.
+    noticeIds.push(...(await this.custodians.recordIneligible(tx, id)));
     const standings = await this.standing.findStandings(tx, id);
     await this.auditLog.record(
       tx,

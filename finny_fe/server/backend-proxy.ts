@@ -106,7 +106,7 @@ export const limitBackendBody = bodyLimit({
 });
 
 /** The routes that take a file, as a `multipart/form-data` body. Every other write is JSON. */
-const FILE_UPLOAD_PATHS = ['/journal-entries/attachments/upload'];
+const FILE_UPLOAD_PATHS = ['/journal-entries/attachments/upload', '/files'];
 
 /**
  * A page of another site can post a form with files but cannot add the working company header, so

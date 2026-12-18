@@ -116,6 +116,8 @@ export const userLockResultSchema = z.object({
       companyName: z.string(),
       departmentId: z.string().nullable(),
       departmentName: z.string().nullable(),
+      cashSourceId: z.string().nullable(),
+      cashSourceLabel: z.string().nullable(),
     }),
   ),
 }) satisfies z.ZodType<IUserLockResult>;

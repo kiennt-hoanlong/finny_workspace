@@ -451,6 +451,8 @@ export const userLockResultSchema = z.strictObject({
       companyName: z.string(),
       departmentId: z.uuid().nullable(),
       departmentName: z.string().nullable(),
+      cashSourceId: z.uuid().nullable(),
+      cashSourceLabel: z.string().nullable(),
     }),
   ),
 }) satisfies z.ZodType<IUserLockResult>;
@@ -607,6 +609,7 @@ export const accessReviewRowSchema = z.strictObject({
   role: z.enum(ECompanyRole).nullable(),
   roleName: z.string().nullable(),
   employeeLabel: z.string().nullable(),
+  cashSourceLabel: z.string().nullable(),
   assignedByName: z.string().nullable(),
   assignedAt: z.iso.datetime().nullable(),
   notes: z.array(z.string()),
@@ -863,3 +866,12 @@ export const fiscalYearDefaultsSchema = z.strictObject({
   endDate: calendarDaySchema,
   canChooseFirstPeriod: z.boolean(),
 }) satisfies z.ZodType<IFiscalYearDefaults>;
+/** FIN-02 UC 4.13: a currency. */
+export const currencySchema = z.strictObject({
+  code: z.string(),
+  name: z.string(),
+  decimals: z.number().int(),
+  isBase: z.boolean(),
+  status: z.enum(['ACTIVE', 'INACTIVE']),
+  isUsed: z.boolean(),
+});

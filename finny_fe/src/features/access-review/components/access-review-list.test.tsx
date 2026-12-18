@@ -22,6 +22,7 @@ const lockedRow: IAccessReviewRow = {
   role: ECompanyRole.Requester,
   roleName: 'Người lập phiếu',
   employeeLabel: null,
+  cashSourceLabel: null,
   assignedByName: 'Trung Anh',
   assignedAt: '2027-01-05T02:00:00.000Z',
   notes: [EAttentionNote.LockedWithRoles],
@@ -38,6 +39,7 @@ const companyRow: IAccessReviewRow = {
   role: null,
   roleName: null,
   employeeLabel: null,
+  cashSourceLabel: null,
   assignedByName: null,
   assignedAt: null,
   notes: [EAttentionNote.DualRoleNotReviewed],
@@ -125,6 +127,41 @@ describe('AccessReviewList', () => {
     expect(row.getByText(formatVnDate(new Date(lockedRow.assignedAt ?? '')))).toBeInTheDocument();
     expect(requests[0]?.get('limit')).toBe('50');
     expect(requests[0]?.get('page')).toBe('1');
+  });
+
+  it('names the cash source of a custodian no longer eligible, and the sources an accountant keeps (FIN-02 H95, H96)', async () => {
+    const custodianRow: IAccessReviewRow = {
+      ...companyRow,
+      key: 'cash-source:cs-1',
+      cashSourceLabel: 'TM-HL Quỹ tiền mặt Hoàn Long',
+      notes: [EAttentionNote.CustodianIneligible],
+    };
+    const keeperRow: IAccessReviewRow = {
+      ...lockedRow,
+      key: 'a-2',
+      accountStatus: EReviewAccountStatus.Active,
+      roleName: 'Kế toán trưởng',
+      cashSourceLabel: 'TM-HL Quỹ tiền mặt Hoàn Long',
+      notes: [EAttentionNote.DualRole],
+    };
+    renderReview('', [keeperRow, custodianRow]);
+
+    const table = within(await screen.findByRole('table'));
+    const own = await table.findByText('Người giữ quỹ không còn đủ điều kiện');
+    expect(
+      within(own.closest('tr') as HTMLElement)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      'TM-HL Quỹ tiền mặt Hoàn Long',
+      '',
+      'Hoàn Long',
+      '',
+      'Người giữ quỹ không còn đủ điều kiện',
+      '',
+      '',
+    ]);
+    expect(table.getByText('Được kiêm nhiệm: TM-HL Quỹ tiền mặt Hoàn Long')).toBeInTheDocument();
   });
 
   it('opens the user page from a cell of the row that is no link (H24)', async () => {

@@ -45,6 +45,15 @@ interface IFiscalYearFormProps {
   onSaved: (saved: IFiscalYearView) => void;
 }
 
+/** The name of the file a field of the form holds, for the sentence of a file too large. */
+const fileNameOf = (value: unknown): string =>
+  typeof value === 'object' &&
+  value !== null &&
+  'fileName' in value &&
+  typeof value.fileName === 'string'
+    ? value.fileName
+    : '';
+
 /** The fields that make the span of a year, which the line under the title counts periods from. */
 const SPAN_FIELDS = ['year', 'startDate', 'endDate'] as const;
 
@@ -87,7 +96,8 @@ export const FiscalYearForm = ({
   );
   const errorOf = (name: keyof TFiscalYearFormValues): string | null => {
     const message = errors[name]?.message;
-    if (message) return t(message);
+    // A file too large is named (5g, 3e): the field holds the file picked.
+    if (message) return t(message, { name: fileNameOf(values[name]) });
     return refusal && refusedField === name && isRefusalCurrent ? errorText(refusal) : null;
   };
   // No number of periods is promised beside a sentence about the year or its dates.

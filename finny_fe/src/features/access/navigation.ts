@@ -10,10 +10,12 @@ import type { IAdminTab, ICatalogGroup, ISidebarModule, ISystemSection } from '@
 export const getVisibleModules = (
   modules: readonly ISidebarModule[],
   permissions: readonly string[],
+  isApprovalParticipant = false,
 ): ISidebarModule[] =>
   modules.filter(
-    ({ viewModules }) =>
+    ({ viewModules, isForApprovalParticipants = false }) =>
       viewModules === undefined ||
+      (isForApprovalParticipants && isApprovalParticipant) ||
       viewModules.some((module) => hasPermission(permissions, module, EPermissionAction.View)),
   );
 
@@ -36,12 +38,20 @@ export const getVisibleSystemSections = (
     }))
     .filter(({ tiles }) => tiles.length > 0);
 
-/** The tabs of the "Quản trị" bar a user holding `permissions` may open (FIN-01 QT-33). */
+/**
+ * The tabs of the "Quản trị" bar a user holding `permissions` may open (FIN-01 QT-33); the tab of
+ * "Xác nhận của Tổng giám đốc" for a CEO or a requester (FIN-21 UC 4.9 bước 4).
+ */
 export const getVisibleAdminTabs = (
   tabs: readonly IAdminTab[],
   permissions: readonly string[],
+  isApprovalParticipant = false,
 ): IAdminTab[] =>
-  tabs.filter(({ viewModule }) => hasPermission(permissions, viewModule, EPermissionAction.View));
+  tabs.filter(({ viewModule }) =>
+    viewModule === null
+      ? isApprovalParticipant
+      : hasPermission(permissions, viewModule, EPermissionAction.View),
+  );
 
 /**
  * The "Danh mục" page for a user holding `permissions` at the working company: an entry shows

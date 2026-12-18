@@ -19,9 +19,6 @@ export const EFiscalYearFileKind = {
 
 export type EFiscalYearFileKind = (typeof EFiscalYearFileKind)[keyof typeof EFiscalYearFileKind];
 
-/** Bảng 4.3 rows 9 and 12: 20 MB a file, of any type. */
-export const FISCAL_YEAR_FILE_MAX_BYTES = 20 * 1024 * 1024;
-export const FISCAL_YEAR_FILE_NAME_MAX_LENGTH = 255;
 export const TAX_NOTICE_NO_MAX_LENGTH = 50;
 export const FISCAL_YEAR_MIN = 1000;
 export const FISCAL_YEAR_MAX = 9999;
@@ -119,10 +116,4 @@ export interface IUpdateFiscalYearInput {
   fsIssuedOn?: string | null;
   fsFileId?: string | null;
   isUnusualFirstYearConfirmed?: boolean;
-}
-
-/** `POST /fiscal-years/files`: one file as base64, so the request stays JSON. */
-export interface IUploadFiscalYearFileInput {
-  fileName: string;
-  contentBase64: string;
 }

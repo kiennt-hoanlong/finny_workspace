@@ -48,6 +48,24 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
     ],
   },
   {
+    id: 'money',
+    titleKey: 'catalog.group.money',
+    entries: [
+      {
+        id: 'currencies',
+        labelKey: 'catalog.entry.currencies',
+        path: APP_PATHS.currencies,
+        viewModule: EAuditModule.Fin02,
+      },
+      {
+        id: 'cashSources',
+        labelKey: 'catalog.entry.cashSources',
+        path: APP_PATHS.cashSources,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
     id: 'partners',
     titleKey: 'catalog.group.partners',
     entries: [

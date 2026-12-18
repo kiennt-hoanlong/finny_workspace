@@ -58,7 +58,7 @@ export class UserStandingService {
     });
   }
 
-  /** Where the user still stands as chief accountant, legal representative or department head. */
+  /** Where the user still stands as chief accountant, legal representative, department head or custodian. */
   async findStandings(client: Prisma.TransactionClient, userId: string): Promise<IUserStanding[]> {
     const companies = await client.company.findMany({
       where: { OR: [{ chiefAccountantId: userId }, { legalRepId: userId }] },
@@ -69,6 +69,12 @@ export class UserStandingService {
       where: { headUserId: userId },
       orderBy: [{ company: { code: 'asc' } }, { code: 'asc' }],
       select: { id: true, name: true, companyId: true, company: COMPANY_NAME },
+    });
+    // FIN-02 QT-80: only a source in use (issue #20).
+    const sources = await client.cashSource.findMany({
+      where: { custodianUserId: userId, status: 'ACTIVE' },
+      orderBy: [{ company: { code: 'asc' } }, { code: 'asc' }],
+      select: { id: true, code: true, name: true, companyId: true, company: COMPANY_NAME },
     });
     const ofCompany = (
       kind: EUserStandingKind,
@@ -82,6 +88,8 @@ export class UserStandingService {
           companyName: name,
           departmentId: null,
           departmentName: null,
+          cashSourceId: null,
+          cashSourceLabel: null,
         }));
     return [
       ...ofCompany(EUserStandingKind.ChiefAccountant, 'chiefAccountantId'),
@@ -92,6 +100,17 @@ export class UserStandingService {
         companyName: company.name,
         departmentId: id,
         departmentName: name,
+        cashSourceId: null,
+        cashSourceLabel: null,
+      })),
+      ...sources.map(({ id, code, name, companyId, company }) => ({
+        kind: EUserStandingKind.Custodian,
+        companyId,
+        companyName: company.name,
+        departmentId: null,
+        departmentName: null,
+        cashSourceId: id,
+        cashSourceLabel: `${code} ${name}`,
       })),
     ];
   }

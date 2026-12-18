@@ -167,6 +167,30 @@ describe('Lookup', () => {
     ]);
   });
 
+  it('draws the heading of a group above its first option', async () => {
+    render(
+      <Lookup
+        aria-label="TK"
+        codeLabel="Mã"
+        emptyText="Không có kết quả"
+        nameLabel="Tên"
+        options={[
+          { value: 'a1111', code: '1111', name: 'Tiền Việt Nam', group: 'Gợi ý' },
+          { value: 'a1121', code: '1121', name: 'Tiền gửi ngân hàng', group: 'Gợi ý' },
+          { value: 'a131', code: '131', name: 'Phải thu của khách hàng' },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'TK' }));
+
+    expect(screen.getAllByText('Gợi ý')).toHaveLength(1);
+    expect(getOptionTexts()).toEqual([
+      '1111Tiền Việt Nam',
+      '1121Tiền gửi ngân hàng',
+      '131Phải thu của khách hàng',
+    ]);
+  });
+
   it('says so when nothing matches', async () => {
     renderLookup();
     await userEvent.type(getInput(), 'zzz');

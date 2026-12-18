@@ -1,0 +1,127 @@
+import { EApprovalRequestKind, IApprovalSendInput } from './approval-request';
+import { IStoredFileRef } from './stored-file';
+
+/**
+ * FIN-02 cash sources (UC 4.16): the cash boxes, bank accounts and e-wallets of a company. The
+ * values match the Prisma enums `CashSourceKind` and `CashSourceStatus`.
+ */
+
+export const ECashSourceKind = {
+  Cash: 'CASH',
+  Bank: 'BANK',
+  EWallet: 'E_WALLET',
+} as const;
+
+export type ECashSourceKind = (typeof ECashSourceKind)[keyof typeof ECashSourceKind];
+
+/** Bảng 4.16 row 14: PENDING while its creation waits for the CEO. */
+export const ECashSourceStatus = {
+  Pending: 'PENDING',
+  Active: 'ACTIVE',
+  Inactive: 'INACTIVE',
+} as const;
+
+export type ECashSourceStatus = (typeof ECashSourceStatus)[keyof typeof ECashSourceStatus];
+
+/** What a save lets through but points out (3f, 3k). */
+export const ECashSourceWarning = {
+  /** 3f: a bank source with no confirmation of the bank. */
+  MissingFile: 'MISSING_FILE',
+  /** 3k: another company's source has the same account number. */
+  AccountNumberElsewhere: 'ACCOUNT_NUMBER_ELSEWHERE',
+} as const;
+
+export type ECashSourceWarning = (typeof ECashSourceWarning)[keyof typeof ECashSourceWarning];
+
+/** Bảng 4.16. */
+export const CASH_SOURCE_CODE_MAX_LENGTH = 30;
+export const CASH_SOURCE_NAME_MAX_LENGTH = 200;
+export const CASH_SOURCE_ACCOUNT_NUMBER_MAX_LENGTH = 50;
+export const CASH_SOURCE_BRANCH_MAX_LENGTH = 255;
+export const CASH_SOURCE_WALLET_PROVIDER_MAX_LENGTH = 200;
+/** FIN-02 mục 2.3 dòng 15: letters without marks, digits and - _ . */
+export const CASH_SOURCE_CODE_PATTERN = /^[A-Za-z0-9._-]+$/;
+
+/** A cash source as the working company sees it. */
+export interface ICashSource {
+  id: string;
+  code: string;
+  name: string;
+  kind: ECashSourceKind;
+  bank: { id: string; shortName: string } | null;
+  walletProvider: string | null;
+  /** All but the last four digits hidden for a viewer with View only (QT-59 k). */
+  accountNumber: string | null;
+  isAccountNumberMasked: boolean;
+  branch: string | null;
+  currencyCode: string;
+  account: { id: string; code: string; name: string };
+  custodian: { id: string; fullName: string };
+  minBalance: number | null;
+  maxCashBalance: number | null;
+  confirmationFile: IStoredFileRef | null;
+  status: ECashSourceStatus;
+  /** 3f: a bank source with no confirmation of the bank. */
+  isMissingFile: boolean;
+  /** QT-59 l: its custodian resigned or is locked; never on an inactive source (issue #20). */
+  needsCustodianChange: boolean;
+  /** What waits for the CEO (QT-59 e, QT-93 f). */
+  pendingKinds: EApprovalRequestKind[];
+  /** The request the viewer sent and may withdraw ("Rút đề nghị"). */
+  withdrawableRequestId: string | null;
+  /** Confirmed once by the CEO: the five fields of QT-59 f are locked. */
+  isConfirmed: boolean;
+}
+
+export interface ICashSourceQuery {
+  kind?: ECashSourceKind;
+  /** Without it, inactive sources are left out (UC 4.16 bước 1). */
+  status?: ECashSourceStatus;
+  isMissingFile?: boolean;
+}
+
+/** The fields of the add and edit forms (Bảng 4.16). */
+export interface ICashSourceInput {
+  name: string;
+  kind: ECashSourceKind;
+  bankId: string | null;
+  walletProvider: string | null;
+  accountNumber: string | null;
+  branch: string | null;
+  currencyCode: string;
+  accountId: string;
+  minBalance: number | null;
+  maxCashBalance: number | null;
+  confirmationFileId: string | null;
+}
+
+export interface ICreateCashSourceInput extends ICashSourceInput {
+  code: string;
+  custodianUserId: string;
+}
+
+/** "Lưu" of the add form, then "Gửi" of the send dialog. */
+export interface ISendCashSourceInput extends ICreateCashSourceInput, IApprovalSendInput {}
+
+export interface IChangeCustodianInput extends IApprovalSendInput {
+  custodianUserId: string;
+}
+
+/** What a check or a save lets through but points out. */
+export interface ICashSourceCheck {
+  warnings: ECashSourceWarning[];
+}
+
+export interface ICashSourceSaved extends ICashSourceCheck {
+  source: ICashSource;
+}
+
+/** What the add form offers (UC 4.16 bước 2). */
+export interface ICashSourceOptions {
+  /** Every postable account; 111 and 112 first under "Gợi ý". */
+  accounts: { id: string; code: string; name: string; isSuggested: boolean }[];
+  /** The active users who may keep the cash (QT-80). */
+  custodians: { id: string; fullName: string }[];
+  /** The chief accountant of the company, when eligible (QT-80 c). */
+  defaultCustodianId: string | null;
+}

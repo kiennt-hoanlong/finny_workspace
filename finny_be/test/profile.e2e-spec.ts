@@ -73,6 +73,10 @@ const profileSchema = z.strictObject({
       roleName: z.string(),
     }),
   ),
+  // FIN-02 QT-80: the sources in use the user keeps.
+  custodianOf: z.array(
+    z.strictObject({ companyId: z.string(), companyName: z.string(), label: z.string() }),
+  ),
   sessions: z.array(
     z.strictObject({
       id: z.string(),
