@@ -1,0 +1,31 @@
+/* A phone gets one item per import; wider screens get the grid. */
+.table {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .table {
+    display: block;
+  }
+
+  .cards {
+    display: none;
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-space-6) var(--mindra-space-4);
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+}
+
+.emptyHint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
