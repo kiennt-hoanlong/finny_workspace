@@ -1,9 +1,8 @@
-import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
 
-import { useJournalIssueText } from '../../issue-text';
+import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 
 import type { IJournalEntryDetail, IJournalPostResult } from '@finny/shared';
 
@@ -32,17 +31,5 @@ export const useRefusedTexts = (
   const context = toIssueContext(entry);
   const texts = issues.flatMap((issue) => describe(issue, context) ?? []);
   if (texts.length > 0) return texts;
-
-  switch (code) {
-    case EApiErrorCode.ChiefAccountantMissing:
-      return [t('entryActions.outcome.chiefAccountantMissing')];
-    case EApiErrorCode.JournalEntryStale:
-      return [t('errors.JOURNAL_ENTRY_STALE')];
-    case EApiErrorCode.LedgerBusy:
-      return [t('errors.LEDGER_BUSY')];
-    case EApiErrorCode.CompanyInactive:
-      return [t('errors.COMPANY_INACTIVE', { company: companyName })];
-    default:
-      return [t('entryActions.outcome.failed')];
-  }
+  return [formatJournalErrorCode(t, code, companyName) ?? t('entryActions.outcome.failed')];
 };
