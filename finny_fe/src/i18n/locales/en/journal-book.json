@@ -76,5 +76,149 @@
       "description": "Fiscal year {{year}} has no draft and no cancelled entry.",
       "noMatchTitle": "No entry matches the filters"
     }
+  },
+  "entry": {
+    "breadcrumb": "Entry",
+    "heading": "{{number}} · {{description}}",
+    "draftHeading": "Entry details · {{description}}",
+    "draftSubtitle": "{{company}} · no entry number yet",
+    "noEntryNumber": "No number",
+    "duplicate": "Duplicate",
+    "back": "Back",
+    "missingAttachment": "File missing",
+    "needsReexport": "Export again",
+    "kind": {
+      "NORMAL": "Normal",
+      "REVERSAL": "Reversal",
+      "CLOSING": "Closing",
+      "SYSTEM": "System generated"
+    },
+    "banner": {
+      "cancelledTitle": "Cancelled entry, not shown on the books",
+      "cancelledBy": "Cancelled by {{name}} at {{at}}.",
+      "numbersKept": "Numbers {{entryNumber}} and {{documentNumber}} are not given to another entry.",
+      "numberKept": "Number {{number}} is not given to another entry.",
+      "reversedTitle": "{{number}} was reversed by {{reversal}}",
+      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied."
+    },
+    "info": {
+      "title": "General information",
+      "postingDate": "Posting date",
+      "documentDate": "Document date",
+      "documentType": "Document type",
+      "documentNumber": "Document number",
+      "expectedNumber": "{{number}} (expected)",
+      "kind": "Entry type",
+      "createdBy": "Created by",
+      "updatedBy": "Last edited by",
+      "postedBy": "Posted by",
+      "postedAt": "Posted at",
+      "cancelledBy": "Cancelled by",
+      "cancelledAt": "Cancelled at",
+      "cancelReason": "Reason for cancelling"
+    },
+    "lines": {
+      "title": "Debit and credit lines",
+      "balanced": "Total debit equals total credit",
+      "readOnly": "Lines kept as they were, for viewing only",
+      "kept": "Content kept as it was",
+      "total": "Total",
+      "difference": "Debit minus credit: {{amount}}",
+      "maskedEmployee": "Employee (hidden)",
+      "column": {
+        "lineNo": "Line",
+        "account": "Account",
+        "debit": "Debit",
+        "credit": "Credit",
+        "partner": "Partner",
+        "department": "Department",
+        "expenseItem": "Expense item",
+        "employee": "Employee",
+        "fundSource": "Fund source",
+        "dueDate": "Due date",
+        "contraAccount": "Contra account"
+      }
+    },
+    "attachments": {
+      "title": "Attachments",
+      "count": "Files: {{total}}",
+      "empty": "No attachments yet",
+      "file": "{{name}} · {{size}}",
+      "kb": "{{size}} KB",
+      "mb": "{{size}} MB",
+      "view": "View",
+      "viewFile": "View file {{name}}",
+      "reason": {
+        "DOCUMENT_TYPE": "Original document missing",
+        "SENSITIVE_ACCOUNT": "Sensitive account: attach the original document",
+        "CONTRACT_RATE": "Contract rate: attach the foreign exchange contract"
+      }
+    },
+    "related": {
+      "title": "Related entries",
+      "column": {
+        "entryNumber": "Entry number",
+        "kind": "Entry type",
+        "postingDate": "Posting date",
+        "reason": "Reason for adjusting"
+      }
+    },
+    "cashFlow": {
+      "title": "Cash flow",
+      "line": "Cash line",
+      "lineValue": "Line {{lineNo}} · {{side}} {{account}} · {{amount}}",
+      "indicator": "Indicator",
+      "source": "Set by",
+      "classification": {
+        "CLASSIFIED": "Classified",
+        "UNCLASSIFIED": "Unclassified",
+        "EXCLUDED": "Not counted"
+      },
+      "sourceValue": {
+        "AUTO": "The system, on posting",
+        "MODULE": "The module of the voucher",
+        "ACCOUNTANT": "Edited by the accountant"
+      }
+    },
+    "history": {
+      "label": "Change history: {{events}}.",
+      "event": "{{actor}} {{action}} at {{at}}",
+      "system": "The system",
+      "failed": "Change history: could not be loaded. Reload the page",
+      "action": {
+        "CREATE": "created",
+        "UPDATE": "edited the draft",
+        "POST": "posted",
+        "AMEND_POSTED": "amended",
+        "CANCEL": "cancelled",
+        "REVERSE": "reversed"
+      }
+    }
+  },
+  "misa": {
+    "open": "Export to MISA",
+    "title": "Export to MISA",
+    "description": "Export the posted entries of a period to an Excel file to import into MISA.",
+    "period": "Period",
+    "periodRequired": "Choose a period",
+    "onlyNew": "Only entries not in any export yet",
+    "partnerReminder": "Export the new partners of the period (FIN-03) and import them into MISA before importing this file",
+    "noEntries": "Period {{period}} has no posted entry to export. Choose another period",
+    "cancel": "Cancel",
+    "submit": "Export",
+    "submitting": "Exporting",
+    "close": "Close",
+    "blockedTitle": "Cannot export to MISA yet",
+    "mappingUnconfirmed": "Account {{account}} has no confirmed MISA account. Confirm it in the table of old MISA accounts, then export again.",
+    "ruleMissing": "Account {{account}} has no default rule in force on {{date}}. Add a rule, then export again",
+    "nothingNewTitle": "Nothing to export",
+    "nothingNew": "Period {{period}} has no entry left to export. Every entry of the period was exported to MISA before.",
+    "catchUpTitle": "Catch-up period",
+    "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may enter the amounts twice in MISA. Export anyway?",
+    "catchUpCancel": "No",
+    "catchUpConfirm": "Export anyway",
+    "done": "Exported to MISA. Period {{period}}: {{total}} entry lines, file {{file}}",
+    "downloadFailed": "Period {{period}} was exported but its file did not arrive. Press Download again.",
+    "retryDownload": "Download again"
   }
 }

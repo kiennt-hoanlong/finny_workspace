@@ -1,0 +1,56 @@
+import { EJournalEntryInputMode } from '@finny/shared';
+
+import { journalEntryCopyFixture } from '@/test-utils';
+
+import { toEntryFormValues } from './entry-source';
+
+const RENT = { id: 'acc-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
+const PAYABLE = { id: 'acc-331', code: '331', name: 'Phải trả người bán' };
+const PARTNER = { id: 'p-1', code: 'DT00150', name: 'Sông Hồng' };
+const [firstLine, secondLine] = journalEntryCopyFixture.lines;
+
+describe('toEntryFormValues', () => {
+  it('fills the rows of "Từng dòng", an empty cell on the side a line is not of', () => {
+    const values = toEntryFormValues(journalEntryCopyFixture);
+
+    expect(values).toMatchObject({
+      postingDate: '2027-02-12',
+      documentNumberSource: 'SYSTEM',
+      documentNumber: '',
+      exchangeRate: 1,
+      inputMode: EJournalEntryInputMode.Line,
+    });
+    expect(
+      values.lines.map(({ account, debit, credit }) => [account?.code, debit, credit]),
+    ).toEqual([
+      ['6427', 30_000_000, null],
+      ['1121', null, 30_000_000],
+    ]);
+    expect(values.pairs).toHaveLength(1);
+  });
+
+  it('makes one row of "Cặp Nợ Có" of the two lines of each pairNo, with their ids', () => {
+    if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
+    const values = toEntryFormValues({
+      ...journalEntryCopyFixture,
+      inputMode: EJournalEntryInputMode.Pair,
+      lines: [
+        { ...secondLine, id: 'l-2', lineNo: 2, pairNo: 1, account: PAYABLE, partner: PARTNER },
+        { ...firstLine, id: 'l-1', lineNo: 1, pairNo: 1, account: RENT, description: 'Thuê' },
+      ],
+    });
+
+    expect(values.pairs).toEqual([
+      expect.objectContaining({
+        debitLineId: 'l-1',
+        creditLineId: 'l-2',
+        debitAccount: RENT,
+        creditAccount: PAYABLE,
+        amount: 30_000_000,
+        description: 'Thuê',
+        credit: expect.objectContaining({ partner: PARTNER }),
+      }),
+    ]);
+    expect(values.lines).toHaveLength(2);
+  });
+});

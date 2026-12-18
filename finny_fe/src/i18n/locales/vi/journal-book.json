@@ -76,5 +76,149 @@
       "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
       "noMatchTitle": "Không có bút toán khớp bộ lọc"
     }
+  },
+  "entry": {
+    "breadcrumb": "Bút toán",
+    "heading": "{{number}} · {{description}}",
+    "draftHeading": "Chi tiết bút toán · {{description}}",
+    "draftSubtitle": "{{company}} · chưa có số bút toán",
+    "noEntryNumber": "Chưa có số",
+    "duplicate": "Nhân bản",
+    "back": "Quay lại",
+    "missingAttachment": "Thiếu tệp",
+    "needsReexport": "Cần xuất lại",
+    "kind": {
+      "NORMAL": "Thông thường",
+      "REVERSAL": "Đảo",
+      "CLOSING": "Kết chuyển",
+      "SYSTEM": "Hệ thống tự sinh"
+    },
+    "banner": {
+      "cancelledTitle": "Bút toán đã hủy, không thể hiện trên sổ",
+      "cancelledBy": "Hủy bởi {{name}} lúc {{at}}.",
+      "numbersKept": "Số {{entryNumber}} và {{documentNumber}} không cấp lại cho bút toán khác.",
+      "numberKept": "Số {{number}} không cấp lại cho bút toán khác.",
+      "reversedTitle": "{{number}} đã bị đảo bởi {{reversal}}",
+      "redo": "Lập lại bút toán đúng: chép loại chứng từ, diễn giải, loại tiền và các dòng; ngày hạch toán, ngày chứng từ là hôm nay; số chứng từ dự kiến mới; không chép tệp."
+    },
+    "info": {
+      "title": "Thông tin chung",
+      "postingDate": "Ngày hạch toán",
+      "documentDate": "Ngày chứng từ",
+      "documentType": "Loại chứng từ",
+      "documentNumber": "Số chứng từ",
+      "expectedNumber": "{{number}} (số dự kiến)",
+      "kind": "Loại bút toán",
+      "createdBy": "Người lập",
+      "updatedBy": "Người sửa sau cùng",
+      "postedBy": "Người ghi sổ",
+      "postedAt": "Thời điểm ghi sổ",
+      "cancelledBy": "Người hủy",
+      "cancelledAt": "Thời điểm hủy",
+      "cancelReason": "Lý do hủy"
+    },
+    "lines": {
+      "title": "Các dòng Nợ Có",
+      "balanced": "Tổng Nợ bằng tổng Có",
+      "readOnly": "Giữ nguyên các dòng, chỉ để xem",
+      "kept": "Nội dung giữ nguyên",
+      "total": "Tổng",
+      "difference": "Chênh lệch Nợ Có: {{amount}}",
+      "maskedEmployee": "Nhân viên (đã ẩn)",
+      "column": {
+        "lineNo": "Dòng",
+        "account": "Tài khoản",
+        "debit": "Số tiền Nợ",
+        "credit": "Số tiền Có",
+        "partner": "Đối tác",
+        "department": "Phòng ban",
+        "expenseItem": "Hạng mục chi phí",
+        "employee": "Nhân viên",
+        "fundSource": "Nguồn tiền",
+        "dueDate": "Hạn thanh toán",
+        "contraAccount": "Tài khoản đối ứng"
+      }
+    },
+    "attachments": {
+      "title": "Tệp đính kèm",
+      "count": "{{total}} tệp",
+      "empty": "Chưa có tệp đính kèm",
+      "file": "{{name}} · {{size}}",
+      "kb": "{{size}} KB",
+      "mb": "{{size}} MB",
+      "view": "Xem",
+      "viewFile": "Xem tệp {{name}}",
+      "reason": {
+        "DOCUMENT_TYPE": "Chưa có tệp gốc",
+        "SENSITIVE_ACCOUNT": "Tài khoản nhạy cảm: nên đính kèm tệp gốc",
+        "CONTRACT_RATE": "Tỷ giá hợp đồng: nên đính kèm hợp đồng mua bán ngoại tệ"
+      }
+    },
+    "related": {
+      "title": "Bút toán liên quan",
+      "column": {
+        "entryNumber": "Số bút toán",
+        "kind": "Loại bút toán",
+        "postingDate": "Ngày hạch toán",
+        "reason": "Lý do điều chỉnh"
+      }
+    },
+    "cashFlow": {
+      "title": "Lưu chuyển tiền",
+      "line": "Dòng tiền",
+      "lineValue": "Dòng {{lineNo}} · {{side}} {{account}} · {{amount}}",
+      "indicator": "Chỉ tiêu",
+      "source": "Cách gắn",
+      "classification": {
+        "CLASSIFIED": "Đã phân loại",
+        "UNCLASSIFIED": "Chưa phân loại",
+        "EXCLUDED": "Không tính"
+      },
+      "sourceValue": {
+        "AUTO": "Hệ thống tự gắn khi ghi sổ",
+        "MODULE": "Theo phân hệ của chứng từ",
+        "ACCOUNTANT": "Kế toán sửa"
+      }
+    },
+    "history": {
+      "label": "Lịch sử thay đổi: {{events}}.",
+      "event": "{{actor}} {{action}} lúc {{at}}",
+      "system": "Hệ thống",
+      "failed": "Lịch sử thay đổi: chưa tải được. Hãy tải lại trang",
+      "action": {
+        "CREATE": "lập",
+        "UPDATE": "sửa nháp",
+        "POST": "ghi sổ",
+        "AMEND_POSTED": "sửa thẳng",
+        "CANCEL": "hủy",
+        "REVERSE": "đảo"
+      }
+    }
+  },
+  "misa": {
+    "open": "Xuất sang MISA",
+    "title": "Xuất sang MISA",
+    "description": "Xuất các bút toán đã ghi sổ của kỳ ra tệp Excel để nhập vào MISA.",
+    "period": "Kỳ",
+    "periodRequired": "Hãy chọn kỳ",
+    "onlyNew": "Chỉ bút toán chưa có trong lượt xuất nào",
+    "partnerReminder": "Hãy xuất danh bạ đối tác mới trong kỳ (FIN-03) và nhập vào MISA trước khi nhập tệp này",
+    "noEntries": "Kỳ {{period}} chưa có bút toán đã ghi sổ để xuất. Hãy chọn kỳ khác",
+    "cancel": "Hủy",
+    "submit": "Xuất",
+    "submitting": "Đang xuất",
+    "close": "Đóng",
+    "blockedTitle": "Chưa xuất được sang MISA",
+    "mappingUnconfirmed": "Tài khoản {{account}} chưa xác nhận tài khoản MISA tương ứng. Hãy xác nhận ở Bảng tra tài khoản MISA cũ rồi xuất lại.",
+    "ruleMissing": "Tài khoản {{account}} chưa có quy tắc ngầm định còn hiệu lực ở ngày {{date}}. Hãy thêm quy tắc rồi xuất lại",
+    "nothingNewTitle": "Không có gì để xuất",
+    "nothingNew": "Kỳ {{period}} không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó.",
+    "catchUpTitle": "Kỳ nhập bù",
+    "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể ghi trùng số trên MISA. Bạn vẫn muốn xuất?",
+    "catchUpCancel": "Không",
+    "catchUpConfirm": "Vẫn xuất",
+    "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} dòng bút toán, tệp {{file}}",
+    "downloadFailed": "Đã xuất kỳ {{period}} nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.",
+    "retryDownload": "Tải lại tệp"
   }
 }

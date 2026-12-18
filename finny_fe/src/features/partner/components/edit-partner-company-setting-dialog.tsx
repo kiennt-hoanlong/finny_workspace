@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -11,7 +12,6 @@ import {
 } from '@mindra-ui';
 
 import { getCompanySettingErrorText } from '../company-setting-format';
-import { useHoldEscape } from '../use-hold-escape';
 import {
   usePartnerCompanySettingForm,
   useUpdatePartnerCompanySettingMutation,

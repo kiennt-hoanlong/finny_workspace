@@ -4,3 +4,8 @@ import { parseAsInteger } from 'nuqs';
 export const payrollImportListSearchParams = {
   page: parseAsInteger.withDefault(1),
 };
+
+/** URL state of the page of one import: the page of "Bút toán của lần nhập", 50 entries each. */
+export const payrollImportEntriesSearchParams = {
+  page: parseAsInteger.withDefault(1),
+};

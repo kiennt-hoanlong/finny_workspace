@@ -3,12 +3,14 @@ import { EJournalEntryCopyKind } from '@finny/shared';
 import {
   copyJournalEntryPath,
   generalLedgerPath,
+  isTraced,
   journalEntryEditPath,
   journalEntryPath,
   partyBalancesPath,
   payrollImportPath,
   reconciliationRunPath,
   subLedgerPath,
+  TRACE_STATE,
 } from './config';
 
 describe('the paths of the "Kế toán" group', () => {
@@ -39,5 +41,14 @@ describe('the paths of the "Kế toán" group', () => {
   it('opens a reconciliation run and a payroll import', () => {
     expect(reconciliationRunPath('run-9')).toBe('/ledger/reconciliation?run=run-9');
     expect(payrollImportPath('pi-3')).toBe('/ledger/payroll-imports/pi-3');
+  });
+});
+
+describe('isTraced', () => {
+  it('reads the state a trace leaves, and nothing else', () => {
+    expect(isTraced(TRACE_STATE)).toBe(true);
+    expect(isTraced({ trace: 'yes' })).toBe(false);
+    expect(isTraced(null)).toBe(false);
+    expect(isTraced(undefined)).toBe(false);
   });
 });

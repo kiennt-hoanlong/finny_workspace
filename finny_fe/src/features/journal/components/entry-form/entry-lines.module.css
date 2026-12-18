@@ -1,0 +1,145 @@
+/* Design 4.2 (Figma 736:290155), card "Các dòng Nợ Có". */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  padding-bottom: var(--mindra-space-3);
+}
+
+/* The table runs from edge to edge of the card, as drawn, and scrolls sideways when its rows are
+   wider than the card. Its lists and calendars open above the page, so nothing clips them. */
+.table {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* "Thêm dòng" and the sentences under the table keep the padding of the card. */
+.after {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-3);
+  padding-inline: var(--mindra-space-3);
+}
+
+/* A row the save refused: its text turns red (Figma 743:109814). Wins over the cell colour. */
+.invalid > td {
+  color: var(--mindra-destructive);
+}
+
+.unbalanced {
+  color: var(--mindra-destructive);
+}
+
+.actions {
+  color: var(--mindra-primary);
+  font-size: var(--mindra-font-size-xs);
+  white-space: nowrap;
+}
+
+/* "Sao chép dòng · Xóa dòng": words in the colour of a link, and the arrow of the row. */
+.action {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  margin-inline: var(--mindra-space-0-5);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover {
+  text-decoration: underline;
+}
+
+.action[aria-disabled='true'] {
+  color: var(--mindra-muted-foreground);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.action svg {
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
+/* "Chi tiết dòng": what a row holds besides its cells, under the row. */
+.detail {
+  max-width: calc(4 * var(--mindra-space-24));
+  padding-block: var(--mindra-space-3);
+  white-space: normal;
+}
+
+.problems,
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems {
+  color: var(--mindra-destructive);
+}
+
+.notes {
+  color: var(--mindra-muted-foreground);
+}
+
+/* "Kiểu nhập": two radio buttons at the right of the title of the card (D7). */
+.mode {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  color: var(--mindra-foreground);
+}
+
+.modeLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.modeOption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  cursor: pointer;
+}
+
+.modeOption input {
+  margin: 0;
+  accent-color: var(--mindra-primary);
+}
+
+.modeOption:has(input:disabled) {
+  color: var(--mindra-muted-foreground);
+  cursor: not-allowed;
+}
+
+/* "Chi tiết bên Nợ" and "Chi tiết bên Có" side by side under the row of a pair. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+  padding-block: var(--mindra-space-3);
+  white-space: normal;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.sideTitle {
+  margin: 0;
+}
+
+@media (width < 48rem) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -29,9 +29,6 @@ export const getTraceDays = (
 ): ILedgerDayRange | null =>
   OPENING_COLUMNS.has(column) ? range.previousRange : { from: range.from, to: range.to };
 
-/** What a traced page reads in `location.state` to offer "Quay lại". */
-export const TRACE_STATE = { trace: true } as const;
-
 /** The months two days fall in: "01/2027", or "01/2027 – 03/2027" when they differ. */
 export const formatMonthRange = (fromDay: string, toDay: string): string => {
   const from = formatMonth(fromDay);

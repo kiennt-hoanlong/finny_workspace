@@ -19,14 +19,17 @@
       "uploader": "Imported by",
       "time": "Imported at",
       "employees": "Employees",
-      "status": "Status"
+      "status": "Status",
+      "actions": "Actions"
     },
     "open": "Open the payroll import of {{month}}",
     "payrollOf": "Payroll {{month}}",
     "employeeCount_one": "{{total}} employee",
     "employeeCount_other": "{{total}} employees",
     "empty": "No imports yet",
-    "emptyHint": "The catch-up payroll of each month will show here"
+    "emptyHint": "The catch-up payroll of each month will show here",
+    "actions": "Actions",
+    "actionsOf": "Actions on the payroll import of {{month}}"
   },
   "dialog": {
     "title": "Import payroll",
@@ -64,5 +67,130 @@
     "AMOUNT_INVALID": "Row {{line}}: invalid amount. The salary must be above 0, the other amounts not negative, and all in whole dong",
     "DEPARTMENT_REQUIRED": "Row {{line}}: expense account {{accountCode}} requires a department and the Department cell is empty. Enter a department code",
     "DEPARTMENT_INVALID": "Row {{line}}: department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01 FIN_Quan tri va phan quyen"
+  },
+  "detail": {
+    "crumb": "Payroll {{month}}",
+    "title": "Payroll {{month}} — import result",
+    "imported_one": "{{total}} employee imported",
+    "imported_other": "{{total}} employees imported",
+    "skipped_one": "{{total}} employee skipped",
+    "skipped_other": "{{total}} employees skipped",
+    "importedAndSkipped": "{{imported}}, {{skipped}}",
+    "postedBy": "Posted by {{name}} at {{time}}",
+    "cancelledBy": "Cancelled by {{name}} at {{time}}",
+    "cancelReason": "Reason for cancelling: {{reason}}",
+    "downloadFile": "Download {{fileName}}",
+    "masked": "Amounts are hidden because you may not see individual pay",
+    "notFound": {
+      "title": "This import was not found at {{company}}",
+      "back": "Back to the imports"
+    },
+    "skippedNotice": {
+      "title_one": "{{total}} employee skipped",
+      "title_other": "{{total}} employees skipped",
+      "description": "Finny only posts the pay of the {{imported}} employees imported. Correct the file and import it again to post these {{skipped}} employees as well"
+    },
+    "skippedCard": {
+      "title": "Skipped employees",
+      "count_one": "{{total}} employee",
+      "count_other": "{{total}} employees",
+      "column": {
+        "employeeCode": "Employee code",
+        "jobTitle": "Job title",
+        "reason": "Reason"
+      },
+      "reason": {
+        "EMPLOYEE_NOT_FOUND": "The employee code is not in the employee list",
+        "EMPLOYEE_RESIGNED": "The employee left before {{month}}"
+      }
+    },
+    "totals": {
+      "title": "Column totals of the file",
+      "column": {
+        "salary": "Salary",
+        "allowance": "Allowance",
+        "employeeSocialInsurance": "Employee social insurance",
+        "employeeHealthInsurance": "Employee health insurance",
+        "employeeUnemploymentInsurance": "Employee unemployment insurance",
+        "personalIncomeTax": "Personal income tax",
+        "netPay": "Net pay",
+        "companySocialInsurance": "Company social insurance",
+        "companyHealthInsurance": "Company health insurance",
+        "companyUnemploymentInsurance": "Company unemployment insurance",
+        "unionFee": "Union fee",
+        "advanceDeduction": "Advance deduction",
+        "otherDeduction": "Other deduction"
+      }
+    },
+    "entries": {
+      "title": "Entries of the import",
+      "count_one": "{{total}} entry",
+      "count_other": "{{total}} entries",
+      "column": {
+        "entryNumber": "Entry no.",
+        "date": "Date",
+        "description": "Description",
+        "total": "Total",
+        "status": "Status"
+      },
+      "noNumber": "Not numbered",
+      "open": "Open entry {{name}}",
+      "masked": "Payroll line (details hidden)"
+    }
+  },
+  "action": {
+    "post": {
+      "open": "Post import",
+      "title": "Post the payroll import of {{month}}?",
+      "description_one": "Finny posts the payroll cost of {{count}} employee in period {{month}}",
+      "description_other": "Finny posts the payroll cost of {{count}} employees in period {{month}}",
+      "descriptionWithSkipped_one": "Finny posts the payroll cost of {{count}} employee in period {{month}}. Employees left out, {{skipped}}, are not posted",
+      "descriptionWithSkipped_other": "Finny posts the payroll cost of {{count}} employees in period {{month}}. Employees left out, {{skipped}}, are not posted",
+      "close": "Cancel",
+      "confirm": "Post",
+      "pending": "Posting…",
+      "done_one": "Posted the payroll import of {{month}}: {{count}} employee, {{first}} to {{last}}",
+      "done_other": "Posted the payroll import of {{month}}: {{count}} employees, {{first}} to {{last}}",
+      "blocked_one": "Not posted: {{count}} entry has errors, so no entry of the import was posted. Open each entry to correct it",
+      "blocked_other": "Not posted: {{count}} entries have errors, so no entry of the import was posted. Open each entry to correct it",
+      "failed": "The import was not posted and its entries stay drafts. Try again in a few minutes"
+    },
+    "cancel": {
+      "open": "Cancel import",
+      "title": "Cancel the payroll import of {{month}}?",
+      "description_one": "Finny unposts the payroll cost of {{count}} employee in period {{month}}. The import becomes Cancelled",
+      "description_other": "Finny unposts the payroll cost of {{count}} employees in period {{month}}. The import becomes Cancelled",
+      "close": "Close",
+      "confirm": "Cancel import",
+      "pending": "Cancelling…",
+      "done": "Cancelled the payroll import of {{month}}",
+      "blocked_one": "Not cancelled: {{count}} entry cannot be cancelled, for instance because its period is locked, so no entry of the import was cancelled. Open each entry to see why",
+      "blocked_other": "Not cancelled: {{count}} entries cannot be cancelled, for instance because their period is locked, so no entry of the import was cancelled. Open each entry to see why",
+      "reason": {
+        "label": "Reason",
+        "required": "No reason entered. Enter the reason for cancelling",
+        "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
+      }
+    },
+    "delete": {
+      "open": "Delete import",
+      "title": "Delete the payroll import of {{month}}?",
+      "description_one": "The import, its {{count}} draft entry and the uploaded file are removed from the list. This cannot be undone",
+      "description_other": "The import, its {{count}} draft entries and the uploaded file are removed from the list. This cannot be undone",
+      "close": "Close",
+      "confirm": "Delete import",
+      "pending": "Deleting…",
+      "done": "Deleted the payroll import of {{month}}"
+    },
+    "error": {
+      "PAYROLL_IMPORT_STALE": "Someone else has just changed this import. Check it and try again",
+      "PAYROLL_IMPORT_NOT_DRAFT": "This import is posted or cancelled already. Check its status",
+      "PAYROLL_IMPORT_NOT_POSTED": "This import is not posted, or is cancelled already, so it cannot be cancelled"
+    },
+    "issue": {
+      "employee": "Payroll entry of {{code}}",
+      "entry": "Entry {{number}}",
+      "unnamed": "An entry of the import"
+    }
   }
 }

@@ -1,0 +1,201 @@
+import {
+  EDepartmentStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EPartnerStatus,
+} from '@finny/shared';
+import {
+  CashSourceStatus,
+  CatalogStatus,
+  EmployeeStatus,
+  ExpenseItemStatus,
+  ProjectStatus,
+} from '@prisma/client';
+import {
+  findReferenceIssues,
+  TLineIssue,
+  TLineReferenceValues,
+} from './journal-issue.reference.rules';
+import type { ILineReferences } from './ledger-catalog.service';
+
+const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
+
+const byId = <TRow extends { id: string }>(...rows: TRow[]): Map<string, TRow> =>
+  new Map(rows.map((row) => [row.id, row]));
+
+const expenseItem = (id: string, code: string, status: ExpenseItemStatus) => ({
+  id,
+  code,
+  status,
+  isDeductible: true,
+  isProjectCost: false,
+  isPayrollItem: false,
+});
+
+const fund = (id: string, code: string, status: CashSourceStatus) => ({
+  id,
+  code,
+  accountId: 'account',
+  currencyCode: 'VND',
+  status,
+});
+
+const REFERENCES: ILineReferences = {
+  partners: byId(
+    { id: 'partner', code: 'KH001', status: EPartnerStatus.Active },
+    { id: 'partner-stopped', code: 'KH002', status: EPartnerStatus.Inactive },
+    { id: 'partner-merged', code: 'KH003', status: EPartnerStatus.Merged },
+  ),
+  employees: byId(
+    { id: 'employee', code: 'NV001', status: EmployeeStatus.ACTIVE },
+    { id: 'employee-resigned', code: 'NV002', status: EmployeeStatus.RESIGNED },
+  ),
+  departments: byId(
+    { id: 'department', code: 'KD', status: EDepartmentStatus.Active },
+    { id: 'department-stopped', code: 'KHO', status: EDepartmentStatus.Inactive },
+  ),
+  expenseItems: byId(
+    expenseItem('item', 'CP-VP', ExpenseItemStatus.ACTIVE),
+    expenseItem('item-stopped', 'CP-CU', ExpenseItemStatus.INACTIVE),
+    expenseItem('item-new', 'CP-MOI', ExpenseItemStatus.NOT_ACTIVATED),
+  ),
+  projects: byId(
+    { id: 'project', code: 'DA01', status: ProjectStatus.IN_PROGRESS },
+    { id: 'project-other', code: 'DA02', status: ProjectStatus.IN_PROGRESS },
+    { id: 'project-closed', code: 'DA03', status: ProjectStatus.CLOSED },
+  ),
+  projectSubItems: byId(
+    { id: 'sub-item', projectId: 'project', code: 'HM01', status: CatalogStatus.ACTIVE },
+    { id: 'sub-item-stopped', projectId: 'project', code: 'HM02', status: CatalogStatus.INACTIVE },
+  ),
+  cashSources: byId(
+    fund('fund', 'VCB-01', CashSourceStatus.ACTIVE),
+    fund('fund-closed', 'VCB-02', CashSourceStatus.INACTIVE),
+    fund('fund-pending', 'VCB-03', CashSourceStatus.PENDING),
+  ),
+};
+
+const NOTHING: TLineReferenceValues = {
+  accountId: 'account',
+  partnerId: null,
+  employeeId: null,
+  departmentId: null,
+  expenseItemId: null,
+  projectId: null,
+  projectItemId: null,
+  fundSourceId: null,
+};
+
+const IN_USE: TLineReferenceValues = {
+  accountId: 'account',
+  partnerId: 'partner',
+  employeeId: 'employee',
+  departmentId: 'department',
+  expenseItemId: 'item',
+  projectId: 'project',
+  projectItemId: 'sub-item',
+  fundSourceId: 'fund',
+};
+
+const find = (
+  line: Partial<TLineReferenceValues>,
+  savedLine?: Partial<TLineReferenceValues>,
+): TLineIssue[] =>
+  findReferenceIssues({
+    line: { ...NOTHING, ...line },
+    references: REFERENCES,
+    savedLine: savedLine === undefined ? undefined : { ...NOTHING, ...savedLine },
+  });
+
+const outOfUse = (
+  field: string,
+  reference: string | null,
+  severity: EJournalIssueSeverity = ERROR,
+): TLineIssue => ({
+  code: EJournalIssueCode.LineReferenceInactive,
+  severity,
+  field,
+  params: { reference },
+});
+
+describe('findReferenceIssues (UC 4.2 exception 4b, M-08)', () => {
+  it('finds nothing wrong with a line that points to nothing', () => {
+    expect(find({})).toEqual([]);
+  });
+
+  it('lets a line point to what is in use', () => {
+    expect(find(IN_USE)).toEqual([]);
+  });
+
+  it.each<[Partial<TLineReferenceValues>, string, string | null]>([
+    [{ partnerId: 'partner-stopped' }, 'partnerId', 'KH002'],
+    [{ partnerId: 'partner-merged' }, 'partnerId', 'KH003'],
+    [{ partnerId: 'partner-of-another-company' }, 'partnerId', null],
+    [{ departmentId: 'department-stopped' }, 'departmentId', 'KHO'],
+    [{ departmentId: 'department-of-another-company' }, 'departmentId', null],
+    [{ expenseItemId: 'item-stopped' }, 'expenseItemId', 'CP-CU'],
+    [{ expenseItemId: 'item-new' }, 'expenseItemId', 'CP-MOI'],
+    [{ projectId: 'project-closed' }, 'projectId', 'DA03'],
+    [{ projectId: 'project', projectItemId: 'sub-item-stopped' }, 'projectItemId', 'HM02'],
+    [{ projectId: 'project', projectItemId: 'sub-item-unknown' }, 'projectItemId', null],
+    [{ fundSourceId: 'fund-closed' }, 'fundSourceId', 'VCB-02'],
+    [{ fundSourceId: 'fund-pending' }, 'fundSourceId', 'VCB-03'],
+  ])('refuses %j at %s', (line, field, reference) => {
+    expect(find(line)).toEqual([outOfUse(field, reference)]);
+  });
+
+  it('refuses a sub-item of another project (FIN-02 QT-40 c)', () => {
+    expect(find({ projectId: 'project-other', projectItemId: 'sub-item' })).toEqual([
+      outOfUse('projectItemId', 'HM01'),
+    ]);
+  });
+
+  it('lists what is out of use in the order of the form', () => {
+    const issues = find({ fundSourceId: 'fund-closed', partnerId: 'partner-stopped' });
+
+    expect(issues.map(({ field }) => field)).toEqual(['partnerId', 'fundSourceId']);
+  });
+});
+
+describe('findReferenceIssues: the employee of a line (QT-12 b, UC 4.2 exception 4c)', () => {
+  it('refuses an employee the company does not have', () => {
+    expect(find({ employeeId: 'employee-of-another-company' })).toEqual([
+      { code: EJournalIssueCode.LineEmployeeNotInCompany, severity: ERROR, field: 'employeeId' },
+    ]);
+  });
+
+  it('lets an employee who has resigned be named (Bảng 4.2b row 5)', () => {
+    expect(find({ employeeId: 'employee-resigned' })).toEqual([]);
+  });
+});
+
+describe('findReferenceIssues: what a saved line keeps (data-design 5.1)', () => {
+  it('saves a draft whose line keeps a partner that stopped since', () => {
+    expect(find({ partnerId: 'partner-stopped' }, { partnerId: 'partner-stopped' })).toEqual([
+      outOfUse('partnerId', 'KH002', WARNING),
+    ]);
+  });
+
+  it('refuses a stopped partner picked in place of another', () => {
+    expect(find({ partnerId: 'partner-stopped' }, { partnerId: 'partner' })).toEqual([
+      outOfUse('partnerId', 'KH002'),
+    ]);
+  });
+
+  it('keeps an employee the company no longer has', () => {
+    const line = { employeeId: 'employee-gone' };
+
+    expect(find(line, line)).toEqual([
+      { code: EJournalIssueCode.LineEmployeeNotInCompany, severity: WARNING, field: 'employeeId' },
+    ]);
+  });
+
+  it('keeps a sub-item only while its project is kept too', () => {
+    const line = { projectId: 'project-other', projectItemId: 'sub-item' };
+
+    expect(find(line, line)).toEqual([outOfUse('projectItemId', 'HM01', WARNING)]);
+    expect(find(line, { ...line, projectId: 'project' })).toEqual([
+      outOfUse('projectItemId', 'HM01'),
+    ]);
+  });
+});
