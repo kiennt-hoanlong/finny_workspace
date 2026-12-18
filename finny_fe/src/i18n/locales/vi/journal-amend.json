@@ -90,5 +90,20 @@
     "noChange": "Bút toán chưa có thay đổi nào. Hãy sửa nội dung rồi bấm Lưu",
     "done": "Đã sửa bút toán {{entryNumber}}",
     "doneReexport": "Đã sửa bút toán {{entryNumber}}. Bút toán đã xuất sang MISA nên được đánh dấu Cần xuất lại"
+  },
+  "attach": {
+    "open": "Đính kèm tệp",
+    "title": "Đính kèm tệp",
+    "description": "Tệp gắn vào bút toán {{entryNumber}} đã ghi sổ. Lý do được lưu cùng tệp.",
+    "files": "Tệp",
+    "filesRequired": "Bạn chưa chọn tệp. Hãy chọn tệp rồi bấm Đính kèm",
+    "reason": "Lý do",
+    "reasonRequired": "Bạn chưa nhập lý do. Hãy nhập lý do rồi bấm Đính kèm",
+    "keep": "Không",
+    "confirm": "Đính kèm",
+    "pending": "Đang đính kèm…",
+    "failed": "Chưa đính kèm được tệp",
+    "periodLocked": "Kỳ {{period}} đã khóa nên không đính kèm được tệp. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi đính kèm",
+    "done": "Đã đính kèm tệp vào bút toán {{entryNumber}}"
   }
 }

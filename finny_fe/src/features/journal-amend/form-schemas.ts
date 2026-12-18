@@ -45,3 +45,17 @@ export const amendReasonSchema = z.object({
 });
 
 export type TAmendReasonValues = z.input<typeof amendReasonSchema>;
+
+/**
+ * "Đính kèm tệp" of a posted entry (UC 4.5, QT-11): the files are chosen outside the form, the
+ * reason is kept with them. A temporary dialog until the design draws one. Messages are i18n keys.
+ */
+export const attachFilesSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'journalAmend:attach.reasonRequired', abort: true })
+    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+});
+
+export type TAttachFilesValues = z.input<typeof attachFilesSchema>;
