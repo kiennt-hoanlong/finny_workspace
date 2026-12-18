@@ -10,6 +10,7 @@ export * from './cash-flow';
 export * from './company';
 export * from './department';
 export * from './employee';
+export * from './general-journal-api';
 export * from './journal-entry';
 export * from './journal-entry-api';
 export * from './ledger-check';

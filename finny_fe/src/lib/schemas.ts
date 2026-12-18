@@ -21,7 +21,8 @@ export interface IPaginatedResponse<TItem> {
   meta: IPaginationMeta;
 }
 
-const paginationMetaSchema = z.object({
+/** The `meta` of a list. A list that says more about itself extends it. */
+export const paginationMetaSchema = z.object({
   page: z.number(),
   limit: z.number(),
   total: z.number(),

@@ -2,6 +2,7 @@
  * FIN-13 UC 4.13 and QT-31: the nightly comparison of the balances with the ledger, and the check of
  * the checksums and the entry numbers.
  */
+import type { IAccountingOverviewPeriod } from './accounting-overview';
 
 export const EReconciliationRunKind = {
   Nightly: 'NIGHTLY',
@@ -58,3 +59,23 @@ export const ELedgerIntegrityRunKind = {
 
 export type ELedgerIntegrityRunKind =
   (typeof ELedgerIntegrityRunKind)[keyof typeof ELedgerIntegrityRunKind];
+
+/** A tampering incident nobody has resolved yet (QT-31 f). The incident itself is of FIN-21. */
+export interface ILedgerIncident {
+  id: string;
+  checkType: ELedgerCheckType;
+  /** The period the notice names. For a gap in the numbers: that of the entry before the gap. */
+  period: Pick<IAccountingOverviewPeriod, 'id' | 'startDate' | 'endDate'>;
+  openedAt: string;
+}
+
+/**
+ * `GET /ledger/integrity`: whether the books of the working company can be trusted, for the notice
+ * above every book (UC 4.7, 2b). It holds no amount.
+ */
+export interface ILedgerIntegrity {
+  /** The last check that finished, of any kind; `null` before the first one. */
+  lastRun: { kind: ELedgerIntegrityRunKind; finishedAt: string } | null;
+  /** Oldest period first. Empty: no incident is open. */
+  openIncidents: ILedgerIncident[];
+}
