@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 
 import { CanWrite } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
+import { formatPeriodMonth } from '@/features/journal-book';
 import { Button, cn } from '@mindra-ui';
 
-import { formatSalaryMonth } from '../format';
 import { PayrollBreadcrumb } from './payroll-breadcrumb';
 import styles from './payroll-imports-header.module.css';
 
@@ -29,8 +29,8 @@ export const PayrollImportsHeader = ({ catchUp, onImport }: IPayrollImportsHeade
   const subtitle = catchUp
     ? t('list.subtitle', {
         company,
-        from: formatSalaryMonth(catchUp.from),
-        to: formatSalaryMonth(catchUp.to),
+        from: formatPeriodMonth(catchUp.from),
+        to: formatPeriodMonth(catchUp.to),
       })
     : t('list.subtitleNoRange', { company });
 

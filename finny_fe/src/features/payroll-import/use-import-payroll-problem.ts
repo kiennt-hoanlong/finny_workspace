@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { formatPeriodMonth } from '@/features/journal-book';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { composeFileIssueParams, formatSalaryMonth } from './format';
@@ -48,7 +49,7 @@ export const useImportPayrollProblem = ({
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   if (!error) return null;
 
-  const month = formatSalaryMonth(salaryMonth);
+  const month = salaryMonth ? formatSalaryMonth(salaryMonth) : '';
   if (hasErrorCode(error, EApiErrorCode.PayrollImportFileInvalid)) {
     const issues = readPayrollFileIssues(error);
     const [only] = issues;
@@ -66,7 +67,7 @@ export const useImportPayrollProblem = ({
   }
   if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthOutOfRange)) {
     const { from, to } = readCatchUpRange(error) ?? catchUp;
-    const range = { from: formatSalaryMonth(from), to: formatSalaryMonth(to) };
+    const range = { from: formatPeriodMonth(from), to: formatPeriodMonth(to) };
     const text = t('payrollImport:dialog.month.outOfRange', { month, ...range });
     return { ...NOTHING_ELSE, field: 'month', text };
   }

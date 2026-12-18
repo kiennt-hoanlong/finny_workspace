@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { formatPeriodMonth } from '@/features/journal-book';
+
 import { composeImportPayrollSchema, MONTH_OUT_OF_RANGE_TEXT } from './form-schemas';
 import { formatSalaryMonth, parseSalaryMonth } from './format';
 import { useCreatePayrollImportMutation } from './hooks';
@@ -44,10 +46,11 @@ export const useImportPayrollForm = ({ catchUp, onImported }: IImportPayrollForm
   });
 
   const { errors } = form.formState;
+  const month = parseSalaryMonth(typedMonth);
   const quoted = {
-    month: formatSalaryMonth(parseSalaryMonth(typedMonth) ?? ''),
-    from: formatSalaryMonth(catchUp.from),
-    to: formatSalaryMonth(catchUp.to),
+    month: month ? formatSalaryMonth(month) : '',
+    from: formatPeriodMonth(catchUp.from),
+    to: formatPeriodMonth(catchUp.to),
   };
   const monthMessage = errors.month?.message;
   const fileMessage = errors.file?.message;

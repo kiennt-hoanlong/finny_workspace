@@ -1,12 +1,12 @@
 import { SALARY_MONTH_PATTERN } from '@finny/shared';
 
+import { formatPeriodMonth } from '@/features/journal-book';
 import { formatVnNumber } from '@mindra-ui';
 
 import type { IAccountingCatchUpRange, IPayrollFileIssue, TJournalIssueParam } from '@finny/shared';
 
-/** "09/2026" of the month `2026-09`, or of a day of it (`2026-09-30`): how the books write a month. */
-export const formatSalaryMonth = (monthOrDay: string): string =>
-  `${monthOrDay.slice(5, 7)}/${monthOrDay.slice(0, 4)}`;
+/** "09/2026" of the salary month `2026-09`: written as the books write the month of a period. */
+export const formatSalaryMonth = (month: string): string => formatPeriodMonth(`${month}-01`);
 
 const TYPED_MONTH = /^(\d{1,2})\/(\d{4})$/;
 
@@ -46,7 +46,8 @@ export const composeFileIssueParams = ({
   employeeCode: toText(params.employeeCode),
   firstLine: toText(params.firstLineNo),
   salaryMonth: toText(params.salaryMonth),
-  selectedMonth: formatSalaryMonth(toText(params.selectedMonth)),
+  selectedMonth:
+    typeof params.selectedMonth === 'string' ? formatSalaryMonth(params.selectedMonth) : '',
   netPay: toAmount(params.netPay),
   expected: toAmount(params.expected),
   accountCode: toText(params.accountCode),

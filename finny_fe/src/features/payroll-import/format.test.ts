@@ -8,9 +8,9 @@ import {
 } from './format';
 
 describe('formatSalaryMonth', () => {
-  it('writes a month, or a day of it, as the books do', () => {
+  it('writes a salary month as the books write the month of a period', () => {
     expect(formatSalaryMonth('2026-09')).toBe('09/2026');
-    expect(formatSalaryMonth('2025-07-01')).toBe('07/2025');
+    expect(formatSalaryMonth('2025-12')).toBe('12/2025');
   });
 });
 
