@@ -12,6 +12,7 @@ import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
 import {
   ACCOUNTING_PATH,
+  CASH_FLOW_PATH,
   GENERAL_LEDGER_PATH,
   JOURNAL_DRAFTS_PATH,
   JOURNAL_ENTRY_EDIT_ROUTE,
@@ -32,6 +33,7 @@ import {
   AccountingPage,
   AccountsPage,
   AppLayout,
+  CashFlowPage,
   CatalogsPage,
   ChangePasswordPage,
   CompaniesPage,
@@ -151,6 +153,8 @@ export const routes: RouteObject[] = [
                   { path: PAYROLL_IMPORT_ROUTE, element: <PayrollImportPage /> },
                   // "Đối soát số dư" (FIN-13 UC 4.13).
                   { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
+                  // "Dòng tiền" (FIN-13 UC 4.14).
+                  { path: CASH_FLOW_PATH, element: <CashFlowPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {
