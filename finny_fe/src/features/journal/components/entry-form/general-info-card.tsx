@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { ACCOUNTING_CURRENCY, DOCUMENT_NUMBER_MAX_LENGTH } from '@finny/shared';
+import { DOCUMENT_NUMBER_MAX_LENGTH } from '@finny/shared';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -13,11 +13,11 @@ import {
   FieldError,
   FieldLabel,
   Input,
-  NumberInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
 
+import { CurrencyFields } from './currency-fields';
 import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { useOpenPeriodHint } from './use-open-period-hint';
@@ -34,6 +34,8 @@ interface IGeneralInfoCardProps {
   numbering: TDocumentNumberApi;
   /** The sentence under a box the last save refused. */
   fieldTexts: IEntryFormReport['fieldTexts'];
+  /** The currency or the rate of the entry changed: the lines in a foreign currency follow. */
+  onEntryRateChange: () => void;
 }
 
 /**
@@ -45,21 +47,14 @@ export const GeneralInfoCard = ({
   lookups,
   numbering,
   fieldTexts,
+  onEntryRateChange,
 }: IGeneralInfoCardProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
   const { control, register } = form;
   const company = useSessionQuery().data?.activeCompany;
-  const [postingDate, currencyCode, template] = useWatch({
-    control,
-    name: ['postingDate', 'currencyCode', 'template'],
-  });
+  const [postingDate, template] = useWatch({ control, name: ['postingDate', 'template'] });
   const periodHint = useOpenPeriodHint(postingDate);
-  // Foreign currencies come with their own columns of the table: until then, dong only.
-  const currencies = lookups.currencies.filter(
-    ({ code, isBase }) => isBase || code === currencyCode,
-  );
-  const hasCurrency = currencies.some(({ code }) => code === currencyCode);
   const noteClass = cn(styles.hint, 'mindra-text-xs-regular');
 
   return (
@@ -161,38 +156,12 @@ export const GeneralInfoCard = ({
           </FieldLabel>
           <Input id={`${id}-description`} {...register('description')} />
         </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-currency`}>{t('entryForm.general.currency')}</FieldLabel>
-          <Select className={styles.select} id={`${id}-currency`} {...register('currencyCode')}>
-            {hasCurrency ? null : <SelectOption value={currencyCode}>{currencyCode}</SelectOption>}
-            {currencies.map(({ code }) => (
-              <SelectOption key={code} value={code}>
-                {code}
-              </SelectOption>
-            ))}
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel className={styles.required} htmlFor={`${id}-rate`}>
-            {t('entryForm.general.exchangeRate')}
-          </FieldLabel>
-          <Controller
-            control={control}
-            name="exchangeRate"
-            render={({ field }) => (
-              <NumberInput
-                aria-required
-                aria-invalid={fieldTexts.exchangeRate ? true : undefined}
-                disabled={currencyCode === ACCOUNTING_CURRENCY}
-                id={`${id}-rate`}
-                onBlur={field.onBlur}
-                onValueChange={field.onChange}
-                value={field.value}
-              />
-            )}
-          />
-          <FieldError>{fieldTexts.exchangeRate}</FieldError>
-        </Field>
+        <CurrencyFields
+          currencies={lookups.currencies}
+          form={form}
+          onEntryRateChange={onEntryRateChange}
+          rateText={fieldTexts.exchangeRate}
+        />
       </div>
     </EntryCard>
   );

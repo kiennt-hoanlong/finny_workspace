@@ -95,6 +95,16 @@ const toSideInput = (side: TEntrySideFormValues) => ({
   dueDate: side.dueDate,
 });
 
+/** QT-15: the server works the dong out again from what the user typed (chốt 18/12, mục 2). */
+const toForeignInput = ({ rateType, foreignAmount, lineExchangeRate }: TEntryLineFormValues) =>
+  rateType === null
+    ? {}
+    : {
+        rateType,
+        foreignAmount: String(foreignAmount ?? 0),
+        lineExchangeRate: String(lineExchangeRate ?? 0),
+      };
+
 const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   ...(line.id ? { id: line.id } : {}),
   pairNo: null,
@@ -104,6 +114,7 @@ const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   description: line.description.trim() || null,
   ...toSideInput(line),
   ...NO_FOREIGN_AMOUNT,
+  ...toForeignInput(line),
 });
 
 /** UC 4.2 bước 4: a pair goes as its debit line and its credit line, the same `pairNo`. */

@@ -23,6 +23,7 @@ import { useEntryPairs } from './use-entry-pairs';
 import { useEntryPreview } from './use-entry-preview';
 import { useEntrySave } from './use-entry-save';
 import { useEntryValues } from './use-entry-values';
+import { useForeignLines } from './use-foreign-lines';
 
 import type { IAccountingLookups, ICreateJournalEntryInput } from '@finny/shared';
 
@@ -70,6 +71,7 @@ export const EntryForm = ({
   const values = useEntryValues(form.control);
   const lines = useEntryLines(form);
   const pairs = useEntryPairs(form);
+  const foreign = useForeignLines(form, lines);
   const numbering = useDocumentNumber(form);
   const uploads = useAttachmentUploads({ initialFiles });
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
@@ -99,6 +101,7 @@ export const EntryForm = ({
         form={form}
         lookups={lookups}
         numbering={numbering}
+        onEntryRateChange={foreign.followEntry}
       />
       {report.notice ? (
         <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
@@ -108,6 +111,7 @@ export const EntryForm = ({
       <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
       <EntryLinesCard
         currencyCode={values.currencyCode}
+        foreign={foreign}
         lines={lines}
         lookups={lookups}
         mode={values.inputMode}

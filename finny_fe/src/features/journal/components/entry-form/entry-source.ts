@@ -1,4 +1,9 @@
-import { EDocumentNumberSource, EJournalEntryInputMode, JOURNAL_LINES_MIN } from '@finny/shared';
+import {
+  EDocumentNumberSource,
+  EEntrySide,
+  EJournalEntryInputMode,
+  JOURNAL_LINES_MIN,
+} from '@finny/shared';
 
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
@@ -43,6 +48,20 @@ const toSide = (line: TSourceLine | undefined): TEntrySideFormValues =>
 /** An empty cell, not 0, on the side a line is not of. */
 const orEmpty = (amount: number): number | null => (amount === 0 ? null : amount);
 
+const orNumber = (value: string | null): number | null => (value === null ? null : Number(value));
+
+/** QT-15: a line in a foreign currency keeps its foreign amount, its rate and its side. */
+const toForeignPart = ({ rateType, foreignAmount, lineExchangeRate, credit }: TSourceLine) => {
+  if (rateType === null)
+    return { rateType, foreignAmount: null, lineExchangeRate: null, side: null };
+  return {
+    rateType,
+    foreignAmount: orNumber(foreignAmount),
+    lineExchangeRate: orNumber(lineExchangeRate),
+    side: credit > 0 ? EEntrySide.Credit : EEntrySide.Debit,
+  };
+};
+
 const toLineRow = (line: TSourceLine): TEntryLineFormValues => ({
   ...(line.id ? { id: line.id } : {}),
   account: line.account,
@@ -50,6 +69,7 @@ const toLineRow = (line: TSourceLine): TEntryLineFormValues => ({
   credit: orEmpty(line.credit),
   ...toSide(line),
   description: line.description ?? '',
+  ...toForeignPart(line),
 });
 
 /** The two lines of each `pairNo` make one row of "Cặp Nợ Có", in the order of their numbers. */
