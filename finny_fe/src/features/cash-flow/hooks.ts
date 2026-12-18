@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, ECashFlowSkipReason } from '@finny/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
@@ -7,7 +7,7 @@ import { hasErrorCode } from '@/lib';
 import { bulkAssignCashFlow, splitCashFlowLine, updateCashFlowLine } from './api';
 import { cashFlowKeys, cashFlowLineOptions, cashFlowLinesOptions } from './queries';
 
-import type { ICashFlowLineListQuery } from '@finny/shared';
+import type { IBulkAssignCashFlowResult, ICashFlowLineListQuery } from '@finny/shared';
 
 /**
  * "Dòng tiền" of one period: `meta.unclassified` is the callout. A page or a filter changed keeps
@@ -22,14 +22,18 @@ export const useCashFlowLineQuery = (id: string | null) => useQuery(cashFlowLine
 /**
  * Reads the cash lines again after a change of indicator, and the entries read on their own, whose
  * page lists the cash lines too. The books do not move: an indicator changes no amount. Also after
- * a change refused because the line is no longer what the page read.
+ * a change refused because the line is no longer what the page read. A period found locked also
+ * reads the overview again: the period cell and the red callout come from it (UF-5 F1).
  */
 const useCashFlowRefresh = () => {
   const queryClient = useQueryClient();
-  const refresh = async (): Promise<void> => {
+  const refresh = async (periodLocked: boolean): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: cashFlowKeys.all }),
       queryClient.invalidateQueries({ queryKey: journalEntryKeys.details() }),
+      ...(periodLocked
+        ? [queryClient.invalidateQueries({ queryKey: journalEntryKeys.overview() })]
+        : []),
     ]);
   };
   const refreshWhenOutdated = (error: Error): void => {
@@ -41,19 +45,31 @@ const useCashFlowRefresh = () => {
       EApiErrorCode.CashFlowEntryIsReversal,
       EApiErrorCode.PeriodLocked,
     );
-    if (isOutdated) void refresh();
+    if (isOutdated) void refresh(hasErrorCode(error, EApiErrorCode.PeriodLocked));
   };
-  return { onSuccess: refresh, onError: refreshWhenOutdated };
+  return { refresh, onError: refreshWhenOutdated };
 };
 
 /** A refused change of a locked period: `readLockedPeriod(error)` of `@/features/journal`. */
-export const useUpdateCashFlowLineMutation = () =>
-  useMutation({ mutationFn: updateCashFlowLine, ...useCashFlowRefresh() });
+export const useUpdateCashFlowLineMutation = () => {
+  const { refresh, onError } = useCashFlowRefresh();
+  return useMutation({ mutationFn: updateCashFlowLine, onSuccess: () => refresh(false), onError });
+};
 
 /** Parts that do not add up: `readSplitMismatch(error)`. */
-export const useSplitCashFlowLineMutation = () =>
-  useMutation({ mutationFn: splitCashFlowLine, ...useCashFlowRefresh() });
+export const useSplitCashFlowLineMutation = () => {
+  const { refresh, onError } = useCashFlowRefresh();
+  return useMutation({ mutationFn: splitCashFlowLine, onSuccess: () => refresh(false), onError });
+};
 
 /** Resolves with both figures: the lines changed and those left, with why (G6 mục 8). */
-export const useBulkAssignCashFlowMutation = () =>
-  useMutation({ mutationFn: bulkAssignCashFlow, ...useCashFlowRefresh() });
+export const useBulkAssignCashFlowMutation = () => {
+  const { refresh, onError } = useCashFlowRefresh();
+  const skippedLocked = ({ skipped }: IBulkAssignCashFlowResult): boolean =>
+    skipped.some(({ reason }) => reason === ECashFlowSkipReason.PeriodLocked);
+  return useMutation({
+    mutationFn: bulkAssignCashFlow,
+    onSuccess: (result) => refresh(skippedLocked(result)),
+    onError,
+  });
+};
