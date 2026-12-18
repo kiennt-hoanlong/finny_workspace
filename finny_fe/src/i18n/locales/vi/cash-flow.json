@@ -72,10 +72,12 @@
     "editFor": "Sửa chỉ tiêu dòng tiền của {{entry}}"
   },
   "edit": {
+    "open": "Sửa chỉ tiêu",
     "title": "Sửa chỉ tiêu lưu chuyển tiền",
     "description": "Đổi chỉ tiêu không đổi số tiền, không cần bỏ ghi sổ",
     "splitDescription": "Chia một dòng tiền thành nhiều chỉ tiêu, tổng các phần bằng số tiền dòng tiền",
     "line": "Dòng tiền",
+    "lineNo": "Dòng {{lineNo}}",
     "lineIn": "{{entry}} · Tiền vào {{amount}} · Nợ {{account}}, đối ứng {{contra}}",
     "lineOut": "{{entry}} · Tiền ra {{amount}} · Có {{account}}, đối ứng {{contra}}",
     "current": "Chỉ tiêu đang gắn",
