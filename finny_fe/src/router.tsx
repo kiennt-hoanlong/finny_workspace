@@ -13,8 +13,11 @@ import { EMPLOYEES_PATH } from '@/features/employee';
 import {
   ACCOUNTING_PATH,
   GENERAL_LEDGER_PATH,
+  JOURNAL_DRAFTS_PATH,
   JOURNAL_PATH,
   PARTY_BALANCES_PATH,
+  PAYROLL_IMPORT_ROUTE,
+  PAYROLL_IMPORTS_PATH,
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
@@ -36,6 +39,7 @@ import {
   GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
+  JournalDraftsPage,
   JournalPage,
   LoginPage,
   NewPartnerPage,
@@ -48,6 +52,8 @@ import {
   PartnersPage,
   PartyBalancesPage,
   PayrollApprovalsPage,
+  PayrollImportPage,
+  PayrollImportsPage,
   ProfilePage,
   RolesPage,
   RootLayout,
@@ -122,9 +128,13 @@ export const routes: RouteObject[] = [
                   { path: JOURNAL_PATH, element: <JournalPage /> },
                   { path: GENERAL_LEDGER_PATH, element: <GeneralLedgerPage /> },
                   { path: SUB_LEDGER_PATH, element: <SubLedgerPage /> },
+                  { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
                   // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
                   { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
                   { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
+                  // "Lương nhập bù" (FIN-13 UC 4.16): the payroll files of the catch-up months.
+                  { path: PAYROLL_IMPORTS_PATH, element: <PayrollImportsPage /> },
+                  { path: PAYROLL_IMPORT_ROUTE, element: <PayrollImportPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {

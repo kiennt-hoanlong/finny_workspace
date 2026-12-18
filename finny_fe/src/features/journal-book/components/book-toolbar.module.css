@@ -1,4 +1,4 @@
-/* A phone stacks the search box and the period at full width. */
+/* The filters above a book. A phone stacks the search box and the select at full width. */
 .toolbar {
   display: flex;
   flex-direction: column;
@@ -6,7 +6,7 @@
 }
 
 /* A Select fits its text by default, so it does not stretch with the column. */
-.toolbar .period {
+.toolbar .select {
   width: 100%;
 }
 
@@ -26,13 +26,13 @@
     align-items: center;
   }
 
-  /* 320px and 220px on a desktop (Figma 738:45410). */
+  /* 320px and 220px on a desktop (Figma 738:45410, 1475:254875). */
   .search {
     flex: 1 1 10rem;
     max-width: 20rem;
   }
 
-  .toolbar .period {
+  .toolbar .select {
     flex: 0 0 13.75rem;
     width: auto;
   }

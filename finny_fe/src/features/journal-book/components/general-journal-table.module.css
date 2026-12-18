@@ -1,9 +1,4 @@
-/* Column widths of Figma 738:45410; "Diễn giải" takes what is left. An amount longer than its
-   column widens it rather than being cut. */
-.grid {
-  min-width: 64rem;
-}
-
+/* Column widths of Figma 738:45410; "Diễn giải" takes what is left. */
 .day {
   width: 7.75rem;
 }
@@ -32,25 +27,8 @@
   width: 6.5rem;
 }
 
-/* The only column without a width: it takes what the others leave. `max-width: 0` keeps a long
-   description from widening it; the text is cut, and whole in its tooltip. */
-.description {
-  max-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* The tint of Figma 738:45410, kept under the pointer: the hover colour of the grid is lighter. */
 .grid .late > td,
 .grid .late:hover > td {
   background: var(--mindra-selection);
-}
-
-/* Narrower than the design (1440px) the ten columns may not fit beside the menu: the table scrolls
-   inside the card, not the page. From there up the header of the grid sticks to the top of the
-   page instead, which a scrolling box would prevent. */
-@media (width < 90rem) {
-  .scroll {
-    overflow-x: auto;
-  }
 }

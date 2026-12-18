@@ -1,0 +1,22 @@
+/* What the tables of the books share. Each table sets the widths of its own columns; an amount
+   longer than its column widens it rather than being cut. */
+.grid {
+  min-width: 64rem;
+}
+
+/* The only column without a width: it takes what the others leave. `max-width: 0` keeps a long
+   text from widening it; the text is cut, and whole in its tooltip. */
+.fill {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Narrower than the design (1440px) the columns may not fit beside the menu: the table scrolls
+   inside the card, not the page. From there up the header of the grid sticks to the top of the
+   page instead, which a scrolling box would prevent. */
+@media (width < 90rem) {
+  .scroll {
+    overflow-x: auto;
+  }
+}
