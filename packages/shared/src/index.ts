@@ -31,6 +31,7 @@ export * from './profile';
 export * from './reconciliation-api';
 export * from './record-history';
 export * from './role-admin';
+export * from './stored-file';
 export * from './text';
 export * from './user';
 export * from './user-admin';

@@ -28,16 +28,23 @@ const ROLES = Object.values(ECompanyRole);
 /**
  * Empties every table the application writes to. CASCADE takes along every table that points to
  * one of these: sessions, companies, roles and the audit log with their users, partners with the
- * users who wrote them. The audit log then starts again from line 1 and the fixed roles are put
- * back.
+ * users who wrote them, the journal and what is kept from it with their companies. The audit log
+ * then starts again from line 1 and the fixed roles are put back.
  */
 export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
   assertTestDatabase(process.env.DATABASE_URL);
   await prisma.$transaction([
-    // The audit log refuses to be emptied; only a test database is ever asked to.
+    // The audit log, the journal entries, their revisions and the exports to MISA refuse to be
+    // emptied; only a test database is ever asked to.
     prisma.$executeRaw`ALTER TABLE "audit_logs" DISABLE TRIGGER "audit_logs_no_truncate"`,
+    prisma.$executeRaw`ALTER TABLE "journal_entries" DISABLE TRIGGER "journal_entries_no_truncate"`,
+    prisma.$executeRaw`ALTER TABLE "journal_entry_revisions" DISABLE TRIGGER "journal_entry_revisions_no_truncate"`,
+    prisma.$executeRaw`ALTER TABLE "misa_exports" DISABLE TRIGGER "misa_exports_no_truncate"`,
     prisma.$executeRaw`TRUNCATE TABLE "users", "accounts", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox", "scheduled_jobs", "job_leases" RESTART IDENTITY CASCADE`,
     prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
+    prisma.$executeRaw`ALTER TABLE "journal_entries" ENABLE TRIGGER "journal_entries_no_truncate"`,
+    prisma.$executeRaw`ALTER TABLE "journal_entry_revisions" ENABLE TRIGGER "journal_entry_revisions_no_truncate"`,
+    prisma.$executeRaw`ALTER TABLE "misa_exports" ENABLE TRIGGER "misa_exports_no_truncate"`,
     prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
     prisma.companyRoleDefinition.createMany({
       data: ROLES.map((code, index) => ({
