@@ -87,7 +87,8 @@ Với `LedgerWriteService.run`:
 
 - Hai quy tắc đầu của `prisma.serializable` vẫn áp dụng: chỉ dùng `tx`, callback có thể chạy lại. Callback trả `{ result, auditEntries, noticeIds }`; hàm tự ghi nhật ký ở cuối transaction và gửi thông báo sau khi commit.
 - Thứ tự khóa cố định cho mọi phân hệ: sổ của công ty → bút toán (theo id) → kỳ (theo ngày) → tài khoản, nguồn tiền, quy tắc đánh số (theo id) → dãy số → dòng đếm của nhật ký.
-- Khóa dòng tường minh (`FOR UPDATE`, `FOR SHARE`) trên dữ liệu của sổ chỉ viết trong service này và trong các hàm khóa mà FIN-02 export. Mọi kiểm tra trạng thái (kỳ đang mở, tài khoản còn dùng) đọc trên chính dòng vừa khóa.
+- Khóa dòng tường minh (`FOR UPDATE`, `FOR SHARE`) trên dữ liệu của sổ chỉ viết trong service này và trong `LedgerCatalogService` (kỳ, tài khoản, nguồn tiền). Mọi kiểm tra trạng thái (kỳ đang mở, tài khoản còn dùng) đọc trên chính dòng vừa khóa.
+- FIN-13 đọc danh mục của phân hệ khác (kỳ, tài khoản, đối tác, nhân viên, hạng mục, dự án, nguồn tiền, loại chứng từ) qua `LedgerCatalogService`, không tự viết câu truy vấn vào các bảng đó ở service ghi sổ.
 - Chờ khóa quá 5 giây, khóa chéo quá 3 lần, hoặc chạy quá giờ: trả `409 LEDGER_BUSY`, không lưu gì. Trùng unique index làm hỏng cả transaction nên bắt ở ngoài `run`.
 
 **Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index, và lần thứ hai trả lại kết quả của lần đầu.
