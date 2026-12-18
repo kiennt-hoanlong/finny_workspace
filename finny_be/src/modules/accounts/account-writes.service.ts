@@ -24,11 +24,7 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
-import {
-  composeAccountEntry,
-  composeRaisedEntry,
-  composeUpdateEntries,
-} from './account-audit';
+import { composeAccountEntry, composeRaisedEntry, composeUpdateEntries } from './account-audit';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import {
   accountCodeOwnedByCompanyError,
