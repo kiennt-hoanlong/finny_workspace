@@ -28,5 +28,6 @@ export * from './users-page';
 export * from './employees-page';
 export * from './employee-detail-page';
 export * from './payroll-approvals-page';
+export * from './payroll-imports-page';
 export * from './accounts-page';
 export * from './catalogs-page';

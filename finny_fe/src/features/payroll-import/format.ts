@@ -1,0 +1,54 @@
+import { SALARY_MONTH_PATTERN } from '@finny/shared';
+
+import { formatVnNumber } from '@mindra-ui';
+
+import type { IAccountingCatchUpRange, IPayrollFileIssue, TJournalIssueParam } from '@finny/shared';
+
+/** "09/2026" of the month `2026-09`, or of a day of it (`2026-09-30`): how the books write a month. */
+export const formatSalaryMonth = (monthOrDay: string): string =>
+  `${monthOrDay.slice(5, 7)}/${monthOrDay.slice(0, 4)}`;
+
+const TYPED_MONTH = /^(\d{1,2})\/(\d{4})$/;
+
+/** `2026-09` of "09/2026" or "9/2026" as typed. `null` for anything that is no month. */
+export const parseSalaryMonth = (text: string): string | null => {
+  const [, month = '', year = ''] = TYPED_MONTH.exec(text.trim()) ?? [];
+  const iso = `${year}-${month.padStart(2, '0')}`;
+  return SALARY_MONTH_PATTERN.test(iso) ? iso : null;
+};
+
+/** Whether `month` (`YYYY-MM`) is one the company catches up on. The range holds days. */
+export const isCatchUpMonth = (month: string, { from, to }: IAccountingCatchUpRange): boolean =>
+  month >= from.slice(0, 7) && month <= to.slice(0, 7);
+
+/** The name "Tải mẫu tệp" saves the template of Bảng 4.16a under. */
+export const PAYROLL_TEMPLATE_FILE_NAME = 'mau-bang-luong-nhap-bu.xlsx';
+
+const toText = (param: TJournalIssueParam | undefined): string => {
+  if (typeof param === 'number') return String(param);
+  if (typeof param === 'string') return param;
+  return Array.isArray(param) ? param.join(', ') : '';
+};
+
+/** An amount of the file as the books write it: `19.800.000`. */
+const toAmount = (param: TJournalIssueParam | undefined): string =>
+  typeof param === 'number' ? formatVnNumber(param, 0) : toText(param);
+
+/**
+ * What the sentence of an issue of a payroll file quotes (UC 4.16, 2a to 2k): the row, and of
+ * `params` whatever the code of the issue comes with. A sentence takes the ones it names.
+ */
+export const composeFileIssueParams = ({
+  lineNo,
+  params = {},
+}: IPayrollFileIssue): Record<string, string> => ({
+  line: toText(lineNo),
+  employeeCode: toText(params.employeeCode),
+  firstLine: toText(params.firstLineNo),
+  salaryMonth: toText(params.salaryMonth),
+  selectedMonth: formatSalaryMonth(toText(params.selectedMonth)),
+  netPay: toAmount(params.netPay),
+  expected: toAmount(params.expected),
+  accountCode: toText(params.accountCode),
+  departmentCode: toText(params.departmentCode),
+});
