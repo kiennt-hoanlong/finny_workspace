@@ -100,7 +100,7 @@ export const RunListCard = ({
           {isFiltered ? t('runs.emptyFiltered') : t('runs.empty')}
         </p>
       )}
-      <BookPager meta={meta} onPageChange={onPageChange} />
+      <BookPager meta={meta} onPageChange={onPageChange} unit="runs" />
     </Card>
   );
 };

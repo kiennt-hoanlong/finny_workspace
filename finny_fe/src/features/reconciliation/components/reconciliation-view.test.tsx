@@ -433,6 +433,7 @@ describe('ReconciliationView', () => {
       'Tính lại | 29/01/2027 09:12 | 29/01/2027 09:13 | Nguyễn Thu Hà | Xong | 0',
       'Hằng đêm | 28/01/2027 23:00 | 28/01/2027 23:05 | Hệ thống | Xong | 1',
     ]);
+    expect(screen.getByText('Tổng số: 5 lượt')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Lượt Lỗi: quản trị viên nhận tin việc chạy nền bị hỏng, kế toán trưởng nhận tin Lark nhóm Việc cần xử lý; đêm sau hệ thống chạy lượt mới.',
