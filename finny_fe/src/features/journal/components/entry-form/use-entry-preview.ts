@@ -1,0 +1,59 @@
+import { ECashFlowClassification } from '@finny/shared';
+
+import { useDebouncedValue } from '@/lib';
+
+import { useJournalEntryPreviewQuery } from '../../hooks';
+import { canPreviewEntry, getRowsOfLineNos, toJournalEntryInput } from './entry-input';
+
+import type { ICodedRef } from '@finny/shared';
+
+import type { TEntryFormValues } from '../../form-schemas';
+import type { IEntryInputExtras } from './entry-input';
+
+/** How long the form waits after the last change before asking the server. */
+const PREVIEW_DELAY_MS = 500;
+
+/** The cash-flow indicator the server gives a cash row (Bảng 4.2b row 18). */
+export interface ICashFlowNote {
+  /** The row of the form, from 0. */
+  row: number;
+  /** `null`: "Chưa phân loại". */
+  indicator: ICodedRef | null;
+}
+
+export interface IEntryPreviewView {
+  /** "Tài khoản đối ứng" of each row of the form; empty where the server said nothing. */
+  contraTexts: string[];
+  cashFlowNotes: ICashFlowNote[];
+}
+
+/**
+ * What the server works out of the form while it is filled (route 1.4): the accounts of the other
+ * side and the cash-flow indicators. It is asked once the user stops; the last answer stays on
+ * screen meanwhile. What it finds wrong is not shown: that is said when the form is saved.
+ */
+export const useEntryPreview = (
+  values: TEntryFormValues,
+  extras: IEntryInputExtras,
+): IEntryPreviewView => {
+  const input = canPreviewEntry(values) ? toJournalEntryInput(values, extras) : null;
+  // Compared as text: the form gives a new object on every render.
+  const text = JSON.stringify(input);
+  const isSettled = useDebouncedValue(text, PREVIEW_DELAY_MS) === text;
+  const { data } = useJournalEntryPreviewQuery(isSettled ? input : null);
+
+  const rows = getRowsOfLineNos(values.lines);
+  const contraTexts = values.lines.map(() => '');
+  (data?.lines ?? []).forEach(({ lineNo, contraAccountText }) => {
+    const row = rows[lineNo - 1];
+    if (row !== undefined) contraTexts[row] = contraAccountText;
+  });
+  const cashFlowNotes = (data?.cashFlowLines ?? []).flatMap(
+    ({ lineNo, classification, indicator }) => {
+      const row = rows[lineNo - 1];
+      const isSaid = classification !== ECashFlowClassification.Excluded;
+      return row !== undefined && isSaid ? [{ row, indicator }] : [];
+    },
+  );
+  return { contraTexts, cashFlowNotes };
+};

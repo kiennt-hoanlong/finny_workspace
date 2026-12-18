@@ -1,0 +1,212 @@
+/* "Đối soát số dư" (FIN-13 UC 4.13; Figma 385:1426): header, two tabs, cards with tables. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-width: 0;
+}
+
+/* Breadcrumb "Kế toán › Đối soát số dư". The separator is decoration: screen readers skip it. */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.title,
+.subtitle,
+.cardHeading,
+.note,
+.hint,
+.viewOnly,
+.empty {
+  margin: 0;
+}
+
+.subtitle,
+.note,
+.hint,
+.cardAside,
+.viewOnly,
+.empty {
+  color: var(--mindra-muted-foreground);
+}
+
+/* Filters of the runs (Figma 745:27015): one row, wrapping on a narrow screen. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-3);
+}
+
+.filters .selectField {
+  width: 10rem;
+}
+
+/* `div.` outranks the fit-content width of the select whatever order the sheets load in. */
+div.select {
+  width: 100%;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-block-size: var(--mindra-input-height);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+  cursor: pointer;
+}
+
+/* The table runs edge to edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.listCard {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardAside {
+  margin-inline-start: auto;
+}
+
+/* A table wider than the screen scrolls sideways inside its card. */
+.scroll {
+  overflow-x: auto;
+}
+
+.empty,
+.viewOnly {
+  padding: var(--mindra-space-4);
+}
+
+.clickableRow {
+  cursor: pointer;
+}
+
+/* How a keyboard chooses a row: it looks like the text of the cell. */
+.rowButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rowButton:focus-visible {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-space-0-5);
+}
+
+/* A failed run (ngoại lệ 2a) and the figures that differ on an open line (QT-56) are red. */
+.failedRow > td,
+td.mismatch {
+  color: var(--mindra-destructive);
+}
+
+/* Label over value, two to a row (Figma 747:53914). */
+.pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  margin: 0;
+  padding: var(--mindra-space-4);
+}
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  min-width: 0;
+}
+
+.pairLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.pairValue {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The evidence files of a closed line, one name to a row; a name saves its file. */
+.files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `button.` outranks the height and padding of the button whatever order the sheets load in. */
+button.fileName {
+  height: auto;
+  padding: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+
+.fileError {
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
+/* The card "Xử lý chênh lệch" (Figma 736:356150). */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-4);
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*' / '';
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+@media (width >= 48rem) {
+  .pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

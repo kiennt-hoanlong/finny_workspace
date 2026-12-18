@@ -1,0 +1,60 @@
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+
+import { useToast } from '@mindra-ui';
+
+import { journalEntryPath } from '../../config';
+import { useCreateJournalEntryMutation } from '../../hooks';
+import { toJournalEntryInput } from './entry-input';
+import { getSavedToastKey, toEntryOutcomeState } from './entry-outcome';
+
+import type { TEntryFormValues } from '../../form-schemas';
+import type { IAttachmentFile } from '../pickers';
+import type { TEntryFormApi, TEntryLinesApi } from './use-entry-lines';
+
+interface IEntrySaveInput {
+  form: TEntryFormApi;
+  lines: TEntryLinesApi;
+  /** The number the form shows as expected, sent along so posting can say another one was given. */
+  expectedDocumentNumber: string | null;
+  files: IAttachmentFile[];
+}
+
+/**
+ * "Lưu nháp" and "Lưu và ghi sổ" of a new entry (UC 4.2 bước 8 to 10). A saved entry opens on its
+ * own page, which is told what the save found. A draft that could not be posted is saved all the
+ * same: that is not a failed save.
+ */
+export const useEntrySave = ({ form, lines, expectedDocumentNumber, files }: IEntrySaveInput) => {
+  const { t } = useTranslation('journal');
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const create = useCreateJournalEntryMutation();
+
+  const send =
+    (shouldPost: boolean) =>
+    (values: TEntryFormValues): void => {
+      const input = toJournalEntryInput(
+        { ...values, lines: lines.compact() },
+        { expectedDocumentNumber, files },
+      );
+      create.mutate(shouldPost ? { ...input, post: true } : input, {
+        onSuccess: (saved) => {
+          const isRefused = saved.postResult?.posted === false;
+          showToast(
+            t(getSavedToastKey(saved), { entryNumber: saved.entry.entryNumber ?? '' }),
+            isRefused ? 'destructive' : 'success',
+          );
+          void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
+        },
+      });
+    };
+
+  return {
+    saveDraft: form.handleSubmit(send(false)),
+    saveAndPost: form.handleSubmit(send(true)),
+    isSaving: create.isPending,
+    /** Why the last save was refused; `null` once another one is sent. */
+    error: create.error,
+  };
+};
