@@ -18,7 +18,10 @@ export interface IAccountingOverviewPeriod {
 export interface IAccountingOverviewReconciliation {
   /** The last run that finished, of any kind; `null` before the first one. */
   lastRun: { kind: EReconciliationRunKind; finishedAt: string } | null;
-  /** Discrepancy lines of the company that nobody has resolved (UC 4.13 bước 6). */
+  /**
+   * What "Dòng chưa xử lý" of UC 4.13 lists and nobody has resolved: one for each period, account
+   * and party, however many runs found it. The same count as the tab shows.
+   */
   openDiscrepancyCount: number;
 }
 

@@ -64,7 +64,7 @@ const partySchema = codedRefSchema.extend({
 const attachmentSchema = z.object({
   id: z.string(),
   fileName: z.string(),
-  sizeBytes: z.number(),
+  byteSize: z.number(),
 }) satisfies z.ZodType<IDiscrepancyAttachment>;
 
 const subjectSchema = z.object({

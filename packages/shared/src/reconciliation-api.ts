@@ -95,7 +95,7 @@ export interface IDiscrepancyParty extends ICodedRef {
 export interface IDiscrepancyAttachment {
   id: string;
   fileName: string;
-  sizeBytes: number;
+  byteSize: number;
 }
 
 /** What a line and a row of "Dòng chưa xử lý" both say: whose balance, and how far off it is. */

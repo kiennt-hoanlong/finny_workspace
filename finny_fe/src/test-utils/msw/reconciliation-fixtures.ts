@@ -161,8 +161,8 @@ export const periodLockRunFixture: IReconciliationRun = {
 
 /** Frames 1 and 7: the two files of a marking; `EVIDENCE_FILE_TEXT` is what each one holds. */
 export const discrepancyAttachmentFixtures: IDiscrepancyAttachment[] = [
-  { id: 'da-1', fileName: 'Bien-ban-doi-soat-331.pdf', sizeBytes: 248_310 },
-  { id: 'da-2', fileName: 'Sao-ke-cong-no-DT00150.xlsx', sizeBytes: 31_744 },
+  { id: 'da-1', fileName: 'Bien-ban-doi-soat-331.pdf', byteSize: 248_310 },
+  { id: 'da-2', fileName: 'Sao-ke-cong-no-DT00150.xlsx', byteSize: 31_744 },
 ];
 export const EVIDENCE_FILE_TEXT = '%PDF-1.7';
 
