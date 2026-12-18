@@ -1,8 +1,9 @@
 import { EApiErrorCode } from '@finny/shared';
 
+import { ApiContractError } from './api-contract-error';
 import { hasErrorCode } from './api-error';
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
-import { readResponse, readResponseAs, withJsonHeaders } from './http';
+import { readFileName, readResponse, readResponseAs, withJsonHeaders } from './http';
 import { withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
@@ -134,4 +135,23 @@ export const apiFileClient = async (path: string): Promise<Blob> => {
   const response = await sendToBackend(path);
   if (!response.ok) await readResponse(response);
   return response.blob();
+};
+
+/** A file the backend wrote, under the name it gave it. */
+export interface INamedFile {
+  blob: Blob;
+  fileName: string;
+}
+
+/**
+ * A file the backend writes on request, such as an Excel export: its bytes, and the name its
+ * `Content-Disposition` header gives it. Same session refresh as `apiClient`. A refusal rejects
+ * with the ApiError of its JSON body, a file without a name with an ApiContractError.
+ */
+export const apiNamedFileClient = async (path: string, init?: RequestInit): Promise<INamedFile> => {
+  const response = await sendToBackend(path, init);
+  if (!response.ok) await readResponse(response);
+  const fileName = readFileName(response);
+  if (!fileName) throw new ApiContractError(new Error('The file has no name'));
+  return { blob: await response.blob(), fileName };
 };

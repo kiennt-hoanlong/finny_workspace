@@ -1,9 +1,9 @@
 import {
   EDiscrepancyField,
-  EDiscrepancyPartyKind,
   EDiscrepancyResolution,
   EDiscrepancyStatus,
   EEntrySide,
+  ELedgerPartyKind,
   EReconciliationRunKind,
   EReconciliationRunStatus,
 } from '@finny/shared';
@@ -14,8 +14,8 @@ import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 import type {
   IBalanceDiscrepancy,
   IDiscrepancyAttachment,
-  IDiscrepancyParty,
   IDiscrepancySubject,
+  ILedgerParty,
   IOpenDiscrepancyGroup,
   IReconciliationRun,
   IReconciliationRunDetail,
@@ -58,8 +58,8 @@ const periodSchema = z.object({
 }) satisfies z.ZodType<TDiscrepancyPeriod>;
 
 const partySchema = codedRefSchema.extend({
-  kind: z.enum(EDiscrepancyPartyKind),
-}) satisfies z.ZodType<IDiscrepancyParty>;
+  kind: z.enum(ELedgerPartyKind),
+}) satisfies z.ZodType<ILedgerParty>;
 
 const attachmentSchema = z.object({
   id: z.string(),

@@ -344,9 +344,12 @@ export const EApiErrorCode = {
   AttachmentReasonRequired: 'ATTACHMENT_REASON_REQUIRED',
   /** Not a voucher file this caller uploaded at this company. */
   AttachmentFileNotAllowed: 'ATTACHMENT_FILE_NOT_ALLOWED',
-  /** Balances by party were asked of an account that has none. */
+  /** Balances by party were asked of an account that has none. `mentions`: the account's code. */
   AccountNotPartyTracked: 'ACCOUNT_NOT_PARTY_TRACKED',
+  /** The filters leave no line to export from a ledger or a balance table. */
   LedgerExportEmpty: 'LEDGER_EXPORT_EMPTY',
+  /** The ledger of the days asked for holds more than `LEDGER_LINES_MAX` lines: narrow the days. */
+  LedgerRangeTooWide: 'LEDGER_RANGE_TOO_WIDE',
   CashFlowLineNotFound: 'CASH_FLOW_LINE_NOT_FOUND',
   CashFlowLineStale: 'CASH_FLOW_LINE_STALE',
   /** The parts do not add up to the cash line (UC 4.14). */

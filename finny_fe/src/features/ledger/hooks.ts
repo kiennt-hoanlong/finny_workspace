@@ -1,0 +1,76 @@
+import { useRef } from 'react';
+
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+
+import { saveBlob } from '@/lib';
+
+import { exportAccountLedger, exportPartyBalances, exportTrialBalance } from './api';
+import { accountLedgerOptions, partyBalancesOptions, trialBalanceOptions } from './queries';
+
+import type { IPartyBalanceQuery, ITrialBalanceQuery } from '@finny/shared';
+
+import type { INamedFile } from '@/lib';
+
+import type { ILedgerExport, TAccountLedgerRequest } from './types';
+
+// Each query takes `null` until its filters are complete: nothing is sent, and there is no data.
+// Under new filters the table on screen stays, marked `isPlaceholderData`, until the next arrives.
+
+/** "Sổ cái" and "Sổ chi tiết": `null` until there is an account and both ends of the range. */
+export const useAccountLedgerQuery = (request: TAccountLedgerRequest | null) =>
+  useQuery({
+    ...accountLedgerOptions(request),
+    placeholderData: request ? keepPreviousData : undefined,
+  });
+
+/** "Bảng cân đối số phát sinh": `null` until both periods are chosen. */
+export const useTrialBalanceQuery = (query: ITrialBalanceQuery | null) =>
+  useQuery({
+    ...trialBalanceOptions(query),
+    placeholderData: query ? keepPreviousData : undefined,
+  });
+
+/** "Số dư theo đối tượng": `null` until there is an account and both periods. */
+export const usePartyBalancesQuery = (query: IPartyBalanceQuery | null) =>
+  useQuery({
+    ...partyBalancesOptions(query),
+    placeholderData: query ? keepPreviousData : undefined,
+  });
+
+/** One export at a time; the file is saved even if the page was left meanwhile. */
+const useLedgerExport = <TFilter>(
+  exportFile: (filter: TFilter) => Promise<INamedFile>,
+): ILedgerExport<TFilter> => {
+  // A second click lands before the button is disabled: it must not ask for a second file.
+  const isBusy = useRef(false);
+  const { mutate, isPending, error, reset } = useMutation({
+    mutationFn: async (filter: TFilter) => {
+      try {
+        return await exportFile(filter);
+      } finally {
+        isBusy.current = false;
+      }
+    },
+    onSuccess: ({ blob, fileName }) => saveBlob(blob, fileName),
+  });
+
+  const start = (filter: TFilter): void => {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    mutate(filter);
+  };
+
+  return { start, isExporting: isPending, error, clearError: reset };
+};
+
+/** "Xuất Excel" of the ledger on screen, `q` included. */
+export const useAccountLedgerExport = (): ILedgerExport<TAccountLedgerRequest> =>
+  useLedgerExport(exportAccountLedger);
+
+/** "Xuất Excel" of the trial balance on screen. */
+export const useTrialBalanceExport = (): ILedgerExport<ITrialBalanceQuery> =>
+  useLedgerExport(exportTrialBalance);
+
+/** "Xuất Excel" of the balances by party on screen. */
+export const usePartyBalancesExport = (): ILedgerExport<IPartyBalanceQuery> =>
+  useLedgerExport(exportPartyBalances);

@@ -15,6 +15,7 @@ export * from './general-journal-api';
 export * from './journal-entry';
 export * from './journal-entry-api';
 export * from './journal-entry-detail';
+export * from './ledger-api';
 export * from './ledger-check';
 export * from './misa-export';
 export * from './partner';

@@ -6,6 +6,7 @@
 import type { IAccountingOverviewPeriod } from './accounting-overview';
 import type { IPaginationMeta } from './api-response';
 import type { ISidedAmount } from './journal-entry';
+import type { ILedgerParty } from './ledger-api';
 import type {
   EDiscrepancyResolution,
   EDiscrepancyStatus,
@@ -25,15 +26,6 @@ export const EDiscrepancyField = {
 } as const;
 
 export type EDiscrepancyField = (typeof EDiscrepancyField)[keyof typeof EDiscrepancyField];
-
-/** Who a balance by party is kept for. */
-export const EDiscrepancyPartyKind = {
-  Partner: 'PARTNER',
-  Employee: 'EMPLOYEE',
-} as const;
-
-export type EDiscrepancyPartyKind =
-  (typeof EDiscrepancyPartyKind)[keyof typeof EDiscrepancyPartyKind];
 
 /** Which lines of a run `GET /balance-reconciliation/runs/:id` lists. */
 export const ERunDiscrepancyList = {
@@ -87,10 +79,6 @@ export interface IReconciliationRunListQuery {
 /** The period of a line, named by the month of its first day and opened in the ledger by both. */
 export type TDiscrepancyPeriod = Pick<IAccountingOverviewPeriod, 'id' | 'startDate' | 'endDate'>;
 
-export interface IDiscrepancyParty extends ICodedRef {
-  kind: EDiscrepancyPartyKind;
-}
-
 /** An evidence file of a marking, read with `GET .../discrepancies/:id/attachments/:attachmentId`. */
 export interface IDiscrepancyAttachment {
   id: string;
@@ -103,7 +91,7 @@ export interface IDiscrepancySubject {
   period: TDiscrepancyPeriod;
   account: ICodedRef;
   /** `null` for the balance of the account itself, and when `payrollMasked`. */
-  party: IDiscrepancyParty | null;
+  party: ILedgerParty | null;
   /**
    * The balance is of an employee on a payroll account and the caller does not see pay (QT-59 d):
    * who it is of is left out, the figures stay.

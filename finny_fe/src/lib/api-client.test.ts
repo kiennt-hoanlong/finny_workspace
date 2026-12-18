@@ -6,6 +6,7 @@ import { server } from '@/test-utils/msw';
 
 import {
   apiClient,
+  apiNamedFileClient,
   bffClient,
   onPasswordChangeRequired,
   onSessionEnd,
@@ -294,5 +295,45 @@ describe('apiClient', () => {
       items: [{ id: 1 }],
       meta,
     });
+  });
+});
+
+describe('apiNamedFileClient', () => {
+  const EXPORT_REQUEST = { method: 'POST', body: '{}' };
+  const answerFile = (headers: Record<string, string>) =>
+    server.use(
+      http.post('*/api/backend/things/export', () =>
+        HttpResponse.arrayBuffer(new TextEncoder().encode('PK').buffer, { headers }),
+      ),
+    );
+
+  it('returns the bytes of the file and the name its header gives it', async () => {
+    answerFile({ 'content-disposition': 'attachment; filename="things.xlsx"' });
+
+    const { blob, fileName } = await apiNamedFileClient('/things/export', EXPORT_REQUEST);
+
+    expect(fileName).toBe('things.xlsx');
+    expect(blob.size).toBe(2);
+  });
+
+  it('rejects with the ApiError of a refusal', async () => {
+    server.use(
+      http.post('*/api/backend/things/export', () =>
+        HttpResponse.json({ code: EApiErrorCode.LedgerExportEmpty }, { status: 422 }),
+      ),
+    );
+
+    await expect(apiNamedFileClient('/things/export', EXPORT_REQUEST)).rejects.toMatchObject({
+      status: 422,
+      code: EApiErrorCode.LedgerExportEmpty,
+    });
+  });
+
+  it('throws ApiContractError for a file that comes without a name', async () => {
+    answerFile({ 'content-type': 'application/octet-stream' });
+
+    await expect(apiNamedFileClient('/things/export', EXPORT_REQUEST)).rejects.toBeInstanceOf(
+      ApiContractError,
+    );
   });
 });
