@@ -152,7 +152,7 @@ export type EAccountPostingBlock = (typeof EAccountPostingBlock)[keyof typeof EA
  * through all of them and answers the whole list at once (UC 4.4), in `details` of the error.
  */
 export const EJournalIssueCode = {
-  /** `params.period`. */
+  /** `params.period`, `YYYY-MM` like every `params.period` (chốt 6a A4). */
   PeriodNotOpen: 'PERIOD_NOT_OPEN',
   /** `params.date`: no fiscal period is declared for it. */
   PeriodNotFound: 'PERIOD_NOT_FOUND',
@@ -205,11 +205,14 @@ export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournal
 export const EJournalBlockerCode = {
   StatusNotPosted: 'STATUS_NOT_POSTED',
   KindNotNormal: 'KIND_NOT_NORMAL',
-  /** A reversal of it waits as a draft: post it or delete it first. */
+  /**
+   * A reversal of it waits as a draft: post it or delete it first (UC 4.5, 1e).
+   * `params.reversalEntryId`: the draft, for the link to it (chốt 6a A4).
+   */
   PendingReversalDraft: 'PENDING_REVERSAL_DRAFT',
-  /** `params.period`. */
+  /** `params.period`, `YYYY-MM` (UC 4.5, 1b). */
   PeriodLocked: 'PERIOD_LOCKED',
-  /** `params.fiscalYear`. */
+  /** `params.fiscalYear`, such as 2026 (UC 4.5, 1c). */
   FinancialStatementsIssued: 'FINANCIAL_STATEMENTS_ISSUED',
   /** Corrected on the voucher it comes from, from Release 1. */
   HasSourceDocument: 'HAS_SOURCE_DOCUMENT',
@@ -217,6 +220,10 @@ export const EJournalBlockerCode = {
   LineReferenced: 'LINE_REFERENCED',
   PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
   DocumentDateOtherCycle: 'DOCUMENT_DATE_OTHER_CYCLE',
+  /**
+   * QT-24.1 d, UC 4.5 1f: no period of the year is open to post a reversal in.
+   * `params.fiscalYear`, such as 2026; `params.lastPeriod`, `YYYY-MM`: the period to reopen.
+   */
   ReversalYearHasNoOpenPeriod: 'REVERSAL_YEAR_HAS_NO_OPEN_PERIOD',
 } as const;
 

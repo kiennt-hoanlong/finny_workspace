@@ -44,6 +44,7 @@ import type {
   IJournalIssue,
   IJournalLinePreview,
   IJournalNotice,
+  IJournalPostResult,
   INextDocumentNumber,
   IPostedJournalEntry,
   IPostingSuggestions,
@@ -68,13 +69,13 @@ export const journalIssueSchema = z.object({
   params: issueParamsSchema.optional(),
 }) satisfies z.ZodType<IJournalIssue>;
 
-const journalNoticeSchema = z.object({
+export const journalNoticeSchema = z.object({
   code: z.enum(EJournalNoticeCode),
   lineNo: z.number().optional(),
   params: issueParamsSchema.optional(),
 }) satisfies z.ZodType<IJournalNotice>;
 
-const journalEntryLineSchema = z.object({
+export const journalEntryLineSchema = z.object({
   id: z.string(),
   lineNo: z.number(),
   pairNo: z.number().nullable(),
@@ -100,7 +101,7 @@ const journalEntryLineSchema = z.object({
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IJournalEntryLine>;
 
-const journalAttachmentSchema = z.object({
+export const journalAttachmentSchema = z.object({
   id: z.string(),
   storedFileId: z.string(),
   fileName: z.string(),
@@ -125,14 +126,14 @@ const cashFlowLinePreviewSchema = z.object({
   source: z.enum(ECashFlowIndicatorSource),
 }) satisfies z.ZodType<ICashFlowLinePreview>;
 
-const cashFlowLineSchema = cashFlowLinePreviewSchema.extend({
+export const cashFlowLineSchema = cashFlowLinePreviewSchema.extend({
   id: z.string(),
   version: z.number(),
 }) satisfies z.ZodType<ICashFlowLine>;
 
-const missingAttachmentReasonsSchema = z.array(z.enum(EMissingAttachmentReason));
+export const missingAttachmentReasonsSchema = z.array(z.enum(EMissingAttachmentReason));
 
-const journalEntrySchema = z.object({
+export const journalEntrySchema = z.object({
   id: z.string(),
   status: z.enum(EJournalEntryStatus),
   kind: z.enum(EJournalEntryKind),
@@ -171,17 +172,18 @@ const journalEntrySchema = z.object({
   missingAttachmentReasons: missingAttachmentReasonsSchema,
 }) satisfies z.ZodType<IJournalEntry>;
 
+/** How the second step of "Lưu và ghi sổ", or of "Ghi đảo", went. */
+export const journalPostResultSchema = z.object({
+  posted: z.boolean(),
+  code: z.enum(EApiErrorCode).nullable(),
+  issues: z.array(journalIssueSchema),
+}) satisfies z.ZodType<IJournalPostResult>;
+
 export const savedJournalEntrySchema = z.object({
   entry: journalEntrySchema,
   issues: z.array(journalIssueSchema),
   notices: z.array(journalNoticeSchema),
-  postResult: z
-    .object({
-      posted: z.boolean(),
-      code: z.enum(EApiErrorCode).nullable(),
-      issues: z.array(journalIssueSchema),
-    })
-    .nullable(),
+  postResult: journalPostResultSchema.nullable(),
 }) satisfies z.ZodType<ISavedJournalEntry>;
 
 export const postedJournalEntrySchema = z.object({
@@ -276,7 +278,7 @@ export const uploadedJournalFileSchema = z.object({
 
 const calendarDaySchema = z.iso.date();
 
-const accountingPeriodSchema = z.object({
+export const accountingPeriodSchema = z.object({
   id: z.string(),
   fiscalYear: z.number(),
   startDate: calendarDaySchema,
@@ -340,6 +342,7 @@ export const accountingLookupsSchema = z.object({
     }),
   ),
   projects: z.array(codedRefSchema.extend({ subItems: z.array(codedRefSchema) })),
+  cashFlowIndicators: z.array(codedRefSchema.extend({ isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
 
 export const employeeLookupsSchema = z.array(

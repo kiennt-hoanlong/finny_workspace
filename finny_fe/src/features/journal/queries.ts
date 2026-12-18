@@ -25,7 +25,9 @@ import type { IJournalEntryCopyQuery } from './types';
 export const journalEntryKeys = {
   all: ['journal-entries'] as const,
   overview: () => [...journalEntryKeys.all, 'overview'] as const,
-  detail: (id: string | null) => [...journalEntryKeys.all, 'detail', id] as const,
+  /** Every entry read on its own: what a change of cash flow indicators reads again. */
+  details: () => [...journalEntryKeys.all, 'detail'] as const,
+  detail: (id: string | null) => [...journalEntryKeys.details(), id] as const,
   preview: (input: IJournalEntryInput | null) =>
     [...journalEntryKeys.all, 'preview', input] as const,
   nextDocumentNumber: (query: INextDocumentNumberQuery | null) =>

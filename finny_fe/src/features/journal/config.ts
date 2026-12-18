@@ -20,10 +20,16 @@ export const NEW_JOURNAL_ENTRY_PATH = APP_PATHS.journalEntryNew;
 export const RECONCILIATION_PATH = APP_PATHS.reconciliation;
 export const PAYROLL_IMPORTS_PATH = APP_PATHS.payrollImports;
 export const ENTRY_IMPORTS_PATH = APP_PATHS.entryImports;
+/** "Dòng tiền" (UC 4.14). */
+export const CASH_FLOW_PATH = APP_PATHS.cashFlow;
 
 // What the router matches. A link is made with the functions below.
 export const JOURNAL_ENTRY_ROUTE = `${APP_PATHS.journalEntries}/:entryId`;
 export const JOURNAL_ENTRY_EDIT_ROUTE = `${JOURNAL_ENTRY_ROUTE}/edit`;
+/** "Sửa" of a posted entry (UC 4.5): not the form of a draft, whose fields and route differ. */
+export const JOURNAL_ENTRY_AMEND_ROUTE = `${JOURNAL_ENTRY_ROUTE}/amend`;
+/** "Đảo bút toán", a page of its own (chốt 6a A1, D14). */
+export const JOURNAL_ENTRY_REVERSE_ROUTE = `${JOURNAL_ENTRY_ROUTE}/reverse`;
 export const PAYROLL_IMPORT_ROUTE = `${PAYROLL_IMPORTS_PATH}/:importId`;
 
 /** A value left out, or empty, is not written. */
@@ -50,6 +56,12 @@ export const isTraced = (state: unknown): boolean =>
 
 /** The form of a draft. */
 export const journalEntryEditPath = (id: string): string => `${journalEntryPath(id)}/edit`;
+
+/** The form that amends a posted entry. */
+export const journalEntryAmendPath = (id: string): string => `${journalEntryPath(id)}/amend`;
+
+/** The page that reverses a posted entry. */
+export const journalEntryReversePath = (id: string): string => `${journalEntryPath(id)}/reverse`;
 
 /** The form filled from another entry: "Nhân bản", "Lập lại bút toán đúng". */
 export const copyJournalEntryPath = (copyFrom: string, copyKind: EJournalEntryCopyKind): string =>
@@ -101,3 +113,17 @@ export const OPEN_DISCREPANCIES_PATH = withQuery(RECONCILIATION_PATH, { tab: 'op
 /** The page of one payroll import. */
 export const payrollImportPath = (id: string): string =>
   `${PAYROLL_IMPORTS_PATH}/${encodeURIComponent(id)}`;
+
+export interface ICashFlowPathQuery {
+  /** The id of the period. Without it the page opens on the earliest open period. */
+  period?: string;
+  /** The id of an indicator, or `UNCLASSIFIED`, `EXCLUDED` (`CASH_FLOW_INDICATOR_FILTERS`). */
+  indicator?: string;
+}
+
+/**
+ * "Dòng tiền" of one period: the way in from the lock box of FIN-02 and from the line "Chưa phân
+ * loại" of B03 (chốt 6b A1).
+ */
+export const cashFlowPath = (query: ICashFlowPathQuery = {}): string =>
+  withQuery(CASH_FLOW_PATH, { ...query });

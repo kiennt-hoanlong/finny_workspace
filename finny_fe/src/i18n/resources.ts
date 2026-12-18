@@ -1,9 +1,11 @@
 import enAccessReview from './locales/en/access-review.json';
 import enAccount from './locales/en/account.json';
+import enCashFlow from './locales/en/cash-flow.json';
 import enCommon from './locales/en/common.json';
 import enCompany from './locales/en/company.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
+import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
 import enLedger from './locales/en/ledger.json';
@@ -15,10 +17,12 @@ import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
 import viAccessReview from './locales/vi/access-review.json';
 import viAccount from './locales/vi/account.json';
+import viCashFlow from './locales/vi/cash-flow.json';
 import viCommon from './locales/vi/common.json';
 import viCompany from './locales/vi/company.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
+import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
 import viLedger from './locales/vi/ledger.json';
@@ -48,6 +52,8 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     ledger: viLedger,
     reconciliation: viReconciliation,
     payrollImport: viPayrollImport,
+    journalAmend: viJournalAmend,
+    cashFlow: viCashFlow,
   },
   en: {
     common: enCommon,
@@ -65,5 +71,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     ledger: enLedger,
     reconciliation: enReconciliation,
     payrollImport: enPayrollImport,
+    journalAmend: enJournalAmend,
+    cashFlow: enCashFlow,
   },
 };

@@ -1,11 +1,16 @@
-import { EJournalEntryCopyKind } from '@finny/shared';
+import { ECashFlowClassification, EJournalEntryCopyKind } from '@finny/shared';
 
 import {
+  cashFlowPath,
   copyJournalEntryPath,
   generalLedgerPath,
   isTraced,
+  JOURNAL_ENTRY_AMEND_ROUTE,
+  JOURNAL_ENTRY_REVERSE_ROUTE,
+  journalEntryAmendPath,
   journalEntryEditPath,
   journalEntryPath,
+  journalEntryReversePath,
   partyBalancesPath,
   payrollImportPath,
   reconciliationRunPath,
@@ -18,6 +23,13 @@ describe('the paths of the "Kế toán" group', () => {
     expect(journalEntryPath('je-1')).toBe('/ledger/entries/je-1');
     expect(journalEntryPath('je-1', 'jl-2')).toBe('/ledger/entries/je-1?line=jl-2');
     expect(journalEntryEditPath('je 1')).toBe('/ledger/entries/je%201/edit');
+  });
+
+  it('amends and reverses a posted entry, each on a page of its own', () => {
+    expect(JOURNAL_ENTRY_AMEND_ROUTE).toBe('/ledger/entries/:entryId/amend');
+    expect(JOURNAL_ENTRY_REVERSE_ROUTE).toBe('/ledger/entries/:entryId/reverse');
+    expect(journalEntryAmendPath('je-5')).toBe('/ledger/entries/je-5/amend');
+    expect(journalEntryReversePath('je 5')).toBe('/ledger/entries/je%205/reverse');
   });
 
   it('opens the form filled from another entry', () => {
@@ -35,6 +47,16 @@ describe('the paths of the "Kế toán" group', () => {
     ).toBe('/ledger/sub-ledger?account=acc-331&partner=p-150&from=2027-01-01&to=2027-01-31');
     expect(partyBalancesPath({ account: 'acc-331', fromPeriod: 'ap-1', toPeriod: '' })).toBe(
       '/ledger/party-balances?account=acc-331&fromPeriod=ap-1',
+    );
+  });
+
+  it('opens the cash lines of a period, of one indicator when given', () => {
+    expect(cashFlowPath()).toBe('/ledger/cash-flow');
+    expect(
+      cashFlowPath({ period: 'ap-2027-01', indicator: ECashFlowClassification.Unclassified }),
+    ).toBe('/ledger/cash-flow?period=ap-2027-01&indicator=UNCLASSIFIED');
+    expect(cashFlowPath({ period: '', indicator: 'cfi-07' })).toBe(
+      '/ledger/cash-flow?indicator=cfi-07',
     );
   });
 
