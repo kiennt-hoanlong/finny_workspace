@@ -1,0 +1,17 @@
+/**
+ * FIN-13: what a file kept by the file storage is for. A route that attaches a file takes only one
+ * kept for its own purpose, by its own caller, at the working company: a payroll file can then
+ * never be attached to an entry and read by everyone who may see that entry.
+ */
+export const EStoredFilePurpose = {
+  /** A voucher of a journal entry, or what a reversal is made on the ground of. */
+  JournalEvidence: 'JOURNAL_EVIDENCE',
+  /** The Excel file of a catch-up payroll import (QT-82). Kept with the import, never attached. */
+  PayrollImport: 'PAYROLL_IMPORT',
+  /** The file of an export to MISA, made by the system (FIN-02 QT-89). */
+  MisaExport: 'MISA_EXPORT',
+  /** What shows why a balance discrepancy was marked as resolved (UC 4.13). */
+  ReconciliationEvidence: 'RECONCILIATION_EVIDENCE',
+} as const;
+
+export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];
