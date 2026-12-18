@@ -334,6 +334,11 @@ export const EApiErrorCode = {
   ChiefAccountantMissing: 'CHIEF_ACCOUNTANT_MISSING',
   /** FIN-02 is locking the period right now. `mentions`: the period. */
   PeriodLocking: 'PERIOD_LOCKING',
+  /**
+   * The period is locked: someone with the right reopens it in FIN-02 first (UC 4.16, 2h).
+   * `mentions`: the period, `YYYY-MM`.
+   */
+  PeriodLocked: 'PERIOD_LOCKED',
   /** A file of a posted entry of a locked period neither comes nor goes (QT-11 f). */
   AttachmentPeriodLocked: 'ATTACHMENT_PERIOD_LOCKED',
   AttachmentReasonRequired: 'ATTACHMENT_REASON_REQUIRED',
@@ -353,17 +358,32 @@ export const EApiErrorCode = {
   DiscrepancyNotFound: 'DISCREPANCY_NOT_FOUND',
   DiscrepancyAlreadyResolved: 'DISCREPANCY_ALREADY_RESOLVED',
   RecalculationRunning: 'RECALCULATION_RUNNING',
+  /** No such import at the company the session works in. */
   PayrollImportNotFound: 'PAYROLL_IMPORT_NOT_FOUND',
+  /** Someone else acted on the import after it was read: the `version` sent is not the current one. */
   PayrollImportStale: 'PAYROLL_IMPORT_STALE',
+  /** The month has an import in force, draft or posted (UC 4.16, 2i). `mentions`: its id. */
   PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
+  /**
+   * UC 4.16, 1b. `mentions`: the first and the last day of the catch-up range, as
+   * `IAccountingCatchUpRange` holds them; none for a company without one.
+   */
   PayrollImportMonthOutOfRange: 'PAYROLL_IMPORT_MONTH_OUT_OF_RANGE',
-  /** `details`: every row of the file that is wrong (QT-82 d). */
+  /** `details`: an `IPayrollFileIssue` for everything wrong with the file (QT-82 d). */
   PayrollImportFileInvalid: 'PAYROLL_IMPORT_FILE_INVALID',
+  /** Only an import not posted yet is deleted, and posted. */
   PayrollImportNotDraft: 'PAYROLL_IMPORT_NOT_DRAFT',
+  /** Only a posted import is cancelled. */
   PayrollImportNotPosted: 'PAYROLL_IMPORT_NOT_POSTED',
-  /** `details`, with the entry each is in. */
+  /**
+   * `details`: an `IJournalIssue` each, with the entry it is in (`entryId`) and the code of the
+   * employee that entry is of (`params.employeeCode`), a draft having no number to go by.
+   */
   PayrollImportPostBlocked: 'PAYROLL_IMPORT_POST_BLOCKED',
-  /** `details`, with the entry each is in. */
+  /**
+   * `details`: an `IJournalIssue` of an `EJournalBlockerCode` each, with the entry it is in
+   * (`entryId`, `params.entryNumber`).
+   */
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',

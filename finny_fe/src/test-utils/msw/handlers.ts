@@ -64,6 +64,16 @@ import {
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
 import {
+  composePayrollImportEntryPage,
+  payrollImportDetailFixtures,
+  payrollImportFileFixture,
+  payrollImportFixture,
+  payrollImportPageFixture,
+  payrollImportTemplateFixture,
+  toCancelledPayrollImport,
+  toPostedPayrollImport,
+} from './payroll-import-fixtures';
+import {
   companyRolesFixture,
   composeRoleMatrixFixture,
   roleMatrixPageFixture,
@@ -74,8 +84,10 @@ import type {
   ECompanyRole,
   IConfirmPartnerMergeInput,
   IPartnerMergeSuggestion,
+  IPayrollImportDetail,
   IRejectPartnerMergeSuggestionInput,
 } from '@finny/shared';
+import type { JsonBodyType } from 'msw';
 
 const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
 
@@ -86,6 +98,23 @@ const decideSuggestion = (
 ) => {
   const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
+};
+
+/** Answers with what `answer` makes of the payroll import of the path, or 404 for an unknown id. */
+const answerPayrollImport = (
+  id: string,
+  answer: (detail: IPayrollImportDetail) => JsonBodyType,
+) => {
+  const detail = payrollImportDetailFixtures.find((each) => each.id === id);
+  return detail
+    ? HttpResponse.json(answer(detail))
+    : HttpResponse.json({ code: EApiErrorCode.PayrollImportNotFound }, { status: 404 });
+};
+
+const XLSX = {
+  headers: {
+    'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  },
 };
 
 const departmentFormOptions = () => HttpResponse.json(departmentFormOptionsFixture);
@@ -284,6 +313,29 @@ export const handlers = [
   http.patch('*/api/backend/departments/:id', department),
   http.post('*/api/backend/departments/:id/deactivate', department),
   http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/payroll-imports', () => HttpResponse.json(payrollImportPageFixture)),
+  // Before `*/payroll-imports/:id`, which would take `template` for an id.
+  http.get(
+    '*/payroll-imports/template',
+    () => new HttpResponse(payrollImportTemplateFixture, XLSX),
+  ),
+  // The file of 09/2026: 16 employees taken in, 2 left out.
+  http.post('*/payroll-imports', () => HttpResponse.json(payrollImportFixture, { status: 201 })),
+  http.get<{ id: string }>('*/payroll-imports/:id', ({ params }) =>
+    answerPayrollImport(params.id, (detail) => detail),
+  ),
+  http.get<{ id: string }>('*/payroll-imports/:id/entries', ({ params }) =>
+    answerPayrollImport(params.id, composePayrollImportEntryPage),
+  ),
+  http.get('*/payroll-imports/:id/file', () => new HttpResponse(payrollImportFileFixture, XLSX)),
+  // The commands answer with the import of the path, in the state each one leads to.
+  http.post<{ id: string }>('*/payroll-imports/:id/post', ({ params }) =>
+    answerPayrollImport(params.id, toPostedPayrollImport),
+  ),
+  http.delete('*/payroll-imports/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post<{ id: string }>('*/payroll-imports/:id/cancel', ({ params }) =>
+    answerPayrollImport(params.id, toCancelledPayrollImport),
+  ),
   http.post('*/journal-entries', () =>
     HttpResponse.json(savedJournalEntryFixture, { status: 201 }),
   ),

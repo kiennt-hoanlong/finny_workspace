@@ -21,6 +21,7 @@ export * from './partner-import';
 export * from './partner-merge-suggestion';
 export * from './payroll-account-request';
 export * from './payroll-import';
+export * from './payroll-import-api';
 export * from './permission';
 export * from './profile';
 export * from './record-history';
