@@ -17,13 +17,18 @@ import styles from './entry-lines-table.module.css';
 
 import type { IJournalEntryLine } from '@finny/shared';
 
+/** Brings the line a trace came for into view, in the middle of the screen. */
+const showOnScreen = (row: HTMLTableRowElement | null): void => {
+  row?.scrollIntoView?.({ block: 'center' });
+};
+
 /** One line, read only. A partner shows its code as drawn, the name in its tooltip. */
 const EntryLineRow = ({ line, isMarked }: { line: IJournalEntryLine; isMarked: boolean }) => {
   const { t } = useTranslation('journalBook');
 
   return (
-    // The line a trace came for is marked as a selected row.
-    <GridRow isSelected={isMarked || undefined}>
+    // The line a trace came for is marked as a selected row, and scrolled to.
+    <GridRow ref={isMarked ? showOnScreen : undefined} isSelected={isMarked || undefined}>
       <GridCell>{line.lineNo}</GridCell>
       <GridCell title={line.account.name}>{line.account.code}</GridCell>
       <GridCell type="number">{formatBookAmount(line.debit)}</GridCell>
