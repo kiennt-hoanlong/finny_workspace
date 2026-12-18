@@ -31,3 +31,4 @@ export * from './payroll-approvals-page';
 export * from './payroll-imports-page';
 export * from './accounts-page';
 export * from './catalogs-page';
+export * from './journal-page';
