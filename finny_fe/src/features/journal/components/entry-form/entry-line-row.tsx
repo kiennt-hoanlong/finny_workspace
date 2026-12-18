@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
-import { AccountCell, CatalogCell, DueDateCell, EmployeeCell, PartnerCell } from './line-cells';
-import { DetailToggle, RemoveRowAction } from './row-actions';
+import { AccountCell, CatalogCell, PartnerCell } from './line-cells';
+import { LineActionsCell, LineTailCells } from './line-row-parts';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
@@ -88,52 +88,14 @@ export const EntryLineRow = ({
       ) : (
         <GridCell>{line.expenseItem?.name}</GridCell>
       )}
-      {usage.employee ? (
-        <EmployeeCell
-          label={name(t('entryForm.lines.employee'))}
-          onChange={(employee) => lines.change(index, { employee })}
-          value={line.employee}
-        />
-      ) : (
-        <GridCell>{line.employee?.name}</GridCell>
-      )}
-      {usage.fundSource ? (
-        <CatalogCell
-          label={name(t('entryForm.lines.fundSource'))}
-          onChange={(fundSource) => lines.change(index, { fundSource })}
-          options={catalogs.fundSources}
-          value={line.fundSource}
-        />
-      ) : (
-        <GridCell>{line.fundSource?.name}</GridCell>
-      )}
-      {usage.dueDate ? (
-        <DueDateCell
-          label={name(t('entryForm.lines.dueDate'))}
-          onChange={(dueDate) => lines.change(index, { dueDate })}
-          value={line.dueDate}
-        />
-      ) : (
-        <GridCell />
-      )}
+      <LineTailCells catalogs={catalogs} index={index} line={line} lines={lines} usage={usage} />
       <GridCell>{contraAccountText}</GridCell>
-      <GridCell className={styles.actions}>
-        <button
-          aria-label={t('entryForm.lines.copyLine', { lineNo })}
-          className={styles.action}
-          onClick={() => lines.copy(index)}
-          type="button"
-        >
-          {t('entryForm.lines.copy')}
-        </button>
-        <span aria-hidden="true">·</span>
-        <RemoveRowAction
-          canRemove={lines.canRemove}
-          lineNo={lineNo}
-          onRemove={() => lines.remove(index)}
-        />
-        <DetailToggle isOpen={isDetailOpen} lineNo={lineNo} onToggle={onToggleDetail} />
-      </GridCell>
+      <LineActionsCell
+        index={index}
+        isDetailOpen={isDetailOpen}
+        lines={lines}
+        onToggleDetail={onToggleDetail}
+      />
     </GridRow>
   );
 };

@@ -163,7 +163,9 @@
       "exchangeRateRequired": "Chưa nhập tỷ giá. Hãy nhập đủ các trường bắt buộc",
       "accountRequired": "Chưa nhập tài khoản ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
       "debitAccountRequired": "Chưa nhập tài khoản Nợ ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
-      "creditAccountRequired": "Chưa nhập tài khoản Có ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc"
+      "creditAccountRequired": "Chưa nhập tài khoản Có ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
+      "foreignAmountRequired": "Chưa nhập số nguyên tệ ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc",
+      "lineRateRequired": "Chưa nhập tỷ giá ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc"
     },
     "issue": {
       "PERIOD_NOT_OPEN": "Kỳ {{period}} đã khóa. Hãy chọn ngày hạch toán thuộc kỳ đang mở",
@@ -200,7 +202,8 @@
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Số chứng từ {{number}} đã được dùng. Hãy dùng số khác",
       "cycleYear": "năm {{year}}",
       "cycleMonth": "tháng {{month}}",
-      "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này"
+      "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này",
+      "LINE_RATE_TYPE_WRONG_SIDE": "Dòng {{lineNo}}: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế"
     },
     "mode": {
       "label": "Kiểu nhập",
@@ -234,6 +237,32 @@
       "title": "Không sửa được bút toán này",
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
       "back": "Mở bút toán"
+    },
+    "foreign": {
+      "lineDetail": "Chi tiết dòng",
+      "foreignAmount": "Số nguyên tệ",
+      "rateType": "Loại tỷ giá",
+      "rate": "Tỷ giá",
+      "cashFlow": "Chỉ tiêu lưu chuyển tiền",
+      "unclassified": "Chưa phân loại",
+      "detailTitle": "Chi tiết dòng {{lineNo}}",
+      "note": "Dòng ngoại tệ: số tiền đồng = số nguyên tệ × tỷ giá của dòng, làm tròn tới đồng, tự tính lại khi đổi một trong hai, không gõ đè. Dòng không theo dõi nguyên tệ gõ thẳng số đồng.",
+      "switchSide": "Chuyển dòng {{lineNo}} sang cột {{column}}",
+      "bookRateFailed": "Chưa lấy được tỷ giá Ghi sổ của dòng {{lineNo}}. Hãy nhập tỷ giá hoặc thử lại",
+      "rateTypes": {
+        "ACTUAL": "Thực tế",
+        "BOOK": "Ghi sổ",
+        "ADVANCE": "Ứng trước",
+        "CONTRACT": "Hợp đồng"
+      },
+      "summary": {
+        "partner": "Đối tác: {{value}}",
+        "department": "Phòng ban: {{value}}",
+        "expenseItem": "Hạng mục chi phí: {{value}}",
+        "fundSource": "Nguồn tiền: {{value}}"
+      },
+      "mode": "Kiểu nhập: Từng dòng · loại tiền {{currency}}",
+      "cashFlowNote": "Hệ thống điền chỉ tiêu theo bảng ánh xạ khi dòng đủ tài khoản và tài khoản đối ứng. Chưa khớp thì hiện Chưa phân loại màu vàng, vẫn ghi sổ được."
     }
   },
   "entryActions": {

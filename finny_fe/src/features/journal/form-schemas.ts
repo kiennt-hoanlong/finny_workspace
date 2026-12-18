@@ -2,6 +2,8 @@ import {
   ACCOUNTING_CURRENCY,
   DOCUMENT_NUMBER_MAX_LENGTH,
   EDocumentNumberSource,
+  EEntrySide,
+  EExchangeRateType,
   EJournalEntryInputMode,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MIN,
@@ -27,6 +29,14 @@ export const entryLineFormSchema = z.object({
   fundSource: codedRefSchema.nullable(),
   dueDate: z.string().nullable(),
   description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  /**
+   * QT-15: set only on a line in a foreign currency whose account tracks it. The user types the
+   * foreign amount and the rate of the line; its dong is worked out on `side` and not typed.
+   */
+  rateType: z.enum(EExchangeRateType).nullable(),
+  foreignAmount: z.number().nullable(),
+  lineExchangeRate: z.number().nullable(),
+  side: z.enum(EEntrySide).nullable(),
 });
 
 export type TEntryLineFormValues = z.infer<typeof entryLineFormSchema>;
@@ -42,6 +52,10 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   fundSource: null,
   dueDate: null,
   description: '',
+  rateType: null,
+  foreignAmount: null,
+  lineExchangeRate: null,
+  side: null,
 };
 
 /** A row nothing was typed in: it is not sent, and takes no line number. */
@@ -155,8 +169,17 @@ export const entryFormSchema = z
       return;
     }
     lines.forEach((line, index) => {
-      if (line.account !== null || isBlankEntryLine(line)) return;
-      refuse(['lines', index, 'account'], 'entryForm.error.accountRequired');
+      if (isBlankEntryLine(line)) return;
+      if (line.account === null)
+        refuse(['lines', index, 'account'], 'entryForm.error.accountRequired');
+      // QT-15 b: a line in a foreign currency has its foreign amount and its rate.
+      if (line.rateType === null) return;
+      if ((line.foreignAmount ?? 0) <= 0) {
+        refuse(['lines', index, 'foreignAmount'], 'entryForm.error.foreignAmountRequired');
+      }
+      if ((line.lineExchangeRate ?? 0) <= 0) {
+        refuse(['lines', index, 'lineExchangeRate'], 'entryForm.error.lineRateRequired');
+      }
     });
   });
 

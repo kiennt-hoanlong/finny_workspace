@@ -107,6 +107,16 @@ describe('formatJournalIssue', () => {
     ).toBe('Dòng 3: đối tác đã ngừng sử dụng. Hãy chọn đối tác khác');
   });
 
+  it('says which sides take the "Ghi sổ" rate (QT-15 j, câu 9i)', () => {
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineRateTypeWrongSide, { lineNo: 2, params: { rateType: 'BOOK' } }),
+      ),
+    ).toBe(
+      'Dòng 2: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế',
+    );
+  });
+
   it('has no sentence for a code this form does not reach', () => {
     expect(tell(issue(EJournalIssueCode.RateBankDefaultMissing))).toBeNull();
   });

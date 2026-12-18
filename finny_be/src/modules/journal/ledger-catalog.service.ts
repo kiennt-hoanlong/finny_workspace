@@ -19,6 +19,13 @@ import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { composePostableIds } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
 import {
+  INumberingLookup,
+  INumberingRuleRow,
+  INumberingYear,
+  pickDocumentRule,
+  pickEntryRule,
+} from './journal-numbering.rules';
+import {
   findAccountPostingBlock,
   isAttachmentRequired,
   PAYROLL_EXPENSE_ITEM_CODE,
@@ -183,6 +190,34 @@ export interface IPostingVoucherType {
   attachmentRequired: boolean;
 }
 
+/** What is numbered: the documents of a voucher type, or the entries (`voucherTypeId: null`). */
+export interface INumberingAsk {
+  voucherTypeId: string | null;
+  /** The document date, or the posting date for an entry number. */
+  date: string;
+}
+
+const NUMBERING_RULE_SELECT = {
+  id: true,
+  voucherTypeId: true,
+  prefix: true,
+  pattern: true,
+  seqLength: true,
+  resetCycle: true,
+  startNumber: true,
+  effectiveFrom: true,
+  effectiveTo: true,
+  lockedAt: true,
+} satisfies Prisma.NumberingRuleSelect;
+
+type TNumberingRuleRow = Prisma.NumberingRuleGetPayload<{ select: typeof NUMBERING_RULE_SELECT }>;
+
+const toNumberingRuleRow = (row: TNumberingRuleRow): INumberingRuleRow => ({
+  ...row,
+  effectiveFrom: fromDateColumn(row.effectiveFrom),
+  effectiveTo: row.effectiveTo === null ? null : fromDateColumn(row.effectiveTo),
+});
+
 const toPostingPeriod = ({ fiscalYear, ...period }: TPeriodRow): IPostingPeriod => ({
   id: period.id,
   startDate: fromDateColumn(period.startDate),
@@ -203,15 +238,16 @@ const byId = <TRow extends { id: string }>(rows: readonly TRow[]): Map<string, T
 const idIn = (ids: readonly string[]): { id: { in: string[] } } => ({ id: { in: [...ids] } });
 
 /**
- * What FIN-13 reads of the catalogues other modules own: periods and years, accounts, and what a
- * line may point to (D-20). FIN-13 asks here and nowhere else, so the rule of each catalogue is
- * written once: which account takes a line, which period a day falls in, whose project a line may
- * name. Nothing here writes.
+ * What FIN-13 reads of the catalogues other modules own: periods and years, accounts, numbering
+ * rules, and what a line may point to (D-20). FIN-13 asks here and nowhere else, so the rule of
+ * each catalogue is written once: which account takes a line, which period a day falls in, whose
+ * project a line may name, which rule numbers a document. The one write is the mark FIN-02 leaves
+ * to FIN-13: `numbering_rules.lockedAt` at the first number a rule gives (P0-T09 2.3).
  *
- * The `lock…` methods take FOR SHARE on the rows, so that nobody locks the period, stops the
- * account or closes the fund source until the transaction of the caller ends; they answer with the
- * rows as they are under the lock. Call them in the order `LedgerWriteService.run` gives: periods,
- * then accounts, then fund sources.
+ * The `lock…` methods, and those given `lock`, take FOR SHARE on the rows, so that nobody locks the
+ * period, stops the account, closes the fund source or edits the rule until the transaction of the
+ * caller ends; they answer with the rows as they are under the lock. Call them in the order
+ * `LedgerWriteService.run` gives: periods, then accounts, then fund sources, then numbering rules.
  */
 @Injectable()
 export class LedgerCatalogService {
@@ -419,5 +455,101 @@ export class LedgerCatalogService {
   async isCurrencyActive(tx: TTx, code: string): Promise<boolean> {
     const row = await tx.currency.findUnique({ where: { code }, select: { status: true } });
     return row?.status === CatalogStatus.ACTIVE;
+  }
+
+  /**
+   * How the company numbers each thing asked for on its day (QT-08 e, QT-10, FIN-02 QT-73 f), in
+   * the order asked. With `lock`, the rules of the types asked for are held FOR SHARE, by id, in
+   * one statement: FIN-02 changes none of them until the transaction ends, and the answer is read
+   * under that lock.
+   */
+  async resolveNumberingRules(
+    tx: TTx,
+    companyId: string,
+    asks: readonly INumberingAsk[],
+    { lock }: { lock: boolean },
+  ): Promise<INumberingLookup[]> {
+    if (asks.length === 0) {
+      return [];
+    }
+    const typeIds = [
+      ...new Set(
+        asks.flatMap(({ voucherTypeId }) => (voucherTypeId === null ? [] : voucherTypeId)),
+      ),
+    ];
+    const asksEntries = asks.some(({ voucherTypeId }) => voucherTypeId === null);
+    const ruleWhere = {
+      companyId,
+      OR: [{ voucherTypeId: { in: typeIds } }, ...(asksEntries ? [{ voucherTypeId: null }] : [])],
+    } satisfies Prisma.NumberingRuleWhereInput;
+    if (lock) {
+      await tx.$queryRaw`
+        SELECT "id" FROM "numbering_rules"
+        WHERE "companyId" = ${companyId}
+          AND ("voucherTypeId" = ANY(${typeIds}::text[]) OR ("voucherTypeId" IS NULL AND ${asksEntries}))
+        ORDER BY "id"
+        FOR SHARE`;
+    }
+    const [rules, types, years] = await Promise.all([
+      tx.numberingRule.findMany({ where: ruleWhere, select: NUMBERING_RULE_SELECT }),
+      tx.voucherType.findMany({
+        where: idIn(typeIds),
+        select: {
+          id: true,
+          name: true,
+          defaultPrefix: true,
+          defaultResetCycle: true,
+          suggestedPattern: true,
+          suggestedSeqLength: true,
+        },
+      }),
+      tx.fiscalYear.findMany({
+        where: { companyId },
+        select: { id: true, year: true, startDate: true, endDate: true },
+      }),
+    ]);
+    const typesById = byId(types);
+    const fiscalYears: INumberingYear[] = years.map((year) => ({
+      id: year.id,
+      year: year.year,
+      startDate: fromDateColumn(year.startDate),
+      endDate: fromDateColumn(year.endDate),
+    }));
+    return asks.map(({ voucherTypeId, date }) => {
+      const rows = rules
+        .filter((rule) => rule.voucherTypeId === voucherTypeId)
+        .map(toNumberingRuleRow);
+      const fiscalYear =
+        fiscalYears.find(({ startDate, endDate }) => startDate <= date && date <= endDate) ?? null;
+      if (voucherTypeId === null) {
+        return { rule: pickEntryRule(rows, date), fiscalYear, voucherTypeName: null };
+      }
+      const type = typesById.get(voucherTypeId);
+      return {
+        rule: type === undefined ? null : pickDocumentRule(rows, type, date),
+        fiscalYear,
+        voucherTypeName: type?.name ?? null,
+      };
+    });
+  }
+
+  /**
+   * FIN-02 QT-73 a: a rule that gave a number is locked for good. Run by the transaction that
+   * gives the first number, which already holds the rule FOR SHARE (`resolveNumberingRules`).
+   */
+  async markNumberingRuleUsed(tx: TTx, ruleId: string, at: Date): Promise<void> {
+    await tx.numberingRule.updateMany({
+      where: { id: ruleId, lockedAt: null },
+      data: { lockedAt: at },
+    });
+  }
+
+  /** The month of a period of the company, `YYYY-MM`, as the notices name it; `null` for none. */
+  async findPeriodMonth(tx: TTx, companyId: string, periodId: string): Promise<string | null> {
+    const period = await tx.accountingPeriod.findFirst({
+      where: { id: periodId, companyId },
+      select: { startDate: true },
+    });
+    return period === null ? null : fromDateColumn(period.startDate).slice(0, 7);
   }
 }
