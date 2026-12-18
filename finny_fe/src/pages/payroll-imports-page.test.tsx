@@ -171,7 +171,7 @@ describe('PayrollImportsPage', () => {
     );
     await renderPageSignedIn({ onUrlUpdate: ({ queryString }) => urls.push(queryString) });
 
-    expect(screen.getByText('Tổng số: 120')).toBeInTheDocument();
+    expect(screen.getByText('Tổng số: 120 dòng')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
 
     expect(urls).toEqual(['?page=2']);
