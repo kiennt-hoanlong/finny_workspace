@@ -2,7 +2,7 @@ import { EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
 
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
-import { formatMonth } from '../overview-period';
+import { formatMonth } from '../../format';
 
 import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';

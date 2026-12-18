@@ -1,0 +1,286 @@
+import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  generalJournalLineFixtures,
+  generalJournalNoEntriesPageFixture,
+  generalJournalNoMatchPageFixture,
+  generalJournalPageFixture,
+  mindraFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+} from '@/test-utils';
+
+import { GeneralJournal } from './general-journal';
+
+import type { IGeneralJournalPage } from '../types';
+
+const JOURNAL_URL = '*/general-journal';
+
+const cells = (...actions: EPermissionAction[]) =>
+  actions.map((action) => composePermissionCode(EAuditModule.Fin13, action));
+
+const answerWith = (page: IGeneralJournalPage): void => {
+  server.use(http.get(JOURNAL_URL, () => HttpResponse.json(page)));
+};
+
+const renderJournal = (searchParams = '') => {
+  const onUrlUpdate = vi.fn<(update: { queryString: string }) => void>();
+  renderWithProviders(
+    <GeneralJournal
+      forbidden={<p>no access</p>}
+      loading={<p>loading rows</p>}
+      renderError={({ onRetry, requestId }) => (
+        <button onClick={onRetry} type="button">{`retry ${requestId ?? 'none'}`}</button>
+      )}
+    />,
+    { locale: 'vi', searchParams, hasUrlMemory: true, onUrlUpdate },
+  );
+  const lastUrl = (): string | undefined => onUrlUpdate.mock.lastCall?.[0].queryString;
+  return { lastUrl };
+};
+
+const cellsOf = (row: HTMLElement): (string | null)[] =>
+  within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+
+describe('GeneralJournal', () => {
+  beforeEach(() => {
+    signInWith(cells(EPermissionAction.View, EPermissionAction.Create), mindraFixture);
+  });
+
+  it('lists the lines of the posted entries with the ten columns of the design (Figma 738:45410)', async () => {
+    renderJournal();
+
+    expect(screen.getByText('loading rows')).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual([
+      'Ngày hạch toán',
+      'Số bút toán',
+      'Số chứng từ',
+      'Ngày chứng từ',
+      'Diễn giải',
+      'TK',
+      'TK đối ứng',
+      'Nợ',
+      'Có',
+      'Ngày ghi sổ',
+    ]);
+
+    const rows = within(table).getAllByRole('row');
+    // The header, the twelve lines and "Tổng cộng".
+    expect(rows).toHaveLength(14);
+    expect(cellsOf(rows[1] as HTMLElement)).toEqual([
+      '12/01/2027',
+      'BT-2027-00002',
+      'PKT-2027-00002',
+      '12/01/2027',
+      'Thuê văn phòng tháng 1',
+      '6427',
+      '331',
+      '30.000.000',
+      '',
+      '14/01/2027',
+    ]);
+    expect(cellsOf(rows[3] as HTMLElement).slice(5, 9)).toEqual([
+      '331',
+      '6427, 133',
+      '',
+      '33.000.000',
+    ]);
+  });
+
+  it('heads the card with the company, the days and the number of lines', async () => {
+    renderJournal();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Nhật ký chung · Mindra' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('01/01/2027 – 31/01/2027 · 12 dòng phát sinh')).toBeInTheDocument();
+  });
+
+  it('sums both sides in the row "Tổng cộng", from what the server counted', async () => {
+    renderJournal();
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(cellsOf(rows.at(-1) as HTMLElement)).toEqual([
+      '',
+      '',
+      '',
+      '',
+      'Tổng cộng',
+      '',
+      '',
+      '68.200.000',
+      '68.200.000',
+      '',
+    ]);
+  });
+
+  it('opens an entry from its number (QT-40 c)', async () => {
+    renderJournal();
+
+    const [link] = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
+    expect(link).toHaveAttribute('href', '/ledger/entries/je-2');
+  });
+
+  it('writes a payroll line whose details are hidden without its description', async () => {
+    const [line] = generalJournalLineFixtures;
+    if (!line) throw new Error('the fixture holds lines');
+    answerWith({
+      ...generalJournalPageFixture,
+      items: [{ ...line, description: null, payrollMasked: true }],
+    });
+    renderJournal();
+
+    expect(await screen.findByRole('cell', { name: 'Dòng lương (đã ẩn chi tiết)' })).toBeVisible();
+  });
+
+  it('says how many entries wait to be exported to MISA again (UC 4.7, 11b)', async () => {
+    answerWith({
+      ...generalJournalPageFixture,
+      meta: { ...generalJournalPageFixture.meta, needsMisaReexportCount: 1 },
+    });
+    renderJournal();
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Có 1 bút toán cần xuất lại sang MISA',
+    );
+  });
+
+  it('says nothing about MISA while no entry waits', async () => {
+    renderJournal();
+
+    await screen.findByRole('table');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('asks for what the address describes', async () => {
+    const asked = vi.fn<(search: string) => void>();
+    server.use(
+      http.get(JOURNAL_URL, ({ request }) => {
+        asked(new URL(request.url).search);
+        return HttpResponse.json(generalJournalPageFixture);
+      }),
+    );
+    renderJournal('?period=ap-2026-12&q=thuê&missingAttachment=true&page=2');
+
+    await screen.findByRole('table');
+    const search = new URLSearchParams(asked.mock.lastCall?.[0]);
+    expect(Object.fromEntries(search)).toEqual({
+      page: '2',
+      periodId: 'ap-2026-12',
+      q: 'thuê',
+      missingAttachment: 'true',
+    });
+  });
+
+  it('writes the page chosen to the address', async () => {
+    const user = userEvent.setup();
+    answerWith({
+      ...generalJournalPageFixture,
+      meta: { ...generalJournalPageFixture.meta, total: 120, totalPages: 3 },
+    });
+    const { lastUrl } = renderJournal();
+
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+
+    expect(lastUrl()).toBe('?page=2');
+  });
+
+  describe('without a line to show (UC 4.7, 8)', () => {
+    it('invites to add an entry when the days hold none (Figma 1475:261440)', async () => {
+      answerWith(generalJournalNoMatchPageFixture);
+      renderJournal();
+
+      expect(await screen.findByText('Chưa có bút toán đã ghi sổ')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Khoảng ngày 01/01/2027 – 31/01/2027 chưa có bút toán đã ghi sổ của công ty.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText('01/01/2027 – 31/01/2027 · 0 dòng phát sinh')).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'Thêm bút toán' })).toHaveAttribute(
+        'href',
+        '/ledger/entries/new',
+      );
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it('says so when the company has no entry at all (8a)', async () => {
+      answerWith(generalJournalNoEntriesPageFixture);
+      renderJournal('?q=thuê');
+
+      expect(
+        await screen.findByText('Mindra chưa có bút toán nào. Hãy bấm Thêm bút toán'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Thêm bút toán' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).not.toBeInTheDocument();
+    });
+
+    it('does not point at "Thêm bút toán" to someone who may only view', async () => {
+      signInWith(cells(EPermissionAction.View), mindraFixture);
+      answerWith(generalJournalNoEntriesPageFixture);
+      renderJournal();
+
+      expect(await screen.findByText('Mindra chưa có bút toán nào.')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Thêm bút toán' })).not.toBeInTheDocument();
+    });
+
+    it('offers "Bỏ lọc" when the filters keep nothing, and clears them (Figma 1475:262038)', async () => {
+      const user = userEvent.setup();
+      answerWith(generalJournalNoMatchPageFixture);
+      const { lastUrl } = renderJournal('?period=ap-2026-12&q=thuê&missingAttachment=true');
+
+      expect(await screen.findByText('Không có dòng khớp bộ lọc')).toBeInTheDocument();
+      expect(screen.getByText('Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Thêm bút toán' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+      // The period is not a filter: it stays.
+      expect(lastUrl()).toBe('?period=ap-2026-12');
+    });
+
+    it('offers the way back from a page past the last one', async () => {
+      const user = userEvent.setup();
+      answerWith({ ...generalJournalPageFixture, items: [] });
+      const { lastUrl } = renderJournal('?page=9');
+
+      await user.click(await screen.findByRole('button', { name: 'Bỏ lọc' }));
+
+      expect(lastUrl()).toBe('');
+    });
+  });
+
+  it('gives way to the refusal when the backend refuses the journal', async () => {
+    server.use(http.get(JOURNAL_URL, () => HttpResponse.json({}, { status: 403 })));
+    renderJournal();
+
+    expect(await screen.findByText('no access')).toBeInTheDocument();
+  });
+
+  it('offers to read again when the journal cannot be read, with the id of the request', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(JOURNAL_URL, () =>
+        HttpResponse.json({}, { status: 500, headers: { 'x-request-id': 'req-7' } }),
+      ),
+    );
+    renderJournal();
+
+    const retry = await screen.findByRole('button', { name: 'retry req-7' });
+    answerWith(generalJournalPageFixture);
+    await user.click(retry);
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+});

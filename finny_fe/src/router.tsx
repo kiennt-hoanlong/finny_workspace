@@ -10,7 +10,13 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
-import { ACCOUNTING_PATH, NEW_JOURNAL_ENTRY_PATH } from '@/features/journal';
+import {
+  ACCOUNTING_PATH,
+  JOURNAL_PATH,
+  NEW_JOURNAL_ENTRY_PATH,
+  PARTY_BALANCES_PATH,
+  TRIAL_BALANCE_PATH,
+} from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -28,6 +34,7 @@ import {
   EmployeesPage,
   HomePage,
   ImportPartnersPage,
+  JournalPage,
   LoginPage,
   NewJournalEntryPage,
   NewPartnerPage,
@@ -38,6 +45,7 @@ import {
   PartnerMergeSuggestionsPage,
   PartnerPagesLayout,
   PartnersPage,
+  PartyBalancesPage,
   PayrollApprovalsPage,
   ProfilePage,
   RolesPage,
@@ -45,6 +53,7 @@ import {
   RouteError,
   SessionsPage,
   SystemPage,
+  TrialBalancePage,
   UserDetailPage,
   UsersPage,
 } from '@/pages';
@@ -109,6 +118,11 @@ export const routes: RouteObject[] = [
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
                   // "Thêm bút toán" (FIN-13 UC 4.2).
                   { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
+                  // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
+                  { path: JOURNAL_PATH, element: <JournalPage /> },
+                  // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
+                  { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
+                  { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {

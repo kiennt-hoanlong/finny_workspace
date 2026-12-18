@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next';
 
 import { getVnTodayIso } from '@/lib';
 
+import { formatMonth } from '../../format';
 import { useAccountingOverviewQuery } from '../../hooks';
-import { formatMonth } from '../overview-period';
 
 /**
  * "Thuộc kỳ đang mở 01/2027" under a posting date before today (Figma 739:60013): a back-dated

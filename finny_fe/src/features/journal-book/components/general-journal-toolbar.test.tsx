@@ -1,0 +1,80 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { renderWithProviders, server } from '@/test-utils';
+
+import { GeneralJournalToolbar } from './general-journal-toolbar';
+
+const renderToolbar = (searchParams = '') => {
+  const onUrlUpdate = vi.fn<(update: { queryString: string }) => void>();
+  renderWithProviders(<GeneralJournalToolbar />, {
+    locale: 'vi',
+    searchParams,
+    hasUrlMemory: true,
+    onUrlUpdate,
+  });
+  const lastUrl = (): string | undefined => onUrlUpdate.mock.lastCall?.[0].queryString;
+  return { lastUrl };
+};
+
+const findPeriod = () => screen.findByRole('combobox', { name: 'Khoảng thời gian' });
+
+describe('GeneralJournalToolbar', () => {
+  it('opens on the current period, named by its days (Figma 738:45410)', async () => {
+    renderToolbar();
+
+    expect(await findPeriod()).toHaveTextContent('01/01/2027 – 31/01/2027');
+    expect(screen.getByRole('searchbox', { name: 'Tìm theo số chứng từ, diễn giải' })).toHaveValue(
+      '',
+    );
+    expect(screen.getByRole('checkbox', { name: 'Thiếu tệp' })).not.toBeChecked();
+  });
+
+  it('shows what the address holds', async () => {
+    renderToolbar('?period=ap-2026-12&q=thuê&missingAttachment=true');
+
+    expect(await findPeriod()).toHaveTextContent('01/12/2026 – 31/12/2026');
+    expect(screen.getByRole('searchbox')).toHaveValue('thuê');
+    expect(screen.getByRole('checkbox', { name: 'Thiếu tệp' })).toBeChecked();
+  });
+
+  it('writes the period chosen to the address, and goes back to page 1', async () => {
+    const user = userEvent.setup();
+    const { lastUrl } = renderToolbar('?page=3');
+
+    await user.click(await findPeriod());
+    await user.click(screen.getByRole('option', { name: '01/12/2026 – 31/12/2026' }));
+
+    expect(lastUrl()).toBe('?period=ap-2026-12');
+  });
+
+  it('writes the mark "Thiếu tệp", and takes it off the address when unticked', async () => {
+    const user = userEvent.setup();
+    const { lastUrl } = renderToolbar('?page=2');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Thiếu tệp' }));
+    expect(lastUrl()).toBe('?missingAttachment=true');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Thiếu tệp' }));
+    expect(lastUrl()).toBe('');
+  });
+
+  it('writes the search once the box is left', async () => {
+    const user = userEvent.setup();
+    const { lastUrl } = renderToolbar('?page=2');
+
+    await user.type(screen.getByRole('searchbox'), 'thuê');
+    await user.tab();
+
+    await waitFor(() => expect(lastUrl()).toBe('?q=thuê'));
+  });
+
+  it('leaves the period out when the periods cannot be read: the journal still opens', async () => {
+    server.use(http.get('*/accounting/overview', () => HttpResponse.json({}, { status: 500 })));
+    renderToolbar();
+
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
+  });
+});
