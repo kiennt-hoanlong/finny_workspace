@@ -1,1 +1,45 @@
-{}
+{
+  "actions": {
+    "reverse": "Ghi đảo (quy định bắt buộc)",
+    "cancel": "Hủy bút toán",
+    "amend": "Sửa",
+    "redo": "Lập lại bút toán đúng"
+  },
+  "verb": {
+    "reverse": "ghi đảo",
+    "cancel": "hủy",
+    "amend": "sửa"
+  },
+  "blocked": {
+    "title": {
+      "reverse": "Chưa ghi đảo được bút toán",
+      "cancel": "Chưa hủy được bút toán",
+      "amend": "Chưa sửa được bút toán"
+    },
+    "openReversal": "Mở bút toán đảo",
+    "close": "Đóng"
+  },
+  "blocker": {
+    "PERIOD_LOCKED": "Kỳ {{period}} đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi {{verb}}",
+    "FINANCIAL_STATEMENTS_ISSUED": "Năm {{year}} đã phát hành báo cáo tài chính. Hãy lập bút toán sửa sai sót ghi vào năm đang mở",
+    "PENDING_REVERSAL_DRAFT": "{{entryNumber}} đang có bút toán đảo chờ ghi sổ. Hãy ghi sổ hoặc xóa bút toán đảo đó trước",
+    "REVERSAL_YEAR_HAS_NO_OPEN_PERIOD": "Năm {{year}} không còn kỳ đang mở. Hãy nhờ người có quyền Mở lại kỳ {{period}} ở FIN-02 mở lại kỳ",
+    "STATUS_NOT_POSTED": "Bút toán không còn ở trạng thái Đã ghi sổ nên không {{verb}} được. Hãy tải lại trang để xem trạng thái mới",
+    "KIND_NOT_NORMAL": "Bút toán đảo, bút toán kết chuyển và bút toán hệ thống tự sinh không {{verb}} được",
+    "HAS_SOURCE_DOCUMENT": "Bút toán sinh từ chứng từ nguồn. Hãy sửa trên chứng từ nguồn",
+    "LINE_REFERENCED": "Có phân hệ khác đang dùng dòng của bút toán này nên không {{verb}} được",
+    "unknown": "Bút toán chưa {{verb}} được lúc này. Hãy tải lại trang rồi thử lại"
+  },
+  "cancel": {
+    "title": "Hủy bút toán",
+    "description": "Bút toán {{entryNumber}} sẽ bị hủy, giữ số và không thể hiện trên sổ. Thao tác này không hoàn tác được.",
+    "reason": "Lý do",
+    "reasonRequired": "Bạn chưa nhập lý do hủy. Hãy nhập lý do rồi xác nhận hủy",
+    "keep": "Không",
+    "confirm": "Hủy bút toán",
+    "pending": "Đang hủy…",
+    "failed": "Chưa hủy được bút toán",
+    "done": "Đã hủy bút toán {{entryNumber}}"
+  },
+  "reasonTooLong": "Lý do dài tối đa {{max}} ký tự. Hãy viết gọn lại"
+}

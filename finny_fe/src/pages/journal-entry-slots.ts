@@ -1,4 +1,5 @@
 import { DraftEntryActions, EntryOutcomeNotice } from '@/features/journal';
+import { EntryCorrectionActions } from '@/features/journal-amend';
 
 import type { IEntryDetailSlots } from '@/features/journal-book';
 
@@ -9,6 +10,7 @@ import type { IEntryDetailSlots } from '@/features/journal-book';
  */
 export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {
   // UF-1: "Sửa", "Xóa", "Ghi sổ" of a draft, and what a save or a posting found.
-  actions: [DraftEntryActions],
+  // UF-2: "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry, "Lập lại bút toán đúng".
+  actions: [DraftEntryActions, EntryCorrectionActions],
   banners: [EntryOutcomeNotice],
 };
