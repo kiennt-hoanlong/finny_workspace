@@ -2,20 +2,20 @@ import { EJournalIssueCode, EJournalIssueSeverity } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
-import { EMPTY_ENTRY_LINE } from '../../form-schemas';
-import { getJournalIssueText } from './journal-issue-text';
+import { formatJournalIssue } from './issue-text';
 
 import type { IJournalIssue } from '@finny/shared';
 
+const RENT = { id: 'a-6427', code: '6427', name: 'Chi phí' };
+const BANK = { id: 'a-112', code: '112', name: 'Tiền gửi' };
+
 const context = {
-  values: {
-    documentDate: '2027-01-12',
-    lines: [
-      { ...EMPTY_ENTRY_LINE, account: { id: 'a-6427', code: '6427', name: 'Chi phí' } },
-      { ...EMPTY_ENTRY_LINE, account: { id: 'a-112', code: '112', name: 'Tiền gửi' } },
-      { ...EMPTY_ENTRY_LINE, dueDate: '2027-01-05' },
-    ],
-  },
+  documentDate: '2027-01-12',
+  slots: [
+    { row: 0, side: null, account: RENT, dueDate: null },
+    { row: 1, side: null, account: BANK, dueDate: null },
+    { row: 2, side: null, account: null, dueDate: '2027-01-05' },
+  ],
   documentNumber: 'PKT-2027-00020',
   companyName: 'Hoàn Long',
 };
@@ -26,9 +26,9 @@ const issue = (code: IJournalIssue['code'], rest: Partial<IJournalIssue> = {}): 
   ...rest,
 });
 
-describe('getJournalIssueText', () => {
+describe('formatJournalIssue', () => {
   const tell = (value: IJournalIssue) =>
-    getJournalIssueText(createI18n('vi').getFixedT('vi', 'journal'), value, context);
+    formatJournalIssue(createI18n('vi').getFixedT('vi', 'journal'), value, context);
 
   it('names the period, the day and the amount as the books write them', () => {
     expect(tell(issue(EJournalIssueCode.PeriodNotOpen, { params: { period: '2027-01' } }))).toBe(
@@ -51,6 +51,24 @@ describe('getJournalIssueText', () => {
         }),
       ),
     ).toBe('Dòng 1: tài khoản 6427 bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí');
+  });
+
+  it('says the two lines of a pair by the number of their row', () => {
+    const pairs = {
+      ...context,
+      slots: [
+        { row: 0, side: 'debit' as const, account: RENT, dueDate: null },
+        { row: 0, side: 'credit' as const, account: BANK, dueDate: null },
+      ],
+    };
+
+    expect(
+      formatJournalIssue(
+        createI18n('vi').getFixedT('vi', 'journal'),
+        issue(EJournalIssueCode.LineFundSourceRequired, { lineNo: 2 }),
+        pairs,
+      ),
+    ).toBe('Dòng 1: tài khoản 112 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền');
   });
 
   it('quotes the number on screen and says when none was issued yet', () => {
@@ -91,5 +109,19 @@ describe('getJournalIssueText', () => {
 
   it('has no sentence for a code this form does not reach', () => {
     expect(tell(issue(EJournalIssueCode.ReversalOriginalNotPosted))).toBeNull();
+  });
+
+  it('says what the issue carries when no form is around it', () => {
+    const t = createI18n('vi').getFixedT('vi', 'journal');
+
+    expect(
+      formatJournalIssue(
+        t,
+        issue(EJournalIssueCode.LineFundSourceRequired, {
+          lineNo: 3,
+          params: { accountCode: '1121' },
+        }),
+      ),
+    ).toBe('Dòng 3: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền');
   });
 });

@@ -21,6 +21,7 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
     template,
     inputMode,
     lines,
+    pairs,
   ] = useWatch({
     control,
     name: [
@@ -35,6 +36,7 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
       'template',
       'inputMode',
       'lines',
+      'pairs',
     ],
   });
   return {
@@ -49,5 +51,6 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
     template,
     inputMode,
     lines,
+    pairs,
   };
 };

@@ -15,14 +15,16 @@ import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { EntryLinesCard } from './entry-lines-card';
 import { GeneralInfoCard } from './general-info-card';
+import { PostingSuggestionsCard } from './posting-suggestions-card';
 import { useDocumentNumber } from './use-document-number';
 import { useEntryFormReport } from './use-entry-form-report';
 import { useEntryLines } from './use-entry-lines';
+import { useEntryPairs } from './use-entry-pairs';
 import { useEntryPreview } from './use-entry-preview';
 import { useEntrySave } from './use-entry-save';
 import { useEntryValues } from './use-entry-values';
 
-import type { IAccountingLookups } from '@finny/shared';
+import type { IAccountingLookups, ICreateJournalEntryInput } from '@finny/shared';
 
 import type { TEntryFormValues } from '../../form-schemas';
 
@@ -30,6 +32,8 @@ interface IEntryFormProps {
   lookups: IAccountingLookups;
   /** What the form opens with: a new entry, or one filled from another. */
   defaultValues: TEntryFormValues;
+  /** Sent with the save of a form filled from another entry. */
+  copyOf?: Pick<ICreateJournalEntryInput, 'copiedFromEntryId' | 'copyKind'>;
 }
 
 /** Brings into view a notice that appears away from the button that caused it. */
@@ -42,7 +46,7 @@ const showOnScreen = (node: HTMLElement | null): void => {
  * then "Lưu nháp" and, for who may post, "Lưu và ghi sổ". A refused save marks what is wrong and
  * says it all at once.
  */
-export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
+export const EntryForm = ({ lookups, defaultValues, copyOf }: IEntryFormProps) => {
   const { t } = useTranslation('journal');
   const form = useForm<TEntryFormValues>({
     resolver: zodResolver(entryFormSchema),
@@ -50,10 +54,11 @@ export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
   });
   const values = useEntryValues(form.control);
   const lines = useEntryLines(form);
+  const pairs = useEntryPairs(form);
   const numbering = useDocumentNumber(form);
   const uploads = useAttachmentUploads();
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
-  const saving = useEntrySave({ form, lines, ...extras });
+  const saving = useEntrySave({ form, lines, pairs, copyOf, ...extras });
   const preview = useEntryPreview(values, extras);
   const report = useEntryFormReport({
     errors: form.formState.errors,
@@ -83,10 +88,14 @@ export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
           {report.notice}
         </Callout>
       ) : null}
+      <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
       <EntryLinesCard
         currencyCode={values.currencyCode}
         lines={lines}
         lookups={lookups}
+        mode={values.inputMode}
+        onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
+        pairs={pairs}
         preview={preview}
         report={report}
       />

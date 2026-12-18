@@ -3,7 +3,7 @@ import { ECashFlowClassification } from '@finny/shared';
 import { useDebouncedValue } from '@/lib';
 
 import { useJournalEntryPreviewQuery } from '../../hooks';
-import { canPreviewEntry, getRowsOfLineNos, toJournalEntryInput } from './entry-input';
+import { canPreviewEntry, getEntryLineSlots, toJournalEntryInput } from './entry-input';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -13,16 +13,17 @@ import type { IEntryInputExtras } from './entry-input';
 /** How long the form waits after the last change before asking the server. */
 const PREVIEW_DELAY_MS = 500;
 
-/** The cash-flow indicator the server gives a cash row (Bảng 4.2b row 18). */
+/** The cash-flow indicator the server gives a line of a cash account (Bảng 4.2b row 18). */
 export interface ICashFlowNote {
   /** The row of the form, from 0. */
   row: number;
+  accountCode: string;
   /** `null`: "Chưa phân loại". */
   indicator: ICodedRef | null;
 }
 
 export interface IEntryPreviewView {
-  /** "Tài khoản đối ứng" of each row of the form; empty where the server said nothing. */
+  /** "Tài khoản đối ứng" of each row of "Từng dòng"; empty where the server said nothing. */
   contraTexts: string[];
   cashFlowNotes: ICashFlowNote[];
 }
@@ -42,17 +43,18 @@ export const useEntryPreview = (
   const isSettled = useDebouncedValue(text, PREVIEW_DELAY_MS) === text;
   const { data } = useJournalEntryPreviewQuery(isSettled ? input : null);
 
-  const rows = getRowsOfLineNos(values.lines);
+  const slots = getEntryLineSlots(values);
   const contraTexts = values.lines.map(() => '');
   (data?.lines ?? []).forEach(({ lineNo, contraAccountText }) => {
-    const row = rows[lineNo - 1];
-    if (row !== undefined) contraTexts[row] = contraAccountText;
+    const slot = slots[lineNo - 1];
+    // A pair names its other account itself: the column stays empty, as drawn.
+    if (slot?.side === null) contraTexts[slot.row] = contraAccountText;
   });
   const cashFlowNotes = (data?.cashFlowLines ?? []).flatMap(
     ({ lineNo, classification, indicator }) => {
-      const row = rows[lineNo - 1];
-      const isSaid = classification !== ECashFlowClassification.Excluded;
-      return row !== undefined && isSaid ? [{ row, indicator }] : [];
+      const slot = slots[lineNo - 1];
+      if (!slot || classification === ECashFlowClassification.Excluded) return [];
+      return [{ row: slot.row, accountCode: slot.account?.code ?? '', indicator }];
     },
   );
   return { contraTexts, cashFlowNotes };

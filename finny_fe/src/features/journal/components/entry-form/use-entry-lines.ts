@@ -58,6 +58,11 @@ export const useEntryLines = (form: TEntryFormApi) => {
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_LINE });
     },
+    /** Sets a whole row; one past the last is added. */
+    put: (index: number, line: TEntryLineFormValues): void => {
+      if (index < rows.fields.length) change(index, line);
+      else rows.append(line);
+    },
     /** "Sao chép dòng": the same row right under it, as a new line. */
     copy: (index: number): void => {
       rows.insert(index + 1, { ...getValues(`lines.${index}`), id: undefined });

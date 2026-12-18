@@ -1,10 +1,26 @@
-import { EDocumentNumberSource, EJournalAttachmentPurpose, JOURNAL_LINES_MIN } from '@finny/shared';
+import {
+  EDocumentNumberSource,
+  EJournalAttachmentPurpose,
+  EJournalEntryInputMode,
+  JOURNAL_LINES_MIN,
+} from '@finny/shared';
 
-import { EMPTY_ENTRY_LINE, isBlankEntryLine } from '../../form-schemas';
+import {
+  EMPTY_ENTRY_LINE,
+  EMPTY_ENTRY_PAIR,
+  isBlankEntryLine,
+  isBlankEntryPair,
+} from '../../form-schemas';
 
 import type { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
 
-import type { TEntryFormValues, TEntryLineFormValues } from '../../form-schemas';
+import type {
+  TEntryFormValues,
+  TEntryLineFormValues,
+  TEntryPairFormValues,
+  TEntrySideFormValues,
+} from '../../form-schemas';
+import type { IJournalIssueLineSlot } from '../../issue-text';
 import type { IAttachmentFile } from '../pickers';
 
 /** What the form does not hold itself: the number the system expects, the files uploaded. */
@@ -12,6 +28,12 @@ export interface IEntryInputExtras {
   expectedDocumentNumber: string | null;
   files: IAttachmentFile[];
 }
+
+/** A pair is two lines: an entry needs one pair at least. */
+export const JOURNAL_PAIRS_MIN = Math.ceil(JOURNAL_LINES_MIN / 2);
+
+const isPairMode = (values: Pick<TEntryFormValues, 'inputMode'>): boolean =>
+  values.inputMode === EJournalEntryInputMode.Pair;
 
 /**
  * The rows something was typed in, moved up over the blank ones, so that the number of a row is
@@ -23,9 +45,55 @@ export const compactEntryLines = (lines: TEntryLineFormValues[]): TEntryLineForm
   return [...filled, ...Array.from({ length: missing }, () => ({ ...EMPTY_ENTRY_LINE }))];
 };
 
-/** For each `lineNo` of what is sent, from 1, the row of the form it is. */
-export const getRowsOfLineNos = (lines: TEntryLineFormValues[]): number[] =>
-  lines.flatMap((line, index) => (isBlankEntryLine(line) ? [] : [index]));
+/** The same for the rows of "Cặp Nợ Có", one of them at least. */
+export const compactEntryPairs = (pairs: TEntryPairFormValues[]): TEntryPairFormValues[] => {
+  const filled = pairs.filter((pair) => !isBlankEntryPair(pair));
+  const missing = Math.max(0, JOURNAL_PAIRS_MIN - filled.length);
+  return [...filled, ...Array.from({ length: missing }, () => ({ ...EMPTY_ENTRY_PAIR }))];
+};
+
+/** Where a line the server numbers sits on the form, and what the sentences quote of it. */
+export interface IEntryLineSlot extends IJournalIssueLineSlot {
+  /** The side of a pair; `null` for a row of "Từng dòng". */
+  side: 'debit' | 'credit' | null;
+}
+
+/** For each `lineNo` of what is sent, from 1, the row of the form it comes from. */
+export const getEntryLineSlots = (
+  values: Pick<TEntryFormValues, 'inputMode' | 'lines' | 'pairs'>,
+): IEntryLineSlot[] =>
+  isPairMode(values)
+    ? values.pairs.flatMap((pair, row) =>
+        isBlankEntryPair(pair)
+          ? []
+          : [
+              { row, side: 'debit', account: pair.debitAccount, dueDate: pair.debit.dueDate },
+              { row, side: 'credit', account: pair.creditAccount, dueDate: pair.credit.dueDate },
+            ],
+      )
+    : values.lines.flatMap((line, row) =>
+        isBlankEntryLine(line)
+          ? []
+          : [{ row, side: null, account: line.account, dueDate: line.dueDate }],
+      );
+
+const NO_FOREIGN_AMOUNT = {
+  projectId: null,
+  projectItemId: null,
+  foreignAmount: null,
+  lineExchangeRate: null,
+  rateType: null,
+  rateOverrideReason: null,
+} as const;
+
+const toSideInput = (side: TEntrySideFormValues) => ({
+  partnerId: side.partner?.id ?? null,
+  employeeId: side.employee?.id ?? null,
+  departmentId: side.department?.id ?? null,
+  expenseItemId: side.expenseItem?.id ?? null,
+  fundSourceId: side.fundSource?.id ?? null,
+  dueDate: side.dueDate,
+});
 
 const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   ...(line.id ? { id: line.id } : {}),
@@ -34,19 +102,40 @@ const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   debit: line.debit ?? 0,
   credit: line.credit ?? 0,
   description: line.description.trim() || null,
-  partnerId: line.partner?.id ?? null,
-  employeeId: line.employee?.id ?? null,
-  departmentId: line.department?.id ?? null,
-  expenseItemId: line.expenseItem?.id ?? null,
-  projectId: null,
-  projectItemId: null,
-  fundSourceId: line.fundSource?.id ?? null,
-  dueDate: line.dueDate,
-  foreignAmount: null,
-  lineExchangeRate: null,
-  rateType: null,
-  rateOverrideReason: null,
+  ...toSideInput(line),
+  ...NO_FOREIGN_AMOUNT,
 });
+
+/** UC 4.2 bước 4: a pair goes as its debit line and its credit line, the same `pairNo`. */
+const toPairInputs = (pair: TEntryPairFormValues, index: number): IJournalEntryLineInput[] => {
+  const shared = { pairNo: index + 1, description: pair.description.trim() || null };
+  const amount = pair.amount ?? 0;
+  return [
+    {
+      ...(pair.debitLineId ? { id: pair.debitLineId } : {}),
+      ...shared,
+      accountId: pair.debitAccount?.id ?? '',
+      debit: amount,
+      credit: 0,
+      ...toSideInput(pair.debit),
+      ...NO_FOREIGN_AMOUNT,
+    },
+    {
+      ...(pair.creditLineId ? { id: pair.creditLineId } : {}),
+      ...shared,
+      accountId: pair.creditAccount?.id ?? '',
+      debit: 0,
+      credit: amount,
+      ...toSideInput(pair.credit),
+      ...NO_FOREIGN_AMOUNT,
+    },
+  ];
+};
+
+const toLineInputs = (values: TEntryFormValues): IJournalEntryLineInput[] =>
+  isPairMode(values)
+    ? values.pairs.filter((pair) => !isBlankEntryPair(pair)).flatMap(toPairInputs)
+    : values.lines.filter((line) => !isBlankEntryLine(line)).map(toLineInput);
 
 /** Bảng 4.2a and 4.2b as the routes take them. Blank rows are left out. */
 export const toJournalEntryInput = (
@@ -66,7 +155,7 @@ export const toJournalEntryInput = (
     exchangeRate: String(values.exchangeRate ?? 1),
     templateId: values.template?.id ?? null,
     inputMode: values.inputMode,
-    lines: values.lines.filter((line) => !isBlankEntryLine(line)).map(toLineInput),
+    lines: toLineInputs(values),
     attachments: files.map(({ storedFileId }) => ({
       storedFileId,
       purpose: EJournalAttachmentPurpose.Evidence,
@@ -79,19 +168,14 @@ export const toJournalEntryInput = (
 
 /**
  * Whether the form holds enough for the server to say what saving would find: a posting date, and
- * two rows with their account at least.
+ * two lines with their account at least.
  */
-export const canPreviewEntry = ({
-  postingDate,
-  exchangeRate,
-  lines,
-}: TEntryFormValues): boolean => {
-  const filled = lines.filter((line) => !isBlankEntryLine(line));
-  const hasAccounts = filled.every((line) => line.account !== null);
+export const canPreviewEntry = (values: TEntryFormValues): boolean => {
+  const slots = getEntryLineSlots(values);
   return (
-    Boolean(postingDate) &&
-    exchangeRate !== null &&
-    filled.length >= JOURNAL_LINES_MIN &&
-    hasAccounts
+    Boolean(values.postingDate) &&
+    values.exchangeRate !== null &&
+    slots.length >= JOURNAL_LINES_MIN &&
+    slots.every((slot) => slot.account !== null)
   );
 };

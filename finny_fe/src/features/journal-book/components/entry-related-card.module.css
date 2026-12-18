@@ -1,0 +1,20 @@
+/* Column widths of Figma 1475:219326; "Lý do điều chỉnh" takes what is left. */
+.scroll {
+  overflow-x: auto;
+}
+
+.grid {
+  min-width: 40rem;
+}
+
+.number {
+  width: 10rem;
+}
+
+.kind {
+  width: 12.5rem;
+}
+
+.day {
+  width: 8.75rem;
+}

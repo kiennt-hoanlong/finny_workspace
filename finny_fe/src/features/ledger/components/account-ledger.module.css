@@ -1,0 +1,143 @@
+/* "Sổ cái" and "Sổ chi tiết" (design 4.7 "Sổ cái không phát sinh", 4.9-02, 4.9-03): the filters
+   above one card. The card, its header and the scrolling come from `balances.module.css`. */
+
+/* The filters: one row from a tablet up, one field a row on a phone. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mindra-space-3);
+}
+
+.search,
+.filters .account,
+.filters .partner,
+.filters .codeMode,
+.filters .day {
+  inline-size: 100%;
+}
+
+/* The columns of Mẫu S03b-DN, as design 4.9-02 measures them: the description takes the rest. */
+.dateColumn {
+  width: 8.125rem;
+}
+
+.entryColumn {
+  width: 16.25rem;
+}
+
+.contraColumn {
+  width: 9.375rem;
+}
+
+.amountColumn {
+  width: 8.125rem;
+}
+
+.balanceColumn {
+  width: 10rem;
+}
+
+.muted {
+  color: var(--mindra-muted-foreground);
+}
+
+/* A row leads on as a whole: its description link stretches over it (design 4.9-02). The entry
+   link stays above, to open the entry itself. */
+.traceRow {
+  position: relative;
+}
+
+.rowTarget {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowTarget::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.rowTarget:focus-visible {
+  outline: none;
+}
+
+.rowTarget:focus-visible::after {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: calc(var(--mindra-border-width-2) * -1);
+}
+
+.entryLink {
+  position: relative;
+  z-index: 1;
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.entryLink:hover,
+.entryLink:focus-visible {
+  text-decoration: underline;
+}
+
+/* The opening balance leads to the days before, drawn as plain figures (design 4.9-02). */
+.openingLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.openingLink:hover,
+.openingLink:focus-visible {
+  text-decoration: underline;
+}
+
+/* The row a trace brought the reader to (design 4.9-03). Two classes: above the hover tint. */
+.highlight.highlight > td {
+  background: var(--mindra-selection);
+}
+
+/* The 0 of the first period: it only explains itself (design 4.9-06). */
+.hint {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: help;
+}
+
+.hinted.hinted.hinted:has(button:hover, button:focus-visible) {
+  background: var(--mindra-selection);
+}
+
+@media (width >= 48rem) {
+  /* The search has no label: it stands level with the fields under theirs. */
+  .search {
+    inline-size: 17.5rem;
+    margin-block-start: calc(var(--mindra-font-line-height-sm) + var(--mindra-space-1-5));
+  }
+
+  .filters .account {
+    inline-size: 16.25rem;
+  }
+
+  .subFilters .search {
+    inline-size: 11.25rem;
+  }
+
+  .subFilters .account {
+    inline-size: 12.5rem;
+  }
+
+  .filters .partner {
+    inline-size: 13.75rem;
+  }
+
+  .filters .codeMode {
+    inline-size: 10.625rem;
+  }
+
+  .filters .day {
+    inline-size: 9.375rem;
+  }
+}

@@ -1,0 +1,8 @@
+import type { IEntryDetailSlots } from '@/features/journal-book';
+
+/**
+ * What the other flows of FIN-13 add to the page of an entry (plan P6-T01 §4.4): the buttons of
+ * UF-1 and UF-2, the notes, "Đính kèm tệp", "Lịch sử sửa", "Sửa chỉ tiêu" of UF-5. Each flow adds
+ * its own import and lines here; on a merge conflict keep the lines of both sides.
+ */
+export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {};

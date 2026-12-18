@@ -1,0 +1,125 @@
+import { useState } from 'react';
+
+import { useTranslation } from 'react-i18next';
+
+import {
+  DataGrid,
+  formatVnNumber,
+  GridBody,
+  GridCell,
+  GridFoot,
+  GridHead,
+  GridHeaderCell,
+  GridRow,
+  sumBy,
+} from '@mindra-ui';
+
+import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import styles from './entry-lines.module.css';
+import { EntryPairRow } from './entry-pair-row';
+import { getLineUsage, getPanelBoxes } from './line-usage';
+import { PairSidePanel } from './pair-side-panel';
+
+import type { TEntryPairsApi } from './use-entry-pairs';
+import type { ILineCatalogs } from './use-line-catalogs';
+
+/** Columns of the table, the one of the row actions included. */
+const COLUMN_COUNT = 10;
+/** Columns after the amount, which the two totals run across. */
+const TOTALS_SPAN = COLUMN_COUNT - 4;
+
+const HEADERS = [
+  ['debitAccount', 'pairs'],
+  ['creditAccount', 'pairs'],
+  ['amount', 'pairs'],
+  ['lineDescription', 'lines'],
+  ['employee', 'lines'],
+  ['fundSource', 'lines'],
+  ['dueDate', 'lines'],
+  ['contraAccount', 'lines'],
+] as const;
+
+interface IPairModeGridProps {
+  pairs: TEntryPairsApi;
+  catalogs: ILineCatalogs;
+  invalidRows: number[];
+}
+
+/** The table of "Cặp Nợ Có" (Figma 739:93758), each row opening the details of its two sides. */
+export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProps) => {
+  const { t } = useTranslation('journal');
+  const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const total = sumBy(pairs.values, (pair) => pair.amount ?? 0);
+  const totalText = formatVnNumber(total, 0);
+
+  return (
+    <DataGrid aria-label={t('entryForm.lines.title')}>
+      <GridHead>
+        <GridRow>
+          <GridHeaderCell>{t('entryForm.lines.line')}</GridHeaderCell>
+          {HEADERS.map(([column, group]) => (
+            <GridHeaderCell key={column} type={column === 'amount' ? 'number' : 'text'}>
+              {t(`entryForm.${group}.${column}`)}
+            </GridHeaderCell>
+          ))}
+          <GridHeaderCell aria-label={t('entryForm.lines.actions')} />
+        </GridRow>
+      </GridHead>
+      <GridBody>
+        {pairs.values.flatMap((pair, index) => {
+          const key = pairs.keys[index] ?? String(index);
+          const isDetailOpen = openKey === key;
+          const debitUsage = getLineUsage(findAccount(pair.debitAccount?.id ?? null));
+          const creditUsage = getLineUsage(findAccount(pair.creditAccount?.id ?? null));
+          const row = (
+            <EntryPairRow
+              key={key}
+              catalogs={catalogs}
+              creditUsage={creditUsage}
+              debitUsage={debitUsage}
+              index={index}
+              isDetailOpen={isDetailOpen}
+              isInvalid={invalidRows.includes(index)}
+              onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
+              pair={pair}
+              pairs={pairs}
+            />
+          );
+          if (!isDetailOpen) return [row];
+          return [
+            row,
+            <GridRow key={`${key}-detail`}>
+              <GridCell colSpan={COLUMN_COUNT}>
+                <div className={styles.sides}>
+                  {(['debit', 'credit'] as const).map((side) => (
+                    <PairSidePanel
+                      key={side}
+                      boxes={getPanelBoxes(side, debitUsage, creditUsage)}
+                      catalogs={catalogs}
+                      index={index}
+                      pairs={pairs}
+                      side={side}
+                      values={pair[side]}
+                    />
+                  ))}
+                </div>
+              </GridCell>
+            </GridRow>,
+          ];
+        })}
+      </GridBody>
+      <GridFoot>
+        <GridRow>
+          <GridCell />
+          <GridCell>{t('entryForm.lines.total')}</GridCell>
+          <GridCell />
+          <GridCell type="total">{totalText}</GridCell>
+          <GridCell colSpan={TOTALS_SPAN}>
+            {t('entryForm.pairs.totals', { debit: totalText, credit: totalText })}
+          </GridCell>
+        </GridRow>
+      </GridFoot>
+    </DataGrid>
+  );
+};
