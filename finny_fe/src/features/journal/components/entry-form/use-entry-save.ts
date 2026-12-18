@@ -1,3 +1,4 @@
+import { EJournalEntryInputMode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -11,10 +12,12 @@ import { getSavedToastKey, toEntryOutcomeState } from './entry-outcome';
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
 import type { TEntryFormApi, TEntryLinesApi } from './use-entry-lines';
+import type { TEntryPairsApi } from './use-entry-pairs';
 
 interface IEntrySaveInput {
   form: TEntryFormApi;
   lines: TEntryLinesApi;
+  pairs: TEntryPairsApi;
   /** The number the form shows as expected, sent along so posting can say another one was given. */
   expectedDocumentNumber: string | null;
   files: IAttachmentFile[];
@@ -25,7 +28,13 @@ interface IEntrySaveInput {
  * own page, which is told what the save found. A draft that could not be posted is saved all the
  * same: that is not a failed save.
  */
-export const useEntrySave = ({ form, lines, expectedDocumentNumber, files }: IEntrySaveInput) => {
+export const useEntrySave = ({
+  form,
+  lines,
+  pairs,
+  expectedDocumentNumber,
+  files,
+}: IEntrySaveInput) => {
   const { t } = useTranslation('journal');
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -34,10 +43,12 @@ export const useEntrySave = ({ form, lines, expectedDocumentNumber, files }: IEn
   const send =
     (shouldPost: boolean) =>
     (values: TEntryFormValues): void => {
-      const input = toJournalEntryInput(
-        { ...values, lines: lines.compact() },
-        { expectedDocumentNumber, files },
-      );
+      // Only the rows of the way chosen are sent, so only those are moved up.
+      const rows =
+        values.inputMode === EJournalEntryInputMode.Pair
+          ? { pairs: pairs.compact() }
+          : { lines: lines.compact() };
+      const input = toJournalEntryInput({ ...values, ...rows }, { expectedDocumentNumber, files });
       create.mutate(shouldPost ? { ...input, post: true } : input, {
         onSuccess: (saved) => {
           const isRefused = saved.postResult?.posted === false;

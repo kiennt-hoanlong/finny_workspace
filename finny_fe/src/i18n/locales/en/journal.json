@@ -161,7 +161,9 @@
     "error": {
       "postingDateRequired": "The posting date is missing. Fill in all required fields",
       "exchangeRateRequired": "The exchange rate is missing. Fill in all required fields",
-      "accountRequired": "The account of line {{lineNo}} is missing. Fill in all required fields"
+      "accountRequired": "The account of line {{lineNo}} is missing. Fill in all required fields",
+      "debitAccountRequired": "The debit account of line {{lineNo}} is missing. Fill in all required fields",
+      "creditAccountRequired": "The credit account of line {{lineNo}} is missing. Fill in all required fields"
     },
     "issue": {
       "PERIOD_NOT_OPEN": "Period {{period}} is locked. Choose a posting date in an open period",
@@ -198,6 +200,33 @@
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Document number {{number}} is already used. Use another number",
       "cycleYear": "of {{year}}",
       "cycleMonth": "of {{month}}"
+    },
+    "mode": {
+      "label": "Entry mode",
+      "LINE": "Line by line",
+      "PAIR": "Debit-credit pairs",
+      "locked": "Can only be changed while the lines table is empty"
+    },
+    "pairs": {
+      "debitAccount": "Debit account",
+      "creditAccount": "Credit account",
+      "amount": "Amount",
+      "debitDetail": "Debit side details",
+      "creditDetail": "Credit side details",
+      "noDetail": "The account of this side needs nothing more.",
+      "totals": "Total debit {{debit}} · Total credit {{credit}}",
+      "note": "Each pair becomes two entry lines. The detail page and the books still show each line."
+    },
+    "suggestions": {
+      "title": "Posting suggestions",
+      "hint": "Up to 5 suggestions; skip them, or change what one fills in",
+      "source": "Suggested from",
+      "useCount": "Times used",
+      "lastUsedAt": "Last used",
+      "fromHistory": "Posting history",
+      "fromTemplate": "Transaction template: {{name}}",
+      "apply": "Use",
+      "applyOne": "Use suggestion {{index}}: {{source}}"
     }
   }
 }

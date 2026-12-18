@@ -15,9 +15,11 @@ import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { EntryLinesCard } from './entry-lines-card';
 import { GeneralInfoCard } from './general-info-card';
+import { PostingSuggestionsCard } from './posting-suggestions-card';
 import { useDocumentNumber } from './use-document-number';
 import { useEntryFormReport } from './use-entry-form-report';
 import { useEntryLines } from './use-entry-lines';
+import { useEntryPairs } from './use-entry-pairs';
 import { useEntryPreview } from './use-entry-preview';
 import { useEntrySave } from './use-entry-save';
 import { useEntryValues } from './use-entry-values';
@@ -50,10 +52,11 @@ export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
   });
   const values = useEntryValues(form.control);
   const lines = useEntryLines(form);
+  const pairs = useEntryPairs(form);
   const numbering = useDocumentNumber(form);
   const uploads = useAttachmentUploads();
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
-  const saving = useEntrySave({ form, lines, ...extras });
+  const saving = useEntrySave({ form, lines, pairs, ...extras });
   const preview = useEntryPreview(values, extras);
   const report = useEntryFormReport({
     errors: form.formState.errors,
@@ -83,10 +86,14 @@ export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
           {report.notice}
         </Callout>
       ) : null}
+      <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
       <EntryLinesCard
         currencyCode={values.currencyCode}
         lines={lines}
         lookups={lookups}
+        mode={values.inputMode}
+        onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
+        pairs={pairs}
         preview={preview}
         report={report}
       />

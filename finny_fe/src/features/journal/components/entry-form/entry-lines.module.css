@@ -89,3 +89,57 @@
 .notes {
   color: var(--mindra-muted-foreground);
 }
+
+/* "Kiểu nhập": two radio buttons at the right of the title of the card (D7). */
+.mode {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  color: var(--mindra-foreground);
+}
+
+.modeLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.modeOption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  cursor: pointer;
+}
+
+.modeOption input {
+  margin: 0;
+  accent-color: var(--mindra-primary);
+}
+
+.modeOption:has(input:disabled) {
+  color: var(--mindra-muted-foreground);
+  cursor: not-allowed;
+}
+
+/* "Chi tiết bên Nợ" and "Chi tiết bên Có" side by side under the row of a pair. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+  padding-block: var(--mindra-space-3);
+  white-space: normal;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.sideTitle {
+  margin: 0;
+}
+
+@media (width < 48rem) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
