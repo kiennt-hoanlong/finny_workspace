@@ -49,5 +49,32 @@
       "noMatch": "Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.",
       "clearFilters": "Bỏ lọc"
     }
+  },
+  "status": {
+    "DRAFT": "Nháp",
+    "POSTED": "Đã ghi sổ",
+    "REVERSED": "Đã bị đảo",
+    "CANCELLED": "Đã hủy"
+  },
+  "drafts": {
+    "title": "Bút toán nháp và đã hủy",
+    "year": "Năm tài chính",
+    "fiscalYear": "Năm tài chính {{year}}",
+    "cardTitle": "Bút toán nháp và đã hủy · {{company}}",
+    "summary": "Năm tài chính {{year}} · {{total}} bút toán · không thể hiện trên sổ",
+    "noEntryNumber": "Chưa có số",
+    "noDocumentNumber": "Chưa có số dự kiến",
+    "column": {
+      "status": "Trạng thái",
+      "cancelledBy": "Người hủy",
+      "cancelledAt": "Thời điểm hủy",
+      "totalAmount": "Tổng tiền",
+      "cancelReason": "Lý do hủy"
+    },
+    "empty": {
+      "title": "Không có bút toán nháp hay đã hủy",
+      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
+      "noMatchTitle": "Không có bút toán khớp bộ lọc"
+    }
   }
 }

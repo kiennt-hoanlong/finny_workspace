@@ -1,6 +1,6 @@
 import { parseAsBoolean, parseAsInteger, parseAsString } from 'nuqs';
 
-import type { IGeneralJournalQuery } from '@finny/shared';
+import type { IGeneralJournalQuery, IJournalEntryListQuery } from '@finny/shared';
 import type { inferParserType } from 'nuqs';
 
 /** How long a search box of the books waits after the last keystroke before it searches. */
@@ -40,3 +40,21 @@ export const toGeneralJournalQuery = ({
   q: q.trim(),
   missingAttachment,
 });
+
+/**
+ * URL state of the tab "Bút toán nháp và đã hủy". Without `year` the tab opens on the fiscal year
+ * of the current period.
+ */
+export const draftEntriesSearchParams = {
+  year: parseAsInteger,
+  q: parseAsString.withDefault(''),
+  page: parseAsInteger.withDefault(1),
+};
+
+export type TDraftEntriesParams = inferParserType<typeof draftEntriesSearchParams>;
+
+/** What `GET /journal-entries` is asked for the tab the URL describes, in `fiscalYear`. */
+export const toJournalEntryListQuery = (
+  { q, page }: TDraftEntriesParams,
+  fiscalYear: number,
+): IJournalEntryListQuery => ({ page: Math.max(1, page), fiscalYear, q: q.trim() });
