@@ -1,3 +1,4 @@
+import { CashFlowEditButton } from '@/features/cash-flow';
 import { DraftEntryActions, EntryOutcomeNotice } from '@/features/journal';
 import { EntryCorrectionActions } from '@/features/journal-amend';
 
@@ -13,4 +14,6 @@ export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {
   // UF-2: "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry, "Lập lại bút toán đúng".
   actions: [DraftEntryActions, EntryCorrectionActions],
   banners: [EntryOutcomeNotice],
+  // UF-5: "Sửa chỉ tiêu" at the head of the card "Lưu chuyển tiền".
+  cashFlowActions: CashFlowEditButton,
 };
