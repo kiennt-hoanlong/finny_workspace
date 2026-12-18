@@ -1,1 +1,154 @@
-{}
+{
+  "title": "Balance reconciliation",
+  "breadcrumb": "Breadcrumb",
+  "accounting": "Accounting",
+  "company": "Company: {{company}}",
+  "system": "System",
+  "tabs": {
+    "label": "Tabs of the balance reconciliation",
+    "runs": "Reconciliation runs",
+    "open": "Unresolved lines",
+    "openCount": "Unresolved lines · {{count}}"
+  },
+  "kind": {
+    "NIGHTLY": "Nightly",
+    "PERIOD_LOCK": "Period lock",
+    "RECALCULATION": "Recalculation"
+  },
+  "runStatus": {
+    "RUNNING": "Running",
+    "DONE": "Done",
+    "FAILED": "Failed"
+  },
+  "lineStatus": {
+    "OPEN": "Unresolved",
+    "RESOLVED": "Resolved"
+  },
+  "filters": {
+    "from": "From",
+    "to": "To",
+    "pickDay": "Pick a day",
+    "kind": "Run type",
+    "status": "Status",
+    "all": "All",
+    "openOnly": "Only runs with unresolved lines"
+  },
+  "runs": {
+    "title": "Reconciliation runs",
+    "order": "Newest first",
+    "column": {
+      "kind": "Run type",
+      "startedAt": "Started at",
+      "finishedAt": "Finished at",
+      "triggeredBy": "Run by",
+      "status": "Status",
+      "discrepancyCount": "Discrepancy lines"
+    },
+    "empty": "No reconciliation run yet",
+    "emptyFiltered": "No reconciliation run matches the filters",
+    "failedNote": "Failed run: the administrator is told that the background job broke, the chief accountant gets a Lark message in the to-do group; the system runs again the next night."
+  },
+  "lines": {
+    "title": "Discrepancy lines of the run of {{day}}",
+    "pairs": "Three pairs: debit turnover, credit turnover, closing balance",
+    "closedTitle": "Discrepancy lines closed",
+    "remainingTitle": "Discrepancy lines remaining",
+    "count": "{{count}} line(s)",
+    "maskedParty": "Employee (hidden)",
+    "openLedger": "Open the general ledger of account {{account}} for period {{period}}",
+    "column": {
+      "period": "Period",
+      "account": "Account",
+      "party": "Party",
+      "storedDebit": "Stored debit",
+      "recomputedDebit": "Recomputed debit",
+      "storedCredit": "Stored credit",
+      "recomputedCredit": "Recomputed credit",
+      "storedClosing": "Stored closing",
+      "recomputedClosing": "Recomputed closing",
+      "storedBalance": "Stored balance",
+      "recomputedBalance": "Recomputed balance",
+      "difference": "Difference",
+      "status": "Status",
+      "resolutionStatus": "Resolution status",
+      "firstRun": "First found by",
+      "lastRun": "Last found by",
+      "note": "Note"
+    }
+  },
+  "recalculationRun": {
+    "title": "Recalculation run of {{time}}",
+    "kind": "Run type",
+    "triggeredBy": "Run by",
+    "note": "Cause note",
+    "id": "Run id"
+  },
+  "open": {
+    "title": "Unresolved lines",
+    "order": "Every unresolved line, by period, account and party",
+    "run": "{{kind}} {{day}}",
+    "empty": "No unresolved discrepancy line"
+  },
+  "resolve": {
+    "title": "Resolve the discrepancy",
+    "line": "Line {{line}} · off by {{difference}}",
+    "lineViewOnly": "Line {{line}} · off by {{difference}} · view only",
+    "note": "Resolution note",
+    "notePlaceholder": "Enter the cause and how it was handled",
+    "noteRequired": "No resolution note yet. Enter the cause and how it was handled",
+    "noteTooLong": "The resolution note takes at most {{max}} characters",
+    "mark": "Mark as resolved",
+    "recalculate": "Recalculate balances from the books",
+    "hint": "Cause found and fixed with an entry: press Mark as resolved. Entries are right but the stored balance is wrong: press Recalculate balances from the books",
+    "viewOnly": "You can only view",
+    "marked": "Marked {{count}} discrepancy line(s) as resolved",
+    "outdated": "This discrepancy line has just been resolved. The lists were loaded again",
+    "failed": "The discrepancy line was not marked"
+  },
+  "result": {
+    "label": "Resolution",
+    "resolver": "Resolved by",
+    "note": "Resolution note",
+    "by": "{{name}} · {{time}}",
+    "MANUAL": "Marked as resolved",
+    "RECALCULATION": "Recalculated from the books",
+    "AUTO": "Closed by itself: a later run no longer differs"
+  },
+  "dialog": {
+    "title": "Recalculate balances from the books",
+    "description": "The stored balances of {{company}} in every period, locked ones included, will be recalculated from the entry lines. No entry is changed.",
+    "cancel": "No",
+    "confirm": "Recalculate"
+  },
+  "callout": {
+    "found": {
+      "title": "The run of {{day}} has {{count}} discrepancy line(s)",
+      "notified": "Those who may confirm discrepancies were told on Lark and the General Director got a control notice.",
+      "periods": "Period {{periods}} cannot be locked while lines still differ."
+    },
+    "recalculated": {
+      "title": "Balances of {{company}} were recalculated from the books, 0 lines differ",
+      "body": "The recalculation run of {{time}} closed {{count}} discrepancy line(s) with the note \"Recalculated from the books\". The cause is on the run."
+    },
+    "remaining": {
+      "title": "Recalculated, but {{count}} line(s) still differ",
+      "body": "The difference does not come from the stored balances. Send the run id to the development team."
+    },
+    "failed": {
+      "title": "Balances could not be recalculated",
+      "body": "Balances could not be recalculated, the stored balances are unchanged. Try again in a few minutes."
+    },
+    "running": {
+      "title": "Recalculating the balances of {{company}} from the books",
+      "body": "The result shows here once the recalculation run is done."
+    },
+    "alreadyRunning": "The balances of {{company}} are being recalculated from the books. Wait for the running run to finish",
+    "blocked": {
+      "title": "Balances were not recalculated",
+      "ENTRY_CHECKSUM": "The books of {{company}} have a checksum mismatch in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances.",
+      "PERIOD_CHECKSUM": "The books of {{company}} have a checksum mismatch in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances.",
+      "NUMBER_GAP": "The books of {{company}} have a gap in entry numbers in period {{period}}. Handle the incident in Administration › Data correction incidents before recalculating balances.",
+      "other": "The books of {{company}} have an unresolved data correction incident. Handle the incident in Administration › Data correction incidents before recalculating balances."
+    }
+  }
+}

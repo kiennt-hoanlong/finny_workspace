@@ -10,7 +10,7 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
-import { ACCOUNTING_PATH } from '@/features/journal';
+import { ACCOUNTING_PATH, RECONCILIATION_PATH } from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -39,6 +39,7 @@ import {
   PartnersPage,
   PayrollApprovalsPage,
   ProfilePage,
+  ReconciliationPage,
   RolesPage,
   RootLayout,
   RouteError,
@@ -106,6 +107,8 @@ export const routes: RouteObject[] = [
                   },
                   // The landing page of "Kế toán" (FIN-13 UC 4.7 bước 12).
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
+                  // "Đối soát số dư" (FIN-13 UC 4.13).
+                  { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {
