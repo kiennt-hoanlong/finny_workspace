@@ -57,20 +57,13 @@ const normalizeFundSource = (
 
 type TCurrencyFields = Pick<
   TNormalizableLine,
-  | 'foreignAmount'
-  | 'lineExchangeRate'
-  | 'rateType'
-  | 'rateBankId'
-  | 'exchangeRateId'
-  | 'rateOverrideReason'
+  'foreignAmount' | 'lineExchangeRate' | 'rateType' | 'rateOverrideReason'
 >;
 
 const NO_CURRENCY: TCurrencyFields = {
   foreignAmount: null,
   lineExchangeRate: null,
   rateType: null,
-  rateBankId: null,
-  exchangeRateId: null,
   rateOverrideReason: null,
 };
 
@@ -83,13 +76,11 @@ const normalizeCurrency = (
   { entryCurrency, tracksForeignCurrency }: IJournalLineContext,
 ): TCurrencyFields => {
   if (entryCurrency === ACCOUNTING_CURRENCY) return NO_CURRENCY;
-  const { lineExchangeRate, rateType, rateBankId, exchangeRateId, rateOverrideReason } = line;
+  const { lineExchangeRate, rateType, rateOverrideReason } = line;
   return {
     foreignAmount: tracksForeignCurrency ? line.foreignAmount : null,
     lineExchangeRate,
     rateType,
-    rateBankId,
-    exchangeRateId,
     rateOverrideReason:
       rateType === EExchangeRateType.Book ? blankToNull(rateOverrideReason) : null,
   };

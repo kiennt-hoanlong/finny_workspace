@@ -3,6 +3,7 @@ import { composeCatchUpRange, pickCurrentPeriodId } from './accounting-overview.
 
 const month = (id: string, yearMonth: string, lastDay: string): IAccountingOverviewPeriod => ({
   id,
+  fiscalYear: Number(yearMonth.slice(0, 4)),
   startDate: `${yearMonth}-01`,
   endDate: `${yearMonth}-${lastDay}`,
   isLocked: false,

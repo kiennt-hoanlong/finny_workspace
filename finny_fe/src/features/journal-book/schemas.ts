@@ -1,0 +1,135 @@
+import {
+  EJournalHistoryAction,
+  ELedgerCheckType,
+  ELedgerIntegrityRunKind,
+  EMisaExportBlockerCode,
+  EMisaExportNoticeCode,
+  OFF_BOOK_ENTRY_STATUSES,
+} from '@finny/shared';
+import { z } from 'zod';
+
+import { codedRefSchema, paginatedSchema, paginationMetaSchema, userRefSchema } from '@/lib';
+
+import type {
+  IGeneralJournalLine,
+  IGeneralJournalMeta,
+  IJournalEntryListItem,
+  IJournalHistoryEntry,
+  ILedgerIntegrity,
+  IMisaExport,
+  IMisaExportCheck,
+} from '@finny/shared';
+
+import type { IGeneralJournalPage } from './types';
+
+const calendarDaySchema = z.iso.date();
+const momentSchema = z.iso.datetime();
+
+const generalJournalLineSchema = z.object({
+  entryId: z.string(),
+  entryNumber: z.string(),
+  lineNo: z.number(),
+  postingDate: calendarDaySchema,
+  documentNumber: z.string(),
+  documentDate: calendarDaySchema,
+  description: z.string().nullable(),
+  account: codedRefSchema,
+  contraAccountText: z.string(),
+  debit: z.number(),
+  credit: z.number(),
+  postedAt: momentSchema,
+  missingAttachment: z.boolean(),
+  needsMisaReexport: z.boolean(),
+  payrollMasked: z.boolean(),
+}) satisfies z.ZodType<IGeneralJournalLine>;
+
+const generalJournalMetaSchema = paginationMetaSchema.extend({
+  range: z.object({ from: calendarDaySchema, to: calendarDaySchema }),
+  totalDebit: z.number(),
+  totalCredit: z.number(),
+  needsMisaReexportCount: z.number(),
+  companyHasEntries: z.boolean(),
+  canExportMisa: z.boolean(),
+}) satisfies z.ZodType<IGeneralJournalMeta>;
+
+/** `GET /general-journal`: one page of "Sổ Nhật ký chung", with its totals. */
+export const generalJournalPageSchema = z.object({
+  items: z.array(generalJournalLineSchema),
+  meta: generalJournalMetaSchema,
+}) satisfies z.ZodType<IGeneralJournalPage>;
+
+/** `GET /journal-entries`: one page of the tab "Bút toán nháp và đã hủy". */
+export const journalEntryListPageSchema = paginatedSchema(
+  z.object({
+    id: z.string(),
+    status: z.enum(OFF_BOOK_ENTRY_STATUSES),
+    entryNumber: z.string().nullable(),
+    postingDate: calendarDaySchema,
+    documentNumber: z.string().nullable(),
+    expectedDocumentNumber: z.string().nullable(),
+    description: z.string().nullable(),
+    totalAmount: z.number(),
+    cancelledBy: userRefSchema.nullable(),
+    cancelledAt: momentSchema.nullable(),
+    cancelReason: z.string().nullable(),
+    needsMisaReexport: z.boolean(),
+    payrollMasked: z.boolean(),
+  }) satisfies z.ZodType<IJournalEntryListItem>,
+);
+
+/** `GET /journal-entries/:id/history`: the milestones of one entry, newest first. */
+export const journalHistorySchema = z.array(
+  z.object({
+    id: z.string(),
+    action: z.enum(EJournalHistoryAction),
+    actor: userRefSchema.nullable(),
+    at: momentSchema,
+  }) satisfies z.ZodType<IJournalHistoryEntry>,
+);
+
+/** `POST /misa-exports/check`. */
+export const misaExportCheckSchema = z.object({
+  entryCount: z.number(),
+  lineCount: z.number(),
+  blockers: z.array(
+    z.object({
+      code: z.enum(EMisaExportBlockerCode),
+      accountCode: z.string().nullable(),
+      postingDate: calendarDaySchema.nullable(),
+    }),
+  ),
+  notices: z.array(z.object({ code: z.enum(EMisaExportNoticeCode) })),
+}) satisfies z.ZodType<IMisaExportCheck>;
+
+/** `POST /misa-exports`, and a row of `GET /misa-exports`. */
+export const misaExportSchema = z.object({
+  id: z.string(),
+  exportNo: z.number(),
+  periodId: z.string(),
+  onlyNew: z.boolean(),
+  entryCount: z.number(),
+  lineCount: z.number(),
+  manualEntryCount: z.number(),
+  fileName: z.string(),
+  exportedBy: userRefSchema,
+  exportedAt: momentSchema,
+}) satisfies z.ZodType<IMisaExport>;
+
+export const misaExportPageSchema = paginatedSchema(misaExportSchema);
+
+/** `GET /ledger/integrity`. */
+export const ledgerIntegritySchema = z.object({
+  lastRun: z.object({ kind: z.enum(ELedgerIntegrityRunKind), finishedAt: momentSchema }).nullable(),
+  openIncidents: z.array(
+    z.object({
+      id: z.string(),
+      checkType: z.enum(ELedgerCheckType),
+      period: z.object({
+        id: z.string(),
+        startDate: calendarDaySchema,
+        endDate: calendarDaySchema,
+      }),
+      openedAt: momentSchema,
+    }),
+  ),
+}) satisfies z.ZodType<ILedgerIntegrity>;

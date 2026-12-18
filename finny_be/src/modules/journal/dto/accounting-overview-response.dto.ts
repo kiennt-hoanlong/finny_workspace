@@ -11,6 +11,9 @@ export class AccountingOverviewPeriodDto implements IAccountingOverviewPeriod {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
+  @ApiProperty({ example: 2027 })
+  fiscalYear!: number;
+
   @ApiProperty({ format: 'date', example: '2027-01-01' })
   startDate!: string;
 

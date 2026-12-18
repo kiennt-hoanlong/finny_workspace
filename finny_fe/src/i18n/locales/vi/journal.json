@@ -26,7 +26,7 @@
       "kind": {
         "NIGHTLY": "Hằng đêm",
         "PERIOD_LOCK": "Khóa kỳ",
-        "RECALCULATION": "Tính lại số dư"
+        "RECALCULATION": "Tính lại"
       }
     },
     "payrollImports": {
@@ -41,5 +41,25 @@
       "descriptionNoRange": "Bấm để mở danh sách lần nhập bút toán",
       "count": "{{count}} lần nhập"
     }
+  },
+  "side": {
+    "DEBIT": "Nợ",
+    "CREDIT": "Có"
+  },
+  "errors": {
+    "LEDGER_BUSY": "Sổ đang bận xử lý một thao tác khác. Hãy thử lại sau ít phút.",
+    "JOURNAL_ENTRY_STALE": "Bút toán vừa được người khác thay đổi. Trang đã tải lại dữ liệu mới nhất, hãy kiểm tra rồi thao tác lại.",
+    "JOURNAL_ENTRY_NOT_FOUND": "Không tìm thấy bút toán này ở {{company}}.",
+    "COMPANY_INACTIVE": "{{company}} đã ngừng hoạt động nên không ghi được vào sổ.",
+    "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên của công ty trên Finny ({{firstPeriod}}).",
+    "MISA_EXPORT_STALE": "Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại."
+  },
+  "pagination": {
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng/trang",
+    "total": "Tổng số: {{total}}"
   }
 }

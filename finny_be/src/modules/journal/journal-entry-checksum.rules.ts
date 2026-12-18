@@ -37,9 +37,6 @@ export interface IChecksumEntry {
   description: string;
   currencyCode: string;
   exchangeRate: Prisma.Decimal;
-  exchangeRateId: string | null;
-  rateBankId: string | null;
-  rateDate: Date | null;
   templateId: string | null;
   inputMode: string;
   reversesEntryId: string | null;
@@ -80,9 +77,6 @@ export interface IChecksumLine {
   foreignAmount: Prisma.Decimal | null;
   lineExchangeRate: Prisma.Decimal | null;
   rateType: string | null;
-  rateBankId: string | null;
-  exchangeRateId: string | null;
-  rateDate: Date | null;
   suggestedBookRate: Prisma.Decimal | null;
   rateOverrideReason: string | null;
   description: string | null;
@@ -120,9 +114,6 @@ const composeEntryCells = (entry: IChecksumEntry): TCell[] => [
   entry.description,
   entry.currencyCode,
   formatNumber(entry.exchangeRate, RATE_DECIMALS),
-  entry.exchangeRateId,
-  entry.rateBankId,
-  formatDay(entry.rateDate),
   entry.templateId,
   entry.inputMode,
   entry.reversesEntryId,
@@ -162,9 +153,6 @@ const composeLineCells = (line: IChecksumLine): TCell[] => [
   formatNumber(line.foreignAmount, FOREIGN_DECIMALS),
   formatNumber(line.lineExchangeRate, RATE_DECIMALS),
   line.rateType,
-  line.rateBankId,
-  line.exchangeRateId,
-  formatDay(line.rateDate),
   formatNumber(line.suggestedBookRate, RATE_DECIMALS),
   line.rateOverrideReason,
   line.description,

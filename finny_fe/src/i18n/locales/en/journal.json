@@ -26,7 +26,7 @@
       "kind": {
         "NIGHTLY": "Nightly",
         "PERIOD_LOCK": "Period lock",
-        "RECALCULATION": "Balance recalculation"
+        "RECALCULATION": "Recalculation"
       }
     },
     "payrollImports": {
@@ -41,5 +41,25 @@
       "descriptionNoRange": "Opens the list of entry imports",
       "count": "{{count}} imports"
     }
+  },
+  "side": {
+    "DEBIT": "Dr",
+    "CREDIT": "Cr"
+  },
+  "errors": {
+    "LEDGER_BUSY": "The books are busy with another operation. Try again in a few minutes.",
+    "JOURNAL_ENTRY_STALE": "Someone else has just changed this entry. The page shows the latest version: check it, then try again.",
+    "JOURNAL_ENTRY_NOT_FOUND": "This entry was not found at {{company}}.",
+    "COMPANY_INACTIVE": "{{company}} no longer operates, so nothing can be written to its books.",
+    "PERIOD_BEFORE_FIRST": "{{date}} is before the first period of the company on Finny ({{firstPeriod}}).",
+    "MISA_EXPORT_STALE": "The books changed during the export. Export again."
+  },
+  "pagination": {
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page",
+    "total": "Total: {{total}}"
   }
 }

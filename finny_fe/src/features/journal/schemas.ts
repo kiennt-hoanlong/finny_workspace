@@ -3,15 +3,18 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  ECashSourceKind,
   EDocumentNumberSource,
   EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
   EJournalBlockerCode,
+  EJournalEntryAction,
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
   EJournalEntryKind,
   EJournalEntryOrigin,
+  EJournalEntryRelation,
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
@@ -25,13 +28,17 @@ import { z } from 'zod';
 import { codedRefSchema, userRefSchema } from '@/lib';
 
 import type {
+  IAccountingLookups,
   IAccountingOverview,
+  IAccountingOverviewPeriod,
   IBookRate,
   ICashFlowLine,
   ICashFlowLinePreview,
+  IEmployeeLookup,
   IJournalAttachment,
   IJournalEntry,
   IJournalEntryCopy,
+  IJournalEntryDetail,
   IJournalEntryLine,
   IJournalEntryPreview,
   IJournalIssue,
@@ -85,14 +92,12 @@ const journalEntryLineSchema = z.object({
   foreignAmount: z.string().nullable(),
   lineExchangeRate: z.string().nullable(),
   rateType: z.enum(EExchangeRateType).nullable(),
-  rateBank: codedRefSchema.nullable(),
-  exchangeRateId: z.string().nullable(),
-  rateDate: z.string().nullable(),
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
+  payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IJournalEntryLine>;
 
 const journalAttachmentSchema = z.object({
@@ -141,9 +146,6 @@ const journalEntrySchema = z.object({
   description: z.string(),
   currencyCode: z.string(),
   exchangeRate: z.string(),
-  exchangeRateId: z.string().nullable(),
-  rateBank: codedRefSchema.nullable(),
-  rateDate: z.string().nullable(),
   template: codedRefSchema.nullable(),
   inputMode: z.enum(EJournalEntryInputMode),
   entryNumber: z.string().nullable(),
@@ -211,9 +213,6 @@ export const journalEntryCopySchema = journalEntrySchema
     description: true,
     currencyCode: true,
     exchangeRate: true,
-    exchangeRateId: true,
-    rateBank: true,
-    rateDate: true,
     template: true,
     inputMode: true,
   })
@@ -226,6 +225,7 @@ export const journalEntryCopySchema = journalEntrySchema
         suggestedBookRate: true,
         contraAccountText: true,
         roundingAdjusted: true,
+        payrollMasked: true,
       }),
     ),
     clearedFields: z.array(z.object({ lineNo: z.number().nullable(), field: z.string() })),
@@ -276,16 +276,17 @@ export const uploadedJournalFileSchema = z.object({
 
 const calendarDaySchema = z.iso.date();
 
+const accountingPeriodSchema = z.object({
+  id: z.string(),
+  fiscalYear: z.number(),
+  startDate: calendarDaySchema,
+  endDate: calendarDaySchema,
+  isLocked: z.boolean(),
+}) satisfies z.ZodType<IAccountingOverviewPeriod>;
+
 /** The "Kế toán" page (UC 4.7 bước 12). */
 export const accountingOverviewSchema = z.object({
-  periods: z.array(
-    z.object({
-      id: z.string(),
-      startDate: calendarDaySchema,
-      endDate: calendarDaySchema,
-      isLocked: z.boolean(),
-    }),
-  ),
+  periods: z.array(accountingPeriodSchema),
   currentPeriodId: z.string().nullable(),
   draftCount: z.number(),
   reconciliation: z.object({
@@ -298,3 +299,49 @@ export const accountingOverviewSchema = z.object({
   payrollImportCount: z.number(),
   entryImportCount: z.number(),
 }) satisfies z.ZodType<IAccountingOverview>;
+
+/** `GET /journal-entries/:id`: the entry as its page shows it. */
+export const journalEntryDetailSchema = journalEntrySchema.extend({
+  period: accountingPeriodSchema,
+  needsMisaReexport: z.boolean(),
+  related: z.array(
+    z.object({
+      relation: z.enum(EJournalEntryRelation),
+      id: z.string(),
+      entryNumber: z.string().nullable(),
+      status: z.enum(EJournalEntryStatus),
+      kind: z.enum(EJournalEntryKind),
+      postingDate: calendarDaySchema,
+      reason: z.string().nullable(),
+    }),
+  ),
+  payrollImport: z.object({ id: z.string(), salaryMonth: z.string() }).nullable(),
+  allowedActions: z.array(z.enum(EJournalEntryAction)),
+}) satisfies z.ZodType<IJournalEntryDetail>;
+
+/** The FIN-02 catalogues the form and the filters choose from. */
+export const accountingLookupsSchema = z.object({
+  documentTypes: z.array(codedRefSchema),
+  currencies: z.array(
+    z.object({ code: z.string(), name: z.string(), decimals: z.number(), isBase: z.boolean() }),
+  ),
+  cashSources: z.array(
+    codedRefSchema.extend({
+      kind: z.enum(ECashSourceKind),
+      currencyCode: z.string(),
+      account: codedRefSchema,
+    }),
+  ),
+  expenseItems: z.array(
+    codedRefSchema.extend({
+      parentId: z.string().nullable(),
+      level: z.number(),
+      isDeductible: z.boolean(),
+    }),
+  ),
+  projects: z.array(codedRefSchema.extend({ subItems: z.array(codedRefSchema) })),
+}) satisfies z.ZodType<IAccountingLookups>;
+
+export const employeeLookupsSchema = z.array(
+  codedRefSchema.extend({ department: codedRefSchema.nullable(), isResigned: z.boolean() }),
+) satisfies z.ZodType<IEmployeeLookup[]>;

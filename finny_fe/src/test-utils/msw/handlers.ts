@@ -1,4 +1,11 @@
-import { EApiErrorCode, EPartnerImportRowResult, EPartnerImportStatus } from '@finny/shared';
+import {
+  DISCREPANCY_ATTACHMENT_MAX_COUNT,
+  EApiErrorCode,
+  EDiscrepancyStatus,
+  EPartnerImportRowResult,
+  EPartnerImportStatus,
+  ERunDiscrepancyList,
+} from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import {
@@ -46,9 +53,23 @@ import {
   userPageFixture,
 } from './fixtures';
 import {
+  generalJournalPageFixture,
+  journalEntryListPageFixture,
+  journalHistoryFixture,
+  ledgerIntegrityFixture,
+  MISA_EXPORT_FILE_TYPE,
+  misaExportCheckFixture,
+  misaExportFileFixture,
+  misaExportFixture,
+  misaExportPageFixture,
+} from './journal-book-fixtures';
+import {
+  accountingLookupsFixture,
   accountingOverviewFixture,
   bookRateFixture,
+  employeeLookupFixture,
   journalEntryCopyFixture,
+  journalEntryDetailFixture,
   journalEntryPreviewFixture,
   nextDocumentNumberFixture,
   postedJournalEntryResultFixture,
@@ -57,12 +78,42 @@ import {
   uploadedJournalFileFixture,
 } from './journal-fixtures';
 import {
+  composeFileHeader,
+  findAccountLedgerFixture,
+  findLedgerAccountCode,
+  findPartyBalancesFixture,
+  findTrialBalanceFixture,
+  isTooWideLedgerQuery,
+  ledgerExportFileNameFixture,
+  partyBalancesExportFileNameFixture,
+  trialBalanceExportFileNameFixture,
+} from './ledger-fixtures';
+import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
   partnerMergeSuggestionPageFixture,
   toMergedSuggestion,
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
+import {
+  composePayrollImportEntryPage,
+  payrollImportDetailFixtures,
+  payrollImportFileFixture,
+  payrollImportFixture,
+  payrollImportPageFixture,
+  payrollImportTemplateFixture,
+  toCancelledPayrollImport,
+  toPostedPayrollImport,
+} from './payroll-import-fixtures';
+import {
+  EVIDENCE_FILE_TEXT,
+  findDiscrepancyFixture,
+  findReconciliationRunDetailFixture,
+  openDiscrepancyPageFixture,
+  reconciliationRefusalFixtures,
+  reconciliationRunPageFixture,
+  runningRecalculationRunFixture,
+} from './reconciliation-fixtures';
 import {
   companyRolesFixture,
   composeRoleMatrixFixture,
@@ -74,8 +125,12 @@ import type {
   ECompanyRole,
   IConfirmPartnerMergeInput,
   IPartnerMergeSuggestion,
+  IPartyBalances,
+  IPayrollImportDetail,
   IRejectPartnerMergeSuggestionInput,
+  IResolveDiscrepancyInput,
 } from '@finny/shared';
+import type { JsonBodyType } from 'msw';
 
 const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
 
@@ -86,6 +141,85 @@ const decideSuggestion = (
 ) => {
   const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
+};
+
+const refuse = ({ status, body }: { status: number; body: { code: EApiErrorCode } }) =>
+  HttpResponse.json(body, { status });
+
+/** The run of the path with the lines it found, or with `list=CLOSED` the lines it closed. */
+const reconciliationRun = (id: string, url: string) => {
+  const list = new URL(url).searchParams.get('list');
+  const isClosedList = list === ERunDiscrepancyList.Closed;
+  const detail = findReconciliationRunDetailFixture(
+    id,
+    isClosedList ? ERunDiscrepancyList.Closed : ERunDiscrepancyList.Found,
+  );
+  return detail ? HttpResponse.json(detail) : notFound();
+};
+
+/** Marks the line of the path, unless it is unknown, already closed, or sent with a sixth file. */
+const markDiscrepancy = (id: string, { storedFileIds }: IResolveDiscrepancyInput) => {
+  const line = findDiscrepancyFixture(id);
+  if (!line) return refuse(reconciliationRefusalFixtures.discrepancyNotFound);
+  if (line.status === EDiscrepancyStatus.Resolved) {
+    return refuse(reconciliationRefusalFixtures.discrepancyAlreadyResolved);
+  }
+  if (storedFileIds.length > DISCREPANCY_ATTACHMENT_MAX_COUNT) {
+    return refuse(reconciliationRefusalFixtures.discrepancyAttachmentLimit);
+  }
+  return HttpResponse.json({ closedCount: 1 });
+};
+
+/** The bytes of an evidence file of the line of the path. */
+const discrepancyAttachment = (id: string, attachmentId: string) => {
+  const attachments = findDiscrepancyFixture(id)?.attachments ?? [];
+  return attachments.some((attachment) => attachment.id === attachmentId)
+    ? new HttpResponse(EVIDENCE_FILE_TEXT, { headers: { 'Content-Type': 'application/pdf' } })
+    : notFound();
+};
+
+/** Answers with what `answer` makes of the payroll import of the path, or 404 for an unknown id. */
+const answerPayrollImport = (
+  id: string,
+  answer: (detail: IPayrollImportDetail) => JsonBodyType,
+) => {
+  const detail = payrollImportDetailFixtures.find((each) => each.id === id);
+  return detail
+    ? HttpResponse.json(answer(detail))
+    : HttpResponse.json({ code: EApiErrorCode.PayrollImportNotFound }, { status: 404 });
+};
+
+const XLSX = {
+  headers: {
+    'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  },
+};
+
+/** A request the rules of the ledger refuse. */
+const refuseLedger = (code: EApiErrorCode, mentions: string[] = []) =>
+  HttpResponse.json({ code, mentions }, { status: 422 });
+
+/** An Excel file under the name the server gives it. Its bytes only have to be there. */
+const excelFile = (fileName: string) =>
+  HttpResponse.arrayBuffer(new TextEncoder().encode('PK').buffer, {
+    headers: {
+      'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'content-disposition': composeFileHeader(fileName),
+    },
+  });
+
+const readQuery = (request: Request): URLSearchParams => new URL(request.url).searchParams;
+
+/** 5.3 and its export: `answer` for an account with balances by party, a refusal for any other. */
+const answerPartyBalances = (
+  request: Request,
+  answer: (balances: IPartyBalances) => HttpResponse<ArrayBuffer | IPartyBalances>,
+) => {
+  const query = readQuery(request);
+  const balances = findPartyBalancesFixture(query);
+  if (balances) return answer(balances);
+  const code = findLedgerAccountCode(query.get('accountId'));
+  return refuseLedger(EApiErrorCode.AccountNotPartyTracked, code ? [code] : []);
 };
 
 const departmentFormOptions = () => HttpResponse.json(departmentFormOptionsFixture);
@@ -284,6 +418,54 @@ export const handlers = [
   http.patch('*/api/backend/departments/:id', department),
   http.post('*/api/backend/departments/:id/deactivate', department),
   http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/payroll-imports', () => HttpResponse.json(payrollImportPageFixture)),
+  // Before `*/payroll-imports/:id`, which would take `template` for an id.
+  http.get(
+    '*/payroll-imports/template',
+    () => new HttpResponse(payrollImportTemplateFixture, XLSX),
+  ),
+  // The file of 09/2026: 16 employees taken in, 2 left out.
+  http.post('*/payroll-imports', () => HttpResponse.json(payrollImportFixture, { status: 201 })),
+  http.get<{ id: string }>('*/payroll-imports/:id', ({ params }) =>
+    answerPayrollImport(params.id, (detail) => detail),
+  ),
+  http.get<{ id: string }>('*/payroll-imports/:id/entries', ({ params }) =>
+    answerPayrollImport(params.id, composePayrollImportEntryPage),
+  ),
+  http.get('*/payroll-imports/:id/file', () => new HttpResponse(payrollImportFileFixture, XLSX)),
+  // The commands answer with the import of the path, in the state each one leads to.
+  http.post<{ id: string }>('*/payroll-imports/:id/post', ({ params }) =>
+    answerPayrollImport(params.id, toPostedPayrollImport),
+  ),
+  http.delete('*/payroll-imports/:id', () => new HttpResponse(null, { status: 204 })),
+  http.post<{ id: string }>('*/payroll-imports/:id/cancel', ({ params }) =>
+    answerPayrollImport(params.id, toCancelledPayrollImport),
+  ),
+  // The ledger and the balance tables (FIN-13 G5). Each answers by what the request asks for: see
+  // `ledger-fixtures.ts` for the account, the days and the filters each variant takes.
+  http.get<{ accountId: string }>('*/ledger/accounts/:accountId', ({ params, request }) => {
+    const query = readQuery(request);
+    if (isTooWideLedgerQuery(query)) return refuseLedger(EApiErrorCode.LedgerRangeTooWide);
+    const ledger = findAccountLedgerFixture(params.accountId, query);
+    return ledger ? HttpResponse.json(ledger) : notFound();
+  }),
+  http.post<{ accountId: string }>('*/ledger/accounts/:accountId/export', ({ params, request }) => {
+    const ledger = findAccountLedgerFixture(params.accountId, readQuery(request));
+    if (!ledger) return notFound();
+    return ledger.lines.length > 0
+      ? excelFile(ledgerExportFileNameFixture)
+      : refuseLedger(EApiErrorCode.LedgerExportEmpty);
+  }),
+  http.get('*/ledger/trial-balance', ({ request }) =>
+    HttpResponse.json(findTrialBalanceFixture(readQuery(request))),
+  ),
+  http.post('*/ledger/trial-balance/export', () => excelFile(trialBalanceExportFileNameFixture)),
+  http.get('*/ledger/party-balances', ({ request }) =>
+    answerPartyBalances(request, (balances) => HttpResponse.json(balances)),
+  ),
+  http.post('*/ledger/party-balances/export', ({ request }) =>
+    answerPartyBalances(request, () => excelFile(partyBalancesExportFileNameFixture)),
+  ),
   http.post('*/journal-entries', () =>
     HttpResponse.json(savedJournalEntryFixture, { status: 201 }),
   ),
@@ -299,8 +481,52 @@ export const handlers = [
     HttpResponse.json(postingSuggestionsFixture),
   ),
   http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.get('*/journal-entries/:id/attachments/:attachmentId/file', () =>
+    HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
+      headers: { 'content-type': 'application/pdf' },
+    }),
+  ),
+  // After the routes above: their last segment would be taken for an id.
+  http.get('*/journal-entries/:id', () => HttpResponse.json(journalEntryDetailFixture)),
   http.get('*/accounting/overview', () => HttpResponse.json(accountingOverviewFixture)),
+  http.get('*/accounting/lookups', () => HttpResponse.json(accountingLookupsFixture)),
+  http.get('*/accounting/lookups/employees', () => HttpResponse.json(employeeLookupFixture)),
   http.post('*/journal-entries/attachments/upload', () =>
     HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
   ),
+  // FIN-13 UC 4.13, the morning after the run of 28/01/2027 found one line.
+  http.get('*/balance-reconciliation/runs', () => HttpResponse.json(reconciliationRunPageFixture)),
+  http.get<{ id: string }>('*/balance-reconciliation/runs/:id', ({ params, request }) =>
+    reconciliationRun(params.id, request.url),
+  ),
+  http.get('*/balance-reconciliation/open-discrepancies', () =>
+    HttpResponse.json(openDiscrepancyPageFixture),
+  ),
+  http.post<{ id: string }, IResolveDiscrepancyInput>(
+    '*/balance-reconciliation/discrepancies/:id/resolve',
+    async ({ params, request }) => markDiscrepancy(params.id, await request.json()),
+  ),
+  // Answers at once: the run is still running.
+  http.post('*/balance-reconciliation/recalculate', () =>
+    HttpResponse.json(runningRecalculationRunFixture, { status: 201 }),
+  ),
+  http.get<{ id: string; attachmentId: string }>(
+    '*/balance-reconciliation/discrepancies/:id/attachments/:attachmentId',
+    ({ params }) => discrepancyAttachment(params.id, params.attachmentId),
+  ),
+  // FIN-13 UC 4.7: the general journal, its other tab, the export to MISA and the incident notice.
+  http.get('*/general-journal', () => HttpResponse.json(generalJournalPageFixture)),
+  http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
+  http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
+  http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),
+  http.post('*/misa-exports', () => HttpResponse.json(misaExportFixture, { status: 201 })),
+  http.get('*/misa-exports', () => HttpResponse.json(misaExportPageFixture)),
+  http.get(
+    '*/misa-exports/:id/file',
+    () =>
+      new HttpResponse(misaExportFileFixture, {
+        headers: { 'Content-Type': MISA_EXPORT_FILE_TYPE },
+      }),
+  ),
+  http.get('*/ledger/integrity', () => HttpResponse.json(ledgerIntegrityFixture)),
 ];

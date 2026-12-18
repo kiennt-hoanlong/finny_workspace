@@ -1,11 +1,14 @@
 import { IDEMPOTENCY_KEY_HEADER, JOURNAL_ATTACHMENT_FILE_FIELD } from '@finny/shared';
 
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, apiFileClient, emptyResponseSchema } from '@/lib';
 
 import {
+  accountingLookupsSchema,
   accountingOverviewSchema,
   bookRateSchema,
+  employeeLookupsSchema,
   journalEntryCopySchema,
+  journalEntryDetailSchema,
   journalEntryPreviewSchema,
   nextDocumentNumberSchema,
   postedJournalEntrySchema,
@@ -15,10 +18,14 @@ import {
 } from './schemas';
 
 import type {
+  IAccountingLookups,
   IAccountingOverview,
   IBookRate,
   IBookRateQuery,
+  IEmployeeLookup,
+  IEmployeeLookupQuery,
   IJournalEntryCopy,
+  IJournalEntryDetail,
   IJournalEntryInput,
   IJournalEntryPreview,
   INextDocumentNumber,
@@ -32,6 +39,7 @@ import type {
 
 import type {
   ICreateJournalEntryVariables,
+  IJournalAttachmentRef,
   IJournalEntryCopyQuery,
   IJournalEntryRef,
   IUpdateJournalEntryVariables,
@@ -39,6 +47,7 @@ import type {
 
 const JOURNAL_ENTRIES_PATH = '/journal-entries';
 const ACCOUNTING_OVERVIEW_PATH = '/accounting/overview';
+const ACCOUNTING_LOOKUPS_PATH = '/accounting/lookups';
 
 const entryPath = (id: string): string => `${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}`;
 
@@ -144,3 +153,24 @@ export const uploadJournalFile = async (file: File): Promise<IUploadedJournalFil
 /** The figures of the "Kế toán" page, of the working company. */
 export const getAccountingOverview = async (): Promise<IAccountingOverview> =>
   apiClient(ACCOUNTING_OVERVIEW_PATH, accountingOverviewSchema);
+
+/** The entry as its page shows it, whatever its status; the form of a draft opens on it too. */
+export const getJournalEntry = async (id: string): Promise<IJournalEntryDetail> =>
+  apiClient(entryPath(id), journalEntryDetailSchema);
+
+/** The bytes of a file of an entry. The backend logs who read it. */
+export const downloadJournalAttachment = async ({
+  entryId,
+  attachmentId,
+}: IJournalAttachmentRef): Promise<Blob> =>
+  apiFileClient(`${entryPath(entryId)}/attachments/${encodeURIComponent(attachmentId)}/file`);
+
+/** What the selects of the form and of the filters offer, of the working company. */
+export const getAccountingLookups = async (): Promise<IAccountingLookups> =>
+  apiClient(ACCOUNTING_LOOKUPS_PATH, accountingLookupsSchema);
+
+/** Employees of the working company by part of a code or a name, for a line that names one. */
+export const searchLookupEmployees = async ({
+  q,
+}: IEmployeeLookupQuery): Promise<IEmployeeLookup[]> =>
+  apiClient(`${ACCOUNTING_LOOKUPS_PATH}/employees${toQueryString({ q })}`, employeeLookupsSchema);

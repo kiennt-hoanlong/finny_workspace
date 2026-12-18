@@ -52,6 +52,27 @@ export const readResponseAs = async <TSchema extends z.ZodType>(
   return parsed.data;
 };
 
+const decodeFileName = (encoded: string): string | null => {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The name a response gives its file in `Content-Disposition`: the UTF-8 form (`filename*`), which
+ * keeps accents, before the plain one. `null` when the header names no file.
+ */
+export const readFileName = (response: Response): string | null => {
+  const header = response.headers.get('content-disposition') ?? '';
+  const encoded = /filename\*\s*=\s*UTF-8''([^;\s]+)/i.exec(header)?.[1];
+  const decoded = encoded ? decodeFileName(encoded) : null;
+  if (decoded) return decoded;
+  const plain = /filename\s*=\s*(?:"([^"]+)"|([^;\s"]+))/i.exec(header);
+  return plain?.[1] ?? plain?.[2] ?? null;
+};
+
 /** A `FormData` body is left alone: `fetch` writes its type, with the boundary between the parts. */
 export const withJsonHeaders = (init?: RequestInit): Headers => {
   const headers = new Headers(init?.headers);

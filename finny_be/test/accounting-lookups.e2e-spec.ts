@@ -1,0 +1,332 @@
+import { EMPLOYEE_LOOKUP_LIMIT, EMPLOYEE_LOOKUP_SEARCH_MAX_LENGTH } from '@finny/shared';
+import { EmployeeStatus } from '@prisma/client';
+import { IGroup, openSession, setUpGroup } from './support/actors';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import { accountingLookupsSchema, employeeLookupsSchema } from './support/schemas';
+
+const IP = '203.0.113.131';
+
+/** Voucher types and currencies survive the reset of the database: the rows of this file say so. */
+const OWN = 'ZZ';
+
+const isOwn = ({ code }: { code: string }): boolean => code.startsWith(OWN);
+
+const withoutId = <T extends { id: string }>(row: T): Omit<T, 'id'> => {
+  const rest: Partial<T> = { ...row };
+  delete rest.id;
+  return rest as Omit<T, 'id'>;
+};
+
+describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
+  let app: ITestApp;
+  let group: IGroup;
+
+  const get = async (path: string, email: string, companyId?: string) => {
+    const session = await openSession(app, email, { ip: IP, companyId });
+    return app.api.get(path, { token: session.token });
+  };
+
+  const addEmployees = async (
+    companyId: string,
+    people: readonly { code: string; fullName: string; status?: EmployeeStatus }[],
+  ) => {
+    const department = await app.prisma.department.create({
+      data: { companyId, code: `${OWN}-KT`, name: 'Phòng Kế toán' },
+    });
+    await app.prisma.employee.createMany({
+      data: people.map((person) => ({ companyId, departmentId: department.id, ...person })),
+    });
+    return { id: department.id, code: department.code, name: department.name };
+  };
+
+  beforeAll(async () => {
+    app = await startApp();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    await app.prisma.voucherType.deleteMany({ where: { code: { startsWith: OWN } } });
+    await app.prisma.currency.deleteMany({ where: { code: { startsWith: OWN } } });
+    group = await setUpGroup(app);
+  });
+
+  afterAll(() => app.close());
+
+  describe('GET /accounting/lookups', () => {
+    it('gives the rows in use, by code, of the working company where a catalogue has one', async () => {
+      const { mindra, hoanLong, people } = group;
+      const { prisma } = app;
+      await prisma.voucherType.createMany({
+        data: [
+          { code: `${OWN}-PT`, name: 'Phiếu thu', retention: 'TEN_YEARS' },
+          { code: `${OWN}-PKT`, name: 'Phiếu kế toán', retention: 'TEN_YEARS', isSystem: true },
+          { code: `${OWN}-OFF`, name: 'Phiếu cũ', retention: 'TEN_YEARS', status: 'INACTIVE' },
+        ],
+      });
+      await prisma.currency.createMany({
+        data: [
+          { code: `${OWN}U`, name: 'Đô la Mỹ', decimals: 2 },
+          { code: `${OWN}D`, name: 'Đồng Việt Nam', decimals: 0, isBase: true },
+          { code: `${OWN}X`, name: 'Tiền cũ', status: 'INACTIVE' },
+        ],
+      });
+      const account = await prisma.account.create({
+        data: { code: '111', name: 'Tiền mặt', level: 1, type: 'ASSET', balanceNature: 'DEBIT' },
+      });
+      const cashSource = {
+        kind: 'CASH' as const,
+        maxCashBalance: 50_000_000,
+        currencyCode: `${OWN}D`,
+        accountId: account.id,
+        custodianUserId: people.chiefAccountant.id,
+      };
+      await prisma.cashSource.createMany({
+        data: [
+          {
+            ...cashSource,
+            companyId: mindra.id,
+            code: 'QUY-02',
+            name: 'Quỹ phụ',
+            status: 'ACTIVE',
+          },
+          {
+            ...cashSource,
+            companyId: mindra.id,
+            code: 'QUY-01',
+            name: 'Quỹ chính',
+            status: 'ACTIVE',
+          },
+          { ...cashSource, companyId: mindra.id, code: 'QUY-03', name: 'Quỹ chờ duyệt' },
+          {
+            ...cashSource,
+            companyId: mindra.id,
+            code: 'QUY-04',
+            name: 'Quỹ cũ',
+            status: 'INACTIVE',
+          },
+          {
+            ...cashSource,
+            companyId: hoanLong.id,
+            code: 'QUY-HL',
+            name: 'Quỹ HL',
+            status: 'ACTIVE',
+          },
+        ],
+      });
+      const parent = await prisma.expenseItem.create({
+        data: {
+          code: 'CP-VP',
+          name: 'Chi phí văn phòng',
+          nameFold: 'chi phi van phong',
+          level: 1,
+          nature: 'ADMIN',
+          status: 'ACTIVE',
+        },
+      });
+      await prisma.expenseItem.createMany({
+        data: [
+          {
+            code: 'CP-VP-01',
+            name: 'Thuê văn phòng',
+            nameFold: 'thue van phong',
+            parentId: parent.id,
+            level: 2,
+            nature: 'ADMIN',
+            isDeductible: false,
+            status: 'ACTIVE',
+          },
+          { code: 'CP-MOI', name: 'Mới', nameFold: 'moi', level: 1, nature: 'ADMIN' },
+          {
+            code: 'CP-CU',
+            name: 'Cũ',
+            nameFold: 'cu',
+            level: 1,
+            nature: 'ADMIN',
+            status: 'INACTIVE',
+          },
+        ],
+      });
+      await prisma.project.create({
+        data: {
+          companyId: mindra.id,
+          code: 'DA-02',
+          name: 'Dự án hai',
+          subItems: {
+            create: [
+              { code: 'HM-02', name: 'Thi công', nameFold: 'thi cong' },
+              { code: 'HM-01', name: 'Thiết kế', nameFold: 'thiet ke' },
+              { code: 'HM-03', name: 'Bỏ', nameFold: 'bo', status: 'INACTIVE' },
+            ],
+          },
+        },
+      });
+      await prisma.project.createMany({
+        data: [
+          { companyId: mindra.id, code: 'DA-01', name: 'Dự án một' },
+          { companyId: mindra.id, code: 'DA-03', name: 'Dự án đã đóng', status: 'CLOSED' },
+          { companyId: hoanLong.id, code: 'DA-HL', name: 'Dự án của Hoàn Long' },
+        ],
+      });
+
+      const reply = await get('/accounting/lookups', people.chiefAccountant.email, mindra.id);
+
+      expect(reply.status).toBe(200);
+      const lookups = accountingLookupsSchema.parse(reply.data);
+      expect(lookups.documentTypes.filter(isOwn).map(({ code, name }) => ({ code, name }))).toEqual(
+        [
+          { code: `${OWN}-PKT`, name: 'Phiếu kế toán' },
+          { code: `${OWN}-PT`, name: 'Phiếu thu' },
+        ],
+      );
+      expect(lookups.currencies.filter(isOwn)).toEqual([
+        { code: `${OWN}D`, name: 'Đồng Việt Nam', decimals: 0, isBase: true },
+        { code: `${OWN}U`, name: 'Đô la Mỹ', decimals: 2, isBase: false },
+      ]);
+      const ledgerAccount = { id: account.id, code: account.code, name: account.name };
+      expect(lookups.cashSources.map(withoutId)).toEqual([
+        {
+          code: 'QUY-01',
+          name: 'Quỹ chính',
+          kind: 'CASH',
+          currencyCode: `${OWN}D`,
+          account: ledgerAccount,
+        },
+        {
+          code: 'QUY-02',
+          name: 'Quỹ phụ',
+          kind: 'CASH',
+          currencyCode: `${OWN}D`,
+          account: ledgerAccount,
+        },
+      ]);
+      expect(lookups.expenseItems.map(withoutId)).toEqual([
+        { code: 'CP-VP', name: 'Chi phí văn phòng', parentId: null, level: 1, isDeductible: true },
+        {
+          code: 'CP-VP-01',
+          name: 'Thuê văn phòng',
+          parentId: parent.id,
+          level: 2,
+          isDeductible: false,
+        },
+      ]);
+      expect(
+        lookups.projects.map(({ code, subItems }) => ({
+          code,
+          subItems: subItems.map((item) => item.code),
+        })),
+      ).toEqual([
+        { code: 'DA-01', subItems: [] },
+        { code: 'DA-02', subItems: ['HM-01', 'HM-02'] },
+      ]);
+    });
+
+    it('refuses whoever has no View on FIN-13 at the working company', async () => {
+      const reply = await get('/accounting/lookups', group.people.hrHead.email);
+
+      expect(reply.status).toBe(403);
+    });
+
+    it('refuses whoever holds the administrator role (mục 2.1)', async () => {
+      const reply = await get('/accounting/lookups', group.people.administrator.email);
+
+      expect(reply.status).toBe(403);
+    });
+  });
+
+  describe('GET /accounting/lookups/employees', () => {
+    const search = async (q: string, companyId = group.mindra.id) => {
+      const reply = await get(
+        `/accounting/lookups/employees?q=${encodeURIComponent(q)}`,
+        group.people.chiefAccountant.email,
+        companyId,
+      );
+      expect(reply.status).toBe(200);
+      return employeeLookupsSchema.parse(reply.data);
+    };
+
+    const codesOf = (rows: readonly { code: string }[]) => rows.map(({ code }) => code);
+
+    beforeEach(async () => {
+      await addEmployees(group.hoanLong.id, [{ code: `${OWN}9003`, fullName: 'Lê Thị Ánh' }]);
+    });
+
+    it('finds the employees of the working company by code or name, accents and case ignored', async () => {
+      const department = await addEmployees(group.mindra.id, [
+        { code: `${OWN}9002`, fullName: 'Trần Ánh Dương' },
+        { code: `${OWN}9001`, fullName: 'Nguyễn Văn Ánh' },
+        { code: `${OWN}9004`, fullName: 'Phạm Minh Châu' },
+      ]);
+
+      const byName = await search('ÁNH');
+
+      expect(byName.map(withoutId)).toEqual([
+        { code: `${OWN}9001`, name: 'Nguyễn Văn Ánh', department, isResigned: false },
+        { code: `${OWN}9002`, name: 'Trần Ánh Dương', department, isResigned: false },
+      ]);
+      expect(codesOf(await search('zz900'))).toEqual([`${OWN}9001`, `${OWN}9002`, `${OWN}9004`]);
+    });
+
+    it('offers a resigned employee only for the whole code or three characters of the name (FIN-01 QT-43.1b)', async () => {
+      await addEmployees(group.mindra.id, [
+        { code: `${OWN}9001`, fullName: 'Nguyễn Văn Ánh' },
+        { code: `${OWN}9002`, fullName: 'Trần Ánh Dương', status: EmployeeStatus.RESIGNED },
+      ]);
+
+      expect(codesOf(await search(''))).not.toContain(`${OWN}9002`);
+      expect(codesOf(await search('zz900'))).toEqual([`${OWN}9001`]);
+      // Two characters of the name: the working one only (the people of the setup match too).
+      const byTwo = codesOf(await search('án'));
+      expect(byTwo).toContain(`${OWN}9001`);
+      expect(byTwo).not.toContain(`${OWN}9002`);
+
+      const byName = await search('ánh');
+      expect(byName.map(({ code, isResigned }) => ({ code, isResigned }))).toEqual([
+        { code: `${OWN}9001`, isResigned: false },
+        { code: `${OWN}9002`, isResigned: true },
+      ]);
+      expect(codesOf(await search('zz9002'))).toEqual([`${OWN}9002`]);
+    });
+
+    it(`answers ${EMPLOYEE_LOOKUP_LIMIT} at most, the first by code`, async () => {
+      const codes = Array.from(
+        { length: EMPLOYEE_LOOKUP_LIMIT + 3 },
+        (_, index) => `${OWN}8${String(index).padStart(3, '0')}`,
+      );
+      await addEmployees(
+        group.mindra.id,
+        [...codes].reverse().map((code) => ({ code, fullName: 'Người Thử' })),
+      );
+
+      expect(codesOf(await search('zz8'))).toEqual(codes.slice(0, EMPLOYEE_LOOKUP_LIMIT));
+    });
+
+    it('takes % and _ as the characters they are', async () => {
+      await addEmployees(group.mindra.id, [{ code: `${OWN}9001`, fullName: 'Nguyễn Văn Ánh' }]);
+
+      expect(await search('%')).toEqual([]);
+      expect(await search('zz_001')).toEqual([]);
+    });
+
+    it('refuses a search longer than the limit', async () => {
+      const reply = await get(
+        `/accounting/lookups/employees?q=${'a'.repeat(EMPLOYEE_LOOKUP_SEARCH_MAX_LENGTH + 1)}`,
+        group.people.chiefAccountant.email,
+      );
+
+      expect(reply.status).toBe(400);
+    });
+
+    it('needs View on FIN-13, not on the employee records, and refuses the administrator', async () => {
+      const { people } = group;
+
+      expect(
+        (await get('/accounting/lookups/employees', people.chiefAccountant.email)).status,
+      ).toBe(200);
+      expect((await get('/accounting/lookups/employees', people.hrHead.email)).status).toBe(403);
+      expect((await get('/accounting/lookups/employees', people.administrator.email)).status).toBe(
+        403,
+      );
+    });
+  });
+});

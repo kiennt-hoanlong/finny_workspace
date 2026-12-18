@@ -9,8 +9,11 @@ import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, ApiError } from '@/lib';
 import {
+  accountingLookupsFixture,
   bookRateFixture,
+  employeeLookupFixture,
   journalEntryCopyFixture,
+  journalEntryDetailFixture,
   journalEntryFixture,
   journalEntryInputFixture,
   journalEntryPreviewFixture,
@@ -26,12 +29,16 @@ import {
 import {
   createJournalEntry,
   deleteJournalEntry,
+  downloadJournalAttachment,
+  getAccountingLookups,
   getBookRate,
+  getJournalEntry,
   getJournalEntryCopy,
   getNextDocumentNumber,
   getPostingSuggestions,
   postJournalEntry,
   previewJournalEntry,
+  searchLookupEmployees,
   updateJournalEntry,
   uploadJournalFile,
 } from './api';
@@ -176,5 +183,45 @@ describe('readJournalIssues', () => {
     ['a failure that is not a refusal', new TypeError('Failed to fetch')],
   ])('is empty for %s', (_case, error) => {
     expect(readJournalIssues(error)).toEqual([]);
+  });
+});
+
+describe('reading one entry, and what the form chooses from', () => {
+  it('reads the entry of a page, and the bytes of one of its files', async () => {
+    const requests = recordRequests();
+
+    const entry = await getJournalEntry(id);
+    const file = await downloadJournalAttachment({ entryId: id, attachmentId: 'ja 1' });
+
+    expect(entry).toEqual(journalEntryDetailFixture);
+    expect(await file.text()).toBe('%PDF-1.7');
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'GET /journal-entries/je-1',
+      'GET /journal-entries/je-1/attachments/ja%201/file',
+    ]);
+  });
+
+  it('refuses an entry that says something the page does not know how to offer', async () => {
+    server.use(
+      http.get('*/journal-entries/:id', () =>
+        HttpResponse.json({ ...journalEntryDetailFixture, allowedActions: ['SHRED'] }),
+      ),
+    );
+
+    await expect(getJournalEntry(id)).rejects.toBeInstanceOf(ApiContractError);
+  });
+
+  it('reads the catalogues, and the employees that match what is typed', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/accounting/lookups/employees', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(employeeLookupFixture);
+      }),
+    );
+
+    expect(await getAccountingLookups()).toEqual(accountingLookupsFixture);
+    expect(await searchLookupEmployees({ q: 'an nhiên' })).toEqual(employeeLookupFixture);
+    expect(asked).toEqual(['?q=an+nhi%C3%AAn']);
   });
 });

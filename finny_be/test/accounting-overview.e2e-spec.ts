@@ -85,6 +85,7 @@ describe('FIN-13 UC 4.7 bước 12: the "Kế toán" page', () => {
     expect(overview.periods).toEqual(
       [next, current, previous].map((period) => ({
         id: period?.id,
+        fiscalYear: 2026,
         startDate: dayOf(period?.startDate ?? new Date(0)),
         endDate: dayOf(period?.endDate ?? new Date(0)),
         isLocked: period?.id === previous?.id,

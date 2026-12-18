@@ -1,12 +1,15 @@
 import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import {
+  getAccountingLookups,
   getAccountingOverview,
   getBookRate,
+  getJournalEntry,
   getJournalEntryCopy,
   getNextDocumentNumber,
   getPostingSuggestions,
   previewJournalEntry,
+  searchLookupEmployees,
 } from './api';
 
 import type {
@@ -22,6 +25,7 @@ import type { IJournalEntryCopyQuery } from './types';
 export const journalEntryKeys = {
   all: ['journal-entries'] as const,
   overview: () => [...journalEntryKeys.all, 'overview'] as const,
+  detail: (id: string | null) => [...journalEntryKeys.all, 'detail', id] as const,
   preview: (input: IJournalEntryInput | null) =>
     [...journalEntryKeys.all, 'preview', input] as const,
   nextDocumentNumber: (query: INextDocumentNumberQuery | null) =>
@@ -38,7 +42,24 @@ export const journalEntryCopyKeys = {
   detail: (query: IJournalEntryCopyQuery | null) => [...journalEntryCopyKeys.all, query] as const,
 };
 
+/** FIN-02 catalogues. Apart from the entries: writing an entry changes none of them. */
+export const accountingLookupKeys = {
+  all: ['accounting-lookups'] as const,
+  lists: () => [...accountingLookupKeys.all, 'lists'] as const,
+  employees: (q: string) => [...accountingLookupKeys.all, 'employees', q] as const,
+};
+
+/** A catalogue changes a few times a year: a form does not read it again each time it opens. */
+const LOOKUPS_STALE_MS = 5 * 60_000;
+
 // Each takes `null` while the form does not say enough to ask: nothing is sent then.
+
+/** The page of an entry, and the form of a draft; `null` while the address gives no id. */
+export const journalEntryDetailOptions = (id: string | null) =>
+  queryOptions({
+    queryKey: journalEntryKeys.detail(id),
+    queryFn: id ? async () => getJournalEntry(id) : skipToken,
+  });
 
 export const journalEntryPreviewOptions = (input: IJournalEntryInput | null) =>
   queryOptions({
@@ -82,3 +103,18 @@ export const journalEntryCopyOptions = (query: IJournalEntryCopyQuery | null) =>
 /** Under the keys of the entries: a draft saved, posted or deleted changes the count. */
 export const accountingOverviewOptions = () =>
   queryOptions({ queryKey: journalEntryKeys.overview(), queryFn: getAccountingOverview });
+
+export const accountingLookupsOptions = () =>
+  queryOptions({
+    queryKey: accountingLookupKeys.lists(),
+    queryFn: getAccountingLookups,
+    staleTime: LOOKUPS_STALE_MS,
+  });
+
+/** Nothing is asked until something is typed. */
+export const employeeLookupOptions = (q: string) =>
+  queryOptions({
+    queryKey: accountingLookupKeys.employees(q),
+    queryFn: q ? async () => searchLookupEmployees({ q }) : skipToken,
+    staleTime: LOOKUPS_STALE_MS,
+  });

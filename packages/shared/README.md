@@ -11,6 +11,12 @@ Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend v
 | `src/partner.ts`                                                                         | Danh bạ đối tác (FIN-03): enum `EPartner*`, `IPartner`, `IPartnerGroup`, các input và query, giới hạn độ dài, `normalizePartnerCode`, `normalizeTaxCode` |
 | `src/journal-entry.ts`                                                                   | Bút toán (FIN-13): trạng thái, loại, nguồn, mã các điều sai (`EJournalIssueCode`, `EJournalBlockerCode`) và `IJournalIssue`, giới hạn độ dài             |
 | `src/journal-entry-api.ts`                                                               | Thân vào, ra của các route lập nháp và ghi sổ (FIN-13 nhóm G1, G2)                                                                                       |
+| `src/general-journal-api.ts`                                                             | Thân vào, ra của Sổ Nhật ký chung, thẻ bút toán nháp và đã hủy, lịch sử thay đổi của bút toán (FIN-13 nhóm G4)                                           |
+| `src/ledger-api.ts`                                                                      | Thân vào, ra của sổ cái, bảng cân đối số phát sinh, số dư theo đối tượng (FIN-13 nhóm G5)                                                                |
+| `src/reconciliation-api.ts`                                                              | Thân vào, ra của Đối soát số dư: lượt đối soát, dòng chênh lệch, đánh dấu đã xử lý, tính lại số dư (FIN-13 nhóm G7)                                      |
+| `src/payroll-import-api.ts`                                                              | Thân vào, ra của Lương nhập bù: lần nhập, điều sai của tệp, ghi sổ, hủy (FIN-13 nhóm G8)                                                                 |
+| `src/journal-entry-detail.ts`                                                            | Một bút toán như trang chi tiết đọc: kỳ, bút toán liên quan, các thao tác được phép (`EJournalEntryAction`)                                              |
+| `src/accounting-overview.ts`, `src/accounting-lookups.ts`                                | Trang Tổng hợp của nhóm Kế toán; danh mục cho ô chọn của form bút toán và ô tìm nhân viên                                                                |
 | `src/cash-flow.ts`, `src/ledger-check.ts`, `src/payroll-import.ts`, `src/misa-export.ts` | Enum của dòng tiền, đối soát và kiểm mã sổ, lương nhập bù, xuất sang MISA (FIN-13)                                                                       |
 
 ## Hai bên dùng thế nào

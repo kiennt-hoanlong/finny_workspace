@@ -3,11 +3,14 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  ECashSourceKind,
   EDocumentNumberSource,
+  EJournalEntryAction,
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
   EJournalEntryKind,
   EJournalEntryOrigin,
+  EJournalEntryRelation,
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
@@ -17,12 +20,15 @@ import {
 } from '@finny/shared';
 
 import type {
+  IAccountingLookups,
   IAccountingOverview,
   IBookRate,
   ICashFlowLine,
   ICreateJournalEntryInput,
+  IEmployeeLookup,
   IJournalEntry,
   IJournalEntryCopy,
+  IJournalEntryDetail,
   IJournalEntryInput,
   IJournalEntryLine,
   IJournalEntryLineInput,
@@ -58,14 +64,16 @@ const emptyCopyLine: Omit<TJournalEntryCopyLine, 'lineNo' | 'account'> = {
   foreignAmount: null,
   lineExchangeRate: null,
   rateType: null,
-  rateBank: null,
-  exchangeRateId: null,
-  rateDate: null,
   rateOverrideReason: null,
   description: null,
 };
 
-const emptyLine = { ...emptyCopyLine, suggestedBookRate: null, roundingAdjusted: false };
+const emptyLine = {
+  ...emptyCopyLine,
+  suggestedBookRate: null,
+  roundingAdjusted: false,
+  payrollMasked: false,
+};
 
 const rentLine: IJournalEntryLine = {
   ...emptyLine,
@@ -117,9 +125,6 @@ export const journalEntryFixture: IJournalEntry = {
   description: 'Thuê văn phòng tháng 1',
   currencyCode: ACCOUNTING_CURRENCY,
   exchangeRate: '1.000000',
-  exchangeRateId: null,
-  rateBank: null,
-  rateDate: null,
   template: null,
   inputMode: EJournalEntryInputMode.Line,
   entryNumber: null,
@@ -173,8 +178,6 @@ const toLineInput = (line: IJournalEntryLine): IJournalEntryLineInput => ({
   foreignAmount: line.foreignAmount,
   lineExchangeRate: line.lineExchangeRate,
   rateType: line.rateType,
-  rateBankId: line.rateBank?.id ?? null,
-  exchangeRateId: line.exchangeRateId,
   rateOverrideReason: line.rateOverrideReason,
 });
 
@@ -189,8 +192,6 @@ export const journalEntryInputFixture: IJournalEntryInput & ICreateJournalEntryI
   description: journalEntryFixture.description,
   currencyCode: ACCOUNTING_CURRENCY,
   exchangeRate: journalEntryFixture.exchangeRate,
-  exchangeRateId: null,
-  rateBankId: null,
   templateId: null,
   inputMode: EJournalEntryInputMode.Line,
   lines: [rentLine, bankLine].map(toLineInput),
@@ -262,9 +263,6 @@ export const journalEntryCopyFixture: IJournalEntryCopy = {
   description: journalEntryFixture.description,
   currencyCode: ACCOUNTING_CURRENCY,
   exchangeRate: '1.000000',
-  exchangeRateId: null,
-  rateBank: null,
-  rateDate: null,
   template: null,
   inputMode: EJournalEntryInputMode.Line,
   lines: [
@@ -312,11 +310,128 @@ export const uploadedJournalFileFixture: IUploadedJournalFile = {
   duplicateOf: null,
 };
 
+const openPeriod = {
+  id: 'ap-2027-01',
+  fiscalYear: 2027,
+  startDate: '2027-01-01',
+  endDate: '2027-01-31',
+  isLocked: false,
+};
+
+/** The draft on its own page, read by its author: it can be edited, deleted, posted, duplicated. */
+export const journalEntryDetailFixture: IJournalEntryDetail = {
+  ...journalEntryFixture,
+  period: openPeriod,
+  needsMisaReexport: false,
+  related: [],
+  payrollImport: null,
+  allowedActions: [
+    EJournalEntryAction.Duplicate,
+    EJournalEntryAction.EditDraft,
+    EJournalEntryAction.DeleteDraft,
+    EJournalEntryAction.Post,
+  ],
+};
+
+/** Once posted, exported to MISA, then reversed by a draft that waits to be posted. */
+export const postedJournalEntryDetailFixture: IJournalEntryDetail = {
+  ...postedJournalEntryFixture,
+  period: openPeriod,
+  needsMisaReexport: true,
+  related: [
+    {
+      relation: EJournalEntryRelation.Reversal,
+      id: 'je-2',
+      entryNumber: null,
+      status: EJournalEntryStatus.Draft,
+      kind: EJournalEntryKind.Reversal,
+      postingDate: '2027-01-20',
+      reason: 'Hợp đồng thuê bị hủy',
+    },
+  ],
+  payrollImport: null,
+  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Duplicate],
+};
+
+/** What Mindra chooses from: dong and dollars, two bank accounts, one project with two items. */
+export const accountingLookupsFixture: IAccountingLookups = {
+  documentTypes: [
+    { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán' },
+    { id: 'dt-pc', code: 'PC', name: 'Phiếu chi' },
+  ],
+  currencies: [
+    { code: ACCOUNTING_CURRENCY, name: 'Đồng Việt Nam', decimals: 0, isBase: true },
+    { code: 'USD', name: 'Đô la Mỹ', decimals: 2, isBase: false },
+  ],
+  cashSources: [
+    {
+      ...fundSource,
+      kind: ECashSourceKind.Bank,
+      currencyCode: ACCOUNTING_CURRENCY,
+      account: bankAccount,
+    },
+    {
+      id: 'fs-vcb-usd',
+      code: 'VCB02',
+      name: 'Vietcombank 0071 370 456 (USD)',
+      kind: ECashSourceKind.Bank,
+      currencyCode: 'USD',
+      account: { id: 'acc-1122', code: '1122', name: 'Tiền gửi ngân hàng ngoại tệ' },
+    },
+  ],
+  expenseItems: [
+    {
+      id: 'ei-office',
+      code: 'CP010',
+      name: 'Chi phí văn phòng',
+      parentId: null,
+      level: 1,
+      isDeductible: true,
+    },
+    { ...rentItem, parentId: 'ei-office', level: 2, isDeductible: true },
+  ],
+  projects: [
+    {
+      id: 'pj-ocean',
+      code: 'DA001',
+      name: 'Ocean Park',
+      subItems: [
+        { id: 'pji-1', code: 'HM01', name: 'Thiết kế' },
+        { id: 'pji-2', code: 'HM02', name: 'Thi công' },
+      ],
+    },
+  ],
+};
+
+export const employeeLookupFixture: IEmployeeLookup[] = [
+  {
+    id: 'emp-12',
+    code: 'NV0012',
+    name: 'Nguyễn Văn An',
+    department: { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán' },
+    isResigned: false,
+  },
+  // Found by name after leaving (FIN-01 QT-43.1b).
+  {
+    id: 'emp-31',
+    code: 'NV0031',
+    name: 'Lê Thị An Nhiên',
+    department: { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán' },
+    isResigned: true,
+  },
+];
+
 /** Figma 385:700 as Mindra sees it on 28/01/2027, with one earlier period that is locked. */
 export const accountingOverviewFixture: IAccountingOverview = {
   periods: [
-    { id: 'ap-2027-01', startDate: '2027-01-01', endDate: '2027-01-31', isLocked: false },
-    { id: 'ap-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', isLocked: true },
+    openPeriod,
+    {
+      id: 'ap-2026-12',
+      fiscalYear: 2026,
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      isLocked: true,
+    },
   ],
   currentPeriodId: 'ap-2027-01',
   draftCount: 2,

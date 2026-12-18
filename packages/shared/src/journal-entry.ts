@@ -87,6 +87,13 @@ export const EEntrySide = {
 
 export type EEntrySide = (typeof EEntrySide)[keyof typeof EEntrySide];
 
+/** A balance: how much, and on which side. */
+export interface ISidedAmount {
+  side: EEntrySide;
+  /** In dong, never negative. */
+  amount: number;
+}
+
 export const EJournalAttachmentPurpose = {
   Evidence: 'EVIDENCE',
   /** What a reversal is made on the ground of. Counts as an attached file too. */
@@ -160,11 +167,11 @@ export const EJournalIssueCode = {
   PairInvalid: 'PAIR_INVALID',
   /** `params.missing`: the fields, out of `documentTypeId`, `documentNumber`, `documentDate`. */
   DocumentInfoMissing: 'DOCUMENT_INFO_MISSING',
-  /** QT-09 c. */
+  /** QT-09 c. `params.cycleKey`: the numbering cycle the number is already used in. */
   DocumentNumberDuplicate: 'DOCUMENT_NUMBER_DUPLICATE',
   /** QT-10 i. `params.lastIssuedNumber`: `null` when the sequence has given none yet. */
   DocumentNumberExceedsSequence: 'DOCUMENT_NUMBER_EXCEEDS_SEQUENCE',
-  /** QT-10 g. */
+  /** QT-10 g. `params.documentTypeName`, `params.cycleKey`, `params.lockedPeriod` (`YYYY-MM`). */
   DocumentSequenceClosed: 'DOCUMENT_SEQUENCE_CLOSED',
   /** `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. */
   LineAccountNotPostable: 'LINE_ACCOUNT_NOT_POSTABLE',
@@ -188,7 +195,7 @@ export const EJournalIssueCode = {
   RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
   /** The book rate differs from the one computed, and no reason says why. */
   BookRateReasonRequired: 'BOOK_RATE_REASON_REQUIRED',
-  /** A reversal whose original is no longer posted (UC 4.4, 6h). */
+  /** A reversal whose original is no longer posted (UC 4.4, 6h). `params.originalEntryNumber`. */
   ReversalOriginalNotPosted: 'REVERSAL_ORIGINAL_NOT_POSTED',
 } as const;
 

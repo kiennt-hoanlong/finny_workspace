@@ -1,0 +1,89 @@
+import {
+  ECashSourceKind,
+  IAccountingLookups,
+  ICashSourceLookup,
+  ICodedRef,
+  ICurrencyLookup,
+  IEmployeeLookup,
+  IExpenseItemLookup,
+  IProjectLookup,
+} from '@finny/shared';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class AccountingCodedRefDto implements ICodedRef {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class CurrencyLookupDto implements ICurrencyLookup {
+  @ApiProperty({ example: 'USD' })
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ example: 2 })
+  decimals!: number;
+
+  @ApiProperty()
+  isBase!: boolean;
+}
+
+export class CashSourceLookupDto extends AccountingCodedRefDto implements ICashSourceLookup {
+  @ApiProperty({ enum: ECashSourceKind })
+  kind!: ECashSourceKind;
+
+  @ApiProperty({ example: 'VND' })
+  currencyCode!: string;
+
+  @ApiProperty({ type: AccountingCodedRefDto })
+  account!: AccountingCodedRefDto;
+}
+
+export class ExpenseItemLookupDto extends AccountingCodedRefDto implements IExpenseItemLookup {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  parentId!: string | null;
+
+  @ApiProperty({ example: 1 })
+  level!: number;
+
+  @ApiProperty()
+  isDeductible!: boolean;
+}
+
+export class ProjectLookupDto extends AccountingCodedRefDto implements IProjectLookup {
+  @ApiProperty({ type: AccountingCodedRefDto, isArray: true })
+  subItems!: AccountingCodedRefDto[];
+}
+
+/** Every list is in the order of its codes. */
+export class AccountingLookupsResponseDto implements IAccountingLookups {
+  @ApiProperty({ type: AccountingCodedRefDto, isArray: true })
+  documentTypes!: AccountingCodedRefDto[];
+
+  @ApiProperty({ type: CurrencyLookupDto, isArray: true })
+  currencies!: CurrencyLookupDto[];
+
+  @ApiProperty({ type: CashSourceLookupDto, isArray: true })
+  cashSources!: CashSourceLookupDto[];
+
+  @ApiProperty({ type: ExpenseItemLookupDto, isArray: true })
+  expenseItems!: ExpenseItemLookupDto[];
+
+  @ApiProperty({ type: ProjectLookupDto, isArray: true })
+  projects!: ProjectLookupDto[];
+}
+
+export class EmployeeLookupResponseDto extends AccountingCodedRefDto implements IEmployeeLookup {
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  department!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ description: 'The record is "Đã nghỉ việc".' })
+  isResigned!: boolean;
+}

@@ -37,14 +37,14 @@ export interface IJournalLineDimensionsInput {
   dueDate: string | null;
 }
 
-/** The foreign-currency part of a line. Every field is `null` on a line in dong. */
+/**
+ * The foreign-currency part of a line. Every field is `null` on a line in dong. The rate is typed from
+ * the voucher: Finny keeps no table of rates.
+ */
 export interface IJournalLineCurrencyInput {
   foreignAmount: string | null;
   lineExchangeRate: string | null;
   rateType: EExchangeRateType | null;
-  rateBankId: string | null;
-  /** The row of the rate table it was taken from; `null` for a rate typed from the voucher. */
-  exchangeRateId: string | null;
   /** Why the book rate differs from the one the server computes. */
   rateOverrideReason: string | null;
 }
@@ -93,9 +93,8 @@ export interface IJournalEntryInput {
   expectedDocumentNumber: string | null;
   description: string;
   currencyCode: string;
+  /** Typed by the user: what the lines converted at the actual rate start from. */
   exchangeRate: string;
-  exchangeRateId: string | null;
-  rateBankId: string | null;
   templateId: string | null;
   inputMode: EJournalEntryInputMode;
   lines: IJournalEntryLineInput[];
@@ -145,10 +144,7 @@ export interface IJournalEntryLine {
   foreignAmount: string | null;
   lineExchangeRate: string | null;
   rateType: EExchangeRateType | null;
-  rateBank: ICodedRef | null;
-  exchangeRateId: string | null;
-  rateDate: string | null;
-  /** The book rate the server computed when the line was saved. */
+
   suggestedBookRate: string | null;
   rateOverrideReason: string | null;
   description: string | null;
@@ -156,6 +152,11 @@ export interface IJournalEntryLine {
   contraAccountText: string;
   /** "Đã cộng phần làm tròn" (QT-03 e). */
   roundingAdjusted: boolean;
+  /**
+   * A payroll line read by someone who may not see salaries: `employee` is `null`, and the page says
+   * the name is hidden.
+   */
+  payrollMasked: boolean;
 }
 
 export interface IJournalAttachment {
@@ -205,9 +206,6 @@ export interface IJournalEntry {
   description: string;
   currencyCode: string;
   exchangeRate: string;
-  exchangeRateId: string | null;
-  rateBank: ICodedRef | null;
-  rateDate: string | null;
   template: ICodedRef | null;
   inputMode: EJournalEntryInputMode;
   /** Given when the entry is posted, such as "BT-2027-00001". */
@@ -291,12 +289,12 @@ export interface IClearedJournalField {
 /** The line of a copy: not saved, so without what saving gives it. */
 export type TJournalEntryCopyLine = Omit<
   IJournalEntryLine,
-  'id' | 'suggestedBookRate' | 'contraAccountText' | 'roundingAdjusted'
+  'id' | 'suggestedBookRate' | 'contraAccountText' | 'roundingAdjusted' | 'payrollMasked'
 >;
 
 /**
  * `GET /journal-entries/:id/copy-template` (QT-77): the form filled from another entry. Dated today,
- * with today's rates, without a number and without files. Nothing is created until it is saved.
+ * without a number and without files. Nothing is created until it is saved.
  */
 export interface IJournalEntryCopy extends Pick<
   IJournalEntry,
@@ -306,9 +304,6 @@ export interface IJournalEntryCopy extends Pick<
   | 'description'
   | 'currencyCode'
   | 'exchangeRate'
-  | 'exchangeRateId'
-  | 'rateBank'
-  | 'rateDate'
   | 'template'
   | 'inputMode'
 > {

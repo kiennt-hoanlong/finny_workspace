@@ -1,10 +1,93 @@
 import { APP_PATHS } from '@/constants';
 
+import type { EJournalEntryCopyKind } from '@finny/shared';
+
 /** The landing page of the "Kế toán" group. */
 export const ACCOUNTING_PATH = APP_PATHS.ledger;
+
+// "Sổ sách": each of its four tabs is a route.
+export const JOURNAL_PATH = APP_PATHS.journal;
+/** The "Bút toán nháp và đã hủy" tab (UC 4.7 bước 10). */
+export const JOURNAL_DRAFTS_PATH = APP_PATHS.journalDrafts;
+export const GENERAL_LEDGER_PATH = APP_PATHS.generalLedger;
+export const SUB_LEDGER_PATH = APP_PATHS.subLedger;
+
+// "Số dư".
+export const TRIAL_BALANCE_PATH = APP_PATHS.trialBalance;
+export const PARTY_BALANCES_PATH = APP_PATHS.partyBalances;
+
 export const NEW_JOURNAL_ENTRY_PATH = APP_PATHS.journalEntryNew;
-/** The "Bút toán nháp và đã hủy" tab of "Sổ Nhật ký chung" (UC 4.7 bước 10). */
-export const JOURNAL_DRAFTS_PATH = `${APP_PATHS.journal}?tab=drafts`;
 export const RECONCILIATION_PATH = APP_PATHS.reconciliation;
 export const PAYROLL_IMPORTS_PATH = APP_PATHS.payrollImports;
 export const ENTRY_IMPORTS_PATH = APP_PATHS.entryImports;
+
+// What the router matches. A link is made with the functions below.
+export const JOURNAL_ENTRY_ROUTE = `${APP_PATHS.journalEntries}/:entryId`;
+export const JOURNAL_ENTRY_EDIT_ROUTE = `${JOURNAL_ENTRY_ROUTE}/edit`;
+export const PAYROLL_IMPORT_ROUTE = `${PAYROLL_IMPORTS_PATH}/:importId`;
+
+/** A value left out, or empty, is not written. */
+const withQuery = (path: string, query: Record<string, string | undefined>): string => {
+  const given = Object.entries(query).filter((entry): entry is [string, string] =>
+    Boolean(entry[1]),
+  );
+  return given.length === 0 ? path : `${path}?${new URLSearchParams(given).toString()}`;
+};
+
+/** The page of one entry, whatever its status. `lineId`: the line to bring out. */
+export const journalEntryPath = (id: string, lineId?: string): string =>
+  withQuery(`${APP_PATHS.journalEntries}/${encodeURIComponent(id)}`, { line: lineId });
+
+/** The form of a draft. */
+export const journalEntryEditPath = (id: string): string => `${journalEntryPath(id)}/edit`;
+
+/** The form filled from another entry: "Nhân bản", "Lập lại bút toán đúng". */
+export const copyJournalEntryPath = (copyFrom: string, copyKind: EJournalEntryCopyKind): string =>
+  withQuery(NEW_JOURNAL_ENTRY_PATH, { copyFrom, copyKind });
+
+/** Days are `YYYY-MM-DD`. Without them the page opens on the current period. */
+export interface ILedgerPathQuery {
+  /** The id of the account. */
+  account: string;
+  from?: string;
+  to?: string;
+  q?: string;
+}
+
+/** "Sổ cái" of one account. */
+export const generalLedgerPath = (query: ILedgerPathQuery): string =>
+  withQuery(GENERAL_LEDGER_PATH, { ...query });
+
+export interface ISubLedgerPathQuery extends ILedgerPathQuery {
+  /** The id of the partner. */
+  partner?: string;
+  /** The id of the line to bring out. */
+  line?: string;
+}
+
+/** "Sổ chi tiết" of one account, of one partner when given. */
+export const subLedgerPath = (query: ISubLedgerPathQuery): string =>
+  withQuery(SUB_LEDGER_PATH, { ...query });
+
+export interface IPartyBalancesPathQuery {
+  /** The id of the account. */
+  account: string;
+  /** Ids of periods. */
+  fromPeriod?: string;
+  toPeriod?: string;
+}
+
+/** "Số dư theo đối tượng" of one account. */
+export const partyBalancesPath = (query: IPartyBalancesPathQuery): string =>
+  withQuery(PARTY_BALANCES_PATH, { ...query });
+
+/** "Đối soát số dư", open on one run. */
+export const reconciliationRunPath = (runId: string): string =>
+  withQuery(RECONCILIATION_PATH, { run: runId });
+
+/** "Đối soát số dư", on its "Dòng chưa xử lý" tab. */
+export const OPEN_DISCREPANCIES_PATH = withQuery(RECONCILIATION_PATH, { tab: 'open' });
+
+/** The page of one payroll import. */
+export const payrollImportPath = (id: string): string =>
+  `${PAYROLL_IMPORTS_PATH}/${encodeURIComponent(id)}`;

@@ -25,3 +25,9 @@ export interface IJournalEntryCopyQuery {
   id: string;
   copyKind: EJournalEntryCopyKind;
 }
+
+/** One file of one entry. */
+export interface IJournalAttachmentRef {
+  entryId: string;
+  attachmentId: string;
+}

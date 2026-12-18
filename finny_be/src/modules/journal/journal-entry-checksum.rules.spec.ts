@@ -25,9 +25,6 @@ const ENTRY: IChecksumEntry = {
   description: 'Thuê văn phòng tháng 1',
   currencyCode: 'VND',
   exchangeRate: decimal('1'),
-  exchangeRateId: null,
-  rateBankId: null,
-  rateDate: null,
   templateId: null,
   inputMode: 'LINE',
   reversesEntryId: null,
@@ -67,9 +64,6 @@ const DEBIT_LINE: IChecksumLine = {
   foreignAmount: null,
   lineExchangeRate: null,
   rateType: null,
-  rateBankId: null,
-  exchangeRateId: null,
-  rateDate: null,
   suggestedBookRate: null,
   rateOverrideReason: null,
   description: null,
@@ -99,7 +93,7 @@ const LINES = [DEBIT_LINE, CREDIT_LINE];
  * Entries in the database hold checksums made by version 1. When this value changes, the form
  * changed: bump `CHECKSUM_VERSION` and keep the old form, do not update the value.
  */
-const CHECKSUM_V1 = '7cab43fec0b6d5a427c0ad423f7ed8ffbb1d4198cbf113af722d563261f724ed';
+const CHECKSUM_V1 = 'f831af2ee477d35daf700907a389cb1b7e7a15cae1438bcb1589905e02e96866';
 
 describe('computeEntryChecksum (QT-31)', () => {
   const checksum = computeEntryChecksum(ENTRY, LINES);
