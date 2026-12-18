@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { EntryLinesTable } from '@/features/journal-book';
 
-import { ReversalCard } from './reversal-card';
+import { CorrectionCard } from '../correction-card';
 
 import type { IJournalEntryLine } from '@finny/shared';
 
@@ -17,8 +17,8 @@ const toReversalLines = (lines: readonly IJournalEntryLine[]): IJournalEntryLine
 export const ReversalLinesCard = ({ lines }: { lines: readonly IJournalEntryLine[] }) => {
   const { t } = useTranslation('journalAmend');
   return (
-    <ReversalCard aside={t('reverse.linesNote')} title={t('reverse.linesTitle')}>
+    <CorrectionCard aside={t('reverse.linesNote')} title={t('reverse.linesTitle')}>
       <EntryLinesTable lines={toReversalLines(lines)} />
-    </ReversalCard>
+    </CorrectionCard>
   );
 };

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { AttachmentPicker, useOpenPeriodHint } from '@/features/journal';
 import { cn, DateInput, Field, FieldError, FieldLabel, formatIsoAsVnDate, Input } from '@mindra-ui';
 
-import { ReversalCard } from './reversal-card';
+import { CorrectionCard } from '../correction-card';
 import styles from './reversal.module.css';
 
 import type { IJournalAmendCheck, IJournalEntryDetail } from '@finny/shared';
@@ -42,7 +42,7 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
   const filesText = lacksFiles ? t('reverse.filesRequired') : refusal.fieldTexts.basisFileIds;
 
   return (
-    <ReversalCard aside={t('reverse.requiredNote')} title={t('reverse.cardTitle')}>
+    <CorrectionCard aside={t('reverse.requiredNote')} title={t('reverse.cardTitle')}>
       <div className={styles.fields}>
         <Field className={styles.half}>
           <FieldLabel className={styles.required} htmlFor={`${id}-original`}>
@@ -137,6 +137,6 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
           <FieldError>{filesText}</FieldError>
         </Field>
       </div>
-    </ReversalCard>
+    </CorrectionCard>
   );
 };

@@ -105,5 +105,40 @@
     "failed": "Chưa đính kèm được tệp",
     "periodLocked": "Kỳ {{period}} đã khóa nên không đính kèm được tệp. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi đính kèm",
     "done": "Đã đính kèm tệp vào bút toán {{entryNumber}}"
+  },
+  "revisions": {
+    "title": "Lịch sử sửa",
+    "column": {
+      "no": "Lần",
+      "kind": "Việc",
+      "actor": "Người làm",
+      "at": "Thời điểm",
+      "reason": "Lý do",
+      "open": "Bản chụp"
+    },
+    "kind": {
+      "AMEND": "Sửa",
+      "CANCEL": "Hủy"
+    },
+    "open": "Xem bản chụp",
+    "openLabel": "Xem bản chụp lần {{no}}",
+    "failed": "Chưa tải được lịch sử sửa",
+    "snapshotTitle": "Bản chụp lần sửa {{no}}",
+    "snapshotDescription": {
+      "amend": "Bút toán trước và sau lần sửa. Lý do: {{reason}}",
+      "cancel": "Bút toán lúc bị hủy. Lý do: {{reason}}"
+    },
+    "before": "Bản trước",
+    "after": "Bản sau",
+    "noAfter": "Bút toán đã bị hủy nên không có bản sau.",
+    "close": "Đóng",
+    "empty": "—",
+    "field": {
+      "postingDate": "Ngày hạch toán",
+      "documentDate": "Ngày chứng từ",
+      "documentType": "Loại chứng từ",
+      "documentNumber": "Số chứng từ",
+      "description": "Diễn giải"
+    }
   }
 }
