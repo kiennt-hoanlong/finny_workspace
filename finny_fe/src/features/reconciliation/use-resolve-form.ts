@@ -1,8 +1,9 @@
-import { EApiErrorCode } from '@finny/shared';
+import { DISCREPANCY_ATTACHMENT_MAX_COUNT, EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { useAttachmentUploads } from '@/features/journal';
 import { hasErrorCode } from '@/lib';
 import { useToast } from '@mindra-ui';
 
@@ -23,7 +24,8 @@ interface IResolveFormOptions {
 }
 
 /**
- * The "Xử lý chênh lệch" card (Figma 736:356150): the note and what its two buttons do. A line that
+ * The "Xử lý chênh lệch" card (Figma 736:356150): the note, the evidence files and what its two
+ * buttons do. The files go with "Đánh dấu đã xử lý" only: a recalculation takes none. A line that
  * someone closed first is told in a toast, since the card no longer shows the form once the lists
  * are read again; any other refusal is `error`, which the card shows.
  */
@@ -34,11 +36,18 @@ export const useResolveForm = ({ discrepancyId, onRecalculate }: IResolveFormOpt
     resolver: zodResolver(resolveFormSchema),
     defaultValues: { note: '' },
   });
+  // One file more than a line takes is left out and told under the list (8d).
+  const uploads = useAttachmentUploads({
+    limit: {
+      count: DISCREPANCY_ATTACHMENT_MAX_COUNT,
+      message: t('resolve.fileLimit', { count: DISCREPANCY_ATTACHMENT_MAX_COUNT }),
+    },
+  });
   const marking = useResolveDiscrepancyMutation();
   const mark = ({ note }: TResolveFormValues): void => {
-    // Evidence files come with the last slice of the screen: none is sent yet.
+    const storedFileIds = uploads.files.map(({ storedFileId }) => storedFileId);
     marking.mutate(
-      { discrepancyId, input: { note, storedFileIds: [] } },
+      { discrepancyId, input: { note, storedFileIds } },
       {
         onSuccess: ({ closedCount }) => showToast(t('resolve.marked', { count: closedCount })),
         onError: (error) => {
@@ -50,6 +59,7 @@ export const useResolveForm = ({ discrepancyId, onRecalculate }: IResolveFormOpt
 
   return {
     form,
+    uploads,
     mark: form.handleSubmit(mark),
     recalculate: form.handleSubmit(({ note }) => onRecalculate(note)),
     isMarking: marking.isPending,

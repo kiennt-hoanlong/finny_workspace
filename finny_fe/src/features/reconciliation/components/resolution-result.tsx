@@ -7,6 +7,7 @@ import styles from './reconciliation.module.css';
 import { useLineLabels } from './use-line-labels';
 
 import type { EDiscrepancyResolution, IUserRef } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 interface IResolutionResultProps {
   resolution: EDiscrepancyResolution;
@@ -15,6 +16,8 @@ interface IResolutionResultProps {
   resolvedAt: string | null;
   /** What the person who marked the line wrote. */
   note?: string | null;
+  /** The evidence files of the marking, when it has some. */
+  files?: ReactNode;
 }
 
 /**
@@ -26,6 +29,7 @@ export const ResolutionResult = ({
   resolver,
   resolvedAt,
   note,
+  files,
 }: IResolutionResultProps) => {
   const { t } = useTranslation('reconciliation');
   const { getActor } = useLineLabels();
@@ -43,6 +47,12 @@ export const ResolutionResult = ({
           <dd className={cn(styles.pairValue, 'mindra-text-sm-regular')}>{value}</dd>
         </div>
       ))}
+      {files ? (
+        <div className={styles.pair}>
+          <dt className={cn(styles.pairLabel, 'mindra-text-xs-regular')}>{t('result.files')}</dt>
+          <dd className={styles.pairValue}>{files}</dd>
+        </div>
+      ) : null}
     </dl>
   );
 };
