@@ -107,6 +107,13 @@ describe('PayrollImportPage actions', () => {
       'href',
       '/ledger/entries/je-pi-2026-09-07',
     );
+    // Each entry says what is wrong with it in the words of the journal.
+    expect(
+      within(alert).getByText(/^Dòng 2: tài khoản .*bắt buộc có đối tượng/),
+    ).toBeInTheDocument();
+    expect(
+      within(alert).getByText(/^Tổng Nợ và tổng Có chưa bằng nhau, lệch 500\.000/),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/ledger/payroll-imports/pi-2026-09');
   });
 
@@ -205,6 +212,8 @@ describe('PayrollImportPage actions', () => {
       '/ledger/entries/je-pi-2026-12-01',
     );
     expect(within(alert).getByRole('link', { name: 'Bút toán BT-2026-00037' })).toBeInTheDocument();
+    // A locked period has no sentence of the journal yet: the dialog's own sentence says it.
+    expect(within(alert).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('closes a dialog without sending anything', async () => {

@@ -14,3 +14,10 @@
   color: inherit;
   text-decoration: underline;
 }
+
+/* What is wrong with the entry, as the journal words it. */
+.sentences {
+  margin: var(--mindra-space-0-5) 0 0;
+  padding: 0 0 0 var(--mindra-space-4);
+  list-style: disc;
+}
