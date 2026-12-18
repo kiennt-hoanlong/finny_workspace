@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { GridLookupEditCell, GridNumberEditCell, GridTextEditCell } from './editable-cells';
+import {
+  GridCustomEditCell,
+  GridLookupEditCell,
+  GridNumberEditCell,
+  GridTextEditCell,
+} from './editable-cells';
 
 import type { ReactNode } from 'react';
 
@@ -106,5 +111,49 @@ describe('editable grid cells', () => {
     await userEvent.clear(screen.getByRole('combobox', { name: 'TK Nợ' }));
     await userEvent.type(screen.getByRole('combobox', { name: 'TK Nợ' }), '1111{ArrowDown}{Enter}');
     expect(onCommit.mock.calls).toEqual([['1111']]);
+  });
+
+  it('opens the editor it is given with the focus in it, and closes it when told', async () => {
+    render(
+      <InTable>
+        <GridCustomEditCell display="14/02/2027" label="Hạn thanh toán">
+          {({ close }) => (
+            <>
+              <input aria-label="Hạn thanh toán" defaultValue="14/02/2027" />
+              <button onClick={() => close(true)} type="button">
+                Xong
+              </button>
+            </>
+          )}
+        </GridCustomEditCell>
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Hạn thanh toán: 14/02/2027' }));
+    const hadFocus = document.activeElement === screen.getByRole('textbox');
+    await userEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    expect([hadFocus, screen.queryByRole('textbox'), document.activeElement?.tagName]).toEqual([
+      true,
+      null,
+      'BUTTON',
+    ]);
+  });
+
+  it('closes the editor when the focus leaves the cell, and on Escape', async () => {
+    render(
+      <>
+        <InTable>
+          <GridCustomEditCell display="" label="Đối tác">
+            {() => <input aria-label="Đối tác" />}
+          </GridCustomEditCell>
+        </InTable>
+        <button type="button">Ngoài bảng</button>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Đối tác/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ngoài bảng' }));
+    const closedOnLeave = screen.queryByRole('textbox') === null;
+    await userEvent.click(screen.getByRole('button', { name: /Đối tác/ }));
+    await userEvent.keyboard('{Escape}');
+    expect([closedOnLeave, screen.queryByRole('textbox')]).toEqual([true, null]);
   });
 });

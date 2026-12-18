@@ -14,6 +14,7 @@ import {
   ACCOUNTING_PATH,
   JOURNAL_DRAFTS_PATH,
   JOURNAL_PATH,
+  NEW_JOURNAL_ENTRY_PATH,
   PARTY_BALANCES_PATH,
   PAYROLL_IMPORT_ROUTE,
   PAYROLL_IMPORTS_PATH,
@@ -40,6 +41,7 @@ import {
   JournalDraftsPage,
   JournalPage,
   LoginPage,
+  NewJournalEntryPage,
   NewPartnerPage,
   NotFoundPage,
   PartnerCodeChangePage,
@@ -122,6 +124,8 @@ export const routes: RouteObject[] = [
                   },
                   // The landing page of "Kế toán" (FIN-13 UC 4.7 bước 12).
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
+                  // "Thêm bút toán" (FIN-13 UC 4.2).
+                  { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
                   // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
                   { path: JOURNAL_PATH, element: <JournalPage /> },
                   { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },

@@ -83,5 +83,121 @@
       "uploadFailed": "Tải tệp không thành công. Hãy thử lại",
       "duplicate": "Tệp có nội dung giống tệp {{name}} đã tải lên"
     }
+  },
+  "entryForm": {
+    "breadcrumb": "Đường dẫn",
+    "crumb": "Bút toán",
+    "title": "Thêm bút toán",
+    "requiredNote": "Trường có dấu * là bắt buộc",
+    "general": {
+      "title": "Thông tin chung",
+      "company": "Công ty",
+      "postingDate": "Ngày hạch toán",
+      "documentDate": "Ngày chứng từ",
+      "pickDate": "Chọn ngày",
+      "documentType": "Loại chứng từ",
+      "none": "Chưa chọn",
+      "documentNumber": "Số chứng từ",
+      "expectedNumber": "Số dự kiến, sửa được",
+      "useSystemNumber": "Dùng số hệ thống",
+      "template": "Nghiệp vụ mẫu",
+      "description": "Diễn giải",
+      "currency": "Loại tiền",
+      "exchangeRate": "Tỷ giá",
+      "openPeriod": "Thuộc kỳ đang mở {{period}}"
+    },
+    "lines": {
+      "title": "Các dòng Nợ Có",
+      "line": "Dòng",
+      "account": "Tài khoản",
+      "debit": "Số tiền Nợ",
+      "credit": "Số tiền Có",
+      "partner": "Đối tác",
+      "department": "Phòng ban",
+      "expenseItem": "Hạng mục chi phí",
+      "employee": "Nhân viên",
+      "fundSource": "Nguồn tiền",
+      "dueDate": "Hạn thanh toán",
+      "contraAccount": "Tài khoản đối ứng",
+      "actions": "Thao tác",
+      "cellOfLine": "{{column}} dòng {{lineNo}}",
+      "code": "Mã",
+      "name": "Tên",
+      "emptyLookup": "Không tìm thấy kết quả phù hợp. Hãy thử từ khóa khác",
+      "resigned": "{{name}} (Đã nghỉ việc)",
+      "copy": "Sao chép dòng",
+      "copyLine": "Sao chép dòng {{lineNo}}",
+      "remove": "Xóa dòng",
+      "removeLine": "Xóa dòng {{lineNo}}",
+      "minLines": "Bút toán cần ít nhất hai dòng",
+      "detailOfLine": "Chi tiết dòng {{lineNo}}",
+      "lineDescription": "Diễn giải dòng",
+      "total": "Tổng",
+      "difference": "Chênh lệch Nợ Có: {{amount}}",
+      "add": "Thêm dòng",
+      "cashFlow": "Dòng {{lineNo}} ({{account}}): chỉ tiêu lưu chuyển tiền {{indicator}}, hệ thống điền theo bảng ánh xạ.",
+      "cashFlowUnclassified": "Dòng {{lineNo}} ({{account}}): chưa phân loại chỉ tiêu lưu chuyển tiền."
+    },
+    "attachments": {
+      "title": "Tệp đính kèm",
+      "hint": "Phiếu kế toán cần tệp chứng từ gốc. Thiếu tệp thì bút toán mang nhãn Thiếu tệp."
+    },
+    "actions": {
+      "cancel": "Hủy",
+      "saveAndPost": "Lưu và ghi sổ",
+      "saveDraft": "Lưu nháp"
+    },
+    "createOnly": {
+      "title": "Bạn có quyền lập bút toán nháp. Muốn ghi sổ, hãy nhờ người có quyền Ghi sổ",
+      "body": "Biểu mẫu chỉ có nút Lưu nháp."
+    },
+    "saved": "Đã lưu bút toán nháp",
+    "posted": "Đã ghi sổ bút toán {{entryNumber}}",
+    "savedNotPosted": "Đã lưu bút toán nháp nhưng chưa ghi sổ được",
+    "saveFailed": {
+      "title": "Chưa lưu được bút toán",
+      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại."
+    },
+    "error": {
+      "postingDateRequired": "Chưa nhập ngày hạch toán. Hãy nhập đủ các trường bắt buộc",
+      "exchangeRateRequired": "Chưa nhập tỷ giá. Hãy nhập đủ các trường bắt buộc",
+      "accountRequired": "Chưa nhập tài khoản ở dòng {{lineNo}}. Hãy nhập đủ các trường bắt buộc"
+    },
+    "issue": {
+      "PERIOD_NOT_OPEN": "Kỳ {{period}} đã khóa. Hãy chọn ngày hạch toán thuộc kỳ đang mở",
+      "PERIOD_NOT_FOUND": "Ngày {{date}} chưa thuộc kỳ kế toán nào. Hãy chọn ngày khác hoặc nhờ kế toán trưởng khai báo kỳ",
+      "ENTRY_UNBALANCED": "Tổng Nợ và tổng Có chưa bằng nhau, lệch {{difference}}. Hãy sửa số tiền các dòng",
+      "LINE_AMOUNT_INVALID": "Dòng {{lineNo}} chưa đúng. Hãy nhập một bên Nợ hoặc Có, số tiền lớn hơn 0",
+      "DOCUMENT_NUMBER_DUPLICATE": "Số chứng từ {{number}} đã được dùng trong chu kỳ đánh số {{cycle}}. Hãy dùng số khác",
+      "DOCUMENT_NUMBER_EXCEEDS_SEQUENCE": "Số {{number}} trùng dạng dãy số tự động và lớn hơn số đã cấp gần nhất {{lastIssuedNumber}}. Hãy dùng số khác hoặc để hệ thống cấp số",
+      "noIssuedNumber": "chưa có",
+      "LINE_ACCOUNT_MANUAL_BLOCKED": "Tài khoản {{accountCode}} ở dòng {{lineNo}} đang ở mức kiểm soát Chặn, không nhận bút toán lập tay. Hãy chọn tài khoản khác",
+      "LINE_PARTY_REQUIRED": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có đối tượng. Hãy chọn đối tượng",
+      "LINE_FUND_SOURCE_REQUIRED": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nguồn tiền. Hãy chọn nguồn tiền",
+      "dimension": {
+        "DEPARTMENT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có phòng ban. Hãy chọn phòng ban",
+        "EXPENSE_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí",
+        "EMPLOYEE": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nhân viên. Hãy chọn nhân viên"
+      },
+      "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc công ty này. Hãy chọn nhân viên của công ty {{company}}",
+      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Hạn thanh toán {{dueDate}} ở dòng {{lineNo}} trước ngày chứng từ {{documentDate}}. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi",
+      "DOCUMENT_INFO_MISSING": "Chưa nhập {{fields}}. Hãy nhập đủ thông tin chứng từ",
+      "DOCUMENT_SEQUENCE_CLOSED": "Dãy số tự động của {{documentType}} đã đóng vì kỳ {{period}} đã khóa. Hãy tự nhập số chứng từ",
+      "LINE_ACCOUNT_NOT_POSTABLE": "Tài khoản {{accountCode}} ở dòng {{lineNo}} không nhận bút toán. Hãy chọn tài khoản khác",
+      "LINE_REFERENCE_INACTIVE": "Dòng {{lineNo}}: {{item}} đã ngừng sử dụng. Hãy chọn {{item}} khác",
+      "item": {
+        "partnerId": "đối tác",
+        "employeeId": "nhân viên",
+        "departmentId": "phòng ban",
+        "expenseItemId": "hạng mục chi phí",
+        "fundSourceId": "nguồn tiền",
+        "documentTypeId": "loại chứng từ",
+        "documentNumber": "số chứng từ",
+        "documentDate": "ngày chứng từ"
+      },
+      "DOCUMENT_NUMBER_DUPLICATE_ANY": "Số chứng từ {{number}} đã được dùng. Hãy dùng số khác",
+      "cycleYear": "năm {{year}}",
+      "cycleMonth": "tháng {{month}}"
+    }
   }
 }
