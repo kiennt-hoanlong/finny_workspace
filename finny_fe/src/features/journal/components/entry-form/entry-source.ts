@@ -3,7 +3,7 @@ import { EDocumentNumberSource, EJournalEntryInputMode, JOURNAL_LINES_MIN } from
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
 
-import type { IJournalEntryCopy, TJournalEntryCopyLine } from '@finny/shared';
+import type { IJournalEntry, IJournalEntryCopy, TJournalEntryCopyLine } from '@finny/shared';
 
 import type {
   TEntryFormValues,
@@ -98,5 +98,18 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     inputMode: source.inputMode,
     lines: fill(isPair ? [] : lines.map(toLineRow), JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),
     pairs: fill(isPair ? toPairRows(lines) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
+  };
+};
+
+/**
+ * A saved draft as the form opens it again (UC 4.2, sửa nháp): in the way it was typed, its lines
+ * keeping their ids, and the number the user typed, if any.
+ */
+export const toDraftFormValues = (entry: IJournalEntry): TEntryFormValues => {
+  const isTyped = entry.documentNumberSource === EDocumentNumberSource.Manual;
+  return {
+    ...toEntryFormValues(entry),
+    documentNumberSource: entry.documentNumberSource,
+    documentNumber: isTyped ? (entry.documentNumber ?? '') : '',
   };
 };

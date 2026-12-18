@@ -5,11 +5,12 @@ import { useNavigate } from 'react-router';
 import { useToast } from '@mindra-ui';
 
 import { journalEntryPath } from '../../config';
-import { useCreateJournalEntryMutation } from '../../hooks';
+import { useCreateJournalEntryMutation, useUpdateJournalEntryMutation } from '../../hooks';
+import { getPostedToastText } from '../entry-actions/post-outcome';
 import { toJournalEntryInput } from './entry-input';
 import { getSavedToastKey, toEntryOutcomeState } from './entry-outcome';
 
-import type { ICreateJournalEntryInput } from '@finny/shared';
+import type { ICreateJournalEntryInput, ISavedJournalEntry } from '@finny/shared';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
@@ -25,12 +26,20 @@ interface IEntrySaveInput {
   files: IAttachmentFile[];
   /** The entry the form was filled from, by "Nhân bản" or "Lập lại bút toán đúng". */
   copyOf?: Pick<ICreateJournalEntryInput, 'copiedFromEntryId' | 'copyKind'>;
+  /** The draft the form changes, as it was read; none for a new entry. */
+  draft?: IEntryDraftRef;
+}
+
+/** A saved draft and the version the form was filled from (UC 4.2, sửa nháp). */
+export interface IEntryDraftRef {
+  id: string;
+  version: number;
 }
 
 /**
- * "Lưu nháp" and "Lưu và ghi sổ" of a new entry (UC 4.2 bước 8 to 10). A saved entry opens on its
- * own page, which is told what the save found. A draft that could not be posted is saved all the
- * same: that is not a failed save.
+ * "Lưu nháp" and "Lưu và ghi sổ" of a new entry or of a draft (UC 4.2 bước 8 to 10). A saved entry
+ * opens on its own page, which is told what the save found. A draft that could not be posted is
+ * saved all the same: that is not a failed save.
  */
 export const useEntrySave = ({
   form,
@@ -39,11 +48,25 @@ export const useEntrySave = ({
   expectedDocumentNumber,
   files,
   copyOf,
+  draft,
 }: IEntrySaveInput) => {
   const { t } = useTranslation('journal');
   const navigate = useNavigate();
   const { showToast } = useToast();
   const create = useCreateJournalEntryMutation();
+  const update = useUpdateJournalEntryMutation();
+  const saving = draft ? update : create;
+
+  const handleSaved = (saved: ISavedJournalEntry): void => {
+    const isPosted = saved.postResult?.posted === true;
+    const isRefused = saved.postResult?.posted === false;
+    // A posting that left the entry "Thiếu tệp" is said by the note on its page instead (D12).
+    const text = isPosted
+      ? getPostedToastText(t, saved.entry.entryNumber, saved.notices)
+      : t(getSavedToastKey(saved));
+    if (text) showToast(text, isRefused ? 'destructive' : 'success');
+    void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
+  };
 
   const send =
     (shouldPost: boolean) =>
@@ -54,26 +77,20 @@ export const useEntrySave = ({
           ? { pairs: pairs.compact() }
           : { lines: lines.compact() };
       const input = toJournalEntryInput({ ...values, ...rows }, { expectedDocumentNumber, files });
-      create.mutate(
-        { ...input, ...copyOf, ...(shouldPost ? { post: true } : {}) },
-        {
-          onSuccess: (saved) => {
-            const isRefused = saved.postResult?.posted === false;
-            showToast(
-              t(getSavedToastKey(saved), { entryNumber: saved.entry.entryNumber ?? '' }),
-              isRefused ? 'destructive' : 'success',
-            );
-            void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
-          },
-        },
-      );
+      const post = shouldPost ? { post: true } : {};
+      if (draft) {
+        const { id, version } = draft;
+        update.mutate({ id, input: { ...input, version, ...post } }, { onSuccess: handleSaved });
+        return;
+      }
+      create.mutate({ ...input, ...copyOf, ...post }, { onSuccess: handleSaved });
     };
 
   return {
     saveDraft: form.handleSubmit(send(false)),
     saveAndPost: form.handleSubmit(send(true)),
-    isSaving: create.isPending,
+    isSaving: saving.isPending,
     /** Why the last save was refused; `null` once another one is sent. */
-    error: create.error,
+    error: saving.error,
   };
 };

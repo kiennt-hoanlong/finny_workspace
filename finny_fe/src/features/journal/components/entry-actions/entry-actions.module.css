@@ -1,0 +1,15 @@
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+  margin: 0;
+  padding-inline-start: var(--mindra-space-4);
+}
+
+/* A phone stacks the buttons of the dialog, the one that goes on at the top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

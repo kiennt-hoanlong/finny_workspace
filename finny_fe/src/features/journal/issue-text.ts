@@ -162,6 +162,10 @@ export const formatJournalIssue = (
         dueDate: asDay(slot?.dueDate ?? asText(params.dueDate)),
         documentDate: asDay(documentDate),
       });
+    case EJournalIssueCode.ReversalOriginalNotPosted:
+      return t('entryForm.issue.REVERSAL_ORIGINAL_NOT_POSTED', {
+        entryNumber: asText(params.originalEntryNumber),
+      });
     default:
       return null;
   }
