@@ -12,6 +12,7 @@ import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
 import {
   ACCOUNTING_PATH,
+  GENERAL_LEDGER_PATH,
   JOURNAL_DRAFTS_PATH,
   JOURNAL_PATH,
   NEW_JOURNAL_ENTRY_PATH,
@@ -19,6 +20,7 @@ import {
   PAYROLL_IMPORT_ROUTE,
   PAYROLL_IMPORTS_PATH,
   RECONCILIATION_PATH,
+  SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
@@ -36,6 +38,7 @@ import {
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
+  GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
   JournalDraftsPage,
@@ -60,6 +63,7 @@ import {
   RootLayout,
   RouteError,
   SessionsPage,
+  SubLedgerPage,
   SystemPage,
   TrialBalancePage,
   UserDetailPage,
@@ -128,6 +132,8 @@ export const routes: RouteObject[] = [
                   { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
                   // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
                   { path: JOURNAL_PATH, element: <JournalPage /> },
+                  { path: GENERAL_LEDGER_PATH, element: <GeneralLedgerPage /> },
+                  { path: SUB_LEDGER_PATH, element: <SubLedgerPage /> },
                   { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
                   // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
                   { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },

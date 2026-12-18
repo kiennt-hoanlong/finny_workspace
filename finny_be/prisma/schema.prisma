@@ -100,6 +100,25 @@ model User {
 
   misaMappingChoices MisaMappingRule[] @relation("MisaMappingRuleChosenBy")
 
+  // FIN-13
+  journalEntriesCreated        JournalEntry[]                 @relation("JournalEntryCreatedBy")
+  journalEntriesUpdated        JournalEntry[]                 @relation("JournalEntryUpdatedBy")
+  journalEntriesPosted         JournalEntry[]                 @relation("JournalEntryPostedBy")
+  journalEntriesCancelled      JournalEntry[]                 @relation("JournalEntryCancelledBy")
+  journalAttachmentsAttached   JournalEntryAttachment[]       @relation("JournalAttachmentAttachedBy")
+  journalAttachmentsDetached   JournalEntryAttachment[]       @relation("JournalAttachmentDetachedBy")
+  journalRevisionsOfPostings   JournalEntryRevision[]         @relation("JournalRevisionPreviousPostedBy")
+  journalRevisionsMade         JournalEntryRevision[]         @relation("JournalRevisionEditedBy")
+  cashFlowLinesEdited          CashFlowLine[]                 @relation("CashFlowLineEditedBy")
+  reconciliationRunsTriggered  BalanceReconciliationRun[]     @relation("ReconciliationRunTriggeredBy")
+  balanceDiscrepanciesResolved BalanceDiscrepancy[]           @relation("BalanceDiscrepancyResolvedBy")
+  discrepancyAttachments       BalanceDiscrepancyAttachment[] @relation("DiscrepancyAttachmentAttachedBy")
+  ledgerIntegrityRunsTriggered LedgerIntegrityRun[]           @relation("LedgerIntegrityRunTriggeredBy")
+  payrollImportsCreated        PayrollImport[]                @relation("PayrollImportCreatedBy")
+  payrollImportsPosted         PayrollImport[]                @relation("PayrollImportPostedBy")
+  payrollImportsCancelled      PayrollImport[]                @relation("PayrollImportCancelledBy")
+  misaExports                  MisaExport[]                   @relation("MisaExportExportedBy")
+
   @@map("users")
 }
 
@@ -283,7 +302,20 @@ model Company {
   misaMappingRules MisaMappingRule[]
 
   // FIN-13
-  ledgerState LedgerState?
+  ledgerState               LedgerState?
+  journalEntries            JournalEntry[]
+  journalNumberCounters     JournalNumberCounter[]
+  documentNumberSequences   DocumentNumberSequence[]
+  accountBalances           AccountBalance[]
+  accountPartyBalances      AccountPartyBalance[]
+  balanceReconciliationRuns BalanceReconciliationRun[]
+  balanceDiscrepancies      BalanceDiscrepancy[]
+  ledgerIntegrityRuns       LedgerIntegrityRun[]
+  ledgerIntegrityFindings   LedgerIntegrityFinding[]
+  postingSuggestionStats    PostingSuggestionStat[]
+  payrollImports            PayrollImport[]
+  misaExports               MisaExport[]
+  storedFiles               StoredFile[]
 
   @@map("companies")
 }
@@ -438,6 +470,9 @@ model Department {
 
   misaMappingRules MisaMappingRule[]
 
+  // FIN-13
+  journalEntryLines JournalEntryLine[]
+
   @@unique([companyId, code])
   // Target of the composite foreign keys that stay inside one company.
   @@unique([companyId, id])
@@ -504,6 +539,12 @@ model Employee {
   reports                Employee[]              @relation("EmployeeManager")
   headOf                 Department[]            @relation("DepartmentHead")
   payrollAccountRequests PayrollAccountRequest[]
+
+  // FIN-13
+  journalEntryLines     JournalEntryLine[]
+  payrollJournalEntries JournalEntry[]        @relation("JournalEntryPayrollEmployee")
+  accountPartyBalances  AccountPartyBalance[]
+  balanceDiscrepancies  BalanceDiscrepancy[]
 
   @@unique([companyId, code])
   @@unique([companyId, userId])
@@ -601,6 +642,20 @@ model StoredFile {
 
   regulationSignedFiles AccountingRegulation[] @relation("AccountingRegulationSignedFile")
   replacedFileRecords   ReplacedFile[]         @relation("ReplacedFileFile")
+
+  // FIN-13
+  /// The company the file belongs to: it is attached only to records of that company.
+  companyId                     String?
+  company                       Company?                       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// What it was uploaded or made for (`EStoredFilePurpose`): a route takes only the files of its
+  /// own purpose.
+  purpose                       StoredFilePurpose?
+  /// SHA-256 of the bytes, to tell that the same file is already attached elsewhere.
+  contentHash                   String?                        @db.Char(64)
+  journalEntryAttachments       JournalEntryAttachment[]
+  balanceDiscrepancyAttachments BalanceDiscrepancyAttachment[]
+  payrollImports                PayrollImport[]
+  misaExports                   MisaExport[]
 
   @@index([uploadedAt])
   @@map("stored_files")
@@ -852,6 +907,13 @@ model Partner {
   customerProjects Project[]
 
   misaMappingRules MisaMappingRule[]
+
+  // FIN-13
+  journalEntryLines      JournalEntryLine[]
+  cashFlowLinesAsContra  CashFlowLine[]
+  accountPartyBalances   AccountPartyBalance[]
+  balanceDiscrepancies   BalanceDiscrepancy[]
+  postingSuggestionStats PostingSuggestionStat[]
 
   @@index([taxCode])
   @@index([identityNo])
@@ -1310,6 +1372,14 @@ model Account {
 
   misaMappingRules MisaMappingRule[]
 
+  // FIN-13
+  journalEntryLines          JournalEntryLine[]
+  accountBalances            AccountBalance[]
+  accountPartyBalances       AccountPartyBalance[]
+  balanceDiscrepancies       BalanceDiscrepancy[]
+  postingSuggestionsAsDebit  PostingSuggestionStat[] @relation("PostingSuggestionDebit")
+  postingSuggestionsAsCredit PostingSuggestionStat[] @relation("PostingSuggestionCredit")
+
   @@unique([companyId, code])
   @@index([parentId, companyId])
   @@index([companyId, status])
@@ -1346,6 +1416,11 @@ model FiscalYear {
 
   policyChoices AccountingPolicyChoice[]
 
+  // FIN-13
+  journalEntries          JournalEntry[]
+  journalNumberCounters   JournalNumberCounter[]
+  ledgerIntegrityFindings LedgerIntegrityFinding[]
+
   @@unique([companyId, year])
   // Target of the composite foreign key that keeps a period in its year's company.
   @@unique([companyId, id])
@@ -1375,6 +1450,18 @@ model AccountingPeriod {
   updatedAt    DateTime   @updatedAt
 
   lockEvents PeriodLockEvent[]
+
+  // FIN-13
+  journalEntries                JournalEntry[]
+  journalEntryRevisions         JournalEntryRevision[]
+  documentNumberSequencesClosed DocumentNumberSequence[]
+  accountBalances               AccountBalance[]
+  accountPartyBalances          AccountPartyBalance[]
+  balanceReconciliationRuns     BalanceReconciliationRun[]
+  balanceDiscrepancies          BalanceDiscrepancy[]
+  ledgerIntegrityRuns           LedgerIntegrityRun[]
+  ledgerIntegrityFindings       LedgerIntegrityFinding[]
+  misaExports                   MisaExport[]
 
   @@unique([fiscalYearId, number])
   @@unique([companyId, startDate])
@@ -1426,6 +1513,11 @@ model Currency {
   cashSources CashSource[]
 
   misaMappingRules MisaMappingRule[]
+
+  // FIN-13
+  journalEntries       JournalEntry[]
+  accountBalances      AccountBalance[]
+  accountPartyBalances AccountPartyBalance[]
 
   @@map("currencies")
 }
@@ -1490,6 +1582,9 @@ model CashSource {
   status             CashSourceStatus @default(PENDING)
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
+
+  // FIN-13
+  journalEntryLines JournalEntryLine[]
 
   @@unique([companyId, code])
   @@index([accountId])
@@ -1695,6 +1790,10 @@ model ExpenseItem {
 
   misaMappingRules MisaMappingRule[]
 
+  // FIN-13
+  journalEntryLines      JournalEntryLine[]
+  postingSuggestionStats PostingSuggestionStat[]
+
   @@index([parentId])
   @@map("expense_items")
 }
@@ -1740,6 +1839,9 @@ model Project {
 
   subItems ProjectSubItem[]
 
+  // FIN-13
+  journalEntryLines JournalEntryLine[]
+
   @@unique([companyId, code])
   @@map("projects")
 }
@@ -1756,6 +1858,9 @@ model ProjectSubItem {
   status    CatalogStatus @default(ACTIVE)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+
+  // FIN-13
+  journalEntryLines JournalEntryLine[]
 
   @@unique([projectId, code])
   @@unique([projectId, nameFold])
@@ -1805,6 +1910,10 @@ model VoucherType {
   sampleEntries   SampleEntry[]
   defaultAccounts DefaultAccount[]
 
+  // FIN-13
+  journalEntries          JournalEntry[]
+  documentNumberSequences DocumentNumberSequence[]
+
   @@map("voucher_types")
 }
 
@@ -1846,6 +1955,9 @@ model NumberingRule {
   lockedAt      DateTime?
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
+
+  // FIN-13
+  documentNumberSequences DocumentNumberSequence[]
 
   @@unique([companyId, voucherTypeId, effectiveFrom])
   @@map("numbering_rules")
@@ -1911,6 +2023,9 @@ model SampleEntry {
   lines SampleEntryLine[]
 
   cashFlowMappings CashFlowMapping[]
+
+  // FIN-13
+  journalEntries JournalEntry[]
 
   @@map("sample_entries")
 }
@@ -2021,6 +2136,10 @@ model ReportLine {
   children         ReportLine[]        @relation("ReportLineParent")
   accounts         ReportLineAccount[]
   cashFlowMappings CashFlowMapping[]
+
+  // FIN-13
+  cashFlowLines               CashFlowLine[] @relation("CashFlowLineIndicator")
+  cashFlowLinesAutoClassified CashFlowLine[] @relation("CashFlowLineAutoIndicator")
 
   @@unique([template, code])
   @@map("report_lines")
@@ -2138,6 +2257,9 @@ model MisaMappingRule {
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
 
+  // FIN-13
+  misaExportRules MisaExportRule[]
+
   @@unique([companyId, accountId, expenseItemId, departmentId, partnerId, currencyCode, priority, effectiveFrom], map: "misa_mapping_rules_condition_key")
   @@index([accountId])
   @@index([misaAccountId])
@@ -2154,4 +2276,792 @@ model LedgerState {
   updatedAt        DateTime @updatedAt
 
   @@map("ledger_states")
+}
+
+// FIN-13 Sổ kế toán: journal entries, the numbers given to them, the balances kept from them and
+// the checks that run on them. What Prisma cannot describe lives in the SQL of the fin13
+// migrations: CHECK constraints, partial unique indexes, the deferrable unique of the line numbers
+// and the triggers (debits equal credits, no delete of a numbered entry, the status path, the
+// append-only revisions, exports never deleted). Look there before relying on, or changing, the
+// rules of these tables.
+
+enum JournalEntryStatus {
+  DRAFT
+  POSTED
+  REVERSED
+  CANCELLED
+}
+
+enum JournalEntryKind {
+  NORMAL
+  REVERSAL
+  CLOSING
+  SYSTEM
+}
+
+enum JournalEntryOrigin {
+  MANUAL
+  PAYROLL_IMPORT
+  SOURCE_DOCUMENT
+}
+
+enum JournalEntryInputMode {
+  LINE
+  PAIR
+}
+
+enum JournalEntryCopyKind {
+  DUPLICATE
+  REDO
+}
+
+enum DocumentNumberSource {
+  SYSTEM
+  MANUAL
+}
+
+enum ExchangeRateType {
+  ACTUAL
+  BOOK
+  ADVANCE
+  CONTRACT
+}
+
+enum JournalAttachmentPurpose {
+  EVIDENCE
+  REVERSAL_BASIS
+}
+
+enum JournalRevisionKind {
+  AMEND
+  CANCEL
+}
+
+/// Not `CashFlowDirection`: FIN-02 owns that name with other values (INFLOW, OUTFLOW).
+enum CashFlowLineDirection {
+  IN
+  OUT
+}
+
+enum CashFlowClassification {
+  CLASSIFIED
+  UNCLASSIFIED
+  EXCLUDED
+}
+
+enum CashFlowIndicatorSource {
+  AUTO
+  MODULE
+  ACCOUNTANT
+}
+
+enum ReconciliationRunKind {
+  NIGHTLY
+  PERIOD_LOCK
+  RECALCULATION
+}
+
+/// Of a reconciliation run and of an integrity run alike.
+enum ReconciliationRunStatus {
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum DiscrepancyStatus {
+  OPEN
+  RESOLVED
+}
+
+enum DiscrepancyResolution {
+  MANUAL
+  RECALCULATION
+  AUTO
+}
+
+enum LedgerCheckType {
+  ENTRY_CHECKSUM
+  PERIOD_CHECKSUM
+  NUMBER_GAP
+}
+
+enum LedgerIntegrityRunKind {
+  NIGHTLY
+  MANUAL
+}
+
+enum PayrollImportStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+}
+
+enum MisaExportSheet {
+  MAIN
+  MANUAL
+  COMPARE_ONLY
+}
+
+enum StoredFilePurpose {
+  JOURNAL_EVIDENCE
+  PAYROLL_IMPORT
+  MISA_EXPORT
+  RECONCILIATION_EVIDENCE
+}
+
+/// A journal entry ("bút toán"). A draft has no number and may be deleted. Once posted it keeps its
+/// number for good: triggers refuse the delete, a status off the path DRAFT → POSTED → REVERSED or
+/// CANCELLED, and a change of what identifies it (QT-20, QT-63). What each status and kind must
+/// carry is checked in SQL. A column added here is either added to the checksum
+/// (`journal-entry-checksum.rules.ts`, as a new version) or listed as left out in its spec.
+model JournalEntry {
+  id                     String                  @id @default(uuid())
+  companyId              String
+  company                Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  status                 JournalEntryStatus
+  kind                   JournalEntryKind
+  origin                 JournalEntryOrigin
+  postingDate            DateTime                @db.Date
+  /// Required once the entry leaves draft. Of a reversal: its posting date.
+  documentDate           DateTime?               @db.Date
+  /// The year and the period that hold the posting date. The write copies the year from the period
+  /// row it locked; no foreign key ties the two together (the periods have no unique for it).
+  fiscalYearId           String
+  fiscalYear             FiscalYear              @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+  periodId               String
+  period                 AccountingPeriod        @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  documentTypeId         String?
+  documentType           VoucherType?            @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+  /// Empty on a draft numbered by the system: the number is given when it is posted (D-05).
+  documentNumber         String?                 @db.VarChar(50)
+  /// The number the form showed last on such a draft. Cleared when the entry is posted.
+  expectedDocumentNumber String?                 @db.VarChar(50)
+  documentNumberSource   DocumentNumberSource
+  /// The sequence that gave the number: only for a number of the system, once posted.
+  documentSequenceId     String?
+  documentSequence       DocumentNumberSequence? @relation(fields: [documentSequenceId], references: [id], onDelete: Restrict)
+  /// The numbering cycle of the document date: `2027`, `2027-03` or `ALL`.
+  documentCycleKey       String?                 @db.VarChar(10)
+  description            String                  @default("")
+  currencyCode           String                  @default("VND") @db.Char(3)
+  currency               Currency                @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  exchangeRate           Decimal                 @default(1) @db.Decimal(18, 6)
+  templateId             String?
+  template               SampleEntry?            @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  inputMode              JournalEntryInputMode
+  /// Such as `BT-2027-00001`, with its counting part: both given when the entry is posted.
+  entryNumber            String?                 @db.VarChar(30)
+  entryNumberSeq         Int?
+  /// The debit total, which the credit total equals.
+  totalAmount            Decimal                 @db.Decimal(18, 0)
+  /// Who posted it and when; written again by an amendment.
+  postedById             String?
+  postedBy               User?                   @relation("JournalEntryPostedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  postedAt               DateTime?
+  checksum               String?                 @db.Char(64)
+  checksumVersion        Int?                    @db.SmallInt
+  /// How many times it was amended after posting.
+  revisionCount          Int                     @default(0)
+  /// Optimistic lock: every write adds 1, attaching a file to a draft included.
+  version                Int                     @default(0)
+  /// The entry this reversal undoes, always of the same company. One reversal per entry at most.
+  reversesEntryId        String?                 @unique
+  reversesEntry          JournalEntry?           @relation("JournalEntryReversal", fields: [reversesEntryId, companyId], references: [id, companyId], onDelete: Restrict)
+  reversalBasis          String?                 @db.VarChar(500)
+  /// The entry this one was filled from (QT-77). No foreign key: that draft may be deleted.
+  copiedFromEntryId      String?
+  copyKind               JournalEntryCopyKind?
+  cancelledById          String?
+  cancelledBy            User?                   @relation("JournalEntryCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  cancelledAt            DateTime?
+  cancelReason           String?                 @db.VarChar(500)
+  /// "Cần xuất lại": amended or cancelled after an export to MISA held it.
+  needsMisaReexport      Boolean                 @default(false)
+  payrollImportId        String?
+  payrollImport          PayrollImport?          @relation(fields: [payrollImportId], references: [id], onDelete: Restrict)
+  payrollEmployeeId      String?
+  payrollEmployee        Employee?               @relation("JournalEntryPayrollEmployee", fields: [payrollEmployeeId], references: [id], onDelete: Restrict)
+  /// From Release 1: the voucher of another module the entry was made from, and the posting run of
+  /// that voucher (QT-18). No foreign key: the vouchers live in several tables.
+  sourceModule           String?                 @db.VarChar(20)
+  sourceDocumentType     String?                 @db.VarChar(40)
+  sourceDocumentId       String?
+  sourceEvent            String?                 @db.VarChar(50)
+  sourceEventKey         String                  @default("") @db.VarChar(100)
+  /// The `Idempotency-Key` header of the request that created it.
+  idempotencyKey         String?                 @db.VarChar(100)
+  createdById            String
+  createdBy              User                    @relation("JournalEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt              DateTime                @default(now())
+  updatedById            String
+  updatedBy              User                    @relation("JournalEntryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt              DateTime                @updatedAt
+
+  reversedBy        JournalEntry[]           @relation("JournalEntryReversal")
+  lines             JournalEntryLine[]
+  attachments       JournalEntryAttachment[]
+  revisions         JournalEntryRevision[]
+  cashFlowLines     CashFlowLine[]
+  integrityFindings LedgerIntegrityFinding[]
+  misaExportEntries MisaExportEntry[]
+
+  // Targets of the composite foreign keys of the lines, the cash lines and the reversals.
+  @@unique([id, companyId])
+  @@unique([id, companyId, postingDate])
+  // NULLs never collide, so these four bind only the rows that carry a value.
+  @@unique([companyId, fiscalYearId, entryNumberSeq])
+  @@unique([companyId, fiscalYearId, entryNumber])
+  @@unique([payrollImportId, payrollEmployeeId])
+  @@unique([companyId, createdById, idempotencyKey])
+  @@index([companyId, periodId, status])
+  @@index([companyId, fiscalYearId, status])
+  @@index([companyId, documentNumber])
+  @@index([createdById])
+  @@map("journal_entries")
+}
+
+/// A line of an entry. Its id stays the same from one save to the next (D-14): other records point
+/// to it. `companyId` and `postingDate` repeat the entry's, kept equal by the foreign key, so that
+/// a ledger reads its date range from one index. Debits equal credits in every entry, drafts
+/// included: a trigger checks it at the end of the transaction.
+model JournalEntryLine {
+  id                   String            @id @default(uuid())
+  journalEntryId       String
+  companyId            String
+  postingDate          DateTime          @db.Date
+  journalEntry         JournalEntry      @relation(fields: [journalEntryId, companyId, postingDate], references: [id, companyId, postingDate], onDelete: Cascade, onUpdate: Cascade)
+  /// Unique in the entry, checked at the end of the transaction so that lines can swap places.
+  lineNo               Int
+  /// Set on the two lines of a pair typed as "Cặp Nợ Có"; empty when typed line by line.
+  pairNo               Int?
+  accountId            String
+  account              Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  /// One side per line: the other is 0 (CHECK).
+  debit                Decimal           @default(0) @db.Decimal(18, 0)
+  credit               Decimal           @default(0) @db.Decimal(18, 0)
+  /// The partner as typed, also after it is merged into another one (QT-37).
+  partnerId            String?
+  partner              Partner?          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerCodeAtPosting String?           @db.VarChar(30)
+  employeeId           String?
+  employee             Employee?         @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict)
+  departmentId         String?
+  department           Department?       @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
+  expenseItemId        String?
+  expenseItem          ExpenseItem?      @relation(fields: [expenseItemId], references: [id], onDelete: Restrict)
+  /// Whether the expense item was deductible when the line was posted (FIN-02 QT-41).
+  deductibleAtPosting  Boolean?
+  projectId            String?
+  project              Project?          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  projectItemId        String?
+  projectItem          ProjectSubItem?   @relation(fields: [projectItemId], references: [id], onDelete: Restrict)
+  fundSourceId         String?
+  fundSource           CashSource?       @relation(fields: [fundSourceId], references: [id], onDelete: Restrict)
+  /// In the currency of the entry; 0 on a revaluation line (QT-15 h).
+  foreignAmount        Decimal?          @db.Decimal(18, 2)
+  lineExchangeRate     Decimal?          @db.Decimal(18, 6)
+  rateType             ExchangeRateType?
+  /// The book rate the server worked out at the last save. Never taken from the form.
+  suggestedBookRate    Decimal?          @db.Decimal(18, 6)
+  rateOverrideReason   String?           @db.VarChar(255)
+  /// Empty: the description of the entry stands for it.
+  description          String?
+  /// The accounts on the other side, by code: `1121, 331` (QT-16). Worked out at each save.
+  contraAccountText    String
+  dueDate              DateTime?         @db.Date
+  roundingAdjusted     Boolean           @default(false)
+
+  cashFlowLines CashFlowLine[]
+
+  // DEFERRABLE INITIALLY DEFERRED in SQL: never the target of an upsert.
+  @@unique([journalEntryId, lineNo])
+  @@index([companyId, accountId, postingDate, journalEntryId, lineNo], map: "journal_entry_lines_account_ledger_idx")
+  @@index([partnerId])
+  @@index([employeeId])
+  @@index([fundSourceId])
+  @@map("journal_entry_lines")
+}
+
+/// A file attached to an entry. Detaching it from a numbered entry keeps the row and fills
+/// `detachedAt`; from a draft, the row goes. A file is attached once at a time to an entry (partial
+/// unique index in SQL).
+model JournalEntryAttachment {
+  id             String                   @id @default(uuid())
+  journalEntryId String
+  journalEntry   JournalEntry             @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  storedFileId   String
+  storedFile     StoredFile               @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  purpose        JournalAttachmentPurpose
+  /// The kind of record, from the list of FIN-21 (FIN-21 QT-17).
+  fileCategory   String?                  @db.VarChar(40)
+  note           String?                  @db.VarChar(500)
+  attachedById   String
+  attachedBy     User                     @relation("JournalAttachmentAttachedBy", fields: [attachedById], references: [id], onDelete: Restrict)
+  attachedAt     DateTime
+  /// Required by the service once the entry is posted.
+  attachReason   String?                  @db.VarChar(500)
+  detachedById   String?
+  detachedBy     User?                    @relation("JournalAttachmentDetachedBy", fields: [detachedById], references: [id], onDelete: Restrict)
+  detachedAt     DateTime?
+  detachReason   String?                  @db.VarChar(500)
+  /// Optimistic lock of the category and the note.
+  version        Int                      @default(0)
+
+  @@index([journalEntryId])
+  @@map("journal_entry_attachments")
+}
+
+/// What a posted entry was before an amendment or a cancellation (QT-29). Append only: triggers
+/// refuse UPDATE, DELETE and TRUNCATE.
+model JournalEntryRevision {
+  id                  String              @id @default(uuid())
+  journalEntryId      String
+  journalEntry        JournalEntry        @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  /// 1, 2, 3... within the entry.
+  revisionNo          Int
+  kind                JournalRevisionKind
+  /// The entry as it was and as it became: snapshots that carry a `schemaVersion`. `after` is empty
+  /// for a cancellation.
+  before              Json
+  after               Json?
+  previousChecksum    String              @db.Char(64)
+  previousTotalAmount Decimal             @db.Decimal(18, 0)
+  previousPostedById  String
+  previousPostedBy    User                @relation("JournalRevisionPreviousPostedBy", fields: [previousPostedById], references: [id], onDelete: Restrict)
+  previousPostedAt    DateTime
+  /// The period before the change: finds the entries moved to another period between two locks.
+  previousPeriodId    String
+  previousPeriod      AccountingPeriod    @relation(fields: [previousPeriodId], references: [id], onDelete: Restrict)
+  editedById          String
+  editedBy            User                @relation("JournalRevisionEditedBy", fields: [editedById], references: [id], onDelete: Restrict)
+  editedAt            DateTime
+  reason              String              @db.VarChar(500)
+
+  @@unique([journalEntryId, revisionNo])
+  @@map("journal_entry_revisions")
+}
+
+/// A cash line ("dòng tiền"): the part of a line on a cash account that goes to one cash flow
+/// indicator (QT-78). Kept for drafts too. Rebuilt in place by (line, group, part), so that its id
+/// does not change for nothing.
+model CashFlowLine {
+  id                 String                  @id @default(uuid())
+  companyId          String
+  journalEntryId     String
+  journalEntry       JournalEntry            @relation(fields: [journalEntryId, companyId], references: [id, companyId], onDelete: Cascade)
+  journalLineId      String
+  journalLine        JournalEntryLine        @relation(fields: [journalLineId], references: [id], onDelete: Cascade)
+  /// The group within the line on the cash account, then the part an accountant split it into.
+  groupNo            Int
+  partNo             Int                     @default(1)
+  direction          CashFlowLineDirection
+  amount             Decimal                 @db.Decimal(18, 0)
+  /// The ids of the contra accounts of the group, in the order of their codes; then their codes.
+  contraAccountIds   String[]
+  contraAccountText  String
+  contraPartnerId    String?
+  contraPartner      Partner?                @relation(fields: [contraPartnerId], references: [id], onDelete: Restrict)
+  classification     CashFlowClassification
+  /// A line of B03. Set exactly when the cash line is CLASSIFIED (CHECK).
+  indicatorId        String?
+  indicator          ReportLine?             @relation("CashFlowLineIndicator", fields: [indicatorId], references: [id], onDelete: Restrict)
+  source             CashFlowIndicatorSource
+  /// What the system chose, kept to say why once an accountant chooses otherwise.
+  autoClassification CashFlowClassification
+  autoIndicatorId    String?
+  autoIndicator      ReportLine?             @relation("CashFlowLineAutoIndicator", fields: [autoIndicatorId], references: [id], onDelete: Restrict)
+  /// The parts merged into the group: `[{ contraLineNo, contraAccountId, amount, mappingRowId,
+  /// mappingLabel }]`. The mapping row is named, not referenced: it may be deleted.
+  sources            Json
+  /// Set exactly when `source` is ACCOUNTANT (CHECK).
+  editedById         String?
+  editedBy           User?                   @relation("CashFlowLineEditedBy", fields: [editedById], references: [id], onDelete: Restrict)
+  editedAt           DateTime?
+  editReason         String?                 @db.VarChar(255)
+  version            Int                     @default(0)
+
+  @@unique([journalLineId, groupNo, partNo])
+  @@index([companyId, classification])
+  @@index([journalEntryId])
+  @@index([indicatorId])
+  @@map("cash_flow_lines")
+}
+
+/// The last entry number given in a company and a fiscal year (D-04). Moved in the transaction
+/// that posts, by one INSERT ... ON CONFLICT DO UPDATE: a posting that fails gives its number back.
+model JournalNumberCounter {
+  companyId    String
+  company      Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  fiscalYearId String
+  fiscalYear   FiscalYear @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+  lastSeq      Int
+
+  acceptedGaps JournalNumberAcceptedGap[]
+
+  @@id([companyId, fiscalYearId])
+  @@map("journal_number_counters")
+}
+
+/// A missing entry number that was accepted when its incident was resolved: the next check passes
+/// over it (FIN-21 QT-33.1 c).
+model JournalNumberAcceptedGap {
+  companyId    String
+  fiscalYearId String
+  counter      JournalNumberCounter @relation(fields: [companyId, fiscalYearId], references: [companyId, fiscalYearId], onDelete: Restrict)
+  seq          Int
+  /// An incident of FIN-21. No foreign key until that table exists.
+  incidentId   String
+  acceptedAt   DateTime
+
+  @@id([companyId, fiscalYearId, seq])
+  @@map("journal_number_accepted_gaps")
+}
+
+/// The document numbers given for one voucher type of a company in one numbering cycle (QT-10 c).
+/// The rule is the one that gave the last number, empty under the suggested numbering of the type;
+/// it is not part of the key, since a cycle has one rule (FIN-02 QT-73 c).
+model DocumentNumberSequence {
+  id               String            @id @default(uuid())
+  companyId        String
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  documentTypeId   String
+  documentType     VoucherType       @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+  numberingRuleId  String?
+  numberingRule    NumberingRule?    @relation(fields: [numberingRuleId], references: [id], onDelete: Restrict)
+  /// `2027`, `2027-03` or `ALL`.
+  cycleKey         String            @db.VarChar(10)
+  lastIssued       Int
+  /// From then on the rule is locked (FIN-02 QT-73 a).
+  firstIssuedAt    DateTime?
+  /// Closed when the last period of the cycle is locked; cleared when that period reopens.
+  closedAt         DateTime?
+  closedByPeriodId String?
+  closedByPeriod   AccountingPeriod? @relation(fields: [closedByPeriodId], references: [id], onDelete: Restrict)
+
+  journalEntries JournalEntry[]
+
+  @@unique([companyId, documentTypeId, cycleKey])
+  @@map("document_number_sequences")
+}
+
+/// What was posted to an account in one period, by currency (D-02). Opening and closing balances
+/// are added up when read. An account that tracks no foreign currency keeps everything under VND.
+model AccountBalance {
+  companyId     String
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  periodId      String
+  period        AccountingPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  accountId     String
+  account       Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  currencyCode  String           @db.Char(3)
+  currency      Currency         @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  debit         Decimal          @default(0) @db.Decimal(18, 0)
+  credit        Decimal          @default(0) @db.Decimal(18, 0)
+  foreignDebit  Decimal          @default(0) @db.Decimal(18, 2)
+  foreignCredit Decimal          @default(0) @db.Decimal(18, 2)
+  updatedAt     DateTime         @updatedAt
+
+  @@id([companyId, periodId, accountId, currencyCode])
+  @@index([companyId, accountId, periodId])
+  @@map("account_balances")
+}
+
+/// The same, for one partner or one employee of an account that tracks parties (QT-35). Exactly
+/// one of the two is set, and `partyKey` says which (`P:<partnerId>`, `E:<employeeId>`): a key
+/// without NULL, so that the unique index and ON CONFLICT work (both checked in SQL).
+model AccountPartyBalance {
+  id            String           @id @default(uuid())
+  companyId     String
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  periodId      String
+  period        AccountingPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  accountId     String
+  account       Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  currencyCode  String           @db.Char(3)
+  currency      Currency         @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  partnerId     String?
+  partner       Partner?         @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  employeeId    String?
+  employee      Employee?        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  partyKey      String           @db.VarChar(40)
+  debit         Decimal          @default(0) @db.Decimal(18, 0)
+  credit        Decimal          @default(0) @db.Decimal(18, 0)
+  foreignDebit  Decimal          @default(0) @db.Decimal(18, 2)
+  foreignCredit Decimal          @default(0) @db.Decimal(18, 2)
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([companyId, periodId, accountId, currencyCode, partyKey], map: "account_party_balances_party_key")
+  @@index([companyId, accountId, periodId])
+  @@map("account_party_balances")
+}
+
+/// One comparison of the balances with the ledger (UC 4.13). A company has one recalculation
+/// running at a time and one nightly run per day (partial unique indexes in SQL).
+model BalanceReconciliationRun {
+  id               String                  @id @default(uuid())
+  companyId        String
+  company          Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  kind             ReconciliationRunKind
+  status           ReconciliationRunStatus
+  /// The day of a nightly run: a run made up later does not make a second one.
+  scheduledFor     DateTime?               @db.Date
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  /// Moved while the run goes on, so that a run whose process died is found.
+  heartbeatAt      DateTime?
+  discrepancyCount Int                     @default(0)
+  /// The period being locked, for a PERIOD_LOCK run.
+  periodId         String?
+  period           AccountingPeriod?       @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  /// Empty when the system started it.
+  triggeredById    String?
+  triggeredBy      User?                   @relation("ReconciliationRunTriggeredBy", fields: [triggeredById], references: [id], onDelete: Restrict)
+  /// "Ghi chú nguyên nhân" of a recalculation (QT-76 a).
+  note             String?                 @db.VarChar(500)
+  errorMessage     String?
+
+  discrepancies       BalanceDiscrepancy[] @relation("BalanceDiscrepancyRun")
+  closedDiscrepancies BalanceDiscrepancy[] @relation("BalanceDiscrepancyClosedByRun")
+
+  @@index([companyId, startedAt(sort: Desc)])
+  @@map("balance_reconciliation_runs")
+}
+
+/// A balance the ledger does not confirm, as one run found it. `partyKey` is `P:<id>`, `E:<id>`, or
+/// `-` for the balance of the account itself. The closing balances are signed: positive is debit.
+model BalanceDiscrepancy {
+  id                String                    @id @default(uuid())
+  runId             String
+  run               BalanceReconciliationRun  @relation("BalanceDiscrepancyRun", fields: [runId], references: [id], onDelete: Restrict)
+  companyId         String
+  company           Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  periodId          String
+  period            AccountingPeriod          @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  accountId         String
+  account           Account                   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  partnerId         String?
+  partner           Partner?                  @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  employeeId        String?
+  employee          Employee?                 @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  partyKey          String                    @db.VarChar(40)
+  /// Values of `EDiscrepancyField` in @finny/shared.
+  mismatchedFields  String[]
+  storedDebit       Decimal                   @db.Decimal(18, 0)
+  recomputedDebit   Decimal                   @db.Decimal(18, 0)
+  storedCredit      Decimal                   @db.Decimal(18, 0)
+  recomputedCredit  Decimal                   @db.Decimal(18, 0)
+  storedClosing     Decimal                   @db.Decimal(18, 0)
+  recomputedClosing Decimal                   @db.Decimal(18, 0)
+  /// When the foreign amounts differ: each currency with what is kept and what is worked out.
+  foreignDetail     Json?
+  status            DiscrepancyStatus
+  /// Set, with `resolvedAt`, exactly when the status is RESOLVED (CHECK).
+  resolution        DiscrepancyResolution?
+  /// What the person who marked it wrote. A line closed by a run has none.
+  note              String?                   @db.VarChar(500)
+  resolvedById      String?
+  resolvedBy        User?                     @relation("BalanceDiscrepancyResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+  resolvedAt        DateTime?
+  closedByRunId     String?
+  closedByRun       BalanceReconciliationRun? @relation("BalanceDiscrepancyClosedByRun", fields: [closedByRunId], references: [id], onDelete: Restrict)
+
+  attachments BalanceDiscrepancyAttachment[]
+
+  @@unique([runId, periodId, accountId, partyKey])
+  @@index([companyId, status, periodId, accountId])
+  @@map("balance_discrepancies")
+}
+
+/// An evidence file kept with the line a person marked as resolved (UC 4.13). The service allows
+/// five per marking; nothing detaches one.
+model BalanceDiscrepancyAttachment {
+  id            String             @id @default(uuid())
+  discrepancyId String
+  discrepancy   BalanceDiscrepancy @relation(fields: [discrepancyId], references: [id], onDelete: Restrict)
+  storedFileId  String
+  storedFile    StoredFile         @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  attachedById  String
+  attachedBy    User               @relation("DiscrepancyAttachmentAttachedBy", fields: [attachedById], references: [id], onDelete: Restrict)
+  attachedAt    DateTime
+
+  @@unique([discrepancyId, storedFileId])
+  @@map("balance_discrepancy_attachments")
+}
+
+/// One check of the checksums and the entry numbers of a company (QT-31 f): every night, or
+/// "Kiểm tra sổ" of one period.
+model LedgerIntegrityRun {
+  id             String                  @id @default(uuid())
+  companyId      String
+  company        Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  kind           LedgerIntegrityRunKind
+  periodId       String?
+  period         AccountingPeriod?       @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  triggeredById  String?
+  triggeredBy    User?                   @relation("LedgerIntegrityRunTriggeredBy", fields: [triggeredById], references: [id], onDelete: Restrict)
+  scheduledFor   DateTime?               @db.Date
+  /// Known from the moment the run is made (data design 3.13). Only `finishedAt` waits for its end.
+  startedAt      DateTime
+  finishedAt     DateTime?
+  /// Moved while the run goes on, so that a run whose process died is found.
+  heartbeatAt    DateTime
+  /// RUNNING, DONE or FAILED, as a reconciliation run.
+  status         ReconciliationRunStatus
+  entriesChecked Int                     @default(0)
+  periodsChecked Int                     @default(0)
+  findingCount   Int                     @default(0)
+  errorMessage   String?
+
+  findings LedgerIntegrityFinding[]
+
+  @@map("ledger_integrity_runs")
+}
+
+/// What a check found: a checksum of an entry or of a period that no longer fits, or an entry
+/// number that is missing. The incident it opened is of FIN-21.
+model LedgerIntegrityFinding {
+  id             String             @id @default(uuid())
+  runId          String
+  run            LedgerIntegrityRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  companyId      String
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  checkType      LedgerCheckType
+  journalEntryId String?
+  journalEntry   JournalEntry?      @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  periodId       String?
+  period         AccountingPeriod?  @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  fiscalYearId   String?
+  fiscalYear     FiscalYear?        @relation(fields: [fiscalYearId], references: [id], onDelete: Restrict)
+  /// The number that is missing, for a NUMBER_GAP.
+  missingSeq     Int?
+  /// The checksum kept and the one worked out again.
+  storedValue    String?            @db.VarChar(64)
+  computedValue  String?            @db.VarChar(64)
+  /// An incident of FIN-21. No foreign key until that table exists.
+  incidentId     String?
+
+  @@map("ledger_integrity_findings")
+}
+
+/// How often a pair of accounts was posted under a description (QT-42), to suggest it again.
+/// `dimensionKey` joins the partner id and the expense item id, `-` for the one that is empty: a
+/// key without NULL. A row whose count comes back to 0 is deleted.
+model PostingSuggestionStat {
+  id                    String       @id @default(uuid())
+  companyId             String
+  company               Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// Without accents, lower case, without digits, cut at 255 characters.
+  normalizedDescription String       @db.VarChar(255)
+  partnerId             String?
+  partner               Partner?     @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  expenseItemId         String?
+  expenseItem           ExpenseItem? @relation(fields: [expenseItemId], references: [id], onDelete: Restrict)
+  dimensionKey          String       @db.VarChar(80)
+  debitAccountId        String
+  debitAccount          Account      @relation("PostingSuggestionDebit", fields: [debitAccountId], references: [id], onDelete: Restrict)
+  creditAccountId       String
+  creditAccount         Account      @relation("PostingSuggestionCredit", fields: [creditAccountId], references: [id], onDelete: Restrict)
+  useCount              Int
+  lastUsedAt            DateTime
+
+  @@unique([companyId, normalizedDescription, dimensionKey, debitAccountId, creditAccountId], map: "posting_suggestion_stats_pair_key")
+  @@map("posting_suggestion_stats")
+}
+
+/// A payroll file of a month before Finny (QT-82): one draft entry per employee, posted or
+/// cancelled together. A month has one import in force, draft or posted (partial unique index in
+/// SQL). The rows of the file are not kept: a wrong file imports nothing, a right one became
+/// entries.
+model PayrollImport {
+  id             String              @id @default(uuid())
+  companyId      String
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// The first day of the salary month.
+  salaryMonth    DateTime            @db.Date
+  status         PayrollImportStatus
+  /// The Excel file as uploaded. Never attached to an entry.
+  storedFileId   String
+  storedFile     StoredFile          @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  rowCount       Int
+  employeeCount  Int
+  /// `TPayrollColumnTotals` of @finny/shared.
+  columnTotals   Json
+  /// The employees of the file left out, as `IPayrollImportSkippedEmployee[]`; the count is the
+  /// length of the list (CHECK).
+  skippedCount   Int                 @default(0)
+  skippedRows    Json                @default("[]")
+  postedById     String?
+  postedBy       User?               @relation("PayrollImportPostedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  postedAt       DateTime?
+  cancelledById  String?
+  cancelledBy    User?               @relation("PayrollImportCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  cancelledAt    DateTime?
+  cancelReason   String?             @db.VarChar(500)
+  /// The `Idempotency-Key` header: the same request sent again answers with this import.
+  idempotencyKey String?             @db.VarChar(100)
+  version        Int                 @default(0)
+  createdById    String
+  createdBy      User                @relation("PayrollImportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime            @default(now())
+
+  journalEntries JournalEntry[]
+
+  // NULLs never collide: binds only the imports that carry a key.
+  @@unique([companyId, createdById, idempotencyKey])
+  @@map("payroll_imports")
+}
+
+/// One export of the general journal to MISA (FIN-02 QT-89). Numbered within the company from
+/// `ledger_states.lastMisaExportNo`. Never deleted: triggers refuse DELETE and TRUNCATE.
+model MisaExport {
+  id               String           @id @default(uuid())
+  companyId        String
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  exportNo         Int
+  periodId         String
+  period           AccountingPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  onlyNew          Boolean
+  entryCount       Int
+  lineCount        Int
+  manualEntryCount Int
+  storedFileId     String
+  storedFile       StoredFile       @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  exportedById     String
+  exportedBy       User             @relation("MisaExportExportedBy", fields: [exportedById], references: [id], onDelete: Restrict)
+  exportedAt       DateTime
+  idempotencyKey   String?          @db.VarChar(100)
+
+  entries MisaExportEntry[]
+  rules   MisaExportRule[]
+
+  @@unique([companyId, exportNo])
+  // NULLs never collide: binds only the exports that carry a key.
+  @@unique([companyId, exportedById, idempotencyKey])
+  @@map("misa_exports")
+}
+
+/// An entry in an export, as it was then: the next export compares with it.
+model MisaExportEntry {
+  misaExportId     String
+  misaExport       MisaExport         @relation(fields: [misaExportId], references: [id], onDelete: Restrict)
+  journalEntryId   String
+  journalEntry     JournalEntry       @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  sheet            MisaExportSheet
+  checksumAtExport String             @db.Char(64)
+  statusAtExport   JournalEntryStatus
+
+  @@id([misaExportId, journalEntryId])
+  @@index([journalEntryId])
+  @@map("misa_export_entries")
+}
+
+/// A MISA mapping rule an export applied: FIN-02 counts such a rule as used (FIN-02 QT-32 c).
+model MisaExportRule {
+  misaExportId String
+  misaExport   MisaExport      @relation(fields: [misaExportId], references: [id], onDelete: Restrict)
+  ruleId       String
+  rule         MisaMappingRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+
+  @@id([misaExportId, ruleId])
+  @@map("misa_export_rules")
 }
