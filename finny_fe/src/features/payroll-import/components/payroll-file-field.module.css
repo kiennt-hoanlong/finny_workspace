@@ -1,0 +1,62 @@
+.picker {
+  position: relative;
+}
+
+/* The input stays in the page for the keyboard and screen readers; the box below shows it. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Design 4.16 bước 2 draws the field as a text box on the muted fill: nothing is typed in it. */
+.box {
+  display: flex;
+  align-items: center;
+  height: var(--mindra-input-height);
+  padding-inline: var(--mindra-input-padding-x);
+  border: var(--mindra-input-border-width) solid var(--mindra-input);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-muted);
+  color: var(--mindra-foreground);
+  font-size: var(--mindra-input-font-size);
+  line-height: var(--mindra-font-line-height-sm);
+  cursor: pointer;
+}
+
+.invalid {
+  border-color: var(--mindra-destructive);
+}
+
+.disabled {
+  color: var(--mindra-muted-foreground);
+  cursor: not-allowed;
+}
+
+.input:focus-visible + .box {
+  border-color: var(--mindra-ring);
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* A long name is cut at the end of the box; its `title` holds the whole of it. */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--mindra-muted-foreground);
+}
+
+/* Below 16px, iOS Safari zooms the page on focus: the box follows the text boxes on a phone. */
+@media (width < 768px) {
+  .box {
+    font-size: var(--mindra-font-size-lg);
+  }
+}

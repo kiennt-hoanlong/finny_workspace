@@ -1,0 +1,39 @@
+/* The header rule and the grid run edge to edge, so the card gives up its own padding. */
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* The title keeps to the left and leaves the note to the right. */
+.title {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* The rows draw their own lines; the round corners of the card cut the last one. `clip`, unlike
+   `hidden`, keeps the sticky header of the grid working against the page. */
+.body {
+  overflow: clip;
+  border-end-start-radius: calc(var(--mindra-card-radius) - var(--mindra-card-border-width));
+  border-end-end-radius: calc(var(--mindra-card-radius) - var(--mindra-card-border-width));
+}
+
+/* What an earlier page found fades while the next one is read, unless it comes quickly. */
+.stale {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.2s;
+}
