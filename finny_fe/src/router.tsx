@@ -10,6 +10,7 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
+import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -28,7 +29,6 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
-import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -47,9 +47,9 @@ import {
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
-  GeneralLedgerPage,
   FiscalYearPeriodsPage,
   FiscalYearsPage,
+  GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
   JournalDraftsPage,
