@@ -1,0 +1,167 @@
+import {
+  ECompanyStatus,
+  EJournalEntryRelation,
+  IJournalEntry,
+  IJournalEntryDetail,
+  IRelatedJournalEntry,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { LockStatus, Prisma } from '@prisma/client';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { fromDateColumn } from '../../database/date-column';
+import { PrismaService } from '../../database/prisma.service';
+import { workingCompanyOf } from '../accounts/account-reads.service';
+import { JournalAccessService, seesPayroll } from './journal-access.service';
+import { composeAllowedActions } from './journal-entry-actions.rules';
+import { journalEntryErrors } from './journal-entry.errors';
+import { ENTRY_VIEW_SELECT, IEntryViewOptions, toJournalEntryView } from './journal-entry.view';
+
+type TTx = Prisma.TransactionClient;
+
+const DETAIL_SELECT = {
+  ...ENTRY_VIEW_SELECT,
+  period: {
+    select: {
+      id: true,
+      startDate: true,
+      endDate: true,
+      status: true,
+      fiscalYear: { select: { year: true } },
+    },
+  },
+  needsMisaReexport: true,
+  payrollImport: { select: { id: true, salaryMonth: true } },
+  company: { select: { status: true } },
+} satisfies Prisma.JournalEntrySelect;
+
+type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
+
+const RELATION_ORDER: readonly EJournalEntryRelation[] = Object.values(EJournalEntryRelation);
+
+/** Route 4.3 and what the writes answer: an entry of the working company, as the API shows it. */
+@Injectable()
+export class JournalEntryReadService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: JournalAccessService,
+  ) {}
+
+  /** `null` when the company has no such entry. Reads with `db`, a transaction's own included. */
+  async findView(
+    db: TTx,
+    companyId: string,
+    id: string,
+    options: IEntryViewOptions,
+  ): Promise<IJournalEntry | null> {
+    const row = await db.journalEntry.findFirst({
+      where: { id, companyId },
+      select: ENTRY_VIEW_SELECT,
+    });
+    return row === null ? null : toJournalEntryView(row, options);
+  }
+
+  /** The entry a write just made or changed, as its author reads it. */
+  async readView(user: IAuthUser, id: string): Promise<IJournalEntry> {
+    const companyId = workingCompanyOf(user);
+    const access = await this.access.read(user.id, companyId);
+    const entry = await this.findView(this.prisma, companyId, id, {
+      canSeePayroll: seesPayroll(access),
+    });
+    if (entry === null) {
+      throw journalEntryErrors.notFound();
+    }
+    return entry;
+  }
+
+  /** UC 4.7: the page of one entry, whatever its status, with the buttons the reader may use. */
+  async readDetail(user: IAuthUser, id: string): Promise<IJournalEntryDetail> {
+    const companyId = workingCompanyOf(user);
+    const [row, access] = await Promise.all([
+      this.prisma.journalEntry.findFirst({ where: { id, companyId }, select: DETAIL_SELECT }),
+      this.access.read(user.id, companyId),
+    ]);
+    if (row === null) {
+      throw journalEntryErrors.notFound();
+    }
+    const related = await this.findRelated(companyId, row);
+    const periodIsLocked = row.period.status === LockStatus.LOCKED;
+    return {
+      ...toJournalEntryView(row, { canSeePayroll: seesPayroll(access) }),
+      period: {
+        id: row.period.id,
+        fiscalYear: row.period.fiscalYear.year,
+        startDate: fromDateColumn(row.period.startDate),
+        endDate: fromDateColumn(row.period.endDate),
+        isLocked: periodIsLocked,
+      },
+      needsMisaReexport: row.needsMisaReexport,
+      related,
+      payrollImport:
+        row.payrollImport === null
+          ? null
+          : {
+              id: row.payrollImport.id,
+              salaryMonth: fromDateColumn(row.payrollImport.salaryMonth).slice(0, 7),
+            },
+      allowedActions: composeAllowedActions({
+        status: row.status,
+        kind: row.kind,
+        origin: row.origin,
+        held: access.held,
+        companyIsActive: row.company.status === ECompanyStatus.Active,
+        periodIsLocked,
+        hasReversal: related.some(({ relation }) => relation === EJournalEntryRelation.Reversal),
+        hasCashFlowLines: row.cashFlowLines.length > 0,
+      }),
+    };
+  }
+
+  /**
+   * The entries tied to this one, of the same company: the original of a reversal and its
+   * reversal, the entry a copy was filled from and the copies of this one.
+   */
+  private async findRelated(companyId: string, row: TDetailRow): Promise<IRelatedJournalEntry[]> {
+    const rows = await this.prisma.journalEntry.findMany({
+      where: {
+        companyId,
+        id: { not: row.id },
+        OR: [
+          ...(row.reversesEntryId === null ? [] : [{ id: row.reversesEntryId }]),
+          { reversesEntryId: row.id },
+          ...(row.copiedFromEntryId === null ? [] : [{ id: row.copiedFromEntryId }]),
+          { copiedFromEntryId: row.id },
+        ],
+      },
+      orderBy: [{ postingDate: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        entryNumber: true,
+        status: true,
+        kind: true,
+        postingDate: true,
+        reversalBasis: true,
+        reversesEntryId: true,
+        copiedFromEntryId: true,
+      },
+    });
+    const relationsOf = (other: (typeof rows)[number]): EJournalEntryRelation[] => [
+      ...(other.id === row.reversesEntryId ? [EJournalEntryRelation.Original] : []),
+      ...(other.reversesEntryId === row.id ? [EJournalEntryRelation.Reversal] : []),
+      ...(other.id === row.copiedFromEntryId ? [EJournalEntryRelation.CopySource] : []),
+      ...(other.copiedFromEntryId === row.id ? [EJournalEntryRelation.Copy] : []),
+    ];
+    return rows
+      .flatMap((other) =>
+        relationsOf(other).map((relation): IRelatedJournalEntry => ({
+          relation,
+          id: other.id,
+          entryNumber: other.entryNumber,
+          status: other.status,
+          kind: other.kind,
+          postingDate: fromDateColumn(other.postingDate),
+          reason: relation === EJournalEntryRelation.Reversal ? other.reversalBasis : null,
+        })),
+      )
+      .sort((a, b) => RELATION_ORDER.indexOf(a.relation) - RELATION_ORDER.indexOf(b.relation));
+  }
+}

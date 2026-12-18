@@ -1,0 +1,300 @@
+import {
+  ICashFlowLine,
+  ICodedRef,
+  IJournalAttachment,
+  IJournalEntry,
+  IJournalEntryLine,
+  IUserRef,
+} from '@finny/shared';
+import { Prisma } from '@prisma/client';
+import { fromDateColumn } from '../../database/date-column';
+import { findMissingAttachmentReasons } from './journal-attachment.rules';
+import { maskEntryDescription, maskPayrollLines } from './journal-payroll.rules';
+import { isAttachmentRequired, PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+
+const USER_REF = { select: { id: true, name: true } } as const;
+const CODED_REF = { select: { id: true, code: true, name: true } } as const;
+
+/** The columns of a line that the API answers, and what the masking and the label read. */
+const LINE_VIEW_SELECT = {
+  id: true,
+  lineNo: true,
+  pairNo: true,
+  account: { select: { id: true, code: true, name: true, manualControlLevel: true } },
+  debit: true,
+  credit: true,
+  partner: CODED_REF,
+  employee: { select: { id: true, code: true, fullName: true } },
+  department: CODED_REF,
+  expenseItem: CODED_REF,
+  project: CODED_REF,
+  projectItem: CODED_REF,
+  fundSource: CODED_REF,
+  dueDate: true,
+  foreignAmount: true,
+  lineExchangeRate: true,
+  rateType: true,
+  suggestedBookRate: true,
+  rateOverrideReason: true,
+  description: true,
+  contraAccountText: true,
+  roundingAdjusted: true,
+} satisfies Prisma.JournalEntryLineSelect;
+
+/** An entry as the routes answer it, read in one query. */
+export const ENTRY_VIEW_SELECT = {
+  id: true,
+  companyId: true,
+  status: true,
+  kind: true,
+  origin: true,
+  postingDate: true,
+  documentDate: true,
+  documentType: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      attachmentRules: { select: { companyId: true, attachmentRequired: true } },
+    },
+  },
+  documentNumber: true,
+  expectedDocumentNumber: true,
+  documentNumberSource: true,
+  description: true,
+  currencyCode: true,
+  exchangeRate: true,
+  template: CODED_REF,
+  inputMode: true,
+  entryNumber: true,
+  totalAmount: true,
+  reversesEntryId: true,
+  reversalBasis: true,
+  copiedFromEntryId: true,
+  copyKind: true,
+  revisionCount: true,
+  version: true,
+  createdBy: USER_REF,
+  createdAt: true,
+  updatedBy: USER_REF,
+  updatedAt: true,
+  postedBy: USER_REF,
+  postedAt: true,
+  cancelledBy: USER_REF,
+  cancelledAt: true,
+  cancelReason: true,
+  lines: { orderBy: { lineNo: 'asc' }, select: LINE_VIEW_SELECT },
+  attachments: {
+    where: { detachedAt: null },
+    orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      storedFileId: true,
+      storedFile: { select: { fileName: true, sizeBytes: true } },
+      purpose: true,
+      fileCategory: true,
+      note: true,
+      attachedBy: USER_REF,
+      attachedAt: true,
+      version: true,
+    },
+  },
+  cashFlowLines: {
+    orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
+    select: {
+      id: true,
+      version: true,
+      groupNo: true,
+      partNo: true,
+      direction: true,
+      amount: true,
+      contraAccountText: true,
+      classification: true,
+      indicator: CODED_REF,
+      source: true,
+      journalLine: { select: { lineNo: true } },
+    },
+  },
+} satisfies Prisma.JournalEntrySelect;
+
+export type TEntryViewRow = Prisma.JournalEntryGetPayload<{ select: typeof ENTRY_VIEW_SELECT }>;
+type TLineViewRow = TEntryViewRow['lines'][number];
+
+/** Rates and foreign amounts with the decimals of their column, as the checksum writes them. */
+const RATE_DECIMALS = 6;
+const FOREIGN_DECIMALS = 2;
+
+const formatDecimal = (value: Prisma.Decimal | null, decimals: number): string | null =>
+  value === null ? null : value.toFixed(decimals);
+
+const formatDay = (value: Date | null): string | null =>
+  value === null ? null : fromDateColumn(value);
+
+const toUserRef = (user: { id: string; name: string } | null): IUserRef | null =>
+  user === null ? null : { id: user.id, name: user.name };
+
+const toCodedRef = (row: { id: string; code: string; name: string } | null): ICodedRef | null =>
+  row === null ? null : { id: row.id, code: row.code, name: row.name };
+
+/** The options of the reader. */
+export interface IEntryViewOptions {
+  /** QT-59 d: the reader sees what each person is paid. */
+  canSeePayroll: boolean;
+}
+
+const toLine = (line: TLineViewRow): IJournalEntryLine => ({
+  id: line.id,
+  lineNo: line.lineNo,
+  pairNo: line.pairNo,
+  account: { id: line.account.id, code: line.account.code, name: line.account.name },
+  debit: line.debit.toNumber(),
+  credit: line.credit.toNumber(),
+  partner: toCodedRef(line.partner),
+  employee:
+    line.employee === null
+      ? null
+      : { id: line.employee.id, code: line.employee.code, name: line.employee.fullName },
+  department: toCodedRef(line.department),
+  expenseItem: toCodedRef(line.expenseItem),
+  project: toCodedRef(line.project),
+  projectItem: toCodedRef(line.projectItem),
+  fundSource: toCodedRef(line.fundSource),
+  dueDate: formatDay(line.dueDate),
+  foreignAmount: formatDecimal(line.foreignAmount, FOREIGN_DECIMALS),
+  lineExchangeRate: formatDecimal(line.lineExchangeRate, RATE_DECIMALS),
+  rateType: line.rateType,
+  suggestedBookRate: formatDecimal(line.suggestedBookRate, RATE_DECIMALS),
+  rateOverrideReason: line.rateOverrideReason,
+  description: line.description,
+  contraAccountText: line.contraAccountText,
+  roundingAdjusted: line.roundingAdjusted,
+  payrollMasked: false,
+});
+
+/**
+ * QT-59 d, D-13, through `maskPayrollLines` as every reading route: a reader who may not see pay
+ * gets one line per account and side of the pay lines, standing at the first of them, without its
+ * employee, its description and the dimensions the lines it adds up may not share.
+ */
+const toVisibleLines = (row: TEntryViewRow, options: IEntryViewOptions): IJournalEntryLine[] => {
+  const lines = row.lines.map((line) => ({
+    view: toLine(line),
+    entryId: row.id,
+    entryOrigin: row.origin,
+    lineNo: line.lineNo,
+    account: { id: line.account.id, code: line.account.code, name: line.account.name },
+    isPayrollItem: line.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
+    debit: line.debit.toNumber(),
+    credit: line.credit.toNumber(),
+    employeeId: line.employee?.id ?? null,
+    contraAccountText: line.contraAccountText,
+  }));
+  return maskPayrollLines(lines, options).flatMap((visible) => {
+    if (!visible.isPayrollTotal) return [visible.line.view];
+    const { total } = visible;
+    const first = lines.find(({ lineNo }) => lineNo === total.lineNo);
+    if (first === undefined) return [];
+    return [
+      {
+        ...first.view,
+        debit: total.debit,
+        credit: total.credit,
+        contraAccountText: total.contraAccountText,
+        partner: null,
+        employee: null,
+        department: null,
+        expenseItem: null,
+        project: null,
+        projectItem: null,
+        description: null,
+        payrollMasked: true,
+      },
+    ];
+  });
+};
+
+const toAttachment = (row: TEntryViewRow['attachments'][number]): IJournalAttachment => ({
+  id: row.id,
+  storedFileId: row.storedFileId,
+  fileName: row.storedFile.fileName,
+  byteSize: row.storedFile.sizeBytes,
+  purpose: row.purpose,
+  fileCategory: row.fileCategory,
+  note: row.note,
+  attachedBy: { id: row.attachedBy.id, name: row.attachedBy.name },
+  attachedAt: row.attachedAt.toISOString(),
+  version: row.version,
+});
+
+const toCashFlowLine = (row: TEntryViewRow['cashFlowLines'][number]): ICashFlowLine => ({
+  id: row.id,
+  version: row.version,
+  lineNo: row.journalLine.lineNo,
+  groupNo: row.groupNo,
+  partNo: row.partNo,
+  direction: row.direction,
+  amount: row.amount.toNumber(),
+  contraAccountText: row.contraAccountText,
+  classification: row.classification,
+  indicator: toCodedRef(row.indicator),
+  source: row.source,
+});
+
+/** 5.12: worked out when the entry is read, since FIN-02 may stop asking for the file (QT-11 e). */
+export const composeMissingAttachmentReasons = (row: TEntryViewRow) =>
+  findMissingAttachmentReasons({
+    origin: row.origin,
+    isFileAskedByDocumentType: isAttachmentRequired(
+      row.documentType?.attachmentRules.filter(
+        ({ companyId }) => companyId === null || companyId === row.companyId,
+      ) ?? [],
+    ),
+    lines: row.lines.map((line) => ({
+      manualEntryControl: line.account.manualControlLevel,
+      rateType: line.rateType,
+    })),
+    attachedFileCount: row.attachments.length,
+  });
+
+/** The entry as the API answers it. */
+export const toJournalEntryView = (
+  row: TEntryViewRow,
+  options: IEntryViewOptions,
+): IJournalEntry => ({
+  id: row.id,
+  status: row.status,
+  kind: row.kind,
+  origin: row.origin,
+  postingDate: fromDateColumn(row.postingDate),
+  documentDate: formatDay(row.documentDate),
+  documentType: toCodedRef(row.documentType),
+  documentNumber: row.documentNumber,
+  expectedDocumentNumber: row.expectedDocumentNumber,
+  documentNumberSource: row.documentNumberSource,
+  description: maskEntryDescription(row, options) ?? '',
+  currencyCode: row.currencyCode,
+  exchangeRate: row.exchangeRate.toFixed(RATE_DECIMALS),
+  template: toCodedRef(row.template),
+  inputMode: row.inputMode,
+  entryNumber: row.entryNumber,
+  totalAmount: row.totalAmount.toNumber(),
+  reversesEntryId: row.reversesEntryId,
+  reversalBasis: row.reversalBasis,
+  copiedFromEntryId: row.copiedFromEntryId,
+  copyKind: row.copyKind,
+  revisionCount: row.revisionCount,
+  version: row.version,
+  createdBy: { id: row.createdBy.id, name: row.createdBy.name },
+  createdAt: row.createdAt.toISOString(),
+  updatedBy: toUserRef(row.updatedBy),
+  updatedAt: row.updatedAt.toISOString(),
+  postedBy: toUserRef(row.postedBy),
+  postedAt: row.postedAt?.toISOString() ?? null,
+  cancelledBy: toUserRef(row.cancelledBy),
+  cancelledAt: row.cancelledAt?.toISOString() ?? null,
+  cancelReason: row.cancelReason,
+  lines: toVisibleLines(row, options),
+  attachments: row.attachments.map(toAttachment),
+  cashFlowLines: row.cashFlowLines.map(toCashFlowLine),
+  missingAttachmentReasons: composeMissingAttachmentReasons(row),
+});

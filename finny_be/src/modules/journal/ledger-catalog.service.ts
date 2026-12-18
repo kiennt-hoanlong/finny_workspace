@@ -1,5 +1,6 @@
 import {
   EAccountPostingBlock,
+  ECashFlowDirection,
   EDepartmentStatus,
   EManualEntryControl,
   EPartnerStatus,
@@ -7,6 +8,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import {
   BalanceNature,
+  CashFlowDirection,
   CashSourceStatus,
   CatalogStatus,
   EmployeeStatus,
@@ -14,10 +16,12 @@ import {
   LockStatus,
   Prisma,
   ProjectStatus,
+  ReportTemplate,
 } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { composePostableIds } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
+import { ICashFlowMappingRow, ICashFlowMappingTable } from './journal-cash-flow.rules';
 import {
   INumberingLookup,
   INumberingRuleRow,
@@ -35,6 +39,20 @@ import {
 } from './ledger-catalog.rules';
 
 type TTx = Prisma.TransactionClient;
+
+/** A line of B03 an author may put a cash line under (QT-79). */
+export interface ICashFlowIndicator {
+  id: string;
+  code: string;
+  name: string;
+  /** A line that adds up others takes no cash line of its own (4.14 ngoại lệ 4c). */
+  isTotal: boolean;
+}
+
+const CASH_FLOW_DIRECTIONS: Readonly<Record<CashFlowDirection, ECashFlowDirection>> = {
+  [CashFlowDirection.INFLOW]: ECashFlowDirection.In,
+  [CashFlowDirection.OUTFLOW]: ECashFlowDirection.Out,
+};
 
 const PERIOD_SELECT = {
   id: true,
@@ -551,5 +569,75 @@ export class LedgerCatalogService {
       select: { startDate: true },
     });
     return period === null ? null : fromDateColumn(period.startDate).slice(0, 7);
+  }
+
+  /**
+   * FIN-02 QT-90: the rows of the mapping of cash lines that may apply to these contra accounts,
+   * those made for an account above one of them included, with the chain of each account up the
+   * chart of the company. Shared by the group: the rows have no company. Locks nothing: FIN-13
+   * keeps what a row said with the cash line, since the row itself may go.
+   */
+  async readCashFlowMappings(
+    tx: TTx,
+    companyId: string,
+    contraAccountIds: readonly string[],
+  ): Promise<ICashFlowMappingTable> {
+    if (contraAccountIds.length === 0) {
+      return { rows: [], chains: new Map() };
+    }
+    const chart = await tx.account.findMany({
+      where: visibleAt(companyId),
+      select: { id: true, parentId: true },
+    });
+    const parentOf = new Map(chart.map(({ id, parentId }) => [id, parentId]));
+    const chainOf = (accountId: string): string[] => {
+      const chain: string[] = [];
+      let current: string | null | undefined = accountId;
+      while (current && !chain.includes(current)) {
+        chain.push(current);
+        current = parentOf.get(current);
+      }
+      return chain;
+    };
+    const chains = new Map(contraAccountIds.map((id) => [id, chainOf(id)]));
+    const rows = await tx.cashFlowMapping.findMany({
+      where: { contraAccountId: { in: [...new Set([...chains.values()].flat())] } },
+      select: {
+        id: true,
+        direction: true,
+        contraAccountId: true,
+        sampleEntryId: true,
+        reportLineId: true,
+        isExcluded: true,
+        reportLine: { select: { code: true, name: true } },
+      },
+    });
+    return {
+      chains,
+      rows: rows.map((row): ICashFlowMappingRow => ({
+        id: row.id,
+        direction: CASH_FLOW_DIRECTIONS[row.direction],
+        contraAccountId: row.contraAccountId,
+        sampleEntryId: row.sampleEntryId,
+        reportLineId: row.reportLineId,
+        isExcluded: row.isExcluded,
+        label: row.reportLine === null ? null : `${row.reportLine.code} ${row.reportLine.name}`,
+      })),
+    };
+  }
+
+  /** The lines of B03 asked for, by id; an id that is no line of B03 is missing from the map. */
+  async readCashFlowIndicators(
+    tx: TTx,
+    ids: readonly string[],
+  ): Promise<Map<string, ICashFlowIndicator>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const rows = await tx.reportLine.findMany({
+      where: { template: ReportTemplate.B03, ...idIn(ids) },
+      select: { id: true, code: true, name: true, isTotal: true },
+    });
+    return byId(rows);
   }
 }

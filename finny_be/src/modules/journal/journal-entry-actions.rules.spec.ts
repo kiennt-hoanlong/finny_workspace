@@ -1,0 +1,104 @@
+import {
+  composePermissionCode,
+  EAuditModule,
+  EJournalEntryAction,
+  EJournalEntryKind,
+  EJournalEntryOrigin,
+  EJournalEntryStatus,
+  EPermissionAction,
+} from '@finny/shared';
+import { composeAllowedActions, IActionCheck } from './journal-entry-actions.rules';
+
+const cells = (...actions: EPermissionAction[]): string[] =>
+  [EPermissionAction.View, ...actions].map((action) =>
+    composePermissionCode(EAuditModule.Fin13, action),
+  );
+
+const ACCOUNTANT = cells(
+  EPermissionAction.Create,
+  EPermissionAction.Update,
+  EPermissionAction.Delete,
+  EPermissionAction.Post,
+  EPermissionAction.AmendPosted,
+);
+
+const check = (overrides: Partial<IActionCheck>): IActionCheck => ({
+  status: EJournalEntryStatus.Draft,
+  kind: EJournalEntryKind.Normal,
+  origin: EJournalEntryOrigin.Manual,
+  held: ACCOUNTANT,
+  companyIsActive: true,
+  periodIsLocked: false,
+  hasReversal: false,
+  hasCashFlowLines: false,
+  ...overrides,
+});
+
+const { Print, Duplicate, EditDraft, DeleteDraft, Post, Amend, Cancel, Reverse, Redo } =
+  EJournalEntryAction;
+
+describe('composeAllowedActions (UC 4.7)', () => {
+  it('offers a draft its edit, delete and post', () => {
+    expect(composeAllowedActions(check({}))).toEqual([Duplicate, EditDraft, DeleteDraft, Post]);
+  });
+
+  it('offers only what the cells allow', () => {
+    expect(composeAllowedActions(check({ held: cells(EPermissionAction.Update) }))).toEqual([
+      EditDraft,
+    ]);
+    expect(composeAllowedActions(check({ held: [] }))).toEqual([]);
+  });
+
+  it('keeps a draft of a payroll import with its import, and does not post on a locked period', () => {
+    expect(composeAllowedActions(check({ origin: EJournalEntryOrigin.PayrollImport }))).toEqual([
+      EditDraft,
+    ]);
+    expect(composeAllowedActions(check({ periodIsLocked: true }))).toEqual([
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+    ]);
+  });
+
+  it('offers a posted entry of an open period everything after posting', () => {
+    expect(
+      composeAllowedActions(check({ status: EJournalEntryStatus.Posted, hasCashFlowLines: true })),
+    ).toEqual([
+      Print,
+      Duplicate,
+      Amend,
+      Cancel,
+      Reverse,
+      EJournalEntryAction.Attach,
+      EJournalEntryAction.EditCashFlow,
+    ]);
+  });
+
+  it('offers a posted entry of a locked period only print, duplicate and reverse', () => {
+    expect(
+      composeAllowedActions(
+        check({ status: EJournalEntryStatus.Posted, periodIsLocked: true, hasCashFlowLines: true }),
+      ),
+    ).toEqual([Print, Duplicate, Reverse]);
+  });
+
+  it('offers no write on an inactive company (FIN-01 QT-16.2)', () => {
+    expect(
+      composeAllowedActions(check({ status: EJournalEntryStatus.Posted, companyIsActive: false })),
+    ).toEqual([Print]);
+  });
+
+  it('neither amends nor reverses an entry already reversed, and redoes it', () => {
+    expect(
+      composeAllowedActions(
+        check({ status: EJournalEntryStatus.Reversed, hasReversal: true, hasCashFlowLines: true }),
+      ),
+    ).toEqual([
+      Print,
+      Duplicate,
+      Redo,
+      EJournalEntryAction.Attach,
+      EJournalEntryAction.EditCashFlow,
+    ]);
+  });
+});

@@ -1,0 +1,306 @@
+import {
+  DOCUMENT_NUMBER_MAX_LENGTH,
+  EDocumentNumberSource,
+  EExchangeRateType,
+  EJournalAttachmentPurpose,
+  EJournalEntryCopyKind,
+  EJournalEntryInputMode,
+  EXCHANGE_RATE_PATTERN,
+  FOREIGN_AMOUNT_PATTERN,
+  ICashFlowOverrideInput,
+  ICreateJournalEntryInput,
+  IJournalAttachmentInput,
+  IJournalEntryInput,
+  IJournalEntryLineInput,
+  IJournalEntryVersionInput,
+  INextDocumentNumberQuery,
+  IUpdateJournalEntryInput,
+  JOURNAL_AMOUNT_MAX,
+  JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH,
+  JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINES_MAX,
+  JOURNAL_REASON_MAX_LENGTH,
+  RATE_OVERRIDE_REASON_MAX_LENGTH,
+} from '@finny/shared';
+import { applyDecorators } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { NullableIdField, NullableTextField } from '../../../common/dto/form-fields';
+import { trimText } from '../../../common/dto/transforms';
+
+/** `journal_entry_attachments.fileCategory` is a varchar(40). */
+const FILE_CATEGORY_MAX_LENGTH = 40;
+const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const DayField = (description: string): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({ type: String, format: 'date', description }),
+    Matches(DAY_PATTERN),
+    IsISO8601({ strict: true }),
+  );
+
+const NullableDayField = (description: string): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({ type: String, format: 'date', nullable: true, description }),
+    ValidateIf((_object: object, value: unknown) => value !== null),
+    Matches(DAY_PATTERN),
+    IsISO8601({ strict: true }),
+  );
+
+const NullablePatternField = (pattern: RegExp, description: string): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({ type: String, nullable: true, pattern: pattern.source, description }),
+    ValidateIf((_object: object, value: unknown) => value !== null),
+    IsString(),
+    Matches(pattern),
+  );
+
+/** An amount in dong: a whole number, one of the two sides 0 (checked with the issues). */
+const AmountField = (): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({ type: Number, minimum: 0, maximum: JOURNAL_AMOUNT_MAX }),
+    IsInt(),
+    Min(0),
+    Max(JOURNAL_AMOUNT_MAX),
+  );
+
+/** Bảng 4.2b: one line. What breaks a business rule is answered as an issue, all at once. */
+export class JournalEntryLineDto implements IJournalEntryLineInput {
+  @ApiProperty({ type: String, format: 'uuid', required: false, description: 'A saved line' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
+  @ApiProperty({ type: Number, nullable: true, minimum: 1 })
+  @ValidateIf((_object: object, value: unknown) => value !== null)
+  @IsInt()
+  @Min(1)
+  pairNo!: number | null;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  accountId!: string;
+
+  @AmountField()
+  debit!: number;
+
+  @AmountField()
+  credit!: number;
+
+  @NullableIdField('A partner of the group')
+  partnerId!: string | null;
+
+  @NullableIdField('An employee of the working company')
+  employeeId!: string | null;
+
+  @NullableIdField('A department of the working company')
+  departmentId!: string | null;
+
+  @NullableIdField('An expense item')
+  expenseItemId!: string | null;
+
+  @NullableIdField('A project')
+  projectId!: string | null;
+
+  @NullableIdField('A sub-item of the project')
+  projectItemId!: string | null;
+
+  @NullableIdField('A fund source of the working company')
+  fundSourceId!: string | null;
+
+  @NullableDayField('The due date')
+  dueDate!: string | null;
+
+  @NullablePatternField(FOREIGN_AMOUNT_PATTERN, 'The amount in the currency of the entry')
+  foreignAmount!: string | null;
+
+  @NullablePatternField(EXCHANGE_RATE_PATTERN, 'The rate of the line')
+  lineExchangeRate!: string | null;
+
+  @ApiProperty({ enum: Object.values(EExchangeRateType), nullable: true })
+  @ValidateIf((_object: object, value: unknown) => value !== null)
+  @IsIn(Object.values(EExchangeRateType))
+  rateType!: EExchangeRateType | null;
+
+  @NullableTextField(RATE_OVERRIDE_REASON_MAX_LENGTH)
+  rateOverrideReason!: string | null;
+
+  @NullableTextField(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  description!: string | null;
+}
+
+export class JournalAttachmentInputDto implements IJournalAttachmentInput {
+  @ApiProperty({ type: String, format: 'uuid', description: 'A voucher file the caller uploaded' })
+  @IsUUID()
+  storedFileId!: string;
+
+  @ApiProperty({ enum: Object.values(EJournalAttachmentPurpose) })
+  @IsIn(Object.values(EJournalAttachmentPurpose))
+  purpose!: EJournalAttachmentPurpose;
+
+  @NullableTextField(FILE_CATEGORY_MAX_LENGTH)
+  fileCategory!: string | null;
+
+  @NullableTextField(JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH)
+  note!: string | null;
+}
+
+export class CashFlowOverrideInputDto implements ICashFlowOverrideInput {
+  @ApiProperty({ type: Number, minimum: 1 })
+  @IsInt()
+  @Min(1)
+  lineNo!: number;
+
+  @ApiProperty({ type: Number, minimum: 1 })
+  @IsInt()
+  @Min(1)
+  groupNo!: number;
+
+  @ApiProperty({ type: String, format: 'uuid', description: 'A line of B03' })
+  @IsUUID()
+  indicatorId!: string;
+}
+
+/** Bảng 4.2a and 4.2b. Route 1.4 takes it as it is. */
+export class JournalEntryInputDto implements IJournalEntryInput {
+  @DayField('The posting date')
+  postingDate!: string;
+
+  @NullableDayField('The document date')
+  documentDate!: string | null;
+
+  @NullableIdField('A voucher type of the catalogue')
+  documentTypeId!: string | null;
+
+  @ApiProperty({ enum: Object.values(EDocumentNumberSource) })
+  @IsIn(Object.values(EDocumentNumberSource))
+  documentNumberSource!: EDocumentNumberSource;
+
+  @NullableTextField(DOCUMENT_NUMBER_MAX_LENGTH)
+  documentNumber!: string | null;
+
+  @NullableTextField(DOCUMENT_NUMBER_MAX_LENGTH)
+  expectedDocumentNumber!: string | null;
+
+  @ApiProperty({ type: String, maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH })
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  description!: string;
+
+  @ApiProperty({ type: String, pattern: CURRENCY_CODE_PATTERN.source })
+  @IsString()
+  @Matches(CURRENCY_CODE_PATTERN)
+  currencyCode!: string;
+
+  @ApiProperty({ type: String, pattern: EXCHANGE_RATE_PATTERN.source })
+  @IsString()
+  @Matches(EXCHANGE_RATE_PATTERN)
+  exchangeRate!: string;
+
+  @NullableIdField('The sample entry the form was filled from')
+  templateId!: string | null;
+
+  @ApiProperty({ enum: Object.values(EJournalEntryInputMode) })
+  @IsIn(Object.values(EJournalEntryInputMode))
+  inputMode!: EJournalEntryInputMode;
+
+  @ApiProperty({ type: JournalEntryLineDto, isArray: true, maxItems: JOURNAL_LINES_MAX })
+  @IsArray()
+  @ArrayMaxSize(JOURNAL_LINES_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => JournalEntryLineDto)
+  lines!: JournalEntryLineDto[];
+
+  @ApiProperty({ type: JournalAttachmentInputDto, isArray: true })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => JournalAttachmentInputDto)
+  attachments!: JournalAttachmentInputDto[];
+
+  @ApiProperty({ type: CashFlowOverrideInputDto, isArray: true })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CashFlowOverrideInputDto)
+  cashFlowOverrides!: CashFlowOverrideInputDto[];
+}
+
+/** Route 1.1, with an `Idempotency-Key` header. */
+export class CreateJournalEntryDto
+  extends JournalEntryInputDto
+  implements ICreateJournalEntryInput
+{
+  @ApiProperty({ type: String, format: 'uuid', required: false })
+  @IsOptional()
+  @IsUUID()
+  copiedFromEntryId?: string;
+
+  @ApiProperty({ enum: Object.values(EJournalEntryCopyKind), required: false })
+  @IsOptional()
+  @IsIn(Object.values(EJournalEntryCopyKind))
+  copyKind?: EJournalEntryCopyKind;
+
+  @ApiProperty({ type: Boolean, required: false, description: '"Lưu và ghi sổ"' })
+  @IsOptional()
+  @IsBoolean()
+  post?: boolean;
+}
+
+/** Route 1.2: the whole draft, at the version read. */
+export class UpdateJournalEntryDto
+  extends JournalEntryInputDto
+  implements IUpdateJournalEntryInput
+{
+  @ApiProperty({ type: Number, minimum: 0 })
+  @IsInt()
+  @Min(0)
+  version!: number;
+
+  @ApiProperty({ type: String, required: false, maxLength: JOURNAL_REASON_MAX_LENGTH })
+  @IsOptional()
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(JOURNAL_REASON_MAX_LENGTH)
+  reversalBasis?: string;
+
+  @ApiProperty({ type: Boolean, required: false, description: '"Lưu và ghi sổ"' })
+  @IsOptional()
+  @IsBoolean()
+  post?: boolean;
+}
+
+/** Routes 1.3 and 2.1: the entry as it was read. */
+export class JournalEntryVersionDto implements IJournalEntryVersionInput {
+  @ApiProperty({ type: Number, minimum: 0 })
+  @IsInt()
+  @Min(0)
+  version!: number;
+}
+
+/** Route 1.6. */
+export class NextDocumentNumberQueryDto implements INextDocumentNumberQuery {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  documentTypeId!: string;
+
+  @DayField('The document date')
+  documentDate!: string;
+}
