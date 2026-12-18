@@ -76,7 +76,7 @@ export const ReversalForm = ({ entry, check }: IReversalFormProps) => {
   return (
     <form noValidate className={styles.form} onSubmit={reversal.submit}>
       <BookPageHeader
-        badges={<Badge>{t('reverse.badge')}</Badge>}
+        badges={<Badge variant="info">{t('reverse.badge')}</Badge>}
         section={t('reverse.crumb', { entryNumber })}
         subtitle={entry.description}
         title={t('reverse.title', { entryNumber })}
