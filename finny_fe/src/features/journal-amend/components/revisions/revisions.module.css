@@ -1,0 +1,96 @@
+/* "Lịch sử sửa": temporary, in the look of "Bút toán liên quan" (Figma 1475:219326) until the
+   design draws it. "Lý do" takes what the other columns leave. */
+.scroll {
+  overflow-x: auto;
+}
+
+.grid {
+  min-width: 44rem;
+}
+
+.no {
+  width: 4rem;
+}
+
+.kind {
+  width: 7rem;
+}
+
+.actor {
+  width: 12rem;
+}
+
+.at {
+  width: 9.5rem;
+}
+
+.open {
+  width: 8rem;
+}
+
+.reason {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loading {
+  height: 6rem;
+  margin: var(--mindra-space-4);
+}
+
+.problem {
+  padding: var(--mindra-space-4);
+}
+
+/* "Xem bản chụp": wide enough for the eleven columns of the lines, which scroll past it. */
+.dialog {
+  --mindra-dialog-max-width: 72rem;
+}
+
+.sides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-6);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.snapshot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  min-width: 0;
+}
+
+.snapshotTitle {
+  margin: 0;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--mindra-space-3) var(--mindra-space-4);
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--mindra-muted-foreground);
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.noAfter {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

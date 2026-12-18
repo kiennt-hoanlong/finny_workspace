@@ -105,5 +105,40 @@
     "failed": "The files were not attached",
     "periodLocked": "Period {{period}} is locked, so no file can be attached. Ask someone allowed to reopen periods in FIN-02 to reopen it, then attach",
     "done": "Files attached to entry {{entryNumber}}"
+  },
+  "revisions": {
+    "title": "Change history",
+    "column": {
+      "no": "No.",
+      "kind": "Action",
+      "actor": "By",
+      "at": "At",
+      "reason": "Reason",
+      "open": "Snapshot"
+    },
+    "kind": {
+      "AMEND": "Edited",
+      "CANCEL": "Cancelled"
+    },
+    "open": "View snapshot",
+    "openLabel": "View snapshot of change {{no}}",
+    "failed": "The change history could not be loaded",
+    "snapshotTitle": "Snapshot of change {{no}}",
+    "snapshotDescription": {
+      "amend": "The entry before and after the change. Reason: {{reason}}",
+      "cancel": "The entry when it was cancelled. Reason: {{reason}}"
+    },
+    "before": "Before",
+    "after": "After",
+    "noAfter": "The entry was cancelled, so there is no after.",
+    "close": "Close",
+    "empty": "—",
+    "field": {
+      "postingDate": "Posting date",
+      "documentDate": "Document date",
+      "documentType": "Document type",
+      "documentNumber": "Document number",
+      "description": "Description"
+    }
   }
 }

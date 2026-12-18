@@ -1,5 +1,9 @@
 import { DraftEntryActions, EntryOutcomeNotice } from '@/features/journal';
-import { EntryAttachAction, EntryCorrectionActions } from '@/features/journal-amend';
+import {
+  EntryAttachAction,
+  EntryCorrectionActions,
+  EntryRevisionsCard,
+} from '@/features/journal-amend';
 
 import type { IEntryDetailSlots } from '@/features/journal-book';
 
@@ -15,4 +19,6 @@ export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {
   banners: [EntryOutcomeNotice],
   // UF-2: "Đính kèm tệp" of a posted entry.
   attachmentActions: EntryAttachAction,
+  // UF-2: "Lịch sử sửa" and "Xem bản chụp".
+  revisions: EntryRevisionsCard,
 };
