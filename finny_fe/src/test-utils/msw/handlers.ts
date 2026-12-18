@@ -9,6 +9,13 @@ import {
 import { http, HttpResponse } from 'msw';
 
 import {
+  bulkAssignCashFlowResultFixture,
+  cashFlowLineDetailFixture,
+  cashFlowLinePageFixture,
+  splitCashFlowLinesFixture,
+  updatedCashFlowLineFixture,
+} from './cash-flow-fixtures';
+import {
   bankFixture,
   companyCreateOptionsFixture,
   companyDetailFixture,
@@ -52,6 +59,17 @@ import {
   userLockResultFixture,
   userPageFixture,
 } from './fixtures';
+import {
+  amendedJournalEntryFixture,
+  cancelledJournalEntryDetailFixture,
+  journalAmendCheckFixture,
+  journalEntryAttachmentsFixture,
+  journalEntryNoAttachmentsFixture,
+  journalRevisionDetailFixture,
+  journalRevisionsFixture,
+  reversedJournalEntryFixture,
+  updatedContractAttachmentFixture,
+} from './journal-amend-fixtures';
 import {
   generalJournalPageFixture,
   journalEntryListPageFixture,
@@ -529,4 +547,34 @@ export const handlers = [
       }),
   ),
   http.get('*/ledger/integrity', () => HttpResponse.json(ledgerIntegrityFixture)),
+  // FIN-13 UC 4.5: amending, cancelling, reversing BT-2027-00005, its history and its files.
+  http.get('*/journal-entries/:id/amend-check', () => HttpResponse.json(journalAmendCheckFixture)),
+  http.post('*/journal-entries/:id/amend', () => HttpResponse.json(amendedJournalEntryFixture)),
+  http.post('*/journal-entries/:id/cancel', () =>
+    HttpResponse.json(cancelledJournalEntryDetailFixture),
+  ),
+  http.post('*/journal-entries/:id/reversal', () =>
+    HttpResponse.json(reversedJournalEntryFixture, { status: 201 }),
+  ),
+  http.get('*/journal-entries/:id/revisions', () => HttpResponse.json(journalRevisionsFixture)),
+  http.get('*/journal-entries/:id/revisions/:revisionNo', () =>
+    HttpResponse.json(journalRevisionDetailFixture),
+  ),
+  http.post('*/journal-entries/:id/attachments', () =>
+    HttpResponse.json(journalEntryAttachmentsFixture),
+  ),
+  http.post('*/journal-entries/:id/attachments/:attachmentId/remove', () =>
+    HttpResponse.json(journalEntryNoAttachmentsFixture),
+  ),
+  http.patch('*/journal-entries/:id/attachments/:attachmentId', () =>
+    HttpResponse.json(updatedContractAttachmentFixture),
+  ),
+  // FIN-13 UC 4.14: "Dòng tiền" of January 2027 at Hoàn Long.
+  http.get('*/cash-flow-lines', () => HttpResponse.json(cashFlowLinePageFixture)),
+  http.post('*/cash-flow-lines/bulk-assign', () =>
+    HttpResponse.json(bulkAssignCashFlowResultFixture),
+  ),
+  http.get('*/cash-flow-lines/:id', () => HttpResponse.json(cashFlowLineDetailFixture)),
+  http.patch('*/cash-flow-lines/:id', () => HttpResponse.json(updatedCashFlowLineFixture)),
+  http.post('*/cash-flow-lines/:id/split', () => HttpResponse.json(splitCashFlowLinesFixture)),
 ];

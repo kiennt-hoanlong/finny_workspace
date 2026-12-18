@@ -7,7 +7,7 @@ import { accountingLookupsSchema, employeeLookupsSchema } from './support/schema
 
 const IP = '203.0.113.131';
 
-/** Voucher types and currencies survive the reset of the database: the rows of this file say so. */
+/** Voucher types, currencies and report lines survive the reset of the database: ours say so. */
 const OWN = 'ZZ';
 
 const isOwn = ({ code }: { code: string }): boolean => code.startsWith(OWN);
@@ -48,6 +48,7 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
     await resetDatabase(app.prisma);
     await app.prisma.voucherType.deleteMany({ where: { code: { startsWith: OWN } } });
     await app.prisma.currency.deleteMany({ where: { code: { startsWith: OWN } } });
+    await app.prisma.reportLine.deleteMany({ where: { code: { startsWith: OWN } } });
     group = await setUpGroup(app);
   });
 
@@ -218,6 +219,34 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
       ).toEqual([
         { code: 'DA-01', subItems: [] },
         { code: 'DA-02', subItems: ['HM-01', 'HM-02'] },
+      ]);
+    });
+
+    it('gives every line of B03 as an indicator, the totals marked, by code (chốt 6b A6)', async () => {
+      const line = (code: string, name: string, sortOrder: number, isTotal = false) => ({
+        code: `${OWN}${code}`,
+        name,
+        sortOrder,
+        isTotal,
+      });
+      await app.prisma.reportLine.createMany({
+        data: [
+          { template: 'B03', ...line('20', 'Lưu chuyển tiền thuần từ HĐKD', 9920, true) },
+          { template: 'B03', ...line('07', 'Tiền chi khác cho hoạt động kinh doanh', 9907) },
+          { template: 'B03', ...line('02', 'Tiền chi trả cho người cung cấp', 9902) },
+          // Of another statement: not an indicator of cash flow.
+          { template: 'B01', ...line('110', 'Tiền và các khoản tương đương tiền', 9910) },
+        ],
+      });
+
+      const reply = await get('/accounting/lookups', group.people.chiefAccountant.email);
+
+      expect(reply.status).toBe(200);
+      const { cashFlowIndicators } = accountingLookupsSchema.parse(reply.data);
+      expect(cashFlowIndicators.filter(isOwn).map(withoutId)).toEqual([
+        { code: `${OWN}02`, name: 'Tiền chi trả cho người cung cấp', isTotal: false },
+        { code: `${OWN}07`, name: 'Tiền chi khác cho hoạt động kinh doanh', isTotal: false },
+        { code: `${OWN}20`, name: 'Lưu chuyển tiền thuần từ HĐKD', isTotal: true },
       ]);
     });
 

@@ -1,8 +1,13 @@
-import { EJournalIssueCode, EJournalIssueSeverity } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EJournalLineDimension,
+} from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
-import { formatJournalIssue } from './issue-text';
+import { formatJournalErrorCode, formatJournalIssue } from './issue-text';
 
 import type { IJournalIssue } from '@finny/shared';
 
@@ -115,6 +120,65 @@ describe('formatJournalIssue', () => {
     ).toBe(
       'Dòng 2: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế',
     );
+  });
+
+  it('says the foreign boxes a line lacks, a rate type on the wrong side and a broken pair', () => {
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineDimensionRequired, {
+          lineNo: 2,
+          params: { dimension: EJournalLineDimension.ForeignAmount },
+        }),
+      ),
+    ).toBe('Dòng 2: tài khoản 112 theo dõi nguyên tệ. Hãy nhập số nguyên tệ');
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineRateTypeWrongSide, {
+          lineNo: 1,
+          params: { rateType: 'ADVANCE' },
+        }),
+      ),
+    ).toContain('Dòng 1: loại tỷ giá Ứng trước chỉ dùng cho dòng doanh thu, chi phí, tài sản');
+    expect(tell(issue(EJournalIssueCode.PairInvalid, { lineNo: 2 }))).toBe(
+      'Dòng 2: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0',
+    );
+  });
+
+  it('has a sentence for every code of G2 mục 6 the server sends', () => {
+    // RATE_BANK_DEFAULT_MISSING and BOOK_RATE_REASON_REQUIRED went with the bank rate (chốt 18/12).
+    const dropped: string[] = [
+      EJournalIssueCode.RateBankDefaultMissing,
+      EJournalIssueCode.BookRateReasonRequired,
+    ];
+    const params = {
+      period: '2027-01',
+      date: '2027-01-12',
+      difference: 1,
+      missing: ['documentTypeId'],
+      reason: 'NOT_LEAF',
+      dimension: EJournalLineDimension.Department,
+      rateType: 'BOOK',
+      originalEntryNumber: 'BT-2027-00001',
+    };
+    const silent = Object.values(EJournalIssueCode).filter(
+      (code) =>
+        !dropped.includes(code) &&
+        tell(issue(code, { lineNo: 1, field: 'partnerId', params })) === null,
+    );
+
+    expect(silent).toEqual([]);
+  });
+
+  it('says the refusals that stop a save on their own, and leaves the others to the app', () => {
+    const t = createI18n('vi').getFixedT('vi', 'journal');
+
+    expect(formatJournalErrorCode(t, EApiErrorCode.PeriodLocking, 'Hoàn Long')).toBe(
+      'Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại',
+    );
+    expect(formatJournalErrorCode(t, EApiErrorCode.JournalEntryInPayrollImport, '')).toContain(
+      'Lương nhập bù',
+    );
+    expect(formatJournalErrorCode(t, EApiErrorCode.Forbidden, '')).toBeNull();
   });
 
   it('has no sentence for a code this form does not reach', () => {

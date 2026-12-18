@@ -39,7 +39,6 @@ import {
 } from './api';
 import {
   readCatchUpRange,
-  readLockedPeriod,
   readMonthTakenImportId,
   readPayrollFileIssues,
   readPayrollImportEntryIssues,
@@ -236,13 +235,12 @@ describe('what a refusal of a payroll import says', () => {
     expect(issues.every(({ entryId, params }) => entryId && params?.[name])).toBe(true);
   });
 
-  it('says which import holds the month, which range a month is out of, which period is locked', () => {
+  it('says which import holds the month, and which range a month is out of', () => {
     expect(readMonthTakenImportId(toError(refusals.monthTaken))).toBe(postedId);
     expect(readCatchUpRange(toError(refusals.monthOutOfRange))).toEqual({
       from: '2025-07-01',
       to: '2026-12-31',
     });
-    expect(readLockedPeriod(toError(refusals.periodLocked))).toBe('2026-09');
   });
 
   it('gives no range for a company that has no month to catch up on', () => {
@@ -259,6 +257,5 @@ describe('what a refusal of a payroll import says', () => {
     expect(readPayrollImportEntryIssues(error)).toEqual([]);
     expect(readMonthTakenImportId(error)).toBeNull();
     expect(readCatchUpRange(error)).toBeNull();
-    expect(readLockedPeriod(error)).toBeNull();
   });
 });

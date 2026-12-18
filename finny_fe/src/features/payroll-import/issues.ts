@@ -65,7 +65,3 @@ export const readCatchUpRange = (error: unknown): IAccountingCatchUpRange | null
   const [from, to] = parsed.data;
   return { from, to };
 };
-
-/** The locked period a file was refused for (`PERIOD_LOCKED`), `YYYY-MM`; `null` otherwise. */
-export const readLockedPeriod = (error: unknown): string | null =>
-  hasErrorCode(error, EApiErrorCode.PeriodLocked) ? (error.mentions[0] ?? null) : null;

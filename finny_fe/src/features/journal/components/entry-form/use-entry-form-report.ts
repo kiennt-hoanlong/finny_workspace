@@ -1,10 +1,10 @@
-import { EApiErrorCode, EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
+import { EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getErrorTextKey, isApiError } from '@/lib';
 
-import { useJournalIssueText } from '../../issue-text';
+import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 import { getEntryLineSlots } from './entry-input';
 
@@ -122,11 +122,8 @@ export const useEntryFormReport = ({
     if (!isMarked && general.length === 1) return general[0] ?? null;
     if (isMarked || general.length > 0) return t('entryForm.saveFailed.marked');
     if (!error) return null;
-    if (hasErrorCode(error, EApiErrorCode.LedgerBusy)) return t('errors.LEDGER_BUSY');
-    if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
-      return t('errors.COMPANY_INACTIVE', { company: companyName });
-    }
-    return t(getErrorTextKey(error), { ns: 'common' });
+    const own = isApiError(error) ? formatJournalErrorCode(t, error.code, companyName) : null;
+    return own ?? t(getErrorTextKey(error), { ns: 'common' });
   };
   const notice = getNotice();
   const isGeneralInNotice = !isMarked && general.length === 1;

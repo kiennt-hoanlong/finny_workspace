@@ -1,4 +1,9 @@
-import { EExchangeRateType, EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EExchangeRateType,
+  EJournalIssueCode,
+  EJournalLineDimension,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
@@ -41,8 +46,13 @@ const asPeriod = (period: string): string => (period ? formatMonth(`${period}-01
 /** The sentence of each thing an account asks of a line (UC 4.4), by what is missing. */
 const DIMENSION_KEYS = {
   [EJournalLineDimension.Department]: 'entryForm.issue.dimension.DEPARTMENT',
+  [EJournalLineDimension.Project]: 'entryForm.issue.dimension.PROJECT',
+  [EJournalLineDimension.ProjectItem]: 'entryForm.issue.dimension.PROJECT_ITEM',
   [EJournalLineDimension.ExpenseItem]: 'entryForm.issue.dimension.EXPENSE_ITEM',
   [EJournalLineDimension.Employee]: 'entryForm.issue.dimension.EMPLOYEE',
+  [EJournalLineDimension.ForeignAmount]: 'entryForm.issue.dimension.FOREIGN_AMOUNT',
+  [EJournalLineDimension.LineRate]: 'entryForm.issue.dimension.LINE_RATE',
+  [EJournalLineDimension.RateType]: 'entryForm.issue.dimension.RATE_TYPE',
 } as const;
 
 const isDrawnDimension = (dimension: string): dimension is keyof typeof DIMENSION_KEYS =>
@@ -59,6 +69,15 @@ const ITEM_KEYS = {
   documentNumber: 'entryForm.issue.item.documentNumber',
   documentDate: 'entryForm.issue.item.documentDate',
 } as const;
+
+/** QT-15 j: câu 9i for "Ghi sổ", QT-15 g for "Ứng trước", one sentence for any other type. */
+const getWrongSideKey = (rateType: TJournalIssueParam | undefined) => {
+  if (rateType === EExchangeRateType.Book) return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE';
+  if (rateType === EExchangeRateType.Advance) {
+    return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE_ADVANCE';
+  }
+  return 'entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE_OTHER';
+};
 
 const isNamedItem = (field: string): field is keyof typeof ITEM_KEYS => field in ITEM_KEYS;
 
@@ -163,14 +182,42 @@ export const formatJournalIssue = (
         documentDate: asDay(documentDate),
       });
     case EJournalIssueCode.LineRateTypeWrongSide:
-      // QT-15 j, câu 9i: only "Ghi sổ" has sides of its own.
-      return params.rateType === EExchangeRateType.Book
-        ? t('entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE', { lineNo: rowNo })
-        : null;
+      return t(getWrongSideKey(params.rateType), { lineNo: rowNo });
+    case EJournalIssueCode.PairInvalid:
+      return t('entryForm.issue.PAIR_INVALID', { lineNo: rowNo });
     case EJournalIssueCode.ReversalOriginalNotPosted:
       return t('entryForm.issue.REVERSAL_ORIGINAL_NOT_POSTED', {
         entryNumber: asText(params.originalEntryNumber),
       });
+    default:
+      return null;
+  }
+};
+
+/**
+ * The refusals that stop a save or a posting on their own (G2 mục 6), one sentence each; `null`
+ * for a code that is not one of them, which the common sentences of the app then say.
+ */
+export const formatJournalErrorCode = (
+  t: TFunction<'journal'>,
+  code: EApiErrorCode | null,
+  companyName: string,
+): string | null => {
+  switch (code) {
+    case EApiErrorCode.LedgerBusy:
+      return t('errors.LEDGER_BUSY');
+    case EApiErrorCode.CompanyInactive:
+      return t('errors.COMPANY_INACTIVE', { company: companyName });
+    case EApiErrorCode.JournalEntryStale:
+      return t('errors.JOURNAL_ENTRY_STALE');
+    case EApiErrorCode.JournalEntryNotDraft:
+      return t('entryActions.outcome.notDraft');
+    case EApiErrorCode.ChiefAccountantMissing:
+      return t('entryActions.outcome.chiefAccountantMissing');
+    case EApiErrorCode.PeriodLocking:
+      return t('errors.PERIOD_LOCKING');
+    case EApiErrorCode.JournalEntryInPayrollImport:
+      return t('errors.JOURNAL_ENTRY_IN_PAYROLL_IMPORT');
     default:
       return null;
   }

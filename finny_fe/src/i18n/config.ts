@@ -23,6 +23,8 @@ export const LIST_NS_I18N = [
   'ledger',
   'reconciliation',
   'payrollImport',
+  'journalAmend',
+  'cashFlow',
 ] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 

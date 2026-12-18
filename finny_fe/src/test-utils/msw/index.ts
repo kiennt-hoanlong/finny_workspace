@@ -11,3 +11,5 @@ export * from './reconciliation-fixtures';
 export * from './journal-book-fixtures';
 export * from './payroll-import-fixtures';
 export * from './ledger-fixtures';
+export * from './journal-amend-fixtures';
+export * from './cash-flow-fixtures';

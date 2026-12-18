@@ -42,7 +42,7 @@ import {
   updateJournalEntry,
   uploadJournalFile,
 } from './api';
-import { readJournalIssues } from './issues';
+import { readJournalIssues, readLockedPeriod } from './issues';
 
 const { id } = journalEntryFixture;
 
@@ -183,6 +183,28 @@ describe('readJournalIssues', () => {
     ['a failure that is not a refusal', new TypeError('Failed to fetch')],
   ])('is empty for %s', (_case, error) => {
     expect(readJournalIssues(error)).toEqual([]);
+  });
+});
+
+describe('readLockedPeriod', () => {
+  it('reads the locked period a write was refused for', () => {
+    const error = new ApiError(409, 'Refused', {
+      code: EApiErrorCode.PeriodLocked,
+      mentions: ['2026-09'],
+    });
+
+    expect(readLockedPeriod(error)).toBe('2026-09');
+  });
+
+  it.each([
+    ['another refusal', new ApiError(409, 'Refused', { code: EApiErrorCode.JournalEntryStale })],
+    [
+      'a lock that names no period',
+      new ApiError(409, 'Refused', { code: EApiErrorCode.PeriodLocked }),
+    ],
+    ['a failure that is not a refusal', new TypeError('Failed to fetch')],
+  ])('is null for %s', (_case, error) => {
+    expect(readLockedPeriod(error)).toBeNull();
   });
 });
 

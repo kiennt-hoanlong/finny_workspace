@@ -24,3 +24,10 @@ export const readJournalIssues = (error: unknown): IJournalIssue[] => {
     return parsed.success ? [parsed.data] : [];
   });
 };
+
+/**
+ * The locked period a write was refused for (`PERIOD_LOCKED`), `YYYY-MM`; `null` for any other
+ * failure. A payroll import and a change of a cash flow indicator are refused this way (chốt 6b A11).
+ */
+export const readLockedPeriod = (error: unknown): string | null =>
+  hasErrorCode(error, EApiErrorCode.PeriodLocked) ? (error.mentions[0] ?? null) : null;
