@@ -7,7 +7,8 @@
     "noPeriodHint": "Công ty chưa có kỳ kế toán nào trên Finny nên chưa có số dư để xem."
   },
   "action": {
-    "export": "Xuất Excel"
+    "export": "Xuất Excel",
+    "back": "Quay lại"
   },
   "export": {
     "empty": "Không có dòng nào để xuất. Hãy đổi điều kiện lọc"
@@ -19,7 +20,21 @@
     "currency": "Loại tiền",
     "allCurrencies": "Tất cả",
     "account": "Tài khoản",
-    "chooseAccount": "Chọn tài khoản"
+    "chooseAccount": "Chọn tài khoản",
+    "search": "Tìm theo số chứng từ, diễn giải",
+    "partner": "Đối tác",
+    "choosePartner": "Chọn đối tác",
+    "partnerCode": "Hiện mã đối tác",
+    "partnerCodeMode": {
+      "current": "Mã hiện tại",
+      "posted": "Mã lúc ghi sổ"
+    },
+    "fromDay": "Từ ngày",
+    "toDay": "Đến ngày",
+    "pickFromDay": "Chọn từ ngày",
+    "pickToDay": "Chọn đến ngày",
+    "dayRequired": "Hãy chọn ngày",
+    "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"
   },
   "column": {
     "account": "Tài khoản",
@@ -32,6 +47,7 @@
     "closingCredit": "Dư Có cuối kỳ"
   },
   "total": "Tổng cộng",
+  "payrollMasked": "Nhân viên (đã ẩn)",
   "trialBalance": {
     "title": "Bảng cân đối số phát sinh",
     "includeZero": "Hiện tài khoản không có số",
@@ -51,7 +67,46 @@
     "emptyTitle": "Chưa có số dư theo đối tượng",
     "emptyHint": "Chọn tài khoản theo dõi theo đối tượng, ví dụ 131, 331, 141.",
     "party": "{{code}} {{name}}",
-    "masked": "Nhân viên (đã ẩn)",
     "noParty": "Không có đối tượng"
+  },
+  "generalLedger": {
+    "title": "Sổ cái",
+    "cardTitle": "Sổ cái tài khoản {{code}} · {{name}}"
+  },
+  "subLedger": {
+    "title": "Sổ chi tiết",
+    "cardTitle": "Sổ chi tiết {{account}} · {{party}}",
+    "accountTitle": "Sổ chi tiết tài khoản {{code}} · {{name}}"
+  },
+  "ledger": {
+    "column": {
+      "postingDate": "Ngày hạch toán",
+      "entry": "Số bút toán, số chứng từ",
+      "description": "Diễn giải",
+      "contraAccount": "Tài khoản đối ứng",
+      "debit": "Nợ",
+      "credit": "Có",
+      "balance": "Số dư"
+    },
+    "entry": "{{entry}} · {{document}}",
+    "opening": "Số dư đầu kỳ",
+    "closing": "Số dư cuối kỳ",
+    "balanceUntil": "Số dư đến hết {{day}}",
+    "totals": "Cộng phát sinh",
+    "noLines": "Không có phát sinh trong kỳ",
+    "noMatch": "Không có dòng nào khớp với ô tìm",
+    "postedCode": "{{code}} · {{description}}",
+    "firstPeriod": "Kỳ đầu tiên, số dư đầu kỳ bằng 0",
+    "note": {
+      "periods": "{{days}} · từ đầu kỳ {{from}} tới cuối kỳ {{to}}",
+      "firstPeriod": "{{days}} · kỳ đầu tiên",
+      "byParty": "{{days}} · số dư lấy từ số dư theo đối tượng"
+    },
+    "chooseTitle": "Chưa chọn tài khoản",
+    "chooseHint": "Chọn tài khoản để xem sổ.",
+    "tooWideTitle": "Khoảng ngày có quá nhiều dòng",
+    "tooWideHint": "Sổ của khoảng ngày này có hơn {{max}} dòng. Hãy thu hẹp khoảng ngày.",
+    "notFoundTitle": "Không tìm thấy tài khoản",
+    "notFoundHint": "Công ty không có tài khoản này. Hãy chọn tài khoản khác."
   }
 }

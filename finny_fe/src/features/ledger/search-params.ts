@@ -1,9 +1,12 @@
-import { parseAsBoolean, parseAsString } from 'nuqs';
+import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 
-import type { IAccountingOverviewPeriod } from '@finny/shared';
+import type { IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
 
-// `fromPeriod`, `toPeriod` and `account` are what the links of the other screens write: see
-// `partyBalancesPath` of `@/features/journal`. `zero` only lives on its page.
+import type { TAccountLedgerRequest } from './types';
+
+// `fromPeriod`, `toPeriod`, `account`, `partner`, `from`, `to`, `q` and `line` are what the links
+// of the other screens write: see `partyBalancesPath`, `generalLedgerPath` and `subLedgerPath` of
+// `@/features/journal`. `zero` and `partnerCode` only live on their page.
 
 /** URL state of "Bảng cân đối số phát sinh". */
 export const trialBalanceSearchParams = {
@@ -60,5 +63,58 @@ export const movePeriodRange = (
   return {
     fromPeriod: isOrdered ? next.from.id : chosen.id,
     toPeriod: isOrdered ? next.to.id : chosen.id,
+  };
+};
+
+/** "Hiện mã đối tác" of "Sổ chi tiết" (UC 4.7 bước 4): the code a partner has now, or had. */
+export const PARTNER_CODE_MODES = ['current', 'posted'] as const;
+
+export type TPartnerCodeMode = (typeof PARTNER_CODE_MODES)[number];
+
+/**
+ * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
+ * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, and `line` is the line a
+ * trace brought the reader to (UC 4.9 bước 3).
+ */
+export const accountLedgerSearchParams = {
+  account: parseAsString,
+  from: parseAsString,
+  to: parseAsString,
+  q: parseAsString.withDefault(''),
+  partner: parseAsString,
+  line: parseAsString,
+  partnerCode: parseAsStringLiteral(PARTNER_CODE_MODES).withDefault('current'),
+};
+
+/**
+ * The days of a ledger: those of the address, an end it leaves out taken from the current period.
+ * Days given the wrong way round are swapped, as the periods of the balances are: the form never
+ * writes them so, a hand-edited address may. `null` for a company without any period and an
+ * address without days.
+ */
+export const resolveLedgerDays = (
+  periods: readonly IAccountingOverviewPeriod[],
+  currentPeriodId: string | null,
+  asked: { from: string | null; to: string | null },
+): ILedgerDayRange | null => {
+  const current = periods.find((period) => period.id === currentPeriodId) ?? periods[0];
+  const from = asked.from ?? current?.startDate;
+  const to = asked.to ?? current?.endDate;
+  if (!from || !to) return null;
+  return from <= to ? { from, to } : { from: to, to: from };
+};
+
+/** What `GET /ledger/accounts/:accountId` is asked for. `null` until there is an account. */
+export const toAccountLedgerRequest = (
+  { account, q, partner }: { account: string | null; q: string; partner: string | null },
+  days: ILedgerDayRange | null,
+): TAccountLedgerRequest | null => {
+  if (!account || !days) return null;
+  return {
+    accountId: account,
+    from: days.from,
+    to: days.to,
+    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(partner ? { partnerId: partner } : {}),
   };
 };
