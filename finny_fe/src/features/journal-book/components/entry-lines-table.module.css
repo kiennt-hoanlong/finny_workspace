@@ -1,0 +1,29 @@
+/* Column widths of Figma 1475:262667. The design is drawn 1440px wide; the columns of names have
+   no width and share what is left, so the table fits beside the menu on a laptop as well. */
+.scroll {
+  overflow-x: auto;
+}
+
+.grid {
+  min-width: 64rem;
+}
+
+.lineNo {
+  width: 3.75rem;
+}
+
+.account {
+  width: 6rem;
+}
+
+.amount {
+  width: 8.25rem;
+}
+
+.dueDate {
+  width: 7.5rem;
+}
+
+.contra {
+  width: 8.75rem;
+}

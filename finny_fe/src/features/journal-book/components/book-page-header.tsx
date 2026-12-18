@@ -17,6 +17,10 @@ interface IBookPageHeaderProps {
   formCode?: string;
   /** Said after the company on the line under the title, such as "kỳ 01/2027". */
   scope?: string;
+  /** Marks after the title, such as the status of an entry. */
+  badges?: ReactNode;
+  /** Replaces the line under the title, which otherwise names the company. */
+  subtitle?: string;
   /** The buttons at the end of the title row. */
   actions?: ReactNode;
 }
@@ -31,10 +35,15 @@ export const BookPageHeader = ({
   section,
   formCode,
   scope,
+  badges,
+  subtitle,
   actions,
 }: IBookPageHeaderProps) => {
   const { t } = useTranslation('journalBook');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
+  const companyLine = scope
+    ? t('header.companyScope', { company, scope })
+    : t('header.company', { company });
 
   return (
     <header className={styles.header}>
@@ -52,11 +61,10 @@ export const BookPageHeader = ({
       <div className={styles.titleRow}>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{title}</h1>
         {formCode ? <Badge variant="outline">{t('header.form', { code: formCode })}</Badge> : null}
+        {badges}
         {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
-      <p className={cn(styles.company, 'mindra-text-sm-regular')}>
-        {scope ? t('header.companyScope', { company, scope }) : t('header.company', { company })}
-      </p>
+      <p className={cn(styles.company, 'mindra-text-sm-regular')}>{subtitle ?? companyLine}</p>
     </header>
   );
 };

@@ -1,0 +1,11 @@
+/* The page of an entry (Figma 1475:262667): the header, the notes and the cards 16px apart. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.history {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

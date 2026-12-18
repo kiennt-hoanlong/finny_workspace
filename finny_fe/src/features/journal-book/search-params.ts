@@ -58,3 +58,8 @@ export const toJournalEntryListQuery = (
   { q, page }: TDraftEntriesParams,
   fiscalYear: number,
 ): IJournalEntryListQuery => ({ page: Math.max(1, page), fiscalYear, q: q.trim() });
+
+/** The page of an entry: `line` is the line a trace came for, which the page marks (chốt 1.1). */
+export const journalEntrySearchParams = {
+  line: parseAsString,
+};

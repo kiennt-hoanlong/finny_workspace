@@ -14,6 +14,7 @@ import {
   ACCOUNTING_PATH,
   GENERAL_LEDGER_PATH,
   JOURNAL_DRAFTS_PATH,
+  JOURNAL_ENTRY_ROUTE,
   JOURNAL_PATH,
   NEW_JOURNAL_ENTRY_PATH,
   PARTY_BALANCES_PATH,
@@ -42,6 +43,7 @@ import {
   HomePage,
   ImportPartnersPage,
   JournalDraftsPage,
+  JournalEntryPage,
   JournalPage,
   LoginPage,
   NewJournalEntryPage,
@@ -135,6 +137,8 @@ export const routes: RouteObject[] = [
                   { path: GENERAL_LEDGER_PATH, element: <GeneralLedgerPage /> },
                   { path: SUB_LEDGER_PATH, element: <SubLedgerPage /> },
                   { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
+                  // An entry of the journal, in every status (FIN-13 UC 4.7 bước 9).
+                  { path: JOURNAL_ENTRY_ROUTE, element: <JournalEntryPage /> },
                   // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
                   { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
                   { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
