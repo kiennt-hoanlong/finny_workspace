@@ -1,6 +1,6 @@
 import type { IAccountView } from '@finny/shared';
 
-import type { TEntryLineFormValues } from '../../form-schemas';
+import type { TEntrySideFormValues } from '../../form-schemas';
 
 /** The boxes of a row its account uses (Bảng 4.2b rows 4 to 9 and 16). */
 export interface ILineUsage {
@@ -39,11 +39,14 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
       }
     : NO_USAGE;
 
-/** UC 4.2 bước 5: a new account empties the boxes it does not use and keeps the others. */
-export const keepUsedBoxes = (
-  line: TEntryLineFormValues,
+/**
+ * UC 4.2 bước 5: a new account empties the boxes it does not use and keeps the others. The same
+ * for a row of "Từng dòng" and for a side of a pair.
+ */
+export const keepUsedBoxes = <TLine extends TEntrySideFormValues>(
+  line: TLine,
   usage: ILineUsage,
-): TEntryLineFormValues => ({
+): TLine => ({
   ...line,
   partner: usage.partner ? line.partner : null,
   employee: usage.employee ? line.employee : null,
@@ -84,4 +87,47 @@ export const getDueDateOfPartner = (
   };
   const days = getDays();
   return documentDate === null || days === null ? null : addDays(documentDate, days);
+};
+
+/** The side of a pair: its debit line or its credit line. */
+export type TPairSide = 'debit' | 'credit';
+
+/** Boxes of a pair edited in its row, as drawn (Figma 739:93758); the others are in its details. */
+export const PAIR_ROW_BOXES = ['employee', 'fundSource', 'dueDate'] as const;
+
+export type TPairRowBox = (typeof PAIR_ROW_BOXES)[number];
+
+/** Bảng 4.2b order, the boxes of the details first as drawn. */
+const PAIR_PANEL_ORDER: TLineUsageKey[] = [
+  'partner',
+  'department',
+  'expenseItem',
+  'employee',
+  'fundSource',
+  'dueDate',
+];
+
+/** The side whose box the row edits: the debit one when both sides use it. */
+export const getRowSideOf = (
+  box: TPairRowBox,
+  debit: ILineUsage,
+  credit: ILineUsage,
+): TPairSide | null => {
+  if (debit[box]) return 'debit';
+  return credit[box] ? 'credit' : null;
+};
+
+/**
+ * "Chi tiết bên Nợ", "Chi tiết bên Có": the boxes the account of the side uses, but those the row
+ * already edits for it.
+ */
+export const getPanelBoxes = (
+  side: TPairSide,
+  debit: ILineUsage,
+  credit: ILineUsage,
+): TLineUsageKey[] => {
+  const usage = side === 'debit' ? debit : credit;
+  const isInRow = (box: TLineUsageKey): boolean =>
+    PAIR_ROW_BOXES.some((rowBox) => rowBox === box && getRowSideOf(rowBox, debit, credit) === side);
+  return PAIR_PANEL_ORDER.filter((box) => usage[box] && !isInRow(box));
 };

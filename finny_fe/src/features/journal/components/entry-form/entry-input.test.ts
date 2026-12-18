@@ -1,13 +1,42 @@
-import { EDocumentNumberSource } from '@finny/shared';
+import { EDocumentNumberSource, EJournalEntryInputMode } from '@finny/shared';
 
-import { EMPTY_ENTRY_LINE, getNewEntryFormValues } from '../../form-schemas';
-import { compactEntryLines, getRowsOfLineNos, toJournalEntryInput } from './entry-input';
+import {
+  EMPTY_ENTRY_LINE,
+  EMPTY_ENTRY_PAIR,
+  EMPTY_ENTRY_SIDE,
+  getNewEntryFormValues,
+} from '../../form-schemas';
+import {
+  canPreviewEntry,
+  compactEntryLines,
+  compactEntryPairs,
+  getEntryLineSlots,
+  toJournalEntryInput,
+} from './entry-input';
 
 const RENT = { id: 'a-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
 const BANK = { id: 'a-1121', code: '1121', name: 'Tiền Việt Nam' };
 const rentLine = { ...EMPTY_ENTRY_LINE, account: RENT, debit: 3_000_000 };
 const bankLine = { ...EMPTY_ENTRY_LINE, account: BANK, credit: 3_000_000 };
 const extras = { expectedDocumentNumber: 'PKT-2027-00001', files: [] };
+
+const PAYABLE = { id: 'a-331', code: '331', name: 'Phải trả người bán' };
+const VAT = { id: 'a-133', code: '133', name: 'Thuế GTGT được khấu trừ' };
+const PARTNER = { id: 'p-1', code: 'DT00150', name: 'Sông Hồng' };
+const rentPair = {
+  ...EMPTY_ENTRY_PAIR,
+  debitAccount: RENT,
+  creditAccount: PAYABLE,
+  amount: 30_000_000,
+  description: 'Thuê văn phòng tháng 2',
+  credit: { ...EMPTY_ENTRY_SIDE, partner: PARTNER, dueDate: '2027-02-28' },
+};
+const vatPair = {
+  ...EMPTY_ENTRY_PAIR,
+  debitAccount: VAT,
+  creditAccount: PAYABLE,
+  amount: 3_000_000,
+};
 
 describe('compactEntryLines', () => {
   it('moves the filled rows up over the blank ones and keeps two rows at least', () => {
@@ -22,10 +51,40 @@ describe('compactEntryLines', () => {
   });
 });
 
-describe('getRowsOfLineNos', () => {
+describe('compactEntryPairs', () => {
+  it('moves the filled pairs up and keeps one pair at least', () => {
+    expect(compactEntryPairs([EMPTY_ENTRY_PAIR, rentPair, EMPTY_ENTRY_PAIR, vatPair])).toEqual([
+      rentPair,
+      vatPair,
+    ]);
+    expect(compactEntryPairs([EMPTY_ENTRY_PAIR, EMPTY_ENTRY_PAIR])).toEqual([EMPTY_ENTRY_PAIR]);
+  });
+});
+
+describe('getEntryLineSlots', () => {
   it('finds the row of each line the server numbers, blank rows skipped', () => {
-    expect(getRowsOfLineNos([EMPTY_ENTRY_LINE, rentLine, EMPTY_ENTRY_LINE, bankLine])).toEqual([
-      1, 3,
+    const values = {
+      inputMode: EJournalEntryInputMode.Line,
+      lines: [EMPTY_ENTRY_LINE, rentLine, EMPTY_ENTRY_LINE, bankLine],
+      pairs: [],
+    };
+
+    expect(getEntryLineSlots(values).map(({ row, side }) => [row, side])).toEqual([
+      [1, null],
+      [3, null],
+    ]);
+  });
+
+  it('gives each pair two lines, its debit one first', () => {
+    const values = {
+      inputMode: EJournalEntryInputMode.Pair,
+      lines: [],
+      pairs: [EMPTY_ENTRY_PAIR, rentPair],
+    };
+
+    expect(getEntryLineSlots(values)).toEqual([
+      { row: 1, side: 'debit', account: RENT, dueDate: null },
+      { row: 1, side: 'credit', account: PAYABLE, dueDate: '2027-02-28' },
     ]);
   });
 });
@@ -68,5 +127,40 @@ describe('toJournalEntryInput', () => {
     const withBlank = { ...values, lines: [rentLine, EMPTY_ENTRY_LINE, bankLine] };
 
     expect(toJournalEntryInput(withBlank, extras).lines).toHaveLength(2);
+  });
+});
+
+describe('toJournalEntryInput of pairs', () => {
+  const values = {
+    ...getNewEntryFormValues('2027-02-12'),
+    inputMode: EJournalEntryInputMode.Pair,
+    lines: [rentLine],
+    pairs: [rentPair, EMPTY_ENTRY_PAIR, vatPair],
+  };
+
+  it('sends each pair as its debit line and its credit line, of one pairNo', () => {
+    const input = toJournalEntryInput(values, extras);
+
+    expect(input.inputMode).toBe(EJournalEntryInputMode.Pair);
+    expect(
+      input.lines.map(({ pairNo, accountId, debit, credit }) => [pairNo, accountId, debit, credit]),
+    ).toEqual([
+      [1, 'a-6427', 30_000_000, 0],
+      [1, 'a-331', 0, 30_000_000],
+      [2, 'a-133', 3_000_000, 0],
+      [2, 'a-331', 0, 3_000_000],
+    ]);
+    expect(input.lines[1]).toMatchObject({
+      partnerId: 'p-1',
+      dueDate: '2027-02-28',
+      description: 'Thuê văn phòng tháng 2',
+    });
+  });
+
+  it('is previewed once every pair has its two accounts', () => {
+    expect(canPreviewEntry(values)).toBe(true);
+    expect(canPreviewEntry({ ...values, pairs: [{ ...rentPair, creditAccount: null }] })).toBe(
+      false,
+    );
   });
 });

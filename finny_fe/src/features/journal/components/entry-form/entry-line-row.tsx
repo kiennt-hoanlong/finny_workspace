@@ -1,17 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  cn,
-  GridCell,
-  GridNumberEditCell,
-  GridRow,
-  Tooltip,
-} from '@mindra-ui';
+import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, DueDateCell, EmployeeCell, PartnerCell } from './line-cells';
+import { DetailToggle, RemoveRowAction } from './row-actions';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
@@ -48,20 +41,6 @@ export const EntryLineRow = ({
   const lineNo = index + 1;
   /** "Tài khoản dòng 2": the cells of a column are told apart by their row. */
   const name = (column: string): string => t('entryForm.lines.cellOfLine', { column, lineNo });
-  const DetailIcon = isDetailOpen ? ChevronUpIcon : ChevronDownIcon;
-  // UC 4.2 bước 4: with two rows left the button is dimmed and says why.
-  const removeButton = (
-    <button
-      aria-disabled={!lines.canRemove}
-      aria-label={t('entryForm.lines.removeLine', { lineNo })}
-      className={styles.action}
-      onClick={() => lines.remove(index)}
-      type="button"
-    >
-      {t('entryForm.lines.remove')}
-    </button>
-  );
-
   return (
     <GridRow className={cn(isInvalid && styles.invalid)}>
       <GridCell>{lineNo}</GridCell>
@@ -148,20 +127,12 @@ export const EntryLineRow = ({
           {t('entryForm.lines.copy')}
         </button>
         <span aria-hidden="true">·</span>
-        {lines.canRemove ? (
-          removeButton
-        ) : (
-          <Tooltip content={t('entryForm.lines.minLines')}>{removeButton}</Tooltip>
-        )}
-        <button
-          aria-expanded={isDetailOpen}
-          aria-label={t('entryForm.lines.detailOfLine', { lineNo })}
-          className={styles.action}
-          onClick={onToggleDetail}
-          type="button"
-        >
-          <DetailIcon />
-        </button>
+        <RemoveRowAction
+          canRemove={lines.canRemove}
+          lineNo={lineNo}
+          onRemove={() => lines.remove(index)}
+        />
+        <DetailToggle isOpen={isDetailOpen} lineNo={lineNo} onToggle={onToggleDetail} />
       </GridCell>
     </GridRow>
   );

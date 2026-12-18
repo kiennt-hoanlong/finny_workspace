@@ -1,0 +1,95 @@
+import {
+  EJournalEntryInputMode,
+  EPostingSuggestionKind,
+  POSTING_SUGGESTIONS_MAX,
+} from '@finny/shared';
+
+import { useDebouncedValue } from '@/lib';
+
+import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR } from '../../form-schemas';
+import { usePostingSuggestionsQuery } from '../../hooks';
+import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import { getLineUsage, keepUsedBoxes } from './line-usage';
+import { getSuggestedPairs, getSuggestionQuery, placeInRows } from './posting-suggestion';
+
+import type { ICodedRef, TPostingSuggestion } from '@finny/shared';
+
+import type { TEntryFormValues, TEntrySideFormValues } from '../../form-schemas';
+import type { TEntryFormApi, TEntryLinesApi } from './use-entry-lines';
+import type { TEntryPairsApi } from './use-entry-pairs';
+
+/** How long the description is left alone before the suggestions are asked again. */
+const SUGGESTION_DELAY_MS = 500;
+
+const toRef = ({ id, code, name }: ICodedRef): ICodedRef => ({ id, code, name });
+
+interface IPostingSuggestionsInput {
+  form: TEntryFormApi;
+  values: TEntryFormValues;
+  lines: TEntryLinesApi;
+  pairs: TEntryPairsApi;
+}
+
+/**
+ * UC 4.3: the suggestions for what the form holds, and "Dùng". Accounts go to the rows that have
+ * none yet; a row with an account keeps it. A row whose account asks for an expense item gets the
+ * one used last, unless it has one.
+ */
+export const usePostingSuggestions = ({ form, values, lines, pairs }: IPostingSuggestionsInput) => {
+  const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
+  const description = useDebouncedValue(values.description.trim(), SUGGESTION_DELAY_MS);
+  const { data } = usePostingSuggestionsQuery(getSuggestionQuery(description, values));
+  const lastExpenseItem = data?.lastExpenseItem ?? null;
+
+  const takeAccount = <TSide extends TEntrySideFormValues>(side: TSide, account: ICodedRef) => {
+    const usage = getLineUsage(findAccount(account.id));
+    const kept = keepUsedBoxes(side, usage);
+    const hasNoItem = usage.expenseItem && kept.expenseItem === null;
+    return hasNoItem ? { ...kept, expenseItem: lastExpenseItem } : kept;
+  };
+
+  const fillPairs = (suggested: ReturnType<typeof getSuggestedPairs>): void => {
+    const current = form.getValues('pairs');
+    const empty = current.flatMap((pair, row) =>
+      pair.debitAccount === null && pair.creditAccount === null ? [row] : [],
+    );
+    const rows = placeInRows(empty, current.length, suggested.length);
+    suggested.forEach(({ debitAccount, creditAccount }, at) => {
+      const row = rows[at] ?? current.length;
+      const pair = current[row] ?? EMPTY_ENTRY_PAIR;
+      pairs.put(row, {
+        ...pair,
+        debitAccount: toRef(debitAccount),
+        creditAccount: toRef(creditAccount),
+        debit: takeAccount(pair.debit, debitAccount),
+        credit: takeAccount(pair.credit, creditAccount),
+      });
+    });
+  };
+
+  const fillLines = (accounts: ICodedRef[]): void => {
+    const current = form.getValues('lines');
+    const empty = current.flatMap((line, row) => (line.account === null ? [row] : []));
+    const rows = placeInRows(empty, current.length, accounts.length);
+    accounts.forEach((account, at) => {
+      const row = rows[at] ?? current.length;
+      const line = current[row] ?? EMPTY_ENTRY_LINE;
+      lines.put(row, { ...takeAccount(line, account), account: toRef(account) });
+    });
+  };
+
+  const apply = (suggestion: TPostingSuggestion): void => {
+    const suggested = getSuggestedPairs(suggestion);
+    if (form.getValues('inputMode') === EJournalEntryInputMode.Pair) fillPairs(suggested);
+    else
+      fillLines(
+        suggested.flatMap(({ debitAccount, creditAccount }) => [debitAccount, creditAccount]),
+      );
+    // Bảng 4.2a row 12: the entry records the "nghiệp vụ mẫu" it was suggested from.
+    if (suggestion.kind === EPostingSuggestionKind.Template) {
+      form.setValue('template', toRef(suggestion.template), { shouldDirty: true });
+    }
+  };
+
+  return { suggestions: (data?.suggestions ?? []).slice(0, POSTING_SUGGESTIONS_MAX), apply };
+};

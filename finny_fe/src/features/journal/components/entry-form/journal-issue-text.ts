@@ -7,11 +7,13 @@ import { formatMonth } from '../../format';
 import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
-import type { TEntryFormValues } from '../../form-schemas';
+import type { IEntryLineSlot } from './entry-input';
 
-/** What the sentences quote of the form: the server names a line, the form knows its account. */
+/** What the sentences quote of the form: the server names a line, the form knows its row. */
 export interface IIssueTextContext {
-  values: Pick<TEntryFormValues, 'documentDate' | 'lines'>;
+  documentDate: string | null;
+  /** Where each line sent sits on the form, by `lineNo` from 1. */
+  slots: IEntryLineSlot[];
   /** The document number on screen: typed, or the one expected. */
   documentNumber: string;
   companyName: string;
@@ -73,11 +75,13 @@ const asList = (param: TJournalIssueParam | undefined): string[] =>
 export const getJournalIssueText = (
   t: TFunction<'journal'>,
   { code, lineNo, field, params = {} }: IJournalIssue,
-  { values, documentNumber, companyName }: IIssueTextContext,
+  { documentDate, slots, documentNumber, companyName }: IIssueTextContext,
 ): string | null => {
-  const line = lineNo === undefined ? undefined : values.lines[lineNo - 1];
-  const accountCode = line?.account?.code ?? asText(params.accountCode);
-  const quoted = { lineNo, accountCode, number: documentNumber };
+  const slot = lineNo === undefined ? undefined : slots[lineNo - 1];
+  // A pair is one row of the form: its two lines are said by the number of the row.
+  const rowNo = slot ? slot.row + 1 : lineNo;
+  const accountCode = slot?.account?.code ?? asText(params.accountCode);
+  const quoted = { lineNo: rowNo, accountCode, number: documentNumber };
 
   switch (code) {
     case EJournalIssueCode.PeriodNotOpen:
@@ -123,7 +127,7 @@ export const getJournalIssueText = (
       return t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE', quoted);
     case EJournalIssueCode.LineReferenceInactive:
       return field && isNamedItem(field)
-        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', { lineNo, item: t(ITEM_KEYS[field]) })
+        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', { lineNo: rowNo, item: t(ITEM_KEYS[field]) })
         : null;
     case EJournalIssueCode.LineAccountManualBlocked:
       return t('entryForm.issue.LINE_ACCOUNT_MANUAL_BLOCKED', quoted);
@@ -139,9 +143,9 @@ export const getJournalIssueText = (
       return t('entryForm.issue.LINE_EMPLOYEE_NOT_IN_COMPANY', { company: companyName });
     case EJournalIssueCode.LineDueDateBeforeDocumentDate:
       return t('entryForm.issue.LINE_DUE_DATE_BEFORE_DOCUMENT_DATE', {
-        lineNo,
-        dueDate: asDay(line?.dueDate),
-        documentDate: asDay(values.documentDate),
+        lineNo: rowNo,
+        dueDate: asDay(slot?.dueDate),
+        documentDate: asDay(documentDate),
       });
     default:
       return null;

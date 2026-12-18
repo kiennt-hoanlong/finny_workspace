@@ -1,10 +1,11 @@
-import { EApiErrorCode, EJournalIssueCode } from '@finny/shared';
+import { EApiErrorCode, EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { readJournalIssues } from '../../issues';
+import { getEntryLineSlots } from './entry-input';
 import { getJournalIssueText } from './journal-issue-text';
 
 import type { IJournalIssue } from '@finny/shared';
@@ -44,6 +45,24 @@ const getFieldOf = ({ code, field }: IJournalIssue): TEntryFieldName | null => {
   return FIELD_NAMES.find((name) => name === field) ?? null;
 };
 
+/** The rows the form itself refused to send, each with its sentence. */
+const getUnfilledRows = (
+  errors: FieldErrors<TEntryFormValues>,
+  values: TEntryFormValues,
+): { row: number; key: string }[] => {
+  if (values.inputMode === EJournalEntryInputMode.Pair) {
+    return values.pairs.flatMap((_pair, row) => {
+      const pairErrors = errors.pairs?.[row];
+      const keys = [pairErrors?.debitAccount?.message, pairErrors?.creditAccount?.message];
+      return keys.flatMap((key) => (key ? [{ row, key }] : []));
+    });
+  }
+  return values.lines.flatMap((_line, row) => {
+    const key = errors.lines?.[row]?.account?.message;
+    return key ? [{ row, key }] : [];
+  });
+};
+
 interface IEntryFormReportInput {
   errors: FieldErrors<TEntryFormValues>;
   /** Why the last save was refused, if it was. */
@@ -67,26 +86,28 @@ export const useEntryFormReport = ({
   const { t } = useTranslation('journal');
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const issues = readJournalIssues(error);
+  const slots = getEntryLineSlots(values);
   const tell = (issue: IJournalIssue): string | null =>
-    getJournalIssueText(t, issue, { values, documentNumber, companyName });
+    getJournalIssueText(t, issue, {
+      documentDate: values.documentDate,
+      slots,
+      documentNumber,
+      companyName,
+    });
 
   const fieldTexts: IEntryFormReport['fieldTexts'] = {};
   if (errors.postingDate?.message) fieldTexts.postingDate = t(errors.postingDate.message);
   if (errors.exchangeRate?.message) fieldTexts.exchangeRate = t(errors.exchangeRate.message);
-  const unfilledRows = values.lines.flatMap((_line, index) =>
-    errors.lines?.[index]?.account ? [index] : [],
-  );
-  const lineTexts = unfilledRows.map((row) =>
-    t('entryForm.error.accountRequired', { lineNo: row + 1 }),
-  );
-  const invalidRows = [...unfilledRows];
+  const unfilled = getUnfilledRows(errors, values);
+  const lineTexts = unfilled.map(({ row, key }) => t(key, { lineNo: row + 1 }));
+  const invalidRows = unfilled.map(({ row }) => row);
   const general: string[] = [];
 
   issues.forEach((issue) => {
     const text = tell(issue);
     const field = issue.lineNo === undefined ? getFieldOf(issue) : null;
     if (issue.lineNo !== undefined) {
-      invalidRows.push(issue.lineNo - 1);
+      invalidRows.push(slots[issue.lineNo - 1]?.row ?? issue.lineNo - 1);
       if (text) lineTexts.push(text);
     } else if (field) {
       fieldTexts[field] ??= text ?? undefined;
