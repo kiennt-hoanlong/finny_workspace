@@ -25,6 +25,7 @@ export const APP_PATHS = {
   journalEntryNew: '/ledger/entries/new',
   reconciliation: '/ledger/reconciliation',
   payrollImports: '/ledger/payroll-imports',
+  cashFlow: '/ledger/cash-flow',
   entryImports: '/ledger/entry-imports',
   reports: '/reports',
   catalogs: '/catalogs',
