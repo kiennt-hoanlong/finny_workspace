@@ -1,0 +1,58 @@
+import { EApiErrorCode } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import { hasErrorCode } from '@/lib';
+import { useToast } from '@mindra-ui';
+
+import { resolveFormSchema } from './form-schemas';
+import { useResolveDiscrepancyMutation } from './hooks';
+
+import type { TResolveFormValues } from './form-schemas';
+
+/** Someone closed the line first, or it is gone: the lists were read again. */
+const isOutdatedLine = (error: unknown): boolean =>
+  hasErrorCode(error, EApiErrorCode.DiscrepancyAlreadyResolved, EApiErrorCode.DiscrepancyNotFound);
+
+interface IResolveFormOptions {
+  /** Any open line of the group the card is about. */
+  discrepancyId: string;
+  /** "Tính lại số dư từ sổ" with a valid note: the confirmation is asked next. */
+  onRecalculate: (note: string) => void;
+}
+
+/**
+ * The "Xử lý chênh lệch" card (Figma 736:356150): the note and what its two buttons do. A line that
+ * someone closed first is told in a toast, since the card no longer shows the form once the lists
+ * are read again; any other refusal is `error`, which the card shows.
+ */
+export const useResolveForm = ({ discrepancyId, onRecalculate }: IResolveFormOptions) => {
+  const { t } = useTranslation('reconciliation');
+  const { showToast } = useToast();
+  const form = useForm<TResolveFormValues>({
+    resolver: zodResolver(resolveFormSchema),
+    defaultValues: { note: '' },
+  });
+  const marking = useResolveDiscrepancyMutation();
+  const mark = ({ note }: TResolveFormValues): void => {
+    // Evidence files come with the last slice of the screen: none is sent yet.
+    marking.mutate(
+      { discrepancyId, input: { note, storedFileIds: [] } },
+      {
+        onSuccess: ({ closedCount }) => showToast(t('resolve.marked', { count: closedCount })),
+        onError: (error) => {
+          if (isOutdatedLine(error)) showToast(t('resolve.outdated'), 'destructive');
+        },
+      },
+    );
+  };
+
+  return {
+    form,
+    mark: form.handleSubmit(mark),
+    recalculate: form.handleSubmit(({ note }) => onRecalculate(note)),
+    isMarking: marking.isPending,
+    error: isOutdatedLine(marking.error) ? null : marking.error,
+  };
+};

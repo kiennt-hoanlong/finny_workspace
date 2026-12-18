@@ -36,3 +36,4 @@ export * from './journal-drafts-page';
 export * from './journal-page';
 export * from './trial-balance-page';
 export * from './party-balances-page';
+export * from './reconciliation-page';
