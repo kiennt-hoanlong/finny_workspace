@@ -25,6 +25,7 @@ export * from './payroll-account-request';
 export * from './payroll-import';
 export * from './permission';
 export * from './profile';
+export * from './reconciliation-api';
 export * from './record-history';
 export * from './role-admin';
 export * from './text';

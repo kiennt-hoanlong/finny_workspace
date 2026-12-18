@@ -353,6 +353,8 @@ export const EApiErrorCode = {
   DiscrepancyNotFound: 'DISCREPANCY_NOT_FOUND',
   DiscrepancyAlreadyResolved: 'DISCREPANCY_ALREADY_RESOLVED',
   RecalculationRunning: 'RECALCULATION_RUNNING',
+  /** A marking carries more than `DISCREPANCY_ATTACHMENT_MAX_COUNT` files (UC 4.13, 8d). */
+  DiscrepancyAttachmentLimit: 'DISCREPANCY_ATTACHMENT_LIMIT',
   PayrollImportNotFound: 'PAYROLL_IMPORT_NOT_FOUND',
   PayrollImportStale: 'PAYROLL_IMPORT_STALE',
   PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
