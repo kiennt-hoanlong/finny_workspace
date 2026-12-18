@@ -55,7 +55,7 @@ const { Fin13 } = EAuditModule;
 const ID_PARAM = new ParseUUIDPipe();
 
 /** Api-catalogue section 0: a key sent again answers the entry the first request made. */
-const readIdempotencyKey = (raw: string | undefined): string | null => {
+export const readIdempotencyKey = (raw: string | undefined): string | null => {
   const key = raw?.trim() ?? '';
   if (key.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
     throw journalEntryErrors.rejected(

@@ -75,6 +75,53 @@ export const journalEntryErrors = {
       mentions: [month],
     }),
 
+  /** A file or a revision the entry does not have (routes 3.6, 3.8 to 3.10). */
+  partNotFound: (what: 'attachment' | 'revision'): AppException =>
+    new AppException(HttpStatus.NOT_FOUND, EApiErrorCode.NotFound, `No such ${what} of the entry`),
+
+  /** QT-21, QT-24.1, QT-25, QT-63 (route 3.1's blockers): every one at once, in `details`. */
+  amendBlocked: (blockers: IJournalIssue[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.JournalEntryAmendBlocked,
+      'The entry cannot be amended, cancelled or reversed now',
+      { details: blockers },
+    ),
+
+  /** UC 4.5, 3b: saved as it was read, nothing to keep a revision of. */
+  noChange: (): AppException =>
+    new AppException(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      EApiErrorCode.JournalEntryNoChange,
+      'The amendment changes nothing',
+    ),
+
+  /** QT-21 f, g: one reversal per original, a draft one included. `mentions[0]`: its id. */
+  reversalExists: (reversalId: string): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.JournalEntryReversalExists,
+      'The entry already has a reversal',
+      { mentions: [reversalId] },
+    ),
+
+  /** QT-11 f: a file of a numbered entry comes and goes only in an open period. `YYYY-MM`. */
+  attachmentPeriodLocked: (month: string): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.AttachmentPeriodLocked,
+      'The period of the entry is locked',
+      { mentions: [month] },
+    ),
+
+  /** QT-11 f: a file of a numbered entry comes and goes with a reason. */
+  attachmentReasonRequired: (): AppException =>
+    new AppException(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      EApiErrorCode.AttachmentReasonRequired,
+      'A reason is required to change the files of a posted entry',
+    ),
+
   attachmentFileNotAllowed: (): AppException =>
     new AppException(
       HttpStatus.UNPROCESSABLE_ENTITY,
