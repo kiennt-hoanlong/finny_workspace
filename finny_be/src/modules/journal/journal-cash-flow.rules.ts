@@ -224,7 +224,11 @@ export const groupCashFlowParts = (parts: readonly IClassifiedCashFlowPart[]): I
 export interface ICashFlowChoice {
   lineNo: number;
   groupNo: number;
-  indicatorId: string;
+  /**
+   * `null`: "Không tính". Only an accountant on a posted entry chooses it (route 6.2); the form of
+   * a draft chooses an indicator.
+   */
+  indicatorId: string | null;
 }
 
 /**
@@ -239,12 +243,16 @@ export const applyCashFlowChoices = (
     const choice = choices.find(
       ({ lineNo, groupNo }) => lineNo === group.cashLineNo && groupNo === group.groupNo,
     );
-    return choice === undefined
-      ? group
-      : {
-          ...group,
-          classification: ECashFlowClassification.Classified,
-          indicatorId: choice.indicatorId,
-          source: ECashFlowIndicatorSource.Accountant,
-        };
+    if (choice === undefined) {
+      return group;
+    }
+    return {
+      ...group,
+      classification:
+        choice.indicatorId === null
+          ? ECashFlowClassification.Excluded
+          : ECashFlowClassification.Classified,
+      indicatorId: choice.indicatorId,
+      source: ECashFlowIndicatorSource.Accountant,
+    };
   });

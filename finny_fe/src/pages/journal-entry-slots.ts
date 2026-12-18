@@ -1,3 +1,4 @@
+import { CashFlowEditButton } from '@/features/cash-flow';
 import { DraftEntryActions, EntryOutcomeNotice } from '@/features/journal';
 import {
   EntryAttachAction,
@@ -21,4 +22,6 @@ export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {
   attachmentActions: EntryAttachAction,
   // UF-2: "Lịch sử sửa" and "Xem bản chụp".
   revisions: EntryRevisionsCard,
+  // UF-5: "Sửa chỉ tiêu" at the head of the card "Lưu chuyển tiền".
+  cashFlowActions: CashFlowEditButton,
 };

@@ -21,11 +21,13 @@ import type { ICashFlowLineDetail } from '@finny/shared';
 
 import type { TEditIndicatorSaving } from '../use-edit-indicator';
 import type { TIndicatorChoices } from '../use-indicator-choices';
+import type { ICashLineChoice } from './line-summary-fields';
 
 interface IEditIndicatorFormProps {
   detail: ICashFlowLineDetail;
   saving: TEditIndicatorSaving;
   indicators: TIndicatorChoices;
+  lineChoice?: ICashLineChoice;
   onClose: () => void;
 }
 
@@ -37,6 +39,7 @@ export const EditIndicatorForm = ({
   detail,
   saving,
   indicators,
+  lineChoice,
   onClose,
 }: IEditIndicatorFormProps) => {
   const { t } = useTranslation('cashFlow');
@@ -57,7 +60,7 @@ export const EditIndicatorForm = ({
       </DialogHeader>
       {isToldAbove ? <Callout title={refusal(error)} tone="destructive" /> : null}
       <div className={styles.fields}>
-        <LineSummaryFields detail={detail} />
+        <LineSummaryFields detail={detail} lineChoice={lineChoice} />
         {isSplitting ? (
           <SplitPartsFields
             error={error}

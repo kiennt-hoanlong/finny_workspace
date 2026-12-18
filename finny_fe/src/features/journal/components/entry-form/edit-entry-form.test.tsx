@@ -7,6 +7,7 @@ import {
   journalEntryDetailFixture,
   makeAccount,
   postedJournalEntryDetailFixture,
+  postedJournalEntryFixture,
   renderWithProviders,
   savedJournalEntryFixture,
   server,
@@ -84,10 +85,40 @@ describe('EditEntryForm', () => {
     );
   });
 
+  it('leads to the entry it saved and posted, though it reads it posted before the save is done', async () => {
+    const { router } = renderDraft();
+    let read = journalEntryDetailFixture;
+    server.use(
+      http.get('*/journal-entries/:id', () => HttpResponse.json(read)),
+      http.put('*/journal-entries/:id', () => {
+        read = postedJournalEntryDetailFixture;
+        return HttpResponse.json({
+          ...savedJournalEntryFixture,
+          entry: postedJournalEntryFixture,
+          postResult: { posted: true, code: null, issues: [] },
+        });
+      }),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu và ghi sổ' }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/ledger/entries/${postedJournalEntryFixture.id}`,
+      ),
+    );
+    expect(screen.queryByText('Không sửa được bút toán này')).not.toBeInTheDocument();
+  });
+
   it('does not open an entry that is no longer a draft', async () => {
     renderDraft(postedJournalEntryDetailFixture);
 
     expect(await screen.findByText('Không sửa được bút toán này')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Bút toán đã được ghi sổ với số ${postedJournalEntryDetailFixture.entryNumber ?? ''}. Mở bút toán để xem.`,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mở bút toán' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
   });

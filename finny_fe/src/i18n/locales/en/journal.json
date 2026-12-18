@@ -246,7 +246,8 @@
     "notEditable": {
       "title": "This entry cannot be edited",
       "body": "The entry is no longer a draft, or you may not edit this draft.",
-      "back": "Open the entry"
+      "back": "Open the entry",
+      "posted": "The entry has been posted as {{entryNumber}}. Open it to see it."
     },
     "foreign": {
       "lineDetail": "Line detail",

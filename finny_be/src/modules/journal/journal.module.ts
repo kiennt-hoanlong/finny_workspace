@@ -7,6 +7,9 @@ import { AccountingLookupsController } from './accounting-lookups.controller';
 import { AccountingLookupsService } from './accounting-lookups.service';
 import { AccountingOverviewController } from './accounting-overview.controller';
 import { AccountingOverviewService } from './accounting-overview.service';
+import { CashFlowLineReadService } from './cash-flow-line-read.service';
+import { CashFlowLineWriteService } from './cash-flow-line-write.service';
+import { CashFlowLinesController } from './cash-flow-lines.controller';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
@@ -43,6 +46,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     GeneralJournalController,
     JournalEntryReadsController,
     JournalEntriesController,
+    CashFlowLinesController,
   ],
   providers: [
     LedgerWriteService,
@@ -68,6 +72,8 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryListService,
     JournalHistoryService,
     GeneralJournalService,
+    CashFlowLineReadService,
+    CashFlowLineWriteService,
   ],
   exports: [
     LedgerWriteService,

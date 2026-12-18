@@ -72,10 +72,12 @@
     "editFor": "Change indicator of the cash line of {{entry}}"
   },
   "edit": {
+    "open": "Change indicator",
     "title": "Change cash flow indicator",
     "description": "Changing the indicator changes no amount and needs no unposting",
     "splitDescription": "Split a cash line across several indicators; the parts add up to the cash line",
     "line": "Cash line",
+    "lineNo": "Line {{lineNo}}",
     "lineIn": "{{entry}} · Cash in {{amount}} · Debit {{account}}, contra {{contra}}",
     "lineOut": "{{entry}} · Cash out {{amount}} · Credit {{account}}, contra {{contra}}",
     "current": "Current indicator",
