@@ -755,6 +755,7 @@ export const accountingOverviewSchema = z.strictObject({
   periods: z.array(
     z.strictObject({
       id: z.uuid(),
+      fiscalYear: z.number().int(),
       startDate: calendarDaySchema,
       endDate: calendarDaySchema,
       isLocked: z.boolean(),

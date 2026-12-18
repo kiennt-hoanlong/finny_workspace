@@ -5,9 +5,11 @@ import type { EReconciliationRunKind } from './ledger-check';
  * group. Every figure is of the working company. Dates are calendar days, `yyyy-mm-dd`.
  */
 
-/** A monthly period the page can show. */
+/** A monthly period, as every screen of the group offers it. */
 export interface IAccountingOverviewPeriod {
   id: string;
+  /** The year of the fiscal year it is of, such as 2027. */
+  fiscalYear: number;
   startDate: string;
   endDate: string;
   isLocked: boolean;

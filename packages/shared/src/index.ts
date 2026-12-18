@@ -1,5 +1,6 @@
 export * from './access-review';
 export * from './account';
+export * from './accounting-lookups';
 export * from './accounting-overview';
 export * from './api-error';
 export * from './api-response';
@@ -12,6 +13,7 @@ export * from './department';
 export * from './employee';
 export * from './journal-entry';
 export * from './journal-entry-api';
+export * from './journal-entry-detail';
 export * from './ledger-check';
 export * from './misa-export';
 export * from './partner';

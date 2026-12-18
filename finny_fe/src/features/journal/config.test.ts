@@ -1,0 +1,43 @@
+import { EJournalEntryCopyKind } from '@finny/shared';
+
+import {
+  copyJournalEntryPath,
+  generalLedgerPath,
+  journalEntryEditPath,
+  journalEntryPath,
+  partyBalancesPath,
+  payrollImportPath,
+  reconciliationRunPath,
+  subLedgerPath,
+} from './config';
+
+describe('the paths of the "Kế toán" group', () => {
+  it('opens an entry, and one of its lines', () => {
+    expect(journalEntryPath('je-1')).toBe('/ledger/entries/je-1');
+    expect(journalEntryPath('je-1', 'jl-2')).toBe('/ledger/entries/je-1?line=jl-2');
+    expect(journalEntryEditPath('je 1')).toBe('/ledger/entries/je%201/edit');
+  });
+
+  it('opens the form filled from another entry', () => {
+    expect(copyJournalEntryPath('je-1', EJournalEntryCopyKind.Redo)).toBe(
+      '/ledger/entries/new?copyFrom=je-1&copyKind=REDO',
+    );
+  });
+
+  it('writes only the filters that are given', () => {
+    expect(generalLedgerPath({ account: 'acc-331' })).toBe(
+      '/ledger/general-ledger?account=acc-331',
+    );
+    expect(
+      subLedgerPath({ account: 'acc-331', partner: 'p-150', from: '2027-01-01', to: '2027-01-31' }),
+    ).toBe('/ledger/sub-ledger?account=acc-331&partner=p-150&from=2027-01-01&to=2027-01-31');
+    expect(partyBalancesPath({ account: 'acc-331', fromPeriod: 'ap-1', toPeriod: '' })).toBe(
+      '/ledger/party-balances?account=acc-331&fromPeriod=ap-1',
+    );
+  });
+
+  it('opens a reconciliation run and a payroll import', () => {
+    expect(reconciliationRunPath('run-9')).toBe('/ledger/reconciliation?run=run-9');
+    expect(payrollImportPath('pi-3')).toBe('/ledger/payroll-imports/pi-3');
+  });
+});

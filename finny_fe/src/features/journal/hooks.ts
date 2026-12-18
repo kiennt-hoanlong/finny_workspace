@@ -8,14 +8,18 @@ import { hasErrorCode } from '@/lib';
 import {
   createJournalEntry,
   deleteJournalEntry,
+  downloadJournalAttachment,
   postJournalEntry,
   updateJournalEntry,
   uploadJournalFile,
 } from './api';
 import {
+  accountingLookupsOptions,
   accountingOverviewOptions,
   bookRateOptions,
+  employeeLookupOptions,
   journalEntryCopyOptions,
+  journalEntryDetailOptions,
   journalEntryKeys,
   journalEntryPreviewOptions,
   nextDocumentNumberOptions,
@@ -32,8 +36,21 @@ import type {
 
 import type { IJournalEntryCopyQuery } from './types';
 
-/** The figures of the "Kế toán" page. */
+/**
+ * The figures of the "Kế toán" page. Every screen of the group takes its periods from here:
+ * `periods` holds all of them from the first one on Finny, newest first.
+ */
 export const useAccountingOverviewQuery = () => useQuery(accountingOverviewOptions());
+
+/** The entry of a page, or of the form that edits a draft; `null` while the address gives no id. */
+export const useJournalEntryQuery = (id: string | null) => useQuery(journalEntryDetailOptions(id));
+
+/** Document types, currencies, fund sources, expense items, projects: what the selects offer. */
+export const useAccountingLookupsQuery = () => useQuery(accountingLookupsOptions());
+
+/** Pass a debounced `q`. The last answer stays on screen while the next one loads. */
+export const useEmployeeLookupQuery = (q: string) =>
+  useQuery({ ...employeeLookupOptions(q.trim()), placeholderData: keepPreviousData });
 
 /**
  * What saving the form would find, as it is being filled. Pass a debounced `input`, `null` until it
@@ -108,3 +125,7 @@ export const usePostJournalEntryMutation = () =>
 
 /** Only keeps the file: no entry changes until it is saved with the file in its list. */
 export const useUploadJournalFileMutation = () => useMutation({ mutationFn: uploadJournalFile });
+
+/** Gives the bytes; the page hands them to the browser with `showBlob` or `saveBlob`. */
+export const useDownloadJournalAttachmentMutation = () =>
+  useMutation({ mutationFn: downloadJournalAttachment });

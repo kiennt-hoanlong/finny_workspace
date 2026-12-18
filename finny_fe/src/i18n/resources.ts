@@ -4,9 +4,13 @@ import enCommon from './locales/en/common.json';
 import enCompany from './locales/en/company.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
+import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
+import enLedger from './locales/en/ledger.json';
 import enPartner from './locales/en/partner.json';
+import enPayrollImport from './locales/en/payroll-import.json';
 import enProfile from './locales/en/profile.json';
+import enReconciliation from './locales/en/reconciliation.json';
 import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
 import viAccessReview from './locales/vi/access-review.json';
@@ -15,9 +19,13 @@ import viCommon from './locales/vi/common.json';
 import viCompany from './locales/vi/company.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
+import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
+import viLedger from './locales/vi/ledger.json';
 import viPartner from './locales/vi/partner.json';
+import viPayrollImport from './locales/vi/payroll-import.json';
 import viProfile from './locales/vi/profile.json';
+import viReconciliation from './locales/vi/reconciliation.json';
 import viRole from './locales/vi/role.json';
 import viUser from './locales/vi/user.json';
 
@@ -36,6 +44,10 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     accessReview: viAccessReview,
     account: viAccount,
     journal: viJournal,
+    journalBook: viJournalBook,
+    ledger: viLedger,
+    reconciliation: viReconciliation,
+    payrollImport: viPayrollImport,
   },
   en: {
     common: enCommon,
@@ -49,5 +61,9 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     accessReview: enAccessReview,
     account: enAccount,
     journal: enJournal,
+    journalBook: enJournalBook,
+    ledger: enLedger,
+    reconciliation: enReconciliation,
+    payrollImport: enPayrollImport,
   },
 };

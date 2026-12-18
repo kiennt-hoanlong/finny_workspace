@@ -43,10 +43,17 @@ export class AccountingOverviewService {
     const rows = await this.prisma.accountingPeriod.findMany({
       where: { companyId, isPreLocked: false },
       orderBy: { startDate: 'desc' },
-      select: { id: true, startDate: true, endDate: true, status: true },
+      select: {
+        id: true,
+        startDate: true,
+        endDate: true,
+        status: true,
+        fiscalYear: { select: { year: true } },
+      },
     });
-    return rows.map(({ id, startDate, endDate, status }) => ({
+    return rows.map(({ id, startDate, endDate, status, fiscalYear }) => ({
       id,
+      fiscalYear: fiscalYear.year,
       startDate: toDateOnly(startDate),
       endDate: toDateOnly(endDate),
       isLocked: status === LockStatus.LOCKED,

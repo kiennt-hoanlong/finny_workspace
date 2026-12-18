@@ -1,6 +1,12 @@
 import { formatMonth, getFiguresDay } from './overview-period';
 
-const january = { id: 'p', startDate: '2027-01-01', endDate: '2027-01-31', isLocked: false };
+const january = {
+  id: 'p',
+  fiscalYear: 2027,
+  startDate: '2027-01-01',
+  endDate: '2027-01-31',
+  isLocked: false,
+};
 
 describe('formatMonth', () => {
   it('names a period by its month and year', () => {

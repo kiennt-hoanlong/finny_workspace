@@ -3,6 +3,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
 import {
+  employeeLookupFixture,
+  journalEntryDetailFixture,
   journalEntryFixture,
   journalEntryInputFixture,
   nextDocumentNumberFixture,
@@ -13,6 +15,8 @@ import {
 
 import {
   useCreateJournalEntryMutation,
+  useEmployeeLookupQuery,
+  useJournalEntryQuery,
   useNextDocumentNumberQuery,
   usePostJournalEntryMutation,
 } from './hooks';
@@ -114,5 +118,55 @@ describe('journal entry hooks', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/error$/));
     expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(reads()).toBe(shown === 'next PKT-1' ? 1 : 2);
+  });
+});
+
+const DetailProbe = ({ id, q = '' }: { id: string | null; q?: string }) => {
+  const entry = useJournalEntryQuery(id);
+  const employees = useEmployeeLookupQuery(q);
+  const post = usePostJournalEntryMutation();
+  const onPost = () => post.mutate({ id: journalEntryFixture.id, version: 1 });
+  return (
+    <>
+      <p>{entry.isSuccess ? `entry v${entry.data.version}` : `entry ${entry.fetchStatus}`}</p>
+      <p>{`employees ${employees.data?.length ?? employees.fetchStatus}`}</p>
+      <button onClick={onPost} type="button">
+        post
+      </button>
+    </>
+  );
+};
+
+describe('reading one entry', () => {
+  it('asks nothing until there is an id, or something typed', () => {
+    renderWithProviders(<DetailProbe id={null} />);
+
+    expect(screen.getByText('entry idle')).toBeInTheDocument();
+    expect(screen.getByText('employees idle')).toBeInTheDocument();
+  });
+
+  it('finds the employees that match what is typed, spaces around it aside', async () => {
+    renderWithProviders(<DetailProbe id={null} q=" an " />);
+
+    expect(
+      await screen.findByText(`employees ${employeeLookupFixture.length}`),
+    ).toBeInTheDocument();
+  });
+
+  it('reads the entry again once it is posted', async () => {
+    let { version } = journalEntryDetailFixture;
+    server.use(
+      http.get('*/journal-entries/:id', () => {
+        const entry = { ...journalEntryDetailFixture, version };
+        version += 1;
+        return HttpResponse.json(entry);
+      }),
+    );
+    renderWithProviders(<DetailProbe id={journalEntryFixture.id} />);
+    expect(await screen.findByText('entry v1')).toBeInTheDocument();
+
+    press('post');
+
+    expect(await screen.findByText('entry v2')).toBeInTheDocument();
   });
 });

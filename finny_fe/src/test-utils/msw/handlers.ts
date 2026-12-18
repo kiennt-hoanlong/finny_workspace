@@ -46,9 +46,12 @@ import {
   userPageFixture,
 } from './fixtures';
 import {
+  accountingLookupsFixture,
   accountingOverviewFixture,
   bookRateFixture,
+  employeeLookupFixture,
   journalEntryCopyFixture,
+  journalEntryDetailFixture,
   journalEntryPreviewFixture,
   nextDocumentNumberFixture,
   postedJournalEntryResultFixture,
@@ -299,7 +302,16 @@ export const handlers = [
     HttpResponse.json(postingSuggestionsFixture),
   ),
   http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.get('*/journal-entries/:id/attachments/:attachmentId/file', () =>
+    HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
+      headers: { 'content-type': 'application/pdf' },
+    }),
+  ),
+  // After the routes above: their last segment would be taken for an id.
+  http.get('*/journal-entries/:id', () => HttpResponse.json(journalEntryDetailFixture)),
   http.get('*/accounting/overview', () => HttpResponse.json(accountingOverviewFixture)),
+  http.get('*/accounting/lookups', () => HttpResponse.json(accountingLookupsFixture)),
+  http.get('*/accounting/lookups/employees', () => HttpResponse.json(employeeLookupFixture)),
   http.post('*/journal-entries/attachments/upload', () =>
     HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
   ),

@@ -22,8 +22,6 @@ const FULL_LINE: TNormalizableLine = {
   foreignAmount: '1000.00',
   lineExchangeRate: '25400',
   rateType: EExchangeRateType.Book,
-  rateBankId: 'bank',
-  exchangeRateId: 'rate',
   rateOverrideReason: 'Theo sổ phụ ngân hàng',
   description: '  Trả tiền hàng ',
 };
@@ -68,8 +66,6 @@ describe('normalizeLine (UC 4.2 step 5)', () => {
       foreignAmount: null,
       lineExchangeRate: null,
       rateType: null,
-      rateBankId: null,
-      exchangeRateId: null,
       rateOverrideReason: null,
       description: 'Trả tiền hàng',
     });
