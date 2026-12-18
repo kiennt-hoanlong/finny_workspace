@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { generalLedgerPath, partyBalancesPath } from '@/features/journal';
+import { formatBookAmount } from '@/features/journal-book';
 import {
   DataGrid,
-  formatVnNumber,
   GridBody,
   GridCell,
   GridFoot,
@@ -105,7 +105,7 @@ export const TrialBalanceTable = ({ balance, range }: ITrialBalanceTableProps) =
           <GridCell>{t('total')}</GridCell>
           {BALANCE_COLUMNS.map((column) => (
             <GridCell key={column} type="number">
-              {balance.total[column] === 0 ? null : formatVnNumber(balance.total[column], 0)}
+              {formatBookAmount(balance.total[column])}
             </GridCell>
           ))}
           <GridCell />

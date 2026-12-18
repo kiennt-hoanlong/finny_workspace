@@ -3,13 +3,13 @@ import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
 import { useAccountingOverviewQuery } from '@/features/journal';
+import { BookEmptyState } from '@/features/journal-book';
 import { hasErrorCode, isApiError } from '@/lib';
 import { Button, Card, cn } from '@mindra-ui';
 
 import { usePartyBalancesExport, usePartyBalancesQuery } from '../hooks';
 import { partyBalancesSearchParams, resolvePeriodRange } from '../search-params';
 import { useExportErrorToast } from '../use-export-error-toast';
-import { BalancesEmpty } from './balances-empty';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
@@ -104,7 +104,11 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
         </>
       ) : (
         <Card className={styles.card}>
-          <BalancesEmpty hint={t('balances.noPeriodHint')} title={t('balances.noPeriodTitle')} />
+          <BookEmptyState
+            description={t('balances.noPeriodHint')}
+            icon="document"
+            title={t('balances.noPeriodTitle')}
+          />
         </Card>
       )}
       {shown ? (

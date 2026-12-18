@@ -2,6 +2,7 @@ import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
 import { useAccountingOverviewQuery } from '@/features/journal';
+import { BookEmptyState } from '@/features/journal-book';
 import { Button, Card, cn, Switch } from '@mindra-ui';
 
 import { formatMonthRange } from '../balance-trace';
@@ -9,7 +10,6 @@ import { useTrialBalanceExport, useTrialBalanceQuery } from '../hooks';
 import { resolvePeriodRange, trialBalanceSearchParams } from '../search-params';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { CurrencySelect, PeriodRangeSelects } from './balance-filter-fields';
-import { BalancesEmpty } from './balances-empty';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
@@ -48,7 +48,11 @@ const TrialBalanceCard = ({ query, range, loading, renderError }: ITrialBalanceC
         </p>
       </div>
       {balance.data.rows.length === 0 ? (
-        <BalancesEmpty hint={t('trialBalance.emptyHint')} title={t('trialBalance.emptyTitle')} />
+        <BookEmptyState
+          description={t('trialBalance.emptyHint')}
+          icon="document"
+          title={t('trialBalance.emptyTitle')}
+        />
       ) : (
         <div className={cn(styles.tableScroll, balance.isPlaceholderData && styles.stale)}>
           <TrialBalanceTable balance={balance.data} range={range} />
@@ -126,7 +130,11 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
         </>
       ) : (
         <Card className={styles.card}>
-          <BalancesEmpty hint={t('balances.noPeriodHint')} title={t('balances.noPeriodTitle')} />
+          <BookEmptyState
+            description={t('balances.noPeriodHint')}
+            icon="document"
+            title={t('balances.noPeriodTitle')}
+          />
         </Card>
       )}
     </BalancesFrame>

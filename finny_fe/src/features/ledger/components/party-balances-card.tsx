@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
+import { BookEmptyState } from '@/features/journal-book';
 import { Card, cn, DataGrid } from '@mindra-ui';
 
 import { formatMonthRange } from '../balance-trace';
-import { BalancesEmpty } from './balances-empty';
 import styles from './balances.module.css';
 import { PartyBalancesHead, PartyBalancesTable } from './party-balances-table';
 
@@ -19,7 +19,11 @@ const EmptyPartyTable = () => {
           <PartyBalancesHead />
         </DataGrid>
       </div>
-      <BalancesEmpty hint={t('partyBalances.emptyHint')} title={t('partyBalances.emptyTitle')} />
+      <BookEmptyState
+        description={t('partyBalances.emptyHint')}
+        icon="document"
+        title={t('partyBalances.emptyTitle')}
+      />
     </>
   );
 };

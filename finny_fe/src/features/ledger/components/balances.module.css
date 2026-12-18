@@ -144,24 +144,6 @@
   text-decoration: underline;
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--mindra-space-3);
-  padding: var(--mindra-space-12) var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-  text-align: center;
-}
-
-.empty p {
-  margin: 0;
-}
-
-.emptyTitle {
-  color: var(--mindra-foreground);
-}
-
 @media (width >= 48rem) {
   .inlineSelect {
     inline-size: 13.75rem;

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
-import { formatVnNumber, GridCell } from '@mindra-ui';
+import { formatBookAmount } from '@/features/journal-book';
+import { GridCell } from '@mindra-ui';
 
 import { TRACE_STATE } from '../balance-trace';
 import styles from './balances.module.css';
@@ -14,9 +15,8 @@ interface IFigureCellProps {
 
 /** One of the six figures of a row of a balance table: a link to its lines (UC 4.9 bước 1). */
 export const FigureCell = ({ amount, to }: IFigureCellProps) => {
-  if (amount === 0) return <GridCell type="number" />;
-  const text = formatVnNumber(amount, 0);
-  if (to === null) return <GridCell type="number">{text}</GridCell>;
+  const text = formatBookAmount(amount);
+  if (text === '' || to === null) return <GridCell type="number">{text}</GridCell>;
   return (
     <GridCell className={styles.figure} type="number">
       <Link className={styles.figureLink} state={TRACE_STATE} to={to}>
