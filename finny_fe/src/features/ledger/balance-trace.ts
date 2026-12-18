@@ -32,6 +32,10 @@ export const getTraceDays = (
 /** What a traced page reads in `location.state` to offer "Quay lại". */
 export const TRACE_STATE = { trace: true } as const;
 
+/** The page was opened by a trace (FIN-13 chốt 1.1): it offers "Quay lại". */
+export const isTraced = (state: unknown): boolean =>
+  typeof state === 'object' && state !== null && 'trace' in state && state.trace === true;
+
 /** The months two days fall in: "01/2027", or "01/2027 – 03/2027" when they differ. */
 export const formatMonthRange = (fromDay: string, toDay: string): string => {
   const from = formatMonth(fromDay);

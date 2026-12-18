@@ -1,4 +1,9 @@
-import { movePeriodRange, resolvePeriodRange } from './search-params';
+import {
+  movePeriodRange,
+  resolveLedgerDays,
+  resolvePeriodRange,
+  toAccountLedgerRequest,
+} from './search-params';
 
 import type { IAccountingOverviewPeriod } from '@finny/shared';
 
@@ -84,5 +89,59 @@ describe('movePeriodRange', () => {
       fromPeriod: DECEMBER.id,
       toPeriod: DECEMBER.id,
     });
+  });
+});
+
+describe('resolveLedgerDays', () => {
+  const NO_DAYS = { from: null, to: null };
+
+  it('opens on the days of the current period when the address names none', () => {
+    expect(resolveLedgerDays(PERIODS, JANUARY.id, NO_DAYS)).toEqual({
+      from: '2027-01-01',
+      to: '2027-01-28',
+    });
+  });
+
+  it('keeps the days of the address, an end left out taken from the current period', () => {
+    expect(
+      resolveLedgerDays(PERIODS, JANUARY.id, { from: '2027-01-10', to: '2027-01-24' }),
+    ).toEqual({ from: '2027-01-10', to: '2027-01-24' });
+    expect(resolveLedgerDays(PERIODS, JANUARY.id, { from: '2027-01-10', to: null })).toEqual({
+      from: '2027-01-10',
+      to: '2027-01-28',
+    });
+  });
+
+  it('swaps days given the wrong way round', () => {
+    expect(
+      resolveLedgerDays(PERIODS, JANUARY.id, { from: '2027-01-24', to: '2027-01-10' }),
+    ).toEqual({ from: '2027-01-10', to: '2027-01-24' });
+  });
+
+  it('has no days for a company without periods and an address without days', () => {
+    expect(resolveLedgerDays([], null, NO_DAYS)).toBeNull();
+    expect(resolveLedgerDays([], null, { from: '2027-01-01', to: '2027-01-31' })).toEqual({
+      from: '2027-01-01',
+      to: '2027-01-31',
+    });
+  });
+});
+
+describe('toAccountLedgerRequest', () => {
+  const DAYS = { from: '2027-01-01', to: '2027-01-31' };
+
+  it('asks for nothing until there is an account and days', () => {
+    expect(toAccountLedgerRequest({ account: null, q: '', partner: null }, DAYS)).toBeNull();
+    expect(toAccountLedgerRequest({ account: 'acc-331', q: '', partner: null }, null)).toBeNull();
+  });
+
+  it('sends the search trimmed and the partner, and leaves out what is empty', () => {
+    expect(toAccountLedgerRequest({ account: 'acc-331', q: '  ', partner: null }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+    });
+    expect(
+      toAccountLedgerRequest({ account: 'acc-331', q: ' Minh An ', partner: 'pt-150' }, DAYS),
+    ).toEqual({ accountId: 'acc-331', ...DAYS, q: 'Minh An', partnerId: 'pt-150' });
   });
 });

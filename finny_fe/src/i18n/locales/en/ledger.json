@@ -7,7 +7,8 @@
     "noPeriodHint": "The company has no accounting period on Finny yet, so there are no balances to show."
   },
   "action": {
-    "export": "Export to Excel"
+    "export": "Export to Excel",
+    "back": "Back"
   },
   "export": {
     "empty": "There is no line to export. Change the filters"
@@ -19,7 +20,21 @@
     "currency": "Currency",
     "allCurrencies": "All",
     "account": "Account",
-    "chooseAccount": "Choose an account"
+    "chooseAccount": "Choose an account",
+    "search": "Search by document number, description",
+    "partner": "Partner",
+    "choosePartner": "Choose a partner",
+    "partnerCode": "Partner code shown",
+    "partnerCodeMode": {
+      "current": "Current code",
+      "posted": "Code when posted"
+    },
+    "fromDay": "From",
+    "toDay": "To",
+    "pickFromDay": "Pick the first day",
+    "pickToDay": "Pick the last day",
+    "dayRequired": "Choose a day",
+    "daysOrder": "The first day must be on or before the last day. Choose again"
   },
   "column": {
     "account": "Account",
@@ -32,6 +47,7 @@
     "closingCredit": "Closing credit"
   },
   "total": "Total",
+  "payrollMasked": "Employee (hidden)",
   "trialBalance": {
     "title": "Trial balance",
     "includeZero": "Show accounts without figures",
@@ -51,7 +67,46 @@
     "emptyTitle": "No balances by party yet",
     "emptyHint": "Choose an account that keeps balances by party, such as 131, 331, 141.",
     "party": "{{code}} {{name}}",
-    "masked": "Employee (hidden)",
     "noParty": "No party"
+  },
+  "generalLedger": {
+    "title": "General ledger",
+    "cardTitle": "General ledger of account {{code}} · {{name}}"
+  },
+  "subLedger": {
+    "title": "Sub-ledger",
+    "cardTitle": "Sub-ledger {{account}} · {{party}}",
+    "accountTitle": "Sub-ledger of account {{code}} · {{name}}"
+  },
+  "ledger": {
+    "column": {
+      "postingDate": "Posting date",
+      "entry": "Entry number, document number",
+      "description": "Description",
+      "contraAccount": "Contra account",
+      "debit": "Debit",
+      "credit": "Credit",
+      "balance": "Balance"
+    },
+    "entry": "{{entry}} · {{document}}",
+    "opening": "Opening balance",
+    "closing": "Closing balance",
+    "balanceUntil": "Balance at the end of {{day}}",
+    "totals": "Total movements",
+    "noLines": "No movements in the period",
+    "noMatch": "No line matches the search",
+    "postedCode": "{{code}} · {{description}}",
+    "firstPeriod": "First period: the opening balance is 0",
+    "note": {
+      "periods": "{{days}} · from the start of {{from}} to the end of {{to}}",
+      "firstPeriod": "{{days}} · first period",
+      "byParty": "{{days}} · balances from the balances by party"
+    },
+    "chooseTitle": "No account chosen",
+    "chooseHint": "Choose an account to see its ledger.",
+    "tooWideTitle": "Too many lines in these days",
+    "tooWideHint": "The ledger of these days has more than {{max}} lines. Choose fewer days.",
+    "notFoundTitle": "Account not found",
+    "notFoundHint": "The company has no such account. Choose another one."
   }
 }

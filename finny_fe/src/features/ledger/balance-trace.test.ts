@@ -5,6 +5,8 @@ import {
   formatMonthRange,
   getBalanceTabPaths,
   getTraceDays,
+  isTraced,
+  TRACE_STATE,
 } from './balance-trace';
 
 const { range } = trialBalanceFixture;
@@ -54,5 +56,14 @@ describe('getBalanceTabPaths', () => {
       trialBalance: '/ledger/balances',
       partyBalances: '/ledger/party-balances',
     });
+  });
+});
+
+describe('isTraced', () => {
+  it('reads the state a trace leaves, and nothing else', () => {
+    expect(isTraced(TRACE_STATE)).toBe(true);
+    expect(isTraced({ trace: 'yes' })).toBe(false);
+    expect(isTraced(null)).toBe(false);
+    expect(isTraced(undefined)).toBe(false);
   });
 });
