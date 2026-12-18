@@ -1,6 +1,7 @@
 import {
   EMPLOYEE_LOOKUP_LIMIT,
   IAccountingLookups,
+  ICashFlowIndicatorLookup,
   ICashSourceLookup,
   ICodedRef,
   ICurrencyLookup,
@@ -16,6 +17,7 @@ import {
   EmployeeStatus,
   ExpenseItemStatus,
   ProjectStatus,
+  ReportTemplate,
 } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { escapeLikePattern } from '../../database/prisma-filters';
@@ -39,14 +41,16 @@ export class AccountingLookupsService {
 
   async read(user: IAuthUser): Promise<IAccountingLookups> {
     const companyId = workingCompanyOf(user);
-    const [documentTypes, currencies, cashSources, expenseItems, projects] = await Promise.all([
-      this.findDocumentTypes(),
-      this.findCurrencies(),
-      this.findCashSources(companyId),
-      this.findExpenseItems(),
-      this.findProjects(companyId),
-    ]);
-    return { documentTypes, currencies, cashSources, expenseItems, projects };
+    const [documentTypes, currencies, cashSources, expenseItems, projects, cashFlowIndicators] =
+      await Promise.all([
+        this.findDocumentTypes(),
+        this.findCurrencies(),
+        this.findCashSources(companyId),
+        this.findExpenseItems(),
+        this.findProjects(companyId),
+        this.findCashFlowIndicators(),
+      ]);
+    return { documentTypes, currencies, cashSources, expenseItems, projects, cashFlowIndicators };
   }
 
   /**
@@ -129,6 +133,18 @@ export class AccountingLookupsService {
       where: { status: ExpenseItemStatus.ACTIVE },
       orderBy: BY_CODE,
       select: { ...CODED_REF, parentId: true, level: true, isDeductible: true },
+    });
+  }
+
+  /**
+   * The lines of B03 (FIN-02 QT-90 b), shared by the group and loaded by the system: the totals too,
+   * so that a filter or a total met in a list still reads by its name (FIN-13 chốt 6b A6).
+   */
+  private findCashFlowIndicators(): Promise<ICashFlowIndicatorLookup[]> {
+    return this.prisma.reportLine.findMany({
+      where: { template: ReportTemplate.B03 },
+      orderBy: BY_CODE,
+      select: { ...CODED_REF, isTotal: true },
     });
   }
 

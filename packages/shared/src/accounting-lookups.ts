@@ -42,6 +42,12 @@ export interface IProjectLookup extends ICodedRef {
   subItems: ICodedRef[];
 }
 
+/** "Chỉ tiêu lưu chuyển tiền": a line of the B03 statement (FIN-02 QT-90 b), as code and name. */
+export interface ICashFlowIndicatorLookup extends ICodedRef {
+  /** A total line adds others up: it is never chosen for a cash line (UC 4.14, 4b). */
+  isTotal: boolean;
+}
+
 /**
  * `GET /accounting/lookups`: every row in use, of the working company where the catalogue is per
  * company. Each list is short enough to be sent whole, by code; a select filters it as the user
@@ -53,6 +59,8 @@ export interface IAccountingLookups {
   cashSources: ICashSourceLookup[];
   expenseItems: IExpenseItemLookup[];
   projects: IProjectLookup[];
+  /** Every line of B03, the totals included, by code (chốt 6b A6). */
+  cashFlowIndicators: ICashFlowIndicatorLookup[];
 }
 
 export interface IEmployeeLookupQuery {

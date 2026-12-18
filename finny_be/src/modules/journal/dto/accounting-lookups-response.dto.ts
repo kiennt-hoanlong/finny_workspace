@@ -1,6 +1,7 @@
 import {
   ECashSourceKind,
   IAccountingLookups,
+  ICashFlowIndicatorLookup,
   ICashSourceLookup,
   ICodedRef,
   ICurrencyLookup,
@@ -62,6 +63,14 @@ export class ProjectLookupDto extends AccountingCodedRefDto implements IProjectL
   subItems!: AccountingCodedRefDto[];
 }
 
+export class CashFlowIndicatorLookupDto
+  extends AccountingCodedRefDto
+  implements ICashFlowIndicatorLookup
+{
+  @ApiProperty({ description: 'A total line of B03: never chosen for a cash line.' })
+  isTotal!: boolean;
+}
+
 /** Every list is in the order of its codes. */
 export class AccountingLookupsResponseDto implements IAccountingLookups {
   @ApiProperty({ type: AccountingCodedRefDto, isArray: true })
@@ -78,6 +87,9 @@ export class AccountingLookupsResponseDto implements IAccountingLookups {
 
   @ApiProperty({ type: ProjectLookupDto, isArray: true })
   projects!: ProjectLookupDto[];
+
+  @ApiProperty({ type: CashFlowIndicatorLookupDto, isArray: true })
+  cashFlowIndicators!: CashFlowIndicatorLookupDto[];
 }
 
 export class EmployeeLookupResponseDto extends AccountingCodedRefDto implements IEmployeeLookup {

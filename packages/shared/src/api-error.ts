@@ -322,7 +322,10 @@ export const EApiErrorCode = {
   JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
   /** An amendment that changes nothing (UC 4.5, 3b). */
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
-  /** The original already has a reversal, a draft included (UC 4.5, 1e). */
+  /**
+   * The original already has a reversal, a draft included (UC 4.5, 1e). `mentions`: the id of the
+   * reversal, for the link to it.
+   */
   JournalEntryReversalExists: 'JOURNAL_ENTRY_REVERSAL_EXISTS',
   /** A draft of a payroll import is posted and deleted with the import, not alone. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
@@ -335,8 +338,8 @@ export const EApiErrorCode = {
   /** FIN-02 is locking the period right now. `mentions`: the period. */
   PeriodLocking: 'PERIOD_LOCKING',
   /**
-   * The period is locked: someone with the right reopens it in FIN-02 first (UC 4.16, 2h).
-   * `mentions`: the period, `YYYY-MM`.
+   * The period is locked: someone with the right reopens it in FIN-02 first (UC 4.16, 2h; UC 4.14,
+   * 3a). `mentions`: the period, `YYYY-MM`.
    */
   PeriodLocked: 'PERIOD_LOCKED',
   /** A file of a posted entry of a locked period neither comes nor goes (QT-11 f). */
@@ -350,11 +353,18 @@ export const EApiErrorCode = {
   LedgerExportEmpty: 'LEDGER_EXPORT_EMPTY',
   /** The ledger of the days asked for holds more than `LEDGER_LINES_MAX` lines: narrow the days. */
   LedgerRangeTooWide: 'LEDGER_RANGE_TOO_WIDE',
+  /** The cash line is gone: an amendment of its entry rebuilt the lines. */
   CashFlowLineNotFound: 'CASH_FLOW_LINE_NOT_FOUND',
+  /** Someone else changed the cash line after it was read: the `version` sent is not current. */
   CashFlowLineStale: 'CASH_FLOW_LINE_STALE',
-  /** The parts do not add up to the cash line (UC 4.14). */
+  /**
+   * The parts do not add up to the cash line (UC 4.14, 4a). `mentions`: what the parts add up to,
+   * then the amount of the line, in dong (chốt 6b A12).
+   */
   CashFlowSplitMismatch: 'CASH_FLOW_SPLIT_MISMATCH',
+  /** The entry of the cash line is cancelled, or not posted. */
   CashFlowEntryNotPosted: 'CASH_FLOW_ENTRY_NOT_POSTED',
+  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). */
   CashFlowIndicatorIsTotal: 'CASH_FLOW_INDICATOR_IS_TOTAL',
   /** A reversal keeps the indicators of its original (QT-78 f). */
   CashFlowEntryIsReversal: 'CASH_FLOW_ENTRY_IS_REVERSAL',

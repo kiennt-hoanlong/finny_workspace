@@ -401,6 +401,20 @@ export const accountingLookupsFixture: IAccountingLookups = {
       ],
     },
   ],
+  // A few lines of B03, as in the designs of "Dòng tiền": the totals are listed, never chosen.
+  cashFlowIndicators: [
+    { ...rentPaid, isTotal: false },
+    { id: 'cfi-06', code: '06', name: 'Tiền thu khác từ hoạt động kinh doanh', isTotal: false },
+    { id: 'cfi-07', code: '07', name: 'Tiền chi khác cho hoạt động kinh doanh', isTotal: false },
+    {
+      id: 'cfi-20',
+      code: '20',
+      name: 'Lưu chuyển tiền thuần từ hoạt động kinh doanh',
+      isTotal: true,
+    },
+    { id: 'cfi-22', code: '22', name: 'Tiền thu từ thanh lý, nhượng bán TSCĐ', isTotal: false },
+    { id: 'cfi-34', code: '34', name: 'Tiền trả nợ gốc vay', isTotal: false },
+  ],
 };
 
 export const employeeLookupFixture: IEmployeeLookup[] = [

@@ -804,6 +804,7 @@ export const accountingLookupsSchema = z.strictObject({
     }),
   ),
   projects: z.array(z.strictObject({ ...codedRefSchema.shape, subItems: z.array(codedRefSchema) })),
+  cashFlowIndicators: z.array(z.strictObject({ ...codedRefSchema.shape, isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
 
 export const employeeLookupsSchema = z.array(
