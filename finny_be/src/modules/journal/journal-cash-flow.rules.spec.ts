@@ -206,4 +206,14 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
       auto: { classification: ECashFlowClassification.Unclassified, indicatorId: null },
     });
   });
+
+  it('keeps "Không tính" chosen on a posted entry as the accountant chose it (QT-79)', () => {
+    const groups = groupCashFlowParts([classified(1, '6427', 'b03-07')]);
+    const [chosen] = applyCashFlowChoices(groups, [{ lineNo: 3, groupNo: 1, indicatorId: null }]);
+    expect(chosen).toMatchObject({
+      classification: ECashFlowClassification.Excluded,
+      indicatorId: null,
+      source: ECashFlowIndicatorSource.Accountant,
+    });
+  });
 });

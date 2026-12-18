@@ -19,10 +19,11 @@ import { LedgerCatalogService } from './ledger-catalog.service';
 
 type TTx = Prisma.TransactionClient;
 
-/** Who chose an indicator, kept on the cash line (QT-79 d). */
+/** Who chose an indicator, kept on the cash line (QT-79 d), and why when they said so. */
 interface IEditor {
   editedById: string;
   editedAt: Date;
+  editReason: string | null;
 }
 
 /** The columns of a cash line a rebuild writes. */
@@ -40,7 +41,7 @@ interface ICashFlowRowData {
   sources: Prisma.InputJsonValue;
   editedById: string | null;
   editedAt: Date | null;
-  editReason: null;
+  editReason: string | null;
 }
 
 interface ICashFlowRow {
@@ -159,6 +160,7 @@ export class JournalCashFlowService {
           indicatorId: true,
           editedById: true,
           editedAt: true,
+          editReason: true,
         },
       }),
     ]);
@@ -171,12 +173,14 @@ export class JournalCashFlowService {
       saved.forEach((row) => {
         const lineNo = lineNoById.get(row.journalLineId);
         const isChosen = row.source === ECashFlowIndicatorSource.Accountant && row.partNo === 1;
-        if (lineNo === undefined || !isChosen || row.indicatorId === null) return;
+        if (lineNo === undefined || !isChosen) return;
+        // "Không tính" chosen on route 6.2 is kept as well: `indicatorId` is then `null`.
         kept.push({ lineNo, groupNo: row.groupNo, indicatorId: row.indicatorId });
         if (row.editedById !== null && row.editedAt !== null) {
           editors.set(keyOf(lineNo, row.groupNo), {
             editedById: row.editedById,
             editedAt: row.editedAt,
+            editReason: row.editReason,
           });
         }
       });
@@ -196,7 +200,11 @@ export class JournalCashFlowService {
       options.templateId,
       [...kept, ...options.choices],
     );
-    const fallback: IEditor = { editedById: options.actorId, editedAt: options.at };
+    const fallback: IEditor = {
+      editedById: options.actorId,
+      editedAt: options.at,
+      editReason: null,
+    };
     const rows = groups.flatMap((group): ICashFlowRow[] => {
       const journalLineId = lineIdByNo.get(group.cashLineNo);
       if (journalLineId === undefined) return [];
@@ -224,7 +232,7 @@ export class JournalCashFlowService {
         })),
         editedById: editor?.editedById ?? null,
         editedAt: editor?.editedAt ?? null,
-        editReason: null,
+        editReason: editor?.editReason ?? null,
       };
       return [{ journalLineId, groupNo: group.groupNo, data }];
     });

@@ -88,6 +88,19 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ).toEqual([Print]);
   });
 
+  it('offers the cash lines of a reversal to no one, those of another kind of entry as usual', () => {
+    const posted = { status: EJournalEntryStatus.Posted, hasCashFlowLines: true };
+    expect(
+      composeAllowedActions(check({ ...posted, kind: EJournalEntryKind.Reversal })),
+    ).not.toContain(EJournalEntryAction.EditCashFlow);
+    expect(composeAllowedActions(check({ ...posted, kind: EJournalEntryKind.System }))).toContain(
+      EJournalEntryAction.EditCashFlow,
+    );
+    expect(composeAllowedActions(check({ ...posted, hasCashFlowLines: false }))).not.toContain(
+      EJournalEntryAction.EditCashFlow,
+    );
+  });
+
   it('neither amends nor reverses an entry already reversed, and redoes it', () => {
     expect(
       composeAllowedActions(
