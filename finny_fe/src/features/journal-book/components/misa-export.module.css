@@ -1,0 +1,38 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+/* The design draws the period across the dialog. */
+.select {
+  width: 100%;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  width: fit-content;
+}
+
+.reminder {
+  color: var(--mindra-muted-foreground);
+}
+
+.lock {
+  color: var(--mindra-muted-foreground);
+}
+
+/* One reason a line (11c). */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
