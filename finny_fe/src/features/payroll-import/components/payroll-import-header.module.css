@@ -1,0 +1,15 @@
+/* The title row of design 4.16 bước 4: 32px high. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-space-8);
+}
+
+/* A long file of months never happens; a narrow phone still breaks the title rather than overflow. */
+.title {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
