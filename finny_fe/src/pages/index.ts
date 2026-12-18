@@ -32,3 +32,5 @@ export * from './payroll-imports-page';
 export * from './accounts-page';
 export * from './catalogs-page';
 export * from './journal-page';
+export * from './trial-balance-page';
+export * from './party-balances-page';
