@@ -10,9 +10,10 @@ import { formatVnDate, isApiError } from '@/lib';
 import { Badge, buttonVariants, cn, Select, SelectOption } from '@mindra-ui';
 
 import { NEW_JOURNAL_ENTRY_PATH } from '../config';
+import { formatMonth } from '../format';
 import { useAccountingOverviewQuery } from '../hooks';
 import styles from './accounting-overview.module.css';
-import { formatMonth, getFiguresDay } from './overview-period';
+import { getFiguresDay } from './overview-period';
 import { OverviewTile } from './overview-tile';
 import { useOverviewTiles } from './use-overview-tiles';
 
