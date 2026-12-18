@@ -228,8 +228,16 @@ describe('JournalEntryDetail', () => {
     expect(screen.getByRole('heading', { name: 'Lịch sử sửa' })).toBeInTheDocument();
   });
 
-  it('marks the line a trace came for, and goes back one step on "Quay lại"', async () => {
+  it('marks the line a trace came for, scrolls to it, and goes back one step on "Quay lại"', async () => {
     const user = userEvent.setup();
+    // jsdom does not lay out, hence has no scrolling of its own.
+    const scrolled: Element[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        scrolled.push(this);
+      },
+    });
     const { router } = renderDetail(postedJournalEntryDetailFixture, {
       route: '/ledger/accounts',
       searchParams: 'line=jl-2',
@@ -238,6 +246,8 @@ describe('JournalEntryDetail', () => {
     const rows = within(linesTable()).getAllByRole('row');
     expect(rows[2]).toHaveAttribute('aria-selected', 'true');
     expect(rows[1]).not.toHaveAttribute('aria-selected');
+    expect(scrolled).toEqual([rows[2]]);
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
 
     await act(async () => {
       await router.navigate('/ledger/entries/je-1', { state: { trace: true } });
