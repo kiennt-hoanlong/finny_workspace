@@ -5,6 +5,7 @@
  * directory holds waits for a choice on the "Dòng chờ chọn" tab (QT-21, QT-22).
  */
 import { EPartnerKind } from './partner';
+import { foldSearchText } from './text';
 
 import type { ICodedRef } from './partner';
 import type { IPartnerDuplicateSuggestion } from './partner-duplicate';
@@ -297,18 +298,8 @@ export type TResolvePartnerImportRowInput =
       reason: string;
     };
 
-/**
- * The form in which a word of a cell is compared: no diacritics, lower case, spaces collapsed.
- * "Tổ  chức" and "to chuc" are the same word.
- */
-export const foldPartnerImportWord = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/đ/g, 'd')
-    .trim()
-    .replace(/\s+/g, ' ');
+/** The form in which a word of a cell is compared: "Tổ  chức" and "to chuc" are the same word. */
+export const foldPartnerImportWord = foldSearchText;
 
 /** The words a yes/no column takes, folded. The template's instruction sheet lists them. */
 export const PARTNER_IMPORT_FLAG_WORDS = {

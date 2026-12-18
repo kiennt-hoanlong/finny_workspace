@@ -1,4 +1,11 @@
 import {
+  EAccountType,
+  EBalanceNature,
+  ECatalogStatus,
+  EManualControlLevel,
+  IAccountExport,
+  IAccountRaisePreview,
+  IAccountView,
   COMPANY_CURRENCY,
   EAccountingRegime,
   EApiErrorCode,
@@ -537,6 +544,7 @@ export const recordHistoryEntrySchema = z.strictObject({
   before: z.union([z.string(), z.boolean()]).nullable(),
   after: z.union([z.string(), z.boolean()]).nullable(),
   parentName: z.string().nullable(),
+  followedCode: z.string().nullable(),
 }) satisfies z.ZodType<IRecordHistoryEntry>;
 
 export const departmentSchema = z.strictObject({
@@ -701,3 +709,40 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
     createdAt: true,
   }),
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
+
+export const accountSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  nameEn: z.string().nullable(),
+  parentId: z.uuid().nullable(),
+  level: z.number().int().positive(),
+  type: z.enum(EAccountType),
+  balanceNature: z.enum(EBalanceNature).nullable(),
+  tracksPartner: z.boolean(),
+  tracksForeignCurrency: z.boolean(),
+  requiresEmployee: z.boolean(),
+  requiresDepartment: z.boolean(),
+  requiresProject: z.boolean(),
+  requiresExpenseItem: z.boolean(),
+  requiresCashSource: z.boolean(),
+  isForeignMonetaryItem: z.boolean(),
+  postingLocked: z.boolean(),
+  manualControlLevel: z.enum(EManualControlLevel),
+  status: z.enum(ECatalogStatus),
+  isOwn: z.boolean(),
+  isPostable: z.boolean(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IAccountView>;
+
+export const accountExportSchema = z.strictObject({
+  companyName: z.string(),
+  exportedAt: z.iso.datetime(),
+  exportedBy: z.string(),
+  rows: z.array(accountSchema).min(1),
+}) satisfies z.ZodType<IAccountExport>;
+
+export const accountRaisePreviewSchema = z.strictObject({
+  codes: z.array(z.string()),
+  otherCompanyCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IAccountRaisePreview>;

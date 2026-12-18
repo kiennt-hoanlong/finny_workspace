@@ -1,0 +1,185 @@
+{
+  "page": {
+    "title": "Chart of accounts",
+    "subtitle": "Accounts shared by the group and the own accounts of {{company}}."
+  },
+  "column": {
+    "code": "Code",
+    "name": "Account name",
+    "level": "Level",
+    "type": "Account type",
+    "balanceNature": "Balance",
+    "isPostable": "Postable",
+    "tracking": "Tracking",
+    "manualControlLevel": "Manual entry control",
+    "status": "Status"
+  },
+  "badge": {
+    "own": "Own",
+    "locked": "Posting locked"
+  },
+  "type": {
+    "ASSET": "Asset",
+    "LIABILITY": "Liability",
+    "EQUITY": "Equity",
+    "REVENUE": "Revenue",
+    "EXPENSE": "Expense",
+    "OTHER_INCOME": "Other income",
+    "OTHER_EXPENSE": "Other expense",
+    "RESULT": "Income summary"
+  },
+  "balance": {
+    "DEBIT": "Debit",
+    "CREDIT": "Credit",
+    "BOTH": "Both"
+  },
+  "control": {
+    "FREE": "Free",
+    "SENSITIVE": "Sensitive",
+    "BLOCKED": "Blocked"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "scope": {
+    "SHARED": "Shared by the group",
+    "COMPANY": "Own of the company"
+  },
+  "tracking": {
+    "tracksPartner": "Partner",
+    "tracksForeignCurrency": "Foreign currency",
+    "requiresEmployee": "Employee",
+    "requiresDepartment": "Department",
+    "requiresProject": "Project",
+    "requiresExpenseItem": "Expense item",
+    "requiresCashSource": "Cash source"
+  },
+  "field": {
+    "scope": "Scope",
+    "company": "Company",
+    "code": "Account code",
+    "name": "Account name",
+    "nameEn": "English name",
+    "parent": "Parent account",
+    "level": "Level",
+    "type": "Account type",
+    "balanceNature": "Balance",
+    "tracking": "Tracking",
+    "trackingInherited": "Dimensions inherited from the parent account cannot be turned off",
+    "isForeignMonetaryItem": "Foreign currency monetary item",
+    "postingLocked": "Posting locked",
+    "manualControlLevel": "Manual entry control",
+    "manualControlReadOnly": "Only someone with Change policy can change it",
+    "isPostable": "Postable",
+    "status": "Status"
+  },
+  "filter": {
+    "search": "Search by code, name, English name",
+    "type": "Account type",
+    "status": "Status",
+    "isPostable": "Postable",
+    "postingLocked": "Posting locked",
+    "ownOnly": "Own accounts only",
+    "any": "All",
+    "yes": "Yes",
+    "no": "No",
+    "option": "{{label}}: {{value}}"
+  },
+  "action": {
+    "add": "Add child account",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "export": "Export to Excel",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "raiseAndSave": "Raise and save",
+    "no": "No"
+  },
+  "dialog": {
+    "addTitle": "Add a child account of {{code}}",
+    "editTitle": "Edit account {{code}}",
+    "deactivateTitle": "Deactivate account {{code}}?",
+    "deactivateBody": "An inactive account cannot be chosen on a new entry. You can reactivate it later.",
+    "deleteTitle": "Delete account {{code}}?",
+    "deleteBody": "A deleted account cannot be restored.",
+    "raiseTitle_one": "Setting {{code}} to {{level}} raises {{total}} child account ({{list}}) to {{level}}. Continue?",
+    "raiseTitle_other": "Setting {{code}} to {{level}} raises {{total}} child accounts ({{list}}) to {{level}}. Continue?",
+    "raiseOthers_one": "{{count}} account of another company",
+    "raiseOthers_other": "{{count}} accounts of other companies",
+    "raiseListAnd": "{{codes}} and {{others}}"
+  },
+  "notice": {
+    "added": "Account {{code}} added",
+    "saved": "Account {{code}} saved",
+    "deactivated": "Account {{code}} deactivated",
+    "reactivated": "Account {{code}} reactivated",
+    "deleted": "Account {{code}} deleted",
+    "exported": "Exported {{count}} accounts to Excel"
+  },
+  "empty": "No account matches. Change the search or the filters",
+  "detail": {
+    "title": "Account details",
+    "history": "Change history",
+    "historyEmpty": "No change yet",
+    "yes": "Yes",
+    "no": "No",
+    "none": "None yet"
+  },
+  "history": {
+    "created": "Account created",
+    "deactivated": "Deactivated",
+    "reactivated": "Reactivated",
+    "field": {
+      "NAME": "Account name",
+      "NAME_EN": "English name",
+      "TRACKS_PARTNER": "Partner",
+      "TRACKS_FOREIGN_CURRENCY": "Foreign currency",
+      "REQUIRES_EMPLOYEE": "Employee",
+      "REQUIRES_DEPARTMENT": "Department",
+      "REQUIRES_PROJECT": "Project",
+      "REQUIRES_EXPENSE_ITEM": "Expense item",
+      "REQUIRES_CASH_SOURCE": "Cash source",
+      "FOREIGN_MONETARY_ITEM": "Foreign currency monetary item",
+      "POSTING_LOCKED": "Posting locked",
+      "MANUAL_CONTROL_LEVEL": "Manual entry control"
+    },
+    "followed": "(raised with {{code}})"
+  },
+  "export": {
+    "sheet": "Chart of accounts",
+    "company": "Company",
+    "exportedAt": "Exported at",
+    "exportedBy": "Exported by",
+    "fileName": "chart-of-accounts-{{day}}.xlsx"
+  },
+  "error": {
+    "codeRequired": "Enter the account code",
+    "codeDigits": "An account code has digits only. Enter it again",
+    "codeTooLong": "An account code has at most 20 characters; the rest was cut. Check it",
+    "nameRequired": "Enter the account name",
+    "nameTooLong": "An account name has at most 255 characters; the rest was cut. Check it",
+    "nameEnTooLong": "An English name has at most 255 characters; the rest was cut. Check it",
+    "balanceRequired": "Choose the balance",
+    "exportFailed": "The file could not be exported. Try again",
+    "forbidden": "You do not have permission to do this. Contact your administrator",
+    "administrator": "The administrator role neither sees nor edits accounting figures. Ask the chief accountant if you need them",
+    "companyInactive": "{{company}} is inactive, so it can only be viewed. Wait until the company is active again",
+    "ACCOUNT_CODE_TAKEN": "This account code already exists. Enter another code",
+    "ACCOUNT_CODE_OWNED_BY_COMPANY": "Code {{code}} is an own account of {{company}}. Enter another code",
+    "ACCOUNT_PARENT_REQUIRED": "An own account of a company needs a parent account. Choose one",
+    "ACCOUNT_CODE_PREFIX_MISMATCH": "A child account code must start with {{parent}}. Enter it again",
+    "ACCOUNT_SHARED_UNDER_OWN": "A shared account cannot be under the own account {{parent}} of {{company}}. Choose a shared parent account",
+    "ACCOUNT_CONTROL_LOOSER_THAN_PARENT": "A child account cannot have a looser control level than its parent. Choose the same or a stricter level",
+    "ACCOUNT_POLICY_CHANGE_DENIED": "You do not have permission to change the accounting policy at {{company}}. Contact your administrator",
+    "ACCOUNT_HAS_ACTIVE_CHILDREN": "The account still has active child accounts. Deactivate them first",
+    "ACCOUNT_PARENT_NOT_ACTIVE": "The parent account {{parent}} is inactive. Reactivate it first",
+    "ACCOUNT_STATUS_CHANGED": "Someone else has just done this. Reload the page",
+    "ACCOUNT_IN_USE": "The account is in use, so it cannot be deleted. Deactivate it instead",
+    "ACCOUNT_EXPORT_EMPTY": "No account to export. Change the filters"
+  }
+}

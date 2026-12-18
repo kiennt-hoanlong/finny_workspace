@@ -18,6 +18,7 @@ export const APP_PATHS = {
   reports: '/reports',
   catalogs: '/catalogs',
   partners: '/catalogs/partners',
+  accounts: '/catalogs/accounts',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

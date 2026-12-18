@@ -52,6 +52,14 @@ Cách duyệt thiết kế (từ 15/12/2026): đi theo từng chức năng trong
 
 Đã tạo bảng ngày 16/12/2026: `finny_be/prisma/schema.prisma` và 11 migration `20261216090100_fin02_accounts` đến `20261216091100_fin02_misa_mapping`, mỗi đợt một migration. Các ràng buộc Prisma không diễn đạt được (unique một phần, unique coi `NULL` là trùng, `CHECK`) viết tay ở cuối từng migration. Dữ liệu nạp sẵn chưa có: làm cùng story của từng đợt. Nhóm F tạo theo đề xuất: giữ `minBalance`, `currencies` dùng mã làm khóa chính.
 
+Thay đổi sau khi đã tạo bảng, theo câu trả lời của BA ngày 16/12/2026 (chưa có migration, làm bằng migration mới trong story của đợt đó, không sửa migration đã merge):
+
+| Bảng | Thay đổi | Lý do | Làm ở |
+| --- | --- | --- | --- |
+| `project_sub_items` | thêm `expenseItemId` (FK `expense_items`, bắt buộc): loại chi phí, một hạng mục cấp 2 đang dùng; hạng mục con lấy hồ sơ bắt buộc và dấu được trừ từ đây, tính chất và tài khoản gợi ý vẫn lấy từ CP-DUAN | BA chọn cách 2 có điều chỉnh; BA sẽ sửa QT-39 d và Bảng 4.15b | story 7 |
+| `voucher_types` | thêm `module` (trống được): phân hệ của Finny lấy từ danh mục phân hệ của FIN-01 (QT-29 b); loại nạp sẵn do hệ thống điền, loại tự thêm kế toán chọn | BA trả lời làm ngay ở Release 0, cả ô và bộ lọc | story 8 |
+| `report_lines` | không đổi: `parentId` nạp từ cột "Chỉ tiêu cấp trên" của tệp mẫu báo cáo 8 cột; B02, B03 để trống | BA chọn cách 1 | story 10 |
+
 ## 2a. Tác nhân và bảng
 
 Mỗi bảng có mặt vì có một tác nhân cần ghi hoặc cần đọc dữ liệu đó. Phần này đi từ tác nhân tới bảng: tác nhân nào làm việc gì thì sinh ra dữ liệu ở bảng nào. Tác nhân là người dùng gọi theo quyền trên hàng FIN-02 (QT-63), Tổng giám đốc, hệ thống, và các phân hệ khác đọc danh mục. Vai trò nạp sẵn đứng sau mỗi quyền: Kế toán có Xem, Tạo, Sửa, Xóa, Khóa kỳ, Xuất dữ liệu; Kế toán trưởng có thêm Mở lại kỳ và Đổi chính sách; Tổng giám đốc có Xem và Mở lại kỳ.
@@ -721,7 +729,7 @@ Dữ liệu minh họa:
 | 13881 | Phải thu khác, chi tiết riêng | Hoàn Long | 1388 | ASSET | false | ACTIVE |
 | 136 | Phải thu nội bộ | trống | trống | ASSET | true | ACTIVE |
 
-Dữ liệu nạp: 182 tài khoản theo `finny_be/prisma/seed-data/nap-san-tai-khoan-tt99.csv`, kèm khóa ghi sổ và mức kiểm soát lập tay. Tính chất số dư và chiều theo dõi chờ BA bổ sung (mục 6).
+Dữ liệu nạp: 195 tài khoản theo `finny_be/prisma/seed-data/nap-san-tai-khoan-tt99.csv` (16 cột đầu), `isStandard` bật. 1111 và 1121 được bật thêm Theo dõi nguyên tệ theo QT-08 vì cấp trên 111, 112 có bật mà tệp để Không.
 
 ### Đợt 2: năm tài chính và kỳ (4.3)
 
@@ -1864,7 +1872,7 @@ Bốn tệp CSV của BA đã đưa vào `finny_be/prisma/seed-data/`, chép ngu
 
 | Tệp | Số dòng | Cột | Nạp vào |
 | --- | --- | --- | --- |
-| `nap-san-tai-khoan-tt99.csv` | 182 | số hiệu, tên, tài khoản cấp trên, loại, khóa ghi sổ, mức kiểm soát lập tay | `accounts` |
+| `nap-san-tai-khoan-tt99.csv` | 195 (71 cấp 1, 114 cấp 2, 10 cấp 3; tệp BA đính ngày 17/12/2026) | 18 cột: số hiệu, tên, tên tiếng Anh, tài khoản cấp trên, loại, tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, khóa ghi sổ, mức kiểm soát lập tay, tài khoản MISA gợi ý, trạng thái chọn | `accounts` (16 cột đầu; hai cột MISA dùng ở đợt 11) |
 | `nap-san-nghiep-vu-mau.csv` | 87 dòng định khoản của 56 nghiệp vụ | mã, tên, loại chứng từ, từ khóa, số thứ tự dòng, tài khoản Nợ, tài khoản Có, cách tính số tiền, diễn giải dòng | `sample_entries`, `sample_entry_lines` |
 | `nap-san-mau-bao-cao.csv` | 174 | mẫu báo cáo, thứ tự, mã số, tên chỉ tiêu | `report_lines` |
 | `nap-san-anh-xa-luu-chuyen-tien.csv` | 84 | chiều, tài khoản đối ứng, nghiệp vụ mẫu, mã chỉ tiêu, tên chỉ tiêu | `cash_flow_mappings` |
@@ -1875,7 +1883,7 @@ Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6
 
 | # | Thiếu gì | BA trả lời | Trạng thái |
 | --- | --- | --- | --- |
-| 1 | Tệp tài khoản thiếu tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh | BA sẽ bổ sung các cột này, mỗi chiều ghi Có hoặc Không. Tệp gửi lại tách 413 thành 4131 (không khóa ghi sổ) và 4132 (khóa) cho khớp QT-11 b, và có thêm 5111, 5113, 5211, 5212, 5213 | chờ tệp; chặn nạp dữ liệu đợt 1 |
+| 1 | Tệp tài khoản thiếu tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh | BA sẽ bổ sung các cột này, mỗi chiều ghi Có hoặc Không. Tệp gửi lại tách 413 thành 4131 (không khóa ghi sổ) và 4132 (khóa) cho khớp QT-11 b, và có thêm 5111, 5113, 5211, 5212, 5213 | xong 17/12/2026: tệp 195 dòng, nạp bằng migration `20261217090000_fin02_seed_accounts` |
 | 2 | Tệp mẫu báo cáo thiếu dòng tổng, công thức, ghi âm | Tệp đầy đủ có 7 cột, thêm Dòng tổng, Công thức, Ghi âm; 39 dòng tổng đều có công thức, 16 chỉ tiêu Ghi âm. Trang bàn giao đính nhầm bản 4 cột, BA sẽ đính lại | chờ tệp; chặn đợt 10 |
 | 3 | Dòng gắn tài khoản nạp sẵn của B01, B02 | Tệp đã có: `nap-san-dong-gan-chi-tieu.csv`, 155 dòng, đủ cột tài khoản, cách lấy số, tài khoản đối ứng, dấu, kỳ hạn. Trang quên đính, BA sẽ đính lại | chờ tệp; chặn đợt 10 |
 | 4 | Nghiệp vụ mẫu không có hạng mục chi phí và diễn giải chung | Đúng: 56 nghiệp vụ nạp sẵn để trống hai ô này | xong |
@@ -1883,7 +1891,7 @@ Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6
 | 7 | Chỉ tiêu cấp trên của từng chỉ tiêu báo cáo (để hiện cây chỉ tiêu ở 4.5) | chưa trả lời; hỏi ngày 15/12/2026 | chờ BA; cột `report_lines.parentId` để trống cho tới khi có |
 | 6 | Danh mục tài khoản MISA theo Thông tư 133 và bảng gợi ý nối Thông tư 99 sang Thông tư 133 | 15/12/2026: Finny vẫn nạp sẵn cả hai, như đặc tả v1.70; tệp tài khoản Thông tư 99 giữ hai cột MISA (tài khoản MISA gợi ý, trạng thái chọn). Kiểm cùng ngày: tài liệu bàn giao vẫn là v1.68, tệp tài khoản chỉ có sáu cột, chưa có tệp danh mục tài khoản MISA | chờ đặc tả v1.70 và tệp; chặn đợt 11 |
 
-Khi BA đính lại tệp: chép vào `finny_be/prisma/seed-data/`, số tài khoản nạp sẽ nhiều hơn 182, và con số 182 trong file này phải sửa theo.
+Khi BA đính lại tệp: chép vào `finny_be/prisma/seed-data/` rồi sinh một migration mới bằng `prisma/generate-account-seed.ts`; không sửa migration đã merge.
 
 ## 7. Các bước làm
 

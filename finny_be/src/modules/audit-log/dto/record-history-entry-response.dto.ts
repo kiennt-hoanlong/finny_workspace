@@ -40,4 +40,11 @@ export class RecordHistoryEntryResponseDto implements IRecordHistoryEntry {
     description: 'The creation of a department: the name of its parent as it is now',
   })
   parentName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'An account raised with its parent: the code of that parent (FIN-02 QT-81 c)',
+  })
+  followedCode!: string | null;
 }

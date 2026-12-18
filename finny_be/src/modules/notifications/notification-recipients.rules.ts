@@ -116,6 +116,37 @@ export const chooseCompanyRecipients = ({
   return fallbacks.map(others).find((ids) => ids.length > 0) ?? [];
 };
 
+export interface ICatalogueRecipientsInput {
+  /** The company of the entry; `null` for one shared by the group. */
+  companyId: string | null;
+  /** Who made the change: never told (FIN-02 QT-84 j). */
+  actorId: string;
+  directorsByCompany: ReadonlyMap<string, readonly string[]>;
+  rootCompanyId: string;
+}
+
+/**
+ * A change to an accounting catalogue (FIN-02 Bảng 3.1 rows 9, 10): a shared entry, the director
+ * of every company; a company's own entry, its director, and while it has none the root's (FIN-04
+ * QT-35 b). The director who made the change is left out, so the other company's is told (QT-84 j).
+ */
+export const chooseCatalogueRecipients = ({
+  companyId,
+  actorId,
+  directorsByCompany,
+  rootCompanyId,
+}: ICatalogueRecipientsInput): string[] => {
+  if (companyId !== null) {
+    return chooseCompanyRecipients({
+      companyId,
+      excludedIds: [actorId],
+      directorsByCompany,
+      rootCompanyId,
+    });
+  }
+  return [...new Set([...directorsByCompany.values()].flat())].filter((id) => id !== actorId);
+};
+
 export interface ICompanyStatusRecipientsInput {
   directorsByCompany: ReadonlyMap<string, readonly string[]>;
   /** The active holders of the chief accountant role at the company. */

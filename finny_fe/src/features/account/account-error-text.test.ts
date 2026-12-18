@@ -1,0 +1,70 @@
+import { EApiErrorCode } from '@finny/shared';
+
+import { createI18n } from '@/i18n';
+import { ApiError } from '@/lib';
+
+import { getAccountErrorText } from './account-error-text';
+
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'account');
+const tCommon = i18n.getFixedT('vi', 'common');
+
+const refusal = (status: number, code: string, mentions: string[] = []): ApiError =>
+  new ApiError(status, 'English', { code, mentions });
+
+const textOf = (error: unknown, isAdministrator = false): string =>
+  getAccountErrorText(error, { t, tCommon, companyName: 'Mindra', isAdministrator });
+
+describe('getAccountErrorText', () => {
+  it('R09b: 4b1 names the code and the company, word for word', () => {
+    expect(
+      textOf(refusal(409, EApiErrorCode.AccountCodeOwnedByCompany, ['13881', 'Hoàn Long'])),
+    ).toBe('Số hiệu 13881 đang là tài khoản riêng của Hoàn Long. Hãy nhập số hiệu khác');
+  });
+
+  it('R10, R11: 4f and 4g name the parent', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountCodePrefixMismatch, ['6417']))).toBe(
+      'Số hiệu tài khoản con phải bắt đầu bằng 6417. Hãy nhập lại',
+    );
+    expect(textOf(refusal(409, EApiErrorCode.AccountSharedUnderOwn, ['13881', 'Hoàn Long']))).toBe(
+      'Tài khoản dùng chung không nằm dưới tài khoản riêng 13881 của Hoàn Long. Hãy chọn tài khoản cấp trên dùng chung',
+    );
+  });
+
+  it('R19: a child under an inactive parent names the parent, as 2a does (issue #7 câu 5)', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountParentNotActive, ['6417']))).toBe(
+      'Tài khoản cấp trên 6417 đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước',
+    );
+  });
+
+  it('R20, R21: someone did it first, the common sentence of Finny (issue #7 câu 6)', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountStatusChanged))).toBe(
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
+  });
+
+  it('R16: 3c names the company', () => {
+    expect(textOf(refusal(403, EApiErrorCode.AccountPolicyChangeDenied, ['Hoàn Long']))).toBe(
+      'Bạn không có quyền đổi chính sách kế toán tại Hoàn Long. Hãy liên hệ quản trị viên',
+    );
+  });
+
+  it('R12: an inactive company is read only', () => {
+    expect(textOf(refusal(403, EApiErrorCode.CompanyInactive))).toBe(
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ công ty hoạt động lại',
+    );
+  });
+
+  it('R01, R02: a refusal, with the sentence of the administrator role for one', () => {
+    expect(textOf(refusal(403, EApiErrorCode.PermissionDenied))).toBe(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
+    expect(textOf(refusal(403, EApiErrorCode.PermissionDenied), true)).toBe(
+      'Vai trò Quản trị không xem, không sửa số liệu kế toán. Hãy nhờ Kế toán trưởng nếu cần số liệu',
+    );
+  });
+
+  it('anything else: the common sentence of its status', () => {
+    expect(textOf(new TypeError('offline'))).toBe(tCommon('error.network'));
+  });
+});

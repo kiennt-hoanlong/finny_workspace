@@ -5,6 +5,7 @@ import {
   ERecordHistoryField,
 } from '@finny/shared';
 import {
+  ACCOUNT_HISTORY_FIELDS,
   collectHistoryReferences,
   COMPANY_HISTORY_FIELDS,
   composeHistoryRange,
@@ -30,6 +31,57 @@ const line = (overrides: Partial<IHistoryLine>): IHistoryLine => ({
 });
 
 describe('record history rules', () => {
+  it('H04: an account shows a changed control level and a turned-on dimension (FIN-02)', () => {
+    const rows = explodeHistoryLine(
+      line({
+        action: EAuditAction.ChangePolicy,
+        objectType: EAuditObjectType.Account,
+        before: { manualControlLevel: 'FREE', requiresProject: false, name: 'Phí sàn' },
+        after: { manualControlLevel: 'SENSITIVE', requiresProject: true, name: 'Phí sàn' },
+      }),
+      ACCOUNT_HISTORY_FIELDS,
+    );
+
+    expect(rows.map(({ field, before, after }) => ({ field, before, after }))).toEqual([
+      { field: ERecordHistoryField.RequiresProject, before: false, after: true },
+      { field: ERecordHistoryField.ManualControlLevel, before: 'FREE', after: 'SENSITIVE' },
+    ]);
+  });
+
+  it('H18: a level raised with the parent names the parent it followed (issue #5)', () => {
+    const [row, ...rest] = explodeHistoryLine(
+      line({
+        action: EAuditAction.ChangePolicy,
+        objectType: EAuditObjectType.Account,
+        before: { manualControlLevel: 'FREE' },
+        after: { manualControlLevel: 'BLOCKED', followedCode: '6417' },
+      }),
+      ACCOUNT_HISTORY_FIELDS,
+    );
+
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({
+      field: ERecordHistoryField.ManualControlLevel,
+      before: 'FREE',
+      after: 'BLOCKED',
+      followedCode: '6417',
+    });
+  });
+
+  it('a change made on the record itself followed nothing', () => {
+    const [row] = explodeHistoryLine(
+      line({
+        action: EAuditAction.ChangePolicy,
+        objectType: EAuditObjectType.Account,
+        before: { manualControlLevel: 'FREE' },
+        after: { manualControlLevel: 'SENSITIVE' },
+      }),
+      ACCOUNT_HISTORY_FIELDS,
+    );
+
+    expect(row?.followedCode).toBeNull();
+  });
+
   it('shows a creation as one row naming the new record by code and name', () => {
     const rows = explodeHistoryLine(
       line({
@@ -50,6 +102,7 @@ describe('record history rules', () => {
         after: 'MDR · Mindra',
         reference: null,
         createdUnderId: null,
+        followedCode: null,
       },
     ]);
   });

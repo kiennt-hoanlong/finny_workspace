@@ -1,183 +1,196 @@
-﻿Số hiệu tài khoản,Tên tài khoản,Tài khoản cấp trên,Loại tài khoản,Khóa ghi sổ,Mức kiểm soát lập tay
-111,Tiền mặt,"",Tài sản,Không,Nhạy cảm
-112,Tiền gửi không kỳ hạn,"",Tài sản,Không,Nhạy cảm
-113,Tiền đang chuyển,"",Tài sản,Không,Nhạy cảm
-121,Chứng khoán kinh doanh,"",Tài sản,Không,Tự do
-128,Đầu tư nắm giữ đến ngày đáo hạn,"",Tài sản,Không,Tự do
-1281,Tiền gửi có kỳ hạn,128,Tài sản,Không,Tự do
-1282,Trái phiếu,128,Tài sản,Không,Tự do
-1283,Cho vay,128,Tài sản,Không,Tự do
-1288,Các khoản đầu tư khác nắm giữ đến ngày đáo hạn,128,Tài sản,Không,Tự do
-131,Phải thu của khách hàng,"",Tài sản,Không,Nhạy cảm
-133,Thuế GTGT được khấu trừ,"",Tài sản,Không,Tự do
-1331,"Thuế GTGT được khấu trừ của hàng hóa, dịch vụ",133,Tài sản,Không,Tự do
-1332,Thuế GTGT được khấu trừ của TSCĐ,133,Tài sản,Không,Tự do
-136,Phải thu nội bộ,"",Tài sản,Có,Tự do
-1361,Vốn kinh doanh ở đơn vị trực thuộc,136,Tài sản,Có,Tự do
-1362,Phải thu nội bộ về chênh lệch tỷ giá,136,Tài sản,Có,Tự do
-1363,Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá,136,Tài sản,Có,Tự do
-1368,Phải thu nội bộ khác,136,Tài sản,Có,Tự do
-138,Phải thu khác,"",Tài sản,Không,Nhạy cảm
-1381,Tài sản thiếu chờ xử lý,138,Tài sản,Không,Nhạy cảm
-1383,Thuế TTĐB của hàng nhập khẩu,138,Tài sản,Không,Nhạy cảm
-1388,Phải thu khác,138,Tài sản,Không,Nhạy cảm
-141,Tạm ứng,"",Tài sản,Không,Nhạy cảm
-151,Hàng mua đang đi đường,"",Tài sản,Không,Tự do
-152,"Nguyên liệu, vật liệu","",Tài sản,Không,Tự do
-153,"Công cụ, dụng cụ","",Tài sản,Không,Tự do
-154,"Chi phí sản xuất, kinh doanh dở dang","",Tài sản,Không,Tự do
-155,Sản phẩm,"",Tài sản,Không,Tự do
-156,Hàng hóa,"",Tài sản,Không,Tự do
-157,Hàng gửi đi bán,"",Tài sản,Không,Tự do
-158,"Nguyên liệu, vật tư tại kho bảo thuế","",Tài sản,Không,Tự do
-171,"Giao dịch mua, bán lại trái phiếu chính phủ","",Tài sản,Không,Tự do
-211,Tài sản cố định hữu hình,"",Tài sản,Không,Tự do
-212,Tài sản cố định thuê tài chính,"",Tài sản,Không,Tự do
-213,Tài sản cố định vô hình,"",Tài sản,Không,Tự do
-214,Hao mòn tài sản cố định,"",Tài sản,Không,Tự do
-2141,Hao mòn TSCĐ hữu hình,214,Tài sản,Không,Tự do
-2142,Hao mòn TSCĐ thuê tài chính,214,Tài sản,Không,Tự do
-2143,Hao mòn TSCĐ vô hình,214,Tài sản,Không,Tự do
-2147,Hao mòn BĐSĐT,214,Tài sản,Không,Tự do
-215,Tài sản sinh học,"",Tài sản,Không,Tự do
-2151,Súc vật nuôi cho sản phẩm định kỳ,215,Tài sản,Không,Tự do
-21511,Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành,2151,Tài sản,Không,Tự do
-21512,Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành,2151,Tài sản,Không,Tự do
-2152,Súc vật nuôi lấy sản phẩm một lần,215,Tài sản,Không,Tự do
-2153,Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần,215,Tài sản,Không,Tự do
-217,Bất động sản đầu tư,"",Tài sản,Không,Tự do
-221,Đầu tư vào công ty con,"",Tài sản,Không,Tự do
-222,"Đầu tư vào công ty liên doanh, liên kết","",Tài sản,Không,Tự do
-228,Đầu tư khác,"",Tài sản,Không,Tự do
-2281,Đầu tư góp vốn vào đơn vị khác,228,Tài sản,Không,Tự do
-2288,Đầu tư khác,228,Tài sản,Không,Tự do
-229,Dự phòng tổn thất tài sản,"",Tài sản,Không,Tự do
-2291,Dự phòng giảm giá chứng khoán kinh doanh,229,Tài sản,Không,Tự do
-2292,Dự phòng tổn thất đầu tư vào đơn vị khác,229,Tài sản,Không,Tự do
-2293,Dự phòng phải thu khó đòi,229,Tài sản,Không,Tự do
-2294,Dự phòng giảm giá hàng tồn kho,229,Tài sản,Không,Tự do
-2295,Dự phòng tổn thất tài sản sinh học,229,Tài sản,Không,Tự do
-241,Xây dựng cơ bản dở dang,"",Tài sản,Không,Tự do
-2411,Mua sắm TSCĐ,241,Tài sản,Không,Tự do
-2412,Xây dựng cơ bản,241,Tài sản,Không,Tự do
-2413,"Sửa chữa, bảo dưỡng định kỳ TSCĐ",241,Tài sản,Không,Tự do
-2414,"Nâng cấp, cải tạo TSCĐ",241,Tài sản,Không,Tự do
-242,Chi phí chờ phân bổ,"",Tài sản,Không,Tự do
-243,Tài sản thuế thu nhập hoãn lại,"",Tài sản,Không,Tự do
-244,"Ký quỹ, ký cược","",Tài sản,Không,Tự do
-331,Phải trả cho người bán,"",Nợ phải trả,Không,Nhạy cảm
-332,"Phải trả cổ tức, lợi nhuận","",Nợ phải trả,Không,Tự do
-333,Thuế và các khoản phải nộp Nhà nước,"",Nợ phải trả,Không,Nhạy cảm
-3331,Thuế giá trị gia tăng phải nộp,333,Nợ phải trả,Không,Nhạy cảm
-33311,Thuế GTGT đầu ra,3331,Nợ phải trả,Không,Nhạy cảm
-33312,Thuế GTGT hàng nhập khẩu,3331,Nợ phải trả,Không,Nhạy cảm
-3332,Thuế tiêu thụ đặc biệt,333,Nợ phải trả,Không,Nhạy cảm
-3333,"Thuế xuất, nhập khẩu",333,Nợ phải trả,Không,Nhạy cảm
-3334,Thuế thu nhập doanh nghiệp,333,Nợ phải trả,Không,Nhạy cảm
-3335,Thuế thu nhập cá nhân,333,Nợ phải trả,Không,Nhạy cảm
-3336,Thuế tài nguyên,333,Nợ phải trả,Không,Nhạy cảm
-3337,"Thuế nhà đất, tiền thuê đất",333,Nợ phải trả,Không,Nhạy cảm
-3338,Thuế bảo vệ môi trường và các loại thuế khác,333,Nợ phải trả,Không,Nhạy cảm
-33381,Thuế bảo vệ môi trường,3338,Nợ phải trả,Không,Nhạy cảm
-33382,Các loại thuế khác,3338,Nợ phải trả,Không,Nhạy cảm
-3339,"Phí, lệ phí và các khoản phải nộp khác",333,Nợ phải trả,Không,Nhạy cảm
-334,Phải trả người lao động,"",Nợ phải trả,Không,Nhạy cảm
-335,Chi phí phải trả,"",Nợ phải trả,Không,Tự do
-336,Phải trả nội bộ,"",Nợ phải trả,Có,Tự do
-3361,Phải trả nội bộ về vốn kinh doanh,336,Nợ phải trả,Có,Tự do
-3362,Phải trả nội bộ về chênh lệch tỷ giá,336,Nợ phải trả,Có,Tự do
-3363,Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa,336,Nợ phải trả,Có,Tự do
-3368,Phải trả nội bộ khác,336,Nợ phải trả,Có,Tự do
-337,Thanh toán theo tiến độ hợp đồng xây dựng,"",Nợ phải trả,Không,Tự do
-338,"Phải trả, phải nộp khác","",Nợ phải trả,Không,Nhạy cảm
-3381,Tài sản thừa chờ giải quyết,338,Nợ phải trả,Không,Nhạy cảm
-3382,Kinh phí công đoàn,338,Nợ phải trả,Không,Nhạy cảm
-3383,Bảo hiểm xã hội,338,Nợ phải trả,Không,Nhạy cảm
-3384,Bảo hiểm y tế,338,Nợ phải trả,Không,Nhạy cảm
-3386,Bảo hiểm thất nghiệp,338,Nợ phải trả,Không,Nhạy cảm
-3387,Doanh thu chờ phân bổ,338,Nợ phải trả,Không,Nhạy cảm
-3388,"Phải trả, phải nộp khác",338,Nợ phải trả,Không,Nhạy cảm
-341,Vay và nợ thuê tài chính,"",Nợ phải trả,Không,Nhạy cảm
-3411,Các khoản đi vay,341,Nợ phải trả,Không,Nhạy cảm
-3412,Nợ thuê tài chính,341,Nợ phải trả,Không,Nhạy cảm
-343,Trái phiếu phát hành,"",Nợ phải trả,Không,Tự do
-3431,Trái phiếu thường,343,Nợ phải trả,Không,Tự do
-3432,Trái phiếu chuyển đổi,343,Nợ phải trả,Không,Tự do
-344,"Nhận ký quỹ, ký cược","",Nợ phải trả,Không,Tự do
-347,Thuế thu nhập hoãn lại phải trả,"",Nợ phải trả,Không,Tự do
-352,Dự phòng phải trả,"",Nợ phải trả,Không,Tự do
-3521,"Dự phòng bảo hành sản phẩm, hàng hóa",352,Nợ phải trả,Không,Tự do
-3522,Dự phòng bảo hành công trình xây dựng,352,Nợ phải trả,Không,Tự do
-3523,Dự phòng tái cơ cấu doanh nghiệp,352,Nợ phải trả,Không,Tự do
-3525,Dự phòng phải trả khác,352,Nợ phải trả,Không,Tự do
-353,"Quỹ khen thưởng, phúc lợi","",Nợ phải trả,Không,Tự do
-3531,Quỹ khen thưởng,353,Nợ phải trả,Không,Tự do
-3532,Quỹ phúc lợi,353,Nợ phải trả,Không,Tự do
-3533,Quỹ phúc lợi đã hình thành TSCĐ,353,Nợ phải trả,Không,Tự do
-3534,Quỹ thưởng ban quản lý điều hành công ty,353,Nợ phải trả,Không,Tự do
-356,Quỹ phát triển khoa học và công nghệ,"",Nợ phải trả,Không,Tự do
-3561,Quỹ phát triển khoa học và công nghệ,356,Nợ phải trả,Không,Tự do
-3562,Quỹ phát triển khoa học và công nghệ đã hình thành tài sản,356,Nợ phải trả,Không,Tự do
-357,Quỹ bình ổn giá,"",Nợ phải trả,Không,Tự do
-411,Vốn đầu tư của chủ sở hữu,"",Vốn chủ sở hữu,Không,Nhạy cảm
-4111,Vốn góp của chủ sở hữu,411,Vốn chủ sở hữu,Không,Nhạy cảm
-41111,Cổ phiếu phổ thông có quyền biểu quyết,4111,Vốn chủ sở hữu,Không,Nhạy cảm
-41112,Cổ phiếu ưu đãi,4111,Vốn chủ sở hữu,Không,Nhạy cảm
-4112,Thặng dư vốn,411,Vốn chủ sở hữu,Không,Nhạy cảm
-4113,Quyền chọn chuyển đổi trái phiếu,411,Vốn chủ sở hữu,Không,Nhạy cảm
-4118,Vốn khác,411,Vốn chủ sở hữu,Không,Nhạy cảm
-412,Chênh lệch đánh giá lại tài sản,"",Vốn chủ sở hữu,Không,Tự do
-413,Chênh lệch tỷ giá hối đoái,"",Vốn chủ sở hữu,Có,Tự do
-414,Quỹ đầu tư phát triển,"",Vốn chủ sở hữu,Không,Tự do
-418,Các quỹ khác thuộc vốn chủ sở hữu,"",Vốn chủ sở hữu,Không,Tự do
-419,Cổ phiếu mua lại của chính mình,"",Vốn chủ sở hữu,Không,Tự do
-421,Lợi nhuận sau thuế chưa phân phối,"",Vốn chủ sở hữu,Không,Nhạy cảm
-4211,Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước,421,Vốn chủ sở hữu,Không,Nhạy cảm
-4212,Lợi nhuận sau thuế chưa phân phối năm nay,421,Vốn chủ sở hữu,Không,Nhạy cảm
-511,Doanh thu bán hàng và cung cấp dịch vụ,"",Doanh thu,Không,Nhạy cảm
-515,Doanh thu hoạt động tài chính,"",Doanh thu,Không,Nhạy cảm
-521,Các khoản giảm trừ doanh thu,"",Doanh thu,Không,Tự do
-621,"Chi phí nguyên liệu, vật liệu trực tiếp","",Chi phí,Không,Tự do
-622,Chi phí nhân công trực tiếp,"",Chi phí,Không,Tự do
-623,Chi phí sử dụng máy thi công,"",Chi phí,Không,Tự do
-6231,Chi phí nhân công,623,Chi phí,Không,Tự do
-6232,Chi phí vật liệu,623,Chi phí,Không,Tự do
-6233,Chi phí dụng cụ sản xuất,623,Chi phí,Không,Tự do
-6234,Chi phí khấu hao máy thi công,623,Chi phí,Không,Tự do
-6237,Chi phí dịch vụ mua ngoài,623,Chi phí,Không,Tự do
-6238,Chi phí bằng tiền khác,623,Chi phí,Không,Tự do
-627,Chi phí sản xuất chung,"",Chi phí,Không,Tự do
-6271,Chi phí nhân viên phân xưởng,627,Chi phí,Không,Tự do
-6272,Chi phí vật liệu,627,Chi phí,Không,Tự do
-6273,Chi phí dụng cụ sản xuất,627,Chi phí,Không,Tự do
-6274,Chi phí khấu hao TSCĐ,627,Chi phí,Không,Tự do
-6275,"Thuế, phí, lệ phí",627,Chi phí,Không,Tự do
-6277,Chi phí dịch vụ mua ngoài,627,Chi phí,Không,Tự do
-6278,Chi phí bằng tiền khác,627,Chi phí,Không,Tự do
-632,Giá vốn hàng bán,"",Chi phí,Không,Tự do
-635,Chi phí tài chính,"",Chi phí,Không,Tự do
-641,Chi phí bán hàng,"",Chi phí,Không,Tự do
-6411,Chi phí nhân viên,641,Chi phí,Không,Tự do
-6412,"Chi phí vật liệu, bao bì",641,Chi phí,Không,Tự do
-6413,"Chi phí dụng cụ, đồ dùng",641,Chi phí,Không,Tự do
-6414,Chi phí khấu hao TSCĐ,641,Chi phí,Không,Tự do
-6415,"Thuế, phí, lệ phí",641,Chi phí,Không,Tự do
-6417,Chi phí dịch vụ mua ngoài,641,Chi phí,Không,Tự do
-6418,Chi phí bằng tiền khác,641,Chi phí,Không,Tự do
-642,Chi phí quản lý doanh nghiệp,"",Chi phí,Không,Tự do
-6421,Chi phí nhân viên quản lý,642,Chi phí,Không,Tự do
-6422,Chi phí vật liệu quản lý,642,Chi phí,Không,Tự do
-6423,Chi phí đồ dùng văn phòng,642,Chi phí,Không,Tự do
-6424,Chi phí khấu hao TSCĐ,642,Chi phí,Không,Tự do
-6425,"Thuế, phí và lệ phí",642,Chi phí,Không,Tự do
-6426,Chi phí dự phòng,642,Chi phí,Không,Tự do
-6427,Chi phí dịch vụ mua ngoài,642,Chi phí,Không,Tự do
-6428,Chi phí bằng tiền khác,642,Chi phí,Không,Tự do
-711,Thu nhập khác,"",Thu nhập khác,Không,Nhạy cảm
-811,Chi phí khác,"",Chi phí khác,Không,Nhạy cảm
-821,Chi phí thuế thu nhập doanh nghiệp,"",Chi phí khác,Không,Tự do
-8211,Chi phí thuế TNDN hiện hành,821,Chi phí khác,Không,Tự do
-82111,Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp,8211,Chi phí khác,Không,Tự do
-82112,Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu,8211,Chi phí khác,Không,Tự do
-8212,Chi phí thuế TNDN hoãn lại,821,Chi phí khác,Không,Tự do
-911,Xác định kết quả kinh doanh,"",Xác định kết quả kinh doanh,Không,Tự do
+﻿Số hiệu tài khoản,Tên tài khoản,Tên tiếng Anh,Tài khoản cấp trên,Loại tài khoản,Tính chất số dư,Theo dõi đối tượng công nợ,Theo dõi nguyên tệ,Bắt buộc nhân viên,Bắt buộc phòng ban,Bắt buộc dự án,Bắt buộc hạng mục chi phí,Bắt buộc nguồn tiền,Khoản mục tiền tệ có gốc ngoại tệ,Khóa ghi sổ,Mức kiểm soát lập tay,Tài khoản MISA gợi ý,Trạng thái chọn
+111,Tiền mặt,Cash,,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Có,Có,Không,Nhạy cảm,1111; 1112 khi loại tiền khác VND,Đang dùng gợi ý
+1111,Tiền Việt Nam,Vietnamese dong,111,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Có,Không,Không,Nhạy cảm,1111,Đang dùng gợi ý
+1112,Ngoại tệ,Foreign currencies,111,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Có,Có,Không,Nhạy cảm,1112,Đang dùng gợi ý
+112,Tiền gửi không kỳ hạn,Cash in bank (demand deposits),,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Có,Có,Không,Nhạy cảm,1121; 1122 khi loại tiền khác VND,Đang dùng gợi ý
+1121,Tiền Việt Nam,Vietnamese dong,112,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Có,Không,Không,Nhạy cảm,1121,Đang dùng gợi ý
+1122,Ngoại tệ,Foreign currencies,112,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Có,Có,Không,Nhạy cảm,1122,Đang dùng gợi ý
+113,Tiền đang chuyển,Cash in transit,,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,13881,Chưa chọn
+121,Chứng khoán kinh doanh,Trading securities,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,121,Đang dùng gợi ý
+128,Đầu tư nắm giữ đến ngày đáo hạn,Held-to-maturity investments,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,128,Đang dùng gợi ý
+1281,Tiền gửi có kỳ hạn,Term deposits,128,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Không,Có,Không,Tự do,1281,Đang dùng gợi ý
+1282,Trái phiếu,Bonds,128,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,1288,Đang dùng gợi ý
+1283,Cho vay,Loans,128,Tài sản,Dư Nợ,Không,Có,Không,Không,Không,Không,Không,Có,Không,Tự do,1288,Đang dùng gợi ý
+1288,Các khoản đầu tư khác nắm giữ đến ngày đáo hạn,Other held-to-maturity investments,128,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,1288,Đang dùng gợi ý
+131,Phải thu của khách hàng,Trade receivables,,Tài sản,Lưỡng tính,Có,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,131,Đang dùng gợi ý
+133,Thuế GTGT được khấu trừ,Deductible VAT,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,133,Đang dùng gợi ý
+1331,"Thuế GTGT được khấu trừ của hàng hóa, dịch vụ",Deductible VAT on goods and services,133,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,1331,Đang dùng gợi ý
+1332,Thuế GTGT được khấu trừ của TSCĐ,Deductible VAT on fixed assets,133,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,1332,Đang dùng gợi ý
+136,Phải thu nội bộ,Internal receivables,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,136,Đang dùng gợi ý
+1361,Vốn kinh doanh ở đơn vị trực thuộc,Working capital at dependent units,136,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,1361,Đang dùng gợi ý
+1362,Phải thu nội bộ về chênh lệch tỷ giá,Internal receivables on exchange differences,136,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,1368,Đang dùng gợi ý
+1363,Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá,Internal receivables on eligible capitalised borrowing costs,136,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,1368,Đang dùng gợi ý
+1368,Phải thu nội bộ khác,Other internal receivables,136,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,1368,Đang dùng gợi ý
+138,Phải thu khác,Other receivables,,Tài sản,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,138,Đang dùng gợi ý
+1381,Tài sản thiếu chờ xử lý,Assets shortage pending resolution,138,Tài sản,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,1381,Đang dùng gợi ý
+1383,Thuế TTĐB của hàng nhập khẩu,Special consumption tax on imported goods,138,Tài sản,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,1388,Đang dùng gợi ý
+1388,Phải thu khác,Other receivables,138,Tài sản,Lưỡng tính,Có,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,1388,Đang dùng gợi ý
+141,Tạm ứng,Advances,,Tài sản,Lưỡng tính,Không,Có,Có,Không,Không,Không,Không,Có,Không,Nhạy cảm,141,Đang dùng gợi ý
+151,Hàng mua đang đi đường,Goods in transit,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,151,Đang dùng gợi ý
+152,"Nguyên liệu, vật liệu",Raw materials,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,152,Đang dùng gợi ý
+153,"Công cụ, dụng cụ",Tools and supplies,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,153,Đang dùng gợi ý
+154,"Chi phí sản xuất, kinh doanh dở dang",Work in progress,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,154,Đang dùng gợi ý
+155,Sản phẩm,Finished products,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,155,Đang dùng gợi ý
+156,Hàng hóa,Merchandise,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,156,Đang dùng gợi ý
+157,Hàng gửi đi bán,Goods on consignment,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,157,Đang dùng gợi ý
+158,"Nguyên liệu, vật tư tại kho bảo thuế",Materials and supplies in bonded warehouse,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+171,"Giao dịch mua, bán lại trái phiếu chính phủ",Government bond repurchase transactions,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+211,Tài sản cố định hữu hình,Tangible fixed assets,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2111,Đang dùng gợi ý
+212,Tài sản cố định thuê tài chính,Finance lease fixed assets,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2112,Đang dùng gợi ý
+213,Tài sản cố định vô hình,Intangible fixed assets,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2113,Đang dùng gợi ý
+214,Hao mòn tài sản cố định,Accumulated depreciation of fixed assets,,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,214,Đang dùng gợi ý
+2141,Hao mòn TSCĐ hữu hình,Accumulated depreciation of tangible fixed assets,214,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2141,Đang dùng gợi ý
+2142,Hao mòn TSCĐ thuê tài chính,Accumulated depreciation of finance lease fixed assets,214,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2142,Đang dùng gợi ý
+2143,Hao mòn TSCĐ vô hình,Accumulated amortisation of intangible fixed assets,214,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2143,Đang dùng gợi ý
+2147,Hao mòn BĐSĐT,Accumulated depreciation of investment property,214,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2147,Đang dùng gợi ý
+215,Tài sản sinh học,Biological assets,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+2151,Súc vật nuôi cho sản phẩm định kỳ,Livestock for periodic products,215,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+21511,Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành,Immature livestock for periodic products,2151,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+21512,Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành,Mature livestock for periodic products,2151,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+2152,Súc vật nuôi lấy sản phẩm một lần,Livestock for one-time products,215,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+2153,Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần,Seasonal crops or one-time harvest crops,215,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+217,Bất động sản đầu tư,Investment property,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,217,Đang dùng gợi ý
+221,Đầu tư vào công ty con,Investments in subsidiaries,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2281,Chưa chọn
+222,"Đầu tư vào công ty liên doanh, liên kết",Investments in joint ventures and associates,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2281,Đang dùng gợi ý
+228,Đầu tư khác,Other investments,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,228,Đang dùng gợi ý
+2281,Đầu tư góp vốn vào đơn vị khác,Capital contributions to other entities,228,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2281,Đang dùng gợi ý
+2288,Đầu tư khác,Other investments,228,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2288,Đang dùng gợi ý
+229,Dự phòng tổn thất tài sản,Provisions for asset losses,,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,229,Đang dùng gợi ý
+2291,Dự phòng giảm giá chứng khoán kinh doanh,Provision for diminution in trading securities,229,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2291,Đang dùng gợi ý
+2292,Dự phòng tổn thất đầu tư vào đơn vị khác,Provision for losses on investments in other entities,229,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2292,Đang dùng gợi ý
+2293,Dự phòng phải thu khó đòi,Provision for doubtful debts,229,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2293,Đang dùng gợi ý
+2294,Dự phòng giảm giá hàng tồn kho,Provision for inventory devaluation,229,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2294,Đang dùng gợi ý
+2295,Dự phòng tổn thất tài sản sinh học,Provision for losses on biological assets,229,Tài sản,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+241,Xây dựng cơ bản dở dang,Construction in progress,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,241,Đang dùng gợi ý
+2411,Mua sắm TSCĐ,Purchase of fixed assets,241,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2411,Đang dùng gợi ý
+2412,Xây dựng cơ bản,Capital construction,241,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2412,Đang dùng gợi ý
+2413,"Sửa chữa, bảo dưỡng định kỳ TSCĐ",Periodic repair and maintenance of fixed assets,241,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2413,Đang dùng gợi ý
+2414,"Nâng cấp, cải tạo TSCĐ",Upgrade and renovation of fixed assets,241,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,2413,Chưa chọn
+242,Chi phí chờ phân bổ,Prepaid expenses,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,242,Đang dùng gợi ý
+243,Tài sản thuế thu nhập hoãn lại,Deferred tax assets,,Tài sản,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+244,"Ký quỹ, ký cược",Deposits and collaterals,,Tài sản,Dư Nợ,Có,Có,Không,Không,Không,Không,Không,Có,Không,Tự do,1386,Đang dùng gợi ý
+331,Phải trả cho người bán,Trade payables,,Nợ phải trả,Lưỡng tính,Có,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,331,Đang dùng gợi ý
+332,"Phải trả cổ tức, lợi nhuận",Dividends and profits payable,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3388,Đang dùng gợi ý
+333,Thuế và các khoản phải nộp Nhà nước,Taxes and amounts payable to the State,,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,333,Đang dùng gợi ý
+3331,Thuế giá trị gia tăng phải nộp,Value added tax payable,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3331,Đang dùng gợi ý
+33311,Thuế GTGT đầu ra,Output VAT,3331,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,33311,Đang dùng gợi ý
+33312,Thuế GTGT hàng nhập khẩu,VAT on imported goods,3331,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,33312,Đang dùng gợi ý
+3332,Thuế tiêu thụ đặc biệt,Special consumption tax,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3332,Đang dùng gợi ý
+3333,"Thuế xuất, nhập khẩu",Import and export duties,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3333,Đang dùng gợi ý
+3334,Thuế thu nhập doanh nghiệp,Corporate income tax,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3334,Đang dùng gợi ý
+3335,Thuế thu nhập cá nhân,Personal income tax,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3335,Đang dùng gợi ý
+3336,Thuế tài nguyên,Natural resource tax,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3336,Đang dùng gợi ý
+3337,"Thuế nhà đất, tiền thuê đất",Land tax and land rental,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3337,Đang dùng gợi ý
+3338,Thuế bảo vệ môi trường và các loại thuế khác,Environmental protection tax and other taxes,333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3338,Đang dùng gợi ý
+33381,Thuế bảo vệ môi trường,Environmental protection tax,3338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,33381,Đang dùng gợi ý
+33382,Các loại thuế khác,Other taxes,3338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,33382,Đang dùng gợi ý
+3339,"Phí, lệ phí và các khoản phải nộp khác","Fees, charges and other payables to the State",333,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3339,Đang dùng gợi ý
+334,Phải trả người lao động,Payables to employees,,Nợ phải trả,Lưỡng tính,Không,Không,Có,Không,Không,Không,Không,Không,Không,Nhạy cảm,334,Đang dùng gợi ý
+3341,Phải trả công nhân viên,Payables to staff,334,Nợ phải trả,Lưỡng tính,Không,Không,Có,Không,Không,Không,Không,Không,Không,Nhạy cảm,334,Đang dùng gợi ý
+3348,Phải trả người lao động khác,Other payables to employees,334,Nợ phải trả,Lưỡng tính,Không,Không,Có,Không,Không,Không,Không,Không,Không,Nhạy cảm,334,Đang dùng gợi ý
+335,Chi phí phải trả,Accrued expenses,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,335,Đang dùng gợi ý
+336,Phải trả nội bộ,Internal payables,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,336,Đang dùng gợi ý
+3361,Phải trả nội bộ về vốn kinh doanh,Internal payables on working capital,336,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,3361,Đang dùng gợi ý
+3362,Phải trả nội bộ về chênh lệch tỷ giá,Internal payables on exchange differences,336,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,3368,Đang dùng gợi ý
+3363,Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa,Internal payables on eligible capitalised borrowing costs,336,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,3368,Đang dùng gợi ý
+3368,Phải trả nội bộ khác,Other internal payables,336,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,3368,Đang dùng gợi ý
+337,Thanh toán theo tiến độ hợp đồng xây dựng,Construction contract progress billings,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+338,"Phải trả, phải nộp khác",Other payables,,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,338,Đang dùng gợi ý
+3381,Tài sản thừa chờ giải quyết,Surplus assets pending resolution,338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3381,Đang dùng gợi ý
+3382,Kinh phí công đoàn,Trade union fees,338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3382,Đang dùng gợi ý
+3383,Bảo hiểm xã hội,Social insurance,338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3383,Đang dùng gợi ý
+3384,Bảo hiểm y tế,Health insurance,338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3384,Đang dùng gợi ý
+3386,Bảo hiểm thất nghiệp,Unemployment insurance,338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3385,Chưa chọn
+3387,Doanh thu chờ phân bổ,Unearned revenue,338,Nợ phải trả,Lưỡng tính,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,3387,Đang dùng gợi ý
+3388,"Phải trả, phải nộp khác",Other payables,338,Nợ phải trả,Lưỡng tính,Có,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,3388,Đang dùng gợi ý
+341,Vay và nợ thuê tài chính,Borrowings and finance lease liabilities,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,341,Đang dùng gợi ý
+3411,Các khoản đi vay,Borrowings,341,Nợ phải trả,Dư Có,Không,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,3411,Đang dùng gợi ý
+3412,Nợ thuê tài chính,Finance lease liabilities,341,Nợ phải trả,Dư Có,Không,Có,Không,Không,Không,Không,Không,Có,Không,Nhạy cảm,3412,Đang dùng gợi ý
+343,Trái phiếu phát hành,Bonds issued,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3411,Chưa chọn
+3431,Trái phiếu thường,Ordinary bonds,343,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+3432,Trái phiếu chuyển đổi,Convertible bonds,343,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+344,"Nhận ký quỹ, ký cược",Deposits received,,Nợ phải trả,Dư Có,Có,Có,Không,Không,Không,Không,Không,Có,Không,Tự do,3386,Chưa chọn
+347,Thuế thu nhập hoãn lại phải trả,Deferred tax liabilities,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+352,Dự phòng phải trả,Provisions for payables,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,352,Đang dùng gợi ý
+3521,"Dự phòng bảo hành sản phẩm, hàng hóa",Provision for product and goods warranty,352,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3521,Đang dùng gợi ý
+3522,Dự phòng bảo hành công trình xây dựng,Provision for construction warranty,352,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3522,Đang dùng gợi ý
+3523,Dự phòng tái cơ cấu doanh nghiệp,Provision for enterprise restructuring,352,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3524,Đang dùng gợi ý
+3525,Dự phòng phải trả khác,Other provisions,352,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3524,Chưa chọn
+353,"Quỹ khen thưởng, phúc lợi",Bonus and welfare funds,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,353,Đang dùng gợi ý
+3531,Quỹ khen thưởng,Bonus fund,353,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3531,Đang dùng gợi ý
+3532,Quỹ phúc lợi,Welfare fund,353,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3532,Đang dùng gợi ý
+3533,Quỹ phúc lợi đã hình thành TSCĐ,Welfare fund used for fixed assets,353,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3533,Đang dùng gợi ý
+3534,Quỹ thưởng ban quản lý điều hành công ty,Management bonus fund,353,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3534,Đang dùng gợi ý
+356,Quỹ phát triển khoa học và công nghệ,Science and technology development fund,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,356,Đang dùng gợi ý
+3561,Quỹ phát triển khoa học và công nghệ,Science and technology development fund,356,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3561,Đang dùng gợi ý
+3562,Quỹ phát triển khoa học và công nghệ đã hình thành tài sản,Science and technology development fund used for assets,356,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,3562,Đang dùng gợi ý
+357,Quỹ bình ổn giá,Price stabilisation fund,,Nợ phải trả,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+411,Vốn đầu tư của chủ sở hữu,Owner's investment capital,,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,411,Đang dùng gợi ý
+4111,Vốn góp của chủ sở hữu,Contributed capital,411,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4111,Đang dùng gợi ý
+41111,Cổ phiếu phổ thông có quyền biểu quyết,Ordinary shares with voting rights,4111,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4111,Đang dùng gợi ý
+41112,Cổ phiếu ưu đãi,Preference shares,4111,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4111,Đang dùng gợi ý
+4112,Thặng dư vốn,Share premium,411,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4112,Đang dùng gợi ý
+4113,Quyền chọn chuyển đổi trái phiếu,Bond conversion options,411,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4118,Đang dùng gợi ý
+4118,Vốn khác,Other capital,411,Vốn chủ sở hữu,Dư Có,Có,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4118,Đang dùng gợi ý
+412,Chênh lệch đánh giá lại tài sản,Asset revaluation differences,,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Chưa chọn
+413,Chênh lệch tỷ giá hối đoái,Foreign exchange differences,,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,413,Đang dùng gợi ý
+4131,Chênh lệch tỷ giá đánh giá lại các khoản mục tiền tệ có gốc ngoại tệ,Foreign exchange differences on revaluation of foreign currency items at period end,413,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,413,Đang dùng gợi ý
+4132,Chênh lệch tỷ giá trong giai đoạn trước hoạt động,Foreign exchange differences in the pre-operating period,413,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Có,Tự do,413,Đang dùng gợi ý
+414,Quỹ đầu tư phát triển,Investment and development fund,,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,418,Đang dùng gợi ý
+418,Các quỹ khác thuộc vốn chủ sở hữu,Other funds in owners' equity,,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,418,Đang dùng gợi ý
+419,Cổ phiếu mua lại của chính mình,Treasury shares,,Vốn chủ sở hữu,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,419,Đang dùng gợi ý
+421,Lợi nhuận sau thuế chưa phân phối,Undistributed profit after tax,,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,421,Đang dùng gợi ý
+4211,Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước,Undistributed profit after tax accumulated to prior year end,421,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4211,Đang dùng gợi ý
+4212,Lợi nhuận sau thuế chưa phân phối năm nay,Undistributed profit after tax of current year,421,Vốn chủ sở hữu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,4212,Đang dùng gợi ý
+511,Doanh thu bán hàng và cung cấp dịch vụ,Revenue from sales and services,,Doanh thu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,5113,Đang dùng gợi ý
+5111,Doanh thu bán hàng hóa,Revenue from sales of goods,511,Doanh thu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,5111,Đang dùng gợi ý
+5113,Doanh thu cung cấp dịch vụ,Revenue from services,511,Doanh thu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,5113,Đang dùng gợi ý
+515,Doanh thu hoạt động tài chính,Financial income,,Doanh thu,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,515,Đang dùng gợi ý
+521,Các khoản giảm trừ doanh thu,Revenue deductions,,Doanh thu,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,511,Chưa chọn
+5211,Chiết khấu thương mại,Trade discounts,521,Doanh thu,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+5212,Giảm giá hàng bán,Sales allowances,521,Doanh thu,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+5213,Hàng bán bị trả lại,Sales returns,521,Doanh thu,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+621,"Chi phí nguyên liệu, vật liệu trực tiếp",Direct raw material costs,,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Có,Không,Không,Không,Tự do,154,Đang dùng gợi ý
+622,Chi phí nhân công trực tiếp,Direct labour costs,,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,154,Đang dùng gợi ý
+623,Chi phí sử dụng máy thi công,Construction machinery costs,,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,154,Đang dùng gợi ý
+6231,Chi phí nhân công,Labour costs,623,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+6232,Chi phí vật liệu,Material costs,623,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+6233,Chi phí dụng cụ sản xuất,Production tool costs,623,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+6234,Chi phí khấu hao máy thi công,Machinery depreciation costs,623,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+6237,Chi phí dịch vụ mua ngoài,Outsourced service costs,623,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+6238,Chi phí bằng tiền khác,Other cash costs,623,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,,
+627,Chi phí sản xuất chung,General production costs,,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,154,Đang dùng gợi ý
+6271,Chi phí nhân viên phân xưởng,Workshop staff costs,627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6272,Chi phí vật liệu,Material costs,627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6273,Chi phí dụng cụ sản xuất,Production tool costs,627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6274,Chi phí khấu hao TSCĐ,Fixed asset depreciation costs,627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6275,"Thuế, phí, lệ phí","Taxes, fees and charges",627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6277,Chi phí dịch vụ mua ngoài,Outsourced service costs,627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6278,Chi phí bằng tiền khác,Other cash costs,627,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+632,Giá vốn hàng bán,Cost of goods sold,,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,632,Đang dùng gợi ý
+635,Chi phí tài chính,Financial expenses,,Chi phí,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,635,Đang dùng gợi ý
+641,Chi phí bán hàng,Selling expenses,,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,6421,Đang dùng gợi ý
+6411,Chi phí nhân viên,Staff costs,641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6412,"Chi phí vật liệu, bao bì",Materials and packaging costs,641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6413,"Chi phí dụng cụ, đồ dùng",Tools and equipment costs,641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6414,Chi phí khấu hao TSCĐ,Fixed asset depreciation costs,641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6415,"Thuế, phí, lệ phí","Taxes, fees and charges",641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6417,Chi phí dịch vụ mua ngoài,Outsourced service costs,641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6418,Chi phí bằng tiền khác,Other cash costs,641,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+642,Chi phí quản lý doanh nghiệp,General and administrative expenses,,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,6422,Đang dùng gợi ý
+6421,Chi phí nhân viên quản lý,Management staff costs,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6422,Chi phí vật liệu quản lý,Management material costs,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6423,Chi phí đồ dùng văn phòng,Office supplies costs,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6424,Chi phí khấu hao TSCĐ,Fixed asset depreciation costs,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6425,"Thuế, phí và lệ phí","Taxes, fees and charges",642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6426,Chi phí dự phòng,Provision expenses,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6427,Chi phí dịch vụ mua ngoài,Outsourced service costs,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+6428,Chi phí bằng tiền khác,Other cash costs,642,Chi phí,Dư Nợ,Không,Không,Không,Có,Không,Có,Không,Không,Không,Tự do,,
+711,Thu nhập khác,Other income,,Thu nhập khác,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Nhạy cảm,711,Đang dùng gợi ý
+811,Chi phí khác,Other expenses,,Chi phí khác,Dư Nợ,Không,Không,Không,Không,Không,Có,Không,Không,Không,Nhạy cảm,811,Đang dùng gợi ý
+821,Chi phí thuế thu nhập doanh nghiệp,Corporate income tax expense,,Chi phí khác,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,821,Đang dùng gợi ý
+8211,Chi phí thuế TNDN hiện hành,Current corporate income tax expense,821,Chi phí khác,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,821,Đang dùng gợi ý
+82111,Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp,Current corporate income tax expense under the Corporate Income Tax Law,8211,Chi phí khác,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,821,Đang dùng gợi ý
+82112,Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu,Top-up corporate income tax expense under global minimum tax rules,8211,Chi phí khác,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,821,Đang dùng gợi ý
+8212,Chi phí thuế TNDN hoãn lại,Deferred corporate income tax expense,821,Chi phí khác,Dư Nợ,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,Không chuyển,Đang dùng gợi ý
+911,Xác định kết quả kinh doanh,Income summary,,Xác định kết quả kinh doanh,Dư Có,Không,Không,Không,Không,Không,Không,Không,Không,Không,Tự do,911,Đang dùng gợi ý
