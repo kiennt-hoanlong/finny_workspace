@@ -1,4 +1,9 @@
-import { EDocumentNumberSource, EJournalEntryInputMode } from '@finny/shared';
+import {
+  EDocumentNumberSource,
+  EEntrySide,
+  EExchangeRateType,
+  EJournalEntryInputMode,
+} from '@finny/shared';
 
 import { journalEntryCopyFixture, journalEntryFixture } from '@/test-utils';
 
@@ -27,6 +32,33 @@ describe('toEntryFormValues', () => {
       ['1121', null, 30_000_000],
     ]);
     expect(values.pairs).toHaveLength(1);
+  });
+
+  it('keeps the foreign amount, the rate and the side of a line in a foreign currency', () => {
+    if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
+    const values = toEntryFormValues({
+      ...journalEntryCopyFixture,
+      currencyCode: 'USD',
+      exchangeRate: '25000',
+      lines: [
+        firstLine,
+        {
+          ...secondLine,
+          foreignAmount: '1200.50',
+          lineExchangeRate: '24990.000000',
+          rateType: EExchangeRateType.Book,
+        },
+      ],
+    });
+
+    expect(values.exchangeRate).toBe(25_000);
+    expect(values.lines[0]).toMatchObject({ rateType: null, foreignAmount: null, side: null });
+    expect(values.lines[1]).toMatchObject({
+      rateType: EExchangeRateType.Book,
+      foreignAmount: 1200.5,
+      lineExchangeRate: 24_990,
+      side: EEntrySide.Credit,
+    });
   });
 
   it('makes one row of "Cặp Nợ Có" of the two lines of each pairNo, with their ids', () => {

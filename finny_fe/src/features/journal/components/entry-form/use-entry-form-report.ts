@@ -58,8 +58,13 @@ const getUnfilledRows = (
     });
   }
   return values.lines.flatMap((_line, row) => {
-    const key = errors.lines?.[row]?.account?.message;
-    return key ? [{ row, key }] : [];
+    const lineErrors = errors.lines?.[row];
+    const keys = [
+      lineErrors?.account?.message,
+      lineErrors?.foreignAmount?.message,
+      lineErrors?.lineExchangeRate?.message,
+    ];
+    return keys.flatMap((key) => (key ? [{ row, key }] : []));
   });
 };
 

@@ -57,8 +57,9 @@ export const keepUsedBoxes = <TLine extends TEntrySideFormValues>(
 });
 
 /** Accounts whose due date is filled from the days of credit of the partner (Bảng 4.2b row 16). */
-const RECEIVABLE_PREFIX = '131';
-const PAYABLE_PREFIX = '331';
+export const RECEIVABLE_PREFIX = '131';
+/** Accounts payable to suppliers. */
+export const PAYABLE_PREFIX = '331';
 
 interface ICreditDays {
   receivableCreditDays: number | null;

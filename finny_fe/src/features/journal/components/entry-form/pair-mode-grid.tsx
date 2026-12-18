@@ -15,10 +15,10 @@ import {
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
 import { EntryPairRow } from './entry-pair-row';
 import { getLineUsage, getPanelBoxes } from './line-usage';
-import { PairSidePanel } from './pair-side-panel';
 
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { ILineCatalogs } from './use-line-catalogs';
@@ -93,13 +93,13 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
               <GridCell colSpan={COLUMN_COUNT}>
                 <div className={styles.sides}>
                   {(['debit', 'credit'] as const).map((side) => (
-                    <PairSidePanel
+                    <DetailPanel
                       key={side}
                       boxes={getPanelBoxes(side, debitUsage, creditUsage)}
                       catalogs={catalogs}
-                      index={index}
-                      pairs={pairs}
-                      side={side}
+                      onChange={(patch) => pairs.changeSide(index, side, patch)}
+                      onPartnerChange={(partner) => pairs.changePartner(index, side, partner)}
+                      title={t(`entryForm.pairs.${side}Detail`)}
                       values={pair[side]}
                     />
                   ))}
