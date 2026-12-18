@@ -53,6 +53,15 @@ const isNamedItem = (field: string): field is keyof typeof ITEM_KEYS => field in
 const nameItems = (t: TFunction<'journal'>, fields: string[]): string =>
   fields.flatMap((field) => (isNamedItem(field) ? [t(ITEM_KEYS[field])] : [])).join(', ');
 
+/** The numbering cycle as the design says it: "năm 2027", "tháng 03/2027"; empty for one sequence. */
+const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
+  if (/^\d{4}$/.test(cycleKey)) return t('entryForm.issue.cycleYear', { year: cycleKey });
+  if (/^\d{4}-\d{2}$/.test(cycleKey)) {
+    return t('entryForm.issue.cycleMonth', { month: asPeriod(cycleKey) });
+  }
+  return '';
+};
+
 const asList = (param: TJournalIssueParam | undefined): string[] =>
   Array.isArray(param) ? param.map(String) : [];
 
@@ -88,8 +97,12 @@ export const getJournalIssueText = (
       return t('entryForm.lines.minLines');
     case EJournalIssueCode.LineAmountInvalid:
       return t('entryForm.issue.LINE_AMOUNT_INVALID', quoted);
-    case EJournalIssueCode.DocumentNumberDuplicate:
-      return t('entryForm.issue.DOCUMENT_NUMBER_DUPLICATE', quoted);
+    case EJournalIssueCode.DocumentNumberDuplicate: {
+      const cycle = nameCycle(t, asText(params.cycleKey));
+      return cycle
+        ? t('entryForm.issue.DOCUMENT_NUMBER_DUPLICATE', { ...quoted, cycle })
+        : t('entryForm.issue.DOCUMENT_NUMBER_DUPLICATE_ANY', quoted);
+    }
     case EJournalIssueCode.DocumentNumberExceedsSequence:
       return t('entryForm.issue.DOCUMENT_NUMBER_EXCEEDS_SEQUENCE', {
         ...quoted,

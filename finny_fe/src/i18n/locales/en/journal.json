@@ -168,7 +168,7 @@
       "PERIOD_NOT_FOUND": "{{date}} belongs to no accounting period yet. Choose another date or ask the chief accountant to declare the period",
       "ENTRY_UNBALANCED": "Total debit and total credit differ by {{difference}}. Fix the amounts of the lines",
       "LINE_AMOUNT_INVALID": "Line {{lineNo}} is not right. Enter either a debit or a credit, greater than 0",
-      "DOCUMENT_NUMBER_DUPLICATE": "Document number {{number}} is already used. Use another number",
+      "DOCUMENT_NUMBER_DUPLICATE": "Document number {{number}} is already used in the numbering cycle {{cycle}}. Use another number",
       "DOCUMENT_NUMBER_EXCEEDS_SEQUENCE": "Number {{number}} has the form of the automatic sequence and is greater than the last number issued, {{lastIssuedNumber}}. Use another number or let the system issue one",
       "noIssuedNumber": "none yet",
       "LINE_ACCOUNT_MANUAL_BLOCKED": "Account {{accountCode}} on line {{lineNo}} is at control level Blocked and takes no manual entries. Choose another account",
@@ -194,7 +194,10 @@
         "documentTypeId": "document type",
         "documentNumber": "document number",
         "documentDate": "document date"
-      }
+      },
+      "DOCUMENT_NUMBER_DUPLICATE_ANY": "Document number {{number}} is already used. Use another number",
+      "cycleYear": "of {{year}}",
+      "cycleMonth": "of {{month}}"
     }
   }
 }
