@@ -1,0 +1,24 @@
+/* The header rule runs edge to edge, so the card gives up its own padding. */
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

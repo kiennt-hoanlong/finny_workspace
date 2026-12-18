@@ -80,6 +80,28 @@ export class LedgerWriteService {
     return result;
   }
 
+  /**
+   * Data-design 5.0: the first statement that touches entries holds their rows FOR UPDATE, in id
+   * order (D-01), before any of their lines is read. Run it inside `run`, right after the books.
+   * Answers the ids of the company that were found: an entry of another company is neither locked
+   * nor answered.
+   */
+  async lockEntries(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    entryIds: readonly string[],
+  ): Promise<string[]> {
+    if (entryIds.length === 0) {
+      return [];
+    }
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "journal_entries"
+      WHERE "companyId" = ${companyId} AND "id" IN (${Prisma.join([...entryIds])})
+      ORDER BY "id"
+      FOR UPDATE`;
+    return rows.map(({ id }) => id);
+  }
+
   private async runWithRetry<TResult>(
     companyId: string,
     options: ILedgerWriteOptions,
