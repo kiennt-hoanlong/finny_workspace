@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { payrollImportPath } from '@/features/journal';
+import { useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -19,7 +20,6 @@ import {
   Input,
 } from '@mindra-ui';
 
-import { useHoldEscape } from '../use-hold-escape';
 import { useImportPayrollForm } from '../use-import-payroll-form';
 import { usePayrollTemplateDownload } from '../use-payroll-template-download';
 import styles from './import-payroll-dialog.module.css';
