@@ -2,16 +2,11 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { formatMonth } from '@/features/journal';
+import { formatMonth, readLockedPeriod } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { composeFileIssueParams, formatSalaryMonth } from './format';
-import {
-  readCatchUpRange,
-  readLockedPeriod,
-  readMonthTakenImportId,
-  readPayrollFileIssues,
-} from './issues';
+import { readCatchUpRange, readMonthTakenImportId, readPayrollFileIssues } from './issues';
 
 import type { IAccountingCatchUpRange, IPayrollFileIssue } from '@finny/shared';
 
