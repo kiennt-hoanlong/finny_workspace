@@ -437,4 +437,150 @@ describe('LedgerCatalogService (e2e)', () => {
       expect(missing).toBeNull();
     });
   });
+
+  describe('resolveNumberingRules', () => {
+    /** Two types: one with the rules of the company, one with only its suggestion. */
+    const setUpRules = async () => {
+      const { year } = await openYear(company, 1);
+      const [ruled, suggested] = await Promise.all([
+        app.prisma.voucherType.create({
+          data: { code: `${OWN}-PT`, name: 'Phiếu thu', retention: 'TEN_YEARS' },
+        }),
+        app.prisma.voucherType.create({
+          data: {
+            code: `${OWN}-PC`,
+            name: 'Phiếu chi',
+            retention: 'TEN_YEARS',
+            defaultPrefix: 'PC',
+            defaultResetCycle: 'MONTHLY',
+          },
+        }),
+      ]);
+      const rule = (
+        companyId: string,
+        voucherTypeId: string | null,
+        data: Partial<Prisma.NumberingRuleUncheckedCreateInput> & { effectiveFrom: string },
+      ) =>
+        app.prisma.numberingRule.create({
+          data: {
+            prefix: 'PT',
+            pattern: '{PREFIX}-{YYYY}-{SEQ}',
+            seqLength: 5,
+            resetCycle: 'YEARLY',
+            ...data,
+            companyId,
+            voucherTypeId,
+            effectiveFrom: toDateColumn(data.effectiveFrom),
+          },
+        });
+      const first = await rule(company, ruled.id, { effectiveFrom: '2027-03-01', startNumber: 50 });
+      const later = await rule(company, ruled.id, { effectiveFrom: '2028-01-01', prefix: 'THU' });
+      const entries = await rule(company, null, { effectiveFrom: '2027-01-01', prefix: 'NK' });
+      // Another company's rules are not this one's.
+      await rule(other, ruled.id, { effectiveFrom: '2027-01-01', prefix: 'XX' });
+      await rule(other, suggested.id, { effectiveFrom: '2027-01-01', prefix: 'XX' });
+      return { year, ruled, suggested, first, later, entries };
+    };
+
+    it('answers how each thing asked for is numbered on its day', async () => {
+      const { year, ruled, suggested, first, later, entries } = await setUpRules();
+
+      const answers = await catalog.resolveNumberingRules(
+        app.prisma,
+        company,
+        [
+          { voucherTypeId: null, date: '2027-01-12' },
+          { voucherTypeId: ruled.id, date: '2027-02-28' },
+          { voucherTypeId: ruled.id, date: '2027-03-01' },
+          { voucherTypeId: ruled.id, date: '2028-02-01' },
+          { voucherTypeId: suggested.id, date: '2027-01-12' },
+          { voucherTypeId: suggested.id, date: '2026-12-31' },
+          { voucherTypeId: 'no-such-type', date: '2027-01-12' },
+        ],
+        { lock: false },
+      );
+
+      const fiscalYear = {
+        id: year.id,
+        year: 2027,
+        startDate: '2027-01-01',
+        endDate: '2027-12-31',
+      };
+      expect(answers).toMatchObject([
+        { rule: { id: entries.id, prefix: 'NK' }, fiscalYear, voucherTypeName: null },
+        // Before the first rule of the type the system gives no number (D-05).
+        { rule: null, fiscalYear, voucherTypeName: 'Phiếu thu' },
+        { rule: { id: first.id }, fiscalYear, voucherTypeName: 'Phiếu thu' },
+        // The company has no fiscal year 2028 yet.
+        { rule: { id: later.id, isFirst: false }, fiscalYear: null, voucherTypeName: 'Phiếu thu' },
+        {
+          rule: {
+            id: null,
+            prefix: 'PC',
+            pattern: '{PREFIX}{YY}{MM}/{SEQ}',
+            resetCycle: 'MONTHLY',
+          },
+          fiscalYear,
+          voucherTypeName: 'Phiếu chi',
+        },
+        // Caught up from before Finny (QT-10 k).
+        { rule: null, fiscalYear: null, voucherTypeName: 'Phiếu chi' },
+        { rule: null, fiscalYear, voucherTypeName: null },
+      ]);
+      expect(answers[2]?.rule).toEqual({
+        id: first.id,
+        prefix: 'PT',
+        pattern: '{PREFIX}-{YYYY}-{SEQ}',
+        seqLength: 5,
+        resetCycle: 'YEARLY',
+        startNumber: 50,
+        effectiveFrom: '2027-03-01',
+        isFirst: true,
+        isLocked: false,
+      });
+    });
+
+    it('keeps the rules from being changed until the transaction ends, and marks one used', async () => {
+      const { ruled, first, later } = await setUpRules();
+      const editRule = (client: Prisma.TransactionClient, id: string) =>
+        client.numberingRule.update({ where: { id }, data: { prefix: 'NEW' } });
+      const asks = [{ voucherTypeId: ruled.id, date: '2027-04-01' }];
+      const usedAt = new Date('2027-04-01T03:00:00.000Z');
+
+      const refusal = await app.prisma.$transaction(async (tx) => {
+        await catalog.resolveNumberingRules(tx, company, asks, { lock: true });
+        await catalog.markNumberingRuleUsed(tx, first.id, usedAt);
+        await catalog.markNumberingRuleUsed(tx, first.id, new Date());
+        return app.prisma
+          .$transaction(async (rival) => {
+            await rival.$executeRaw`SELECT set_config('lock_timeout', '300', true)`;
+            await editRule(rival, later.id);
+          })
+          .then(
+            () => null,
+            (error: unknown) => error,
+          );
+      });
+
+      expect(isLockTimeout(refusal)).toBe(true);
+      await expect(editRule(app.prisma, later.id)).resolves.toMatchObject({ prefix: 'NEW' });
+      const [answer] = await catalog.resolveNumberingRules(app.prisma, company, asks, {
+        lock: false,
+      });
+      expect(answer?.rule).toMatchObject({ id: first.id, isLocked: true });
+      const marked = await app.prisma.numberingRule.findUniqueOrThrow({ where: { id: first.id } });
+      expect(marked.lockedAt).toEqual(usedAt);
+    });
+  });
+
+  describe('findPeriodMonth', () => {
+    it('names the month of a period of the company, and none of another one', async () => {
+      const { periodOf } = await openYear(company, 2);
+
+      await expect(catalog.findPeriodMonth(app.prisma, company, periodOf(2))).resolves.toBe(
+        '2027-02',
+      );
+      await expect(catalog.findPeriodMonth(app.prisma, other, periodOf(2))).resolves.toBeNull();
+    });
+  });
 });

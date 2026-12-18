@@ -5,6 +5,8 @@ import { AccountingLookupsController } from './accounting-lookups.controller';
 import { AccountingLookupsService } from './accounting-lookups.service';
 import { AccountingOverviewController } from './accounting-overview.controller';
 import { AccountingOverviewService } from './accounting-overview.service';
+import { JournalNumberingService } from './journal-numbering.service';
+import { LedgerBalanceService } from './ledger-balance.service';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
 
@@ -15,9 +17,16 @@ import { LedgerWriteService } from './ledger-write.service';
   providers: [
     LedgerWriteService,
     LedgerCatalogService,
+    LedgerBalanceService,
+    JournalNumberingService,
     AccountingOverviewService,
     AccountingLookupsService,
   ],
-  exports: [LedgerWriteService, LedgerCatalogService],
+  exports: [
+    LedgerWriteService,
+    LedgerCatalogService,
+    LedgerBalanceService,
+    JournalNumberingService,
+  ],
 })
 export class JournalModule {}
