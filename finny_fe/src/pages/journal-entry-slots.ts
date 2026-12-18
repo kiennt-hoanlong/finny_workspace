@@ -1,5 +1,5 @@
 import { DraftEntryActions, EntryOutcomeNotice } from '@/features/journal';
-import { EntryCorrectionActions } from '@/features/journal-amend';
+import { EntryAttachAction, EntryCorrectionActions } from '@/features/journal-amend';
 
 import type { IEntryDetailSlots } from '@/features/journal-book';
 
@@ -13,4 +13,6 @@ export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {
   // UF-2: "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry, "Lập lại bút toán đúng".
   actions: [DraftEntryActions, EntryCorrectionActions],
   banners: [EntryOutcomeNotice],
+  // UF-2: "Đính kèm tệp" of a posted entry.
+  attachmentActions: EntryAttachAction,
 };

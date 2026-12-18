@@ -78,5 +78,32 @@
     "existsDraft": "Entry {{entryNumber}} already has a reversal waiting to be posted.",
     "done": "Entry {{entryNumber}} reversed by entry {{reversalNumber}}",
     "notPosted": "The reversal was made but not posted. Correct it and post it, or delete it"
+  },
+  "amend": {
+    "title": "Edit entry {{entryNumber}}",
+    "reason": "Reason for the change",
+    "reasonRequired": "You have not entered a reason. Enter one, then press Save",
+    "back": "Cancel",
+    "submit": "Save",
+    "pending": "Saving…",
+    "failed": "The entry was not changed",
+    "noChange": "Nothing has changed in the entry. Change something, then press Save",
+    "done": "Entry {{entryNumber}} changed",
+    "doneReexport": "Entry {{entryNumber}} changed. It was exported to MISA, so it is marked Needs re-export"
+  },
+  "attach": {
+    "open": "Attach files",
+    "title": "Attach files",
+    "description": "The files are added to posted entry {{entryNumber}}. The reason is kept with them.",
+    "files": "Files",
+    "filesRequired": "You have not chosen a file. Choose one, then press Attach",
+    "reason": "Reason",
+    "reasonRequired": "You have not entered a reason. Enter one, then press Attach",
+    "keep": "No",
+    "confirm": "Attach",
+    "pending": "Attaching…",
+    "failed": "The files were not attached",
+    "periodLocked": "Period {{period}} is locked, so no file can be attached. Ask someone allowed to reopen periods in FIN-02 to reopen it, then attach",
+    "done": "Files attached to entry {{entryNumber}}"
   }
 }
