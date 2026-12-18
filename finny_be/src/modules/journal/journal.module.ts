@@ -6,6 +6,9 @@ import { AccountingLookupsController } from './accounting-lookups.controller';
 import { AccountingLookupsService } from './accounting-lookups.service';
 import { AccountingOverviewController } from './accounting-overview.controller';
 import { AccountingOverviewService } from './accounting-overview.service';
+import { CashFlowLineReadService } from './cash-flow-line-read.service';
+import { CashFlowLineWriteService } from './cash-flow-line-write.service';
+import { CashFlowLinesController } from './cash-flow-lines.controller';
 import { JournalAccessService } from './journal-access.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
@@ -28,6 +31,7 @@ import { LedgerWriteService } from './ledger-write.service';
     AccountingOverviewController,
     AccountingLookupsController,
     JournalEntriesController,
+    CashFlowLinesController,
   ],
   providers: [
     LedgerWriteService,
@@ -45,6 +49,8 @@ import { LedgerWriteService } from './ledger-write.service';
     JournalDraftService,
     JournalPostingService,
     JournalEntryPreviewService,
+    CashFlowLineReadService,
+    CashFlowLineWriteService,
   ],
   exports: [
     LedgerWriteService,
