@@ -1,0 +1,88 @@
+/* Design 4.2 (Figma 736:290155), card "Các dòng Nợ Có". */
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-3);
+}
+
+/* The table is wider than a phone or a tablet: it scrolls sideways there. From a desktop up it
+   fits, and nothing clips the lists and the calendar of its cells. */
+.table {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (width >= 80rem) {
+  .table {
+    overflow-x: visible;
+  }
+}
+
+/* A row the save refused: its text turns red (Figma 743:109814). Wins over the cell colour. */
+.invalid > td {
+  color: var(--mindra-destructive);
+}
+
+.unbalanced {
+  color: var(--mindra-destructive);
+}
+
+.actions {
+  color: var(--mindra-primary);
+  white-space: nowrap;
+}
+
+/* "Sao chép dòng · Xóa dòng": words in the colour of a link, and the arrow of the row. */
+.action {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  margin-inline: var(--mindra-space-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover {
+  text-decoration: underline;
+}
+
+.action[aria-disabled='true'] {
+  color: var(--mindra-muted-foreground);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.action svg {
+  width: var(--mindra-grid-icon-size);
+  height: var(--mindra-grid-icon-size);
+}
+
+/* "Chi tiết dòng": what a row holds besides its cells, under the row. */
+.detail {
+  max-width: calc(4 * var(--mindra-space-24));
+  padding-block: var(--mindra-space-3);
+  white-space: normal;
+}
+
+.problems,
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems {
+  color: var(--mindra-destructive);
+}
+
+.notes {
+  color: var(--mindra-muted-foreground);
+}

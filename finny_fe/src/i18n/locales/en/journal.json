@@ -82,5 +82,104 @@
       "uploadFailed": "The file could not be uploaded. Try again",
       "duplicate": "This file has the same content as {{name}}, uploaded earlier"
     }
+  },
+  "entryForm": {
+    "breadcrumb": "Breadcrumb",
+    "crumb": "Entries",
+    "title": "New entry",
+    "requiredNote": "Fields marked * are required",
+    "general": {
+      "title": "General information",
+      "company": "Company",
+      "postingDate": "Posting date",
+      "documentDate": "Document date",
+      "pickDate": "Pick a date",
+      "documentType": "Document type",
+      "none": "Not chosen",
+      "documentNumber": "Document number",
+      "expectedNumber": "Expected number, editable",
+      "useSystemNumber": "Use the system number",
+      "template": "Posting template",
+      "description": "Description",
+      "currency": "Currency",
+      "exchangeRate": "Exchange rate",
+      "openPeriod": "In the open period {{period}}"
+    },
+    "lines": {
+      "title": "Debit and credit lines",
+      "line": "Line",
+      "account": "Account",
+      "debit": "Debit amount",
+      "credit": "Credit amount",
+      "partner": "Partner",
+      "department": "Department",
+      "expenseItem": "Expense item",
+      "employee": "Employee",
+      "fundSource": "Fund source",
+      "dueDate": "Due date",
+      "contraAccount": "Contra account",
+      "actions": "Actions",
+      "cellOfLine": "{{column}}, line {{lineNo}}",
+      "code": "Code",
+      "name": "Name",
+      "emptyLookup": "No matching result. Try other keywords",
+      "resigned": "{{name}} (Resigned)",
+      "copy": "Copy line",
+      "copyLine": "Copy line {{lineNo}}",
+      "remove": "Delete line",
+      "removeLine": "Delete line {{lineNo}}",
+      "minLines": "An entry needs at least two lines",
+      "detailOfLine": "Details of line {{lineNo}}",
+      "lineDescription": "Line description",
+      "total": "Total",
+      "difference": "Debit and credit difference: {{amount}}",
+      "add": "Add line",
+      "cashFlow": "Line {{lineNo}} ({{account}}): cash-flow indicator {{indicator}}, filled in by the system from the mapping table.",
+      "cashFlowUnclassified": "Line {{lineNo}} ({{account}}): the cash-flow indicator is not classified yet."
+    },
+    "attachments": {
+      "title": "Attachments",
+      "hint": "An accounting voucher needs its source document. Without a file the entry carries the Missing file label."
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "saveAndPost": "Save and post",
+      "saveDraft": "Save draft"
+    },
+    "createOnly": {
+      "title": "You may create draft entries. To post, ask someone with the Post permission",
+      "body": "The form only has the Save draft button."
+    },
+    "saved": "Draft entry saved",
+    "posted": "Entry {{entryNumber}} posted",
+    "savedNotPosted": "The draft entry was saved but could not be posted",
+    "saveFailed": {
+      "title": "The entry could not be saved",
+      "marked": "Fix the fields and lines marked in red, then save again."
+    },
+    "error": {
+      "postingDateRequired": "The posting date is missing. Fill in all required fields",
+      "exchangeRateRequired": "The exchange rate is missing. Fill in all required fields",
+      "accountRequired": "The account of line {{lineNo}} is missing. Fill in all required fields"
+    },
+    "issue": {
+      "PERIOD_NOT_OPEN": "Period {{period}} is locked. Choose a posting date in an open period",
+      "PERIOD_NOT_FOUND": "{{date}} belongs to no accounting period yet. Choose another date or ask the chief accountant to declare the period",
+      "ENTRY_UNBALANCED": "Total debit and total credit differ by {{difference}}. Fix the amounts of the lines",
+      "LINE_AMOUNT_INVALID": "Line {{lineNo}} is not right. Enter either a debit or a credit, greater than 0",
+      "DOCUMENT_NUMBER_DUPLICATE": "Document number {{number}} is already used. Use another number",
+      "DOCUMENT_NUMBER_EXCEEDS_SEQUENCE": "Number {{number}} has the form of the automatic sequence and is greater than the last number issued, {{lastIssuedNumber}}. Use another number or let the system issue one",
+      "noIssuedNumber": "none yet",
+      "LINE_ACCOUNT_MANUAL_BLOCKED": "Account {{accountCode}} on line {{lineNo}} is at control level Blocked and takes no manual entries. Choose another account",
+      "LINE_PARTY_REQUIRED": "Line {{lineNo}}: account {{accountCode}} requires a party. Choose a party",
+      "LINE_FUND_SOURCE_REQUIRED": "Line {{lineNo}}: account {{accountCode}} requires a fund source. Choose a fund source",
+      "dimension": {
+        "DEPARTMENT": "Line {{lineNo}}: account {{accountCode}} requires a department. Choose a department",
+        "EXPENSE_ITEM": "Line {{lineNo}}: account {{accountCode}} requires an expense item. Choose an expense item",
+        "EMPLOYEE": "Line {{lineNo}}: account {{accountCode}} requires an employee. Choose an employee"
+      },
+      "LINE_EMPLOYEE_NOT_IN_COMPANY": "The employee does not belong to this company. Choose an employee of {{company}}",
+      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "The due date {{dueDate}} on line {{lineNo}} is before the document date {{documentDate}}. Choose a due date on or after the document date"
+    }
   }
 }

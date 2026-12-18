@@ -1,0 +1,116 @@
+import { EApiErrorCode, EJournalIssueCode } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { useSessionQuery } from '@/features/auth';
+import { getErrorTextKey, hasErrorCode } from '@/lib';
+
+import { readJournalIssues } from '../../issues';
+import { getJournalIssueText } from './journal-issue-text';
+
+import type { IJournalIssue } from '@finny/shared';
+import type { FieldErrors } from 'react-hook-form';
+
+import type { TEntryFormValues } from '../../form-schemas';
+
+/** The boxes of "Thông tin chung" a sentence can go under. */
+const FIELD_NAMES = ['postingDate', 'documentNumber', 'exchangeRate'] as const;
+
+export type TEntryFieldName = (typeof FIELD_NAMES)[number];
+
+/** Where a refused save is said: under a box, under the table, or in the notice above the table. */
+export interface IEntryFormReport {
+  fieldTexts: Partial<Record<TEntryFieldName, string>>;
+  /** Rows to mark in red, from 0. */
+  invalidRows: number[];
+  /** Sentences under the table. */
+  lineTexts: string[];
+  /** The body of "Chưa lưu được bút toán"; `null` while nothing was refused. */
+  notice: string | null;
+}
+
+/** The box an issue without a line is about: the server names it, or its code tells. */
+const getFieldOf = ({ code, field }: IJournalIssue): TEntryFieldName | null => {
+  const isPeriod =
+    code === EJournalIssueCode.PeriodNotOpen ||
+    code === EJournalIssueCode.PeriodNotFound ||
+    code === EJournalIssueCode.PeriodBeforeFirst;
+  if (isPeriod) return 'postingDate';
+  const isNumber =
+    code === EJournalIssueCode.DocumentNumberDuplicate ||
+    code === EJournalIssueCode.DocumentNumberExceedsSequence;
+  if (isNumber) return 'documentNumber';
+  return FIELD_NAMES.find((name) => name === field) ?? null;
+};
+
+interface IEntryFormReportInput {
+  errors: FieldErrors<TEntryFormValues>;
+  /** Why the last save was refused, if it was. */
+  error: unknown;
+  values: TEntryFormValues;
+  /** The document number on screen. */
+  documentNumber: string;
+}
+
+/**
+ * Design 4.2, as agreed for D11: a sentence about a box goes under the box, one about a row under
+ * the table with the row in red. The notice says the one thing wrong when that is all there is and
+ * it is about no box and no row; otherwise it points at what is marked.
+ */
+export const useEntryFormReport = ({
+  errors,
+  error,
+  values,
+  documentNumber,
+}: IEntryFormReportInput): IEntryFormReport => {
+  const { t } = useTranslation('journal');
+  const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
+  const issues = readJournalIssues(error);
+  const tell = (issue: IJournalIssue): string | null =>
+    getJournalIssueText(t, issue, { values, documentNumber, companyName });
+
+  const fieldTexts: IEntryFormReport['fieldTexts'] = {};
+  if (errors.postingDate?.message) fieldTexts.postingDate = t(errors.postingDate.message);
+  if (errors.exchangeRate?.message) fieldTexts.exchangeRate = t(errors.exchangeRate.message);
+  const unfilledRows = values.lines.flatMap((_line, index) =>
+    errors.lines?.[index]?.account ? [index] : [],
+  );
+  const lineTexts = unfilledRows.map((row) =>
+    t('entryForm.error.accountRequired', { lineNo: row + 1 }),
+  );
+  const invalidRows = [...unfilledRows];
+  const general: string[] = [];
+
+  issues.forEach((issue) => {
+    const text = tell(issue);
+    const field = issue.lineNo === undefined ? getFieldOf(issue) : null;
+    if (issue.lineNo !== undefined) {
+      invalidRows.push(issue.lineNo - 1);
+      if (text) lineTexts.push(text);
+    } else if (field) {
+      fieldTexts[field] ??= text ?? undefined;
+    } else if (text) {
+      general.push(text);
+    }
+  });
+
+  const isMarked = Object.keys(fieldTexts).length > 0 || invalidRows.length > 0;
+  const getNotice = (): string | null => {
+    if (!isMarked && general.length === 1) return general[0] ?? null;
+    if (isMarked || general.length > 0) return t('entryForm.saveFailed.marked');
+    if (!error) return null;
+    if (hasErrorCode(error, EApiErrorCode.LedgerBusy)) return t('errors.LEDGER_BUSY');
+    if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
+      return t('errors.COMPANY_INACTIVE', { company: companyName });
+    }
+    return t(getErrorTextKey(error), { ns: 'common' });
+  };
+  const notice = getNotice();
+  const isGeneralInNotice = !isMarked && general.length === 1;
+
+  return {
+    fieldTexts,
+    invalidRows,
+    lineTexts: isGeneralInNotice ? lineTexts : [...lineTexts, ...general],
+    notice,
+  };
+};

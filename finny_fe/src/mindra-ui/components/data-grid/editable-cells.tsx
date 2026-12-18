@@ -214,3 +214,70 @@ export const GridLookupEditCell = ({
     </EditableCellFrame>
   );
 };
+
+/** What `GridCustomEditCell` hands to the editor it is given. */
+export interface IGridCellEditor {
+  /** Takes the field frame off the editor: goes on the field, as `className`. */
+  className: string;
+  /** Ends editing. `refocus` puts the focus back on the cell, as after Enter. */
+  close: (refocus: boolean) => void;
+}
+
+interface IGridCustomEditCellProps {
+  /** Column name, also part of the name of the cell (e.g. "Hạn thanh toán"). */
+  label: string;
+  /** Text shown while not editing. */
+  display: string;
+  type?: TGridCellType;
+  /** The editor: a date field, a lookup that searches the server… It saves by itself. */
+  children: (editor: IGridCellEditor) => ReactNode;
+}
+
+/** Focuses the first field of the editor once it appears and selects its text. */
+const focusEditor = (node: HTMLElement | null): void => {
+  const field = node?.querySelector('input');
+  field?.focus();
+  field?.select();
+};
+
+/**
+ * A cell with an editor of the caller's: click, Enter or F2 opens it, Escape or leaving the cell
+ * closes it. The editor saves what is chosen and calls `close` when a choice ends the editing.
+ */
+export const GridCustomEditCell = ({
+  label,
+  display,
+  type = 'text',
+  children,
+}: IGridCustomEditCellProps) => {
+  const { isEditing, displayRef, start, finish, handleDisplayKeyDown } = useCellEditing<null>(
+    null,
+    () => undefined,
+  );
+  return (
+    <EditableCellFrame
+      display={display}
+      displayRef={displayRef}
+      isEditing={isEditing}
+      label={label}
+      onDisplayKeyDown={handleDisplayKeyDown}
+      onStart={start}
+      type={type}
+    >
+      <div
+        ref={focusEditor}
+        role="presentation"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) finish(false, false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.defaultPrevented) return;
+          event.preventDefault();
+          finish(false, true);
+        }}
+      >
+        {children({ className: cn(styles.cellEditor), close: (refocus) => finish(false, refocus) })}
+      </div>
+    </EditableCellFrame>
+  );
+};
