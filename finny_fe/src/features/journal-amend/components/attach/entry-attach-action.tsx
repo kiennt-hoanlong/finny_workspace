@@ -17,16 +17,22 @@ export const EntryAttachAction = ({ entry }: { entry: IJournalEntryDetail }) => 
   const { t } = useTranslation('journalAmend');
   const [isOpen, setOpen] = useState(false);
 
-  if (!entry.allowedActions.includes(EJournalEntryAction.Attach)) return null;
+  const isAllowed = entry.allowedActions.includes(EJournalEntryAction.Attach);
+
+  // The entry read again after attaching may no longer allow it: the open dialog stays until it
+  // closes, so that what it says once done is still said.
+  if (!isAllowed && !isOpen) return null;
   return (
     <>
-      <Button
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {t('attach.open')}
-      </Button>
+      {isAllowed ? (
+        <Button
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          {t('attach.open')}
+        </Button>
+      ) : null}
       {isOpen ? (
         <AttachFilesDialog
           entry={entry}
