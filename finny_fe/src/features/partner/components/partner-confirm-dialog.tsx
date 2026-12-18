@@ -1,3 +1,4 @@
+import { useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -8,7 +9,6 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { useHoldEscape } from '../use-hold-escape';
 import styles from './partner-confirm-dialog.module.css';
 
 /** Why the last try did not go through, shown in the dialog, which stays open. */

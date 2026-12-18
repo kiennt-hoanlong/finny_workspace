@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useBalanceFormat } from '@/features/journal';
+import { TRACE_STATE, useBalanceFormat } from '@/features/journal';
 import { cn, GridCell, Tooltip } from '@mindra-ui';
 
-import { TRACE_STATE } from '../balance-trace';
 import { getLedgerOpeningPath } from '../ledger-trace';
 import styles from './account-ledger.module.css';
 import balanceStyles from './balances.module.css';

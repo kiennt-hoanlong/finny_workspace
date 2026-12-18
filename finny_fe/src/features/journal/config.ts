@@ -38,6 +38,16 @@ const withQuery = (path: string, query: Record<string, string | undefined>): str
 export const journalEntryPath = (id: string, lineId?: string): string =>
   withQuery(`${APP_PATHS.journalEntries}/${encodeURIComponent(id)}`, { line: lineId });
 
+/**
+ * What a page opened by a trace carries in `location.state` (FIN-13 chốt 1.1): the books, the
+ * balances and the page of an entry read it to offer "Quay lại".
+ */
+export const TRACE_STATE = { trace: true } as const;
+
+/** The page was opened by a trace: it offers "Quay lại". */
+export const isTraced = (state: unknown): boolean =>
+  typeof state === 'object' && state !== null && 'trace' in state && state.trace === true;
+
 /** The form of a draft. */
 export const journalEntryEditPath = (id: string): string => `${journalEntryPath(id)}/edit`;
 

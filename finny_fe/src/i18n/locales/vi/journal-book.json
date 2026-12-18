@@ -194,5 +194,31 @@
         "REVERSE": "đảo"
       }
     }
+  },
+  "misa": {
+    "open": "Xuất sang MISA",
+    "title": "Xuất sang MISA",
+    "description": "Xuất các bút toán đã ghi sổ của kỳ ra tệp Excel để nhập vào MISA.",
+    "period": "Kỳ",
+    "periodRequired": "Hãy chọn kỳ",
+    "onlyNew": "Chỉ bút toán chưa có trong lượt xuất nào",
+    "partnerReminder": "Hãy xuất danh bạ đối tác mới trong kỳ (FIN-03) và nhập vào MISA trước khi nhập tệp này",
+    "noEntries": "Kỳ {{period}} chưa có bút toán đã ghi sổ để xuất. Hãy chọn kỳ khác",
+    "cancel": "Hủy",
+    "submit": "Xuất",
+    "submitting": "Đang xuất",
+    "close": "Đóng",
+    "blockedTitle": "Chưa xuất được sang MISA",
+    "mappingUnconfirmed": "Tài khoản {{account}} chưa xác nhận tài khoản MISA tương ứng. Hãy xác nhận ở Bảng tra tài khoản MISA cũ rồi xuất lại.",
+    "ruleMissing": "Tài khoản {{account}} chưa có quy tắc ngầm định còn hiệu lực ở ngày {{date}}. Hãy thêm quy tắc rồi xuất lại",
+    "nothingNewTitle": "Không có gì để xuất",
+    "nothingNew": "Kỳ {{period}} không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó.",
+    "catchUpTitle": "Kỳ nhập bù",
+    "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể ghi trùng số trên MISA. Bạn vẫn muốn xuất?",
+    "catchUpCancel": "Không",
+    "catchUpConfirm": "Vẫn xuất",
+    "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} dòng bút toán, tệp {{file}}",
+    "downloadFailed": "Đã xuất kỳ {{period}} nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.",
+    "retryDownload": "Tải lại tệp"
   }
 }

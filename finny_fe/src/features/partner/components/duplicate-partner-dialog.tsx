@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -13,7 +14,6 @@ import {
 } from '@mindra-ui';
 
 import { isNewPartnerName } from '../format';
-import { useHoldEscape } from '../use-hold-escape';
 import styles from './duplicate-partner-dialog.module.css';
 import { DuplicatePartnerOptions } from './duplicate-partner-options';
 
