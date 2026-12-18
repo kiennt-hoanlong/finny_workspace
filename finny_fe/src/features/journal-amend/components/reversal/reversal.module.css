@@ -5,6 +5,14 @@
   gap: var(--mindra-space-4);
 }
 
+/* A box the reversal takes as it is: grey like a locked box (Figma 738:43414), but still read only,
+   so that a long text can be scrolled and copied. */
+.fixed {
+  background: var(--mindra-muted);
+  box-shadow: none;
+  color: var(--mindra-muted-foreground);
+}
+
 .hint {
   margin: 0;
   color: var(--mindra-muted-foreground);
