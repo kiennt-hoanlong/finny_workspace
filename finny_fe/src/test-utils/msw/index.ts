@@ -9,3 +9,4 @@ export * from './employee-fixtures';
 export * from './journal-fixtures';
 export * from './reconciliation-fixtures';
 export * from './journal-book-fixtures';
+export * from './payroll-import-fixtures';
