@@ -53,6 +53,17 @@ import {
   userPageFixture,
 } from './fixtures';
 import {
+  generalJournalPageFixture,
+  journalEntryListPageFixture,
+  journalHistoryFixture,
+  ledgerIntegrityFixture,
+  MISA_EXPORT_FILE_TYPE,
+  misaExportCheckFixture,
+  misaExportFileFixture,
+  misaExportFixture,
+  misaExportPageFixture,
+} from './journal-book-fixtures';
+import {
   accountingLookupsFixture,
   accountingOverviewFixture,
   bookRateFixture,
@@ -387,4 +398,19 @@ export const handlers = [
     '*/balance-reconciliation/discrepancies/:id/attachments/:attachmentId',
     ({ params }) => discrepancyAttachment(params.id, params.attachmentId),
   ),
+  // FIN-13 UC 4.7: the general journal, its other tab, the export to MISA and the incident notice.
+  http.get('*/general-journal', () => HttpResponse.json(generalJournalPageFixture)),
+  http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
+  http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
+  http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),
+  http.post('*/misa-exports', () => HttpResponse.json(misaExportFixture, { status: 201 })),
+  http.get('*/misa-exports', () => HttpResponse.json(misaExportPageFixture)),
+  http.get(
+    '*/misa-exports/:id/file',
+    () =>
+      new HttpResponse(misaExportFileFixture, {
+        headers: { 'Content-Type': MISA_EXPORT_FILE_TYPE },
+      }),
+  ),
+  http.get('*/ledger/integrity', () => HttpResponse.json(ledgerIntegrityFixture)),
 ];

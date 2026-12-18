@@ -11,6 +11,7 @@ Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend v
 | `src/partner.ts`                                                                         | Danh bạ đối tác (FIN-03): enum `EPartner*`, `IPartner`, `IPartnerGroup`, các input và query, giới hạn độ dài, `normalizePartnerCode`, `normalizeTaxCode` |
 | `src/journal-entry.ts`                                                                   | Bút toán (FIN-13): trạng thái, loại, nguồn, mã các điều sai (`EJournalIssueCode`, `EJournalBlockerCode`) và `IJournalIssue`, giới hạn độ dài             |
 | `src/journal-entry-api.ts`                                                               | Thân vào, ra của các route lập nháp và ghi sổ (FIN-13 nhóm G1, G2)                                                                                       |
+| `src/general-journal-api.ts`                                                             | Thân vào, ra của Sổ Nhật ký chung, thẻ bút toán nháp và đã hủy, lịch sử thay đổi của bút toán (FIN-13 nhóm G4)                                           |
 | `src/cash-flow.ts`, `src/ledger-check.ts`, `src/payroll-import.ts`, `src/misa-export.ts` | Enum của dòng tiền, đối soát và kiểm mã sổ, lương nhập bù, xuất sang MISA (FIN-13)                                                                       |
 
 ## Hai bên dùng thế nào
