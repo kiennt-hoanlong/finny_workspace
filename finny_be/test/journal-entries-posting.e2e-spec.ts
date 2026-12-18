@@ -1,0 +1,434 @@
+import { randomUUID } from 'node:crypto';
+import {
+  ACCOUNTING_CURRENCY,
+  EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
+  ECashFlowClassification,
+  ECashFlowDirection,
+  EJournalEntryAction,
+  EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EJournalNoticeCode,
+  EMissingAttachmentReason,
+  EPermissionAction,
+  IJournalIssue,
+} from '@finny/shared';
+import { CompanyRole, Prisma } from '@prisma/client';
+import { toDateColumn } from '../src/database/date-column';
+import { sortJournalIssues } from '../src/modules/journal/journal-issue.rules';
+import { createUser } from './support/actors';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import {
+  addJournalCatalogues,
+  consultingLines,
+  dropJournalCatalogues,
+  entryOf,
+  IJournalBooks,
+  IJournalCatalogues,
+  journalApi,
+  openJournalBooks,
+  paymentLines,
+  registerClerk,
+} from './support/journal-books';
+import {
+  issuesRefusalSchema,
+  journalEntryDetailSchema,
+  postedJournalEntrySchema,
+  savedJournalEntrySchema,
+} from './support/journal-schemas';
+import { mentionsSchema } from './support/schemas';
+
+const { View, Create, Update, Post } = EPermissionAction;
+
+const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
+
+/**
+ * FIN-13 route 2.1 and "Lưu và ghi sổ" (data-design 5.2, 5.3): every check on rows read under the
+ * locks of `LedgerWriteService.run`, numbers and balances in the transaction that posts, scenarios
+ * P1-S1 and P1-S2 of the master plan.
+ */
+describe('Journal entries: posting (e2e)', () => {
+  let app: ITestApp;
+  let catalogues: IJournalCatalogues;
+  let books: IJournalBooks;
+  let api: ReturnType<typeof journalApi>;
+
+  const createDraft = async (body: object = entryOf(books, consultingLines(books))) => {
+    const reply = await api.create(body);
+    expect(reply.status).toBe(201);
+    return savedJournalEntrySchema.parse(reply.data).entry;
+  };
+
+  const balanceOf = (accountId: string) =>
+    app.prisma.accountBalance.findMany({
+      where: { companyId: books.company.id, accountId },
+      select: { periodId: true, currencyCode: true, debit: true, credit: true },
+    });
+
+  beforeAll(async () => {
+    app = await startApp();
+    catalogues = await addJournalCatalogues(app);
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    books = await openJournalBooks(app, catalogues);
+    api = journalApi(app.api, books.accountant);
+  });
+
+  afterAll(async () => {
+    await resetDatabase(app.prisma);
+    await dropJournalCatalogues(app, catalogues);
+    await app.close();
+  });
+
+  it('P1-S1: "Lưu và ghi sổ" gives BT-2027-00001 and PKT-2027-00001, and says a file is missing', async () => {
+    const reply = await api.create({ ...entryOf(books, consultingLines(books)), post: true });
+
+    expect(reply.status).toBe(201);
+    const saved = savedJournalEntrySchema.parse(reply.data);
+    expect(saved.postResult).toEqual({ posted: true, code: null, issues: [] });
+    expect(saved.issues).toEqual([]);
+    expect(saved.entry).toMatchObject({
+      status: EJournalEntryStatus.Posted,
+      entryNumber: 'BT-2027-00001',
+      documentNumber: 'PKT-2027-00001',
+      expectedDocumentNumber: null,
+      postedBy: { id: books.accountant.userId },
+      version: 1,
+      missingAttachmentReasons: [EMissingAttachmentReason.DocumentType],
+    });
+    expect(saved.notices).toEqual([
+      {
+        code: EJournalNoticeCode.MissingAttachment,
+        params: { reasons: [EMissingAttachmentReason.DocumentType], accountCodes: [] },
+      },
+    ]);
+
+    const row = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id: saved.entry.id },
+      select: {
+        checksum: true,
+        checksumVersion: true,
+        documentCycleKey: true,
+        lines: { orderBy: { lineNo: 'asc' }, select: { partnerCodeAtPosting: true } },
+      },
+    });
+    expect(row.checksum).toMatch(/^[0-9a-f]{64}$/);
+    expect(row).toMatchObject({ checksumVersion: 1, documentCycleKey: '2027' });
+    expect(row.lines.map(({ partnerCodeAtPosting }) => partnerCodeAtPosting)).toEqual([
+      null,
+      null,
+      'DT00150',
+    ]);
+    expect(await balanceOf(books.accounts.expense.id)).toEqual([
+      {
+        periodId: books.january.id,
+        currencyCode: ACCOUNTING_CURRENCY,
+        debit: dong(30_000_000),
+        credit: dong(0),
+      },
+    ]);
+    expect(await balanceOf(books.accounts.payable.id)).toEqual([
+      expect.objectContaining({ debit: dong(0), credit: dong(33_000_000) }),
+    ]);
+    const partyRows = await app.prisma.accountPartyBalance.findMany({
+      where: { companyId: books.company.id, accountId: books.accounts.payable.id },
+      select: { partnerId: true, credit: true },
+    });
+    expect(partyRows).toEqual([
+      { partnerId: books.partners.songHong.id, credit: dong(33_000_000) },
+    ]);
+    // The audit line of the posting is the last one written (data-design 5.2 step 14).
+    const last = await app.prisma.auditLog.findFirstOrThrow({
+      orderBy: { seq: 'desc' },
+      select: { action: true, objectType: true, objectId: true, after: true },
+    });
+    expect(last).toMatchObject({
+      action: EAuditAction.Post,
+      objectType: EAuditObjectType.JournalEntry,
+      objectId: saved.entry.id,
+      after: {
+        entryNumber: 'BT-2027-00001',
+        missingAttachment: true,
+        manualDocumentNumber: null,
+        sensitiveAccounts: [],
+      },
+    });
+  });
+
+  it('P1-S2: posting a saved draft gives BT-2027-00002, leaves 112 at 780.000.000, one cash line out', async () => {
+    // What 112 held before January's payments: 800.000.000.
+    await app.prisma.accountBalance.create({
+      data: {
+        companyId: books.company.id,
+        periodId: books.january.id,
+        accountId: books.accounts.bank.id,
+        currencyCode: ACCOUNTING_CURRENCY,
+        debit: 800_000_000,
+      },
+    });
+    await api.create({ ...entryOf(books, consultingLines(books)), post: true });
+    const draft = await createDraft(
+      entryOf(books, paymentLines(books), {
+        postingDate: '2027-01-15',
+        documentDate: '2027-01-15',
+        description: 'Trả tiền Minh An',
+      }),
+    );
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(200);
+    const { entry, notices } = postedJournalEntrySchema.parse(reply.data);
+    expect(entry).toMatchObject({
+      status: EJournalEntryStatus.Posted,
+      entryNumber: 'BT-2027-00002',
+      documentNumber: 'PKT-2027-00002',
+    });
+    const [bank] = await balanceOf(books.accounts.bank.id);
+    expect(bank?.debit.minus(bank.credit)).toEqual(dong(780_000_000));
+    expect(entry.cashFlowLines).toEqual([
+      expect.objectContaining({
+        lineNo: 2,
+        groupNo: 1,
+        direction: ECashFlowDirection.Out,
+        amount: 20_000_000,
+        classification: ECashFlowClassification.Classified,
+        indicator: {
+          id: catalogues.supplierPayments.id,
+          code: catalogues.supplierPayments.code,
+          name: catalogues.supplierPayments.name,
+        },
+      }),
+    ]);
+    expect(notices).toEqual([
+      {
+        code: EJournalNoticeCode.MissingAttachment,
+        params: {
+          reasons: [
+            EMissingAttachmentReason.DocumentType,
+            EMissingAttachmentReason.SensitiveAccount,
+          ],
+          accountCodes: ['112'],
+        },
+      },
+    ]);
+
+    const detail = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
+    expect(detail.allowedActions).toEqual([
+      EJournalEntryAction.Print,
+      EJournalEntryAction.Duplicate,
+      EJournalEntryAction.Reverse,
+      EJournalEntryAction.EditCashFlow,
+    ]);
+  });
+
+  it('refuses a stale version, then names the number of an entry posted already (UC 4.4 8b)', async () => {
+    const draft = await createDraft();
+
+    const stale = await api.post(draft.id, draft.version + 1);
+    expect(stale.status).toBe(409);
+    expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+
+    expect((await api.post(draft.id, draft.version)).status).toBe(200);
+    const again = await api.post(draft.id, draft.version);
+    expect(again.status).toBe(409);
+    expect(again.code).toBe(EApiErrorCode.JournalEntryNotDraft);
+    expect(mentionsSchema.parse(again.body).mentions).toEqual([
+      EJournalEntryStatus.Posted,
+      'BT-2027-00001',
+    ]);
+  });
+
+  it('gathers every issue at once, sorted, and gives no number back (JOURNAL_ENTRY_POST_BLOCKED)', async () => {
+    const draft = await createDraft(
+      entryOf(books, consultingLines(books), { documentTypeId: null, documentDate: null }),
+    );
+    await app.prisma.partner.update({
+      where: { id: books.partners.songHong.id },
+      data: { status: 'INACTIVE' },
+    });
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(422);
+    const { code, details } = issuesRefusalSchema.parse(reply.body);
+    expect(code).toBe(EApiErrorCode.JournalEntryPostBlocked);
+    expect(details.map((issue) => [issue.code, issue.severity, issue.lineNo])).toEqual(
+      expect.arrayContaining([
+        [EJournalIssueCode.DocumentInfoMissing, EJournalIssueSeverity.Error, undefined],
+        [EJournalIssueCode.LineReferenceInactive, EJournalIssueSeverity.Error, 3],
+      ]),
+    );
+    // The issues come back in the order of `sortJournalIssues`, the one of the form.
+    const issues = details as IJournalIssue[];
+    expect(issues).toEqual(sortJournalIssues(issues));
+    const untouched = await app.prisma.journalEntry.findUniqueOrThrow({
+      where: { id: draft.id },
+      select: { status: true, entryNumber: true, version: true },
+    });
+    expect(untouched).toEqual({ status: EJournalEntryStatus.Draft, entryNumber: null, version: 0 });
+    expect(await app.prisma.journalNumberCounter.count()).toBe(0);
+  });
+
+  it('"Lưu và ghi sổ" refused at posting keeps the draft saved, with postResult (5.3)', async () => {
+    const reply = await api.create({
+      ...entryOf(books, consultingLines(books), { documentTypeId: null, documentDate: null }),
+      post: true,
+    });
+
+    expect(reply.status).toBe(201);
+    const saved = savedJournalEntrySchema.parse(reply.data);
+    expect(saved.entry).toMatchObject({ status: EJournalEntryStatus.Draft, entryNumber: null });
+    expect(saved.issues).toEqual([
+      expect.objectContaining({
+        code: EJournalIssueCode.DocumentInfoMissing,
+        severity: EJournalIssueSeverity.Warning,
+      }),
+    ]);
+    expect(saved.postResult).toEqual({
+      posted: false,
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      issues: [
+        expect.objectContaining({
+          code: EJournalIssueCode.DocumentInfoMissing,
+          severity: EJournalIssueSeverity.Error,
+        }),
+      ],
+    });
+  });
+
+  it('stops at once without the chief accountant (QT-65), then on a locked period (QT-02)', async () => {
+    const draft = await createDraft();
+    await app.prisma.accountingPeriod.update({
+      where: { id: books.january.id },
+      data: { status: 'LOCKED' },
+    });
+    await app.prisma.company.update({
+      where: { id: books.company.id },
+      data: { chiefAccountantId: null },
+    });
+
+    const noChief = await api.post(draft.id, draft.version);
+    expect(noChief.status).toBe(409);
+    expect(noChief.code).toBe(EApiErrorCode.ChiefAccountantMissing);
+
+    // Declared, but no longer holding the role at the company.
+    const former = await createUser(app);
+    await app.prisma.company.update({
+      where: { id: books.company.id },
+      data: { chiefAccountantId: former.id },
+    });
+    expect((await api.post(draft.id, draft.version)).code).toBe(
+      EApiErrorCode.ChiefAccountantMissing,
+    );
+
+    await app.prisma.company.update({
+      where: { id: books.company.id },
+      data: { chiefAccountantId: books.chiefAccountantId },
+    });
+    const locked = await api.post(draft.id, draft.version);
+    expect(locked.status).toBe(409);
+    expect(locked.code).toBe(EApiErrorCode.PeriodLocked);
+    expect(mentionsSchema.parse(locked.body).mentions).toEqual(['2027-01']);
+  });
+
+  it('keeps a draft of a payroll import with its import', async () => {
+    const file = await app.prisma.storedFile.create({
+      data: {
+        storageKey: `payroll/${randomUUID()}`,
+        fileName: 'luong-01.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        sizeBytes: 2048,
+        uploadedById: books.accountant.userId,
+        companyId: books.company.id,
+        purpose: 'PAYROLL_IMPORT',
+      },
+    });
+    const payroll = await app.prisma.payrollImport.create({
+      data: {
+        companyId: books.company.id,
+        salaryMonth: toDateColumn('2027-01-01'),
+        status: 'DRAFT',
+        storedFileId: file.id,
+        rowCount: 1,
+        employeeCount: 1,
+        columnTotals: {},
+        createdById: books.accountant.userId,
+      },
+    });
+    const department = await app.prisma.department.create({
+      data: { companyId: books.company.id, code: 'ZJ-D', name: 'Phòng thử' },
+    });
+    const employee = await app.prisma.employee.create({
+      data: {
+        companyId: books.company.id,
+        code: 'NV001',
+        fullName: 'Nguyễn Văn An',
+        departmentId: department.id,
+      },
+    });
+    const draft = await createDraft();
+    await app.prisma.journalEntry.update({
+      where: { id: draft.id },
+      data: {
+        origin: 'PAYROLL_IMPORT',
+        payrollImportId: payroll.id,
+        payrollEmployeeId: employee.id,
+      },
+    });
+
+    const removed = await api.remove(draft.id, draft.version);
+    expect(removed.status).toBe(409);
+    expect(removed.code).toBe(EApiErrorCode.JournalEntryInPayrollImport);
+    const posted = await api.post(draft.id, draft.version);
+    expect(posted.status).toBe(409);
+    expect(posted.code).toBe(EApiErrorCode.JournalEntryInPayrollImport);
+  });
+
+  it('refuses without Ghi sổ, and answers 404 for an entry of another company', async () => {
+    const draft = await createDraft();
+    const editor = journalApi(
+      app.api,
+      await registerClerk(app, books.company, CompanyRole.CASHIER, [View, Create, Update]),
+    );
+
+    const refused = await editor.post(draft.id, draft.version);
+    expect(refused.status).toBe(403);
+    expect(refused.code).toBe(EApiErrorCode.PermissionDenied);
+
+    const missing = await api.post(randomUUID(), 0);
+    expect(missing.status).toBe(404);
+    expect(missing.code).toBe(EApiErrorCode.JournalEntryNotFound);
+  });
+
+  it('gives two people posting at the same time consecutive numbers', async () => {
+    const other = journalApi(
+      app.api,
+      await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, Create, Post]),
+    );
+    const first = await createDraft();
+    const secondReply = await other.create(entryOf(books, consultingLines(books)));
+    const second = savedJournalEntrySchema.parse(secondReply.data).entry;
+
+    const replies = await Promise.all([
+      api.post(first.id, first.version),
+      other.post(second.id, second.version),
+    ]);
+
+    expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+    const posted = replies.map(({ data }) => postedJournalEntrySchema.parse(data).entry);
+    expect(posted.map(({ entryNumber }) => entryNumber).sort()).toEqual([
+      'BT-2027-00001',
+      'BT-2027-00002',
+    ]);
+    expect(posted.map(({ documentNumber }) => documentNumber).sort()).toEqual([
+      'PKT-2027-00001',
+      'PKT-2027-00002',
+    ]);
+  });
+});
