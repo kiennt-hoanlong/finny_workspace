@@ -6,10 +6,9 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { paginatedSchema } from '@/lib';
+import { codedRefSchema, paginatedSchema } from '@/lib';
 
 import type {
-  ICodedRef,
   ICompanyCreateOptions,
   ICompanyDeactivationPreview,
   ICompanyDetail,
@@ -22,12 +21,6 @@ import type {
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
-const codedRefSchema = z.object({
-  id: z.string(),
-  code: z.string(),
-  name: z.string(),
-}) satisfies z.ZodType<ICodedRef>;
-
 const personRefSchema = z.object({ id: z.string(), name: z.string() });
 
 export const companyListItemSchema = z.object({

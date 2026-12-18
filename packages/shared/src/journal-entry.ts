@@ -1,0 +1,307 @@
+/**
+ * FIN-13: the words the backend and the frontend share about journal entries ("bút toán"). What the
+ * routes take and answer is in `journal-entry-api.ts`.
+ */
+import type { IApiErrorDetail } from './api-response';
+
+/** QT-19, QT-23, QT-28. A draft has no entry number; the other three keep theirs for good. */
+export const EJournalEntryStatus = {
+  Draft: 'DRAFT',
+  Posted: 'POSTED',
+  /** A reversal of it is posted. It stays in the books. */
+  Reversed: 'REVERSED',
+  Cancelled: 'CANCELLED',
+} as const;
+
+export type EJournalEntryStatus = (typeof EJournalEntryStatus)[keyof typeof EJournalEntryStatus];
+
+/** QT-07. The last two are made from Release 3. */
+export const EJournalEntryKind = {
+  Normal: 'NORMAL',
+  Reversal: 'REVERSAL',
+  Closing: 'CLOSING',
+  System: 'SYSTEM',
+} as const;
+
+export type EJournalEntryKind = (typeof EJournalEntryKind)[keyof typeof EJournalEntryKind];
+
+/** Where an entry comes from. */
+export const EJournalEntryOrigin = {
+  /** "Bút toán lập tay": the rules on sensitive and blocked accounts are about these (QT-68). */
+  Manual: 'MANUAL',
+  /** One employee of a payroll file (QT-82). */
+  PayrollImport: 'PAYROLL_IMPORT',
+  /** A voucher of another module, from Release 1 (QT-18). */
+  SourceDocument: 'SOURCE_DOCUMENT',
+} as const;
+
+export type EJournalEntryOrigin = (typeof EJournalEntryOrigin)[keyof typeof EJournalEntryOrigin];
+
+/** The two ways to type the lines (UC 4.2 step 4). A draft opens again the way it was typed. */
+export const EJournalEntryInputMode = {
+  /** "Từng dòng". */
+  Line: 'LINE',
+  /** "Cặp Nợ Có": the two lines of a pair share a `pairNo`. */
+  Pair: 'PAIR',
+} as const;
+
+export type EJournalEntryInputMode =
+  (typeof EJournalEntryInputMode)[keyof typeof EJournalEntryInputMode];
+
+/** Why an entry was filled from another one (QT-77). */
+export const EJournalEntryCopyKind = {
+  Duplicate: 'DUPLICATE',
+  /** "Lập lại bút toán đúng", after the first one was reversed or cancelled. */
+  Redo: 'REDO',
+} as const;
+
+export type EJournalEntryCopyKind =
+  (typeof EJournalEntryCopyKind)[keyof typeof EJournalEntryCopyKind];
+
+/** Who gives the document number (QT-10 h). */
+export const EDocumentNumberSource = {
+  /** Given when the entry is posted; the form shows the number expected. */
+  System: 'SYSTEM',
+  /** Typed by the user: kept as it is, and the sequence does not move. */
+  Manual: 'MANUAL',
+} as const;
+
+export type EDocumentNumberSource =
+  (typeof EDocumentNumberSource)[keyof typeof EDocumentNumberSource];
+
+/** QT-15 d: the kind of rate a foreign-currency line is converted at. */
+export const EExchangeRateType = {
+  Actual: 'ACTUAL',
+  Book: 'BOOK',
+  Advance: 'ADVANCE',
+  Contract: 'CONTRACT',
+} as const;
+
+export type EExchangeRateType = (typeof EExchangeRateType)[keyof typeof EExchangeRateType];
+
+/** The side of a line (QT-04), and the side a balance is on. */
+export const EEntrySide = {
+  Debit: 'DEBIT',
+  Credit: 'CREDIT',
+} as const;
+
+export type EEntrySide = (typeof EEntrySide)[keyof typeof EEntrySide];
+
+export const EJournalAttachmentPurpose = {
+  Evidence: 'EVIDENCE',
+  /** What a reversal is made on the ground of. Counts as an attached file too. */
+  ReversalBasis: 'REVERSAL_BASIS',
+} as const;
+
+export type EJournalAttachmentPurpose =
+  (typeof EJournalAttachmentPurpose)[keyof typeof EJournalAttachmentPurpose];
+
+export const EJournalRevisionKind = {
+  /** "Sửa thẳng" (QT-19). */
+  Amend: 'AMEND',
+  /** "Hủy" (QT-28). */
+  Cancel: 'CANCEL',
+} as const;
+
+export type EJournalRevisionKind = (typeof EJournalRevisionKind)[keyof typeof EJournalRevisionKind];
+
+/** How tightly an account holds entries made by hand (QT-68, declared in FIN-02). */
+export const EManualEntryControl = {
+  Free: 'FREE',
+  /** "Nhạy cảm": the entry should have a file attached. */
+  Sensitive: 'SENSITIVE',
+  /** "Chặn": no line of an entry made by hand. */
+  Blocked: 'BLOCKED',
+} as const;
+
+export type EManualEntryControl = (typeof EManualEntryControl)[keyof typeof EManualEntryControl];
+
+/** What an account may ask a line to say (QT-12 to QT-15), as `LINE_DIMENSION_REQUIRED` names it. */
+export const EJournalLineDimension = {
+  Department: 'DEPARTMENT',
+  Project: 'PROJECT',
+  ProjectItem: 'PROJECT_ITEM',
+  ExpenseItem: 'EXPENSE_ITEM',
+  Employee: 'EMPLOYEE',
+  ForeignAmount: 'FOREIGN_AMOUNT',
+  LineRate: 'LINE_RATE',
+  RateType: 'RATE_TYPE',
+} as const;
+
+export type EJournalLineDimension =
+  (typeof EJournalLineDimension)[keyof typeof EJournalLineDimension];
+
+/** Why an account takes no line, the `reason` of `LINE_ACCOUNT_NOT_POSTABLE` (QT-14b). */
+export const EAccountPostingBlock = {
+  NotLeaf: 'NOT_LEAF',
+  Inactive: 'INACTIVE',
+  PostingLocked: 'POSTING_LOCKED',
+} as const;
+
+export type EAccountPostingBlock = (typeof EAccountPostingBlock)[keyof typeof EAccountPostingBlock];
+
+/**
+ * Everything that can be wrong with an entry that is saved, posted or amended. The check goes
+ * through all of them and answers the whole list at once (UC 4.4), in `details` of the error.
+ */
+export const EJournalIssueCode = {
+  /** `params.period`. */
+  PeriodNotOpen: 'PERIOD_NOT_OPEN',
+  /** `params.date`: no fiscal period is declared for it. */
+  PeriodNotFound: 'PERIOD_NOT_FOUND',
+  /** `params.date`, `params.firstPeriod`. */
+  PeriodBeforeFirst: 'PERIOD_BEFORE_FIRST',
+  /** `params.difference`, in dong: "lệch 3.000.000". */
+  EntryUnbalanced: 'ENTRY_UNBALANCED',
+  EntryTooFewLines: 'ENTRY_TOO_FEW_LINES',
+  /** Both sides, no side, zero or a negative amount. */
+  LineAmountInvalid: 'LINE_AMOUNT_INVALID',
+  /** A pair that is not one debit and one credit of the same amount. */
+  PairInvalid: 'PAIR_INVALID',
+  /** `params.missing`: the fields, out of `documentTypeId`, `documentNumber`, `documentDate`. */
+  DocumentInfoMissing: 'DOCUMENT_INFO_MISSING',
+  /** QT-09 c. */
+  DocumentNumberDuplicate: 'DOCUMENT_NUMBER_DUPLICATE',
+  /** QT-10 i. `params.lastIssuedNumber`: `null` when the sequence has given none yet. */
+  DocumentNumberExceedsSequence: 'DOCUMENT_NUMBER_EXCEEDS_SEQUENCE',
+  /** QT-10 g. */
+  DocumentSequenceClosed: 'DOCUMENT_SEQUENCE_CLOSED',
+  /** `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. */
+  LineAccountNotPostable: 'LINE_ACCOUNT_NOT_POSTABLE',
+  /** `params.accountCode`. Reversals and payroll imports are let through (QT-68). */
+  LineAccountManualBlocked: 'LINE_ACCOUNT_MANUAL_BLOCKED',
+  /** QT-12. */
+  LinePartyRequired: 'LINE_PARTY_REQUIRED',
+  /** QT-13. */
+  LineFundSourceRequired: 'LINE_FUND_SOURCE_REQUIRED',
+  /** QT-14a, QT-15. `params.dimension`: an `EJournalLineDimension`. */
+  LineDimensionRequired: 'LINE_DIMENSION_REQUIRED',
+  /** `field` names the partner, fund source, item... that is no longer in use. */
+  LineReferenceInactive: 'LINE_REFERENCE_INACTIVE',
+  /** QT-12 b. */
+  LineEmployeeNotInCompany: 'LINE_EMPLOYEE_NOT_IN_COMPANY',
+  LineDueDateBeforeDocumentDate: 'LINE_DUE_DATE_BEFORE_DOCUMENT_DATE',
+  /** QT-15 j. `params.rateType`. */
+  LineRateTypeWrongSide: 'LINE_RATE_TYPE_WRONG_SIDE',
+  ExchangeRateMissing: 'EXCHANGE_RATE_MISSING',
+  /** FIN-02 QT-37: no foreign-currency entry until the company has its default rate bank. */
+  RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
+  /** The book rate differs from the one computed, and no reason says why. */
+  BookRateReasonRequired: 'BOOK_RATE_REASON_REQUIRED',
+  /** A reversal whose original is no longer posted (UC 4.4, 6h). */
+  ReversalOriginalNotPosted: 'REVERSAL_ORIGINAL_NOT_POSTED',
+} as const;
+
+export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournalIssueCode];
+
+/** Why a posted entry cannot be amended, cancelled or reversed (QT-21, QT-24.1, QT-25, QT-63). */
+export const EJournalBlockerCode = {
+  StatusNotPosted: 'STATUS_NOT_POSTED',
+  KindNotNormal: 'KIND_NOT_NORMAL',
+  /** A reversal of it waits as a draft: post it or delete it first. */
+  PendingReversalDraft: 'PENDING_REVERSAL_DRAFT',
+  /** `params.period`. */
+  PeriodLocked: 'PERIOD_LOCKED',
+  /** `params.fiscalYear`. */
+  FinancialStatementsIssued: 'FINANCIAL_STATEMENTS_ISSUED',
+  /** Corrected on the voucher it comes from, from Release 1. */
+  HasSourceDocument: 'HAS_SOURCE_DOCUMENT',
+  /** Another module points at one of its lines, from Release 1. */
+  LineReferenced: 'LINE_REFERENCED',
+  PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
+  DocumentDateOtherCycle: 'DOCUMENT_DATE_OTHER_CYCLE',
+  ReversalYearHasNoOpenPeriod: 'REVERSAL_YEAR_HAS_NO_OPEN_PERIOD',
+} as const;
+
+export type EJournalBlockerCode = (typeof EJournalBlockerCode)[keyof typeof EJournalBlockerCode];
+
+export const EJournalIssueSeverity = {
+  /** Refuses the save or the posting that was asked for. */
+  Error: 'ERROR',
+  /** The draft is saved as it is; posting it will be refused. */
+  Warning: 'WARNING',
+} as const;
+
+export type EJournalIssueSeverity =
+  (typeof EJournalIssueSeverity)[keyof typeof EJournalIssueSeverity];
+
+export type TJournalIssueParam = string | number | null | string[];
+
+/** One thing wrong with an entry, placed where the form can point at it. */
+export interface IJournalIssue extends IApiErrorDetail {
+  code: EJournalIssueCode | EJournalBlockerCode;
+  severity: EJournalIssueSeverity;
+  lineNo?: number;
+  pairNo?: number;
+  side?: EEntrySide;
+  /** The key of the field to correct, such as `fundSourceId`. */
+  field?: string;
+  /** When a whole payroll import is checked: the entry the issue is in. */
+  entryId?: string;
+  /** What the sentence quotes. The comment of each code names them. */
+  params?: Record<string, TJournalIssueParam>;
+}
+
+/** What to tell the user about a save or a posting that went through. */
+export const EJournalNoticeCode = {
+  /**
+   * `params.reasons`: each an `EMissingAttachmentReason`. `params.accountCodes`: the sensitive
+   * accounts, when they are one of the reasons.
+   */
+  MissingAttachment: 'MISSING_ATTACHMENT',
+  /** Someone took the number first. `params.expectedNumber`, `params.assignedNumber`. */
+  DocumentNumberReassigned: 'DOCUMENT_NUMBER_REASSIGNED',
+  /** The amount of a cash line that was split by hand changed: its indicator is automatic again. */
+  CashFlowSplitReset: 'CASH_FLOW_SPLIT_RESET',
+} as const;
+
+export type EJournalNoticeCode = (typeof EJournalNoticeCode)[keyof typeof EJournalNoticeCode];
+
+export interface IJournalNotice {
+  code: EJournalNoticeCode;
+  lineNo?: number;
+  params?: Record<string, TJournalIssueParam>;
+}
+
+/** Why an entry needs a file (UC 4.4, 7a to 7c). */
+export const EMissingAttachmentReason = {
+  /** QT-11: the document type asks for the original. */
+  DocumentType: 'DOCUMENT_TYPE',
+  /** QT-68: made by hand, with a line on a sensitive account. */
+  SensitiveAccount: 'SENSITIVE_ACCOUNT',
+  /** QT-70: a contract rate. */
+  ContractRate: 'CONTRACT_RATE',
+} as const;
+
+export type EMissingAttachmentReason =
+  (typeof EMissingAttachmentReason)[keyof typeof EMissingAttachmentReason];
+
+/** Bảng 4.2a row 5. */
+export const DOCUMENT_NUMBER_MAX_LENGTH = 50;
+/** Ours: the spec sets no limit to "Diễn giải", nor to the reasons below. */
+export const JOURNAL_DESCRIPTION_MAX_LENGTH = 500;
+export const JOURNAL_REASON_MAX_LENGTH = 500;
+export const RATE_OVERRIDE_REASON_MAX_LENGTH = 255;
+export const JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH = 500;
+
+/** QT-04: an entry has at least two lines. */
+export const JOURNAL_LINES_MIN = 2;
+/** Ours: what one form and one transaction hold. */
+export const JOURNAL_LINES_MAX = 500;
+/** Ours, in dong: whole numbers up to here are exact in a JSON number, and so are their sums. */
+export const JOURNAL_AMOUNT_MAX = 9_999_999_999_999;
+
+/** An amount in a foreign currency: a decimal string with at most two decimals (QT-15). */
+export const FOREIGN_AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
+/** A rate to dong: a decimal string with at most six decimals (Bảng 4.2a row 8). */
+export const EXCHANGE_RATE_PATTERN = /^\d{1,9}(\.\d{1,6})?$/;
+
+/** The currency the books are kept in. */
+export const ACCOUNTING_CURRENCY = 'VND';
+
+/**
+ * The header of a request that creates a record: the same key sent again answers with the record
+ * made the first time, rather than making a second one.
+ */
+export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
+export const IDEMPOTENCY_KEY_MAX_LENGTH = 100;

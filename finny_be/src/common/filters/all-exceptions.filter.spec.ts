@@ -1,4 +1,10 @@
-import { EApiErrorCode, IApiErrorResponse } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  IApiErrorResponse,
+  IJournalIssue,
+} from '@finny/shared';
 import {
   ArgumentsHost,
   BadRequestException,
@@ -135,6 +141,35 @@ describe('AllExceptionsFilter', () => {
 
       expect(body).toMatchObject({ code: EApiErrorCode.CompanyParentInactive, mentions: ['MDR'] });
       expect(body).not.toHaveProperty('fieldErrors');
+    });
+
+    it('sends everything that is wrong at once, each entry as it was thrown', () => {
+      const details: IJournalIssue[] = [
+        {
+          code: EJournalIssueCode.EntryUnbalanced,
+          severity: EJournalIssueSeverity.Error,
+          params: { difference: 3_000_000 },
+        },
+        {
+          code: EJournalIssueCode.LineFundSourceRequired,
+          severity: EJournalIssueSeverity.Error,
+          lineNo: 2,
+          field: 'fundSourceId',
+        },
+      ];
+
+      const { status, body } = answerTo(
+        new AppException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          EApiErrorCode.JournalEntryPostBlocked,
+          'Blocked',
+          { details },
+        ),
+      );
+
+      expect(status).toBe(422);
+      expect(body).toMatchObject({ code: EApiErrorCode.JournalEntryPostBlocked, details });
+      expect(body).not.toHaveProperty('mentions');
     });
 
     it('says how many wrong passwords started a lock, so the message needs no fixed number (3b)', () => {

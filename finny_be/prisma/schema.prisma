@@ -282,6 +282,9 @@ model Company {
 
   misaMappingRules MisaMappingRule[]
 
+  // FIN-13
+  ledgerState LedgerState?
+
   @@map("companies")
 }
 
@@ -2139,4 +2142,16 @@ model MisaMappingRule {
   @@index([accountId])
   @@index([misaAccountId])
   @@map("misa_mapping_rules")
+}
+
+/// FIN-13: one row per company, the row every write to its books locks first. Only
+/// `LedgerWriteService` writes it.
+model LedgerState {
+  companyId        String   @id
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// The number of its last export to MISA.
+  lastMisaExportNo Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  @@map("ledger_states")
 }

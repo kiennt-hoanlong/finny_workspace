@@ -1,4 +1,4 @@
-import { EApiErrorCode, IApiFieldError } from '@finny/shared';
+import { EApiErrorCode, IApiErrorDetail, IApiFieldError } from '@finny/shared';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 /** What an error body carries besides its code and message. */
@@ -9,6 +9,8 @@ export interface IAppExceptionDetails {
   fieldErrors?: IApiFieldError[];
   /** What the message of the refusal quotes, in the order shown. */
   mentions?: string[];
+  /** Everything that is wrong, all at once, for the codes whose comment says so. */
+  details?: IApiErrorDetail[];
 }
 
 /**
@@ -23,15 +25,18 @@ export class AppException extends HttpException {
 
   readonly mentions?: string[];
 
+  readonly details?: IApiErrorDetail[];
+
   constructor(
     status: HttpStatus,
     readonly code: EApiErrorCode,
     message: string,
-    { retryAfterSeconds, fieldErrors, mentions }: IAppExceptionDetails = {},
+    { retryAfterSeconds, fieldErrors, mentions, details }: IAppExceptionDetails = {},
   ) {
     super(message, status);
     this.retryAfterSeconds = retryAfterSeconds;
     this.fieldErrors = fieldErrors;
     this.mentions = mentions;
+    this.details = details;
   }
 }

@@ -52,9 +52,12 @@ export const readResponseAs = async <TSchema extends z.ZodType>(
   return parsed.data;
 };
 
+/** A `FormData` body is left alone: `fetch` writes its type, with the boundary between the parts. */
 export const withJsonHeaders = (init?: RequestInit): Headers => {
   const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (!headers.has('Content-Type') && !(init?.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
   return headers;
 };
 

@@ -49,6 +49,12 @@ export class ApiError extends Error {
   public readonly mentions: string[];
 
   /**
+   * Everything that is wrong, for the codes that list it. What an entry holds depends on the code:
+   * the feature that knows the code reads them with a schema (`readJournalIssues`).
+   */
+  public readonly details: unknown[];
+
+  /**
    * The id both servers logged this request under, for the user to quote in a report. From the
    * body, or from the response header when the body is not ours (a proxy's error page).
    */
@@ -65,6 +71,8 @@ export class ApiError extends Error {
     this.retryAfterSeconds = typeof retryAfterSeconds === 'number' ? retryAfterSeconds : undefined;
     this.fieldErrors = readFieldErrors(body);
     this.mentions = readStrings(readField(body, 'mentions'));
+    const details = readField(body, 'details');
+    this.details = Array.isArray(details) ? details : [];
 
     const failedAttempts = readField(body, 'failedAttempts');
     this.failedAttempts = typeof failedAttempts === 'number' ? failedAttempts : undefined;

@@ -49,11 +49,10 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { paginatedSchema } from '@/lib';
+import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
   IBank,
-  ICodedRef,
   IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
   ICreatePartnerCodeChangeInput,
@@ -83,18 +82,11 @@ import type {
   IRejectPartnerMergeSuggestionInput,
   ISavedPartner,
   IUpdatePartnerBankAccountInput,
-  IUserRef,
   TPartnerImportCells,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
-const codedRefSchema = z.object({
-  id: z.string(),
-  code: z.string(),
-  name: z.string(),
-}) satisfies z.ZodType<ICodedRef>;
-
 export const partnerSchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -213,8 +205,6 @@ export const partnerGroupSchema = z.object({
 }) satisfies z.ZodType<IPartnerGroup>;
 
 export const partnerGroupPageSchema = paginatedSchema(partnerGroupSchema);
-
-const userRefSchema = z.object({ id: z.string(), name: z.string() }) satisfies z.ZodType<IUserRef>;
 
 export const partnerImportSchema = z.object({
   id: z.string(),

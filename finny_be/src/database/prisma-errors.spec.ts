@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
 import {
   isForeignKeyViolation,
+  isLockTimeout,
   isSerializationFailure,
+  isTransactionTimeout,
   isUniqueViolation,
   uniqueViolationFields,
 } from './prisma-errors';
@@ -15,6 +17,16 @@ const prismaError = (
     clientVersion: 'test',
     meta,
   });
+
+/** What Prisma throws when one of its own queries fails in a way it has no code for. */
+const engineError = (sqlState: string): Prisma.PrismaClientUnknownRequestError =>
+  new Prisma.PrismaClientUnknownRequestError(
+    `Error occurred during query execution: PostgresError { code: "${sqlState}", message: "..." }`,
+    { clientVersion: 'test' },
+  );
+
+const rawError = (sqlState: string): Prisma.PrismaClientKnownRequestError =>
+  prismaError('P2010', { code: sqlState });
 
 describe('prisma errors', () => {
   it('tells the kind of a failed write by its code', () => {
@@ -49,5 +61,31 @@ describe('prisma errors', () => {
         'internalCompanyId',
       ),
     ).toBe(false);
+  });
+
+  it.each([
+    ['a collision on a query of Prisma', prismaError('P2034'), true],
+    ['a serialization failure on raw SQL', rawError('40001'), true],
+    ['a deadlock on raw SQL', rawError('40P01'), true],
+    ['a deadlock on a query of Prisma', engineError('40P01'), true],
+    ['a lock timeout', engineError('55P03'), false],
+    ['another failure of raw SQL', rawError('23505'), false],
+    ['any other error', new Error('40P01'), false],
+  ])('tells whether to run the transaction again after %s', (_case, error, expected) => {
+    expect(isSerializationFailure(error)).toBe(expected);
+  });
+
+  it.each([
+    ['on raw SQL', rawError('55P03'), true],
+    ['on a query of Prisma', engineError('55P03'), true],
+    ['of another kind', engineError('57014'), false],
+    ['that is a deadlock', rawError('40P01'), false],
+  ])('tells a wait for a lock given up: a failure %s', (_case, error, expected) => {
+    expect(isLockTimeout(error)).toBe(expected);
+  });
+
+  it('tells a transaction that ran past its time', () => {
+    expect(isTransactionTimeout(prismaError('P2028'))).toBe(true);
+    expect(isTransactionTimeout(prismaError('P2034'))).toBe(false);
   });
 });

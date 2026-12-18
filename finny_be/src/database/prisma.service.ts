@@ -1,14 +1,9 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { isSerializationFailure } from './prisma-errors';
+import { pauseBeforeRetry } from './retry';
 
 const MAX_ATTEMPTS = 5;
-const FIRST_RETRY_DELAY_MS = 10;
-
-const pause = (milliseconds: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -40,8 +35,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         if (!isSerializationFailure(error) || attempt === MAX_ATTEMPTS) {
           throw error;
         }
-        // Doubles each time, and the random factor keeps the colliding requests from retrying together.
-        await pause(FIRST_RETRY_DELAY_MS * 2 ** (attempt - 1) * (0.5 + Math.random()));
+        await pauseBeforeRetry(attempt);
       }
     }
   }

@@ -445,6 +445,8 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   delete: 'Xóa',
   export: 'Xuất dữ liệu',
   post: 'Ghi sổ',
+  amend_posted: 'Sửa, hủy bút toán đã ghi sổ',
+  // Mails waiting to be sent again may still name it.
   unpost: 'Bỏ ghi sổ',
   lock_period: 'Khóa kỳ',
   reopen: 'Mở lại',

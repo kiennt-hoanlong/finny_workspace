@@ -29,6 +29,13 @@ describe('ApiError', () => {
     expect(error.mentions).toEqual(['Mindra', 'Mindra Bắc']);
   });
 
+  it('keeps the list of what is wrong as it came, for the feature that knows the code', () => {
+    const details = [{ code: 'ENTRY_UNBALANCED', severity: 'ERROR', params: { difference: 1 } }];
+
+    expect(refuse({ code: EApiErrorCode.JournalEntryInvalid, details }).details).toEqual(details);
+    expect(refuse({ code: EApiErrorCode.JournalEntryInvalid, details: 'x' }).details).toEqual([]);
+  });
+
   it('has no field and no mention when the body names none', () => {
     const error = refuse({ code: EApiErrorCode.ValidationFailed });
 

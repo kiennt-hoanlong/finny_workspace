@@ -3,6 +3,8 @@ import {
   CONFIRM_PASSWORD_HEADER,
   EApiErrorCode,
   ELoginNotice,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENCY_KEY_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
@@ -452,13 +454,14 @@ describe('/api/backend/*', () => {
     expect(reached).toBe(false);
   });
 
-  it('forwards the working company and the confirmation password of a write', async () => {
+  it('forwards the working company, the confirmation password and the key of a write', async () => {
     let seen: Record<string, string | null> = {};
     server.use(
       http.post(`${API}/things`, ({ request }) => {
         seen = {
           company: request.headers.get(WORKING_COMPANY_HEADER),
           password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+          key: request.headers.get(IDEMPOTENCY_KEY_HEADER),
         };
         return HttpResponse.json({ success: true, data: {} });
       }),
@@ -469,28 +472,74 @@ describe('/api/backend/*', () => {
         'content-type': 'application/json',
         [WORKING_COMPANY_HEADER]: COMPANY_ID,
         [CONFIRM_PASSWORD_HEADER]: 'password123',
+        [IDEMPOTENCY_KEY_HEADER]: 'key-1',
       },
       body: '{}',
     });
     expect({ status: response.status, seen }).toEqual({
       status: 200,
-      seen: { company: COMPANY_ID, password: 'password123' },
+      seen: { company: COMPANY_ID, password: 'password123', key: 'key-1' },
     });
   });
 
-  it('sends neither header when the browser sent none', async () => {
+  it('sends none of them when the browser sent none', async () => {
     let seen: Record<string, string | null> = {};
     server.use(
       http.post(`${API}/things`, ({ request }) => {
         seen = {
           company: request.headers.get(WORKING_COMPANY_HEADER),
           password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+          key: request.headers.get(IDEMPOTENCY_KEY_HEADER),
         };
         return HttpResponse.json({ success: true, data: {} });
       }),
     );
     await post('/api/backend/things');
-    expect(seen).toEqual({ company: null, password: null });
+    expect(seen).toEqual({ company: null, password: null, key: null });
+  });
+
+  describe('a file upload', () => {
+    // Not valid UTF-8: read as text on the way, they would come out changed.
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0xff, 0xfe, 0x00, 0x80]);
+    const uploadPath = '/api/backend/journal-entries/attachments/upload';
+
+    const composeForm = (): FormData => {
+      const form = new FormData();
+      form.set('file', new File([bytes], 'hop-dong.pdf', { type: 'application/pdf' }));
+      return form;
+    };
+
+    const upload = (path: string, headers: Record<string, string>) =>
+      app.request(path, { method: 'POST', headers, body: composeForm() });
+
+    it('reaches the backend as it was sent', async () => {
+      let received: { name: string; bytes: Uint8Array } | null = null;
+      server.use(
+        http.post(`${API}/journal-entries/attachments/upload`, async ({ request }) => {
+          const file = (await request.formData()).get('file');
+          if (file instanceof File) {
+            received = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+          }
+          return HttpResponse.json({ success: true, data: {} });
+        }),
+      );
+
+      const response = await upload(uploadPath, { [WORKING_COMPANY_HEADER]: COMPANY_ID });
+
+      expect(response.status).toBe(200);
+      expect(received).toEqual({ name: 'hop-dong.pdf', bytes });
+    });
+
+    it.each([
+      ['does not name the working company: another site could post it', uploadPath, {}],
+      [
+        'goes to a route that takes no file',
+        '/api/backend/things',
+        { [WORKING_COMPANY_HEADER]: COMPANY_ID },
+      ],
+    ])('is refused when it %s', async (_case, path, headers) => {
+      expect((await upload(path, headers)).status).toBe(415);
+    });
   });
 
   it.each([
@@ -498,6 +547,10 @@ describe('/api/backend/*', () => {
     [
       'a confirmation password longer than any password',
       { [CONFIRM_PASSWORD_HEADER]: 'x'.repeat(129) },
+    ],
+    [
+      'an idempotency key longer than the backend keeps',
+      { [IDEMPOTENCY_KEY_HEADER]: 'x'.repeat(IDEMPOTENCY_KEY_MAX_LENGTH + 1) },
     ],
   ])('rejects %s before calling the backend', async (_case, headers) => {
     const response = await app.request('/api/backend/things', {

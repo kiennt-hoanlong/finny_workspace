@@ -14,6 +14,7 @@
     "update": "Edit",
     "delete": "Delete",
     "post": "Post",
+    "amend_posted": "Amend or cancel posted entries",
     "unpost": "Unpost",
     "reopen": "Reopen",
     "export": "Export data",
@@ -95,7 +96,7 @@
     "saved": "Updated the permissions of the role {{role}}: {{on}} on, {{off}} off",
     "hardLock": {
       "ADMINISTRATOR_NO_ACCOUNTING": "The administrator role neither sees nor edits accounting figures",
-      "POSTING_ACCOUNTANTS_ONLY": "Only the Accountant and Chief accountant roles may post, unpost and lock periods",
+      "POSTING_ACCOUNTANTS_ONLY": "Only the Accountant and Chief accountant roles may post, amend or cancel posted entries and lock periods",
       "USER_ADMINISTRATION_ADMINISTRATOR_ONLY": "Only the administrator role manages users, roles and companies",
       "ADMINISTRATOR_ALWAYS_ON": "Administrators always need this permission to reach the administration screens",
       "DIRECTOR_ALWAYS_ON": "The CEO always sees the access review, the books and the log",

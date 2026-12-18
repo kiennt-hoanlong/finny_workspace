@@ -103,6 +103,13 @@ export const relayResponse = (upstream: Response): Response => {
   });
 };
 
+const hasContentType = (request: Request, type: string): boolean =>
+  request.headers.get('content-type')?.toLowerCase().startsWith(type) ?? false;
+
 /** CSRF guard for cookie-authenticated mutations: only JSON (cross-site forms can't send it). */
 export const isJsonRequest = (request: Request): boolean =>
-  request.headers.get('content-type')?.toLowerCase().startsWith('application/json') ?? false;
+  hasContentType(request, 'application/json');
+
+/** A cross-site form can send this type: the caller needs another guard against CSRF. */
+export const isMultipartRequest = (request: Request): boolean =>
+  hasContentType(request, 'multipart/form-data');

@@ -1,0 +1,311 @@
+import {
+  ACCOUNTING_CURRENCY,
+  ECashFlowClassification,
+  ECashFlowDirection,
+  ECashFlowIndicatorSource,
+  EDocumentNumberSource,
+  EJournalEntryCopyKind,
+  EJournalEntryInputMode,
+  EJournalEntryKind,
+  EJournalEntryOrigin,
+  EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EMissingAttachmentReason,
+  EPostingSuggestionKind,
+} from '@finny/shared';
+
+import type {
+  IBookRate,
+  ICashFlowLine,
+  ICreateJournalEntryInput,
+  IJournalEntry,
+  IJournalEntryCopy,
+  IJournalEntryInput,
+  IJournalEntryLine,
+  IJournalEntryLineInput,
+  IJournalEntryPreview,
+  IJournalIssue,
+  INextDocumentNumber,
+  IPostedJournalEntry,
+  IPostingSuggestions,
+  ISavedJournalEntry,
+  IUploadedJournalFile,
+  TJournalEntryCopyLine,
+} from '@finny/shared';
+
+const author = { id: 'u-ketoan', name: 'Trần Thị Bình' };
+const rentAccount = { id: 'acc-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
+const bankAccount = { id: 'acc-1121', code: '1121', name: 'Tiền gửi ngân hàng VND' };
+const rentItem = { id: 'ei-rent', code: 'CP012', name: 'Thuê văn phòng' };
+const fundSource = { id: 'fs-vcb', code: 'VCB01', name: 'Vietcombank 0071 000 123' };
+const rentPaid = { id: 'cfi-02', code: '02', name: 'Tiền chi trả cho người cung cấp' };
+
+const emptyCopyLine: Omit<TJournalEntryCopyLine, 'lineNo' | 'account'> = {
+  pairNo: null,
+  debit: 0,
+  credit: 0,
+  partner: null,
+  employee: null,
+  department: null,
+  expenseItem: null,
+  project: null,
+  projectItem: null,
+  fundSource: null,
+  dueDate: null,
+  foreignAmount: null,
+  lineExchangeRate: null,
+  rateType: null,
+  rateBank: null,
+  exchangeRateId: null,
+  rateDate: null,
+  rateOverrideReason: null,
+  description: null,
+};
+
+const emptyLine = { ...emptyCopyLine, suggestedBookRate: null, roundingAdjusted: false };
+
+const rentLine: IJournalEntryLine = {
+  ...emptyLine,
+  id: 'jl-1',
+  lineNo: 1,
+  account: rentAccount,
+  debit: 30_000_000,
+  department: { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán' },
+  expenseItem: rentItem,
+  contraAccountText: '1121',
+};
+
+const bankLine: IJournalEntryLine = {
+  ...emptyLine,
+  id: 'jl-2',
+  lineNo: 2,
+  account: bankAccount,
+  credit: 30_000_000,
+  fundSource,
+  contraAccountText: '6427',
+};
+
+const cashFlowLine: ICashFlowLine = {
+  id: 'cf-1',
+  version: 1,
+  lineNo: 2,
+  groupNo: 1,
+  partNo: 1,
+  direction: ECashFlowDirection.Out,
+  amount: 30_000_000,
+  contraAccountText: '6427',
+  classification: ECashFlowClassification.Classified,
+  indicator: rentPaid,
+  source: ECashFlowIndicatorSource.Auto,
+};
+
+/** January's office rent, paid by transfer: a draft made by hand, without its file yet. */
+export const journalEntryFixture: IJournalEntry = {
+  id: 'je-1',
+  status: EJournalEntryStatus.Draft,
+  kind: EJournalEntryKind.Normal,
+  origin: EJournalEntryOrigin.Manual,
+  postingDate: '2027-01-12',
+  documentDate: '2027-01-12',
+  documentType: { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán' },
+  documentNumber: null,
+  expectedDocumentNumber: 'PKT-2027-00001',
+  documentNumberSource: EDocumentNumberSource.System,
+  description: 'Thuê văn phòng tháng 1',
+  currencyCode: ACCOUNTING_CURRENCY,
+  exchangeRate: '1.000000',
+  exchangeRateId: null,
+  rateBank: null,
+  rateDate: null,
+  template: null,
+  inputMode: EJournalEntryInputMode.Line,
+  entryNumber: null,
+  totalAmount: 30_000_000,
+  reversesEntryId: null,
+  reversalBasis: null,
+  copiedFromEntryId: null,
+  copyKind: null,
+  revisionCount: 0,
+  version: 1,
+  createdBy: author,
+  createdAt: '2027-01-12T02:15:30.123Z',
+  updatedBy: null,
+  updatedAt: '2027-01-12T02:15:30.123Z',
+  postedBy: null,
+  postedAt: null,
+  cancelledBy: null,
+  cancelledAt: null,
+  cancelReason: null,
+  lines: [rentLine, bankLine],
+  attachments: [],
+  cashFlowLines: [cashFlowLine],
+  missingAttachmentReasons: [EMissingAttachmentReason.DocumentType],
+};
+
+/** The same entry once posted: it has its two numbers. */
+export const postedJournalEntryFixture: IJournalEntry = {
+  ...journalEntryFixture,
+  status: EJournalEntryStatus.Posted,
+  documentNumber: 'PKT-2027-00001',
+  entryNumber: 'BT-2027-00001',
+  version: 2,
+  postedBy: author,
+  postedAt: '2027-01-12T02:20:00.000Z',
+};
+
+const toLineInput = (line: IJournalEntryLine): IJournalEntryLineInput => ({
+  pairNo: line.pairNo,
+  accountId: line.account.id,
+  debit: line.debit,
+  credit: line.credit,
+  description: line.description,
+  partnerId: line.partner?.id ?? null,
+  employeeId: line.employee?.id ?? null,
+  departmentId: line.department?.id ?? null,
+  expenseItemId: line.expenseItem?.id ?? null,
+  projectId: line.project?.id ?? null,
+  projectItemId: line.projectItem?.id ?? null,
+  fundSourceId: line.fundSource?.id ?? null,
+  dueDate: line.dueDate,
+  foreignAmount: line.foreignAmount,
+  lineExchangeRate: line.lineExchangeRate,
+  rateType: line.rateType,
+  rateBankId: line.rateBank?.id ?? null,
+  exchangeRateId: line.exchangeRateId,
+  rateOverrideReason: line.rateOverrideReason,
+});
+
+/** What the form sends to make `journalEntryFixture`. */
+export const journalEntryInputFixture: IJournalEntryInput & ICreateJournalEntryInput = {
+  postingDate: journalEntryFixture.postingDate,
+  documentDate: journalEntryFixture.documentDate,
+  documentTypeId: 'dt-pkt',
+  documentNumberSource: EDocumentNumberSource.System,
+  documentNumber: null,
+  expectedDocumentNumber: journalEntryFixture.expectedDocumentNumber,
+  description: journalEntryFixture.description,
+  currencyCode: ACCOUNTING_CURRENCY,
+  exchangeRate: journalEntryFixture.exchangeRate,
+  exchangeRateId: null,
+  rateBankId: null,
+  templateId: null,
+  inputMode: EJournalEntryInputMode.Line,
+  lines: [rentLine, bankLine].map(toLineInput),
+  attachments: [],
+  cashFlowOverrides: [],
+};
+
+/** Two things that keep an entry from being posted: its period, and a line without its bank. */
+export const journalIssueFixtures: IJournalIssue[] = [
+  {
+    code: EJournalIssueCode.PeriodNotOpen,
+    severity: EJournalIssueSeverity.Error,
+    field: 'postingDate',
+    params: { period: '2027-01' },
+  },
+  {
+    code: EJournalIssueCode.LineFundSourceRequired,
+    severity: EJournalIssueSeverity.Error,
+    lineNo: 2,
+    field: 'fundSourceId',
+  },
+];
+
+export const savedJournalEntryFixture: ISavedJournalEntry = {
+  entry: journalEntryFixture,
+  issues: [],
+  notices: [],
+  postResult: null,
+};
+
+export const postedJournalEntryResultFixture: IPostedJournalEntry = {
+  entry: postedJournalEntryFixture,
+  notices: [],
+};
+
+export const journalEntryPreviewFixture: IJournalEntryPreview = {
+  issues: [],
+  lines: [rentLine, bankLine].map((line) => ({
+    lineNo: line.lineNo,
+    debit: line.debit,
+    credit: line.credit,
+    contraAccountText: line.contraAccountText,
+    suggestedBookRate: line.suggestedBookRate,
+    roundingAdjusted: line.roundingAdjusted,
+  })),
+  cashFlowLines: [
+    {
+      lineNo: cashFlowLine.lineNo,
+      groupNo: cashFlowLine.groupNo,
+      partNo: cashFlowLine.partNo,
+      direction: cashFlowLine.direction,
+      amount: cashFlowLine.amount,
+      contraAccountText: cashFlowLine.contraAccountText,
+      classification: cashFlowLine.classification,
+      indicator: cashFlowLine.indicator,
+      source: cashFlowLine.source,
+    },
+  ],
+  missingAttachmentReasons: [EMissingAttachmentReason.DocumentType],
+};
+
+/** The copy of `postedJournalEntryFixture` a month later; its expense item is no longer in use. */
+export const journalEntryCopyFixture: IJournalEntryCopy = {
+  copiedFromEntryId: postedJournalEntryFixture.id,
+  copyKind: EJournalEntryCopyKind.Duplicate,
+  postingDate: '2027-02-12',
+  documentDate: '2027-02-12',
+  documentType: journalEntryFixture.documentType,
+  description: journalEntryFixture.description,
+  currencyCode: ACCOUNTING_CURRENCY,
+  exchangeRate: '1.000000',
+  exchangeRateId: null,
+  rateBank: null,
+  rateDate: null,
+  template: null,
+  inputMode: EJournalEntryInputMode.Line,
+  lines: [
+    { ...emptyCopyLine, lineNo: 1, account: rentAccount, debit: 30_000_000 },
+    { ...emptyCopyLine, lineNo: 2, account: bankAccount, credit: 30_000_000, fundSource },
+  ],
+  clearedFields: [{ lineNo: 1, field: 'expenseItemId' }],
+};
+
+export const nextDocumentNumberFixture: INextDocumentNumber = {
+  number: 'PKT-2027-00001',
+  cycleKey: '2027',
+  sequenceClosed: false,
+  lastIssuedNumber: null,
+};
+
+export const postingSuggestionsFixture: IPostingSuggestions = {
+  suggestions: [
+    {
+      kind: EPostingSuggestionKind.History,
+      debitAccount: rentAccount,
+      creditAccount: bankAccount,
+      useCount: 12,
+      lastUsedAt: '2026-12-10T03:00:00.000Z',
+    },
+    {
+      kind: EPostingSuggestionKind.Template,
+      template: { id: 'tpl-1', code: 'NV015', name: 'Trả tiền thuê văn phòng' },
+      lines: [{ debitAccount: rentAccount, creditAccount: bankAccount }],
+    },
+  ],
+  lastExpenseItem: rentItem,
+};
+
+export const bookRateFixture: IBookRate = {
+  rate: '25150.250000',
+  foreignBalance: '12000.00',
+  balance: 301_803_000,
+};
+
+export const uploadedJournalFileFixture: IUploadedJournalFile = {
+  storedFileId: 'sf-1',
+  fileName: 'hop-dong-thue.pdf',
+  byteSize: 482_133,
+  duplicateOf: null,
+};

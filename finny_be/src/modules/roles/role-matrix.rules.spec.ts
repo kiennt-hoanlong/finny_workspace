@@ -10,7 +10,8 @@ import {
 import { IMatrixSaveCheck, planMatrixSave, TMatrixSavePlan } from './role-matrix.rules';
 
 const { Fin01, Fin01Hr, Fin02, Fin03, Fin04, Fin13, Fin21 } = EAuditModule;
-const { View, Create, Update, Delete, Post, Unpost, LockPeriod, Reopen } = EPermissionAction;
+const { View, Create, Update, Delete, Post, AmendPosted, Unpost, LockPeriod, Reopen } =
+  EPermissionAction;
 
 const code = composePermissionCode;
 
@@ -32,6 +33,7 @@ describe('findHardLock (FIN-01 Bảng 3.1a, UC 4.11 4b to 4g)', () => {
     [ECompanyRole.CompanyAdmin, Fin01Hr, Create, EHardLock.AdministratorNoHrWrite, false],
     [ECompanyRole.Hr, Fin01, Create, EHardLock.UserAdministrationAdministratorOnly, false],
     [ECompanyRole.Ceo, Fin13, Post, EHardLock.PostingAccountantsOnly, false],
+    [ECompanyRole.Ceo, Fin13, AmendPosted, EHardLock.PostingAccountantsOnly, false],
     [ECompanyRole.Manager, Fin02, LockPeriod, EHardLock.PostingAccountantsOnly, false],
     [ECompanyRole.Ceo, Fin21, View, EHardLock.DirectorAlwaysOn, true],
   ])('%s %s.%s is held by %s', (role, module, action, lock, isOn) => {
@@ -43,7 +45,8 @@ describe('findHardLock (FIN-01 Bảng 3.1a, UC 4.11 4b to 4g)', () => {
     [ECompanyRole.CompanyAdmin, Fin01, Create],
     [ECompanyRole.CompanyAdmin, Fin04, Delete],
     [ECompanyRole.Ceo, Fin02, View],
-    [ECompanyRole.Accountant, Fin13, Reopen],
+    [ECompanyRole.Accountant, Fin13, AmendPosted],
+    [ECompanyRole.Accountant, Fin02, Reopen],
   ])('%s %s.%s is free', (role, module, action) => {
     expect(findHardLock(role, module, action)).toBeNull();
   });
@@ -160,12 +163,41 @@ describe('planMatrixSave (FIN-01 UC 4.11, steps 4 to 6)', () => {
     ).toBeNull();
   });
 
-  it('allows the reopen cell of FIN-13 for an accountant (E16)', () => {
+  it('allows the reopen cell of FIN-02 for an accountant (E16)', () => {
     expect(
       refusalOf(
-        planMatrixSave(compose({ changes: [{ module: Fin13, action: Reopen, isOn: true }] })),
+        planMatrixSave(compose({ changes: [{ module: Fin02, action: Reopen, isOn: true }] })),
       ),
     ).toBeNull();
+  });
+
+  it.each([Unpost, Reopen])('has no cell %s in FIN-13 any more (FIN-13 QT-61)', (action) => {
+    expect(
+      refusalOf(planMatrixSave(compose({ changes: [{ module: Fin13, action, isOn: true }] }))),
+    ).toBe(EApiErrorCode.CellNotInCatalogue);
+  });
+
+  it('leaves the rows of a cell that is gone out of the View rule (QT-30 b)', () => {
+    const left = [code(Fin13, Unpost), code(Fin13, Reopen)];
+    const viewOff = planMatrixSave(
+      compose({
+        current: [code(Fin13, View), ...left],
+        changes: [{ module: Fin13, action: View, isOn: false }],
+      }),
+    );
+    expect(viewOff).toMatchObject({
+      isAllowed: true,
+      switchedOn: [],
+      switchedOff: [{ module: Fin13, action: View, isOn: false }],
+    });
+
+    const other = planMatrixSave(
+      compose({ current: left, changes: [{ module: Fin04, action: View, isOn: true }] }),
+    );
+    expect(other).toMatchObject({
+      switchedOn: [{ module: Fin04, action: View, isOn: true }],
+      switchedOff: [],
+    });
   });
 
   it('tells at once only the cells switched on in FIN-02, 03, 13, 21 (QT-40 d, H15)', () => {
@@ -195,13 +227,13 @@ describe('planMatrixSave (FIN-01 UC 4.11, steps 4 to 6)', () => {
     expect(plan).toMatchObject({ isAllowed: true, switchedOn: [], switchedOff: [] });
   });
 
-  it('refuses a hard-locked cell on for posting rights of a non-accountant (Unpost)', () => {
+  it('refuses a hard-locked cell on for posting rights of a non-accountant', () => {
     expect(
       refusalOf(
         planMatrixSave(
           compose({
             role: ECompanyRole.Manager,
-            changes: [{ module: Fin13, action: Unpost, isOn: true }],
+            changes: [{ module: Fin13, action: AmendPosted, isOn: true }],
           }),
         ),
       ),

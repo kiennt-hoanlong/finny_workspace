@@ -8,6 +8,10 @@ export const EAuditAction = {
   Delete: 'DELETE',
   Post: 'POST',
   Unpost: 'UNPOST',
+  /** FIN-13 QT-19: a posted entry changed in place, under a reason. */
+  AmendPosted: 'AMEND_POSTED',
+  /** FIN-13 QT-23: on the original, when a reversal of it is posted. */
+  Reverse: 'REVERSE',
   Cancel: 'CANCEL',
   Approve: 'APPROVE',
   LockPeriod: 'LOCK_PERIOD',
@@ -16,6 +20,7 @@ export const EAuditAction = {
   ConfirmDifference: 'CONFIRM_DIFFERENCE',
   Login: 'LOGIN',
   Export: 'EXPORT',
+  Print: 'PRINT',
   RetentionPurge: 'RETENTION_PURGE',
   Reveal: 'REVEAL',
   Rejected: 'REJECTED',
@@ -69,6 +74,22 @@ export const EAuditObjectType = {
   PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
   /** FIN-02: an account of the chart (UC 4.2). */
   Account: 'ACCOUNT',
+  /** FIN-13: a journal entry with its lines. */
+  JournalEntry: 'JOURNAL_ENTRY',
+  /** FIN-13: a file attached to an entry. */
+  JournalEntryAttachment: 'JOURNAL_ENTRY_ATTACHMENT',
+  /** FIN-13: the cash flow indicator of a cash line (QT-79). */
+  CashFlowLine: 'CASH_FLOW_LINE',
+  /** FIN-13: a balance that differs from the ledger (QT-57). */
+  BalanceDiscrepancy: 'BALANCE_DISCREPANCY',
+  /** FIN-13: a run that compared, or made again, the balances (QT-55, QT-76). */
+  BalanceReconciliationRun: 'BALANCE_RECONCILIATION_RUN',
+  /** FIN-13: the document numbers of a type over one cycle (QT-10). */
+  DocumentNumberSequence: 'DOCUMENT_NUMBER_SEQUENCE',
+  /** FIN-13: a payroll file of a month before Finny (QT-82). */
+  PayrollImport: 'PAYROLL_IMPORT',
+  /** FIN-13: an export of the general journal to MISA. */
+  MisaExport: 'MISA_EXPORT',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */

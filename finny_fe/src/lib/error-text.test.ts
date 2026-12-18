@@ -52,6 +52,16 @@ describe('getErrorTextKey', () => {
       apiError(409, EApiErrorCode.ChangedSinceRead),
       'error.changedSinceRead',
     ],
+    [
+      'a journal entry someone saved after the page read it',
+      apiError(409, EApiErrorCode.JournalEntryStale),
+      'error.changedSinceRead',
+    ],
+    [
+      'books another action is writing to',
+      apiError(409, EApiErrorCode.LedgerBusy),
+      'error.ledgerBusy',
+    ],
   ])('has words for %s', (_case, error, key) => {
     expect(getErrorTextKey(error)).toBe(key);
   });
