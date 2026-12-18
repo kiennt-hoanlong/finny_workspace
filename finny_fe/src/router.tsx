@@ -14,6 +14,7 @@ import {
   ACCOUNTING_PATH,
   GENERAL_LEDGER_PATH,
   JOURNAL_DRAFTS_PATH,
+  JOURNAL_ENTRY_EDIT_ROUTE,
   JOURNAL_PATH,
   NEW_JOURNAL_ENTRY_PATH,
   PARTY_BALANCES_PATH,
@@ -35,6 +36,7 @@ import {
   CompaniesPage,
   CompanyDetailPage,
   DepartmentsPage,
+  EditJournalEntryPage,
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
@@ -130,6 +132,8 @@ export const routes: RouteObject[] = [
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
                   // "Thêm bút toán" (FIN-13 UC 4.2).
                   { path: NEW_JOURNAL_ENTRY_PATH, element: <NewJournalEntryPage /> },
+                  // "Sửa bút toán nháp" (FIN-13 UC 4.2).
+                  { path: JOURNAL_ENTRY_EDIT_ROUTE, element: <EditJournalEntryPage /> },
                   // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
                   { path: JOURNAL_PATH, element: <JournalPage /> },
                   { path: GENERAL_LEDGER_PATH, element: <GeneralLedgerPage /> },

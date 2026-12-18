@@ -227,6 +227,12 @@
       "fromTemplate": "Nghiệp vụ mẫu: {{name}}",
       "apply": "Dùng",
       "applyOne": "Dùng gợi ý {{index}}: {{source}}"
+    },
+    "editTitle": "Sửa bút toán nháp",
+    "notEditable": {
+      "title": "Không sửa được bút toán này",
+      "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
+      "back": "Mở bút toán"
     }
   }
 }

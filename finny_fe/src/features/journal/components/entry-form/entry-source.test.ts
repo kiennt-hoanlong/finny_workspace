@@ -1,8 +1,8 @@
-import { EJournalEntryInputMode } from '@finny/shared';
+import { EDocumentNumberSource, EJournalEntryInputMode } from '@finny/shared';
 
-import { journalEntryCopyFixture } from '@/test-utils';
+import { journalEntryCopyFixture, journalEntryFixture } from '@/test-utils';
 
-import { toEntryFormValues } from './entry-source';
+import { toDraftFormValues, toEntryFormValues } from './entry-source';
 
 const RENT = { id: 'acc-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
 const PAYABLE = { id: 'acc-331', code: '331', name: 'Phải trả người bán' };
@@ -52,5 +52,26 @@ describe('toEntryFormValues', () => {
       }),
     ]);
     expect(values.lines).toHaveLength(2);
+  });
+});
+
+describe('toDraftFormValues', () => {
+  it('keeps the number the user typed on a draft, and leaves the expected one to the server', () => {
+    const typed = toDraftFormValues({
+      ...journalEntryFixture,
+      documentNumberSource: EDocumentNumberSource.Manual,
+      documentNumber: 'PKT-TAY-01',
+    });
+    const numbered = toDraftFormValues(journalEntryFixture);
+
+    expect(typed).toMatchObject({
+      documentNumberSource: EDocumentNumberSource.Manual,
+      documentNumber: 'PKT-TAY-01',
+    });
+    expect(numbered).toMatchObject({
+      documentNumberSource: EDocumentNumberSource.System,
+      documentNumber: '',
+    });
+    expect(numbered.lines.map(({ id }) => id)).toEqual(['jl-1', 'jl-2']);
   });
 });

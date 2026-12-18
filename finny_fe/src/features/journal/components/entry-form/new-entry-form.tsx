@@ -19,7 +19,8 @@ import type { ReactNode } from 'react';
 const DEFAULT_DOCUMENT_TYPE_CODE = 'PKT';
 
 /** The crumbs and the title of the form (Figma 736:290155): "Kế toán › Bút toán". */
-export const EntryFormHeader = ({ title }: { title: string }) => {
+/** The breadcrumb and title of the form; `crumb` names the page when it is not "Thêm bút toán". */
+export const EntryFormHeader = ({ title, crumb }: { title: string; crumb?: string }) => {
   const { t } = useTranslation('journal');
   return (
     <header className={styles.header}>
@@ -31,7 +32,7 @@ export const EntryFormHeader = ({ title }: { title: string }) => {
           {t('overview.title')}
         </Link>
         <span aria-current="page" className={styles.crumb}>
-          {t('entryForm.crumb')}
+          {crumb ?? t('entryForm.crumb')}
         </span>
       </nav>
       <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{title}</h1>

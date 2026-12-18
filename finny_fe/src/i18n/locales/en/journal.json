@@ -227,6 +227,12 @@
       "fromTemplate": "Transaction template: {{name}}",
       "apply": "Use",
       "applyOne": "Use suggestion {{index}}: {{source}}"
+    },
+    "editTitle": "Edit draft entry",
+    "notEditable": {
+      "title": "This entry cannot be edited",
+      "body": "The entry is no longer a draft, or you may not edit this draft.",
+      "back": "Open the entry"
     }
   }
 }
