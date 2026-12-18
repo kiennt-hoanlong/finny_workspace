@@ -1,11 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath, useBalanceFormat } from '@/features/journal';
+import { journalEntryPath, TRACE_STATE, useBalanceFormat } from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import { cn, formatIsoAsVnDate, formatVnNumber, GridCell, GridRow } from '@mindra-ui';
 
-import { TRACE_STATE } from '../balance-trace';
 import { getLedgerLinePath } from '../ledger-trace';
 import styles from './account-ledger.module.css';
 
