@@ -14,6 +14,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole, OutboxStatus, SessionEndReason, User, UserStatus } from '@prisma/client';
 import { z } from 'zod';
+import { FileStorageService } from '../src/storage/file-storage.service';
 import {
   createCompany,
   createUser,
@@ -29,6 +30,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  companyCreateOptionsSchema,
   companyDeactivationPreviewSchema,
   companyDetailSchema,
   companyEditOptionsSchema,
@@ -108,8 +110,10 @@ describe('FIN-01 UC 4.6: companies', () => {
     name: 'Công ty X',
     shortName: 'Công ty X',
     taxCode: null,
+    address: null,
     parentId: group.hoanLong.id,
     ownershipRatio: '92.00',
+    legalRepresentativeId: null,
     isDualRoleAllowed: false,
     ...changes,
   });
@@ -476,6 +480,60 @@ describe('FIN-01 UC 4.6: companies', () => {
       });
       expect(moved.status).toBeLessThan(300);
       expect((await app.api.get('/companies', { token: qt.token })).status).toBe(200);
+    });
+
+    it('saves the address and the legal representative, and tells the director of Hoàn Long about the latter (QT-38 g)', async () => {
+      const reply = await create(
+        qt,
+        newCompany({ address: ' Hà Nội ', legalRepresentativeId: strategy.id }),
+      );
+
+      expect(reply.status).toBe(201);
+      const created = companyDetailSchema.parse(reply.data);
+      expect(created).toMatchObject({
+        address: 'Hà Nội',
+        legalRepresentative: { id: strategy.id, name: 'Trưởng bộ phận chiến lược' },
+        chiefAccountant: null,
+        dualRoleHolderCount: 0,
+      });
+      const line = await app.prisma.auditLog.findFirstOrThrow({
+        where: { action: EAuditAction.Create, objectId: created.id },
+      });
+      expect(line.after).toMatchObject({ address: 'Hà Nội', legalRepId: strategy.id });
+
+      await settled();
+      expect(controlMailsTo(ceo).map(({ text }) => text)).toContainEqual(
+        expect.stringMatching(
+          new RegExp(
+            `^Quản trị viên vừa đổi người đại diện theo pháp luật của Công ty X từ trống sang Trưởng bộ phận chiến lược ${TAIL}`,
+          ),
+        ),
+      );
+      expect(controlMailsTo(strategy)).toEqual([]);
+    });
+
+    it('offers every active user as legal representative, and refuses a locked one by name (S1d)', async () => {
+      await app.prisma.user.update({
+        where: { id: strategy.id },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      const options = companyCreateOptionsSchema.parse(
+        (await app.api.get('/companies/form-options', { token: qt.token })).data,
+      );
+      expect(options.legalRepresentatives.map(({ id }) => id)).toContain(director.id);
+      expect(options.legalRepresentatives.map(({ id }) => id)).not.toContain(strategy.id);
+      expect(options.legalRepresentatives.every(({ isLocked }) => !isLocked)).toBe(true);
+
+      const reply = await create(qt, newCompany({ legalRepresentativeId: strategy.id }));
+      expect(fieldErrorsOf(reply)).toEqual([
+        {
+          field: 'legalRepresentativeId',
+          code: EApiErrorCode.UserLocked,
+          mentions: ['Trưởng bộ phận chiến lược'],
+        },
+      ]);
+      expect(await app.prisma.company.count({ where: { code: 'X01' } })).toBe(0);
     });
 
     it('R03 R09 names every missing or malformed field at once and saves nothing', async () => {
@@ -911,6 +969,10 @@ describe('FIN-01 UC 4.6: companies', () => {
 
     it('R11 refuses to turn dual roles off, naming everyone holding such a pair, and logs it', async () => {
       await grantRole(app, chief.id, group.mindra.id, CompanyRole.CASHIER);
+      expect((await detailOf(qt, group.mindra.id)).dualRoleHolderCount).toBe(2);
+      expect(
+        (await list(qt)).data.find(({ id }) => id === group.mindra.id)?.dualRoleHolderCount,
+      ).toBe(2);
 
       const reply = await edit(
         qt,
@@ -933,6 +995,64 @@ describe('FIN-01 UC 4.6: companies', () => {
         companyId: group.mindra.id,
       });
       expect(refused?.after).toMatchObject({ reason: EAuditRejectionReason.DualRolesNotAllowed });
+    });
+
+    describe('opening an evidence file (step 4, QT-36c f)', () => {
+      const PDF = Buffer.from('%PDF-1.7 evidence');
+      const FILE_NAME = 'Xác nhận siêu nhỏ 2028.pdf';
+      const uploadEvidence = async (companyId: string) => {
+        const fileKey = await app.get(FileStorageService).save(PDF);
+        return app.prisma.companyDualRoleEvidence.create({
+          data: {
+            companyId,
+            fileKey,
+            fileName: FILE_NAME,
+            sizeBytes: PDF.length,
+            uploadedById: admin.id,
+          },
+        });
+      };
+      const open = (session: ISession, companyId: string, evidenceId: string) =>
+        fetch(`${app.baseUrl}/companies/${companyId}/evidences/${evidenceId}/file`, {
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+
+      it('serves the file to someone with View of FIN-01, inline, under its name and type', async () => {
+        const evidence = await uploadEvidence(group.mindra.id);
+
+        const response = await open(qt, group.mindra.id, evidence.id);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toBe('application/pdf');
+        expect(response.headers.get('content-disposition')).toBe(
+          `inline; filename*=UTF-8''${encodeURIComponent(FILE_NAME)}`,
+        );
+        expect(Buffer.from(await response.arrayBuffer())).toEqual(PDF);
+      });
+
+      it('answers 404 for a file of another company or one that does not exist', async () => {
+        const evidence = await uploadEvidence(group.mindra.id);
+
+        const [otherCompany, missing] = await Promise.all([
+          open(qt, group.hoanLong.id, evidence.id),
+          open(qt, group.mindra.id, '00000000-0000-4000-8000-000000000000'),
+        ]);
+
+        expect([otherCompany.status, missing.status]).toEqual([404, 404]);
+      });
+
+      it('refuses the file to someone without View of FIN-01', async () => {
+        const evidence = await uploadEvidence(group.mindra.id);
+        const atMindra = await openSession(app, qc.email, { ip: USER_IP });
+
+        const reply = await app.api.get(
+          `/companies/${group.mindra.id}/evidences/${evidence.id}/file`,
+          { token: atMindra.token },
+        );
+
+        expect(reply.status).toBe(403);
+        expect(reply.code).toBe(EApiErrorCode.PermissionDenied);
+      });
     });
 
     it('E14 edits a company set up with dual roles and no file, as long as the box is left alone', async () => {

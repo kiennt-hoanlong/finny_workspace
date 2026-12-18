@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { EMailProvider } from '../mail/mail-provider';
 
 const splitList = (value: string): string[] =>
   value
@@ -27,6 +28,9 @@ const envShape = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
+  // Which service sends the mail. SMTP serves the local mail catcher and any service that speaks
+  // SMTP; each other provider has its own variables below.
+  MAIL_PROVIDER: z.enum(EMailProvider).default(EMailProvider.Smtp),
   MAIL_HOST: z.string().default('localhost'),
   MAIL_PORT: z.coerce.number().int().positive().default(1025),
   MAIL_SECURE: z
@@ -36,6 +40,7 @@ const envShape = z.object({
   MAIL_USER: z.string().optional(),
   MAIL_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('Finny <no-reply@finny.local>'),
+  RESEND_API_KEY: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_SECRET: z.string().min(32),
@@ -97,10 +102,18 @@ const envShape = z.object({
 const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
   env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET;
 
-export const envSchema = envShape.refine(hasDistinctJwtSecrets, {
-  path: ['JWT_REFRESH_SECRET'],
-  error: 'must differ from JWT_ACCESS_SECRET',
-});
+const hasMailProviderKey = (env: z.infer<typeof envShape>): boolean =>
+  env.MAIL_PROVIDER !== EMailProvider.Resend || Boolean(env.RESEND_API_KEY);
+
+export const envSchema = envShape
+  .refine(hasDistinctJwtSecrets, {
+    path: ['JWT_REFRESH_SECRET'],
+    error: 'must differ from JWT_ACCESS_SECRET',
+  })
+  .refine(hasMailProviderKey, {
+    path: ['RESEND_API_KEY'],
+    error: 'required when MAIL_PROVIDER is resend',
+  });
 
 export type TEnv = z.infer<typeof envSchema>;
 

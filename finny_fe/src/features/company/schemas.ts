@@ -31,6 +31,7 @@ export const companyListItemSchema = z.object({
   parent: codedRefSchema.nullable(),
   ownershipRatio: z.string().nullable(),
   isDualRoleAllowed: z.boolean(),
+  dualRoleHolderCount: z.number(),
   status: z.enum(ECompanyStatus),
 }) satisfies z.ZodType<ICompanyListItem>;
 
@@ -55,6 +56,7 @@ export const companyDetailSchema = z.object({
   chiefAccountant: personRefSchema.nullable(),
   legalRepresentative: personRefSchema.nullable(),
   isDualRoleAllowed: z.boolean(),
+  dualRoleHolderCount: z.number(),
   status: z.enum(ECompanyStatus),
   evidences: z.array(
     z.object({
@@ -75,15 +77,16 @@ export const companyDetailSchema = z.object({
   }),
 }) satisfies z.ZodType<ICompanyDetail>;
 
-export const companyCreateOptionsSchema = z.object({
-  parentCompanies: z.array(codedRefSchema),
-}) satisfies z.ZodType<ICompanyCreateOptions>;
-
 const personOptionSchema = z.object({
   id: z.string(),
   name: z.string(),
   isLocked: z.boolean(),
 }) satisfies z.ZodType<IPersonOption>;
+
+export const companyCreateOptionsSchema = z.object({
+  parentCompanies: z.array(codedRefSchema),
+  legalRepresentatives: z.array(personOptionSchema),
+}) satisfies z.ZodType<ICompanyCreateOptions>;
 
 export const companyEditOptionsSchema = z.object({
   parentCompanies: z.array(codedRefSchema),
@@ -116,8 +119,9 @@ const ownershipRatio = z
   .transform((value) => value.replace(',', '.') || null);
 
 /**
- * "Thêm pháp nhân" (Figma 739:96454): only the fields the dialog draws, and only the checks
- * whose sentence it draws (4a, 4d, S1f). Until an evidence file can be sent (plan step 21), a
+ * "Thêm pháp nhân" (Figma 822:11754): the fields of Bảng 4.6 but the chief accountant, who is
+ * chosen later (nobody holds that role at a company not yet created), and only the checks whose
+ * sentence the dialog draws (4a, 4d, S1f). Until an evidence file can be sent (TASK-1148), a
  * company marked "Được kiêm nhiệm" has none, so the mark is always refused with S1f, as the
  * backend refuses it.
  */
@@ -128,8 +132,10 @@ export const createCompanyFormSchema = z.object({
   taxCode: optionalText.refine((value) => value === null || COMPANY_TAX_CODE_PATTERN.test(value), {
     error: TAX_CODE_INVALID,
   }),
+  address: optionalText,
   parentId: optionalId,
   ownershipRatio,
+  legalRepresentativeId: optionalId,
   isDualRoleAllowed: z.boolean().refine((isMarked) => !isMarked, { error: EVIDENCE_MISSING }),
 }) satisfies z.ZodType<ICreateCompanyInput>;
 

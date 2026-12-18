@@ -11,9 +11,9 @@ import styles from './company.module.css';
 import type { ICompanyListItem } from '@finny/shared';
 
 /**
- * The list as frame 736:265657 draws it, with the ownership ratio column (owner's choice, plan
- * B10). The name opens the company. The ratio stays empty for the root company. "Được kiêm nhiệm"
- * says "Có" for a marked company and stays empty otherwise.
+ * The list as Figma 822:11343 draws it. The name opens the company. The ratio stays empty for the
+ * root company. "Được kiêm nhiệm" says how many people hold dual roles in a marked company and
+ * stays empty otherwise.
  */
 export const CompanyTable = ({ companies }: { companies: ICompanyListItem[] }) => {
   const { t } = useTranslation('company');
@@ -45,7 +45,11 @@ export const CompanyTable = ({ companies }: { companies: ICompanyListItem[] }) =
             <GridCell type="number">
               {company.ownershipRatio ? formatOwnershipRatio(company.ownershipRatio) : null}
             </GridCell>
-            <GridCell>{company.isDualRoleAllowed ? t('yes') : null}</GridCell>
+            <GridCell>
+              {company.isDualRoleAllowed
+                ? t('list.dualRoleCount', { count: company.dualRoleHolderCount })
+                : null}
+            </GridCell>
             <GridCell type="status">
               <CompanyStatusBadge status={company.status} />
             </GridCell>

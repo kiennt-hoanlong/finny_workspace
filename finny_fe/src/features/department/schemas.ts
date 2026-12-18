@@ -1,14 +1,11 @@
-import { EDepartmentStatus, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
+import { EDepartmentStatus } from '@finny/shared';
 import { z } from 'zod';
-
-import { paginatedSchema } from '@/lib';
 
 import type {
   ICreateDepartmentInput,
   IDepartment,
   IDepartmentFormOptions,
   IDepartmentTree,
-  IRecordHistoryEntry,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -53,19 +50,6 @@ export const departmentFormOptionsSchema = z.object({
   ),
 }) satisfies z.ZodType<IDepartmentFormOptions>;
 
-export const recordHistoryPageSchema = paginatedSchema(
-  z.object({
-    id: z.string(),
-    occurredAt: z.string(),
-    actorName: z.string().nullable(),
-    change: z.enum(ERecordHistoryChange),
-    field: z.enum(ERecordHistoryField).nullable(),
-    before: z.union([z.string(), z.boolean()]).nullable(),
-    after: z.union([z.string(), z.boolean()]).nullable(),
-    parentName: z.string().nullable(),
-  }) satisfies z.ZodType<IRecordHistoryEntry>,
-);
-
 /** A select has no `null`: nothing chosen is `''`. */
 const optionalId = z.string().transform((value) => value || null);
 
@@ -74,9 +58,12 @@ const optionalId = z.string().transform((value) => value || null);
  * an edit). The design draws no sentence for an empty or a wrong box: the backend answers every
  * field at once (UC 4.7, step 3), and the dialog shows the one sentence it draws (3b).
  */
+/** 3a: the code and the name are required; the key is one of the `department` namespace. */
+const required = z.string().trim().min(1, { error: 'form.error.required' });
+
 export const departmentFormSchema = z.object({
-  code: z.string().trim(),
-  name: z.string().trim(),
+  code: required,
+  name: required,
   parentId: optionalId,
   headEmployeeId: optionalId,
 }) satisfies z.ZodType<ICreateDepartmentInput>;

@@ -1,0 +1,17 @@
+import { createContext, use } from 'react';
+
+/** A result (`success`) or a refusal (`destructive`), as the Figma frames draw them. */
+export type TToastTone = 'success' | 'destructive';
+
+export interface IToastContext {
+  /** Shows a sentence in the corner of the screen for a few seconds; `success` by default. */
+  showToast: (message: string, tone?: TToastTone) => void;
+}
+
+export const ToastContext = createContext<IToastContext | null>(null);
+
+export const useToast = (): IToastContext => {
+  const context = use(ToastContext);
+  if (!context) throw new Error('useToast must be used inside <ToastProvider>');
+  return context;
+};

@@ -8,28 +8,32 @@ import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@mindra-ui
 import { COMPANIES_PATH } from '../config';
 import { formatCompanyRef } from '../format';
 import { CompanyEvidenceCard } from './company-evidence-card';
+import { CompanyHistory } from './company-history';
 import { CompanyInfoCard } from './company-info-card';
+import { CompanyNotices } from './company-notices';
 import { CompanyStatusBadge } from './company-status-badge';
 import styles from './company.module.css';
 import { DeactivateCompanyDialog } from './deactivate-company-dialog';
 import { EditCompanyDialog } from './edit-company-dialog';
+import { ReactivateCompanyDialog } from './reactivate-company-dialog';
 
 import type { ICompanyDetail } from '@finny/shared';
 
 const INFO_TAB = 'info';
+const HISTORY_TAB = 'history';
 
-type TOpenDialog = 'edit' | 'deactivate' | null;
+type TOpenDialog = 'edit' | 'deactivate' | 'reactivate' | null;
 
 /**
- * The company page (FIN-01 UC 4.6; Figma 739:96211). A button shows exactly when the backend
- * says the viewer may use it now (`company.actions`). "Tải tệp căn cứ" has no dialog yet (plan
- * B3) and "Hoạt động lại" no design: neither is shown. The tab "Lịch sử thay đổi" waits on the
- * design of its content (plan B5), so the bar holds "Thông tin chung" only.
+ * The company page (FIN-01 UC 4.6; Figma 822:12494, 823:12350). A button shows exactly when the
+ * backend says the viewer may use it now (`company.actions`). "Tải tệp căn cứ" stays hidden until
+ * files can be sent from the screen (TASK-1148).
  */
 export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
   const { t } = useTranslation('company');
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
-  const { canEdit, canDeactivate } = company.actions;
+  const [tab, setTab] = useState(INFO_TAB);
+  const { canEdit, canDeactivate, canReactivate } = company.actions;
   const close = (): void => setOpenDialog(null);
 
   return (
@@ -50,6 +54,9 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
               {t('action.deactivate')}
             </Button>
           ) : null}
+          {canReactivate ? (
+            <Button onClick={() => setOpenDialog('reactivate')}>{t('action.reactivate')}</Button>
+          ) : null}
         </div>
       </header>
       <p className={cn(styles.breadcrumb, styles.subCrumb, 'mindra-text-sm-regular')}>
@@ -60,19 +67,32 @@ export const CompanyDetail = ({ company }: { company: ICompanyDetail }) => {
           {company.code}
         </span>
       </p>
-      <Tabs className={styles.detail} defaultValue={INFO_TAB}>
+      <CompanyNotices company={company} />
+      <Tabs className={styles.detail} defaultValue={INFO_TAB} onValueChange={setTab} value={tab}>
         <TabsList variant="line">
           <TabsTrigger value={INFO_TAB}>{t('detail.infoTab')}</TabsTrigger>
+          <TabsTrigger value={HISTORY_TAB}>{t('detail.historyTab')}</TabsTrigger>
         </TabsList>
         <TabsContent className={styles.detail} value={INFO_TAB}>
           <CompanyInfoCard company={company} />
-          <CompanyEvidenceCard evidences={company.evidences} />
+          {company.evidences.length > 0 ? (
+            <CompanyEvidenceCard companyId={company.id} evidences={company.evidences} />
+          ) : null}
+        </TabsContent>
+        <TabsContent value={HISTORY_TAB}>
+          {/* The history is read only once its tab is opened. */}
+          {tab === HISTORY_TAB ? <CompanyHistory company={company} /> : null}
         </TabsContent>
       </Tabs>
       <EditCompanyDialog company={company} isOpen={openDialog === 'edit'} onClose={close} />
       <DeactivateCompanyDialog
         company={company}
         isOpen={openDialog === 'deactivate'}
+        onClose={close}
+      />
+      <ReactivateCompanyDialog
+        company={company}
+        isOpen={openDialog === 'reactivate'}
         onClose={close}
       />
     </div>

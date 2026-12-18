@@ -2,7 +2,7 @@
 
 Đặc tả nguồn: [docs/product/release-0/fin-01/](../../product/release-0/fin-01/README.md) (use case, quy tắc, [sơ đồ use case](../../product/release-0/fin-01/use-cases.md), [biểu đồ tuần tự](../../product/release-0/fin-01/sequences.md)).
 
-Harness intake id: `5` (US-01), `6` (US-02), `7` (US-03), `8` (US-04), `9` (US-05), `10` (US-06), `11` (US-07), `12` (US-08), `18` (US-09); đều là spec_slice, lane high_risk. Quyết định: [DEC-002](../../decisions/DEC-002-audit-log-counter-row-and-pii-encryption.md).
+Harness intake id: `5` (US-01), `6` (US-02), `7` (US-03), `8` (US-04), `9` (US-05), `10` (US-06), `11` (US-07), `12` (US-08), `18` (US-09), `20` (US-11, new_spec); đều lane high_risk. Quyết định: [DEC-002](../../decisions/DEC-002-audit-log-counter-row-and-pii-encryption.md).
 
 ## Stories
 
@@ -20,3 +20,4 @@ Mỗi story ứng với một task Tasky ở Sprint 20 (dự án FINY).
 | 8 | [US-08-vai-tro-ma-tran-quyen-va-ra-soat](US-08-vai-tro-ma-tran-quyen-va-ra-soat/US-08-vai-tro-ma-tran-quyen-va-ra-soat.md) · [TC](US-08-vai-tro-ma-tran-quyen-va-ra-soat/TC-08-vai-tro-ma-tran-quyen-va-ra-soat.md) (78 case, 78 PASS) · [plan](US-08-vai-tro-ma-tran-quyen-va-ra-soat/plan.md) | TASK-1137 | Gán vai trò, ma trận quyền, rà soát quyền và phiên (UC 4.9 đến 4.12, biểu đồ 7, 8, 18, 19) | US-03, US-04, US-06, US-07 | DONE |
 | 9 | [US-09-ho-so-nhan-vien-va-nghi-viec](US-09-ho-so-nhan-vien-va-nghi-viec/US-09-ho-so-nhan-vien-va-nghi-viec.md) · [TC](US-09-ho-so-nhan-vien-va-nghi-viec/TC-09-ho-so-nhan-vien-va-nghi-viec.md) (123 case: 116 PASS, 7 BYPASS; chạy 2026-12-11) · [plan](US-09-ho-so-nhan-vien-va-nghi-viec/plan.md) | TASK-1138 | Hồ sơ nhân viên, đổi tài khoản nhận lương, nghỉ việc và việc chạy theo giờ (UC 4.8, biểu đồ 9, 10, 16, 17, 21) | US-04, US-05, US-07, US-08 | DONE |
 | 10 | [US-10-quy-uoc-danh-sach-va-bieu-mau](US-10-quy-uoc-danh-sach-va-bieu-mau/US-10-quy-uoc-danh-sach-va-bieu-mau.md) · [TC](US-10-quy-uoc-danh-sach-va-bieu-mau/TC-10-quy-uoc-danh-sach-va-bieu-mau.md) (9 case, 9 PASS) · [plan](US-10-quy-uoc-danh-sach-va-bieu-mau/plan.md) | TASK-1145 | Giới hạn độ dài ô NFR 8 cho màn hình FIN-01 đã có, trừ pháp nhân, phòng ban (NFR 19 a, QT-29 f chờ design) | US-05, US-06 | DONE |
+| 11 | [US-11-gui-email-qua-nha-cung-cap](US-11-gui-email-qua-nha-cung-cap/US-11-gui-email-qua-nha-cung-cap.md) · [TC](US-11-gui-email-qua-nha-cung-cap/TC-11-gui-email-qua-nha-cung-cap.md) (21 case, 21 PASS) · [plan](US-11-gui-email-qua-nha-cung-cap/plan.md) | TASK-1228 | Email mật khẩu tạm tới hộp thư thật; lớp gửi thư đổi được nhà cung cấp (SMTP, Resend) (QT-04, QT-47.3, Bảng 3.3d) | US-04, US-06 | DONE |

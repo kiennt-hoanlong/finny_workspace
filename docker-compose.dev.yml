@@ -25,6 +25,10 @@ services:
       PORT: 4000
       DATABASE_URL: postgresql://finny:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/finny?schema=public
       REDIS_URL: redis://redis:6379/0
+      # Mail stays in Mailpit unless the GitHub Environment sets MAIL_PROVIDER (e.g. resend with
+      # RESEND_API_KEY and a MAIL_FROM on a domain the provider has verified).
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
       MAIL_FROM: ${MAIL_FROM:-Finny <no-reply@finny.local>}
@@ -36,6 +40,8 @@ services:
       # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
       FILE_STORAGE_DIR: /app/finny_be/storage
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
+      # The address users open (GitHub Environment variable WEB_APP_URL): notices link to it.
+      WEB_APP_URL: ${WEB_APP_URL:-}
     networks: [default, infra]
     ports:
       - '127.0.0.1:4000:4000'
@@ -56,7 +62,15 @@ services:
     ports:
       - '127.0.0.1:3000:3000'
 
-  # The only service open to the internet. Needs ./certs/server.{crt,key} on the VM:
+  # The only service open to the internet. Needs ./certs/server.{crt,key} on the VM: a Let's Encrypt
+  # certificate that acme.sh (installed for the deploy user) issues and renews by cron. It proves each
+  # domain with files in ./acme-webroot, which nginx serves on port 80. Once per set of domains:
+  #   ~/.acme.sh/acme.sh --issue --server letsencrypt -w ~/app/acme-webroot -d <domain> [-d <domain>]
+  #   ~/.acme.sh/acme.sh --install-cert -d <first domain> --key-file ~/app/certs/server.key \
+  #     --fullchain-file ~/app/certs/server.crt \
+  #     --reloadcmd "cd ~/app && docker compose -f docker-compose.dev.yml --env-file .env \
+  #       --env-file tags.env exec -T nginx nginx -s reload"
+  # Until a domain points at the VM, a self-signed certificate will do:
   #   openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout certs/server.key \
   #     -out certs/server.crt -subj "/CN=<IP>" -addext "subjectAltName=IP:<IP>"
   nginx:
@@ -70,6 +84,7 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/etc/nginx/certs:ro
+      - ./acme-webroot:/var/www/acme:ro
 
 networks:
   infra:

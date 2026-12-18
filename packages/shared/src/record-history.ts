@@ -45,6 +45,18 @@ export const ERecordHistoryField = {
   HireDate: 'HIRE_DATE',
   ResignationDate: 'RESIGNATION_DATE',
   RehireDate: 'REHIRE_DATE',
+  // An account of the chart (FIN-02 Bảng 4.2).
+  NameEn: 'NAME_EN',
+  TracksPartner: 'TRACKS_PARTNER',
+  TracksForeignCurrency: 'TRACKS_FOREIGN_CURRENCY',
+  RequiresEmployee: 'REQUIRES_EMPLOYEE',
+  RequiresDepartment: 'REQUIRES_DEPARTMENT',
+  RequiresProject: 'REQUIRES_PROJECT',
+  RequiresExpenseItem: 'REQUIRES_EXPENSE_ITEM',
+  RequiresCashSource: 'REQUIRES_CASH_SOURCE',
+  ForeignMonetaryItem: 'FOREIGN_MONETARY_ITEM',
+  PostingLocked: 'POSTING_LOCKED',
+  ManualControlLevel: 'MANUAL_CONTROL_LEVEL',
 } as const;
 
 export type ERecordHistoryField = (typeof ERecordHistoryField)[keyof typeof ERecordHistoryField];
@@ -74,6 +86,11 @@ export interface IRecordHistoryEntry {
    * since.
    */
   parentName: string | null;
+  /**
+   * A row of an account whose control level was raised with its parent (FIN-02 QT-81 c): the
+   * parent's code, shown as "nâng theo 6417". `null` for every other row.
+   */
+  followedCode: string | null;
 }
 
 /**

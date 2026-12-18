@@ -1,14 +1,28 @@
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { formatCompanyShortLabel, getCompanyShortName, useSessionQuery } from '@/features/auth';
-import { pickDrawnFieldErrors } from '@/lib';
-import { Button, cn, Dialog, DialogFooter, DialogHeader, DialogTitle, Skeleton } from '@mindra-ui';
+import {
+  Button,
+  Callout,
+  cn,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Skeleton,
+} from '@mindra-ui';
 
-import { CREATE_DEPARTMENT_DRAWN_ERRORS } from '../format';
-import { useCreateDepartmentMutation, useDepartmentCreateOptionsQuery } from '../hooks';
+import {
+  useCreateDepartmentMutation,
+  useDepartmentCreateOptionsQuery,
+  useDepartmentToast,
+} from '../hooks';
+import { useDepartmentErrors } from '../use-department-errors';
 import { useDepartmentForm } from '../use-department-form';
 import { DepartmentFormFields } from './department-form-fields';
 import styles from './department.module.css';
+import { HeadNotManagerNote } from './head-not-manager-note';
 
 import type { IDepartmentFormOptions } from '@finny/shared';
 
@@ -24,19 +38,21 @@ const CreateDepartmentForm = ({
   options,
   onClose,
 }: Pick<ICreateDepartmentDialogProps, 'onClose'> & { options: IDepartmentFormOptions }) => {
-  const { t } = useTranslation('department');
+  const { t } = useTranslation(['department', 'common']);
   const company = useSessionQuery().data?.activeCompany;
   const form = useDepartmentForm();
-  const { mutate, isPending } = useCreateDepartmentMutation();
+  const { mutate, isPending, error } = useCreateDepartmentMutation();
+  const { showDone } = useDepartmentToast();
+  const refusals = useDepartmentErrors(form, error);
+  const head = useWatch({ control: form.control, name: 'headEmployeeId' });
 
-  // Only 3b has a sentence; for any other refusal the dialog stays as it is (plan B1).
   const handleSave = (input: TDepartmentFormInput): void =>
     mutate(input, {
-      onSuccess: onClose,
-      onError: (failure) =>
-        pickDrawnFieldErrors(failure, CREATE_DEPARTMENT_DRAWN_ERRORS).forEach(({ field, key }) =>
-          form.setError(field, { type: 'server', message: key }),
-        ),
+      onSuccess: (created) => {
+        onClose();
+        showDone('toast.saved', created);
+      },
+      onError: refusals.applyRefusal,
     });
 
   return (
@@ -44,15 +60,22 @@ const CreateDepartmentForm = ({
       <DialogHeader>
         <DialogTitle>{t('form.createTitle')}</DialogTitle>
       </DialogHeader>
+      {refusals.saveErrorKey ? (
+        <Callout className={styles.wrapText} title={t(refusals.saveErrorKey)} tone="destructive" />
+      ) : null}
       <DepartmentFormFields
         companyLabel={company ? formatCompanyShortLabel(company) : ''}
+        errorText={refusals.errorText}
         form={form}
         isCodeLocked={false}
         options={options}
         headNote={
-          <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
-            {t('form.headHint', { company: company ? getCompanyShortName(company) : '' })}
-          </p>
+          <>
+            <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
+              {t('form.headHint', { company: company ? getCompanyShortName(company) : '' })}
+            </p>
+            <HeadNotManagerNote headEmployeeId={head} options={options} />
+          </>
         }
       />
       <DialogFooter className={styles.dialogFooter}>
@@ -77,8 +100,8 @@ const CreateDepartmentContent = ({ onClose }: Pick<ICreateDepartmentDialogProps,
 };
 
 /**
- * "Thêm phòng ban" (FIN-01 UC 4.7, steps 2 and 3; Figma 736:295173, tablet 736:295490, phone
- * 736:295758). Note 3e has no design in this dialog and is not shown.
+ * "Thêm phòng ban" (FIN-01 UC 4.7, steps 2 and 3; Figma 736:295173). Note 3e shows as in the
+ * edit dialog (739:97574).
  */
 export const CreateDepartmentDialog = ({ isOpen, onClose }: ICreateDepartmentDialogProps) => (
   <Dialog className={styles.dialog} onOpenChange={onClose} open={isOpen}>

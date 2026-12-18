@@ -11,6 +11,7 @@ import { TEnv, validateEnv } from './config/env.schema';
 import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
 import { AccessReviewModule } from './modules/access-review/access-review.module';
+import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
@@ -79,6 +80,7 @@ import { RedisModule } from './redis/redis.module';
     AuthModule,
     CompaniesModule,
     DepartmentsModule,
+    AccountsModule,
     EmployeesModule,
     SchedulerModule,
     PartnersModule,

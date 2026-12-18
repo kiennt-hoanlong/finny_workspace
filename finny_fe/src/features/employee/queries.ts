@@ -13,7 +13,7 @@ import {
 
 import type { EPayrollRequestStatus, IEmployeeListQuery } from '@finny/shared';
 
-import type { IHistoryRange } from './types';
+import type { IHistoryRange } from '@/lib';
 
 export const employeeKeys = {
   all: ['employees'] as const,

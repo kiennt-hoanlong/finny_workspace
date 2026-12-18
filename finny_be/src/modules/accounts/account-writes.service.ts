@@ -1,0 +1,390 @@
+import {
+  ACCOUNT_TRACKING_FIELDS,
+  composePermissionCode,
+  EAccountScope,
+  EAuditAction,
+  EAuditModule,
+  ECatalogStatus,
+  EManualControlLevel,
+  EPermissionAction,
+  hasPermission,
+  IAccountRaisePreview,
+  isLooserControlLevel,
+  TAccountTracking,
+} from '@finny/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { collectSubtree } from '../../common/rules/tree';
+import { isUniqueViolation } from '../../database/prisma-errors';
+import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { WorkingCompanyService } from '../auth/working-company.service';
+import { UsersService } from '../users/users.service';
+import {
+  composeAccountEntry,
+  composeRaisedEntry,
+  composeUpdateEntries,
+  diffFields,
+} from './account-audit';
+import { AccountControlNoticesService } from './account-control-notices.service';
+import {
+  accountCodeOwnedByCompanyError,
+  accountCodePrefixError,
+  accountCodeTakenError,
+  accountControlLooserError,
+  accountParentNotActiveError,
+  accountParentRequiredError,
+  accountPolicyChangeDeniedError,
+  accountSharedUnderOwnError,
+} from './account-errors';
+import { AccountReadsService, workingCompanyOf } from './account-reads.service';
+import {
+  findRaisedChildren,
+  hasParentCodePrefix,
+  inheritTracking,
+  splitRaisedCodes,
+} from './account.rules';
+import { ACCOUNT_SELECT, IAccountViewRow, TAccountRow, visibleAt } from './account.view';
+import { CreateAccountDto } from './dto/create-account.dto';
+import { UpdateAccountDto } from './dto/update-account.dto';
+
+const NO_TRACKING = Object.fromEntries(
+  ACCOUNT_TRACKING_FIELDS.map((field) => [field, false]),
+) as TAccountTracking;
+
+const PARENT_SELECT = {
+  ...ACCOUNT_SELECT,
+  company: { select: { name: true } },
+} as const satisfies Prisma.AccountSelect;
+
+type TParentRow = Prisma.AccountGetPayload<{ select: typeof PARENT_SELECT }>;
+
+/** What finding the children a level raises reads of every account. */
+const RAISE_SELECT = {
+  id: true,
+  code: true,
+  parentId: true,
+  companyId: true,
+  manualControlLevel: true,
+} as const satisfies Prisma.AccountSelect;
+
+const CHANGE_POLICY = composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
+
+/**
+ * Whether the caller may change a control level, the company a refusal names (3c), and the role
+ * the control notice names when they may (issue #6).
+ */
+interface IPolicyRight {
+  mayChange: boolean;
+  companyName: string;
+  roleName: string;
+}
+
+/** The children a new level raised (QT-81 c), and a log line each. */
+interface IRaised {
+  accounts: { code: string; companyId: string | null }[];
+  entries: IAuditEntry[];
+}
+
+const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
+
+/** 3c: a level other than the one it starts from needs "Đổi chính sách" (QT-81). */
+const assertPolicyRight = (
+  policy: IPolicyRight,
+  level: EManualControlLevel,
+  from: EManualControlLevel,
+): void => {
+  if (level !== from && !policy.mayChange) {
+    throw accountPolicyChangeDeniedError(policy.companyName);
+  }
+};
+
+/**
+ * "Thêm tài khoản con" and "Sửa" (FIN-02 UC 4.2). The checks that read other accounts run in
+ * the serializable transaction that writes: two requests that would break QT-05 together cannot
+ * both pass them (E09, E10).
+ */
+@Injectable()
+export class AccountWritesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reads: AccountReadsService,
+    private readonly permissions: PermissionsService,
+    private readonly workingCompany: WorkingCompanyService,
+    private readonly auditLog: AuditLogService,
+    private readonly notices: AccountControlNoticesService,
+    private readonly users: UsersService,
+  ) {}
+
+  async create(
+    dto: CreateAccountDto,
+    user: IAuthUser,
+    context: IAuditContext,
+  ): Promise<IAccountViewRow> {
+    const companyId = workingCompanyOf(user);
+    const policy = await this.readPolicyRight(user, companyId);
+    try {
+      const id = await this.prisma.serializable(async (tx) => {
+        const created = await tx.account.create({
+          data: await this.composeNewAccount(tx, dto, companyId, policy),
+          select: ACCOUNT_SELECT,
+        });
+        await this.auditLog.record(
+          tx,
+          context,
+          composeAccountEntry(EAuditAction.Create, created, null, created),
+        );
+        return created.id;
+      });
+      return await this.reads.findOne(user, id);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw accountCodeTakenError();
+      }
+      throw error;
+    }
+  }
+
+  async update(
+    id: string,
+    dto: UpdateAccountDto,
+    user: IAuthUser,
+    context: IAuditContext,
+  ): Promise<IAccountViewRow> {
+    const companyId = workingCompanyOf(user);
+    const policy = await this.readPolicyRight(user, companyId);
+    // Read before the transaction: it calls nothing outside the database it may run again on.
+    const actor = await this.users.findOne(user.id);
+    const noticeIds = await this.prisma.serializable(async (tx) => {
+      const account = await tx.account.findFirst({
+        where: { id, ...visibleAt(companyId) },
+        select: ACCOUNT_SELECT,
+      });
+      if (!account) {
+        throw new NotFoundException('Account not found');
+      }
+      const parent = await this.findParent(tx, account.parentId, companyId);
+      const level = dto.manualControlLevel ?? account.manualControlLevel;
+      if (parent && isLooserControlLevel(level, parent.manualControlLevel)) {
+        throw accountControlLooserError();
+      }
+      assertPolicyRight(policy, level, account.manualControlLevel);
+      const asked = Object.fromEntries(
+        ACCOUNT_TRACKING_FIELDS.map((field) => [field, dto[field] ?? account[field]]),
+      );
+      const tracking = inheritTracking(parent ?? NO_TRACKING, asked);
+      const fields = {
+        name: dto.name ?? account.name,
+        nameEn: dto.nameEn === undefined ? account.nameEn : dto.nameEn,
+        ...tracking,
+        isForeignMonetaryItem: dto.isForeignMonetaryItem ?? account.isForeignMonetaryItem,
+        postingLocked: dto.postingLocked ?? account.postingLocked,
+      };
+      await tx.account.update({ where: { id }, data: { ...fields, manualControlLevel: level } });
+      const isLevelChanged = level !== account.manualControlLevel;
+      const raised = isLevelChanged
+        ? await this.raiseChildren(tx, account, level)
+        : { accounts: [], entries: [] };
+      const entries = [
+        ...(await this.cascadeTracking(tx, account, tracking)),
+        ...composeUpdateEntries(account, fields, level),
+        ...raised.entries,
+      ];
+      const ids = isLevelChanged
+        ? await this.notices.recordLevelChanged(tx, {
+            companyId: account.companyId,
+            actorId: user.id,
+            actorName: actor.name,
+            actorRole: policy.roleName,
+            changedAt: new Date(),
+            accountCode: account.code,
+            before: account.manualControlLevel,
+            after: level,
+            raised: raised.accounts,
+          })
+        : [];
+      await this.auditLog.record(tx, context, entries);
+      return ids;
+    });
+    this.notices.dispatch(noticeIds);
+    return this.reads.findOne(user, id);
+  }
+
+  /**
+   * Issue #5: the accounts below that a stricter level would raise with it, for the confirm
+   * dialog of "Sửa". The save reads them again: what it raises is what its notice names.
+   */
+  async previewRaise(
+    id: string,
+    level: EManualControlLevel,
+    user: IAuthUser,
+  ): Promise<IAccountRaisePreview> {
+    const companyId = workingCompanyOf(user);
+    const account = await this.prisma.account.findFirst({
+      where: { id, ...visibleAt(companyId) },
+      select: { id: true },
+    });
+    if (!account) {
+      throw new NotFoundException('Account not found');
+    }
+    const all = await this.prisma.account.findMany({ select: RAISE_SELECT });
+    const seen = await this.permissions.findCompaniesWithCell(this.prisma, [user.id], FIN02_VIEW);
+    return splitRaisedCodes(findRaisedChildren(all, id, level), seen.get(user.id) ?? new Set());
+  }
+
+  /** The new row, checked in the order of the diagram of UC 4.2: 4b, 4b1, 4c, 4f, 4g, 3b. */
+  private async composeNewAccount(
+    tx: Prisma.TransactionClient,
+    dto: CreateAccountDto,
+    companyId: string,
+    policy: IPolicyRight,
+  ): Promise<Prisma.AccountUncheckedCreateInput> {
+    const isShared = dto.scope === EAccountScope.Shared;
+    await this.assertCodeFree(tx, dto.code, isShared ? null : companyId);
+    const parent = await this.findParent(tx, dto.parentId, companyId);
+    if (!isShared && !parent) {
+      throw accountParentRequiredError();
+    }
+    if (parent && !hasParentCodePrefix(dto.code, parent.code)) {
+      throw accountCodePrefixError(parent.code);
+    }
+    if (isShared && parent?.company) {
+      throw accountSharedUnderOwnError(parent.code, parent.company.name);
+    }
+    if (parent?.status === ECatalogStatus.Inactive) {
+      throw accountParentNotActiveError(parent.code);
+    }
+    const parentLevel = parent?.manualControlLevel ?? EManualControlLevel.Free;
+    const manualControlLevel = dto.manualControlLevel ?? parentLevel;
+    if (isLooserControlLevel(manualControlLevel, parentLevel)) {
+      throw accountControlLooserError();
+    }
+    assertPolicyRight(policy, manualControlLevel, parentLevel);
+    return {
+      companyId: isShared ? null : companyId,
+      code: dto.code,
+      name: dto.name,
+      nameEn: dto.nameEn ?? null,
+      parentId: parent?.id ?? null,
+      level: parent ? parent.level + 1 : 1,
+      type: dto.type,
+      balanceNature: dto.balanceNature,
+      ...inheritTracking(parent ?? NO_TRACKING, dto),
+      isForeignMonetaryItem: dto.isForeignMonetaryItem ?? parent?.isForeignMonetaryItem === true,
+      postingLocked: dto.postingLocked === true,
+      manualControlLevel,
+      status: ECatalogStatus.Active,
+    };
+  }
+
+  /**
+   * 4b: a shared code is unique in the group, an own one in its company and among the shared.
+   * 4b1: a new shared code may not be a company's own. The unique indexes back the first rule.
+   */
+  private async assertCodeFree(
+    tx: Prisma.TransactionClient,
+    code: string,
+    companyId: string | null,
+  ): Promise<void> {
+    const taken = await tx.account.findMany({
+      where: { code },
+      select: { companyId: true, company: { select: { name: true } } },
+    });
+    if (taken.some((row) => row.companyId === null || row.companyId === companyId)) {
+      throw accountCodeTakenError();
+    }
+    const owner = taken.find((row) => row.company !== null)?.company;
+    if (companyId === null && owner) {
+      throw accountCodeOwnedByCompanyError(code, owner.name);
+    }
+  }
+
+  /** A parent the working company sees, or none; a parent of another company is not found. */
+  private async findParent(
+    db: Prisma.TransactionClient,
+    parentId: string | null | undefined,
+    companyId: string,
+  ): Promise<TParentRow | null> {
+    if (!parentId) {
+      return null;
+    }
+    const parent = await db.account.findFirst({
+      where: { id: parentId, ...visibleAt(companyId) },
+      select: PARENT_SELECT,
+    });
+    if (!parent) {
+      throw new NotFoundException('Parent account not found');
+    }
+    return parent;
+  }
+
+  /** QT-08: a dimension turned on here is turned on in every account below, at any company. */
+  private async cascadeTracking(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+    tracking: TAccountTracking,
+  ): Promise<IAuditEntry[]> {
+    const turnedOn = ACCOUNT_TRACKING_FIELDS.filter((field) => tracking[field] && !account[field]);
+    if (turnedOn.length === 0) {
+      return [];
+    }
+    const all = await tx.account.findMany({ select: { id: true, parentId: true } });
+    const below = collectSubtree(account.id, new Map(all.map((a) => [a.id, a.parentId])));
+    below.delete(account.id);
+    const children = await tx.account.findMany({
+      where: { id: { in: [...below] }, OR: turnedOn.map((field) => ({ [field]: false })) },
+      select: ACCOUNT_SELECT,
+    });
+    const set = Object.fromEntries(turnedOn.map((field) => [field, true]));
+    await tx.account.updateMany({ where: { id: { in: children.map((c) => c.id) } }, data: set });
+    return children.map((child) => {
+      const diff = diffFields(child, set);
+      return composeAccountEntry(EAuditAction.Update, child, diff.before, diff.after);
+    });
+  }
+
+  /**
+   * QT-81 c, issue #5: every account below, at any company, looser than the new level is raised to
+   * it in the same transaction; one as strict or stricter keeps its own.
+   */
+  private async raiseChildren(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+    level: EManualControlLevel,
+  ): Promise<IRaised> {
+    const all = await tx.account.findMany({ select: RAISE_SELECT });
+    const raised = findRaisedChildren(all, account.id, level);
+    if (raised.length === 0) {
+      return { accounts: [], entries: [] };
+    }
+    await tx.account.updateMany({
+      where: { id: { in: raised.map((child) => child.id) } },
+      data: { manualControlLevel: level },
+    });
+    return {
+      accounts: raised,
+      entries: raised.map((child) => composeRaisedEntry(child, level, account.code)),
+    };
+  }
+
+  /**
+   * 3c: whether the caller holds "Đổi chính sách" at the working company. Read before the
+   * transaction, which may run again: the level it is compared with is read inside it.
+   */
+  private async readPolicyRight(user: IAuthUser, companyId: string): Promise<IPolicyRight> {
+    const held = await this.permissions.findHeld(user.id, companyId);
+    if (hasPermission(held, EAuditModule.Fin02, EPermissionAction.ChangePolicy)) {
+      const roleName = await this.permissions.findGrantingRoleName(
+        user.id,
+        companyId,
+        CHANGE_POLICY,
+      );
+      return { mayChange: true, companyName: '', roleName: roleName ?? '' };
+    }
+    const company = await this.workingCompany.findById(companyId);
+    return { mayChange: false, companyName: company?.name ?? '', roleName: '' };
+  }
+}

@@ -77,6 +77,8 @@ export interface ICompanyListItem {
   /** As on the detail: two decimals and a dot (`92.00`); `null` without a parent. */
   ownershipRatio: string | null;
   isDualRoleAllowed: boolean;
+  /** People holding, here, a pair of roles only dual roles allow (QT-36a); 0 when not allowed. */
+  dualRoleHolderCount: number;
   status: ECompanyStatus;
 }
 
@@ -139,6 +141,8 @@ export interface ICompanyDetail {
   chiefAccountant: IPersonRef | null;
   legalRepresentative: IPersonRef | null;
   isDualRoleAllowed: boolean;
+  /** As on the list: people holding a pair of roles only dual roles allow. */
+  dualRoleHolderCount: number;
   status: ECompanyStatus;
   evidences: IDualRoleEvidence[];
   /** Sent back with an edit: a save is refused when someone else saved in between. */
@@ -148,15 +152,19 @@ export interface ICompanyDetail {
 
 /**
  * Body of `POST /companies`: the fields of the Add dialog. The currency (VND) and the regime
- * (Circular 99) are set by the system. The evidence file joins this request with plan step 20.
+ * (Circular 99) are set by the system. No chief accountant: nobody holds that role at a company
+ * not yet created (QT-38), so it is chosen later in the Edit dialog. The evidence file joins this
+ * request once files can be sent from the screen (TASK-1148).
  */
 export interface ICreateCompanyInput {
   code: string;
   name: string;
   shortName: string | null;
   taxCode: string | null;
+  address: string | null;
   parentId: string | null;
   ownershipRatio: string | null;
+  legalRepresentativeId: string | null;
   isDualRoleAllowed: boolean;
 }
 
@@ -192,6 +200,8 @@ export interface IPersonOption {
 export interface ICompanyCreateOptions {
   /** Active companies. */
   parentCompanies: ICodedRef[];
+  /** Active users. */
+  legalRepresentatives: IPersonOption[];
 }
 
 /** `GET /companies/:id/form-options`: what the Edit dialog chooses from. */

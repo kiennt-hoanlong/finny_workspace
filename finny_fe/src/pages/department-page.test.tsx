@@ -21,6 +21,7 @@ import {
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
+import { ToastProvider } from '@mindra-ui';
 
 import { routes } from '../router';
 
@@ -30,6 +31,8 @@ const VIEW = composePermissionCode(EAuditModule.Fin01Hr, EPermissionAction.View)
 /** Figma names the company by its short name on this page (736:295173, 739:97574). */
 const MINDRA = { ...mindraFixture, name: 'Công ty TNHH Mindra', shortName: 'Mindra' };
 const ROW_BUTTONS = ['Lịch sử thay đổi', 'Sửa', 'Ngừng dùng', 'Xóa'];
+const SUBTITLE =
+  'Cây phòng ban của Mindra. Sửa, Ngừng dùng, Dùng lại, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn.';
 const NOTE_3E =
   'Người này chưa giữ vai trò Quản lý ở pháp nhân này nên phiếu của phòng ban sẽ do Tổng giám đốc duyệt. Hãy báo quản trị viên nếu cần gán vai trò';
 
@@ -56,7 +59,9 @@ const renderApp = (route = '/system/departments', width = 1440) => {
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider locale="vi">
-        <RouterProvider router={router} />
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -66,6 +71,24 @@ const renderApp = (route = '/system/departments', width = 1440) => {
 const answerTree = (tree: IDepartmentTree): void => {
   server.use(http.get('*/api/backend/departments', () => HttpResponse.json(tree)));
 };
+
+/** The backend refuses a write on a department with `code`. */
+const refuse = (
+  method: 'post' | 'delete',
+  path: string,
+  code: EApiErrorCode,
+  mentions: string[] = [],
+): void => {
+  server.use(
+    http[method](`*/api/backend/departments/${path}`, () =>
+      HttpResponse.json({ code, message: 'refused', mentions }, { status: 409 }),
+    ),
+  );
+};
+
+/** The toast at the top right: a status for a result, an alert for a refusal. */
+const findToast = async (role: 'status' | 'alert', text: string): Promise<HTMLElement> =>
+  screen.findByText(text, { selector: `[role="${role}"] *` });
 
 const findRow = async (code: string): Promise<HTMLElement> => {
   const table = await screen.findByRole('table');
@@ -99,11 +122,8 @@ describe('department page', () => {
     renderApp();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Phòng ban' })).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Cây phòng ban của Mindra. Sửa, Ngừng dùng, Xóa, Lịch sử thay đổi áp dụng cho dòng đang chọn.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(SUBTITLE)).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Đường dẫn' })).not.toBeInTheDocument();
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row');
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -113,6 +133,8 @@ describe('department page', () => {
       'KDBộ phận Kinh doanh0Ngừng dùng',
       'QCBộ phận QCĐặng Thu Trang2Đang dùng',
     ]);
+    expect(screen.getByRole('heading', { level: 2, name: 'Phòng ban' })).toBeInTheDocument();
+    expect(screen.getByText('4 phòng ban')).toBeInTheDocument();
     const tabs = screen.getByRole('navigation', { name: 'Quản trị' });
     expect(
       within(tabs)
@@ -139,9 +161,9 @@ describe('department page', () => {
     await selectRow('QC');
     expect(await findRow('QC')).toHaveAttribute('aria-selected', 'true');
     expect(buttonNames()).toEqual([...ROW_BUTTONS, 'Thêm phòng ban']);
-    // Inactive: no "Ngừng dùng"; "Dùng lại" has no design.
+    // Inactive: "Dùng lại" in place of "Ngừng dùng" (Figma 824:13910).
     await selectRow('KD');
-    expect(buttonNames()).toEqual(['Lịch sử thay đổi', 'Sửa', 'Xóa', 'Thêm phòng ban']);
+    expect(buttonNames()).toEqual(['Lịch sử thay đổi', 'Sửa', 'Dùng lại', 'Xóa', 'Thêm phòng ban']);
   });
 
   it('selects the row a link names (H32)', async () => {
@@ -162,9 +184,42 @@ describe('department page', () => {
     await findRow('QC');
 
     await waitFor(() => expect(buttonNames()).toEqual(['Lịch sử thay đổi']));
-    // Figma draws the sentence only for a writer: the part about the buttons is left out.
-    expect(screen.getByText('Cây phòng ban của Mindra.')).toBeInTheDocument();
-    expect(screen.queryByText(/Sửa, Ngừng dùng, Xóa/)).not.toBeInTheDocument();
+    // Figma 824:14879 keeps the whole sentence and adds rule 6b under it.
+    expect(screen.getByText(SUBTITLE)).toBeInTheDocument();
+    expect(screen.getByText('Chỉ người giữ vai trò Nhân sự thêm, sửa được')).toBeInTheDocument();
+  });
+
+  it('does not show rule 6b to a user who may add departments', async () => {
+    renderApp();
+    await findRow('QC');
+
+    expect(screen.queryByText(/Chỉ người giữ vai trò Nhân sự/)).not.toBeInTheDocument();
+  });
+
+  describe('a company without departments (Figma 824:15104)', () => {
+    it('says there is none, and opens "Thêm phòng ban" from the empty state', async () => {
+      answerTree({ canCreate: true, rows: [] });
+      renderApp();
+
+      expect(await screen.findByText('Chưa có phòng ban nào')).toBeInTheDocument();
+      expect(
+        screen.getByText('Bấm Thêm phòng ban để dựng cây phòng ban của pháp nhân này.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Cây phòng ban của Mindra.')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      const [, emptyStateButton] = screen.getAllByRole('button', { name: 'Thêm phòng ban' });
+      if (!emptyStateButton) throw new Error('No button in the empty state');
+      await userEvent.click(emptyStateButton);
+      expect(await screen.findByRole('dialog', { name: 'Thêm phòng ban' })).toBeInTheDocument();
+    });
+
+    it('offers no button to a user who may not add one', async () => {
+      answerTree({ canCreate: false, rows: [] });
+      renderApp();
+
+      expect(await screen.findByText('Chưa có phòng ban nào')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Thêm phòng ban' })).not.toBeInTheDocument();
+    });
   });
 
   it('folds all but "Xóa" and "Thêm phòng ban" into "…" on a tablet (Figma 736:295490)', async () => {
@@ -192,7 +247,52 @@ describe('department page', () => {
     await findRow('QC');
     await press('Ngừng dùng');
 
-    await waitFor(() => expect(ids).toEqual(['d-qc']));
+    expect(await findToast('status', 'Đã ngừng dùng phòng ban QC')).toBeInTheDocument();
+    expect(ids).toEqual(['d-qc']);
+  });
+
+  it('says why a department with active children cannot stop (5a, Figma 824:13663)', async () => {
+    refuse('post', ':id/deactivate', EApiErrorCode.DepartmentHasActiveChildren);
+    renderApp('/system/departments?department=d-bgd');
+    await findRow('BGD');
+    await press('Ngừng dùng');
+
+    expect(
+      await findToast(
+        'alert',
+        'Phòng ban còn phòng ban con đang dùng. Hãy ngừng dùng các phòng ban con trước',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('uses the selected inactive department again (Figma 824:13148)', async () => {
+    const ids: unknown[] = [];
+    server.use(
+      http.post('*/api/backend/departments/:id/reactivate', ({ params }) => {
+        ids.push(params.id);
+        return HttpResponse.json(departmentTreeFixture.rows[2]);
+      }),
+    );
+    renderApp('/system/departments?department=d-kd');
+    await findRow('KD');
+    await press('Dùng lại');
+
+    expect(await findToast('status', 'Đã dùng lại phòng ban KD')).toBeInTheDocument();
+    expect(ids).toEqual(['d-kd']);
+  });
+
+  it('names the inactive parent when a department cannot be used again (5b, Figma 824:13399)', async () => {
+    refuse('post', ':id/reactivate', EApiErrorCode.DepartmentParentInactive, ['PT']);
+    renderApp('/system/departments?department=d-kd');
+    await findRow('KD');
+    await press('Dùng lại');
+
+    expect(
+      await findToast(
+        'alert',
+        'Phòng ban cha PT đang ngừng dùng. Hãy dùng lại phòng ban cha trước',
+      ),
+    ).toBeInTheDocument();
   });
 
   describe('"Thêm phòng ban"', () => {
@@ -218,13 +318,14 @@ describe('department page', () => {
       await userEvent.click(await screen.findByRole('option', { name: 'QC · Bộ phận QC' }));
       await press('Lưu');
 
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(await findToast('status', 'Đã lưu phòng ban BGD')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(bodies).toEqual([
         { code: 'KT', name: 'Nhóm Kiểm thử tự động', parentId: 'd-qc', headEmployeeId: null },
       ]);
     });
 
-    it('says the code is taken under the code (3b, R25)', async () => {
+    it('says under each field why it was refused (3b, 3d, R25)', async () => {
       server.use(
         http.post('*/api/backend/departments', () =>
           HttpResponse.json(
@@ -248,8 +349,30 @@ describe('department page', () => {
       const alerts = await screen.findAllByRole('alert');
       expect(alerts.map((alert) => alert.textContent)).toEqual([
         'Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác',
+        'Tài khoản A đã bị khóa. Hãy chọn người khác',
       ]);
     });
+  });
+
+  it('shows note 3e in "Thêm phòng ban" once a head without the Manager role is chosen', async () => {
+    renderApp();
+    await press('Thêm phòng ban');
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm phòng ban' });
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Trưởng phòng' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Đặng Thu Trang' }));
+
+    expect(dialog).toHaveTextContent(`${NOTE_3E}Vẫn lưu được.`);
+  });
+
+  it('marks a missing name before sending (3a)', async () => {
+    renderApp();
+    await press('Thêm phòng ban');
+    await userEvent.type(await screen.findByLabelText('Mã phòng ban'), 'UD');
+    await press('Lưu');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa nhập Tên phòng ban. Hãy nhập đủ các trường bắt buộc',
+    );
   });
 
   describe('"Sửa phòng ban"', () => {
@@ -275,7 +398,8 @@ describe('department page', () => {
       expect(dialog).not.toHaveTextContent(NOTE_3E);
       await press('Lưu');
 
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(await findToast('status', 'Đã lưu phòng ban QC')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(bodies).toEqual([
         {
           name: 'Bộ phận QC',
@@ -305,9 +429,27 @@ describe('department page', () => {
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await findToast('status', 'Đã xóa phòng ban KD')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(ids).toEqual(['d-kd']);
     await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('closes the question and says why a used department cannot go (6a, Figma 824:14633)', async () => {
+    refuse('delete', ':id', EApiErrorCode.DepartmentInUse);
+    renderApp('/system/departments?department=d-qc');
+    await findRow('QC');
+    await press('Xóa');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa' }));
+
+    expect(
+      await findToast(
+        'alert',
+        'Phòng ban đã được dùng nên không xóa được. Hãy ngừng dùng phòng ban này',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await findRow('QC')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows the change history of the selected department, newest first (H28)', async () => {
@@ -326,6 +468,26 @@ describe('department page', () => {
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('narrows the history to the days chosen (Figma 824:15244)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/backend/departments/:id/history', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(departmentHistoryFixture);
+      }),
+    );
+    renderApp('/system/departments?department=d-qc');
+    await findRow('QC');
+    await press('Lịch sử thay đổi');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Từ ngày'), '01/01/2027');
+    await userEvent.type(within(dialog).getByLabelText('Đến ngày'), '12/01/2027');
+
+    await waitFor(() =>
+      expect(asked.at(-1)).toBe('?page=1&limit=50&from=2027-01-01&to=2027-01-12'),
+    );
   });
 
   it('shows a department created without a parent by code and name alone', async () => {

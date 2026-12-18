@@ -81,6 +81,22 @@ export const EMPLOYEE_HISTORY_FIELDS: readonly IHistoryField[] = [
   { field: ERecordHistoryField.RehireDate, key: 'rehireDate' },
 ];
 
+/** The fields of an account of the chart, in the order of its form (FIN-02 Bảng 4.2). */
+export const ACCOUNT_HISTORY_FIELDS: readonly IHistoryField[] = [
+  { field: ERecordHistoryField.Name, key: 'name' },
+  { field: ERecordHistoryField.NameEn, key: 'nameEn' },
+  { field: ERecordHistoryField.TracksPartner, key: 'tracksPartner' },
+  { field: ERecordHistoryField.TracksForeignCurrency, key: 'tracksForeignCurrency' },
+  { field: ERecordHistoryField.RequiresEmployee, key: 'requiresEmployee' },
+  { field: ERecordHistoryField.RequiresDepartment, key: 'requiresDepartment' },
+  { field: ERecordHistoryField.RequiresProject, key: 'requiresProject' },
+  { field: ERecordHistoryField.RequiresExpenseItem, key: 'requiresExpenseItem' },
+  { field: ERecordHistoryField.RequiresCashSource, key: 'requiresCashSource' },
+  { field: ERecordHistoryField.ForeignMonetaryItem, key: 'isForeignMonetaryItem' },
+  { field: ERecordHistoryField.PostingLocked, key: 'postingLocked' },
+  { field: ERecordHistoryField.ManualControlLevel, key: 'manualControlLevel' },
+];
+
 const STATUS_CHANGES: Readonly<Record<string, ERecordHistoryChange>> = {
   'ACTIVE>INACTIVE': ERecordHistoryChange.Deactivated,
   'INACTIVE>ACTIVE': ERecordHistoryChange.Reactivated,
@@ -127,6 +143,7 @@ export const explodeHistoryLine = (
       after: null,
       reference: null,
       createdUnderId: null,
+      followedCode: null,
       ...rest,
     });
   };
@@ -165,6 +182,7 @@ export const explodeHistoryLine = (
         before: show(before[key]),
         after: show(after[key]),
         reference: reference ?? null,
+        followedCode: typeof after.followedCode === 'string' ? after.followedCode : null,
       });
     });
   }

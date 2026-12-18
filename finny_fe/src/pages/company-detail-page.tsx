@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 
 import { ForbiddenState, NotFoundState, PageTitle } from '@/components/common';
 import { AdminTabs, usePermission } from '@/features/access';
-import { CompanyBreadcrumb, CompanyDetail, useCompanyQuery } from '@/features/company';
+import { CompanyDetail, useCompanyQuery } from '@/features/company';
 import { hasErrorCode } from '@/lib';
 import { Skeleton } from '@mindra-ui';
 
@@ -33,7 +33,7 @@ const CompanyDetailContent = ({ id }: { id: string }) => {
   );
 };
 
-/** FIN-01 UC 4.6, the company page (Figma 739:96211), for a user with View on FIN-01. */
+/** FIN-01 UC 4.6, the company page (Figma 822:12494), for a user with View on FIN-01. */
 export const CompanyDetailPage = () => {
   const { id = '' } = useParams();
   const canView = usePermission(EAuditModule.Fin01, EPermissionAction.View);
@@ -42,7 +42,6 @@ export const CompanyDetailPage = () => {
 
   return (
     <article className={styles.page}>
-      <CompanyBreadcrumb />
       <AdminTabs />
       <CompanyDetailContent id={id} />
     </article>

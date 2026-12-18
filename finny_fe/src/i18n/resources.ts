@@ -1,4 +1,5 @@
 import enAccessReview from './locales/en/access-review.json';
+import enAccount from './locales/en/account.json';
 import enCommon from './locales/en/common.json';
 import enCompany from './locales/en/company.json';
 import enDepartment from './locales/en/department.json';
@@ -8,6 +9,7 @@ import enProfile from './locales/en/profile.json';
 import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
 import viAccessReview from './locales/vi/access-review.json';
+import viAccount from './locales/vi/account.json';
 import viCommon from './locales/vi/common.json';
 import viCompany from './locales/vi/company.json';
 import viDepartment from './locales/vi/department.json';
@@ -30,6 +32,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     employee: viEmployee,
     role: viRole,
     accessReview: viAccessReview,
+    account: viAccount,
   },
   en: {
     common: enCommon,
@@ -41,5 +44,6 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     employee: enEmployee,
     role: enRole,
     accessReview: enAccessReview,
+    account: enAccount,
   },
 };

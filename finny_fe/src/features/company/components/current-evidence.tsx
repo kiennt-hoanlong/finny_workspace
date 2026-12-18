@@ -2,30 +2,29 @@ import { useTranslation } from 'react-i18next';
 
 import { cn, FileTextIcon } from '@mindra-ui';
 
-import { formatFileSize, getFileTypeLabel } from '../format';
 import styles from './company.module.css';
 
 import type { IDualRoleEvidence } from '@finny/shared';
 
 /**
- * The evidence file in use, under the mark of "Sửa pháp nhân" (Figma 736:265657). New files are
- * uploaded on the company page, as the line says.
+ * "Tệp căn cứ" of "Sửa pháp nhân" (Figma 822:11920): the file in use. A new file is uploaded on
+ * the company page and the old one is kept (QT-36c g), so the file is not removed here.
  */
 export const CurrentEvidence = ({ evidence }: { evidence: IDualRoleEvidence }) => {
   const { t } = useTranslation('company');
 
   return (
-    <div className={cn(styles.wide, styles.evidence)}>
-      <FileTextIcon aria-hidden="true" />
-      <div className={styles.evidenceText}>
-        <span className="mindra-text-sm-medium">{evidence.fileName}</span>
-        <span className={cn(styles.evidenceNote, 'mindra-text-xs-regular')}>
-          {t('form.evidenceInUse', {
-            type: getFileTypeLabel(evidence.fileName),
-            size: formatFileSize(evidence.sizeBytes),
-          })}
+    <div className={cn(styles.wide, styles.evidenceField)}>
+      <p className={cn(styles.fileLabel, styles.required)}>{t('form.evidence')}</p>
+      <div className={styles.evidence}>
+        <FileTextIcon aria-hidden="true" />
+        <span className={cn(styles.evidenceText, 'mindra-text-sm-regular')}>
+          {evidence.fileName}
         </span>
       </div>
+      <p className={cn(styles.evidenceNote, 'mindra-text-xs-regular')}>
+        {t('form.evidenceCurrent')}
+      </p>
     </div>
   );
 };

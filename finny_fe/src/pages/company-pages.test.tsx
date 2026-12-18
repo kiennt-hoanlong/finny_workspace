@@ -2,7 +2,10 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  ECompanyStatus,
   EPermissionAction,
+  ERecordHistoryChange,
+  ERecordHistoryField,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -14,12 +17,14 @@ import { RouterProvider } from 'react-router/dom';
 import { I18nProvider } from '@/i18n';
 import {
   companyDetailFixture,
+  companyPageFixture,
   hoanLongFixture,
   server,
   sessionUserFixture,
   stubModalDialogs,
   stubViewportWidth,
 } from '@/test-utils';
+import { ToastProvider } from '@mindra-ui';
 
 import { routes } from '../router';
 
@@ -51,7 +56,9 @@ const renderApp = (route: string, permissions = [VIEW]) => {
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider locale="vi">
-        <RouterProvider router={router} />
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -94,10 +101,11 @@ describe('company pages', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   describe('the list', () => {
-    it('shows the columns of frame 736:265657, in the order of the codes (H01, B10)', async () => {
+    it('shows the columns of frame 822:11343, in the order of the codes (H01, B10)', async () => {
       renderApp('/system/companies');
 
       expect(
@@ -108,16 +116,34 @@ describe('company pages', () => {
       expect(header).toHaveTextContent(
         'MãTênMã số thuếCông ty mẹTỷ lệ sở hữu (%)Được kiêm nhiệmTrạng thái',
       );
-      // The root company has no ratio: empty.
-      expect(hoanLong).toHaveTextContent(/^HLCông ty Hoàn Long0101234567CóĐang hoạt động$/);
-      // Not marked: empty. Inactive: the design draws no label yet (plan B6).
-      expect(mindra).toHaveTextContent(/^MDRCông ty TNHH Mindra0109876543HL92,00$/);
+      // The root company has no ratio: empty. Marked: how many people hold dual roles.
+      expect(hoanLong).toHaveTextContent(/^HLCông ty Hoàn Long01012345671 ngườiĐang hoạt động$/);
+      // Not marked: empty.
+      expect(mindra).toHaveTextContent(/^MDRCông ty TNHH Mindra0109876543HL92,00Ngừng hoạt động$/);
+      expect(screen.getByRole('region', { name: 'Pháp nhân' })).toHaveTextContent(
+        '2 pháp nhân · sắp theo mã',
+      );
       expect(within(table).getByRole('link', { name: 'Công ty TNHH Mindra' })).toHaveAttribute(
         'href',
         MDR_PATH,
       );
       const tabs = screen.getByRole('navigation', { name: 'Quản trị' });
       expect(within(tabs).getByRole('link', { current: 'page' })).toHaveTextContent('Pháp nhân');
+    });
+
+    it('asks the backend for the status chosen in "Trạng thái" (step 1, Bảng 3.8)', async () => {
+      const statuses: (string | null)[] = [];
+      server.use(
+        http.get('*/api/backend/companies', ({ request }) => {
+          statuses.push(new URL(request.url).searchParams.get('status'));
+          return HttpResponse.json(companyPageFixture);
+        }),
+      );
+      renderApp('/system/companies');
+      await screen.findByRole('table');
+      await choose('Trạng thái', 'Ngừng hoạt động');
+
+      await waitFor(() => expect(statuses).toEqual([null, ECompanyStatus.Inactive]));
     });
 
     it('offers "Thêm pháp nhân" only when the backend says so (2a, R01)', async () => {
@@ -147,26 +173,29 @@ describe('company pages', () => {
         await screen.findByRole('heading', { level: 1, name: 'MDR · Công ty TNHH Mindra' }),
       ).toBeInTheDocument();
       expect(screen.getByText('Đang hoạt động', { selector: 'span' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Thông tin chung' })).toBeInTheDocument();
-      expect(screen.getAllByRole('tab')).toHaveLength(1);
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Thông tin chung',
+        'Lịch sử thay đổi',
+      ]);
       const info = screen.getByRole('region', { name: 'Thông tin chung' });
       expect(info).toHaveTextContent('Tỷ lệ sở hữu của công ty mẹ92,00%');
       expect(info).toHaveTextContent('Công ty mẹHL · Hoàn Long');
       expect(info).toHaveTextContent('Chế độ kế toánThông tư 99');
       expect(info).toHaveTextContent('Kế toán trưởngNguyễn Minh Khoa');
-      expect(info).toHaveTextContent('Được kiêm nhiệmCó');
+      expect(info).toHaveTextContent('Được kiêm nhiệmCó · 2 người đang kiêm nhiệm');
+      expect(screen.queryByText(/chưa có kế toán trưởng/)).not.toBeInTheDocument();
       const files = screen.getByRole('region', { name: 'Tệp căn cứ' });
       expect(files).toHaveTextContent(
         'Tệp mới ở trên. Tải nhầm thì tải tệp đúng lên, không gỡ tệp',
       );
       const [, newest, oldest] = within(files).getAllByRole('row');
       expect(newest).toHaveTextContent(
-        'Xac-nhan-sieu-nho-2027-ban-ky.pdf10/01/2027Trần Đức ToànĐang dùng',
+        'Xac-nhan-sieu-nho-2027-ban-ky.pdf10/01/2027Trần Đức ToànĐang dùngMở',
       );
-      expect(oldest).toHaveTextContent(/^Xac-nhan-sieu-nho-2027.pdf04\/01\/2027Trần Đức Toàn$/);
+      expect(oldest).toHaveTextContent(/^Xac-nhan-sieu-nho-2027.pdf04\/01\/2027Trần Đức ToànMở$/);
     });
 
-    it('shows the buttons the backend allows, never one the design has no dialog for (H03, B3, B4)', async () => {
+    it('shows the buttons the backend allows, and "Mở" on every file (H03, B3, B4)', async () => {
       renderApp(MDR_PATH);
 
       await screen.findByRole('heading', { level: 1 });
@@ -174,16 +203,125 @@ describe('company pages', () => {
         .getAllByRole('button')
         .map((button) => button.textContent)
         .filter((text) => ['Sửa', 'Ngừng hoạt động', 'Tải tệp căn cứ', 'Mở'].includes(text));
-      expect(buttons).toEqual(['Sửa', 'Ngừng hoạt động']);
+      expect(buttons).toEqual(['Sửa', 'Ngừng hoạt động', 'Mở', 'Mở']);
     });
 
-    it('shows no write button when the backend allows none (R01, R13, R20)', async () => {
+    it('saves an evidence file from the menu of "Mở" (step 4, QT-36c f, B4)', async () => {
+      const paths: string[] = [];
+      server.use(
+        http.get('*/api/backend/companies/:id/evidences/:evidenceId/file', ({ request }) => {
+          paths.push(new URL(request.url).pathname);
+          return new HttpResponse('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } });
+        }),
+      );
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:file-1' }));
+      const saved: string[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function recordClick(
+        this: HTMLAnchorElement,
+      ) {
+        saved.push(this.download);
+      });
+      renderApp(MDR_PATH);
+
+      const files = await screen.findByRole('region', { name: 'Tệp căn cứ' });
+      const [, newest] = within(files).getAllByRole('row');
+      await userEvent.click(within(newest as HTMLElement).getByRole('button', { name: 'Mở' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Tải xuống' }));
+
+      await waitFor(() => expect(saved).toEqual(['Xac-nhan-sieu-nho-2027-ban-ky.pdf']));
+      expect(paths).toEqual([
+        `/api/backend/companies/${companyDetailFixture.id}/evidences/ev-2/file`,
+      ]);
+    });
+
+    it('shows no write button when the backend allows none, and says who may (R01, R13, R20)', async () => {
       answerDetail({ ...companyDetailFixture, actions: NO_ACTIONS });
       renderApp(MDR_PATH);
 
       await screen.findByRole('heading', { level: 1 });
       expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Ngừng hoạt động' })).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Chỉ quản trị viên tại Hoàn Long thêm, sửa, ngừng hoạt động pháp nhân.'),
+      ).toBeInTheDocument();
+    });
+
+    it('asks for a chief accountant while the company has none (step 6, H06, QT-38)', async () => {
+      answerDetail({ ...companyDetailFixture, chiefAccountant: null, evidences: [] });
+      renderApp(MDR_PATH);
+
+      expect(
+        await screen.findByText(
+          'Pháp nhân chưa có kế toán trưởng. Hãy chọn kế toán trưởng trước khi ghi sổ bút toán đầu tiên',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Thông tin chung' })).toHaveTextContent(
+        'Kế toán trưởngChưa chọn',
+      );
+      expect(screen.queryByRole('region', { name: 'Tệp căn cứ' })).not.toBeInTheDocument();
+    });
+
+    it('shows the root company without a parent or a ratio (Figma 822:12743)', async () => {
+      answerDetail({
+        ...companyDetailFixture,
+        isRoot: true,
+        parent: null,
+        ownershipRatio: null,
+        isDualRoleAllowed: false,
+        dualRoleHolderCount: 0,
+      });
+      renderApp(MDR_PATH);
+
+      const info = await screen.findByRole('region', { name: 'Thông tin chung' });
+      expect(info).toHaveTextContent('Công ty mẹKhông có (công ty mẹ của nhóm)');
+      expect(info).not.toHaveTextContent('Tỷ lệ sở hữu');
+      expect(info).toHaveTextContent('Được kiêm nhiệmKhông');
+    });
+
+    it('lists the changes of the company in its history tab (step 9, B5)', async () => {
+      const queries: string[] = [];
+      server.use(
+        http.get('*/api/backend/companies/:id/history', ({ request }) => {
+          queries.push(new URL(request.url).search);
+          return HttpResponse.json({
+            items: [
+              {
+                id: 'h-1',
+                occurredAt: '2027-01-05T08:40:00.000Z',
+                actorName: 'Trần Đức Toàn',
+                change: ERecordHistoryChange.Updated,
+                field: ERecordHistoryField.OwnershipRatio,
+                before: '90.00',
+                after: '92.00',
+                parentName: null,
+                followedCode: null,
+              },
+              {
+                id: 'h-2',
+                occurredAt: '2027-01-04T01:15:00.000Z',
+                actorName: 'Trần Đức Toàn',
+                change: ERecordHistoryChange.Updated,
+                field: ERecordHistoryField.ChiefAccountant,
+                before: null,
+                after: 'Nguyễn Minh Khoa',
+                parentName: null,
+                followedCode: null,
+              },
+            ],
+            meta: { page: 1, limit: 50, total: 2, totalPages: 1 },
+          });
+        }),
+      );
+      renderApp(MDR_PATH);
+      await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+
+      const history = await screen.findByRole('region', { name: 'Lịch sử thay đổi · MDR' });
+      expect(history).toHaveTextContent('Mới nhất ở trên · 2 mốc trong khoảng ngày đã chọn');
+      const [, ratio, chief] = within(history).getAllByRole('row');
+      expect(ratio).toHaveTextContent('Trần Đức ToànĐổi tỷ lệ sở hữu90,00%92,00%');
+      expect(chief).toHaveTextContent('Đổi kế toán trưởng(chưa có)Nguyễn Minh Khoa');
+      expect(queries).toEqual(['?page=1&limit=50']);
+      expect(screen.getByRole('textbox', { name: 'Từ ngày' })).toBeInTheDocument();
     });
 
     it('says the company does not exist for an unknown id', async () => {
@@ -201,13 +339,14 @@ describe('company pages', () => {
   });
 
   describe('"Thêm pháp nhân"', () => {
+    let router: ReturnType<typeof renderApp>;
     const openDialog = async (): Promise<HTMLElement> => {
-      renderApp('/system/companies');
+      router = renderApp('/system/companies');
       await press('Thêm pháp nhân');
       return screen.getByRole('dialog', { name: 'Thêm pháp nhân' });
     };
 
-    it('has the fields the design draws, VND read-only (H04)', async () => {
+    it('has the fields of Figma 822:11754, VND and Circular 99 read-only (H04)', async () => {
       const dialog = await openDialog();
 
       expect(dialog).toHaveTextContent(
@@ -215,12 +354,18 @@ describe('company pages', () => {
       );
       expect(screen.getByLabelText('Đồng tiền hạch toán')).toHaveValue('VND');
       expect(screen.getByLabelText('Đồng tiền hạch toán')).toHaveAttribute('readonly');
-      expect(screen.queryByLabelText('Địa chỉ')).not.toBeInTheDocument();
-      expect(screen.queryByLabelText('Kế toán trưởng')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Chế độ kế toán')).toHaveValue('Thông tư 99');
+      expect(screen.getByLabelText('Địa chỉ')).toBeInTheDocument();
+      const chief = screen.getByRole('combobox', { name: 'Kế toán trưởng' });
+      expect(chief).toBeDisabled();
+      expect(chief).toHaveTextContent('Chọn sau, trước khi ghi sổ bút toán đầu tiên');
+      expect(
+        screen.getByRole('combobox', { name: 'Người đại diện theo pháp luật' }),
+      ).toBeInTheDocument();
       expect(screen.queryByText('Tệp căn cứ')).not.toBeInTheDocument();
     });
 
-    it('adds the company with a dot in the ratio, then closes (H04)', async () => {
+    it('adds the company with a dot in the ratio, then opens it with a toast (H04, step 5)', async () => {
       const bodies = recordWrites('post', '*/api/backend/companies');
       await openDialog();
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
@@ -229,6 +374,8 @@ describe('company pages', () => {
       await userEvent.type(screen.getByLabelText('Mã số thuế'), '0109876543-001');
       await choose('Công ty mẹ', 'HL · Hoàn Long');
       await userEvent.type(screen.getByLabelText('Tỷ lệ sở hữu của công ty mẹ (%)'), '92,00');
+      await userEvent.type(screen.getByLabelText('Địa chỉ'), '12 Trần Phú');
+      await choose('Người đại diện theo pháp luật', 'Lê Quốc Bảo');
       await press('Lưu');
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -238,11 +385,17 @@ describe('company pages', () => {
           name: 'Công ty Mindra Bắc',
           shortName: 'Mindra Bắc',
           taxCode: '0109876543-001',
+          address: '12 Trần Phú',
           parentId: hoanLongFixture.id,
           ownershipRatio: '92.00',
+          legalRepresentativeId: 'u-gd',
           isDualRoleAllowed: false,
         },
       ]);
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Đã thêm pháp nhân MDR. Bạn được gán vai trò Quản trị tại pháp nhân này',
+      );
+      expect(router.state.location.pathname).toBe(MDR_PATH);
     });
 
     it('marks the missing fields and a wrong tax code before sending (4a, 4d, R03, R09)', async () => {
@@ -291,7 +444,7 @@ describe('company pages', () => {
       expect(screen.getByRole('dialog', { name: 'Thêm pháp nhân' })).toBeInTheDocument();
     });
 
-    it('stays open and says nothing for a refusal the design has no sentence for (B1)', async () => {
+    it('says the sentences of UC 4.6 under the fields Figma has none for (4b, 4c)', async () => {
       const bodies = recordWrites(
         'post',
         '*/api/backend/companies',
@@ -305,9 +458,27 @@ describe('company pages', () => {
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
       await press('Lưu');
 
-      await waitFor(() => expect(bodies).toHaveLength(1));
+      const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
+      expect(alerts).toEqual([
+        'Mã số thuế đã được khai báo cho pháp nhân MDR. Hãy kiểm tra lại',
+        'Chưa chọn công ty mẹ. Hãy chọn một pháp nhân đang hoạt động',
+      ]);
+      expect(bodies).toHaveLength(1);
       expect(screen.getByRole('dialog', { name: 'Thêm pháp nhân' })).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('says above the fields why a save failed that no field explains', async () => {
+      recordWrites('post', '*/api/backend/companies', () =>
+        HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+      );
+      await openDialog();
+      await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
+      await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
+      await press('Lưu');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Bạn không có quyền thực hiện thao tác này.',
+      );
     });
   });
 
@@ -321,14 +492,16 @@ describe('company pages', () => {
     it("is filled with the company, the code, the company's currency and the regime read-only (H09, S1a)", async () => {
       const dialog = await openDialog();
 
-      expect(within(dialog).getByText('Công ty TNHH Mindra')).toBeInTheDocument();
+      expect(dialog).toHaveTextContent(
+        'Công ty TNHH Mindra · mã pháp nhân, đồng tiền hạch toán, chế độ kế toán chỉ xem',
+      );
       expect(await screen.findByLabelText('Mã pháp nhân')).toHaveAttribute('readonly');
       expect(screen.getByLabelText('Chế độ kế toán')).toHaveValue('Thông tư 99');
       expect(screen.getByLabelText('Tỷ lệ sở hữu của công ty mẹ (%)')).toHaveValue('92,00');
       const currency = screen.getByRole('textbox', { name: 'Đồng tiền hạch toán' });
       expect(currency).toHaveValue(companyDetailFixture.currency);
       expect(currency).toHaveAttribute('readonly');
-      expect(currency).not.toBeRequired();
+      expect(currency).toBeRequired();
       expect(screen.queryByRole('combobox', { name: 'Đồng tiền hạch toán' })).toBeNull();
       expect(screen.getByRole('combobox', { name: 'Công ty mẹ' })).toHaveTextContent(
         'HL · Hoàn Long',
@@ -338,11 +511,11 @@ describe('company pages', () => {
       );
       expect(screen.getByLabelText('Được kiêm nhiệm')).toBeChecked();
       expect(dialog).toHaveTextContent(
-        'Xac-nhan-sieu-nho-2027-ban-ky.pdfTệp căn cứ đang dùng · PDF, 312 KB · tệp mới tải ở trang chi tiết pháp nhân',
+        'Tệp căn cứXac-nhan-sieu-nho-2027-ban-ky.pdfĐang dùng · tải tệp mới thì tệp cũ vẫn được giữ',
       );
     });
 
-    it('saves every field with the version it was opened with, then closes (H09, H10)', async () => {
+    it('saves every field with the version it was opened with, then closes with a toast (H09, H10)', async () => {
       const bodies = recordWrites('patch', '*/api/backend/companies/:id');
       await openDialog();
       const address = await screen.findByLabelText('Địa chỉ');
@@ -367,6 +540,7 @@ describe('company pages', () => {
         },
       ]);
       expect(bodies[0]).not.toHaveProperty('currency');
+      expect(screen.getByRole('status')).toHaveTextContent('Đã lưu pháp nhân MDR');
     });
 
     it('says who lacks the chief accountant role under the field (S1b, R10)', async () => {
@@ -391,12 +565,52 @@ describe('company pages', () => {
       );
     });
 
+    it('locks the parent and the ratio of the root company (4c, B7)', async () => {
+      const bodies = recordWrites('patch', '*/api/backend/companies/:id');
+      answerDetail({
+        ...companyDetailFixture,
+        isRoot: true,
+        parent: null,
+        ownershipRatio: null,
+      });
+      await openDialog();
+
+      const parent = await screen.findByRole('combobox', { name: 'Công ty mẹ' });
+      expect(parent).toBeDisabled();
+      expect(parent).toHaveTextContent('Không có (công ty mẹ của nhóm)');
+      expect(screen.getByLabelText('Tỷ lệ sở hữu của công ty mẹ (%)')).toHaveAttribute('readonly');
+      await press('Lưu');
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ parentId: null, ownershipRatio: null });
+    });
+
+    it('names who still holds dual roles when the mark is taken off (S1c)', async () => {
+      recordWrites(
+        'patch',
+        '*/api/backend/companies/:id',
+        refuseFields([
+          {
+            field: 'isDualRoleAllowed',
+            code: EApiErrorCode.DualRoleHoldersRemain,
+            mentions: ['Quản trị viên', 'Kế toán trưởng'],
+          },
+        ]),
+      );
+      await openDialog();
+      await userEvent.click(await screen.findByLabelText('Được kiêm nhiệm'));
+      await press('Lưu');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Không bỏ được Được kiêm nhiệm: Quản trị viên, Kế toán trưởng đang giữ cặp vai trò được kiêm nhiệm tại pháp nhân này. Hãy gỡ bớt một vai trò trước',
+      );
+    });
+
     it('shows no evidence block for a company without a file', async () => {
       answerDetail({ ...companyDetailFixture, evidences: [] });
       const dialog = await openDialog();
 
       await screen.findByLabelText('Địa chỉ');
-      expect(dialog).not.toHaveTextContent('Tệp căn cứ đang dùng');
+      expect(dialog).not.toHaveTextContent('Tệp căn cứ');
     });
   });
 
@@ -417,9 +631,10 @@ describe('company pages', () => {
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(bodies).toEqual([{}]);
+      expect(screen.getByRole('status')).toHaveTextContent('Đã ngừng hoạt động pháp nhân MDR');
     });
 
-    it('stays open for a refusal the design has no sentence for (N1a, B1)', async () => {
+    it('says why in a toast when the company is the working one (N1a)', async () => {
       recordWrites('post', '*/api/backend/companies/:id/deactivate', () =>
         HttpResponse.json({ code: EApiErrorCode.CompanyIsWorkingCompany }, { status: 409 }),
       );
@@ -429,11 +644,90 @@ describe('company pages', () => {
       await waitFor(() => expect(dialog).toHaveTextContent('3 phiên'));
       await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng hoạt động' }));
 
-      await waitFor(() =>
-        expect(within(dialog).getByRole('button', { name: 'Ngừng hoạt động' })).toBeEnabled(),
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Bạn đang làm việc ở pháp nhân này. Hãy chuyển sang pháp nhân khác trước khi ngừng hoạt động',
       );
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('names the subsidiaries that stop a deactivation (N1c)', async () => {
+    recordWrites('post', '*/api/backend/companies/:id/deactivate', () =>
+      HttpResponse.json(
+        { code: EApiErrorCode.CompanyHasActiveSubsidiaries, mentions: ['Mindra'] },
+        { status: 409 },
+      ),
+    );
+    renderApp(MDR_PATH);
+    await press('Ngừng hoạt động');
+    const dialog = screen.getByRole('dialog', { name: 'Ngừng hoạt động pháp nhân MDR?' });
+    await waitFor(() => expect(dialog).toHaveTextContent('3 phiên'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng hoạt động' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Pháp nhân này đang là công ty mẹ của Mindra. Hãy đổi công ty mẹ của các pháp nhân đó trước',
+    );
+  });
+
+  describe('"Hoạt động lại"', () => {
+    const INACTIVE = {
+      ...companyDetailFixture,
+      status: ECompanyStatus.Inactive,
+      actions: { ...NO_ACTIONS, canReactivate: true },
+    };
+
+    it('shows an inactive company as drawn, then reactivates it with a toast (H19)', async () => {
+      answerDetail(INACTIVE);
+      const bodies = recordWrites('post', '*/api/backend/companies/:id/reactivate');
+      renderApp(MDR_PATH);
+
+      expect(await screen.findByText('Pháp nhân đang ngừng hoạt động')).toBeInTheDocument();
+      expect(screen.getByText('Ngừng hoạt động', { selector: 'span' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
+      await press('Hoạt động lại');
+      const dialog = screen.getByRole('dialog', { name: 'Cho pháp nhân MDR hoạt động lại?' });
+      expect(dialog).toHaveTextContent(
+        'Mindra ghi dữ liệu được như trước. Tổng giám đốc nhận thông báo ngay. Người có vai trò ở Mindra chọn lại Mindra để làm việc.',
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hoạt động lại' }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Pháp nhân MDR đã hoạt động lại');
+      expect(bodies).toEqual([{}]);
+    });
+
+    it('names the inactive parent that stops a reactivation (N3a)', async () => {
+      answerDetail(INACTIVE);
+      recordWrites('post', '*/api/backend/companies/:id/reactivate', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.CompanyParentInactive, mentions: ['HL'] },
+          { status: 409 },
+        ),
+      );
+      renderApp(MDR_PATH);
+      await press('Hoạt động lại');
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Hoạt động lại' }),
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Công ty mẹ HL đang ngừng hoạt động. Hãy cho công ty mẹ hoạt động lại trước',
+      );
+    });
+
+    it('says why in a toast when nobody can administer the company (N3b)', async () => {
+      answerDetail(INACTIVE);
+      recordWrites('post', '*/api/backend/companies/:id/reactivate', () =>
+        HttpResponse.json({ code: EApiErrorCode.CompanyHasNoActiveAdministrator }, { status: 409 }),
+      );
+      renderApp(MDR_PATH);
+      await press('Hoạt động lại');
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Hoạt động lại' }),
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Pháp nhân chưa có quản trị viên đang hoạt động.',
+      );
     });
   });
 });

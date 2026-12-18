@@ -24,7 +24,7 @@ import styles from './employee.module.css';
 
 import type { TRecordHistoryValue } from '@finny/shared';
 
-import type { IHistoryRange } from '../types';
+import type { IHistoryRange } from '@/lib';
 
 const show = (value: TRecordHistoryValue): string => (typeof value === 'string' ? value : '');
 

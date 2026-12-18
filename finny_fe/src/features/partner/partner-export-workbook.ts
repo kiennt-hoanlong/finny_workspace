@@ -1,12 +1,12 @@
 import { PARTNER_IMPORT_FLAG_WORDS } from '@finny/shared';
 
-import { headerCell, textCell } from './workbook';
+import { headerCell, textCell } from '@/lib';
 
 import type { IPartnerExportRow } from '@finny/shared';
 import type { TFunction } from 'i18next';
 import type { Cell, Row } from 'write-excel-file/browser';
 
-import type { TWorkbookSheet } from './workbook';
+import type { TWorkbookSheet } from '@/lib';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;

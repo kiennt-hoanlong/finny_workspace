@@ -1,0 +1,124 @@
+import { useState } from 'react';
+
+import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { useWritePermission } from '@/features/access';
+import { useSessionQuery } from '@/features/auth';
+import { isApiError } from '@/lib';
+import { Button, Callout, Card, cn } from '@mindra-ui';
+
+import { useAccountFilter, useAccountListQuery, useSelectedAccount } from '../hooks';
+import { useAccountErrorText } from '../use-account-error-text';
+import { useAccountExport } from '../use-account-export';
+import { AccountDetailPanel } from './account-detail-panel';
+import { AccountFilters } from './account-filters';
+import { AccountTreeTable } from './account-tree-table';
+import styles from './account.module.css';
+
+import type { IAccountView } from '@finny/shared';
+import type { ReactNode } from 'react';
+
+interface INotice {
+  text: string;
+  tone: 'success' | 'destructive';
+}
+
+interface IAccountScreenProps {
+  loading: ReactNode;
+  renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
+}
+
+/** The sentence of the last export: how many accounts, 6a or 6b. */
+const useExportNotice = (exporter: ReturnType<typeof useAccountExport>): INotice | null => {
+  const { t } = useTranslation('account');
+  const errorText = useAccountErrorText();
+  if (exporter.failure?.step === 'write')
+    return { text: t('error.exportFailed'), tone: 'destructive' };
+  if (exporter.failure) return { text: errorText(exporter.failure.error), tone: 'destructive' };
+  if (exporter.exportedCount !== null) {
+    return { text: t('notice.exported', { count: exporter.exportedCount }), tone: 'success' };
+  }
+  return null;
+};
+
+/** The title, the filters, the tree and the detail of the selected account, once the tree is here. */
+const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
+  const { t } = useTranslation('account');
+  const company = useSessionQuery().data?.activeCompany;
+  const filter = useAccountFilter();
+  const { selected, select } = useSelectedAccount(rows);
+  const [notice, setNotice] = useState<INotice | null>(null);
+  const exporter = useAccountExport();
+  const exportNotice = useExportNotice(exporter);
+  const canExport = useWritePermission(EAuditModule.Fin02, EPermissionAction.Export);
+  const shown = notice ?? exportNotice;
+
+  const handleExport = (): void => {
+    setNotice(
+      rows.length === 0 ? { text: t('error.ACCOUNT_EXPORT_EMPTY'), tone: 'destructive' } : null,
+    );
+    if (rows.length > 0) exporter.start(filter);
+  };
+
+  return (
+    <div className={styles.screen}>
+      <header className={styles.header}>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('page.title')}</h1>
+        <div className={styles.actions}>
+          {canExport ? (
+            <Button disabled={exporter.isExporting} onClick={handleExport} variant="outline">
+              {t('action.export')}
+            </Button>
+          ) : null}
+        </div>
+      </header>
+      <p className={cn(styles.subtitle, 'mindra-text-sm-regular')}>
+        {t('page.subtitle', { company: company?.name ?? '' })}
+      </p>
+      {shown ? <Callout title={shown.text} tone={shown.tone} /> : null}
+      <AccountFilters />
+      <div className={cn(styles.body, selected && styles.bodyWithDetail)}>
+        <Card className={styles.tableCard}>
+          {rows.length === 0 ? (
+            <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('empty')}</p>
+          ) : (
+            <div className={styles.tableScroll}>
+              <AccountTreeTable onSelect={select} rows={rows} selectedId={selected?.id} />
+            </div>
+          )}
+        </Card>
+        {selected ? (
+          <AccountDetailPanel
+            account={selected}
+            onNotice={(text, tone) => setNotice({ text, tone })}
+            onSelect={select}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * "Danh mục › Hệ thống tài khoản" (FIN-02 UC 4.1, 4.2). A refusal of the backend, such as the
+ * administrator role at any company (4b), shows its sentence in the page's place.
+ */
+export const AccountScreen = ({ loading, renderError }: IAccountScreenProps) => {
+  const filter = useAccountFilter();
+  const query = useAccountListQuery(filter);
+  const errorText = useAccountErrorText();
+
+  if (query.isPending) return loading;
+  if (query.isError) {
+    if (isApiError(query.error) && query.error.status === 403) {
+      return <Callout title={errorText(query.error)} tone="destructive" />;
+    }
+    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
+    const handleRetry = (): void => {
+      void query.refetch();
+    };
+    return renderError({ onRetry: handleRetry, requestId });
+  }
+  return <AccountTreeView rows={query.data} />;
+};

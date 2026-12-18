@@ -1,9 +1,12 @@
+import { useState } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { formatVnDateTime } from '@/lib';
 import {
   Button,
   DataGrid,
+  DateRange,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -23,16 +26,23 @@ import styles from './department.module.css';
 
 import type { IDepartment } from '@finny/shared';
 
+import type { IHistoryRange } from '@/lib';
+
 interface IDepartmentHistoryDialogProps {
   department: IDepartment;
   isOpen: boolean;
   onClose: () => void;
 }
 
-/** The newest changes, a first page of 50: the design draws no pagination and no date filter. */
-const DepartmentHistoryTable = ({ id }: { id: string }) => {
+interface IDepartmentHistoryTableProps {
+  id: string;
+  range: IHistoryRange;
+}
+
+/** The newest changes in the range, a first page of 50: the design draws no pagination. */
+const DepartmentHistoryTable = ({ id, range }: IDepartmentHistoryTableProps) => {
   const { t } = useTranslation('department');
-  const { data, error } = useDepartmentHistoryQuery(id);
+  const { data, error } = useDepartmentHistoryQuery(id, range);
 
   if (error) throw error;
   if (!data) return <Skeleton aria-busy="true" className={styles.skeleton} />;
@@ -72,7 +82,26 @@ const DepartmentHistoryTable = ({ id }: { id: string }) => {
   );
 };
 
-/** "Lịch sử thay đổi" of a department (FIN-01 UC 4.7, step 7; Figma 739:97278), newest first. */
+/** "Từ ngày" and "Đến ngày" over the table (Figma 824:15244); empty leaves that side open. */
+const DepartmentHistoryRange = ({ id }: { id: string }) => {
+  const { t } = useTranslation(['department', 'common']);
+  const [range, setRange] = useState<IHistoryRange>({ from: null, to: null });
+
+  return (
+    <>
+      <DateRange
+        fromLabel={t('history.from', { ns: 'common' })}
+        onValueChange={setRange}
+        pickerLabel={t('history.pickDate', { ns: 'common' })}
+        toLabel={t('history.to', { ns: 'common' })}
+        value={range}
+      />
+      <DepartmentHistoryTable id={id} range={range} />
+    </>
+  );
+};
+
+/** "Lịch sử thay đổi" of a department (FIN-01 UC 4.7, step 7; Figma 824:15244), newest first. */
 export const DepartmentHistoryDialog = ({
   department,
   isOpen,
@@ -88,7 +117,7 @@ export const DepartmentHistoryDialog = ({
         </DialogTitle>
         <DialogDescription>{t('history.description')}</DialogDescription>
       </DialogHeader>
-      <DepartmentHistoryTable id={department.id} />
+      <DepartmentHistoryRange id={department.id} />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('history.close')}

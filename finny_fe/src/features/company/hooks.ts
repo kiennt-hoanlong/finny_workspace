@@ -1,25 +1,42 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryStates } from 'nuqs';
 
 import { authKeys, useSessionQuery } from '@/features/auth';
 
-import { createCompany, deactivateCompany, updateCompany } from './api';
+import {
+  createCompany,
+  deactivateCompany,
+  getCompanyEvidenceFile,
+  reactivateCompany,
+  updateCompany,
+} from './api';
 import {
   companyCreateOptionsOptions,
   companyDeactivationPreviewOptions,
   companyDetailOptions,
   companyEditOptionsOptions,
+  companyHistoryOptions,
   companyKeys,
   companyListActionsOptions,
   companyListOptions,
 } from './queries';
+import { companyListSearchParams } from './search-params';
 
 import type { ICompanyDetail } from '@finny/shared';
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { IHistoryRange } from '@/lib';
+
 /** The list has one page while the design draws no pagination (fewer than 50 companies). */
 const FIRST_PAGE = 1;
 
-export const useCompaniesQuery = () => useQuery(companyListOptions(FIRST_PAGE));
+export const useCompanyListParams = () => useQueryStates(companyListSearchParams);
+
+/** The list under the status filter of the URL; the rows on screen stay while the next load. */
+export const useCompaniesQuery = () => {
+  const [{ status }] = useCompanyListParams();
+  return useQuery({ ...companyListOptions(FIRST_PAGE, status), placeholderData: keepPreviousData });
+};
 
 export const useCompanyListActionsQuery = () => useQuery(companyListActionsOptions);
 
@@ -29,17 +46,21 @@ export const useCompanyQuery = (id: string) => useQuery(companyDetailOptions(id)
 
 export const useCompanyEditOptionsQuery = (id: string) => useQuery(companyEditOptionsOptions(id));
 
+export const useCompanyHistoryQuery = (id: string, range: IHistoryRange) =>
+  useQuery({ ...companyHistoryOptions(id, range), placeholderData: keepPreviousData });
+
 export const useCompanyDeactivationPreviewQuery = (id: string) =>
   useQuery(companyDeactivationPreviewOptions(id));
 
 /**
- * A saved company is shown at once; the lists, and the companies the top bar switches between,
- * are read again.
+ * A saved company is shown at once; the lists, its history, and the companies the top bar
+ * switches between are read again.
  */
 const showSaved = async (queryClient: QueryClient, saved: ICompanyDetail): Promise<void> => {
   queryClient.setQueryData(companyKeys.detail(saved.id), saved);
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: companyKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: companyKeys.histories(saved.id) }),
     queryClient.invalidateQueries({ queryKey: authKeys.companies }),
   ]);
 };
@@ -80,3 +101,14 @@ export const useDeactivateCompanyMutation = () => {
     onSuccess: async (saved) => showSaved(queryClient, saved),
   });
 };
+
+export const useReactivateCompanyMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: reactivateCompany,
+    onSuccess: async (saved) => showSaved(queryClient, saved),
+  });
+};
+
+/** Fetches an evidence file when "Mở" asks for it: nothing is cached, each click reads it again. */
+export const useEvidenceFileMutation = () => useMutation({ mutationFn: getCompanyEvidenceFile });

@@ -63,4 +63,26 @@ describe('validateEnv', () => {
   ])('rejects TRUST_PROXY=%s (it would trust every caller or is not an address)', (value) => {
     expect(() => validateEnv({ ...valid, TRUST_PROXY: value })).toThrow(/TRUST_PROXY/);
   });
+
+  describe('mail provider', () => {
+    it('sends through SMTP when no provider is named', () => {
+      expect(validateEnv(valid).MAIL_PROVIDER).toBe('smtp');
+    });
+
+    it('accepts Resend with its API key', () => {
+      const env = validateEnv({ ...valid, MAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_test' });
+      expect(env.MAIL_PROVIDER).toBe('resend');
+      expect(env.RESEND_API_KEY).toBe('re_test');
+    });
+
+    it.each([undefined, ''])('refuses Resend without its API key (%p)', (key) => {
+      expect(() => validateEnv({ ...valid, MAIL_PROVIDER: 'resend', RESEND_API_KEY: key })).toThrow(
+        /RESEND_API_KEY: required when MAIL_PROVIDER is resend/,
+      );
+    });
+
+    it('refuses a provider it does not know', () => {
+      expect(() => validateEnv({ ...valid, MAIL_PROVIDER: 'sendgrid' })).toThrow(/MAIL_PROVIDER/);
+    });
+  });
 });

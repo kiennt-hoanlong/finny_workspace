@@ -214,5 +214,10 @@
   },
   "money": {
     "vnd": "{{amount}} đ"
+  },
+  "history": {
+    "from": "From",
+    "to": "To",
+    "pickDate": "Pick a date"
   }
 }

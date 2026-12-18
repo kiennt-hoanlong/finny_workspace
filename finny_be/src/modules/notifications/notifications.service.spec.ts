@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { OutboxStatus } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
+import { MailSendError } from '../../mail/mail-transport';
 import { MailService } from '../../mail/mail.service';
 import { UsersService } from '../users/users.service';
 import { ENotificationKind } from './notification-kinds';
@@ -63,6 +64,7 @@ describe('NotificationsService', () => {
 
       expect(mail.send).toHaveBeenCalledWith(
         expect.objectContaining({ to: 'qc@mindra.vn', subject: 'Finny: tài khoản bị khóa tạm' }),
+        { idempotencyKey: `notice/${NOTICE_ID}` },
       );
       expect(prisma.notificationOutbox.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -149,6 +151,52 @@ describe('NotificationsService', () => {
       expect(prisma.notificationOutbox.update).toHaveBeenCalledTimes(2);
     });
 
+    it('carries one idempotency key on every try, so a retry never mails twice', async () => {
+      mail.send.mockRejectedValueOnce(new MailSendError('Resend 500: busy', true));
+
+      await service.deliver(NOTICE_ID);
+      await jest.advanceTimersByTimeAsync(RETRY_MS);
+
+      expect(mail.send).toHaveBeenCalledTimes(2);
+      expect(mail.send.mock.calls.map(([, options]: unknown[]) => options)).toEqual([
+        { idempotencyKey: `notice/${NOTICE_ID}` },
+        { idempotencyKey: `notice/${NOTICE_ID}` },
+      ]);
+      expect(prisma.notificationOutbox.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: OutboxStatus.SENT }) as object,
+        }),
+      );
+    });
+
+    it('carries the same key when the notice is sent twice at once', async () => {
+      await Promise.all([service.deliver(NOTICE_ID), service.deliver(NOTICE_ID)]);
+
+      expect(mail.send.mock.calls.map(([, options]: unknown[]) => options)).toEqual([
+        { idempotencyKey: `notice/${NOTICE_ID}` },
+        { idempotencyKey: `notice/${NOTICE_ID}` },
+      ]);
+    });
+
+    it('is not tried again when the mail service refuses it for good', async () => {
+      mail.send.mockRejectedValue(
+        new MailSendError('Resend 422: The domain is not verified', false),
+      );
+
+      await expect(service.deliver(NOTICE_ID)).resolves.toBe(false);
+      await jest.advanceTimersByTimeAsync(RETRY_MS * 5);
+
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      expect(prisma.notificationOutbox.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: OutboxStatus.FAILED,
+            lastError: 'Resend 422: The domain is not verified',
+          }) as object,
+        }),
+      );
+    });
+
     it('never fails the caller, whatever goes wrong', async () => {
       prisma.notificationOutbox.findUnique.mockRejectedValue(new Error('database down'));
 
@@ -185,6 +233,8 @@ describe('NotificationsService', () => {
           to: input.email,
           text: expect.stringContaining(input.password) as string,
         }),
+        // Sent once and never again: no idempotency key is needed.
+        undefined,
       );
       expect(JSON.stringify(prisma.notificationOutbox.create.mock.calls)).not.toContain(
         input.password,
@@ -234,6 +284,7 @@ describe('NotificationsService', () => {
 
     expect(mail.send).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'qc@mindra.vn', subject: 'Finny: email đăng nhập đã đổi' }),
+      { idempotencyKey: `notice/${NOTICE_ID}` },
     );
   });
 });

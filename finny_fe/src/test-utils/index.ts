@@ -3,3 +3,4 @@ export * from './msw';
 export * from './render-with-providers';
 export * from './session';
 export * from './viewport';
+export * from './account';

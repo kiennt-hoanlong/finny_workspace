@@ -1,6 +1,4 @@
 {
-  "breadcrumb": "Đường dẫn",
-  "admin": "Quản trị",
   "yes": "Có",
   "status": {
     "ACTIVE": "Đang hoạt động",
@@ -20,14 +18,28 @@
       "ownershipRatio": "Tỷ lệ sở hữu (%)",
       "dualRole": "Được kiêm nhiệm",
       "status": "Trạng thái"
-    }
+    },
+    "cardTitle": "Pháp nhân",
+    "count": "{{count}} pháp nhân · sắp theo mã",
+    "statusFilter": "Trạng thái",
+    "allStatuses": "Tất cả trạng thái",
+    "dualRoleCount": "{{count}} người"
   },
   "detail": {
     "infoTab": "Thông tin chung",
     "infoTitle": "Thông tin chung",
     "ownershipRatio": "Tỷ lệ sở hữu của công ty mẹ",
     "percent": "{{ratio}}%",
-    "status": "Trạng thái"
+    "status": "Trạng thái",
+    "historyTab": "Lịch sử thay đổi",
+    "notChosen": "Chưa chọn",
+    "rootParent": "Không có (công ty mẹ của nhóm)",
+    "dualRoleCount": "Có · {{count}} người đang kiêm nhiệm",
+    "noChiefAccountant": "Pháp nhân chưa có kế toán trưởng. Hãy chọn kế toán trưởng trước khi ghi sổ bút toán đầu tiên",
+    "noChiefAccountantHint": "Gán vai trò Kế toán trưởng ở Người dùng › Gán vai trò, rồi chọn ở Sửa.",
+    "inactiveTitle": "Pháp nhân đang ngừng hoạt động",
+    "inactiveBody": "Mọi việc ghi dữ liệu của {{name}} bị chặn, trừ bốn việc vẫn được làm khi ngừng hoạt động. Không sửa được thông tin cho tới khi hoạt động lại.",
+    "viewOnly": "Chỉ quản trị viên tại Hoàn Long thêm, sửa, ngừng hoạt động pháp nhân."
   },
   "evidence": {
     "title": "Tệp căn cứ",
@@ -37,12 +49,18 @@
       "fileName": "Tên tệp",
       "uploadedAt": "Ngày tải",
       "uploadedBy": "Người tải",
-      "inUse": "Đang dùng"
-    }
+      "inUse": "Đang dùng",
+      "actions": "Thao tác"
+    },
+    "open": "Mở",
+    "openMenu": "Mở tệp {{name}}",
+    "view": "Xem",
+    "download": "Tải xuống"
   },
   "action": {
     "edit": "Sửa",
-    "deactivate": "Ngừng hoạt động"
+    "deactivate": "Ngừng hoạt động",
+    "reactivate": "Hoạt động lại"
   },
   "form": {
     "createTitle": "Thêm pháp nhân",
@@ -64,7 +82,6 @@
     "dualRoleHint": "Cho phép một người giữ cặp Kế toán hoặc Kế toán trưởng với Thủ quỹ, và quản trị viên giữ thêm Quản lý, Người lập phiếu",
     "evidence": "Tệp căn cứ",
     "evidenceDrop": "Kéo tệp vào đây hoặc bấm để chọn",
-    "evidenceInUse": "Tệp căn cứ đang dùng · {{type}}, {{size}} · tệp mới tải ở trang chi tiết pháp nhân",
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
@@ -72,12 +89,66 @@
       "codeTaken": "Mã pháp nhân đã được dùng. Hãy chọn mã khác",
       "taxCodeInvalid": "Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001",
       "evidenceMissing": "Chưa có tệp căn cứ hợp lệ cho Được kiêm nhiệm. Hãy tải lên văn bản doanh nghiệp tự xác nhận, dạng PDF hoặc ảnh, tối đa 20 MB",
-      "chiefAccountantRoleMissing": "{{name}} chưa giữ vai trò Kế toán trưởng tại pháp nhân này. Hãy gán vai trò trước khi chọn"
-    }
+      "chiefAccountantRoleMissing": "{{name}} chưa giữ vai trò Kế toán trưởng tại pháp nhân này. Hãy gán vai trò trước khi chọn",
+      "taxCodeTaken": "Mã số thuế đã được khai báo cho pháp nhân {{name}}. Hãy kiểm tra lại",
+      "parentRequired": "Chưa chọn công ty mẹ. Hãy chọn một pháp nhân đang hoạt động",
+      "parentCycle": "Công ty mẹ không hợp lệ vì tạo vòng lặp giữa các pháp nhân. Hãy chọn pháp nhân khác",
+      "ratioInvalid": "Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 0 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ",
+      "userLocked": "Tài khoản {{name}} đã bị khóa. Hãy chọn người khác",
+      "dualRoleHoldersRemain": "Không bỏ được Được kiêm nhiệm: {{name}} đang giữ cặp vai trò được kiêm nhiệm tại pháp nhân này. Hãy gỡ bớt một vai trò trước"
+    },
+    "editDescription": "{{name}} · mã pháp nhân, đồng tiền hạch toán, chế độ kế toán chỉ xem",
+    "chiefAccountantLater": "Chọn sau, trước khi ghi sổ bút toán đầu tiên",
+    "evidenceCurrent": "Đang dùng · tải tệp mới thì tệp cũ vẫn được giữ"
   },
   "deactivate": {
     "title": "Ngừng hoạt động pháp nhân {{code}}?",
     "description": "{{sessions}} phiên đang làm việc ở {{name}} sẽ kết thúc. Mọi việc ghi dữ liệu của {{name}} bị chặn, trừ bốn việc vẫn được làm khi ngừng hoạt động.",
     "reactivate": "Muốn dùng lại, bấm Hoạt động lại ở trang này."
+  },
+  "no": "Không",
+  "history": {
+    "title": "Lịch sử thay đổi · {{code}}",
+    "note": "Mới nhất ở trên · {{count}} mốc trong khoảng ngày đã chọn",
+    "system": "Hệ thống",
+    "column": {
+      "at": "Thời điểm",
+      "actor": "Người thao tác",
+      "change": "Việc",
+      "before": "Trước",
+      "after": "Sau"
+    },
+    "change": {
+      "CREATED": "Thêm pháp nhân",
+      "DEACTIVATED": "Ngừng hoạt động",
+      "REACTIVATED": "Hoạt động lại",
+      "EVIDENCE_UPLOADED": "Tải tệp căn cứ"
+    },
+    "field": {
+      "NAME": "Đổi tên",
+      "SHORT_NAME": "Đổi tên viết tắt",
+      "TAX_CODE": "Đổi mã số thuế",
+      "ADDRESS": "Đổi địa chỉ",
+      "PARENT": "Đổi công ty mẹ",
+      "OWNERSHIP_RATIO": "Đổi tỷ lệ sở hữu",
+      "CHIEF_ACCOUNTANT": "Đổi kế toán trưởng",
+      "LEGAL_REPRESENTATIVE": "Đổi người đại diện theo pháp luật",
+      "DUAL_ROLE_ALLOWED": "Đánh dấu Được kiêm nhiệm"
+    },
+    "unset": "(chưa có)"
+  },
+  "toast": {
+    "created": "Đã thêm pháp nhân {{code}}. Bạn được gán vai trò Quản trị tại pháp nhân này",
+    "saved": "Đã lưu pháp nhân {{code}}",
+    "deactivated": "Đã ngừng hoạt động pháp nhân {{code}}",
+    "reactivated": "Pháp nhân {{code}} đã hoạt động lại",
+    "isWorkingCompany": "Bạn đang làm việc ở pháp nhân này. Hãy chuyển sang pháp nhân khác trước khi ngừng hoạt động",
+    "noActiveAdministrator": "Pháp nhân chưa có quản trị viên đang hoạt động. Hãy mở khóa tài khoản của một người đang giữ vai trò Quản trị tại pháp nhân này, hoặc nhờ Tổng giám đốc Hoàn Long ký văn bản giao quyền quản trị trước",
+    "hasActiveSubsidiaries": "Pháp nhân này đang là công ty mẹ của {{name}}. Hãy đổi công ty mẹ của các pháp nhân đó trước",
+    "parentInactive": "Công ty mẹ {{name}} đang ngừng hoạt động. Hãy cho công ty mẹ hoạt động lại trước"
+  },
+  "reactivate": {
+    "title": "Cho pháp nhân {{code}} hoạt động lại?",
+    "description": "{{name}} ghi dữ liệu được như trước. Tổng giám đốc nhận thông báo ngay. Người có vai trò ở {{name}} chọn lại {{name}} để làm việc."
   }
 }

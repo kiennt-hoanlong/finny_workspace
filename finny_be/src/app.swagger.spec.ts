@@ -21,6 +21,7 @@ import { CompaniesController } from './modules/companies/companies.controller';
 import { CompanyCreationService } from './modules/companies/company-creation.service';
 import { CompanyDirectoryService } from './modules/companies/company-directory.service';
 import { CompanyEditsService } from './modules/companies/company-edits.service';
+import { CompanyEvidenceFilesService } from './modules/companies/company-evidence-files.service';
 import { CompanyStatusService } from './modules/companies/company-status.service';
 import { DepartmentStatusService } from './modules/departments/department-status.service';
 import { DepartmentTreeService } from './modules/departments/department-tree.service';
@@ -104,6 +105,7 @@ const SERVICES = [
   CompanyCreationService,
   CompanyEditsService,
   CompanyStatusService,
+  CompanyEvidenceFilesService,
   DepartmentTreeService,
   DepartmentWritesService,
   DepartmentStatusService,
@@ -146,8 +148,11 @@ const PLAIN_LIST_ROUTES = [
   'GET /employees/{id}/payroll-requests',
   'GET /payroll-requests/pending-for-me',
 ];
-/** The routes that answer a file itself (a bank document): no envelope, no JSON. */
-const FILE_ROUTES = ['GET /payroll-requests/{id}/document'];
+/** The routes that answer a file itself (an evidence file, a bank document): no envelope, no JSON. */
+const FILE_ROUTES = [
+  'GET /companies/{id}/evidences/{evidenceId}/file',
+  'GET /payroll-requests/{id}/document',
+];
 /** The routes whose `data` is `null` when there is nothing to answer with. */
 const NULLABLE_ROUTES = ['GET /partners/{id}/code-changes/pending'];
 

@@ -1,9 +1,10 @@
 import { EApiErrorCode, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 
+import { getErrorTextKey, hasErrorCode, isApiError, pickDrawnFieldErrors } from '@/lib';
+
 import type {
   IDepartment,
   IDepartmentFormOptions,
-  IDepartmentTreeRow,
   IRecordHistoryEntry,
   IUpdateDepartmentInput,
   TRecordHistoryValue,
@@ -46,9 +47,38 @@ export const isHeadWithoutManagerRole = (
   headEmployeeId: string,
 ): boolean => heads.some((head) => head.employeeId === headEmployeeId && !head.isManager);
 
-/** The one sentence "Thêm phòng ban" draws under a field (Figma 736:295173): 3b. */
-export const CREATE_DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInput> = {
-  code: { [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken' },
+const REQUIRED = { [EApiErrorCode.FieldRequired]: 'form.error.required' };
+
+/**
+ * The sentence under each field of "Thêm phòng ban" and "Sửa phòng ban" for a refusal of the
+ * backend, as UC 4.7 words it (3a to 3d). Figma draws 3b; the others take the same place.
+ */
+export const DEPARTMENT_DRAWN_ERRORS: TDrawnFieldErrors<keyof TDepartmentFormInput> = {
+  code: { ...REQUIRED, [EApiErrorCode.DepartmentCodeTaken]: 'form.error.codeTaken' },
+  name: REQUIRED,
+  parentId: { [EApiErrorCode.DepartmentParentInvalid]: 'form.error.parentInvalid' },
+  headEmployeeId: {
+    [EApiErrorCode.DepartmentHeadNotEmployed]: 'form.error.headNotEmployed',
+    [EApiErrorCode.DepartmentHeadNotLinked]: 'form.error.headNotLinked',
+    [EApiErrorCode.UserLocked]: 'form.error.headLocked',
+    [EApiErrorCode.CannotActOnSelf]: 'form.error.headIsSelf',
+  },
+};
+
+/**
+ * What to say above the fields of a department dialog for a refusal that is not about one field:
+ * a save made by someone else in between, a missing permission, a failure. `undefined` when every
+ * refused field has its sentence.
+ */
+export const getDepartmentSaveErrorKey = (error: unknown): string | undefined => {
+  if (!error) return undefined;
+  if (hasErrorCode(error, EApiErrorCode.FieldsRejected)) {
+    return pickDrawnFieldErrors(error, DEPARTMENT_DRAWN_ERRORS).length > 0
+      ? undefined
+      : 'common:error.unexpected';
+  }
+  if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) return 'common:error.changedSinceRead';
+  return `common:${getErrorTextKey(error)}`;
 };
 
 /** Key of the "Việc" of a history line in the `department` namespace (Figma 739:97278). */
@@ -70,12 +100,29 @@ export const getHistoryChangeKey = ({ change, field }: IRecordHistoryEntry): str
     ? HISTORY_FIELD_KEYS[field]
     : HISTORY_CHANGE_KEYS[change];
 
-/**
- * Whether the viewer may act on some row: the sentence about the row buttons is drawn only for a
- * writer (Figma 736:295173), and the backend says per row what the viewer may do.
- */
-export const hasRowActions = (rows: readonly IDepartmentTreeRow[]): boolean =>
-  rows.some(({ actions }) => actions.canEdit || actions.canDeactivate || actions.canDelete);
+/** The refusals the design draws as a red toast: 5a (824:13663), 5b (824:13399), 6a (824:14633). */
+const REFUSAL_KEYS: readonly (readonly [EApiErrorCode, string])[] = [
+  [EApiErrorCode.DepartmentHasActiveChildren, 'refusal.hasActiveChildren'],
+  [EApiErrorCode.DepartmentParentInactive, 'refusal.parentInactive'],
+  [EApiErrorCode.DepartmentInUse, 'refusal.inUse'],
+];
+
+export interface IDepartmentRefusalText {
+  /** A key of the `department` namespace, or of `common` for a failure no rule explains. */
+  key: string;
+  ns: 'department' | 'common';
+  /** 5b names the inactive parent by its code. */
+  parent: string;
+}
+
+/** The sentence of a refused stop, reuse or delete. */
+export const getDepartmentRefusalText = (error: unknown): IDepartmentRefusalText => {
+  const parent = isApiError(error) ? (error.mentions[0] ?? '') : '';
+  const refusal = REFUSAL_KEYS.find(([code]) => hasErrorCode(error, code));
+  return refusal
+    ? { key: refusal[1], ns: 'department', parent }
+    : { key: getErrorTextKey(error), ns: 'common', parent };
+};
 
 /** A value of a history line as text. A department has no yes or no value. */
 export const formatHistoryValue = (value: TRecordHistoryValue): string =>

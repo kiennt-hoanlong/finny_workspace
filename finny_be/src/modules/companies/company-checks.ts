@@ -4,6 +4,7 @@ import { fieldError } from '../../common/exceptions/fields-rejected';
 import { isAtOrBelow } from '../../common/rules/tree';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { findDualRoleHolders } from './company.rules';
+import { ROLE_HOLDING_SELECT, toRoleHolding } from './company.view';
 
 // The rules of a company form that read the database (UC 4.6). Each takes the transaction of the
 // save, so what it checks is what the save writes against (QT-11a).
@@ -132,11 +133,9 @@ export const checkNoDualRoleHolders = async (
 ): Promise<IApiFieldError[]> => {
   const roles = await tx.userCompanyRole.findMany({
     where: { companyId },
-    select: { userId: true, role: true, user: { select: { name: true } } },
+    select: ROLE_HOLDING_SELECT,
   });
-  const holders = findDualRoleHolders(
-    roles.map(({ userId, role, user }) => ({ userId, role, name: user.name })),
-  );
+  const holders = findDualRoleHolders(roles.map(toRoleHolding));
   return holders.length > 0
     ? [fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleHoldersRemain, holders)]
     : [];

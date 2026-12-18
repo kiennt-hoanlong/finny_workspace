@@ -37,6 +37,45 @@ export class PermissionsService {
     return held > 0;
   }
 
+  /**
+   * The name of the role that gives the user the cell at the company, the first by the order of
+   * the roles when several do: who a control notice says acted (FIN-01 mục 6 dòng 23). `null`
+   * when none does.
+   */
+  async findGrantingRoleName(
+    userId: string,
+    companyId: string,
+    permissionCode: string,
+  ): Promise<string | null> {
+    const held = await this.prisma.userCompanyRole.findFirst({
+      where: { userId, companyId, roleDefinition: { permissions: { some: { permissionCode } } } },
+      orderBy: { roleDefinition: { sortOrder: 'asc' } },
+      select: { roleDefinition: { select: { displayName: true } } },
+    });
+    return held?.roleDefinition.displayName ?? null;
+  }
+
+  /**
+   * For each user, the companies where a role they hold gives the cell. Read with the client of
+   * the caller, so a transaction reads it in itself.
+   */
+  async findCompaniesWithCell(
+    db: Prisma.TransactionClient,
+    userIds: readonly string[],
+    permissionCode: string,
+  ): Promise<Map<string, Set<string>>> {
+    const held = await db.userCompanyRole.findMany({
+      where: {
+        userId: { in: [...userIds] },
+        roleDefinition: { permissions: { some: { permissionCode } } },
+      },
+      select: { userId: true, companyId: true },
+    });
+    const byUser = new Map(userIds.map((id) => [id, new Set<string>()]));
+    held.forEach(({ userId, companyId }) => byUser.get(userId)?.add(companyId));
+    return byUser;
+  }
+
   /** Whether the user holds the role at the company, whatever cells it has. */
   async holdsRole(userId: string, companyId: string | null, role: ECompanyRole): Promise<boolean> {
     if (companyId === null) {

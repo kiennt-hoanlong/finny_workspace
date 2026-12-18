@@ -1274,7 +1274,7 @@ model Account {
   parent                Account?           @relation("AccountParent", fields: [parentId], references: [id], onDelete: Restrict)
   level                 Int
   type                  AccountType
-  /// Empty until the BA sends the full seed file (database.md mục 6).
+  /// Every seeded account has one (migration fin02_seed_accounts); the column stays nullable.
   balanceNature         BalanceNature?
   tracksPartner         Boolean            @default(false)
   tracksForeignCurrency Boolean            @default(false)

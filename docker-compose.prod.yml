@@ -5,8 +5,10 @@
 #   JWT_ACCESS_SECRET=<>= 32 chars>     JWT_REFRESH_SECRET=<>= 32 chars, different>
 #   PII_ENCRYPTION_KEY=<openssl rand -base64 32>   (losing it loses the encrypted personal data)
 #   PII_HASH_KEY=<openssl rand -base64 32>         (another key: finds equal personal numbers)
-#   MAIL_HOST=<smtp host>  MAIL_USER / MAIL_PASS / MAIL_PORT (587) / MAIL_SECURE / MAIL_FROM
-#   optional: IMAGE_TAG (default latest), LOG_LEVEL
+#   MAIL_FROM=<sender on a verified domain>, then either
+#     MAIL_PROVIDER=resend  RESEND_API_KEY=<re_...>
+#     or MAIL_HOST=<smtp host>  MAIL_USER / MAIL_PASS / MAIL_PORT (587) / MAIL_SECURE (MAIL_PROVIDER smtp, the default)
+#   optional: IMAGE_TAG (default latest), LOG_LEVEL, WEB_APP_URL (the address users open: links in notices)
 #   TRUST_PROXY=172.16.0.0/12,192.168.0.0/16   (Docker bridge ranges) once the reverse proxy in front
 #     of fe overwrites X-Forwarded-For with the client address, as nginx/nginx.conf does. Until then
 #     leave it unset: every user shares one rate-limit bucket, but nobody can forge an address.
@@ -44,6 +46,9 @@ services:
       PORT: 4000
       DATABASE_URL: postgresql://finny:${POSTGRES_PASSWORD}@postgres:5432/finny?schema=public
       REDIS_URL: redis://redis:6379/0
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # Only SMTP reads it: any value will do with another provider.
       MAIL_HOST: ${MAIL_HOST:?set MAIL_HOST in .env}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_SECURE: ${MAIL_SECURE:-false}
@@ -57,6 +62,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       FILE_STORAGE_DIR: /app/finny_be/storage
       TRUST_PROXY: ${TRUST_PROXY:-}
+      WEB_APP_URL: ${WEB_APP_URL:-}
     depends_on:
       postgres:
         condition: service_healthy

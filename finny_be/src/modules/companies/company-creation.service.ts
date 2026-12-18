@@ -15,11 +15,17 @@ import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
-import { ENotificationKind } from '../notifications/notification-kinds';
+import { ECompanyOfficer, ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
 import { composeCompanyEntry } from './company-audit';
-import { checkCodeFree, checkParent, checkTaxCodeFree, sortByField } from './company-checks';
+import {
+  checkCodeFree,
+  checkLegalRepresentative,
+  checkParent,
+  checkTaxCodeFree,
+  sortByField,
+} from './company-checks';
 import { CompanyDirectoryService } from './company-directory.service';
 import {
   IWriter,
@@ -27,6 +33,7 @@ import {
   STORED_SELECT,
   toAuditValues,
   toStoredRatio,
+  TStored,
 } from './company-store';
 import { checkCompanyFields } from './company.rules';
 import { CreateCompanyDto } from './dto/create-company.dto';
@@ -76,7 +83,8 @@ export class CompanyCreationService {
   ): Promise<{ id: string; noticeIds: string[] }> {
     const errors = checkCompanyFields({ ...dto, isRoot: false }, () => true);
     const isClean = (field: string): boolean => errors.every((error) => error.field !== field);
-    // S1f: a creation cannot carry an evidence file yet (plan step 20), so it cannot allow dual roles.
+    // S1f: a creation cannot carry an evidence file until files can be sent from the screen
+    // (TASK-1148), so it cannot allow dual roles yet.
     if (dto.isDualRoleAllowed) {
       errors.push(fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleEvidenceInvalid));
     }
@@ -89,6 +97,9 @@ export class CompanyCreationService {
     if (dto.parentId !== null) {
       errors.push(...(await checkParent(tx, null, dto.parentId)));
     }
+    if (dto.legalRepresentativeId !== null) {
+      errors.push(...(await checkLegalRepresentative(tx, dto.legalRepresentativeId)));
+    }
     if (errors.length > 0) {
       throw fieldsRejected(sortByField(errors));
     }
@@ -98,8 +109,10 @@ export class CompanyCreationService {
         name: dto.name,
         shortName: dto.shortName,
         taxCode: dto.taxCode,
+        address: dto.address,
         parentCompanyId: dto.parentId,
         ownershipRatio: toStoredRatio(dto.ownershipRatio),
+        legalRepId: dto.legalRepresentativeId,
         allowDualRoles: dto.isDualRoleAllowed,
       },
       select: STORED_SELECT,
@@ -113,16 +126,19 @@ export class CompanyCreationService {
       company.id,
       role,
     );
-    const noticeIds = await this.notifications.recordForAll(tx, recipients, {
-      kind: ENotificationKind.RoleAssignedControl,
-      payload: {
-        actor,
-        accountName: actor,
-        roleName: await this.findAdministratorRoleName(tx),
-        companyName: displayCompanyName(company),
-        at: new Date().toISOString(),
-      },
-    });
+    const noticeIds = [
+      ...(await this.notifications.recordForAll(tx, recipients, {
+        kind: ENotificationKind.RoleAssignedControl,
+        payload: {
+          actor,
+          accountName: actor,
+          roleName: await this.findAdministratorRoleName(tx),
+          companyName: displayCompanyName(company),
+          at: new Date().toISOString(),
+        },
+      })),
+      ...(await this.recordLegalRepresentativeNotice(tx, company, actor)),
+    ];
     await this.auditLog.record(tx, audit, [
       composeCompanyEntry(EAuditAction.Create, company.id, { after: toAuditValues(company) }),
       {
@@ -135,6 +151,36 @@ export class CompanyCreationService {
       },
     ]);
     return { id: company.id, noticeIds };
+  }
+
+  /**
+   * QT-38 g, Bảng 3.3a: setting the legal representative, here from nobody, sends the notice the
+   * Edit flow sends. The person named is not told about themselves.
+   */
+  private async recordLegalRepresentativeNotice(
+    tx: Prisma.TransactionClient,
+    company: TStored,
+    actor: string,
+  ): Promise<string[]> {
+    if (company.legalRepId === null) {
+      return [];
+    }
+    const { name } = await tx.user.findUniqueOrThrow({
+      where: { id: company.legalRepId },
+      select: { name: true },
+    });
+    const recipients = await this.controlRecipients.findForCompanyChange(tx, company.id, [
+      company.legalRepId,
+    ]);
+    return this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.CompanyOfficersChangedControl,
+      payload: {
+        actor,
+        companyName: displayCompanyName(company),
+        at: new Date().toISOString(),
+        changes: [{ kind: ECompanyOfficer.LegalRepresentative, from: null, to: name }],
+      },
+    });
   }
 
   /** The display name, followed by the original one when they differ (QT-24 d). */

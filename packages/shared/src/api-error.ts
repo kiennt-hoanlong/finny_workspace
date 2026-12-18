@@ -278,6 +278,33 @@ export const EApiErrorCode = {
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
+  /** FIN-02 UC 4.2 4b: the code is a shared account, or an own account of the same company. */
+  AccountCodeTaken: 'ACCOUNT_CODE_TAKEN',
+  /** 4b1: a new shared account has the code of a company's own account. `mentions`: code, company. */
+  AccountCodeOwnedByCompany: 'ACCOUNT_CODE_OWNED_BY_COMPANY',
+  /** 4c: a company's own account has no parent (QT-06). */
+  AccountParentRequired: 'ACCOUNT_PARENT_REQUIRED',
+  /** 4f: the child's code does not start with the parent's. `mentions`: the parent's code. */
+  AccountCodePrefixMismatch: 'ACCOUNT_CODE_PREFIX_MISMATCH',
+  /** 4g: a shared account under an own one. `mentions`: the parent's code, then its company. */
+  AccountSharedUnderOwn: 'ACCOUNT_SHARED_UNDER_OWN',
+  /** 3b: a child looser than its parent (QT-81). */
+  AccountControlLooserThanParent: 'ACCOUNT_CONTROL_LOOSER_THAN_PARENT',
+  /** 3c: the manual control level needs the "Đổi chính sách" cell. `mentions`: the company. */
+  AccountPolicyChangeDenied: 'ACCOUNT_POLICY_CHANGE_DENIED',
+  /** 1b: an active child is left. */
+  AccountHasActiveChildren: 'ACCOUNT_HAS_ACTIVE_CHILDREN',
+  /**
+   * The parent is inactive: no child is added under it (UC 4.2 bước 1), none reactivated under
+   * it (2a). `mentions`: the parent's code.
+   */
+  AccountParentNotActive: 'ACCOUNT_PARENT_NOT_ACTIVE',
+  /** The account is no longer in the status the request expects: someone changed it first. */
+  AccountStatusChanged: 'ACCOUNT_STATUS_CHANGED',
+  /** 3a: a child account or another catalogue uses it (QT-02). */
+  AccountInUse: 'ACCOUNT_IN_USE',
+  /** 6a of UC 4.1: the filters leave no account to export. */
+  AccountExportEmpty: 'ACCOUNT_EXPORT_EMPTY',
 
   // FIN-13 journal entries. The three that say so carry the whole list of what is wrong in
   // `details`, each an `IJournalIssue`.

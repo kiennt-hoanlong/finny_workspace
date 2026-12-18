@@ -7,12 +7,6 @@ import type {
 } from '@finny/shared';
 import type { ReactNode } from 'react';
 
-/** The range of days of the history (Figma 739:103059): `YYYY-MM-DD`, `null` leaves a side open. */
-export interface IHistoryRange {
-  from: string | null;
-  to: string | null;
-}
-
 export interface IUpdateEmployeeVariables {
   id: string;
   input: IUpdateEmployeeInput;

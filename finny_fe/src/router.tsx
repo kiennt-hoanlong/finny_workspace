@@ -1,4 +1,5 @@
 import { APP_PATHS } from '@/constants';
+import { ACCOUNTS_PATH } from '@/features/account';
 import {
   CHANGE_PASSWORD_PATH,
   GuestOnly,
@@ -13,7 +14,9 @@ import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
   AccessReviewPage,
+  AccountsPage,
   AppLayout,
+  CatalogsPage,
   ChangePasswordPage,
   CompaniesPage,
   CompanyDetailPage,
@@ -72,6 +75,9 @@ export const routes: RouteObject[] = [
                 errorElement: <RouteError />,
                 children: [
                   { index: true, element: <HomePage /> },
+                  { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
+                  // FIN-02 UC 4.1, 4.2.
+                  { path: ACCOUNTS_PATH, element: <AccountsPage /> },
                   {
                     path: PARTNERS_PATH,
                     children: [

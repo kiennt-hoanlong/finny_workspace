@@ -13,11 +13,17 @@ import {
   Skeleton,
 } from '@mindra-ui';
 
-import { isHeadWithoutManagerRole, toUpdateDepartmentInput } from '../format';
-import { useDepartmentEditOptionsQuery, useUpdateDepartmentMutation } from '../hooks';
+import { toUpdateDepartmentInput } from '../format';
+import {
+  useDepartmentEditOptionsQuery,
+  useDepartmentToast,
+  useUpdateDepartmentMutation,
+} from '../hooks';
+import { useDepartmentErrors } from '../use-department-errors';
 import { useDepartmentForm } from '../use-department-form';
 import { DepartmentFormFields } from './department-form-fields';
 import styles from './department.module.css';
+import { HeadNotManagerNote } from './head-not-manager-note';
 
 import type { IDepartment, IDepartmentFormOptions } from '@finny/shared';
 
@@ -35,18 +41,26 @@ interface IEditDepartmentFormProps extends Omit<IEditDepartmentDialogProps, 'isO
 
 /** Lives only while the dialog is open, and what was typed with it. */
 const EditDepartmentForm = ({ department, options, onClose }: IEditDepartmentFormProps) => {
-  const { t } = useTranslation('department');
+  const { t } = useTranslation(['department', 'common']);
   const activeCompany = useSessionQuery().data?.activeCompany;
   const company = activeCompany ? getCompanyShortName(activeCompany) : '';
   const form = useDepartmentForm(department);
-  const { mutate, isPending } = useUpdateDepartmentMutation();
+  const { mutate, isPending, error } = useUpdateDepartmentMutation();
+  const { showDone } = useDepartmentToast();
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
+  const refusals = useDepartmentErrors(form, error);
 
-  // The design draws no sentence here: a refused save leaves the dialog as it is (plan B1).
+  // Saved: a toast names the department (Figma 824:14157). Refused: the sentences of UC 4.7.
   const handleSave = (input: TDepartmentFormInput): void =>
     mutate(
       { id: department.id, input: toUpdateDepartmentInput(input, department) },
-      { onSuccess: onClose },
+      {
+        onSuccess: (saved) => {
+          onClose();
+          showDone('toast.saved', saved);
+        },
+        onError: refusals.applyRefusal,
+      },
     );
 
   return (
@@ -57,18 +71,16 @@ const EditDepartmentForm = ({ department, options, onClose }: IEditDepartmentFor
           {t('form.editDescription', { name: department.name, company })}
         </DialogDescription>
       </DialogHeader>
+      {refusals.saveErrorKey ? (
+        <Callout className={styles.wrapText} title={t(refusals.saveErrorKey)} tone="destructive" />
+      ) : null}
       <DepartmentFormFields
         isCodeLocked
         companyLabel={company}
+        errorText={refusals.errorText}
         form={form}
+        headNote={<HeadNotManagerNote headEmployeeId={head} options={options} />}
         options={options}
-        headNote={
-          isHeadWithoutManagerRole(options, head) ? (
-            <Callout title={t('form.headNotManager')} tone="warning">
-              {t('form.headNotManagerDetail')}
-            </Callout>
-          ) : null
-        }
       />
       <DialogFooter className={styles.dialogFooter}>
         <Button onClick={onClose} type="button" variant="outline">

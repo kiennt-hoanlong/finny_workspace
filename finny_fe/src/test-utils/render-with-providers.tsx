@@ -7,6 +7,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
+import { ToastProvider } from '@mindra-ui';
 
 import type { RenderResult } from '@testing-library/react';
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
@@ -57,9 +58,11 @@ export const renderWithProviders = (
           onUrlUpdate={onUrlUpdate}
           searchParams={searchParams}
         >
-          <Suspense fallback={<p>loading</p>}>
-            <RouterProvider router={router} />
-          </Suspense>
+          <ToastProvider>
+            <Suspense fallback={<p>loading</p>}>
+              <RouterProvider router={router} />
+            </Suspense>
+          </ToastProvider>
         </NuqsTestingAdapter>
       </I18nProvider>
     </QueryClientProvider>,

@@ -7,9 +7,25 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { formatOwnershipRatio } from '../../common/rules/ownership-ratio';
+import { countDualRoleHolders, IRoleHolding } from './company.rules';
 
 export const CODED_REF_SELECT = { id: true, code: true, name: true } as const;
 const PERSON_SELECT = { select: { id: true, name: true } } as const;
+
+/** A role held at a company, as the dual role rules read it (QT-36a b). */
+export const ROLE_HOLDING_SELECT = {
+  userId: true,
+  role: true,
+  user: { select: { name: true } },
+} as const satisfies Prisma.UserCompanyRoleSelect;
+
+type TRoleHoldingRow = Prisma.UserCompanyRoleGetPayload<{ select: typeof ROLE_HOLDING_SELECT }>;
+
+export const toRoleHolding = ({ userId, role, user }: TRoleHoldingRow): IRoleHolding => ({
+  userId,
+  role,
+  name: user.name,
+});
 
 export const COMPANY_LIST_SELECT = {
   id: true,
@@ -24,16 +40,16 @@ export const COMPANY_LIST_SELECT = {
 
 type TCompanyListRow = Prisma.CompanyGetPayload<{ select: typeof COMPANY_LIST_SELECT }>;
 
-export const toCompanyListItem = ({
-  parentCompany,
-  ownershipRatio,
-  allowDualRoles,
-  ...company
-}: TCompanyListRow): ICompanyListItem => ({
+/** `holdings`: the roles held at this company, read only when it allows dual roles. */
+export const toCompanyListItem = (
+  { parentCompany, ownershipRatio, allowDualRoles, ...company }: TCompanyListRow,
+  holdings: readonly IRoleHolding[],
+): ICompanyListItem => ({
   ...company,
   parent: parentCompany,
   ownershipRatio: formatOwnershipRatio(ownershipRatio),
   isDualRoleAllowed: allowDualRoles,
+  dualRoleHolderCount: countDualRoleHolders(allowDualRoles, holdings),
 });
 
 export const COMPANY_DETAIL_SELECT = {
@@ -51,6 +67,7 @@ export const COMPANY_DETAIL_SELECT = {
   allowDualRoles: true,
   status: true,
   updatedAt: true,
+  userRoles: { select: ROLE_HOLDING_SELECT },
   dualRoleEvidences: {
     orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
     select: {
@@ -77,6 +94,7 @@ export const toCompanyDetail = (
     chiefAccountant,
     legalRep,
     allowDualRoles,
+    userRoles,
     dualRoleEvidences,
     updatedAt,
     ...company
@@ -92,6 +110,7 @@ export const toCompanyDetail = (
   chiefAccountant,
   legalRepresentative: legalRep,
   isDualRoleAllowed: allowDualRoles,
+  dualRoleHolderCount: countDualRoleHolders(allowDualRoles, userRoles.map(toRoleHolding)),
   evidences: dualRoleEvidences.map(({ uploadedAt, uploadedBy, ...evidence }, index) => ({
     ...evidence,
     uploadedAt: uploadedAt.toISOString(),

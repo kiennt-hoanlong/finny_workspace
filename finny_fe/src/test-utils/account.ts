@@ -1,0 +1,30 @@
+import { EAccountType, EBalanceNature, ECatalogStatus, EManualControlLevel } from '@finny/shared';
+
+import type { IAccountView } from '@finny/shared';
+
+/** An account for tests: 6417 under 641, shared, active, postable. */
+export const makeAccount = (overrides: Partial<IAccountView> = {}): IAccountView => ({
+  id: 'a-6417',
+  code: '6417',
+  name: 'Chi phí dịch vụ mua ngoài',
+  nameEn: null,
+  parentId: 'a-641',
+  level: 2,
+  type: EAccountType.Expense,
+  balanceNature: EBalanceNature.Debit,
+  tracksPartner: false,
+  tracksForeignCurrency: false,
+  requiresEmployee: false,
+  requiresDepartment: true,
+  requiresProject: false,
+  requiresExpenseItem: true,
+  requiresCashSource: false,
+  isForeignMonetaryItem: false,
+  postingLocked: false,
+  manualControlLevel: EManualControlLevel.Sensitive,
+  status: ECatalogStatus.Active,
+  isOwn: false,
+  isPostable: true,
+  updatedAt: '2026-12-16T00:00:00.000Z',
+  ...overrides,
+});

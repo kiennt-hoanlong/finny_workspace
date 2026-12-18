@@ -9,9 +9,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useToast,
 } from '@mindra-ui';
 
 import { useCompanyDeactivationPreviewQuery, useDeactivateCompanyMutation } from '../hooks';
+import { useCompanyRefusalToast } from '../use-company-refusal-toast';
 import styles from './company.module.css';
 
 import type { ICompanyDetail } from '@finny/shared';
@@ -29,11 +31,19 @@ const DeactivateCompanyQuestion = ({
 }: Omit<IDeactivateCompanyDialogProps, 'isOpen'>) => {
   const { t } = useTranslation('company');
   const preview = useCompanyDeactivationPreviewQuery(company.id).data;
+  const { showToast } = useToast();
+  const showRefusal = useCompanyRefusalToast();
   const { mutate, isPending } = useDeactivateCompanyMutation();
   const name = getCompanyShortName(company);
 
-  // A refusal (N1a, N1c) has no sentence yet: the dialog stays as it is (plan B1).
-  const handleConfirm = (): void => mutate(company.id, { onSuccess: onClose });
+  // The result and every refusal are toasts (Figma 823:12350, 823:13107); N1c takes the place
+  // Figma draws for N1a.
+  const handleConfirm = (): void =>
+    mutate(company.id, {
+      onSuccess: () => showToast(t('toast.deactivated', { code: company.code })),
+      onError: showRefusal,
+      onSettled: onClose,
+    });
 
   return (
     <>

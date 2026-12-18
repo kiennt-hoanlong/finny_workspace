@@ -1,4 +1,11 @@
 import {
+  EAccountType,
+  EBalanceNature,
+  ECatalogStatus,
+  EManualControlLevel,
+  IAccountExport,
+  IAccountRaisePreview,
+  IAccountView,
   COMPANY_CURRENCY,
   EAccountingRegime,
   EApiErrorCode,
@@ -33,6 +40,7 @@ import {
   ICodedRef,
   ICompanyDeactivationPreview,
   ICompanyDetail,
+  ICompanyCreateOptions,
   ICompanyEditOptions,
   ICompanyListItem,
   ICreatedUser,
@@ -468,6 +476,7 @@ export const companyListItemSchema = z.strictObject({
   parent: codedRefSchema.nullable(),
   ownershipRatio: ownershipRatioSchema,
   isDualRoleAllowed: z.boolean(),
+  dualRoleHolderCount: z.number().int().nonnegative(),
   status: z.enum(ECompanyStatus),
 }) satisfies z.ZodType<ICompanyListItem>;
 
@@ -488,6 +497,7 @@ export const companyDetailSchema = z.strictObject({
   chiefAccountant: personRefSchema.nullable(),
   legalRepresentative: personRefSchema.nullable(),
   isDualRoleAllowed: z.boolean(),
+  dualRoleHolderCount: z.number().int().nonnegative(),
   status: z.enum(ECompanyStatus),
   evidences: z.array(
     z.strictObject({
@@ -510,6 +520,11 @@ export const companyDetailSchema = z.strictObject({
 
 const personOptionSchema = personRefSchema.extend({ isLocked: z.boolean() });
 
+export const companyCreateOptionsSchema = z.strictObject({
+  parentCompanies: z.array(codedRefSchema),
+  legalRepresentatives: z.array(personOptionSchema),
+}) satisfies z.ZodType<ICompanyCreateOptions>;
+
 export const companyEditOptionsSchema = z.strictObject({
   parentCompanies: z.array(codedRefSchema),
   chiefAccountants: z.array(personOptionSchema),
@@ -529,6 +544,7 @@ export const recordHistoryEntrySchema = z.strictObject({
   before: z.union([z.string(), z.boolean()]).nullable(),
   after: z.union([z.string(), z.boolean()]).nullable(),
   parentName: z.string().nullable(),
+  followedCode: z.string().nullable(),
 }) satisfies z.ZodType<IRecordHistoryEntry>;
 
 export const departmentSchema = z.strictObject({
@@ -693,3 +709,40 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
     createdAt: true,
   }),
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
+
+export const accountSchema = z.strictObject({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  nameEn: z.string().nullable(),
+  parentId: z.uuid().nullable(),
+  level: z.number().int().positive(),
+  type: z.enum(EAccountType),
+  balanceNature: z.enum(EBalanceNature).nullable(),
+  tracksPartner: z.boolean(),
+  tracksForeignCurrency: z.boolean(),
+  requiresEmployee: z.boolean(),
+  requiresDepartment: z.boolean(),
+  requiresProject: z.boolean(),
+  requiresExpenseItem: z.boolean(),
+  requiresCashSource: z.boolean(),
+  isForeignMonetaryItem: z.boolean(),
+  postingLocked: z.boolean(),
+  manualControlLevel: z.enum(EManualControlLevel),
+  status: z.enum(ECatalogStatus),
+  isOwn: z.boolean(),
+  isPostable: z.boolean(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IAccountView>;
+
+export const accountExportSchema = z.strictObject({
+  companyName: z.string(),
+  exportedAt: z.iso.datetime(),
+  exportedBy: z.string(),
+  rows: z.array(accountSchema).min(1),
+}) satisfies z.ZodType<IAccountExport>;
+
+export const accountRaisePreviewSchema = z.strictObject({
+  codes: z.array(z.string()),
+  otherCompanyCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IAccountRaisePreview>;

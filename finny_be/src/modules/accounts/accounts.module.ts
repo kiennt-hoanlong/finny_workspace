@@ -1,0 +1,24 @@
+import { Module } from '@nestjs/common';
+import { AccessControlModule } from '../access-control/access-control.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
+import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { UsersModule } from '../users/users.module';
+import { AccountControlNoticesService } from './account-control-notices.service';
+import { AccountReadsService } from './account-reads.service';
+import { AccountStatusService } from './account-status.service';
+import { AccountWritesService } from './account-writes.service';
+import { AccountsController } from './accounts.controller';
+
+/** "Hệ thống tài khoản" (FIN-02 UC 4.1, 4.2). */
+@Module({
+  imports: [UsersModule, AuthModule, AuditLogModule, AccessControlModule, NotificationsModule],
+  controllers: [AccountsController],
+  providers: [
+    AccountReadsService,
+    AccountWritesService,
+    AccountStatusService,
+    AccountControlNoticesService,
+  ],
+})
+export class AccountsModule {}

@@ -1,6 +1,7 @@
+import { ADMIN_LIST_PAGE_SIZE, ERecordHistoryChange, ERecordHistoryField } from '@finny/shared';
 import { z } from 'zod';
 
-import type { ICodedRef, IPaginationMeta, IUserRef } from '@finny/shared';
+import type { ICodedRef, IPaginationMeta, IRecordHistoryEntry, IUserRef } from '@finny/shared';
 
 /** A record named by its code: a company, a partner, an account... */
 export const codedRefSchema = z.object({
@@ -35,3 +36,32 @@ export const paginatedSchema = <TItem>(
 
 /** Schema of a response without a body (204). */
 export const emptyResponseSchema = z.null().transform(() => undefined);
+
+/** The "Lịch sử thay đổi" of a record (FIN-01 QT-34 e), one page, newest first. */
+export const recordHistoryPageSchema = paginatedSchema(
+  z.object({
+    id: z.string(),
+    occurredAt: z.string(),
+    actorName: z.string().nullable(),
+    change: z.enum(ERecordHistoryChange),
+    field: z.enum(ERecordHistoryField).nullable(),
+    before: z.union([z.string(), z.boolean()]).nullable(),
+    after: z.union([z.string(), z.boolean()]).nullable(),
+    parentName: z.string().nullable(),
+    followedCode: z.string().nullable(),
+  }) satisfies z.ZodType<IRecordHistoryEntry>,
+);
+
+/** Days that narrow a history (`YYYY-MM-DD`, both included); `null` leaves that end open. */
+export interface IHistoryRange {
+  from: string | null;
+  to: string | null;
+}
+
+/** The query of a history route: the first page of 50, narrowed to `range`. */
+export const composeHistoryQuery = ({ from, to }: IHistoryRange): string => {
+  const params = new URLSearchParams({ page: '1', limit: String(ADMIN_LIST_PAGE_SIZE) });
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  return params.toString();
+};

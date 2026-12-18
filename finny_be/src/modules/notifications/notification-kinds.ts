@@ -1,3 +1,5 @@
+import type { EManualControlLevel } from '@finny/shared';
+
 export const ENotificationKind = {
   TemporaryPassword: 'TEMP_PASSWORD',
   TemporaryLock: 'TEMP_LOCK',
@@ -41,6 +43,8 @@ export const ENotificationKind = {
   PartnerMergeMisaReminder: 'PARTNER_MERGE_MISA_REMINDER',
   /** FIN-03 QT-25 d: to the submitter and those chief accountants, change the code in MISA too. */
   PartnerCodeChangeMisaReminder: 'PARTNER_CODE_CHANGE_MISA_REMINDER',
+  /** FIN-02 QT-84, Bảng 3.1 row 9: an account's manual control level changed. */
+  AccountControlLevelChanged: 'CONTROL_ACCOUNT_LEVEL_CHANGED',
   PayrollAccountChanged: 'PAYROLL_ACCOUNT_CHANGED',
   ResignationRecorded: 'RESIGNATION_RECORDED',
   ResignationControl: 'CONTROL_RESIGNATION',
@@ -206,6 +210,30 @@ export interface IPartnerMergedControlNotice {
   identityMismatch: { link: string | null } | null;
 }
 
+/**
+ * FIN-02 QT-84, Bảng 3.1 row 9. The account is named by its code only, never its name: text a
+ * user typed stays out of a notice (QT-84 d). The levels are worded when the mail is.
+ */
+export interface IAccountControlLevelChangedNotice extends IControlNotice {
+  /**
+   * The role that gave the actor "Đổi chính sách" at the working company, shown in brackets after
+   * the name (FIN-01 mục 6 dòng 23, issue #6).
+   */
+  actorRole: string;
+  accountCode: string;
+  /** "tài khoản dùng chung": every company's CEO is told. */
+  isShared: boolean;
+  before: EManualControlLevel;
+  after: EManualControlLevel;
+  /**
+   * The children raised with it (QT-81 c, issue #5): one notice for the whole change. By code
+   * those the recipient sees, shared or own of a company where they hold FIN-02 View; the own
+   * accounts of the other companies only counted (issue #14).
+   */
+  raisedCodes: string[];
+  otherCompanyCount: number;
+}
+
 export interface IPartnerCodeChangedControlNotice {
   /** Who approved the last step. */
   actorName: string;
@@ -330,6 +358,7 @@ export interface INotificationPayloads {
   [ENotificationKind.PartnerCodeChangeRejected]: IPartnerCodeChangeRejectedNotice;
   [ENotificationKind.PartnerMergedControl]: IPartnerMergedControlNotice;
   [ENotificationKind.PartnerCodeChangedControl]: IPartnerCodeChangedControlNotice;
+  [ENotificationKind.AccountControlLevelChanged]: IAccountControlLevelChangedNotice;
   [ENotificationKind.PartnerMergeMisaReminder]: IPartnerMergeMisaReminderNotice;
   [ENotificationKind.PartnerCodeChangeMisaReminder]: IPartnerCodeChangeMisaReminderNotice;
   [ENotificationKind.PayrollAccountChanged]: IPayrollAccountChangedNotice;
