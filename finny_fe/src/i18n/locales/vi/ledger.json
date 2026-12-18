@@ -1,1 +1,57 @@
-{}
+{
+  "balances": {
+    "title": "Số dư",
+    "tabs": "Các bảng của trang Số dư",
+    "scope": "kỳ {{period}}",
+    "noPeriodTitle": "Chưa có kỳ kế toán",
+    "noPeriodHint": "Công ty chưa có kỳ kế toán nào trên Finny nên chưa có số dư để xem."
+  },
+  "action": {
+    "export": "Xuất Excel"
+  },
+  "export": {
+    "empty": "Không có dòng nào để xuất. Hãy đổi điều kiện lọc"
+  },
+  "filter": {
+    "inline": "{{label}}: {{value}}",
+    "fromPeriod": "Từ kỳ",
+    "toPeriod": "Đến kỳ",
+    "currency": "Loại tiền",
+    "allCurrencies": "Tất cả",
+    "account": "Tài khoản",
+    "chooseAccount": "Chọn tài khoản"
+  },
+  "column": {
+    "account": "Tài khoản",
+    "party": "Đối tượng",
+    "openingDebit": "Dư Nợ đầu kỳ",
+    "openingCredit": "Dư Có đầu kỳ",
+    "periodDebit": "Phát sinh Nợ",
+    "periodCredit": "Phát sinh Có",
+    "closingDebit": "Dư Nợ cuối kỳ",
+    "closingCredit": "Dư Có cuối kỳ"
+  },
+  "total": "Tổng cộng",
+  "trialBalance": {
+    "title": "Bảng cân đối số phát sinh",
+    "includeZero": "Hiện tài khoản không có số",
+    "note": "Ẩn tài khoản không có số · bấm số để truy vết",
+    "noteWithZero": "Bấm số để truy vết",
+    "byParty": "Xem theo đối tượng",
+    "toggle": "Tài khoản {{account}}",
+    "emptyTitle": "Chưa có số liệu",
+    "emptyHint": "Không tài khoản nào có số dư hoặc số phát sinh trong kỳ đã chọn. Bật \"Hiện tài khoản không có số\" để xem mọi tài khoản."
+  },
+  "partyBalances": {
+    "title": "Số dư theo đối tượng",
+    "cardTitle": "Số dư theo đối tượng · {{account}}",
+    "note": "Kỳ {{period}} · dòng tổng bằng số của {{account}} trên bảng cân đối số phát sinh",
+    "footnote": "Bấm số để truy vết tới sổ chi tiết và bút toán. Đối tác đã bị gộp cộng vào dòng của đối tác giữ lại.",
+    "notTracked": "Tài khoản {{account}} không theo dõi theo đối tượng. Hãy chọn tài khoản theo dõi công nợ theo đối tượng",
+    "emptyTitle": "Chưa có số dư theo đối tượng",
+    "emptyHint": "Chọn tài khoản theo dõi theo đối tượng, ví dụ 131, 331, 141.",
+    "party": "{{code}} {{name}}",
+    "masked": "Nhân viên (đã ẩn)",
+    "noParty": "Không có đối tượng"
+  }
+}

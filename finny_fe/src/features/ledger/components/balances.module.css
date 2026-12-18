@@ -1,0 +1,177 @@
+/* "Số dư" (Figma 736:337366, 745:26368): under the header of the books, two tabs, the filters and
+   one card. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-width: 0;
+}
+
+.footnote,
+.cardTitle,
+.cardNote {
+  margin: 0;
+}
+
+.footnote,
+.cardNote {
+  color: var(--mindra-muted-foreground);
+}
+
+/* Figma "Tab Line" as links: the two tables are two pages. A phone scrolls the row sideways. */
+.tabs {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  overflow-x: auto;
+}
+
+.tab {
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+  border-bottom: var(--mindra-border-width-2) solid transparent;
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--mindra-foreground);
+}
+
+.tabActive,
+.tabActive:hover {
+  border-bottom-color: var(--mindra-primary);
+  color: var(--mindra-primary);
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+/* The filters: one row from a tablet up, one field a row on a phone. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+}
+
+.labelledFilters {
+  gap: var(--mindra-space-3);
+}
+
+.inlineSelect,
+.field,
+.fieldSelect {
+  inline-size: 100%;
+}
+
+/* The label and the switch are one target. */
+.switchRow {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--mindra-space-2);
+  color: var(--mindra-foreground);
+  cursor: pointer;
+}
+
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-1) var(--mindra-space-4);
+  min-height: calc(var(--mindra-space-10) + var(--mindra-space-1));
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+/* The table keeps its columns readable and scrolls sideways when the card is narrower. The six
+   figure columns share what the named columns leave, in equal parts. */
+.table {
+  min-width: 60rem;
+}
+
+.table table {
+  table-layout: fixed;
+}
+
+/* While the table of the filters just chosen loads, the one on screen is of the old filters. */
+.stale {
+  opacity: 0.6;
+}
+
+.accountColumn {
+  width: 7.5rem;
+}
+
+.partyColumn {
+  width: 27%;
+}
+
+.linkColumn {
+  width: 9.375rem;
+}
+
+/* A figure that leads to the lines it adds up (UC 4.9 bước 1). Three classes: the cell under the
+   pointer stands out from its row, which the grid already tints. */
+.figure.figure.figure:has(a:hover) {
+  background: var(--mindra-selection);
+}
+
+.figureLink,
+.rowLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.figureLink:hover,
+.figureLink:focus-visible,
+.rowLink:hover,
+.rowLink:focus-visible {
+  text-decoration: underline;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-12) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.emptyTitle {
+  color: var(--mindra-foreground);
+}
+
+@media (width >= 48rem) {
+  .inlineSelect {
+    inline-size: 13.75rem;
+  }
+
+  .field {
+    inline-size: 8.75rem;
+  }
+
+  .accountField {
+    inline-size: 16.25rem;
+  }
+}
