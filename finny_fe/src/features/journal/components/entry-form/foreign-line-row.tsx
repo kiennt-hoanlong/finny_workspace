@@ -18,8 +18,11 @@ import type { TEntryLinesApi } from './use-entry-lines';
 import type { TForeignLinesApi } from './use-foreign-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
 
-/** Digits of the rate of a line: "Ghi sổ" brings an average with decimals (route 1.8). */
+/** Digits of a rate with decimals: "Ghi sổ" brings an average (route 1.8). Typed rates are whole. */
 const RATE_DIGITS = 2;
+
+const getRateDigits = (rate: number | null): number =>
+  rate === null || Number.isInteger(rate) ? 0 : RATE_DIGITS;
 
 /**
  * "Chi tiết dòng" (design 4.2, USD): what the line is about, in a few words; its description when
@@ -50,6 +53,8 @@ interface IForeignLineRowProps {
   foreignDigits: number;
   contraAccountText: string;
   cashFlowText: string;
+  /** The server found no indicator for the line: "Chưa phân loại". */
+  isUnclassified: boolean;
   isInvalid: boolean;
   isDetailOpen: boolean;
   onToggleDetail: () => void;
@@ -70,6 +75,7 @@ export const ForeignLineRow = ({
   foreignDigits,
   contraAccountText,
   cashFlowText,
+  isUnclassified,
   isInvalid,
   isDetailOpen,
   onToggleDetail,
@@ -113,7 +119,7 @@ export const ForeignLineRow = ({
       )}
       {isForeign ? (
         <GridNumberEditCell
-          fractionDigits={RATE_DIGITS}
+          fractionDigits={getRateDigits(line.lineExchangeRate)}
           label={name(t('entryForm.foreign.rate'))}
           onCommit={(rate) => foreign.changeRate(index, rate)}
           value={line.lineExchangeRate}
@@ -145,7 +151,10 @@ export const ForeignLineRow = ({
           />
         </>
       )}
-      <GridCell className={styles.summary} title={cashFlowText}>
+      <GridCell
+        className={cn(styles.summary, isUnclassified && styles.unclassified)}
+        title={cashFlowText}
+      >
         {cashFlowText}
       </GridCell>
       <LineTailCells

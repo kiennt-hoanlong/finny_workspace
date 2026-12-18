@@ -146,11 +146,6 @@
 
 /* Table of a foreign currency (Figma 739:58340). */
 
-/* A box the account of the row does not use: grey, nothing to type. */
-.off {
-  background: var(--mindra-muted);
-}
-
 /* The dong of a foreign line: worked out, not typed. */
 .computed {
   color: var(--mindra-muted-foreground);
@@ -174,6 +169,11 @@
 .switchSide:hover,
 .switchSide:focus-visible {
   background: var(--mindra-accent);
+}
+
+/* "Chưa phân loại": shown in yellow, the entry still posts (design 4.2, USD). */
+.unclassified {
+  color: var(--mindra-warning-strong);
 }
 
 /* "Chi tiết dòng" and "Chỉ tiêu lưu chuyển tiền": one line, the rest on hover. */

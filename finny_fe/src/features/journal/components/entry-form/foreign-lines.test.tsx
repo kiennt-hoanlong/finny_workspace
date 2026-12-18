@@ -102,7 +102,8 @@ describe('lines of an entry in a foreign currency (T02.7)', () => {
     await renderForm();
     await fillInDollars();
 
-    expect(screen.getByRole('radio', { name: 'Cặp Nợ Có' })).toBeDisabled();
+    expect(screen.getByText('Kiểu nhập: Từng dòng · loại tiền USD')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Cặp Nợ Có' })).not.toBeInTheDocument();
     await typeCell('Số nguyên tệ', 2, '100,5');
     expect(within(getRow(2)).getAllByRole('cell')[6]).toHaveTextContent('2.512.500');
     await userEvent.click(

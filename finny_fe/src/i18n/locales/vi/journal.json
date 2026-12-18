@@ -209,8 +209,7 @@
       "label": "Kiểu nhập",
       "LINE": "Từng dòng",
       "PAIR": "Cặp Nợ Có",
-      "locked": "Chỉ đổi được khi bảng dòng còn trống",
-      "foreignLocked": "Bút toán ngoại tệ nhập theo Từng dòng"
+      "locked": "Chỉ đổi được khi bảng dòng còn trống"
     },
     "pairs": {
       "debitAccount": "Tài khoản Nợ",
@@ -257,11 +256,13 @@
         "CONTRACT": "Hợp đồng"
       },
       "summary": {
-        "partner": "ĐT: {{value}}",
-        "department": "PB: {{value}}",
-        "expenseItem": "HMCP: {{value}}",
-        "fundSource": "NT: {{value}}"
-      }
+        "partner": "Đối tác: {{value}}",
+        "department": "Phòng ban: {{value}}",
+        "expenseItem": "Hạng mục chi phí: {{value}}",
+        "fundSource": "Nguồn tiền: {{value}}"
+      },
+      "mode": "Kiểu nhập: Từng dòng · loại tiền {{currency}}",
+      "cashFlowNote": "Hệ thống điền chỉ tiêu theo bảng ánh xạ khi dòng đủ tài khoản và tài khoản đối ứng. Chưa khớp thì hiện Chưa phân loại màu vàng, vẫn ghi sổ được."
     }
   },
   "entryActions": {

@@ -14,17 +14,10 @@ interface IInputModeSwitchProps {
   onChange: (mode: EJournalEntryInputMode) => void;
   /** Rows hold something: the way to type them stays (UC 4.2 bước 4). */
   isLocked: boolean;
-  /** Why it is locked, when not for the rows: "Cặp Nợ Có" is in dong only (chốt 18/12). */
-  lockedText?: string;
 }
 
 /** "Kiểu nhập: Từng dòng / Cặp Nợ Có" at the right of the title of the card (D7). */
-export const InputModeSwitch = ({
-  value,
-  onChange,
-  isLocked,
-  lockedText,
-}: IInputModeSwitchProps) => {
+export const InputModeSwitch = ({ value, onChange, isLocked }: IInputModeSwitchProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
   const group = (
@@ -50,9 +43,5 @@ export const InputModeSwitch = ({
       ))}
     </div>
   );
-  return isLocked ? (
-    <Tooltip content={lockedText ?? t('entryForm.mode.locked')}>{group}</Tooltip>
-  ) : (
-    group
-  );
+  return isLocked ? <Tooltip content={t('entryForm.mode.locked')}>{group}</Tooltip> : group;
 };

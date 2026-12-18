@@ -209,8 +209,7 @@
       "label": "Entry mode",
       "LINE": "Line by line",
       "PAIR": "Debit-credit pairs",
-      "locked": "Can only be changed while the lines table is empty",
-      "foreignLocked": "An entry in a foreign currency is typed line by line"
+      "locked": "Can only be changed while the lines table is empty"
     },
     "pairs": {
       "debitAccount": "Debit account",
@@ -258,10 +257,12 @@
       },
       "summary": {
         "partner": "Partner: {{value}}",
-        "department": "Dept: {{value}}",
-        "expenseItem": "Expense: {{value}}",
-        "fundSource": "Fund: {{value}}"
-      }
+        "department": "Department: {{value}}",
+        "expenseItem": "Expense item: {{value}}",
+        "fundSource": "Fund source: {{value}}"
+      },
+      "mode": "Input: line by line · currency {{currency}}",
+      "cashFlowNote": "Cash flow items are filled from the mapping once a line has its account and contra account. Unmatched lines show Unclassified in yellow and still post."
     }
   },
   "entryActions": {

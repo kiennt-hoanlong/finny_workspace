@@ -91,6 +91,8 @@ export const ForeignLineGrid = ({
       ? `${note.indicator.code} ${note.indicator.name}`
       : t('entryForm.foreign.unclassified');
   };
+  const isUnclassified = (row: number): boolean =>
+    preview.cashFlowNotes.some((item) => item.row === row && item.indicator === null);
 
   return (
     <DataGrid aria-label={t('entryForm.lines.title')}>
@@ -123,6 +125,7 @@ export const ForeignLineGrid = ({
               index={index}
               isDetailOpen={isDetailOpen}
               isInvalid={invalidRows.includes(index)}
+              isUnclassified={isUnclassified(index)}
               line={line}
               lines={lines}
               onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}

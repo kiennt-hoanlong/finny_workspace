@@ -9,8 +9,8 @@ import type { EExchangeRateType } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
 
-/** A box the account of the row does not use: grey, nothing to type (design 4.2, USD). */
-export const OffCell = () => <GridCell className={styles.off} />;
+/** A box the account of the row does not use: blank, nothing to type (design 4.2, USD). */
+export const OffCell = () => <GridCell />;
 
 interface IRateTypeCellProps {
   label: string;

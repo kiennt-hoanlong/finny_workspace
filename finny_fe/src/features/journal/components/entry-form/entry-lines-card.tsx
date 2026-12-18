@@ -90,12 +90,13 @@ export const EntryLinesCard = ({
     <EntryCard
       title={t('entryForm.lines.title')}
       aside={
-        <InputModeSwitch
-          isLocked={hasRows || isForeign}
-          lockedText={isForeign ? t('entryForm.mode.foreignLocked') : undefined}
-          onChange={onModeChange}
-          value={mode}
-        />
+        isForeign ? (
+          <p className={cn(styles.notes, 'mindra-text-xs-regular')}>
+            {t('entryForm.foreign.mode', { currency: currencyCode })}
+          </p>
+        ) : (
+          <InputModeSwitch isLocked={hasRows} onChange={onModeChange} value={mode} />
+        )
       }
     >
       <div className={styles.body}>
@@ -110,9 +111,10 @@ export const EntryLinesCard = ({
             </p>
           ) : null}
           {isForeign && !isPairMode ? (
-            <p className={cn(styles.notes, 'mindra-text-xs-regular')}>
-              {t('entryForm.foreign.note')}
-            </p>
+            <div className={cn(styles.notes, 'mindra-text-xs-regular')}>
+              <p>{t('entryForm.foreign.note')}</p>
+              <p>{t('entryForm.foreign.cashFlowNote')}</p>
+            </div>
           ) : null}
           {report.lineTexts.length > 0 ? (
             <ul className={cn(styles.problems, 'mindra-text-xs-regular')} role="alert">
