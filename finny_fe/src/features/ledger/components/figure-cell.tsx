@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 
+import { TRACE_STATE } from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import { GridCell } from '@mindra-ui';
 
-import { TRACE_STATE } from '../balance-trace';
 import styles from './balances.module.css';
 
 interface IFigureCellProps {

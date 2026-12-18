@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 
+import { isTraced } from '@/features/journal';
 import { Button } from '@mindra-ui';
-
-import { isTraced } from '../balance-trace';
 
 /**
  * "Quay lại" of a page a trace opened (FIN-13 chốt 1.1, design 4.9-02): one step back in the

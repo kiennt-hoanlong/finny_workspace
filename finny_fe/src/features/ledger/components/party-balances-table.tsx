@@ -2,7 +2,7 @@ import { ELedgerPartyKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { subLedgerPath } from '@/features/journal';
+import { subLedgerPath, TRACE_STATE } from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import {
   DataGrid,
@@ -14,7 +14,7 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { BALANCE_COLUMNS, getTraceDays, TRACE_STATE } from '../balance-trace';
+import { BALANCE_COLUMNS, getTraceDays } from '../balance-trace';
 import styles from './balances.module.css';
 import { FigureCell } from './figure-cell';
 
