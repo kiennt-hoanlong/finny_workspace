@@ -52,7 +52,9 @@
     "JOURNAL_ENTRY_NOT_FOUND": "This entry was not found at {{company}}.",
     "COMPANY_INACTIVE": "{{company}} no longer operates, so nothing can be written to its books.",
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period of the company on Finny ({{firstPeriod}}).",
-    "MISA_EXPORT_STALE": "The books changed during the export. Export again."
+    "MISA_EXPORT_STALE": "The books changed during the export. Export again.",
+    "PERIOD_LOCKING": "The accounting period is being locked, so nothing can be posted yet. Wait until the lock is done and try again",
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "This entry belongs to a payroll import. Post the whole import from the Payroll import screen"
   },
   "pagination": {
     "first": "First page",
@@ -181,7 +183,12 @@
       "dimension": {
         "DEPARTMENT": "Line {{lineNo}}: account {{accountCode}} requires a department. Choose a department",
         "EXPENSE_ITEM": "Line {{lineNo}}: account {{accountCode}} requires an expense item. Choose an expense item",
-        "EMPLOYEE": "Line {{lineNo}}: account {{accountCode}} requires an employee. Choose an employee"
+        "EMPLOYEE": "Line {{lineNo}}: account {{accountCode}} requires an employee. Choose an employee",
+        "PROJECT": "Line {{lineNo}}: account {{accountCode}} requires a project. Choose a project",
+        "PROJECT_ITEM": "Line {{lineNo}}: account {{accountCode}} requires a project item. Choose a project item",
+        "FOREIGN_AMOUNT": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Type the foreign amount",
+        "LINE_RATE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Type the rate of the line",
+        "RATE_TYPE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Choose a rate type"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "The employee does not belong to this company. Choose an employee of {{company}}",
       "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "The due date {{dueDate}} on line {{lineNo}} is before the document date {{documentDate}}. Choose a due date on or after the document date",
@@ -203,7 +210,10 @@
       "cycleYear": "of {{year}}",
       "cycleMonth": "of {{month}}",
       "REVERSAL_ORIGINAL_NOT_POSTED": "The original entry {{entryNumber}} is no longer posted. Delete this adjusting entry",
-      "LINE_RATE_TYPE_WRONG_SIDE": "Line {{lineNo}}: the Book rate type is only for the credit of a cash account, the credit of a receivable and the debit of a payable. Choose Actual"
+      "LINE_RATE_TYPE_WRONG_SIDE": "Line {{lineNo}}: the Book rate type is only for the credit of a cash account, the credit of a receivable and the debit of a payable. Choose Actual",
+      "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Line {{lineNo}}: the Advance rate type is only for revenue, expense and asset lines paid in advance. Choose Actual",
+      "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Line {{lineNo}}: this rate type cannot be used on this side of the line. Choose Actual",
+      "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0"
     },
     "mode": {
       "label": "Entry mode",

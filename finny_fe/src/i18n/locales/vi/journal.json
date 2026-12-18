@@ -52,7 +52,9 @@
     "JOURNAL_ENTRY_NOT_FOUND": "Không tìm thấy bút toán này ở {{company}}.",
     "COMPANY_INACTIVE": "{{company}} đã ngừng hoạt động nên không ghi được vào sổ.",
     "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên của công ty trên Finny ({{firstPeriod}}).",
-    "MISA_EXPORT_STALE": "Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại."
+    "MISA_EXPORT_STALE": "Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại.",
+    "PERIOD_LOCKING": "Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại",
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán thuộc một lần nhập lương. Hãy ghi sổ cả lần nhập ở màn Lương nhập bù"
   },
   "pagination": {
     "first": "Trang đầu",
@@ -181,7 +183,12 @@
       "dimension": {
         "DEPARTMENT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có phòng ban. Hãy chọn phòng ban",
         "EXPENSE_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí",
-        "EMPLOYEE": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nhân viên. Hãy chọn nhân viên"
+        "EMPLOYEE": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nhân viên. Hãy chọn nhân viên",
+        "PROJECT": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có dự án. Hãy chọn dự án",
+        "PROJECT_ITEM": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có hạng mục dự án. Hãy chọn hạng mục dự án",
+        "FOREIGN_AMOUNT": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy nhập số nguyên tệ",
+        "LINE_RATE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy nhập tỷ giá của dòng",
+        "RATE_TYPE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy chọn loại tỷ giá"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc công ty này. Hãy chọn nhân viên của công ty {{company}}",
       "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Hạn thanh toán {{dueDate}} ở dòng {{lineNo}} trước ngày chứng từ {{documentDate}}. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi",
@@ -203,7 +210,10 @@
       "cycleYear": "năm {{year}}",
       "cycleMonth": "tháng {{month}}",
       "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này",
-      "LINE_RATE_TYPE_WRONG_SIDE": "Dòng {{lineNo}}: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế"
+      "LINE_RATE_TYPE_WRONG_SIDE": "Dòng {{lineNo}}: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế",
+      "LINE_RATE_TYPE_WRONG_SIDE_ADVANCE": "Dòng {{lineNo}}: loại tỷ giá Ứng trước chỉ dùng cho dòng doanh thu, chi phí, tài sản đã ứng trước tiền. Hãy chọn loại Thực tế",
+      "LINE_RATE_TYPE_WRONG_SIDE_OTHER": "Dòng {{lineNo}}: loại tỷ giá này không dùng được ở bên này của dòng. Hãy chọn loại Thực tế",
+      "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0"
     },
     "mode": {
       "label": "Kiểu nhập",
