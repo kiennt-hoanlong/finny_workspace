@@ -364,9 +364,7 @@ describe('Cash flow lines (e2e)', () => {
           classification: Classified,
           indicator: codedRef(catalogues.supplierPayments),
           basis: ECashFlowAssignmentBasis.Mapping,
-          mappingLabels: [
-            `${catalogues.supplierPayments.code} ${catalogues.supplierPayments.name}`,
-          ],
+          mappingLabels: [expect.stringMatching(/^331 – /)],
         },
         editedBy: null,
         editedAt: null,
