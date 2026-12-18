@@ -24,7 +24,7 @@ import { useEntryPreview } from './use-entry-preview';
 import { useEntrySave } from './use-entry-save';
 import { useEntryValues } from './use-entry-values';
 
-import type { IAccountingLookups } from '@finny/shared';
+import type { IAccountingLookups, ICreateJournalEntryInput } from '@finny/shared';
 
 import type { TEntryFormValues } from '../../form-schemas';
 
@@ -32,6 +32,8 @@ interface IEntryFormProps {
   lookups: IAccountingLookups;
   /** What the form opens with: a new entry, or one filled from another. */
   defaultValues: TEntryFormValues;
+  /** Sent with the save of a form filled from another entry. */
+  copyOf?: Pick<ICreateJournalEntryInput, 'copiedFromEntryId' | 'copyKind'>;
 }
 
 /** Brings into view a notice that appears away from the button that caused it. */
@@ -44,7 +46,7 @@ const showOnScreen = (node: HTMLElement | null): void => {
  * then "Lưu nháp" and, for who may post, "Lưu và ghi sổ". A refused save marks what is wrong and
  * says it all at once.
  */
-export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
+export const EntryForm = ({ lookups, defaultValues, copyOf }: IEntryFormProps) => {
   const { t } = useTranslation('journal');
   const form = useForm<TEntryFormValues>({
     resolver: zodResolver(entryFormSchema),
@@ -56,7 +58,7 @@ export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
   const numbering = useDocumentNumber(form);
   const uploads = useAttachmentUploads();
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
-  const saving = useEntrySave({ form, lines, pairs, ...extras });
+  const saving = useEntrySave({ form, lines, pairs, copyOf, ...extras });
   const preview = useEntryPreview(values, extras);
   const report = useEntryFormReport({
     errors: form.formState.errors,

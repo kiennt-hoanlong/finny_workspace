@@ -1,3 +1,4 @@
+import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -6,9 +7,11 @@ import { cn } from '@mindra-ui';
 
 import { ACCOUNTING_PATH } from '../../config';
 import { getNewEntryFormValues } from '../../form-schemas';
-import { useAccountingLookupsQuery } from '../../hooks';
+import { useAccountingLookupsQuery, useJournalEntryCopyQuery } from '../../hooks';
+import { newEntrySearchParams, toEntryCopyQuery } from '../../search-params';
 import { EntryForm } from './entry-form';
 import styles from './entry-form.module.css';
+import { toEntryFormValues } from './entry-source';
 
 import type { ReactNode } from 'react';
 
@@ -44,18 +47,33 @@ interface INewEntryFormProps {
 
 /**
  * The form of a new entry (UC 4.2 bước 2), once the lists its boxes choose from are read: dated
- * today, "Phiếu kế toán", in dong, two empty rows.
+ * today, "Phiếu kế toán", in dong, two empty rows. Opened by "Nhân bản" or "Lập lại bút toán đúng"
+ * (QT-77), it is filled from that entry instead, and nothing is created until it is saved.
  */
 export const NewEntryForm = ({ loading, renderError }: INewEntryFormProps) => {
+  const [params] = useQueryStates(newEntrySearchParams);
+  const copyQuery = toEntryCopyQuery(params);
   const lookups = useAccountingLookupsQuery();
+  const copy = useJournalEntryCopyQuery(copyQuery);
+  const failed = [lookups, copy].find((query) => query.isError);
 
-  if (lookups.isPending) return loading;
-  if (lookups.isError) {
-    const requestId = isApiError(lookups.error) ? lookups.error.requestId : undefined;
+  if (failed) {
+    const requestId = isApiError(failed.error) ? failed.error.requestId : undefined;
     const handleRetry = (): void => {
-      void lookups.refetch();
+      void failed.refetch();
     };
     return renderError({ onRetry: handleRetry, requestId });
+  }
+  if (!lookups.data || (copyQuery && !copy.data)) return loading;
+  if (copy.data) {
+    const { copiedFromEntryId, copyKind } = copy.data;
+    return (
+      <EntryForm
+        copyOf={{ copiedFromEntryId, copyKind }}
+        defaultValues={toEntryFormValues(copy.data)}
+        lookups={lookups.data}
+      />
+    );
   }
   const defaultType = lookups.data.documentTypes.find(
     ({ code }) => code === DEFAULT_DOCUMENT_TYPE_CODE,
