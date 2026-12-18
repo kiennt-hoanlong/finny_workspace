@@ -1,4 +1,11 @@
-import { EApiErrorCode, EPartnerImportRowResult, EPartnerImportStatus } from '@finny/shared';
+import {
+  DISCREPANCY_ATTACHMENT_MAX_COUNT,
+  EApiErrorCode,
+  EDiscrepancyStatus,
+  EPartnerImportRowResult,
+  EPartnerImportStatus,
+  ERunDiscrepancyList,
+} from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import {
@@ -64,6 +71,15 @@ import {
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
 import {
+  EVIDENCE_FILE_TEXT,
+  findDiscrepancyFixture,
+  findReconciliationRunDetailFixture,
+  openDiscrepancyPageFixture,
+  reconciliationRefusalFixtures,
+  reconciliationRunPageFixture,
+  runningRecalculationRunFixture,
+} from './reconciliation-fixtures';
+import {
   companyRolesFixture,
   composeRoleMatrixFixture,
   roleMatrixPageFixture,
@@ -75,6 +91,7 @@ import type {
   IConfirmPartnerMergeInput,
   IPartnerMergeSuggestion,
   IRejectPartnerMergeSuggestionInput,
+  IResolveDiscrepancyInput,
 } from '@finny/shared';
 
 const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
@@ -86,6 +103,41 @@ const decideSuggestion = (
 ) => {
   const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
+};
+
+const refuse = ({ status, body }: { status: number; body: { code: EApiErrorCode } }) =>
+  HttpResponse.json(body, { status });
+
+/** The run of the path with the lines it found, or with `list=CLOSED` the lines it closed. */
+const reconciliationRun = (id: string, url: string) => {
+  const list = new URL(url).searchParams.get('list');
+  const isClosedList = list === ERunDiscrepancyList.Closed;
+  const detail = findReconciliationRunDetailFixture(
+    id,
+    isClosedList ? ERunDiscrepancyList.Closed : ERunDiscrepancyList.Found,
+  );
+  return detail ? HttpResponse.json(detail) : notFound();
+};
+
+/** Marks the line of the path, unless it is unknown, already closed, or sent with a sixth file. */
+const markDiscrepancy = (id: string, { storedFileIds }: IResolveDiscrepancyInput) => {
+  const line = findDiscrepancyFixture(id);
+  if (!line) return refuse(reconciliationRefusalFixtures.discrepancyNotFound);
+  if (line.status === EDiscrepancyStatus.Resolved) {
+    return refuse(reconciliationRefusalFixtures.discrepancyAlreadyResolved);
+  }
+  if (storedFileIds.length > DISCREPANCY_ATTACHMENT_MAX_COUNT) {
+    return refuse(reconciliationRefusalFixtures.discrepancyAttachmentLimit);
+  }
+  return HttpResponse.json({ closedCount: 1 });
+};
+
+/** The bytes of an evidence file of the line of the path. */
+const discrepancyAttachment = (id: string, attachmentId: string) => {
+  const attachments = findDiscrepancyFixture(id)?.attachments ?? [];
+  return attachments.some((attachment) => attachment.id === attachmentId)
+    ? new HttpResponse(EVIDENCE_FILE_TEXT, { headers: { 'Content-Type': 'application/pdf' } })
+    : notFound();
 };
 
 const departmentFormOptions = () => HttpResponse.json(departmentFormOptionsFixture);
@@ -302,5 +354,25 @@ export const handlers = [
   http.get('*/accounting/overview', () => HttpResponse.json(accountingOverviewFixture)),
   http.post('*/journal-entries/attachments/upload', () =>
     HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
+  ),
+  // FIN-13 UC 4.13, the morning after the run of 28/01/2027 found one line.
+  http.get('*/balance-reconciliation/runs', () => HttpResponse.json(reconciliationRunPageFixture)),
+  http.get<{ id: string }>('*/balance-reconciliation/runs/:id', ({ params, request }) =>
+    reconciliationRun(params.id, request.url),
+  ),
+  http.get('*/balance-reconciliation/open-discrepancies', () =>
+    HttpResponse.json(openDiscrepancyPageFixture),
+  ),
+  http.post<{ id: string }, IResolveDiscrepancyInput>(
+    '*/balance-reconciliation/discrepancies/:id/resolve',
+    async ({ params, request }) => markDiscrepancy(params.id, await request.json()),
+  ),
+  // Answers at once: the run is still running.
+  http.post('*/balance-reconciliation/recalculate', () =>
+    HttpResponse.json(runningRecalculationRunFixture, { status: 201 }),
+  ),
+  http.get<{ id: string; attachmentId: string }>(
+    '*/balance-reconciliation/discrepancies/:id/attachments/:attachmentId',
+    ({ params }) => discrepancyAttachment(params.id, params.attachmentId),
   ),
 ];

@@ -87,6 +87,13 @@ export const EEntrySide = {
 
 export type EEntrySide = (typeof EEntrySide)[keyof typeof EEntrySide];
 
+/** A balance: how much, and on which side. */
+export interface ISidedAmount {
+  side: EEntrySide;
+  /** In dong, never negative. */
+  amount: number;
+}
+
 export const EJournalAttachmentPurpose = {
   Evidence: 'EVIDENCE',
   /** What a reversal is made on the ground of. Counts as an attached file too. */

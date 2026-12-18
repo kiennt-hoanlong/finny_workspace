@@ -1,0 +1,209 @@
+/**
+ * FIN-13 UC 4.13: what the routes of "Đối soát số dư" take and answer. Amounts are whole dong. A
+ * closing balance is a side and a size (`ISidedAmount`). Moments are ISO 8601 strings; a day
+ * without a time is `YYYY-MM-DD`. Every list is paged by 50 rows.
+ */
+import type { IAccountingOverviewPeriod } from './accounting-overview';
+import type { IPaginationMeta } from './api-response';
+import type { ISidedAmount } from './journal-entry';
+import type {
+  EDiscrepancyResolution,
+  EDiscrepancyStatus,
+  EReconciliationRunKind,
+  EReconciliationRunStatus,
+} from './ledger-check';
+import type { ICodedRef } from './partner';
+import type { IUserRef } from './user';
+
+/** "Số bị lệch" (QT-56 a): which figures of a line the ledger does not confirm. */
+export const EDiscrepancyField = {
+  Debit: 'DEBIT',
+  Credit: 'CREDIT',
+  Closing: 'CLOSING',
+  /** The amounts in a foreign currency. The three pairs in dong may all agree. */
+  Foreign: 'FOREIGN',
+} as const;
+
+export type EDiscrepancyField = (typeof EDiscrepancyField)[keyof typeof EDiscrepancyField];
+
+/** Who a balance by party is kept for. */
+export const EDiscrepancyPartyKind = {
+  Partner: 'PARTNER',
+  Employee: 'EMPLOYEE',
+} as const;
+
+export type EDiscrepancyPartyKind =
+  (typeof EDiscrepancyPartyKind)[keyof typeof EDiscrepancyPartyKind];
+
+/** Which lines of a run `GET /balance-reconciliation/runs/:id` lists. */
+export const ERunDiscrepancyList = {
+  /** The lines the run found. */
+  Found: 'FOUND',
+  /** The lines of earlier runs that the run closed (QT-58 b, c). */
+  Closed: 'CLOSED',
+} as const;
+
+export type ERunDiscrepancyList = (typeof ERunDiscrepancyList)[keyof typeof ERunDiscrepancyList];
+
+/** QT-58 a, QT-76 a: the longest "Ghi chú xử lý" and "Ghi chú nguyên nhân". */
+export const DISCREPANCY_NOTE_MAX_LENGTH = 500;
+/** The most files one marking attaches. Each is at most `JOURNAL_ATTACHMENT_MAX_BYTES`. */
+export const DISCREPANCY_ATTACHMENT_MAX_COUNT = 5;
+
+/** A run as another record names it: "Hằng đêm 28/01/2027". */
+export interface IReconciliationRunRef {
+  id: string;
+  kind: EReconciliationRunKind;
+  startedAt: string;
+  /** Who asked for it; `null` for a run the system started. */
+  triggeredBy: IUserRef | null;
+}
+
+/** One row of `GET /balance-reconciliation/runs`, newest first. */
+export interface IReconciliationRun extends IReconciliationRunRef {
+  status: EReconciliationRunStatus;
+  /** `null` while the run goes on. */
+  finishedAt: string | null;
+  /** The lines the run found. `null` until it is done: a run that failed counted none. */
+  discrepancyCount: number | null;
+  /** Of those lines, the ones nobody has resolved. */
+  openDiscrepancyCount: number;
+  /** "Ghi chú nguyên nhân" of a recalculation (QT-76 a); `null` for the other kinds. */
+  note: string | null;
+}
+
+/** `GET /balance-reconciliation/runs`. A filter left out keeps every run. */
+export interface IReconciliationRunListQuery {
+  page?: number;
+  /** The first and the last day a run may have started on, in Vietnam time, both included. */
+  from?: string;
+  to?: string;
+  kind?: EReconciliationRunKind;
+  status?: EReconciliationRunStatus;
+  /** "Chỉ lượt có dòng lệch chưa xử lý". */
+  openOnly?: boolean;
+}
+
+/** The period of a line, named by the month of its first day and opened in the ledger by both. */
+export type TDiscrepancyPeriod = Pick<IAccountingOverviewPeriod, 'id' | 'startDate' | 'endDate'>;
+
+export interface IDiscrepancyParty extends ICodedRef {
+  kind: EDiscrepancyPartyKind;
+}
+
+/** An evidence file of a marking, read with `GET .../discrepancies/:id/attachments/:attachmentId`. */
+export interface IDiscrepancyAttachment {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
+/** What a line and a row of "Dòng chưa xử lý" both say: whose balance, and how far off it is. */
+export interface IDiscrepancySubject {
+  period: TDiscrepancyPeriod;
+  account: ICodedRef;
+  /** `null` for the balance of the account itself, and when `payrollMasked`. */
+  party: IDiscrepancyParty | null;
+  /**
+   * The balance is of an employee on a payroll account and the caller does not see pay (QT-59 d):
+   * who it is of is left out, the figures stay.
+   */
+  payrollMasked: boolean;
+  storedClosing: ISidedAmount;
+  recomputedClosing: ISidedAmount;
+  /**
+   * The one figure of the "Chênh lệch" column, signed, worked out by the server: recomputed minus
+   * stored, on the side of the stored figure (QT-56 a). Of the closing balance when it differs, else
+   * of the first pair that does, debit before credit. Stored "35.400.000 Có", recomputed
+   * "35.200.000 Có": -200000.
+   */
+  difference: number;
+  /** In the order they were attached. Empty until the line is marked with files. */
+  attachments: IDiscrepancyAttachment[];
+}
+
+/** A line of a run: one balance the ledger does not confirm. */
+export interface IBalanceDiscrepancy extends IDiscrepancySubject {
+  id: string;
+  /** The figures to mark as differing. */
+  mismatchedFields: EDiscrepancyField[];
+  storedDebit: number;
+  recomputedDebit: number;
+  storedCredit: number;
+  recomputedCredit: number;
+  status: EDiscrepancyStatus;
+  /** `null` while the line is open; the four fields below as well. */
+  resolution: EDiscrepancyResolution | null;
+  /** What the person who marked it wrote. `null` for a line a run closed: `closedByRun` tells. */
+  note: string | null;
+  /** Who marked it. `null` for a line a run closed: `closedByRun.triggeredBy` stands for it. */
+  resolvedBy: IUserRef | null;
+  resolvedAt: string | null;
+  /** The recalculation that closed it, or the run that no longer found it. */
+  closedByRun: IReconciliationRunRef | null;
+}
+
+export interface IBalanceDiscrepancyPage {
+  items: IBalanceDiscrepancy[];
+  meta: IPaginationMeta;
+}
+
+/** `GET /balance-reconciliation/runs/:id`: which lines, and which page of them. */
+export interface IReconciliationRunDetailQuery {
+  /** `FOUND` when left out. */
+  list?: ERunDiscrepancyList;
+  page?: number;
+}
+
+/**
+ * `GET /balance-reconciliation/runs/:id`: a run with one page of its lines. Also what the screen
+ * asks again while a recalculation is `RUNNING`.
+ */
+export interface IReconciliationRunDetail extends IReconciliationRun {
+  /** The lines of earlier runs it closed, whatever list is asked for. */
+  closedDiscrepancyCount: number;
+  /** The periods that still have an open line of this run, oldest first: none can be locked. */
+  openPeriods: TDiscrepancyPeriod[];
+  discrepancies: IBalanceDiscrepancyPage;
+}
+
+/**
+ * One row of `GET /balance-reconciliation/open-discrepancies`: the open lines of one period,
+ * account and party, however many runs found the same difference. `meta.total` of the list is the
+ * number on the tab, and the count of the "Kế toán" page.
+ */
+export interface IOpenDiscrepancyGroup extends IDiscrepancySubject {
+  /** The newest line of the group: its figures are the ones shown, and `resolve` takes its id. */
+  discrepancyId: string;
+  firstRun: IReconciliationRunRef;
+  lastRun: IReconciliationRunRef;
+}
+
+export interface IOpenDiscrepancyListQuery {
+  page?: number;
+}
+
+/**
+ * `POST /balance-reconciliation/discrepancies/:id/resolve` (QT-58 a). Closes every open line of the
+ * same period, account and party.
+ */
+export interface IResolveDiscrepancyInput {
+  /** Required, at most `DISCREPANCY_NOTE_MAX_LENGTH`. */
+  note: string;
+  /** Files kept beforehand by `POST /journal-entries/attachments/upload`; may be empty. */
+  storedFileIds: string[];
+}
+
+export interface IResolvedDiscrepancies {
+  /** How many lines the marking closed. */
+  closedCount: number;
+}
+
+/**
+ * `POST /balance-reconciliation/recalculate` (QT-76): answers at once with the run, `RUNNING`.
+ * Takes no file.
+ */
+export interface IRecalculateBalancesInput {
+  /** Required, at most `DISCREPANCY_NOTE_MAX_LENGTH`. */
+  note: string;
+}
