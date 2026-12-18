@@ -3,6 +3,7 @@ export * from './components';
 export * from './config';
 export * from './format';
 export * from './hooks';
+export * from './issue-text';
 export * from './issues';
 export * from './queries';
 export * from './schemas';

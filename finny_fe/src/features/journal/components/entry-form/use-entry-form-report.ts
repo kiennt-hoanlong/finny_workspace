@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useSessionQuery } from '@/features/auth';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
+import { useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 import { getEntryLineSlots } from './entry-input';
-import { getJournalIssueText } from './journal-issue-text';
 
 import type { IJournalIssue } from '@finny/shared';
 import type { FieldErrors } from 'react-hook-form';
@@ -87,13 +87,9 @@ export const useEntryFormReport = ({
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const issues = readJournalIssues(error);
   const slots = getEntryLineSlots(values);
+  const describe = useJournalIssueText();
   const tell = (issue: IJournalIssue): string | null =>
-    getJournalIssueText(t, issue, {
-      documentDate: values.documentDate,
-      slots,
-      documentNumber,
-      companyName,
-    });
+    describe(issue, { documentDate: values.documentDate, slots, documentNumber });
 
   const fieldTexts: IEntryFormReport['fieldTexts'] = {};
   if (errors.postingDate?.message) fieldTexts.postingDate = t(errors.postingDate.message);
