@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
 import { journalEntryPath } from '@/features/journal';
+import { EntryStatusBadge } from '@/features/journal-book';
 import {
   cn,
   DataGrid,
@@ -53,14 +54,18 @@ const PayrollImportEntryRow = ({ entry }: { entry: IPayrollImportEntry }) => {
       <GridCell type="number">
         {entry.totalAmount === null ? null : formatVnNumber(entry.totalAmount, 0)}
       </GridCell>
+      <GridCell className={styles.fromTablet} type="status">
+        <EntryStatusBadge status={entry.status} />
+      </GridCell>
     </GridRow>
   );
 };
 
 /**
- * The entries of an import: number, day, description, debit total. The whole row opens the entry;
- * the number is the link the keyboard and screen readers go by. A phone leaves the day out: it is
- * the last day of the salary month on every row.
+ * The entries of an import: number, day, description, debit total, status. The whole row opens
+ * the entry; the number is the link the keyboard and screen readers go by. A phone leaves the day
+ * out, as it is the last day of the salary month on every row, and the status, which the import
+ * gives as a whole above unless one entry was amended on its own.
  */
 export const PayrollImportEntryTable = ({ entries }: { entries: IPayrollImportEntry[] }) => {
   const { t } = useTranslation('payrollImport');
@@ -78,6 +83,9 @@ export const PayrollImportEntryTable = ({ entries }: { entries: IPayrollImportEn
           <GridHeaderCell>{t('detail.entries.column.description')}</GridHeaderCell>
           <GridHeaderCell className={styles.total} type="number">
             {t('detail.entries.column.total')}
+          </GridHeaderCell>
+          <GridHeaderCell className={cn(styles.status, styles.fromTablet)}>
+            {t('detail.entries.column.status')}
           </GridHeaderCell>
         </GridRow>
       </GridHead>

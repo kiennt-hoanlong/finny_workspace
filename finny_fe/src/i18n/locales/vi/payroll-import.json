@@ -19,14 +19,17 @@
       "uploader": "Người nhập",
       "time": "Thời điểm nhập",
       "employees": "Số nhân viên",
-      "status": "Trạng thái"
+      "status": "Trạng thái",
+      "actions": "Thao tác"
     },
     "open": "Mở lần nhập bảng lương {{month}}",
     "payrollOf": "Bảng lương {{month}}",
     "employeeCount_one": "{{total}} nhân viên",
     "employeeCount_other": "{{total}} nhân viên",
     "empty": "Chưa có lần nhập nào",
-    "emptyHint": "Bảng lương nhập bù của từng tháng sẽ hiện ở đây"
+    "emptyHint": "Bảng lương nhập bù của từng tháng sẽ hiện ở đây",
+    "actions": "Thao tác",
+    "actionsOf": "Thao tác với lần nhập bảng lương {{month}}"
   },
   "dialog": {
     "title": "Nhập bảng lương",
@@ -127,11 +130,67 @@
         "entryNumber": "Số bút toán",
         "date": "Ngày",
         "description": "Diễn giải",
-        "total": "Tổng tiền"
+        "total": "Tổng tiền",
+        "status": "Trạng thái"
       },
       "noNumber": "Chưa có số",
       "open": "Mở bút toán {{name}}",
       "masked": "Dòng lương (đã ẩn chi tiết)"
+    }
+  },
+  "action": {
+    "post": {
+      "open": "Ghi sổ lần nhập",
+      "title": "Ghi sổ lần nhập bảng lương {{month}}?",
+      "description_one": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}",
+      "description_other": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}",
+      "descriptionWithSkipped_one": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}. {{skipped}} nhân viên bị bỏ qua không được ghi sổ",
+      "descriptionWithSkipped_other": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}. {{skipped}} nhân viên bị bỏ qua không được ghi sổ",
+      "close": "Hủy",
+      "confirm": "Ghi sổ",
+      "pending": "Đang ghi sổ…",
+      "done_one": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
+      "done_other": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
+      "blocked_one": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
+      "blocked_other": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
+      "failed": "Chưa ghi sổ được lần nhập, các bút toán giữ nguyên Nháp. Hãy thử lại sau ít phút"
+    },
+    "cancel": {
+      "open": "Hủy lần nhập",
+      "title": "Hủy lần nhập bảng lương {{month}}?",
+      "description_one": "Finny bỏ ghi sổ chi phí lương của {{count}} nhân viên trong kỳ {{month}}. Lần nhập chuyển sang Đã hủy",
+      "description_other": "Finny bỏ ghi sổ chi phí lương của {{count}} nhân viên trong kỳ {{month}}. Lần nhập chuyển sang Đã hủy",
+      "close": "Đóng",
+      "confirm": "Hủy lần nhập",
+      "pending": "Đang hủy…",
+      "done": "Đã hủy lần nhập bảng lương {{month}}",
+      "blocked_one": "Chưa hủy được: {{count}} bút toán không hủy được, chẳng hạn vì kỳ đã khóa, nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
+      "blocked_other": "Chưa hủy được: {{count}} bút toán không hủy được, chẳng hạn vì kỳ đã khóa, nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
+      "reason": {
+        "label": "Lý do hủy",
+        "required": "Chưa nhập lý do hủy. Hãy nhập lý do",
+        "tooLong": "Lý do dài quá {{max}} ký tự. Hãy nhập ngắn hơn"
+      }
+    },
+    "delete": {
+      "open": "Xóa lần nhập",
+      "title": "Xóa lần nhập bảng lương {{month}}?",
+      "description_one": "Lần nhập, {{count}} bút toán nháp và tệp đã tải lên bị xóa khỏi danh sách. Không khôi phục được",
+      "description_other": "Lần nhập, {{count}} bút toán nháp và tệp đã tải lên bị xóa khỏi danh sách. Không khôi phục được",
+      "close": "Đóng",
+      "confirm": "Xóa lần nhập",
+      "pending": "Đang xóa…",
+      "done": "Đã xóa lần nhập bảng lương {{month}}"
+    },
+    "error": {
+      "PAYROLL_IMPORT_STALE": "Lần nhập vừa được người khác thay đổi. Hãy xem lại rồi thử lần nữa",
+      "PAYROLL_IMPORT_NOT_DRAFT": "Lần nhập này đã ghi sổ hoặc đã hủy. Hãy xem lại trạng thái của lần nhập",
+      "PAYROLL_IMPORT_NOT_POSTED": "Lần nhập này chưa ghi sổ hoặc đã hủy nên không hủy được"
+    },
+    "issue": {
+      "employee": "Bút toán lương của {{code}}",
+      "entry": "Bút toán {{number}}",
+      "unnamed": "Một bút toán của lần nhập"
     }
   }
 }

@@ -19,14 +19,17 @@
       "uploader": "Imported by",
       "time": "Imported at",
       "employees": "Employees",
-      "status": "Status"
+      "status": "Status",
+      "actions": "Actions"
     },
     "open": "Open the payroll import of {{month}}",
     "payrollOf": "Payroll {{month}}",
     "employeeCount_one": "{{total}} employee",
     "employeeCount_other": "{{total}} employees",
     "empty": "No imports yet",
-    "emptyHint": "The catch-up payroll of each month will show here"
+    "emptyHint": "The catch-up payroll of each month will show here",
+    "actions": "Actions",
+    "actionsOf": "Actions on the payroll import of {{month}}"
   },
   "dialog": {
     "title": "Import payroll",
@@ -127,11 +130,67 @@
         "entryNumber": "Entry no.",
         "date": "Date",
         "description": "Description",
-        "total": "Total"
+        "total": "Total",
+        "status": "Status"
       },
       "noNumber": "Not numbered",
       "open": "Open entry {{name}}",
       "masked": "Payroll line (details hidden)"
+    }
+  },
+  "action": {
+    "post": {
+      "open": "Post import",
+      "title": "Post the payroll import of {{month}}?",
+      "description_one": "Finny posts the payroll cost of {{count}} employee in period {{month}}",
+      "description_other": "Finny posts the payroll cost of {{count}} employees in period {{month}}",
+      "descriptionWithSkipped_one": "Finny posts the payroll cost of {{count}} employee in period {{month}}. Employees left out, {{skipped}}, are not posted",
+      "descriptionWithSkipped_other": "Finny posts the payroll cost of {{count}} employees in period {{month}}. Employees left out, {{skipped}}, are not posted",
+      "close": "Cancel",
+      "confirm": "Post",
+      "pending": "Posting…",
+      "done_one": "Posted the payroll import of {{month}}: {{count}} employee, {{first}} to {{last}}",
+      "done_other": "Posted the payroll import of {{month}}: {{count}} employees, {{first}} to {{last}}",
+      "blocked_one": "Not posted: {{count}} entry has errors, so no entry of the import was posted. Open each entry to correct it",
+      "blocked_other": "Not posted: {{count}} entries have errors, so no entry of the import was posted. Open each entry to correct it",
+      "failed": "The import was not posted and its entries stay drafts. Try again in a few minutes"
+    },
+    "cancel": {
+      "open": "Cancel import",
+      "title": "Cancel the payroll import of {{month}}?",
+      "description_one": "Finny unposts the payroll cost of {{count}} employee in period {{month}}. The import becomes Cancelled",
+      "description_other": "Finny unposts the payroll cost of {{count}} employees in period {{month}}. The import becomes Cancelled",
+      "close": "Close",
+      "confirm": "Cancel import",
+      "pending": "Cancelling…",
+      "done": "Cancelled the payroll import of {{month}}",
+      "blocked_one": "Not cancelled: {{count}} entry cannot be cancelled, for instance because its period is locked, so no entry of the import was cancelled. Open each entry to see why",
+      "blocked_other": "Not cancelled: {{count}} entries cannot be cancelled, for instance because their period is locked, so no entry of the import was cancelled. Open each entry to see why",
+      "reason": {
+        "label": "Reason",
+        "required": "No reason entered. Enter the reason for cancelling",
+        "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
+      }
+    },
+    "delete": {
+      "open": "Delete import",
+      "title": "Delete the payroll import of {{month}}?",
+      "description_one": "The import, its {{count}} draft entry and the uploaded file are removed from the list. This cannot be undone",
+      "description_other": "The import, its {{count}} draft entries and the uploaded file are removed from the list. This cannot be undone",
+      "close": "Close",
+      "confirm": "Delete import",
+      "pending": "Deleting…",
+      "done": "Deleted the payroll import of {{month}}"
+    },
+    "error": {
+      "PAYROLL_IMPORT_STALE": "Someone else has just changed this import. Check it and try again",
+      "PAYROLL_IMPORT_NOT_DRAFT": "This import is posted or cancelled already. Check its status",
+      "PAYROLL_IMPORT_NOT_POSTED": "This import is not posted, or is cancelled already, so it cannot be cancelled"
+    },
+    "issue": {
+      "employee": "Payroll entry of {{code}}",
+      "entry": "Entry {{number}}",
+      "unnamed": "An entry of the import"
     }
   }
 }

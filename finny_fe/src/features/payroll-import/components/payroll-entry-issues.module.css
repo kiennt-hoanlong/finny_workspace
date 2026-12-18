@@ -1,0 +1,23 @@
+/* The entries at fault, under the sentence of the refusal: one a line, an import can have
+   thousands. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  max-height: calc(var(--mindra-space-24) + var(--mindra-space-24));
+  margin: var(--mindra-space-1-5) 0 0;
+  padding: 0 0 0 var(--mindra-space-4);
+  overflow-y: auto;
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* What is wrong with the entry, as the journal words it. */
+.sentences {
+  margin: var(--mindra-space-0-5) 0 0;
+  padding: 0 0 0 var(--mindra-space-4);
+  list-style: disc;
+}

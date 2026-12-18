@@ -1,4 +1,4 @@
-import { PAYROLL_IMPORT_MAX_FILE_BYTES } from '@finny/shared';
+import { JOURNAL_REASON_MAX_LENGTH, PAYROLL_IMPORT_MAX_FILE_BYTES } from '@finny/shared';
 import { z } from 'zod';
 
 import { isCatchUpMonth, parseSalaryMonth } from './format';
@@ -54,3 +54,17 @@ export type TImportPayrollValues = z.input<TImportPayrollSchema>;
 
 /** What "Nhập" sends: the month as `YYYY-MM`, and the file. */
 export type TImportPayrollInput = z.output<TImportPayrollSchema>;
+
+/**
+ * "Hủy lần nhập" (UC 4.16 7a, QT-82 g): the reason is asked for and kept on every entry it cancels.
+ * Design 4.16 bước 7 has no box for it: added while the BA answers (L6, M-24).
+ */
+export const cancelPayrollImportSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'payrollImport:action.cancel.reason.required', abort: true })
+    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'payrollImport:action.cancel.reason.tooLong' }),
+});
+
+export type TCancelPayrollImportValues = z.input<typeof cancelPayrollImportSchema>;

@@ -53,6 +53,11 @@
   display: none;
 }
 
+/* "Thao tác ▾": the design draws no column for it (design 4.16 bước 7, 8). */
+.actions {
+  width: 6.5rem;
+}
+
 /* Desktop (design 4.16 bước 1): 130px, the file takes the rest, 200px, 200px, 150px, 174px. */
 @media (width >= 80rem) {
   .wideOnly {
