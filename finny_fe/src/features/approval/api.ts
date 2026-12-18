@@ -1,14 +1,19 @@
+import { uploadFile } from '@/features/stored-file';
 import { apiClient, composeConfirmPasswordHeaders } from '@/lib';
 
 import { approvalListSchema, approvalRequestSchema } from './schemas';
 
-import type { IApprovalRequest } from '@finny/shared';
+import type { IApprovalRequest, IStoredFileRef } from '@finny/shared';
 
 import type { IRejectApprovalVariables } from './types';
 
 const APPROVALS = '/approvals';
 
 const approvalPath = (id: string): string => `${APPROVALS}/${encodeURIComponent(id)}`;
+
+/** FIN-21 4.9 bước 2: one evidence file of the send dialog, kept until the request is sent. */
+export const uploadApprovalEvidence = async (file: File): Promise<IStoredFileRef> =>
+  uploadFile(`${APPROVALS}/files`, file);
 
 /** Across companies, the requests the viewer decides or sent, waiting ones first (bước 4). */
 export const getApprovals = async (signal?: AbortSignal): Promise<IApprovalRequest[]> =>

@@ -12,6 +12,12 @@ export const EStoredFilePurpose = {
   MisaExport: 'MISA_EXPORT',
   /** What shows why a balance discrepancy was marked as resolved (UC 4.13). */
   ReconciliationEvidence: 'RECONCILIATION_EVIDENCE',
+  /** FIN-02 Bảng 4.3 rows 9 and 12: the tax notice and the annual statements of a fiscal year. */
+  FiscalYearDocument: 'FISCAL_YEAR_DOCUMENT',
+  /** FIN-02 Bảng 4.16 row 15: the bank's confirmation that the account is open. */
+  CashSourceConfirmation: 'CASH_SOURCE_CONFIRMATION',
+  /** FIN-21 4.9 bước 2: the evidence sent with a request to the CEO. */
+  ApprovalEvidence: 'APPROVAL_EVIDENCE',
 } as const;
 
 export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];

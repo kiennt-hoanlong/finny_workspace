@@ -9,6 +9,7 @@ import {
   ECashSourceWarning,
   ECatalogStatus,
   EPermissionAction,
+  EStoredFilePurpose,
   IApiFieldError,
   IApprovalChange,
   IApprovalSendInput,
@@ -134,7 +135,7 @@ export class CashSourceWritesService {
     try {
       saved = await this.prisma.serializable(async (tx) => {
         const { warnings } = await this.validate(tx, companyId, input, null);
-        await this.attachConfirmation(tx, input.confirmationFileId, user.id);
+        await this.attachConfirmation(tx, input.confirmationFileId, user);
         const row = await tx.cashSource.create({
           data: {
             ...toStored(input),
@@ -245,7 +246,7 @@ export class CashSourceWritesService {
               row,
             );
       if (next.confirmationFileId !== row.confirmationFileId) {
-        await this.attachConfirmation(tx, next.confirmationFileId, user.id);
+        await this.attachConfirmation(tx, next.confirmationFileId, user);
       }
       const diff = diffFields(before, next);
       if (Object.keys(diff.after).length === 0) {
@@ -550,13 +551,21 @@ export class CashSourceWritesService {
     return accounts.some((account) => account.id === accountId);
   }
 
-  /** A file the caller uploaded and no record holds yet; a file already attached is kept. */
+  /**
+   * A confirmation the caller uploaded at the working company and no record holds yet; a file
+   * already attached is kept.
+   */
   private async attachConfirmation(
     tx: TClient,
     fileId: string | null,
-    userId: string,
+    user: IAuthUser,
   ): Promise<void> {
-    if (fileId && !(await this.files.attach(tx, [fileId], userId))) {
+    const owner = {
+      uploadedById: user.id,
+      companyId: workingCompanyOf(user),
+      purpose: EStoredFilePurpose.CashSourceConfirmation,
+    };
+    if (fileId && !(await this.files.attach(tx, [fileId], owner))) {
       throw fieldsRejected([
         fieldError('confirmationFileId', EApiErrorCode.ApprovalFileNotAttachable),
       ]);

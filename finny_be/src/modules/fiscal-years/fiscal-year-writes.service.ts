@@ -4,6 +4,7 @@ import {
   EAuditObjectType,
   ECompanyRole,
   ELockStatus,
+  EStoredFilePurpose,
 } from '@finny/shared';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -12,6 +13,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
@@ -25,7 +27,6 @@ import {
   composeFiscalYearUpdateEntry,
 } from './fiscal-year-audit';
 import { fiscalYearRefusal } from './fiscal-year-errors';
-import { FiscalYearFilesService } from './fiscal-year-files.service';
 import { FiscalYearNoticesService } from './fiscal-year-notices.service';
 import { FiscalYearReadsService, workingCompanyOf } from './fiscal-year-reads.service';
 import {
@@ -149,7 +150,7 @@ export class FiscalYearWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reads: FiscalYearReadsService,
-    private readonly files: FiscalYearFilesService,
+    private readonly uploadedFiles: UploadedFilesService,
     private readonly permissions: PermissionsService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly auditLog: AuditLogService,
@@ -592,8 +593,13 @@ export class FiscalYearWritesService {
     const added = [after.taxNoticeFileId, after.fsFileId].filter(
       (fileId): fileId is string => fileId !== null && !held.has(fileId),
     );
-    for (const fileId of added) {
-      await this.files.attach(tx, fileId, caller.userId);
+    const owner = {
+      uploadedById: caller.userId,
+      companyId: caller.companyId,
+      purpose: EStoredFilePurpose.FiscalYearDocument,
+    };
+    if (added.length > 0 && !(await this.uploadedFiles.attach(tx, added, owner))) {
+      throw fiscalYearRefusal.fileNotAttachable();
     }
   }
 

@@ -1,6 +1,3 @@
-/** The one route every form uploads its files to, before the form is saved (FIN-21 QT-22). */
-export const STORED_FILES_PATH = '/files';
-
 /** The multipart field the backend reads the file from. */
 export const STORED_FILE_FIELD = 'file';
 

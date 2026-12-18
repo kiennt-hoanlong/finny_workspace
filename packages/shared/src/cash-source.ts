@@ -1,3 +1,4 @@
+import { ECashSourceKind } from './accounting-lookups';
 import { EApprovalRequestKind, IApprovalSendInput } from './approval-request';
 import { IStoredFileRef } from './stored-file';
 
@@ -5,14 +6,6 @@ import { IStoredFileRef } from './stored-file';
  * FIN-02 cash sources (UC 4.16): the cash boxes, bank accounts and e-wallets of a company. The
  * values match the Prisma enums `CashSourceKind` and `CashSourceStatus`.
  */
-
-export const ECashSourceKind = {
-  Cash: 'CASH',
-  Bank: 'BANK',
-  EWallet: 'E_WALLET',
-} as const;
-
-export type ECashSourceKind = (typeof ECashSourceKind)[keyof typeof ECashSourceKind];
 
 /** Bảng 4.16 row 14: PENDING while its creation waits for the CEO. */
 export const ECashSourceStatus = {

@@ -52,11 +52,11 @@ const answerCreate = (db: { years: IFiscalYearView[] }, answers: TRefusal[] = []
   return bodies;
 };
 
-/** Answers `POST /files` (multipart, one file) and keeps the type of each body sent. */
+/** Answers `POST /fiscal-years/files` (multipart, one file) and keeps the type of each body sent. */
 const answerUpload = (status = 201, code?: EApiErrorCode) => {
   const uploads: (string | null)[] = [];
   server.use(
-    http.post('*/api/backend/files', ({ request }) => {
+    http.post('*/api/backend/fiscal-years/files', ({ request }) => {
       uploads.push(request.headers.get('content-type'));
       if (status !== 201) return HttpResponse.json({ code, mentions: [] }, { status });
       return HttpResponse.json(

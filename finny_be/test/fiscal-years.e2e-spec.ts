@@ -78,7 +78,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     return accountingPeriodSchema.array().parse(reply.data);
   };
   const upload = (session: ISession, fileName: string, bytes: Buffer): Promise<IReply> =>
-    uploadFile(app.baseUrl, session.token, fileName, bytes);
+    uploadFile(app.baseUrl, session, '/fiscal-years/files', fileName, bytes);
   const uploaded = async (session: ISession, fileName: string, bytes: Buffer) =>
     fiscalYearFileSchema.parse((await upload(session, fileName, bytes)).data);
   /** The answer to a download of the tax notice; the body is a file, not JSON. */
@@ -635,6 +635,32 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(overLimit.status).toBe(413);
       expect(overLimit.code).toBe(EApiErrorCode.UploadFileTooLarge);
       expect(await app.prisma.storedFile.count()).toBe(1);
+    });
+
+    it('R24 an upload needs Tạo or Sửa: a viewer is refused and it is logged', async () => {
+      const viewer = await registerWith(CompanyRole.MANAGER, []);
+
+      const reply = await upload(viewer, 'a.pdf', Buffer.from('x'));
+
+      expect(reply.status).toBe(403);
+      expect(await rejections()).toBe(1);
+      expect(await app.prisma.storedFile.count()).toBe(0);
+    });
+
+    it('a file uploaded for a cash source is not taken by a year (FIN-13 model: a purpose a route)', async () => {
+      const other = await uploadFile(
+        app.baseUrl,
+        ktt,
+        '/cash-sources/files',
+        'a.pdf',
+        Buffer.from('x'),
+      );
+      const file = fiscalYearFileSchema.parse(other.data);
+
+      const reply = await open(ktt, { ...calendarYear(2025), taxNoticeFileId: file.id });
+
+      expect(reply.code).toBe(EApiErrorCode.FiscalYearFileNotAttachable);
+      expect(await app.prisma.fiscalYear.count()).toBe(0);
     });
   });
 

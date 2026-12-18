@@ -2,7 +2,9 @@ import {
   EAuditModule,
   EFiscalYearFileKind,
   EPermissionAction,
+  EStoredFilePurpose,
   IFiscalYearDefaults,
+  IStoredFileRef,
 } from '@finny/shared';
 import {
   Body,
@@ -18,14 +20,19 @@ import {
   Post,
   Query,
   StreamableFile,
+  UploadedFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { IUploadedFile } from '../../storage/uploaded-files.service';
+import { FileUploadsService } from '../files/file-uploads.service';
+import { UploadRoute } from '../files/upload-route.decorator';
 import { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
 import { FiscalYearQueryDto, RemoveFiscalYearQueryDto } from './dto/fiscal-year-query.dto';
 import {
@@ -68,7 +75,25 @@ export class FiscalYearsController {
     private readonly reads: FiscalYearReadsService,
     private readonly writes: FiscalYearWritesService,
     private readonly files: FiscalYearFilesService,
+    private readonly uploads: FileUploadsService,
   ) {}
+
+  /** Bảng 4.3 rows 9 and 12: the tax notice or the annual statements, kept until the year is saved. */
+  @RequireAccountingPermission(Fin02, View)
+  @UploadRoute()
+  upload(
+    @UploadedFile() file: IUploadedFile | undefined,
+    @CurrentUser() user: IAuthUser,
+    @AuditContext() context: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IStoredFileRef> {
+    return this.uploads.upload(
+      user,
+      file,
+      { purpose: EStoredFilePurpose.FiscalYearDocument, module: Fin02 },
+      { context, path },
+    );
+  }
 
   /** Bước 1: the newest year first. */
   @ApiEnvelope(FiscalYearResponseDto, { isArray: true })

@@ -1,4 +1,10 @@
-import { EApiErrorCode, IStoredFileRef, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
+import { createHash } from 'node:crypto';
+import {
+  EApiErrorCode,
+  EStoredFilePurpose,
+  IStoredFileRef,
+  UPLOAD_FILE_MAX_BYTES,
+} from '@finny/shared';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../common/exceptions/app.exception';
@@ -16,6 +22,16 @@ export interface IUploadedFile {
   buffer: Buffer;
 }
 
+/**
+ * Who a file belongs to (FIN-13 model): its uploader, the working company and what it is for. A
+ * record takes only a file with the same three.
+ */
+export interface IStoredFileOwner {
+  uploadedById: string;
+  companyId: string | null;
+  purpose: EStoredFilePurpose;
+}
+
 export interface IStoredFileContent {
   bytes: Buffer;
   fileName: string;
@@ -23,9 +39,10 @@ export interface IStoredFileContent {
 }
 
 /**
- * Files uploaded for a FIN-02 or FIN-21 form before it is saved (the confirmation of a cash
- * source, the evidence of a request to the CEO). Only the uploader attaches one, once; one never
- * attached is removed by the 02:00 job.
+ * Files uploaded for a FIN-02 or FIN-21 form before it is saved (the documents of a fiscal year,
+ * the confirmation of a cash source, the evidence of a request to the CEO). Only the uploader
+ * attaches one, once, at its company and for its purpose; one never attached is removed by the
+ * 02:00 job.
  */
 @Injectable()
 export class UploadedFilesService {
@@ -40,7 +57,7 @@ export class UploadedFilesService {
    * 3l, 3m: 20 MB at most; a storage that fails leaves no row, and the form keeps what was typed.
    */
   async upload(
-    uploadedById: string,
+    owner: IStoredFileOwner,
     { fileName, bytes }: { fileName: string; bytes: Buffer },
   ): Promise<IStoredFileRef> {
     // Multer stops a larger file first; this keeps the rule should the limit move.
@@ -68,26 +85,36 @@ export class UploadedFilesService {
         fileName,
         contentType: STORED_CONTENT_TYPE,
         sizeBytes: bytes.length,
-        uploadedById,
+        uploadedById: owner.uploadedById,
+        companyId: owner.companyId,
+        purpose: owner.purpose,
+        contentHash: createHash('sha256').update(bytes).digest('hex'),
       },
       select: { id: true, fileName: true, sizeBytes: true },
     });
   }
 
   /**
-   * Takes the files for the record being saved: the caller uploaded each and no record ever held
-   * it. One conditional update; `false` when any of them cannot be taken.
+   * Takes the files for the record being saved: the caller uploaded each at the record's company
+   * for its purpose, and no record ever held it. One conditional update; `false` when any of them
+   * cannot be taken.
    */
   async attach(
     tx: Prisma.TransactionClient,
     fileIds: readonly string[],
-    userId: string,
+    owner: IStoredFileOwner,
   ): Promise<boolean> {
     if (fileIds.length === 0) {
       return true;
     }
     const { count } = await tx.storedFile.updateMany({
-      where: { id: { in: [...fileIds] }, uploadedById: userId, ...NEVER_ATTACHED_FILE_WHERE },
+      where: {
+        id: { in: [...fileIds] },
+        uploadedById: owner.uploadedById,
+        companyId: owner.companyId,
+        purpose: owner.purpose,
+        ...NEVER_ATTACHED_FILE_WHERE,
+      },
       data: { attachedAt: new Date() },
     });
     return count === new Set(fileIds).size;

@@ -1,10 +1,12 @@
 import {
   EAuditModule,
   EPermissionAction,
+  EStoredFilePurpose,
   ICashSource,
   ICashSourceCheck,
   ICashSourceOptions,
   ICashSourceSaved,
+  IStoredFileRef,
 } from '@finny/shared';
 import {
   Body,
@@ -18,14 +20,19 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { IUploadedFile } from '../../storage/uploaded-files.service';
+import { FileUploadsService } from '../files/file-uploads.service';
+import { UploadRoute } from '../files/upload-route.decorator';
 import { CashSourceReadsService } from './cash-source-reads.service';
 import { CashSourceWritesService } from './cash-source-writes.service';
 import {
@@ -62,7 +69,25 @@ export class CashSourcesController {
   constructor(
     private readonly reads: CashSourceReadsService,
     private readonly writes: CashSourceWritesService,
+    private readonly uploads: FileUploadsService,
   ) {}
+
+  /** UC 4.16 bước 2: the bank's confirmation, kept until the source is saved (Bảng 4.16 row 15). */
+  @RequireAccountingPermission(Fin02, View)
+  @UploadRoute()
+  upload(
+    @UploadedFile() file: IUploadedFile | undefined,
+    @CurrentUser() user: IAuthUser,
+    @AuditContext() context: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IStoredFileRef> {
+    return this.uploads.upload(
+      user,
+      file,
+      { purpose: EStoredFilePurpose.CashSourceConfirmation, module: Fin02 },
+      { context, path },
+    );
+  }
 
   @ApiEnvelope(CashSourceResponseDto, { isArray: true })
   @RequireAccountingPermission(Fin02, View)

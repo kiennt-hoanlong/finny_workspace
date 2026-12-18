@@ -1,10 +1,7 @@
 import { EFiscalYearFileKind } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
-import { NEVER_ATTACHED_FILE_WHERE } from '../../storage/unattached-file';
-import { fiscalYearRefusal } from './fiscal-year-errors';
 
 const FILE_FIELDS = {
   [EFiscalYearFileKind.TaxNotice]: 'taxNoticeFile',
@@ -18,9 +15,9 @@ export interface IFiscalYearFileContent {
 }
 
 /**
- * The two files of a fiscal year (Bảng 4.3 rows 9 and 12): uploaded by `POST /files`, attached when the year
- * is saved. Only the uploader attaches a file, once, to one record; one never attached is removed
- * by the 02:00 job, one taken off its year is kept.
+ * The two files of a fiscal year (Bảng 4.3 rows 9 and 12), read through their year. They are
+ * uploaded by `POST /fiscal-years/files` and attached when the year is saved; one never attached
+ * is removed by the 02:00 job, one taken off its year is kept.
  */
 @Injectable()
 export class FiscalYearFilesService {
@@ -28,20 +25,6 @@ export class FiscalYearFilesService {
     private readonly prisma: PrismaService,
     private readonly storage: FileStorageService,
   ) {}
-
-  /**
-   * Takes the file for the year being saved: the caller uploaded it and no record ever held it.
-   * One conditional update, which marks it attached for good.
-   */
-  async attach(tx: Prisma.TransactionClient, fileId: string, userId: string): Promise<void> {
-    const { count } = await tx.storedFile.updateMany({
-      where: { id: fileId, uploadedById: userId, ...NEVER_ATTACHED_FILE_WHERE },
-      data: { attachedAt: new Date() },
-    });
-    if (count === 0) {
-      throw fiscalYearRefusal.fileNotAttachable();
-    }
-  }
 
   /** A file of a year of the working company; a year of another company is not found. */
   async read(

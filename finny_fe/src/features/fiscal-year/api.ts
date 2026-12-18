@@ -1,3 +1,4 @@
+import { uploadFile } from '@/features/stored-file';
 import { apiClient, emptyResponseSchema } from '@/lib';
 
 import {
@@ -13,6 +14,7 @@ import type {
   IFiscalYearDefaults,
   IFiscalYearListFilter,
   IFiscalYearView,
+  IStoredFileRef,
 } from '@finny/shared';
 
 import type { IDeleteFiscalYearVariables, IUpdateFiscalYearVariables } from './types';
@@ -20,6 +22,10 @@ import type { IDeleteFiscalYearVariables, IUpdateFiscalYearVariables } from './t
 const FISCAL_YEARS = '/fiscal-years';
 
 const fiscalYearPath = (id: string): string => `${FISCAL_YEARS}/${encodeURIComponent(id)}`;
+
+/** Bảng 4.3 rows 9 and 12: the tax notice or the statements, kept until the year is saved. */
+export const uploadFiscalYearFile = async (file: File): Promise<IStoredFileRef> =>
+  uploadFile(`${FISCAL_YEARS}/files`, file);
 
 /** The years of the working company, newest first (UC 4.3 bước 1). */
 export const getFiscalYears = async (

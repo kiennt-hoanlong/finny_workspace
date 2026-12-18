@@ -5,11 +5,11 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
-import { FiscalYearFilesService } from './fiscal-year-files.service';
 import { FiscalYearNoticesService } from './fiscal-year-notices.service';
 import { FiscalYearReadsService } from './fiscal-year-reads.service';
 import { FiscalYearWritesService } from './fiscal-year-writes.service';
@@ -185,6 +185,7 @@ describe('FiscalYearWritesService', () => {
   const auditLog = { record: jest.fn(), findLastChange: jest.fn() };
   const notices = { recordIssueDateFilled: jest.fn(), dispatch: jest.fn() };
   const files = { attach: jest.fn() };
+  const fileOwner = { uploadedById: 'ktt-1', companyId: HL, purpose: 'FISCAL_YEAR_DOCUMENT' };
   const reads = { findOne: jest.fn() };
   let service: FiscalYearWritesService;
 
@@ -219,12 +220,13 @@ describe('FiscalYearWritesService', () => {
     db = new FakeDatabase();
     permissions.holdsRole.mockResolvedValue(true);
     notices.recordIssueDateFilled.mockResolvedValue(['notice-1']);
+    files.attach.mockResolvedValue(true);
     service = new FiscalYearWritesService(
       {
         serializable: <T>(work: (tx: FakeDatabase) => Promise<T>) => work(db),
       } as unknown as PrismaService,
       reads as unknown as FiscalYearReadsService,
-      files as unknown as FiscalYearFilesService,
+      files as unknown as UploadedFilesService,
       permissions as unknown as PermissionsService,
       {
         findById: () => Promise.resolve({ name: 'Hoàn Long' }),
@@ -366,7 +368,7 @@ describe('FiscalYearWritesService', () => {
     it('H05: a file is attached only if the caller uploaded it and nothing holds it', async () => {
       await create({ taxNoticeNo: '12/TB-HL', taxNoticeFileId: 'file-1' });
 
-      expect(files.attach).toHaveBeenCalledWith(db, 'file-1', 'ktt-1');
+      expect(files.attach).toHaveBeenCalledWith(db, ['file-1'], fileOwner);
       expect(db.years[0]).toMatchObject({ taxNoticeNo: '12/TB-HL', taxNoticeFileId: 'file-1' });
     });
 
@@ -653,7 +655,7 @@ describe('FiscalYearWritesService', () => {
         fsIssuedOn: day('2026-03-20'),
         fsFileId: 'file-1',
       });
-      expect(files.attach).toHaveBeenCalledWith(db, 'file-1', 'ktt-1');
+      expect(files.attach).toHaveBeenCalledWith(db, ['file-1'], fileOwner);
       expect(notices.recordIssueDateFilled).not.toHaveBeenCalled();
       expect(entries()).toEqual([
         expect.objectContaining({

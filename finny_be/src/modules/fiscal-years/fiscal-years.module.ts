@@ -3,6 +3,7 @@ import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { FiscalYearFilesService } from './fiscal-year-files.service';
@@ -20,6 +21,7 @@ import { FiscalYearsController } from './fiscal-years.controller';
     AccessControlModule,
     NotificationsModule,
     StorageModule,
+    FilesModule,
   ],
   controllers: [FiscalYearsController],
   providers: [

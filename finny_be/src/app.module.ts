@@ -21,7 +21,6 @@ import { CompaniesModule } from './modules/companies/companies.module';
 import { CurrenciesModule } from './modules/currencies/currencies.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { EmployeesModule } from './modules/employees/employees.module';
-import { FilesModule } from './modules/files/files.module';
 import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
@@ -90,7 +89,6 @@ import { RedisModule } from './redis/redis.module';
     CurrenciesModule,
     ApprovalsModule,
     CashSourcesModule,
-    FilesModule,
     EmployeesModule,
     SchedulerModule,
     PartnersModule,

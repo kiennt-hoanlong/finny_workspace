@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { StorageModule } from '../../storage/storage.module';
-import { FilesController } from './files.controller';
+import { AccessControlModule } from '../access-control/access-control.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
+import { FileUploadsService } from './file-uploads.service';
 
-/** `POST /files`: the uploads of every form. */
+/** The upload routes of the modules that take files; each module declares its own route. */
 @Module({
-  imports: [StorageModule],
-  controllers: [FilesController],
+  imports: [StorageModule, AccessControlModule, AuditLogModule],
+  providers: [FileUploadsService],
+  exports: [FileUploadsService],
 })
 export class FilesModule {}

@@ -7,7 +7,7 @@ import { server } from '@/test-utils';
 import { uploadFile } from './api';
 import { STORED_FILE_UPLOAD_TIMEOUT_MS } from './config';
 
-describe('uploadFile (POST /files)', () => {
+describe('uploadFile (POST <module>/files)', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -16,7 +16,7 @@ describe('uploadFile (POST /files)', () => {
     let type: string | null = null;
     let body = '';
     server.use(
-      http.post('*/api/backend/files', async ({ request }) => {
+      http.post('*/api/backend/cash-sources/files', async ({ request }) => {
         type = request.headers.get('content-type');
         body = await request.text();
         return HttpResponse.json(
@@ -26,7 +26,10 @@ describe('uploadFile (POST /files)', () => {
       }),
     );
 
-    const stored = await uploadFile(new File(['pdf'], 'bctc.pdf', { type: 'application/pdf' }));
+    const stored = await uploadFile(
+      '/cash-sources/files',
+      new File(['pdf'], 'bctc.pdf', { type: 'application/pdf' }),
+    );
 
     expect(stored).toEqual({ id: 'f-1', fileName: 'bctc.pdf', sizeBytes: 3 });
     expect(type).toMatch(/^multipart\/form-data; ?boundary=/);
@@ -35,7 +38,7 @@ describe('uploadFile (POST /files)', () => {
 
   it('rejects with the code of the store: too large, not kept', async () => {
     server.use(
-      http.post('*/api/backend/files', () =>
+      http.post('*/api/backend/cash-sources/files', () =>
         HttpResponse.json(
           { code: EApiErrorCode.UploadFileNotStored, mentions: [] },
           { status: 503 },
@@ -43,7 +46,7 @@ describe('uploadFile (POST /files)', () => {
       ),
     );
 
-    const failure = await uploadFile(new File(['pdf'], 'bctc.pdf')).catch(
+    const failure = await uploadFile('/cash-sources/files', new File(['pdf'], 'bctc.pdf')).catch(
       (error: unknown) => error,
     );
 
@@ -52,12 +55,12 @@ describe('uploadFile (POST /files)', () => {
 
   it('names the file a refusal "too large" is about, as the store stops reading it (413)', async () => {
     server.use(
-      http.post('*/api/backend/files', () =>
+      http.post('*/api/backend/cash-sources/files', () =>
         HttpResponse.json({ code: EApiErrorCode.UploadFileTooLarge }, { status: 413 }),
       ),
     );
 
-    const failure = await uploadFile(new File(['pdf'], 'bctc.pdf')).catch(
+    const failure = await uploadFile('/cash-sources/files', new File(['pdf'], 'bctc.pdf')).catch(
       (error: unknown) => error,
     );
 
@@ -69,7 +72,7 @@ describe('uploadFile (POST /files)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     let requests = 0;
     server.use(
-      http.post('*/api/backend/files', async () => {
+      http.post('*/api/backend/cash-sources/files', async () => {
         requests += 1;
         await delay('infinite');
         return HttpResponse.json(null);
@@ -77,9 +80,11 @@ describe('uploadFile (POST /files)', () => {
     );
     let outcome: unknown = 'waiting';
 
-    const upload = uploadFile(new File(['pdf'], 'bctc.pdf')).catch((error: unknown) => {
-      outcome = error;
-    });
+    const upload = uploadFile('/cash-sources/files', new File(['pdf'], 'bctc.pdf')).catch(
+      (error: unknown) => {
+        outcome = error;
+      },
+    );
     await vi.waitFor(() => expect(requests).toBe(1));
     await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS * 2);
     expect(outcome).toBe('waiting');

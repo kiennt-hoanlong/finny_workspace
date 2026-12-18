@@ -1,4 +1,6 @@
-import { EApiErrorCode, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
+import { createHash } from 'node:crypto';
+import { EApiErrorCode, EStoredFilePurpose, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../common/exceptions/app.exception';
 import { PrismaService } from '../database/prisma.service';
 import { FileStorageService } from './file-storage.service';
@@ -11,6 +13,11 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
     { storedFile } as unknown as PrismaService,
     storage as unknown as FileStorageService,
   );
+  const owner = {
+    uploadedById: 'kt-1',
+    companyId: 'co-hl',
+    purpose: EStoredFilePurpose.CashSourceConfirmation,
+  };
   const codeOf = async (promise: Promise<unknown>): Promise<string | undefined> => {
     try {
       await promise;
@@ -30,7 +37,7 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
 
   it('E11: keeps exactly 20 MB under the name sent, never served as a page', async () => {
     const bytes = Buffer.alloc(UPLOAD_FILE_MAX_BYTES);
-    await expect(service.upload('kt-1', { fileName: 'a.html', bytes })).resolves.toEqual({
+    await expect(service.upload(owner, { fileName: 'a.html', bytes })).resolves.toEqual({
       id: 'f-1',
       fileName: 'a.html',
       sizeBytes: UPLOAD_FILE_MAX_BYTES,
@@ -45,9 +52,23 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
     );
   });
 
+  it('keeps the company, the purpose and the SHA-256 of the bytes (FIN-13 model)', async () => {
+    const bytes = Buffer.from('%PDF-1.7 xác nhận');
+    await service.upload(owner, { fileName: 'a.pdf', bytes });
+    expect(storedFile.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          companyId: 'co-hl',
+          purpose: 'CASH_SOURCE_CONFIRMATION',
+          contentHash: createHash('sha256').update(bytes).digest('hex'),
+        }) as unknown,
+      }),
+    );
+  });
+
   it('R34: one byte over 20 MB is refused by its code and nothing is kept', async () => {
     const bytes = Buffer.alloc(UPLOAD_FILE_MAX_BYTES + 1);
-    await expect(codeOf(service.upload('kt-1', { fileName: 'a.pdf', bytes }))).resolves.toBe(
+    await expect(codeOf(service.upload(owner, { fileName: 'a.pdf', bytes }))).resolves.toBe(
       EApiErrorCode.UploadFileTooLarge,
     );
     expect(storage.save).not.toHaveBeenCalled();
@@ -56,8 +77,47 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
   it('R35 (3m): a storage that fails is answered by its code and no row is written', async () => {
     storage.save.mockRejectedValue(new Error('disk full'));
     await expect(
-      codeOf(service.upload('kt-1', { fileName: 'a.pdf', bytes: Buffer.from('x') })),
+      codeOf(service.upload(owner, { fileName: 'a.pdf', bytes: Buffer.from('x') })),
     ).resolves.toBe(EApiErrorCode.UploadFileNotStored);
     expect(storedFile.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('UploadedFilesService.attach (FIN-13 model: own file, own company, own purpose)', () => {
+  const updateMany = jest.fn();
+  const tx = { storedFile: { updateMany } } as unknown as Prisma.TransactionClient;
+  const service = new UploadedFilesService(
+    {} as unknown as PrismaService,
+    {} as unknown as FileStorageService,
+  );
+  const owner = {
+    uploadedById: 'kt-1',
+    companyId: 'co-hl',
+    purpose: EStoredFilePurpose.ApprovalEvidence,
+  };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it('takes only files of the caller, the company and the purpose, never attached', async () => {
+    updateMany.mockResolvedValue({ count: 2 });
+    await expect(service.attach(tx, ['f-1', 'f-2'], owner)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: { in: ['f-1', 'f-2'] },
+          uploadedById: 'kt-1',
+          companyId: 'co-hl',
+          purpose: 'APPROVAL_EVIDENCE',
+          attachedAt: null,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('answers false when one of them is not taken', async () => {
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(service.attach(tx, ['f-1', 'f-2'], owner)).resolves.toBe(false);
   });
 });

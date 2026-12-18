@@ -1,8 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
-import { uploadFile } from '@/features/stored-file';
-
-import { checkCashSource, updateCashSource } from './api';
+import { checkCashSource, updateCashSource, uploadCashSourceFile } from './api';
 import { toCashSourceInput } from './cash-source-view';
 import { useRefreshCashSources } from './hooks';
 
@@ -19,7 +17,7 @@ import type { TCashSourceFormFile } from './types';
 /** The id of the confirmation the form holds: a file just picked goes to the store first (3l, 3m). */
 const resolveFileId = async (file: TCashSourceFormFile | null): Promise<string | null> => {
   if (file === null) return null;
-  if (file instanceof File) return (await uploadFile(file)).id;
+  if (file instanceof File) return (await uploadCashSourceFile(file)).id;
   return file.id;
 };
 

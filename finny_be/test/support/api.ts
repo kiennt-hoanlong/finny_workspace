@@ -27,18 +27,25 @@ interface IRequestOptions {
 
 const replySchema = z.looseObject({ data: z.unknown().optional(), code: z.string().optional() });
 
-/** `POST /files` (multipart): the one way a form uploads a file. */
+/**
+ * `POST <module>/files` (multipart): the upload route of a module (`/cash-sources/files`,
+ * `/fiscal-years/files`, `/approvals/files`), with the working company as every write.
+ */
 export const uploadFile = async (
   baseUrl: string,
-  token: string,
+  session: { token: string; companyId?: string },
+  path: string,
   fileName: string,
   bytes: Buffer,
 ): Promise<IReply> => {
   const body = new FormData();
   body.set('file', new Blob([new Uint8Array(bytes)]), fileName);
-  const response = await fetch(`${baseUrl}/files`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${session.token}`,
+      ...(session.companyId ? { [WORKING_COMPANY_HEADER]: session.companyId } : {}),
+    },
     body,
   });
   const text = await response.text();

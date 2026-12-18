@@ -4,6 +4,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { ApprovalsModule } from '../approvals/approvals.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CashSourceApprovalsService } from './cash-source-approvals.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
@@ -18,6 +19,7 @@ import { CashSourcesController } from './cash-sources.controller';
     AccessControlModule,
     NotificationsModule,
     StorageModule,
+    FilesModule,
     ApprovalsModule,
   ],
   controllers: [CashSourcesController],

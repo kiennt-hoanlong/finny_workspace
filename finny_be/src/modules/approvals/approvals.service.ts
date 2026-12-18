@@ -10,6 +10,7 @@ import {
   EAuditObjectType,
   ECompanyRole,
   ECompanyStatus,
+  EStoredFilePurpose,
   IApprovalChange,
   IApprovalRequest,
 } from '@finny/shared';
@@ -186,7 +187,12 @@ export class ApprovalsService {
     if (!deciders) {
       throw approvalRefusal.noDecider();
     }
-    if (!(await this.files.attach(tx, submission.evidenceFileIds, submission.requesterId))) {
+    const evidenceOwner = {
+      uploadedById: submission.requesterId,
+      companyId: submission.companyId,
+      purpose: EStoredFilePurpose.ApprovalEvidence,
+    };
+    if (!(await this.files.attach(tx, submission.evidenceFileIds, evidenceOwner))) {
       throw approvalRefusal.fileNotAttachable();
     }
     const row = await tx.approvalRequest.create({

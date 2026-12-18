@@ -382,7 +382,8 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     it('H32 the detail lists the confirmation file of the source with the evidence, and opens it', async () => {
       const upload = await uploadFile(
         app.baseUrl,
-        ktt.token,
+        ktt,
+        '/cash-sources/files',
         'xac-nhan.pdf',
         Buffer.from('%PDF-1.4'),
       );

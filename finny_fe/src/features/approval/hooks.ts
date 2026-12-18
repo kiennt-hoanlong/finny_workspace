@@ -3,9 +3,8 @@ import { useQueryStates } from 'nuqs';
 
 import { useRefreshApprovalAccess } from '@/features/access';
 import { usePasswordConfirmation } from '@/features/auth';
-import { uploadFile } from '@/features/stored-file';
 
-import { approveApproval, rejectApproval, withdrawApproval } from './api';
+import { approveApproval, rejectApproval, uploadApprovalEvidence, withdrawApproval } from './api';
 import { approvalKeys, approvalListOptions } from './queries';
 import { approvalPageSearchParams } from './search-params';
 
@@ -75,7 +74,7 @@ export const useApprovalSendMutation = <TData>(
   const refreshApprovals = useRefreshApprovals();
   return useMutation({
     mutationFn: async ({ reason, files }: IApprovalSendDraft) => {
-      const uploaded = await Promise.all(files.map(uploadFile));
+      const uploaded = await Promise.all(files.map(uploadApprovalEvidence));
       return send({ reason, evidenceFileIds: uploaded.map(({ id }) => id) });
     },
     onSuccess: async (data) => {

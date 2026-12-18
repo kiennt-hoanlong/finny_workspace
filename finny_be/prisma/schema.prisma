@@ -2410,6 +2410,9 @@ enum StoredFilePurpose {
   PAYROLL_IMPORT
   MISA_EXPORT
   RECONCILIATION_EVIDENCE
+  FISCAL_YEAR_DOCUMENT
+  CASH_SOURCE_CONFIRMATION
+  APPROVAL_EVIDENCE
 }
 
 /// A journal entry ("bút toán"). A draft has no number and may be deleted. Once posted it keeps its

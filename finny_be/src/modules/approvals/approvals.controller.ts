@@ -1,4 +1,4 @@
-import { IApprovalRequest } from '@finny/shared';
+import { EStoredFilePurpose, IApprovalRequest, IStoredFileRef } from '@finny/shared';
 import {
   Body,
   Controller,
@@ -9,14 +9,19 @@ import {
   ParseUUIDPipe,
   Post,
   StreamableFile,
+  UploadedFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { ConfirmPassword } from '../../common/decorators/confirm-password.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { IUploadedFile } from '../../storage/uploaded-files.service';
+import { FileUploadsService } from '../files/file-uploads.service';
+import { UploadRoute } from '../files/upload-route.decorator';
 import { ApprovalsService } from './approvals.service';
 import {
   ApprovalAccessResponseDto,
@@ -39,7 +44,26 @@ import {
 )
 @Controller('approvals')
 export class ApprovalsController {
-  constructor(private readonly approvals: ApprovalsService) {}
+  constructor(
+    private readonly approvals: ApprovalsService,
+    private readonly uploads: FileUploadsService,
+  ) {}
+
+  /** FIN-21 4.9 bước 2: evidence for a request; the route that sends it checks its module. */
+  @UploadRoute()
+  upload(
+    @UploadedFile() file: IUploadedFile | undefined,
+    @CurrentUser() user: IAuthUser,
+    @AuditContext() context: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IStoredFileRef> {
+    return this.uploads.upload(
+      user,
+      file,
+      { purpose: EStoredFilePurpose.ApprovalEvidence, module: null },
+      { context, path },
+    );
+  }
 
   @ApiEnvelope(ApprovalAccessResponseDto)
   @Get('access')
