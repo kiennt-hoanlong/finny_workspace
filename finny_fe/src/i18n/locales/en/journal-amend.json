@@ -1,1 +1,82 @@
-{}
+{
+  "actions": {
+    "reverse": "Reverse (required by regulation)",
+    "cancel": "Cancel entry",
+    "amend": "Edit",
+    "redo": "Redo the correct entry"
+  },
+  "verb": {
+    "reverse": "reverse it",
+    "cancel": "cancel it",
+    "amend": "edit it"
+  },
+  "blocked": {
+    "title": {
+      "reverse": "The entry cannot be reversed yet",
+      "cancel": "The entry cannot be cancelled yet",
+      "amend": "The entry cannot be edited yet"
+    },
+    "openReversal": "Open the reversal",
+    "close": "Close"
+  },
+  "blocker": {
+    "PERIOD_LOCKED": "Period {{period}} is locked. Ask someone allowed to reopen periods in FIN-02 to reopen it, then {{verb}}",
+    "FINANCIAL_STATEMENTS_ISSUED": "The financial statements of {{year}} have been issued. Record a correcting entry in the open year instead",
+    "PENDING_REVERSAL_DRAFT": "{{entryNumber}} has a reversal waiting to be posted. Post or delete that reversal first",
+    "REVERSAL_YEAR_HAS_NO_OPEN_PERIOD": "{{year}} has no open period left. Ask someone allowed to reopen periods in FIN-02 to reopen {{period}}",
+    "STATUS_NOT_POSTED": "The entry is no longer posted, so you cannot {{verb}}. Reload the page to see its new status",
+    "KIND_NOT_NORMAL": "Reversals, closing entries and system-generated entries: you cannot {{verb}}",
+    "HAS_SOURCE_DOCUMENT": "The entry comes from a source document. Correct it on that document",
+    "LINE_REFERENCED": "Another module uses a line of this entry, so you cannot {{verb}}",
+    "unknown": "You cannot {{verb}} right now. Reload the page and try again"
+  },
+  "cancel": {
+    "title": "Cancel entry",
+    "description": "Entry {{entryNumber}} will be cancelled: it keeps its number and leaves the books. This cannot be undone.",
+    "reason": "Reason",
+    "reasonRequired": "You have not entered a reason. Enter one, then confirm the cancellation",
+    "keep": "No",
+    "confirm": "Cancel entry",
+    "pending": "Cancelling…",
+    "failed": "The entry was not cancelled",
+    "done": "Entry {{entryNumber}} cancelled"
+  },
+  "reasonTooLong": "The reason takes at most {{max}} characters. Make it shorter",
+  "reverse": {
+    "title": "Reverse entry {{entryNumber}}",
+    "crumb": "Entries › {{entryNumber}}",
+    "badge": "Reversal",
+    "previewTitle": "The reversal to be posted; its lines are read only",
+    "previewBody": "Once posted, {{entryNumber}} becomes Reversed. The reversal gets a new entry number and document number.",
+    "cardTitle": "Reversal",
+    "requiredNote": "Fields marked * are required",
+    "original": "Original entry",
+    "postingDate": "Posting date",
+    "pickDate": "Choose the posting date",
+    "postingDateRequired": "You have not chosen a posting date. Choose one, then press Post reversal",
+    "documentDate": "Document date",
+    "documentDateHint": "Same as the posting date",
+    "documentType": "Document type",
+    "description": "Description",
+    "documentNumber": "Document number",
+    "documentNumberRequired": "No numbering rule applies on this date. Enter the document number, then press Post reversal",
+    "reason": "Reason",
+    "reasonValue": "Reversal required by regulation",
+    "basis": "Regulatory basis",
+    "basisPlaceholder": "For example: the document or clause that requires the reversal",
+    "basisRequired": "You have not entered the regulatory basis. Enter it, then press Post reversal",
+    "files": "Basis files",
+    "filesRequired": "You have not attached a basis file. Choose a file, then press Post reversal",
+    "fieldRefused": "This value is not accepted. Correct it, then press Post reversal",
+    "linesTitle": "Lines of the reversal",
+    "linesNote": "Debit and credit swap; accounts, amounts and parties are kept",
+    "back": "No",
+    "submit": "Post reversal",
+    "pending": "Posting…",
+    "failed": "The entry was not reversed",
+    "exists": "Entry {{entryNumber}} already has the reversal {{reversalNumber}}.",
+    "existsDraft": "Entry {{entryNumber}} already has a reversal waiting to be posted.",
+    "done": "Entry {{entryNumber}} reversed by entry {{reversalNumber}}",
+    "notPosted": "The reversal was made but not posted. Correct it and post it, or delete it"
+  }
+}

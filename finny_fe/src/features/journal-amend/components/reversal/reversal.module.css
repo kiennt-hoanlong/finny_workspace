@@ -1,0 +1,84 @@
+/* "Đảo bút toán" (Figma 738:43414): the header, the note, the two cards and the buttons. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+/* The header rule runs edge to edge, so the card gives up its own padding. */
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.note,
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* One box a row on a phone; on a desktop the first row halves, the rest go three a row. */
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-4);
+}
+
+@media (width >= 64rem) {
+  .fields {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .fields > * {
+    grid-column: span 2;
+  }
+
+  .fields > .half {
+    grid-column: span 3;
+  }
+}
+
+.label {
+  color: var(--mindra-foreground);
+  font-size: var(--mindra-font-size-sm);
+  font-weight: var(--mindra-font-weight-medium);
+  line-height: var(--mindra-font-line-height-sm);
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers, so the star has
+   an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  margin-inline-start: var(--mindra-space-1);
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+@media (width < 48rem) {
+  .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

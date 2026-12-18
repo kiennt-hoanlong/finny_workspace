@@ -16,6 +16,7 @@ import {
   GENERAL_LEDGER_PATH,
   JOURNAL_DRAFTS_PATH,
   JOURNAL_ENTRY_EDIT_ROUTE,
+  JOURNAL_ENTRY_REVERSE_ROUTE,
   JOURNAL_ENTRY_ROUTE,
   JOURNAL_PATH,
   NEW_JOURNAL_ENTRY_PATH,
@@ -65,6 +66,7 @@ import {
   PayrollImportsPage,
   ProfilePage,
   ReconciliationPage,
+  ReverseJournalEntryPage,
   RolesPage,
   RootLayout,
   RouteError,
@@ -145,6 +147,8 @@ export const routes: RouteObject[] = [
                   { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
                   // An entry of the journal, in every status (FIN-13 UC 4.7 bước 9).
                   { path: JOURNAL_ENTRY_ROUTE, element: <JournalEntryPage /> },
+                  // "Đảo bút toán" of a posted entry (FIN-13 UC 4.5 luồng ghi đảo).
+                  { path: JOURNAL_ENTRY_REVERSE_ROUTE, element: <ReverseJournalEntryPage /> },
                   // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
                   { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
                   { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },

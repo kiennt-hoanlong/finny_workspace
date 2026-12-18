@@ -1,0 +1,58 @@
+import { EJournalBlockerCode } from '@finny/shared';
+
+import { formatMonth } from '@/features/journal';
+
+import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
+import type { TFunction } from 'i18next';
+
+/** The three corrections of a posted entry, named as route 3.1 names them. */
+export type TCorrection = 'amend' | 'cancel' | 'reverse';
+
+const asText = (param: TJournalIssueParam | undefined): string =>
+  typeof param === 'string' || typeof param === 'number' ? String(param) : '';
+
+/** `2027-01`, as route 3.1 sends a period (chốt 6a A4), the way the books write it: `01/2027`. */
+const asPeriod = (period: string): string => (period ? formatMonth(`${period}-01`) : '');
+
+/**
+ * The sentence of one reason a correction cannot be made now (UC 4.5, 1b, 1c, 1e, 1f; the rest are
+ * written in plan P6-T03 §6.2). `null` for a code that is not a reason of route 3.1: the caller
+ * then says it as any other issue of an entry.
+ */
+export const formatCorrectionBlocker = (
+  t: TFunction<'journalAmend'>,
+  { code, params = {} }: IJournalIssue,
+  { correction, entryNumber }: { correction: TCorrection; entryNumber: string },
+): string | null => {
+  const verb = t(`verb.${correction}`);
+  switch (code) {
+    case EJournalBlockerCode.PeriodLocked:
+      return t('blocker.PERIOD_LOCKED', { period: asPeriod(asText(params.period)), verb });
+    case EJournalBlockerCode.FinancialStatementsIssued:
+      return t('blocker.FINANCIAL_STATEMENTS_ISSUED', { year: asText(params.fiscalYear) });
+    case EJournalBlockerCode.PendingReversalDraft:
+      return t('blocker.PENDING_REVERSAL_DRAFT', { entryNumber });
+    case EJournalBlockerCode.ReversalYearHasNoOpenPeriod:
+      return t('blocker.REVERSAL_YEAR_HAS_NO_OPEN_PERIOD', {
+        year: asText(params.fiscalYear),
+        period: asPeriod(asText(params.lastPeriod)),
+      });
+    case EJournalBlockerCode.StatusNotPosted:
+      return t('blocker.STATUS_NOT_POSTED', { verb });
+    case EJournalBlockerCode.KindNotNormal:
+      return t('blocker.KIND_NOT_NORMAL', { verb });
+    case EJournalBlockerCode.HasSourceDocument:
+      return t('blocker.HAS_SOURCE_DOCUMENT');
+    case EJournalBlockerCode.LineReferenced:
+      return t('blocker.LINE_REFERENCED', { verb });
+    default:
+      return null;
+  }
+};
+
+/** The draft reversal a blocker points at (UC 4.5, 1e), for the link to it. */
+export const readPendingReversalId = (blockers: IJournalIssue[]): string | null => {
+  const pending = blockers.find(({ code }) => code === EJournalBlockerCode.PendingReversalDraft);
+  const id = pending?.params?.reversalEntryId;
+  return typeof id === 'string' && id ? id : null;
+};

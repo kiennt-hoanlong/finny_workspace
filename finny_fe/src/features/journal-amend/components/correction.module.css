@@ -1,0 +1,41 @@
+/* The dialog spaces its own children: the form inside it does the same for its parts. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-dialog-gap);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers, so the star
+   has an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  padding-inline-start: var(--mindra-space-1);
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.lock {
+  flex: none;
+  color: var(--mindra-foreground);
+}
+
+/* Each reason the server gave on a line of its own. */
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+}
+
+/* A phone stacks the buttons of the dialog, the one that goes on at the top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
