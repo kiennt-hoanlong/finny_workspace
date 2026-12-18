@@ -13,6 +13,7 @@ import {
   uploadJournalFile,
 } from './api';
 import {
+  accountingOverviewOptions,
   bookRateOptions,
   journalEntryCopyOptions,
   journalEntryKeys,
@@ -30,6 +31,9 @@ import type {
 } from '@finny/shared';
 
 import type { IJournalEntryCopyQuery } from './types';
+
+/** The figures of the "Kế toán" page. */
+export const useAccountingOverviewQuery = () => useQuery(accountingOverviewOptions());
 
 /**
  * What saving the form would find, as it is being filled. Pass a debounced `input`, `null` until it

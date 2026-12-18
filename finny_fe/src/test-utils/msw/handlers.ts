@@ -46,6 +46,7 @@ import {
   userPageFixture,
 } from './fixtures';
 import {
+  accountingOverviewFixture,
   bookRateFixture,
   journalEntryCopyFixture,
   journalEntryPreviewFixture,
@@ -298,6 +299,7 @@ export const handlers = [
     HttpResponse.json(postingSuggestionsFixture),
   ),
   http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.get('*/accounting/overview', () => HttpResponse.json(accountingOverviewFixture)),
   http.post('*/journal-entries/attachments/upload', () =>
     HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
   ),

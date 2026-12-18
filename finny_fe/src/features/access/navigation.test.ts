@@ -41,13 +41,20 @@ describe('getVisibleModules', () => {
   );
 
   it('keeps the entries that need no permission for a user who holds none', () => {
-    const open = SIDEBAR_MODULES.filter(({ id }) => id !== 'catalogs' && id !== 'system');
+    const gated = ['ledger', 'catalogs', 'system'];
+    const open = SIDEBAR_MODULES.filter(({ id }) => !gated.includes(id));
     expect(idsFor([], SIDEBAR_MODULES)).toEqual(open.map(({ id }) => id));
-    expect(open).toHaveLength(SIDEBAR_MODULES.length - 2);
+    expect(open).toHaveLength(SIDEBAR_MODULES.length - gated.length);
+  });
+
+  it('opens "Kế toán" for View on FIN-13 alone (FIN-13 mục 2.1)', () => {
+    const ledger = SIDEBAR_MODULES.filter(({ id }) => id === 'ledger');
+    expect(idsFor([view(EAuditModule.Fin13)], ledger)).toEqual(['ledger']);
+    expect(idsFor([view(EAuditModule.Fin02)], ledger)).toEqual([]);
   });
 
   it('keeps the order of the menu for a user who may open everything', () => {
-    const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin21)];
+    const all = [view(EAuditModule.Fin03), view(EAuditModule.Fin13), view(EAuditModule.Fin21)];
     expect(idsFor(all, SIDEBAR_MODULES)).toEqual(SIDEBAR_MODULES.map(({ id }) => id));
   });
 });

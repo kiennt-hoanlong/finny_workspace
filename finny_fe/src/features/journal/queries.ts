@@ -1,6 +1,7 @@
 import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import {
+  getAccountingOverview,
   getBookRate,
   getJournalEntryCopy,
   getNextDocumentNumber,
@@ -20,6 +21,7 @@ import type { IJournalEntryCopyQuery } from './types';
 /** What is read again after any write to the entries of the company. */
 export const journalEntryKeys = {
   all: ['journal-entries'] as const,
+  overview: () => [...journalEntryKeys.all, 'overview'] as const,
   preview: (input: IJournalEntryInput | null) =>
     [...journalEntryKeys.all, 'preview', input] as const,
   nextDocumentNumber: (query: INextDocumentNumberQuery | null) =>
@@ -76,3 +78,7 @@ export const journalEntryCopyOptions = (query: IJournalEntryCopyQuery | null) =>
     staleTime: Infinity,
     gcTime: 0,
   });
+
+/** Under the keys of the entries: a draft saved, posted or deleted changes the count. */
+export const accountingOverviewOptions = () =>
+  queryOptions({ queryKey: journalEntryKeys.overview(), queryFn: getAccountingOverview });

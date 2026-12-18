@@ -65,7 +65,13 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
   },
   { id: 'payroll', labelKey: 'module.payroll', path: APP_PATHS.payroll, icon: UsersIcon },
   { id: 'tax', labelKey: 'module.tax', path: APP_PATHS.tax, icon: PercentIcon },
-  { id: 'ledger', labelKey: 'module.ledger', path: APP_PATHS.ledger, icon: BookIcon },
+  {
+    id: 'ledger',
+    labelKey: 'module.ledger',
+    path: APP_PATHS.ledger,
+    icon: BookIcon,
+    viewModules: [EAuditModule.Fin13],
+  },
   { id: 'reports', labelKey: 'module.reports', path: APP_PATHS.reports, icon: BarChartIcon },
   {
     id: 'catalogs',

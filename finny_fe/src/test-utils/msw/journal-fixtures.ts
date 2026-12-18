@@ -13,9 +13,11 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPostingSuggestionKind,
+  EReconciliationRunKind,
 } from '@finny/shared';
 
 import type {
+  IAccountingOverview,
   IBookRate,
   ICashFlowLine,
   ICreateJournalEntryInput,
@@ -308,4 +310,21 @@ export const uploadedJournalFileFixture: IUploadedJournalFile = {
   fileName: 'hop-dong-thue.pdf',
   byteSize: 482_133,
   duplicateOf: null,
+};
+
+/** Figma 385:700 as Mindra sees it on 28/01/2027, with one earlier period that is locked. */
+export const accountingOverviewFixture: IAccountingOverview = {
+  periods: [
+    { id: 'ap-2027-01', startDate: '2027-01-01', endDate: '2027-01-31', isLocked: false },
+    { id: 'ap-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', isLocked: true },
+  ],
+  currentPeriodId: 'ap-2027-01',
+  draftCount: 2,
+  reconciliation: {
+    lastRun: { kind: EReconciliationRunKind.Nightly, finishedAt: '2027-01-28T16:00:00.000Z' },
+    openDiscrepancyCount: 1,
+  },
+  catchUp: { from: '2025-07-01', to: '2026-12-31' },
+  payrollImportCount: 3,
+  entryImportCount: 2,
 };

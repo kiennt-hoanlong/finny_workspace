@@ -18,12 +18,14 @@ import {
   EJournalNoticeCode,
   EMissingAttachmentReason,
   EPostingSuggestionKind,
+  EReconciliationRunKind,
 } from '@finny/shared';
 import { z } from 'zod';
 
 import { codedRefSchema, userRefSchema } from '@/lib';
 
 import type {
+  IAccountingOverview,
   IBookRate,
   ICashFlowLine,
   ICashFlowLinePreview,
@@ -271,3 +273,28 @@ export const uploadedJournalFileSchema = z.object({
   byteSize: z.number(),
   duplicateOf: z.object({ storedFileId: z.string(), fileName: z.string() }).nullable(),
 }) satisfies z.ZodType<IUploadedJournalFile>;
+
+const calendarDaySchema = z.iso.date();
+
+/** The "Kế toán" page (UC 4.7 bước 12). */
+export const accountingOverviewSchema = z.object({
+  periods: z.array(
+    z.object({
+      id: z.string(),
+      startDate: calendarDaySchema,
+      endDate: calendarDaySchema,
+      isLocked: z.boolean(),
+    }),
+  ),
+  currentPeriodId: z.string().nullable(),
+  draftCount: z.number(),
+  reconciliation: z.object({
+    lastRun: z
+      .object({ kind: z.enum(EReconciliationRunKind), finishedAt: z.iso.datetime() })
+      .nullable(),
+    openDiscrepancyCount: z.number(),
+  }),
+  catchUp: z.object({ from: calendarDaySchema, to: calendarDaySchema }).nullable(),
+  payrollImportCount: z.number(),
+  entryImportCount: z.number(),
+}) satisfies z.ZodType<IAccountingOverview>;

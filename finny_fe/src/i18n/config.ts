@@ -18,6 +18,7 @@ export const LIST_NS_I18N = [
   'role',
   'accessReview',
   'account',
+  'journal',
 ] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 

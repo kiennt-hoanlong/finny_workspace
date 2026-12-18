@@ -1,0 +1,117 @@
+/* "Tổng hợp — tổng quan" (Figma 385:700): the title row, the period, four tiles in a row. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-space-8);
+}
+
+.title,
+.subtitle,
+.tileTitle,
+.tileText {
+  margin: 0;
+}
+
+/* The button sits at the end of the row, whatever stands before it. */
+.add {
+  margin-inline-start: auto;
+  text-decoration: none;
+}
+
+.subtitle,
+.tileText {
+  color: var(--mindra-muted-foreground);
+}
+
+.period {
+  align-self: flex-start;
+  inline-size: 13.75rem;
+  max-inline-size: 100%;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  min-width: 0;
+}
+
+.tile {
+  flex: 1 1 auto;
+  gap: var(--mindra-space-3);
+  min-width: 0;
+}
+
+.tileTop {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+}
+
+.tileIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--mindra-space-8);
+  block-size: var(--mindra-space-8);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-muted);
+}
+
+.tileTitle {
+  min-width: 0;
+}
+
+/* The figure and the link stay at the bottom of the tile, whatever the length of the text. */
+.tileFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  margin-block-start: auto;
+}
+
+.figure {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.open {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+
+@media (width >= 48rem) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 80rem) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
