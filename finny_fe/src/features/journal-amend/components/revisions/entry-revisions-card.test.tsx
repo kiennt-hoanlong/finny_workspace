@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  cancelledJournalEntryDetailFixture,
   journalRevisionDetailFixture,
   journalRevisionsFixture,
   orbisJournalEntryDetailFixture,
@@ -62,6 +63,19 @@ describe('EntryRevisionsCard', () => {
     expect(after).toHaveTextContent(journalRevisionDetailFixture.after?.description ?? '');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('lists the cancellation of an entry never amended', async () => {
+    server.use(
+      http.get(REVISIONS_URL, () =>
+        HttpResponse.json([{ ...revision, kind: EJournalRevisionKind.Cancel }]),
+      ),
+    );
+    renderCard({ ...cancelledJournalEntryDetailFixture, revisionCount: 0 });
+
+    const card = screen.getByRole('region', { name: 'Lịch sử sửa' });
+    const row = (await within(card).findAllByRole('row'))[1];
+    expect(row).toHaveTextContent('Hủy');
   });
 
   it('says a cancellation has no after', async () => {
