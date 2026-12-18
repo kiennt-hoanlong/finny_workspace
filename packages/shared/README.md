@@ -18,6 +18,7 @@ Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend v
 | `src/journal-entry-detail.ts`                                                            | Một bút toán như trang chi tiết đọc: kỳ, bút toán liên quan, các thao tác được phép (`EJournalEntryAction`)                                              |
 | `src/accounting-overview.ts`, `src/accounting-lookups.ts`                                | Trang Tổng hợp của nhóm Kế toán; danh mục cho ô chọn của form bút toán và ô tìm nhân viên                                                                |
 | `src/cash-flow.ts`, `src/ledger-check.ts`, `src/payroll-import.ts`, `src/misa-export.ts` | Enum của dòng tiền, đối soát và kiểm mã sổ, lương nhập bù, xuất sang MISA (FIN-13)                                                                       |
+| `src/stored-file.ts`                                                                     | `EStoredFilePurpose`: tệp trong kho được tải lên để làm gì (chứng từ bút toán, tệp lương nhập bù, tệp xuất MISA, bằng chứng đối soát)                    |
 
 ## Hai bên dùng thế nào
 

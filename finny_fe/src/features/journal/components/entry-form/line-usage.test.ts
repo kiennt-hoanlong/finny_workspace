@@ -1,0 +1,63 @@
+import { makeAccount } from '@/test-utils';
+
+import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+
+const PAYABLE = makeAccount({
+  code: '331',
+  tracksPartner: true,
+  requiresDepartment: false,
+  requiresExpenseItem: false,
+});
+const PARTNER = { id: 'p-1', code: 'NCC001', name: 'Công ty Giấy Hoàng Long' };
+
+describe('getLineUsage', () => {
+  it('opens nothing on a row without an account', () => {
+    expect(Object.values(getLineUsage(undefined))).not.toContain(true);
+  });
+
+  it('gives an account that tracks partners a partner, an employee and a due date', () => {
+    expect(getLineUsage(PAYABLE)).toEqual({
+      partner: true,
+      employee: true,
+      department: false,
+      expenseItem: false,
+      fundSource: false,
+      dueDate: true,
+    });
+  });
+});
+
+describe('keepUsedBoxes', () => {
+  it('empties what the new account does not use and keeps the rest', () => {
+    const line = {
+      ...EMPTY_ENTRY_LINE,
+      partner: PARTNER,
+      department: { id: 'd-1', code: 'PKD', name: 'Phòng kinh doanh' },
+      dueDate: '2027-02-11',
+    };
+
+    const kept = keepUsedBoxes(line, getLineUsage(PAYABLE));
+
+    expect(kept.partner).toEqual(PARTNER);
+    expect(kept.dueDate).toBe('2027-02-11');
+    expect(kept.department).toBeNull();
+  });
+});
+
+describe('getDueDateOfPartner', () => {
+  const terms = { receivableCreditDays: 15, payableCreditDays: 30 };
+
+  it('adds the days of the side the account is on to the document date', () => {
+    expect(getDueDateOfPartner('331', '2027-01-12', terms)).toBe('2027-02-11');
+    expect(getDueDateOfPartner('1311', '2027-01-12', terms)).toBe('2027-01-27');
+  });
+
+  it('brings nothing to another account, without a term or a document date', () => {
+    expect(getDueDateOfPartner('6427', '2027-01-12', terms)).toBeNull();
+    expect(getDueDateOfPartner('331', '2027-01-12', { ...terms, payableCreditDays: null })).toBe(
+      null,
+    );
+    expect(getDueDateOfPartner('331', null, terms)).toBeNull();
+  });
+});

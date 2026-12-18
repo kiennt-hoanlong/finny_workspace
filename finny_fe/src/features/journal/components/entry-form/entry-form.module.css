@@ -1,0 +1,117 @@
+/* Design 4.2 "Thêm bút toán" (Figma 736:290155): the cards one under the other, 12px apart. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  margin-inline-end: var(--mindra-space-1-5);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.title {
+  margin: 0;
+}
+
+/* The header rule runs edge to edge, so the card gives up its own padding. */
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* "Thông tin chung": three boxes a row on a desktop, two on a tablet, one on a phone. */
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-4);
+}
+
+@media (width >= 48rem) {
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 64rem) {
+  .fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A Select fits its text by default: in the form it fills its column like the text boxes. */
+.fields .select {
+  width: 100%;
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers, so the star has
+   an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  margin-inline-start: var(--mindra-space-1);
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.systemNumber {
+  width: fit-content;
+}
+
+.attachments {
+  padding: var(--mindra-space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}

@@ -1,0 +1,116 @@
+import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { usePermission } from '@/features/access';
+import { useUnsavedChanges } from '@/lib';
+import { Button, buttonVariants, Callout, cn } from '@mindra-ui';
+
+import { ACCOUNTING_PATH } from '../../config';
+import { entryFormSchema } from '../../form-schemas';
+import { AttachmentPicker, useAttachmentUploads } from '../pickers';
+import { EntryCard } from './entry-card';
+import styles from './entry-form.module.css';
+import { EntryLinesCard } from './entry-lines-card';
+import { GeneralInfoCard } from './general-info-card';
+import { useDocumentNumber } from './use-document-number';
+import { useEntryFormReport } from './use-entry-form-report';
+import { useEntryLines } from './use-entry-lines';
+import { useEntryPreview } from './use-entry-preview';
+import { useEntrySave } from './use-entry-save';
+import { useEntryValues } from './use-entry-values';
+
+import type { IAccountingLookups } from '@finny/shared';
+
+import type { TEntryFormValues } from '../../form-schemas';
+
+interface IEntryFormProps {
+  lookups: IAccountingLookups;
+  /** What the form opens with: a new entry, or one filled from another. */
+  defaultValues: TEntryFormValues;
+}
+
+/** Brings into view a notice that appears away from the button that caused it. */
+const showOnScreen = (node: HTMLElement | null): void => {
+  node?.scrollIntoView?.({ block: 'nearest' });
+};
+
+/**
+ * "Thêm bút toán" of design 4.2 (Figma 736:290155): the general information, the lines, the files,
+ * then "Lưu nháp" and, for who may post, "Lưu và ghi sổ". A refused save marks what is wrong and
+ * says it all at once.
+ */
+export const EntryForm = ({ lookups, defaultValues }: IEntryFormProps) => {
+  const { t } = useTranslation('journal');
+  const form = useForm<TEntryFormValues>({
+    resolver: zodResolver(entryFormSchema),
+    defaultValues,
+  });
+  const values = useEntryValues(form.control);
+  const lines = useEntryLines(form);
+  const numbering = useDocumentNumber(form);
+  const uploads = useAttachmentUploads();
+  const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
+  const saving = useEntrySave({ form, lines, ...extras });
+  const preview = useEntryPreview(values, extras);
+  const report = useEntryFormReport({
+    errors: form.formState.errors,
+    error: saving.error,
+    values,
+    documentNumber: numbering.shown,
+  });
+  const canPost = usePermission(EAuditModule.Fin13, EPermissionAction.Post);
+  const isBusy = saving.isSaving || uploads.isUploading;
+  useUnsavedChanges(form.formState.isDirty || uploads.files.length > 0);
+
+  return (
+    <form noValidate className={styles.form} onSubmit={saving.saveDraft}>
+      {canPost ? null : (
+        <Callout title={t('entryForm.createOnly.title')} tone="info">
+          {t('entryForm.createOnly.body')}
+        </Callout>
+      )}
+      <GeneralInfoCard
+        fieldTexts={report.fieldTexts}
+        form={form}
+        lookups={lookups}
+        numbering={numbering}
+      />
+      {report.notice ? (
+        <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
+          {report.notice}
+        </Callout>
+      ) : null}
+      <EntryLinesCard
+        currencyCode={values.currencyCode}
+        lines={lines}
+        lookups={lookups}
+        preview={preview}
+        report={report}
+      />
+      <EntryCard title={t('entryForm.attachments.title')}>
+        <AttachmentPicker
+          buttonSide="end"
+          className={styles.attachments}
+          hint={t('entryForm.attachments.hint')}
+          uploads={uploads}
+        />
+      </EntryCard>
+      <div className={styles.actions}>
+        <Link className={buttonVariants({ variant: 'outline' })} to={ACCOUNTING_PATH}>
+          {t('entryForm.actions.cancel')}
+        </Link>
+        {canPost ? (
+          <Button disabled={isBusy} onClick={saving.saveAndPost} variant="outline">
+            {t('entryForm.actions.saveAndPost')}
+          </Button>
+        ) : null}
+        <Button className={cn(isBusy && styles.busy)} disabled={isBusy} type="submit">
+          {t('entryForm.actions.saveDraft')}
+        </Button>
+      </div>
+    </form>
+  );
+};
