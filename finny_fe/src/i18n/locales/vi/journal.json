@@ -1,0 +1,45 @@
+{
+  "overview": {
+    "title": "Kế toán",
+    "subtitle": "Kế toán · {{company}} · số liệu đến {{date}}",
+    "subtitleNoFigures": "Kế toán · {{company}}",
+    "periodOpen": "Kỳ {{period}} đang mở",
+    "periodLocked": "Kỳ {{period}} đã khóa",
+    "periodLabel": "Kỳ",
+    "periodOption": "Kỳ: {{period}}",
+    "addEntry": "Thêm bút toán",
+    "open": "Mở",
+    "openTile": "Mở {{title}}",
+    "forbidden": "Bạn không có quyền xem sổ kế toán của {{company}}. Hãy liên hệ quản trị viên",
+    "drafts": {
+      "title": "Bút toán nháp",
+      "badge": "Nháp",
+      "description": "Bấm để mở thẻ \"Bút toán nháp và đã hủy\" của Sổ Nhật ký chung",
+      "count": "{{count}} bút toán"
+    },
+    "reconciliation": {
+      "title": "Đối soát",
+      "badge": "Có chênh lệch",
+      "description": "Lượt đối soát gần nhất: {{kind}} {{time}}. Bấm để mở Đối soát số dư",
+      "descriptionNoRun": "Chưa có lượt đối soát nào. Bấm để mở Đối soát số dư",
+      "count": "{{count}} dòng chênh lệch chưa xử lý",
+      "kind": {
+        "NIGHTLY": "Hằng đêm",
+        "PERIOD_LOCK": "Khóa kỳ",
+        "RECALCULATION": "Tính lại số dư"
+      }
+    },
+    "payrollImports": {
+      "title": "Lương nhập bù",
+      "description": "Nhập bảng lương các tháng từ {{from}} tới {{to}}. Bấm để mở danh sách lần nhập",
+      "descriptionNoRange": "Bấm để mở danh sách lần nhập bảng lương",
+      "count": "{{count}} lần nhập"
+    },
+    "entryImports": {
+      "title": "Bút toán nhập bù",
+      "description": "Nhập bút toán các kỳ từ {{from}} tới {{to}} từ Excel. Bấm để mở danh sách lần nhập",
+      "descriptionNoRange": "Bấm để mở danh sách lần nhập bút toán",
+      "count": "{{count}} lần nhập"
+    }
+  }
+}

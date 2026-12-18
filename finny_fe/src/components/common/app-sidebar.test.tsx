@@ -18,7 +18,7 @@ const MODULE_LABELS = [
   'Tài sản cố định',
   'Tiền lương',
   'Thuế',
-  'Tổng hợp',
+  'Kế toán',
   'Báo cáo',
   'Danh mục',
   'Hệ thống',

@@ -1,0 +1,45 @@
+{
+  "overview": {
+    "title": "Accounting",
+    "subtitle": "Accounting · {{company}} · figures to {{date}}",
+    "subtitleNoFigures": "Accounting · {{company}}",
+    "periodOpen": "Period {{period}} is open",
+    "periodLocked": "Period {{period}} is locked",
+    "periodLabel": "Period",
+    "periodOption": "Period: {{period}}",
+    "addEntry": "Add entry",
+    "open": "Open",
+    "openTile": "Open {{title}}",
+    "forbidden": "You do not have permission to see the books of {{company}}. Contact your administrator",
+    "drafts": {
+      "title": "Draft entries",
+      "badge": "Draft",
+      "description": "Opens the \"Draft and cancelled entries\" tab of the general journal",
+      "count": "{{count}} entries"
+    },
+    "reconciliation": {
+      "title": "Reconciliation",
+      "badge": "Discrepancies",
+      "description": "Last reconciliation run: {{kind}} {{time}}. Opens the balance reconciliation",
+      "descriptionNoRun": "No reconciliation run yet. Opens the balance reconciliation",
+      "count": "{{count}} unresolved discrepancy lines",
+      "kind": {
+        "NIGHTLY": "Nightly",
+        "PERIOD_LOCK": "Period lock",
+        "RECALCULATION": "Balance recalculation"
+      }
+    },
+    "payrollImports": {
+      "title": "Catch-up payroll",
+      "description": "Payroll of the months from {{from}} to {{to}}. Opens the list of imports",
+      "descriptionNoRange": "Opens the list of payroll imports",
+      "count": "{{count}} imports"
+    },
+    "entryImports": {
+      "title": "Catch-up entries",
+      "description": "Entries of the periods from {{from}} to {{to}}, from Excel. Opens the list of imports",
+      "descriptionNoRange": "Opens the list of entry imports",
+      "count": "{{count}} imports"
+    }
+  }
+}

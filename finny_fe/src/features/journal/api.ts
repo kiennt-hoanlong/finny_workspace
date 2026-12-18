@@ -3,6 +3,7 @@ import { IDEMPOTENCY_KEY_HEADER, JOURNAL_ATTACHMENT_FILE_FIELD } from '@finny/sh
 import { apiClient, emptyResponseSchema } from '@/lib';
 
 import {
+  accountingOverviewSchema,
   bookRateSchema,
   journalEntryCopySchema,
   journalEntryPreviewSchema,
@@ -14,6 +15,7 @@ import {
 } from './schemas';
 
 import type {
+  IAccountingOverview,
   IBookRate,
   IBookRateQuery,
   IJournalEntryCopy,
@@ -36,6 +38,7 @@ import type {
 } from './types';
 
 const JOURNAL_ENTRIES_PATH = '/journal-entries';
+const ACCOUNTING_OVERVIEW_PATH = '/accounting/overview';
 
 const entryPath = (id: string): string => `${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}`;
 
@@ -137,3 +140,7 @@ export const uploadJournalFile = async (file: File): Promise<IUploadedJournalFil
     body,
   });
 };
+
+/** The figures of the "Kế toán" page, of the working company. */
+export const getAccountingOverview = async (): Promise<IAccountingOverview> =>
+  apiClient(ACCOUNTING_OVERVIEW_PATH, accountingOverviewSchema);

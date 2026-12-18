@@ -6,6 +6,7 @@ import {
   IAccountExport,
   IAccountRaisePreview,
   IAccountView,
+  IAccountingOverview,
   COMPANY_CURRENCY,
   EAccountingRegime,
   EApiErrorCode,
@@ -14,6 +15,7 @@ import {
   EDepartmentStatus,
   ERecordHistoryChange,
   ERecordHistoryField,
+  EReconciliationRunKind,
   ELastHolderKind,
   ELoginNotice,
   EPartnerCodeChangeSkipReason,
@@ -746,3 +748,27 @@ export const accountRaisePreviewSchema = z.strictObject({
   codes: z.array(z.string()),
   otherCompanyCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IAccountRaisePreview>;
+
+const calendarDaySchema = z.iso.date();
+
+export const accountingOverviewSchema = z.strictObject({
+  periods: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      startDate: calendarDaySchema,
+      endDate: calendarDaySchema,
+      isLocked: z.boolean(),
+    }),
+  ),
+  currentPeriodId: z.uuid().nullable(),
+  draftCount: z.number().int().nonnegative(),
+  reconciliation: z.strictObject({
+    lastRun: z
+      .strictObject({ kind: z.enum(EReconciliationRunKind), finishedAt: z.iso.datetime() })
+      .nullable(),
+    openDiscrepancyCount: z.number().int().nonnegative(),
+  }),
+  catchUp: z.strictObject({ from: calendarDaySchema, to: calendarDaySchema }).nullable(),
+  payrollImportCount: z.number().int().nonnegative(),
+  entryImportCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IAccountingOverview>;
