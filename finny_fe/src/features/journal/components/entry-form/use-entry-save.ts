@@ -6,6 +6,7 @@ import { useToast } from '@mindra-ui';
 
 import { journalEntryPath } from '../../config';
 import { useCreateJournalEntryMutation, useUpdateJournalEntryMutation } from '../../hooks';
+import { getPostedToastText } from '../entry-actions/post-outcome';
 import { toJournalEntryInput } from './entry-input';
 import { getSavedToastKey, toEntryOutcomeState } from './entry-outcome';
 
@@ -57,11 +58,13 @@ export const useEntrySave = ({
   const saving = draft ? update : create;
 
   const handleSaved = (saved: ISavedJournalEntry): void => {
+    const isPosted = saved.postResult?.posted === true;
     const isRefused = saved.postResult?.posted === false;
-    showToast(
-      t(getSavedToastKey(saved), { entryNumber: saved.entry.entryNumber ?? '' }),
-      isRefused ? 'destructive' : 'success',
-    );
+    // A posting that left the entry "Thiếu tệp" is said by the note on its page instead (D12).
+    const text = isPosted
+      ? getPostedToastText(t, saved.entry.entryNumber, saved.notices)
+      : t(getSavedToastKey(saved));
+    if (text) showToast(text, isRefused ? 'destructive' : 'success');
     void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
   };
 

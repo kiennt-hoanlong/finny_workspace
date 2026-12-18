@@ -199,7 +199,8 @@
       },
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Số chứng từ {{number}} đã được dùng. Hãy dùng số khác",
       "cycleYear": "năm {{year}}",
-      "cycleMonth": "tháng {{month}}"
+      "cycleMonth": "tháng {{month}}",
+      "REVERSAL_ORIGINAL_NOT_POSTED": "Bút toán gốc {{entryNumber}} không còn ở trạng thái Đã ghi sổ. Hãy xóa bút toán điều chỉnh này"
     },
     "mode": {
       "label": "Kiểu nhập",
@@ -233,6 +234,37 @@
       "title": "Không sửa được bút toán này",
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
       "back": "Mở bút toán"
+    }
+  },
+  "entryActions": {
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "post": "Ghi sổ",
+    "posting": "Đang ghi sổ…",
+    "deleted": "Đã xóa bút toán nháp",
+    "deleteDialog": {
+      "title": "Xóa bút toán nháp này?",
+      "body": "Bút toán chưa có số nên xóa hẳn.",
+      "cancel": "Không",
+      "confirm": "Xóa",
+      "pending": "Đang xóa…",
+      "failed": "Chưa xóa được bút toán nháp"
+    },
+    "outcome": {
+      "postedTitle": "Đã ghi sổ bút toán {{entryNumber}}",
+      "missing": {
+        "DOCUMENT_TYPE": "Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp",
+        "SENSITIVE_ACCOUNT": "Bút toán lập tay có tài khoản {{accounts}} mà chưa có tệp gốc nên mang nhãn Thiếu tệp",
+        "CONTRACT_RATE": "Bút toán dùng tỷ giá hợp đồng mà chưa có hợp đồng mua bán ngoại tệ nên mang nhãn Thiếu tệp"
+      },
+      "refusedTitle": "Chưa ghi sổ được bút toán",
+      "refusedListTitle": "Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:",
+      "notDraftTitle": "Không ghi sổ lại được",
+      "notDraft": "Bút toán đã được ghi sổ. Hãy tải lại trang để xem.",
+      "chiefAccountantMissing": "Công ty chưa khai kế toán trưởng. Hãy nhờ quản trị viên khai kế toán trưởng ở phần Công ty.",
+      "failed": "Có lỗi khi ghi sổ, bút toán vẫn ở Nháp và số dư không đổi. Hãy thử lại sau ít phút.",
+      "reassigned": "Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",
+      "postedReassigned": "Đã ghi sổ bút toán {{entryNumber}}. Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác"
     }
   }
 }

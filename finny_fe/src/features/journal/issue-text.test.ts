@@ -108,7 +108,7 @@ describe('formatJournalIssue', () => {
   });
 
   it('has no sentence for a code this form does not reach', () => {
-    expect(tell(issue(EJournalIssueCode.ReversalOriginalNotPosted))).toBeNull();
+    expect(tell(issue(EJournalIssueCode.RateBankDefaultMissing))).toBeNull();
   });
 
   it('says what the issue carries when no form is around it', () => {
