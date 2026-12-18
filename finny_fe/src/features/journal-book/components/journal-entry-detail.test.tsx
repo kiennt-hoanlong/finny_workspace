@@ -13,7 +13,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { copyJournalEntryPath } from '@/features/journal';
+import { copyJournalEntryPath, TRACE_STATE } from '@/features/journal';
 import {
   journalEntryDetailFixture,
   mindraFixture,
@@ -250,7 +250,7 @@ describe('JournalEntryDetail', () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
 
     await act(async () => {
-      await router.navigate('/ledger/entries/je-1', { state: { trace: true } });
+      await router.navigate('/ledger/entries/je-1', { state: TRACE_STATE });
     });
     await user.click(screen.getByRole('button', { name: 'Quay lại' }));
 

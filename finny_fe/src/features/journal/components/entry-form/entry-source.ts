@@ -1,9 +1,14 @@
-import { EDocumentNumberSource, EJournalEntryInputMode, JOURNAL_LINES_MIN } from '@finny/shared';
+import {
+  EDocumentNumberSource,
+  EEntrySide,
+  EJournalEntryInputMode,
+  JOURNAL_LINES_MIN,
+} from '@finny/shared';
 
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
 
-import type { IJournalEntryCopy, TJournalEntryCopyLine } from '@finny/shared';
+import type { IJournalEntry, IJournalEntryCopy, TJournalEntryCopyLine } from '@finny/shared';
 
 import type {
   TEntryFormValues,
@@ -11,6 +16,7 @@ import type {
   TEntryPairFormValues,
   TEntrySideFormValues,
 } from '../../form-schemas';
+import type { IAttachmentFile } from '../pickers';
 
 /** A line as the form is filled from: of a copy, or of a saved draft with its `id`. */
 type TSourceLine = TJournalEntryCopyLine & { id?: string };
@@ -43,6 +49,20 @@ const toSide = (line: TSourceLine | undefined): TEntrySideFormValues =>
 /** An empty cell, not 0, on the side a line is not of. */
 const orEmpty = (amount: number): number | null => (amount === 0 ? null : amount);
 
+const orNumber = (value: string | null): number | null => (value === null ? null : Number(value));
+
+/** QT-15: a line in a foreign currency keeps its foreign amount, its rate and its side. */
+const toForeignPart = ({ rateType, foreignAmount, lineExchangeRate, credit }: TSourceLine) => {
+  if (rateType === null)
+    return { rateType, foreignAmount: null, lineExchangeRate: null, side: null };
+  return {
+    rateType,
+    foreignAmount: orNumber(foreignAmount),
+    lineExchangeRate: orNumber(lineExchangeRate),
+    side: credit > 0 ? EEntrySide.Credit : EEntrySide.Debit,
+  };
+};
+
 const toLineRow = (line: TSourceLine): TEntryLineFormValues => ({
   ...(line.id ? { id: line.id } : {}),
   account: line.account,
@@ -50,6 +70,7 @@ const toLineRow = (line: TSourceLine): TEntryLineFormValues => ({
   credit: orEmpty(line.credit),
   ...toSide(line),
   description: line.description ?? '',
+  ...toForeignPart(line),
 });
 
 /** The two lines of each `pairNo` make one row of "Cặp Nợ Có", in the order of their numbers. */
@@ -100,3 +121,20 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     pairs: fill(isPair ? toPairRows(lines) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
   };
 };
+
+/**
+ * A saved entry as the form opens it again: a draft (UC 4.2, sửa nháp) or a posted entry (UF-2,
+ * sửa thẳng). In the way it was typed, its lines keeping their ids, with its number. The number of
+ * the system shows only where it is locked: elsewhere the form shows the one it expects.
+ */
+export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues => ({
+  ...toEntryFormValues(entry),
+  documentNumberSource: entry.documentNumberSource,
+  documentNumber: entry.documentNumber ?? '',
+});
+
+/** The files a saved entry has, as the box of "Tệp đính kèm" starts with them (A6). */
+export const toAttachmentFiles = ({
+  attachments,
+}: Pick<IJournalEntry, 'attachments'>): IAttachmentFile[] =>
+  attachments.map(({ storedFileId, fileName, byteSize }) => ({ storedFileId, fileName, byteSize }));

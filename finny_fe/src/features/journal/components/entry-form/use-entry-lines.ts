@@ -3,6 +3,7 @@ import { useFieldArray, useWatch } from 'react-hook-form';
 
 import { EMPTY_ENTRY_LINE } from '../../form-schemas';
 import { compactEntryLines } from './entry-input';
+import { isForeignLine, toForeignState } from './foreign-line';
 import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
 
 import type { IAccountView, IPartnerListItem } from '@finny/shared';
@@ -42,7 +43,10 @@ export const useEntryLines = (form: TEntryFormApi) => {
     changeAccount: (index: number, account: IAccountView): void => {
       const { id, code, name } = account;
       const line = { ...getValues(`lines.${index}`), account: { id, code, name } };
-      change(index, keepUsedBoxes(line, getLineUsage(account)));
+      // QT-15 b: an account that tracks the foreign currency of the entry takes a foreign amount.
+      const isForeign = isForeignLine(account, getValues('currencyCode'));
+      const kept = keepUsedBoxes(line, getLineUsage(account));
+      change(index, toForeignState(kept, isForeign, getValues('exchangeRate')));
     },
     /** Bảng 4.2b row 16: the partner brings the due date of a row that has none yet. */
     changePartner: (index: number, partner: IPartnerListItem | null): void => {

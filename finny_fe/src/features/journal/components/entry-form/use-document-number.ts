@@ -8,15 +8,16 @@ import type { TEntryFormApi } from './use-entry-lines';
 /**
  * "Số chứng từ" (UC 4.2 bước 3): the number the system expects for the type and the date of the
  * document, until the user types another one. Emptying the box, or "Dùng số hệ thống", brings the
- * expected number back.
+ * expected number back. A locked number (sửa thẳng, UF-2) is the one the entry has: nothing is
+ * expected.
  */
-export const useDocumentNumber = ({ control, setValue }: TEntryFormApi) => {
+export const useDocumentNumber = ({ control, setValue }: TEntryFormApi, isLocked = false) => {
   const [documentTypeId, documentDate, source, typed] = useWatch({
     control,
     name: ['documentTypeId', 'documentDate', 'documentNumberSource', 'documentNumber'],
   });
   const { data } = useNextDocumentNumberQuery(
-    documentTypeId && documentDate ? { documentTypeId, documentDate } : null,
+    !isLocked && documentTypeId && documentDate ? { documentTypeId, documentDate } : null,
   );
   const expected = data?.number ?? null;
   const isTyped = source === EDocumentNumberSource.Manual;
@@ -30,9 +31,10 @@ export const useDocumentNumber = ({ control, setValue }: TEntryFormApi) => {
     /** What is sent as the number the form showed. */
     expected,
     /** What the box holds. */
-    shown: isTyped ? typed : (expected ?? ''),
+    shown: isTyped || isLocked ? typed : (expected ?? ''),
     /** The box shows the expected number: "Số dự kiến, sửa được". */
-    isExpectedShown: !isTyped && expected !== null,
+    isExpectedShown: !isTyped && !isLocked && expected !== null,
+    isLocked,
     type: (text: string): void => {
       if (text === '') {
         takeSystemNumber();

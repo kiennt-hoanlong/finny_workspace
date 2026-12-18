@@ -1,8 +1,15 @@
-import { EJournalEntryInputMode } from '@finny/shared';
+import {
+  EDocumentNumberSource,
+  EEntrySide,
+  EExchangeRateType,
+  EJournalAttachmentPurpose,
+  EJournalEntryInputMode,
+  EJournalEntryStatus,
+} from '@finny/shared';
 
-import { journalEntryCopyFixture } from '@/test-utils';
+import { journalEntryCopyFixture, journalEntryFixture } from '@/test-utils';
 
-import { toEntryFormValues } from './entry-source';
+import { toAttachmentFiles, toEntryFormValues, toSavedEntryFormValues } from './entry-source';
 
 const RENT = { id: 'acc-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
 const PAYABLE = { id: 'acc-331', code: '331', name: 'Phải trả người bán' };
@@ -29,6 +36,33 @@ describe('toEntryFormValues', () => {
     expect(values.pairs).toHaveLength(1);
   });
 
+  it('keeps the foreign amount, the rate and the side of a line in a foreign currency', () => {
+    if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
+    const values = toEntryFormValues({
+      ...journalEntryCopyFixture,
+      currencyCode: 'USD',
+      exchangeRate: '25000',
+      lines: [
+        firstLine,
+        {
+          ...secondLine,
+          foreignAmount: '1200.50',
+          lineExchangeRate: '24990.000000',
+          rateType: EExchangeRateType.Book,
+        },
+      ],
+    });
+
+    expect(values.exchangeRate).toBe(25_000);
+    expect(values.lines[0]).toMatchObject({ rateType: null, foreignAmount: null, side: null });
+    expect(values.lines[1]).toMatchObject({
+      rateType: EExchangeRateType.Book,
+      foreignAmount: 1200.5,
+      lineExchangeRate: 24_990,
+      side: EEntrySide.Credit,
+    });
+  });
+
   it('makes one row of "Cặp Nợ Có" of the two lines of each pairNo, with their ids', () => {
     if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
     const values = toEntryFormValues({
@@ -52,5 +86,56 @@ describe('toEntryFormValues', () => {
       }),
     ]);
     expect(values.lines).toHaveLength(2);
+  });
+});
+
+describe('toSavedEntryFormValues', () => {
+  it('keeps the number the user typed on a draft, and leaves the expected one to the server', () => {
+    const typed = toSavedEntryFormValues({
+      ...journalEntryFixture,
+      documentNumberSource: EDocumentNumberSource.Manual,
+      documentNumber: 'PKT-TAY-01',
+    });
+    const numbered = toSavedEntryFormValues(journalEntryFixture);
+
+    expect(typed).toMatchObject({
+      documentNumberSource: EDocumentNumberSource.Manual,
+      documentNumber: 'PKT-TAY-01',
+    });
+    expect(numbered).toMatchObject({
+      documentNumberSource: EDocumentNumberSource.System,
+      documentNumber: '',
+    });
+    expect(numbered.lines.map(({ id }) => id)).toEqual(['jl-1', 'jl-2']);
+  });
+
+  it('keeps the number the system gave a posted entry, and its files (UF-2, sửa thẳng)', () => {
+    const posted = {
+      ...journalEntryFixture,
+      status: EJournalEntryStatus.Posted,
+      documentNumber: 'PKT-2027-00007',
+      attachments: [
+        {
+          id: 'at-1',
+          storedFileId: 'sf-1',
+          fileName: 'hoa-don.pdf',
+          byteSize: 2048,
+          purpose: EJournalAttachmentPurpose.Evidence,
+          fileCategory: null,
+          note: null,
+          attachedBy: { id: 'u-1', name: 'Kế toán trưởng' },
+          attachedAt: '2027-01-12T03:00:00.000Z',
+          version: 1,
+        },
+      ],
+    };
+
+    expect(toSavedEntryFormValues(posted)).toMatchObject({
+      documentNumberSource: EDocumentNumberSource.System,
+      documentNumber: 'PKT-2027-00007',
+    });
+    expect(toAttachmentFiles(posted)).toEqual([
+      { storedFileId: 'sf-1', fileName: 'hoa-don.pdf', byteSize: 2048 },
+    ]);
   });
 });

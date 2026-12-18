@@ -9,19 +9,21 @@ import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 import formStyles from './entry-form.module.css';
 import styles from './entry-lines.module.css';
 
+import type { IPartnerListItem } from '@finny/shared';
+
 import type { TEntrySideFormValues } from '../../form-schemas';
-import type { TLineUsageKey, TPairSide } from './line-usage';
-import type { TEntryPairsApi } from './use-entry-pairs';
+import type { TLineUsageKey } from './line-usage';
 import type { ILineCatalogs } from './use-line-catalogs';
 
-interface IPairSidePanelProps {
-  index: number;
-  side: TPairSide;
+interface IDetailPanelProps {
+  title: string;
   values: TEntrySideFormValues;
-  /** The boxes to show, in order: those the account of the side uses and the row does not edit. */
+  /** The boxes to show, in order: those the account uses and the row of the table does not edit. */
   boxes: TLineUsageKey[];
   catalogs: ILineCatalogs;
-  pairs: TEntryPairsApi;
+  onChange: (patch: Partial<TEntrySideFormValues>) => void;
+  /** The partner brings the due date with it (Bảng 4.2b row 16). */
+  onPartnerChange: (partner: IPartnerListItem | null) => void;
 }
 
 const CATALOG_OF = {
@@ -31,21 +33,20 @@ const CATALOG_OF = {
 } as const;
 
 /**
- * "Chi tiết bên Nợ" or "Chi tiết bên Có" of a pair (Figma 739:93758). Each box shown is one the
- * account asks for, so each is marked required.
+ * The boxes of a line the table has no column for: "Chi tiết bên Nợ", "Chi tiết bên Có" of a pair
+ * (Figma 739:93758), "Chi tiết dòng" of a line in a foreign currency (D10). Each box shown is one
+ * the account asks for, so each is marked required.
  */
-export const PairSidePanel = ({
-  index,
-  side,
+export const DetailPanel = ({
+  title,
   values,
   boxes,
   catalogs,
-  pairs,
-}: IPairSidePanelProps) => {
+  onChange: change,
+  onPartnerChange,
+}: IDetailPanelProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
-  const change = (patch: Partial<TEntrySideFormValues>): void =>
-    pairs.changeSide(index, side, patch);
 
   const renderBox = (box: TLineUsageKey) => {
     const boxId = `${id}-${box}`;
@@ -57,7 +58,7 @@ export const PairSidePanel = ({
             isActiveOnly
             isClearable
             id={boxId}
-            onValueChange={(_id, partner) => pairs.changePartner(index, side, partner ?? null)}
+            onValueChange={(_id, partner) => onPartnerChange(partner ?? null)}
             selected={values.partner}
             value={values.partner?.id ?? null}
           />
@@ -96,7 +97,7 @@ export const PairSidePanel = ({
   return (
     <section aria-labelledby={`${id}-title`} className={styles.side}>
       <h3 className={cn(styles.sideTitle, 'mindra-text-sm-semibold')} id={`${id}-title`}>
-        {t(`entryForm.pairs.${side}Detail`)}
+        {title}
       </h3>
       {boxes.length === 0 ? (
         <p className={cn(styles.notes, 'mindra-text-xs-regular')}>

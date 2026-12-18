@@ -1,3 +1,4 @@
+import { useHoldEscape } from '@/lib';
 import {
   AlertTriangleIcon,
   Button,
@@ -9,7 +10,6 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { useHoldEscape } from '../use-hold-escape';
 import styles from './payroll-confirm-dialog.module.css';
 import { PayrollEntryIssues } from './payroll-entry-issues';
 

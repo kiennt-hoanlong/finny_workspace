@@ -1,4 +1,4 @@
-import { EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
+import { EExchangeRateType, EJournalIssueCode, EJournalLineDimension } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
@@ -161,6 +161,15 @@ export const formatJournalIssue = (
         lineNo: rowNo,
         dueDate: asDay(slot?.dueDate ?? asText(params.dueDate)),
         documentDate: asDay(documentDate),
+      });
+    case EJournalIssueCode.LineRateTypeWrongSide:
+      // QT-15 j, câu 9i: only "Ghi sổ" has sides of its own.
+      return params.rateType === EExchangeRateType.Book
+        ? t('entryForm.issue.LINE_RATE_TYPE_WRONG_SIDE', { lineNo: rowNo })
+        : null;
+    case EJournalIssueCode.ReversalOriginalNotPosted:
+      return t('entryForm.issue.REVERSAL_ORIGINAL_NOT_POSTED', {
+        entryNumber: asText(params.originalEntryNumber),
       });
     default:
       return null;
