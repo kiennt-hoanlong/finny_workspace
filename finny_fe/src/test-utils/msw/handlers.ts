@@ -57,6 +57,17 @@ import {
   uploadedJournalFileFixture,
 } from './journal-fixtures';
 import {
+  composeFileHeader,
+  findAccountLedgerFixture,
+  findLedgerAccountCode,
+  findPartyBalancesFixture,
+  findTrialBalanceFixture,
+  isTooWideLedgerQuery,
+  ledgerExportFileNameFixture,
+  partyBalancesExportFileNameFixture,
+  trialBalanceExportFileNameFixture,
+} from './ledger-fixtures';
+import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
   partnerMergeSuggestionPageFixture,
@@ -74,6 +85,7 @@ import type {
   ECompanyRole,
   IConfirmPartnerMergeInput,
   IPartnerMergeSuggestion,
+  IPartyBalances,
   IRejectPartnerMergeSuggestionInput,
 } from '@finny/shared';
 
@@ -86,6 +98,33 @@ const decideSuggestion = (
 ) => {
   const suggestion = partnerMergeSuggestionFixtures.find((each) => each.id === id);
   return suggestion ? HttpResponse.json(decide(suggestion)) : notFound();
+};
+
+/** A request the rules of the ledger refuse. */
+const refuseLedger = (code: EApiErrorCode, mentions: string[] = []) =>
+  HttpResponse.json({ code, mentions }, { status: 422 });
+
+/** An Excel file under the name the server gives it. Its bytes only have to be there. */
+const excelFile = (fileName: string) =>
+  HttpResponse.arrayBuffer(new TextEncoder().encode('PK').buffer, {
+    headers: {
+      'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'content-disposition': composeFileHeader(fileName),
+    },
+  });
+
+const readQuery = (request: Request): URLSearchParams => new URL(request.url).searchParams;
+
+/** 5.3 and its export: `answer` for an account with balances by party, a refusal for any other. */
+const answerPartyBalances = (
+  request: Request,
+  answer: (balances: IPartyBalances) => HttpResponse<ArrayBuffer | IPartyBalances>,
+) => {
+  const query = readQuery(request);
+  const balances = findPartyBalancesFixture(query);
+  if (balances) return answer(balances);
+  const code = findLedgerAccountCode(query.get('accountId'));
+  return refuseLedger(EApiErrorCode.AccountNotPartyTracked, code ? [code] : []);
 };
 
 const departmentFormOptions = () => HttpResponse.json(departmentFormOptionsFixture);
@@ -284,6 +323,31 @@ export const handlers = [
   http.patch('*/api/backend/departments/:id', department),
   http.post('*/api/backend/departments/:id/deactivate', department),
   http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
+  // The ledger and the balance tables (FIN-13 G5). Each answers by what the request asks for: see
+  // `ledger-fixtures.ts` for the account, the days and the filters each variant takes.
+  http.get<{ accountId: string }>('*/ledger/accounts/:accountId', ({ params, request }) => {
+    const query = readQuery(request);
+    if (isTooWideLedgerQuery(query)) return refuseLedger(EApiErrorCode.LedgerRangeTooWide);
+    const ledger = findAccountLedgerFixture(params.accountId, query);
+    return ledger ? HttpResponse.json(ledger) : notFound();
+  }),
+  http.post<{ accountId: string }>('*/ledger/accounts/:accountId/export', ({ params, request }) => {
+    const ledger = findAccountLedgerFixture(params.accountId, readQuery(request));
+    if (!ledger) return notFound();
+    return ledger.lines.length > 0
+      ? excelFile(ledgerExportFileNameFixture)
+      : refuseLedger(EApiErrorCode.LedgerExportEmpty);
+  }),
+  http.get('*/ledger/trial-balance', ({ request }) =>
+    HttpResponse.json(findTrialBalanceFixture(readQuery(request))),
+  ),
+  http.post('*/ledger/trial-balance/export', () => excelFile(trialBalanceExportFileNameFixture)),
+  http.get('*/ledger/party-balances', ({ request }) =>
+    answerPartyBalances(request, (balances) => HttpResponse.json(balances)),
+  ),
+  http.post('*/ledger/party-balances/export', ({ request }) =>
+    answerPartyBalances(request, () => excelFile(partyBalancesExportFileNameFixture)),
+  ),
   http.post('*/journal-entries', () =>
     HttpResponse.json(savedJournalEntryFixture, { status: 201 }),
   ),

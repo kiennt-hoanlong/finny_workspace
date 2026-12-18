@@ -400,6 +400,28 @@ describe('/api/backend/*', () => {
     expect(response.status).toBe(401);
   });
 
+  it('passes on the name the backend gives a file it serves', async () => {
+    const disposition =
+      'attachment; filename="export.xlsx"; filename*=UTF-8\'\'S%E1%BB%95%20c%C3%A1i.xlsx';
+    server.use(
+      http.post(`${API}/things/export`, () =>
+        HttpResponse.arrayBuffer(new TextEncoder().encode('PK').buffer, {
+          headers: {
+            'content-type': 'application/vnd.ms-excel',
+            'content-disposition': disposition,
+          },
+        }),
+      ),
+    );
+    const response = await post('/api/backend/things/export');
+    expect({
+      status: response.status,
+      type: response.headers.get('content-type'),
+      disposition: response.headers.get('content-disposition'),
+      body: await response.text(),
+    }).toEqual({ status: 200, type: 'application/vnd.ms-excel', disposition, body: 'PK' });
+  });
+
   it('answers 502 in the error shape when the backend is unreachable', async () => {
     server.use(http.get(`${API}/things`, () => HttpResponse.error()));
     const response = await app.request('/api/backend/things?q=a');

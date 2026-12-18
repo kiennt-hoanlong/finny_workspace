@@ -12,6 +12,7 @@ export * from './department';
 export * from './employee';
 export * from './journal-entry';
 export * from './journal-entry-api';
+export * from './ledger-api';
 export * from './ledger-check';
 export * from './misa-export';
 export * from './partner';

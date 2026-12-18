@@ -88,7 +88,8 @@ export const requestBackend = async (
   }
 };
 
-const FORWARDED_HEADERS = ['content-type', 'retry-after'] as const;
+// `content-disposition`: the name the backend gives a file it serves, such as an Excel export.
+const FORWARDED_HEADERS = ['content-type', 'content-disposition', 'retry-after'] as const;
 
 /** Re-sends a backend response (status, body, a few safe headers) to the browser. */
 export const relayResponse = (upstream: Response): Response => {

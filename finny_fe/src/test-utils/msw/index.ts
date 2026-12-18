@@ -7,3 +7,4 @@ export * from './partner-ui-fixtures';
 export * from './server';
 export * from './employee-fixtures';
 export * from './journal-fixtures';
+export * from './ledger-fixtures';
