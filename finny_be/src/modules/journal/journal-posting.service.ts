@@ -40,6 +40,7 @@ import {
   LedgerCatalogService,
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -87,6 +88,7 @@ export class JournalPostingService {
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
     private readonly read: JournalEntryReadService,
+    private readonly suggestionStats: PostingSuggestionStatsService,
   ) {}
 
   /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
@@ -188,7 +190,13 @@ export class JournalPostingService {
       actorId: actor.actorId,
       at: actor.at,
     });
-    // TODO(FIN-13 1.7): step 10, `posting_suggestion_stats`, comes with the posting suggestions.
+    // Step 10: what route 1.7 suggests from, for a normal entry made by hand (QT-43 b).
+    await this.suggestionStats.apply(tx, {
+      companyId: actor.companyId,
+      entryId: entry.id,
+      sign: 1,
+      at: actor.at,
+    });
     const missing = await this.findMissingAttachment(tx, entry, facts);
     return {
       notices: [...numbers.notices, ...missing.notices],
