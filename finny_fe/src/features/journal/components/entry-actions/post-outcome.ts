@@ -63,8 +63,12 @@ const getReassigned = (notices: IJournalNotice[]) => {
   };
 };
 
-/** The sentences of the green note: why the entry is "Thiếu tệp", then a number that changed. */
-export const getPostedNoteTexts = (
+/**
+ * What a save or a posting tells the user, one sentence each: why the entry is "Thiếu tệp", a
+ * number that changed, then each cash line whose split went back to automatic (M-10, sửa thẳng).
+ * The green note of a posting and the page of "Sửa bút toán" (UF-2) say them.
+ */
+export const getJournalNoticeTexts = (
   t: TFunction<'journal'>,
   notices: IJournalNotice[],
 ): string[] => {
@@ -74,7 +78,16 @@ export const getPostedNoteTexts = (
     isMissingReason(reason) ? [t(MISSING_KEYS[reason], { accounts })] : [],
   );
   const reassigned = getReassigned(notices);
-  return reassigned ? [...reasons, t('entryActions.outcome.reassigned', reassigned)] : reasons;
+  const splitsReset = notices.flatMap(({ code, lineNo }) =>
+    code === EJournalNoticeCode.CashFlowSplitReset
+      ? [t('entryActions.outcome.cashFlowSplitReset', { lineNo })]
+      : [],
+  );
+  return [
+    ...reasons,
+    ...(reassigned ? [t('entryActions.outcome.reassigned', reassigned)] : []),
+    ...splitsReset,
+  ];
 };
 
 /**

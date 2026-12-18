@@ -8,7 +8,7 @@ import { buttonVariants, Callout } from '@mindra-ui';
 import { journalEntryPath } from '../../config';
 import { useAccountingLookupsQuery, useJournalEntryQuery } from '../../hooks';
 import { EntryForm } from './entry-form';
-import { toDraftFormValues } from './entry-source';
+import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
 
 import type { ReactNode } from 'react';
 
@@ -53,14 +53,10 @@ export const EditEntryForm = ({ entryId, loading, renderError }: IEditEntryFormP
   return (
     <EntryForm
       cancelTo={entryPath}
-      defaultValues={toDraftFormValues(draft)}
+      defaultValues={toSavedEntryFormValues(draft)}
       draft={{ id: draft.id, version: draft.version }}
+      initialFiles={toAttachmentFiles(draft)}
       lookups={lookups.data}
-      initialFiles={draft.attachments.map(({ storedFileId, fileName, byteSize }) => ({
-        storedFileId,
-        fileName,
-        byteSize,
-      }))}
     />
   );
 };

@@ -293,7 +293,8 @@
       "chiefAccountantMissing": "The company has no chief accountant. Ask an administrator to set one in Companies.",
       "failed": "Posting failed: the entry is still a draft and no balance changed. Try again in a few minutes.",
       "reassigned": "The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took",
-      "postedReassigned": "Entry {{entryNumber}} posted. The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took"
+      "postedReassigned": "Entry {{entryNumber}} posted. The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took",
+      "cashFlowSplitReset": "Line {{lineNo}} changed its amount, so its cash flow split was dropped and the line is back on the indicator the system assigns"
     }
   }
 }

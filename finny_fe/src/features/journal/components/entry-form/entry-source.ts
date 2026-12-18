@@ -16,6 +16,7 @@ import type {
   TEntryPairFormValues,
   TEntrySideFormValues,
 } from '../../form-schemas';
+import type { IAttachmentFile } from '../pickers';
 
 /** A line as the form is filled from: of a copy, or of a saved draft with its `id`. */
 type TSourceLine = TJournalEntryCopyLine & { id?: string };
@@ -122,14 +123,18 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
 };
 
 /**
- * A saved draft as the form opens it again (UC 4.2, sửa nháp): in the way it was typed, its lines
- * keeping their ids, and the number the user typed, if any.
+ * A saved entry as the form opens it again: a draft (UC 4.2, sửa nháp) or a posted entry (UF-2,
+ * sửa thẳng). In the way it was typed, its lines keeping their ids, with its number. The number of
+ * the system shows only where it is locked: elsewhere the form shows the one it expects.
  */
-export const toDraftFormValues = (entry: IJournalEntry): TEntryFormValues => {
-  const isTyped = entry.documentNumberSource === EDocumentNumberSource.Manual;
-  return {
-    ...toEntryFormValues(entry),
-    documentNumberSource: entry.documentNumberSource,
-    documentNumber: isTyped ? (entry.documentNumber ?? '') : '',
-  };
-};
+export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues => ({
+  ...toEntryFormValues(entry),
+  documentNumberSource: entry.documentNumberSource,
+  documentNumber: entry.documentNumber ?? '',
+});
+
+/** The files a saved entry has, as the box of "Tệp đính kèm" starts with them (A6). */
+export const toAttachmentFiles = ({
+  attachments,
+}: Pick<IJournalEntry, 'attachments'>): IAttachmentFile[] =>
+  attachments.map(({ storedFileId, fileName, byteSize }) => ({ storedFileId, fileName, byteSize }));
