@@ -10,7 +10,7 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
-import { ACCOUNTING_PATH, JOURNAL_PATH } from '@/features/journal';
+import { ACCOUNTING_PATH, JOURNAL_DRAFTS_PATH, JOURNAL_PATH } from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -28,6 +28,7 @@ import {
   EmployeesPage,
   HomePage,
   ImportPartnersPage,
+  JournalDraftsPage,
   JournalPage,
   LoginPage,
   NewPartnerPage,
@@ -109,6 +110,7 @@ export const routes: RouteObject[] = [
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
                   // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
                   { path: JOURNAL_PATH, element: <JournalPage /> },
+                  { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {

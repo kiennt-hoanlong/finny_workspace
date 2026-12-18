@@ -9,9 +9,9 @@ import { formatDayRange } from '../format';
 import { useGeneralJournalQuery } from '../hooks';
 import { isGeneralJournalFiltered, toGeneralJournalQuery } from '../search-params';
 import { useGeneralJournalParams } from '../use-general-journal-params';
+import styles from './book-card.module.css';
 import { GeneralJournalEmpty } from './general-journal-empty';
 import { GeneralJournalTable } from './general-journal-table';
-import styles from './general-journal.module.css';
 
 import type { ReactNode } from 'react';
 
