@@ -64,5 +64,74 @@
     "AMOUNT_INVALID": "Row {{line}}: invalid amount. The salary must be above 0, the other amounts not negative, and all in whole dong",
     "DEPARTMENT_REQUIRED": "Row {{line}}: expense account {{accountCode}} requires a department and the Department cell is empty. Enter a department code",
     "DEPARTMENT_INVALID": "Row {{line}}: department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01 FIN_Quan tri va phan quyen"
+  },
+  "detail": {
+    "crumb": "Payroll {{month}}",
+    "title": "Payroll {{month}} — import result",
+    "imported_one": "{{total}} employee imported",
+    "imported_other": "{{total}} employees imported",
+    "skipped_one": "{{total}} employee skipped",
+    "skipped_other": "{{total}} employees skipped",
+    "importedAndSkipped": "{{imported}}, {{skipped}}",
+    "postedBy": "Posted by {{name}} at {{time}}",
+    "cancelledBy": "Cancelled by {{name}} at {{time}}",
+    "cancelReason": "Reason for cancelling: {{reason}}",
+    "downloadFile": "Download {{fileName}}",
+    "masked": "Amounts are hidden because you may not see individual pay",
+    "notFound": {
+      "title": "This import was not found at {{company}}",
+      "back": "Back to the imports"
+    },
+    "skippedNotice": {
+      "title_one": "{{total}} employee skipped",
+      "title_other": "{{total}} employees skipped",
+      "description": "Finny only posts the pay of the {{imported}} employees imported. Correct the file and import it again to post these {{skipped}} employees as well"
+    },
+    "skippedCard": {
+      "title": "Skipped employees",
+      "count_one": "{{total}} employee",
+      "count_other": "{{total}} employees",
+      "column": {
+        "employeeCode": "Employee code",
+        "jobTitle": "Job title",
+        "reason": "Reason"
+      },
+      "reason": {
+        "EMPLOYEE_NOT_FOUND": "The employee code is not in the employee list",
+        "EMPLOYEE_RESIGNED": "The employee left before {{month}}"
+      }
+    },
+    "totals": {
+      "title": "Column totals of the file",
+      "column": {
+        "salary": "Salary",
+        "allowance": "Allowance",
+        "employeeSocialInsurance": "Employee social insurance",
+        "employeeHealthInsurance": "Employee health insurance",
+        "employeeUnemploymentInsurance": "Employee unemployment insurance",
+        "personalIncomeTax": "Personal income tax",
+        "netPay": "Net pay",
+        "companySocialInsurance": "Company social insurance",
+        "companyHealthInsurance": "Company health insurance",
+        "companyUnemploymentInsurance": "Company unemployment insurance",
+        "unionFee": "Union fee",
+        "advanceDeduction": "Advance deduction",
+        "otherDeduction": "Other deduction"
+      }
+    },
+    "entries": {
+      "title": "Entries of the import",
+      "count_one": "{{total}} entry",
+      "count_other": "{{total}} entries",
+      "column": {
+        "entryNumber": "Entry no.",
+        "date": "Date",
+        "description": "Description",
+        "total": "Total"
+      },
+      "noNumber": "Not numbered",
+      "open": "Open entry {{name}}",
+      "masked": "Payroll line (details hidden)"
+    }
   }
 }
