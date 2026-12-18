@@ -1,0 +1,84 @@
+import { EJournalIssueCode, EJournalIssueSeverity } from '@finny/shared';
+
+import { createI18n } from '@/i18n';
+
+import { EMPTY_ENTRY_LINE } from '../../form-schemas';
+import { getJournalIssueText } from './journal-issue-text';
+
+import type { IJournalIssue } from '@finny/shared';
+
+const context = {
+  values: {
+    documentDate: '2027-01-12',
+    lines: [
+      { ...EMPTY_ENTRY_LINE, account: { id: 'a-6427', code: '6427', name: 'Chi phí' } },
+      { ...EMPTY_ENTRY_LINE, account: { id: 'a-112', code: '112', name: 'Tiền gửi' } },
+      { ...EMPTY_ENTRY_LINE, dueDate: '2027-01-05' },
+    ],
+  },
+  documentNumber: 'PKT-2027-00020',
+  companyName: 'Hoàn Long',
+};
+
+const issue = (code: IJournalIssue['code'], rest: Partial<IJournalIssue> = {}): IJournalIssue => ({
+  code,
+  severity: EJournalIssueSeverity.Error,
+  ...rest,
+});
+
+describe('getJournalIssueText', () => {
+  const tell = (value: IJournalIssue) =>
+    getJournalIssueText(createI18n('vi').getFixedT('vi', 'journal'), value, context);
+
+  it('names the period, the day and the amount as the books write them', () => {
+    expect(tell(issue(EJournalIssueCode.PeriodNotOpen, { params: { period: '2027-01' } }))).toBe(
+      'Kỳ 01/2027 đã khóa. Hãy chọn ngày hạch toán thuộc kỳ đang mở',
+    );
+    expect(
+      tell(issue(EJournalIssueCode.EntryUnbalanced, { params: { difference: '3000000' } })),
+    ).toBe('Tổng Nợ và tổng Có chưa bằng nhau, lệch 3.000.000. Hãy sửa số tiền các dòng');
+  });
+
+  it('quotes the account of the line from the form', () => {
+    expect(tell(issue(EJournalIssueCode.LineFundSourceRequired, { lineNo: 2 }))).toBe(
+      'Dòng 2: tài khoản 112 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền',
+    );
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineDimensionRequired, {
+          lineNo: 1,
+          params: { dimension: 'EXPENSE_ITEM' },
+        }),
+      ),
+    ).toBe('Dòng 1: tài khoản 6427 bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí');
+  });
+
+  it('quotes the number on screen and says when none was issued yet', () => {
+    expect(tell(issue(EJournalIssueCode.DocumentNumberExceedsSequence))).toBe(
+      'Số PKT-2027-00020 trùng dạng dãy số tự động và lớn hơn số đã cấp gần nhất chưa có. Hãy dùng số khác hoặc để hệ thống cấp số',
+    );
+  });
+
+  it('quotes both dates of a due date before the document', () => {
+    expect(tell(issue(EJournalIssueCode.LineDueDateBeforeDocumentDate, { lineNo: 3 }))).toBe(
+      'Hạn thanh toán 05/01/2027 ở dòng 3 trước ngày chứng từ 12/01/2027. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi',
+    );
+  });
+
+  it('names the boxes the document lacks, and the box of a line no longer in use', () => {
+    expect(
+      tell(
+        issue(EJournalIssueCode.DocumentInfoMissing, {
+          params: { missing: ['documentTypeId', 'documentDate'] },
+        }),
+      ),
+    ).toBe('Chưa nhập loại chứng từ, ngày chứng từ. Hãy nhập đủ thông tin chứng từ');
+    expect(
+      tell(issue(EJournalIssueCode.LineReferenceInactive, { lineNo: 3, field: 'partnerId' })),
+    ).toBe('Dòng 3: đối tác đã ngừng sử dụng. Hãy chọn đối tác khác');
+  });
+
+  it('has no sentence for a code this form does not reach', () => {
+    expect(tell(issue(EJournalIssueCode.ReversalOriginalNotPosted))).toBeNull();
+  });
+});

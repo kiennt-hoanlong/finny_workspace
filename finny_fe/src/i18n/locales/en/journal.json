@@ -180,7 +180,21 @@
         "EMPLOYEE": "Line {{lineNo}}: account {{accountCode}} requires an employee. Choose an employee"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "The employee does not belong to this company. Choose an employee of {{company}}",
-      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "The due date {{dueDate}} on line {{lineNo}} is before the document date {{documentDate}}. Choose a due date on or after the document date"
+      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "The due date {{dueDate}} on line {{lineNo}} is before the document date {{documentDate}}. Choose a due date on or after the document date",
+      "DOCUMENT_INFO_MISSING": "The {{fields}} is missing. Fill in the document information",
+      "DOCUMENT_SEQUENCE_CLOSED": "The automatic numbering of {{documentType}} is closed because period {{period}} is locked. Type the document number yourself",
+      "LINE_ACCOUNT_NOT_POSTABLE": "Account {{accountCode}} on line {{lineNo}} takes no entries. Choose another account",
+      "LINE_REFERENCE_INACTIVE": "Line {{lineNo}}: the {{item}} is no longer in use. Choose another {{item}}",
+      "item": {
+        "partnerId": "partner",
+        "employeeId": "employee",
+        "departmentId": "department",
+        "expenseItemId": "expense item",
+        "fundSourceId": "fund source",
+        "documentTypeId": "document type",
+        "documentNumber": "document number",
+        "documentDate": "document date"
+      }
     }
   }
 }

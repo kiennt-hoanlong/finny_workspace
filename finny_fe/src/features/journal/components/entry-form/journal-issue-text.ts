@@ -35,6 +35,27 @@ const DIMENSION_KEYS = {
 const isDrawnDimension = (dimension: string): dimension is keyof typeof DIMENSION_KEYS =>
   dimension in DIMENSION_KEYS;
 
+/** The boxes a line or a document can lack, by the name the server gives them. */
+const ITEM_KEYS = {
+  partnerId: 'entryForm.issue.item.partnerId',
+  employeeId: 'entryForm.issue.item.employeeId',
+  departmentId: 'entryForm.issue.item.departmentId',
+  expenseItemId: 'entryForm.issue.item.expenseItemId',
+  fundSourceId: 'entryForm.issue.item.fundSourceId',
+  documentTypeId: 'entryForm.issue.item.documentTypeId',
+  documentNumber: 'entryForm.issue.item.documentNumber',
+  documentDate: 'entryForm.issue.item.documentDate',
+} as const;
+
+const isNamedItem = (field: string): field is keyof typeof ITEM_KEYS => field in ITEM_KEYS;
+
+/** "loại chứng từ, ngày chứng từ": the boxes named, in the words of the form. */
+const nameItems = (t: TFunction<'journal'>, fields: string[]): string =>
+  fields.flatMap((field) => (isNamedItem(field) ? [t(ITEM_KEYS[field])] : [])).join(', ');
+
+const asList = (param: TJournalIssueParam | undefined): string[] =>
+  Array.isArray(param) ? param.map(String) : [];
+
 /**
  * The sentence design 4.2 and 4.4 draw for one thing wrong with an entry, or the one of the spec
  * where the design draws none. `null` for a code that has no sentence yet: the row or the box is
@@ -42,7 +63,7 @@ const isDrawnDimension = (dimension: string): dimension is keyof typeof DIMENSIO
  */
 export const getJournalIssueText = (
   t: TFunction<'journal'>,
-  { code, lineNo, params = {} }: IJournalIssue,
+  { code, lineNo, field, params = {} }: IJournalIssue,
   { values, documentNumber, companyName }: IIssueTextContext,
 ): string | null => {
   const line = lineNo === undefined ? undefined : values.lines[lineNo - 1];
@@ -74,6 +95,23 @@ export const getJournalIssueText = (
         ...quoted,
         lastIssuedNumber: asText(params.lastIssuedNumber) || t('entryForm.issue.noIssuedNumber'),
       });
+    case EJournalIssueCode.DocumentInfoMissing:
+      return t('entryForm.issue.DOCUMENT_INFO_MISSING', {
+        fields: nameItems(t, asList(params.missing)),
+      });
+    case EJournalIssueCode.DocumentSequenceClosed:
+      return t('entryForm.issue.DOCUMENT_SEQUENCE_CLOSED', {
+        documentType: asText(params.documentTypeName),
+        period: asPeriod(asText(params.lockedPeriod)),
+      });
+    case EJournalIssueCode.ExchangeRateMissing:
+      return t('entryForm.error.exchangeRateRequired');
+    case EJournalIssueCode.LineAccountNotPostable:
+      return t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE', quoted);
+    case EJournalIssueCode.LineReferenceInactive:
+      return field && isNamedItem(field)
+        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', { lineNo, item: t(ITEM_KEYS[field]) })
+        : null;
     case EJournalIssueCode.LineAccountManualBlocked:
       return t('entryForm.issue.LINE_ACCOUNT_MANUAL_BLOCKED', quoted);
     case EJournalIssueCode.LinePartyRequired:

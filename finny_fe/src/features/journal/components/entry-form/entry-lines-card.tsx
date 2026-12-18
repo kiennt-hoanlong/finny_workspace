@@ -155,34 +155,36 @@ export const EntryLinesCard = ({
             </GridFoot>
           </DataGrid>
         </div>
-        <Button onClick={lines.add} size="sm" variant="outline">
-          {t('entryForm.lines.add')}
-        </Button>
-        {report.lineTexts.length > 0 ? (
-          <ul className={cn(styles.problems, 'mindra-text-xs-regular')} role="alert">
-            {report.lineTexts.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        ) : null}
-        {preview.cashFlowNotes.length > 0 ? (
-          <ul className={cn(styles.notes, 'mindra-text-xs-regular')}>
-            {preview.cashFlowNotes.map(({ row, indicator }) => (
-              <li key={row}>
-                {indicator
-                  ? t('entryForm.lines.cashFlow', {
-                      lineNo: row + 1,
-                      account: lines.values[row]?.account?.code ?? '',
-                      indicator: `${indicator.code} ${indicator.name}`,
-                    })
-                  : t('entryForm.lines.cashFlowUnclassified', {
-                      lineNo: row + 1,
-                      account: lines.values[row]?.account?.code ?? '',
-                    })}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <div className={styles.after}>
+          <Button onClick={lines.add} size="sm" variant="outline">
+            {t('entryForm.lines.add')}
+          </Button>
+          {report.lineTexts.length > 0 ? (
+            <ul className={cn(styles.problems, 'mindra-text-xs-regular')} role="alert">
+              {report.lineTexts.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          ) : null}
+          {preview.cashFlowNotes.length > 0 ? (
+            <ul className={cn(styles.notes, 'mindra-text-xs-regular')}>
+              {preview.cashFlowNotes.map(({ row, indicator }) => (
+                <li key={row}>
+                  {indicator
+                    ? t('entryForm.lines.cashFlow', {
+                        lineNo: row + 1,
+                        account: lines.values[row]?.account?.code ?? '',
+                        indicator: `${indicator.code} ${indicator.name}`,
+                      })
+                    : t('entryForm.lines.cashFlowUnclassified', {
+                        lineNo: row + 1,
+                        account: lines.values[row]?.account?.code ?? '',
+                      })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </div>
     </EntryCard>
   );

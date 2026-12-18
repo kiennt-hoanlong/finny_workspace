@@ -2,22 +2,24 @@
 .body {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--mindra-space-3);
-  padding: var(--mindra-space-3);
+  padding-bottom: var(--mindra-space-3);
 }
 
-/* The table is wider than a phone or a tablet: it scrolls sideways there. From a desktop up it
-   fits, and nothing clips the lists and the calendar of its cells. */
+/* The table runs from edge to edge of the card, as drawn, and scrolls sideways when its rows are
+   wider than the card. Its lists and calendars open above the page, so nothing clips them. */
 .table {
   width: 100%;
   overflow-x: auto;
 }
 
-@media (width >= 80rem) {
-  .table {
-    overflow-x: visible;
-  }
+/* "Thêm dòng" and the sentences under the table keep the padding of the card. */
+.after {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-3);
+  padding-inline: var(--mindra-space-3);
 }
 
 /* A row the save refused: its text turns red (Figma 743:109814). Wins over the cell colour. */
@@ -31,6 +33,7 @@
 
 .actions {
   color: var(--mindra-primary);
+  font-size: var(--mindra-font-size-xs);
   white-space: nowrap;
 }
 
@@ -39,7 +42,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0;
-  margin-inline: var(--mindra-space-1);
+  margin-inline: var(--mindra-space-0-5);
   border: 0;
   background: transparent;
   color: inherit;

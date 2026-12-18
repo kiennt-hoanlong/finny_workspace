@@ -37,8 +37,10 @@ const getFieldOf = ({ code, field }: IJournalIssue): TEntryFieldName | null => {
   if (isPeriod) return 'postingDate';
   const isNumber =
     code === EJournalIssueCode.DocumentNumberDuplicate ||
-    code === EJournalIssueCode.DocumentNumberExceedsSequence;
+    code === EJournalIssueCode.DocumentNumberExceedsSequence ||
+    code === EJournalIssueCode.DocumentSequenceClosed;
   if (isNumber) return 'documentNumber';
+  if (code === EJournalIssueCode.ExchangeRateMissing) return 'exchangeRate';
   return FIELD_NAMES.find((name) => name === field) ?? null;
 };
 

@@ -180,7 +180,21 @@
         "EMPLOYEE": "Dòng {{lineNo}}: tài khoản {{accountCode}} bắt buộc có nhân viên. Hãy chọn nhân viên"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc công ty này. Hãy chọn nhân viên của công ty {{company}}",
-      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Hạn thanh toán {{dueDate}} ở dòng {{lineNo}} trước ngày chứng từ {{documentDate}}. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi"
+      "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Hạn thanh toán {{dueDate}} ở dòng {{lineNo}} trước ngày chứng từ {{documentDate}}. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi",
+      "DOCUMENT_INFO_MISSING": "Chưa nhập {{fields}}. Hãy nhập đủ thông tin chứng từ",
+      "DOCUMENT_SEQUENCE_CLOSED": "Dãy số tự động của {{documentType}} đã đóng vì kỳ {{period}} đã khóa. Hãy tự nhập số chứng từ",
+      "LINE_ACCOUNT_NOT_POSTABLE": "Tài khoản {{accountCode}} ở dòng {{lineNo}} không nhận bút toán. Hãy chọn tài khoản khác",
+      "LINE_REFERENCE_INACTIVE": "Dòng {{lineNo}}: {{item}} đã ngừng sử dụng. Hãy chọn {{item}} khác",
+      "item": {
+        "partnerId": "đối tác",
+        "employeeId": "nhân viên",
+        "departmentId": "phòng ban",
+        "expenseItemId": "hạng mục chi phí",
+        "fundSourceId": "nguồn tiền",
+        "documentTypeId": "loại chứng từ",
+        "documentNumber": "số chứng từ",
+        "documentDate": "ngày chứng từ"
+      }
     }
   }
 }
