@@ -49,5 +49,32 @@
       "noMatch": "Change the search text or remove some filters.",
       "clearFilters": "Clear filters"
     }
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "POSTED": "Posted",
+    "REVERSED": "Reversed",
+    "CANCELLED": "Cancelled"
+  },
+  "drafts": {
+    "title": "Draft and cancelled entries",
+    "year": "Fiscal year",
+    "fiscalYear": "Fiscal year {{year}}",
+    "cardTitle": "Draft and cancelled entries · {{company}}",
+    "summary": "Fiscal year {{year}} · entries: {{total}} · not shown on the books",
+    "noEntryNumber": "No number yet",
+    "noDocumentNumber": "No expected number yet",
+    "column": {
+      "status": "Status",
+      "cancelledBy": "Cancelled by",
+      "cancelledAt": "Cancelled at",
+      "totalAmount": "Total",
+      "cancelReason": "Reason"
+    },
+    "empty": {
+      "title": "No draft or cancelled entry",
+      "description": "Fiscal year {{year}} has no draft and no cancelled entry.",
+      "noMatchTitle": "No entry matches the filters"
+    }
   }
 }

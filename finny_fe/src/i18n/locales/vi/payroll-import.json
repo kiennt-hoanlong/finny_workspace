@@ -64,5 +64,74 @@
     "AMOUNT_INVALID": "Dòng {{line}}: số tiền không hợp lệ. Lương phải lớn hơn 0, các khoản khác không âm và là số đồng nguyên",
     "DEPARTMENT_REQUIRED": "Dòng {{line}}: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban",
     "DEPARTMENT_INVALID": "Dòng {{line}}: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 FIN_Quan tri va phan quyen"
+  },
+  "detail": {
+    "crumb": "Bảng lương {{month}}",
+    "title": "Bảng lương {{month}} — kết quả nhập",
+    "imported_one": "đã nhập {{total}} nhân viên",
+    "imported_other": "đã nhập {{total}} nhân viên",
+    "skipped_one": "bỏ qua {{total}} nhân viên",
+    "skipped_other": "bỏ qua {{total}} nhân viên",
+    "importedAndSkipped": "{{imported}}, {{skipped}}",
+    "postedBy": "Ghi sổ bởi {{name}} lúc {{time}}",
+    "cancelledBy": "Hủy bởi {{name}} lúc {{time}}",
+    "cancelReason": "Lý do hủy: {{reason}}",
+    "downloadFile": "Tải tệp {{fileName}}",
+    "masked": "Số tiền được ẩn vì bạn không có quyền xem lương cá nhân",
+    "notFound": {
+      "title": "Không tìm thấy lần nhập này ở {{company}}",
+      "back": "Về danh sách lần nhập"
+    },
+    "skippedNotice": {
+      "title_one": "{{total}} nhân viên bị bỏ qua",
+      "title_other": "{{total}} nhân viên bị bỏ qua",
+      "description": "Finny chỉ ghi sổ lương của {{imported}} nhân viên đã nhập. Sửa tệp rồi nhập lại nếu cần ghi sổ cả {{skipped}} nhân viên này"
+    },
+    "skippedCard": {
+      "title": "Nhân viên bị bỏ qua",
+      "count_one": "{{total}} nhân viên",
+      "count_other": "{{total}} nhân viên",
+      "column": {
+        "employeeCode": "Mã nhân viên",
+        "jobTitle": "Chức danh",
+        "reason": "Lý do"
+      },
+      "reason": {
+        "EMPLOYEE_NOT_FOUND": "Mã nhân viên không có trong danh mục nhân viên",
+        "EMPLOYEE_RESIGNED": "Nhân viên đã nghỉ việc trước tháng {{month}}"
+      }
+    },
+    "totals": {
+      "title": "Tổng theo cột của tệp",
+      "column": {
+        "salary": "Lương",
+        "allowance": "Phụ cấp",
+        "employeeSocialInsurance": "BHXH nhân viên",
+        "employeeHealthInsurance": "BHYT nhân viên",
+        "employeeUnemploymentInsurance": "BHTN nhân viên",
+        "personalIncomeTax": "Thuế thu nhập cá nhân",
+        "netPay": "Thực lĩnh",
+        "companySocialInsurance": "BHXH công ty",
+        "companyHealthInsurance": "BHYT công ty",
+        "companyUnemploymentInsurance": "BHTN công ty",
+        "unionFee": "Kinh phí công đoàn",
+        "advanceDeduction": "Tạm ứng trừ lương",
+        "otherDeduction": "Khoản trừ khác"
+      }
+    },
+    "entries": {
+      "title": "Bút toán của lần nhập",
+      "count_one": "{{total}} bút toán",
+      "count_other": "{{total}} bút toán",
+      "column": {
+        "entryNumber": "Số bút toán",
+        "date": "Ngày",
+        "description": "Diễn giải",
+        "total": "Tổng tiền"
+      },
+      "noNumber": "Chưa có số",
+      "open": "Mở bút toán {{name}}",
+      "masked": "Dòng lương (đã ẩn chi tiết)"
+    }
   }
 }

@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { formatMonth } from '@/features/journal';
 import { Callout } from '@mindra-ui';
 
-import { formatPeriodMonth } from '../format';
 import { useLedgerIntegrityQuery } from '../hooks';
 
 interface ILedgerIncidentBannerProps {
@@ -27,10 +27,10 @@ export const LedgerIncidentBanner = ({ className }: ILedgerIncidentBannerProps) 
   if (firstDay === undefined) return null;
   const title =
     firstDays.length === 1
-      ? t('incident.title', { company, period: formatPeriodMonth(firstDay) })
+      ? t('incident.title', { company, period: formatMonth(firstDay) })
       : t('incident.titleMany', {
           company,
-          periods: firstDays.map(formatPeriodMonth).join(', '),
+          periods: firstDays.map(formatMonth).join(', '),
         });
   return (
     <Callout className={className} title={title} tone="destructive">

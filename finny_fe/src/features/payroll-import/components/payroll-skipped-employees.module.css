@@ -1,0 +1,35 @@
+/* Fixed layout: the header cells give the columns their width and the reason takes the rest. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid th,
+.grid td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The card around the grid draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* A phone: 96px, 104px, the reason takes the rest. */
+.code {
+  width: 6rem;
+}
+
+.jobTitle {
+  width: 6.5rem;
+}
+
+/* From a tablet (design 4.16 bước 4): 160px, 260px, the reason takes the rest. */
+@media (width >= 48rem) {
+  .code {
+    width: 10rem;
+  }
+
+  .jobTitle {
+    width: 16.25rem;
+  }
+}

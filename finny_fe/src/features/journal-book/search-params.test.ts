@@ -1,4 +1,8 @@
-import { isGeneralJournalFiltered, toGeneralJournalQuery } from './search-params';
+import {
+  isGeneralJournalFiltered,
+  toGeneralJournalQuery,
+  toJournalEntryListQuery,
+} from './search-params';
 
 import type { TGeneralJournalParams } from './search-params';
 
@@ -39,5 +43,19 @@ describe('isGeneralJournalFiltered', () => {
       isGeneralJournalFiltered({ ...opened, q: 'thuê' }),
       isGeneralJournalFiltered({ ...opened, missingAttachment: true }),
     ]).toEqual([false, false, false, true, true]);
+  });
+});
+
+describe('toJournalEntryListQuery', () => {
+  it('asks for the fiscal year given, the search without the spaces around it and the page', () => {
+    expect(toJournalEntryListQuery({ year: null, q: ' thuê ', page: 2 }, 2027)).toEqual({
+      page: 2,
+      fiscalYear: 2027,
+      q: 'thuê',
+    });
+  });
+
+  it('asks for the first page when the address holds a page before it', () => {
+    expect(toJournalEntryListQuery({ year: 2026, q: '', page: 0 }, 2026).page).toBe(1);
   });
 });

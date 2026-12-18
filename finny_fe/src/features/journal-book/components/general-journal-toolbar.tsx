@@ -6,7 +6,7 @@ import { Checkbox, cn, Select, SelectOption } from '@mindra-ui';
 import { formatDayRange } from '../format';
 import { useGeneralJournalParams } from '../use-general-journal-params';
 import { BookSearchInput } from './book-search-input';
-import styles from './general-journal-toolbar.module.css';
+import styles from './book-toolbar.module.css';
 
 /**
  * The search box, the period and "Thiếu tệp" above "Sổ Nhật ký chung" (Figma 738:45410). A period
@@ -36,7 +36,7 @@ export const GeneralJournalToolbar = () => {
       {periods.length > 0 ? (
         <Select
           aria-label={t('journal.period')}
-          className={styles.period}
+          className={styles.select}
           value={periodId}
           onChange={(event) => {
             void setParams({ period: event.target.value, page: null });

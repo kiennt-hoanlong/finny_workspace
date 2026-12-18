@@ -1,10 +1,4 @@
-import { formatBookAmount, formatDayRange, formatPeriodMonth } from './format';
-
-describe('formatPeriodMonth', () => {
-  it('names a period by the month of its first day', () => {
-    expect(formatPeriodMonth('2027-10-01')).toBe('10/2027');
-  });
-});
+import { formatBookAmount, formatDayRange } from './format';
 
 describe('formatDayRange', () => {
   it('writes both days as the books do', () => {
