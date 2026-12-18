@@ -1,8 +1,15 @@
 import { EEntrySide } from '@finny/shared';
 
-import { formatBalance } from './format';
+import { formatBalance, formatMonth } from './format';
 
 const LABELS = { [EEntrySide.Debit]: 'Nợ', [EEntrySide.Credit]: 'Có' };
+
+describe('formatMonth', () => {
+  it('names a period by its month and year', () => {
+    expect(formatMonth('2027-01-01')).toBe('01/2027');
+    expect(formatMonth('2026-12-31')).toBe('12/2026');
+  });
+});
 
 describe('formatBalance', () => {
   it('writes the amount, then its side', () => {

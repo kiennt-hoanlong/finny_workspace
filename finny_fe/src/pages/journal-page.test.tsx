@@ -1,0 +1,83 @@
+import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+
+import {
+  ledgerIntegrityIncidentFixture,
+  mindraFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+  stubViewportWidth,
+} from '@/test-utils';
+
+import { JournalPage } from './journal-page';
+
+const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
+
+const renderPage = () =>
+  renderWithProviders(<JournalPage />, { locale: 'vi', route: '/ledger/journal' });
+
+describe('JournalPage', () => {
+  // The tabs are links from a tablet up, and the design is drawn for a desktop.
+  beforeEach(() => {
+    stubViewportWidth(1440);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the header, the tabs, the filters and the journal of the working company (Figma 738:45410)', async () => {
+    signInWith(VIEW, mindraFixture);
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sổ Nhật ký chung' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Mẫu S03a-DN')).toBeInTheDocument();
+    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Sổ sách' })).getByRole('link', {
+        name: 'Nhật ký chung',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      screen.getByRole('searchbox', { name: 'Tìm theo số chứng từ, diễn giải' }),
+    ).toBeVisible();
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('Sổ Nhật ký chung'));
+  });
+
+  it('warns above the tabs while an incident is open on the books (UC 4.7, 2b)', async () => {
+    signInWith(VIEW, mindraFixture);
+    server.use(
+      http.get('*/ledger/integrity', () => HttpResponse.json(ledgerIntegrityIncidentFixture)),
+    );
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sổ của Mindra đang có sự cố sửa dữ liệu ở kỳ 10/2027',
+    );
+  });
+
+  it('refuses someone without View of FIN-13, and asks for nothing of the journal', async () => {
+    const asked = vi.fn();
+    server.use(
+      http.get('*/general-journal', () => {
+        asked();
+        return HttpResponse.json({}, { status: 403 });
+      }),
+    );
+    signInWith([], mindraFixture);
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        'Bạn không có quyền xem sổ kế toán của Mindra. Hãy liên hệ quản trị viên',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+  });
+});

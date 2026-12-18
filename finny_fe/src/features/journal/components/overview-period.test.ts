@@ -1,4 +1,4 @@
-import { formatMonth, getFiguresDay } from './overview-period';
+import { getFiguresDay } from './overview-period';
 
 const january = {
   id: 'p',
@@ -7,13 +7,6 @@ const january = {
   endDate: '2027-01-31',
   isLocked: false,
 };
-
-describe('formatMonth', () => {
-  it('names a period by its month and year', () => {
-    expect(formatMonth('2027-01-01')).toBe('01/2027');
-    expect(formatMonth('2026-12-31')).toBe('12/2026');
-  });
-});
 
 describe('getFiguresDay', () => {
   it('is today while the period runs, its first and last day included', () => {

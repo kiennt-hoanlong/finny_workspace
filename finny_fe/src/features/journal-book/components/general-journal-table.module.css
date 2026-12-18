@@ -1,0 +1,34 @@
+/* Column widths of Figma 738:45410; "Diễn giải" takes what is left. */
+.day {
+  width: 7.75rem;
+}
+
+.document {
+  width: 8rem;
+}
+
+.documentDay {
+  width: 7.5rem;
+}
+
+.account {
+  width: 3.5rem;
+}
+
+.contra {
+  width: 5.5rem;
+}
+
+.amount {
+  width: 6.75rem;
+}
+
+.posted {
+  width: 6.5rem;
+}
+
+/* The tint of Figma 738:45410, kept under the pointer: the hover colour of the grid is lighter. */
+.grid .late > td,
+.grid .late:hover > td {
+  background: var(--mindra-selection);
+}

@@ -9,7 +9,7 @@ import {
   PAYROLL_IMPORTS_PATH,
   RECONCILIATION_PATH,
 } from '../config';
-import { formatMonth } from './overview-period';
+import { formatMonth } from '../format';
 
 import type { IAccountingOverview } from '@finny/shared';
 

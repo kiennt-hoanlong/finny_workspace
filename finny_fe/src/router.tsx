@@ -10,7 +10,14 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
-import { ACCOUNTING_PATH } from '@/features/journal';
+import {
+  ACCOUNTING_PATH,
+  JOURNAL_DRAFTS_PATH,
+  JOURNAL_PATH,
+  PARTY_BALANCES_PATH,
+  PAYROLL_IMPORTS_PATH,
+  TRIAL_BALANCE_PATH,
+} from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -28,6 +35,8 @@ import {
   EmployeesPage,
   HomePage,
   ImportPartnersPage,
+  JournalDraftsPage,
+  JournalPage,
   LoginPage,
   NewPartnerPage,
   NotFoundPage,
@@ -37,13 +46,16 @@ import {
   PartnerMergeSuggestionsPage,
   PartnerPagesLayout,
   PartnersPage,
+  PartyBalancesPage,
   PayrollApprovalsPage,
+  PayrollImportsPage,
   ProfilePage,
   RolesPage,
   RootLayout,
   RouteError,
   SessionsPage,
   SystemPage,
+  TrialBalancePage,
   UserDetailPage,
   UsersPage,
 } from '@/pages';
@@ -106,6 +118,14 @@ export const routes: RouteObject[] = [
                   },
                   // The landing page of "Kế toán" (FIN-13 UC 4.7 bước 12).
                   { path: ACCOUNTING_PATH, element: <AccountingPage /> },
+                  // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
+                  { path: JOURNAL_PATH, element: <JournalPage /> },
+                  { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
+                  // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
+                  { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
+                  { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
+                  // "Lương nhập bù" (FIN-13 UC 4.16): the payroll files of the catch-up months.
+                  { path: PAYROLL_IMPORTS_PATH, element: <PayrollImportsPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {
