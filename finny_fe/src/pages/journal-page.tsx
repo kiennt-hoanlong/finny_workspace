@@ -10,6 +10,7 @@ import {
   GeneralJournalHeader,
   GeneralJournalToolbar,
   LedgerIncidentBanner,
+  MisaExportButton,
 } from '@/features/journal-book';
 
 import styles from './pages.module.css';
@@ -32,7 +33,7 @@ export const JournalPage = () => {
         fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
       >
-        <GeneralJournalHeader />
+        <GeneralJournalHeader actions={<MisaExportButton />} />
         <LedgerIncidentBanner />
         <BookTabs />
         <GeneralJournalToolbar />

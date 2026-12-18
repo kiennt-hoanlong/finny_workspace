@@ -194,5 +194,31 @@
         "REVERSE": "reversed"
       }
     }
+  },
+  "misa": {
+    "open": "Export to MISA",
+    "title": "Export to MISA",
+    "description": "Export the posted entries of a period to an Excel file to import into MISA.",
+    "period": "Period",
+    "periodRequired": "Choose a period",
+    "onlyNew": "Only entries not in any export yet",
+    "partnerReminder": "Export the new partners of the period (FIN-03) and import them into MISA before importing this file",
+    "noEntries": "Period {{period}} has no posted entry to export. Choose another period",
+    "cancel": "Cancel",
+    "submit": "Export",
+    "submitting": "Exporting",
+    "close": "Close",
+    "blockedTitle": "Cannot export to MISA yet",
+    "mappingUnconfirmed": "Account {{account}} has no confirmed MISA account. Confirm it in the table of old MISA accounts, then export again.",
+    "ruleMissing": "Account {{account}} has no default rule in force on {{date}}. Add a rule, then export again",
+    "nothingNewTitle": "Nothing to export",
+    "nothingNew": "Period {{period}} has no entry left to export. Every entry of the period was exported to MISA before.",
+    "catchUpTitle": "Catch-up period",
+    "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may enter the amounts twice in MISA. Export anyway?",
+    "catchUpCancel": "No",
+    "catchUpConfirm": "Export anyway",
+    "done": "Exported to MISA. Period {{period}}: {{total}} entry lines, file {{file}}",
+    "downloadFailed": "Period {{period}} was exported but its file did not arrive. Press Download again.",
+    "retryDownload": "Download again"
   }
 }
