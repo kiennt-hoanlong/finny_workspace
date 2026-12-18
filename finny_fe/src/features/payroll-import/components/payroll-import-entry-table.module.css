@@ -49,7 +49,7 @@
 }
 
 /* From a tablet (the entries of an import in design 4.17): 170px, 130px, the description takes
-   the rest, 200px. */
+   the rest, 200px, 140px. */
 @media (width >= 48rem) {
   .fromTablet {
     display: table-cell;
@@ -65,5 +65,9 @@
 
   .total {
     width: 12.5rem;
+  }
+
+  .status {
+    width: 8.75rem;
   }
 }

@@ -1,0 +1,7 @@
+/* A red star after the label. `aria-required` already says it to screen readers, so the star
+   has an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}

@@ -85,8 +85,9 @@ describe('PayrollImportsPage', () => {
     expect(header).toHaveTextContent(
       'Tháng lươngTệpNgười nhậpThời điểm nhậpSố nhân viênTrạng thái',
     );
+    // Who may take files in deletes a draft from the menu of its row (design 4.16 bước 8).
     expect(rows.map((row) => row.textContent)).toEqual([
-      '09/2026bang-luong-09-2026.xlsxLê Minh Châu07/01/2027 15:4016Chưa ghi sổ',
+      '09/2026bang-luong-09-2026.xlsxLê Minh Châu07/01/2027 15:4016Chưa ghi sổThao tác',
       '12/2026bang-luong-12-2026.xlsxLê Minh Châu05/01/2027 10:2018Đã ghi sổ',
       '11/2026bang-luong-11-2026.xlsxLê Minh Châu05/01/2027 09:4518Đã ghi sổ',
       '10/2026bang-luong-10-2026.xlsxTrần Thị Bình04/01/2027 16:1017Đã hủy',
@@ -485,5 +486,58 @@ describe('PayrollImportsPage', () => {
         'Đã có lỗi xảy ra. Vui lòng thử lại.',
       );
     });
+  });
+
+  it('cancels a posted import from the menu of its row (design 4.16 bước 7)', async () => {
+    signInWith(cells(EPermissionAction.View, EPermissionAction.AmendPosted), mindraFixture);
+    const { router } = renderPage();
+    const table = await screen.findByRole('table');
+    const start = router.state.location.pathname;
+
+    // Only a posted import can be cancelled: the draft and the cancelled one have no menu.
+    expect(
+      within(table)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Thao tác', 'Thao tác']);
+    await userEvent.click(
+      within(table).getByRole('button', { name: 'Thao tác với lần nhập bảng lương 12/2026' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hủy lần nhập' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Hủy lần nhập bảng lương 12/2026?');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do hủy' }), 'Sai tệp');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy lần nhập' }));
+
+    expect(await screen.findByText('Đã hủy lần nhập bảng lương 12/2026')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The menu is not the row: the list stays.
+    expect(router.state.location.pathname).toBe(start);
+  });
+
+  it('deletes a draft from the menu of its row (design 4.16 bước 8, L5)', async () => {
+    const { router } = await renderPageSignedIn();
+    const table = screen.getByRole('table');
+    const start = router.state.location.pathname;
+
+    await userEvent.click(
+      within(table).getByRole('button', { name: 'Thao tác với lần nhập bảng lương 09/2026' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Xóa lần nhập' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa lần nhập' }));
+
+    expect(await screen.findByText('Đã xóa lần nhập bảng lương 09/2026')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(start);
+  });
+
+  it('leaves the menu out for who may only look', async () => {
+    signInWith(cells(EPermissionAction.View), mindraFixture);
+    renderPage();
+    const table = await screen.findByRole('table');
+
+    expect(within(table).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(6);
   });
 });

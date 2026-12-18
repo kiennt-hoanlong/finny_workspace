@@ -186,7 +186,7 @@ describe('PayrollImportPage', () => {
 
     const entries = await screen.findByRole('region', { name: 'Bút toán của lần nhập' });
     const [, first] = within(await within(entries).findByRole('table')).getAllByRole('row');
-    expect(first).toHaveTextContent(/^Chưa có số30\/09\/2026Dòng lương \(đã ẩn chi tiết\)$/);
+    expect(first).toHaveTextContent(/^Chưa có số30\/09\/2026Dòng lương \(đã ẩn chi tiết\)Nháp$/);
   });
 
   it('pages through the entries, 50 a page', async () => {
