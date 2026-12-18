@@ -1,0 +1,137 @@
+{
+  "page": {
+    "title": "Years and periods",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "cardTitle": "Fiscal years"
+  },
+  "column": {
+    "year": "Year",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "baseRegime": "Accounting regime of the base version",
+    "misaRegime": "Accounting regime of the MISA version",
+    "status": "Status",
+    "lockedPeriods": "Locked periods",
+    "actions": "Actions"
+  },
+  "regime": "Circular 99",
+  "status": {
+    "OPEN": "Open",
+    "LOCKED": "Locked"
+  },
+  "badge": {
+    "missingFile": "File missing"
+  },
+  "filter": {
+    "status": "Status",
+    "all": "All"
+  },
+  "lockedPeriods": "{{locked}}/{{total}}",
+  "empty": {
+    "title": "No fiscal year yet",
+    "hint": "Press Open fiscal year to start using Finny.",
+    "filtered": "No fiscal year matches. Change the filter"
+  },
+  "action": {
+    "open": "Open fiscal year",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "no": "No",
+    "confirmOpen": "Open year",
+    "removeFile": "Remove",
+    "stay": "Stay",
+    "leave": "Leave anyway",
+    "pickDate": "Pick a date",
+    "chooseFile": "Choose file"
+  },
+  "field": {
+    "company": "Company",
+    "year": "Year",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "firstPeriod": "First period on Finny",
+    "baseRegime": "Accounting regime of the base version",
+    "misaRegime": "Accounting regime of the MISA version",
+    "taxNoticeNo": "Tax office notice number",
+    "taxNoticeDate": "Notice date",
+    "taxNoticeFile": "Copy of the notice",
+    "fsIssuedOn": "Issue date of the annual financial statements",
+    "fsFile": "Financial statements filed",
+    "periodOption": "Period {{period}}",
+    "fileName": "{{label}}: {{fileName}}"
+  },
+  "hint": {
+    "startFirstYear": "Filled with the first day of this year",
+    "startNextYear": "The day after the previous year ends",
+    "twelveMonths": "Exactly 12 months",
+    "firstPeriod": "Only on the first fiscal year; the periods before this one are Locked",
+    "firstPeriodReadOnly": "Only the Chief Accountant can choose the first period",
+    "file": "Attachment, at most 20 MB",
+    "fsIssuedOn": "Enter once issued"
+  },
+  "dialog": {
+    "openTitle": "Open fiscal year",
+    "openFirstDescription": "The first fiscal year of {{company}}. Saving creates {{count}} Open monthly periods of {{year}}.",
+    "openNextDescription": "The next year of {{company}}. Saving creates {{count}} Open monthly periods.",
+    "editTitle": "Edit fiscal year {{year}}",
+    "unusualFirstYear": "A first fiscal year that is not 12 months long or does not start on the first day of a quarter is only for a newly founded company. Are you sure?",
+    "delete": "Delete fiscal year {{year}}? This cannot be undone",
+    "unsaved": "Unsaved data will be lost. Leave anyway?",
+    "lockedFirstYear": "The year has a period that was locked: the year, the start date, the end date and the first period on Finny cannot be changed.",
+    "lockedYear": "The year has a period that was locked: the year, the start date and the end date cannot be changed."
+  },
+  "notice": {
+    "opened": "Opened fiscal year {{year}} of {{company}}, {{count}} periods created",
+    "saved": "Saved fiscal year {{year}}",
+    "deleted": "Deleted fiscal year {{year}}",
+    "missingFsFile": "The filed financial statements are not attached. Please attach the file"
+  },
+  "period": {
+    "title": "Periods of fiscal year {{year}}",
+    "cardTitle": "Periods",
+    "count": "{{count}} monthly periods",
+    "number": "No.",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "status": "Status",
+    "lockedBy": "Locked by",
+    "lockedAt": "Locked at",
+    "note": "Note",
+    "preLockedNote": "Before the first period on Finny"
+  },
+  "error": {
+    "yearRequired": "Year is missing. Enter Year",
+    "startDateRequired": "Start date is missing. Enter Start date",
+    "endDateRequired": "End date is missing. Enter End date",
+    "yearDigits": "Year must be a 4-digit number. Enter it again",
+    "taxNoticeNoCut": "The tax office notice number takes at most 50 characters; the rest was cut. Check it again",
+    "taxNoticeFileTooLarge": "The copy of the notice is over 20 MB. Attach a smaller file",
+    "fsFileTooLarge": "The file is over 20 MB. Attach a smaller file",
+    "FISCAL_YEAR_TAKEN": "{{company}} already has fiscal year {{year}}. Choose another year",
+    "FISCAL_YEAR_START_NOT_CONTIGUOUS": "The fiscal year must start on {{date}}, right after year {{year}} ends. Change the start date",
+    "FISCAL_YEAR_BEFORE_FIRST": "{{company}} has fiscal years from {{firstYear}} and cannot open year {{year}} before it. Choose the next year",
+    "FISCAL_YEAR_END_MISMATCH": "Year {{year}} does not match the end date {{date}}. Change the year or the end date",
+    "FISCAL_YEAR_START_NOT_QUARTER": "The fiscal year must start on the first day of a quarter. Choose 01/01, 01/04, 01/07 or 01/10",
+    "FISCAL_YEAR_NOT_TWELVE_MONTHS": "The fiscal year must be exactly 12 months long. Choose the end date {{date}}",
+    "FIRST_FISCAL_YEAR_TOO_LONG": "The first fiscal year is at most 15 months long. Change the end date",
+    "FIRST_FISCAL_YEAR_TOO_SHORT": "A first year shorter than 90 days must be added to the next year. Choose the end date {{date}}",
+    "FIRST_FISCAL_YEAR_END_NOT_QUARTER": "The first fiscal year must end on the last day of a quarter. Choose the end date {{date}}",
+    "FISCAL_YEAR_END_NOT_AFTER_START": "The end date must be after the start date. Change the end date",
+    "FISCAL_YEAR_FILE_TOO_LARGE": "The file is over 20 MB. Attach a smaller file",
+    "FISCAL_YEAR_GAP_WITH_NEXT": "Fiscal year {{year}} no longer meets fiscal year {{other}}. Change the end date",
+    "FISCAL_YEAR_GAP_WITH_PREVIOUS": "Fiscal year {{year}} no longer meets fiscal year {{other}}. Change the start date",
+    "FS_ISSUED_ON_INVALID": "The issue date must be after the end of the fiscal year and not in the future. Enter the issue date again",
+    "FS_ISSUED_ON_CANNOT_CLEAR": "An issue date once entered cannot be cleared. Change it to the right date if it was wrong",
+    "FISCAL_YEAR_FIELD_LOCKED": "This item is locked or preloaded and cannot be changed. Leave it as it is",
+    "FIRST_PERIOD_CHIEF_ACCOUNTANT_ONLY": "Only the Chief Accountant can choose the first period",
+    "FISCAL_YEAR_HAS_DATA": "Fiscal year {{year}} has data and cannot be deleted. It stays in the list. Use it as usual; only an empty year can be deleted",
+    "FISCAL_YEAR_BETWEEN_YEARS": "This year lies between two other fiscal years and cannot be deleted. Delete the first or the last year first",
+    "FISCAL_YEAR_CHANGED": "Fiscal year {{year}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "FISCAL_YEAR_REMOVED": "Fiscal year {{year}} was deleted by {{name}}, {{role}}, at {{time}}. Reload the page",
+    "FISCAL_YEAR_CHANGED_NO_ROLE": "Fiscal year {{year}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "FISCAL_YEAR_REMOVED_NO_ROLE": "Fiscal year {{year}} was deleted by {{name}} at {{time}}. Reload the page"
+  }
+}

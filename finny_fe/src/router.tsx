@@ -28,6 +28,7 @@ import {
   SUB_LEDGER_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
+import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import { PARTNERS_PATH } from '@/features/partner';
 import { USERS_PATH } from '@/features/user';
 import {
@@ -47,6 +48,8 @@ import {
   EmployeeDetailPage,
   EmployeesPage,
   GeneralLedgerPage,
+  FiscalYearPeriodsPage,
+  FiscalYearsPage,
   HomePage,
   ImportPartnersPage,
   JournalDraftsPage,
@@ -112,6 +115,14 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
                   // FIN-02 UC 4.1, 4.2.
                   { path: ACCOUNTS_PATH, element: <AccountsPage /> },
+                  // FIN-02 UC 4.3: the years, and the periods of one year.
+                  {
+                    path: FISCAL_YEARS_PATH,
+                    children: [
+                      { index: true, element: <FiscalYearsPage /> },
+                      { path: ':id', element: <FiscalYearPeriodsPage /> },
+                    ],
+                  },
                   {
                     path: PARTNERS_PATH,
                     children: [

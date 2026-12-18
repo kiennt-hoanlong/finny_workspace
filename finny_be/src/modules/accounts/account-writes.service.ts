@@ -16,6 +16,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { diffFields } from '../../common/rules/diff-fields';
 import { collectSubtree } from '../../common/rules/tree';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
@@ -27,7 +28,6 @@ import {
   composeAccountEntry,
   composeRaisedEntry,
   composeUpdateEntries,
-  diffFields,
 } from './account-audit';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import {

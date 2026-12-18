@@ -45,6 +45,8 @@ export const ENotificationKind = {
   PartnerCodeChangeMisaReminder: 'PARTNER_CODE_CHANGE_MISA_REMINDER',
   /** FIN-02 QT-84, Bảng 3.1 row 9: an account's manual control level changed. */
   AccountControlLevelChanged: 'CONTROL_ACCOUNT_LEVEL_CHANGED',
+  /** FIN-02 QT-84, QT-87 a, Bảng 3.1 row 26: the issue date of a year's statements, first filled. */
+  FsIssuedOnFilledControl: 'CONTROL_FS_ISSUED_ON_FILLED',
   PayrollAccountChanged: 'PAYROLL_ACCOUNT_CHANGED',
   ResignationRecorded: 'RESIGNATION_RECORDED',
   ResignationControl: 'CONTROL_RESIGNATION',
@@ -234,6 +236,12 @@ export interface IAccountControlLevelChangedNotice extends IControlNotice {
   otherCompanyCount: number;
 }
 
+/** FIN-02 Bảng 3.1 row 26: the year and its company, as the row names them. */
+export interface IFsIssuedOnFilledNotice extends IControlNotice {
+  year: number;
+  companyName: string;
+}
+
 export interface IPartnerCodeChangedControlNotice {
   /** Who approved the last step. */
   actorName: string;
@@ -359,6 +367,7 @@ export interface INotificationPayloads {
   [ENotificationKind.PartnerMergedControl]: IPartnerMergedControlNotice;
   [ENotificationKind.PartnerCodeChangedControl]: IPartnerCodeChangedControlNotice;
   [ENotificationKind.AccountControlLevelChanged]: IAccountControlLevelChangedNotice;
+  [ENotificationKind.FsIssuedOnFilledControl]: IFsIssuedOnFilledNotice;
   [ENotificationKind.PartnerMergeMisaReminder]: IPartnerMergeMisaReminderNotice;
   [ENotificationKind.PartnerCodeChangeMisaReminder]: IPartnerCodeChangeMisaReminderNotice;
   [ENotificationKind.PayrollAccountChanged]: IPayrollAccountChangedNotice;

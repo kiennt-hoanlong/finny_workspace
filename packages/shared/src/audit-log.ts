@@ -90,6 +90,8 @@ export const EAuditObjectType = {
   PayrollImport: 'PAYROLL_IMPORT',
   /** FIN-13: an export of the general journal to MISA. */
   MisaExport: 'MISA_EXPORT',
+  /** FIN-02: a fiscal year with its periods (UC 4.3). */
+  FiscalYear: 'FISCAL_YEAR',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */

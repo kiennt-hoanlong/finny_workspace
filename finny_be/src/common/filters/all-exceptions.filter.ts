@@ -16,7 +16,11 @@ import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { AppException } from '../exceptions/app.exception';
 import { TooManyLoginAttemptsException } from '../exceptions/too-many-login-attempts.exception';
-import { isPartnerImportUpload } from '../http/json-body';
+import {
+  FISCAL_YEAR_UPLOAD_MAX_BODY_BYTES,
+  isFiscalYearFileUpload,
+  isPartnerImportUpload,
+} from '../http/json-body';
 
 type TResolvedError = Pick<
   IApiErrorResponse,
@@ -95,7 +99,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
   }
 
-  /** P0-T12: an import too large has its own code, which the import page explains. */
+  /**
+   * P0-T12: an import too large has its own code, which the import page explains. So has a file of
+   * a fiscal year (FIN-02 UC 4.3 5g, 3e).
+   */
   private resolveBodyError(exception: unknown, request: Request): TResolvedError | null {
     const error = readBodyParserError(exception);
     if (error === null) {
@@ -107,6 +114,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
         code: EApiErrorCode.PartnerImportTooLarge,
         message: `An import takes at most ${PARTNER_IMPORT_MAX_BODY_BYTES} bytes`,
+      };
+    }
+    if (error.type === 'entity.too.large' && isFiscalYearFileUpload(upload)) {
+      return {
+        statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+        code: EApiErrorCode.FiscalYearFileTooLarge,
+        message: `The upload of a file takes at most ${FISCAL_YEAR_UPLOAD_MAX_BODY_BYTES} bytes`,
       };
     }
     return {

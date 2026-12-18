@@ -9,6 +9,7 @@ import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
 import enLedger from './locales/en/ledger.json';
+import enFiscalYear from './locales/en/fiscal-year.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
 import enProfile from './locales/en/profile.json';
@@ -26,6 +27,7 @@ import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
 import viLedger from './locales/vi/ledger.json';
+import viFiscalYear from './locales/vi/fiscal-year.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
 import viProfile from './locales/vi/profile.json';
@@ -54,6 +56,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     payrollImport: viPayrollImport,
     journalAmend: viJournalAmend,
     cashFlow: viCashFlow,
+    fiscalYear: viFiscalYear,
   },
   en: {
     common: enCommon,
@@ -73,5 +76,6 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     payrollImport: enPayrollImport,
     journalAmend: enJournalAmend,
     cashFlow: enCashFlow,
+    fiscalYear: enFiscalYear,
   },
 };

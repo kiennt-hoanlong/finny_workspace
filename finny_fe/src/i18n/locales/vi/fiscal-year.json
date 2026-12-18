@@ -1,0 +1,137 @@
+{
+  "page": {
+    "title": "Năm và kỳ",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Năm tài chính"
+  },
+  "column": {
+    "year": "Năm",
+    "startDate": "Ngày bắt đầu",
+    "endDate": "Ngày kết thúc",
+    "baseRegime": "Chế độ kế toán của version gốc",
+    "misaRegime": "Chế độ kế toán của version MISA",
+    "status": "Trạng thái",
+    "lockedPeriods": "Số kỳ đã khóa",
+    "actions": "Thao tác"
+  },
+  "regime": "Thông tư 99",
+  "status": {
+    "OPEN": "Đang mở",
+    "LOCKED": "Đã khóa"
+  },
+  "badge": {
+    "missingFile": "Thiếu tệp"
+  },
+  "filter": {
+    "status": "Trạng thái",
+    "all": "Tất cả"
+  },
+  "lockedPeriods": "{{locked}}/{{total}}",
+  "empty": {
+    "title": "Chưa có năm tài chính",
+    "hint": "Bấm Mở năm tài chính để bắt đầu dùng Finny.",
+    "filtered": "Không tìm thấy năm tài chính phù hợp. Hãy đổi bộ lọc"
+  },
+  "action": {
+    "open": "Mở năm tài chính",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "no": "Không",
+    "confirmOpen": "Mở năm",
+    "removeFile": "Gỡ",
+    "stay": "Ở lại",
+    "leave": "Vẫn rời đi",
+    "pickDate": "Chọn ngày",
+    "chooseFile": "Chọn tệp"
+  },
+  "field": {
+    "company": "Pháp nhân",
+    "year": "Năm",
+    "startDate": "Ngày bắt đầu",
+    "endDate": "Ngày kết thúc",
+    "firstPeriod": "Kỳ đầu tiên dùng Finny",
+    "baseRegime": "Chế độ kế toán của version gốc",
+    "misaRegime": "Chế độ kế toán của version MISA",
+    "taxNoticeNo": "Số văn bản thông báo cơ quan thuế",
+    "taxNoticeDate": "Ngày thông báo",
+    "taxNoticeFile": "Bản chụp thông báo",
+    "fsIssuedOn": "Ngày phát hành báo cáo tài chính năm",
+    "fsFile": "Tệp báo cáo tài chính đã nộp",
+    "periodOption": "Kỳ {{period}}",
+    "fileName": "{{label}}: {{fileName}}"
+  },
+  "hint": {
+    "startFirstYear": "Điền sẵn ngày đầu năm hiện tại",
+    "startNextYear": "Ngay sau ngày kết thúc của năm trước",
+    "twelveMonths": "Đúng 12 tháng",
+    "firstPeriod": "Chỉ hiện ở năm tài chính đầu tiên; các kỳ trước kỳ này Đã khóa",
+    "firstPeriodReadOnly": "Chỉ Kế toán trưởng chọn được kỳ đầu tiên",
+    "file": "Tệp đính kèm, tối đa 20 MB",
+    "fsIssuedOn": "Nhập sau khi phát hành"
+  },
+  "dialog": {
+    "openTitle": "Mở năm tài chính",
+    "openFirstDescription": "Năm tài chính đầu tiên của {{company}}. Lưu xong hệ thống sinh {{count}} kỳ tháng Đang mở của năm {{year}}.",
+    "openNextDescription": "Năm tiếp theo của {{company}}. Lưu xong hệ thống sinh {{count}} kỳ tháng Đang mở.",
+    "editTitle": "Sửa năm tài chính {{year}}",
+    "unusualFirstYear": "Năm tài chính đầu tiên khác 12 tháng hoặc không bắt đầu ngày đầu quý chỉ dùng cho doanh nghiệp mới thành lập. Bạn có chắc không?",
+    "delete": "Xóa năm tài chính {{year}}? Thao tác này không hoàn tác được",
+    "unsaved": "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?",
+    "lockedFirstYear": "Năm đã có kỳ từng khóa: năm, ngày bắt đầu, ngày kết thúc và kỳ đầu tiên dùng Finny không sửa được.",
+    "lockedYear": "Năm đã có kỳ từng khóa: năm, ngày bắt đầu và ngày kết thúc không sửa được."
+  },
+  "notice": {
+    "opened": "Đã mở năm tài chính {{year}} của {{company}}, sinh {{count}} kỳ",
+    "saved": "Đã lưu năm tài chính {{year}}",
+    "deleted": "Đã xóa năm tài chính {{year}}",
+    "missingFsFile": "Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp"
+  },
+  "period": {
+    "title": "Danh sách kỳ của năm tài chính {{year}}",
+    "cardTitle": "Danh sách kỳ",
+    "count": "{{count}} kỳ tháng",
+    "number": "Số thứ tự",
+    "startDate": "Ngày bắt đầu",
+    "endDate": "Ngày kết thúc",
+    "status": "Trạng thái",
+    "lockedBy": "Người khóa",
+    "lockedAt": "Thời điểm khóa",
+    "note": "Ghi chú",
+    "preLockedNote": "Trước kỳ đầu tiên dùng Finny"
+  },
+  "error": {
+    "yearRequired": "Chưa nhập Năm. Hãy nhập Năm",
+    "startDateRequired": "Chưa nhập Ngày bắt đầu. Hãy nhập Ngày bắt đầu",
+    "endDateRequired": "Chưa nhập Ngày kết thúc. Hãy nhập Ngày kết thúc",
+    "yearDigits": "Năm phải là số gồm 4 chữ số. Hãy nhập lại",
+    "taxNoticeNoCut": "Số văn bản thông báo cơ quan thuế tối đa 50 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "taxNoticeFileTooLarge": "Bản chụp thông báo quá 20 MB. Hãy gắn tệp nhỏ hơn",
+    "fsFileTooLarge": "Tệp quá 20 MB. Hãy gắn tệp nhỏ hơn",
+    "FISCAL_YEAR_TAKEN": "{{company}} đã có năm tài chính {{year}}. Hãy chọn năm khác",
+    "FISCAL_YEAR_START_NOT_CONTIGUOUS": "Năm tài chính phải bắt đầu ngày {{date}}, ngay sau ngày kết thúc của năm {{year}}. Hãy sửa ngày bắt đầu",
+    "FISCAL_YEAR_BEFORE_FIRST": "{{company}} đã có năm tài chính từ {{firstYear}}, không mở lùi về năm {{year}}. Hãy chọn năm kế tiếp",
+    "FISCAL_YEAR_END_MISMATCH": "Năm {{year}} không khớp ngày kết thúc {{date}}. Hãy sửa năm hoặc ngày kết thúc",
+    "FISCAL_YEAR_START_NOT_QUARTER": "Năm tài chính phải bắt đầu ngày đầu quý. Hãy chọn ngày 01/01, 01/04, 01/07 hoặc 01/10",
+    "FISCAL_YEAR_NOT_TWELVE_MONTHS": "Năm tài chính phải dài đúng 12 tháng. Hãy chọn ngày kết thúc {{date}}",
+    "FIRST_FISCAL_YEAR_TOO_LONG": "Năm tài chính đầu tiên dài tối đa 15 tháng. Hãy sửa ngày kết thúc",
+    "FIRST_FISCAL_YEAR_TOO_SHORT": "Năm đầu ngắn hơn 90 ngày phải cộng vào năm sau. Hãy chọn ngày kết thúc {{date}}",
+    "FIRST_FISCAL_YEAR_END_NOT_QUARTER": "Năm tài chính đầu tiên phải kết thúc ngày cuối quý. Hãy chọn ngày kết thúc {{date}}",
+    "FISCAL_YEAR_END_NOT_AFTER_START": "Ngày kết thúc phải sau ngày bắt đầu. Hãy sửa ngày kết thúc",
+    "FISCAL_YEAR_FILE_TOO_LARGE": "Tệp quá 20 MB. Hãy gắn tệp nhỏ hơn",
+    "FISCAL_YEAR_GAP_WITH_NEXT": "Năm tài chính {{year}} không còn nối liền năm tài chính {{other}}. Hãy sửa ngày kết thúc",
+    "FISCAL_YEAR_GAP_WITH_PREVIOUS": "Năm tài chính {{year}} không còn nối liền năm tài chính {{other}}. Hãy sửa ngày bắt đầu",
+    "FS_ISSUED_ON_INVALID": "Ngày phát hành phải sau ngày kết thúc năm tài chính và không ở tương lai. Hãy nhập lại ngày phát hành",
+    "FS_ISSUED_ON_CANNOT_CLEAR": "Ngày phát hành đã điền không xóa được. Hãy sửa sang ngày đúng nếu điền nhầm",
+    "FISCAL_YEAR_FIELD_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "FIRST_PERIOD_CHIEF_ACCOUNTANT_ONLY": "Chỉ Kế toán trưởng chọn được kỳ đầu tiên",
+    "FISCAL_YEAR_HAS_DATA": "Năm tài chính {{year}} đã có dữ liệu nên không xóa được. Năm này giữ nguyên trong danh sách. Hãy dùng năm này như bình thường; chỉ xóa được năm còn trống",
+    "FISCAL_YEAR_BETWEEN_YEARS": "Năm này nằm giữa hai năm tài chính khác nên không xóa được. Hãy xóa năm đầu hoặc năm cuối trước",
+    "FISCAL_YEAR_CHANGED": "Năm tài chính {{year}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "FISCAL_YEAR_REMOVED": "Năm tài chính {{year}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "FISCAL_YEAR_CHANGED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "FISCAL_YEAR_REMOVED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang"
+  }
+}

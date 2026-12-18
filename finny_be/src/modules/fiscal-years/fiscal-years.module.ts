@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { StorageModule } from '../../storage/storage.module';
+import { AccessControlModule } from '../access-control/access-control.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
+import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { UsersModule } from '../users/users.module';
+import { FiscalYearFilesService } from './fiscal-year-files.service';
+import { FiscalYearNoticesService } from './fiscal-year-notices.service';
+import { FiscalYearReadsService } from './fiscal-year-reads.service';
+import { FiscalYearWritesService } from './fiscal-year-writes.service';
+import { FiscalYearsController } from './fiscal-years.controller';
+
+/** "Năm và kỳ" (FIN-02 UC 4.3). */
+@Module({
+  imports: [
+    UsersModule,
+    AuthModule,
+    AuditLogModule,
+    AccessControlModule,
+    NotificationsModule,
+    StorageModule,
+  ],
+  controllers: [FiscalYearsController],
+  providers: [
+    FiscalYearReadsService,
+    FiscalYearWritesService,
+    FiscalYearFilesService,
+    FiscalYearNoticesService,
+  ],
+})
+export class FiscalYearsModule {}
