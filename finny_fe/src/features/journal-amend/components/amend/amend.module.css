@@ -1,0 +1,20 @@
+/* "Lý do sửa *" on a row of its own at the end of "Thông tin chung", half the card wide on a
+   desktop (Figma 1475:208980). */
+.reason {
+  grid-column: 1 / -1;
+}
+
+@media (width >= 64rem) {
+  .reason {
+    width: calc((100% - var(--mindra-space-4)) / 2);
+  }
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers, so the star has
+   an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  margin-inline-start: var(--mindra-space-1);
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}

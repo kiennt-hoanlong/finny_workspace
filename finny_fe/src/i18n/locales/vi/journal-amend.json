@@ -78,5 +78,17 @@
     "existsDraft": "Bút toán {{entryNumber}} đã có bút toán đảo đang chờ ghi sổ.",
     "done": "Đã đảo bút toán {{entryNumber}} bằng bút toán {{reversalNumber}}",
     "notPosted": "Đã lập bút toán đảo nhưng chưa ghi sổ được. Hãy sửa bút toán đảo rồi ghi sổ, hoặc xóa nó"
+  },
+  "amend": {
+    "title": "Sửa bút toán {{entryNumber}}",
+    "reason": "Lý do sửa",
+    "reasonRequired": "Bạn chưa nhập lý do sửa. Hãy nhập lý do rồi bấm Lưu",
+    "back": "Hủy",
+    "submit": "Lưu",
+    "pending": "Đang lưu…",
+    "failed": "Chưa sửa được bút toán",
+    "noChange": "Bút toán chưa có thay đổi nào. Hãy sửa nội dung rồi bấm Lưu",
+    "done": "Đã sửa bút toán {{entryNumber}}",
+    "doneReexport": "Đã sửa bút toán {{entryNumber}}. Bút toán đã xuất sang MISA nên được đánh dấu Cần xuất lại"
   }
 }

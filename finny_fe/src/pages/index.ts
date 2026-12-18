@@ -9,6 +9,7 @@ export * from './edit-partner-page';
 export * from './home-page';
 export * from './import-partners-page';
 export * from './login-page';
+export * from './amend-journal-entry-page';
 export * from './edit-journal-entry-page';
 export * from './new-journal-entry-page';
 export * from './new-partner-page';

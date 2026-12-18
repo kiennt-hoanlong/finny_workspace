@@ -1,0 +1,158 @@
+import { EJournalEntryAction, EJournalEntryStatus } from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { journalEntryAmendPath, journalEntryPath } from '@/features/journal';
+import {
+  accountingLookupsFixture,
+  amendedJournalEntryFixture,
+  journalAmendCheckFixture,
+  journalAmendRefusalFixtures,
+  journalEntryDetailFixture,
+  lockedJournalAmendCheckFixture,
+  renderWithProviders,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
+
+import { AmendEntryForm } from './amend-entry-form';
+
+import type { IJournalAmendCheck, IJournalEntryDetail } from '@finny/shared';
+import type { JsonBodyType } from 'msw';
+
+stubModalDialogs();
+
+/** A posted entry the chief accountant may amend. */
+const entry: IJournalEntryDetail = {
+  ...journalEntryDetailFixture,
+  status: EJournalEntryStatus.Posted,
+  entryNumber: 'BT-2027-00002',
+  documentNumber: 'PKT-2027-00002',
+  allowedActions: [EJournalEntryAction.Amend, EJournalEntryAction.Cancel],
+};
+
+const AMEND_URL = '*/journal-entries/:id/amend';
+const REASON = 'Nhập sai diễn giải theo hợp đồng';
+
+const renderForm = (
+  shown: IJournalEntryDetail = entry,
+  check: IJournalAmendCheck = journalAmendCheckFixture,
+) =>
+  renderWithProviders(
+    <AmendEntryForm check={check} entry={shown} lookups={accountingLookupsFixture} />,
+    { locale: 'vi', route: journalEntryAmendPath(shown.id) },
+  );
+
+const answerAmend = (status: number, body: JsonBodyType) => {
+  server.use(http.post(AMEND_URL, () => HttpResponse.json(body, { status })));
+};
+
+const saveWithReason = async () => {
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), REASON);
+  await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+};
+
+describe('AmendEntryForm', () => {
+  it('opens the entry as posted, its type and number kept (Figma 1475:208508)', async () => {
+    renderForm();
+
+    expect(screen.getByRole('heading', { name: 'Sửa bút toán BT-2027-00002' })).toBeVisible();
+    expect(await screen.findByRole('textbox', { name: 'Số chứng từ' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Hủy' })).toHaveAttribute(
+      'href',
+      journalEntryPath(entry.id),
+    );
+  });
+
+  it('sends nothing without a reason, and says so (UC 4.5, 3a)', async () => {
+    let sent = 0;
+    server.use(
+      http.post(AMEND_URL, () => {
+        sent += 1;
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    renderForm();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText('Bạn chưa nhập lý do sửa. Hãy nhập lý do rồi bấm Lưu'),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(sent).toBe(0);
+  });
+
+  it('sends the entry without its type and number, with the reason, then opens it again', async () => {
+    let body: unknown = null;
+    server.use(
+      http.post(AMEND_URL, async ({ request }) => {
+        body = await request.json();
+        const notExported = { ...amendedJournalEntryFixture.entry, needsMisaReexport: false };
+        return HttpResponse.json({ ...amendedJournalEntryFixture, entry: notExported });
+      }),
+    );
+    const { router } = renderForm();
+
+    await saveWithReason();
+
+    expect(await screen.findByText('Đã sửa bút toán BT-2027-00002')).toBeVisible();
+    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
+    expect(body).toMatchObject({ version: entry.version, reason: REASON });
+    expect(body).toHaveProperty('entry.postingDate', entry.postingDate);
+    expect(body).not.toHaveProperty('entry.documentTypeId');
+    expect(body).not.toHaveProperty('entry.documentNumber');
+    expect(body).not.toHaveProperty('entry.expectedDocumentNumber');
+  });
+
+  it('says the entry must be exported to MISA again (UC 4.5, 6a)', async () => {
+    const reexport = { ...amendedJournalEntryFixture.entry, needsMisaReexport: true };
+    answerAmend(200, { ...amendedJournalEntryFixture, entry: reexport });
+    renderForm();
+
+    await saveWithReason();
+
+    expect(
+      await screen.findByText(
+        'Đã sửa bút toán BT-2027-00002. Bút toán đã xuất sang MISA nên được đánh dấu Cần xuất lại',
+      ),
+    ).toBeVisible();
+  });
+
+  it('says nothing was changed (UC 4.5, 3b)', async () => {
+    const { status, body } = journalAmendRefusalFixtures.noChange;
+    answerAmend(status, body);
+    renderForm();
+
+    await saveWithReason();
+
+    expect(
+      await screen.findByText('Bút toán chưa có thay đổi nào. Hãy sửa nội dung rồi bấm Lưu'),
+    ).toBeVisible();
+  });
+
+  it('says in the lock box that the period was locked meanwhile', async () => {
+    const { status, body } = journalAmendRefusalFixtures.amendBlocked;
+    answerAmend(status, body);
+    renderForm();
+
+    await saveWithReason();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
+    expect(dialog).toHaveTextContent('Kỳ 01/2027 đã khóa.');
+  });
+
+  it('says why in the lock box when the entry may not be amended, then goes back', async () => {
+    const { router } = renderForm(entry, lockedJournalAmendCheckFixture);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
+  });
+});

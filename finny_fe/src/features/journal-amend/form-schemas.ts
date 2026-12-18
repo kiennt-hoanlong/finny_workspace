@@ -31,3 +31,17 @@ export const reverseEntrySchema = z.object({
 });
 
 export type TReverseEntryValues = z.input<typeof reverseEntrySchema>;
+
+/**
+ * "Lý do sửa *" of "Sửa bút toán" (UC 4.5 bước 3, 3a): kept with the revision (QT-29). It sits
+ * outside the form of the entry, which UF-1 owns. Messages are i18n keys.
+ */
+export const amendReasonSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, { error: 'journalAmend:amend.reasonRequired', abort: true })
+    .max(JOURNAL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+});
+
+export type TAmendReasonValues = z.input<typeof amendReasonSchema>;
