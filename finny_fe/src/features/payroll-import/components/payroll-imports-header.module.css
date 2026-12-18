@@ -1,0 +1,22 @@
+/* The title row of design 4.16 bước 1: 32px high, the button at its end. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-space-8);
+}
+
+.title,
+.subtitle {
+  margin: 0;
+}
+
+/* The button sits at the end of the row. */
+.import {
+  margin-inline-start: auto;
+}
+
+.subtitle {
+  color: var(--mindra-muted-foreground);
+}

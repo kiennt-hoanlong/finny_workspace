@@ -1,0 +1,78 @@
+/* Fixed layout: the header cells give the columns their width and the file takes the rest. A
+   file name longer than its column breaks into lines rather than widen the grid. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid th,
+.grid td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The card around the grid draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.grid tbody tr {
+  cursor: pointer;
+}
+
+/* The month reads as plain text, as the design draws it: the whole row opens the import, the
+   link is what the keyboard stops at. */
+.open {
+  color: inherit;
+  text-decoration: none;
+}
+
+.open:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* A tablet: 96px, the file takes the rest, 152px, 112px, 120px. Who took the file in is left to
+   the import's own page. */
+.month {
+  width: 6rem;
+}
+
+.time {
+  width: 9.5rem;
+}
+
+.employees {
+  width: 7rem;
+}
+
+.status {
+  width: 7.5rem;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* Desktop (design 4.16 bước 1): 130px, the file takes the rest, 200px, 200px, 150px, 174px. */
+@media (width >= 80rem) {
+  .wideOnly {
+    display: table-cell;
+  }
+
+  .month {
+    width: 8.125rem;
+  }
+
+  .uploader,
+  .time {
+    width: 12.5rem;
+  }
+
+  .employees {
+    width: 9.375rem;
+  }
+
+  .status {
+    width: 10.875rem;
+  }
+}

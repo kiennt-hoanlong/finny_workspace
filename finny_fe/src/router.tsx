@@ -14,6 +14,7 @@ import {
   ACCOUNTING_PATH,
   JOURNAL_PATH,
   PARTY_BALANCES_PATH,
+  PAYROLL_IMPORTS_PATH,
   RECONCILIATION_PATH,
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
@@ -46,6 +47,7 @@ import {
   PartnersPage,
   PartyBalancesPage,
   PayrollApprovalsPage,
+  PayrollImportsPage,
   ProfilePage,
   ReconciliationPage,
   RolesPage,
@@ -123,6 +125,8 @@ export const routes: RouteObject[] = [
                   { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },
                   // "Đối soát số dư" (FIN-13 UC 4.13).
                   { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
+                  // "Lương nhập bù" (FIN-13 UC 4.16): the payroll files of the catch-up months.
+                  { path: PAYROLL_IMPORTS_PATH, element: <PayrollImportsPage /> },
                   // The overview of "Hệ thống": the way to its screens (FIN-01 UC 4.12).
                   { path: APP_PATHS.system, element: <SystemPage /> },
                   {

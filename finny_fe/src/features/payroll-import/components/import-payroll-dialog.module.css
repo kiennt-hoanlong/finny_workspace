@@ -1,0 +1,65 @@
+/* Design 4.16 bước 2 (Figma 1476:309732): 640px wide. The rule under the title runs edge to edge,
+   so the header, the fields and the buttons carry the padding instead of the dialog. */
+dialog.dialog {
+  max-width: 40rem;
+  padding: 0;
+}
+
+/* `[open]` outranks the library's rule that sets the gap. */
+dialog.dialog[open] {
+  gap: 0;
+}
+
+.header {
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* 20px around the fields, 16px between them. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-dialog-padding);
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers, so the star
+   has an empty alternative text; a browser without that syntax keeps the first declaration. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+/* The way to the import that holds the month already, under the sentence that names it. */
+.link {
+  width: fit-content;
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* "Tải mẫu tệp" keeps to the left, with what went wrong with the download under it. */
+.template {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-1-5);
+}
+
+/* 16px above and below the buttons, 20px at the sides. */
+.footer {
+  padding: var(--mindra-space-4) var(--mindra-dialog-padding);
+}
+
+/* A phone stacks the buttons, the one that goes on at the top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
