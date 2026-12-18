@@ -6,6 +6,7 @@ import { Card, cn } from '@mindra-ui';
 
 import { formatAmount } from '../format';
 import { CardHead } from './card-head';
+import { EvidenceFiles } from './evidence-files';
 import styles from './reconciliation.module.css';
 import { ResolutionResult } from './resolution-result';
 import { ResolveForm } from './resolve-form';
@@ -16,7 +17,7 @@ import type { IBalanceDiscrepancy, IDiscrepancySubject } from '@finny/shared';
 /** How a line was closed. A line still open has none. */
 type TLineResult = Pick<
   IBalanceDiscrepancy,
-  'resolution' | 'resolvedBy' | 'resolvedAt' | 'closedByRun' | 'note'
+  'resolution' | 'resolvedBy' | 'resolvedAt' | 'closedByRun' | 'note' | 'attachments'
 >;
 
 interface IResolveCardProps {
@@ -60,6 +61,11 @@ export const ResolveCard = ({
           resolution={resolution}
           resolvedAt={result.resolvedAt}
           resolver={result.resolvedBy ?? result.closedByRun?.triggeredBy ?? null}
+          files={
+            result.attachments.length > 0 ? (
+              <EvidenceFiles attachments={result.attachments} discrepancyId={discrepancyId} />
+            ) : null
+          }
         />
       ) : null}
       {resolution === null && canConfirm ? (
