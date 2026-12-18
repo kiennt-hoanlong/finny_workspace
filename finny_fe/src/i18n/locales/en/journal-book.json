@@ -18,5 +18,36 @@
     "title": "The books of {{company}} have an open data tampering incident in period {{period}}; figures may have been changed outside Finny",
     "titleMany": "The books of {{company}} have open data tampering incidents in periods {{periods}}; figures may have been changed outside Finny",
     "description": "The chief accountant reviews incidents under Administration › Data tampering incidents."
+  },
+  "journal": {
+    "title": "General journal",
+    "search": "Search by document number, description",
+    "period": "Date range",
+    "missingAttachment": "Missing file",
+    "cardTitle": "General journal · {{company}}",
+    "summary": "{{range}} · lines: {{total}}",
+    "needsReexport": "Entries to export to MISA again: {{total}}",
+    "maskedDescription": "Payroll line (details hidden)",
+    "total": "Total",
+    "column": {
+      "postingDate": "Posting date",
+      "entryNumber": "Entry no.",
+      "documentNumber": "Document no.",
+      "documentDate": "Document date",
+      "description": "Description",
+      "account": "Acct",
+      "contraAccount": "Contra acct",
+      "postedAt": "Posted on"
+    },
+    "empty": {
+      "title": "No posted entries yet",
+      "range": "The days {{range}} have no posted entry of the company.",
+      "company": "{{company}} has no entry yet. Press Add entry",
+      "companyReadOnly": "{{company}} has no entry yet.",
+      "addEntry": "Add entry",
+      "noMatchTitle": "No line matches the filters",
+      "noMatch": "Change the search text or remove some filters.",
+      "clearFilters": "Clear filters"
+    }
   }
 }

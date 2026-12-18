@@ -1,0 +1,43 @@
+/* A phone stacks the search box and the period at full width. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+/* A Select fits its text by default, so it does not stretch with the column. */
+.toolbar .period {
+  width: 100%;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-space-8);
+  cursor: pointer;
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  /* 320px and 220px on a desktop (Figma 738:45410). */
+  .search {
+    flex: 1 1 10rem;
+    max-width: 20rem;
+  }
+
+  .toolbar .period {
+    flex: 0 0 13.75rem;
+    width: auto;
+  }
+
+  .mark {
+    align-self: center;
+  }
+}
