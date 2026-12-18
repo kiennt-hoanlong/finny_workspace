@@ -13,6 +13,7 @@ import { EMPLOYEES_PATH } from '@/features/employee';
 import {
   ACCOUNTING_PATH,
   JOURNAL_DRAFTS_PATH,
+  JOURNAL_ENTRY_ROUTE,
   JOURNAL_PATH,
   PARTY_BALANCES_PATH,
   TRIAL_BALANCE_PATH,
@@ -35,6 +36,7 @@ import {
   HomePage,
   ImportPartnersPage,
   JournalDraftsPage,
+  JournalEntryPage,
   JournalPage,
   LoginPage,
   NewPartnerPage,
@@ -119,6 +121,8 @@ export const routes: RouteObject[] = [
                   // "Sổ sách" (FIN-13 UC 4.7): each of its tabs is a route.
                   { path: JOURNAL_PATH, element: <JournalPage /> },
                   { path: JOURNAL_DRAFTS_PATH, element: <JournalDraftsPage /> },
+                  // An entry of the journal, in every status (FIN-13 UC 4.7 bước 9).
+                  { path: JOURNAL_ENTRY_ROUTE, element: <JournalEntryPage /> },
                   // "Số dư" (FIN-13 UC 4.8): its two tabs are two pages.
                   { path: TRIAL_BALANCE_PATH, element: <TrialBalancePage /> },
                   { path: PARTY_BALANCES_PATH, element: <PartyBalancesPage /> },

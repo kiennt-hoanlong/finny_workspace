@@ -1,0 +1,296 @@
+import {
+  composePermissionCode,
+  EAuditModule,
+  EJournalAttachmentPurpose,
+  EJournalEntryAction,
+  EJournalEntryCopyKind,
+  EJournalEntryKind,
+  EJournalEntryRelation,
+  EJournalEntryStatus,
+  EPermissionAction,
+} from '@finny/shared';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { copyJournalEntryPath } from '@/features/journal';
+import {
+  journalEntryDetailFixture,
+  mindraFixture,
+  postedJournalEntryDetailFixture,
+  renderWithProviders,
+  server,
+  signInWith,
+} from '@/test-utils';
+
+import { JournalEntryDetail } from './journal-entry-detail';
+
+import type { IJournalEntryDetail } from '@finny/shared';
+
+import type { IEntryDetailSlots, IEntrySlotProps } from './entry-detail-slots';
+
+const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
+const chiefAccountant = { id: 'u-kt', name: 'Nguyễn Minh Khoa' };
+
+const renderDetail = (
+  entry: IJournalEntryDetail,
+  {
+    slots,
+    route,
+    searchParams,
+  }: { slots?: IEntryDetailSlots; route?: string; searchParams?: string } = {},
+) => {
+  signInWith(VIEW, mindraFixture);
+  return renderWithProviders(<JournalEntryDetail entry={entry} slots={slots} />, {
+    locale: 'vi',
+    route,
+    searchParams,
+  });
+};
+
+/** The item at `index`, failing the test when there is none. */
+const nth = <T,>(items: readonly T[], index: number): T => {
+  const item = items[index];
+  if (item === undefined) throw new Error(`No item at ${index}`);
+  return item;
+};
+
+/** The text of each cell of a row of a table. */
+const cellsOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+
+const linesTable = () => nth(screen.getAllByRole('table'), 0);
+
+describe('JournalEntryDetail', () => {
+  it('shows a posted entry as Figma 1475:262667 draws it, with its marks and cards', async () => {
+    renderDetail(postedJournalEntryDetailFixture);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'BT-2027-00001 · Thuê văn phòng tháng 1' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Đã ghi sổ')).toBeInTheDocument();
+    expect(screen.getByText('Thiếu tệp')).toBeInTheDocument();
+    expect(screen.getByText('Cần xuất lại')).toBeInTheDocument();
+    expect(await screen.findByText('Mindra')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nhân bản' })).toHaveAttribute(
+      'href',
+      copyJournalEntryPath('je-1', EJournalEntryCopyKind.Duplicate),
+    );
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument();
+
+    expect(screen.getByText('PKT-2027-00001')).toBeInTheDocument();
+    expect(screen.getByText('Thông thường')).toBeInTheDocument();
+    expect(screen.getByText('12/01/2027 09:20')).toBeInTheDocument();
+
+    const rows = within(linesTable()).getAllByRole('row');
+    expect(cellsOf(nth(rows, 1))).toEqual([
+      '1',
+      '6427',
+      '30.000.000',
+      '',
+      '',
+      'Phòng Kế toán',
+      'Thuê văn phòng',
+      '',
+      '',
+      '',
+      '1121',
+    ]);
+    expect(cellsOf(nth(rows, 3)).slice(0, 5)).toEqual([
+      '',
+      'Tổng',
+      '30.000.000',
+      '30.000.000',
+      'Chênh lệch Nợ Có: 0',
+    ]);
+    expect(screen.getByText('Tổng Nợ bằng tổng Có')).toBeInTheDocument();
+
+    expect(screen.getByText('Chưa có tệp đính kèm')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có tệp gốc')).toBeInTheDocument();
+
+    // The reversal is still a draft: it has no number to show.
+    expect(screen.getByRole('link', { name: 'Chưa có số' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-2',
+    );
+    expect(screen.getByText('Hợp đồng thuê bị hủy')).toBeInTheDocument();
+
+    expect(screen.getByText('Dòng 2 · Có 1121 · 30.000.000')).toBeInTheDocument();
+    expect(screen.getByText('02 Tiền chi trả cho người cung cấp')).toBeInTheDocument();
+    expect(screen.getByText('Hệ thống tự gắn khi ghi sổ')).toBeInTheDocument();
+
+    expect(
+      await screen.findByText(
+        'Lịch sử thay đổi: Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15; Trần Thị Bình lập lúc 12/01/2027 09:15.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('names a draft by its description, with the number it expects and no cash flow yet', async () => {
+    renderDetail(journalEntryDetailFixture);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Chi tiết bút toán · Thuê văn phòng tháng 1' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Mindra · chưa có số bút toán')).toBeInTheDocument();
+    expect(screen.getByText('Nháp')).toBeInTheDocument();
+    expect(screen.getByText('PKT-2027-00001 (số dự kiến)')).toBeInTheDocument();
+    expect(screen.queryByText('Thiếu tệp')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa có tệp gốc')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Lưu chuyển tiền' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Bút toán liên quan' })).not.toBeInTheDocument();
+  });
+
+  it('says a cancelled entry is off the books and keeps its numbers (Figma 1475:218960)', () => {
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      status: EJournalEntryStatus.Cancelled,
+      cancelledBy: chiefAccountant,
+      cancelledAt: '2027-01-20T02:30:00.000Z',
+      cancelReason: 'Ghi nhầm khoản chi cá nhân vào chi phí công ty',
+      needsMisaReexport: false,
+      related: [],
+      allowedActions: [EJournalEntryAction.Duplicate],
+    });
+
+    expect(screen.getByText('Bút toán đã hủy, không thể hiện trên sổ')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Hủy bởi Nguyễn Minh Khoa lúc 20/01/2027 09:30. Số BT-2027-00001 và PKT-2027-00001 không cấp lại cho bút toán khác.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Lý do hủy')).toBeInTheDocument();
+    expect(screen.getByText('Ghi nhầm khoản chi cá nhân vào chi phí công ty')).toBeInTheDocument();
+    expect(screen.getByText('Giữ nguyên các dòng, chỉ để xem')).toBeInTheDocument();
+    expect(screen.queryByText('Thiếu tệp')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Lưu chuyển tiền' })).not.toBeInTheDocument();
+  });
+
+  it('names the reversal of a reversed entry, and what "Lập lại" copies (Figma 1475:219270)', () => {
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      status: EJournalEntryStatus.Reversed,
+      related: [
+        {
+          relation: EJournalEntryRelation.Reversal,
+          id: 'je-2',
+          entryNumber: 'BT-2027-00002',
+          status: EJournalEntryStatus.Posted,
+          kind: EJournalEntryKind.Reversal,
+          postingDate: '2027-01-25',
+          reason: 'Ghi trùng hóa đơn đã có ở phiếu chi',
+        },
+      ],
+      allowedActions: [EJournalEntryAction.Duplicate, EJournalEntryAction.Redo],
+    });
+
+    expect(screen.getByText('BT-2027-00001 đã bị đảo bởi BT-2027-00002')).toBeInTheDocument();
+    expect(screen.getByText(/^Lập lại bút toán đúng: chép loại chứng từ/)).toBeInTheDocument();
+    expect(screen.getByText('Nội dung giữ nguyên')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'BT-2027-00002' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-2',
+    );
+    expect(screen.getByText('Đảo')).toBeInTheDocument();
+  });
+
+  it('shows what the other flows plug in, each in its place', () => {
+    const EditButton = ({ entry }: IEntrySlotProps) => (
+      <button type="button">{`Sửa ${entry.id}`}</button>
+    );
+    const CancelButton = () => <button type="button">Hủy bút toán</button>;
+    const Note = () => <p>Ghi chú của UF-2</p>;
+    const Attach = () => <button type="button">Đính kèm tệp</button>;
+    const EditIndicator = () => <button type="button">Sửa chỉ tiêu</button>;
+    const Revisions = () => <h2>Lịch sử sửa</h2>;
+
+    renderDetail(postedJournalEntryDetailFixture, {
+      slots: {
+        actions: [EditButton, CancelButton],
+        banners: [Note],
+        attachmentActions: Attach,
+        cashFlowActions: EditIndicator,
+        revisions: Revisions,
+      },
+    });
+
+    const duplicate = screen.getByRole('link', { name: 'Nhân bản' });
+    const edit = screen.getByRole('button', { name: 'Sửa je-1' });
+    const cancel = screen.getByRole('button', { name: 'Hủy bút toán' });
+    // "Nhân bản" first, then the pieces in the order of the list.
+    expect(duplicate.compareDocumentPosition(edit)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(edit.compareDocumentPosition(cancel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('Ghi chú của UF-2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đính kèm tệp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sửa chỉ tiêu' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Lịch sử sửa' })).toBeInTheDocument();
+  });
+
+  it('marks the line a trace came for, and goes back one step on "Quay lại"', async () => {
+    const user = userEvent.setup();
+    const { router } = renderDetail(postedJournalEntryDetailFixture, {
+      route: '/ledger/accounts',
+      searchParams: 'line=jl-2',
+    });
+
+    const rows = within(linesTable()).getAllByRole('row');
+    expect(rows[2]).toHaveAttribute('aria-selected', 'true');
+    expect(rows[1]).not.toHaveAttribute('aria-selected');
+
+    await act(async () => {
+      await router.navigate('/ledger/entries/je-1', { state: { trace: true } });
+    });
+    await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+
+    expect(router.state.location.pathname).toBe('/ledger/accounts');
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument();
+  });
+
+  it('opens a file in a new tab from "Xem"', async () => {
+    const user = userEvent.setup();
+    const tab = { location: { assign: vi.fn() }, close: vi.fn() };
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => tab),
+    );
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:file-1' }));
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      attachments: [
+        {
+          id: 'att-1',
+          storedFileId: 'sf-1',
+          fileName: 'hop-dong-thue-2027.pdf',
+          byteSize: 1_258_291,
+          purpose: EJournalAttachmentPurpose.Evidence,
+          fileCategory: null,
+          note: null,
+          attachedBy: chiefAccountant,
+          attachedAt: '2027-01-12T03:00:00.000Z',
+          version: 1,
+        },
+      ],
+      missingAttachmentReasons: [],
+    });
+
+    expect(screen.getByText('hop-dong-thue-2027.pdf · 1,2 MB')).toBeInTheDocument();
+    expect(screen.getByText('1 tệp')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xem tệp hop-dong-thue-2027.pdf' }));
+
+    await waitFor(() => expect(tab.location.assign).toHaveBeenCalledWith('blob:file-1'));
+    vi.unstubAllGlobals();
+  });
+
+  it('says so when the change history cannot be read', async () => {
+    server.use(
+      http.get('*/journal-entries/:id/history', () => HttpResponse.json({}, { status: 500 })),
+    );
+    renderDetail(postedJournalEntryDetailFixture);
+
+    expect(
+      await screen.findByText('Lịch sử thay đổi: chưa tải được. Hãy tải lại trang'),
+    ).toBeInTheDocument();
+  });
+});
