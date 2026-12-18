@@ -71,8 +71,13 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
       isNormal &&
       canWrite(EPermissionAction.Create),
     [EJournalEntryAction.Attach]: isOpenInBooks && canWrite(EPermissionAction.AmendPosted),
+    // `canEdit` of route 6.1 refuses only a reversal (M-18): an entry of another kind keeps its
+    // cash lines to classify too.
     [EJournalEntryAction.EditCashFlow]:
-      isOpenInBooks && isNormal && check.hasCashFlowLines && canWrite(EPermissionAction.Post),
+      isOpenInBooks &&
+      kind !== EJournalEntryKind.Reversal &&
+      check.hasCashFlowLines &&
+      canWrite(EPermissionAction.Post),
   };
   return Object.values(EJournalEntryAction).filter((action) => offered[action]);
 };

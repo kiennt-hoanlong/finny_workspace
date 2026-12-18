@@ -12,7 +12,8 @@ const PAYROLL_ROLES: readonly ECompanyRole[] = [
 export const canSeePayroll = (rolesAtCompany: readonly ECompanyRole[]): boolean =>
   rolesAtCompany.some((role) => PAYROLL_ROLES.includes(role));
 
-const PAYABLE_TO_EMPLOYEES = '334';
+/** The account of what is owed to employees: every line on it is about pay (QT-59 d). */
+export const PAYABLE_TO_EMPLOYEES = '334';
 
 /** What says that a line is about pay. */
 export interface IPayrollLineCheck {

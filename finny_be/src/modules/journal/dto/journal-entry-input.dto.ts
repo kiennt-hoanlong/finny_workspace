@@ -48,9 +48,9 @@ import { trimText } from '../../../common/dto/transforms';
 /** `journal_entry_attachments.fileCategory` is a varchar(40). */
 const FILE_CATEGORY_MAX_LENGTH = 40;
 const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const DayField = (description: string): PropertyDecorator =>
+export const DayField = (description: string): PropertyDecorator =>
   applyDecorators(
     ApiProperty({ type: String, format: 'date', description }),
     Matches(DAY_PATTERN),

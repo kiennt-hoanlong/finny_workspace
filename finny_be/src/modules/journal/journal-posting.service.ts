@@ -44,6 +44,7 @@ import {
   LedgerCatalogService,
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -101,6 +102,7 @@ export class JournalPostingService {
     private readonly cashFlow: JournalCashFlowService,
     private readonly read: JournalEntryReadService,
     private readonly amendCheck: JournalAmendCheckService,
+    private readonly suggestionStats: PostingSuggestionStatsService,
   ) {}
 
   /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
@@ -213,8 +215,14 @@ export class JournalPostingService {
         reversalId: entry.id,
       });
     }
-    // TODO(FIN-13 1.7): step 10, `posting_suggestion_stats`, comes with the posting suggestions:
-    // `sign: 1` for a normal entry, `sign: -1` for the original a reversal undoes (QT-43 b).
+    // Step 10: what route 1.7 suggests from (QT-43 b). A reversal itself never counts (the service
+    // skips it); it takes its original's pairs away.
+    await this.suggestionStats.apply(tx, {
+      companyId: actor.companyId,
+      entryId: original === null ? entry.id : original.id,
+      sign: original === null ? 1 : -1,
+      at: actor.at,
+    });
     const reversed = original === null ? [] : [await this.markReversed(tx, actor, entry, original)];
     // TODO(FIN-13 G3): step 13, the notice CONTROL_JOURNAL_REVERSED to the CEO, needs its kind and
     // its mail in the notifications module first.

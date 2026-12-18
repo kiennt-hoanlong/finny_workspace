@@ -48,7 +48,12 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
           <FieldLabel className={styles.required} htmlFor={`${id}-original`}>
             {t('reverse.original')}
           </FieldLabel>
-          <Input readOnly id={`${id}-original`} value={entry.entryNumber ?? ''} />
+          <Input
+            readOnly
+            className={styles.fixed}
+            id={`${id}-original`}
+            value={entry.entryNumber ?? ''}
+          />
         </Field>
         <Field className={styles.half}>
           <FieldLabel className={styles.required} htmlFor={`${id}-posting`}>
@@ -79,6 +84,7 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
           <FieldLabel htmlFor={`${id}-document-date`}>{t('reverse.documentDate')}</FieldLabel>
           <Input
             readOnly
+            className={styles.fixed}
             id={`${id}-document-date`}
             value={postingDate ? formatIsoAsVnDate(postingDate) : ''}
           />
@@ -86,11 +92,21 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-type`}>{t('reverse.documentType')}</FieldLabel>
-          <Input readOnly id={`${id}-type`} value={entry.documentType?.name ?? ''} />
+          <Input
+            readOnly
+            className={styles.fixed}
+            id={`${id}-type`}
+            value={entry.documentType?.name ?? ''}
+          />
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-description`}>{t('reverse.description')}</FieldLabel>
-          <Input readOnly id={`${id}-description`} value={check.reversalDescription} />
+          <Input
+            readOnly
+            className={styles.fixed}
+            id={`${id}-description`}
+            value={check.reversalDescription}
+          />
         </Field>
         {needsNumber ? (
           <Field>
@@ -113,7 +129,12 @@ export const ReversalFieldsCard = ({ entry, check, reversal }: IReversalFieldsCa
           <FieldLabel className={styles.required} htmlFor={`${id}-reason`}>
             {t('reverse.reason')}
           </FieldLabel>
-          <Input readOnly id={`${id}-reason`} value={t('reverse.reasonValue')} />
+          <Input
+            readOnly
+            className={styles.fixed}
+            id={`${id}-reason`}
+            value={t('reverse.reasonValue')}
+          />
         </Field>
         <Field>
           <FieldLabel className={styles.required} htmlFor={`${id}-basis`}>

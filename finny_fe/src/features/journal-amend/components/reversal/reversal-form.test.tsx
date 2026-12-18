@@ -62,7 +62,7 @@ const answerReversal = (status: number, body: JsonBodyType) => {
 };
 
 describe('ReversalForm', () => {
-  it('shows the reversal as it will be written, its lines with the sides swapped (Figma 738:43414)', () => {
+  it('shows the reversal as it will be written, its sides swapped, debits first (Figma 738:43414)', () => {
     renderForm();
 
     expect(screen.getByRole('heading', { name: 'Đảo bút toán BT-2027-00005' })).toBeVisible();
@@ -75,8 +75,10 @@ describe('ReversalForm', () => {
     expect(screen.queryByLabelText('Số chứng từ')).toBeNull();
 
     const rows = within(nth(screen.getAllByRole('table'), 0)).getAllByRole('row');
-    expect(cellsOf(nth(rows, 1)).slice(0, 4)).toEqual(['1', '131', '', '110.000.000']);
-    expect(cellsOf(nth(rows, 2)).slice(0, 4)).toEqual(['2', '5113', '100.000.000', '']);
+    expect(cellsOf(nth(rows, 1)).slice(0, 4)).toEqual(['1', '5113', '100.000.000', '']);
+    expect(cellsOf(nth(rows, 2)).slice(0, 4)).toEqual(['2', '33311', '10.000.000', '']);
+    expect(cellsOf(nth(rows, 3)).slice(0, 4)).toEqual(['3', '131', '', '110.000.000']);
+    expect(screen.getByLabelText('Bút toán gốc')).toHaveAttribute('readonly');
   });
 
   it('sends nothing without the basis and its file, and says what is missing', async () => {

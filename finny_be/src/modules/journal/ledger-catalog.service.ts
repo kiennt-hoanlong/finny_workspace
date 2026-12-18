@@ -627,7 +627,7 @@ export class LedgerCatalogService {
         sampleEntryId: true,
         reportLineId: true,
         isExcluded: true,
-        reportLine: { select: { code: true, name: true } },
+        contraAccount: { select: { code: true, name: true } },
       },
     });
     return {
@@ -639,7 +639,9 @@ export class LedgerCatalogService {
         sampleEntryId: row.sampleEntryId,
         reportLineId: row.reportLineId,
         isExcluded: row.isExcluded,
-        label: row.reportLine === null ? null : `${row.reportLine.code} ${row.reportLine.name}`,
+        // Names the mapping row by its contra account, the reason the screen gives for the
+        // indicator ("dòng nối 331 khớp", chốt 6b A4); the indicator itself is shown apart.
+        label: `${row.contraAccount.code} – ${row.contraAccount.name}`,
       })),
     };
   }

@@ -24,6 +24,12 @@ export const LEDGER_BATCH_TIMEOUT_MS = 120_000;
 export interface ILedgerWriteOptions {
   audit: IAuditContext;
   timeoutMs?: number;
+  /**
+   * `false`: the work does not hold the books of the company, only the entries it locks itself.
+   * For a write that moves no amount and gives no number, such as the indicator of a cash line
+   * (data-design 5.7): it waits for no posting of another entry. Default `true`.
+   */
+  holdBooks?: boolean;
 }
 
 /** What the work leaves behind for `run` to finish. */
@@ -61,8 +67,9 @@ export class LedgerWriteService {
   ) {}
 
   /**
-   * Runs `work` in one transaction that holds the books of the company. `work` may run again when
-   * the database breaks a deadlock: it uses only `tx` and does nothing a rollback cannot undo.
+   * Runs `work` in one transaction that holds the books of the company (unless `holdBooks` is
+   * `false`). `work` may run again when the database breaks a deadlock: it uses only `tx` and does
+   * nothing a rollback cannot undo.
    *
    * It locks in the order every module follows, so that two transactions never wait for each
    * other: the books (done here), the entries by id, the periods by date, the accounts, fund
@@ -127,12 +134,15 @@ export class LedgerWriteService {
 
   private runOnce<TResult>(
     companyId: string,
-    { audit, timeoutMs = DEFAULT_TIMEOUT_MS }: ILedgerWriteOptions,
+    { audit, timeoutMs = DEFAULT_TIMEOUT_MS, holdBooks = true }: ILedgerWriteOptions,
     work: TLedgerWork<TResult>,
   ): Promise<ILedgerWriteOutcome<TResult>> {
     return this.prisma.$transaction(
       async (tx) => {
-        await this.lockBooks(tx, companyId);
+        await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
+        if (holdBooks) {
+          await this.lockBooks(tx, companyId);
+        }
         const outcome = await work(tx);
         // The checks left to the end of the transaction (debits equal credits) run now, while their
         // refusal can still be answered, and before the log is locked.
@@ -150,7 +160,6 @@ export class LedgerWriteService {
    * not there cannot be locked. NO KEY UPDATE, so that rows pointing to the company go on.
    */
   private async lockBooks(tx: Prisma.TransactionClient, companyId: string): Promise<void> {
-    await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
     await tx.$executeRaw`
       INSERT INTO "ledger_states" ("companyId", "updatedAt")
       VALUES (${companyId}, ${new Date()})

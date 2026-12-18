@@ -46,6 +46,7 @@ import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -99,6 +100,7 @@ export class JournalAmendService {
     private readonly attachments: JournalAttachmentsService,
     private readonly revisions: JournalRevisionsService,
     private readonly reads: JournalEntryReadService,
+    private readonly suggestionStats: PostingSuggestionStatsService,
   ) {}
 
   /** Route 3.2 (chốt 6a A5 to A7). */
@@ -186,8 +188,8 @@ export class JournalAmendService {
       sign: -1,
       at: actor.at,
     });
-    // TODO(FIN-13 1.7): `PostingSuggestionStatsService.apply(tx, { sign: -1 })` here, on the old
-    // lines, and `sign: 1` after the new ones are in (QT-43 b); it comes with entry-reads.
+    // The old lines leave the suggestion statistics before they are overwritten (QT-43 b).
+    await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: -1, at: actor.at });
     // Step 8: the header first, since the lines follow its posting date (their foreign key).
     await this.writeContent(tx, actor, entry, prepared);
     const files = await this.attachments.applyAmendedList(tx, id, input.entry.attachments, actor);
@@ -199,6 +201,7 @@ export class JournalAmendService {
       sign: 1,
       at: actor.at,
     });
+    await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: 1, at: actor.at });
     // Step 10 (QT-78 g, M-10). An indicator chosen in the form is not taken here: an amendment
     // changes cash lines only through their own route (4.14).
     const plan = await this.amendCashFlow.plan(
@@ -324,7 +327,8 @@ export class JournalAmendService {
       sign: -1,
       at: actor.at,
     });
-    // TODO(FIN-13 1.7): `PostingSuggestionStatsService.apply(tx, { sign: -1 })` here (QT-43 b).
+    // A cancelled entry no longer counts for the suggestions (QT-43 b).
+    await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: -1, at: actor.at });
     const revisionNo = await this.revisions.record(tx, entry, {
       kind: EJournalRevisionKind.Cancel,
       before,

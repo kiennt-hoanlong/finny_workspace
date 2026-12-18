@@ -30,12 +30,15 @@ export interface IEntryDraftRef {
   version: number;
 }
 
+/** What `useEntrySave` gives the form: its save, and how the last one went. */
+export type TEntrySaving = ReturnType<typeof useEntrySave>;
+
 /**
  * "Lưu nháp" and "Lưu và ghi sổ" of a new entry or of a draft (UC 4.2 bước 8 to 10). A saved entry
  * opens on its own page, which is told what the save found. A draft that could not be posted is
  * saved all the same: that is not a failed save.
  */
-export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput) => {
+export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput = {}) => {
   const { t } = useTranslation('journal');
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -67,6 +70,8 @@ export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput) => {
   return {
     save,
     isSaving: saving.isPending,
+    /** The last save went through: the page it opens is on its way. */
+    isSaved: saving.isSuccess,
     /** Why the last save was refused; `null` once another one is sent. */
     error: saving.error,
   };

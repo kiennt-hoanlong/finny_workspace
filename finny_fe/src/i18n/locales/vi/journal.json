@@ -246,7 +246,8 @@
     "notEditable": {
       "title": "Không sửa được bút toán này",
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
-      "back": "Mở bút toán"
+      "back": "Mở bút toán",
+      "posted": "Bút toán đã được ghi sổ với số {{entryNumber}}. Mở bút toán để xem."
     },
     "foreign": {
       "lineDetail": "Chi tiết dòng",
