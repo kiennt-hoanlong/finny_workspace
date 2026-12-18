@@ -5,9 +5,9 @@ import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import { AccountingRefusal } from '@/features/journal';
 import {
-  BookPageHeader,
   BookTabs,
   GeneralJournal,
+  GeneralJournalHeader,
   GeneralJournalToolbar,
   LedgerIncidentBanner,
 } from '@/features/journal-book';
@@ -16,9 +16,6 @@ import styles from './pages.module.css';
 
 /** Placeholder rows while the first page of the journal loads. */
 const LOADING_ROWS = 8;
-
-/** The form of Thông tư 99 the general journal follows. */
-const JOURNAL_FORM = 'S03a-DN';
 
 /**
  * "Sổ Nhật ký chung" (FIN-13 UC 4.7 bước 2; Figma 738:45410), the first tab of "Sổ sách", for View
@@ -35,7 +32,7 @@ export const JournalPage = () => {
         fallback={<AccountingRefusal />}
         module={EAuditModule.Fin13}
       >
-        <BookPageHeader formCode={JOURNAL_FORM} title={t('journal.title')} />
+        <GeneralJournalHeader />
         <LedgerIncidentBanner />
         <BookTabs />
         <GeneralJournalToolbar />

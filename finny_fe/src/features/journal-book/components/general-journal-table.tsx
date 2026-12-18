@@ -17,6 +17,7 @@ import {
 } from '@mindra-ui';
 
 import { formatBookAmount } from '../format';
+import bookStyles from './book-table.module.css';
 import styles from './general-journal-table.module.css';
 
 import type { IGeneralJournalLine, IGeneralJournalMeta } from '@finny/shared';
@@ -36,7 +37,7 @@ const JournalLineRow = ({ line }: { line: IGeneralJournalLine }) => {
       </GridCell>
       <GridCell>{line.documentNumber}</GridCell>
       <GridCell>{formatIsoAsVnDate(line.documentDate)}</GridCell>
-      <GridCell className={styles.description} title={line.description ?? undefined}>
+      <GridCell className={bookStyles.fill} title={line.description ?? undefined}>
         {line.description ?? t('journal.maskedDescription')}
       </GridCell>
       <GridCell title={line.account.name}>{line.account.code}</GridCell>
@@ -63,8 +64,8 @@ export const GeneralJournalTable = ({ lines, meta }: IGeneralJournalTableProps) 
   const { t } = useTranslation(['journalBook', 'journal']);
 
   return (
-    <div className={styles.scroll}>
-      <DataGrid className={styles.grid}>
+    <div className={bookStyles.scroll}>
+      <DataGrid className={cn(bookStyles.grid, styles.grid)}>
         <GridHead>
           <GridRow>
             <GridHeaderCell className={styles.day}>

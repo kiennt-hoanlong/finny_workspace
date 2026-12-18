@@ -1,5 +1,5 @@
-/* The table runs edge to edge in the design. `clip`, unlike `hidden`, keeps the sticky header
-   of the grid working against the page. */
+/* The card of a book. The table runs edge to edge in the design. `clip`, unlike `hidden`, keeps
+   the sticky header of the grid working against the page. */
 .card {
   gap: 0;
   padding: 0;
