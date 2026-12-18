@@ -61,5 +61,26 @@
     "last": "Last page",
     "pageSize": "Rows per page",
     "total": "Total: {{total}}"
+  },
+  "pickers": {
+    "account": {
+      "code": "Code",
+      "name": "Name",
+      "empty": "No matching account. Try other keywords"
+    },
+    "partner": {
+      "code": "Code",
+      "name": "Name",
+      "empty": "No matching partner. Try other keywords"
+    },
+    "attachment": {
+      "choose": "Choose files",
+      "remove": "Remove",
+      "removeFile": "Remove {{name}}",
+      "uploading": "Uploading…",
+      "tooLarge": "The file {{name}} is larger than {{size}} MB. Reduce its size or split it into several files",
+      "uploadFailed": "The file could not be uploaded. Try again",
+      "duplicate": "This file has the same content as {{name}}, uploaded earlier"
+    }
   }
 }
