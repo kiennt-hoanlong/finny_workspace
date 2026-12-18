@@ -7,7 +7,7 @@ import { createCompany, createUser } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 
-/** Voucher types survive the reset of the database: the rows of this file say so. */
+/** Voucher types and currencies survive the reset of the database: the rows of this file say so. */
 const OWN = 'ZZ';
 
 const NO_REFERENCES = {
@@ -38,6 +38,7 @@ describe('LedgerCatalogService (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     await app.prisma.voucherType.deleteMany({ where: { code: { startsWith: OWN } } });
+    await app.prisma.currency.deleteMany({ where: { code: { startsWith: OWN } } });
     company = (await createCompany(app)).id;
     other = (await createCompany(app)).id;
   });
@@ -322,10 +323,8 @@ describe('LedgerCatalogService (e2e)', () => {
         },
       });
       const account = await addAccount({ code: '1111' });
-      await prisma.currency.upsert({
-        where: { code: 'VND' },
-        update: {},
-        create: { code: 'VND', name: 'Đồng Việt Nam', decimals: 0, isBase: true },
+      const currency = await prisma.currency.create({
+        data: { code: `${OWN}D`, name: 'Đồng Việt Nam', decimals: 0 },
       });
       const cashSource = await prisma.cashSource.create({
         data: {
@@ -334,7 +333,7 @@ describe('LedgerCatalogService (e2e)', () => {
           name: 'Quỹ tiền mặt',
           kind: 'CASH',
           maxCashBalance: 50_000_000,
-          currencyCode: 'VND',
+          currencyCode: currency.code,
           accountId: account.id,
           custodianUserId: user.id,
           status: 'ACTIVE',
@@ -378,7 +377,7 @@ describe('LedgerCatalogService (e2e)', () => {
         id: cashSource.id,
         code: 'TM01',
         accountId: account.id,
-        currencyCode: 'VND',
+        currencyCode: currency.code,
         status: 'ACTIVE',
       });
     });

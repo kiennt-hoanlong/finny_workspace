@@ -1,0 +1,57 @@
+/* Column widths of Figma 1475:254875; "Diễn giải" takes what is left. */
+.number {
+  width: 7.75rem;
+}
+
+/* The design gives this column 104px, less than its header needs: the header is cut as drawn,
+   and whole in its tooltip. */
+.day {
+  width: 6.5rem;
+  max-width: 6.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.document {
+  width: 8rem;
+}
+
+.status {
+  width: 5.75rem;
+}
+
+.user {
+  width: 7.5rem;
+}
+
+.moment {
+  width: 8.125rem;
+}
+
+.amount {
+  width: 6.25rem;
+}
+
+.reason {
+  width: 9.75rem;
+}
+
+/* The badges line up on the right edge of their column. */
+.statusCell {
+  text-align: right;
+}
+
+/* A long document number or reason is cut at the width of its column, and whole in its tooltip. */
+.documentCell,
+.reasonCell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.documentCell {
+  max-width: 8rem;
+}
+
+.reasonCell {
+  max-width: 9.75rem;
+}

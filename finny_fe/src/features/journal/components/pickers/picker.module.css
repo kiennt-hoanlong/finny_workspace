@@ -1,0 +1,11 @@
+/* A name longer than the field is cut with "…" while the field rests, as Figma's Lookup draws
+   "331 · Phải trả cho người…". */
+.picker input {
+  text-overflow: ellipsis;
+}
+
+/* Partner codes are wider than the 56px code column of Figma's Lookup: DT and 5 digits, and the
+   codes kept from MISA of up to 8 characters (FIN-03 QT-16 a). */
+.partner {
+  --lookup-code-width: var(--mindra-space-20);
+}

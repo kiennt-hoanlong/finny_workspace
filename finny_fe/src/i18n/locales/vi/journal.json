@@ -60,6 +60,28 @@
     "next": "Trang sau",
     "last": "Trang cuối",
     "pageSize": "Số dòng/trang",
-    "total": "Tổng số: {{total}}"
+    "totalRows": "Tổng số: {{total}} dòng",
+    "totalRuns": "Tổng số: {{total}} lượt"
+  },
+  "pickers": {
+    "account": {
+      "code": "Mã",
+      "name": "Tên",
+      "empty": "Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác"
+    },
+    "partner": {
+      "code": "Mã",
+      "name": "Tên",
+      "empty": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác"
+    },
+    "attachment": {
+      "choose": "Chọn tệp",
+      "remove": "Bỏ tệp",
+      "removeFile": "Bỏ tệp {{name}}",
+      "uploading": "Đang tải lên…",
+      "tooLarge": "Tệp {{name}} lớn hơn {{size}} MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp",
+      "uploadFailed": "Tải tệp không thành công. Hãy thử lại",
+      "duplicate": "Tệp có nội dung giống tệp {{name}} đã tải lên"
+    }
   }
 }

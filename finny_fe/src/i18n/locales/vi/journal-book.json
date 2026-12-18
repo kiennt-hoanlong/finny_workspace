@@ -1,1 +1,80 @@
-{}
+{
+  "header": {
+    "breadcrumb": "Đường dẫn",
+    "accounting": "Kế toán",
+    "books": "Sổ sách",
+    "form": "Mẫu {{code}}",
+    "company": "Công ty: {{company}}",
+    "companyScope": "Công ty: {{company}}, {{scope}}"
+  },
+  "tabs": {
+    "label": "Sổ sách",
+    "journal": "Nhật ký chung",
+    "generalLedger": "Sổ cái",
+    "subLedger": "Sổ chi tiết",
+    "drafts": "Bút toán nháp và đã hủy"
+  },
+  "incident": {
+    "title": "Sổ của {{company}} đang có sự cố sửa dữ liệu ở kỳ {{period}}, số liệu có thể đã bị sửa ngoài Finny",
+    "titleMany": "Sổ của {{company}} đang có sự cố sửa dữ liệu ở các kỳ {{periods}}, số liệu có thể đã bị sửa ngoài Finny",
+    "description": "Kế toán trưởng xem sự cố ở Quản trị › Sự cố sửa dữ liệu."
+  },
+  "journal": {
+    "title": "Sổ Nhật ký chung",
+    "search": "Tìm theo số chứng từ, diễn giải",
+    "period": "Khoảng thời gian",
+    "missingAttachment": "Thiếu tệp",
+    "cardTitle": "Nhật ký chung · {{company}}",
+    "summary": "{{range}} · {{total}} dòng phát sinh",
+    "needsReexport": "Có {{total}} bút toán cần xuất lại sang MISA",
+    "maskedDescription": "Dòng lương (đã ẩn chi tiết)",
+    "total": "Tổng cộng",
+    "column": {
+      "postingDate": "Ngày hạch toán",
+      "entryNumber": "Số bút toán",
+      "documentNumber": "Số chứng từ",
+      "documentDate": "Ngày chứng từ",
+      "description": "Diễn giải",
+      "account": "TK",
+      "contraAccount": "TK đối ứng",
+      "postedAt": "Ngày ghi sổ"
+    },
+    "empty": {
+      "title": "Chưa có bút toán đã ghi sổ",
+      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ của công ty.",
+      "company": "{{company}} chưa có bút toán nào. Hãy bấm Thêm bút toán",
+      "companyReadOnly": "{{company}} chưa có bút toán nào.",
+      "addEntry": "Thêm bút toán",
+      "noMatchTitle": "Không có dòng khớp bộ lọc",
+      "noMatch": "Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.",
+      "clearFilters": "Bỏ lọc"
+    }
+  },
+  "status": {
+    "DRAFT": "Nháp",
+    "POSTED": "Đã ghi sổ",
+    "REVERSED": "Đã bị đảo",
+    "CANCELLED": "Đã hủy"
+  },
+  "drafts": {
+    "title": "Bút toán nháp và đã hủy",
+    "year": "Năm tài chính",
+    "fiscalYear": "Năm tài chính {{year}}",
+    "cardTitle": "Bút toán nháp và đã hủy · {{company}}",
+    "summary": "Năm tài chính {{year}} · {{total}} bút toán · không thể hiện trên sổ",
+    "noEntryNumber": "Chưa có số",
+    "noDocumentNumber": "Chưa có số dự kiến",
+    "column": {
+      "status": "Trạng thái",
+      "cancelledBy": "Người hủy",
+      "cancelledAt": "Thời điểm hủy",
+      "totalAmount": "Tổng tiền",
+      "cancelReason": "Lý do hủy"
+    },
+    "empty": {
+      "title": "Không có bút toán nháp hay đã hủy",
+      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
+      "noMatchTitle": "Không có bút toán khớp bộ lọc"
+    }
+  }
+}

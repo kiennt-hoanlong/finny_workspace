@@ -35,6 +35,17 @@ type TLookupProps = Omit<
   filterOption?: TLookupFilter;
   /** Orders the matches of the typed query, e.g. an exact code before a word of a name. */
   rankOption?: TLookupRank;
+  /**
+   * What the field shows of the selected option while its list is closed, e.g. "331 · Phải trả cho
+   * người bán"; its code by default. With the list open the field shows the code: what is typed
+   * goes over a code, not over a sentence.
+   */
+  formatSelected?: (option: ILookupOption) => string;
+  /**
+   * Told each time the list opens, and each time it closes: a pick, Escape, a press on the ▾, the
+   * focus leaving. Closing drops what was typed, so a caller that searches the server drops it too.
+   */
+  onOpenChange?: (isOpen: boolean) => void;
   /** Edge of the field the menu lines up with (Figma Align): `start` (default) or `end`. */
   align?: TPopupAlign;
 };
@@ -58,6 +69,8 @@ export const Lookup = ({
   onQueryChange,
   filterOption,
   rankOption,
+  formatSelected,
+  onOpenChange,
   align = 'start',
   className,
   onBlur,
@@ -75,6 +88,8 @@ export const Lookup = ({
   useAnchoredPosition({ isOpen, anchorRef: fieldRef, popupRef: menuRef, side: 'bottom', align });
 
   const selected = options.find((option) => option.value === current);
+  const getSelectedText = (option: ILookupOption): string =>
+    isOpen || !formatSelected ? option.code : formatSelected(option);
   const visible = getVisibleOptions(options, query, filterOption, rankOption);
   const getOptionId = (index: number) => `${listboxId}-option-${index}`;
   const activeOption = isOpen ? visible[activeIndex] : undefined;
@@ -84,15 +99,20 @@ export const Lookup = ({
       document.getElementById(getOptionId(activeIndex))?.scrollIntoView({ block: 'nearest' });
   });
 
+  const setOpen = (next: boolean) => {
+    setIsOpen(next);
+    if (next !== isOpen) onOpenChange?.(next);
+  };
+
   const close = () => {
-    setIsOpen(false);
+    setOpen(false);
     setQuery(null);
   };
 
   const open = () => {
     const selectedIndex = visible.findIndex((option) => option.value === current);
     setActiveIndex(Math.max(selectedIndex, 0));
-    setIsOpen(true);
+    setOpen(true);
   };
 
   const select = (option: ILookupOption) => {
@@ -153,7 +173,7 @@ export const Lookup = ({
         className={groupStyles.control}
         onKeyDown={handleKeyDown}
         role="combobox"
-        value={query ?? selected?.code ?? ''}
+        value={query ?? (selected ? getSelectedText(selected) : '')}
         onBlur={(event) => {
           close();
           onBlur?.(event);
@@ -161,7 +181,7 @@ export const Lookup = ({
         onChange={(event) => {
           setQuery(event.target.value);
           setActiveIndex(0);
-          setIsOpen(true);
+          setOpen(true);
           onQueryChange?.(event.target.value);
         }}
         onClick={(event) => {

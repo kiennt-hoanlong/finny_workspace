@@ -1,0 +1,63 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+}
+
+/* The button, then what it takes (Figma 4.13). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2) var(--mindra-space-3);
+}
+
+/* The card of the entry form (Figma 4.2): the sentence first, the button at the far edge. */
+.buttonEnd {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.hint {
+  min-width: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--mindra-space-3);
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Beside the name while the file is on its way. */
+.uploading {
+  color: var(--mindra-muted-foreground);
+}
+
+/* Under the name: the company already keeps a file of the same content. */
+.duplicate {
+  flex-basis: 100%;
+  color: var(--mindra-muted-foreground);
+}
+
+.problem {
+  margin: 0;
+  color: var(--mindra-destructive);
+}

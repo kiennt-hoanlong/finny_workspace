@@ -1,0 +1,10 @@
+/* Sentences of a refused file, under the summary: one a line, a file can have hundreds. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  max-height: calc(var(--mindra-space-24) + var(--mindra-space-24));
+  margin: var(--mindra-space-1-5) 0 0;
+  padding: 0 0 0 var(--mindra-space-4);
+  overflow-y: auto;
+}
