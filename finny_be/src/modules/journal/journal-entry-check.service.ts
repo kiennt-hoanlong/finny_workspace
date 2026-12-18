@@ -1,0 +1,315 @@
+import {
+  EDocumentNumberSource,
+  EJournalEntryOrigin,
+  EManualEntryControl,
+  EMissingAttachmentReason,
+  IJournalEntryInput,
+  IJournalEntryLineInput,
+  IJournalIssue,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { fromDateColumn } from '../../database/date-column';
+import { findMissingAttachmentReasons } from './journal-attachment.rules';
+import { ICashFlowSourceLine } from './journal-cash-flow.rules';
+import {
+  applyRounding,
+  composeContraTexts,
+  findEntryRateIssues,
+  mergeDocumentInfoIssues,
+  normalizeEntryHeader,
+  totalOf,
+} from './journal-entry-draft.rules';
+import { journalEntryErrors } from './journal-entry.errors';
+import { IReversalOriginal } from './journal-issue.entry.rules';
+import { TLineReferenceValues } from './journal-issue.reference.rules';
+import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
+import { IJournalLineContext, normalizeLine } from './journal-line.rules';
+import { JournalNumberingService } from './journal-numbering.service';
+import {
+  ILineReferences,
+  IPostingAccount,
+  IPostingVoucherType,
+  LedgerCatalogService,
+  TPeriodLookup,
+} from './ledger-catalog.service';
+
+type TTx = Prisma.TransactionClient;
+
+/** A line as it is saved: normalized, rounded, with its contra accounts (UC 4.2 step 5). */
+export interface IPreparedLine extends IJournalEntryLineInput {
+  lineNo: number;
+  contraAccountText: string;
+  roundingAdjusted: boolean;
+  /**
+   * The book rate of the fund source (UC 4.2 step 5). Not worked out until route 1.8 is written:
+   * left empty, and no reason is asked for a rate typed over it (ruling of 18/12).
+   */
+  suggestedBookRate: string | null;
+}
+
+/** An entry checked against the catalogues as they are now. */
+export interface IPreparedEntry {
+  header: IJournalEntryInput;
+  lines: IPreparedLine[];
+  period: TPeriodLookup;
+  accounts: ReadonlyMap<string, IPostingAccount>;
+  references: ILineReferences;
+  voucherType: IPostingVoucherType | null;
+  /** Sorted by `sortJournalIssues`. ERROR refuses the save; WARNING goes back with the draft. */
+  issues: IJournalIssue[];
+  totalAmount: number;
+  missingAttachmentReasons: EMissingAttachmentReason[];
+}
+
+/** What the check knows of the entry besides what the form sends. */
+export interface IPrepareOptions {
+  /** The saved entry, left out of the duplicate check of the document number. */
+  entryId: string | null;
+  origin: EJournalEntryOrigin;
+  reversalOf: IReversalOriginal | null;
+  /** By line id: what each saved line pointed to (data-design 5.1 step 2). */
+  savedLines?: ReadonlyMap<string, TLineReferenceValues>;
+  /**
+   * Saving: the periods to hold FOR SHARE with the one of the posting date, oldest first (the
+   * period the draft was saved in, when its date changes). `null` checks without a lock.
+   */
+  lockPeriodIds: readonly string[] | null;
+  attachedFileCount: number;
+}
+
+const unique = (ids: readonly (string | null)[]): string[] => [
+  ...new Set(ids.filter((id): id is string => id !== null)),
+];
+
+/**
+ * UC 4.2 steps 5 and 9 (data-design 5.1 steps 1 and 2): the entry put in the form it is saved in,
+ * and everything wrong with it, read from the catalogues through `LedgerCatalogService`. Saving
+ * reads them under the locks of 5.1, a preview without.
+ */
+@Injectable()
+export class JournalEntryCheckService {
+  constructor(
+    private readonly catalog: LedgerCatalogService,
+    private readonly numbering: JournalNumberingService,
+  ) {}
+
+  async prepare(
+    tx: TTx,
+    companyId: string,
+    input: IJournalEntryInput,
+    options: IPrepareOptions,
+  ): Promise<IPreparedEntry> {
+    const header = normalizeEntryHeader(input);
+    await this.assertCurrency(tx, header.currencyCode);
+    await this.assertTemplate(tx, header.templateId);
+    const period = await this.readPeriod(tx, companyId, header.postingDate, options.lockPeriodIds);
+    const accounts = await this.catalog.readAccounts(
+      tx,
+      companyId,
+      unique(header.lines.map(({ accountId }) => accountId)),
+      { lock: options.lockPeriodIds !== null },
+    );
+    const references = await this.catalog.readLineReferences(tx, companyId, {
+      partnerIds: unique(header.lines.map(({ partnerId }) => partnerId)),
+      employeeIds: unique(header.lines.map(({ employeeId }) => employeeId)),
+      departmentIds: unique(header.lines.map(({ departmentId }) => departmentId)),
+      expenseItemIds: unique(header.lines.map(({ expenseItemId }) => expenseItemId)),
+      projectIds: unique(header.lines.map(({ projectId }) => projectId)),
+      projectSubItemIds: unique(header.lines.map(({ projectItemId }) => projectItemId)),
+      cashSourceIds: unique(header.lines.map(({ fundSourceId }) => fundSourceId)),
+    });
+    const voucherType =
+      header.documentTypeId === null
+        ? null
+        : await this.catalog.findVoucherType(tx, companyId, header.documentTypeId);
+    const lines = this.prepareLines(header, accounts, references);
+    const issues = await this.findIssues(tx, companyId, header, lines, options, {
+      period,
+      accounts,
+      references,
+      voucherType,
+    });
+    return {
+      header,
+      lines,
+      period,
+      accounts,
+      references,
+      voucherType,
+      issues,
+      totalAmount: totalOf(lines),
+      missingAttachmentReasons: findMissingAttachmentReasons({
+        origin: options.origin,
+        isFileAskedByDocumentType: voucherType?.attachmentRequired ?? false,
+        lines: lines.map(({ accountId, rateType }) => ({
+          manualEntryControl: accounts.get(accountId)?.manualControl ?? EManualEntryControl.Free,
+          rateType,
+        })),
+        attachedFileCount: options.attachedFileCount,
+      }),
+    };
+  }
+
+  /** The lines as the cash lines read them. */
+  toCashFlowSource(prepared: IPreparedEntry): ICashFlowSourceLine[] {
+    return prepared.lines.map((line) => ({
+      lineNo: line.lineNo,
+      pairNo: line.pairNo,
+      accountId: line.accountId,
+      accountCode: prepared.accounts.get(line.accountId)?.code ?? '',
+      debit: line.debit,
+      credit: line.credit,
+      partnerId: line.partnerId,
+    }));
+  }
+
+  /** The table takes no entry in a currency the catalogue does not have in use. */
+  private async assertCurrency(tx: TTx, currencyCode: string): Promise<void> {
+    if (!(await this.catalog.isCurrencyActive(tx, currencyCode))) {
+      throw journalEntryErrors.rejected(`currencyCode: ${currencyCode} is not a currency in use`);
+    }
+  }
+
+  /** The sample entry the form was filled from (QT-07) must be one of the catalogue. */
+  private async assertTemplate(tx: TTx, templateId: string | null): Promise<void> {
+    if (templateId !== null && (await tx.sampleEntry.count({ where: { id: templateId } })) === 0) {
+      throw journalEntryErrors.rejected(`templateId: ${templateId} is not a sample entry`);
+    }
+  }
+
+  /**
+   * Data-design 5.1 step 3: the period of the posting date, held FOR SHARE with the others asked
+   * for, in the order of their dates, and read again under the lock: FIN-02 does not lock it
+   * until the save ends.
+   */
+  private async readPeriod(
+    tx: TTx,
+    companyId: string,
+    postingDate: string,
+    lockPeriodIds: readonly string[] | null,
+  ): Promise<TPeriodLookup> {
+    const lookup = await this.catalog.findPeriodByDate(tx, companyId, postingDate);
+    if (lockPeriodIds === null) {
+      return lookup;
+    }
+    const locked = await this.catalog.lockPeriods(
+      tx,
+      companyId,
+      unique([lookup.period?.id ?? null, ...lockPeriodIds]),
+    );
+    if (lookup.period === null) {
+      return lookup;
+    }
+    const { id } = lookup.period;
+    const period = locked.find((row) => row.id === id) ?? lookup.period;
+    return { period, issue: null };
+  }
+
+  private prepareLines(
+    header: IJournalEntryInput,
+    accounts: ReadonlyMap<string, IPostingAccount>,
+    references: ILineReferences,
+  ): IPreparedLine[] {
+    const contextOf = (line: IJournalEntryLineInput): IJournalLineContext => {
+      const account = accounts.get(line.accountId);
+      const fundSource =
+        line.fundSourceId === null ? undefined : references.cashSources.get(line.fundSourceId);
+      const expenseItem =
+        line.expenseItemId === null ? undefined : references.expenseItems.get(line.expenseItemId);
+      return {
+        entryCurrency: header.currencyCode,
+        accountCode: account?.code ?? '',
+        tracksForeignCurrency: account?.tracksForeignCurrency ?? false,
+        tracksFundSource: account?.requiresCashSource ?? false,
+        fundSourceCurrency: fundSource?.currencyCode ?? null,
+        isProjectCost: expenseItem?.isProjectCost ?? false,
+      };
+    };
+    const rounded = applyRounding(header.lines.map((line) => normalizeLine(line, contextOf(line))));
+    const contraTexts = composeContraTexts(
+      rounded.map((line, index) => ({
+        lineNo: index + 1,
+        pairNo: line.pairNo,
+        debit: line.debit,
+        credit: line.credit,
+        accountCode: accounts.get(line.accountId)?.code ?? '',
+      })),
+    );
+    return rounded.map((line, index) => ({
+      ...line,
+      lineNo: index + 1,
+      contraAccountText: contraTexts[index] ?? '',
+      suggestedBookRate: null,
+    }));
+  }
+
+  private async findIssues(
+    tx: TTx,
+    companyId: string,
+    header: IJournalEntryInput,
+    lines: readonly IPreparedLine[],
+    options: IPrepareOptions,
+    facts: Pick<IPreparedEntry, 'period' | 'accounts' | 'references' | 'voucherType'>,
+  ): Promise<IJournalIssue[]> {
+    const firstPeriodStart = await this.findFirstPeriodStart(tx, companyId);
+    const draftIssues = findDraftIssues({
+      // `suggestedBookRate` is null: nothing is compared with a rate not worked out.
+      entry: { ...header, lines },
+      origin: options.origin,
+      reversalOf: options.reversalOf,
+      period: facts.period,
+      firstPeriodStart,
+      accounts: facts.accounts,
+      references: facts.references,
+      voucherType: facts.voucherType,
+      savedLines: options.savedLines,
+    });
+    const numberIssues = await this.findDocumentNumberIssues(tx, companyId, header, options, facts);
+    return sortJournalIssues(
+      mergeDocumentInfoIssues([...draftIssues, ...findEntryRateIssues(header), ...numberIssues]),
+    );
+  }
+
+  /** UC 4.2 9f and the warnings of QT-09, QT-10 g, k: only with a type and a date to number by. */
+  private async findDocumentNumberIssues(
+    tx: TTx,
+    companyId: string,
+    header: IJournalEntryInput,
+    options: IPrepareOptions,
+    { voucherType }: Pick<IPreparedEntry, 'voucherType'>,
+  ): Promise<IJournalIssue[]> {
+    const { documentTypeId, documentDate } = header;
+    if (documentTypeId === null || documentDate === null || voucherType === null) {
+      return [];
+    }
+    const [lookup] = await this.catalog.resolveNumberingRules(
+      tx,
+      companyId,
+      [{ voucherTypeId: documentTypeId, date: documentDate }],
+      { lock: false },
+    );
+    if (lookup === undefined) {
+      return [];
+    }
+    return this.numbering.findDocumentNumberIssues(tx, companyId, {
+      entryId: options.entryId,
+      origin: options.origin,
+      source: header.documentNumberSource,
+      documentTypeId,
+      documentDate,
+      documentNumber:
+        header.documentNumberSource === EDocumentNumberSource.Manual ? header.documentNumber : null,
+      lookup,
+      posting: false,
+    });
+  }
+
+  private async findFirstPeriodStart(tx: TTx, companyId: string): Promise<string | null> {
+    const company = await tx.company.findUniqueOrThrow({
+      where: { id: companyId },
+      select: { firstPeriodStart: true },
+    });
+    return company.firstPeriodStart === null ? null : fromDateColumn(company.firstPeriodStart);
+  }
+}
