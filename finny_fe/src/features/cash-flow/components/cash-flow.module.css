@@ -1,0 +1,275 @@
+/* "Dòng tiền" (FIN-13 UC 4.14; Figma 758:29310): header, callouts, filters, one card, and the
+   boxes "Sửa chỉ tiêu" and "Gán chỉ tiêu". */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-width: 0;
+}
+
+.cardTitle,
+.footnote,
+.message {
+  margin: 0;
+}
+
+.cardAside,
+.footnote {
+  color: var(--mindra-muted-foreground);
+}
+
+/* The filters: one field a row on a phone, one row from a tablet up (Figma 743:75439). */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+/* `div.` outranks the fit-content width of the select whatever order the sheets load in. */
+div.select {
+  width: 100%;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-block-size: var(--mindra-input-height);
+  font-size: var(--mindra-font-size-sm);
+  line-height: var(--mindra-font-line-height-sm);
+  cursor: pointer;
+}
+
+/* The table runs edge to edge. `clip`, unlike `hidden`, keeps the sticky header of the grid. */
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardAside {
+  margin-inline-start: auto;
+}
+
+/* The columns are wider than the card (chốt 6b L2): the table scrolls sideways. */
+.scroll {
+  overflow-x: auto;
+}
+
+.stale {
+  opacity: 0.6;
+}
+
+/* "Diễn giải" is 200px (chốt 6b L2); a longer text ends in "…" and shows whole on hover. */
+td.description {
+  min-width: 12.5rem;
+  max-width: 12.5rem;
+}
+
+td.indicator {
+  max-width: 16.25rem;
+}
+
+.clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.withBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* "Sửa chỉ tiêu": words in the colour of a link, opening the box (chốt 6b L1). */
+.textButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-primary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  text-decoration: underline;
+}
+
+.textButton:disabled {
+  color: var(--mindra-muted-foreground);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.textButton:focus-visible {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-space-0-5);
+}
+
+/* Named for screen readers only: the design leaves the header of the last column empty. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.footnote {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* The boxes. "Sửa chỉ tiêu" is 640px wide (Figma 743:75439). */
+dialog.editDialog {
+  max-width: 40rem;
+}
+
+.dialogForm {
+  display: contents;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-width: 0;
+}
+
+/* A red star after the label. `aria-required` already says it to screen readers. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+/* "Chỉ tiêu mới" and "Số tiền" side by side from a tablet up. */
+.choiceRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3);
+}
+
+.startButton {
+  align-self: flex-start;
+}
+
+/* The parts of a split (Figma 743:75811). */
+.parts {
+  overflow-x: auto;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+td.partNo {
+  width: 3.5rem;
+}
+
+td.partAmount {
+  width: 10rem;
+}
+
+td.partAction {
+  width: 4.5rem;
+}
+
+.partField {
+  min-width: 12rem;
+}
+
+/* The total of the parts and the sentence of 4a are red while the parts do not add up. */
+.mismatch,
+td.mismatch {
+  color: var(--mindra-destructive);
+}
+
+.total {
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.dialogFooter {
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+
+/* The box while its line is read. */
+.loadingBlock {
+  block-size: 8rem;
+}
+
+.lockMark {
+  color: var(--mindra-foreground);
+}
+
+/* "Dòng tiền" and "Chỉ tiêu đang gắn" are read, not typed. */
+/* Read-only amount: muted like a disabled input, still selectable. */
+.readOnly {
+  background: var(--mindra-muted);
+  color: var(--mindra-muted-foreground);
+}
+
+/* Looks like a read-only input, but wraps a long sentence instead of cutting it. */
+.readOnlyText {
+  display: block;
+  min-block-size: var(--mindra-input-height);
+  padding: calc(var(--mindra-space-1) + 0.0625rem) var(--mindra-input-padding-x);
+  border: var(--mindra-input-border-width) solid var(--mindra-input);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-muted);
+  color: var(--mindra-muted-foreground);
+  font-size: var(--mindra-input-font-size);
+  line-height: var(--mindra-font-line-height-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 48rem) {
+  .filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  .periodField {
+    width: 11.5rem;
+  }
+
+  .indicatorField {
+    width: 11.25rem;
+  }
+
+  .sourceField {
+    width: 10rem;
+  }
+
+  .bulkButton {
+    margin-inline-start: auto;
+  }
+
+  .choiceRow {
+    grid-template-columns: minmax(0, 1fr) 10rem;
+    align-items: start;
+  }
+
+  .dialogFooter {
+    flex-direction: row;
+    align-items: center;
+  }
+}

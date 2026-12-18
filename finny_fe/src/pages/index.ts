@@ -43,3 +43,4 @@ export * from './reverse-journal-entry-page';
 export * from './general-ledger-page';
 export * from './sub-ledger-page';
 export * from './reconciliation-page';
+export * from './cash-flow-page';
