@@ -6,7 +6,10 @@ import {
   IAccountExport,
   IAccountRaisePreview,
   IAccountView,
+  IAccountingLookups,
   IAccountingOverview,
+  ECashSourceKind,
+  IEmployeeLookup,
   COMPANY_CURRENCY,
   EAccountingRegime,
   EApiErrorCode,
@@ -773,3 +776,40 @@ export const accountingOverviewSchema = z.strictObject({
   payrollImportCount: z.number().int().nonnegative(),
   entryImportCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IAccountingOverview>;
+
+export const accountingLookupsSchema = z.strictObject({
+  documentTypes: z.array(codedRefSchema),
+  currencies: z.array(
+    z.strictObject({
+      code: z.string(),
+      name: z.string(),
+      decimals: z.number().int().nonnegative(),
+      isBase: z.boolean(),
+    }),
+  ),
+  cashSources: z.array(
+    z.strictObject({
+      ...codedRefSchema.shape,
+      kind: z.enum(ECashSourceKind),
+      currencyCode: z.string(),
+      account: codedRefSchema,
+    }),
+  ),
+  expenseItems: z.array(
+    z.strictObject({
+      ...codedRefSchema.shape,
+      parentId: z.uuid().nullable(),
+      level: z.number().int().positive(),
+      isDeductible: z.boolean(),
+    }),
+  ),
+  projects: z.array(z.strictObject({ ...codedRefSchema.shape, subItems: z.array(codedRefSchema) })),
+}) satisfies z.ZodType<IAccountingLookups>;
+
+export const employeeLookupsSchema = z.array(
+  z.strictObject({
+    ...codedRefSchema.shape,
+    department: codedRefSchema.nullable(),
+    isResigned: z.boolean(),
+  }),
+) satisfies z.ZodType<IEmployeeLookup[]>;

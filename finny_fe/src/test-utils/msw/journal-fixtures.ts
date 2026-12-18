@@ -409,8 +409,16 @@ export const employeeLookupFixture: IEmployeeLookup[] = [
     code: 'NV0012',
     name: 'Nguyễn Văn An',
     department: { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán' },
+    isResigned: false,
   },
-  { id: 'emp-31', code: 'NV0031', name: 'Lê Thị An Nhiên', department: null },
+  // Found by name after leaving (FIN-01 QT-43.1b).
+  {
+    id: 'emp-31',
+    code: 'NV0031',
+    name: 'Lê Thị An Nhiên',
+    department: { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán' },
+    isResigned: true,
+  },
 ];
 
 /** Figma 385:700 as Mindra sees it on 28/01/2027, with one earlier period that is locked. */

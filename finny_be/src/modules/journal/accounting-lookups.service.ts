@@ -1,0 +1,149 @@
+import {
+  EMPLOYEE_LOOKUP_LIMIT,
+  IAccountingLookups,
+  ICashSourceLookup,
+  ICodedRef,
+  ICurrencyLookup,
+  IEmployeeLookup,
+  IExpenseItemLookup,
+  IProjectLookup,
+  RESIGNED_EMPLOYEE_NAME_SEARCH_MIN_LENGTH,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import {
+  CashSourceStatus,
+  CatalogStatus,
+  EmployeeStatus,
+  ExpenseItemStatus,
+  ProjectStatus,
+} from '@prisma/client';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { escapeLikePattern } from '../../database/prisma-filters';
+import { PrismaService } from '../../database/prisma.service';
+import { workingCompanyOf } from '../accounts/account-reads.service';
+
+const CODED_REF = { id: true, code: true, name: true } as const;
+const BY_CODE = { code: 'asc' } as const;
+
+/**
+ * The lists the entry form and the filters of the books choose from (FIN-13 UC 4.2, bảng 4.2a and
+ * 4.2b). They are FIN-02 catalogues and FIN-01 employees, read here for whoever may see the books:
+ * the screens of those modules ask for their own permission.
+ *
+ * Only rows in use are offered, and of the working company where a catalogue is per company
+ * (FIN-02 QT-57b).
+ */
+@Injectable()
+export class AccountingLookupsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async read(user: IAuthUser): Promise<IAccountingLookups> {
+    const companyId = workingCompanyOf(user);
+    const [documentTypes, currencies, cashSources, expenseItems, projects] = await Promise.all([
+      this.findDocumentTypes(),
+      this.findCurrencies(),
+      this.findCashSources(companyId),
+      this.findExpenseItems(),
+      this.findProjects(companyId),
+    ]);
+    return { documentTypes, currencies, cashSources, expenseItems, projects };
+  }
+
+  /**
+   * FIN-01 QT-26.1e: code, name and department, of the working company. A resigned employee is
+   * found only by the whole code or by three characters of the name (QT-43.1b).
+   */
+  async searchEmployees(user: IAuthUser, term: string): Promise<IEmployeeLookup[]> {
+    const ids = await this.findEmployeeIds(workingCompanyOf(user), term);
+    const rows = await this.prisma.employee.findMany({
+      where: { id: { in: ids } },
+      orderBy: BY_CODE,
+      select: {
+        id: true,
+        code: true,
+        fullName: true,
+        status: true,
+        department: { select: CODED_REF },
+      },
+    });
+    return rows.map(({ id, code, fullName, status, department }) => ({
+      id,
+      code,
+      name: fullName,
+      department,
+      isResigned: status === EmployeeStatus.RESIGNED,
+    }));
+  }
+
+  /** "anh" finds "Ánh": both sides lose their accents and case (extension `unaccent`). */
+  private async findEmployeeIds(companyId: string, term: string): Promise<string[]> {
+    const pattern = `%${escapeLikePattern(term)}%`;
+    const namesResigned = [...term].length >= RESIGNED_EMPLOYEE_NAME_SEARCH_MIN_LENGTH;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "employees"
+      WHERE "companyId" = ${companyId}
+        AND (
+          ("status" = ${EmployeeStatus.ACTIVE}::"EmployeeStatus"
+            AND (unaccent(lower("code")) LIKE unaccent(lower(${pattern}))
+                 OR unaccent(lower("fullName")) LIKE unaccent(lower(${pattern}))))
+          OR ("status" = ${EmployeeStatus.RESIGNED}::"EmployeeStatus"
+            AND (unaccent(lower("code")) = unaccent(lower(${term}))
+                 OR (${namesResigned}
+                     AND unaccent(lower("fullName")) LIKE unaccent(lower(${pattern}))))))
+      ORDER BY "code"
+      LIMIT ${EMPLOYEE_LOOKUP_LIMIT}`;
+    return rows.map(({ id }) => id);
+  }
+
+  private findDocumentTypes(): Promise<ICodedRef[]> {
+    return this.prisma.voucherType.findMany({
+      where: { status: CatalogStatus.ACTIVE },
+      orderBy: BY_CODE,
+      select: CODED_REF,
+    });
+  }
+
+  private findCurrencies(): Promise<ICurrencyLookup[]> {
+    return this.prisma.currency.findMany({
+      where: { status: CatalogStatus.ACTIVE },
+      orderBy: BY_CODE,
+      select: { code: true, name: true, decimals: true, isBase: true },
+    });
+  }
+
+  private findCashSources(companyId: string): Promise<ICashSourceLookup[]> {
+    return this.prisma.cashSource.findMany({
+      where: { companyId, status: CashSourceStatus.ACTIVE },
+      orderBy: BY_CODE,
+      select: {
+        ...CODED_REF,
+        kind: true,
+        currencyCode: true,
+        account: { select: CODED_REF },
+      },
+    });
+  }
+
+  private findExpenseItems(): Promise<IExpenseItemLookup[]> {
+    return this.prisma.expenseItem.findMany({
+      where: { status: ExpenseItemStatus.ACTIVE },
+      orderBy: BY_CODE,
+      select: { ...CODED_REF, parentId: true, level: true, isDeductible: true },
+    });
+  }
+
+  private findProjects(companyId: string): Promise<IProjectLookup[]> {
+    return this.prisma.project.findMany({
+      where: { companyId, status: ProjectStatus.IN_PROGRESS },
+      orderBy: BY_CODE,
+      select: {
+        ...CODED_REF,
+        subItems: {
+          where: { status: CatalogStatus.ACTIVE },
+          orderBy: BY_CODE,
+          select: CODED_REF,
+        },
+      },
+    });
+  }
+}

@@ -343,5 +343,5 @@ export const accountingLookupsSchema = z.object({
 }) satisfies z.ZodType<IAccountingLookups>;
 
 export const employeeLookupsSchema = z.array(
-  codedRefSchema.extend({ department: codedRefSchema.nullable() }),
+  codedRefSchema.extend({ department: codedRefSchema.nullable(), isResigned: z.boolean() }),
 ) satisfies z.ZodType<IEmployeeLookup[]>;

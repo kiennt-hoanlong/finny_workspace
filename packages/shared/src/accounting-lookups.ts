@@ -56,14 +56,27 @@ export interface IAccountingLookups {
 }
 
 export interface IEmployeeLookupQuery {
-  /** Part of a code or a name, accents and case ignored. */
+  /** Part of a code or a name, accents and case ignored. Blank: the first employees by code. */
   q: string;
 }
 
-/** An employee of the working company, for a line that names one. */
+/**
+ * An employee of the working company, for a line that names one: the short list of FIN-01
+ * QT-26.1e, read without View on the employee records.
+ */
 export interface IEmployeeLookup extends ICodedRef {
   department: ICodedRef | null;
+  /** "Đã nghỉ việc", shown beside the name. */
+  isResigned: boolean;
 }
 
 /** `GET /accounting/lookups/employees` answers this many at most, by code. */
 export const EMPLOYEE_LOOKUP_LIMIT = 20;
+
+export const EMPLOYEE_LOOKUP_SEARCH_MAX_LENGTH = 100;
+
+/**
+ * FIN-01 QT-43.1b: a resigned employee is offered only when searched for by name, which is the
+ * whole code or this many characters of the name.
+ */
+export const RESIGNED_EMPLOYEE_NAME_SEARCH_MIN_LENGTH = 3;
