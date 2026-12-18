@@ -1,0 +1,69 @@
+/* The top of a book (Figma 738:45410): crumbs, the title row 32px high, the company line. */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  margin-inline-end: var(--mindra-space-1-5);
+  content: '›' / '';
+}
+
+.back {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-space-8);
+}
+
+/* A long title, such as the number and the description of an entry, breaks rather than overflows. */
+.title {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons sit at the end of the row, and go under the title where the row is too narrow. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.company {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+@media (width < 48rem) {
+  /* As the other lists of the app: a phone shows only the way back. */
+  .crumb[aria-current] {
+    display: none;
+  }
+
+  .back::before {
+    margin-inline-end: var(--mindra-space-1);
+    content: '‹' / '';
+  }
+}

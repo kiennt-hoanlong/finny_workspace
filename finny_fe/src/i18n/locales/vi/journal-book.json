@@ -1,1 +1,22 @@
-{}
+{
+  "header": {
+    "breadcrumb": "Đường dẫn",
+    "accounting": "Kế toán",
+    "books": "Sổ sách",
+    "form": "Mẫu {{code}}",
+    "company": "Công ty: {{company}}",
+    "companyScope": "Công ty: {{company}}, {{scope}}"
+  },
+  "tabs": {
+    "label": "Sổ sách",
+    "journal": "Nhật ký chung",
+    "generalLedger": "Sổ cái",
+    "subLedger": "Sổ chi tiết",
+    "drafts": "Bút toán nháp và đã hủy"
+  },
+  "incident": {
+    "title": "Sổ của {{company}} đang có sự cố sửa dữ liệu ở kỳ {{period}}, số liệu có thể đã bị sửa ngoài Finny",
+    "titleMany": "Sổ của {{company}} đang có sự cố sửa dữ liệu ở các kỳ {{periods}}, số liệu có thể đã bị sửa ngoài Finny",
+    "description": "Kế toán trưởng xem sự cố ở Quản trị › Sự cố sửa dữ liệu."
+  }
+}

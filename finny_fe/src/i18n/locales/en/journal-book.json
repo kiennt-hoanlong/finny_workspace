@@ -1,1 +1,22 @@
-{}
+{
+  "header": {
+    "breadcrumb": "Breadcrumb",
+    "accounting": "Accounting",
+    "books": "Books",
+    "form": "Form {{code}}",
+    "company": "Company: {{company}}",
+    "companyScope": "Company: {{company}}, {{scope}}"
+  },
+  "tabs": {
+    "label": "Books",
+    "journal": "General journal",
+    "generalLedger": "General ledger",
+    "subLedger": "Sub-ledger",
+    "drafts": "Draft and cancelled entries"
+  },
+  "incident": {
+    "title": "The books of {{company}} have an open data tampering incident in period {{period}}; figures may have been changed outside Finny",
+    "titleMany": "The books of {{company}} have open data tampering incidents in periods {{periods}}; figures may have been changed outside Finny",
+    "description": "The chief accountant reviews incidents under Administration › Data tampering incidents."
+  }
+}
