@@ -11,10 +11,10 @@ describe('FileStorageService', () => {
 
   beforeEach(async () => {
     directory = await mkdtemp(path.join(tmpdir(), 'finny-storage-'));
-    storage = new FileStorageService({ get: () => directory } as unknown as ConfigService<
-      TEnv,
-      true
-    >);
+    const env: Partial<TEnv> = { FILE_STORAGE_DRIVER: 'local', FILE_STORAGE_DIR: directory };
+    storage = new FileStorageService({
+      get: (name: keyof TEnv) => env[name],
+    } as unknown as ConfigService<TEnv, true>);
   });
 
   afterEach(async () => {

@@ -38,6 +38,10 @@ services:
       PII_HASH_KEY: ${PII_HASH_KEY:?set PII_HASH_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
+      # Uploaded files: on the `files` volume, or in a Cloud Storage bucket once the GitHub
+      # Environment sets FILE_STORAGE_DRIVER=gcs and GCS_BUCKET (docs/operations.md, mục 12).
+      FILE_STORAGE_DRIVER: ${FILE_STORAGE_DRIVER:-local}
+      GCS_BUCKET: ${GCS_BUCKET:-}
       FILE_STORAGE_DIR: /app/finny_be/storage
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
       # The address users open (GitHub Environment variable WEB_APP_URL): notices link to it.
@@ -45,7 +49,7 @@ services:
     networks: [default, infra]
     ports:
       - '127.0.0.1:4000:4000'
-    # Bank documents (FIN-01 QT-44.2): back this volume up with the database.
+    # Uploaded files while FILE_STORAGE_DRIVER is local: back this volume up with the database.
     volumes:
       - files:/app/finny_be/storage
 
