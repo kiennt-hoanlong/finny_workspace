@@ -108,9 +108,9 @@ export const limitBackendBody = bodyLimit({
 /** The routes that take a file, as a `multipart/form-data` body. Every other write is JSON. */
 const FILE_UPLOAD_PATHS = [
   '/journal-entries/attachments/upload',
-  '/fiscal-years/files',
-  '/cash-sources/files',
-  '/approvals/files',
+  '/fiscal-years/attachments/upload',
+  '/cash-sources/attachments/upload',
+  '/approvals/attachments/upload',
 ];
 
 /**

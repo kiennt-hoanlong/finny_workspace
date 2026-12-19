@@ -6,7 +6,7 @@ import {
   EPermissionAction,
   EStoredFilePurpose,
   hasPermission,
-  IStoredFileRef,
+  IUploadedStoredFile,
 } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -25,8 +25,8 @@ export interface IUploadTarget {
 }
 
 /**
- * The upload routes of FIN-02 and FIN-21 (`POST /fiscal-years/files`, `/cash-sources/files`,
- * `/approvals/files`), on the FIN-13 model: a route a module, its files kept for the working
+ * The upload routes of FIN-02 and FIN-21 (`POST /fiscal-years/attachments/upload`,
+ * `/cash-sources/attachments/upload`, `/approvals/attachments/upload`), on the FIN-13 model: a route a module, its files kept for the working
  * company and for its purpose, so a record takes only files uploaded for it (FIN-21 QT-22).
  */
 @Injectable()
@@ -42,7 +42,7 @@ export class FileUploadsService {
     file: IUploadedFile | undefined,
     target: IUploadTarget,
     request: { context: IAuditContext; path: string },
-  ): Promise<IStoredFileRef> {
+  ): Promise<IUploadedStoredFile> {
     const fileName = file ? readUploadedFileName(file.originalname) : '';
     if (!file || fileName.trim() === '') {
       throw new BadRequestException('A named file is required');

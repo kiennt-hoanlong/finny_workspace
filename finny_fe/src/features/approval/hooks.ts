@@ -75,7 +75,7 @@ export const useApprovalSendMutation = <TData>(
   return useMutation({
     mutationFn: async ({ reason, files }: IApprovalSendDraft) => {
       const uploaded = await Promise.all(files.map(uploadApprovalEvidence));
-      return send({ reason, evidenceFileIds: uploaded.map(({ id }) => id) });
+      return send({ reason, evidenceFileIds: uploaded.map(({ storedFileId }) => storedFileId) });
     },
     onSuccess: async (data) => {
       await Promise.all([refreshAccess(), refreshApprovals()]);

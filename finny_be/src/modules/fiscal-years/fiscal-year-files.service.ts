@@ -16,7 +16,7 @@ export interface IFiscalYearFileContent {
 
 /**
  * The two files of a fiscal year (Bảng 4.3 rows 9 and 12), read through their year. They are
- * uploaded by `POST /fiscal-years/files` and attached when the year is saved; one never attached
+ * uploaded by `POST /fiscal-years/attachments/upload` and attached when the year is saved; one never attached
  * is removed by the 02:00 job, one taken off its year is kept.
  */
 @Injectable()

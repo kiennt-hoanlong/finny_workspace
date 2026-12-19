@@ -28,8 +28,8 @@ interface IRequestOptions {
 const replySchema = z.looseObject({ data: z.unknown().optional(), code: z.string().optional() });
 
 /**
- * `POST <module>/files` (multipart): the upload route of a module (`/cash-sources/files`,
- * `/fiscal-years/files`, `/approvals/files`), with the working company as every write.
+ * `POST <module>/attachments/upload` (multipart, FIN-13 model): the upload route of a module,
+ * with the working company as every write.
  */
 export const uploadFile = async (
   baseUrl: string,

@@ -4,7 +4,7 @@ import {
   EPermissionAction,
   EStoredFilePurpose,
   IFiscalYearDefaults,
-  IStoredFileRef,
+  IUploadedStoredFile,
 } from '@finny/shared';
 import {
   Body,
@@ -86,7 +86,7 @@ export class FiscalYearsController {
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
     @RequestPath() path: string,
-  ): Promise<IStoredFileRef> {
+  ): Promise<IUploadedStoredFile> {
     return this.uploads.upload(
       user,
       file,

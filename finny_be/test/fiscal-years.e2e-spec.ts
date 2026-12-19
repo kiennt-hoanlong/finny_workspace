@@ -26,7 +26,7 @@ import { resetDatabase } from './support/database';
 import {
   accountingPeriodSchema,
   fiscalYearDefaultsSchema,
-  fiscalYearFileSchema,
+  uploadedFileSchema,
   fiscalYearSchema,
   mentionsSchema,
 } from './support/schemas';
@@ -78,9 +78,10 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     return accountingPeriodSchema.array().parse(reply.data);
   };
   const upload = (session: ISession, fileName: string, bytes: Buffer): Promise<IReply> =>
-    uploadFile(app.baseUrl, session, '/fiscal-years/files', fileName, bytes);
-  const uploaded = async (session: ISession, fileName: string, bytes: Buffer) =>
-    fiscalYearFileSchema.parse((await upload(session, fileName, bytes)).data);
+    uploadFile(app.baseUrl, session, '/fiscal-years/attachments/upload', fileName, bytes);
+  const uploaded = async (session: ISession, fileName: string, bytes: Buffer) => ({
+    id: uploadedFileSchema.parse((await upload(session, fileName, bytes)).data).storedFileId,
+  });
   /** The answer to a download of the tax notice; the body is a file, not JSON. */
   const downloadStatus = async (session: ISession, id: string): Promise<number> => {
     const response = await fetch(`${app.baseUrl}/fiscal-years/${id}/files/tax-notice`, {
@@ -651,11 +652,11 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       const other = await uploadFile(
         app.baseUrl,
         ktt,
-        '/cash-sources/files',
+        '/cash-sources/attachments/upload',
         'a.pdf',
         Buffer.from('x'),
       );
-      const file = fiscalYearFileSchema.parse(other.data);
+      const file = { id: uploadedFileSchema.parse(other.data).storedFileId };
 
       const reply = await open(ktt, { ...calendarYear(2025), taxNoticeFileId: file.id });
 

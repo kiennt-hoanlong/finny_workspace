@@ -3,6 +3,7 @@ import {
   EApiErrorCode,
   EStoredFilePurpose,
   IStoredFileRef,
+  IUploadedStoredFile,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -55,11 +56,12 @@ export class UploadedFilesService {
 
   /**
    * 3l, 3m: 20 MB at most; a storage that fails leaves no row, and the form keeps what was typed.
+   * A file of the same content the company already keeps is named, not refused (FIN-21 QT-16).
    */
   async upload(
     owner: IStoredFileOwner,
     { fileName, bytes }: { fileName: string; bytes: Buffer },
-  ): Promise<IStoredFileRef> {
+  ): Promise<IUploadedStoredFile> {
     // Multer stops a larger file first; this keeps the rule should the limit move.
     if (bytes.length > UPLOAD_FILE_MAX_BYTES) {
       throw new AppException(
@@ -79,7 +81,8 @@ export class UploadedFilesService {
         'The file was not stored',
       );
     }
-    return this.prisma.storedFile.create({
+    const contentHash = createHash('sha256').update(bytes).digest('hex');
+    const stored = await this.prisma.storedFile.create({
       data: {
         storageKey,
         fileName,
@@ -88,10 +91,21 @@ export class UploadedFilesService {
         uploadedById: owner.uploadedById,
         companyId: owner.companyId,
         purpose: owner.purpose,
-        contentHash: createHash('sha256').update(bytes).digest('hex'),
+        contentHash,
       },
       select: { id: true, fileName: true, sizeBytes: true },
     });
+    const duplicate = await this.prisma.storedFile.findFirst({
+      where: { companyId: owner.companyId, contentHash, id: { not: stored.id } },
+      select: { id: true, fileName: true },
+      orderBy: { uploadedAt: 'asc' },
+    });
+    return {
+      storedFileId: stored.id,
+      fileName: stored.fileName,
+      byteSize: stored.sizeBytes,
+      duplicateOf: duplicate && { storedFileId: duplicate.id, fileName: duplicate.fileName },
+    };
   }
 
   /**

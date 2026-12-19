@@ -27,7 +27,19 @@ export const UPLOAD_FILE_MAX_BYTES = 20 * 1024 * 1024;
 
 export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
 
-/** A stored file as a form names it. */
+/**
+ * The answer of every upload route (FIN-13 model: `POST <module>/attachments/upload`): a file kept,
+ * to attach when its record is saved.
+ */
+export interface IUploadedStoredFile {
+  storedFileId: string;
+  fileName: string;
+  byteSize: number;
+  /** A file of the same content the company already has: warned about, not refused (FIN-21 QT-16). */
+  duplicateOf: { storedFileId: string; fileName: string } | null;
+}
+
+/** A stored file as a record names it once attached. */
 export interface IStoredFileRef {
   id: string;
   fileName: string;

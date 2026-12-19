@@ -3,19 +3,19 @@ import { EApiErrorCode } from '@finny/shared';
 import { apiClient, ApiError, hasErrorCode } from '@/lib';
 
 import { STORED_FILE_FIELD, STORED_FILE_UPLOAD_TIMEOUT_MS } from './config';
-import { storedFileSchema } from './schemas';
+import { uploadedFileSchema } from './schemas';
 
-import type { IStoredFileRef } from '@finny/shared';
+import type { IUploadedStoredFile } from '@finny/shared';
 
 /**
- * Keeps a file in the store through the upload route of a module (`POST <module>/files`, FIN-13
- * model), as multipart/form-data, and answers its id. The form that takes it sends that id when
+ * Keeps a file in the store through the upload route of a module (FIN-13 model:
+ * `POST <module>/attachments/upload`), as multipart/form-data, and answers its `storedFileId`. The form that takes it sends that id when
  * it is saved: only a file uploaded for that module, at the working company, is taken.
  */
-export const uploadFile = async (path: string, file: File): Promise<IStoredFileRef> => {
+export const uploadFile = async (path: string, file: File): Promise<IUploadedStoredFile> => {
   const body = new FormData();
   body.set(STORED_FILE_FIELD, file);
-  return apiClient(path, storedFileSchema, {
+  return apiClient(path, uploadedFileSchema, {
     method: 'POST',
     body,
     timeoutMs: STORED_FILE_UPLOAD_TIMEOUT_MS,

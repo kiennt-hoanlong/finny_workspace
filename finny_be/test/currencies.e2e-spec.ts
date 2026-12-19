@@ -37,7 +37,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
       data: {
         code: `1122${code.length}${Date.now() % 1000}`,
         name: 'Tiền gửi',
-        level: 2,
+        level: 1,
         type: 'ASSET',
       },
     });

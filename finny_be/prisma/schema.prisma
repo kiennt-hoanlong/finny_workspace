@@ -661,6 +661,7 @@ model StoredFile {
   misaExports                   MisaExport[]
 
   @@index([uploadedAt])
+  @@index([companyId, contentHash])
   @@map("stored_files")
 }
 

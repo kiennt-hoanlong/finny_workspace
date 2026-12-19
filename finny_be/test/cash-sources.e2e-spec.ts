@@ -1,10 +1,13 @@
 import {
+  composePermissionCode,
   EAccountType,
   EApiErrorCode,
   EApprovalRequestStatus,
   EAuditAction,
+  EAuditModule,
   EAuditObjectType,
   ECashSourceWarning,
+  EPermissionAction,
 } from '@finny/shared';
 import { CashSourceStatus, CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
@@ -21,6 +24,7 @@ import {
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { companyDetailSchema } from './support/schemas';
 
 const IP = '203.0.113.140';
 
@@ -84,6 +88,11 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     confirmationFileId: null,
     ...rest,
   });
+  /** The edit form: the custodian changes by its own route, never by an edit. */
+  const editDraft = (rest: object = {}) =>
+    Object.fromEntries(
+      Object.entries(bankDraft(rest)).filter(([field]) => field !== 'custodianUserId'),
+    );
   const send = (session: ISession, rest: object = {}): Promise<IReply> =>
     app.api.post('/cash-sources', {
       ...session,
@@ -383,11 +392,11 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       const upload = await uploadFile(
         app.baseUrl,
         ktt,
-        '/cash-sources/files',
+        '/cash-sources/attachments/upload',
         'xac-nhan.pdf',
         Buffer.from('%PDF-1.4'),
       );
-      const fileId = z.object({ id: z.uuid() }).parse(upload.data).id;
+      const fileId = z.object({ storedFileId: z.uuid() }).parse(upload.data).storedFileId;
       const request = await pendingRequest(
         sourceOf(await send(ktt, { confirmationFileId: fileId })).id,
       );
@@ -397,10 +406,10 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         .parse((await app.api.get(`/approvals/${request.id}`, { token: tgd.token })).data);
 
       expect(detail.evidenceFiles).toEqual([{ id: fileId, fileName: 'xac-nhan.pdf' }]);
-      expect(
-        (await app.api.get(`/approvals/${request.id}/files/${fileId}`, { token: tgd.token }))
-          .status,
-      ).toBe(200);
+      const download = await fetch(`${app.baseUrl}/approvals/${request.id}/files/${fileId}`, {
+        headers: { Authorization: `Bearer ${tgd.token}` },
+      });
+      expect([download.status, await download.text()]).toEqual([200, '%PDF-1.4']);
     });
 
     it('R51 a requester locked meanwhile: not confirmed, still waiting', async () => {
@@ -416,7 +425,10 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
 
     it('H45 R65 a CEO requester goes to the other company, or nowhere when there is none', async () => {
       await app.prisma.rolePermission.create({
-        data: { role: CompanyRole.CEO, permissionCode: 'FIN-02:CREATE' },
+        data: {
+          role: CompanyRole.CEO,
+          permissionCode: composePermissionCode(EAuditModule.Fin02, EPermissionAction.Create),
+        },
       });
       const reply = await send(tgd);
       const request = await pendingRequest(sourceOf(reply).id);
@@ -459,7 +471,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         app.api.patch(`/cash-sources/${source.id}`, {
           ...ktt,
           ip: IP,
-          body: { ...bankDraft(rest) },
+          body: editDraft(rest),
         });
 
       expect((await edit({ name: 'VCB Hoàn Long', code: undefined })).status).toBe(200);
@@ -486,7 +498,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
           await app.api.patch(`/cash-sources/${source.id}`, {
             ...ktt,
             ip: IP,
-            body: bankDraft({ name: 'Mới', code: undefined }),
+            body: editDraft({ name: 'Mới', code: undefined }),
           })
         ).code,
       ).toBe(EApiErrorCode.ApprovalTargetLocked);
@@ -501,7 +513,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
           await app.api.patch(`/cash-sources/${source.id}`, {
             ...ktt,
             ip: IP,
-            body: bankDraft({ name: 'Mới', code: undefined, custodianUserId: kt.user.id }),
+            body: editDraft({ name: 'Mới', code: undefined }),
           })
         ).status,
       ).toBe(200);
@@ -562,12 +574,27 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         ip: IP,
         companyId: group.hoanLong.id,
       });
-      const turnOff = () =>
-        app.api.patch(`/companies/${group.hoanLong.id}`, {
+      const turnOff = async () => {
+        const company = companyDetailSchema.parse(
+          (await app.api.get(`/companies/${group.hoanLong.id}`, { token: admin.token })).data,
+        );
+        return app.api.patch(`/companies/${group.hoanLong.id}`, {
           ...admin,
           ip: IP,
-          body: { isDualRoleAllowed: false },
+          body: {
+            name: company.name,
+            shortName: company.shortName,
+            taxCode: company.taxCode,
+            address: company.address,
+            parentId: company.parent?.id ?? null,
+            ownershipRatio: company.ownershipRatio,
+            chiefAccountantId: company.chiefAccountant?.id ?? null,
+            legalRepresentativeId: company.legalRepresentative?.id ?? null,
+            isDualRoleAllowed: false,
+            updatedAt: company.updatedAt,
+          },
         });
+      };
 
       expect(fieldCodes(await turnOff())).toContain(EApiErrorCode.DualRoleCustodianNotCashier);
     });

@@ -4,14 +4,14 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
-import { StoredFileResponseDto } from '../../storage/stored-file-response.dto';
+import { UploadedFileResponseDto } from '../../storage/uploaded-file-response.dto';
 import { UploadTooLargeInterceptor } from './upload-too-large.interceptor';
 
 /** Each upload is held in memory up to 20 MB: fewer per minute than the global limit. */
 const UPLOAD_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
 
 /**
- * `POST <module>/files`: one file as multipart/form-data in the field `file`, 20 MB at most
+ * `POST <module>/attachments/upload` (FIN-13 model): one file as multipart/form-data in the field `file`, 20 MB at most
  * (FIN-01 mục 6 dòng 4), no other field. The handler takes `@UploadedFile()`.
  */
 export const UploadRoute = () =>
@@ -20,7 +20,7 @@ export const UploadRoute = () =>
     ApiBody({
       schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
     }),
-    ApiEnvelope(StoredFileResponseDto, { status: HttpStatus.CREATED }),
+    ApiEnvelope(UploadedFileResponseDto, { status: HttpStatus.CREATED }),
     ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.PAYLOAD_TOO_LARGE, HttpStatus.SERVICE_UNAVAILABLE),
     UseInterceptors(
       UploadTooLargeInterceptor,
@@ -29,5 +29,5 @@ export const UploadRoute = () =>
       }),
     ),
     Throttle(UPLOAD_THROTTLE),
-    Post('files'),
+    Post('attachments/upload'),
   );

@@ -408,7 +408,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(dialog).getByLabelText('Mã nguồn tiền')).toHaveValue('VCB2-HL');
     });
 
-    it('H11 uploads the confirmation to POST /cash-sources/files before the check, by its id', async () => {
+    it('H11 uploads the confirmation to POST /cash-sources/attachments/upload before the check, by its id', async () => {
       renderSources();
       const checked: unknown[] = [];
       server.use(
@@ -432,7 +432,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
     it('R35 says "Tải tệp không thành công" when the store does not keep the file (3m)', async () => {
       renderSources();
       server.use(
-        http.post('*/api/backend/cash-sources/files', () =>
+        http.post('*/api/backend/cash-sources/attachments/upload', () =>
           HttpResponse.json(
             { code: EApiErrorCode.UploadFileNotStored, mentions: [] },
             { status: 503 },

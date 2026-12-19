@@ -41,10 +41,10 @@ const answerUpdate = (
 const answerUpload = () => {
   const uploads: unknown[] = [];
   server.use(
-    http.post('*/api/backend/fiscal-years/files', ({ request }) => {
+    http.post('*/api/backend/fiscal-years/attachments/upload', ({ request }) => {
       uploads.push(request.headers.get('content-type'));
       return HttpResponse.json(
-        { id: 'f-new', fileName: 'bctc.pdf', sizeBytes: 3 },
+        { storedFileId: 'f-new', fileName: 'bctc.pdf', byteSize: 3, duplicateOf: null },
         { status: 201 },
       );
     }),

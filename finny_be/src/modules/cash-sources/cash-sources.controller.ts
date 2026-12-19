@@ -6,7 +6,7 @@ import {
   ICashSourceCheck,
   ICashSourceOptions,
   ICashSourceSaved,
-  IStoredFileRef,
+  IUploadedStoredFile,
 } from '@finny/shared';
 import {
   Body,
@@ -80,7 +80,7 @@ export class CashSourcesController {
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
     @RequestPath() path: string,
-  ): Promise<IStoredFileRef> {
+  ): Promise<IUploadedStoredFile> {
     return this.uploads.upload(
       user,
       file,

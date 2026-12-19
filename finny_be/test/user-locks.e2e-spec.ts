@@ -273,6 +273,8 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
           companyName: 'Mindra',
           departmentId: department.id,
           departmentName: 'Bộ phận QC',
+          cashSourceId: null,
+          cashSourceLabel: null,
         },
       ]);
       expect((await reload(qc)).status).toBe(UserStatus.LOCKED);

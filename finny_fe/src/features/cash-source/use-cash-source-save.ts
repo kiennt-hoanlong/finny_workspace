@@ -17,7 +17,7 @@ import type { TCashSourceFormFile } from './types';
 /** The id of the confirmation the form holds: a file just picked goes to the store first (3l, 3m). */
 const resolveFileId = async (file: TCashSourceFormFile | null): Promise<string | null> => {
   if (file === null) return null;
-  if (file instanceof File) return (await uploadCashSourceFile(file)).id;
+  if (file instanceof File) return (await uploadCashSourceFile(file)).storedFileId;
   return file.id;
 };
 

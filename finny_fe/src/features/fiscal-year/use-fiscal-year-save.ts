@@ -6,7 +6,7 @@ import { createFiscalYear, updateFiscalYear, uploadFiscalYearFile } from './api'
 import { composeCreateInput, composeUpdateInput } from './fiscal-year-view';
 import { STALE_AFTER_WRITE } from './queries';
 
-import type { IFiscalYearDefaults, IFiscalYearFile, IFiscalYearView } from '@finny/shared';
+import type { IFiscalYearDefaults, IFiscalYearView, IUploadedStoredFile } from '@finny/shared';
 
 import type { TFiscalYearFormFile, TFiscalYearFormValues } from './schemas';
 import type { IFiscalYearFileIds } from './types';
@@ -46,14 +46,14 @@ export const useFiscalYearSave = (
   onSaved: (saved: IFiscalYearView) => void,
 ) => {
   const queryClient = useQueryClient();
-  const uploaded = useRef(new Map<File, IFiscalYearFile>());
+  const uploaded = useRef(new Map<File, IUploadedStoredFile>());
 
   const resolveFileId = async (value: TFiscalYearFormFile | null): Promise<string | null> => {
     if (!value) return null;
     if (!value.file) return value.id;
     const stored = uploaded.current.get(value.file) ?? (await uploadFiscalYearFile(value.file));
     uploaded.current.set(value.file, stored);
-    return stored.id;
+    return stored.storedFileId;
   };
 
   return useMutation({

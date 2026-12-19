@@ -21,7 +21,7 @@ const LARGE_BODIES = [
 ] as const;
 
 /**
- * JSON bodies take the default 100 KB, the import above its own limit; files go as multipart to the upload route of their module (`POST <module>/files`). Their parsers go
+ * JSON bodies take the default 100 KB, the import above its own limit; files go as multipart to the upload route of their module (`POST <module>/attachments/upload`). Their parsers go
  * first and the last one leaves a body already read. All carry the name of Nest's own JSON
  * parser, so Nest does not add another.
  */

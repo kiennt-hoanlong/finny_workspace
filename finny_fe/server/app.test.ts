@@ -552,25 +552,26 @@ describe('/api/backend/*', () => {
       expect(received).toEqual({ name: 'hop-dong.pdf', bytes });
     });
 
-    it.each(['/fiscal-years/files', '/cash-sources/files', '/approvals/files'])(
-      'reaches the backend at the upload route %s of a FIN-02 or FIN-21 form',
-      async (route) => {
-        let received: string | null = null;
-        server.use(
-          http.post(`${API}${route}`, async ({ request }) => {
-            const file = (await request.formData()).get('file');
-            if (file instanceof File) received = file.name;
-            return HttpResponse.json({ success: true, data: {} }, { status: 201 });
-          }),
-        );
+    it.each([
+      '/fiscal-years/attachments/upload',
+      '/cash-sources/attachments/upload',
+      '/approvals/attachments/upload',
+    ])('reaches the backend at the upload route %s of a FIN-02 or FIN-21 form', async (route) => {
+      let received: string | null = null;
+      server.use(
+        http.post(`${API}${route}`, async ({ request }) => {
+          const file = (await request.formData()).get('file');
+          if (file instanceof File) received = file.name;
+          return HttpResponse.json({ success: true, data: {} }, { status: 201 });
+        }),
+      );
 
-        const response = await upload(`/api/backend${route}`, {
-          [WORKING_COMPANY_HEADER]: COMPANY_ID,
-        });
+      const response = await upload(`/api/backend${route}`, {
+        [WORKING_COMPANY_HEADER]: COMPANY_ID,
+      });
 
-        expect([response.status, received]).toEqual([201, 'hop-dong.pdf']);
-      },
-    );
+      expect([response.status, received]).toEqual([201, 'hop-dong.pdf']);
+    });
 
     it.each([
       ['does not name the working company: another site could post it', uploadPath, {}],

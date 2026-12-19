@@ -17,7 +17,7 @@ import type {
   ICashSourceSaved,
   ICreateCashSourceInput,
   ISendCashSourceInput,
-  IStoredFileRef,
+  IUploadedStoredFile,
 } from '@finny/shared';
 
 import type {
@@ -33,8 +33,8 @@ const sourcePath = (id: string): string => `${CASH_SOURCES}/${encodeURIComponent
 const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
 
 /** Bảng 4.16 row 15: the bank's confirmation, kept until the source is saved. */
-export const uploadCashSourceFile = async (file: File): Promise<IStoredFileRef> =>
-  uploadFile(`${CASH_SOURCES}/files`, file);
+export const uploadCashSourceFile = async (file: File): Promise<IUploadedStoredFile> =>
+  uploadFile(`${CASH_SOURCES}/attachments/upload`, file);
 
 /** The sources of the working company by code; inactive ones only when asked (bước 1). */
 export const getCashSources = async (

@@ -55,7 +55,9 @@ export class FiscalYearOptionalFieldsDto {
   @NullableCalendarDay('Ngày thông báo')
   taxNoticeDate?: string | null;
 
-  @NullableFileId('A file the caller uploaded with POST /fiscal-years/files; `null` takes it off')
+  @NullableFileId(
+    'A file the caller uploaded with POST /fiscal-years/attachments/upload; `null` takes it off',
+  )
   taxNoticeFileId?: string | null;
 
   @NullableCalendarDay('After the end of the year, not in the future; never cleared once filled')

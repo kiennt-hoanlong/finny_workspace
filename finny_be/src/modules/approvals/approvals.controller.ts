@@ -1,4 +1,4 @@
-import { EStoredFilePurpose, IApprovalRequest, IStoredFileRef } from '@finny/shared';
+import { EStoredFilePurpose, IApprovalRequest, IUploadedStoredFile } from '@finny/shared';
 import {
   Body,
   Controller,
@@ -56,7 +56,7 @@ export class ApprovalsController {
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
     @RequestPath() path: string,
-  ): Promise<IStoredFileRef> {
+  ): Promise<IUploadedStoredFile> {
     return this.uploads.upload(
       user,
       file,

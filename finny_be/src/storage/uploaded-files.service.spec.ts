@@ -7,7 +7,7 @@ import { FileStorageService } from './file-storage.service';
 import { UploadedFilesService } from './uploaded-files.service';
 
 describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3m)', () => {
-  const storedFile = { create: jest.fn() };
+  const storedFile = { create: jest.fn(), findFirst: jest.fn() };
   const storage = { save: jest.fn() };
   const service = new UploadedFilesService(
     { storedFile } as unknown as PrismaService,
@@ -33,14 +33,16 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
     storedFile.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({ id: 'f-1', fileName: data.fileName, sizeBytes: data.sizeBytes }),
     );
+    storedFile.findFirst.mockResolvedValue(null);
   });
 
   it('E11: keeps exactly 20 MB under the name sent, never served as a page', async () => {
     const bytes = Buffer.alloc(UPLOAD_FILE_MAX_BYTES);
     await expect(service.upload(owner, { fileName: 'a.html', bytes })).resolves.toEqual({
-      id: 'f-1',
+      storedFileId: 'f-1',
       fileName: 'a.html',
-      sizeBytes: UPLOAD_FILE_MAX_BYTES,
+      byteSize: UPLOAD_FILE_MAX_BYTES,
+      duplicateOf: null,
     });
     expect(storedFile.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -62,6 +64,24 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
           purpose: 'CASH_SOURCE_CONFIRMATION',
           contentHash: createHash('sha256').update(bytes).digest('hex'),
         }) as unknown,
+      }),
+    );
+  });
+
+  it('FIN-21 QT-16: names a file of the same content the company already keeps, and keeps both', async () => {
+    storedFile.findFirst.mockResolvedValue({ id: 'f-0', fileName: 'cu.pdf' });
+    const bytes = Buffer.from('%PDF-1.7 trùng');
+
+    const uploaded = await service.upload(owner, { fileName: 'moi.pdf', bytes });
+
+    expect(uploaded.duplicateOf).toEqual({ storedFileId: 'f-0', fileName: 'cu.pdf' });
+    expect(storedFile.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          companyId: 'co-hl',
+          contentHash: createHash('sha256').update(bytes).digest('hex'),
+          id: { not: 'f-1' },
+        },
       }),
     );
   });
