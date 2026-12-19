@@ -6,18 +6,21 @@ import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from 
 import { ProfileCard } from './profile-card';
 import styles from './profile.module.css';
 
-import type { IProfileRole } from '@finny/shared';
+import type { IProfileCashSource, IProfileRole } from '@finny/shared';
 
 interface IProfileRolesProps {
   roles: IProfileRole[];
+  /** FIN-02 QT-80: the cash sources in use the owner keeps, under the roles. */
+  custodianOf?: IProfileCashSource[];
   /** The default title and empty text speak to the owner of the profile. */
   title?: string;
   emptyText?: string;
 }
 
 /** "Vai trò tại từng pháp nhân" (FIN-01 UC 4.2, step 1): one row per role held at a company. */
-export const ProfileRoles = ({ roles, title, emptyText }: IProfileRolesProps) => {
+export const ProfileRoles = ({ roles, custodianOf = [], title, emptyText }: IProfileRolesProps) => {
   const { t } = useTranslation('profile');
+  const sources = custodianOf.map(({ label }) => label).join(', ');
 
   return (
     <ProfileCard title={title ?? t('roles.title')}>
@@ -47,6 +50,9 @@ export const ProfileRoles = ({ roles, title, emptyText }: IProfileRolesProps) =>
           </DataGrid>
         </div>
       )}
+      {custodianOf.length > 0 ? (
+        <p className={styles.custodianOf}>{t('roles.custodianOf', { sources })}</p>
+      ) : null}
     </ProfileCard>
   );
 };

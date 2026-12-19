@@ -1,5 +1,5 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
 import { mindraFixture, renderWithProviders, server, sessionUserFixture } from '@/test-utils';
@@ -79,5 +79,16 @@ describe('SystemPage', () => {
       await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  });
+});
+
+describe('SystemPage for a CEO or a requester who may view no tile (FIN-21 4.9 bước 4)', () => {
+  it('leads on to "Xác nhận của Tổng giám đốc"', async () => {
+    server.use(
+      http.get('*/api/backend/approvals/access', () => HttpResponse.json({ isVisible: true })),
+    );
+    const { router } = renderWithProviders(<SystemPage />, { locale: 'vi', route: '/system' });
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/system/ceo-approvals'));
   });
 });

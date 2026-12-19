@@ -40,11 +40,13 @@ export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
     prisma.$executeRaw`ALTER TABLE "journal_entries" DISABLE TRIGGER "journal_entries_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "journal_entry_revisions" DISABLE TRIGGER "journal_entry_revisions_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "misa_exports" DISABLE TRIGGER "misa_exports_no_truncate"`,
-    prisma.$executeRaw`TRUNCATE TABLE "users", "accounts", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox", "scheduled_jobs", "job_leases" RESTART IDENTITY CASCADE`,
+    prisma.$executeRaw`TRUNCATE TABLE "users", "accounts", "products", "partner_groups", "audit_logs", "login_failure_counters", "notification_outbox", "scheduled_jobs", "job_leases", "currencies" RESTART IDENTITY CASCADE`,
     prisma.$executeRaw`ALTER TABLE "audit_logs" ENABLE TRIGGER "audit_logs_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "journal_entries" ENABLE TRIGGER "journal_entries_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "journal_entry_revisions" ENABLE TRIGGER "journal_entry_revisions_no_truncate"`,
     prisma.$executeRaw`ALTER TABLE "misa_exports" ENABLE TRIGGER "misa_exports_no_truncate"`,
+    // FIN-02 UC 4.13: VND is seeded by a migration, the truncate above took it away.
+    prisma.$executeRaw`INSERT INTO "currencies" ("code", "name", "decimals", "isBase", "status", "updatedAt") VALUES ('VND', 'Đồng Việt Nam', 0, true, 'ACTIVE', CURRENT_TIMESTAMP)`,
     prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
     prisma.companyRoleDefinition.createMany({
       data: ROLES.map((code, index) => ({

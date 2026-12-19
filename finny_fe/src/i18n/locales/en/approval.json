@@ -1,0 +1,137 @@
+{
+  "page": {
+    "title": "CEO approvals",
+    "breadcrumb": "Breadcrumb",
+    "admin": "Administration"
+  },
+  "action": {
+    "no": "No",
+    "stay": "Stay",
+    "leave": "Leave anyway",
+    "send": "Send",
+    "removeFile": "Remove",
+    "chooseFiles": "Choose files",
+    "approve": "Approve",
+    "reject": "Reject",
+    "withdraw": "Withdraw request"
+  },
+  "dialog": {
+    "unsaved": "Unsaved data will be lost. Leave anyway?",
+    "approveQuestion": "Approve this change?",
+    "approveConsequence": "The change takes effect at once and cannot be taken back",
+    "withdrawQuestion": "Withdraw this request?",
+    "withdrawConsequence": "The change will not take effect"
+  },
+  "send": {
+    "title": "Send for CEO approval",
+    "reason": "Reason",
+    "reasonCut": "A reason has at most 500 characters; the rest was cut. Check it",
+    "evidence": "Supporting files",
+    "evidenceHint": "Choose one or more files, at most 20 MB each. Files cannot be added once sent",
+    "removeFile": "Remove {{name}}",
+    "summary": "{{kind}} {{label}} of {{company}}"
+  },
+  "list": {
+    "title": "Approval requests",
+    "aside": "Waiting requests first",
+    "empty": "No approval request yet"
+  },
+  "detail": {
+    "title": "Request detail",
+    "aside": "A change takes effect only once the CEO approves it",
+    "company": "Company",
+    "kind": "Kind of change",
+    "requester": "Requested by",
+    "requestedAt": "Requested at",
+    "decidedBy": "Decided by",
+    "decision": "{{name}}, {{time}}",
+    "content": "Content",
+    "reason": "Reason",
+    "note": "Comment",
+    "notePlaceholder": "Required to reject",
+    "evidence": "Supporting files",
+    "openTarget": "Open the record",
+    "changeAdded": "{{label}}: {{after}}",
+    "changeMoved": "{{label}}: {{before}} → {{after}}"
+  },
+  "filter": {
+    "company": "Company",
+    "status": "Status",
+    "all": "All"
+  },
+  "column": {
+    "requestedAt": "Requested at",
+    "company": "Company",
+    "kind": "Kind of change",
+    "target": "Record",
+    "requester": "Requested by",
+    "status": "Status"
+  },
+  "status": {
+    "PENDING": "Waiting",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn",
+    "EXPIRED": "Expired"
+  },
+  "kind": {
+    "CASH_SOURCE_CREATE": "Create cash source",
+    "CASH_SOURCE_CUSTODIAN_CHANGE": "Change custodian",
+    "CASH_SOURCE_DEACTIVATE": "Deactivate cash source",
+    "CASH_SOURCE_REACTIVATE": "Reactivate cash source",
+    "CONTROL_SETTING_CHANGE": "Change control setting",
+    "PERIOD_REOPEN": "Reopen period",
+    "FS_ISSUE_DATE_CHANGE": "Change financial statements issue date"
+  },
+  "target": {
+    "CASH_SOURCE": "Cash source {{label}}"
+  },
+  "changeField": {
+    "code": "Cash source code",
+    "name": "Cash source name",
+    "kind": "Kind",
+    "bank": "Bank",
+    "accountNumber": "Account number",
+    "currencyCode": "Currency",
+    "account": "Accounting account",
+    "custodian": "Custodian",
+    "maxCashBalance": "Maximum cash balance",
+    "status": "Status"
+  },
+  "cashSourceKind": {
+    "CASH": "Cash",
+    "BANK": "Bank",
+    "E_WALLET": "E-wallet"
+  },
+  "cashSourceStatus": {
+    "PENDING": "Waiting",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "notice": {
+    "approved": "Approved, the change has taken effect",
+    "rejected": "Change rejected",
+    "withdrawn": "Request withdrawn"
+  },
+  "error": {
+    "reasonRequired": "The reason is missing. Enter a reason, then send",
+    "evidenceTooLarge": "File {{name}} is larger than 20 MB. Make it smaller or split it into several files",
+    "APPROVAL_ALREADY_PENDING": "This change already waits for the CEO. Wait for the result or withdraw the waiting request",
+    "APPROVAL_NO_DECIDER": "No other CEO can approve this change. Sign a request for the team to assign a CEO to the company",
+    "APPROVAL_TARGET_LOCKED": "The record waits for the CEO and cannot change yet. Wait for the result or withdraw the request",
+    "APPROVAL_ALREADY_HANDLED": "This request has been handled. Reload the page to see it",
+    "APPROVAL_WITHDRAW_DECIDED": "The CEO already decided this request, so it cannot be withdrawn. See the result in Administration › CEO approvals",
+    "APPROVAL_NOTE_REQUIRED": "The comment is missing. Enter a comment to reject",
+    "APPROVAL_COMPANY_INACTIVE": "{{company}} is inactive, so the request cannot be approved, rejected or withdrawn. Ask an administrator at Hoàn Long to reactivate the company",
+    "APPROVAL_NOT_REQUESTER": "Only the requester can withdraw this request",
+    "APPROVAL_REQUESTER_INACTIVE": "Cannot approve: the requester's account is locked. Reject the request",
+    "APPROVAL_REQUESTER_LACKS_PERMISSION": "Cannot approve: the requester may no longer make this change. Reject the request",
+    "APPROVAL_CUSTODIAN_INELIGIBLE": "Cannot approve: {{name}} may no longer keep cash at {{company}}. Reject the request or wait for the requester",
+    "APPROVAL_ACCOUNT_UNUSABLE": "Cannot approve: account {{code}} is inactive or no longer postable. Reject the request or wait for the requester",
+    "APPROVAL_CURRENCY_INACTIVE": "Cannot approve: currency {{code}} is inactive. Reject the request or wait for the requester",
+    "APPROVAL_REASON_TOO_LONG": "A reason has at most 500 characters. Shorten it",
+    "APPROVAL_REASON_REQUIRED": "The reason is missing. Enter a reason, then send",
+    "APPROVAL_FILE_NOT_ATTACHABLE": "The file could not be uploaded. Try again",
+    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again"
+  }
+}

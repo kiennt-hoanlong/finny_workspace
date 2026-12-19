@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+
 import { cn } from '../../utils';
 import styles from './lookup.module.css';
 
@@ -25,7 +27,8 @@ interface ILookupMenuProps {
 
 /**
  * Figma "Lookup Menu": Mã | Tên header, the highlighted row in accent. A lookup with `detailLabel`
- * adds a column between the two, such as the SWIFT code of a bank.
+ * adds a column between the two, such as the SWIFT code of a bank. Options of a `group` come under
+ * a heading with its label.
  */
 export const LookupMenu = ({
   ref,
@@ -53,24 +56,30 @@ export const LookupMenu = ({
       </div>
       <ul className={styles.listbox} id={listboxId} role="listbox">
         {options.map((option, index) => (
-          <li
-            key={option.value}
-            aria-selected={option.value === selectedValue}
-            className={cn(rowClassName, styles.option, index === activeIndex && styles.active)}
-            id={getOptionId(index)}
-            onMouseEnter={() => onActivate(index)}
-            role="option"
-            tabIndex={-1}
-            // Select on mouse down so the field keeps the focus.
-            onMouseDown={(event) => {
-              event.preventDefault();
-              onSelect(option);
-            }}
-          >
-            <span className={styles.code}>{option.code}</span>
-            {hasDetail ? <span className={styles.detail}>{option.detail}</span> : null}
-            <span className={styles.name}>{option.name}</span>
-          </li>
+          <Fragment key={option.value}>
+            {option.group && option.group !== options[index - 1]?.group ? (
+              <li className={styles.group} role="presentation">
+                {option.group}
+              </li>
+            ) : null}
+            <li
+              aria-selected={option.value === selectedValue}
+              className={cn(rowClassName, styles.option, index === activeIndex && styles.active)}
+              id={getOptionId(index)}
+              onMouseEnter={() => onActivate(index)}
+              role="option"
+              tabIndex={-1}
+              // Select on mouse down so the field keeps the focus.
+              onMouseDown={(event) => {
+                event.preventDefault();
+                onSelect(option);
+              }}
+            >
+              <span className={styles.code}>{option.code}</span>
+              {hasDetail ? <span className={styles.detail}>{option.detail}</span> : null}
+              <span className={styles.name}>{option.name}</span>
+            </li>
+          </Fragment>
         ))}
       </ul>
       {status ? (

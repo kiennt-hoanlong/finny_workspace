@@ -16,3 +16,4 @@ export * from './working-company';
 export * from './file-download';
 export * from './form-errors';
 export * from './workbook';
+export * from './mention-values';

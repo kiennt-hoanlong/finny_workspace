@@ -29,6 +29,7 @@ import {
   checkChiefAccountant,
   checkEvidenceStored,
   checkLegalRepresentative,
+  checkNoAccountantCustodians,
   checkNoDualRoleHolders,
   checkParent,
   checkTaxCodeFree,
@@ -223,6 +224,9 @@ export class CompanyEditsService {
           ? checkEvidenceStored(tx, id)
           : checkNoDualRoleHolders(tx, id))),
       );
+      if (!dto.isDualRoleAllowed) {
+        errors.push(...(await checkNoAccountantCustodians(tx, id)));
+      }
     }
     if (errors.length > 0) {
       throw fieldsRejected(sortByField(errors));

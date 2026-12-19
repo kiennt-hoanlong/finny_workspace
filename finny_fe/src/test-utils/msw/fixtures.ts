@@ -571,6 +571,7 @@ export const myProfileFixture: IMyProfile = {
       roleName: 'Report viewer',
     },
   ],
+  custodianOf: [],
   sessions: [
     {
       id: 's-1',

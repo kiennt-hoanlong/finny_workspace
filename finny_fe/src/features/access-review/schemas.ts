@@ -27,6 +27,7 @@ export const accessReviewRowSchema = z.object({
   role: z.enum(ECompanyRole).nullable(),
   roleName: z.string().nullable(),
   employeeLabel: z.string().nullable(),
+  cashSourceLabel: z.string().nullable(),
   assignedByName: z.string().nullable(),
   assignedAt: z.string().nullable(),
   notes: z.array(z.enum(EAttentionNote)),

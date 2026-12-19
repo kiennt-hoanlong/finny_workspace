@@ -141,6 +141,25 @@ describe('MyProfile', () => {
     ]);
   });
 
+  it('shows the cash sources the user keeps under the roles (FIN-02 H94)', async () => {
+    await renderProfile({
+      ...myProfileFixture,
+      custodianOf: [
+        { companyId: 'c-1', companyName: 'Hoàn Long', label: 'TM-HL Quỹ tiền mặt Hoàn Long' },
+      ],
+    });
+    expect(
+      getCard('Vai trò tại từng pháp nhân').getByText(
+        'Người giữ quỹ của: TM-HL Quỹ tiền mặt Hoàn Long',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('has no custodian line for a user who keeps no cash', async () => {
+    await renderProfile();
+    expect(screen.queryByText(/Người giữ quỹ của/)).not.toBeInTheDocument();
+  });
+
   it('lists the open sessions and marks the one in use (H04)', async () => {
     await renderProfile();
     const time = (iso: string): string => formatVnDateTime(new Date(iso));

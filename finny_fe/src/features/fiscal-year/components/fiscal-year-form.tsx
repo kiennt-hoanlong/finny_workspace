@@ -1,0 +1,174 @@
+import { useState } from 'react';
+
+import { EApiErrorCode } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { useSessionQuery } from '@/features/auth';
+import { hasErrorCode } from '@/lib';
+import {
+  Button,
+  Callout,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@mindra-ui';
+
+import { getFiscalYearErrorField, getFiscalYearErrorSourceFields } from '../fiscal-year-error-text';
+import { dropStatementsWithoutDate } from '../fiscal-year-view';
+import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
+import { useFiscalYearForm } from '../use-fiscal-year-form';
+import { useFiscalYearSave } from '../use-fiscal-year-save';
+import { FiscalYearConfirmDialog } from './fiscal-year-confirm-dialog';
+import { FiscalYearNoticeFields } from './fiscal-year-notice-fields';
+import { FiscalYearPeriodFields } from './fiscal-year-period-fields';
+import styles from './fiscal-year.module.css';
+
+import type { IFiscalYearView } from '@finny/shared';
+
+import type { TFiscalYearFormValues } from '../schemas';
+import type { IFiscalYearDatesBase, IFiscalYearFormRules } from '../types';
+import type { TWriteFiscalYear } from '../use-fiscal-year-save';
+
+interface IFiscalYearFormProps {
+  title: string;
+  /** The line under the title, from what the form holds now; `null` for none. */
+  describe?: (values: TFiscalYearFormValues) => string | null;
+  defaultValues: TFiscalYearFormValues;
+  datesBase: IFiscalYearDatesBase;
+  rules: IFiscalYearFormRules;
+  /** "Sửa": the year as saved, whose files download. */
+  savedYear?: IFiscalYearView;
+  write: TWriteFiscalYear;
+  onClose: () => void;
+  onSaved: (saved: IFiscalYearView) => void;
+}
+
+/** The name of the file a field of the form holds, for the sentence of a file too large. */
+const fileNameOf = (value: unknown): string =>
+  typeof value === 'object' &&
+  value !== null &&
+  'fileName' in value &&
+  typeof value.fileName === 'string'
+    ? value.fileName
+    : '';
+
+/** The fields that make the span of a year, which the line under the title counts periods from. */
+const SPAN_FIELDS = ['year', 'startDate', 'endDate'] as const;
+
+/**
+ * The dialog of "Mở năm tài chính" and of "Sửa" (Bảng 4.3 in the layout of Figma 673:136898),
+ * with its two questions: the unusual first year (5d, 5e1) and leaving typed data (issue #8).
+ * Lives only while the dialog is open, with what was typed in it.
+ */
+export const FiscalYearForm = ({
+  title,
+  describe,
+  defaultValues,
+  datesBase,
+  rules,
+  savedYear,
+  write,
+  onClose,
+  onSaved,
+}: IFiscalYearFormProps) => {
+  const { t } = useTranslation('fiscalYear');
+  const errorText = useFiscalYearErrorText();
+  const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
+  const { form, isDirty, ...handlers } = useFiscalYearForm(defaultValues, datesBase);
+  const save = useFiscalYearSave(write, onSaved);
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const { errors } = form.formState;
+  const values = form.watch();
+
+  // 5d: the backend saved nothing and wants the question answered first.
+  const isAskingToConfirm = hasErrorCode(
+    save.error,
+    EApiErrorCode.FirstFiscalYearConfirmationRequired,
+  );
+  const refusal = save.error && !isAskingToConfirm ? save.error : null;
+  const refusedField = getFiscalYearErrorField(refusal);
+  // A sentence under a field stays while the values it is about are the ones that were refused.
+  const refused = save.variables?.values;
+  const isRefusalCurrent = getFiscalYearErrorSourceFields(refusal).every(
+    (name) => refused?.[name] === values[name],
+  );
+  const errorOf = (name: keyof TFiscalYearFormValues): string | null => {
+    const message = errors[name]?.message;
+    // A file too large is named (5g, 3e): the field holds the file picked.
+    if (message) return t(message, { name: fileNameOf(values[name]) });
+    return refusal && refusedField === name && isRefusalCurrent ? errorText(refusal) : null;
+  };
+  // No number of periods is promised beside a sentence about the year or its dates.
+  const hasSpanError = SPAN_FIELDS.some((name) => errorOf(name) !== null);
+  const description = hasSpanError ? null : (describe?.(values) ?? null);
+
+  const submit = (isConfirmed: boolean) =>
+    form.handleSubmit((checked) =>
+      save.mutate({ values: dropStatementsWithoutDate(checked), isConfirmed }),
+    );
+  const handleCancel = (): void => {
+    if (isDirty) setIsAskingToLeave(true);
+    else onClose();
+  };
+  const handleConfirm = (): void => {
+    void submit(true)();
+  };
+
+  return (
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+        <form noValidate className={styles.dialogForm} onSubmit={submit(false)}>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            {description ? <DialogDescription>{description}</DialogDescription> : null}
+          </DialogHeader>
+          <div className={styles.formFields}>
+            <FiscalYearPeriodFields
+              companyName={companyName}
+              errorOf={errorOf}
+              form={form}
+              handlers={handlers}
+              rules={rules}
+            />
+            <FiscalYearNoticeFields
+              errorOf={errorOf}
+              form={form}
+              handlers={handlers}
+              rules={rules}
+              savedYear={savedYear}
+            />
+          </div>
+          {refusal && refusedField === null ? (
+            <Callout title={errorText(refusal)} tone="destructive" />
+          ) : null}
+          <DialogFooter>
+            <Button onClick={handleCancel} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={save.isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <FiscalYearConfirmDialog
+        cancelLabel={t('action.no')}
+        confirmLabel={t('action.confirmOpen')}
+        isOpen={isAskingToConfirm}
+        onCancel={() => save.reset()}
+        onConfirm={handleConfirm}
+        question={t('dialog.unusualFirstYear')}
+      />
+      <FiscalYearConfirmDialog
+        cancelLabel={t('action.stay')}
+        confirmLabel={t('action.leave')}
+        isOpen={isAskingToLeave}
+        onCancel={() => setIsAskingToLeave(false)}
+        onConfirm={onClose}
+        question={t('dialog.unsaved')}
+      />
+    </>
+  );
+};

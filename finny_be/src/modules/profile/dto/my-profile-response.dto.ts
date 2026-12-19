@@ -1,4 +1,9 @@
-import { EPayrollRequestKind, ESessionDevice, IProfilePersonalData } from '@finny/shared';
+import {
+  IProfileCashSource,
+  EPayrollRequestKind,
+  ESessionDevice,
+  IProfilePersonalData,
+} from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkingCompanyResponseDto } from '../../auth/dto/auth-response.dto';
 import { PayrollAccountResponseDto } from '../../employees/dto/employee-response.dto';
@@ -62,6 +67,17 @@ class ProfileSessionResponseDto implements IProfileSessionView {
   isCurrent!: boolean;
 }
 
+export class ProfileCashSourceResponseDto implements IProfileCashSource {
+  @ApiProperty({ format: 'uuid' })
+  companyId!: string;
+
+  @ApiProperty()
+  companyName!: string;
+
+  @ApiProperty({ example: 'TM-HL Quỹ tiền mặt Hoàn Long' })
+  label!: string;
+}
+
 export class MyProfileResponseDto implements IMyProfileView {
   @ApiProperty()
   email!: string;
@@ -98,6 +114,9 @@ export class MyProfileResponseDto implements IMyProfileView {
 
   @ApiProperty({ type: [UserRoleResponseDto] })
   roles!: UserRoleResponseDto[];
+
+  @ApiProperty({ type: [ProfileCashSourceResponseDto], description: 'FIN-02 QT-80' })
+  custodianOf!: ProfileCashSourceResponseDto[];
 
   @ApiProperty({ type: [ProfileSessionResponseDto] })
   sessions!: ProfileSessionResponseDto[];

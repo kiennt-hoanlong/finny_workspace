@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { useSessionQuery } from '@/features/auth';
+import { composeCashSourcePath } from '@/features/cash-source';
 import { getCompanyPath } from '@/features/company';
 import { getDepartmentPath } from '@/features/department';
 
@@ -34,18 +35,29 @@ const StandingItem = ({ standing }: { standing: IUserStanding }) => {
   const { t } = useTranslation('user');
   const workingCompanyId = useSessionQuery().data?.activeCompany?.id;
   const { kind, companyId, companyName, departmentId, departmentName } = standing;
+  const isWorkingCompany = companyId === workingCompanyId;
   // The Departments page shows the working company only: another company's row cannot be selected.
   const department =
-    departmentId !== null && companyId === workingCompanyId ? (
+    departmentId !== null && isWorkingCompany ? (
       <Link className={styles.inlineLink} to={getDepartmentPath(departmentId)}>
         {departmentName}
       </Link>
     ) : (
       departmentName
     );
+  // The cash sources page, too, shows the working company only (FIN-02 UC 4.16 bước 1).
+  const source =
+    standing.cashSourceId !== null && isWorkingCompany ? (
+      <Link className={styles.inlineLink} to={composeCashSourcePath(standing.cashSourceId)}>
+        {standing.cashSourceLabel}
+      </Link>
+    ) : (
+      standing.cashSourceLabel
+    );
   const text = t(`lock.standing.${kind}.item`, {
     company: slot('company'),
     department: slot('department'),
+    source: slot('source'),
   });
 
   return fillSlots(text, {
@@ -55,6 +67,7 @@ const StandingItem = ({ standing }: { standing: IUserStanding }) => {
       </Link>
     ),
     department,
+    source,
   });
 };
 
@@ -69,7 +82,9 @@ export const StandingNoticeTitle = ({ standings }: { standings: IUserStanding[] 
   const kind = standings[0]?.kind;
   if (!kind) return null;
   const items = standings.map((standing, place) => (
-    <Fragment key={`${standing.companyId}:${standing.departmentId ?? ''}`}>
+    <Fragment
+      key={`${standing.companyId}:${standing.departmentId ?? ''}:${standing.cashSourceId ?? ''}`}
+    >
       {place > 0 ? LIST_SEPARATOR : null}
       <StandingItem standing={standing} />
     </Fragment>

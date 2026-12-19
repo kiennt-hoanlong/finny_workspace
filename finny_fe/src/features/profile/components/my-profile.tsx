@@ -30,7 +30,7 @@ export const MyProfile = ({ loading, renderError }: IMyProfileProps) => {
       <ProfileAccountForm profile={profile} />
       <div className={styles.columns}>
         <ProfileEmployments employments={profile.employments} />
-        <ProfileRoles roles={profile.roles} />
+        <ProfileRoles custodianOf={profile.custodianOf} roles={profile.roles} />
         <ProfilePersonalData personalData={profile.personalData} />
       </div>
       <ProfileSessions sessions={profile.sessions} />

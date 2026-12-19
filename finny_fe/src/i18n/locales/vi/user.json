@@ -129,6 +129,10 @@
         "item": "trưởng phòng {{department}} của {{company}}",
         "sentence": "Người này đang là {{items}}. Đã báo bộ phận Nhân sự",
         "detail": "Hãy nhờ bộ phận Nhân sự chọn trưởng phòng khác."
+      },
+      "CUSTODIAN": {
+        "item": "{{source}}",
+        "sentence": "Người này đang là người giữ quỹ của: {{items}}. Hãy chọn người giữ quỹ khác"
       }
     },
     "doneTitle": "Đã khóa tài khoản",

@@ -1,6 +1,7 @@
 import { EManualControlLevel } from '@finny/shared';
 import { z } from 'zod';
 import { IMailMessage } from '../../mail/mail-transport';
+import { composeCashMail } from './cash-notice-templates';
 import {
   composeEmployeeMail,
   findEmployeeMailAddress,
@@ -20,6 +21,7 @@ import {
   IEmailChangedControlNotice,
   IEmailChangedNotice,
   IEmergencyLockNotice,
+  IFsIssuedOnFilledNotice,
   INameChangedNotice,
   TCompanyOfficer,
   TOfficerChange,
@@ -222,6 +224,15 @@ const composeControlLevelMail = (notice: IAccountControlLevelChangedNotice): TMa
       `${CONTROL_LEVEL_WORDS[notice.after]}${raised}`,
   );
 };
+
+/** FIN-02 Bảng 3.1 row 26, word for word but the person, named instead of their title. */
+const composeFsIssuedOnFilledMail = (notice: IFsIssuedOnFilledNotice): TMailContent => ({
+  subject: CONTROL_SUBJECT,
+  text:
+    `${notice.actor} vừa điền ngày phát hành báo cáo tài chính năm ${notice.year} của ` +
+    `${notice.companyName} lúc ${formatDateTime(new Date(notice.at))}. ` +
+    'Từ nay bút toán đã ghi sổ của năm này không sửa, không hủy được. Mở Finny để xem',
+});
 
 /** "Hoàn Long, Mindra", as QT-25 d names the companies. */
 const joinCompanyNames = (names: readonly string[]): string => names.join(', ');
@@ -565,11 +576,24 @@ const controlLevelNoticeSchema = z.object({
   otherCompanyCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IAccountControlLevelChangedNotice>;
 
+const fsIssuedOnFilledNoticeSchema = z.object({
+  actor: z.string(),
+  at: isoMoment,
+  year: z.number().int(),
+  companyName: z.string(),
+}) satisfies z.ZodType<IFsIssuedOnFilledNotice>;
+
 /** The FIN-02 notices: catalogues of accounting. */
-const composeCatalogueMail = (kind: string, payload: unknown): TMailContent | null =>
-  kind === ENotificationKind.AccountControlLevelChanged
-    ? composeControlLevelMail(controlLevelNoticeSchema.parse(payload))
-    : null;
+const composeCatalogueMail = (kind: string, payload: unknown): TMailContent | null => {
+  switch (kind) {
+    case ENotificationKind.AccountControlLevelChanged:
+      return composeControlLevelMail(controlLevelNoticeSchema.parse(payload));
+    case ENotificationKind.FsIssuedOnFilledControl:
+      return composeFsIssuedOnFilledMail(fsIssuedOnFilledNoticeSchema.parse(payload));
+    default:
+      return null;
+  }
+};
 
 /** The FIN-03 notices: code change requests, merges, and the reminders to do the same in MISA. */
 const composePartnerMail = (kind: string, payload: unknown): TMailContent | null => {
@@ -605,7 +629,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeOrganisationControlMail(kind, payload) ??
     composePartnerMail(kind, payload) ??
     composeCatalogueMail(kind, payload) ??
-    composeEmployeeMail(kind, payload, formatDateTime, composeControlMail);
+    composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??
+    composeCashMail(kind, payload, formatDateTime);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

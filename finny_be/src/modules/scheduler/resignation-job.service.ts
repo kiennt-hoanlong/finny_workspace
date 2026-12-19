@@ -16,6 +16,7 @@ import { calendarDateOf } from '../../common/rules/calendar';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -56,6 +57,7 @@ export class ResignationJobService {
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
+    private readonly custodians: CustodianNoticesService,
   ) {}
 
   async run(now: Date = new Date()): Promise<void> {
@@ -255,6 +257,12 @@ export class ResignationJobService {
         ...(outcome.lock ? await this.lock(tx, userId, lastDay ?? null, roles, audit) : []),
         ...(await this.removeRoles(tx, userId, user.name, outcome.rolesToRemove, nameOf, audit)),
         ...(await this.reportLostHolders(tx, userId, user.name, outcome, nameOf)),
+        // FIN-01 QT-37.3 d, QT-43.3 c: the cash sources the person keeps need a new custodian.
+        ...(await this.custodians.recordIneligible(
+          tx,
+          userId,
+          outcome.lock ? undefined : [...new Set(settling.map(({ companyId }) => companyId))],
+        )),
       ];
       await tx.employee.updateMany({
         where: { id: { in: settling.map(({ id }) => id) }, resignationProcessedAt: null },

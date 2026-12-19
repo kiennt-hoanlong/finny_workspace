@@ -1,10 +1,11 @@
 import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import { ForbiddenState, PageTitle } from '@/components/common';
-import { useSystemSections } from '@/features/access';
+import { APP_PATHS } from '@/constants';
+import { useIsApprovalParticipant, useSystemSections } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { Card, ChevronRightIcon, cn } from '@mindra-ui';
 
@@ -70,8 +71,13 @@ const SystemSection = ({ section }: { section: ISystemSection }) => {
 export const SystemPage = () => {
   const { t } = useTranslation('common');
   const sections = useSystemSections();
+  const isApprovalParticipant = useIsApprovalParticipant();
   const company = useSessionQuery().data?.activeCompany;
 
+  // A CEO or a requester who may view no screen of the overview has one way on: their requests.
+  if (sections.length === 0 && isApprovalParticipant) {
+    return <Navigate replace to={APP_PATHS.ceoApprovals} />;
+  }
   if (sections.length === 0) return <ForbiddenState />;
 
   return (

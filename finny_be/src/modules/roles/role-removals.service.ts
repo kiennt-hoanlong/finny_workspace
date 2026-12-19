@@ -17,6 +17,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -56,6 +57,7 @@ export class RoleRemovalsService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
+    private readonly custodians: CustodianNoticesService,
   ) {}
 
   async remove(
@@ -128,6 +130,19 @@ export class RoleRemovalsService {
     const noticeIds = isImmediateNoticeRole(role)
       ? await this.recordNotice(tx, removal, displayCompanyName(company))
       : [];
+    // 4.9 G3b, QT-37.3 b, d: a custodian the removal leaves ineligible.
+    const definition = await tx.companyRoleDefinition.findUniqueOrThrow({
+      where: { code: role },
+      select: { displayName: true },
+    });
+    noticeIds.push(
+      ...(await this.custodians.recordRoleRemoved(
+        tx,
+        subjectId,
+        companyId,
+        definition.displayName,
+      )),
+    );
     await this.auditLog.record(tx, removal.request.audit, {
       action: EAuditAction.Delete,
       objectType: EAuditObjectType.UserCompanyRole,

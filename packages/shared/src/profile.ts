@@ -35,6 +35,13 @@ export interface IProfileRole {
   roleName: string;
 }
 
+/** A cash source in use the user keeps (FIN-02 QT-80): "TM-HL Quỹ tiền mặt Hoàn Long". */
+export interface IProfileCashSource {
+  companyId: string;
+  companyName: string;
+  label: string;
+}
+
 export interface IProfileSession {
   id: string;
   device: ESessionDevice;
@@ -75,6 +82,8 @@ export interface IMyProfile {
   employments: IProfileEmployment[];
   personalData: IProfilePersonalData[];
   roles: IProfileRole[];
+  /** Hồ sơ của tôi: "Người giữ quỹ của", sources in use only (a waiting one is not shown). */
+  custodianOf: IProfileCashSource[];
   sessions: IProfileSession[];
 }
 

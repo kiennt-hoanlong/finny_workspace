@@ -2,6 +2,7 @@ import { EApiErrorCode, ECompanyRole, ECompanyStatus, IApiFieldError } from '@fi
 import { Prisma } from '@prisma/client';
 import { fieldError } from '../../common/exceptions/fields-rejected';
 import { isAtOrBelow } from '../../common/rules/tree';
+import { findSourcesKeptByNonCashier } from '../cash-sources/cash-source.rules';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { findDualRoleHolders } from './company.rules';
 import { ROLE_HOLDING_SELECT, toRoleHolding } from './company.view';
@@ -139,4 +140,32 @@ export const checkNoDualRoleHolders = async (
   return holders.length > 0
     ? [fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleHoldersRemain, holders)]
     : [];
+};
+
+/**
+ * QT-80 d, FIN-01 QT-36b a: dual roles stay on while an active cash source is kept by someone who
+ * holds no cashier role here. One message per source.
+ */
+export const checkNoAccountantCustodians = async (
+  tx: Prisma.TransactionClient,
+  companyId: string,
+): Promise<IApiFieldError[]> => {
+  const sources = await tx.cashSource.findMany({
+    where: { companyId, status: 'ACTIVE' },
+    select: {
+      name: true,
+      status: true,
+      custodian: { select: { companyRoles: { where: { companyId }, select: { role: true } } } },
+    },
+    orderBy: { code: 'asc' },
+  });
+  return findSourcesKeptByNonCashier(
+    sources.map(({ name, status, custodian }) => ({
+      name,
+      status,
+      custodianRoles: custodian.companyRoles.map(({ role }) => role),
+    })),
+  ).map((name) =>
+    fieldError('isDualRoleAllowed', EApiErrorCode.DualRoleCustodianNotCashier, [name]),
+  );
 };

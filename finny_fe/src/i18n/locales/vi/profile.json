@@ -30,7 +30,8 @@
     "role": "Vai trò",
     "note": "Ghi chú",
     "reportViewerNote": "Xem báo cáo: toàn bộ pháp nhân",
-    "empty": "Bạn chưa có vai trò ở pháp nhân nào"
+    "empty": "Bạn chưa có vai trò ở pháp nhân nào",
+    "custodianOf": "Người giữ quỹ của: {{sources}}"
   },
   "sessions": {
     "title": "Các phiên đang mở của mình",

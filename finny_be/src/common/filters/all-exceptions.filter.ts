@@ -95,7 +95,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
   }
 
-  /** P0-T12: an import too large has its own code, which the import page explains. */
+  /**
+   * P0-T12: an import too large has its own code, which the import page explains. So has a file of
+   * a fiscal year (FIN-02 UC 4.3 5g, 3e).
+   */
   private resolveBodyError(exception: unknown, request: Request): TResolvedError | null {
     const error = readBodyParserError(exception);
     if (error === null) {

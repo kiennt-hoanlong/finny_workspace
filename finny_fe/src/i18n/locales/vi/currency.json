@@ -1,0 +1,70 @@
+{
+  "page": {
+    "title": "Loại tiền",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Loại tiền"
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên",
+    "decimals": "Số chữ số thập phân",
+    "isBase": "Đồng tiền hạch toán",
+    "status": "Trạng thái",
+    "actions": "Thao tác"
+  },
+  "field": {
+    "code": "Mã loại tiền",
+    "name": "Tên loại tiền",
+    "decimals": "Số chữ số thập phân",
+    "isBase": "Đồng tiền hạch toán"
+  },
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "yes": "Có",
+  "no": "Không",
+  "empty": "Chưa có loại tiền nào",
+  "action": {
+    "add": "Thêm loại tiền",
+    "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "delete": "Xóa",
+    "save": "Lưu",
+    "cancel": "Hủy"
+  },
+  "dialog": {
+    "addTitle": "Thêm loại tiền",
+    "editTitle": "Sửa loại tiền {{code}}",
+    "deactivateQuestion": "Ngừng dùng loại tiền {{code}}?",
+    "deactivateConsequence": "Loại tiền sẽ không chọn được trên chứng từ mới",
+    "deleteQuestion": "Xóa loại tiền {{code}}?",
+    "deleteConsequence": "Thao tác này không hoàn tác được"
+  },
+  "notice": {
+    "added": "Đã thêm loại tiền {{code}}",
+    "saved": "Đã lưu loại tiền {{code}}",
+    "deactivated": "Đã ngừng dùng loại tiền {{code}}",
+    "reactivated": "Đã dùng lại loại tiền {{code}}",
+    "deleted": "Đã xóa loại tiền {{code}}"
+  },
+  "error": {
+    "codePattern": "Mã loại tiền phải là 3 chữ cái in hoa, ví dụ USD. Hãy nhập lại",
+    "nameRequired": "Chưa nhập Tên loại tiền. Hãy nhập Tên loại tiền",
+    "nameTooLong": "Tên loại tiền tối đa 100 ký tự. Hãy rút gọn",
+    "nameCut": "Tên loại tiền tối đa 100 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "CURRENCY_CODE_TAKEN": "Mã loại tiền đã tồn tại. Hãy nhập mã khác",
+    "CURRENCY_BASE_ONLY_VND": "Đồng tiền hạch toán đã là VND. Hãy bỏ đánh dấu đồng tiền hạch toán",
+    "CURRENCY_BASE_FLAG_LOCKED": "Đồng tiền hạch toán luôn là VND. Hãy giữ đánh dấu này",
+    "CURRENCY_BASE_CANNOT_DEACTIVATE": "Không ngừng dùng được đồng tiền hạch toán",
+    "CURRENCY_BASE_CANNOT_DELETE": "VND là đồng tiền hạch toán nên không xóa được. Hãy giữ loại tiền này",
+    "CURRENCY_USED_BY_ACTIVE_CASH_SOURCE": "Loại tiền {{code}} đang được dùng ở nguồn tiền {{source}}. Hãy ngừng dùng nguồn tiền đó trước",
+    "CURRENCY_USED_BY_PENDING_CASH_SOURCE": "Loại tiền {{code}} đang gắn với nguồn tiền {{source}} đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
+    "CURRENCY_IN_USE": "Loại tiền đã được dùng nên không xóa được. Hãy ngừng dùng loại tiền này",
+    "CURRENCY_CODE_LOCKED": "Mã loại tiền không sửa được. Hãy thêm loại tiền mới nếu cần mã khác",
+    "CURRENCY_DECIMALS_LOCKED": "Loại tiền {{code}} đã được dùng nên không sửa được Số chữ số thập phân. Hãy giữ nguyên",
+    "CURRENCY_STATUS_CHANGED": "Việc này vừa được người khác làm. Hãy tải lại trang"
+  }
+}
