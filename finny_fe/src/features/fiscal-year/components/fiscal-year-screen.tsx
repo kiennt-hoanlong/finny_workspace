@@ -1,0 +1,179 @@
+import { useState } from 'react';
+
+import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+
+import { useWritePermission } from '@/features/access';
+import { useSessionQuery } from '@/features/auth';
+import { isApiError } from '@/lib';
+import { Badge, Button, Callout, Card, cn, FileTextIcon } from '@mindra-ui';
+
+import { composeFiscalYearPath } from '../config';
+import { getRowAfterDelete, isFsFileMissing } from '../fiscal-year-view';
+import { useFiscalYearFilter, useFiscalYearListQuery, useSelectedFiscalYear } from '../hooks';
+import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
+import { FiscalYearBreadcrumb } from './fiscal-year-breadcrumb';
+import { FiscalYearDeleteDialog } from './fiscal-year-delete-dialog';
+import { EditFiscalYearDialog, OpenFiscalYearDialog } from './fiscal-year-form-dialog';
+import { FiscalYearNotices } from './fiscal-year-notices';
+import { FiscalYearStatusFilter } from './fiscal-year-status-filter';
+import { FiscalYearTable } from './fiscal-year-table';
+import styles from './fiscal-year.module.css';
+
+import type { IFiscalYearView } from '@finny/shared';
+import type { ReactNode } from 'react';
+
+import type { TFiscalYearNotice } from '../schemas';
+
+interface IFiscalYearScreenProps {
+  loading: ReactNode;
+  renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
+}
+
+type TOpenDialog =
+  | { kind: 'open' }
+  | { kind: 'edit'; year: IFiscalYearView }
+  | { kind: 'delete'; year: IFiscalYearView }
+  | null;
+
+const { Fin02 } = EAuditModule;
+
+/** The title row, the filter, the list and its dialogs, once the list is here. */
+const FiscalYearListView = ({ rows }: { rows: IFiscalYearView[] }) => {
+  const { t } = useTranslation('fiscalYear');
+  const navigate = useNavigate();
+  const company = useSessionQuery().data?.activeCompany;
+  const filter = useFiscalYearFilter();
+  const { selectedId, select } = useSelectedFiscalYear();
+  const [dialog, setDialog] = useState<TOpenDialog>(null);
+  const [notices, setNotices] = useState<TFiscalYearNotice[]>([]);
+  const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
+  const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
+  const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
+
+  const openPeriods = (year: IFiscalYearView, state?: { notices: TFiscalYearNotice[] }): void => {
+    void navigate(composeFiscalYearPath(year.id), { state });
+  };
+  // 3e: an issue date saved without its file is kept, with a reminder.
+  const withReminder = (text: string, saved: IFiscalYearView): TFiscalYearNotice[] => [
+    { text, tone: 'success' },
+    ...(isFsFileMissing(saved)
+      ? [{ text: t('notice.missingFsFile'), tone: 'warning' } as const]
+      : []),
+  ];
+  const handleOpened = (created: IFiscalYearView): void => {
+    const values = { year: created.year, company: company?.name ?? '', count: created.periodCount };
+    // UC 4.3 bước 7: the sentence, then the periods of the new year.
+    openPeriods(created, { notices: withReminder(t('notice.opened', values), created) });
+  };
+  const handleSaved = (saved: IFiscalYearView, before: IFiscalYearView): void => {
+    const text = t('notice.saved', { year: saved.year });
+    setDialog(null);
+    setNotices(
+      before.fsIssuedOn === null ? withReminder(text, saved) : [{ text, tone: 'success' }],
+    );
+    select(saved.id);
+  };
+  const handleDeleted = (deleted: IFiscalYearView): void => {
+    setDialog(null);
+    setNotices([{ text: t('notice.deleted', { year: deleted.year }), tone: 'success' }]);
+    select(getRowAfterDelete(rows, deleted.id));
+  };
+  const isFiltered = filter.status !== undefined;
+
+  return (
+    <div className={styles.screen}>
+      <FiscalYearBreadcrumb />
+      <header className={styles.header}>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('page.title')}</h1>
+        {company ? <Badge variant="secondary">{company.name}</Badge> : null}
+        <div className={styles.actions}>
+          {canCreate ? (
+            <Button onClick={() => setDialog({ kind: 'open' })}>{t('action.open')}</Button>
+          ) : null}
+        </div>
+      </header>
+      <FiscalYearNotices notices={notices} />
+      <div>
+        <FiscalYearStatusFilter />
+      </div>
+      <Card className={styles.tableCard}>
+        <div className={styles.cardHeader}>
+          <h2 className={cn(styles.cardTitle, 'mindra-text-base-semibold')}>
+            {t('page.cardTitle')}
+          </h2>
+        </div>
+        {rows.length > 0 ? (
+          <div className={styles.tableScroll}>
+            <FiscalYearTable
+              canDelete={canDelete}
+              canUpdate={canUpdate}
+              onDelete={(year) => setDialog({ kind: 'delete', year })}
+              onEdit={(year) => setDialog({ kind: 'edit', year })}
+              onOpen={(year) => openPeriods(year)}
+              rows={rows}
+              selectedId={selectedId}
+            />
+          </div>
+        ) : null}
+        {rows.length === 0 && isFiltered ? (
+          <p className={cn(styles.empty, styles.muted, 'mindra-text-sm-regular')}>
+            {t('empty.filtered')}
+          </p>
+        ) : null}
+        {rows.length === 0 && !isFiltered ? (
+          <div className={styles.empty}>
+            <FileTextIcon className={styles.emptyIcon} />
+            <p className={cn(styles.emptyTitle, 'mindra-text-sm-semibold')}>{t('empty.title')}</p>
+            {canCreate ? (
+              <p className={cn(styles.muted, 'mindra-text-sm-regular')}>{t('empty.hint')}</p>
+            ) : null}
+          </div>
+        ) : null}
+      </Card>
+      <OpenFiscalYearDialog
+        isOpen={dialog?.kind === 'open'}
+        onClose={() => setDialog(null)}
+        onOpened={handleOpened}
+      />
+      {dialog?.kind === 'edit' ? (
+        <EditFiscalYearDialog
+          onClose={() => setDialog(null)}
+          onSaved={(saved) => handleSaved(saved, dialog.year)}
+          year={dialog.year}
+        />
+      ) : null}
+      {dialog?.kind === 'delete' ? (
+        <FiscalYearDeleteDialog
+          onClose={() => setDialog(null)}
+          onDeleted={() => handleDeleted(dialog.year)}
+          year={dialog.year}
+        />
+      ) : null}
+    </div>
+  );
+};
+
+/**
+ * "Danh mục › Năm và kỳ" (FIN-02 UC 4.3 bước 1). A refusal of the backend, such as the
+ * administrator role at any company, shows its sentence in the page's place.
+ */
+export const FiscalYearScreen = ({ loading, renderError }: IFiscalYearScreenProps) => {
+  const filter = useFiscalYearFilter();
+  const query = useFiscalYearListQuery(filter);
+  const errorText = useFiscalYearErrorText();
+
+  if (query.isPending) return loading;
+  if (query.isError) {
+    if (isApiError(query.error, 403)) {
+      return <Callout title={errorText(query.error)} tone="destructive" />;
+    }
+    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
+    const handleRetry = (): void => {
+      void query.refetch();
+    };
+    return renderError({ onRetry: handleRetry, requestId });
+  }
+  return <FiscalYearListView rows={query.data} />;
+};

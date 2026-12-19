@@ -1,0 +1,46 @@
+/* "Danh mục" (Figma 383:700): the groups of catalogues flow into columns inside one card. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.title {
+  margin: 0;
+}
+
+.card {
+  display: block;
+  padding: var(--mindra-space-6);
+  column-width: 16rem;
+  column-gap: var(--mindra-space-6);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  margin-block-end: var(--mindra-space-6);
+  break-inside: avoid;
+}
+
+.groupTitle {
+  margin: 0;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  color: var(--mindra-primary);
+}
+
+.entry:hover {
+  text-decoration: underline;
+}

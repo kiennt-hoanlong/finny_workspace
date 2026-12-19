@@ -5,11 +5,16 @@ import {
   EManualControlLevel,
   IAccountExport,
   IAccountRaisePreview,
+  IAccountingPeriodView,
   IAccountView,
   IAccountingLookups,
   IAccountingOverview,
   ECashSourceKind,
   IEmployeeLookup,
+  IFiscalYearDefaults,
+  IFiscalYearFile,
+  IFiscalYearView,
+  ELockStatus,
   COMPANY_CURRENCY,
   EAccountingRegime,
   EApiErrorCode,
@@ -814,3 +819,47 @@ export const employeeLookupsSchema = z.array(
     isResigned: z.boolean(),
   }),
 ) satisfies z.ZodType<IEmployeeLookup[]>;
+export const fiscalYearFileSchema = z.strictObject({
+  id: z.uuid(),
+  fileName: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IFiscalYearFile>;
+
+export const fiscalYearSchema = z.strictObject({
+  id: z.uuid(),
+  year: z.number().int(),
+  startDate: calendarDaySchema,
+  endDate: calendarDaySchema,
+  status: z.enum(ELockStatus),
+  periodCount: z.number().int().nonnegative(),
+  lockedPeriodCount: z.number().int().nonnegative(),
+  taxNoticeNo: z.string().nullable(),
+  taxNoticeDate: calendarDaySchema.nullable(),
+  taxNoticeFile: fiscalYearFileSchema.nullable(),
+  fsIssuedOn: calendarDaySchema.nullable(),
+  fsFile: fiscalYearFileSchema.nullable(),
+  isFirstYear: z.boolean(),
+  firstPeriodStart: calendarDaySchema.nullable(),
+  areDatesLocked: z.boolean(),
+  isFirstPeriodLocked: z.boolean(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IFiscalYearView>;
+
+export const accountingPeriodSchema = z.strictObject({
+  id: z.uuid(),
+  number: z.number().int().positive(),
+  startDate: calendarDaySchema,
+  endDate: calendarDaySchema,
+  status: z.enum(ELockStatus),
+  isPreLocked: z.boolean(),
+  lockedByName: z.string().nullable(),
+  lockedAt: z.iso.datetime().nullable(),
+}) satisfies z.ZodType<IAccountingPeriodView>;
+
+export const fiscalYearDefaultsSchema = z.strictObject({
+  isFirstYear: z.boolean(),
+  year: z.number().int(),
+  startDate: calendarDaySchema,
+  endDate: calendarDaySchema,
+  canChooseFirstPeriod: z.boolean(),
+}) satisfies z.ZodType<IFiscalYearDefaults>;

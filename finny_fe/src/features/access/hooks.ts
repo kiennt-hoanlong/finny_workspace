@@ -2,15 +2,20 @@ import { hasPermission } from '@finny/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
-import { ADMIN_TABS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
+import { ADMIN_TABS, CATALOG_GROUPS, SIDEBAR_MODULES, SYSTEM_SECTIONS } from '@/constants';
 import { useSessionQuery } from '@/features/auth';
 
-import { getVisibleAdminTabs, getVisibleModules, getVisibleSystemSections } from './navigation';
+import {
+  getVisibleAdminTabs,
+  getVisibleCatalogGroups,
+  getVisibleModules,
+  getVisibleSystemSections,
+} from './navigation';
 import { screenCheckOptions } from './queries';
 
 import type { EAuditModule, EPermissionAction } from '@finny/shared';
 
-import type { IAdminTab, ISidebarModule, ISystemSection } from '@/constants';
+import type { IAdminTab, ICatalogGroup, ISidebarModule, ISystemSection } from '@/constants';
 
 /**
  * Whether the user holds the permission at the working company. `false` for a guest and while
@@ -54,3 +59,7 @@ export const useSystemSections = (): ISystemSection[] =>
 /** The tabs of the "Quản trị" bar for the user at the working company. */
 export const useAdminTabs = (): IAdminTab[] =>
   getVisibleAdminTabs(ADMIN_TABS, useSessionQuery().data?.permissions ?? []);
+
+/** The groups of the "Danh mục" page for the user at the working company. */
+export const useCatalogGroups = (): ICatalogGroup[] =>
+  getVisibleCatalogGroups(CATALOG_GROUPS, useSessionQuery().data?.permissions ?? []);

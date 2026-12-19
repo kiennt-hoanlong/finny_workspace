@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
+import { APP_PATHS } from '@/constants';
 import { Can, CanWrite } from '@/features/access';
 import {
   IMPORT_PARTNERS_PATH,
@@ -33,12 +34,13 @@ export const PartnersPage = () => {
     <section className={styles.page}>
       <PageTitle title={t('list.title')} />
       <header className={styles.header}>
-        {/* The catalog page (FIN-02) does not exist yet, so its crumb is text, not a link. */}
         <nav
           aria-label={t('list.breadcrumb')}
           className={cn(styles.breadcrumb, 'mindra-text-sm-regular')}
         >
-          <span className={styles.crumb}>{t('list.catalog')}</span>
+          <Link className={cn(styles.crumb, styles.crumbLink)} to={APP_PATHS.catalogs}>
+            {t('list.catalog')}
+          </Link>
           <span aria-current="page" className={styles.crumb}>
             {t('list.title')}
           </span>

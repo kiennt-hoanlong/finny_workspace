@@ -620,8 +620,8 @@ model PayrollAccountRequest {
   @@map("payroll_account_requests")
 }
 
-/// A file kept by FileStorageService. A bank document is uploaded first and attached to a payroll
-/// request when it is sent; one left unattached is removed by the 02:00 job.
+/// A file kept by FileStorageService. A file is uploaded first and attached to a record when that
+/// record is saved; one no record ever took is removed by the 02:00 job.
 model StoredFile {
   id           String   @id @default(uuid())
   /// Where the file storage keeps the bytes.
@@ -632,6 +632,9 @@ model StoredFile {
   uploadedById String
   uploadedBy   User     @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
   uploadedAt   DateTime @default(now())
+  /// Set when a record takes the file, and kept when the record lets it go or is deleted: such a
+  /// file is neither removed by the 02:00 job nor attached again (FIN-21 QT-22).
+  attachedAt   DateTime?
 
   payrollAccountRequest PayrollAccountRequest?
 

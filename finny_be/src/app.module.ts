@@ -18,6 +18,7 @@ import { BanksModule } from './modules/banks/banks.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { EmployeesModule } from './modules/employees/employees.module';
+import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
 import { PartnersModule } from './modules/partners/partners.module';
@@ -81,6 +82,7 @@ import { RedisModule } from './redis/redis.module';
     CompaniesModule,
     DepartmentsModule,
     AccountsModule,
+    FiscalYearsModule,
     EmployeesModule,
     SchedulerModule,
     PartnersModule,

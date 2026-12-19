@@ -29,6 +29,20 @@ export const daysBetween = (from: string, to: string): number =>
 
 export const firstOfMonth = (date: string): string => `${date.slice(0, 7)}-01`;
 
+/** Day 0 of the next month is the last day of this one. */
+export const lastOfMonth = (date: string): string =>
+  fromUtcMidnight(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0));
+
+/** The same day `months` later; a day the month does not have becomes its last one. */
+export const addMonths = (date: string, months: number): string => {
+  const first = fromUtcMidnight(
+    Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + months, 1),
+  );
+  const last = lastOfMonth(first);
+  const sameDay = `${first.slice(0, 7)}-${date.slice(8, 10)}`;
+  return sameDay > last ? last : sameDay;
+};
+
 /**
  * The first day after the year that holds `date`, `years` later (QT-49 b): a line of 15/03/2027 is
  * kept to the end of 2037 and goes from 01/01/2038. The fiscal year is the calendar year until

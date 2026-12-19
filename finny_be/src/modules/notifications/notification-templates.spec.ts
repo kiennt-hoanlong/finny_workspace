@@ -405,6 +405,23 @@ describe('notification templates', () => {
     ).toContain('kèm 2 tài khoản con nâng theo: 2 tài khoản của công ty khác, lúc');
   });
 
+  it('words the first issue date of the annual statements as Bảng 3.1 row 26 (H09)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.FsIssuedOnFilledControl, {
+        actor: 'Kế toán',
+        at: AT.toISOString(),
+        year: 2027,
+        companyName: 'Hoàn Long',
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát',
+      text:
+        'Kế toán vừa điền ngày phát hành báo cáo tài chính năm 2027 của Hoàn Long lúc ' +
+        '09:15 05/01/2027. Từ nay bút toán đã ghi sổ của năm này không sửa, không hủy được. ' +
+        'Mở Finny để xem',
+    });
+  });
+
   it('never composes a temporary password mail from what is stored', () => {
     expect(() =>
       composeStoredMail(ENotificationKind.TemporaryPassword, { note: 'Đã gửi mật khẩu tạm' }),

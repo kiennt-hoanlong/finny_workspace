@@ -405,6 +405,60 @@ export const EApiErrorCode = {
   MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',
   /** An entry changed while the file was made: ask for the export again. */
   MisaExportStale: 'MISA_EXPORT_STALE',
+  /** FIN-02 UC 4.3 5a: the company has this year. `mentions`: the company, the year. */
+  FiscalYearTaken: 'FISCAL_YEAR_TAKEN',
+  /** 5b: the start is not the day after the last year ends. `mentions`: that day, the last year. */
+  FiscalYearStartNotContiguous: 'FISCAL_YEAR_START_NOT_CONTIGUOUS',
+  /** 5b, QT-13 e. `mentions`: the company, its first year, the year asked for. */
+  FiscalYearBeforeFirst: 'FISCAL_YEAR_BEFORE_FIRST',
+  /** 5f: the year is not the year of the end date. `mentions`: the year, the end date. */
+  FiscalYearEndMismatch: 'FISCAL_YEAR_END_MISMATCH',
+  /** 5e: a later year does not start on the first day of a quarter. */
+  FiscalYearStartNotQuarter: 'FISCAL_YEAR_START_NOT_QUARTER',
+  /** 5c: a later year is not twelve months long. `mentions`: the end date that makes it so. */
+  FiscalYearNotTwelveMonths: 'FISCAL_YEAR_NOT_TWELVE_MONTHS',
+  /** 5d: the first year is longer than 15 months. */
+  FirstFiscalYearTooLong: 'FIRST_FISCAL_YEAR_TOO_LONG',
+  /** 5d: the first year is shorter than 90 days. `mentions`: the end date to choose. */
+  FirstFiscalYearTooShort: 'FIRST_FISCAL_YEAR_TOO_SHORT',
+  /** 5d: the first year does not end on the last day of a quarter. `mentions`: the end date. */
+  FirstFiscalYearEndNotQuarter: 'FIRST_FISCAL_YEAR_END_NOT_QUARTER',
+  /** 5d, 5e1: the first year is unusual and the caller has not confirmed it yet. Nothing is saved. */
+  FirstFiscalYearConfirmationRequired: 'FIRST_FISCAL_YEAR_CONFIRMATION_REQUIRED',
+  FiscalYearEndNotAfterStart: 'FISCAL_YEAR_END_NOT_AFTER_START',
+  /** 5g, 3e: a file over 20 MB. */
+  FiscalYearFileTooLarge: 'FISCAL_YEAR_FILE_TOO_LARGE',
+  /** The file is not one the caller uploaded, or a record holds it already. */
+  FiscalYearFileNotAttachable: 'FISCAL_YEAR_FILE_NOT_ATTACHABLE',
+  /** 1a: the year no longer meets the next one. `mentions`: the year, the next year. */
+  FiscalYearGapWithNext: 'FISCAL_YEAR_GAP_WITH_NEXT',
+  /** 1b: the year no longer meets the one before. `mentions`: the year, the year before. */
+  FiscalYearGapWithPrevious: 'FISCAL_YEAR_GAP_WITH_PREVIOUS',
+  /** 3a: the issue date is not after the year's end, or lies in the future. */
+  FsIssuedOnInvalid: 'FS_ISSUED_ON_INVALID',
+  /** 3b: an issue date once filled is never cleared. */
+  FsIssuedOnCannotClear: 'FS_ISSUED_ON_CANNOT_CLEAR',
+  /** QT-93 h: the field is locked by a rule (QT-14.1 e, QT-15 c, an issue date already filled). */
+  FiscalYearFieldLocked: 'FISCAL_YEAR_FIELD_LOCKED',
+  /**
+   * QT-14.1 a: only the chief accountant chooses the first period kept on Finny. Anyone else keeps
+   * the saved period, or takes the first of the year when the year or its dates change.
+   */
+  FirstPeriodChiefAccountantOnly: 'FIRST_PERIOD_CHIEF_ACCOUNTANT_ONLY',
+  /** The first period is not the first day of a period of the year. */
+  FirstPeriodOutsideYear: 'FIRST_PERIOD_OUTSIDE_YEAR',
+  /** 4a: the year has policy choices or a period lock history. `mentions`: the year. */
+  FiscalYearHasData: 'FISCAL_YEAR_HAS_DATA',
+  /** 4b: the year lies between two others. */
+  FiscalYearBetweenYears: 'FISCAL_YEAR_BETWEEN_YEARS',
+  /**
+   * Someone else changed the year after the form read it. `mentions`: the year, who changed it,
+   * their role at the company (an ECompanyRole code, empty when they hold several or none), when
+   * (ISO date-time).
+   */
+  FiscalYearChanged: 'FISCAL_YEAR_CHANGED',
+  /** Someone else deleted the year after the form read it. `mentions`: as `FiscalYearChanged`. */
+  FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

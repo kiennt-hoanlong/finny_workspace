@@ -50,6 +50,22 @@ export interface IAuditRejection {
   companyId?: string | null;
 }
 
+/** What is asked of the log about one record of a company. */
+export interface ILastChangeQuery {
+  objectType: EAuditObjectType;
+  objectId: string;
+  companyId: string;
+  actions: readonly EAuditAction[];
+}
+
+/** The newest line about a record: who wrote it, when, and the values it replaced. */
+export interface ILastChange {
+  occurredAt: Date;
+  actorId: string | null;
+  actorName: string | null;
+  before: Prisma.JsonValue | null;
+}
+
 const ACTIONS: ReadonlySet<string> = new Set(Object.values(EAuditAction));
 const OBJECT_TYPES: ReadonlySet<string> = new Set(Object.values(EAuditObjectType));
 const HEAD_ID = 1;
@@ -118,6 +134,29 @@ export class AuditLogService {
         'The audit line could not be written; the change was not saved',
       );
     }
+  }
+
+  /**
+   * The newest line of one of `actions` about a record of the company, read through the
+   * transaction that is about to refuse a stale save: it names who changed or deleted the record.
+   */
+  async findLastChange(
+    tx: Prisma.TransactionClient,
+    { objectType, objectId, companyId, actions }: ILastChangeQuery,
+  ): Promise<ILastChange | null> {
+    const line = await tx.auditLog.findFirst({
+      where: { objectType, objectId, companyId, action: { in: [...actions] } },
+      orderBy: { seq: 'desc' },
+      select: { occurredAt: true, actorId: true, before: true, actor: { select: { name: true } } },
+    });
+    return (
+      line && {
+        occurredAt: line.occurredAt,
+        actorId: line.actorId,
+        actorName: line.actor?.name ?? null,
+        before: line.before,
+      }
+    );
   }
 
   /**

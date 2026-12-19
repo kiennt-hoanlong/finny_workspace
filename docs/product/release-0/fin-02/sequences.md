@@ -267,7 +267,7 @@ sequenceDiagram
     else Đã có năm
         F-->>U: Điền năm kế tiếp, ngày bắt đầu liền sau năm trước, dài 12 tháng (QT-13)
     end
-    Note over F,U: Chế độ kế toán Thông tư 99 và Thông tư 133 chỉ xem (QT-15)
+    Note over F,U: Chế độ kế toán của version gốc và version MISA đều là Thông tư 99, chỉ xem (QT-15)
     U->>F: Nhập theo Bảng 4.3, bấm Lưu
     alt Công ty đã có năm này (5a)
         F-->>U: Không lưu
