@@ -46,7 +46,7 @@ import {
   nextDocumentNumberSchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
-import { mentionsSchema } from './support/schemas';
+import { accountingOverviewSchema, mentionsSchema } from './support/schemas';
 
 const { View, Create, Update } = EPermissionAction;
 
@@ -365,6 +365,21 @@ describe('Journal entries: drafts (e2e)', () => {
   });
 
   describe('1.3 DELETE /journal-entries/:id', () => {
+    it('is one draft less on the "Kế toán" page', async () => {
+      const readDraftCount = async () => {
+        const reply = await app.api.get('/accounting/overview', { token: books.accountant.token });
+        return accountingOverviewSchema.parse(reply.data).draftCount;
+      };
+      const draft = await createDraft();
+      await createDraft();
+      await createForeignDraft();
+      expect(await readDraftCount()).toBe(2);
+
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+
+      expect(await readDraftCount()).toBe(1);
+    });
+
     it('leaves the 02:00 job only the files no entry ever took (FIN-21 QT-22)', async () => {
       const store = () => storeEvidence(app, books.company.id, books.accountant.userId);
       const held = await store();

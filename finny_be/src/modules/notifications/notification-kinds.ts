@@ -54,6 +54,8 @@ export const ENotificationKind = {
   CompanyLostLastHolderControl: 'CONTROL_COMPANY_LOST_LAST_HOLDER',
   JobFailed: 'JOB_FAILED',
   MonthlyReport: 'MONTHLY_REPORT',
+  /** FIN-13 Bảng 3.1 row 3: to the CEO, a person reversed a posted entry (QT-71 a). */
+  JournalReversedControl: 'CONTROL_JOURNAL_REVERSED',
   /** FIN-13 Bảng 3.1 row 10: to the CEO, a run found balances the ledger does not confirm. */
   ReconciliationDiscrepancyControl: 'CONTROL_RECONCILIATION_DISCREPANCY',
   /** FIN-13 Bảng 3.1 row 15: the same, to everyone who may resolve them at the company. */
@@ -368,6 +370,17 @@ export interface IMonthlyReportNotice {
 }
 
 /** What a stored notice of each kind carries. A temporary password is never among it. */
+/** `actor`, `author` and `poster` are names of roles: the actor of a reversal is who posted it. */
+export interface IJournalReversedNotice extends IControlNotice {
+  companyName: string;
+  originalNumber: string;
+  reversalNumber: string;
+  /** The month of the period the reversal is in, `YYYY-MM`. */
+  month: string;
+  author: string;
+  poster: string;
+}
+
 /** A run of UC 4.13 and the company it was for. No figure, no note: only counts and months. */
 interface ILedgerRunNotice {
   companyName: string;
@@ -530,6 +543,7 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyLostLastHolderControl]: ICompanyLostLastHolderNotice;
   [ENotificationKind.JobFailed]: IJobFailedNotice;
   [ENotificationKind.MonthlyReport]: IMonthlyReportNotice;
+  [ENotificationKind.JournalReversedControl]: IJournalReversedNotice;
   [ENotificationKind.ReconciliationDiscrepancyControl]: IReconciliationDiscrepancyNotice;
   [ENotificationKind.ReconciliationDiscrepancy]: IReconciliationDiscrepancyNotice;
   [ENotificationKind.DiscrepancyResolvedControl]: IDiscrepancyResolvedNotice;

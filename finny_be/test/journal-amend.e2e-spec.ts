@@ -44,6 +44,7 @@ import {
   postedJournalEntrySchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
+import { addHolder, readNotices } from './support/reconciliation';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
@@ -518,6 +519,23 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         code: EApiErrorCode.JournalEntryReversalExists,
         mentions: [reversed.entry.id],
       });
+    });
+
+    it('tells the director once a reversal is posted, and only once (Bảng 3.1 row 3)', async () => {
+      const director = await addHolder(app, books.company, CompanyRole.CEO);
+      const entry = await postEntry(paymentLines(books));
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const key = randomUUID();
+      expect(await readNotices(app, director)).toEqual([]);
+
+      await g3.reverse(entry.id, reversalOf(entry, basis.id), key);
+      await g3.reverse(entry.id, reversalOf(entry, basis.id), key);
+
+      expect(await readNotices(app, director)).toEqual([
+        expect.stringMatching(
+          /^Kế toán trưởng vừa đảo bút toán BT-2027-00001 của .+ bằng bút toán BT-2027-00002, kỳ 02\/2027, lúc .+\. Người lập: Kế toán trưởng\. Người ghi sổ: Kế toán trưởng\. Mở Finny để xem lý do$/,
+        ),
+      ]);
     });
 
     it('leaves the reversal a draft when posting fails, posted later by 2.1', async () => {

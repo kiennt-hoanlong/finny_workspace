@@ -214,8 +214,13 @@ export class LedgerCheckNoticesService {
   }
 
   /** "Kế toán trưởng vừa …": the role that let them do it. */
-  private async findActorTitle(tx: TTx, actorId: string, companyId: string): Promise<string> {
-    const code = composePermissionCode(Fin13, ConfirmDifference);
+  async findActorTitle(
+    tx: TTx,
+    actorId: string,
+    companyId: string,
+    action: EPermissionAction = ConfirmDifference,
+  ): Promise<string> {
+    const code = composePermissionCode(Fin13, action);
     const role = await this.permissions.findGrantingRoleName(actorId, companyId, code, tx);
     return role ?? UNKNOWN_ROLE;
   }

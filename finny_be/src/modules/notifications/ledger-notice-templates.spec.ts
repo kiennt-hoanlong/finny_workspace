@@ -13,8 +13,26 @@ const FOUND = {
   months: ['2027-01'],
 };
 
-/** FIN-13 Bảng 3.1: the texts of UC 4.13 and QT-31 f, word for word. */
-describe('the notices of the checks of the books', () => {
+/** FIN-13 Bảng 3.1: the texts of the books, word for word. */
+describe('the notices of the books', () => {
+  it('words a reversal for the CEO (row 3)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.JournalReversedControl, {
+        actor: 'Kế toán trưởng',
+        at: '2027-01-25T09:30:00.000Z',
+        companyName: 'Mindra',
+        originalNumber: 'BT-2027-00010',
+        reversalNumber: 'BT-2027-00011',
+        month: '2027-01',
+        author: 'Kế toán',
+        poster: 'Kế toán trưởng',
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát',
+      text: 'Kế toán trưởng vừa đảo bút toán BT-2027-00010 của Mindra bằng bút toán BT-2027-00011, kỳ 01/2027, lúc 16:30 25/01/2027. Người lập: Kế toán. Người ghi sổ: Kế toán trưởng. Mở Finny để xem lý do',
+    });
+  });
+
   it('words a run with discrepancies for the CEO (row 10)', () => {
     expect(composeStoredMail(ENotificationKind.ReconciliationDiscrepancyControl, FOUND)).toEqual({
       subject: 'Finny: thông báo kiểm soát',
