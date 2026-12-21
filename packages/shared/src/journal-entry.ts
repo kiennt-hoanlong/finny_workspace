@@ -302,6 +302,11 @@ export const JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH = 500;
 export const JOURNAL_LINES_MIN = 2;
 /** Ours: what one form and one transaction hold. */
 export const JOURNAL_LINES_MAX = 500;
+/**
+ * The largest JSON body a write of `/journal-entries` takes: `JOURNAL_LINES_MAX` lines, each with
+ * every id and both texts at their longest in Vietnamese, come to about 1.6 MB.
+ */
+export const JOURNAL_ENTRY_MAX_BODY_BYTES = 2 * 1024 * 1024;
 /** Ours, in dong: whole numbers up to here are exact in a JSON number, and so are their sums. */
 export const JOURNAL_AMOUNT_MAX = 9_999_999_999_999;
 
