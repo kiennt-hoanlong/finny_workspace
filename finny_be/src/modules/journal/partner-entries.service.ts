@@ -1,0 +1,219 @@
+import {
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EJournalEntryStatus,
+  ON_BOOK_ENTRY_STATUSES,
+  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
+  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { IAuditEntry } from '../audit-log/audit-log.service';
+
+type TTx = Prisma.TransactionClient;
+
+/** What a partner has open at one company. */
+export interface IPartnerExposure {
+  partnerId: string;
+  companyId: string;
+  /** In dong: what 131 and the accounts under it hold on the debit side, less the credit side. */
+  receivable: number;
+  /** In dong: what 331 and the accounts under it hold on the credit side, less the debit side. */
+  payable: number;
+  draftCount: number;
+}
+
+/** The entries of a partner in one state, by voucher type. */
+export interface IPartnerEntryCount {
+  partnerId: string;
+  companyId: string;
+  /** `null`: the entry has none yet. */
+  documentTypeName: string | null;
+  isDraft: boolean;
+  count: number;
+}
+
+export interface IMovePartnerDrafts {
+  /** The partner merged. */
+  fromId: string;
+  /** The partner kept. */
+  toId: string;
+  actorId: string;
+}
+
+/** The lines of a partner, with those of the partners merged into it: they are its own now. */
+const linesOf = (partnerIds: readonly string[]): Prisma.JournalEntryWhereInput => ({
+  lines: {
+    some: {
+      partner: {
+        OR: [{ id: { in: [...partnerIds] } }, { mergedIntoId: { in: [...partnerIds] } }],
+      },
+    },
+  },
+});
+
+/**
+ * What FIN-13 tells FIN-03 of the entries that name a partner, and the one change FIN-03 asks of
+ * them: a merge takes the drafts along (data-design 5.14). Everything runs in the transaction of
+ * the caller. No company is asked for: the partners are of the whole group.
+ */
+@Injectable()
+export class PartnerEntriesService {
+  /** "Đã phát sinh 6 chứng từ" (FIN-03 QT-12 a): the drafts and the cancelled ones count too. */
+  async countEntries(tx: TTx, partnerId: string): Promise<number> {
+    return tx.journalEntry.count({ where: linesOf([partnerId]) });
+  }
+
+  /** "Đối tác đã có chứng từ ghi sổ" (FIN-03 mục 1): an entry in the books names it. */
+  async hasPostedEntry(tx: TTx, partnerId: string): Promise<boolean> {
+    const entry = await tx.journalEntry.findFirst({
+      where: { ...linesOf([partnerId]), status: { in: [...ON_BOOK_ENTRY_STATUSES] } },
+      select: { id: true },
+    });
+    return entry !== null;
+  }
+
+  /** The companies with an entry of any of these partners (FIN-03 QT-13.7 c, QT-25 d), by code. */
+  async findCompaniesUsing(tx: TTx, partnerIds: readonly string[]): Promise<string[]> {
+    const companies = await tx.company.findMany({
+      where: { journalEntries: { some: linesOf(partnerIds) } },
+      orderBy: { code: 'asc' },
+      select: { id: true },
+    });
+    return companies.map(({ id }) => id);
+  }
+
+  /**
+   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft. What
+   * the partners merged into one of them left is its own (QT-13.4).
+   */
+  async findExposures(tx: TTx, partnerIds: readonly string[]): Promise<IPartnerExposure[]> {
+    const balances = await tx.$queryRaw<
+      Pick<IPartnerExposure, 'partnerId' | 'companyId' | 'receivable' | 'payable'>[]
+    >`
+      SELECT o."partnerId", b."companyId",
+        SUM(CASE WHEN starts_with(a."code", ${PARTNER_DEFAULT_RECEIVABLE_ACCOUNT})
+          THEN b."debit" - b."credit" ELSE 0 END)::double precision AS "receivable",
+        SUM(CASE WHEN starts_with(a."code", ${PARTNER_DEFAULT_PAYABLE_ACCOUNT})
+          THEN b."credit" - b."debit" ELSE 0 END)::double precision AS "payable"
+      FROM (${this.ownersOf(partnerIds)}) o
+      JOIN "account_party_balances" b ON b."partnerId" = o."id"
+      JOIN "accounts" a ON a."id" = b."accountId"
+      GROUP BY o."partnerId", b."companyId"`;
+    const exposures = new Map<string, IPartnerExposure>();
+    const exposureAt = (partnerId: string, companyId: string): IPartnerExposure => {
+      const key = `${partnerId}:${companyId}`;
+      const found = exposures.get(key) ?? {
+        partnerId,
+        companyId,
+        receivable: 0,
+        payable: 0,
+        draftCount: 0,
+      };
+      exposures.set(key, found);
+      return found;
+    };
+    for (const { partnerId, companyId, receivable, payable } of balances) {
+      Object.assign(exposureAt(partnerId, companyId), { receivable, payable });
+    }
+    for (const { partnerId, companyId, isDraft, count } of await this.countByType(tx, partnerIds)) {
+      exposureAt(partnerId, companyId).draftCount += isDraft ? count : 0;
+    }
+    return [...exposures.values()].filter(
+      ({ receivable, payable, draftCount }) =>
+        receivable !== 0 || payable !== 0 || draftCount !== 0,
+    );
+  }
+
+  /** The drafts of each partner and its entries in the books (FIN-03 UC 4.9 step 2). */
+  async countByType(tx: TTx, partnerIds: readonly string[]): Promise<IPartnerEntryCount[]> {
+    return tx.$queryRaw<IPartnerEntryCount[]>`
+      SELECT o."partnerId", e."companyId", t."name" AS "documentTypeName",
+        e."status" = 'DRAFT' AS "isDraft", COUNT(DISTINCT e."id")::integer AS "count"
+      FROM (${this.ownersOf(partnerIds)}) o
+      JOIN "journal_entry_lines" l ON l."partnerId" = o."id"
+      JOIN "journal_entries" e ON e."id" = l."journalEntryId"
+      LEFT JOIN "voucher_types" t ON t."id" = e."documentTypeId"
+      WHERE e."status" = 'DRAFT' OR e."status"::text = ANY(${[...ON_BOOK_ENTRY_STATUSES]}::text[])
+      GROUP BY o."partnerId", e."companyId", t."name", e."status" = 'DRAFT'
+      ORDER BY t."name", e."companyId"`;
+  }
+
+  /** The partner rows whose lines count for `partnerIds`, each with the partner it counts for. */
+  private ownersOf(partnerIds: readonly string[]): Prisma.Sql {
+    const ids = [...partnerIds];
+    return Prisma.sql`
+      SELECT "id", COALESCE("mergedIntoId", "id") AS "partnerId" FROM "partners"
+      WHERE "id" = ANY(${ids}::text[]) OR "mergedIntoId" = ANY(${ids}::text[])`;
+  }
+
+  /**
+   * FIN-03 QT-13.3 a: the drafts of the partner merged now name the partner kept, and so do the
+   * suggestions learned from its entries (QT-43 b). What is in the books keeps the partner it was
+   * posted with (QT-37). The entry rows are locked by id, as a posting locks its own before the
+   * partners it names: call this before the partner rows are written.
+   */
+  async moveDrafts(
+    tx: TTx,
+    { fromId, toId, actorId }: IMovePartnerDrafts,
+  ): Promise<{ movedCount: number; auditEntries: IAuditEntry[] }> {
+    const drafts = await tx.$queryRaw<{ id: string; companyId: string }[]>`
+      SELECT e."id", e."companyId" FROM "journal_entries" e
+      WHERE e."status" = 'DRAFT' AND EXISTS (
+        SELECT 1 FROM "journal_entry_lines" l
+        WHERE l."journalEntryId" = e."id" AND l."partnerId" = ${fromId}
+      )
+      ORDER BY e."id"
+      FOR UPDATE OF e`;
+    const ids = drafts.map(({ id }) => id);
+    if (ids.length > 0) {
+      await tx.journalEntryLine.updateMany({
+        where: { journalEntryId: { in: ids }, partnerId: fromId },
+        data: { partnerId: toId },
+      });
+      await tx.cashFlowLine.updateMany({
+        where: { journalEntryId: { in: ids }, contraPartnerId: fromId },
+        data: { contraPartnerId: toId },
+      });
+      // The version: whoever has the draft open is told it changed, and saves nothing over this.
+      await tx.journalEntry.updateMany({
+        where: { id: { in: ids }, status: EJournalEntryStatus.Draft },
+        data: { updatedById: actorId, version: { increment: 1 } },
+      });
+    }
+    await this.moveSuggestions(tx, fromId, toId);
+    return {
+      movedCount: drafts.length,
+      auditEntries: drafts.map(({ id, companyId }) => ({
+        action: EAuditAction.Update,
+        objectType: EAuditObjectType.JournalEntry,
+        module: EAuditModule.Fin13,
+        objectId: id,
+        companyId,
+        before: { partnerId: fromId },
+        after: { partnerId: toId },
+      })),
+    };
+  }
+
+  /** A pair both partners had is counted once, with the uses of the two. */
+  private async moveSuggestions(tx: TTx, fromId: string, toId: string): Promise<void> {
+    await tx.$executeRaw`
+      INSERT INTO "posting_suggestion_stats" (
+        "id", "companyId", "normalizedDescription", "partnerId", "expenseItemId", "dimensionKey",
+        "debitAccountId", "creditAccountId", "useCount", "lastUsedAt"
+      )
+      SELECT gen_random_uuid()::text, "companyId", "normalizedDescription", ${toId},
+        "expenseItemId", replace("dimensionKey", ${fromId}, ${toId}),
+        "debitAccountId", "creditAccountId", "useCount", "lastUsedAt"
+      FROM "posting_suggestion_stats" WHERE "partnerId" = ${fromId}
+      ORDER BY "id"
+      ON CONFLICT (
+        "companyId", "normalizedDescription", "dimensionKey", "debitAccountId", "creditAccountId"
+      ) DO UPDATE SET
+        "useCount" = "posting_suggestion_stats"."useCount" + EXCLUDED."useCount",
+        "lastUsedAt" = GREATEST("posting_suggestion_stats"."lastUsedAt", EXCLUDED."lastUsedAt")`;
+    await tx.postingSuggestionStat.deleteMany({ where: { partnerId: fromId } });
+  }
+}

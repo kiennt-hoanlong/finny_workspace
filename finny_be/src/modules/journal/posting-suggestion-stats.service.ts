@@ -47,6 +47,7 @@ export class PostingSuggestionStatsService {
             debit: true,
             credit: true,
             partnerId: true,
+            partner: { select: { mergedIntoId: true } },
             expenseItemId: true,
           },
         },
@@ -61,8 +62,10 @@ export class PostingSuggestionStatsService {
     }
     const keys = composeSuggestionStatKeys(
       entry.description,
-      entry.lines.map((line) => ({
+      entry.lines.map(({ partner, ...line }) => ({
         ...line,
+        // A merge moved the pairs of the partner merged to the partner kept.
+        partnerId: partner?.mergedIntoId ?? line.partnerId,
         debit: line.debit.toNumber(),
         credit: line.credit.toNumber(),
       })),

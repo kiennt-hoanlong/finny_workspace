@@ -39,6 +39,8 @@ export const ENotificationKind = {
   PartnerMergedControl: 'CONTROL_PARTNER_MERGED',
   /** FIN-03 QT-32 b: to every CEO, a partner's code change took effect. */
   PartnerCodeChangedControl: 'CONTROL_PARTNER_CODE_CHANGED',
+  /** FIN-03 QT-27.3, QT-32 b: a bank account of a partner with posted entries. */
+  PartnerBankAccountControl: 'CONTROL_PARTNER_BANK_ACCOUNT',
   /** FIN-03 QT-13.7 c: to the chief accountants of the companies named, merge the pair in MISA too. */
   PartnerMergeMisaReminder: 'PARTNER_MERGE_MISA_REMINDER',
   /** FIN-03 QT-25 d: to the submitter and those chief accountants, change the code in MISA too. */
@@ -288,6 +290,20 @@ export interface IPartnerCodeChangedControlNotice {
   companyName: string;
 }
 
+/**
+ * FIN-03 QT-32 c: an account is its bank and last 4 digits. `added` is the account added, or `null`
+ * when only the default one changed; `defaultAccount` is the default one now, `null` when the
+ * partner is left without any.
+ */
+export interface IPartnerBankAccountControlNotice {
+  actorName: string;
+  changedAt: string;
+  partner: { code: string; name: string };
+  added: { bank: string; lastDigits: string } | null;
+  isDefaultChanged: boolean;
+  defaultAccount: { bank: string; lastDigits: string } | null;
+}
+
 /** The companies a MISA reminder names: MISA keeps one ledger a company (QT-25 d). */
 interface IPartnerMisaReminderNotice {
   /** By name, as the screen that shows the reminder names them. */
@@ -532,6 +548,7 @@ export interface INotificationPayloads {
   [ENotificationKind.PartnerCodeChangeRejected]: IPartnerCodeChangeRejectedNotice;
   [ENotificationKind.PartnerMergedControl]: IPartnerMergedControlNotice;
   [ENotificationKind.PartnerCodeChangedControl]: IPartnerCodeChangedControlNotice;
+  [ENotificationKind.PartnerBankAccountControl]: IPartnerBankAccountControlNotice;
   [ENotificationKind.AccountControlLevelChanged]: IAccountControlLevelChangedNotice;
   [ENotificationKind.FsIssuedOnFilledControl]: IFsIssuedOnFilledNotice;
   [ENotificationKind.PartnerMergeMisaReminder]: IPartnerMergeMisaReminderNotice;

@@ -41,6 +41,23 @@ export const partnerCodeTakenError = (): AppException =>
     'Partner code already in use',
   );
 
+/** UC 4.8 3a: a partner that entries name is only stopped. */
+export const partnerHasEntriesError = (entryCount: number): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerHasEntries,
+    `${entryCount} entries name the partner, so it cannot be deleted`,
+    { mentions: [String(entryCount)] },
+  );
+
+/** UC 4.2 S3a (QT-26 a): the books name the partner under what these fields say. */
+export const partnerIdentityLockedError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerIdentityLocked,
+    'The tax code, the kind and the foreign flag of a partner with posted entries cannot change',
+  );
+
 /** UC 4.8 3b: a partner of a confirmed merge, kept or merged, is only stopped. */
 export const partnerInConfirmedMergeError = (): AppException =>
   new AppException(

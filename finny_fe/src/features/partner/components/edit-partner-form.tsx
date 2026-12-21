@@ -54,6 +54,10 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
     // A refusal of one box is shown at the box.
     if (!error || isPartnerFieldError(error)) return undefined;
     if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
+    // UC 4.2 S3a: about three boxes at once, so said once, by the buttons.
+    if (hasErrorCode(error, EApiErrorCode.PartnerIdentityLocked)) {
+      return t('form.error.identityLocked');
+    }
     return t(getErrorTextKey(error), { ns: 'common' });
   };
 

@@ -28,7 +28,7 @@ export const PartnerMergeImpactCard = ({
 }: IPartnerMergeImpactCardProps) => {
   const { t } = useTranslation('partner');
   const items = [
-    { label: t('merge.impact.unpostedMoved'), value: formatVoucherCounts(unpostedVouchers) },
+    { label: t('merge.impact.unpostedMoved'), value: formatVoucherCounts(unpostedVouchers, t) },
     { label: t('merge.impact.postedKept'), value: formatVnNumber(postedVoucherCount, 0) },
     {
       label: t('merge.impact.aliasesAdded', { code: keptCode }),

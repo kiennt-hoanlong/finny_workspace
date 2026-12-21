@@ -355,7 +355,7 @@ const partnerMergeSideSchema = z.object({
     }),
   ),
   ifMerged: z.object({
-    unpostedVouchers: z.array(z.object({ voucherType: z.string(), count: z.number() })),
+    unpostedVouchers: z.array(z.object({ voucherType: z.string().nullable(), count: z.number() })),
     postedVoucherCount: z.number(),
     aliasesAdded: z.array(z.string()),
   }),

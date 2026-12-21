@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import { PARTNERS_PATH } from './config';
 import { useDeletePartnerMutation } from './hooks';
@@ -30,12 +30,27 @@ export interface IPartnerDeleteAction {
   /** Why the dialog's "Xóa" failed: the dialog shows it and stays open. */
   error: IPartnerConfirmDialogError | null;
   /**
-   * UC 4.8 3b: "Xóa" was refused, the partner having taken part in a confirmed merge. The page
-   * shows it under the title row while the partner keeps the status it had then: stopping it, as
-   * 3b advises, answers it.
+   * UC 4.8 3a, 3b: "Xóa" was refused, and the partner can only be stopped. The page shows it under
+   * the title row while the partner keeps the status it had then: stopping it, as both advise,
+   * answers it. `null`: not refused.
    */
-  isBlocked: boolean;
+  block: IPartnerDeleteBlock | null;
 }
+
+/** What keeps the partner. */
+export interface IPartnerDeleteBlock {
+  /** 3a: how many entries name it, as the server counted. `null`, 3b: a confirmed merge. */
+  entryCount: number | null;
+}
+
+/** The refusals that leave nothing to ask, or `null` for a failure the dialog shows. */
+const readBlock = (error: Error): IPartnerDeleteBlock | null => {
+  if (hasErrorCode(error, EApiErrorCode.PartnerInConfirmedMerge)) return { entryCount: null };
+  if (isApiError(error) && error.code === EApiErrorCode.PartnerHasEntries) {
+    return { entryCount: Number(error.mentions[0]) };
+  }
+  return null;
+};
 
 /**
  * 4a when the deletion itself failed, which the server undid whole. A refusal, a timeout or a
@@ -64,11 +79,13 @@ export const usePartnerDeleteAction = (
   const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const deletion = useDeletePartnerMutation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  /** The status the partner had when 3b came, or `null`. */
-  const [blockedAt, setBlockedAt] = useState<EPartnerStatus | null>(null);
-  // Stopped, as 3b advises, or used again: the notice has said what it had to, and stays away
+  /** The refusal, with the status the partner had when it came. */
+  const [blocked, setBlocked] = useState<(IPartnerDeleteBlock & { at: EPartnerStatus }) | null>(
+    null,
+  );
+  // Stopped, as advised, or used again: the notice has said what it had to, and stays away
   // when the status comes back.
-  if (blockedAt !== null && blockedAt !== partner.status) setBlockedAt(null);
+  if (blocked !== null && blocked.at !== partner.status) setBlocked(null);
 
   const leave = (): void => {
     void navigate(PARTNERS_PATH, { replace: true });
@@ -83,17 +100,14 @@ export const usePartnerDeleteAction = (
           leave();
           return;
         }
-        if (
-          !hasErrorCode(error, EApiErrorCode.PartnerInConfirmedMerge, EApiErrorCode.PartnerMerged)
-        ) {
+        const block = readBlock(error);
+        if (block === null && !hasErrorCode(error, EApiErrorCode.PartnerMerged)) {
           return;
         }
-        // A merge the page may not show yet: nothing is left to ask, and the partner is read
-        // again. A merged one has no action left.
+        // Entries or a merge the page may not show yet: nothing is left to ask, and the partner is
+        // read again. A merged one has no action left.
         setIsDialogOpen(false);
-        if (hasErrorCode(error, EApiErrorCode.PartnerInConfirmedMerge)) {
-          setBlockedAt(partner.status);
-        }
+        if (block !== null) setBlocked({ ...block, at: partner.status });
         void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partner.id) });
       },
     });
@@ -120,6 +134,6 @@ export const usePartnerDeleteAction = (
     remove,
     isDeleting: deletion.isPending,
     error: deletion.error ? describeError(deletion.error, t) : null,
-    isBlocked: blockedAt === partner.status,
+    block: blocked?.at === partner.status ? blocked : null,
   };
 };

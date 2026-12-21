@@ -5,6 +5,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
 import { PartnerAuditService } from './partner-audit.service';
@@ -15,6 +16,7 @@ import {
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
   toAccountView,
 } from './partner-bank-account.view';
+import { PartnerControlNoticesService } from './partner-control-notices.service';
 import { assertUnchangedSince, partnerMergedError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -123,11 +125,24 @@ const handDefaultOn = async (tx: Prisma.TransactionClient, partnerId: string): P
   }
 };
 
+const findDefaultId = async (
+  tx: Prisma.TransactionClient,
+  partnerId: string,
+): Promise<string | null> => {
+  const account = await tx.partnerBankAccount.findFirst({
+    where: { partnerId, isDefault: true },
+    select: { id: true },
+  });
+  return account?.id ?? null;
+};
+
 @Injectable()
 export class PartnerBankAccountsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: PartnerAuditService,
+    private readonly entries: PartnerEntriesService,
+    private readonly controlNotices: PartnerControlNoticesService,
   ) {}
 
   /** A merged partner still lists its accounts: the partner kept has copies of them. */
@@ -161,10 +176,11 @@ export class PartnerBankAccountsService {
     context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     try {
-      return await this.prisma.serializable(async (tx) => {
+      const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
         const { kind, isForeign } = await assertPartnerTakesChanges(tx, partnerId);
         const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
         const before = await this.audit.readAccounts(tx, partnerId);
+        const defaultBeforeId = await findDefaultId(tx, partnerId);
         const anyAccount = await tx.partnerBankAccount.findFirst({
           where: { partnerId },
           select: { id: true },
@@ -178,8 +194,17 @@ export class PartnerBankAccountsService {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return toAccountView(kind, created);
+        return {
+          view: toAccountView(kind, created),
+          noticeIds: await this.recordNotices(tx, context, {
+            partnerId,
+            addedAccountId: created.id,
+            defaultBeforeId,
+          }),
+        };
       });
+      this.controlNotices.dispatch(noticeIds);
+      return view;
     } catch (error) {
       throw toAccountWriteError(error);
     }
@@ -197,9 +222,10 @@ export class PartnerBankAccountsService {
     context: IAuditContext,
   ): Promise<IPartnerBankAccountView> {
     try {
-      return await this.prisma.serializable(async (tx) => {
+      const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
         const { kind } = await assertPartnerTakesChanges(tx, partnerId);
         const before = await this.audit.readAccounts(tx, partnerId);
+        const defaultBeforeId = await findDefaultId(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
           select: { isDefault: true, isActive: true, updatedAt: true },
@@ -229,8 +255,17 @@ export class PartnerBankAccountsService {
           await handDefaultOn(tx, partnerId);
         }
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return toAccountView(kind, updated);
+        return {
+          view: toAccountView(kind, updated),
+          noticeIds: await this.recordNotices(tx, context, {
+            partnerId,
+            addedAccountId: null,
+            defaultBeforeId,
+          }),
+        };
       });
+      this.controlNotices.dispatch(noticeIds);
+      return view;
     } catch (error) {
       throw toAccountWriteError(error);
     }
@@ -241,9 +276,10 @@ export class PartnerBankAccountsService {
    * on (QT-07 c).
    */
   async remove(partnerId: string, accountId: string, context: IAuditContext): Promise<void> {
-    await this.prisma.serializable(async (tx) => {
+    const noticeIds = await this.prisma.serializable(async (tx) => {
       await assertPartnerTakesChanges(tx, partnerId);
       const before = await this.audit.readAccounts(tx, partnerId);
+      const defaultBeforeId = await findDefaultId(tx, partnerId);
       const removed = await tx.partnerBankAccount.findFirst({
         where: { id: accountId, partnerId },
         select: { isDefault: true },
@@ -256,6 +292,25 @@ export class PartnerBankAccountsService {
         await handDefaultOn(tx, partnerId);
       }
       await this.audit.accountsChanged(tx, context, partnerId, before);
+      return this.recordNotices(tx, context, { partnerId, addedAccountId: null, defaultBeforeId });
+    });
+    this.controlNotices.dispatch(noticeIds);
+  }
+
+  /** QT-27.3 a: the CEOs learn at once of a change to a partner that is in the books. */
+  private async recordNotices(
+    tx: Prisma.TransactionClient,
+    context: IAuditContext,
+    change: { partnerId: string; addedAccountId: string | null; defaultBeforeId: string | null },
+  ): Promise<string[]> {
+    if (!(await this.entries.hasPostedEntry(tx, change.partnerId))) {
+      return [];
+    }
+    return this.controlNotices.recordBankAccountChanged(tx, {
+      ...change,
+      actorId: context.actorId,
+      changedAt: new Date(),
+      defaultAfterId: await findDefaultId(tx, change.partnerId),
     });
   }
 }

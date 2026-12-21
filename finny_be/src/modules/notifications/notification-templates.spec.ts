@@ -113,6 +113,37 @@ describe('notification templates', () => {
     });
   });
 
+  it('names a bank account by its bank and last digits (FIN-03 QT-32 c)', () => {
+    const notice = {
+      actorName: 'Kế toán Hoàn Long',
+      changedAt: AT.toISOString(),
+      partner: { code: 'NCC-04', name: 'Cty Hồng Hà' },
+    };
+    const techcombank = { bank: 'Techcombank', lastDigits: '4999' };
+    const vietcombank = { bank: 'Vietcombank', lastDigits: '7890' };
+    const wordsOf = (change: Record<string, unknown>) =>
+      composeStoredMail(ENotificationKind.PartnerBankAccountControl, { ...notice, ...change }).text;
+    const by = 'Người thực hiện: Kế toán Hoàn Long, lúc 09:15 05/01/2027';
+
+    expect(
+      composeStoredMail(ENotificationKind.PartnerBankAccountControl, {
+        ...notice,
+        added: techcombank,
+        isDefaultChanged: false,
+        defaultAccount: vietcombank,
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát, tài khoản ngân hàng của đối tác',
+      text: `Thêm tài khoản Techcombank, số cuối 4999 cho NCC-04 (Cty Hồng Hà). ${by}`,
+    });
+    expect(wordsOf({ added: null, isDefaultChanged: true, defaultAccount: vietcombank })).toBe(
+      `Tài khoản mặc định của NCC-04 (Cty Hồng Hà) đổi thành Vietcombank, số cuối 7890. ${by}`,
+    );
+    expect(wordsOf({ added: null, isDefaultChanged: true, defaultAccount: null })).toBe(
+      `NCC-04 (Cty Hồng Hà) không còn tài khoản mặc định. ${by}`,
+    );
+  });
+
   it('marks a merge of differing identities apart, with a link and never the note (QT-13.7 b)', () => {
     const link = 'https://finny.example/catalogs/partners/merge-suggestions/s-1';
     const notice = {

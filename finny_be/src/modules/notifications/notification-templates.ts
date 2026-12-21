@@ -31,6 +31,7 @@ import {
   IPasswordChangedNotice,
   IRoleAssignedNotice,
   IAccountControlLevelChangedNotice,
+  IPartnerBankAccountControlNotice,
   IPartnerCodeChangedControlNotice,
   IPartnerCodeChangeMisaReminderNotice,
   IPartnerCodeChangeNotice,
@@ -201,6 +202,31 @@ const composePartnerCodeChangedMail = (notice: IPartnerCodeChangedControlNotice)
     `theo yêu cầu ở ${notice.companyName}. ` +
     `Người duyệt bước cuối: ${notice.actorName}, lúc ${formatDateTime(new Date(notice.changedAt))}`,
 });
+
+/**
+ * FIN-03 QT-32 c: "Thêm tài khoản Techcombank, số cuối 4999 cho NCC-04", a new default account in
+ * the same words.
+ */
+const composePartnerBankAccountMail = (notice: IPartnerBankAccountControlNotice): TMailContent => {
+  const { added, defaultAccount } = notice;
+  const partner = `${notice.partner.code} (${notice.partner.name})`;
+  const sentences = [
+    ...(added === null
+      ? []
+      : [`Thêm tài khoản ${added.bank}, số cuối ${added.lastDigits} cho ${partner}. `]),
+    ...(notice.isDefaultChanged
+      ? [
+          defaultAccount === null
+            ? `${partner} không còn tài khoản mặc định. `
+            : `Tài khoản mặc định của ${partner} đổi thành ${defaultAccount.bank}, số cuối ${defaultAccount.lastDigits}. `,
+        ]
+      : []),
+  ];
+  return {
+    subject: 'Finny: thông báo kiểm soát, tài khoản ngân hàng của đối tác',
+    text: `${sentences.join('')}Người thực hiện: ${notice.actorName}, lúc ${formatDateTime(new Date(notice.changedAt))}`,
+  };
+};
 
 const CONTROL_LEVEL_WORDS: Record<EManualControlLevel, string> = {
   [EManualControlLevel.Free]: 'Tự do',
@@ -546,6 +572,17 @@ const partnerCodeChangedNoticeSchema = z.object({
   companyName: z.string(),
 }) satisfies z.ZodType<IPartnerCodeChangedControlNotice>;
 
+const bankAccountRefSchema = z.object({ bank: z.string(), lastDigits: z.string() });
+
+const partnerBankAccountNoticeSchema = z.object({
+  actorName: z.string(),
+  changedAt: z.iso.datetime(),
+  partner: z.object({ code: z.string(), name: z.string() }),
+  added: bankAccountRefSchema.nullable(),
+  isDefaultChanged: z.boolean(),
+  defaultAccount: bankAccountRefSchema.nullable(),
+}) satisfies z.ZodType<IPartnerBankAccountControlNotice>;
+
 const codeChangeRejectedNoticeSchema = codeChangeNoticeSchema.extend({
   reason: z.string(),
 }) satisfies z.ZodType<IPartnerCodeChangeRejectedNotice>;
@@ -609,6 +646,8 @@ const composePartnerMail = (kind: string, payload: unknown): TMailContent | null
       return composePartnerMergedMail(partnerMergedNoticeSchema.parse(payload));
     case ENotificationKind.PartnerCodeChangedControl:
       return composePartnerCodeChangedMail(partnerCodeChangedNoticeSchema.parse(payload));
+    case ENotificationKind.PartnerBankAccountControl:
+      return composePartnerBankAccountMail(partnerBankAccountNoticeSchema.parse(payload));
     case ENotificationKind.PartnerMergeMisaReminder:
       return composeMergeMisaReminderMail(mergeMisaReminderNoticeSchema.parse(payload));
     case ENotificationKind.PartnerCodeChangeMisaReminder:

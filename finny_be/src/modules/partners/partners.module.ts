@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { ScheduledJobsModule } from '../../common/jobs/scheduled-jobs.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { InternalCompaniesController } from './internal-companies.controller';
 import { PartnerAccessService } from './partner-access.service';
 import { PartnerAuditService } from './partner-audit.service';
+import { PartnerBalancesService } from './partner-balances.service';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
 import { PartnerCodeChangeNoticesService } from './partner-code-change-notices.service';
@@ -38,7 +40,13 @@ import { PartnersService } from './partners.service';
 
 /** FIN-03: the partner directory shared by both companies. */
 @Module({
-  imports: [ScheduledJobsModule, AccessControlModule, AuditLogModule, NotificationsModule],
+  imports: [
+    ScheduledJobsModule,
+    AccessControlModule,
+    AuditLogModule,
+    JournalModule,
+    NotificationsModule,
+  ],
   controllers: [
     PartnersController,
     PartnerGroupsController,
@@ -54,6 +62,7 @@ import { PartnersService } from './partners.service';
   providers: [
     PartnersService,
     PartnerGroupsService,
+    PartnerBalancesService,
     PartnerBankAccountsService,
     PartnerCompanySettingsService,
     PartnerMergeSuggestionsService,

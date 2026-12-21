@@ -88,16 +88,19 @@ export const formatPartnerBalanceValue = (
 
 /**
  * "Chứng từ chưa ghi sổ sẽ chuyển": how many in all, then how many of each type, "2 (chứng từ chi
- * tiền: 2)". The types of FIN-13 have no label yet: they show as the API names them.
+ * tiền: 2)". A type shows under the name its catalogue gives it; drafts may have none yet.
  */
-export const formatVoucherCounts = (vouchers: IPartnerVoucherCount[]): string => {
+export const formatVoucherCounts = (vouchers: IPartnerVoucherCount[], t: TTranslate): string => {
   const total = formatVnNumber(
     vouchers.reduce((sum, { count }) => sum + count, 0),
     0,
   );
   if (vouchers.length === 0) return total;
   const byType = vouchers
-    .map(({ voucherType, count }) => `${voucherType}: ${formatVnNumber(count, 0)}`)
+    .map(
+      ({ voucherType, count }) =>
+        `${voucherType ?? t('merge.impact.noVoucherType')}: ${formatVnNumber(count, 0)}`,
+    )
     .join(', ');
   return `${total} (${byType})`;
 };

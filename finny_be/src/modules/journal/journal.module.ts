@@ -59,6 +59,7 @@ import { LedgerIntegrityController } from './ledger-integrity.controller';
 import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
 import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { PartnerEntriesService } from './partner-entries.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
@@ -108,6 +109,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalReversalNoticeService,
     JournalReversalService,
     JournalEntryPreviewService,
+    PartnerEntriesService,
     PostingSuggestionStatsService,
     PostingSuggestionsService,
     JournalBookRateService,
@@ -140,6 +142,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerBalanceService,
     JournalNumberingService,
     LedgerNightlyCheckService,
+    PartnerEntriesService,
   ],
 })
 export class JournalModule {}

@@ -36,14 +36,16 @@ const SessionLoaded = () => (
   </Can>
 );
 
-/** "Xóa" as the partner page wires it: the title row, the 3b notice and the question. */
+/** "Xóa" as the partner page wires it: the title row, the notice of 3a and 3b, and the question. */
 const DeleteOnPage = ({ partner }: { partner: IPartner }) => {
   const deletion = usePartnerDeleteAction(partner);
 
   return (
     <>
       <PartnerDetailHeader actions={deletion.actions} partner={partner} />
-      {deletion.isBlocked ? <PartnerDeleteBlockedNotice /> : null}
+      {deletion.block ? (
+        <PartnerDeleteBlockedNotice entryCount={deletion.block.entryCount} />
+      ) : null}
       {deletion.isDialogOpen ? (
         <DeletePartnerDialog
           code={partner.code}
@@ -81,12 +83,12 @@ const ActionsOf = ({ partner }: { partner: IPartner }) => {
 };
 
 /** Answers the DELETE of the partner with `status` and `code`, keeping the ids it was sent. */
-const failDeletion = (status: number, code: EApiErrorCode): string[] => {
+const failDeletion = (status: number, code: EApiErrorCode, mentions?: string[]): string[] => {
   const sent: string[] = [];
   server.use(
     http.delete('*/partners/:id', ({ params }) => {
       sent.push(String(params.id));
-      return HttpResponse.json({ code }, { status });
+      return HttpResponse.json({ code, mentions }, { status });
     }),
   );
   return sent;
@@ -289,6 +291,21 @@ describe('usePartnerDeleteAction', () => {
       queryClient.setQueryData(partnerKeys.detail('pt-1'), partnerFixture);
       expect(await screen.findByText('Đang dùng')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('says how many entries keep the partner (UC 4.8, 3a)', async () => {
+      const user = userEvent.setup();
+      signInWith(fin03Cells(EPermissionAction.Delete));
+      failDeletion(409, EApiErrorCode.PartnerHasEntries, ['1206']);
+      countReads(() => partnerFixture);
+      renderPage('vi');
+
+      await confirmDeletion(user, 'Xóa');
+
+      const notice = await screen.findByRole('alert');
+      expect(notice).toHaveTextContent('Đối tác đã phát sinh 1.206 chứng từ nên không xóa được');
+      expect(notice).toHaveTextContent('Hãy ngừng dùng đối tác này');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('reads a partner merged meanwhile again, which then offers nothing', async () => {

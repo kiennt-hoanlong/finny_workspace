@@ -156,7 +156,8 @@
       "internalCompanyRequired": "Chưa nhập Pháp nhân tương ứng. Hãy nhập đủ các trường bắt buộc",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
       "creditDays": "Số ngày được nợ là số nguyên từ 0 đến {{max}}",
-      "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được"
+      "merged": "Đối tác này đã gộp vào đối tác khác nên không sửa được",
+      "identityLocked": "Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào"
     }
   },
   "duplicate": {
@@ -341,6 +342,8 @@
     "deleteRolledBack": "Xóa không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
     "deleteBlocked": {
       "title": "Đối tác đã tham gia một lần gộp đã xác nhận nên không xóa được",
+      "entriesTitle_one": "Đối tác đã phát sinh {{total}} chứng từ nên không xóa được",
+      "entriesTitle_other": "Đối tác đã phát sinh {{total}} chứng từ nên không xóa được",
       "hint": "Hãy ngừng dùng đối tác này"
     },
     "infoTitle": "Thông tin chung",
@@ -497,6 +500,7 @@
       "title": "Khi xác nhận gộp",
       "note": "Dòng công nợ chỉ hiện với Kế toán, Kế toán trưởng",
       "unpostedMoved": "Chứng từ chưa ghi sổ sẽ chuyển",
+      "noVoucherType": "Chưa chọn loại chứng từ",
       "postedKept": "Chứng từ đã ghi sổ sẽ giữ nguyên",
       "aliasesAdded": "Tên gọi khác thêm vào {{code}}",
       "advice": "Bút toán điều chỉnh, hủy cho chứng từ đã ghi sổ của đối tác bị gộp nên ghi trước khi gộp; ghi sau khi gộp sẽ mang đối tác giữ lại"

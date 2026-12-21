@@ -88,15 +88,22 @@ export class PartnerCompanyBalanceResponseDto implements IPartnerCompanyBalance 
 }
 
 export class PartnerVoucherCountResponseDto implements IPartnerVoucherCount {
-  @ApiProperty()
-  voucherType!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The name of the voucher type. Empty: drafts that have none yet.',
+  })
+  voucherType!: string | null;
 
   @ApiProperty()
   count!: number;
 }
 
 export class PartnerMergeImpactResponseDto implements IPartnerMergeImpact {
-  @ApiProperty({ type: [PartnerVoucherCountResponseDto], description: 'Empty in Release 0.' })
+  @ApiProperty({
+    type: [PartnerVoucherCountResponseDto],
+    description: 'The draft entries that would move to the partner kept, by voucher type.',
+  })
   unpostedVouchers!: PartnerVoucherCountResponseDto[];
 
   @ApiProperty()
@@ -116,7 +123,10 @@ export class PartnerMergeSideResponseDto implements IPartnerMergeSideView {
   @ApiProperty({ type: [PartnerBankAccountResponseDto] })
   bankAccounts!: PartnerBankAccountResponseDto[];
 
-  @ApiProperty({ type: [PartnerCompanyBalanceResponseDto], description: 'Empty in Release 0.' })
+  @ApiProperty({
+    type: [PartnerCompanyBalanceResponseDto],
+    description: 'QT-11.1 b: the companies where something is open. Empty: none.',
+  })
   balances!: PartnerCompanyBalanceResponseDto[];
 
   @ApiProperty({
