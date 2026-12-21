@@ -16,6 +16,7 @@ const REQUIRED_ENV = {
   PII_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   PII_HASH_KEY: Buffer.alloc(32, 2).toString('base64'),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
+  GCS_BUCKET: 'finny-storage',
 };
 
 @Controller('ping')

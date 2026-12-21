@@ -7,6 +7,7 @@ const valid = {
   PII_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   PII_HASH_KEY: Buffer.alloc(32, 2).toString('base64'),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
+  GCS_BUCKET: 'finny-storage',
 };
 
 describe('validateEnv', () => {
@@ -87,23 +88,16 @@ describe('validateEnv', () => {
   });
 
   describe('file storage', () => {
-    it('keeps files on the disk unless told otherwise', () => {
-      expect(validateEnv(valid).FILE_STORAGE_DRIVER).toBe('local');
+    it('does not start without a bucket to keep files in', () => {
+      expect(() => validateEnv({ ...valid, GCS_BUCKET: undefined })).toThrow(/GCS_BUCKET/);
+      expect(() => validateEnv({ ...valid, GCS_BUCKET: '  ' })).toThrow(/GCS_BUCKET/);
+      expect(validateEnv(valid).GCS_BUCKET).toBe('finny-storage');
     });
 
-    it('needs a bucket to keep them on Google Cloud Storage', () => {
-      expect(() => validateEnv({ ...valid, FILE_STORAGE_DRIVER: 'gcs' })).toThrow(
-        /GCS_BUCKET: required when FILE_STORAGE_DRIVER is gcs/,
-      );
-      expect(
-        validateEnv({ ...valid, FILE_STORAGE_DRIVER: 'gcs', GCS_BUCKET: 'finny-storage' })
-          .GCS_BUCKET,
-      ).toBe('finny-storage');
-    });
-
-    it('refuses a driver it does not know', () => {
-      expect(() => validateEnv({ ...valid, FILE_STORAGE_DRIVER: 's3' })).toThrow(
-        /FILE_STORAGE_DRIVER/,
+    it('reaches Cloud Storage itself unless an emulator address is given', () => {
+      expect(validateEnv(valid).GCS_API_ENDPOINT).toBe('');
+      expect(() => validateEnv({ ...valid, GCS_API_ENDPOINT: 'localhost' })).toThrow(
+        /GCS_API_ENDPOINT/,
       );
     });
   });

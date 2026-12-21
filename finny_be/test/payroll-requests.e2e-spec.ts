@@ -5,7 +5,7 @@ import {
   EPayrollRequestKind,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
-import { FileStorageService } from '../src/storage/file-storage.service';
+import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
 import {
   grantRole,
   IGroup,
@@ -52,7 +52,7 @@ describe('Payroll account requests (e2e)', () => {
 
   /** A bank document as an upload leaves it: stored, not attached yet. */
   const storeDocument = async (userId: string): Promise<string> => {
-    const storageKey = await app.get(FileStorageService).save(PDF);
+    const storageKey = await app.get(FileStorageService).save(PDF, BANK_DOCUMENT_FOLDER);
     const file = await app.prisma.storedFile.create({
       data: {
         storageKey,

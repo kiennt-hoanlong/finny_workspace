@@ -4,27 +4,27 @@ on:
   pull_request:
     branches: [develop, main]
     paths:
-      - 'finny_be/**'
-      - 'packages/shared/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.nvmrc'
-      - '.dockerignore'
-      - '.github/actions/setup-be/**'
-      - '.github/workflows/be-ci.yml'
+      - "finny_be/**"
+      - "packages/shared/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - ".dockerignore"
+      - ".github/actions/setup-be/**"
+      - ".github/workflows/be-ci.yml"
   push:
     branches: [main]
     paths:
-      - 'finny_be/**'
-      - 'packages/shared/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.nvmrc'
-      - '.dockerignore'
-      - '.github/actions/setup-be/**'
-      - '.github/workflows/be-ci.yml'
+      - "finny_be/**"
+      - "packages/shared/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - ".dockerignore"
+      - ".github/actions/setup-be/**"
+      - ".github/workflows/be-ci.yml"
   workflow_call:
 
 concurrency:
@@ -83,6 +83,12 @@ jobs:
       DATABASE_URL: postgresql://finny:finny@localhost:55432/finny_test?schema=public
     steps:
       - uses: actions/checkout@v4
+      # The Cloud Storage emulator of docker-compose.test.yml. A service container takes no
+      # arguments, so it is started here.
+      - name: Start the Cloud Storage emulator
+        run: >-
+          docker run -d --name gcs -p 54443:4443 fsouza/fake-gcs-server:1.52
+          -scheme http -port 4443 -public-host localhost:54443 -backend memory
       - uses: ./.github/actions/setup-be
       # The backend container runs `prisma migrate deploy` before it starts: a migration that fails
       # here would keep the next deploy from coming up.

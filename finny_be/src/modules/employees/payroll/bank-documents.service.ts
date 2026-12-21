@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-rejected';
 import { IAuthUser } from '../../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../../database/prisma.service';
-import { FileStorageService } from '../../../storage/file-storage.service';
+import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../../../storage/file-storage.service';
 import { NEVER_ATTACHED_FILE_WHERE } from '../../../storage/unattached-file';
 import { checkBankDocument } from './bank-document.rules';
 
@@ -42,7 +42,7 @@ export class BankDocumentsService {
       throw fieldsRejected([fieldError('file', EApiErrorCode.BankDocumentRequired)]);
     }
     const contentType = checkBankDocument(file.buffer, file.size) ?? invalidDocument('file');
-    const storageKey = await this.storage.save(file.buffer);
+    const storageKey = await this.storage.save(file.buffer, BANK_DOCUMENT_FOLDER);
     const stored = await this.prisma.storedFile.create({
       data: {
         storageKey,

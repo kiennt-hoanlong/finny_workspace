@@ -72,7 +72,7 @@ export class UploadedFilesService {
     }
     let storageKey: string;
     try {
-      storageKey = await this.storage.save(bytes);
+      storageKey = await this.storage.save(bytes, owner.purpose);
     } catch (error) {
       this.logger.error({ err: error }, 'The file storage did not keep an upload');
       throw new AppException(
