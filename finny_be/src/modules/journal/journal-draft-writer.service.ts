@@ -117,7 +117,7 @@ export class JournalDraftWriterService {
     const savedFiles = new Map(saved.map((row) => [row.storedFileId, row]));
     const removed = saved.filter(({ storedFileId }) => !sent.has(storedFileId));
     const added = inputs.filter(({ storedFileId }) => !savedFiles.has(storedFileId));
-    await this.assertOwnFiles(tx, target.companyId, added, by.actorId);
+    await this.takeOwnFiles(tx, target.companyId, added, by);
     const changed = saved.flatMap((row) => {
       const input = sent.get(row.storedFileId);
       const isSame =
@@ -177,26 +177,28 @@ export class JournalDraftWriterService {
 
   /**
    * Api-catalogue 4: a file of another person, company or purpose cannot be linked. Also asked by
-   * the files of a posted entry (routes 3.2, 3.4, 3.7) and of a discrepancy marked (7.4).
+   * the files of a posted entry (routes 3.2, 3.4, 3.7) and of a discrepancy marked (7.4). A file
+   * taken keeps `attachedAt` when it is let go, so the 02:00 job leaves it (FIN-21 QT-22).
    */
-  async assertOwnFiles(
+  async takeOwnFiles(
     tx: TTx,
     companyId: string,
     added: readonly Pick<IJournalAttachmentInput, 'storedFileId'>[],
-    actorId: string,
+    { actorId, at }: { actorId: string; at: Date },
   ): Promise<void> {
     if (added.length === 0) {
       return;
     }
-    const found = await tx.storedFile.count({
+    const { count } = await tx.storedFile.updateMany({
       where: {
         id: { in: added.map(({ storedFileId }) => storedFileId) },
         companyId,
         purpose: StoredFilePurpose.JOURNAL_EVIDENCE,
         uploadedById: actorId,
       },
+      data: { attachedAt: at },
     });
-    if (found !== added.length) {
+    if (count !== added.length) {
       throw journalEntryErrors.attachmentFileNotAllowed();
     }
   }

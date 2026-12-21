@@ -13,4 +13,8 @@ export const NEVER_ATTACHED_FILE_WHERE = {
   cashSourceConfirmations: { none: {} },
   regulationSignedFiles: { none: {} },
   replacedFileRecords: { none: {} },
+  journalEntryAttachments: { none: {} },
+  balanceDiscrepancyAttachments: { none: {} },
+  payrollImports: { none: {} },
+  misaExports: { none: {} },
 } as const satisfies Prisma.StoredFileWhereInput;

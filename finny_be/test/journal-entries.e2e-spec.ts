@@ -21,6 +21,7 @@ import { CompanyRole } from '@prisma/client';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { toDateColumn } from '../src/database/date-column';
 import { LedgerWriteService } from '../src/modules/journal/ledger-write.service';
+import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -364,6 +365,50 @@ describe('Journal entries: drafts (e2e)', () => {
   });
 
   describe('1.3 DELETE /journal-entries/:id', () => {
+    it('leaves the 02:00 job only the files no entry ever took (FIN-21 QT-22)', async () => {
+      const store = () => storeEvidence(app, books.company.id, books.accountant.userId);
+      const held = await store();
+      const takenOff = await store();
+      const ofDeleted = await store();
+      const linkedBefore = await store();
+      const { id: neverAttachedId } = await store();
+      // A key as the storage makes them: the job removes the bytes too.
+      await app.prisma.storedFile.update({
+        where: { id: neverAttachedId },
+        data: { storageKey: randomUUID() },
+      });
+      const withFiles = (...files: { id: string }[]) =>
+        entryOf(books, consultingLines(books), {
+          attachments: files.map(({ id }) => ({
+            storedFileId: id,
+            purpose: EJournalAttachmentPurpose.Evidence,
+            fileCategory: null,
+            note: null,
+          })),
+        });
+      const draft = await createDraft(withFiles(held, takenOff, linkedBefore));
+      const saved = await api.update(draft.id, {
+        ...withFiles(held, linkedBefore),
+        version: draft.version,
+      });
+      expect(saved.status).toBe(200);
+      const deleted = await createDraft(withFiles(ofDeleted));
+      expect((await api.remove(deleted.id, deleted.version)).status).toBe(204);
+      // Linked by a release that did not keep `attachedAt`: the link alone is enough.
+      await app.prisma.storedFile.update({
+        where: { id: linkedBefore.id },
+        data: { attachedAt: null },
+      });
+
+      await app.get(RetentionJobService).run(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000));
+
+      const left = await app.prisma.storedFile.findMany({ select: { id: true } });
+      expect(left.map(({ id }) => id).sort()).toEqual(
+        [held.id, takenOff.id, ofDeleted.id, linkedBefore.id].sort(),
+      );
+      expect(left.map(({ id }) => id)).not.toContain(neverAttachedId);
+    });
+
     it('deletes a draft with its file links at the version read (QT-20)', async () => {
       const file = await storeEvidence(app, books.company.id, books.accountant.userId);
       const draft = await createDraft(

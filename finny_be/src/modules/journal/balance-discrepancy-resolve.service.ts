@@ -83,13 +83,13 @@ export class BalanceDiscrepancyResolveService {
         throw reconciliationErrors.discrepancyNotFound();
       }
       const { periodId, accountId, partyKey } = line;
-      await this.drafts.assertOwnFiles(
+      const at = clock();
+      await this.drafts.takeOwnFiles(
         tx,
         companyId,
         storedFileIds.map((storedFileId) => ({ storedFileId })),
-        user.id,
+        { actorId: user.id, at },
       );
-      const at = clock();
       const closed: TMarkedLine[] = await tx.balanceDiscrepancy.updateManyAndReturn({
         where: { companyId, periodId, accountId, partyKey, status: EDiscrepancyStatus.Open },
         data: {

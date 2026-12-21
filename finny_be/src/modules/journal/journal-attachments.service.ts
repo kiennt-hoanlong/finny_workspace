@@ -108,7 +108,7 @@ export class JournalAttachmentsService {
       if (attached.some(({ storedFileId }) => ids.includes(storedFileId))) {
         throw journalEntryErrors.rejected('files: a file is already attached to the entry');
       }
-      await this.writer.assertOwnFiles(tx, companyId, input.files, actor.actorId);
+      await this.writer.takeOwnFiles(tx, companyId, input.files, actor);
       const auditEntries = await this.create(tx, id, input.files, actor, entry.isNumbered);
       await this.bumpEntry(tx, id, actor.actorId);
       return { result: null, auditEntries };
@@ -252,7 +252,7 @@ export class JournalAttachmentsService {
           input.note === row.note);
       return isSame ? [] : [{ row, input }];
     });
-    await this.writer.assertOwnFiles(tx, actor.companyId, added, actor.actorId);
+    await this.writer.takeOwnFiles(tx, actor.companyId, added, actor);
     const detached = await this.markDetached(tx, entryId, removed, actor);
     const updated: IAuditEntry[] = [];
     for (const { row, input } of changed) {
