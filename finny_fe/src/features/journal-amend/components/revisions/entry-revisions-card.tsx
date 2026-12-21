@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { EJournalEntryStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { formatVnDateTime } from '@/lib';
@@ -77,13 +78,14 @@ const RevisionRows = ({
 
 /**
  * "Lịch sử sửa" of an entry (QT-29, route 3.5): each amendment and cancellation with who, when and
- * why, and "Xem bản chụp". Shown once the entry has one. Temporary: the design draws no frame for
+ * why, and "Xem bản chụp". Shown once the entry was amended or cancelled. Temporary: the design draws no frame for
  * it yet, so it takes the look of "Bút toán liên quan".
  */
 export const EntryRevisionsCard = ({ entry }: { entry: IJournalEntryDetail }) => {
   const { t } = useTranslation('journalAmend');
   const sayError = useCorrectionErrorText();
-  const hasRevisions = entry.revisionCount > 0;
+  // A cancellation writes a revision without counting as an amendment (`revisionCount`).
+  const hasRevisions = entry.revisionCount > 0 || entry.status === EJournalEntryStatus.Cancelled;
   const revisions = useJournalRevisionsQuery(hasRevisions ? entry.id : null);
   const [shown, setShown] = useState<IJournalRevision | null>(null);
 
