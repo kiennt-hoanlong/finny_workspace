@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -282,6 +287,18 @@ describe('PartyBalancesPage', () => {
       await screen.findByRole('heading', { level: 2, name: 'Số dư theo đối tượng · 331' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Chưa có số dư theo đối tượng')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the company does not have', EApiErrorCode.NotFound, 404],
+    ['whose id cannot be one', EApiErrorCode.ValidationFailed, 400],
+  ])('says there is no such account for one %s', async (_, code, status) => {
+    server.use(http.get(TABLE_URL, () => HttpResponse.json({ code }, { status })));
+    renderPage(`?account=acc-999&${JANUARY}`);
+
+    expect(await screen.findByText('Không tìm thấy tài khoản')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
   });
 
   it('saves the Excel file of the table on screen under the name the server gives (5.4)', async () => {

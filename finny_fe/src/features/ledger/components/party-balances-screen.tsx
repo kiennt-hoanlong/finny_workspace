@@ -13,6 +13,7 @@ import { useExportErrorToast } from '../use-export-error-toast';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
+import { LedgerNotFound } from './ledger-not-found';
 import { PartyBalancesCard, PartyBalancesPlaceholder } from './party-balances-card';
 import { PartyBalancesFilters } from './party-balances-filters';
 
@@ -40,6 +41,11 @@ const PartyBalancesBody = ({
   if (hasNoTable) return <PartyBalancesPlaceholder />;
   if (balances.isPending) return loading;
   if (balances.isError) {
+    // VALIDATION_FAILED: the id in the address cannot name an account at all. The periods are not in
+    // doubt, they come from the company.
+    if (hasErrorCode(balances.error, EApiErrorCode.NotFound, EApiErrorCode.ValidationFailed)) {
+      return <LedgerNotFound />;
+    }
     const handleRetry = (): void => {
       void balances.refetch();
     };

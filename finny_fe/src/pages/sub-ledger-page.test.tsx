@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -140,5 +145,16 @@ describe('SubLedgerPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Đối tác' })).toHaveValue('');
     expect(cellsOf(await rowOf('Số dư cuối kỳ')).at(-1)).toBe('130.200.000 Có');
+  });
+
+  it('does not blame the account when the partner may be the one missing', async () => {
+    server.use(
+      http.get('*/ledger/accounts/:accountId', () =>
+        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+      ),
+    );
+    renderPage(`?account=acc-331&partner=pt-999&${JANUARY}`);
+
+    expect(await screen.findByText('Không tìm thấy tài khoản hoặc đối tác')).toBeInTheDocument();
   });
 });

@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -267,6 +272,26 @@ describe('GeneralLedgerPage', () => {
     renderPage(`?account=acc-999&${JANUARY}`);
 
     expect(await screen.findByText('Không tìm thấy tài khoản')).toBeInTheDocument();
+  });
+
+  it('says so too when the id of the address is not one an account can have', async () => {
+    server.use(
+      http.get('*/ledger/accounts/:accountId', () =>
+        HttpResponse.json({ code: EApiErrorCode.BadRequest }, { status: 400 }),
+      ),
+    );
+    renderPage(`?account=acc&${JANUARY}`);
+
+    expect(await screen.findByText('Không tìm thấy tài khoản')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
+  });
+
+  it('opens on the current period when the days of the address are cut short', async () => {
+    renderPage('?account=acc-331&from=2027-01-&to=2027-0');
+
+    await rowOf('Số dư đầu kỳ');
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue('01/01/2027');
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue('31/01/2027');
   });
 
   it('offers "Quay lại" only on a page a trace opened (chốt 1.1)', async () => {
