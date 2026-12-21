@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -181,6 +186,21 @@ describe('GeneralJournal', () => {
       q: 'thuê',
       missingAttachment: 'true',
     });
+  });
+
+  it('opens on the current period when the address names one of another company', async () => {
+    server.use(
+      http.get(JOURNAL_URL, ({ request }) => {
+        const isRefused = new URL(request.url).searchParams.has('periodId');
+        return isRefused
+          ? HttpResponse.json({ code: EApiErrorCode.ValidationFailed }, { status: 400 })
+          : HttpResponse.json(generalJournalPageFixture);
+      }),
+    );
+    renderJournal('?period=ap-of-hoan-long');
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/ })).not.toBeInTheDocument();
   });
 
   it('writes the page chosen to the address', async () => {
