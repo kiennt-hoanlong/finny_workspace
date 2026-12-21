@@ -5,7 +5,7 @@ export interface IBalanceAccount {
   id: string;
   /** The account follows a foreign currency, such as 1122 (QT-15 b). */
   tracksForeignCurrency: boolean;
-  /** Its lines name a partner, such as 131 and 331 (QT-12). */
+  /** Its lines name a partner or an employee, such as 131 and 1388 (QT-12 a). */
   tracksPartner: boolean;
   /** Its lines name an employee, such as 141 and 334 (QT-12). */
   requiresEmployee: boolean;
@@ -30,8 +30,9 @@ export type TPartyDimension = 'PARTNER' | 'EMPLOYEE';
 
 /**
  * Data-design 3.10, QT-35: an account that asks for the employee (141, 334) keeps its lines by
- * employee, one that tracks partners (131, 331) by partner. An account asking for both is kept by
- * employee: the advance or the pay is owed to the person, whatever partner the line also names.
+ * employee; one that tracks partners (131, 1388) by partner, and by employee where a line names no
+ * partner (QT-12 a). An account asking for both is kept by employee: the advance or the pay is owed
+ * to the person, whatever partner the line also names.
  * Any other account, 642 with an employee on its line included, has no party balance.
  */
 export const partyDimensionOf = (
@@ -54,14 +55,14 @@ export interface IPartyLine {
 
 /**
  * The `partyKey` of a line under the dimension of its account, as the CHECK of the table spells it;
- * `null` when the line names nobody of that dimension (333 made by hand without a partner, QT-12):
- * such a line stays out of the party balances.
+ * `null` when the line names nobody it could be kept for: such a line stays out of the party
+ * balances.
  */
 export const composePartyKey = (dimension: TPartyDimension, line: IPartyLine): string | null => {
-  if (dimension === 'EMPLOYEE') {
-    return line.employeeId === null ? null : `${EMPLOYEE_KEY_PREFIX}${line.employeeId}`;
+  if (dimension === 'PARTNER' && line.partnerId !== null) {
+    return `${PARTNER_KEY_PREFIX}${line.partnerId}`;
   }
-  return line.partnerId === null ? null : `${PARTNER_KEY_PREFIX}${line.partnerId}`;
+  return line.employeeId === null ? null : `${EMPLOYEE_KEY_PREFIX}${line.employeeId}`;
 };
 
 /**

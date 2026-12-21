@@ -260,8 +260,8 @@ describe('Payroll imports (e2e)', () => {
         expect.objectContaining({ entryNumber: 'BT-2025-00002' }),
         expect.objectContaining({ entryNumber: 'BT-2025-00003' }),
       ]);
-      // Nobody's pay is in the log.
-      expect(JSON.stringify(audits.map(({ after }) => after))).not.toMatch(/\d{6}/);
+      // Nobody's pay is in the log: it holds no figure, only texts.
+      expect(JSON.stringify(audits.map(({ after }) => after))).not.toMatch(/:\d/);
       const [importAudit] = await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Post);
       expect(importAudit).toMatchObject({
         objectId: id,
@@ -294,6 +294,17 @@ describe('Payroll imports (e2e)', () => {
         ['1388', 200_000, 'NV012'],
       ]);
       expect(await creditOf('3341')).toBe(18_580_000);
+      // QT-12 a: 1388 names the employee where it has no partner, so its balance is that person's.
+      const owed = await app.prisma.accountPartyBalance.findMany({
+        where: { accountId: { in: [accountOf('141').id, accountOf('1388').id] } },
+        select: { credit: true, partnerId: true, employee: { select: { code: true } } },
+        orderBy: { credit: 'asc' },
+      });
+      expect(owed.map(({ credit, ...party }) => ({ ...party, credit: Number(credit) }))).toEqual([
+        { partnerId: null, employee: { code: 'NV012' }, credit: 200_000 },
+        { partnerId: null, employee: { code: 'NV012' }, credit: 1_000_000 },
+      ]);
+      expect(await compareBalances()).toEqual([]);
     });
 
     it('counts the document numbers on from the last import of the year', async () => {

@@ -187,6 +187,8 @@ export class BalanceComparisonService {
       WHEN "accountId" = ANY(${employeeIds}::text[]) AND "employeeId" IS NOT NULL
         THEN ${EMPLOYEE_KEY_PREFIX} || "employeeId"
       WHEN "accountId" = ANY(${partnerIds}::text[]) AND "partnerId" IS NOT NULL
-        THEN ${PARTNER_KEY_PREFIX} || "partnerId" END`;
+        THEN ${PARTNER_KEY_PREFIX} || "partnerId"
+      WHEN "accountId" = ANY(${partnerIds}::text[]) AND "employeeId" IS NOT NULL
+        THEN ${EMPLOYEE_KEY_PREFIX} || "employeeId" END`;
   }
 }
