@@ -1,11 +1,8 @@
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 /**
  * The settings the e2e suite runs with: the stack of docker-compose.test.yml at the repository
  * root. They replace whatever the shell holds, so a DATABASE_URL or REDIS_URL exported for
  * development can never send the suite to a database or a Redis that holds real data. To run
- * against another test stack, set E2E_DATABASE_URL / E2E_REDIS_URL.
+ * against another test stack, set E2E_DATABASE_URL / E2E_REDIS_URL / E2E_GCS_API_ENDPOINT.
  */
 const SETTINGS: Readonly<Record<string, string>> = {
   NODE_ENV: 'test',
@@ -38,11 +35,11 @@ const SETTINGS: Readonly<Record<string, string>> = {
   THROTTLE_TTL_MS: '60000',
   THROTTLE_LIMIT: '1000000',
   AUTH_THROTTLE_LIMIT: '1000000',
-  // Files stay on this machine, whatever the .env says: the suite never writes to a real bucket.
-  FILE_STORAGE_DRIVER: 'local',
-  FILE_STORAGE_DIR: path.join(tmpdir(), 'finny-e2e-storage'),
-  GCS_BUCKET: '',
-  GCS_PROJECT_ID: '',
+  // Files go to the Cloud Storage emulator of docker-compose.test.yml, whatever the .env says: the
+  // suite never writes to a real bucket. The bucket is made by global-setup.ts.
+  GCS_BUCKET: 'finny-e2e',
+  GCS_PROJECT_ID: 'finny-e2e',
+  GCS_API_ENDPOINT: process.env.E2E_GCS_API_ENDPOINT ?? 'http://localhost:54443',
 };
 
 Object.assign(process.env, SETTINGS);

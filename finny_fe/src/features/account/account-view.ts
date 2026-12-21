@@ -117,9 +117,13 @@ export const composeCreateInput = (
   ...(manualControlLevel === parent.manualControlLevel ? {} : { manualControlLevel }),
 });
 
+/** Luồng sửa 3, 4: the save lifts the posting lock (QT-11 c). */
+export const isUnlockingAccount = (account: IAccountView, values: TAccountFormInput): boolean =>
+  account.postingLocked && !values.postingLocked;
+
 /**
- * "Sửa": the fields an edit may change. The level only when it changed (3c), the posting lock
- * only to lock: unlocking needs a regulation (3a, a later story).
+ * "Sửa": the fields an edit may change. The level only when it changed (3c); the posting lock
+ * only when it changed, lifting it with the regulation chosen as its ground (3a).
  */
 export const composeUpdateInput = (
   account: IAccountView,
@@ -130,6 +134,9 @@ export const composeUpdateInput = (
   ...getTracking(values),
   isForeignMonetaryItem: values.isForeignMonetaryItem,
   ...(values.postingLocked && !account.postingLocked ? { postingLocked: true } : {}),
+  ...(isUnlockingAccount(account, values)
+    ? { postingLocked: false, unlockRegulationId: values.unlockRegulationId || null }
+    : {}),
   ...(values.manualControlLevel === account.manualControlLevel
     ? {}
     : { manualControlLevel: values.manualControlLevel }),

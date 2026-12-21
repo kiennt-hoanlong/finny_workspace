@@ -11,6 +11,8 @@ import { TEnv, validateEnv } from './config/env.schema';
 import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
 import { AccessReviewModule } from './modules/access-review/access-review.module';
+import { AccountingPoliciesModule } from './modules/accounting-policies/accounting-policies.module';
+import { AccountingRegulationsModule } from './modules/accounting-regulations/accounting-regulations.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
@@ -18,6 +20,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
 import { CashSourcesModule } from './modules/cash-sources/cash-sources.module';
 import { CompaniesModule } from './modules/companies/companies.module';
+import { ControlSettingsModule } from './modules/control-settings/control-settings.module';
 import { CurrenciesModule } from './modules/currencies/currencies.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { EmployeesModule } from './modules/employees/employees.module';
@@ -89,6 +92,9 @@ import { RedisModule } from './redis/redis.module';
     CurrenciesModule,
     ApprovalsModule,
     CashSourcesModule,
+    AccountingRegulationsModule,
+    AccountingPoliciesModule,
+    ControlSettingsModule,
     EmployeesModule,
     SchedulerModule,
     PartnersModule,

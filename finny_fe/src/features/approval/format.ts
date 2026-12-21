@@ -1,10 +1,38 @@
-import { ECashSourceKind, ECashSourceStatus } from '@finny/shared';
+import {
+  EApprovalTargetType,
+  ECashSourceKind,
+  ECashSourceStatus,
+  EControlSettingKey,
+} from '@finny/shared';
 
 import { formatVnDateTime } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
-import type { IApprovalChange } from '@finny/shared';
+import type { IApprovalChange, IApprovalRequest } from '@finny/shared';
 import type { TFunction } from 'i18next';
+
+const isControlSettingKey = (value: string): value is EControlSettingKey =>
+  Object.values<string>(EControlSettingKey).includes(value);
+
+/**
+ * "Bản ghi đích" (Bảng 4.9b). A control setting is named from its key, `<companyId>:<key>`, so it
+ * reads in the viewer's language; other records by the label the backend sent.
+ */
+export const formatApprovalTarget = (
+  {
+    targetType,
+    targetLabel,
+    targetId,
+  }: Pick<IApprovalRequest, 'targetType' | 'targetLabel' | 'targetId'>,
+  t: TFunction<'approval'>,
+): string => {
+  const settingKey = targetId?.split(':').at(-1) ?? '';
+  const label =
+    targetType === EApprovalTargetType.ControlSetting && isControlSettingKey(settingKey)
+      ? t(`changeField.${settingKey}`)
+      : targetLabel;
+  return t(`target.${targetType}`, { label });
+};
 
 /** `dd/mm/yyyy hh:mm` in Vietnam time (Bảng 4.9b rows 5 and 7). */
 export const formatApprovalTime = (iso: string): string => formatVnDateTime(new Date(iso));

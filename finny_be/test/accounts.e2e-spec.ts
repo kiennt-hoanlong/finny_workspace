@@ -76,11 +76,17 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         balanceNature: EBalanceNature.Debit,
       },
     });
+  /** The 4e warning is the subject of account-regulations.e2e-spec; here it is acknowledged. */
   const add = (session: ISession, body: object): Promise<IReply> =>
     app.api.post('/accounts', {
       ...session,
       ip: IP,
-      body: { type: EAccountType.Expense, balanceNature: EBalanceNature.Debit, ...body },
+      body: {
+        type: EAccountType.Expense,
+        balanceNature: EBalanceNature.Debit,
+        acknowledgeMissingRegulation: true,
+        ...body,
+      },
     });
   const tree = async (session: ISession, query = '') => {
     const reply = await app.api.get(`/accounts${query}`, { token: session.token });

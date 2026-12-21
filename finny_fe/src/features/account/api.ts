@@ -1,6 +1,11 @@
 import { ADMIN_LIST_PAGE_SIZE } from '@finny/shared';
 
-import { apiClient, emptyResponseSchema, recordHistoryPageSchema } from '@/lib';
+import {
+  apiClient,
+  composeConfirmPasswordHeaders,
+  emptyResponseSchema,
+  recordHistoryPageSchema,
+} from '@/lib';
 
 import {
   accountExportSchema,
@@ -84,6 +89,17 @@ export const updateAccount = async ({
   input,
 }: IUpdateAccountVariables): Promise<IAccountView> =>
   apiClient(accountPath(id), accountSchema, { method: 'PATCH', body: JSON.stringify(input) });
+
+/** "Sửa" that lifts "Khóa ghi sổ": the same edit, with the caller's password (mục 2.3 dòng 13). */
+export const unlockAccount = async (
+  { id, input }: IUpdateAccountVariables,
+  password: string,
+): Promise<IAccountView> =>
+  apiClient(accountPath(id), accountSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+    headers: composeConfirmPasswordHeaders(password),
+  });
 
 export const deactivateAccount = async (id: string): Promise<IAccountView> =>
   apiClient(`${accountPath(id)}/deactivate`, accountSchema, { method: 'POST', body: '{}' });

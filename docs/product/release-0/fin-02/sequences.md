@@ -547,7 +547,8 @@ sequenceDiagram
     alt Tham số đang có giá trị Chờ xác nhận (3b)
         F-->>U: Nút Sửa bị tắt, báo đang chờ Tổng giám đốc xác nhận
     else Sửa được
-        U->>F: Nhập giá trị mới và lý do, bấm Lưu
+        U->>F: Nhập giá trị mới, bấm Lưu
+        Note over U,F: Lựa chọn xác nhận đang Tắt: biểu mẫu có ô Lý do bắt buộc.<br/>Đang Bật: không có ô lý do, lý do nhập ở hộp gửi chung (QT-83 g)
         alt Giá trị ngoài khoảng ở Bảng 4.7d, hoặc để trống lý do (3a)
             F-->>U: Không lưu
         else Lựa chọn xác nhận đang Tắt
@@ -555,6 +556,8 @@ sequenceDiagram
             F->>TGD: Thông báo kiểm soát (QT-84)
             F-->>U: Báo "Đã đổi tham số"
         else Lựa chọn xác nhận đang Bật
+            F-->>U: Mở hộp Gửi Tổng giám đốc xác nhận
+            U->>F: Nhập lý do, bấm Gửi
             F->>F: Lưu ở Chờ xác nhận, vẫn dùng giá trị cũ (QT-82)
             F-->>U: Báo "Đã gửi Tổng giám đốc xác nhận"
             Note over U,TGD: Theo biểu đồ 1 (4a, 4b, 4c)
@@ -855,6 +858,10 @@ sequenceDiagram
         F-->>U: Không lưu
     else Số văn bản đã có ở công ty này (3a)
         F-->>U: Không lưu (QT-34)
+    else Tệp văn bản đã ký lớn hơn 20 MB (3f)
+        F-->>U: Không nhận tệp, không lưu, biểu mẫu giữ mở cùng dữ liệu
+    else Không lưu được tệp vào kho tệp (3g)
+        F-->>U: Không lưu, biểu mẫu giữ mở cùng dữ liệu
     else Hợp lệ
         F->>F: Lưu, ghi nhật ký
         opt Sửa quy chế đang được dẫn chiếu

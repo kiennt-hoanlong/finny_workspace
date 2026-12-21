@@ -112,6 +112,7 @@ const FILE_UPLOAD_PATHS = [
   '/cash-sources/attachments/upload',
   '/approvals/attachments/upload',
   '/payroll-imports',
+  '/accounting-regulations/attachments/upload',
 ];
 
 /**

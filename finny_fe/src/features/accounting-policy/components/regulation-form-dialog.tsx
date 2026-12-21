@@ -1,0 +1,183 @@
+import { useState } from 'react';
+
+import { ERegulationTopic } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import { LeaveFormQuestion } from '@/features/approval';
+import { getFieldErrors } from '@/lib';
+import {
+  Button,
+  Callout,
+  DateInput,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+  Select,
+  SelectOption,
+} from '@mindra-ui';
+
+import { useSaveRegulationMutation } from '../hooks';
+import { findPolicyErrorText } from '../policy-error-text';
+import { regulationFormSchema } from '../schemas';
+import styles from './accounting-policy.module.css';
+import { RegulationFileField } from './regulation-file-field';
+
+import type { IAccountingRegulation } from '@finny/shared';
+
+import type { TRegulationFormValues } from '../schemas';
+
+interface IRegulationFormDialogProps {
+  company: string;
+  /** `null` adds one. */
+  regulation: IAccountingRegulation | null;
+  onSaved: (saved: IAccountingRegulation) => void;
+  onCancel: () => void;
+}
+
+type TField = 'documentNo' | 'issuedOn' | 'appliesFrom' | 'topic' | 'content';
+
+const valuesOf = (regulation: IAccountingRegulation | null) =>
+  regulation
+    ? { ...regulation, signedFile: regulation.signedFile }
+    : { documentNo: '', issuedOn: '', appliesFrom: '', content: '', signedFile: null };
+
+/**
+ * "Thêm quy chế", "Sửa" (Figma 177:10015; Quy chế bước 2, 3). A referenced regulation keeps its
+ * number, topic and start date. Every wrong field is shown under itself (3a, 3c, 3d, 3e); a file
+ * refused by the store keeps the form open with what was typed (3f, 3g).
+ */
+export const RegulationFormDialog = ({
+  company,
+  regulation,
+  onSaved,
+  onCancel,
+}: IRegulationFormDialogProps) => {
+  const { t } = useTranslation('accountingPolicy');
+  const { t: tCommon } = useTranslation('common');
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const form = useForm<TRegulationFormValues>({
+    resolver: zodResolver(regulationFormSchema),
+    defaultValues: valuesOf(regulation),
+  });
+  const save = useSaveRegulationMutation(regulation?.id ?? null, onSaved);
+  const isLocked = regulation?.isReferenced === true;
+  const serverErrors = getFieldErrors(save.error);
+  const refusal = save.error && serverErrors.length === 0 ? save.error : null;
+  const errorOf = (field: TField): string | undefined => {
+    const label = t(`regulation.field.${field}`);
+    const own = form.formState.errors[field]?.message;
+    if (own)
+      return t(own === 'validation.tooLong' ? 'error.tooLong' : 'error.required', { field: label });
+    const server = serverErrors.find((item) => item.field === field);
+    return server ? t(`error.${server.code}`, { field: label }) : undefined;
+  };
+  const handleCancel = (): void => {
+    if (form.formState.isDirty) setIsAskingToLeave(true);
+    else onCancel();
+  };
+  const renderDate = (name: 'issuedOn' | 'appliesFrom', isDisabled: boolean) => (
+    <Field data-invalid={errorOf(name) !== undefined}>
+      <FieldLabel htmlFor={`regulation-${name}`}>{t(`regulation.field.${name}`)}</FieldLabel>
+      <Controller
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <DateInput
+            disabled={isDisabled}
+            id={`regulation-${name}`}
+            onValueChange={(value) => field.onChange(value ?? '')}
+            pickerLabel={t(`regulation.field.${name}`)}
+            value={field.value || null}
+          />
+        )}
+      />
+      <FieldError>{errorOf(name)}</FieldError>
+    </Field>
+  );
+
+  return (
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+        <form
+          noValidate
+          className={styles.dialogForm}
+          onSubmit={form.handleSubmit((values) => save.mutate(values))}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {regulation
+                ? t('regulation.form.editTitle', { documentNo: regulation.documentNo })
+                : t('regulation.form.addTitle')}
+            </DialogTitle>
+            <DialogDescription>{t('regulation.form.description', { company })}</DialogDescription>
+          </DialogHeader>
+          {isLocked ? <Callout title={t('regulation.hint.locked')} tone="info" /> : null}
+          <div className={styles.fields}>
+            <Field>
+              <FieldLabel htmlFor="regulation-company">{t('regulation.field.company')}</FieldLabel>
+              <Input disabled id="regulation-company" value={company} />
+            </Field>
+            <Field data-invalid={errorOf('documentNo') !== undefined}>
+              <FieldLabel htmlFor="regulation-documentNo">
+                {t('regulation.field.documentNo')}
+              </FieldLabel>
+              <Input
+                disabled={isLocked}
+                id="regulation-documentNo"
+                {...form.register('documentNo')}
+              />
+              <FieldError>{errorOf('documentNo')}</FieldError>
+            </Field>
+            {renderDate('issuedOn', false)}
+            {renderDate('appliesFrom', isLocked)}
+            <Field className={styles.wide} data-invalid={errorOf('topic') !== undefined}>
+              <FieldLabel htmlFor="regulation-topic">{t('regulation.field.topic')}</FieldLabel>
+              <Select disabled={isLocked} id="regulation-topic" {...form.register('topic')}>
+                <SelectOption value="">{t('regulation.form.topicPlaceholder')}</SelectOption>
+                {Object.values(ERegulationTopic).map((topic) => (
+                  <SelectOption key={topic} value={topic}>
+                    {t(`topic.${topic}`)}
+                  </SelectOption>
+                ))}
+              </Select>
+              <FieldError>{errorOf('topic')}</FieldError>
+            </Field>
+            <Field className={styles.wide} data-invalid={errorOf('content') !== undefined}>
+              <FieldLabel htmlFor="regulation-content">{t('regulation.field.content')}</FieldLabel>
+              <Input id="regulation-content" {...form.register('content')} />
+              <p className={`${styles.muted} mindra-text-xs-regular`}>
+                {t('regulation.hint.content')}
+              </p>
+              <FieldError>{errorOf('content')}</FieldError>
+            </Field>
+            <RegulationFileField control={form.control} />
+          </div>
+          {refusal ? (
+            <Callout title={findPolicyErrorText(refusal, t, tCommon)} tone="destructive" />
+          ) : null}
+          <DialogFooter>
+            <Button onClick={handleCancel} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={save.isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion
+        isOpen={isAskingToLeave}
+        onLeave={onCancel}
+        onStay={() => setIsAskingToLeave(false)}
+      />
+    </>
+  );
+};

@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { isLooserControlLevel } from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { usePasswordConfirmation } from '@/features/auth';
+
 import { composeUpdateInput } from './account-view';
+import { unlockAccount } from './api';
 import { useUpdateAccountMutation } from './hooks';
-import { accountRaisePreviewOptions } from './queries';
+import { accountKeys, accountRaisePreviewOptions } from './queries';
 
 import type {
   EManualControlLevel,
@@ -35,10 +38,20 @@ export const useAccountEditSave = (
   const [raise, setRaise] = useState<IPendingRaise | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
+  // Lifting the posting lock asks for the caller's password (FIN-02 mục 2.3 dòng 13).
+  const unlock = usePasswordConfirmation({
+    mutationFn: async (input: IUpdateAccountInput, password: string) =>
+      unlockAccount({ id: account.id, input }, password),
+    onSuccess: (saved) => {
+      void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      onSaved(saved);
+    },
+  });
 
   const save = (input: IUpdateAccountInput): void => {
     setRaise(null);
-    update.mutate({ id: account.id, input }, { onSuccess: onSaved });
+    if (input.postingLocked === false) unlock.ask(input);
+    else update.mutate({ id: account.id, input }, { onSuccess: onSaved });
   };
 
   const submit = async (values: TAccountFormInput): Promise<void> => {
@@ -68,5 +81,6 @@ export const useAccountEditSave = (
     cancelRaise: () => setRaise(null),
     isPending: update.isPending || isChecking,
     error: update.error ?? checkError,
+    passwordDialog: unlock.dialog,
   };
 };

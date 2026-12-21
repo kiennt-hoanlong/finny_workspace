@@ -1,0 +1,94 @@
+import {
+  EAccountingPolicyKey,
+  IAccountingPolicyChoice,
+  IAccountingPolicyYear,
+  IUpdatePolicyChoiceInput,
+  POLICY_LEGAL_BASIS_MAX_LENGTH,
+  POLICY_REASON_MAX_LENGTH,
+  POLICY_TEXT_MAX_LENGTH,
+} from '@finny/shared';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
+
+/**
+ * Lựa chọn bước 4. A missing basis, regulation or reason is answered by the field codes of 5a,
+ * 5c, 5e, every field at once, so the DTO checks only shape and length.
+ */
+export class UpdatePolicyChoiceDto implements IUpdatePolicyChoiceInput {
+  @ApiProperty({ maxLength: POLICY_TEXT_MAX_LENGTH })
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(POLICY_TEXT_MAX_LENGTH)
+  value!: string;
+
+  @ApiProperty({ maxLength: POLICY_LEGAL_BASIS_MAX_LENGTH })
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(POLICY_LEGAL_BASIS_MAX_LENGTH)
+  legalBasis!: string;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  regulationId!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: POLICY_REASON_MAX_LENGTH })
+  @IsOptional()
+  @Transform(trimTextOrNull)
+  @IsString()
+  @MaxLength(POLICY_REASON_MAX_LENGTH)
+  reason!: string | null;
+}
+
+class PolicyRegulationRefDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  documentNo!: string;
+
+  @ApiProperty()
+  isMissingFile!: boolean;
+}
+
+class PolicyChoiceResponseDto implements IAccountingPolicyChoice {
+  @ApiProperty({ enum: EAccountingPolicyKey })
+  key!: EAccountingPolicyKey;
+
+  @ApiProperty()
+  value!: string;
+
+  @ApiProperty()
+  legalBasis!: string;
+
+  @ApiPropertyOptional({ type: PolicyRegulationRefDto, nullable: true })
+  regulation!: PolicyRegulationRefDto | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  reason!: string | null;
+
+  @ApiProperty({ description: 'Dòng 1 and 10 never change' })
+  isFixed!: boolean;
+
+  @ApiProperty({ description: 'QT-36 a: the year has a posted entry' })
+  isLocked!: boolean;
+
+  @ApiProperty()
+  isAtLaw!: boolean;
+}
+
+export class PolicyYearResponseDto implements IAccountingPolicyYear {
+  @ApiProperty({ format: 'uuid' })
+  fiscalYearId!: string;
+
+  @ApiProperty()
+  year!: number;
+
+  @ApiProperty({ description: 'Saved values; otherwise the suggestion (QT-36 f)' })
+  isApplied!: boolean;
+
+  @ApiProperty({ type: PolicyChoiceResponseDto, isArray: true })
+  choices!: PolicyChoiceResponseDto[];
+}

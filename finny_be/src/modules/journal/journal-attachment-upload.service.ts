@@ -84,7 +84,7 @@ export class JournalAttachmentUploadService {
       orderBy: [{ uploadedAt: 'asc' }, { id: 'asc' }],
       select: { id: true, fileName: true },
     });
-    const storageKey = await this.storage.save(file.buffer);
+    const storageKey = await this.storage.save(file.buffer, EStoredFilePurpose.JournalEvidence);
     try {
       const stored = await this.prisma.storedFile.create({
         data: {

@@ -1,7 +1,15 @@
 import { ACCOUNT_NAME_MAX_LENGTH, EManualControlLevel, IUpdateAccountInput } from '@finny/shared';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { Equals, IsEnum, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { trimText } from '../../../common/dto/transforms';
 import { AccountSwitchesDto } from './account-fields';
@@ -17,12 +25,16 @@ export class UpdateAccountDto extends AccountSwitchesDto implements IUpdateAccou
   name?: string;
 
   @ApiPropertyOptional({
-    enum: [true],
-    description: 'Only locks here: unlocking needs a regulation (3a, a later story)',
+    description: 'false lifts the lock: it needs unlockRegulationId and x-confirm-password',
   })
   @OptionalNotNull()
-  @Equals(true)
-  postingLocked?: true;
+  @IsBoolean()
+  postingLocked?: boolean;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  unlockRegulationId?: string | null;
 
   @ApiPropertyOptional({ enum: EManualControlLevel, description: 'Needs the change policy cell' })
   @OptionalNotNull()

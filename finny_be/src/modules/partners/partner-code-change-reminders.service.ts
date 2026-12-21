@@ -5,6 +5,7 @@ import {
   EAuditObjectType,
   EAuditSource,
   ECompanyRole,
+  EControlSettingKey,
   EPartnerCodeChangeDecision,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
@@ -18,6 +19,7 @@ import { ScheduledJobsService } from '../../common/jobs/scheduled-jobs.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { ControlSettingValuesService } from '../control-settings/control-setting-values.service';
 import { PartnerCodeChangeNoticesService } from './partner-code-change-notices.service';
 import {
   checkCodeChangeTurn,
@@ -41,9 +43,6 @@ const STEP_MOVES = 'partner-code-change-step-moves';
 
 /** How soon the deciders of a step that moved by itself are told of it (QT-24.4 c). */
 export const CODE_CHANGE_MOVES_EVERY_MINUTES = 5;
-
-/** "Số ngày nhắc lại" of Hoàn Long, until FIN-02 lets it be set (QT-24.4 b). */
-export const CODE_CHANGE_REMIND_EVERY_DAYS = 5;
 
 const { Pending } = EPartnerCodeChangeStatus;
 const { Waiting, Skipped } = EPartnerCodeChangeStepStatus;
@@ -144,6 +143,7 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
     private readonly changes: PartnerCodeChangesService,
     private readonly notices: PartnerCodeChangeNoticesService,
     private readonly auditLog: AuditLogService,
+    private readonly settings: ControlSettingValuesService,
   ) {}
 
   onModuleInit(): void {
@@ -286,7 +286,12 @@ export class PartnerCodeChangeRemindersService implements OnModuleInit {
       lastRemindedAt: latestOf(
         sent.flatMap(({ sentAt }) => (sentAt >= waitingSince ? [sentAt] : [])),
       ),
-      everyDays: CODE_CHANGE_REMIND_EVERY_DAYS,
+      // QT-24.4 b: "Số ngày nhắc lại" of the request's company (FIN-02 Bảng 4.7e dòng 2).
+      everyDays: await this.settings.findValue(
+        tx,
+        row.approverCompanyId,
+        EControlSettingKey.ReminderIntervalDays,
+      ),
       now,
     });
     if (action.kind === 'NONE') {

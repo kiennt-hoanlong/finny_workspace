@@ -1,7 +1,7 @@
 import { EApiErrorCode, EAuditAction, EAuditModule, EPermissionAction } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
-import { FileStorageService } from '../src/storage/file-storage.service';
+import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
 import { allow, IGroup, openSession, PASSWORD, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -408,7 +408,9 @@ describe('Employee records (e2e)', () => {
     const { id } = (await createAs()).data as { id: string };
     const hr = await hrAtMindra();
     const send = { token: hr.token, companyId: hr.companyId };
-    const storageKey = await app.get(FileStorageService).save(Buffer.from('%PDF-1.7 bank'));
+    const storageKey = await app
+      .get(FileStorageService)
+      .save(Buffer.from('%PDF-1.7 bank'), BANK_DOCUMENT_FOLDER);
     const document = await app.prisma.storedFile.create({
       data: {
         storageKey,

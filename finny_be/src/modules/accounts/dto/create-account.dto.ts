@@ -72,4 +72,16 @@ export class CreateAccountDto extends AccountSwitchesDto implements ICreateAccou
   @OptionalNotNull()
   @IsEnum(EManualControlLevel)
   manualControlLevel?: EManualControlLevel;
+
+  @ApiPropertyOptional({
+    description: 'Sent again after the 4e warning, whichever button was chosen (QT-12)',
+  })
+  @OptionalNotNull()
+  @IsBoolean()
+  acknowledgeMissingRegulation?: boolean;
+
+  @ApiPropertyOptional({ description: '4e: "Khai báo quy chế" was chosen, not "Vẫn lưu"' })
+  @OptionalNotNull()
+  @IsBoolean()
+  isDeclaringRegulation?: boolean;
 }

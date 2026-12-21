@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ScheduledJobsModule } from '../../common/jobs/scheduled-jobs.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { ControlSettingValuesModule } from '../control-settings/control-setting-values.module';
 import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { InternalCompaniesController } from './internal-companies.controller';
@@ -46,6 +47,7 @@ import { PartnersService } from './partners.service';
     AuditLogModule,
     JournalModule,
     NotificationsModule,
+    ControlSettingValuesModule,
   ],
   controllers: [
     PartnersController,

@@ -2,18 +2,21 @@ import {
   ACCOUNT_TRACKING_FIELDS,
   composePermissionCode,
   EAccountScope,
+  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   ECatalogStatus,
   EManualControlLevel,
   EPermissionAction,
+  ERegulationTopic,
   hasPermission,
   IAccountRaisePreview,
   isLooserControlLevel,
   TAccountTracking,
 } from '@finny/shared';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { diffFields } from '../../common/rules/diff-fields';
@@ -21,7 +24,9 @@ import { collectSubtree } from '../../common/rules/tree';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
 import { composeAccountEntry, composeRaisedEntry, composeUpdateEntries } from './account-audit';
@@ -34,9 +39,11 @@ import {
   accountParentNotActiveError,
   accountParentRequiredError,
   accountPolicyChangeDeniedError,
+  accountRegulationMissingError,
   accountSharedUnderOwnError,
 } from './account-errors';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
+import { decidePostingLock, findRegulationCompanyId } from './account-regulation.rules';
 import {
   findRaisedChildren,
   hasParentCodePrefix,
@@ -86,6 +93,7 @@ interface IRaised {
 }
 
 const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
+const FIN02_UPDATE = composePermissionCode(EAuditModule.Fin02, EPermissionAction.Update);
 
 /** 3c: a level other than the one it starts from needs "Đổi chính sách" (QT-81). */
 const assertPolicyRight = (
@@ -113,6 +121,8 @@ export class AccountWritesService {
     private readonly auditLog: AuditLogService,
     private readonly notices: AccountControlNoticesService,
     private readonly users: UsersService,
+    private readonly regulations: RegulationReadsService,
+    private readonly passwordConfirmation: PasswordConfirmationService,
   ) {}
 
   async create(
@@ -124,14 +134,30 @@ export class AccountWritesService {
     const policy = await this.readPolicyRight(user, companyId);
     try {
       const id = await this.prisma.serializable(async (tx) => {
-        const created = await tx.account.create({
-          data: await this.composeNewAccount(tx, dto, companyId, policy),
-          select: ACCOUNT_SELECT,
-        });
+        // 4a to 4g first: 4e is the last check of the flowchart of UC 4.2.
+        const data = await this.composeNewAccount(tx, dto, companyId, policy);
+        const hasRegulation = await this.regulations.hasTopic(
+          tx,
+          findRegulationCompanyId(
+            dto.scope === EAccountScope.Shared ? null : companyId,
+            await this.findRootCompanyId(tx),
+          ),
+          ERegulationTopic.Account,
+        );
+        // 4e: warned first; either button sends it again and it is saved (QT-12).
+        if (!hasRegulation && !dto.acknowledgeMissingRegulation) {
+          throw accountRegulationMissingError();
+        }
+        const created = await tx.account.create({ data, select: ACCOUNT_SELECT });
+        // QT-85: only "Vẫn lưu" without a regulation goes in the exception report.
+        const isSavedAnyway = !hasRegulation && dto.isDeclaringRegulation !== true;
         await this.auditLog.record(
           tx,
           context,
-          composeAccountEntry(EAuditAction.Create, created, null, created),
+          composeAccountEntry(EAuditAction.Create, created, null, {
+            ...created,
+            ...(isSavedAnyway && { savedWithoutRegulation: true }),
+          }),
         );
         return created.id;
       });
@@ -149,9 +175,19 @@ export class AccountWritesService {
     dto: UpdateAccountDto,
     user: IAuthUser,
     context: IAuditContext,
+    confirmPassword?: string,
   ): Promise<IAccountViewRow> {
     const companyId = workingCompanyOf(user);
     const policy = await this.readPolicyRight(user, companyId);
+    if (dto.postingLocked === false) {
+      // 3a, then mục 2.3 dòng 13: checked outside the transaction, which may run again.
+      if (!dto.unlockRegulationId) {
+        throw fieldsRejected([
+          fieldError('unlockRegulationId', EApiErrorCode.AccountUnlockRegulationRequired),
+        ]);
+      }
+      await this.passwordConfirmation.confirm(user, confirmPassword, context);
+    }
     // Read before the transaction: it calls nothing outside the database it may run again on.
     const actor = await this.users.findOne(user.id);
     const noticeIds = await this.prisma.serializable(async (tx) => {
@@ -162,6 +198,7 @@ export class AccountWritesService {
       if (!account) {
         throw new NotFoundException('Account not found');
       }
+      const lock = await this.decideLock(tx, user, account, dto);
       const parent = await this.findParent(tx, account.parentId, companyId);
       const level = dto.manualControlLevel ?? account.manualControlLevel;
       if (parent && isLooserControlLevel(level, parent.manualControlLevel)) {
@@ -177,7 +214,9 @@ export class AccountWritesService {
         nameEn: dto.nameEn === undefined ? account.nameEn : dto.nameEn,
         ...tracking,
         isForeignMonetaryItem: dto.isForeignMonetaryItem ?? account.isForeignMonetaryItem,
-        postingLocked: dto.postingLocked ?? account.postingLocked,
+        postingLocked: lock.kind === 'NONE' ? account.postingLocked : lock.kind === 'LOCK',
+        ...(lock.kind === 'UNLOCK' && { unlockRegulationId: lock.regulation.id }),
+        ...(lock.kind === 'LOCK' && { unlockRegulationId: null }),
       };
       await tx.account.update({ where: { id }, data: { ...fields, manualControlLevel: level } });
       const isLevelChanged = level !== account.manualControlLevel;
@@ -202,8 +241,19 @@ export class AccountWritesService {
             raised: raised.accounts,
           })
         : [];
+      const unlockedIds =
+        lock.kind === 'UNLOCK'
+          ? await this.notices.recordUnlocked(tx, {
+              companyId: account.companyId,
+              actorId: user.id,
+              actor: await this.permissions.composeActorLabel(tx, user.id, companyId, FIN02_UPDATE),
+              accountCode: account.code,
+              regulationNo: lock.regulation.documentNo,
+              regulationCompanyName: lock.regulation.companyName,
+            })
+          : [];
       await this.auditLog.record(tx, context, entries);
-      return ids;
+      return [...ids, ...unlockedIds];
     });
     this.notices.dispatch(noticeIds);
     return this.reads.findOne(user, id);
@@ -229,6 +279,59 @@ export class AccountWritesService {
     const all = await this.prisma.account.findMany({ select: RAISE_SELECT });
     const seen = await this.permissions.findCompaniesWithCell(this.prisma, [user.id], FIN02_VIEW);
     return splitRaisedCodes(findRaisedChildren(all, id, level), seen.get(user.id) ?? new Set());
+  }
+
+  /**
+   * Luồng sửa 3a, QT-11 c, QT-63 f: lifting the lock rests on a regulation of the account's
+   * company, of Hoàn Long for a shared account, which also needs "Sửa" at Hoàn Long.
+   */
+  private async decideLock(
+    tx: Prisma.TransactionClient,
+    user: IAuthUser,
+    account: TAccountRow,
+    dto: UpdateAccountDto,
+  ): Promise<
+    | { kind: 'NONE' | 'LOCK' }
+    | { kind: 'UNLOCK'; regulation: { id: string; documentNo: string; companyName: string } }
+  > {
+    const decision = decidePostingLock(
+      account.postingLocked,
+      dto.postingLocked,
+      dto.unlockRegulationId,
+    );
+    if (decision.kind === 'REFUSED') {
+      throw fieldsRejected([fieldError('unlockRegulationId', decision.code)]);
+    }
+    if (decision.kind !== 'UNLOCK') {
+      return { kind: decision.kind };
+    }
+    const rootCompanyId = await this.findRootCompanyId(tx);
+    if (account.companyId === null) {
+      const held = await this.permissions.findCompaniesWithCell(tx, [user.id], FIN02_UPDATE);
+      if (!held.get(user.id)?.has(rootCompanyId)) {
+        throw new ForbiddenException('A shared account is unlocked with "Sửa" at Hoàn Long');
+      }
+    }
+    const regulation = await this.regulations.findRef(
+      tx,
+      decision.regulationId,
+      findRegulationCompanyId(account.companyId, rootCompanyId),
+    );
+    if (!regulation) {
+      throw fieldsRejected([
+        fieldError('unlockRegulationId', EApiErrorCode.AccountUnlockRegulationInvalid),
+      ]);
+    }
+    return { kind: 'UNLOCK', regulation };
+  }
+
+  /** Hoàn Long, the company without a parent. */
+  private async findRootCompanyId(tx: Prisma.TransactionClient): Promise<string> {
+    const root = await tx.company.findFirstOrThrow({
+      where: { parentCompanyId: null },
+      select: { id: true },
+    });
+    return root.id;
   }
 
   /** The new row, checked in the order of the diagram of UC 4.2: 4b, 4b1, 4c, 4f, 4g, 3b. */

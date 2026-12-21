@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { ChevronRightIcon, cn, FileTextIcon } from '@mindra-ui';
 
 import { composeApprovalFileUrl, composeApprovalTargetPath } from '../config';
-import { formatApprovalChange, formatApprovalTime } from '../format';
+import { formatApprovalChange, formatApprovalTarget, formatApprovalTime } from '../format';
 import styles from './approval.module.css';
 
 import type { IApprovalRequest } from '@finny/shared';
@@ -45,7 +45,7 @@ export const ApprovalFacts = ({ request }: { request: IApprovalRequest }) => {
       <dl className={styles.facts}>
         <Fact label={t('detail.content')}>
           <ul className={styles.changes}>
-            <li>{t(`target.${request.targetType}`, { label: request.targetLabel })}</li>
+            <li>{formatApprovalTarget(request, t)}</li>
             {request.changes.map((change) => (
               <li key={change.field}>{formatApprovalChange(change, t)}</li>
             ))}

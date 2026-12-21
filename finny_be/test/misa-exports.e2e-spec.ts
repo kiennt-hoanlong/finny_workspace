@@ -202,9 +202,9 @@ describe('Export of the general journal to MISA (e2e)', () => {
     const storage = app.get(FileStorageService);
     const save = storage.save.bind(storage);
     const keys: string[] = [];
-    jest.spyOn(storage, 'save').mockImplementationOnce(async (bytes) => {
+    jest.spyOn(storage, 'save').mockImplementationOnce(async (bytes, folder) => {
       await meanwhile();
-      const key = await save(bytes);
+      const key = await save(bytes, folder);
       keys.push(key);
       return key;
     });

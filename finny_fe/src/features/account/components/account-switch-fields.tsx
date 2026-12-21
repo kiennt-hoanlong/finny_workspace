@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn, Switch } from '@mindra-ui';
 
+import { AccountUnlockField } from './account-unlock-field';
 import styles from './account.module.css';
 
 import type { IAccountView } from '@finny/shared';
@@ -12,14 +13,13 @@ import type { TAccountFormApi } from '../use-account-form';
 interface IAccountSwitchFieldsProps<TOutput> {
   form: TAccountFormApi<TOutput>;
   parent: IAccountView | undefined;
-  /** "Sửa" of a locked account: unlocking needs a regulation (3a, story of regulations). */
+  /** "Sửa" of an account locked when the form opened: lifting the lock needs a regulation (3a). */
   isLockKept: boolean;
 }
 
 /**
  * Bảng 4.2 rows 11 to 19. A dimension the parent tracks shows on and cannot be turned off
- * (QT-08), nor can a lock already set: such a switch is not a field of the form, which keeps the
- * value it started with.
+ * (QT-08). Turning off a lock already set shows the regulation it rests on (QT-11 c).
  */
 export const AccountSwitchFields = <TOutput,>({
   form,
@@ -27,6 +27,7 @@ export const AccountSwitchFields = <TOutput,>({
   isLockKept,
 }: IAccountSwitchFieldsProps<TOutput>) => {
   const { t } = useTranslation('account');
+  const isUnlocking = isLockKept && !form.watch('postingLocked');
 
   return (
     <>
@@ -51,13 +52,10 @@ export const AccountSwitchFields = <TOutput,>({
         {t('field.isForeignMonetaryItem')}
       </label>
       <label className={styles.check}>
-        {isLockKept ? (
-          <Switch checked disabled readOnly />
-        ) : (
-          <Switch {...form.register('postingLocked')} />
-        )}
+        <Switch {...form.register('postingLocked')} />
         {t('field.postingLocked')}
       </label>
+      {isUnlocking ? <AccountUnlockField form={form} /> : null}
     </>
   );
 };

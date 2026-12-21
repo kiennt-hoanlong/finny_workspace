@@ -2414,6 +2414,7 @@ enum StoredFilePurpose {
   FISCAL_YEAR_DOCUMENT
   CASH_SOURCE_CONFIRMATION
   APPROVAL_EVIDENCE
+  ACCOUNTING_REGULATION
 }
 
 /// A journal entry ("bút toán"). A draft has no number and may be deleted. Once posted it keeps its

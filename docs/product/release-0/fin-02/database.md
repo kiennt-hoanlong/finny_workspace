@@ -1065,12 +1065,12 @@ Giá trị enum:
 
 | Cột | Mã | Nghĩa | Giải thích |
 | --- | --- | --- | --- |
-| `policyKey` | `ACTUAL_EXCHANGE_RATE` | Tỷ giá giao dịch thực tế | Nạp sẵn: trung bình tỷ giá mua và bán chuyển khoản |
+| `policyKey` | `ACTUAL_EXCHANGE_RATE` | Tỷ giá giao dịch thực tế | Nạp sẵn: tỷ giá do hệ thống tính từ nguyên tệ và tiền Việt trên dòng bút toán (QT-54 j); không đổi được (issue #26) |
 | `policyKey` | `SETTLEMENT_RATE` | Tỷ giá ghi sổ khi thu nợ, trả nợ | Nạp sẵn: đích danh từng khoản |
 | `policyKey` | `CASH_CREDIT_RATE` | Tỷ giá ghi sổ bên Có tài khoản tiền | Nạp sẵn: bình quân gia quyền di động |
-| `policyKey` | `GOODS_WITHOUT_INVOICE` | Hàng về chưa có hóa đơn | Nạp sẵn: ghi Có 335 theo giá chưa thuế |
-| `policyKey` | `FIXED_ASSET_THRESHOLD` | Ngưỡng ghi nhận tài sản cố định | Nạp sẵn: 30.000.000 đ và dùng trên 1 năm |
-| `policyKey` | `TOOL_ALLOCATION_MAX_MONTHS` | Số tháng phân bổ công cụ dụng cụ tối đa | Nạp sẵn: 36 tháng |
+| `policyKey` | `GOODS_WITHOUT_INVOICE` | Hàng về chưa có hóa đơn | Nạp sẵn: hàng đã nhận chưa có hóa đơn ghi Có 335, áp cho mọi chi phí, công cụ, tài sản, theo giá chưa thuế; đặc tả bản 31d385b không có dòng này, BA giữ lại ở issue #28; kiểu chữ |
+| `policyKey` | `FIXED_ASSET_THRESHOLD` | Ngưỡng ghi nhận tài sản cố định | Nạp sẵn: 30000000; chỉ lưu số tiền, số nguyên lớn hơn 0 (issue #26) |
+| `policyKey` | `TOOL_ALLOCATION_MAX_MONTHS` | Số tháng phân bổ công cụ dụng cụ tối đa | Nạp sẵn: 36; số nguyên từ 1 đến 36 (issue #26) |
 | `policyKey` | `TOOL_EXPENSE_AT_ONCE` | Công cụ dụng cụ ghi một lần | Nạp sẵn: khi thời gian sử dụng không quá 12 tháng |
 | `policyKey` | `PREPAID_ALLOCATION_METHOD` | Cách phân bổ chi phí chờ phân bổ (242) | Nạp sẵn: đường thẳng theo thời gian sử dụng |
 | `policyKey` | `TOOL_SALE_UNALLOCATED` | Bán công cụ dụng cụ chưa phân bổ hết | Nạp sẵn: chuyển phần chưa phân bổ về 153 rồi ghi giá vốn 632 |

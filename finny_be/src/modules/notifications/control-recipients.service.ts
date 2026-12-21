@@ -136,6 +136,23 @@ export class ControlRecipientsService {
     return this.findRoleHolders(tx, companyId, CompanyRole.COMPANY_ADMIN);
   }
 
+  /**
+   * FIN-02 QT-84 b, Bảng 3.1 dòng 14: a CEO option of a company changed. Every active CEO and
+   * chief accountant of the company, the CEO who changed it included.
+   */
+  async findForCeoOption(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
+    const holders = await tx.userCompanyRole.findMany({
+      where: {
+        companyId,
+        role: { in: [CompanyRole.CEO, CompanyRole.CHIEF_ACCOUNTANT] },
+        user: ACTIVE_USER_WHERE,
+      },
+      orderBy: { userId: 'asc' },
+      select: { userId: true },
+    });
+    return [...new Set(holders.map(({ userId }) => userId))];
+  }
+
   /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */
   async findEveryDirector(tx: Prisma.TransactionClient): Promise<string[]> {
     return [...new Set([...(await this.findDirectors(tx)).values()].flat())];

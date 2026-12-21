@@ -1,21 +1,33 @@
-import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 
+import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+
+import { APP_PATHS } from '@/constants';
 import { usePermission } from '@/features/access';
-import { useSessionQuery } from '@/features/auth';
+import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
+import { hasErrorCode } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
-import { composeCreateInput, getChildFormDefaults, toAccountFormValues } from '../account-view';
+import {
+  composeCreateInput,
+  getChildFormDefaults,
+  isUnlockingAccount,
+  toAccountFormValues,
+} from '../account-view';
 import { useCreateAccountMutation } from '../hooks';
 import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
 import { useAccountCreateForm, useAccountEditForm } from '../use-account-form';
 import { AccountFormFields } from './account-form-fields';
 import { AccountRaiseDialog } from './account-raise-dialog';
+import { AccountRegulationDialog } from './account-regulation-dialog';
 import styles from './account.module.css';
 
 import type { IAccountView } from '@finny/shared';
 
+import type { TAccountCreateFormInput } from '../schemas';
 import type { TAccountFormApi } from '../use-account-form';
 
 interface IAccountFormProps<TOutput> {
@@ -79,20 +91,60 @@ interface IAddAccountFormProps {
 /** Lives only while the dialog is open, with what was typed in it. */
 const AddAccountForm = ({ parent, onClose, onAdded }: IAddAccountFormProps) => {
   const { t } = useTranslation('account');
+  const navigate = useNavigate();
   const form = useAccountCreateForm(getChildFormDefaults(parent));
   const { mutate, isPending, error } = useCreateAccountMutation();
+  const [sent, setSent] = useState<TAccountCreateFormInput | null>(null);
+  // 4e: nothing is saved until one of the two buttons sends it again.
+  const isRegulationMissing = hasErrorCode(error, EApiErrorCode.AccountRegulationMissing);
+  /** `answer` is the 4e button chosen; none on the first "Lưu". */
+  const send = (
+    values: TAccountCreateFormInput,
+    answer: 'saveAnyway' | 'declare' | null,
+    then?: () => void,
+  ) => {
+    setSent(values);
+    mutate(
+      {
+        ...composeCreateInput(values, parent),
+        ...(answer && { acknowledgeMissingRegulation: true }),
+        ...(answer === 'declare' && { isDeclaringRegulation: true }),
+      },
+      {
+        onSuccess: (added) => {
+          onAdded(added);
+          then?.();
+        },
+      },
+    );
+  };
+  const resend = (answer: 'saveAnyway' | 'declare', then?: () => void): void => {
+    if (sent) send(sent, answer, then);
+  };
 
   return (
-    <AccountForm
-      error={error}
-      form={form}
-      isEdit={false}
-      isPending={isPending}
-      onClose={onClose}
-      onSave={(values) => mutate(composeCreateInput(values, parent), { onSuccess: onAdded })}
-      parent={parent}
-      title={t('dialog.addTitle', { code: parent.code })}
-    />
+    <>
+      <AccountForm
+        error={isRegulationMissing ? null : error}
+        form={form}
+        isEdit={false}
+        isPending={isPending}
+        onClose={onClose}
+        onSave={(values) => send(values, null)}
+        parent={parent}
+        title={t('dialog.addTitle', { code: parent.code })}
+      />
+      <AccountRegulationDialog
+        isOpen={isRegulationMissing}
+        isPending={isPending}
+        onSaveAnyway={() => resend('saveAnyway')}
+        onDeclare={() =>
+          resend('declare', () => {
+            void navigate(APP_PATHS.accountingPolicies);
+          })
+        }
+      />
+    </>
   );
 };
 
@@ -116,10 +168,8 @@ interface IEditAccountFormProps {
 const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountFormProps) => {
   const { t } = useTranslation('account');
   const form = useAccountEditForm(toAccountFormValues(account));
-  const { submit, raise, confirmRaise, cancelRaise, isPending, error } = useAccountEditSave(
-    account,
-    onSaved,
-  );
+  const { submit, raise, confirmRaise, cancelRaise, isPending, error, passwordDialog } =
+    useAccountEditSave(account, onSaved);
 
   return (
     <>
@@ -132,6 +182,13 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
         parent={parent}
         title={t('dialog.editTitle', { code: account.code })}
         onSave={(values) => {
+          // Luồng sửa 3a: checked before the password is asked for.
+          if (isUnlockingAccount(account, values) && !values.unlockRegulationId) {
+            form.setError('unlockRegulationId', {
+              message: 'error.ACCOUNT_UNLOCK_REGULATION_REQUIRED',
+            });
+            return;
+          }
           void submit(values);
         }}
       />
@@ -141,6 +198,7 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
         onConfirm={confirmRaise}
         raise={raise}
       />
+      <ConfirmPasswordDialog {...passwordDialog} />
     </>
   );
 };

@@ -18,8 +18,8 @@ name: _Deploy
 #   variables   IMAGE_PREFIX (ends with "/"), optional DEPLOY_PATH (default: app), LOG_LEVEL,
 #               MAIL_PROVIDER (smtp or resend), MAIL_PORT, MAIL_SECURE, MAIL_FROM, TRUST_PROXY (see the compose file),
 #               WEB_APP_URL (the address users open, e.g. https://finny-dev.duckdns.org: links in notices),
-#               FILE_STORAGE_DRIVER (local or gcs) and GCS_BUCKET (with gcs; the service account of the VM
-#               needs Storage Object User on it and a Storage read-write scope, docs/operations.md)
+#               GCS_BUCKET (required: the service account of the VM needs Storage Object User on it
+#               and a Storage read-write scope, docs/operations.md)
 # One-time on the VM: `docker login` to the registry with a read-only account and SERVER_USER able
 # to run docker without sudo. With an nginx service: <DEPLOY_PATH>/certs/server.{crt,key}, ports 80/443.
 on:
@@ -41,12 +41,12 @@ on:
         description: JSON array of the apps built in this run; the others keep their current tag
         required: false
         type: string
-        default: '[]'
+        default: "[]"
       recreate:
         description: Space-separated services to force-recreate, e.g. nginx after its config changed
         required: false
         type: string
-        default: ''
+        default: ""
       health_urls:
         description: Space-separated URLs checked on the VM after the restart; all must answer 2xx
         required: true
@@ -55,12 +55,12 @@ on:
         description: Space-separated repo paths copied next to the compose file, e.g. nginx
         required: false
         type: string
-        default: ''
+        default: ""
       pgdata_volume:
         description: Docker volume that holds the Postgres data (default finny-<environment>-pgdata)
         required: false
         type: string
-        default: ''
+        default: ""
 
 permissions:
   contents: read
@@ -100,7 +100,6 @@ jobs:
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           TRUST_PROXY: ${{ vars.TRUST_PROXY }}
           WEB_APP_URL: ${{ vars.WEB_APP_URL }}
-          FILE_STORAGE_DRIVER: ${{ vars.FILE_STORAGE_DRIVER }}
           GCS_BUCKET: ${{ vars.GCS_BUCKET }}
           INFRA_NETWORK: finny-${{ inputs.environment }}-net
         run: |
@@ -133,16 +132,13 @@ jobs:
           # The backend refuses to start on anything but an absolute URL.
           [[ -z "$WEB_APP_URL" || "$WEB_APP_URL" =~ ^https?://[^[:space:]/]+(/[^[:space:]]*)?$ ]] ||
             errors+=("WEB_APP_URL must be an absolute URL such as https://finny.example.com")
-          # The backend refuses to start on an unknown driver, or on gcs without a bucket.
-          [[ -z "$FILE_STORAGE_DRIVER" || "$FILE_STORAGE_DRIVER" == local || "$FILE_STORAGE_DRIVER" == gcs ]] ||
-            errors+=("FILE_STORAGE_DRIVER must be local or gcs")
-          [[ "$FILE_STORAGE_DRIVER" != gcs || -n "$GCS_BUCKET" ]] ||
-            errors+=("GCS_BUCKET is required when FILE_STORAGE_DRIVER is gcs")
+          # The backend refuses to start without a bucket to keep uploaded files in.
+          [ -n "$GCS_BUCKET" ] || errors+=("GCS_BUCKET is not set")
 
           env_keys=(IMAGE_PREFIX POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PII_ENCRYPTION_KEY PII_HASH_KEY
             INFRA_NETWORK
             PGDATA_VOLUME LOG_LEVEL MAIL_PROVIDER RESEND_API_KEY MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASS MAIL_FROM
-            TRUST_PROXY WEB_APP_URL FILE_STORAGE_DRIVER GCS_BUCKET)
+            TRUST_PROXY WEB_APP_URL GCS_BUCKET)
           for name in "${env_keys[@]}"; do
             # Values are written single-quoted, which Compose reads literally.
             if [[ "${!name}" == *"'"* || "${!name}" == *$'\n'* ]]; then

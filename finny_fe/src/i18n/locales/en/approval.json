@@ -84,7 +84,8 @@
     "FS_ISSUE_DATE_CHANGE": "Change financial statements issue date"
   },
   "target": {
-    "CASH_SOURCE": "Cash source {{label}}"
+    "CASH_SOURCE": "Cash source {{label}}",
+    "CONTROL_SETTING": "Control parameter {{label}}"
   },
   "changeField": {
     "code": "Cash source code",
@@ -96,7 +97,9 @@
     "account": "Accounting account",
     "custodian": "Custodian",
     "maxCashBalance": "Maximum cash balance",
-    "status": "Status"
+    "status": "Status",
+    "PERIOD_LOCK_DEADLINE_DAY": "Period lock deadline",
+    "FS_ISSUE_DEADLINE_DAYS": "Issue date deadline of the annual statements"
   },
   "cashSourceKind": {
     "CASH": "Cash",

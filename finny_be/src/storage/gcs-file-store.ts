@@ -1,4 +1,5 @@
 import { Bucket, Storage } from '@google-cloud/storage';
+import { PassThroughClient } from 'google-auth-library';
 import { IFileStore } from './file-store';
 
 /** What the store needs of a bucket, so a test can hand it a fake one. */
@@ -38,15 +39,20 @@ export class GcsFileStore implements IFileStore {
 export const openGcsBucket = ({
   bucketName,
   projectId,
+  apiEndpoint,
   timeoutMs,
 }: {
   bucketName: string;
   /** Empty: read from the machine (the metadata server of the VM). */
   projectId: string;
+  /** Empty: Cloud Storage itself. An emulator (e2e suite) is reached without credentials. */
+  apiEndpoint: string;
   timeoutMs: number;
 }): Bucket =>
   new Storage({
     ...(projectId ? { projectId } : {}),
+    // The client signs every request, even to another endpoint: an emulator takes none.
+    ...(apiEndpoint ? { apiEndpoint, authClient: new PassThroughClient() } : {}),
     timeout: timeoutMs,
     retryOptions: { autoRetry: false },
   }).bucket(bucketName);

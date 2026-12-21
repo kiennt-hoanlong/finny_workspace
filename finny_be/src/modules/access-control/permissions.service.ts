@@ -59,6 +59,40 @@ export class PermissionsService {
   }
 
   /**
+   * FIN-01 mục 6 dòng 23: whoever did it, as a control notice names them, "{họ tên} (Kế toán
+   * trưởng)", with the role that gave the cell at the company.
+   */
+  async composeActorLabel(
+    db: Prisma.TransactionClient,
+    userId: string,
+    companyId: string,
+    permissionCode: string,
+  ): Promise<string> {
+    const { name } = await db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { name: true },
+    });
+    const role = await this.findGrantingRoleName(userId, companyId, permissionCode, db);
+    return role ? `${name} (${role})` : name;
+  }
+
+  /** A notice's actor who acted by holding a role, not by a cell: "{họ tên} (Tổng giám đốc)". */
+  async composeHolderLabel(
+    db: Prisma.TransactionClient,
+    userId: string,
+    role: ECompanyRole,
+  ): Promise<string> {
+    const [{ name }, { displayName }] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } }),
+      db.companyRoleDefinition.findUniqueOrThrow({
+        where: { code: role },
+        select: { displayName: true },
+      }),
+    ]);
+    return `${name} (${displayName})`;
+  }
+
+  /**
    * For each user, the companies where a role they hold gives the cell. Read with the client of
    * the caller, so a transaction reads it in itself.
    */

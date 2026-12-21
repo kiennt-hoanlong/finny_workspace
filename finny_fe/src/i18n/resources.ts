@@ -1,5 +1,6 @@
 import enAccessReview from './locales/en/access-review.json';
 import enAccount from './locales/en/account.json';
+import enAccountingPolicy from './locales/en/accounting-policy.json';
 import enApproval from './locales/en/approval.json';
 import enCashFlow from './locales/en/cash-flow.json';
 import enCashSource from './locales/en/cash-source.json';
@@ -21,6 +22,7 @@ import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
 import viAccessReview from './locales/vi/access-review.json';
 import viAccount from './locales/vi/account.json';
+import viAccountingPolicy from './locales/vi/accounting-policy.json';
 import viApproval from './locales/vi/approval.json';
 import viCashFlow from './locales/vi/cash-flow.json';
 import viCashSource from './locales/vi/cash-source.json';
@@ -66,6 +68,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     currency: viCurrency,
     cashSource: viCashSource,
     approval: viApproval,
+    accountingPolicy: viAccountingPolicy,
   },
   en: {
     common: enCommon,
@@ -89,5 +92,6 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     currency: enCurrency,
     cashSource: enCashSource,
     approval: enApproval,
+    accountingPolicy: enAccountingPolicy,
   },
 };

@@ -16,6 +16,10 @@ export const accountCodeOwnedByCompanyError = (code: string, companyName: string
     companyName,
   ]);
 
+/** 4e (QT-12): no regulation on accounts yet; nothing saved until a button is chosen. */
+export const accountRegulationMissingError = (): AppException =>
+  conflict(EApiErrorCode.AccountRegulationMissing, 'The company has no regulation on accounts');
+
 /** 4c (QT-06). */
 export const accountParentRequiredError = (): AppException =>
   conflict(EApiErrorCode.AccountParentRequired, 'An own account needs a parent account');

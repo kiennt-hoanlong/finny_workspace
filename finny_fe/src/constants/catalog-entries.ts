@@ -45,6 +45,12 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
         path: APP_PATHS.fiscalYears,
         viewModule: EAuditModule.Fin02,
       },
+      {
+        id: 'accountingPolicies',
+        labelKey: 'catalog.entry.accountingPolicies',
+        path: APP_PATHS.accountingPolicies,
+        viewModule: EAuditModule.Fin02,
+      },
     ],
   },
   {

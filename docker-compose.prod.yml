@@ -25,7 +25,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U finny']
+      test: ["CMD-SHELL", "pg_isready -U finny"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -34,7 +34,7 @@ services:
     image: redis:7-alpine
     restart: always
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -60,7 +60,8 @@ services:
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY in .env}
       PII_HASH_KEY: ${PII_HASH_KEY:?set PII_HASH_KEY in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      FILE_STORAGE_DIR: /app/finny_be/storage
+      # Uploaded files: the Cloud Storage bucket (docs/operations.md, mục 12).
+      GCS_BUCKET: ${GCS_BUCKET:?set GCS_BUCKET in .env}
       TRUST_PROXY: ${TRUST_PROXY:-}
       WEB_APP_URL: ${WEB_APP_URL:-}
     depends_on:
@@ -69,10 +70,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - '127.0.0.1:4000:4000'
-    # Bank documents (FIN-01 QT-44.2): back this volume up with the database.
-    volumes:
-      - files:/app/finny_be/storage
+      - "127.0.0.1:4000:4000"
 
   fe:
     image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_fe:${IMAGE_TAG:-latest}
@@ -84,8 +82,7 @@ services:
     depends_on:
       - be
     ports:
-      - '127.0.0.1:3000:3000'
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:
-  files:

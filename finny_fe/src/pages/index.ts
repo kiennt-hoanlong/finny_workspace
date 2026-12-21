@@ -48,5 +48,6 @@ export * from './cash-flow-page';
 export * from './fiscal-years-page';
 export * from './fiscal-year-periods-page';
 export * from './cash-sources-page';
+export * from './accounting-policies-page';
 export * from './ceo-approvals-page';
 export * from './currencies-page';

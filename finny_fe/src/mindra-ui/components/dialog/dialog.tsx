@@ -21,6 +21,8 @@ export const Dialog = ({ open, onOpenChange, className, children, ...props }: TD
   if (!open) return null;
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    // React passes a nested dialog's cancel up the tree; Escape there is not meant for this one.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     onOpenChange(false);
   };

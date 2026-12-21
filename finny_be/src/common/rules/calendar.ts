@@ -18,6 +18,12 @@ export const calendarDateOf = (moment: Date): string => dateFormat.format(moment
 
 const toUtcMidnight = (date: string): number => Date.parse(`${date}T00:00:00Z`);
 
+/** A `@db.Date` column as Prisma reads it, back to `YYYY-MM-DD`. */
+export const calendarDateOfColumn = (column: Date): string => column.toISOString().slice(0, 10);
+
+/** `YYYY-MM-DD` as Prisma writes a `@db.Date` column. */
+export const columnOfCalendarDate = (date: string): Date => new Date(toUtcMidnight(date));
+
 const fromUtcMidnight = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 export const addDays = (date: string, days: number): string =>
