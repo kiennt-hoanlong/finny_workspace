@@ -17,7 +17,7 @@ import {
   Query,
   StreamableFile,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowInactiveCompany } from '../../common/decorators/allow-inactive-company.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -36,31 +36,16 @@ import {
   PartyBalanceQueryDto,
   TrialBalanceQueryDto,
 } from './dto/ledger-books.dto';
+import { ApiExcelFile, toExcelResponse } from './excel-response';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
-import { ILedgerFile, LedgerExportService } from './ledger-export.service';
-
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+import { LedgerExportService } from './ledger-export.service';
 
 /**
  * An export answers the file itself. A POST, since each leaves a line in the audit log; it changes
  * nothing in the books, so an inactive company, which can still be looked at, exports too.
  */
 const ExcelExport = (path: string): MethodDecorator =>
-  applyDecorators(
-    ApiOkResponse({
-      description: 'The Excel file, named in `Content-Disposition`',
-      content: { [XLSX]: { schema: { type: 'string', format: 'binary' } } },
-    }),
-    AllowInactiveCompany(),
-    HttpCode(HttpStatus.OK),
-    Post(path),
-  );
-
-const toExcelResponse = ({ fileName, bytes }: ILedgerFile): StreamableFile =>
-  new StreamableFile(bytes, {
-    type: XLSX,
-    disposition: `attachment; filename="export.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-  });
+  applyDecorators(ApiExcelFile(), AllowInactiveCompany(), HttpCode(HttpStatus.OK), Post(path));
 
 /**
  * FIN-13 UC 4.7 to 4.9: the ledger of an account, the trial balance and the balances by party. To

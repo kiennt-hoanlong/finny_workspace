@@ -30,6 +30,16 @@ export const holdsJournalCell = (access: IJournalAccess, action: EPermissionActi
 export const seesPayroll = (access: IJournalAccess): boolean => canSeePayroll(access.roles);
 
 /**
+ * FIN-02 QT-89 a, M-13: "Xuất sang MISA" is "Xuất dữ liệu" of FIN-02. The file holds the whole
+ * journal, pay included, and nothing in it can be hidden: it also asks for "Xem" of FIN-13 and for
+ * a role that sees pay.
+ */
+export const canExportMisa = (access: IJournalAccess): boolean =>
+  hasPermission(access.held, EAuditModule.Fin02, EPermissionAction.Export) &&
+  holdsJournalCell(access, EPermissionAction.View) &&
+  seesPayroll(access);
+
+/**
  * The cells and roles of the caller at the company of the books, read on every request like the
  * guard reads them. The guard checks one cell per route; what a route needs beyond it (one cell of
  * several, a second cell for "Lưu và ghi sổ", the buttons of a page) is checked here.

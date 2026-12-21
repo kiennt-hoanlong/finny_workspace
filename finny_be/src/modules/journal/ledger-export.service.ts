@@ -16,6 +16,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { AccountLedgerService, ILedgerBook, TAccountLedgerAsk } from './account-ledger.service';
+import { IExcelFile } from './excel-response';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { ledgerErrors } from './ledger-books.errors';
 import {
@@ -26,11 +27,6 @@ import {
   ledgerFileNames,
   TLedgerSheet,
 } from './ledger-workbook.rules';
-
-export interface ILedgerFile {
-  fileName: string;
-  bytes: Buffer;
-}
 
 /** What an export leaves in the audit log: the table, the query as asked and the rows it held. */
 interface IExportRecord {
@@ -70,7 +66,7 @@ export class LedgerExportService {
     accountId: string,
     ask: TAccountLedgerAsk,
     audit: IAuditContext,
-  ): Promise<ILedgerFile> {
+  ): Promise<IExcelFile> {
     const book = await this.ledgers.readBook(user, accountId, ask);
     const { ledger, filter } = book;
     const labels = await this.readFilterLabels(workingCompanyOf(user), book);
@@ -94,7 +90,7 @@ export class LedgerExportService {
     user: IAuthUser,
     query: ITrialBalanceQuery,
     audit: IAuditContext,
-  ): Promise<ILedgerFile> {
+  ): Promise<IExcelFile> {
     const table = await this.tables.readTrialBalance(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.trialBalance(table),
@@ -108,7 +104,7 @@ export class LedgerExportService {
     user: IAuthUser,
     query: IPartyBalanceQuery,
     audit: IAuditContext,
-  ): Promise<ILedgerFile> {
+  ): Promise<IExcelFile> {
     const table = await this.tables.readPartyBalances(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.partyBalances(table),
@@ -127,7 +123,7 @@ export class LedgerExportService {
       toSheet: (head: ILedgerFileHead) => TLedgerSheet;
       record: IExportRecord;
     },
-  ): Promise<ILedgerFile> {
+  ): Promise<IExcelFile> {
     if (file.record.rowCount === 0) {
       throw ledgerErrors.exportEmpty();
     }
