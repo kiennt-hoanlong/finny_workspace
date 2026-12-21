@@ -56,6 +56,8 @@ export const compactEntryPairs = (pairs: TEntryPairFormValues[]): TEntryPairForm
 export interface IEntryLineSlot extends IJournalIssueLineSlot {
   /** The side of a pair; `null` for a row of "Từng dòng". */
   side: 'debit' | 'credit' | null;
+  /** Of a line already saved. */
+  lineId?: string;
 }
 
 /** For each `lineNo` of what is sent, from 1, the row of the form it comes from. */
@@ -67,14 +69,34 @@ export const getEntryLineSlots = (
         isBlankEntryPair(pair)
           ? []
           : [
-              { row, side: 'debit', account: pair.debitAccount, dueDate: pair.debit.dueDate },
-              { row, side: 'credit', account: pair.creditAccount, dueDate: pair.credit.dueDate },
+              {
+                row,
+                side: 'debit',
+                lineId: pair.debitLineId,
+                account: pair.debitAccount,
+                dueDate: pair.debit.dueDate,
+              },
+              {
+                row,
+                side: 'credit',
+                lineId: pair.creditLineId,
+                account: pair.creditAccount,
+                dueDate: pair.credit.dueDate,
+              },
             ],
       )
     : values.lines.flatMap((line, row) =>
         isBlankEntryLine(line)
           ? []
-          : [{ row, side: null, account: line.account, dueDate: line.dueDate }],
+          : [
+              {
+                row,
+                side: null,
+                lineId: line.id,
+                account: line.account,
+                dueDate: line.dueDate,
+              },
+            ],
       );
 
 const NO_FOREIGN_AMOUNT = {

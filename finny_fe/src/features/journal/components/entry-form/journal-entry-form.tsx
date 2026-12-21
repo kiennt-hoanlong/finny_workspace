@@ -12,8 +12,10 @@ import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { toJournalEntryInput } from './entry-input';
 import { EntryLinesCard } from './entry-lines-card';
+import { haveFilesChanged } from './files-changed';
 import { GeneralInfoCard } from './general-info-card';
 import { PostingSuggestionsCard } from './posting-suggestions-card';
+import { showOnScreen } from './show-on-screen';
 import { useDocumentNumber } from './use-document-number';
 import { useEntryFormReport } from './use-entry-form-report';
 import { useEntryLines } from './use-entry-lines';
@@ -68,14 +70,6 @@ interface IJournalEntryFormProps<TIntent extends string> {
   renderActions: (api: IEntryFormActionsApi<TIntent>) => ReactNode;
 }
 
-/** Brings into view a notice that appears away from the button that caused it. */
-const showOnScreen = (node: HTMLElement | null): void => {
-  node?.scrollIntoView?.({ block: 'nearest' });
-};
-
-const fileIds = (files: IAttachmentFile[] = []): string =>
-  files.map(({ storedFileId }) => storedFileId).join();
-
 /**
  * The form of a journal entry of design 4.2 (Figma 736:290155): "Thông tin chung", the posting
  * suggestions, "Các dòng Nợ Có", "Tệp đính kèm", then the buttons the place using it gives. A
@@ -115,7 +109,7 @@ export const JournalEntryForm = <TIntent extends string>({
     values,
     documentNumber: numbering.shown,
   });
-  useUnsavedChanges(form.formState.isDirty || fileIds(uploads.files) !== fileIds(initialFiles));
+  useUnsavedChanges(form.formState.isDirty || haveFilesChanged(uploads.files, initialFiles));
 
   const save = (intent: TIntent) =>
     form.handleSubmit((typed) => {

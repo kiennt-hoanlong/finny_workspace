@@ -1,12 +1,5 @@
-import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-
-import { usePermission } from '@/features/access';
-import { Button, buttonVariants, Callout, cn } from '@mindra-ui';
-
 import { ACCOUNTING_PATH } from '../../config';
-import styles from './entry-form.module.css';
+import { CreateOnlyNotice, EntryFormActions } from './entry-form-actions';
 import { JournalEntryForm } from './journal-entry-form';
 
 import type { IAccountingLookups } from '@finny/shared';
@@ -40,40 +33,18 @@ export const EntryForm = ({
   saving,
   initialFiles,
   cancelTo = ACCOUNTING_PATH,
-}: IEntryFormProps) => {
-  const { t } = useTranslation('journal');
-  const canPost = usePermission(EAuditModule.Fin13, EPermissionAction.Post);
-  const notice = canPost ? null : (
-    <Callout title={t('entryForm.createOnly.title')} tone="info">
-      {t('entryForm.createOnly.body')}
-    </Callout>
-  );
-
-  return (
-    <JournalEntryForm<TEntrySaveIntent>
-      defaultValues={defaultValues}
-      initialFiles={initialFiles}
-      isSaving={saving.isSaving}
-      lookups={lookups}
-      notice={notice}
-      onSave={saving.save}
-      saveError={saving.error}
-      submitIntent="draft"
-      renderActions={({ save, isBusy }) => (
-        <>
-          <Link className={buttonVariants({ variant: 'outline' })} to={cancelTo}>
-            {t('entryForm.actions.cancel')}
-          </Link>
-          {canPost ? (
-            <Button disabled={isBusy} onClick={save('post')} variant="outline">
-              {t('entryForm.actions.saveAndPost')}
-            </Button>
-          ) : null}
-          <Button className={cn(isBusy && styles.busy)} disabled={isBusy} type="submit">
-            {t('entryForm.actions.saveDraft')}
-          </Button>
-        </>
-      )}
-    />
-  );
-};
+}: IEntryFormProps) => (
+  <JournalEntryForm<TEntrySaveIntent>
+    defaultValues={defaultValues}
+    initialFiles={initialFiles}
+    isSaving={saving.isSaving}
+    lookups={lookups}
+    notice={<CreateOnlyNotice />}
+    onSave={saving.save}
+    saveError={saving.error}
+    submitIntent="draft"
+    renderActions={({ save, isBusy }) => (
+      <EntryFormActions cancelTo={cancelTo} isBusy={isBusy} onSaveAndPost={save('post')} />
+    )}
+  />
+);

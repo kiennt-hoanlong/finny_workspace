@@ -5,6 +5,7 @@ import { useParams } from 'react-router';
 import { ErrorState, ForbiddenState, ListSkeleton, PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import { EditEntryForm, EntryFormHeader } from '@/features/journal';
+import { EntryLinesTable } from '@/features/journal-book';
 
 import styles from './journal-entry-page.module.css';
 
@@ -28,6 +29,7 @@ export const EditJournalEntryPage = () => {
         <EditEntryForm
           entryId={entryId}
           loading={<ListSkeleton rows={LOADING_ROWS} />}
+          renderLines={(lines) => <EntryLinesTable lines={lines} />}
           renderError={({ onRetry, requestId }) => (
             <ErrorState onRetry={onRetry} requestId={requestId} />
           )}
