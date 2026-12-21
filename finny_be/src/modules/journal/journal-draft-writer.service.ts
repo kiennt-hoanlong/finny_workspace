@@ -30,6 +30,16 @@ export interface ISavedAttachment {
   note: string | null;
 }
 
+/** What the log keeps of a file link, besides the draft it is on. */
+type TFileAudit = Partial<Omit<ISavedAttachment, 'id'>>;
+
+const toFileAudit = ({
+  storedFileId,
+  purpose,
+  fileCategory,
+  note,
+}: Omit<ISavedAttachment, 'id'>): TFileAudit => ({ storedFileId, purpose, fileCategory, note });
+
 const toLineColumns = (line: IPreparedLine) => ({
   lineNo: line.lineNo,
   pairNo: line.pairNo,
@@ -100,7 +110,7 @@ export class JournalDraftWriterService {
   /**
    * QT-11: the files of a draft. A link not sent again is deleted, since a draft has no number
    * (data-design 3.3); a new one must be a voucher file the caller uploaded at this company. The
-   * audit log keeps one line per file attached or taken off (FIN-21 QT-17).
+   * audit log keeps one line per file attached, described anew or taken off (FIN-21 QT-17).
    */
   async writeAttachments(
     tx: TTx,
@@ -155,23 +165,40 @@ export class JournalDraftWriterService {
             attachedById: by.actorId,
             attachedAt: by.at,
           },
-          select: { id: true, storedFileId: true },
+          select: { id: true, storedFileId: true, fileCategory: true },
         }),
       ),
     );
-    const entryOf = (action: EAuditAction, id: string, storedFileId: string): IAuditEntry => ({
-      action,
-      objectType: EAuditObjectType.JournalEntryAttachment,
-      module: EAuditModule.Fin13,
-      objectId: id,
-      companyId: target.companyId,
-      ...(action === EAuditAction.Delete
-        ? { before: { journalEntryId: target.id, storedFileId } }
-        : { after: { journalEntryId: target.id, storedFileId } }),
-    });
+    const entryOf = (
+      action: EAuditAction,
+      id: string,
+      values: { before: TFileAudit | null; after: TFileAudit | null },
+    ): IAuditEntry => {
+      const ofDraft = (value: TFileAudit | null) =>
+        value === null ? null : { journalEntryId: target.id, ...value };
+      return {
+        action,
+        objectType: EAuditObjectType.JournalEntryAttachment,
+        module: EAuditModule.Fin13,
+        objectId: id,
+        companyId: target.companyId,
+        before: ofDraft(values.before),
+        after: ofDraft(values.after),
+      };
+    };
     return [
-      ...removed.map((row) => entryOf(EAuditAction.Delete, row.id, row.storedFileId)),
-      ...created.map((row) => entryOf(EAuditAction.Create, row.id, row.storedFileId)),
+      ...removed.map(({ id, storedFileId }) =>
+        entryOf(EAuditAction.Delete, id, { before: { storedFileId }, after: null }),
+      ),
+      ...changed.map(({ row, input }) =>
+        entryOf(EAuditAction.Update, row.id, {
+          before: toFileAudit(row),
+          after: toFileAudit(input),
+        }),
+      ),
+      ...created.map(({ id, storedFileId, fileCategory }) =>
+        entryOf(EAuditAction.Create, id, { before: null, after: { storedFileId, fileCategory } }),
+      ),
     ];
   }
 
