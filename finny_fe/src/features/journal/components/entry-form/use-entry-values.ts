@@ -22,6 +22,7 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
     inputMode,
     lines,
     pairs,
+    chosenCashFlowLineIds,
   ] = useWatch({
     control,
     name: [
@@ -37,6 +38,7 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
       'inputMode',
       'lines',
       'pairs',
+      'chosenCashFlowLineIds',
     ],
   });
   return {
@@ -52,5 +54,6 @@ export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormVa
     inputMode,
     lines,
     pairs,
+    chosenCashFlowLineIds,
   };
 };

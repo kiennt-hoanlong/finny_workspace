@@ -158,7 +158,8 @@
     "savedNotPosted": "Đã lưu bút toán nháp nhưng chưa ghi sổ được",
     "saveFailed": {
       "title": "Chưa lưu được bút toán",
-      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại."
+      "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.",
+      "stale": "Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa"
     },
     "error": {
       "postingDateRequired": "Chưa nhập ngày hạch toán. Hãy nhập đủ các trường bắt buộc",
@@ -243,6 +244,10 @@
       "applyOne": "Dùng gợi ý {{index}}: {{source}}"
     },
     "editTitle": "Sửa bút toán nháp",
+    "reversal": {
+      "basisRequired": "Bạn chưa nhập căn cứ quy định. Hãy nhập căn cứ rồi lưu lại",
+      "filesRequired": "Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại"
+    },
     "notEditable": {
       "title": "Không sửa được bút toán này",
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",

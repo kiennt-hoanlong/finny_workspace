@@ -1,8 +1,8 @@
-import { EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
+import { EApiErrorCode, EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { getErrorTextKey, isApiError } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
@@ -122,6 +122,9 @@ export const useEntryFormReport = ({
     if (!isMarked && general.length === 1) return general[0] ?? null;
     if (isMarked || general.length > 0) return t('entryForm.saveFailed.marked');
     if (!error) return null;
+    // The form keeps what was typed and the version it was filled from: only a reload helps.
+    if (hasErrorCode(error, EApiErrorCode.JournalEntryStale))
+      return t('entryForm.saveFailed.stale');
     const own = isApiError(error) ? formatJournalErrorCode(t, error.code, companyName) : null;
     return own ?? t(getErrorTextKey(error), { ns: 'common' });
   };
