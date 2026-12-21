@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { renderWithProviders, server } from '@/test-utils';
+import { accountingOverviewFixture, renderWithProviders, server } from '@/test-utils';
 
 import { GeneralJournalToolbar } from './general-journal-toolbar';
 
@@ -37,6 +37,17 @@ describe('GeneralJournalToolbar', () => {
     expect(await findPeriod()).toHaveTextContent('01/12/2026 – 31/12/2026');
     expect(screen.getByRole('searchbox')).toHaveValue('thuê');
     expect(screen.getByRole('checkbox', { name: 'Thiếu tệp' })).toBeChecked();
+  });
+
+  it('names the current period when the address holds one the company does not have', async () => {
+    server.use(
+      http.get('*/accounting/overview', () =>
+        HttpResponse.json({ ...accountingOverviewFixture, currentPeriodId: 'ap-2026-12' }),
+      ),
+    );
+    renderToolbar('?period=ap-of-hoan-long');
+
+    expect(await findPeriod()).toHaveTextContent('01/12/2026 – 31/12/2026');
   });
 
   it('writes the period chosen to the address, and goes back to page 1', async () => {

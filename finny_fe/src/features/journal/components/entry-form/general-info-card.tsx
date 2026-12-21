@@ -40,6 +40,8 @@ interface IGeneralInfoCardProps {
   fieldTexts: IEntryFormReport['fieldTexts'];
   /** The currency or the rate of the entry changed: the lines in a foreign currency follow. */
   onEntryRateChange: () => void;
+  /** The posting date changed: the lines at "Ghi sổ" follow. */
+  onPostingDateChange: () => void;
   lockedFields: readonly TEntryLockedField[];
   /** Boxes another flow adds at the end of the card: "Lý do sửa *" of UF-2. */
   extra?: ReactNode;
@@ -55,6 +57,7 @@ export const GeneralInfoCard = ({
   numbering,
   fieldTexts,
   onEntryRateChange,
+  onPostingDateChange,
   lockedFields,
   extra,
 }: IGeneralInfoCardProps) => {
@@ -95,9 +98,12 @@ export const GeneralInfoCard = ({
                 aria-invalid={fieldTexts.postingDate ? true : undefined}
                 id={`${id}-posting`}
                 onBlur={field.onBlur}
-                onValueChange={field.onChange}
                 pickerLabel={t('entryForm.general.pickDate')}
                 value={field.value}
+                onValueChange={(date) => {
+                  field.onChange(date);
+                  onPostingDateChange();
+                }}
               />
             )}
           />

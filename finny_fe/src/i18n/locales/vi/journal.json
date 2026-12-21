@@ -260,6 +260,7 @@
       "note": "Dòng ngoại tệ: số tiền đồng = số nguyên tệ × tỷ giá của dòng, làm tròn tới đồng, tự tính lại khi đổi một trong hai, không gõ đè. Dòng không theo dõi nguyên tệ gõ thẳng số đồng.",
       "switchSide": "Chuyển dòng {{lineNo}} sang cột {{column}}",
       "bookRateFailed": "Chưa lấy được tỷ giá Ghi sổ của dòng {{lineNo}}. Hãy nhập tỷ giá hoặc thử lại",
+      "bookRateNone": "Nguồn tiền của dòng {{lineNo}} chưa có số dư ngoại tệ nên chưa có tỷ giá Ghi sổ. Hãy nhập tỷ giá",
       "rateTypes": {
         "ACTUAL": "Thực tế",
         "BOOK": "Ghi sổ",

@@ -1,14 +1,25 @@
-import { EJournalEntryStatus, EJournalIssueCode, EJournalIssueSeverity } from '@finny/shared';
+import {
+  EExchangeRateType,
+  EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+} from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 
 import { ApiError } from '@/lib';
-import { accountingLookupsFixture, journalEntryFixture, renderWithProviders } from '@/test-utils';
+import {
+  accountingLookupsFixture,
+  journalEntryFixture,
+  renderWithProviders,
+  server,
+} from '@/test-utils';
 
 import { toSavedEntryFormValues } from './entry-source';
 import { JournalEntryForm } from './journal-entry-form';
 
-import type { IJournalEntryInput } from '@finny/shared';
+import type { IJournalEntry, IJournalEntryInput } from '@finny/shared';
 
 /** A posted entry, as "Sửa bút toán" (UF-2) opens it. */
 const posted = {
@@ -17,11 +28,31 @@ const posted = {
   documentNumber: 'PKT-2027-00007',
 };
 
-const renderAmendForm = (saveError: unknown = null) => {
+/** 100 USD paid out of VCB02 on its second line, at "Ghi sổ". */
+const postedInDollars: IJournalEntry = {
+  ...posted,
+  currencyCode: 'USD',
+  exchangeRate: '25000.000000',
+  lines: posted.lines.map((line) =>
+    line.credit > 0
+      ? {
+          ...line,
+          credit: 2_500_000,
+          foreignAmount: '100.00',
+          lineExchangeRate: '25000.000000',
+          rateType: EExchangeRateType.Book,
+          fundSource: { id: 'cs-vcb02', code: 'VCB02', name: 'Vietcombank USD' },
+        }
+      : line,
+  ),
+};
+
+const renderAmendForm = (saveError: unknown = null, entry: IJournalEntry = posted) => {
   const onSave = vi.fn<(input: IJournalEntryInput, intent: 'amend') => void>();
   renderWithProviders(
     <JournalEntryForm<'amend'>
-      defaultValues={toSavedEntryFormValues(posted)}
+      amendedEntryId={entry.id}
+      defaultValues={toSavedEntryFormValues(entry)}
       generalInfoExtra={<input aria-label="Lý do sửa" />}
       isSaving={false}
       lockedFields={['documentTypeId', 'documentNumber']}
@@ -62,6 +93,30 @@ describe('JournalEntryForm', () => {
       expectedDocumentNumber: null,
       lines: [{ id: 'jl-1' }, { id: 'jl-2' }],
     });
+  });
+
+  it('asks for the "Ghi sổ" rate without the lines of the entry being amended', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/journal-entries/book-rate', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({
+          rate: '25400.000000',
+          foreignBalance: '2000.00',
+          balance: 50_800_000,
+        });
+      }),
+    );
+    renderAmendForm(null, postedInDollars);
+    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    await userEvent.clear(postingDate);
+    await userEvent.type(postingDate, '20/01/2027');
+
+    await waitFor(() =>
+      expect(asked).toEqual([
+        `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${postedInDollars.id}`,
+      ]),
+    );
   });
 
   it('marks what the page was told the save was refused for', async () => {
