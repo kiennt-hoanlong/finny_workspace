@@ -43,6 +43,7 @@ import { JournalEntryReadsController } from './journal-entry-reads.controller';
 import { JournalHistoryService } from './journal-history.service';
 import { JournalNumberingService } from './journal-numbering.service';
 import { JournalPostingService } from './journal-posting.service';
+import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
@@ -104,6 +105,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalRevisionsService,
     JournalAttachmentsService,
     JournalAmendService,
+    JournalReversalNoticeService,
     JournalReversalService,
     JournalEntryPreviewService,
     PostingSuggestionStatsService,
