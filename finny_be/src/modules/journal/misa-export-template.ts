@@ -1,0 +1,48 @@
+import { Cell } from 'write-excel-file/node';
+import { dayCell, DONG_FORMAT, numberCell, textCell, typedTextCell } from './workbook-cells';
+
+/** One debit against one credit, as MISA takes it: a row of the first sheet. */
+export interface IMisaVoucherRow {
+  postingDate: string;
+  documentDate: string;
+  entryNumber: string;
+  /** Of the voucher, then of the row. */
+  entryDescription: string;
+  description: string;
+  debitAccountCode: string;
+  creditAccountCode: string;
+  amount: number;
+  debitPartnerCode: string | null;
+  creditPartnerCode: string | null;
+}
+
+export interface IMisaVoucherColumn {
+  header: string;
+  width: number;
+  toCell: (row: IMisaVoucherRow) => Cell;
+}
+
+const codeCell = (code: string | null): Cell => (code === null ? null : textCell(code));
+
+export const MISA_VOUCHER_SHEET_NAME = 'Chứng từ nghiệp vụ khác';
+
+/**
+ * The columns of MISA's import file of "Chứng từ nghiệp vụ khác", in its order and by its names; `(*)`
+ * marks those MISA asks for. The one place that knows them: change them here, nothing else reads a
+ * header or a position.
+ *
+ * These are the usual columns of that file, not copied from an official one: compare them with the
+ * sample file the MISA of the company gives before the first real import (FIN-02 Bảng 4.18).
+ */
+export const MISA_VOUCHER_COLUMNS: readonly IMisaVoucherColumn[] = [
+  { header: 'Ngày hạch toán (*)', width: 18, toCell: (row) => dayCell(row.postingDate) },
+  { header: 'Ngày chứng từ (*)', width: 18, toCell: (row) => dayCell(row.documentDate) },
+  { header: 'Số chứng từ (*)', width: 20, toCell: (row) => textCell(row.entryNumber) },
+  { header: 'Diễn giải', width: 44, toCell: (row) => typedTextCell(row.entryDescription) },
+  { header: 'Diễn giải (Hạch toán)', width: 44, toCell: (row) => typedTextCell(row.description) },
+  { header: 'TK Nợ (*)', width: 12, toCell: (row) => textCell(row.debitAccountCode) },
+  { header: 'TK Có (*)', width: 12, toCell: (row) => textCell(row.creditAccountCode) },
+  { header: 'Số tiền', width: 20, toCell: (row) => numberCell(row.amount, DONG_FORMAT) },
+  { header: 'Đối tượng Nợ', width: 16, toCell: (row) => codeCell(row.debitPartnerCode) },
+  { header: 'Đối tượng Có', width: 16, toCell: (row) => codeCell(row.creditPartnerCode) },
+];

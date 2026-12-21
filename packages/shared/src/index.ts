@@ -24,6 +24,7 @@ export * from './journal-entry-detail';
 export * from './ledger-api';
 export * from './ledger-check';
 export * from './misa-export';
+export * from './misa-mapping';
 export * from './partner';
 export * from './partner-code-change';
 export * from './partner-duplicate';
