@@ -1,5 +1,6 @@
 import {
   movePeriodRange,
+  parseAsLedgerDay,
   resolveLedgerDays,
   resolvePeriodRange,
   toAccountLedgerRequest,
@@ -102,13 +103,17 @@ describe('resolveLedgerDays', () => {
     });
   });
 
-  it('keeps the days of the address, an end left out taken from the current period', () => {
+  it('keeps the days of the address, an end left out taken from the period of the other', () => {
     expect(
       resolveLedgerDays(PERIODS, JANUARY.id, { from: '2027-01-10', to: '2027-01-24' }),
     ).toEqual({ from: '2027-01-10', to: '2027-01-24' });
-    expect(resolveLedgerDays(PERIODS, JANUARY.id, { from: '2027-01-10', to: null })).toEqual({
+    expect(resolveLedgerDays(PERIODS, DECEMBER.id, { from: '2027-01-10', to: null })).toEqual({
       from: '2027-01-10',
       to: '2027-01-28',
+    });
+    expect(resolveLedgerDays(PERIODS, DECEMBER.id, { from: null, to: '2027-01-24' })).toEqual({
+      from: '2027-01-01',
+      to: '2027-01-24',
     });
   });
 
@@ -124,6 +129,15 @@ describe('resolveLedgerDays', () => {
       from: '2027-01-01',
       to: '2027-01-31',
     });
+  });
+});
+
+describe('parseAsLedgerDay', () => {
+  it('reads a day of the calendar and drops anything else', () => {
+    expect(parseAsLedgerDay.parse('2027-01-31')).toBe('2027-01-31');
+    expect(
+      ['2027-01-', '2027-02-30', '31/01/2027', ''].map((text) => parseAsLedgerDay.parse(text)),
+    ).toEqual([null, null, null, null]);
   });
 });
 

@@ -5,7 +5,7 @@ import {
   EReconciliationRunKind,
   ERunDiscrepancyList,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -14,10 +14,12 @@ import {
   failedRecalculationRunFixture,
   findReconciliationRunDetailFixture,
   mindraFixture,
+  nightlyRunFixture,
   recalculationRunFixture,
   recalculationRunWithRemainderFixture,
   reconciliationRefusalFixtures,
   reconciliationRunHistoryPageFixture,
+  reconciliationRunPageFixture,
   renderWithProviders,
   runningRecalculationRunFixture,
   server,
@@ -299,6 +301,41 @@ describe('ReconciliationView', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Hãy chờ lượt đang chạy xong/)).not.toBeInTheDocument();
   });
+
+  it.each([
+    [
+      recalculationRunFixture,
+      'Tính lại | 29/01/2027 09:12 | 29/01/2027 09:13 | Nguyễn Thu Hà | Xong | 0',
+    ],
+    [
+      failedRecalculationRunFixture,
+      'Tính lại | 29/01/2027 09:12 | 29/01/2027 09:13 | Nguyễn Thu Hà | Lỗi | ',
+    ],
+  ])(
+    'lists a recalculation as ended when it ends before its first read (%#)',
+    async (ended, row) => {
+      signInWith(CONFIRM, mindraFixture);
+      let shown = nightlyRunFixture;
+      server.use(
+        http.get(RUNS_URL, () =>
+          HttpResponse.json({ ...reconciliationRunPageFixture, items: [shown] }),
+        ),
+        http.post(RECALCULATE_URL, () => {
+          shown = runningRecalculationRunFixture;
+          return HttpResponse.json(runningRecalculationRunFixture, { status: 201 });
+        }),
+      );
+      endRecalculationAs(ended.id, () => {
+        shown = { ...ended, id: RUNNING_ID };
+        return true;
+      });
+      renderView();
+
+      await recalculate();
+
+      await waitFor(async () => expect(await rowsOf('Lượt đối soát')).toEqual([row]));
+    },
+  );
 
   it('does not recalculate while a data incident is open (11a; Figma 1475:296504)', async () => {
     signInWith(CONFIRM, mindraFixture);

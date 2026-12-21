@@ -107,6 +107,8 @@
     "tooWideTitle": "Too many lines in these days",
     "tooWideHint": "The ledger of these days has more than {{max}} lines. Choose fewer days.",
     "notFoundTitle": "Account not found",
-    "notFoundHint": "The company has no such account. Choose another one."
+    "notFoundHint": "The company has no such account. Choose another one.",
+    "partyNotFoundTitle": "Account or partner not found",
+    "partyNotFoundHint": "The company has no such account or partner. Choose again in the filters."
   }
 }
