@@ -38,6 +38,7 @@ import { PayrollRequestSubmissionsService } from './modules/employees/payroll/pa
 import { PayrollRequestsController } from './modules/employees/payroll/payroll-requests.controller';
 import { InternalCompaniesController } from './modules/partners/internal-companies.controller';
 import { PartnerAccessService } from './modules/partners/partner-access.service';
+import { PartnerBalancesService } from './modules/partners/partner-balances.service';
 import { PartnerBankAccountsController } from './modules/partners/partner-bank-accounts.controller';
 import { PartnerBankAccountsService } from './modules/partners/partner-bank-accounts.service';
 import {
@@ -96,6 +97,7 @@ const SERVICES = [
   PartnerMergeSuggestionsService,
   PartnerCodeChangesService,
   PartnerImportsService,
+  PartnerBalancesService,
   PartnerDuplicateHintsService,
   PartnerAccessService,
   BanksService,
@@ -139,6 +141,7 @@ const PLAIN_LIST_ROUTES = [
   'GET /auth/companies',
   'GET /banks',
   'GET /partners/{id}/bank-accounts',
+  'GET /partners/{id}/balances',
   'GET /partners/{id}/company-settings',
   'GET /partner-imports/{id}/error-rows',
   'GET /internal-companies',

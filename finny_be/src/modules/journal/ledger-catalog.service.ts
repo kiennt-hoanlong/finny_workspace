@@ -411,7 +411,8 @@ export class LedgerCatalogService {
     const [partners, employees, departments, expenseItems, projects, projectSubItems, cashSources] =
       await Promise.all([
         tx.partner.findMany({
-          where: idIn(ids.partnerIds),
+          // Deleted (FIN-03 UC 4.8): the row only holds its code, whatever its status says.
+          where: { ...idIn(ids.partnerIds), deletedAt: null },
           select: { id: true, code: true, status: true },
         }),
         tx.employee.findMany({

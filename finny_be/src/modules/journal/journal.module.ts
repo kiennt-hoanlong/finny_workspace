@@ -64,6 +64,7 @@ import { MisaExportWriterService } from './misa-export-writer.service';
 import { MisaExportsController } from './misa-exports.controller';
 import { MisaExportsService } from './misa-exports.service';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
+import { PartnerEntriesService } from './partner-entries.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
@@ -114,6 +115,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalReversalNoticeService,
     JournalReversalService,
     JournalEntryPreviewService,
+    PartnerEntriesService,
     PostingSuggestionStatsService,
     PostingSuggestionsService,
     JournalBookRateService,
@@ -150,6 +152,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerBalanceService,
     JournalNumberingService,
     LedgerNightlyCheckService,
+    PartnerEntriesService,
   ],
 })
 export class JournalModule {}

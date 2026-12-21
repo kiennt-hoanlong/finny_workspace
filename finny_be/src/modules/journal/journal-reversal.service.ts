@@ -69,6 +69,7 @@ const ORIGINAL_SELECT = {
       debit: true,
       credit: true,
       partnerId: true,
+      partner: { select: { mergedIntoId: true } },
       employeeId: true,
       departmentId: true,
       expenseItemId: true,
@@ -244,10 +245,12 @@ export class JournalReversalService {
       },
       select: { id: true },
     });
-    // 5.3: each line on the other side, under the same number; everything else as it was.
+    // 5.3: each line on the other side, under the same number; everything else as it was. What is
+    // written after a merge names the partner kept (FIN-03 UC 4.9 step 2).
     await tx.journalEntryLine.createMany({
-      data: original.lines.map((line) => ({
+      data: original.lines.map(({ partner, ...line }) => ({
         ...line,
+        partnerId: partner?.mergedIntoId ?? line.partnerId,
         debit: line.credit,
         credit: line.debit,
         journalEntryId: created.id,

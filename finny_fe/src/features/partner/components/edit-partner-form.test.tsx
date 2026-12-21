@@ -355,6 +355,17 @@ describe('EditPartnerForm', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
+  it('says what a partner with posted entries keeps, and what to do instead (UC 4.2 S3a)', async () => {
+    refuseUpdates(EApiErrorCode.PartnerIdentityLocked, 409);
+    renderWithProviders(<EditPartnerForm partner={partnerFixture} />, { locale: 'vi' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào',
+    );
+  });
+
   it('says someone else saved the partner since it was read (409 CHANGED_SINCE_READ) and keeps what was typed', async () => {
     const updates = refuseUpdates(EApiErrorCode.ChangedSinceRead, 409);
     const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />, {

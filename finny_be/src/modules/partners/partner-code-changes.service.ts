@@ -21,6 +21,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
 import {
   ApprovePartnerCodeChangeDto,
@@ -141,6 +142,7 @@ export class PartnerCodeChangesService {
     private readonly controlNotices: PartnerControlNoticesService,
     private readonly misaReminders: PartnerMisaRemindersService,
     private readonly audit: PartnerAuditService,
+    private readonly entries: PartnerEntriesService,
   ) {}
 
   async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
@@ -501,8 +503,9 @@ export class PartnerCodeChangesService {
       where: { id: row.partner.id },
       data: { code: row.newCode, updatedById: actorId },
     });
-    // QT-25 d: no company has vouchers or balances with a partner yet, so the request's own.
-    const misaCompanyIds = [row.approverCompanyId];
+    // QT-25 d: every company with entries of the partner, else the request's own.
+    const usingCompanyIds = await this.entries.findCompaniesUsing(tx, [row.partner.id]);
+    const misaCompanyIds = usingCompanyIds.length > 0 ? usingCompanyIds : [row.approverCompanyId];
     await tx.partnerCodeChange.update({
       where: { id: row.id },
       data: { status: Approved, closedAt: decidedAt, misaCompanyIds },

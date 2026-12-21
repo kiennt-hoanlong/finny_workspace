@@ -82,7 +82,7 @@ export interface IPartnerMergeSuggestionSummary {
  * The amounts show only where the caller holds the accountant or chief accountant role; elsewhere
  * the line names the company alone. The companies where the caller holds no role come as a single
  * line without a company: "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong
- * nhóm". Release 0 has no balances yet.
+ * nhóm".
  */
 export interface IPartnerCompanyBalance {
   company: ICodedRef | null;
@@ -95,8 +95,8 @@ export interface IPartnerCompanyBalance {
 }
 
 export interface IPartnerVoucherCount {
-  /** A voucher type of FIN-13, which Release 0 does not have yet. */
-  voucherType: string;
+  /** The name of the voucher type; `null`: drafts that have none yet. */
+  voucherType: string | null;
   count: number;
 }
 

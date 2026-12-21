@@ -8,6 +8,7 @@ import {
   IPartnerMergeSuggestionSummary,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { IPartnerLedgerFacts } from './partner-balances.service';
 import {
   IPartnerBankAccountView,
   PARTNER_BANK_ACCOUNT_ORDER,
@@ -132,6 +133,8 @@ export interface IMergeSuggestionContext {
   canDecide: boolean;
   /** The companies named in the MISA reminder of a confirmed suggestion. */
   misaCompanies: ICodedRef[];
+  /** What the books hold of a partner of the pair. */
+  factsOf: (partnerId: string) => IPartnerLedgerFacts;
 }
 
 const toCodedRef = ({ id, code, name }: ICodedRef): ICodedRef => ({ id, code, name });
@@ -142,18 +145,20 @@ const internalCompanyOf = ({ internalCompany }: TMergeSideRow) => ({
 
 /**
  * A partner as it is now, beside the other one. What merging it would add to the other one is
- * worked out here, so the page follows the accountant's choice of the partner to keep. Release 0
- * has no vouchers and no balances yet.
+ * worked out here, so the page follows the accountant's choice of the partner to keep.
  */
-const toMergeSideView = (row: TMergeSideRow, other: TMergeSideRow): IPartnerMergeSideView => {
+const toMergeSideView = (
+  row: TMergeSideRow,
+  other: TMergeSideRow,
+  { balances, impact }: IPartnerLedgerFacts,
+): IPartnerMergeSideView => {
   const { bankAccounts, ...partner } = row;
   return {
     partner: toPartnerView(partner),
     bankAccounts: bankAccounts.map((account) => toAccountView(row.kind, account)),
-    balances: [],
+    balances,
     ifMerged: {
-      unpostedVouchers: [],
-      postedVoucherCount: 0,
+      ...impact,
       aliasesAdded: findAliasesAdded(other, row).map(({ name }) => name),
     },
   };
@@ -185,13 +190,13 @@ const toDecisionView = (
 /** The warnings follow the partners as they are now, not as they were when it was suggested. */
 export const toMergeSuggestionView = (
   row: TMergeSuggestionRow,
-  { canDecide, misaCompanies }: IMergeSuggestionContext,
+  { canDecide, misaCompanies, factsOf }: IMergeSuggestionContext,
 ): IPartnerMergeSuggestionView => {
   const { firstPartner: first, secondPartner: second } = row;
   return {
     ...toMergeSuggestionSummaryView(row),
-    first: toMergeSideView(first, second),
-    second: toMergeSideView(second, first),
+    first: toMergeSideView(first, second, factsOf(first.id)),
+    second: toMergeSideView(second, first, factsOf(second.id)),
     suggestedKeepId: pickSuggestedKeep(first, second).id,
     identityMismatches: findIdentityMismatches(first, second),
     isBlockedByInternalCompany: isBlockedByInternalCompany(

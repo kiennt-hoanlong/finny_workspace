@@ -17,6 +17,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
 import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
 import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
@@ -27,6 +28,7 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
+import { PartnerBalancesService } from './partner-balances.service';
 import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
@@ -142,6 +144,8 @@ export class PartnerMergeSuggestionsService {
     private readonly controlNotices: PartnerControlNoticesService,
     private readonly misaReminders: PartnerMisaRemindersService,
     private readonly audit: PartnerAuditService,
+    private readonly entries: PartnerEntriesService,
+    private readonly balances: PartnerBalancesService,
   ) {}
 
   /** Oldest first: the scan and the users add to the end. */
@@ -173,6 +177,8 @@ export class PartnerMergeSuggestionsService {
     if (!suggestion) {
       throw notFoundError();
     }
+    const { firstPartner, secondPartner } = suggestion;
+    const factsOf = await this.balances.findFacts([firstPartner.id, secondPartner.id], viewer);
     const misaCompanies: ICodedRef[] =
       suggestion.misaCompanyIds.length === 0
         ? []
@@ -188,6 +194,7 @@ export class PartnerMergeSuggestionsService {
         access.hasRole &&
         access.isCompanyActive,
       misaCompanies,
+      factsOf,
     });
   }
 
@@ -244,6 +251,14 @@ export class PartnerMergeSuggestionsService {
       const snapshot = await tx.partner.findUniqueOrThrow({
         where: { id: mergedId },
         select: MERGE_SIDE_SELECT,
+      });
+      // QT-13.3 a. The drafts before the partners, in the order a posting locks them; refused below,
+      // the merge undoes this too.
+      const usingCompanyIds = await this.entries.findCompaniesUsing(tx, [keptId, mergedId]);
+      const movedDrafts = await this.entries.moveDrafts(tx, {
+        fromId: mergedId,
+        toId: keptId,
+        actorId: actor.id,
       });
       // One statement writes both partners first: two merges over the same partners then queue
       // instead of deadlocking, and the one that waited is run again.
@@ -302,8 +317,8 @@ export class PartnerMergeSuggestionsService {
         data: { status: EPartnerStatus.Merged, mergedIntoId: keptId },
       });
       const decidedAt = new Date();
-      // QT-13.7 c: no company has vouchers or balances with either yet, so the working one.
-      const misaCompanyIds = [companyId];
+      // QT-13.7 c: every company with entries of either, else the working one.
+      const misaCompanyIds = usingCompanyIds.length > 0 ? usingCompanyIds : [companyId];
       // QT-13.6 a: nobody rejects them; the partner kept names the reason, and their submitters
       // are told it.
       const waitingChanges = await tx.partnerCodeChange.findMany({
@@ -326,8 +341,7 @@ export class PartnerMergeSuggestionsService {
           decidedAt,
           keptPartnerId: keptId,
           verificationNote,
-          // Release 0 has no vouchers yet (QT-13.3 a).
-          movedVoucherCount: 0,
+          movedVoucherCount: movedDrafts.movedCount,
           mergedPartnerSnapshot: snapshot,
           misaCompanyIds,
         },
@@ -363,6 +377,7 @@ export class PartnerMergeSuggestionsService {
       });
       const { Partner, PartnerAlias, PartnerCodeChange, PartnerMergeSuggestion } = EAuditObjectType;
       await this.audit.record(tx, context, [
+        ...movedDrafts.auditEntries,
         ...settingsAdded.map(({ id: settingId, ...setting }) =>
           partnerAuditEntry(
             EAuditAction.Create,

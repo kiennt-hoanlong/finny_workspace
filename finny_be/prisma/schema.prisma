@@ -1197,7 +1197,7 @@ model PartnerMergeSuggestion {
   keptPartner           Partner?                     @relation("PartnerMergeSuggestionKept", fields: [keptPartnerId], references: [id], onDelete: Restrict)
   /// MERGED despite different tax codes or ID numbers (QT-13.2 d).
   verificationNote      String?
-  /// MERGED: the unposted vouchers moved to the partner kept. Release 0 has no vouchers yet.
+  /// MERGED: the draft entries moved to the partner kept (QT-13.3 a).
   movedVoucherCount     Int?
   /// MERGED: the partner merged and its bank accounts as they were ("bản chụp dữ liệu", QT-14 e).
   mergedPartnerSnapshot Json?

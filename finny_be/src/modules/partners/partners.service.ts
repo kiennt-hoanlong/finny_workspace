@@ -28,6 +28,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
@@ -52,6 +53,8 @@ import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
   assertUnchangedSince,
   partnerCodeTakenError,
+  partnerHasEntriesError,
+  partnerIdentityLockedError,
   partnerInConfirmedMergeError,
   partnerMergedError,
 } from './partner-errors';
@@ -323,6 +326,7 @@ export class PartnersService {
     private readonly codeChangeNotices: PartnerCodeChangeNoticesService,
     private readonly access: PartnerAccessService,
     private readonly search: PartnerSearchService,
+    private readonly entries: PartnerEntriesService,
   ) {}
 
   async findAll(
@@ -556,6 +560,14 @@ export class PartnersService {
         if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
           assertTaxCode(next);
         }
+        // QT-26 a: a tax code still missing can be added.
+        const changesIdentity =
+          next.kind !== current.kind ||
+          next.isForeign !== current.isForeign ||
+          (current.taxCode !== null && next.taxCode !== current.taxCode);
+        if (changesIdentity && (await this.entries.hasPostedEntry(tx, id))) {
+          throw partnerIdentityLockedError();
+        }
         const { internalCompanyId } = fields;
         if (internalCompanyId && internalCompanyId !== current.internalCompanyId) {
           await assertCompanyTakesPartners(tx, internalCompanyId);
@@ -683,8 +695,8 @@ export class PartnersService {
   }
 
   /**
-   * UC 4.8 steps 3 and 4, QT-12. Finny has no vouchers and no opening balances yet (3a, 3c), so
-   * only a confirmed merge keeps a partner from deletion (3b). What goes with it: its bank
+   * UC 4.8 steps 3 and 4, QT-12. An entry that names the partner (3a), then a confirmed merge (3b),
+   * keep it from deletion; there are no opening balances yet (3c). What goes with it: its bank
    * accounts, its settings at each company, aliases and group memberships (step 3, QT-20 c), and
    * its merge suggestions waiting or rejected, which hold its remembered pairs (QT-12 c). A code
    * change waiting is rejected and its submitter told. The row stays, its contact details
@@ -702,6 +714,11 @@ export class PartnersService {
       }
       if (partner.status === EPartnerStatus.Merged) {
         throw partnerMergedError();
+      }
+      // A draft saved while this runs may still name the partner: posting refuses a deleted one.
+      const entryCount = await this.entries.countEntries(tx, id);
+      if (entryCount > 0) {
+        throw partnerHasEntriesError(entryCount);
       }
       const confirmedMerges = await tx.partnerMergeSuggestion.count({
         where: {

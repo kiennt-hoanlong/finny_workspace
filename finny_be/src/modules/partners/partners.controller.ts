@@ -1,5 +1,6 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import {
+  IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
   IPartnerRevealedNumbers,
@@ -32,6 +33,7 @@ import { CreatePartnerDto } from './dto/create-partner.dto';
 import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
 import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
+import { PartnerCompanyBalanceResponseDto } from './dto/partner-merge-suggestion-response.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
 import {
   PartnerListItemResponseDto,
@@ -46,6 +48,7 @@ import {
   PartnerAccessService,
   TPartnerAccessRequest,
 } from './partner-access.service';
+import { PartnerBalancesService } from './partner-balances.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from './partner.view';
 import { PartnersService } from './partners.service';
@@ -66,6 +69,7 @@ export class PartnersController {
     private readonly partnersService: PartnersService,
     private readonly duplicateHints: PartnerDuplicateHintsService,
     private readonly access: PartnerAccessService,
+    private readonly balances: PartnerBalancesService,
   ) {}
 
   @ApiEnvelope(PartnerListItemResponseDto, { paginated: true })
@@ -84,6 +88,18 @@ export class PartnersController {
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerView> {
     return this.partnersService.findOne(id);
+  }
+
+  /** QT-11.1: where the partner still has something open, asked before "Ngừng dùng" (UC 4.8 1a). */
+  @ApiEnvelope(PartnerCompanyBalanceResponseDto, { isArray: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @Get(':id/balances')
+  findBalances(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<IPartnerCompanyBalance[]> {
+    return this.balances.findAll(id, user);
   }
 
   @ApiEnvelope(SavedPartnerResponseDto, { status: HttpStatus.CREATED })

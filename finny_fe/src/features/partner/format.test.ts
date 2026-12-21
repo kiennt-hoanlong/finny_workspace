@@ -165,19 +165,22 @@ describe('formatPartnerBalanceValue', () => {
 
 describe('formatVoucherCounts', () => {
   it('gives the total, then the count of each type', () => {
-    expect(formatVoucherCounts([{ voucherType: 'chứng từ chi tiền', count: 2 }])).toBe(
+    expect(formatVoucherCounts([{ voucherType: 'chứng từ chi tiền', count: 2 }], t)).toBe(
       '2 (chứng từ chi tiền: 2)',
     );
     expect(
-      formatVoucherCounts([
-        { voucherType: 'PAYMENT', count: 1200 },
-        { voucherType: 'RECEIPT', count: 3 },
-      ]),
-    ).toBe('1.203 (PAYMENT: 1.200, RECEIPT: 3)');
+      formatVoucherCounts(
+        [
+          { voucherType: 'Phiếu chi', count: 1200 },
+          { voucherType: null, count: 3 },
+        ],
+        t,
+      ),
+    ).toBe('1.203 (Phiếu chi: 1.200, Chưa chọn loại chứng từ: 3)');
   });
 
   it('is 0 when no voucher moves', () => {
-    expect(formatVoucherCounts([])).toBe('0');
+    expect(formatVoucherCounts([], t)).toBe('0');
   });
 });
 

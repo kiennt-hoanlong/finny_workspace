@@ -268,19 +268,21 @@ export const partnerMergeSuggestionSummarySchema = z.strictObject({
   second: codedRefSchema.extend({ status: partnerSchema.shape.status }),
 }) satisfies z.ZodType<IPartnerMergeSuggestionSummary>;
 
+export const partnerCompanyBalanceSchema = z.strictObject({
+  company: codedRefSchema.nullable(),
+  receivable: z.number().nullable(),
+  payable: z.number().nullable(),
+  unpostedVoucherCount: z.number().int().nullable(),
+});
+
 const mergeSideSchema = z.strictObject({
   partner: partnerSchema,
   bankAccounts: z.array(partnerBankAccountSchema),
-  balances: z.array(
-    z.strictObject({
-      company: codedRefSchema.nullable(),
-      receivable: z.number().nullable(),
-      payable: z.number().nullable(),
-      unpostedVoucherCount: z.number().int().nullable(),
-    }),
-  ),
+  balances: z.array(partnerCompanyBalanceSchema),
   ifMerged: z.strictObject({
-    unpostedVouchers: z.array(z.strictObject({ voucherType: z.string(), count: z.number() })),
+    unpostedVouchers: z.array(
+      z.strictObject({ voucherType: z.string().nullable(), count: z.number() }),
+    ),
     postedVoucherCount: z.number().int().nonnegative(),
     aliasesAdded: z.array(z.string()),
   }),
