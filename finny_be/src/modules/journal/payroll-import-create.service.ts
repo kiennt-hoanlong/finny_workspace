@@ -204,7 +204,7 @@ export class PayrollImportCreateService {
     { companyId, actorId }: IPayrollImportActor,
     file: IUploadedFile,
   ): Promise<IKeptFile> {
-    const storageKey = await this.storage.save(file.buffer);
+    const storageKey = await this.storage.save(file.buffer, EStoredFilePurpose.PayrollImport);
     try {
       return await this.prisma.storedFile.create({
         data: {
