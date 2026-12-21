@@ -56,7 +56,7 @@ bash infra/backup-postgres.sh dev daily      # nhãn tự đặt
 15 2 * * * cd ~/app && bash infra/backup-postgres.sh dev daily >> backups/backup.log 2>&1
 ```
 
-**Tệp tải lên chưa nằm trong bản sao lưu.** Giấy tờ ngân hàng của đề nghị đổi tài khoản nhận lương (FIN-01 QT-44.2) nằm trong volume `files` của service `be` (`FILE_STORAGE_DIR`), không nằm trong database. Script sao lưu hiện chỉ chạy `pg_dump`; khôi phục database mà không có volume này thì đề nghị còn nhưng giấy tờ mất. Cần thêm bước sao lưu volume trước khi có dữ liệu thật.
+**Tệp tải lên không nằm trong bản sao lưu database.** Tệp tải lên (giấy tờ ngân hàng của FIN-01 QT-44.2, tệp của biểu mẫu FIN-02 và FIN-21) nằm trong bucket Cloud Storage khi `FILE_STORAGE_DRIVER=gcs` ([mục 12](#12-lưu-tệp-tải-lên-trên-cloud-storage)), hoặc trong volume `files` của service `be` khi là `local`. Script sao lưu chỉ chạy `pg_dump`. Với bucket, bật soft delete hoặc object versioning để lấy lại tệp bị xóa nhầm; với volume, cần thêm bước sao lưu volume trước khi có dữ liệu thật.
 
 **Chưa có bản sao ngoài máy chủ.** Mọi file sao lưu nằm cùng đĩa với database: hỏng đĩa hoặc mất máy là mất cả hai. Trước khi có dữ liệu thật, cần chép `backups/` sang nơi khác (ví dụ một bucket) và thử khôi phục từ đó.
 
@@ -210,3 +210,56 @@ sudo du -xh --max-depth=1 /var/lib /var/log | sort -h | tail -n 15
 - Extension `unaccent`: migration `20261210090000_enable_unaccent` tự bật (`CREATE EXTENSION IF NOT EXISTS`). Tài khoản database chạy migration phải có quyền tạo extension; `unaccent` là extension tin cậy nên chủ database tạo được.
 - ICU: danh sách người dùng sắp xếp họ tên theo `COLLATE "vi-x-icu"`, nên PostgreSQL phải được build kèm ICU. Image `postgres:17-alpine` đang dùng có sẵn.
 
+## 12. Lưu tệp tải lên trên Cloud Storage
+
+Backend lưu tệp tải lên ở nơi `FILE_STORAGE_DRIVER` chỉ định:
+
+- `local` (mặc định): thư mục `FILE_STORAGE_DIR`, trên máy chủ là volume `files`. Dùng cho máy dev và test e2e.
+- `gcs`: bucket `GCS_BUCKET`. Backend dùng thông tin đăng nhập của máy (Application Default Credentials), không dùng file key. Trên VM, đó là service account gắn vào VM.
+
+Mỗi lời gọi tới bucket chờ tối đa `FILE_STORAGE_TIMEOUT_MS` (mặc định 60 giây) và không tự gửi lại. Tệp ghi dạng `application/octet-stream` với tên là khóa ngẫu nhiên; một khóa đã có thì không bị ghi đè.
+
+**Bật trên dev (bucket `finny-storage`, project `finny-hoanlong`):** backend dùng service account đang gắn vào VM, nên quyền vào bucket cấp cho chính tài khoản đó.
+
+1. Xem service account và scope của VM:
+
+   ```bash
+   gcloud compute instances describe <tên-vm> --zone=<zone> \
+     --project=finny-hoanlong --format="yaml(serviceAccounts)"
+   ```
+
+2. Nếu scope không có `cloud-platform`, `devstorage.read_write` hay `devstorage.full_control` (mặc định chỉ có `devstorage.read_only`), thêm quyền ghi Storage. Việc này cần dừng VM. `set-service-account` thay cả danh sách scope, nên phải giữ lại các scope đang có. Không đổi sang `cloud-platform` khi VM dùng service account mặc định của Compute Engine: tài khoản này thường có vai trò Editor của project.
+
+   ```bash
+   gcloud compute instances stop <tên-vm> --zone=<zone>
+   gcloud compute instances set-service-account <tên-vm> --zone=<zone> \
+     --service-account=<email ở bước 1> --scopes=<các scope đang có>,storage-rw
+   gcloud compute instances start <tên-vm> --zone=<zone>
+   ```
+
+3. Cấp quyền trên bucket cho service account của VM. Backend cần tạo, đọc và xóa object (đọc khi người dùng tải tệp về; xóa khi job 02:00 dọn tệp không được gắn), nên quyền chỉ tải lên (Storage Object Creator) là không đủ:
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://finny-storage \
+     --member=serviceAccount:<email ở bước 1> --role=roles/storage.objectUser
+   ```
+
+   Thử trên VM: `gcloud storage cp`, `cat` rồi `rm` một tệp nhỏ ở `gs://finny-storage/`. Báo `403` khi ghi là thiếu scope; báo `403` ở mọi lệnh là bước này chưa đúng email.
+
+4. Giữ bucket ở chế độ riêng tư: bật *Public access prevention* và *Uniform bucket-level access*. Backend đọc tệp rồi trả cho người dùng; không ai đọc thẳng từ bucket.
+
+5. Chép tệp đang có trong volume `files` lên bucket, **trước** khi đổi driver. Nếu bỏ qua bước này, các tệp cũ sẽ không đọc được nữa:
+
+   ```bash
+   docker volume ls | grep files                       # tên volume, ví dụ app_files
+   sudo gcloud storage cp --no-clobber \
+     "/var/lib/docker/volumes/app_files/_data/*" gs://finny-storage/
+   ```
+
+6. Trong GitHub Environment `dev`, thêm hai variable `FILE_STORAGE_DRIVER=gcs` và `GCS_BUCKET=finny-storage`, rồi deploy lại. `_deploy.yml` dừng trước khi đụng tới máy chủ nếu driver lạ hoặc thiếu bucket; backend cũng không khởi động khi thiếu cấu hình.
+
+7. Thử tải một tệp ở màn Nguồn tiền hoặc Năm tài chính, rồi tải về lại. Lỗi quyền hoặc scope hiện trong log của container `be` với câu `The file storage did not keep an upload`.
+
+Volume `files` giữ lại sau khi đổi sang `gcs`, để quay về `local` khi cần. Xóa volume khi bucket đã chạy ổn.
+
+**Thử `gcs` trên máy dev:** chạy `gcloud auth application-default login` bằng tài khoản có quyền Storage Object User trên bucket, rồi đặt `FILE_STORAGE_DRIVER=gcs`, `GCS_BUCKET` và `GCS_PROJECT_ID=finny-hoanlong` trong `.env` của `finny_be`: ở máy dev, thông tin đăng nhập không kèm project. Không dùng bucket của dev cho dữ liệu thử nghiệm lâu dài.

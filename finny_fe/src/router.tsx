@@ -10,6 +10,7 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
+import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -37,15 +38,20 @@ import {
   AmendJournalEntryPage,
   AppLayout,
   CashFlowPage,
+  CashSourcesPage,
   CatalogsPage,
+  CeoApprovalsPage,
   ChangePasswordPage,
   CompaniesPage,
   CompanyDetailPage,
+  CurrenciesPage,
   DepartmentsPage,
   EditJournalEntryPage,
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
+  FiscalYearPeriodsPage,
+  FiscalYearsPage,
   GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
@@ -112,6 +118,17 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
                   // FIN-02 UC 4.1, 4.2.
                   { path: ACCOUNTS_PATH, element: <AccountsPage /> },
+                  // FIN-02 UC 4.13, 4.16.
+                  { path: APP_PATHS.currencies, element: <CurrenciesPage /> },
+                  { path: APP_PATHS.cashSources, element: <CashSourcesPage /> },
+                  // FIN-02 UC 4.3: the years, and the periods of one year.
+                  {
+                    path: FISCAL_YEARS_PATH,
+                    children: [
+                      { index: true, element: <FiscalYearsPage /> },
+                      { path: ':id', element: <FiscalYearPeriodsPage /> },
+                    ],
+                  },
                   {
                     path: PARTNERS_PATH,
                     children: [
@@ -193,6 +210,8 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.roles, element: <RolesPage /> },
                   { path: APP_PATHS.accessReview, element: <AccessReviewPage /> },
                   { path: APP_PATHS.sessions, element: <SessionsPage /> },
+                  // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
+                  { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
                   { path: CHANGE_PASSWORD_PATH, element: <ChangePasswordPage /> },
                   // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                   { path: PROFILE_PATH, element: <ProfilePage /> },

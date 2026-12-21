@@ -65,6 +65,8 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
           { code: `${OWN}-OFF`, name: 'Phiếu cũ', retention: 'TEN_YEARS', status: 'INACTIVE' },
         ],
       });
+      // One base currency at a time (FIN-02 QT-52 b): the seeded VND gives way to the suite's own.
+      await prisma.currency.update({ where: { code: 'VND' }, data: { isBase: false } });
       await prisma.currency.createMany({
         data: [
           { code: `${OWN}U`, name: 'Đô la Mỹ', decimals: 2 },

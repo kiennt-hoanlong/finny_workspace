@@ -8,13 +8,14 @@ import {
   IAccessReviewRow,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { EmployeeStatus, UserStatus } from '@prisma/client';
+import { CashSourceStatus, EmployeeStatus, UserStatus } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { RoleCompanyAccessService } from '../roles/role-company-access.service';
 import { findRoleNames } from '../roles/role-names';
 import { RESIGNED_USER_WHERE } from '../users/active-user';
@@ -31,6 +32,7 @@ export class AccessReviewService {
     private readonly prisma: PrismaService,
     private readonly access: RoleCompanyAccessService,
     private readonly auditLog: AuditLogService,
+    private readonly custodians: CustodianNoticesService,
   ) {}
 
   async findPage(
@@ -126,6 +128,7 @@ export class AccessReviewService {
       }),
     ]);
     const resignedIds = new Set(resigned.map(({ id }) => id));
+    const custodianships = await this.findCustodianships(companyIds);
     const newestEvidence = new Map(
       evidences.map(({ companyId, _max }) => [companyId, _max.uploadedAt]),
     );
@@ -157,8 +160,34 @@ export class AccessReviewService {
         companyId,
         label: `${code} ${fullName}`,
       })),
+      custodianships,
       roleNames,
       now: new Date(),
     });
+  }
+
+  /** QT-36, QT-37.3 e: the cash sources in use, and whether their custodian may still keep them. */
+  private async findCustodianships(companyIds: string[]) {
+    const sources = await this.prisma.cashSource.findMany({
+      where: { companyId: { in: companyIds }, status: CashSourceStatus.ACTIVE },
+      orderBy: { code: 'asc' },
+      select: { id: true, code: true, name: true, companyId: true, custodianUserId: true },
+    });
+    const rows = [];
+    // One after the other: each check reads a few rows, the list is a handful of sources.
+    for (const source of sources) {
+      rows.push({
+        sourceId: source.id,
+        companyId: source.companyId,
+        custodianUserId: source.custodianUserId,
+        label: `${source.code} ${source.name}`,
+        isEligible: await this.custodians.isEligible(
+          this.prisma,
+          source.custodianUserId,
+          source.companyId,
+        ),
+      });
+    }
+    return rows;
   }
 }

@@ -1,4 +1,11 @@
-import { EJournalEntryAction, EJournalEntryStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EExchangeRateType,
+  EJournalBlockerCode,
+  EJournalEntryAction,
+  EJournalEntryStatus,
+  EJournalIssueSeverity,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -110,6 +117,43 @@ describe('AmendEntryForm', () => {
     expect(body).not.toHaveProperty('entry.expectedDocumentNumber');
   });
 
+  it('asks for the "Ghi sổ" rate without the entry being amended (QT-15)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/journal-entries/book-rate', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({
+          rate: '25400.000000',
+          foreignBalance: '2000.00',
+          balance: 50_800_000,
+        });
+      }),
+    );
+    const paidInDollars = {
+      credit: 2_500_000,
+      foreignAmount: '100.00',
+      lineExchangeRate: '25000.000000',
+      rateType: EExchangeRateType.Book,
+      fundSource: { id: 'cs-vcb02', code: 'VCB02', name: 'Vietcombank USD' },
+    };
+    renderForm({
+      ...entry,
+      currencyCode: 'USD',
+      exchangeRate: '25000.000000',
+      lines: entry.lines.map((line) => (line.credit > 0 ? { ...line, ...paidInDollars } : line)),
+    });
+
+    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    await userEvent.clear(postingDate);
+    await userEvent.type(postingDate, '20/01/2027');
+
+    await waitFor(() =>
+      expect(asked).toEqual([
+        `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${entry.id}`,
+      ]),
+    );
+  });
+
   it('says the entry must be exported to MISA again (UC 4.5, 6a)', async () => {
     const reexport = { ...amendedJournalEntryFixture.entry, needsMisaReexport: true };
     answerAmend(200, { ...amendedJournalEntryFixture, entry: reexport });
@@ -136,15 +180,56 @@ describe('AmendEntryForm', () => {
     ).toBeVisible();
   });
 
-  it('says in the lock box that the period was locked meanwhile', async () => {
-    const { status, body } = journalAmendRefusalFixtures.amendBlocked;
+  it('says someone else changed the entry, and keeps what was typed (UC 4.5, 4b)', async () => {
+    const { status, body } = journalAmendRefusalFixtures.stale;
     answerAmend(status, body);
     renderForm();
 
     await saveWithReason();
 
+    expect(
+      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+  });
+
+  it.each([
+    [
+      { code: EJournalBlockerCode.PostingDateOtherFiscalYear, params: { fiscalYear: 2027 } },
+      'Ngày hạch toán phải nằm trong năm 2027.',
+    ],
+    [
+      { code: EJournalBlockerCode.DocumentDateOtherCycle, params: { cycleKey: '2027' } },
+      'Ngày chứng từ phải nằm trong năm 2027',
+    ],
+    [
+      { code: EJournalBlockerCode.DocumentDateOtherCycle, params: { cycleKey: '2027-01' } },
+      'Ngày chứng từ phải nằm trong tháng 01/2027',
+    ],
+  ])('says which date cannot be taken and keeps the form (QT-63): %o', async (blocker, text) => {
+    const issue = { ...blocker, severity: EJournalIssueSeverity.Error, field: 'postingDate' };
+    answerAmend(409, { code: EApiErrorCode.JournalEntryAmendBlocked, details: [issue] });
+    renderForm();
+
+    await saveWithReason();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
+    expect(dialog).toHaveTextContent(text);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+  });
+
+  it('says in the lock box that the period was locked meanwhile, then goes back', async () => {
+    const { status, body } = journalAmendRefusalFixtures.amendBlocked;
+    answerAmend(status, body);
+    const { router } = renderForm();
+
+    await saveWithReason();
+
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
     expect(dialog).toHaveTextContent('Kỳ 01/2027 đã khóa.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
   });
 
   it('says why in the lock box when the entry may not be amended, then goes back', async () => {

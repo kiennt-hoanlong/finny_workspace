@@ -1,0 +1,186 @@
+{
+  "page": {
+    "title": "Cash sources",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "cardTitle": "Cash sources of {{company}}"
+  },
+  "column": {
+    "code": "Code",
+    "name": "Cash source name",
+    "kind": "Kind",
+    "bank": "Bank",
+    "accountNumber": "Account number",
+    "currency": "Currency",
+    "account": "Accounting account",
+    "custodian": "Custodian",
+    "status": "Status",
+    "file": "Confirmation",
+    "actions": "Actions"
+  },
+  "field": {
+    "company": "Company",
+    "code": "Cash source code",
+    "name": "Cash source name",
+    "kind": "Kind",
+    "bank": "Bank",
+    "walletProvider": "Wallet provider",
+    "accountNumber": "Account number",
+    "branch": "Branch",
+    "currency": "Currency",
+    "account": "Accounting account",
+    "custodian": "Custodian",
+    "maxCashBalance": "Maximum cash balance",
+    "minBalance": "Minimum balance",
+    "confirmationFile": "Account opening confirmation (recommended)",
+    "currentCustodian": "Current custodian",
+    "newCustodian": "New custodian"
+  },
+  "kind": {
+    "CASH": "Cash",
+    "BANK": "Bank",
+    "E_WALLET": "E-wallet"
+  },
+  "status": {
+    "PENDING": "Waiting",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "label": {
+    "pendingCustodian": "Custodian change waiting",
+    "pendingDeactivate": "Deactivation waiting",
+    "needsCustodianChange": "Custodian to change",
+    "missingFile": "File missing"
+  },
+  "locked": "Waiting for the CEO",
+  "accountLabel": "{{code}} · {{name}}",
+  "sourceLabel": "{{code}} {{name}}",
+  "filter": {
+    "kind": "Kind",
+    "status": "Status",
+    "allKinds": "All",
+    "notInactive": "All but inactive",
+    "missingFile": "File missing"
+  },
+  "empty": {
+    "none": "{{company}} has no cash source yet. Press Add cash source before posting cash entries",
+    "filtered": "No cash source found. Change the filters"
+  },
+  "waitingCustodian": {
+    "title": "{{code}}: custodian change waiting",
+    "description": "A custodian change waits for the CEO. Until then the custodian is still {{name}}."
+  },
+  "action": {
+    "add": "Add cash source",
+    "edit": "Edit",
+    "changeCustodian": "Change custodian",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "withdraw": "Withdraw request",
+    "more": "More actions for {{code}}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "chooseFile": "Choose file",
+    "removeFile": "Remove",
+    "reveal": "Show",
+    "revealNumber": "Show account number of {{code}}"
+  },
+  "form": {
+    "suggested": "Suggested",
+    "accountCode": "Code",
+    "accountName": "Account name",
+    "noAccount": "No matching account",
+    "noCustodian": "Not chosen",
+    "maxCashBalanceHint": "Required for a cash box only",
+    "fileHint": "The bank's letter confirming the account, at most 20 MB"
+  },
+  "dialog": {
+    "addTitle": "Add cash source",
+    "addDescription": "Once saved the cash source waits for the CEO's approval.",
+    "editTitle": "Edit cash source {{code}}",
+    "custodianTitle": "Change custodian",
+    "deleteQuestion": "Delete cash source {{code}}?",
+    "deleteConsequence": "This cannot be undone"
+  },
+  "send": {
+    "createNote": "The cash source cannot be used until the CEO approves it"
+  },
+  "warning": {
+    "MISSING_FILE": "The bank's confirmation is missing. Attaching it is recommended",
+    "ACCOUNT_NUMBER_ELSEWHERE": "This account number is used by a cash source of another company. Check it"
+  },
+  "notice": {
+    "sent": {
+      "CASH_SOURCE_CREATE": "Cash source {{code}} sent for CEO approval",
+      "CASH_SOURCE_CUSTODIAN_CHANGE": "Custodian change of {{code}} sent for CEO approval",
+      "CASH_SOURCE_DEACTIVATE": "Deactivation of cash source {{code}} sent for CEO approval",
+      "CASH_SOURCE_REACTIVATE": "Reactivation of cash source {{code}} sent for CEO approval"
+    },
+    "withdrawn": {
+      "CASH_SOURCE_CREATE": "Request {{code}} withdrawn",
+      "CASH_SOURCE_CUSTODIAN_CHANGE": "Custodian change of {{code}} withdrawn",
+      "CASH_SOURCE_DEACTIVATE": "Deactivation of cash source {{code}} withdrawn",
+      "CASH_SOURCE_REACTIVATE": "Reactivation of cash source {{code}} withdrawn"
+    },
+    "saved": "Cash source {{code}} saved",
+    "deleted": "Cash source {{code}} deleted"
+  },
+  "lockedField": {
+    "kind": "Kind",
+    "bankId": "Bank",
+    "walletProvider": "Wallet provider",
+    "accountNumber": "Account number",
+    "currencyCode": "Currency",
+    "accountId": "Accounting account",
+    "code": "Cash source code"
+  },
+  "error": {
+    "codeRequired": "The cash source code is missing. Enter it",
+    "codeTooLong": "A cash source code has at most 30 characters. Shorten it",
+    "codeChars": "A cash source code holds letters without accents, digits and - _ . only. Enter it again",
+    "codeCut": "A cash source code has at most 30 characters; the rest was cut. Check it",
+    "nameTooLong": "A cash source name has at most 200 characters. Shorten it",
+    "nameCut": "A cash source name has at most 200 characters; the rest was cut. Check it",
+    "walletTooLong": "A wallet provider has at most 200 characters. Shorten it",
+    "walletCut": "A wallet provider has at most 200 characters; the rest was cut. Check it",
+    "accountNumberTooLong": "An account number has at most 50 characters. Shorten it",
+    "accountNumberCut": "An account number has at most 50 characters; the rest was cut. Check it",
+    "branchTooLong": "A branch has at most 255 characters. Shorten it",
+    "branchCut": "A branch has at most 255 characters; the rest was cut. Check it",
+    "currencyRequired": "No currency chosen. Choose a currency",
+    "custodianRequired": "No custodian chosen. Choose a custodian",
+    "custodianDualRole": "The custodian must hold the Accountant, Chief accountant or Cashier role at {{company}}. Choose someone else",
+    "custodianCashierOnly": "The custodian must hold the Cashier role at {{company}}. Choose someone else",
+    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save",
+    "CASH_SOURCE_CODE_TAKEN": "This cash source code already exists at this company. Enter another code",
+    "CASH_SOURCE_NAME_REQUIRED": "The cash source name is missing. Enter it",
+    "CASH_SOURCE_ACCOUNT_REQUIRED": "No accounting account chosen. Choose an account of 111 or 112",
+    "CASH_SOURCE_ACCOUNT_NOT_CASH": "A cash source takes an account of group 111 or 112 only. Choose an account of 111 or 112",
+    "CASH_SOURCE_ACCOUNT_MISMATCH": "Cash boxes take 111; banks and wallets 112; foreign currencies 1112 or 1122. Choose again",
+    "CASH_SOURCE_BANK_REQUIRED": "A bank source needs its bank and account number. Choose the bank and enter the number",
+    "CASH_SOURCE_AMOUNT_NEGATIVE": "The value cannot be below 0. Enter it again",
+    "CASH_SOURCE_MAX_BALANCE_REQUIRED": "A cash box needs a maximum cash balance above 0. Enter it",
+    "CASH_SOURCE_ACCOUNT_NUMBER_TAKEN": "Cash source {{source}} already has this account number. Enter another number",
+    "CASH_SOURCE_CURRENCY_UNUSABLE": "Currency {{currency}} is inactive. Choose another currency",
+    "CASH_SOURCE_ACCOUNT_UNUSABLE": "Account {{account}} is inactive or no longer postable. Choose another account",
+    "CASH_SOURCE_FIELD_LOCKED": "The CEO confirmed this cash source, so {{fields}} cannot change. Create a new cash source if needed",
+    "CASH_SOURCE_CODE_LOCKED": "A cash source code cannot change. Create a new cash source if another code is needed",
+    "CASH_SOURCE_INACTIVE_LOCKED": "Cash source {{source}} is inactive, so only its name can change. Reactivate it to change other fields",
+    "CASH_SOURCE_SAME_CUSTODIAN": "{{name}} already keeps the cash of {{source}}. Choose someone else",
+    "CASH_SOURCE_REACTIVATE_CURRENCY_INACTIVE": "Cash source {{source}} cannot be reactivated: currency {{currency}} is inactive. Reactivate currency {{currency}} first",
+    "CASH_SOURCE_REACTIVATE_ACCOUNT_UNUSABLE": "Cash source {{source}} cannot be reactivated: account {{account}} is inactive or no longer postable. Reactivate account {{account}} first",
+    "CASH_SOURCE_STATUS_CHANGED": "Someone else just did this. Reload the page",
+    "CASH_SOURCE_IN_USE": "The cash source has been used and cannot be deleted. Deactivate it instead",
+    "UPLOAD_FILE_TOO_LARGE": "File {{name}} is larger than 20 MB. Make it smaller or choose another file",
+    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again"
+  },
+  "pagination": {
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page",
+    "total": "Total: {{total}}"
+  }
+}

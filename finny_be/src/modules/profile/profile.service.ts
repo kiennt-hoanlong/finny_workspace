@@ -4,10 +4,11 @@ import {
   EAuditModule,
   EAuditObjectType,
   ECompanyStatus,
+  IProfileCashSource,
   IWorkingCompany,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { LoginResult, SessionEndReason } from '@prisma/client';
+import { CashSourceStatus, LoginResult, SessionEndReason } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -62,6 +63,7 @@ export class ProfileService {
       employments,
       personalData,
       roles,
+      custodianOf: await this.findCustodianOf(user.id),
       sessions: sessions.map(({ userAgent, ...session }) => ({
         ...session,
         ...readDevice(userAgent),
@@ -159,6 +161,20 @@ export class ProfileService {
 
   private keepSelectable(id: string | null, selectable: IWorkingCompany[]): string | null {
     return selectable.some((company) => company.id === id) ? id : null;
+  }
+
+  /** FIN-02 QT-80: the sources in use the user keeps, by company and code. */
+  private async findCustodianOf(userId: string): Promise<IProfileCashSource[]> {
+    const sources = await this.prisma.cashSource.findMany({
+      where: { custodianUserId: userId, status: CashSourceStatus.ACTIVE },
+      orderBy: [{ company: { code: 'asc' } }, { code: 'asc' }],
+      select: { code: true, name: true, companyId: true, company: { select: { name: true } } },
+    });
+    return sources.map(({ code, name, companyId, company }) => ({
+      companyId,
+      companyName: company.name,
+      label: `${code} ${name}`,
+    }));
   }
 
   /**

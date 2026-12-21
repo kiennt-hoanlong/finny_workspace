@@ -1,4 +1,5 @@
 import {
+  ECashFlowIndicatorSource,
   EExchangeRateType,
   EJournalEntryStatus,
   EJournalIssueCode,
@@ -12,6 +13,7 @@ import { ApiError } from '@/lib';
 import {
   accountingLookupsFixture,
   journalEntryFixture,
+  journalEntryPreviewFixture,
   renderWithProviders,
   server,
 } from '@/test-utils';
@@ -117,6 +119,39 @@ describe('JournalEntryForm', () => {
         `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${postedInDollars.id}`,
       ]),
     );
+  });
+
+  // Split in two by an accountant (QT-79 d), both parts carry their choice.
+  const splitCashLines = posted.cashFlowLines.flatMap((line) =>
+    [1, 2].map((partNo) => ({
+      ...line,
+      id: `${line.id}-${partNo}`,
+      partNo,
+      amount: line.amount / 2,
+      source: ECashFlowIndicatorSource.Accountant,
+    })),
+  );
+
+  it.each([
+    ['says so of a line the system fills', posted.cashFlowLines, 1],
+    ['says nothing of a line an accountant split', splitCashLines, 0],
+  ])('the indicator of a cash line: %s', async (_case, cashFlowLines, count) => {
+    server.use(
+      http.post('*/journal-entries/validate', () =>
+        HttpResponse.json({
+          ...journalEntryPreviewFixture,
+          lines: journalEntryPreviewFixture.lines.map((line) => ({
+            ...line,
+            contraAccountText: `đối ứng ${line.lineNo}`,
+          })),
+        }),
+      ),
+    );
+    renderAmendForm(null, { ...posted, cashFlowLines });
+
+    // The preview has answered: what it says of the cash lines is on screen too.
+    expect(await screen.findByText('đối ứng 2')).toBeInTheDocument();
+    expect(screen.queryAllByText(/hệ thống điền theo bảng ánh xạ/)).toHaveLength(count);
   });
 
   it('marks what the page was told the save was refused for', async () => {

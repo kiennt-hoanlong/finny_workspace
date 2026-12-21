@@ -1,6 +1,6 @@
 import { isJournalEntryWrite, isPartnerImportUpload } from './json-body';
 
-describe('large JSON bodies', () => {
+describe('the large JSON bodies', () => {
   it.each([
     ['POST', '/api/v1/journal-entries', true],
     ['POST', '/api/v1/journal-entries/validate', true],
@@ -13,11 +13,12 @@ describe('large JSON bodies', () => {
     expect(isJournalEntryWrite({ method, url })).toBe(expected);
   });
 
-  it('knows an import of partners by its method and path', () => {
-    expect(isPartnerImportUpload({ method: 'POST', url: '/api/v1/partner-imports?a=1' })).toBe(
+  it('knows the upload of a partner import by its method and path, whatever the query', () => {
+    expect(isPartnerImportUpload({ method: 'POST', url: '/api/v1/partner-imports' })).toBe(true);
+    expect(isPartnerImportUpload({ method: 'POST', url: '/api/v1/partner-imports?x=1' })).toBe(
       true,
     );
     expect(isPartnerImportUpload({ method: 'GET', url: '/api/v1/partner-imports' })).toBe(false);
-    expect(isPartnerImportUpload({ method: 'POST', url: undefined })).toBe(false);
+    expect(isPartnerImportUpload({ method: 'POST', url: '/api/v1/files' })).toBe(false);
   });
 });

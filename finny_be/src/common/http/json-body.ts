@@ -13,7 +13,7 @@ type TRequestLine = Pick<IncomingMessage, 'method' | 'url'>;
 
 const pathOf = ({ url }: TRequestLine): string => (url ?? '').split('?')[0] ?? '';
 
-/** Whether the request sends the rows of an import of partners: the largest body (P0-T12). */
+/** Whether the request sends the rows of an import of partners: a large body (P0-T12). */
 export const isPartnerImportUpload = (request: TRequestLine): boolean =>
   request.method === 'POST' && pathOf(request) === PARTNER_IMPORT_PATH;
 
@@ -23,25 +23,24 @@ export const isJournalEntryWrite = (request: TRequestLine): boolean => {
   return path === JOURNAL_ENTRIES_PATH || path.startsWith(`${JOURNAL_ENTRIES_PATH}/`);
 };
 
-const jsonOf =
-  (isLarge: (request: TRequestLine) => boolean) =>
-  (request: IncomingMessage): boolean =>
-    isLarge(request) && JSON_MEDIA_TYPE.test(request.headers['content-type'] ?? '');
+const LARGE_BODIES = [
+  { isLarge: isPartnerImportUpload, limit: PARTNER_IMPORT_MAX_BODY_BYTES },
+  { isLarge: isJournalEntryWrite, limit: JOURNAL_ENTRY_MAX_BODY_BYTES },
+] as const;
 
 /**
- * JSON bodies take the default 100 KB, an import of partners `PARTNER_IMPORT_MAX_BODY_BYTES`, an
- * entry of the journal `JOURNAL_ENTRY_MAX_BODY_BYTES`. The parsers of the large ones go first and
- * the last leaves a body already read. All carry the name of Nest's own JSON parser, so Nest does
- * not add another.
+ * JSON bodies take the default 100 KB, those above their own limit; files go as multipart to the
+ * upload route of their module (`POST <module>/attachments/upload`). The parsers of the large ones
+ * go first and the last one leaves a body already read. All carry the name of Nest's own JSON
+ * parser, so Nest does not add another.
  */
 export const useJsonBodies = (app: NestExpressApplication): void => {
-  app.useBodyParser('json', {
-    limit: PARTNER_IMPORT_MAX_BODY_BYTES,
-    type: jsonOf(isPartnerImportUpload),
-  });
-  app.useBodyParser('json', {
-    limit: JOURNAL_ENTRY_MAX_BODY_BYTES,
-    type: jsonOf(isJournalEntryWrite),
+  LARGE_BODIES.forEach(({ isLarge, limit }) => {
+    app.useBodyParser('json', {
+      limit,
+      type: (request: IncomingMessage) =>
+        isLarge(request) && JSON_MEDIA_TYPE.test(request.headers['content-type'] ?? ''),
+    });
   });
   app.useBodyParser('json');
 };

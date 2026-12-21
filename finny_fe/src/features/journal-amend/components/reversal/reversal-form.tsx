@@ -7,6 +7,7 @@ import { BookPageHeader } from '@/features/journal-book';
 import { Badge, Button, buttonVariants, Callout } from '@mindra-ui';
 
 import { CorrectionBlockedDialog } from '../correction-blocked-dialog';
+import { showOnScreen } from '../show-on-screen';
 import { ReversalFieldsCard } from './reversal-fields-card';
 import { ReversalLinesCard } from './reversal-lines-card';
 import styles from './reversal.module.css';
@@ -35,7 +36,7 @@ const ExistingReversal = ({
   );
   const numbers = { entryNumber: entry.entryNumber ?? '', reversalNumber: reversal?.entryNumber };
   return (
-    <Callout title={t('reverse.failed')} tone="destructive">
+    <Callout ref={showOnScreen} title={t('reverse.failed')} tone="destructive">
       {numbers.reversalNumber ? t('reverse.exists', numbers) : t('reverse.existsDraft', numbers)}{' '}
       <Link to={journalEntryPath(reversalId)}>{t('blocked.openReversal')}</Link>
     </Callout>
@@ -54,6 +55,9 @@ export const ReversalForm = ({ entry, check }: IReversalFormProps) => {
   const { refusal } = reversal;
   const entryNumber = entry.entryNumber ?? '';
   const backTo = journalEntryPath(entry.id);
+  const leave = (): void => {
+    void navigate(backTo, { replace: true });
+  };
 
   // Once sent, the page stays to say what came of it, though the entry read again may no longer
   // be reversible.
@@ -64,10 +68,8 @@ export const ReversalForm = ({ entry, check }: IReversalFormProps) => {
       return (
         <CorrectionBlockedDialog
           entryNumber={entryNumber}
+          onClose={leave}
           refusal={{ correction: 'reverse', blockers: check.reverse.blockers, error: null }}
-          onClose={() => {
-            void navigate(backTo, { replace: true });
-          }}
         />
       );
     }
@@ -85,7 +87,7 @@ export const ReversalForm = ({ entry, check }: IReversalFormProps) => {
         {t('reverse.previewBody', { entryNumber })}
       </Callout>
       {refusal.problem ? (
-        <Callout title={t('reverse.failed')} tone="destructive">
+        <Callout ref={showOnScreen} title={t('reverse.failed')} tone="destructive">
           {refusal.problem}
         </Callout>
       ) : null}
@@ -105,7 +107,7 @@ export const ReversalForm = ({ entry, check }: IReversalFormProps) => {
       {refusal.blockers ? (
         <CorrectionBlockedDialog
           entryNumber={entryNumber}
-          onClose={reversal.closeBlocked}
+          onClose={leave}
           refusal={{ correction: 'reverse', blockers: refusal.blockers, error: null }}
         />
       ) : null}

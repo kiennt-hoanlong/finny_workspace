@@ -42,6 +42,10 @@ export const lastDueTimeOf = (now: Date, at: TJobTime): Date => {
 export const vietnamDay = (moment: Date): number =>
   Math.floor((moment.getTime() + VIETNAM_OFFSET_MS) / DAY_MS);
 
+/** The day `moment` falls on in Vietnam, written yyyy-mm-dd. */
+export const vietnamDayString = (moment: Date): string =>
+  new Date(moment.getTime() + VIETNAM_OFFSET_MS).toISOString().slice(0, 10);
+
 /** The first moment of `day`, a day in Vietnam written yyyy-mm-dd. */
 export const vietnamDayStart = (day: string): Date => new Date(`${day}T00:00:00+07:00`);
 

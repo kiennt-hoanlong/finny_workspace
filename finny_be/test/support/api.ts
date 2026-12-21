@@ -27,6 +27,38 @@ interface IRequestOptions {
 
 const replySchema = z.looseObject({ data: z.unknown().optional(), code: z.string().optional() });
 
+/**
+ * `POST <module>/attachments/upload` (multipart, FIN-13 model): the upload route of a module,
+ * with the working company as every write.
+ */
+export const uploadFile = async (
+  baseUrl: string,
+  session: { token: string; companyId?: string },
+  path: string,
+  fileName: string,
+  bytes: Buffer,
+): Promise<IReply> => {
+  const body = new FormData();
+  body.set('file', new Blob([new Uint8Array(bytes)]), fileName);
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${session.token}`,
+      ...(session.companyId ? { [WORKING_COMPANY_HEADER]: session.companyId } : {}),
+    },
+    body,
+  });
+  const text = await response.text();
+  const parsed: unknown = text ? JSON.parse(text) : undefined;
+  const envelope = replySchema.safeParse(parsed);
+  return {
+    status: response.status,
+    data: envelope.success ? envelope.data.data : undefined,
+    code: envelope.success ? envelope.data.code : undefined,
+    body: parsed,
+  };
+};
+
 export interface IApi {
   get(path: string, options?: IRequestOptions): Promise<IReply>;
   post(path: string, options?: IRequestOptions): Promise<IReply>;

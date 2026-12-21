@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@finny/shared": "workspace:*",
+    "@google-cloud/storage": "^9.1.0",
     "@nest-lab/throttler-storage-redis": "^1.2.0",
     "@nestjs/common": "^11.2.12",
     "@nestjs/config": "^4.0.4",

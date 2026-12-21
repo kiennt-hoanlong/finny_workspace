@@ -605,6 +605,27 @@ describe('company pages', () => {
       );
     });
 
+    it('names the cash sources an accountant keeps when the mark is taken off (FIN-02 R82)', async () => {
+      recordWrites(
+        'patch',
+        '*/api/backend/companies/:id',
+        refuseFields([
+          {
+            field: 'isDualRoleAllowed',
+            code: EApiErrorCode.DualRoleCustodianNotCashier,
+            mentions: ['Tiền mặt Mindra'],
+          },
+        ]),
+      );
+      await openDialog();
+      await userEvent.click(await screen.findByLabelText('Được kiêm nhiệm'));
+      await press('Lưu');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Nguồn tiền Tiền mặt Mindra đang do kế toán giữ quỹ. Hãy đổi người giữ quỹ sang thủ quỹ trước',
+      );
+    });
+
     it('shows no evidence block for a company without a file', async () => {
       answerDetail({ ...companyDetailFixture, evidences: [] });
       const dialog = await openDialog();

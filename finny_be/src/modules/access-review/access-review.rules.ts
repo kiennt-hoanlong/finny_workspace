@@ -45,6 +45,14 @@ export interface IReviewInput {
   /** The companies the viewer holds the View cell of FIN-01 at, by code. */
   companies: IReviewCompany[];
   employeesWithoutCitizenId: { id: string; companyId: string; label: string }[];
+  /** The cash sources in use and who keeps them (QT-36, QT-37.3 e). */
+  custodianships: {
+    sourceId: string;
+    companyId: string;
+    custodianUserId: string;
+    label: string;
+    isEligible: boolean;
+  }[];
   roleNames: ReadonlyMap<ECompanyRole, string>;
   now: Date;
 }
@@ -113,6 +121,7 @@ const ownRow = (
   key: string,
   note: EAttentionNote,
   employeeLabel: string | null = null,
+  cashSourceLabel: string | null = null,
 ): IAccessReviewRow => ({
   key,
   userId: null,
@@ -123,6 +132,7 @@ const ownRow = (
   role: null,
   roleName: null,
   employeeLabel,
+  cashSourceLabel,
   assignedByName: null,
   assignedAt: null,
   notes: [note],
@@ -147,6 +157,17 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
     if (!company || !account) {
       return [];
     }
+    // QT-36: an accountant keeping cash holds a pair the dual-role mark allows.
+    const kept = ACCOUNTING_ROLES.includes(assignment.role)
+      ? input.custodianships.filter(
+          (held) => held.custodianUserId === account.id && held.companyId === company.id,
+        )
+      : [];
+    const accountNotes = notesOf.get(account.id) ?? [];
+    const notes =
+      kept.length > 0 && !accountNotes.includes(EAttentionNote.DualRole)
+        ? [...accountNotes, EAttentionNote.DualRole]
+        : accountNotes;
     return [
       {
         row: {
@@ -159,9 +180,10 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
           role: assignment.role,
           roleName: input.roleNames.get(assignment.role) ?? assignment.role,
           employeeLabel: null,
+          cashSourceLabel: kept.length > 0 ? kept.map((held) => held.label).join(', ') : null,
           assignedByName: assignment.assignedByName,
           assignedAt: assignment.assignedAt.toISOString(),
-          notes: notesOf.get(account.id) ?? [],
+          notes,
         },
         sortKey: `${account.name}\u0000${company.code}`,
       },
@@ -184,7 +206,28 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
         ]
       : [];
   });
-  return [...assignmentRows.map(({ row }) => row), ...companyRows, ...employeeRows];
+  const custodianRows = input.custodianships
+    .filter((held) => !held.isEligible)
+    .flatMap((held) => {
+      const company = companies.get(held.companyId);
+      return company
+        ? [
+            ownRow(
+              company,
+              `cash-source:${held.sourceId}`,
+              EAttentionNote.CustodianIneligible,
+              null,
+              held.label,
+            ),
+          ]
+        : [];
+    });
+  return [
+    ...assignmentRows.map(({ row }) => row),
+    ...companyRows,
+    ...employeeRows,
+    ...custodianRows,
+  ];
 };
 
 /** The filters of step 2. A role filter leaves the rows of their own out: they have no role. */

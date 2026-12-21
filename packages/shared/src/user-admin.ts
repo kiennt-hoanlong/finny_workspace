@@ -156,6 +156,8 @@ export const EUserStandingKind = {
   ChiefAccountant: 'CHIEF_ACCOUNTANT',
   LegalRepresentative: 'LEGAL_REPRESENTATIVE',
   DepartmentHead: 'DEPARTMENT_HEAD',
+  /** FIN-02 QT-80: keeps the cash of a source in use (UC 4.5 bước 5a). */
+  Custodian: 'CUSTODIAN',
 } as const;
 
 export type EUserStandingKind = (typeof EUserStandingKind)[keyof typeof EUserStandingKind];
@@ -167,6 +169,9 @@ export interface IUserStanding {
   companyName: string;
   departmentId: string | null;
   departmentName: string | null;
+  /** For a custodian: the source and its code and name, "TM-HL Quỹ tiền mặt Hoàn Long". */
+  cashSourceId: string | null;
+  cashSourceLabel: string | null;
 }
 
 /** The answer of `POST /users/:id/lock` and `POST /users/:id/emergency-lock`. */

@@ -1,4 +1,4 @@
-import { lastDueTime, lastDueTimeOf, vietnamDay } from './daily-time';
+import { vietnamDayString, lastDueTime, lastDueTimeOf, vietnamDay } from './daily-time';
 
 const at1am = { hour: 1, minute: 0 };
 
@@ -56,5 +56,12 @@ describe('vietnamDay', () => {
 
     expect(vietnamDay(midnight) - vietnamDay(lateEvening)).toBe(1);
     expect(vietnamDay(new Date('2027-01-06T16:59:00.000Z'))).toBe(vietnamDay(midnight));
+  });
+});
+
+describe('vietnamDayString', () => {
+  it('writes the day in Vietnam, past midnight UTC+7 included', () => {
+    expect(vietnamDayString(new Date('2027-01-04T16:59:00Z'))).toBe('2027-01-04');
+    expect(vietnamDayString(new Date('2027-01-04T17:00:00Z'))).toBe('2027-01-05');
   });
 });

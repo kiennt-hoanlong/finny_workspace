@@ -32,6 +32,14 @@
   content: '›' / '';
 }
 
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
 .title {
   grid-area: title;
   margin: 0;

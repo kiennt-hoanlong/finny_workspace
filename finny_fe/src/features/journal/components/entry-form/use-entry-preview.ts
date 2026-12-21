@@ -25,6 +25,7 @@ export interface ICashFlowNote {
 export interface IEntryPreviewView {
   /** "Tài khoản đối ứng" of each row of "Từng dòng"; empty where the server said nothing. */
   contraTexts: string[];
+  /** Nothing of a line whose cash flow someone split or chose: the mapping does not fill it. */
   cashFlowNotes: ICashFlowNote[];
 }
 
@@ -54,6 +55,7 @@ export const useEntryPreview = (
     ({ lineNo, classification, indicator }) => {
       const slot = slots[lineNo - 1];
       if (!slot || classification === ECashFlowClassification.Excluded) return [];
+      if (slot.lineId && values.chosenCashFlowLineIds.includes(slot.lineId)) return [];
       return [{ row: slot.row, accountCode: slot.account?.code ?? '', indicator }];
     },
   );

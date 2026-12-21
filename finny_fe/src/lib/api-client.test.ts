@@ -145,6 +145,23 @@ describe('apiClient', () => {
       expect(settled).toBe(true);
     });
 
+    it('waits as long as the call asks for, past REQUEST_TIMEOUT_MS, then times out', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      server.use(neverAnswers);
+      const timeoutMs = REQUEST_TIMEOUT_MS * 3;
+      let outcome: unknown = 'waiting';
+
+      const request = apiClient('/ping', pongSchema, { timeoutMs }).catch((error: unknown) => {
+        outcome = error;
+      });
+      await vi.advanceTimersByTimeAsync(timeoutMs - 1);
+      expect(outcome).toBe('waiting');
+      await vi.advanceTimersByTimeAsync(1);
+      await request;
+
+      expect(outcome).toMatchObject({ name: 'TimeoutError' });
+    });
+
     it("ends when the caller's own signal is aborted", async () => {
       server.use(neverAnswers);
       const controller = new AbortController();

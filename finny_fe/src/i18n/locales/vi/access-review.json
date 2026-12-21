@@ -50,8 +50,10 @@
       "LOCKED_WITH_ROLES": "Tài khoản Đã khóa còn giữ vai trò",
       "RESIGNED_WITH_ROLES": "Nhân viên Đã nghỉ việc còn vai trò",
       "RESIGNED_ACCOUNT_OPEN": "Nhân viên Đã nghỉ việc, tài khoản còn mở",
-      "MISSING_CITIZEN_ID": "Hồ sơ thiếu số CCCD"
-    }
+      "MISSING_CITIZEN_ID": "Hồ sơ thiếu số CCCD",
+      "CUSTODIAN_INELIGIBLE": "Người giữ quỹ không còn đủ điều kiện"
+    },
+    "dualRoleWithSources": "Được kiêm nhiệm: {{sources}}"
   },
   "sessions": {
     "title": "Phiên đăng nhập",
