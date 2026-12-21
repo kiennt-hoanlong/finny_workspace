@@ -1,0 +1,229 @@
+import {
+  EEntrySide,
+  IAccountLedger,
+  ILedgerRange,
+  IPartyBalances,
+  ITrialBalance,
+} from '@finny/shared';
+import readXlsxFile from 'read-excel-file/node';
+import writeXlsxFile from 'write-excel-file/node';
+import {
+  composeLedgerSheet,
+  composePartyBalancesSheet,
+  composeTrialBalanceSheet,
+  ILedgerFileHead,
+  ledgerFileNames,
+  TLedgerSheet,
+} from './ledger-workbook.rules';
+
+const range: ILedgerRange = {
+  from: '2027-01-01',
+  to: '2027-01-31',
+  startsPeriod: true,
+  endsPeriod: true,
+  isFirstPeriod: false,
+  previousRange: { from: '2026-12-01', to: '2026-12-31' },
+};
+const head: ILedgerFileHead = {
+  companyName: '=HYPERLINK("http://x")',
+  filters: [{ label: 'Tìm kiếm', value: '+84' }],
+  exportedBy: '@Lan',
+  exportedAt: new Date('2027-01-26T20:05:00Z'),
+};
+const ledger: IAccountLedger = {
+  account: {
+    id: 'a',
+    code: '331',
+    name: 'Phải trả người bán',
+    tracksParty: true,
+    tracksForeignCurrency: false,
+  },
+  party: null,
+  range,
+  openingBalance: { side: EEntrySide.Credit, amount: 120_000_000 },
+  lines: [
+    {
+      id: 'l1',
+      entry: { id: 'e1', entryNumber: 'BT-2027-00001', documentNumber: 'PKT-2027-00001' },
+      postingDate: '2027-01-12',
+      description: '=1+1',
+      contraAccountText: '6427, 133',
+      debit: 0,
+      credit: 35_200_000,
+      balance: { side: EEntrySide.Credit, amount: 155_200_000 },
+      partner: null,
+      employee: null,
+      foreign: null,
+      payrollMasked: false,
+    },
+  ],
+  lineCount: 1,
+  totalDebit: 0,
+  totalCredit: 35_200_000,
+  closingBalance: { side: EEntrySide.Credit, amount: 155_200_000 },
+};
+const figures = {
+  openingDebit: 0,
+  openingCredit: 120,
+  periodDebit: 25,
+  periodCredit: 35,
+  closingDebit: 0,
+  closingCredit: 130,
+  foreign: null,
+};
+
+/** The file as someone who opens it reads it. */
+const readBack = async (sheet: TLedgerSheet) => {
+  const [first] = await readXlsxFile(await writeXlsxFile([sheet]).toBuffer());
+  return first;
+};
+
+describe('the ledger as a file', () => {
+  it('has the head of QT-38 and the rows of the screen, amounts and days as such', async () => {
+    const file = await readBack(composeLedgerSheet(ledger, false, head));
+
+    expect(file?.sheet).toBe('Sổ 331');
+    expect(file?.data).toEqual([
+      ['Sổ cái tài khoản 331 · Phải trả người bán', null, null, null, null, null, null],
+      ['Công ty', '=HYPERLINK("http://x")', null, null, null, null, null],
+      ['Khoảng thời gian', '01/01/2027 đến 31/01/2027', null, null, null, null, null],
+      ['Tìm kiếm', '+84', null, null, null, null, null],
+      ['Người xuất', '@Lan', null, null, null, null, null],
+      ['Thời điểm xuất', '27/01/2027 03:05', null, null, null, null, null],
+      [null, null, null, null, null, null, null],
+      [
+        'Ngày hạch toán',
+        'Số bút toán, số chứng từ',
+        'Diễn giải',
+        'Tài khoản đối ứng',
+        'Nợ',
+        'Có',
+        'Số dư',
+      ],
+      [null, null, 'Số dư đầu kỳ', null, null, null, 120_000_000],
+      [
+        new Date('2027-01-12T00:00:00Z'),
+        'BT-2027-00001 · PKT-2027-00001',
+        '=1+1',
+        '6427, 133',
+        null,
+        35_200_000,
+        155_200_000,
+      ],
+      [null, null, 'Cộng phát sinh', null, 0, 35_200_000, null],
+      [null, null, 'Số dư cuối kỳ', null, null, null, 155_200_000],
+    ]);
+  });
+
+  it('never writes a formula: whatever is not a number, a day or blank is typed as text', () => {
+    const cells = composeLedgerSheet(ledger, true, head).data.flat();
+
+    cells.forEach((cell) => {
+      if (cell !== null) {
+        expect(cell).toEqual(expect.objectContaining({ type: expect.any(Function) as unknown }));
+      }
+    });
+  });
+
+  it('writes the side of a balance next to its number', () => {
+    const cells = composeLedgerSheet(ledger, true, head).data.flat();
+
+    expect(cells).toContainEqual({ value: 155_200_000, type: Number, format: '#,##0 "Có"' });
+  });
+
+  it('names nobody on a row of hidden pay', async () => {
+    const [line] = ledger.lines;
+    const masked = { ...line, description: null, payrollMasked: true } as (typeof ledger.lines)[0];
+
+    const file = await readBack(composeLedgerSheet({ ...ledger, lines: [masked] }, false, head));
+
+    expect(file?.data[9]?.[2]).toBe('Nhân viên (đã ẩn)');
+  });
+
+  it('adds the currency, the amount and the rate for an account in a foreign currency', async () => {
+    const [line] = ledger.lines;
+    const foreign = { currencyCode: 'USD', amount: '2000.50', exchangeRate: '25400.000000' };
+    const usd = {
+      ...ledger,
+      account: { ...ledger.account, tracksForeignCurrency: true },
+      lines: [{ ...line, foreign } as (typeof ledger.lines)[0]],
+    };
+
+    const file = await readBack(composeLedgerSheet(usd, false, head));
+
+    expect(file?.data[7]?.slice(4, 7)).toEqual(['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá']);
+    expect(file?.data[9]?.slice(4)).toEqual(['USD', 2000.5, 25_400, null, 35_200_000, 155_200_000]);
+  });
+});
+
+describe('the balance tables as files', () => {
+  const trialBalance: ITrialBalance = {
+    range,
+    rows: [
+      {
+        account: { id: 'a', code: '331', name: 'Phải trả người bán' },
+        parentId: null,
+        level: 1,
+        tracksParty: true,
+        ...figures,
+      },
+    ],
+    total: figures,
+  };
+  const partyBalances: IPartyBalances = {
+    account: ledger.account,
+    range: { ...range, to: '2027-02-28' },
+    rows: [
+      {
+        party: { kind: 'PARTNER', id: 'p', code: 'DT00150', name: 'Công ty Sông Hồng' },
+        payrollMasked: false,
+        ...figures,
+      },
+      { party: null, payrollMasked: false, ...figures },
+      { party: null, payrollMasked: true, ...figures },
+    ],
+    total: figures,
+  };
+
+  it('have the six figures of each row, and the total last', async () => {
+    const file = await readBack(composeTrialBalanceSheet(trialBalance, undefined, head));
+
+    expect(file?.data.slice(-3)).toEqual([
+      [
+        'Tài khoản',
+        'Tên tài khoản',
+        'Dư Nợ đầu kỳ',
+        'Dư Có đầu kỳ',
+        'Phát sinh Nợ',
+        'Phát sinh Có',
+        'Dư Nợ cuối kỳ',
+        'Dư Có cuối kỳ',
+      ],
+      ['331', 'Phải trả người bán', null, 120, 25, 35, null, 130],
+      ['Tổng cộng', null, null, 120, 25, 35, null, 130],
+    ]);
+  });
+
+  it('say who has no name to show', async () => {
+    const file = await readBack(composePartyBalancesSheet(partyBalances, undefined, head));
+
+    expect(file?.data.slice(-4).map((row) => row.slice(0, 2))).toEqual([
+      ['DT00150', 'Công ty Sông Hồng'],
+      [null, 'Không có đối tượng'],
+      [null, 'Nhân viên (đã ẩn)'],
+      ['Tổng cộng', null],
+    ]);
+  });
+
+  it('are named as the screen expects', () => {
+    expect(ledgerFileNames.ledger(ledger, false)).toBe(
+      'Sổ cái 331 (01-01-2027 đến 31-01-2027).xlsx',
+    );
+    expect(ledgerFileNames.trialBalance(trialBalance)).toBe(
+      'Bảng cân đối số phát sinh 01-2027.xlsx',
+    );
+    expect(ledgerFileNames.partyBalances(partyBalances)).toBe(
+      'Số dư theo đối tượng 331 01-2027 đến 02-2027.xlsx',
+    );
+  });
+});

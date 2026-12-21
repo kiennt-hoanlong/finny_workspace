@@ -4,6 +4,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { JobFailureModule } from '../scheduler/job-failure.module';
+import { AccountLedgerService } from './account-ledger.service';
 import { AccountingLookupsController } from './accounting-lookups.controller';
 import { AccountingLookupsService } from './accounting-lookups.service';
 import { AccountingOverviewController } from './accounting-overview.controller';
@@ -44,14 +45,18 @@ import { JournalNumberingService } from './journal-numbering.service';
 import { JournalPostingService } from './journal-posting.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
+import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { LedgerBalanceService } from './ledger-balance.service';
+import { LedgerBooksController } from './ledger-books.controller';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerCheckNoticesService } from './ledger-check-notices.service';
 import { LedgerCheckRunsService } from './ledger-check-runs.service';
+import { LedgerExportService } from './ledger-export.service';
 import { LedgerIncidentsService } from './ledger-incidents.service';
 import { LedgerIntegrityCheckService } from './ledger-integrity-check.service';
 import { LedgerIntegrityController } from './ledger-integrity.controller';
 import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
+import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
@@ -77,6 +82,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     CashFlowLinesController,
     BalanceReconciliationController,
     LedgerIntegrityController,
+    LedgerBooksController,
   ],
   providers: [
     LedgerWriteService,
@@ -121,6 +127,10 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerIncidentsService,
     LedgerIntegrityCheckService,
     LedgerNightlyCheckService,
+    LedgerScopeService,
+    AccountLedgerService,
+    LedgerBalanceTablesService,
+    LedgerExportService,
   ],
   exports: [
     LedgerWriteService,

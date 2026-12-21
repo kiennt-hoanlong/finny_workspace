@@ -35,7 +35,7 @@ import { DAY_PATTERN, DayField } from './journal-entry-input.dto';
 const FISCAL_YEAR_MIN = 2000;
 const FISCAL_YEAR_MAX = 2999;
 
-const OptionalDayField = (description: string): PropertyDecorator =>
+export const OptionalDayField = (description: string): PropertyDecorator =>
   applyDecorators(
     ApiPropertyOptional({ type: String, format: 'date', description }),
     IsOptional(),
@@ -43,7 +43,7 @@ const OptionalDayField = (description: string): PropertyDecorator =>
     IsISO8601({ strict: true }),
   );
 
-const OptionalIdField = (description: string): PropertyDecorator =>
+export const OptionalIdField = (description: string): PropertyDecorator =>
   applyDecorators(
     ApiPropertyOptional({ type: String, format: 'uuid', description }),
     IsOptional(),
@@ -51,7 +51,7 @@ const OptionalIdField = (description: string): PropertyDecorator =>
   );
 
 /** `true` and `false` in the query string; the frontend leaves out a mark that is off. */
-const OptionalFlagField = (description: string): PropertyDecorator =>
+export const OptionalFlagField = (description: string): PropertyDecorator =>
   applyDecorators(
     ApiPropertyOptional({ type: Boolean, description }),
     IsOptional(),
