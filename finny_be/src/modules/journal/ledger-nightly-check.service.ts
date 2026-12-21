@@ -82,7 +82,7 @@ export class LedgerNightlyCheckService {
     { reconciliation, integrity }: INightlyRuns,
     work: TLedgerCheckWork,
     clock: TClock,
-    doWork: () => Promise<void>,
+    doWork: () => Promise<unknown>,
   ): Promise<void> {
     try {
       await doWork();

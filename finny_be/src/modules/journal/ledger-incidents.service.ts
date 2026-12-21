@@ -6,7 +6,10 @@ import { PrismaService } from '../../database/prisma.service';
 
 type TTx = Prisma.TransactionClient;
 
-/** A check of the whole company that ended. One of a single period says nothing of the others. */
+/**
+ * A check of the whole company that ended. One of a single period says nothing of the others, so it
+ * closes no incident; what it finds opens one as a night does (FIN-02 QT-22 g).
+ */
 const WHOLE_CHECK_DONE = {
   periodId: null,
   status: ReconciliationRunStatus.DONE,
@@ -21,15 +24,15 @@ export interface ICheckTypeState {
 
 /**
  * The tampering incidents of a company (QT-31 f). THE SEAM WITH FIN-21, which owns the incidents
- * and has no table yet: until it does, what the nightly checks found stands for them. An incident
- * of a type is open from the first check that found something of it, after the last one that did
- * not; so there is one a type at most, a second night opens no other, and it closes on its own once
- * a check finds nothing of it. Nobody can resolve one here.
+ * and has no table yet: until it does, what the checks found stands for them. An incident of a type
+ * is open from the first check that found something of it, after the last nightly one that did not;
+ * so there is one a type at most, a second night opens no other, and it closes on its own once a
+ * night finds nothing of it. Nobody can resolve one here.
  *
  * When FIN-21 has its table, this class is all that changes: the check opens an incident there and
  * keeps its id in `ledger_integrity_findings.incidentId`, and `findOpen` reads the open ones.
- * `GET /ledger/integrity` and the refusal of a recalculation both read them from here, as the
- * locking of a period will.
+ * `GET /ledger/integrity`, the refusal of a recalculation and the locking of a period all read
+ * them from here.
  */
 @Injectable()
 export class LedgerIncidentsService {
@@ -87,7 +90,7 @@ export class LedgerIncidentsService {
         companyId,
         checkType,
         run: {
-          ...WHOLE_CHECK_DONE,
+          status: WHOLE_CHECK_DONE.status,
           ...(matched === null ? {} : { startedAt: { gt: matched.startedAt } }),
         },
       },

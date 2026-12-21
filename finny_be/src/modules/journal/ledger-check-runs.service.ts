@@ -33,6 +33,13 @@ export interface INightlyRuns {
   integrity: ILedgerRun;
 }
 
+/** A run over one period, and who waits for it. */
+export interface IPeriodRunAsk {
+  companyId: string;
+  periodId: string;
+  actorId: string;
+}
+
 /** What a check of the checksums and the numbers went through. */
 export interface IIntegrityCounts {
   entriesChecked: number;
@@ -44,7 +51,8 @@ export interface IIntegrityCounts {
 export interface IFailedRuns {
   companyId: string;
   startedAt: Date;
-  work: TLedgerCheckWork;
+  /** `null`: someone asked for it and is told by the answer, so nobody gets a notice. */
+  work: TLedgerCheckWork | null;
   reconciliationRunIds: string[];
   integrityRunIds: string[];
 }
@@ -54,6 +62,13 @@ const WORK_TITLES: Readonly<Record<TLedgerCheckWork, string>> = {
   [ELedgerCheckWork.Reconciliation]: 'đối soát số dư hằng đêm',
   [ELedgerCheckWork.IntegrityCheck]: 'so mã kiểm tra sổ hằng đêm',
   [ELedgerCheckWork.Recalculation]: 'tính lại số dư từ sổ',
+};
+
+/** Whom a comparison that failed is told as; `null` for the one of a person who waits for it. */
+const RECONCILIATION_WORK: Readonly<Record<EReconciliationRunKind, TLedgerCheckWork | null>> = {
+  [EReconciliationRunKind.Nightly]: ELedgerCheckWork.Reconciliation,
+  [EReconciliationRunKind.PeriodLock]: null,
+  [EReconciliationRunKind.Recalculation]: ELedgerCheckWork.Recalculation,
 };
 
 /** The sweep took the run for dead while it went on: it stops without writing anything. */
@@ -124,6 +139,42 @@ export class LedgerCheckRunsService {
     });
   }
 
+  /** The comparison a person asks for by locking a period (QT-55 d). */
+  async startPeriodLock(ask: IPeriodRunAsk, at: Date): Promise<ILedgerRun> {
+    const { companyId, periodId, actorId } = ask;
+    const { id } = await this.prisma.balanceReconciliationRun.create({
+      data: {
+        companyId,
+        kind: EReconciliationRunKind.PeriodLock,
+        status: Running,
+        startedAt: at,
+        heartbeatAt: at,
+        periodId,
+        triggeredById: actorId,
+      },
+      select: { id: true },
+    });
+    return { id, companyId, startedAt: at };
+  }
+
+  /** The check of one locked period a person asks for by "Kiểm tra sổ" (FIN-02 QT-22 g). */
+  async startPeriodCheck(ask: IPeriodRunAsk, at: Date): Promise<ILedgerRun> {
+    const { companyId, periodId, actorId } = ask;
+    const { id } = await this.prisma.ledgerIntegrityRun.create({
+      data: {
+        companyId,
+        kind: ELedgerIntegrityRunKind.Manual,
+        status: Running,
+        startedAt: at,
+        heartbeatAt: at,
+        periodId,
+        triggeredById: actorId,
+      },
+      select: { id: true },
+    });
+    return { id, companyId, startedAt: at };
+  }
+
   /** Does `work` with the heart of its runs beating. */
   async keepAlive<TResult>(
     runIds: readonly string[],
@@ -176,8 +227,9 @@ export class LedgerCheckRunsService {
 
   /**
    * Ends the runs as failed and tells the chief accountant and the administrators of the root
-   * company (4.13 exception 2a), unless they were ended already. Never throws: the failure it is
-   * about must not hide behind another one, and the sweep ends a run this could not.
+   * company (4.13 exception 2a), unless they were ended already or someone waits for the answer
+   * (`IFailedRuns.work`). Never throws: the failure it is about must not hide behind another one,
+   * and the sweep ends a run this could not.
    */
   async fail(runs: IFailedRuns, error: unknown, at: Date): Promise<boolean> {
     const { companyId, work } = runs;
@@ -196,12 +248,15 @@ export class LedgerCheckRunsService {
         return reconciliations + checks === 0
           ? null
           : {
-              noticeIds: await this.notices.recordRunFailed(tx, runs, work),
+              noticeIds: work === null ? [] : await this.notices.recordRunFailed(tx, runs, work),
               companyName: await this.notices.findCompanyName(tx, companyId),
             };
       });
       if (failed === null) {
         return false;
+      }
+      if (work === null) {
+        return true;
       }
       this.notices.dispatch(failed.noticeIds);
       const title = `${WORK_TITLES[work]} của ${failed.companyName}`;
@@ -230,13 +285,13 @@ export class LedgerCheckRunsService {
       }),
       this.prisma.ledgerIntegrityRun.findMany({
         where: lost,
-        select: { id: true, companyId: true, startedAt: true },
+        select: { id: true, companyId: true, kind: true, startedAt: true },
       }),
     ]);
     const groups = new Map<string, IFailedRuns>();
-    const groupOf = (runCompanyId: string, startedAt: Date, work: TLedgerCheckWork) => {
-      const isRecalculation = work === ELedgerCheckWork.Recalculation;
-      const key = `${runCompanyId}|${startedAt.toISOString()}|${isRecalculation}`;
+    const groupOf = (runCompanyId: string, startedAt: Date, work: TLedgerCheckWork | null) => {
+      const isNightly = work !== null && work !== ELedgerCheckWork.Recalculation;
+      const key = `${runCompanyId}|${startedAt.toISOString()}|${isNightly ? 'NIGHTLY' : work}`;
       const group = groups.get(key) ?? {
         companyId: runCompanyId,
         startedAt,
@@ -249,14 +304,11 @@ export class LedgerCheckRunsService {
     };
     // The comparison first: the pair of one night is told as the comparison that did not end.
     reconciliations.forEach(({ id, companyId: ofCompany, kind, startedAt }) => {
-      const work =
-        kind === EReconciliationRunKind.Recalculation
-          ? ELedgerCheckWork.Recalculation
-          : ELedgerCheckWork.Reconciliation;
-      groupOf(ofCompany, startedAt ?? at, work).reconciliationRunIds.push(id);
+      groupOf(ofCompany, startedAt ?? at, RECONCILIATION_WORK[kind]).reconciliationRunIds.push(id);
     });
-    checks.forEach(({ id, companyId: ofCompany, startedAt }) => {
-      groupOf(ofCompany, startedAt, ELedgerCheckWork.IntegrityCheck).integrityRunIds.push(id);
+    checks.forEach(({ id, companyId: ofCompany, kind, startedAt }) => {
+      const work = kind === ELedgerIntegrityRunKind.Manual ? null : ELedgerCheckWork.IntegrityCheck;
+      groupOf(ofCompany, startedAt, work).integrityRunIds.push(id);
     });
     let ended = 0;
     for (const group of groups.values()) {

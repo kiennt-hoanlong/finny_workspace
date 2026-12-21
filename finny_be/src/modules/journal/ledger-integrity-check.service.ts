@@ -2,6 +2,7 @@ import { EAuditSource, ELedgerCheckType } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { JournalEntryStatus, LockStatus, Prisma } from '@prisma/client';
 import { composeSystemAuditContext } from '../../common/decorators/audit-context.decorator';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { SAVED_ENTRY_SELECT } from './journal-entry-saved';
@@ -9,14 +10,11 @@ import { JournalNumberingService } from './journal-numbering.service';
 import { LedgerCheckNoticesService } from './ledger-check-notices.service';
 import { ILedgerRun, LedgerCheckRunsService, TClock } from './ledger-check-runs.service';
 import { LedgerIncidentsService } from './ledger-incidents.service';
-import {
-  computePeriodChecksum,
-  FIRST_PERIOD_CHECKSUM,
-  placeNumberGaps,
-} from './ledger-integrity.rules';
+import { placeNumberGaps } from './ledger-integrity.rules';
 import { retryWhileBusy } from './ledger-retry';
 import { readLedgerSnapshot } from './ledger-snapshot';
 import { LEDGER_BATCH_TIMEOUT_MS, LedgerWriteService } from './ledger-write.service';
+import { readPeriodChecksum } from './period-checksum';
 
 type TTx = Prisma.TransactionClient;
 
@@ -45,6 +43,15 @@ interface ILedgerFinding {
   missingSeq: number | null;
   storedValue: string | null;
   computedValue: string | null;
+}
+
+/** "Kiểm tra sổ" of one period, which a person waits for. */
+export interface IPeriodCheckScope {
+  periodId: string;
+  actorId: string;
+  audit: IAuditContext;
+  /** How long it waits for the books before it fails. */
+  patienceMs: number;
 }
 
 interface ILedgerLook {
@@ -96,23 +103,22 @@ export class LedgerIntegrityCheckService {
 
   /**
    * Looks at everything in one snapshot, then again, with the books held, at what did not fit: an
-   * entry amended or a number given in between is no tampering.
+   * entry amended or a number given in between is no tampering. With a `scope`, only at the entries
+   * and the checksum of one period. Answers how many findings stand.
    */
-  async check(run: ILedgerRun, clock: TClock): Promise<void> {
+  async check(run: ILedgerRun, clock: TClock, scope?: IPeriodCheckScope): Promise<number> {
     const { companyId } = run;
-    const look = await readLedgerSnapshot(this.prisma, (tx) => this.lookAt(tx, companyId));
-    await retryWhileBusy(() =>
-      this.ledger.run(
-        companyId,
-        {
-          audit: composeSystemAuditContext(EAuditSource.Schedule),
-          timeoutMs: LEDGER_BATCH_TIMEOUT_MS,
-        },
-        async (tx) => {
+    const audit = scope?.audit ?? composeSystemAuditContext(EAuditSource.Schedule);
+    const look = await readLedgerSnapshot(this.prisma, (tx) =>
+      this.lookAt(tx, companyId, scope?.periodId),
+    );
+    return retryWhileBusy(
+      () =>
+        this.ledger.run(companyId, { audit, timeoutMs: LEDGER_BATCH_TIMEOUT_MS }, async (tx) => {
           const findings = await this.confirm(tx, companyId, look.findings);
           const at = clock();
           // Before this run ends: the state it is compared with is the one of the runs before it.
-          const noticeIds = await this.tellNew(tx, companyId, findings, at);
+          const noticeIds = await this.tellNew(tx, companyId, findings, at, scope?.actorId ?? null);
           await tx.ledgerIntegrityFinding.createMany({
             data: findings.map((finding) => ({
               runId: run.id,
@@ -132,22 +138,23 @@ export class LedgerIntegrityCheckService {
             findingCount: findings.length,
             at,
           });
-          return { result: undefined, auditEntries: [], noticeIds };
-        },
-      ),
+          return { result: findings.length, auditEntries: [], noticeIds };
+        }),
+      { patienceMs: scope?.patienceMs },
     );
   }
 
-  private async lookAt(tx: TTx, companyId: string): Promise<ILedgerLook> {
-    const entries = await this.checkEntries(tx, companyId);
-    const lockedPeriodIds = await this.findSealedPeriodIds(tx, companyId);
+  private async lookAt(tx: TTx, companyId: string, periodId?: string): Promise<ILedgerLook> {
+    const entries = await this.checkEntries(tx, companyId, periodId);
+    const lockedPeriodIds = await this.findSealedPeriodIds(tx, companyId, periodId);
     return {
       entriesChecked: entries.count,
       periodsChecked: lockedPeriodIds.length,
       findings: [
         ...entries.findings,
         ...(await this.checkPeriods(tx, companyId, lockedPeriodIds)),
-        ...(await this.checkNumbers(tx, companyId)),
+        // The numbers follow one another over the whole year, not over a period.
+        ...(periodId === undefined ? await this.checkNumbers(tx, companyId) : []),
       ],
     };
   }
@@ -185,13 +192,14 @@ export class LedgerIntegrityCheckService {
   private async checkEntries(
     tx: TTx,
     companyId: string,
+    periodId?: string,
   ): Promise<{ count: number; findings: ILedgerFinding[] }> {
     const findings: ILedgerFinding[] = [];
     let count = 0;
     let lastId = '';
     for (;;) {
       const entries: TCheckedEntry[] = await tx.journalEntry.findMany({
-        where: { companyId, status: { in: CHECKED_STATUSES }, id: { gt: lastId } },
+        where: { companyId, periodId, status: { in: CHECKED_STATUSES }, id: { gt: lastId } },
         orderBy: { id: 'asc' },
         take: BATCH_SIZE,
         select: CHECKED_ENTRY_SELECT,
@@ -207,9 +215,14 @@ export class LedgerIntegrityCheckService {
   }
 
   /** The locked periods that kept a checksum when FIN-02 locked them. */
-  private async findSealedPeriodIds(tx: TTx, companyId: string): Promise<string[]> {
+  private async findSealedPeriodIds(
+    tx: TTx,
+    companyId: string,
+    periodId?: string,
+  ): Promise<string[]> {
     const periods = await tx.accountingPeriod.findMany({
       where: {
+        id: periodId,
         companyId,
         status: LockStatus.LOCKED,
         isPreLocked: false,
@@ -221,7 +234,7 @@ export class LedgerIntegrityCheckService {
     return periods.map(({ id }) => id);
   }
 
-  /** Each against what `computePeriodChecksum` makes of its entries and of the period before it. */
+  /** Each against what `readPeriodChecksum` makes of its entries and of the period before it. */
   private async checkPeriods(
     tx: TTx,
     companyId: string,
@@ -230,25 +243,20 @@ export class LedgerIntegrityCheckService {
     if (periodIds.length === 0) {
       return [];
     }
-    const wanted = new Set(periodIds);
+    // One opened again since the snapshot has no checksum to compare with until it is locked.
     const periods = await tx.accountingPeriod.findMany({
-      where: { companyId },
+      where: {
+        companyId,
+        id: { in: [...periodIds] },
+        status: LockStatus.LOCKED,
+        ledgerHash: { not: null },
+      },
       orderBy: { startDate: 'asc' },
-      select: { id: true, fiscalYearId: true, status: true, ledgerHash: true },
+      select: { id: true, fiscalYearId: true, startDate: true, ledgerHash: true },
     });
     const findings: ILedgerFinding[] = [];
-    for (const [index, { id, fiscalYearId, status, ledgerHash }] of periods.entries()) {
-      // Opened again since the snapshot: it has no checksum to compare with until it is locked.
-      if (!wanted.has(id) || status !== LockStatus.LOCKED || ledgerHash === null) {
-        continue;
-      }
-      const entries = await tx.journalEntry.findMany({
-        where: { companyId, periodId: id, entryNumberSeq: { not: null } },
-        orderBy: { entryNumberSeq: 'asc' },
-        select: { entryNumber: true, status: true, checksum: true },
-      });
-      const previous = periods[index - 1]?.ledgerHash ?? FIRST_PERIOD_CHECKSUM;
-      const computed = computePeriodChecksum(previous, entries);
+    for (const { id, fiscalYearId, startDate, ledgerHash } of periods) {
+      const computed = await readPeriodChecksum(tx, companyId, { id, startDate });
       if (computed !== ledgerHash) {
         findings.push({
           checkType: ELedgerCheckType.PeriodChecksum,
@@ -311,6 +319,7 @@ export class LedgerIntegrityCheckService {
     companyId: string,
     findings: readonly ILedgerFinding[],
     at: Date,
+    actorId: string | null,
   ): Promise<string[]> {
     if (findings.length === 0) {
       return [];
@@ -331,6 +340,7 @@ export class LedgerIntegrityCheckService {
           entryNumbers: found.flatMap(({ entryNumber }) =>
             entryNumber === null ? [] : [entryNumber],
           ),
+          actorId,
         })),
       );
     }

@@ -15,7 +15,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 type TTx = Prisma.TransactionClient;
 
-const { Fin13 } = EAuditModule;
+const { Fin02, Fin13 } = EAuditModule;
 const { ConfirmDifference } = EPermissionAction;
 
 /** Enough to start looking; the rest is counted. */
@@ -57,6 +57,8 @@ export interface ITamperingFacts {
   lastMatchedAt: Date | null;
   /** The numbers of the entries that differ, or of those missing. */
   entryNumbers: string[];
+  /** Who pressed "Kiểm tra sổ"; `null` when the night found it. */
+  actorId: string | null;
 }
 
 /**
@@ -139,7 +141,11 @@ export class LedgerCheckNoticesService {
 
   /** Bảng 3.1 rows 13 and 17: the administrators learn no entry number (QT-59 c). */
   async recordTampering(tx: TTx, facts: ITamperingFacts): Promise<string[]> {
-    const { companyId, checkType, entryNumbers } = facts;
+    const { companyId, checkType, entryNumbers, actorId } = facts;
+    const actor =
+      actorId === null
+        ? undefined
+        : await this.findActorTitle(tx, actorId, companyId, EPermissionAction.View, Fin02);
     const common = {
       companyName: await this.findCompanyName(tx, companyId),
       checkType,
@@ -156,6 +162,7 @@ export class LedgerCheckNoticesService {
             ...common,
             entryNumbers: entryNumbers.slice(0, ENTRY_NUMBERS_SHOWN),
             moreCount: Math.max(entryNumbers.length - ENTRY_NUMBERS_SHOWN, 0),
+            actor,
           },
         },
       )),
@@ -219,8 +226,9 @@ export class LedgerCheckNoticesService {
     actorId: string,
     companyId: string,
     action: EPermissionAction = ConfirmDifference,
+    module: EAuditModule = Fin13,
   ): Promise<string> {
-    const code = composePermissionCode(Fin13, action);
+    const code = composePermissionCode(module, action);
     const role = await this.permissions.findGrantingRoleName(actorId, companyId, code, tx);
     return role ?? UNKNOWN_ROLE;
   }

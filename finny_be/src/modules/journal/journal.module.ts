@@ -19,6 +19,8 @@ import { BalanceReconciliationService } from './balance-reconciliation.service';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
+import { CatalogueUsageService } from './catalogue-usage.service';
+import { DocumentSequenceLockService } from './document-sequence-lock.service';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
@@ -65,6 +67,7 @@ import { MisaExportsController } from './misa-exports.controller';
 import { MisaExportsService } from './misa-exports.service';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { PartnerEntriesService } from './partner-entries.service';
+import { PeriodLockService } from './period-lock.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
@@ -145,6 +148,9 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaExportReaderService,
     MisaExportWriterService,
     MisaExportsService,
+    CatalogueUsageService,
+    DocumentSequenceLockService,
+    PeriodLockService,
   ],
   exports: [
     LedgerWriteService,
@@ -153,6 +159,9 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalNumberingService,
     LedgerNightlyCheckService,
     PartnerEntriesService,
+    CatalogueUsageService,
+    DocumentSequenceLockService,
+    PeriodLockService,
   ],
 })
 export class JournalModule {}
