@@ -46,6 +46,8 @@ interface IJournalEntryFormProps<TIntent extends string> {
   defaultValues: TEntryFormValues;
   /** The files the entry already has: `toAttachmentFiles(entry)`. */
   initialFiles?: IAttachmentFile[];
+  /** The posted entry being amended (UF-2): the "Ghi sổ" rate leaves its own lines out. */
+  amendedEntryId?: string;
   /** Boxes kept as the entry has them. */
   lockedFields?: readonly TEntryLockedField[];
   /** Above the cards: what the user may not do here, say. */
@@ -84,6 +86,7 @@ export const JournalEntryForm = <TIntent extends string>({
   lookups,
   defaultValues,
   initialFiles,
+  amendedEntryId,
   lockedFields = [],
   notice,
   generalInfoExtra,
@@ -101,7 +104,7 @@ export const JournalEntryForm = <TIntent extends string>({
   const values = useEntryValues(form.control);
   const lines = useEntryLines(form);
   const pairs = useEntryPairs(form);
-  const foreign = useForeignLines(form, lines);
+  const foreign = useForeignLines(form, lines, amendedEntryId);
   const numbering = useDocumentNumber(form, lockedFields.includes('documentNumber'));
   const uploads = useAttachmentUploads({ initialFiles });
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
@@ -135,6 +138,7 @@ export const JournalEntryForm = <TIntent extends string>({
         lookups={lookups}
         numbering={numbering}
         onEntryRateChange={foreign.followEntry}
+        onPostingDateChange={foreign.followPostingDate}
       />
       {report.notice ? (
         <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
