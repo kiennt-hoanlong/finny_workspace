@@ -17,11 +17,13 @@
   inline-size: 100%;
 }
 
-/* The columns of Mẫu S03b-DN, as design 4.9-02 measures them: the description takes the rest. The
-   six others come to 60rem, so the table is never narrower than they and the 12rem the design
-   leaves the description. Two classes: above the width of the balance tables. */
+/* The columns of Mẫu S03b-DN, as design 4.9-02 measures them, and the description takes the rest.
+   The entry column alone is 1rem narrower than drawn: its two numbers still fit, and the table then
+   fits a 1440 screen whose page has a scrollbar. The six others come to 59rem, so the table is never
+   narrower than they and the 12rem the design leaves the description. Two classes: above the width
+   of the balance tables. */
 .table.table {
-  min-width: 72rem;
+  min-width: 71rem;
 }
 
 .dateColumn {
@@ -29,7 +31,7 @@
 }
 
 .entryColumn {
-  width: 16.25rem;
+  width: 15.25rem;
 }
 
 .contraColumn {
