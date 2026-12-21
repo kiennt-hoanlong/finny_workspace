@@ -1,6 +1,7 @@
 export * from './api';
 export * from './components';
 export * from './config';
+export { formatPartnerSearchMatch } from './format';
 export * from './hooks';
 export * from './import-format';
 export * from './import-search-params';

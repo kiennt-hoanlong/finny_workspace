@@ -8,4 +8,8 @@
    codes kept from MISA of up to 8 characters (FIN-03 QT-16 a). */
 .partner {
   --lookup-code-width: var(--mindra-space-20);
+
+  /* Why the search found a partner stands on a line of its own under the name (design 4.7
+     "Sổ chi tiết"). Names still do not wrap. */
+  --lookup-name-white-space: pre;
 }

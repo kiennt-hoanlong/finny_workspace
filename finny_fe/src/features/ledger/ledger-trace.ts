@@ -1,6 +1,16 @@
+import { createSerializer } from 'nuqs';
+
 import { generalLedgerPath, journalEntryPath, subLedgerPath } from '@/features/journal';
 
+import { accountLedgerSearchParams } from './search-params';
+
 import type { ILedgerDayRange, ILedgerLine } from '@finny/shared';
+
+import type { TPartnerScope } from './search-params';
+
+const { partnerScope: partnerScopeParam } = accountLedgerSearchParams;
+/** Adds "Theo mã gốc" to the path of a ledger; the scope a ledger opens with is left out. */
+const withPartnerScope = createSerializer({ partnerScope: partnerScopeParam });
 
 /** "Sổ cái": the whole account. "Sổ chi tiết": the account narrowed to one partner. */
 export type TAccountLedgerKind = 'general' | 'sub';
@@ -11,6 +21,7 @@ export interface ILedgerTraceContext {
   accountId: string;
   /** The partner "Sổ chi tiết" is narrowed to; `null` on "Sổ cái". */
   partnerId: string | null;
+  partnerScope: TPartnerScope;
   /** The days of the ledger. */
   days: ILedgerDayRange;
 }
@@ -33,12 +44,15 @@ export const getLedgerLinePath = (line: ILedgerLine, context: ILedgerTraceContex
 
 /**
  * The ledger whose closing balance is the opening balance on screen (UC 4.9, 1b): the same
- * account, and partner, over the days before.
+ * account, and partner, read the same way, over the days before.
  */
 export const getLedgerOpeningPath = (
-  { kind, accountId, partnerId }: ILedgerTraceContext,
+  { kind, accountId, partnerId, partnerScope }: ILedgerTraceContext,
   before: ILedgerDayRange,
 ): string =>
   kind === 'sub'
-    ? subLedgerPath({ account: accountId, partner: partnerId ?? undefined, ...before })
+    ? withPartnerScope(
+        subLedgerPath({ account: accountId, partner: partnerId ?? undefined, ...before }),
+        { partnerScope },
+      )
     : generalLedgerPath({ account: accountId, ...before });

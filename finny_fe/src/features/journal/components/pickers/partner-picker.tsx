@@ -11,6 +11,13 @@ import { usePartnerOptions } from './use-partner-options';
 import type { ICodedRef, IPartnerListItem } from '@finny/shared';
 import type { ComponentProps, KeyboardEvent } from 'react';
 
+import type { ILookupOption } from '@mindra-ui';
+
+/** The value of "Theo mã gốc" among the partners of the list, whose values are ids. */
+const ORIGINAL_CODE_OPTION = 'original-code';
+/** Before "Theo mã gốc" while it is on, in the column of the codes. */
+const ON_MARK = '✓';
+
 type TPartnerPickerProps = Omit<
   ComponentProps<typeof Lookup>,
   | 'options'
@@ -42,12 +49,19 @@ type TPartnerPickerProps = Omit<
   isActiveOnly?: boolean;
   /** Emptying the field takes the choice away, as a filter needs. Off: the choice stays. */
   isClearable?: boolean;
+  /**
+   * Adds "Theo mã gốc (không quy về đối tác giữ lại)" at the end of the list (FIN-13 UC 4.7, 4d);
+   * taking it turns it on or off and leaves the partner chosen. While it is on the list offers the
+   * merged partners themselves. Left out: no such row.
+   */
+  originalCode?: { isOn: boolean; onChange: (isOn: boolean) => void };
 };
 
 /**
  * "Đối tác" of the books, the balances and the entry form (Figma "Lookup"). The directory is
- * searched by the server on a code, a name, a short name, an alias or a tax code; merged partners
- * are not offered. The field shows "DT00150 · Công ty Sông Hồng". The label around it is the
+ * searched by the server on a code, a name, a short name, an alias or a tax code, and on the codes
+ * a partner had before, which its row then says. Merged partners are not offered, unless
+ * `originalCode` is on. The field shows "DT00150 · Công ty Sông Hồng". The label around it is the
  * caller's: `id` with a `FieldLabel`, or `aria-label` in a table.
  */
 export const PartnerPicker = ({
@@ -56,12 +70,29 @@ export const PartnerPicker = ({
   selected = null,
   isActiveOnly = false,
   isClearable = false,
+  originalCode,
   className,
   onKeyDown,
   ...props
 }: TPartnerPickerProps) => {
   const { t } = useTranslation('journal');
-  const partners = usePartnerOptions({ value, selected, isActiveOnly });
+  const partners = usePartnerOptions({
+    value,
+    selected,
+    isActiveOnly,
+    isMergedOnly: originalCode?.isOn ?? false,
+  });
+  // Not while it would be the only row under a search: Enter would take it for a mistyped code.
+  const originalCodeOptions: ILookupOption[] =
+    originalCode && !partners.isLoading && !partners.isWithoutMatch
+      ? [
+          {
+            value: ORIGINAL_CODE_OPTION,
+            code: originalCode.isOn ? ON_MARK : '',
+            name: t('pickers.partner.originalCode'),
+          },
+        ]
+      : [];
 
   const handleQueryChange = (text: string): void => {
     partners.setText(text);
@@ -69,6 +100,10 @@ export const PartnerPicker = ({
   };
 
   const handleValueChange = (next: string | null): void => {
+    if (originalCode && next === ORIGINAL_CODE_OPTION) {
+      originalCode.onChange(!originalCode.isOn);
+      return;
+    }
     const partner = partners.take(next);
     if (partner && partner.id !== value) onValueChange(partner.id, partner);
   };
@@ -88,7 +123,6 @@ export const PartnerPicker = ({
     <Lookup
       className={cn(styles.picker, styles.partner, className)}
       codeLabel={t('pickers.partner.code')}
-      filterOption={partners.isListed}
       formatSelected={formatCodeAndName}
       isLoading={partners.isLoading}
       loadingText={t('common:loading')}
@@ -98,12 +132,15 @@ export const PartnerPicker = ({
       onOpenChange={handleOpenChange}
       onQueryChange={handleQueryChange}
       onValueChange={handleValueChange}
-      options={partners.options}
+      options={[...partners.options, ...originalCodeOptions]}
       value={value}
       emptyText={
         partners.error
           ? t(getErrorTextKey(partners.error), { ns: 'common' })
           : t('pickers.partner.empty')
+      }
+      filterOption={(option, query) =>
+        option.value === ORIGINAL_CODE_OPTION || partners.isListed(option, query)
       }
       {...props}
     />

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EPartnerStatus } from '@finny/shared';
+import { EPartnerSearchMatchField, EPartnerStatus } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -12,6 +12,7 @@ import { PartnerPicker } from './partner-picker';
 import type { ICodedRef, IPartnerListItem } from '@finny/shared';
 
 const [PAPER, TRADING] = partnerPageFixture.items;
+const ORIGINAL_CODE = 'Theo mã gốc (không quy về đối tác giữ lại)';
 const SONG_HONG: ICodedRef = { id: 'pt-150', code: 'DT00150', name: 'Công ty Sông Hồng' };
 
 /** The directory answering a search on a name; `searches` keeps the query of each read. */
@@ -29,17 +30,61 @@ const servePartners = () => {
   return searches;
 };
 
+const HOA_SEN: IPartnerListItem = {
+  ...partnerFixture,
+  id: 'pt-200',
+  code: 'DT00200',
+  name: 'In Hoa Sen',
+  searchMatches: [],
+};
+const MERGED_HOA_SEN: IPartnerListItem = {
+  ...HOA_SEN,
+  id: 'pt-kh-03',
+  code: 'KH-03',
+  name: 'Hoa Sen In',
+  status: EPartnerStatus.Merged,
+  mergedInto: { id: HOA_SEN.id, code: HOA_SEN.code, name: HOA_SEN.name },
+};
+
+/**
+ * The directory of In Hoa Sen, once DT00126, and of KH-03 merged into it, answering a search on one
+ * of those codes as the server does.
+ */
+const serveOldCodes = (): void => {
+  const matches = {
+    dt00126: { field: EPartnerSearchMatchField.OldCode, value: 'DT00126', bankName: null },
+    'kh-03': { field: EPartnerSearchMatchField.MergedCode, value: 'KH-03', bankName: null },
+  };
+  server.use(
+    http.get('*/partners', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const q = query.get('q')?.toLowerCase() ?? '';
+      const match = Object.entries(matches).find(([code]) => code === q)?.[1];
+      const found = query.get('isMerged') === 'true' ? MERGED_HOA_SEN : HOA_SEN;
+      const isFound = q === '' || match !== undefined;
+      const searchMatches = found === HOA_SEN && match ? [match] : [];
+      return HttpResponse.json({
+        ...partnerPageFixture,
+        items: isFound ? [{ ...found, searchMatches }] : [],
+      });
+    }),
+    http.get('*/partners/:id', () => HttpResponse.json(HOA_SEN)),
+  );
+};
+
 interface IHarnessProps {
   initial?: string | null;
   selected?: ICodedRef | null;
   isActiveOnly?: boolean;
   isClearable?: boolean;
+  hasOriginalCode?: boolean;
   onPick?: (id: string | null, partner?: IPartnerListItem) => void;
 }
 
 /** A picker that keeps its choice, as a form or a filter would. */
-const Harness = ({ initial = null, onPick, ...props }: IHarnessProps) => {
+const Harness = ({ initial = null, hasOriginalCode = false, onPick, ...props }: IHarnessProps) => {
   const [value, setValue] = useState(initial);
+  const [isOriginalCode, setIsOriginalCode] = useState(false);
   return (
     <PartnerPicker
       aria-label="Đối tác"
@@ -48,6 +93,9 @@ const Harness = ({ initial = null, onPick, ...props }: IHarnessProps) => {
         setValue(id);
         onPick?.(id, partner);
       }}
+      originalCode={
+        hasOriginalCode ? { isOn: isOriginalCode, onChange: setIsOriginalCode } : undefined
+      }
       {...props}
     />
   );
@@ -154,5 +202,65 @@ describe('PartnerPicker', () => {
     expect(
       await screen.findByText('Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác'),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['DT00126', 'DT00126 là mã cũ của đối tác này'],
+    ['KH-03', 'KH-03 đã gộp vào đối tác này'],
+  ])('says why %s found the partner, and names the partner alone once taken', async (code, why) => {
+    serveOldCodes();
+    renderWithProviders(<Harness />, { locale: 'vi' });
+
+    await userEvent.type(getField(), code);
+    await userEvent.click(
+      await screen.findByRole('option', { name: new RegExp(`DT00200.*In Hoa Sen\\s${why}`) }),
+    );
+
+    expect(getField()).toHaveValue('DT00200 · In Hoa Sen');
+  });
+
+  it('has no "Theo mã gốc" unless asked for', async () => {
+    serveOldCodes();
+    renderWithProviders(<Harness />, { locale: 'vi' });
+
+    await userEvent.click(getField());
+    await screen.findByRole('option', { name: /DT00200/ });
+
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  describe('with "Theo mã gốc" (FIN-13 UC 4.7, 4d)', () => {
+    it('offers the merged partners themselves while it is on, the choice left as it was', async () => {
+      serveOldCodes();
+      const onPick = vi.fn();
+      renderWithProviders(<Harness hasOriginalCode initial={HOA_SEN.id} onPick={onPick} />, {
+        locale: 'vi',
+      });
+      await userEvent.click(getField());
+      await userEvent.click(await screen.findByRole('option', { name: ORIGINAL_CODE }));
+
+      expect(onPick).not.toHaveBeenCalled();
+      await waitFor(() => expect(getField()).toHaveValue('DT00200 · In Hoa Sen'));
+
+      await userEvent.click(getField());
+      expect(await screen.findByRole('option', { name: `✓${ORIGINAL_CODE}` })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('option', { name: /KH-03/ }));
+
+      expect(onPick).toHaveBeenLastCalledWith(MERGED_HOA_SEN.id, MERGED_HOA_SEN);
+      expect(getField()).toHaveValue('KH-03 · Hoa Sen In');
+    });
+
+    it('stands after the partners a search found, and not alone after one that found none', async () => {
+      serveOldCodes();
+      renderWithProviders(<Harness hasOriginalCode />, { locale: 'vi' });
+
+      await userEvent.type(getField(), 'DT00126');
+      await screen.findByRole('option', { name: /DT00200/ });
+      expect(screen.getAllByRole('option').at(-1)).toHaveAccessibleName(ORIGINAL_CODE);
+
+      await userEvent.type(getField(), '9');
+      expect(await screen.findByText(/Không tìm thấy đối tác phù hợp/)).toBeInTheDocument();
+      expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    });
   });
 });

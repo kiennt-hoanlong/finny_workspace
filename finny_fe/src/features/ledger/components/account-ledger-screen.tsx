@@ -45,7 +45,10 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
   const { params, setParams, partner, days, request, ledger } = useAccountLedger(kind, overview);
   const exporter = useAccountLedgerExport();
   useExportErrorToast(exporter);
-  const party = ledger.data?.party;
+  const party = ledger.data?.party?.kind === ELedgerPartyKind.Partner ? ledger.data.party : null;
+  // The ledger of a merged partner is that of the partner kept, unless "Theo mã gốc": the field names
+  // the partner the ledger is of, whatever the address says.
+  const shownPartnerId = ledger.isPlaceholderData ? partner : (party?.id ?? partner);
 
   return (
     <div className={balanceStyles.screen}>
@@ -72,9 +75,10 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           accountId={params.account}
           days={days}
           kind={kind}
-          partner={party?.kind === ELedgerPartyKind.Partner ? party : null}
+          partner={party}
           partnerCode={params.partnerCode}
-          partnerId={partner}
+          partnerId={partner ? shownPartnerId : null}
+          partnerScope={params.partnerScope}
           q={params.q}
           onChange={(patch) => {
             void setParams(patch);
@@ -92,12 +96,18 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
       ) : null}
       {days && request ? (
         <AccountLedgerCard
-          context={{ kind, accountId: request.accountId, partnerId: partner, days }}
           highlightedLineId={kind === 'sub' ? params.line : null}
           ledger={ledger}
           loading={loading}
           partnerCode={kind === 'sub' ? params.partnerCode : 'current'}
           renderError={renderError}
+          context={{
+            kind,
+            accountId: request.accountId,
+            partnerId: partner,
+            partnerScope: params.partnerScope,
+            days,
+          }}
         />
       ) : null}
     </div>

@@ -1,3 +1,5 @@
+import { ELedgerPartnerScope } from '@finny/shared';
+
 import {
   movePeriodRange,
   parseAsLedgerDay,
@@ -143,19 +145,33 @@ describe('parseAsLedgerDay', () => {
 
 describe('toAccountLedgerRequest', () => {
   const DAYS = { from: '2027-01-01', to: '2027-01-31' };
+  const PAYABLES = { account: 'acc-331', partner: 'pt-150' };
 
   it('asks for nothing until there is an account and days', () => {
-    expect(toAccountLedgerRequest({ account: null, q: '', partner: null }, DAYS)).toBeNull();
-    expect(toAccountLedgerRequest({ account: 'acc-331', q: '', partner: null }, null)).toBeNull();
+    expect(
+      toAccountLedgerRequest({ ...PAYABLES, account: null, q: '', partnerScope: 'kept' }, DAYS),
+    ).toBeNull();
+    expect(toAccountLedgerRequest({ ...PAYABLES, q: '', partnerScope: 'kept' }, null)).toBeNull();
   });
 
   it('sends the search trimmed and the partner, and leaves out what is empty', () => {
-    expect(toAccountLedgerRequest({ account: 'acc-331', q: '  ', partner: null }, DAYS)).toEqual({
+    expect(
+      toAccountLedgerRequest({ ...PAYABLES, q: '  ', partner: null, partnerScope: 'kept' }, DAYS),
+    ).toEqual({ accountId: 'acc-331', ...DAYS });
+    expect(
+      toAccountLedgerRequest({ ...PAYABLES, q: ' Minh An ', partnerScope: 'kept' }, DAYS),
+    ).toEqual({ accountId: 'acc-331', ...DAYS, q: 'Minh An', partnerId: 'pt-150' });
+  });
+
+  it('asks for the lines of that very partner by original code, and only with a partner', () => {
+    expect(toAccountLedgerRequest({ ...PAYABLES, q: '', partnerScope: 'original' }, DAYS)).toEqual({
       accountId: 'acc-331',
       ...DAYS,
+      partnerId: 'pt-150',
+      partnerScope: ELedgerPartnerScope.OriginalOnly,
     });
     expect(
-      toAccountLedgerRequest({ account: 'acc-331', q: ' Minh An ', partner: 'pt-150' }, DAYS),
-    ).toEqual({ accountId: 'acc-331', ...DAYS, q: 'Minh An', partnerId: 'pt-150' });
+      toAccountLedgerRequest({ ...PAYABLES, q: '', partner: null, partnerScope: 'original' }, DAYS),
+    ).toEqual({ accountId: 'acc-331', ...DAYS });
   });
 });

@@ -74,7 +74,8 @@
     "partner": {
       "code": "Mã",
       "name": "Tên",
-      "empty": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác"
+      "empty": "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác",
+      "originalCode": "Theo mã gốc (không quy về đối tác giữ lại)"
     },
     "attachment": {
       "choose": "Chọn tệp",

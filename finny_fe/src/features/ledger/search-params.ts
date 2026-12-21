@@ -1,3 +1,4 @@
+import { ELedgerPartnerScope } from '@finny/shared';
 import { createParser, parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 import { z } from 'zod';
 
@@ -7,7 +8,7 @@ import type { TAccountLedgerRequest } from './types';
 
 // `fromPeriod`, `toPeriod`, `account`, `partner`, `from`, `to`, `q` and `line` are what the links
 // of the other screens write: see `partyBalancesPath`, `generalLedgerPath` and `subLedgerPath` of
-// `@/features/journal`. `zero` and `partnerCode` only live on their page.
+// `@/features/journal`. `zero`, `partnerCode` and `partnerScope` only live on their page.
 
 /** URL state of "Bảng cân đối số phát sinh". */
 export const trialBalanceSearchParams = {
@@ -72,6 +73,14 @@ export const PARTNER_CODE_MODES = ['current', 'posted'] as const;
 
 export type TPartnerCodeMode = (typeof PARTNER_CODE_MODES)[number];
 
+/**
+ * How "Sổ chi tiết" reads its partner: with the partners merged into it, or "Theo mã gốc", only what
+ * was posted for that very partner (UC 4.7, 4d).
+ */
+export const PARTNER_SCOPES = ['kept', 'original'] as const;
+
+export type TPartnerScope = (typeof PARTNER_SCOPES)[number];
+
 const daySchema = z.iso.date();
 
 /** A day of the calendar. Anything else, such as the end of a link cut short, is no day at all. */
@@ -82,8 +91,8 @@ export const parseAsLedgerDay = createParser({
 
 /**
  * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
- * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, and `line` is the line a
- * trace brought the reader to (UC 4.9 bước 3).
+ * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as `partnerScope` says,
+ * and `line` is the line a trace brought the reader to (UC 4.9 bước 3).
  */
 export const accountLedgerSearchParams = {
   account: parseAsString,
@@ -93,6 +102,7 @@ export const accountLedgerSearchParams = {
   partner: parseAsString,
   line: parseAsString,
   partnerCode: parseAsStringLiteral(PARTNER_CODE_MODES).withDefault('current'),
+  partnerScope: parseAsStringLiteral(PARTNER_SCOPES).withDefault('kept'),
 };
 
 /**
@@ -117,9 +127,17 @@ export const resolveLedgerDays = (
   return from <= to ? { from, to } : { from: to, to: from };
 };
 
+interface IAccountLedgerAsk {
+  account: string | null;
+  q: string;
+  partner: string | null;
+  /** Says nothing without a partner. */
+  partnerScope: TPartnerScope;
+}
+
 /** What `GET /ledger/accounts/:accountId` is asked for. `null` until there is an account. */
 export const toAccountLedgerRequest = (
-  { account, q, partner }: { account: string | null; q: string; partner: string | null },
+  { account, q, partner, partnerScope }: IAccountLedgerAsk,
   days: ILedgerDayRange | null,
 ): TAccountLedgerRequest | null => {
   if (!account || !days) return null;
@@ -129,5 +147,8 @@ export const toAccountLedgerRequest = (
     to: days.to,
     ...(q.trim() ? { q: q.trim() } : {}),
     ...(partner ? { partnerId: partner } : {}),
+    ...(partner && partnerScope === 'original'
+      ? { partnerScope: ELedgerPartnerScope.OriginalOnly }
+      : {}),
   };
 };

@@ -2,8 +2,13 @@ import { useState } from 'react';
 
 import { EPartnerStatus } from '@finny/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
-import { partnerDetailOptions, usePartnersQuery } from '@/features/partner';
+import {
+  formatPartnerSearchMatch,
+  partnerDetailOptions,
+  usePartnersQuery,
+} from '@/features/partner';
 import { useDebouncedValue } from '@/lib';
 
 import type { ICodedRef, IPartnerListItem } from '@finny/shared';
@@ -21,6 +26,8 @@ interface IPartnerOptionsInput {
   /** That partner, when the caller already has it. */
   selected: ICodedRef | null;
   isActiveOnly: boolean;
+  /** Only merged partners, each as itself. Off: they are left out, the partner kept is offered. */
+  isMergedOnly: boolean;
 }
 
 export interface IPartnerOptions {
@@ -28,6 +35,8 @@ export interface IPartnerOptions {
   /** The server matched the rows on more than their code and name: none of them is hidden. */
   isListed: TLookupFilter;
   isLoading: boolean;
+  /** What is typed matches no partner, or the search failed. */
+  isWithoutMatch: boolean;
   error: Error | null;
   /** What is typed in the field; `''` once its list closes. */
   setText: (text: string) => void;
@@ -35,19 +44,28 @@ export interface IPartnerOptions {
   take: (id: string | null) => IPartnerListItem | undefined;
 }
 
-const toOption = ({ id, code, name }: ICodedRef): ILookupOption => ({ value: id, code, name });
+const toOption = ({ id, code, name }: ICodedRef, notes: readonly string[]): ILookupOption => ({
+  value: id,
+  code,
+  // The menu keeps the line breaks: each note goes on a line of its own under the name.
+  name: [name, ...notes].join('\n'),
+});
 
 /**
  * The partners a lookup offers: the server searches the directory once typing pauses (FIN-03
- * UC 4.1 step 3), merged partners left out. The partner chosen stays an option whatever is
- * searched, since the field shows its code and name: it is the row taken here, else what the
- * caller passed, else read by its id (a filter that only keeps the id in the address).
+ * UC 4.1 step 3), merged partners left out. A partner found by something its row does not show says
+ * by what, "KH-03 đã gộp vào đối tác này", as the directory does. The partner chosen stays an
+ * option whatever is searched, since the field shows its code and name: it is the row taken here,
+ * else what the caller passed, else read by its id (a filter that only keeps the id in the
+ * address).
  */
 export const usePartnerOptions = ({
   value,
   selected,
   isActiveOnly,
+  isMergedOnly,
 }: IPartnerOptionsInput): IPartnerOptions => {
+  const { t } = useTranslation('partner');
   const [text, setText] = useState('');
   // The row the user took, as it was then: the list moves on with each search.
   const [taken, setTaken] = useState<ICodedRef | null>(null);
@@ -55,7 +73,7 @@ export const usePartnerOptions = ({
   const debounced = useDebouncedValue(query, PARTNER_SEARCH_DEBOUNCE_MS);
   const search = usePartnersQuery({
     q: debounced || undefined,
-    isMerged: false,
+    isMerged: isMergedOnly,
     status: isActiveOnly ? EPartnerStatus.Active : undefined,
     limit: PARTNER_PICKER_LIMIT,
   });
@@ -78,10 +96,21 @@ export const usePartnerOptions = ({
   // "Đang tải…".
   const offered = isLoading ? listed.filter((partner) => partner.id === value) : listed;
 
+  // Only of the search in the field: once it closes, the field shows the name of the option alone.
+  const matches = new Map(
+    query === '' ? [] : results.map((partner) => [partner.id, partner.searchMatches]),
+  );
+
   return {
-    options: offered.map(toOption),
+    options: offered.map((partner) =>
+      toOption(
+        partner,
+        (matches.get(partner.id) ?? []).map((match) => formatPartnerSearchMatch(match, t)),
+      ),
+    ),
     isListed: (option) => !isLoading && resultIds.has(option.value),
     isLoading,
+    isWithoutMatch: search.isError || (query !== '' && results.length === 0),
     error: search.error,
     setText,
     take: (id) => {
