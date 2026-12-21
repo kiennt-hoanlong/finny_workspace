@@ -212,7 +212,7 @@
     "mappingUnconfirmed": "Account {{account}} has no confirmed MISA account. Confirm it in the table of old MISA accounts, then export again.",
     "ruleMissing": "Account {{account}} has no default rule in force on {{date}}. Add a rule, then export again",
     "nothingNewTitle": "Nothing to export",
-    "nothingNew": "Period {{period}} has no entry left to export. Every entry of the period was exported to MISA before.",
+    "nothingNew": "Period {{period}} has no entry left to export. Every entry of the period was exported to MISA before. Clear the checkbox to export the whole period again.",
     "catchUpTitle": "Catch-up period",
     "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may enter the amounts twice in MISA. Export anyway?",
     "catchUpCancel": "No",

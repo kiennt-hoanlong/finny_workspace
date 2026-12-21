@@ -38,9 +38,10 @@ interface IMisaExportDialogProps {
   emptyPeriodId: string | null;
   /** Translated reason the last try failed. */
   error?: string;
-  /** The check, the export or its file is on its way: "Xuất" waits. */
+  /** The check, the export or its file is on its way: both buttons wait. */
   isPending: boolean;
   onSubmit: (values: TMisaExportFormValues) => void;
+  /** "Hủy", Escape or a click outside. */
   onClose: () => void;
 }
 
@@ -115,7 +116,7 @@ export const MisaExportDialog = ({
         {error ? <Callout title={error} tone="destructive" /> : null}
       </form>
       <DialogFooter>
-        <Button onClick={onClose} type="button" variant="outline">
+        <Button disabled={isPending} onClick={onClose} type="button" variant="outline">
           {t('misa.cancel')}
         </Button>
         <Button disabled={isPending} form={formId} type="submit">
