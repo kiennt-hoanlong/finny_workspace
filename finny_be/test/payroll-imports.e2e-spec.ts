@@ -193,12 +193,12 @@ describe('Payroll imports (e2e)', () => {
         ]),
       ).toEqual([
         ['6421', 22_000_000, 0, null, 'KT', 'LUONG'],
-        ['334', 0, 22_000_000, 'NV012', null, null],
-        ['334', 2_100_000, 0, 'NV012', null, null],
+        ['3341', 0, 22_000_000, 'NV012', null, null],
+        ['3341', 2_100_000, 0, 'NV012', null, null],
         ['3383', 0, 1_600_000, null, null, null],
         ['3384', 0, 300_000, null, null, null],
         ['3386', 0, 200_000, null, null, null],
-        ['334', 120_000, 0, 'NV012', null, null],
+        ['3341', 120_000, 0, 'NV012', null, null],
         ['3335', 0, 120_000, null, null, null],
         ['6421', 4_700_000, 0, null, 'KT', 'LUONG'],
         ['3383', 0, 3_500_000, null, null, null],
@@ -229,7 +229,7 @@ describe('Payroll imports (e2e)', () => {
         ['NV015', 'BT-2025-00002'],
         ['NV020', 'BT-2025-00003'],
       ]);
-      expect(await creditOf('334')).toBe(43_945_000);
+      expect(await creditOf('3341')).toBe(43_945_000);
       expect(await creditOf('3335')).toBe(120_000);
       expect(await entryDetail(nv012.id)).toMatchObject({
         documentNumber: 'PKT-2025-00001',
@@ -255,7 +255,7 @@ describe('Payroll imports (e2e)', () => {
           documentNumber: 'PKT-2025-00001',
           missingAttachment: false,
           manualDocumentNumber: null,
-          sensitiveAccounts: ['3335', '334', '3383'],
+          sensitiveAccounts: ['3335', '3341', '3382', '3383', '3384', '3386'],
         }),
         expect.objectContaining({ entryNumber: 'BT-2025-00002' }),
         expect.objectContaining({ entryNumber: 'BT-2025-00003' }),
@@ -293,7 +293,7 @@ describe('Payroll imports (e2e)', () => {
         ['141', 1_000_000, 'NV012'],
         ['1388', 200_000, 'NV012'],
       ]);
-      expect(await creditOf('334')).toBe(18_580_000);
+      expect(await creditOf('3341')).toBe(18_580_000);
     });
 
     it('counts the document numbers on from the last import of the year', async () => {
@@ -563,7 +563,7 @@ describe('Payroll imports (e2e)', () => {
         inputMode: detail.inputMode,
         lines: [
           lineOf(accountOf('6421'), { debit: 15_000_000 }, { departmentId, expenseItemId }),
-          lineOf(accountOf('334'), { credit: 15_000_000 }, { employeeId }),
+          lineOf(accountOf('3341'), { credit: 15_000_000 }, { employeeId }),
         ],
         attachments: [],
         cashFlowOverrides: [],
@@ -611,7 +611,7 @@ describe('Payroll imports (e2e)', () => {
         }),
       ]);
       expect(await app.prisma.journalEntry.count({ where: { status: 'POSTED' } })).toBe(0);
-      expect(await creditOf('334')).toBe(0);
+      expect(await creditOf('3341')).toBe(0);
 
       // No number was spent on it.
       await app.prisma.account.update({
@@ -638,7 +638,7 @@ describe('Payroll imports (e2e)', () => {
       );
       expect(first.status).toBe(200);
       expect([second.status, second.code]).toEqual([409, EApiErrorCode.PayrollImportNotDraft]);
-      expect(await creditOf('334')).toBe(43_945_000);
+      expect(await creditOf('3341')).toBe(43_945_000);
     });
 
     it('takes turns with someone deleting the import', async () => {
@@ -684,11 +684,11 @@ describe('Payroll imports (e2e)', () => {
       });
       expect(posted.map(({ payrollEmployee }) => payrollEmployee?.code)).toEqual(codes);
       expect(posted.at(-1)?.documentNumber).toBe('PKT-2025-05000');
-      expect(await creditOf('334')).toBe(5_000 * NV012.netPay);
+      expect(await creditOf('3341')).toBe(5_000 * NV012.netPay);
 
       const cancelled = await api.cancel(draft.id, { version: 1, reason: 'Nhầm tệp' });
       expect(cancelled.status).toBe(200);
-      expect(await creditOf('334')).toBe(0);
+      expect(await creditOf('3341')).toBe(0);
     }, 180_000);
   });
 
@@ -740,7 +740,7 @@ describe('Payroll imports (e2e)', () => {
         EJournalEntryStatus.Cancelled,
         EJournalEntryStatus.Cancelled,
       ]);
-      for (const code of ['334', '3335', '3383', '6421']) {
+      for (const code of ['3341', '3335', '3383', '6421']) {
         expect(await creditOf(code)).toBe(0);
       }
       const revisions = await app.prisma.journalEntryRevision.findMany();
@@ -808,7 +808,7 @@ describe('Payroll imports (e2e)', () => {
         EJournalEntryStatus.Cancelled,
         EJournalEntryStatus.Cancelled,
       ]);
-      expect(await creditOf('334')).toBe(0);
+      expect(await creditOf('3341')).toBe(0);
       expect(await compareBalances()).toEqual([]);
     });
 
@@ -885,7 +885,7 @@ describe('Payroll imports (e2e)', () => {
       );
       expect(single.status).toBe(200);
       expect(whole.code).toBe(EApiErrorCode.PayrollImportNotPosted);
-      expect(await creditOf('334')).toBe(0);
+      expect(await creditOf('3341')).toBe(0);
     });
   });
 

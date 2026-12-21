@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   EJournalEntryStatus,
   EPayrollFileIssueCode,
@@ -17,10 +19,11 @@ import {
   PAYROLL_IMPORT_MONTH_FIELD,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
-import { Account, AccountingPeriod, CompanyRole, Prisma, VoucherType } from '@prisma/client';
+import { Account, AccountingPeriod, CompanyRole, VoucherType } from '@prisma/client';
 import writeXlsxFile from 'write-excel-file/node';
 import { z } from 'zod';
 import { toDateColumn } from '../../src/database/date-column';
+import { parseCsv, toSeedAccounts } from '../../src/modules/accounts/account-seed.rules';
 import { createCompany, createUser, grantRole } from './actors';
 import { IReply } from './api';
 import { ITestApp } from './app';
@@ -132,7 +135,7 @@ export interface IPayrollRow {
   department: string | null;
 }
 
-/** P5-S1: NV012 as the specification gives it, two more so that 334 ends at 43,945,000. */
+/** P5-S1: NV012 as the specification gives it, two more so that 3341 ends at 43,945,000. */
 export const NV012: IPayrollRow = {
   code: 'NV012',
   month: '07/2025',
@@ -242,24 +245,24 @@ export interface IPayrollBooks {
   accountant: IClerk;
 }
 
-const LIABILITY = { type: 'LIABILITY', balanceNature: 'CREDIT' } as const;
+const CHART_FILE = path.join(__dirname, '../../prisma/seed-data/nap-san-tai-khoan-tt99.csv');
 
-const SENSITIVE = { manualControlLevel: 'SENSITIVE' } as const;
-const EXPENSE = { type: 'EXPENSE', requiresDepartment: true, requiresExpenseItem: true } as const;
-
-/** Code, and what sets it apart from a plain asset account: the TT99 chart, as FIN-02 loads it. */
-const ACCOUNTS: readonly [string, Partial<Prisma.AccountCreateManyInput>][] = [
-  ['334', { ...LIABILITY, ...SENSITIVE, requiresEmployee: true }],
-  ['3382', LIABILITY],
-  ['3383', { ...LIABILITY, ...SENSITIVE }],
-  ['3384', LIABILITY],
-  ['3386', LIABILITY],
-  ['3335', { ...LIABILITY, ...SENSITIVE }],
-  ['141', { ...SENSITIVE, requiresEmployee: true }],
-  ['1388', { ...SENSITIVE, tracksPartner: true }],
-  ['6421', EXPENSE],
-  ['6411', EXPENSE],
-];
+/**
+ * The chart FIN-02 loads for everyone, which the reset takes away. A chart made up here would hide
+ * what the real one refuses: 334 takes no line, its child 3341 does.
+ */
+const addStandardChart = async (app: ITestApp): Promise<void> => {
+  const { accounts } = toSeedAccounts(parseCsv(readFileSync(CHART_FILE, 'utf8')));
+  const ids = new Map(accounts.map(({ code }) => [code, randomUUID()]));
+  await app.prisma.account.createMany({
+    data: accounts.map(({ parentCode, ...account }) => ({
+      ...account,
+      id: ids.get(account.code),
+      parentId: parentCode === null ? null : ids.get(parentCode),
+      isStandard: true,
+    })),
+  });
+};
 
 export const addEmployees = async (
   app: ITestApp,
@@ -306,16 +309,7 @@ export const openPayrollBooks = async (app: ITestApp): Promise<IPayrollBooks> =>
     });
   const july = await periodOf(7, '2025-07-01', '2025-07-31');
   const august = await periodOf(8, '2025-08-01', '2025-08-31');
-  await app.prisma.account.createMany({
-    data: ACCOUNTS.map(([code, flags]) => ({
-      code,
-      name: `Tài khoản ${code}`,
-      level: 1,
-      type: 'ASSET',
-      balanceNature: 'DEBIT',
-      ...flags,
-    })),
-  });
+  await addStandardChart(app);
   const accounts = await app.prisma.account.findMany();
   await app.prisma.expenseItem.create({
     data: {

@@ -51,12 +51,12 @@ describe('the entry of an employee (Bảng 4.16b)', () => {
     expect(lines.map(({ lineNo }) => lineNo)).toEqual(lines.map((_line, index) => index + 1));
     expect(linesOf(rowOf()).map(([account, debit, credit]) => [account, debit, credit])).toEqual([
       ['6421', 22_000_000, 0],
-      ['334', 0, 22_000_000],
-      ['334', 2_100_000, 0],
+      ['3341', 0, 22_000_000],
+      ['3341', 2_100_000, 0],
       ['3383', 0, 1_600_000],
       ['3384', 0, 300_000],
       ['3386', 0, 200_000],
-      ['334', 120_000, 0],
+      ['3341', 120_000, 0],
       ['3335', 0, 120_000],
       ['6421', 4_700_000, 0],
       ['3383', 0, 3_500_000],
@@ -69,11 +69,11 @@ describe('the entry of an employee (Bảng 4.16b)', () => {
   it('puts the advance and the other deduction between the insurance and the tax', () => {
     const lines = linesOf(rowOf({ advanceDeduction: 1_000_000, otherDeduction: 200_000 }));
     expect(lines.slice(6, 12).map(([account, debit, credit]) => [account, debit, credit])).toEqual([
-      ['334', 1_000_000, 0],
+      ['3341', 1_000_000, 0],
       ['141', 0, 1_000_000],
-      ['334', 200_000, 0],
+      ['3341', 200_000, 0],
       ['1388', 0, 200_000],
-      ['334', 120_000, 0],
+      ['3341', 120_000, 0],
       ['3335', 0, 120_000],
     ]);
   });
@@ -90,19 +90,19 @@ describe('the entry of an employee (Bảng 4.16b)', () => {
       unionFee: 0,
     };
     expect(linesOf(rowOf(nothingHeld))).toEqual([
-      ['6421', 22_000_000, 0, '334'],
-      ['334', 0, 22_000_000, '6421'],
+      ['6421', 22_000_000, 0, '3341'],
+      ['3341', 0, 22_000_000, '6421'],
     ]);
     expect(linesOf(rowOf({ ...nothingHeld, employeeHealthInsurance: 1 }))).toHaveLength(4);
   });
 
-  it('names the employee on 334, 141 and 1388, the department and the item on the expense', () => {
+  it('names the employee on 3341, 141 and 1388, the department and the item on the expense', () => {
     const { lines } = composePayrollEntry(
       rowOf({ advanceDeduction: 1, otherDeduction: 1 }),
       targets,
     );
     for (const { accountId, employeeId, departmentId, expenseItemId } of lines) {
-      const isOwed = ['tk-334', 'tk-141', 'tk-1388'].includes(accountId);
+      const isOwed = ['tk-3341', 'tk-141', 'tk-1388'].includes(accountId);
       const isExpense = accountId === 'tk-6421';
       expect({ accountId, employeeId, departmentId, expenseItemId }).toEqual({
         accountId,

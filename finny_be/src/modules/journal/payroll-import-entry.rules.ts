@@ -3,9 +3,13 @@ import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
 import { formatSequenceNumber, INumberingCycle, INumberingFormat } from './journal-numbering.rules';
 import { IPayrollTakenRow } from './payroll-import-file.rules';
 
-/** Bảng 4.16b: where each amount goes. The accounts are the same at every company (QT-82 e). */
+/**
+ * Bảng 4.16b: where each amount goes. The accounts are the same at every company (QT-82 e). The
+ * table says 334, which takes no line of its own: FIN-02 loads it with 3341 and 3348 under it, and a
+ * line is written to a detail account (QT-14b). 3341 is the one for employees.
+ */
 const ACCOUNT = {
-  Payable: '334',
+  Payable: '3341',
   SocialInsurance: '3383',
   HealthInsurance: '3384',
   UnemploymentInsurance: '3386',
