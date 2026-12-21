@@ -100,7 +100,8 @@
     "note": {
       "periods": "{{days}} · from the start of {{from}} to the end of {{to}}",
       "firstPeriod": "{{days}} · first period",
-      "byParty": "{{days}} · balances from the balances by party"
+      "byParty": "{{days}} · balances from the balances by party",
+      "originalCode": "{{days}} · by original code, not under the partner kept"
     },
     "chooseTitle": "No account chosen",
     "chooseHint": "Choose an account to see its ledger.",

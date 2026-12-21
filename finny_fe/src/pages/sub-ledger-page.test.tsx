@@ -2,6 +2,9 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  ELedgerPartnerScope,
+  ELedgerPartyKind,
+  EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -11,6 +14,8 @@ import { http, HttpResponse } from 'msw';
 import {
   makeAccount,
   mindraFixture,
+  partnerFixture,
+  partnerPageFixture,
   renderWithProviders,
   server,
   signInWith,
@@ -23,6 +28,32 @@ const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)]
 const JANUARY = 'from=2027-01-01&to=2027-01-31';
 const RENT_LINE = 'je-2027-00002-line-1';
 const SONG_HONG = `?account=acc-331&partner=pt-150&${JANUARY}`;
+
+const KH_03 = { id: 'pt-kh-03', code: 'KH-03', name: 'Sông Hồng (MISA)' };
+
+/** 331 of Sông Hồng, KH-03 merged into it: "Theo mã gốc" gives KH-03 a ledger of its own. */
+const serveMergedPartner = (): URLSearchParams[] => {
+  const asked: URLSearchParams[] = [];
+  server.use(
+    http.get('*/ledger/accounts/:accountId', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      asked.push(query);
+      const isOriginal = query.get('partnerScope') === ELedgerPartnerScope.OriginalOnly;
+      return HttpResponse.json(
+        isOriginal && query.get('partnerId') === KH_03.id
+          ? { ...subLedgerFixture, party: { kind: ELedgerPartyKind.Partner, ...KH_03 } }
+          : subLedgerFixture,
+      );
+    }),
+    http.get('*/partners', () =>
+      HttpResponse.json({
+        ...partnerPageFixture,
+        items: [{ ...partnerFixture, ...KH_03, status: EPartnerStatus.Merged, searchMatches: [] }],
+      }),
+    ),
+  );
+  return asked;
+};
 
 const renderPage = (searchParams = '') =>
   renderWithProviders(<SubLedgerPage />, {
@@ -132,6 +163,46 @@ describe('SubLedgerPage', () => {
 
     expect(await rowOf('KH-03 · Thuê văn phòng tháng 1')).toBeInTheDocument();
     expect(await rowOf('Phí dịch vụ kế toán tháng 1')).toBeInTheDocument();
+  });
+
+  it('reads the lines of a merged partner alone by its original code (UC 4.7, 4d)', async () => {
+    const asked = serveMergedPartner();
+    renderPage(SONG_HONG);
+    await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · DT00150' });
+    const getPartner = () => screen.getByRole('combobox', { name: 'Đối tác' });
+
+    await userEvent.click(getPartner());
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Theo mã gốc (không quy về đối tác giữ lại)' }),
+    );
+    await userEvent.click(getPartner());
+    await userEvent.click(await screen.findByRole('option', { name: /KH-03/ }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · KH-03' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('01/01/2027 – 31/01/2027 · theo mã gốc, không quy về đối tác giữ lại'),
+    ).toBeInTheDocument();
+    expect(getPartner()).toHaveValue('KH-03 · Sông Hồng (MISA)');
+    expect(within(await rowOf('Số dư đầu kỳ')).getByRole('link', { name: '0' })).toHaveAttribute(
+      'href',
+      '/ledger/sub-ledger?account=acc-331&partner=pt-kh-03&from=2026-12-01&to=2026-12-31&partnerScope=original',
+    );
+    expect(asked.at(-1)?.get('partnerId')).toBe(KH_03.id);
+    expect(asked.at(-1)?.get('partnerScope')).toBe(ELedgerPartnerScope.OriginalOnly);
+  });
+
+  it('names the partner kept when the address names one merged into it', async () => {
+    serveMergedPartner();
+    renderPage(`?account=acc-331&partner=${KH_03.id}&${JANUARY}`);
+
+    await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · DT00150' });
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Đối tác' })).toHaveValue(
+        'DT00150 · Công ty TNHH Sông Hồng',
+      ),
+    );
   });
 
   it('reads the whole account while no partner is chosen', async () => {

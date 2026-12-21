@@ -14,7 +14,7 @@ import { LedgerDayFields } from './ledger-day-fields';
 import type { ICodedRef, ILedgerDayRange } from '@finny/shared';
 
 import type { TAccountLedgerKind } from '../ledger-trace';
-import type { TPartnerCodeMode } from '../search-params';
+import type { TPartnerCodeMode, TPartnerScope } from '../search-params';
 
 /** A change of the filters. Every change forgets the row a trace brought out. */
 export interface IAccountLedgerPatch {
@@ -22,6 +22,7 @@ export interface IAccountLedgerPatch {
   account?: string | null;
   partner?: string | null;
   partnerCode?: TPartnerCodeMode;
+  partnerScope?: TPartnerScope;
   from?: string;
   to?: string;
   line?: null;
@@ -35,13 +36,15 @@ interface IAccountLedgerFiltersProps {
   /** The partner of the ledger on screen, so the field shows it without asking again. */
   partner: ICodedRef | null;
   partnerCode: TPartnerCodeMode;
+  partnerScope: TPartnerScope;
   days: ILedgerDayRange;
   onChange: (patch: IAccountLedgerPatch) => void;
 }
 
 /**
  * The filter row of a ledger (design 4.7 "Sổ cái không phát sinh", 4.9-03): the search, then the
- * labelled fields. "Sổ chi tiết" adds the partner and which of its codes the rows show.
+ * labelled fields. "Sổ chi tiết" adds the partner, with "Theo mã gốc" in its list (UC 4.7, 4d), and
+ * which of its codes the rows show.
  */
 export const AccountLedgerFilters = ({
   kind,
@@ -50,6 +53,7 @@ export const AccountLedgerFilters = ({
   partnerId,
   partner,
   partnerCode,
+  partnerScope,
   days,
   onChange,
 }: IAccountLedgerFiltersProps) => {
@@ -87,6 +91,10 @@ export const AccountLedgerFilters = ({
               placeholder={t('filter.choosePartner')}
               selected={partner}
               value={partnerId}
+              originalCode={{
+                isOn: partnerScope === 'original',
+                onChange: (isOn) => change({ partnerScope: isOn ? 'original' : 'kept' }),
+              }}
             />
           </Field>
           <FilterSelect

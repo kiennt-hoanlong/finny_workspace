@@ -32,9 +32,17 @@ const getLedgerTitle = (
   });
 };
 
-/** The days of the ledger, then where its balances come from (design 4.9-02, 4.9-03, 4.9-06). */
-const getLedgerNote = ({ range, party }: IAccountLedger, t: TFunction<'ledger'>): string => {
+/**
+ * The days of the ledger, then where its balances come from (design 4.9-02, 4.9-03, 4.9-06). "Theo
+ * mã gốc" has no design: its balances are those of its own lines (UC 4.7, 4d), which the note says.
+ */
+const getLedgerNote = (
+  { range, party }: IAccountLedger,
+  isByOriginalCode: boolean,
+  t: TFunction<'ledger'>,
+): string => {
   const days = formatDayRange(range.from, range.to);
+  if (party && isByOriginalCode) return t('ledger.note.originalCode', { days });
   if (range.isFirstPeriod) return t('ledger.note.firstPeriod', { days });
   if (party) return t('ledger.note.byParty', { days });
   if (range.startsPeriod && range.endsPeriod) {
@@ -99,7 +107,7 @@ export const AccountLedgerCard = ({
           {getLedgerTitle(ledger.data, context.kind === 'sub', t)}
         </h2>
         <p className={cn(balanceStyles.cardNote, 'mindra-text-xs-regular')}>
-          {getLedgerNote(ledger.data, t)}
+          {getLedgerNote(ledger.data, context.partnerScope === 'original', t)}
         </p>
       </div>
       <div

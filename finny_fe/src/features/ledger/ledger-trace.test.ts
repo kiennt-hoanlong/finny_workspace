@@ -12,6 +12,7 @@ const GENERAL: ILedgerTraceContext = {
   kind: 'general',
   accountId: 'acc-331',
   partnerId: null,
+  partnerScope: 'kept',
   days: DAYS,
 };
 const SUB: ILedgerTraceContext = { ...GENERAL, kind: 'sub', partnerId: 'pt-150' };
@@ -48,6 +49,12 @@ describe('getLedgerOpeningPath', () => {
     );
     expect(getLedgerOpeningPath(SUB, DECEMBER)).toBe(
       '/ledger/sub-ledger?account=acc-331&partner=pt-150&from=2026-12-01&to=2026-12-31',
+    );
+  });
+
+  it('stays "Theo mã gốc" over the days before', () => {
+    expect(getLedgerOpeningPath({ ...SUB, partnerScope: 'original' }, DECEMBER)).toBe(
+      '/ledger/sub-ledger?account=acc-331&partner=pt-150&from=2026-12-01&to=2026-12-31&partnerScope=original',
     );
   });
 });

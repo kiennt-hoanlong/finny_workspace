@@ -74,7 +74,8 @@
     "partner": {
       "code": "Code",
       "name": "Name",
-      "empty": "No matching partner. Try other keywords"
+      "empty": "No matching partner. Try other keywords",
+      "originalCode": "By original code (not under the partner kept)"
     },
     "attachment": {
       "choose": "Choose files",
