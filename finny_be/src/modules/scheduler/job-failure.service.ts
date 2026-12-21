@@ -22,7 +22,8 @@ export class JobFailureService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async record(jobName: string, error: unknown): Promise<void> {
+  /** `title` is what the mail calls the job, when its name alone says too little. */
+  async record(jobName: string, error: unknown, title = jobName): Promise<void> {
     try {
       const noticeIds = await this.prisma.$transaction(async (tx) => {
         const root = await tx.company.findFirstOrThrow({
@@ -45,14 +46,14 @@ export class JobFailureService {
               ).map(({ userId }) => userId);
         const ids = await this.notifications.recordForAll(tx, recipients, {
           kind: ENotificationKind.JobFailed,
-          payload: { jobName, at: new Date().toISOString() },
+          payload: { jobName: title, at: new Date().toISOString() },
         });
         await this.auditLog.record(tx, composeSystemAuditContext(EAuditSource.Schedule), {
           action: EAuditAction.JobFailed,
           objectType: EAuditObjectType.ScheduledJob,
           objectId: jobName,
           companyId: root.id,
-          after: { job: jobName, error: error instanceof Error ? error.message : String(error) },
+          after: { job: title, error: error instanceof Error ? error.message : String(error) },
         });
         return ids;
       });

@@ -7,6 +7,7 @@ import {
   chooseCompanyRecipients,
   chooseCompanyStatusRecipients,
   chooseControlRecipients,
+  chooseRoleRecipients,
 } from './notification-recipients.rules';
 
 /**
@@ -122,9 +123,40 @@ export class ControlRecipientsService {
     });
   }
 
+  /**
+   * FIN-04 QT-44: a message to the chief accountant of a company. While nobody active holds the
+   * role there, its director, or the root's.
+   */
+  async findChiefAccountants(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
+    return this.findRoleHolders(tx, companyId, CompanyRole.CHIEF_ACCOUNTANT);
+  }
+
+  /** The same for the administrators of a company (FIN-13 Bảng 3.1 row 17). */
+  async findAdministrators(tx: Prisma.TransactionClient, companyId: string): Promise<string[]> {
+    return this.findRoleHolders(tx, companyId, CompanyRole.COMPANY_ADMIN);
+  }
+
   /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */
   async findEveryDirector(tx: Prisma.TransactionClient): Promise<string[]> {
     return [...new Set([...(await this.findDirectors(tx)).values()].flat())];
+  }
+
+  private async findRoleHolders(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    role: CompanyRole,
+  ): Promise<string[]> {
+    const holders = await tx.userCompanyRole.findMany({
+      where: { companyId, role, user: ACTIVE_USER_WHERE },
+      orderBy: { userId: 'asc' },
+      select: { userId: true },
+    });
+    return chooseRoleRecipients({
+      companyIds: [companyId],
+      holdersByCompany: new Map([[companyId, holders.map(({ userId }) => userId)]]),
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
   }
 
   private async findDirectors(tx: Prisma.TransactionClient): Promise<Map<string, string[]>> {

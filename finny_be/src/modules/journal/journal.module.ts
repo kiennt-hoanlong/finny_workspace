@@ -3,10 +3,18 @@ import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { JobFailureModule } from '../scheduler/job-failure.module';
 import { AccountingLookupsController } from './accounting-lookups.controller';
 import { AccountingLookupsService } from './accounting-lookups.service';
 import { AccountingOverviewController } from './accounting-overview.controller';
 import { AccountingOverviewService } from './accounting-overview.service';
+import { BalanceComparisonService } from './balance-comparison.service';
+import { BalanceDiscrepancyLinesService } from './balance-discrepancy-lines.service';
+import { BalanceDiscrepancyResolveService } from './balance-discrepancy-resolve.service';
+import { BalanceRecalculationService } from './balance-recalculation.service';
+import { BalanceReconciliationReadService } from './balance-reconciliation-read.service';
+import { BalanceReconciliationController } from './balance-reconciliation.controller';
+import { BalanceReconciliationService } from './balance-reconciliation.service';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
@@ -38,13 +46,25 @@ import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { LedgerCatalogService } from './ledger-catalog.service';
+import { LedgerCheckNoticesService } from './ledger-check-notices.service';
+import { LedgerCheckRunsService } from './ledger-check-runs.service';
+import { LedgerIncidentsService } from './ledger-incidents.service';
+import { LedgerIntegrityCheckService } from './ledger-integrity-check.service';
+import { LedgerIntegrityController } from './ledger-integrity.controller';
+import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
 /** FIN-13: journal entries and the general ledger. */
 @Module({
-  imports: [AccessControlModule, AuditLogModule, NotificationsModule, StorageModule],
+  imports: [
+    AccessControlModule,
+    AuditLogModule,
+    JobFailureModule,
+    NotificationsModule,
+    StorageModule,
+  ],
   // JournalEntryReadsController before JournalEntriesController: its paths of one segment
   // (`posting-suggestions`, `book-rate`) must be tried before `GET /journal-entries/:id`.
   controllers: [
@@ -55,6 +75,8 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryReadsController,
     JournalEntriesController,
     CashFlowLinesController,
+    BalanceReconciliationController,
+    LedgerIntegrityController,
   ],
   providers: [
     LedgerWriteService,
@@ -88,12 +110,24 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     GeneralJournalService,
     CashFlowLineReadService,
     CashFlowLineWriteService,
+    BalanceComparisonService,
+    BalanceDiscrepancyLinesService,
+    BalanceDiscrepancyResolveService,
+    BalanceRecalculationService,
+    BalanceReconciliationReadService,
+    BalanceReconciliationService,
+    LedgerCheckNoticesService,
+    LedgerCheckRunsService,
+    LedgerIncidentsService,
+    LedgerIntegrityCheckService,
+    LedgerNightlyCheckService,
   ],
   exports: [
     LedgerWriteService,
     LedgerCatalogService,
     LedgerBalanceService,
     JournalNumberingService,
+    LedgerNightlyCheckService,
   ],
 })
 export class JournalModule {}

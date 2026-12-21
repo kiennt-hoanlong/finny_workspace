@@ -1,4 +1,3 @@
-import { ACCOUNTING_CURRENCY } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -8,6 +7,7 @@ import {
   IBalanceAccountSets,
   PARTNER_KEY_PREFIX,
 } from './ledger-balance.rules';
+import { bucketedLines } from './ledger-balance.sql';
 
 type TTx = Prisma.TransactionClient;
 
@@ -32,31 +32,6 @@ export interface IBalanceChangeResult {
   accountRows: number;
   partyRows: number;
 }
-
-/**
- * The lines of the entries with the currency bucket of `balanceBucket` and their foreign amounts
- * split by side, foreign amounts only in a bucket that is not VND (data-design 3.9).
- */
-const bucketedLines = (
-  { companyId, entryIds }: IBalanceChange,
-  { foreignCurrencyIds }: IBalanceAccountSets,
-): Prisma.Sql => Prisma.sql`
-  WITH "bucketed" AS (
-    SELECT "entry"."companyId", "entry"."periodId", "line"."accountId", "line"."partnerId",
-      "line"."employeeId", "line"."debit", "line"."credit", "line"."foreignAmount",
-      CASE WHEN "line"."accountId" = ANY(${foreignCurrencyIds}::text[])
-        THEN "entry"."currencyCode" ELSE ${ACCOUNTING_CURRENCY} END AS "currencyCode"
-    FROM "journal_entry_lines" AS "line"
-    JOIN "journal_entries" AS "entry" ON "entry"."id" = "line"."journalEntryId"
-    WHERE "entry"."companyId" = ${companyId} AND "entry"."id" = ANY(${[...entryIds]}::text[])
-  ), "amounts" AS (
-    SELECT *,
-      CASE WHEN "currencyCode" <> ${ACCOUNTING_CURRENCY} AND "debit" > 0
-        THEN COALESCE("foreignAmount", 0) ELSE 0 END AS "foreignDebit",
-      CASE WHEN "currencyCode" <> ${ACCOUNTING_CURRENCY} AND "credit" > 0
-        THEN COALESCE("foreignAmount", 0) ELSE 0 END AS "foreignCredit"
-    FROM "bucketed"
-  )`;
 
 /**
  * The turnover of each period kept per account and per party (D-02, QT-32 to QT-35), moved by the
@@ -84,7 +59,11 @@ export class LedgerBalanceService {
     }
     await this.assertAccountsKnown(tx, change);
     const sets = composeBalanceAccountSets(change.accounts.values());
-    const lines = bucketedLines(change, sets);
+    const lines = bucketedLines(
+      Prisma.sql`"entry"."companyId" = ${change.companyId}
+        AND "entry"."id" = ANY(${[...change.entryIds]}::text[])`,
+      sets,
+    );
     const accountRows = await tx.$executeRaw(this.composeAccountUpsert(lines, change));
     const partyRows = await tx.$executeRaw(this.composePartyUpsert(lines, change, sets));
     return { accountRows, partyRows };

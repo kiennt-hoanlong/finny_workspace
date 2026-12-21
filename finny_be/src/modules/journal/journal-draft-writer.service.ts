@@ -177,12 +177,12 @@ export class JournalDraftWriterService {
 
   /**
    * Api-catalogue 4: a file of another person, company or purpose cannot be linked. Also asked by
-   * the files of a posted entry (routes 3.2, 3.4, 3.7).
+   * the files of a posted entry (routes 3.2, 3.4, 3.7) and of a discrepancy marked (7.4).
    */
   async assertOwnFiles(
     tx: TTx,
     companyId: string,
-    added: readonly IJournalAttachmentInput[],
+    added: readonly Pick<IJournalAttachmentInput, 'storedFileId'>[],
     actorId: string,
   ): Promise<void> {
     if (added.length === 0) {

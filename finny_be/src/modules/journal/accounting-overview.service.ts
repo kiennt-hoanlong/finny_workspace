@@ -6,31 +6,35 @@ import { calendarDateOf } from '../../common/rules/calendar';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { composeCatchUpRange, pickCurrentPeriodId } from './accounting-overview.rules';
+import { BalanceReconciliationReadService } from './balance-reconciliation-read.service';
 
 /**
  * The figures of the "Kế toán" page (FIN-13 UC 4.7 bước 12), all of the working company.
  *
- * The periods are read from FIN-02. The tables of entries, reconciliation runs and import runs
- * come with the first FIN-13 migration: until then a company has none of them and the four counts
- * are 0, which is what the page shows.
+ * The periods are read from FIN-02 and the runs from "Đối soát số dư", counted as its tab
+ * counts them. The drafts and the import runs are not counted yet: those three are 0.
  */
 @Injectable()
 export class AccountingOverviewService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reconciliation: BalanceReconciliationReadService,
+  ) {}
 
   async read(user: IAuthUser, now = new Date()): Promise<IAccountingOverview> {
     if (user.activeCompanyId === null) {
       throw new ForbiddenException('No working company');
     }
-    const [periods, firstPeriodStart] = await Promise.all([
+    const [periods, firstPeriodStart, reconciliation] = await Promise.all([
       this.findPeriods(user.activeCompanyId),
       this.findFirstPeriodStart(user.activeCompanyId),
+      this.reconciliation.readOverview(user.activeCompanyId),
     ]);
     return {
       periods,
       currentPeriodId: pickCurrentPeriodId(periods, calendarDateOf(now)),
       draftCount: 0,
-      reconciliation: { lastRun: null, openDiscrepancyCount: 0 },
+      reconciliation,
       catchUp: composeCatchUpRange(firstPeriodStart),
       payrollImportCount: 0,
       entryImportCount: 0,

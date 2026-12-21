@@ -1,7 +1,9 @@
-import { ECompanyRole } from '@finny/shared';
+import { ECompanyRole, EPermissionAction, hasPermission } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TAccountingModule } from '../../common/decorators/require-accounting-permission.decorator';
 import { PrismaService } from '../../database/prisma.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
 
 @Injectable()
 export class PermissionsService {
@@ -40,14 +42,15 @@ export class PermissionsService {
   /**
    * The name of the role that gives the user the cell at the company, the first by the order of
    * the roles when several do: who a control notice says acted (FIN-01 mục 6 dòng 23). `null`
-   * when none does.
+   * when none does. Inside a transaction, give its client as `db`.
    */
   async findGrantingRoleName(
     userId: string,
     companyId: string,
     permissionCode: string,
+    db: Prisma.TransactionClient = this.prisma,
   ): Promise<string | null> {
-    const held = await this.prisma.userCompanyRole.findFirst({
+    const held = await db.userCompanyRole.findFirst({
       where: { userId, companyId, roleDefinition: { permissions: { some: { permissionCode } } } },
       orderBy: { roleDefinition: { sortOrder: 'asc' } },
       select: { roleDefinition: { select: { displayName: true } } },
@@ -74,6 +77,41 @@ export class PermissionsService {
     const byUser = new Map(userIds.map((id) => [id, new Set<string>()]));
     held.forEach(({ userId, companyId }) => byUser.get(userId)?.add(companyId));
     return byUser;
+  }
+
+  /**
+   * The active people the guard lets through `RequireAccountingPermission(module, action)` at the
+   * company, by id: the cell with the View of its module, and the administrator role at no company.
+   * Who a notice about work to do there goes to.
+   */
+  async findAccountingHolders(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    module: TAccountingModule,
+    action: EPermissionAction,
+  ): Promise<string[]> {
+    const roles = await db.userCompanyRole.findMany({
+      where: {
+        companyId,
+        user: {
+          ...ACTIVE_USER_WHERE,
+          companyRoles: { none: { role: ECompanyRole.CompanyAdmin } },
+        },
+      },
+      orderBy: { userId: 'asc' },
+      select: {
+        userId: true,
+        roleDefinition: { select: { permissions: { select: { permissionCode: true } } } },
+      },
+    });
+    const heldBy = new Map<string, string[]>();
+    roles.forEach(({ userId, roleDefinition }) => {
+      const codes = roleDefinition.permissions.map(({ permissionCode }) => permissionCode);
+      heldBy.set(userId, [...(heldBy.get(userId) ?? []), ...codes]);
+    });
+    return [...heldBy]
+      .filter(([, held]) => hasPermission(held, module, action))
+      .map(([userId]) => userId);
   }
 
   /** Whether the user holds the role at the company, whatever cells it has. */
