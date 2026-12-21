@@ -22,9 +22,14 @@ import type { TEntryFormApi, TEntryLinesApi } from './use-entry-lines';
 /**
  * The lines of an entry in a foreign currency (QT-15, chốt 18/12 mục 2): the user types the
  * foreign amount and the rate of a line, and its dong follows, on the side chosen. "Ghi sổ" takes
- * the rate of the fund source from route 1.8.
+ * the rate of the fund source on the posting date from route 1.8, without the lines of the posted
+ * entry being amended, if any.
  */
-export const useForeignLines = (form: TEntryFormApi, lines: TEntryLinesApi) => {
+export const useForeignLines = (
+  form: TEntryFormApi,
+  lines: TEntryLinesApi,
+  amendedEntryId?: string,
+) => {
   const { t } = useTranslation('journal');
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -40,13 +45,25 @@ export const useForeignLines = (form: TEntryFormApi, lines: TEntryLinesApi) => {
     const postingDate = getValues('postingDate');
     if (line.rateType !== EExchangeRateType.Book || !line.fundSource || !postingDate) return;
     const fundSourceId = line.fundSource.id;
-    void queryClient.query(bookRateOptions({ fundSourceId, postingDate })).then(
+    const query = {
+      fundSourceId,
+      postingDate,
+      ...(amendedEntryId ? { excludeEntryId: amendedEntryId } : {}),
+    };
+    void queryClient.query(bookRateOptions(query)).then(
       ({ rate }) => {
-        // The row may have changed meanwhile: only the same choice takes the answer.
+        // The form may have changed meanwhile: only the same choice takes the answer.
         const current = getValues(`lines.${index}`);
         const isSame =
-          current.rateType === EExchangeRateType.Book && current.fundSource?.id === fundSourceId;
-        if (isSame && rate !== null) reprice(index, { lineExchangeRate: Number(rate) });
+          current.rateType === EExchangeRateType.Book &&
+          current.fundSource?.id === fundSourceId &&
+          getValues('postingDate') === postingDate;
+        if (!isSame) return;
+        if (rate === null) {
+          showToast(t('entryForm.foreign.bookRateNone', { lineNo: index + 1 }), 'destructive');
+          return;
+        }
+        reprice(index, { lineExchangeRate: Number(rate) });
       },
       () => {
         showToast(t('entryForm.foreign.bookRateFailed', { lineNo: index + 1 }), 'destructive');
@@ -85,6 +102,10 @@ export const useForeignLines = (form: TEntryFormApi, lines: TEntryLinesApi) => {
         lineExchangeRate: getValues('exchangeRate'),
       };
       reprice(index, keepsRate ? { side } : { side, ...actual });
+    },
+    /** Another posting date: the lines at "Ghi sổ" take the rate of that day. */
+    followPostingDate: (): void => {
+      getValues('lines').forEach((_, index) => fillBookRate(index));
     },
     /** A new currency or rate of the entry: lines start or stop being foreign, "Thực tế" follow. */
     followEntry: (): void => {
