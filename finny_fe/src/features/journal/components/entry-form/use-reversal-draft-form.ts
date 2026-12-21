@@ -1,8 +1,9 @@
 import { EJournalAttachmentPurpose } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 
-import { useUnsavedChanges } from '@/lib';
+import { getFieldErrors, useUnsavedChanges } from '@/lib';
 
 import { reversalDraftFormSchema } from '../../form-schemas';
 import { useNextDocumentNumberQuery } from '../../hooks';
@@ -17,12 +18,16 @@ import type { IJournalEntryDetail } from '@finny/shared';
 import type { TReversalDraftFormValues } from '../../form-schemas';
 import type { TEntrySaveIntent, TEntrySaving } from './use-entry-save';
 
+/** The two boxes the server names when what the form asks for did not reach it (route 1.2). */
+const REFUSED_BOXES = ['reversalBasis', 'attachments'];
+
 /**
  * A draft reversal (G3: it could not be posted when it was made). The server takes its posting date,
  * its basis and its files, and keeps the rest as saved; the document date goes with the posting date.
  * The rest is sent as it was read, since the route takes the whole entry.
  */
 export const useReversalDraftForm = (entry: IJournalEntryDetail, saving: TEntrySaving) => {
+  const { t } = useTranslation('journal');
   const initialFiles = toAttachmentFiles(entry);
   const uploads = useAttachmentUploads({ initialFiles });
   const form = useForm<TReversalDraftFormValues>({
@@ -47,6 +52,9 @@ export const useReversalDraftForm = (entry: IJournalEntryDetail, saving: TEntryS
     values,
     documentNumber,
   });
+  const refused = getFieldErrors(saving.error).map(({ field }) => field);
+  const isRefusedAtBoxes =
+    refused.length > 0 && refused.every((field) => REFUSED_BOXES.includes(field));
   const hasFiles = uploads.files.length > 0;
   useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
 
@@ -69,9 +77,13 @@ export const useReversalDraftForm = (entry: IJournalEntryDetail, saving: TEntryS
     uploads,
     postingDate,
     documentNumber,
-    report,
+    report: isRefusedAtBoxes ? { ...report, notice: t('entryForm.saveFailed.marked') } : report,
+    /** Why "Căn cứ quy định" is refused, by the form or by the server: a key of `journal`. */
+    basisKey:
+      errors.reversalBasis?.message ??
+      (refused.includes('reversalBasis') ? 'entryForm.reversal.basisRequired' : undefined),
     /** QT-21 j: a reversal is made on the ground of one file at least. */
-    lacksFiles: isSubmitted && !hasFiles,
+    lacksFiles: (isSubmitted && !hasFiles) || refused.includes('attachments'),
     save,
     isBusy: saving.isSaving || uploads.isUploading,
   };

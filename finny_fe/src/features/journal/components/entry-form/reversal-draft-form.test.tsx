@@ -1,5 +1,6 @@
 import {
   composePermissionCode,
+  EApiErrorCode,
   EAuditModule,
   EJournalAttachmentPurpose,
   EJournalEntryAction,
@@ -142,5 +143,35 @@ describe('ReversalDraftForm', () => {
       screen.getByText('Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại'),
     ).toBeInTheDocument();
     expect(sent).toHaveLength(0);
+  });
+
+  it('says at the two boxes what the server refused them for', async () => {
+    renderReversal();
+    server.use(
+      http.put('*/journal-entries/:id', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.FieldsRejected,
+            fieldErrors: ['reversalBasis', 'attachments'].map((field) => ({
+              field,
+              code: EApiErrorCode.FieldRequired,
+              mentions: [],
+            })),
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu nháp' }));
+
+    expect(
+      await screen.findByText('Bạn chưa nhập căn cứ quy định. Hãy nhập căn cứ rồi lưu lại'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Căn cứ quy định' })).toBeInvalid();
+    expect(
+      screen.getByText('Bạn chưa đính kèm tệp căn cứ. Hãy chọn tệp rồi lưu lại'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.')).toBeInTheDocument();
   });
 });
