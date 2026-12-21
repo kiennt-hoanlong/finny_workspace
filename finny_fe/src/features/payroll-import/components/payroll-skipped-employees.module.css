@@ -9,6 +9,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Two lines in the first cell: without this they touch the borders of the row. */
+.grid td {
+  padding-block: var(--mindra-space-2);
+}
+
 /* The card around the grid draws the bottom edge. */
 .grid tbody tr:last-child > td {
   border-bottom: 0;

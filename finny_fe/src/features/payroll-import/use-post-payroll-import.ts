@@ -24,14 +24,12 @@ export const usePostPayrollImport = (payrollImport: IPayrollImport, onPosted: ()
     mutation.mutate(
       { id, version },
       {
-        onSuccess: ({ payrollImport: posted, entryNumbers }) => {
+        onSuccess: ({ payrollImport: posted, entryNumbers: { first, last } }) => {
+          const month = formatSalaryMonth(posted.salaryMonth);
           showToast(
-            t('action.post.done', {
-              month: formatSalaryMonth(posted.salaryMonth),
-              count: posted.employeeCount,
-              first: entryNumbers.first,
-              last: entryNumbers.last,
-            }),
+            first === last
+              ? t('action.post.doneSingle', { month, number: first })
+              : t('action.post.done', { month, count: posted.employeeCount, first, last }),
           );
           onPosted();
         },

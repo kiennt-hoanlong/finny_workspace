@@ -175,6 +175,7 @@
       "pending": "Đang ghi sổ…",
       "done_one": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
       "done_other": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
+      "doneSingle": "Đã ghi sổ lần nhập bảng lương {{month}}: 1 nhân viên, số {{number}}",
       "blocked_one": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
       "blocked_other": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
       "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi ghi sổ",
@@ -191,6 +192,7 @@
       "done": "Đã hủy lần nhập bảng lương {{month}}",
       "blocked_one": "Chưa hủy được: {{count}} bút toán không hủy được, chẳng hạn vì kỳ đã khóa, nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
       "blocked_other": "Chưa hủy được: {{count}} bút toán không hủy được, chẳng hạn vì kỳ đã khóa, nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
+      "periodLocked": "Kỳ {{period}} đã khóa nên không bút toán nào của lần nhập bị hủy. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi hủy",
       "reason": {
         "label": "Lý do hủy",
         "required": "Chưa nhập lý do hủy. Hãy nhập lý do",

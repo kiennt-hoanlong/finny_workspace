@@ -23,4 +23,16 @@ describe('Callout', () => {
     const { container } = render(<Callout title="x" tone="warning" />);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
   });
+
+  it('takes a list as its description, which a paragraph cannot hold', () => {
+    render(
+      <Callout title="2 entries refused" tone="destructive">
+        <ul>
+          <li>BT-2026-00036</li>
+        </ul>
+      </Callout>,
+    );
+
+    expect(screen.getByRole('list').closest('p')).toBeNull();
+  });
 });

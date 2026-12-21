@@ -20,7 +20,7 @@ const TONE_ICONS: Record<TCalloutTone, (props: TIconProps) => ReactNode> = {
 type TCalloutProps = Omit<ComponentProps<'div'>, 'title'> & {
   tone: TCalloutTone;
   title: ReactNode;
-  /** Optional description under the title. */
+  /** Optional description under the title: a sentence, or a list of what is wrong. */
   children?: ReactNode;
 };
 
@@ -39,7 +39,7 @@ export const Callout = ({ tone, title, children, className, ...props }: TCallout
       <ToneIcon className={styles.icon} />
       <div className={styles.text}>
         <p className={styles.title}>{title}</p>
-        {children ? <p className={styles.description}>{children}</p> : null}
+        {children ? <div className={styles.description}>{children}</div> : null}
       </div>
     </div>
   );
