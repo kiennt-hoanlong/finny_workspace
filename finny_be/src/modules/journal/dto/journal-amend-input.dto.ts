@@ -36,7 +36,8 @@ const FILES_PER_REQUEST_MAX = 20;
 const FILE_CATEGORY_MAX_LENGTH = 40;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const VersionField = (): PropertyDecorator =>
+/** The version of the record as the screen read it. */
+export const VersionField = (): PropertyDecorator =>
   applyDecorators(ApiProperty({ type: Number, minimum: 0 }), IsInt(), Min(0));
 
 /** Chốt 6a A5: the form of a draft without the document type, its numbering and its number. */

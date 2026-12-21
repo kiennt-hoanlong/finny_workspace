@@ -33,6 +33,9 @@ export interface IAmendFacts {
   reversalYear: IReversalYear;
 }
 
+/** What an amendment or a cancellation asks: it stays in the entry's own year. */
+export type TAmendBlockerFacts = Omit<IAmendFacts, 'yearPeriods' | 'reversalYear'>;
+
 const blocker = (code: EJournalBlockerCode, params?: IJournalIssue['params']): IJournalIssue => ({
   code,
   severity: EJournalIssueSeverity.Error,
@@ -46,12 +49,12 @@ const monthOf = (period: Pick<IPostingPeriod, 'startDate'>): string => period.st
  * QT-25 g: only a posted entry of the normal kind is corrected at all. When it is not, that is the
  * one reason given: a locked period of a cancelled entry says nothing more.
  */
-const findKindBlockers = ({ status, kind }: IAmendFacts): IJournalIssue[] => [
+const findKindBlockers = ({ status, kind }: TAmendBlockerFacts): IJournalIssue[] => [
   ...(status === EJournalEntryStatus.Posted ? [] : [blocker(EJournalBlockerCode.StatusNotPosted)]),
   ...(kind === EJournalEntryKind.Normal ? [] : [blocker(EJournalBlockerCode.KindNotNormal)]),
 ];
 
-const findPendingReversal = ({ pendingReversalId }: IAmendFacts): IJournalIssue[] =>
+const findPendingReversal = ({ pendingReversalId }: TAmendBlockerFacts): IJournalIssue[] =>
   pendingReversalId === null
     ? []
     : [
@@ -60,14 +63,14 @@ const findPendingReversal = ({ pendingReversalId }: IAmendFacts): IJournalIssue[
         }),
       ];
 
-const findSourceDocument = ({ hasSourceDocument }: IAmendFacts): IJournalIssue[] =>
+const findSourceDocument = ({ hasSourceDocument }: TAmendBlockerFacts): IJournalIssue[] =>
   hasSourceDocument ? [blocker(EJournalBlockerCode.HasSourceDocument)] : [];
 
 /**
  * Amend and cancel (QT-25 c, d, g, h; UC 4.5 1b, 1c, 1e). Every reason at once, for the box "Chưa
  * sửa được bút toán". `LINE_REFERENCED` waits for the modules that point at lines (Release 1).
  */
-export const findAmendBlockers = (facts: IAmendFacts): IJournalIssue[] => {
+export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] => {
   const kindBlockers = findKindBlockers(facts);
   if (kindBlockers.length > 0) {
     return kindBlockers;

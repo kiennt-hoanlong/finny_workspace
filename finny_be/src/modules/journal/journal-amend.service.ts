@@ -1,6 +1,5 @@
 import {
   ACCOUNTING_CURRENCY,
-  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -18,7 +17,6 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
@@ -26,12 +24,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
 import { JournalAmendCheckService } from './journal-amend-check.service';
-import {
-  findAmendBlockers,
-  findAmendIssues,
-  findAmendLimits,
-  findBlankFields,
-} from './journal-amend.rules';
+import { findAmendBlockers, findAmendIssues, findAmendLimits } from './journal-amend.rules';
 import { JournalAttachmentsService } from './journal-attachments.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
@@ -46,7 +39,10 @@ import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { PayrollImportStateService } from './payroll-import-state.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
+import { requireReason } from './require-reason';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -65,19 +61,6 @@ interface IAmendActor {
   at: Date;
   reason: string;
 }
-
-const unique = (ids: readonly (string | null)[]): string[] => [
-  ...new Set(ids.filter((id): id is string => id !== null)),
-];
-
-/** QT-19, QT-28: an amendment and a cancellation say why. */
-const requireReason = (reason: string | undefined): string => {
-  const blank = findBlankFields({ reason });
-  if (blank.length > 0 || reason === undefined) {
-    throw fieldsRejected(blank.map((field) => fieldError(field, EApiErrorCode.FieldRequired)));
-  }
-  return reason.trim();
-};
 
 /**
  * "Sửa" and "Hủy" of a posted entry (UC 4.5, data-design 5.4 and 5.5), each inside
@@ -101,6 +84,7 @@ export class JournalAmendService {
     private readonly revisions: JournalRevisionsService,
     private readonly reads: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
+    private readonly payrollImports: PayrollImportStateService,
   ) {}
 
   /** Route 3.2 (chốt 6a A5 to A7). */
@@ -130,8 +114,7 @@ export class JournalAmendService {
     const reason = requireReason(input.reason);
     await this.ledger.run(companyId, { audit }, async (tx) => {
       const actor: IAmendActor = { companyId, actorId: user.id, at: new Date(), reason };
-      const auditEntry = await this.cancelLocked(tx, actor, id, input.version);
-      return { result: null, auditEntries: [auditEntry] };
+      return { result: null, auditEntries: await this.cancelLocked(tx, actor, id, input.version) };
     });
     return this.reads.readDetail(user, id);
   }
@@ -154,7 +137,7 @@ export class JournalAmendService {
     const locked = await this.catalog.lockPeriods(
       tx,
       companyId,
-      unique([entry.periodId, newPeriod.period?.id ?? null]),
+      uniqueIds([entry.periodId, newPeriod.period?.id ?? null]),
     );
     const blockers = await this.findBlockers(tx, entry, input, {
       period: this.pickLocked(locked, entry.periodId),
@@ -173,13 +156,13 @@ export class JournalAmendService {
     const accounts = await this.catalog.readAccounts(
       tx,
       companyId,
-      unique([...entry.lines, ...prepared.lines].map(({ accountId }) => accountId)),
+      uniqueIds([...entry.lines, ...prepared.lines].map(({ accountId }) => accountId)),
       { lock: true },
     );
     await this.catalog.lockCashSources(
       tx,
       companyId,
-      unique(prepared.lines.map(({ fundSourceId }) => fundSourceId)),
+      uniqueIds(prepared.lines.map(({ fundSourceId }) => fundSourceId)),
     );
     await this.balances.applyEntries(tx, {
       companyId,
@@ -304,7 +287,7 @@ export class JournalAmendService {
     actor: IAmendActor,
     id: string,
     version: number,
-  ): Promise<IAuditEntry> {
+  ): Promise<IAuditEntry[]> {
     const { companyId } = actor;
     const entry = await this.lockEntry(tx, companyId, id, version);
     const [period] = await this.catalog.lockPeriods(tx, companyId, [entry.periodId]);
@@ -317,7 +300,7 @@ export class JournalAmendService {
     const accounts = await this.catalog.readAccounts(
       tx,
       companyId,
-      unique(entry.lines.map(({ accountId }) => accountId)),
+      uniqueIds(entry.lines.map(({ accountId }) => accountId)),
       { lock: true },
     );
     await this.balances.applyEntries(tx, {
@@ -353,7 +336,7 @@ export class JournalAmendService {
     if (moved.count !== 1) {
       throw new Error(`The locked entry ${id} could not be cancelled`);
     }
-    return {
+    const auditEntry: IAuditEntry = {
       action: EAuditAction.Cancel,
       objectType: EAuditObjectType.JournalEntry,
       module: EAuditModule.Fin13,
@@ -368,6 +351,17 @@ export class JournalAmendService {
         needsMisaReexport: isExported,
       },
     };
+    // Data-design 3.15: the last entry in the books of a payroll import takes the import with it.
+    const { payrollImportId } = entry;
+    return payrollImportId === null
+      ? [auditEntry]
+      : [
+          auditEntry,
+          ...(await this.payrollImports.cancelWhenEmpty(tx, actor, {
+            id: payrollImportId,
+            reason: actor.reason,
+          })),
+        ];
   }
 
   /** The entry row FOR UPDATE, then the version the page read (data-design 5.4 step 1). */

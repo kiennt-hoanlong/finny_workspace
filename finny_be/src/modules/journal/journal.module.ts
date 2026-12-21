@@ -67,6 +67,13 @@ import { MisaExportsController } from './misa-exports.controller';
 import { MisaExportsService } from './misa-exports.service';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { PartnerEntriesService } from './partner-entries.service';
+import { PayrollImportCheckService } from './payroll-import-check.service';
+import { PayrollImportCreateService } from './payroll-import-create.service';
+import { PayrollImportPostingService } from './payroll-import-posting.service';
+import { PayrollImportReadsService } from './payroll-import-reads.service';
+import { PayrollImportRemovalService } from './payroll-import-removal.service';
+import { PayrollImportStateService } from './payroll-import-state.service';
+import { PayrollImportsController } from './payroll-imports.controller';
 import { PeriodLockService } from './period-lock.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
@@ -94,6 +101,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerIntegrityController,
     LedgerBooksController,
     MisaExportsController,
+    PayrollImportsController,
   ],
   providers: [
     LedgerWriteService,
@@ -148,6 +156,12 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaExportReaderService,
     MisaExportWriterService,
     MisaExportsService,
+    PayrollImportStateService,
+    PayrollImportReadsService,
+    PayrollImportCheckService,
+    PayrollImportCreateService,
+    PayrollImportPostingService,
+    PayrollImportRemovalService,
     CatalogueUsageService,
     DocumentSequenceLockService,
     PeriodLockService,

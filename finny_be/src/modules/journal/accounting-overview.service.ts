@@ -12,7 +12,7 @@ import { BalanceReconciliationReadService } from './balance-reconciliation-read.
  * The figures of the "Kế toán" page (FIN-13 UC 4.7 bước 12), all of the working company.
  *
  * The periods are read from FIN-02 and the runs from "Đối soát số dư", counted as its tab
- * counts them. The import runs are not counted yet: those two are 0.
+ * counts them. Files of entries are not taken in yet: that count is 0.
  */
 @Injectable()
 export class AccountingOverviewService {
@@ -26,19 +26,21 @@ export class AccountingOverviewService {
       throw new ForbiddenException('No working company');
     }
     const companyId = user.activeCompanyId;
-    const [periods, firstPeriodStart, draftCount, reconciliation] = await Promise.all([
-      this.findPeriods(companyId),
-      this.findFirstPeriodStart(companyId),
-      this.prisma.journalEntry.count({ where: { companyId, status: EJournalEntryStatus.Draft } }),
-      this.reconciliation.readOverview(companyId),
-    ]);
+    const [periods, firstPeriodStart, draftCount, reconciliation, payrollImportCount] =
+      await Promise.all([
+        this.findPeriods(companyId),
+        this.findFirstPeriodStart(companyId),
+        this.prisma.journalEntry.count({ where: { companyId, status: EJournalEntryStatus.Draft } }),
+        this.reconciliation.readOverview(companyId),
+        this.prisma.payrollImport.count({ where: { companyId } }),
+      ]);
     return {
       periods,
       currentPeriodId: pickCurrentPeriodId(periods, calendarDateOf(now)),
       draftCount,
       reconciliation,
       catchUp: composeCatchUpRange(firstPeriodStart),
-      payrollImportCount: 0,
+      payrollImportCount,
       entryImportCount: 0,
     };
   }

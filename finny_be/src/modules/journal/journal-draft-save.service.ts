@@ -78,10 +78,14 @@ export class JournalDraftSaveService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** Runs `work` in the transaction of a draft, then writes `auditEntries` last. */
+  /**
+   * Runs `work` in the transaction of a draft, then writes `auditEntries` last. The drafts of a
+   * payroll import are saved and deleted together: they ask for longer.
+   */
   async inTransaction<TResult>(
     audit: IAuditContext,
     work: (tx: TTx) => Promise<{ result: TResult; auditEntries: IAuditEntry[] }>,
+    { timeoutMs = DRAFT_TIMEOUT_MS }: { timeoutMs?: number } = {},
   ): Promise<TResult> {
     try {
       return await this.prisma.$transaction(
@@ -95,7 +99,7 @@ export class JournalDraftSaveService {
         },
         {
           isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-          timeout: DRAFT_TIMEOUT_MS,
+          timeout: timeoutMs,
         },
       );
     } catch (error) {
