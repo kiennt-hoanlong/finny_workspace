@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { EReconciliationRunStatus, ERunDiscrepancyList } from '@finny/shared';
 
-import { useRecalculateBalancesMutation, useReconciliationRunQuery } from './hooks';
+import {
+  useRecalculateBalancesMutation,
+  useReconciliationRefresh,
+  useReconciliationRunQuery,
+} from './hooks';
 import { RECALCULATION_POLL_MS } from './queries';
 
 interface IRecalculationOptions {
@@ -19,22 +23,29 @@ export const useRecalculation = ({ onDone }: IRecalculationOptions) => {
   const [pendingNote, setPendingNote] = useState<string | null>(null);
   const [watchedId, setWatchedId] = useState<string | null>(null);
   const start = useRecalculateBalancesMutation();
+  const refresh = useReconciliationRefresh();
   // The key the detail of the same run reads with, so that one request serves both.
   const { data: watched } = useReconciliationRunQuery(
     watchedId === null ? null : { id: watchedId, list: ERunDiscrepancyList.Found, page: 1 },
     { refetchInterval: RECALCULATION_POLL_MS },
   );
 
-  const doneId = watched?.status === EReconciliationRunStatus.Done ? watched.id : null;
-  const shownId = useRef<string | null>(null);
+  const hasEnded = watched !== undefined && watched.status !== EReconciliationRunStatus.Running;
+  const endedId = hasEnded ? watched.id : null;
+  const isDone = watched?.status === EReconciliationRunStatus.Done;
+  const seenId = useRef<string | null>(null);
   const { reset } = start;
   useEffect(() => {
-    if (doneId === null || shownId.current === doneId) return;
-    shownId.current = doneId;
+    if (endedId === null || seenId.current === endedId) return;
+    seenId.current = endedId;
+    // Most recalculations end before their first read, so nobody saw this one run: the lists, read
+    // as it started, still say that it does.
+    void refresh();
+    if (!isDone) return;
     // "A recalculation already runs", said to a second press, stopped being true.
     reset();
-    onDone(doneId);
-  }, [doneId, onDone, reset]);
+    onDone(endedId);
+  }, [endedId, isDone, onDone, refresh, reset]);
 
   const confirm = (): void => {
     if (pendingNote === null) return;
@@ -54,7 +65,7 @@ export const useRecalculation = ({ onDone }: IRecalculationOptions) => {
     /** Why the server refused to start. */
     error: start.error,
     /** The run this screen started, while it runs and once it failed. */
-    watchedRun: watched?.status === EReconciliationRunStatus.Done ? undefined : watched,
+    watchedRun: isDone ? undefined : watched,
     ask: setPendingNote,
     cancel: (): void => setPendingNote(null),
     confirm,
