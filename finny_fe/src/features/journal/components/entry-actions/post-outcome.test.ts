@@ -23,7 +23,7 @@ describe('getJournalNoticeTexts', () => {
     expect(texts).toHaveLength(3);
     expect(texts[1]).toContain('PKT-2027-00008');
     expect(texts[2]).toBe(
-      'Dòng 2 đổi số tiền nên các phần chia chỉ tiêu lưu chuyển tiền đã bỏ, dòng quay về chỉ tiêu hệ thống tự gắn',
+      'Dòng 2 đổi số tiền, tài khoản hoặc đối tác đối ứng nên các phần chia chỉ tiêu lưu chuyển tiền đã bỏ, dòng quay về chỉ tiêu hệ thống tự gắn',
     );
   });
 

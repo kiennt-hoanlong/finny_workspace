@@ -155,7 +155,9 @@ describe('UF-2 once the entry read again has changed', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Hãy xem lại chỉ tiêu lưu chuyển tiền')).toBeVisible();
-    expect(screen.getByText(/^Dòng 2 đổi số tiền nên các phần chia/)).toBeVisible();
+    expect(
+      screen.getByText(/^Dòng 2 đổi số tiền, tài khoản hoặc đối tác đối ứng nên các phần chia/),
+    ).toBeVisible();
   });
 
   it('sends the version the form was filled from, though the entry was read again since', async () => {
