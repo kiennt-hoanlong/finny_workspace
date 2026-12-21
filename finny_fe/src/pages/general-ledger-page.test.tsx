@@ -136,6 +136,8 @@ describe('GeneralLedgerPage', () => {
       '33.000.000',
       '153.000.000 Có',
     ]);
+    // The column cuts a long description: the whole text is in the tooltip of its cell.
+    expect(screen.getByTitle('Thuê văn phòng tháng 1')).toHaveTextContent('Thuê văn phòng tháng 1');
     expect(cellsOf(await rowOf('Trả nợ Minh An')).slice(4)).toEqual([
       '25.000.000',
       '',

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import {
+  cn,
   DataGrid,
   formatIsoAsVnDate,
   GridBody,
@@ -43,7 +44,7 @@ export const AccountLedgerTable = ({
   const { range } = ledger;
 
   return (
-    <DataGrid className={balanceStyles.table}>
+    <DataGrid className={cn(balanceStyles.table, styles.table)}>
       <colgroup>
         <col className={styles.dateColumn} />
         <col className={styles.entryColumn} />
@@ -68,7 +69,7 @@ export const AccountLedgerTable = ({
         <GridRow>
           <GridCell />
           <GridCell />
-          <GridCell>
+          <GridCell className={balanceStyles.wrap}>
             {range.startsPeriod || !range.previousRange
               ? t('ledger.opening')
               : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.previousRange.to) })}

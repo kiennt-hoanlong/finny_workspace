@@ -108,6 +108,14 @@
   table-layout: fixed;
 }
 
+/* A text longer than its column takes another line: in a fixed layout it would run over the next
+   column. Two classes: above the `nowrap` of the grid. */
+.wrap.wrap {
+  padding-block: var(--mindra-space-1);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* While the table of the filters just chosen loads, the one on screen is of the old filters. */
 .stale {
   opacity: 0.6;

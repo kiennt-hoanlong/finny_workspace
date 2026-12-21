@@ -17,7 +17,13 @@
   inline-size: 100%;
 }
 
-/* The columns of Mẫu S03b-DN, as design 4.9-02 measures them: the description takes the rest. */
+/* The columns of Mẫu S03b-DN, as design 4.9-02 measures them: the description takes the rest. The
+   six others come to 60rem, so the table is never narrower than they and the 12rem the design
+   leaves the description. Two classes: above the width of the balance tables. */
+.table.table {
+  min-width: 72rem;
+}
+
 .dateColumn {
   width: 8.125rem;
 }
@@ -48,7 +54,13 @@
   position: relative;
 }
 
+/* The description keeps to one line, as in "Nhật ký chung": cut where its column ends, and whole in
+   the tooltip of its cell. Not positioned: `overflow` would then cut the area stretched over the row
+   as well. */
 .rowTarget {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: inherit;
   text-decoration: none;
 }

@@ -7,6 +7,7 @@ import { cn, formatIsoAsVnDate, formatVnNumber, GridCell, GridRow } from '@mindr
 
 import { getLedgerLinePath } from '../ledger-trace';
 import styles from './account-ledger.module.css';
+import balanceStyles from './balances.module.css';
 
 import type { IAccountLedger, ILedgerLine } from '@finny/shared';
 
@@ -42,6 +43,7 @@ export const LedgerLineRow = ({
     partnerCode === 'posted' && partner && partner.postedCode !== partner.code
       ? partner.postedCode
       : null;
+  const text = postedCode ? t('ledger.postedCode', { code: postedCode, description }) : description;
 
   return (
     <GridRow
@@ -49,14 +51,14 @@ export const LedgerLineRow = ({
       className={cn(styles.traceRow, isHighlighted && styles.highlight)}
     >
       <GridCell>{formatIsoAsVnDate(line.postingDate)}</GridCell>
-      <GridCell>
+      <GridCell className={balanceStyles.wrap}>
         <Link className={styles.entryLink} state={TRACE_STATE} to={entryPath}>
           {entry.documentNumber
             ? t('ledger.entry', { entry: entry.entryNumber, document: entry.documentNumber })
             : entry.entryNumber}
         </Link>
       </GridCell>
-      <GridCell>
+      <GridCell title={text}>
         <Link
           className={styles.rowTarget}
           state={TRACE_STATE}
@@ -64,10 +66,10 @@ export const LedgerLineRow = ({
           // The entry link above already leads there: one link to read, not two.
           {...(rowPath === entryPath ? { 'aria-hidden': true, tabIndex: -1 } : {})}
         >
-          {postedCode ? t('ledger.postedCode', { code: postedCode, description }) : description}
+          {text}
         </Link>
       </GridCell>
-      <GridCell>{line.contraAccountText}</GridCell>
+      <GridCell className={balanceStyles.wrap}>{line.contraAccountText}</GridCell>
       <GridCell type="number">{formatBookAmount(line.debit)}</GridCell>
       <GridCell type="number">{formatBookAmount(line.credit)}</GridCell>
       <GridCell type="number">{line.balance ? formatBalance(line.balance) : null}</GridCell>
@@ -82,7 +84,7 @@ export const LedgerNoLinesRow = ({ ledger }: { ledger: IAccountLedger }) => {
     <GridRow>
       <GridCell />
       <GridCell />
-      <GridCell className={styles.muted}>
+      <GridCell className={cn(balanceStyles.wrap, styles.muted)}>
         {ledger.lineCount === 0 ? t('ledger.noLines') : t('ledger.noMatch')}
       </GridCell>
       <GridCell />
@@ -116,7 +118,7 @@ export const LedgerSummaryRows = ({ ledger }: { ledger: IAccountLedger }) => {
       <GridRow>
         <GridCell />
         <GridCell />
-        <GridCell>
+        <GridCell className={balanceStyles.wrap}>
           {range.endsPeriod
             ? t('ledger.closing')
             : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.to) })}
