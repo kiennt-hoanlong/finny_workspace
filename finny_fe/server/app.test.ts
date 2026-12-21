@@ -6,6 +6,8 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_KEY_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
+  PAYROLL_IMPORT_FILE_FIELD,
+  PAYROLL_IMPORT_MONTH_FIELD,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
@@ -571,6 +573,38 @@ describe('/api/backend/*', () => {
       });
 
       expect([response.status, received]).toEqual([201, 'hop-dong.pdf']);
+    });
+
+    it('takes a payroll file to its import, with the month and the key of the request', async () => {
+      let received: unknown = null;
+      server.use(
+        http.post(`${API}/payroll-imports`, async ({ request }) => {
+          const form = await request.formData();
+          const file = form.get(PAYROLL_IMPORT_FILE_FIELD);
+          received = {
+            month: form.get(PAYROLL_IMPORT_MONTH_FIELD),
+            file: file instanceof File ? file.name : null,
+            key: request.headers.get(IDEMPOTENCY_KEY_HEADER),
+          };
+          return HttpResponse.json({ success: true, data: {} }, { status: 201 });
+        }),
+      );
+      const body = new FormData();
+      body.set(PAYROLL_IMPORT_MONTH_FIELD, '2025-07');
+      body.set(PAYROLL_IMPORT_FILE_FIELD, new File([bytes], 'bang-luong-07-2025.xlsx'));
+
+      const response = await app.request('/api/backend/payroll-imports', {
+        method: 'POST',
+        headers: { [WORKING_COMPANY_HEADER]: COMPANY_ID, [IDEMPOTENCY_KEY_HEADER]: 'key-1' },
+        body,
+      });
+
+      expect(response.status).toBe(201);
+      expect(received).toEqual({
+        month: '2025-07',
+        file: 'bang-luong-07-2025.xlsx',
+        key: 'key-1',
+      });
     });
 
     it.each([
