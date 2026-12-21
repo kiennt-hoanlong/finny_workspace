@@ -771,6 +771,71 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
     });
 
+    it('keeps the last file of the basis on a reversal, as a draft and once posted', async () => {
+      const [entry, other] = [
+        await postEntry(consultingLines(books)),
+        await postEntry(consultingLines(books)),
+      ];
+      const [first, second, third] = [
+        await storeEvidence(app, books.company.id, corrector.userId),
+        await storeEvidence(app, books.company.id, corrector.userId),
+        await storeEvidence(app, books.company.id, corrector.userId),
+      ];
+      const posted = reversedSchema.parse(
+        (
+          await g3.reverse(
+            entry.id,
+            reversalOf(entry, first.id, { basisFileIds: [first.id, second.id] }),
+          )
+        ).data,
+      ).entry;
+      await app.prisma.company.update({
+        where: { id: books.company.id },
+        data: { chiefAccountantId: null },
+      });
+      const draft = reversedSchema.parse(
+        (await g3.reverse(other.id, reversalOf(other, third.id))).data,
+      ).entry;
+      expect([posted.status, draft.status]).toEqual([
+        EJournalEntryStatus.Posted,
+        EJournalEntryStatus.Draft,
+      ]);
+      const linkOf = ({ attachments }: IJournalEntry, storedFileId: string) =>
+        attachments.find((file) => file.storedFileId === storedFileId)?.id ?? '';
+      const needsAFile = [
+        { field: 'attachments', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ];
+
+      const lastOfDraft = await g3.detach(draft.id, linkOf(draft, third.id), {
+        version: draft.version,
+        reason: null,
+      });
+      expect(lastOfDraft.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(lastOfDraft.body).fieldErrors).toEqual(needsAFile);
+
+      // Two people take one of the two each, from the same page: one of them has to be refused.
+      const replies = await Promise.all(
+        [first, second].map(({ id }) =>
+          g3.detach(posted.id, linkOf(posted, id), {
+            version: posted.version,
+            reason: 'Gắn nhầm',
+          }),
+        ),
+      );
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+      const now = journalEntryDetailSchema.parse((await api.read(posted.id)).data);
+      const [kept] = now.attachments;
+      const lastOfPosted = await g3.detach(posted.id, kept?.id ?? '', {
+        version: now.version,
+        reason: 'Gắn nhầm',
+      });
+      expect(lastOfPosted.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(lastOfPosted.body).fieldErrors).toEqual(needsAFile);
+
+      const after = journalEntryDetailSchema.parse((await api.read(posted.id)).data);
+      expect(after).toMatchObject({ version: now.version, attachments: [{ id: kept?.id }] });
+    });
+
     it('refuses an empty basis, then a date of a locked period at its field', async () => {
       const entry = await postEntry(consultingLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
