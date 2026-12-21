@@ -47,7 +47,7 @@ const PartyCell = ({ row: { party, payrollMasked }, to }: IPartyCellProps) => {
   if (!party) return <GridCell>{t('partyBalances.noParty')}</GridCell>;
   const text = t('partyBalances.party', { code: party.code, name: party.name });
   return (
-    <GridCell>
+    <GridCell className={styles.wrap}>
       {to === null ? (
         text
       ) : (
