@@ -311,7 +311,7 @@
       "failed": "Có lỗi khi ghi sổ, bút toán vẫn ở Nháp và số dư không đổi. Hãy thử lại sau ít phút.",
       "reassigned": "Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",
       "postedReassigned": "Đã ghi sổ bút toán {{entryNumber}}. Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",
-      "cashFlowSplitReset": "Dòng {{lineNo}} đổi số tiền nên các phần chia chỉ tiêu lưu chuyển tiền đã bỏ, dòng quay về chỉ tiêu hệ thống tự gắn"
+      "cashFlowSplitReset": "Dòng {{lineNo}} đổi số tiền, tài khoản hoặc đối tác đối ứng nên các phần chia chỉ tiêu lưu chuyển tiền đã bỏ, dòng quay về chỉ tiêu hệ thống tự gắn"
     }
   }
 }
