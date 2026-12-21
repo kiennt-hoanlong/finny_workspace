@@ -30,7 +30,7 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { generalJournalLineSchema, generalJournalMetaSchema } from './support/journal-read-schemas';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import {
   accountLedgerSchema,
   partyBalancesSchema,
@@ -368,6 +368,16 @@ describe('Books that agree (e2e)', () => {
     await expectBooksToAgree(viewer);
 
     const days = 'from=2027-01-01&to=2027-02-28';
+    // UC 4.9 bước 3: the row leads to the line that stands for the same pay on the entry's page.
+    const { lines: rows } = await readLedger(payroll.payable.id, days, viewer);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const detail = await get(`/journal-entries/${row.entry.id}`, viewer);
+      const { lines } = journalEntryDetailSchema.parse(detail.data);
+      expect(lines.filter(({ payrollMasked }) => payrollMasked).map(({ id }) => id)).toEqual([
+        row.id,
+      ]);
+    }
     const [seen, hidden] = [await readJournal(days), await readJournal(days, viewer)];
     expect([hidden.totalDebit, hidden.totalCredit]).toEqual([seen.totalDebit, seen.totalCredit]);
     expect(await readTrialBalance(periodsOfBoth(), viewer)).toEqual(

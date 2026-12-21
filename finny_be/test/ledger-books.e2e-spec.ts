@@ -762,7 +762,8 @@ describe('Ledger books (e2e)', () => {
       const all = await readLedger(payable.id, JANUARY, viewer);
       expect(all.lines).toEqual([
         {
-          id: `${entry.id}:payroll`,
+          // The line that stands for them on the page of the entry too.
+          id: entry.lines[1]?.id,
           entry: {
             id: entry.id,
             entryNumber: entry.entryNumber,
@@ -819,7 +820,7 @@ describe('Ledger books (e2e)', () => {
       const query = `${JANUARY}&departmentId=${other.id}`;
       expect((await readLedger(expense.id, query)).lines).toMatchObject([{ debit: 9 * MILLION }]);
       expect((await readLedger(expense.id, query, viewer)).lines).toMatchObject([
-        { id: `${entry.id}:payroll`, debit: 16 * MILLION, payrollMasked: true },
+        { id: entry.lines[0]?.id, debit: 16 * MILLION, payrollMasked: true },
       ]);
     });
 
