@@ -60,6 +60,10 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
     onClose();
   };
   const { step, submit, confirmCatchUp, retryDownload, isPending } = useMisaExport(handleDone);
+  // Not while a request runs: the export would be made all the same, its file and its toast lost.
+  const handleClose = (): void => {
+    if (!isPending) onClose();
+  };
   const handleSubmit = (values: TMisaExportFormValues): void => {
     setSent(values);
     submit(values);
@@ -74,14 +78,14 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
 
   switch (step.kind) {
     case 'blocked':
-      return <MisaBlockedDialog blockers={step.blockers} onClose={onClose} />;
+      return <MisaBlockedDialog blockers={step.blockers} onClose={handleClose} />;
     case 'nothingNew':
-      return <MisaNothingNewDialog onClose={onClose} period={monthOf(step.periodId)} />;
+      return <MisaNothingNewDialog onClose={handleClose} period={monthOf(step.periodId)} />;
     case 'catchUp':
       return (
         <MisaCatchUpDialog
           isPending={isPending}
-          onClose={onClose}
+          onClose={handleClose}
           onConfirm={confirmCatchUp}
           period={monthOf(step.input.periodId)}
         />
@@ -90,7 +94,7 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
       return (
         <MisaDownloadFailedDialog
           isPending={isPending}
-          onClose={onClose}
+          onClose={handleClose}
           onConfirm={retryDownload}
           period={monthOf(step.made.periodId)}
         />
@@ -102,7 +106,7 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
           emptyPeriodId={step.emptyPeriodId}
           error={errorText(step.error)}
           isPending={isPending}
-          onClose={onClose}
+          onClose={handleClose}
           onSubmit={handleSubmit}
           periods={periods}
         />

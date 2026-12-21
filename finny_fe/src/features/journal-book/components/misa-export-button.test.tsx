@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import {
   generalJournalPageFixture,
@@ -166,7 +166,7 @@ describe('MisaExportButton', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Không có gì để xuất' });
     expect(dialog).toHaveAccessibleDescription(
-      'Kỳ 01/2027 không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó.',
+      'Kỳ 01/2027 không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó. Hãy bỏ đánh dấu để xuất lại cả kỳ.',
     );
     expect(checked).toEqual([{ periodId: 'ap-2027-01', onlyNew: true }]);
     expect(made).toEqual([]);
@@ -190,6 +190,29 @@ describe('MisaExportButton', () => {
 
     expect(await screen.findByText(DONE)).toBeInTheDocument();
     expect(made).toHaveLength(1);
+  });
+
+  it('stays open until the export is made: closed before, its file would be lost', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('*/misa-exports', async () => {
+        await delay(200);
+        return undefined;
+      }),
+    );
+    const saved = recordSavedFiles();
+    renderButton();
+
+    await exportPeriod(user);
+
+    const dialog = screen.getByRole('dialog', { name: 'Xuất sang MISA' });
+    expect(within(dialog).getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Xuất sang MISA' })).toBeInTheDocument();
+
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(saved).toEqual([misaExportFixture.fileName]);
   });
 
   it('asks to press again when someone changed the books meanwhile', async () => {

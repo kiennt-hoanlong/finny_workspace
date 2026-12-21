@@ -212,7 +212,7 @@
     "mappingUnconfirmed": "Tài khoản {{account}} chưa xác nhận tài khoản MISA tương ứng. Hãy xác nhận ở Bảng tra tài khoản MISA cũ rồi xuất lại.",
     "ruleMissing": "Tài khoản {{account}} chưa có quy tắc ngầm định còn hiệu lực ở ngày {{date}}. Hãy thêm quy tắc rồi xuất lại",
     "nothingNewTitle": "Không có gì để xuất",
-    "nothingNew": "Kỳ {{period}} không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó.",
+    "nothingNew": "Kỳ {{period}} không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó. Hãy bỏ đánh dấu để xuất lại cả kỳ.",
     "catchUpTitle": "Kỳ nhập bù",
     "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể ghi trùng số trên MISA. Bạn vẫn muốn xuất?",
     "catchUpCancel": "Không",

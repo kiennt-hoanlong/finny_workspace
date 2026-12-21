@@ -90,7 +90,7 @@ export const MisaNothingNewDialog = ({
 
 interface IMisaQuestionProps {
   period: string;
-  /** The export or its file is on its way: the button that sent it waits. */
+  /** The export or its file is on its way: both buttons wait. */
   isPending: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -111,7 +111,7 @@ export const MisaCatchUpDialog = ({
         <DialogDescription>{t('misa.catchUp', { period })}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button onClick={onClose} type="button" variant="outline">
+        <Button disabled={isPending} onClick={onClose} type="button" variant="outline">
           {t('misa.catchUpCancel')}
         </Button>
         <Button disabled={isPending} onClick={onConfirm} type="button">
@@ -138,7 +138,7 @@ export const MisaDownloadFailedDialog = ({
       </DialogHeader>
       <Callout title={t('misa.downloadFailed', { period })} tone="destructive" />
       <DialogFooter>
-        <Button onClick={onClose} type="button" variant="outline">
+        <Button disabled={isPending} onClick={onClose} type="button" variant="outline">
           {t('misa.close')}
         </Button>
         <Button disabled={isPending} onClick={onConfirm} type="button">
