@@ -11,7 +11,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 | 1 | [US-01-he-thong-tai-khoan](US-01-he-thong-tai-khoan/US-01-he-thong-tai-khoan.md) | TASK-1155 | Hệ thống tài khoản: xem, tìm, xuất; thêm, sửa, ngừng dùng, dùng lại, xóa (UC 4.1, 4.2) | FIN-01 US-01, US-03 | DONE; [TC](US-01-he-thong-tai-khoan/TC-01-he-thong-tai-khoan.md) 17 HAPPY, 11 EDGE, 22 ERROR; release 2026-12-17: 50 PASS; nạp sẵn 195 tài khoản; e2e backend 18/12 pass |
 | 2 | [US-02-nam-tai-chinh-va-ky](US-02-nam-tai-chinh-va-ky/US-02-nam-tai-chinh-va-ky.md) | TASK-1218 | Năm tài chính và kỳ: mở năm và sinh kỳ, kỳ đầu tiên dùng Finny, sửa, xóa năm, điền ngày phát hành lần đầu (UC 4.3) | 1, FIN-01 US-01, US-03 | DONE; [TC](US-02-nam-tai-chinh-va-ky/TC-02-nam-tai-chinh-va-ky.md) 17 HAPPY, 17 EDGE, 33 ERROR; release 2026-12-17: 67 PASS; e2e backend 18/12 pass; chưa merge |
 | 3 | [US-03-loai-tien-va-nguon-tien](US-03-loai-tien-va-nguon-tien/US-03-loai-tien-va-nguon-tien.md) | TASK-1219 | UC 4.13 phần loại tiền, UC 4.16, QT-83 (màn hình xác nhận theo FIN-21 UC 4.9) | 1 | DONE; [TC](US-03-loai-tien-va-nguon-tien/TC-03-loai-tien-va-nguon-tien.md) 171 case; release 2026-12-18: 169 PASS, 2 BYPASS (H93, H97: lỗi có sẵn của FIN-01); [plan](US-03-loai-tien-va-nguon-tien/plan.md); e2e backend chưa chạy; chưa merge |
-| 4 | Quy chế và chính sách kế toán | TASK-1220 | UC 4.7 | 2, 3 | chưa có story |
+| 4 | [US-04-quy-che-va-chinh-sach-ke-toan](US-04-quy-che-va-chinh-sach-ke-toan/US-04-quy-che-va-chinh-sach-ke-toan.md) | TASK-1220 | UC 4.7; phần để lại của US-01 (UC 4.2 nhánh 4e, luồng sửa 3a); Số ngày nhắc lại cho đề nghị của story 3 và FIN-03 | 1, 2, 3 | Đã có [TC](US-04-quy-che-va-chinh-sach-ke-toan/TC-04-quy-che-va-chinh-sach-ke-toan.md) (36 HAPPY, 29 EDGE, 46 ERROR) và [plan](US-04-quy-che-va-chinh-sach-ke-toan/plan.md). DRAFT: release 18/12/2026 chạy 57 case, 57 PASS (sáu case FAIL lần đầu đã sửa và chạy lại), 54 PENDING; e2e backend chưa chạy; issue #30 còn mở, không chặn |
 | 5 | Khóa và mở lại kỳ | TASK-1221 | UC 4.4; UC 4.3 nhánh 3c (sửa ngày phát hành, thay tệp báo cáo tài chính đã nộp, chờ Tổng giám đốc xác nhận), chốt 18/12/2026 | 2, 3, 4 | chưa có story |
 | 6 | Hạng mục chi phí | TASK-1222 | UC 4.8, 4.9 | 1 | chưa có story |
 | 7 | Dự án và hạng mục con | TASK-1223 | UC 4.15 | 6 | chưa có story |
@@ -37,6 +37,7 @@ Lúc làm US-01 chưa có bút toán nên các luật dưới đây của hệ t
 | US-01 | Liên kết Xem sổ trong chi tiết tài khoản và trong câu báo còn số dư | UC 4.1 bước 5, UC 4.2 nhánh 1a |
 | US-02 | Năm đã có bút toán: khóa ô Năm, ngày bắt đầu, ngày kết thúc; công ty đã có bút toán ghi sổ: khóa ô Kỳ đầu tiên dùng Finny; ba câu mô tả hộp thoại Sửa của issue #16 (dòng 1, 2, 5) | UC 4.3 luồng sửa 2, QT-15 c, QT-14.1 e |
 | US-02 | Không xóa năm đã có bút toán, chứng từ; công ty đã có bút toán ghi sổ thì không xóa năm chứa kỳ đầu tiên (câu báo ở issue #15) | UC 4.3 nhánh 4a, QT-16 |
+| US-04 | Năm đã có bút toán ghi sổ: khóa ô giá trị của mọi lựa chọn chính sách trong năm, hiện câu hướng dẫn khai báo cho năm sau | UC 4.7 ngoại lệ 5b, QT-36 a |
 | US-02 | Mở năm sau khi năm trước đã khóa kỳ cuối năm: mang số dư sang, không lập bút toán | UC 4.3 bước 6, QT-18 b |
 | US-01 | Bút toán không chọn được tài khoản Khóa ghi sổ, tài khoản không được hạch toán, tài khoản Ngừng dùng; áp mức kiểm soát lập tay | QT-07, QT-84 |
 | US-03 | Không ngừng dùng nguồn tiền còn số dư trên sổ (nguyên tệ với nguồn ngoại tệ), câu báo kèm số dư và liên kết Xem sổ | UC 4.16 Ngừng dùng 3a, QT-59 g |
@@ -64,7 +65,6 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 
 | Từ story | Việc còn thiếu | Làm ở |
 | --- | --- | --- |
-| US-01 | Cảnh báo thiếu quy chế khi thêm tài khoản (UC 4.2 nhánh 4e); bỏ Khóa ghi sổ kèm quy chế căn cứ (luồng sửa nhánh 3a); khóa ngoại `accounts.unlockRegulationId` | Story 4 |
 | US-01 | Ngừng dùng và xóa bị chặn khi danh mục khác còn dùng tài khoản (UC 4.2 nhánh 1c) | Mỗi story tạo danh mục trỏ tới tài khoản (3, 6, 9, 10, 11) |
 | US-02 | Nhắc Tổng giám đốc mỗi tuần khi quá hạn điền ngày phát hành báo cáo tài chính (UC 4.3 ngoại lệ 3d, QT-87 e) | Story 5 |
 | US-02 | Bộ lọc trạng thái của danh sách kỳ (mặc định Đang mở) và câu "Không tìm thấy kỳ phù hợp. Hãy đổi bộ lọc" (issue #16) | Story 5 |
