@@ -1,8 +1,11 @@
 import {
+  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EJournalAttachmentPurpose,
   EJournalBlockerCode,
+  EJournalEntryKind,
   EJournalEntryStatus,
   EJournalIssueSeverity,
   EPermissionAction,
@@ -12,6 +15,7 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -135,6 +139,7 @@ export class JournalAttachmentsService {
       const auditEntries = entry.isNumbered
         ? await this.markDetached(tx, id, [row], actor)
         : await this.deleteLinks(tx, id, [row], companyId);
+      await this.assertBasisKept(tx, id);
       await this.bumpEntry(tx, id, actor.actorId);
       return { result: null, auditEntries };
     });
@@ -340,6 +345,25 @@ export class JournalAttachmentsService {
       throw journalEntryErrors.attachmentPeriodLocked(period.startDate.slice(0, 7));
     }
     return { isNumbered: true };
+  }
+
+  /**
+   * QT-21 j: a reversal, draft or posted, keeps at least one file of its basis. Read after the files
+   * changed, under the lock of the entry: two people cannot each take one of the last two.
+   */
+  private async assertBasisKept(tx: TTx, entryId: string): Promise<void> {
+    const bare = await tx.journalEntry.count({
+      where: {
+        id: entryId,
+        kind: EJournalEntryKind.Reversal,
+        attachments: {
+          none: { purpose: EJournalAttachmentPurpose.ReversalBasis, detachedAt: null },
+        },
+      },
+    });
+    if (bare > 0) {
+      throw fieldsRejected([fieldError('attachments', EApiErrorCode.FieldRequired)]);
+    }
   }
 
   private async readActive(tx: TTx, entryId: string): Promise<TActiveAttachment[]> {
