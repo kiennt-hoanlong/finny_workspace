@@ -14,6 +14,8 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPermissionAction,
+  JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINES_MAX,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
@@ -186,6 +188,23 @@ describe('Journal entries: drafts (e2e)', () => {
       expect(logged).toEqual([
         { action: EAuditAction.Create, objectType: EAuditObjectType.JournalEntry },
       ]);
+    });
+
+    it('takes an entry of the most lines there can be, past the 100 KB of other routes', async () => {
+      const description = 'ữ'.repeat(JOURNAL_DESCRIPTION_MAX_LENGTH);
+      const half = JOURNAL_LINES_MAX / 2;
+      const lines = Array.from({ length: half }, () => [
+        lineOf(books.accounts.expense, { debit: 1_000 }, { description }),
+        lineOf(books.accounts.vat, { credit: 1_000 }, { description }),
+      ]).flat();
+      const body = entryOf(books, lines);
+      expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(900_000);
+
+      const saved = await createDraft(body);
+
+      expect(saved.lines).toHaveLength(JOURNAL_LINES_MAX);
+      const changed = await api.update(saved.id, { ...body, version: saved.version });
+      expect(changed.status).toBe(200);
     });
 
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {

@@ -1,6 +1,18 @@
-import { isPartnerImportUpload } from './json-body';
+import { isJournalEntryWrite, isPartnerImportUpload } from './json-body';
 
 describe('the large JSON bodies', () => {
+  it.each([
+    ['POST', '/api/v1/journal-entries', true],
+    ['POST', '/api/v1/journal-entries/validate', true],
+    ['PUT', '/api/v1/journal-entries/3f0c?x=1', true],
+    ['POST', '/api/v1/journal-entries/3f0c/amend', true],
+    ['POST', '/api/v1/journal-entries-other', false],
+    ['POST', '/api/v1/cash-flow-lines/bulk-assign', false],
+    ['POST', '/api/v1/partners?next=/api/v1/journal-entries', false],
+  ])('%s %s carries the lines of an entry: %s', (method, url, expected) => {
+    expect(isJournalEntryWrite({ method, url })).toBe(expected);
+  });
+
   it('knows the upload of a partner import by its method and path, whatever the query', () => {
     expect(isPartnerImportUpload({ method: 'POST', url: '/api/v1/partner-imports' })).toBe(true);
     expect(isPartnerImportUpload({ method: 'POST', url: '/api/v1/partner-imports?x=1' })).toBe(
