@@ -55,7 +55,8 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
     return period ? formatMonth(period.startDate) : '';
   };
   const handleDone = (made: IMisaExport): void => {
-    const total = formatVnNumber(made.lineCount, 0);
+    // Entries, not `lineCount`: the file has a row for each debit against a credit, the journal two.
+    const total = formatVnNumber(made.entryCount, 0);
     showToast(t('misa.done', { period: monthOf(made.periodId), total, file: made.fileName }));
     onClose();
   };

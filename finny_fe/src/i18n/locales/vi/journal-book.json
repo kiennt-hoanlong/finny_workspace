@@ -217,7 +217,7 @@
     "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể ghi trùng số trên MISA. Bạn vẫn muốn xuất?",
     "catchUpCancel": "Không",
     "catchUpConfirm": "Vẫn xuất",
-    "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} dòng bút toán, tệp {{file}}",
+    "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} bút toán, tệp {{file}}",
     "downloadFailed": "Đã xuất kỳ {{period}} nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.",
     "retryDownload": "Tải lại tệp"
   }
