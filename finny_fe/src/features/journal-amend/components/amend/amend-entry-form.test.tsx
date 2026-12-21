@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  EExchangeRateType,
   EJournalBlockerCode,
   EJournalEntryAction,
   EJournalEntryStatus,
@@ -114,6 +115,43 @@ describe('AmendEntryForm', () => {
     expect(body).not.toHaveProperty('entry.documentTypeId');
     expect(body).not.toHaveProperty('entry.documentNumber');
     expect(body).not.toHaveProperty('entry.expectedDocumentNumber');
+  });
+
+  it('asks for the "Ghi sổ" rate without the entry being amended (QT-15)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/journal-entries/book-rate', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({
+          rate: '25400.000000',
+          foreignBalance: '2000.00',
+          balance: 50_800_000,
+        });
+      }),
+    );
+    const paidInDollars = {
+      credit: 2_500_000,
+      foreignAmount: '100.00',
+      lineExchangeRate: '25000.000000',
+      rateType: EExchangeRateType.Book,
+      fundSource: { id: 'cs-vcb02', code: 'VCB02', name: 'Vietcombank USD' },
+    };
+    renderForm({
+      ...entry,
+      currencyCode: 'USD',
+      exchangeRate: '25000.000000',
+      lines: entry.lines.map((line) => (line.credit > 0 ? { ...line, ...paidInDollars } : line)),
+    });
+
+    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    await userEvent.clear(postingDate);
+    await userEvent.type(postingDate, '20/01/2027');
+
+    await waitFor(() =>
+      expect(asked).toEqual([
+        `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${entry.id}`,
+      ]),
+    );
   });
 
   it('says the entry must be exported to MISA again (UC 4.5, 6a)', async () => {

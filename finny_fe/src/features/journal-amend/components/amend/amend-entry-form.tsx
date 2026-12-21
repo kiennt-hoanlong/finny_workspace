@@ -71,6 +71,7 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
     <>
       <EntryFormHeader title={t('amend.title', { entryNumber })} />
       <JournalEntryForm<'amend'>
+        amendedEntryId={entry.id}
         defaultValues={toSavedEntryFormValues(filledFrom)}
         initialFiles={toAttachmentFiles(filledFrom)}
         isSaving={amend.isPending}
