@@ -1,10 +1,12 @@
-import { ECashFlowClassification } from '@finny/shared';
+import { ECashFlowClassification, ECashFlowSkipReason } from '@finny/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
-import { useJournalEntryQuery } from '@/features/journal';
+import { useAccountingOverviewQuery, useJournalEntryQuery } from '@/features/journal';
 import {
+  accountingOverviewFixture,
   bulkAssignCashFlowInputFixture,
+  bulkAssignCashFlowResultFixture,
   cashFlowIndicatorFixtures,
   cashFlowLinePageFixture,
   cashFlowRefusalFixtures,
@@ -36,6 +38,7 @@ const CashFlowProbe = () => {
   const lines = useCashFlowLinesQuery(january);
   const line = useCashFlowLineQuery(supplierCashFlowLineFixture.id);
   const entry = useJournalEntryQuery(journalEntryDetailFixture.id);
+  useAccountingOverviewQuery();
   const change = useUpdateCashFlowLineMutation();
   const split = useSplitCashFlowLineMutation();
   const assign = useBulkAssignCashFlowMutation();
@@ -90,6 +93,18 @@ const countListReads = () => {
   return () => reads;
 };
 
+/** How many times the overview, where the period cell reads "Đã khóa" from, has been read. */
+const countOverviewReads = () => {
+  let reads = 0;
+  server.use(
+    http.get('*/accounting/overview', () => {
+      reads += 1;
+      return HttpResponse.json(accountingOverviewFixture);
+    }),
+  );
+  return () => reads;
+};
+
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const status = async (text: RegExp) =>
   waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(text));
@@ -132,5 +147,45 @@ describe('cash flow hooks', () => {
 
     await status(/^idle error/);
     await waitFor(() => expect(reads()).toBe(expected));
+  });
+
+  it('reads the overview again once a change finds the period locked', async () => {
+    const overviewReads = countOverviewReads();
+    const { status: code, body } = cashFlowRefusalFixtures.periodLocked;
+    server.use(
+      http.patch('*/cash-flow-lines/:id', () => HttpResponse.json(body, { status: code })),
+    );
+    renderWithProviders(<CashFlowProbe />);
+    await waitFor(() => expect(overviewReads()).toBe(1));
+
+    press('set 07');
+
+    await status(/^error/);
+    await waitFor(() => expect(overviewReads()).toBe(2));
+  });
+
+  it('reads the overview again when a bulk assignment skipped a locked line', async () => {
+    const overviewReads = countOverviewReads();
+    renderWithProviders(<CashFlowProbe />);
+    await waitFor(() => expect(overviewReads()).toBe(1));
+    expect(bulkAssignCashFlowResultFixture.skipped.map(({ reason }) => reason)).toContain(
+      ECashFlowSkipReason.PeriodLocked,
+    );
+
+    press('assign');
+
+    await status(/ 1$/);
+    await waitFor(() => expect(overviewReads()).toBe(2));
+  });
+
+  it('leaves the overview alone after a change that went through', async () => {
+    const overviewReads = countOverviewReads();
+    renderWithProviders(<CashFlowProbe />);
+    await waitFor(() => expect(overviewReads()).toBe(1));
+
+    press('set 07');
+
+    await status(/^success/);
+    expect(overviewReads()).toBe(1);
   });
 });
