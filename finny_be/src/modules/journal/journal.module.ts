@@ -3,6 +3,7 @@ import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AccountLedgerService } from './account-ledger.service';
 import { AccountingLookupsController } from './accounting-lookups.controller';
 import { AccountingLookupsService } from './accounting-lookups.service';
 import { AccountingOverviewController } from './accounting-overview.controller';
@@ -36,8 +37,12 @@ import { JournalNumberingService } from './journal-numbering.service';
 import { JournalPostingService } from './journal-posting.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
+import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { LedgerBalanceService } from './ledger-balance.service';
+import { LedgerBooksController } from './ledger-books.controller';
 import { LedgerCatalogService } from './ledger-catalog.service';
+import { LedgerExportService } from './ledger-export.service';
+import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
@@ -55,6 +60,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryReadsController,
     JournalEntriesController,
     CashFlowLinesController,
+    LedgerBooksController,
   ],
   providers: [
     LedgerWriteService,
@@ -88,6 +94,10 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     GeneralJournalService,
     CashFlowLineReadService,
     CashFlowLineWriteService,
+    LedgerScopeService,
+    AccountLedgerService,
+    LedgerBalanceTablesService,
+    LedgerExportService,
   ],
   exports: [
     LedgerWriteService,

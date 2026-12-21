@@ -1,0 +1,313 @@
+import {
+  EEntrySide,
+  IAccountLedger,
+  IBalanceFigures,
+  IBalanceRowFigures,
+  ILedgerLine,
+  ILedgerRange,
+  IPartyBalances,
+  ISidedAmount,
+  ITrialBalance,
+} from '@finny/shared';
+import { Cell, Row, Sheet } from 'write-excel-file/node';
+import { BUSINESS_TIME_ZONE } from '../../common/rules/calendar';
+import { toDateColumn } from '../../database/date-column';
+
+/**
+ * The Excel files of the ledger and of the balance tables (QT-38): the rows, columns and figures of
+ * the screen, in its words, under a head that says whose they are. In Vietnamese, the language the
+ * books are kept in, whatever language the screen is read in.
+ */
+export type TLedgerSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
+
+/** The head of a file: company, days, filters, who exported it and when (UC 4.7 bước 13). */
+export interface ILedgerFileHead {
+  companyName: string;
+  /** "Đối tác" and "DT00150 Công ty Sông Hồng": each filter that applied, by name. */
+  filters: readonly { label: string; value: string }[];
+  exportedBy: string;
+  exportedAt: Date;
+}
+
+const DONG_FORMAT = '#,##0';
+const FOREIGN_FORMAT = '#,##0.00';
+const RATE_FORMAT = '#,##0.######';
+const DAY_FORMAT = 'dd/mm/yyyy';
+const HIDDEN_EMPLOYEES = 'Nhân viên (đã ẩn)';
+const TOTAL = 'Tổng cộng';
+
+/**
+ * A text cell, whatever it reads like. The type is what keeps "=1+1" or "+84…" from being taken
+ * for a formula: every text someone typed goes through here, never as a bare value.
+ */
+const textCell = (value: string): Cell => ({ value, type: String, format: '@' });
+const headerCell = (value: string): Cell => ({ value, type: String, fontWeight: 'bold' });
+const dayCell = (day: string): Cell => ({
+  value: toDateColumn(day),
+  type: Date,
+  format: DAY_FORMAT,
+});
+const numberCell = (value: number, format: string): Cell => ({ value, type: Number, format });
+const boldNumberCell = (value: number, format: string): Cell => ({
+  value,
+  type: Number,
+  format,
+  fontWeight: 'bold',
+});
+
+/** `YYYY-MM-DD` as people read it. */
+const formatDay = (day: string): string => day.split('-').toReversed().join('/');
+
+const momentFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: BUSINESS_TIME_ZONE,
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+const composeHead = (title: string, { from, to }: ILedgerRange, head: ILedgerFileHead): Row[] => [
+  [headerCell(title)],
+  [headerCell('Công ty'), textCell(head.companyName)],
+  [headerCell('Khoảng thời gian'), textCell(`${formatDay(from)} đến ${formatDay(to)}`)],
+  ...head.filters.map(({ label, value }): Row => [headerCell(label), textCell(value)]),
+  [headerCell('Người xuất'), textCell(head.exportedBy)],
+  [headerCell('Thời điểm xuất'), textCell(momentFormat.format(head.exportedAt).replace(', ', ' '))],
+  [],
+];
+
+/** An amount of 0 is left blank, as on the screen. */
+const amountCell = (value: number): Cell => (value === 0 ? null : numberCell(value, DONG_FORMAT));
+
+const SIDE_LABELS: Readonly<Record<EEntrySide, string>> = {
+  [EEntrySide.Debit]: 'Nợ',
+  [EEntrySide.Credit]: 'Có',
+};
+
+/** "35.200.000 Có", still a number: the side is in the format of the cell. At 0 it has none. */
+const balanceCell = (balance: ISidedAmount | null): Cell =>
+  balance === null
+    ? null
+    : numberCell(
+        balance.amount,
+        balance.amount === 0 ? DONG_FORMAT : `${DONG_FORMAT} "${SIDE_LABELS[balance.side]}"`,
+      );
+
+const toForeignCells = ({ foreign }: ILedgerLine): Cell[] =>
+  foreign === null
+    ? [null, null, null]
+    : [
+        textCell(foreign.currencyCode),
+        numberCell(Number(foreign.amount), FOREIGN_FORMAT),
+        numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
+      ];
+
+const LEDGER_HEADERS = [
+  'Ngày hạch toán',
+  'Số bút toán, số chứng từ',
+  'Diễn giải',
+  'Tài khoản đối ứng',
+];
+const FOREIGN_LINE_HEADERS = ['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá'];
+const LEDGER_AMOUNT_HEADERS = ['Nợ', 'Có', 'Số dư'];
+const LEDGER_WIDTHS = [18, 34, 48, 20];
+const AMOUNT_WIDTH = 20;
+
+const composeLedgerTitle = ({ account, party }: IAccountLedger, isNarrowed: boolean): string => {
+  if (party !== null) {
+    return `Sổ chi tiết ${account.code} · ${party.code} ${party.name}`;
+  }
+  return `${isNarrowed ? 'Sổ chi tiết' : 'Sổ cái'} tài khoản ${account.code} · ${account.name}`;
+};
+
+/** "Sổ cái", or "Sổ chi tiết" when a filter narrowed it: the lines `q` kept (UC 4.7 bước 13). */
+export const composeLedgerSheet = (
+  ledger: IAccountLedger,
+  isNarrowed: boolean,
+  head: ILedgerFileHead,
+): TLedgerSheet => {
+  const { account, range, lines, openingBalance, closingBalance } = ledger;
+  const showsForeign = account.tracksForeignCurrency;
+  const noForeign: Cell[] = showsForeign ? [null, null, null] : [];
+  const { startsPeriod, endsPeriod, previousRange, to } = range;
+  const openingLabel =
+    startsPeriod || previousRange === null
+      ? 'Số dư đầu kỳ'
+      : `Số dư đến hết ${formatDay(previousRange.to)}`;
+  const closingLabel = endsPeriod ? 'Số dư cuối kỳ' : `Số dư đến hết ${formatDay(to)}`;
+  return {
+    sheet: `Sổ ${account.code}`,
+    columns: [
+      ...LEDGER_WIDTHS,
+      ...noForeign.map(() => AMOUNT_WIDTH),
+      ...LEDGER_AMOUNT_HEADERS.map(() => AMOUNT_WIDTH),
+    ].map((width) => ({ width })),
+    data: [
+      ...composeHead(composeLedgerTitle(ledger, isNarrowed), range, head),
+      [
+        ...LEDGER_HEADERS,
+        ...(showsForeign ? FOREIGN_LINE_HEADERS : []),
+        ...LEDGER_AMOUNT_HEADERS,
+      ].map(headerCell),
+      [
+        null,
+        null,
+        headerCell(openingLabel),
+        null,
+        ...noForeign,
+        null,
+        null,
+        balanceCell(openingBalance),
+      ],
+      ...lines.map((line): Row => [
+        dayCell(line.postingDate),
+        textCell(
+          line.entry.documentNumber === null
+            ? line.entry.entryNumber
+            : `${line.entry.entryNumber} · ${line.entry.documentNumber}`,
+        ),
+        textCell(line.payrollMasked ? HIDDEN_EMPLOYEES : (line.description ?? '')),
+        textCell(line.contraAccountText),
+        ...(showsForeign ? toForeignCells(line) : []),
+        amountCell(line.debit),
+        amountCell(line.credit),
+        balanceCell(line.balance),
+      ]),
+      [
+        null,
+        null,
+        headerCell('Cộng phát sinh'),
+        null,
+        ...noForeign,
+        boldNumberCell(ledger.totalDebit, DONG_FORMAT),
+        boldNumberCell(ledger.totalCredit, DONG_FORMAT),
+        null,
+      ],
+      [
+        null,
+        null,
+        headerCell(closingLabel),
+        null,
+        ...noForeign,
+        null,
+        null,
+        balanceCell(closingBalance),
+      ],
+    ],
+  };
+};
+
+const FIGURE_COLUMNS: readonly { name: keyof IBalanceFigures; header: string }[] = [
+  { name: 'openingDebit', header: 'Dư Nợ đầu kỳ' },
+  { name: 'openingCredit', header: 'Dư Có đầu kỳ' },
+  { name: 'periodDebit', header: 'Phát sinh Nợ' },
+  { name: 'periodCredit', header: 'Phát sinh Có' },
+  { name: 'closingDebit', header: 'Dư Nợ cuối kỳ' },
+  { name: 'closingCredit', header: 'Dư Có cuối kỳ' },
+];
+
+const toFigureCells = (
+  row: IBalanceRowFigures,
+  toCell: (value: number, format: string) => Cell,
+): Cell[] => {
+  const cellOf = (value: number, format: string): Cell =>
+    value === 0 ? null : toCell(value, format);
+  const { foreign } = row;
+  return [
+    ...FIGURE_COLUMNS.map(({ name }) => cellOf(row[name], DONG_FORMAT)),
+    ...(foreign === null
+      ? []
+      : FIGURE_COLUMNS.map(({ name }) => cellOf(Number(foreign[name]), FOREIGN_FORMAT))),
+  ];
+};
+
+interface IFigureTable {
+  /** The two columns before the figures. */
+  headers: readonly [string, string];
+  rows: readonly { names: readonly [string, string]; figures: IBalanceRowFigures }[];
+  total: IBalanceRowFigures;
+  /** The currency of the figures added to those in dong. */
+  currencyCode: string | undefined;
+}
+
+const composeFigureTable = (
+  { headers, rows, total, currencyCode }: IFigureTable,
+  head: readonly Row[],
+): Pick<TLedgerSheet, 'columns' | 'data'> => {
+  const figureHeaders = [
+    ...FIGURE_COLUMNS.map(({ header }) => header),
+    ...(total.foreign === null
+      ? []
+      : FIGURE_COLUMNS.map(({ header }) => `${header} (${currencyCode ?? ''})`)),
+  ];
+  return {
+    columns: [{ width: 20 }, { width: 44 }, ...figureHeaders.map(() => ({ width: AMOUNT_WIDTH }))],
+    data: [
+      ...head,
+      [...headers, ...figureHeaders].map(headerCell),
+      ...rows.map(({ names, figures }): Row => [
+        ...names.map(textCell),
+        ...toFigureCells(figures, numberCell),
+      ]),
+      [headerCell(TOTAL), null, ...toFigureCells(total, boldNumberCell)],
+    ],
+  };
+};
+
+/** UC 4.8 bước 4: the rows of the table, those without a figure only when it shows them. */
+export const composeTrialBalanceSheet = (
+  { range, rows, total }: ITrialBalance,
+  currencyCode: string | undefined,
+  head: ILedgerFileHead,
+): TLedgerSheet => ({
+  sheet: 'Bảng cân đối số phát sinh',
+  ...composeFigureTable(
+    {
+      headers: ['Tài khoản', 'Tên tài khoản'],
+      rows: rows.map((row) => ({ names: [row.account.code, row.account.name], figures: row })),
+      total,
+      currencyCode,
+    },
+    composeHead('Bảng cân đối số phát sinh', range, head),
+  ),
+});
+
+/** UC 4.8 bước 5: one row for each party, and the total of the account. */
+export const composePartyBalancesSheet = (
+  { account, range, rows, total }: IPartyBalances,
+  currencyCode: string | undefined,
+  head: ILedgerFileHead,
+): TLedgerSheet => ({
+  sheet: `Số dư ${account.code}`,
+  ...composeFigureTable(
+    {
+      headers: ['Mã đối tượng', 'Đối tượng'],
+      rows: rows.map((row) => ({
+        names:
+          row.party === null
+            ? ['', row.payrollMasked ? HIDDEN_EMPLOYEES : 'Không có đối tượng']
+            : [row.party.code, row.party.name],
+        figures: row,
+      })),
+      total,
+      currencyCode,
+    },
+    composeHead(`Số dư theo đối tượng · ${account.code} ${account.name}`, range, head),
+  ),
+});
+
+/** `/` cannot be in the name of a file. */
+const dayInName = (day: string): string => formatDay(day).replaceAll('/', '-');
+
+const monthsInName = ({ from, to }: ILedgerRange): string => {
+  const [first, last] = [dayInName(from).slice(3), dayInName(to).slice(3)];
+  return first === last ? first : `${first} đến ${last}`;
+};
+
+/** The names of the three files, days and months with dashes. */
+export const ledgerFileNames = {
+  ledger: ({ account, range }: IAccountLedger, isNarrowed: boolean): string =>
+    `${isNarrowed ? 'Sổ chi tiết' : 'Sổ cái'} ${account.code} (${dayInName(range.from)} đến ${dayInName(range.to)}).xlsx`,
+  trialBalance: ({ range }: ITrialBalance): string =>
+    `Bảng cân đối số phát sinh ${monthsInName(range)}.xlsx`,
+  partyBalances: ({ account, range }: IPartyBalances): string =>
+    `Số dư theo đối tượng ${account.code} ${monthsInName(range)}.xlsx`,
+};
