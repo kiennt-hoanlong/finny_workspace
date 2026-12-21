@@ -13,7 +13,12 @@ import { CashFlowLinesController } from './cash-flow-lines.controller';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
+import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
+import { JournalAmendCheckService } from './journal-amend-check.service';
+import { JournalAmendController } from './journal-amend.controller';
+import { JournalAmendService } from './journal-amend.service';
 import { JournalAttachmentUploadService } from './journal-attachment-upload.service';
+import { JournalAttachmentsService } from './journal-attachments.service';
 import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
@@ -29,6 +34,8 @@ import { JournalEntryReadsController } from './journal-entry-reads.controller';
 import { JournalHistoryService } from './journal-history.service';
 import { JournalNumberingService } from './journal-numbering.service';
 import { JournalPostingService } from './journal-posting.service';
+import { JournalReversalService } from './journal-reversal.service';
+import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
@@ -43,6 +50,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
   controllers: [
     AccountingOverviewController,
     AccountingLookupsController,
+    JournalAmendController,
     GeneralJournalController,
     JournalEntryReadsController,
     JournalEntriesController,
@@ -63,6 +71,12 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalDraftSaveService,
     JournalDraftService,
     JournalPostingService,
+    JournalAmendCheckService,
+    JournalAmendCashFlowService,
+    JournalRevisionsService,
+    JournalAttachmentsService,
+    JournalAmendService,
+    JournalReversalService,
     JournalEntryPreviewService,
     PostingSuggestionStatsService,
     PostingSuggestionsService,

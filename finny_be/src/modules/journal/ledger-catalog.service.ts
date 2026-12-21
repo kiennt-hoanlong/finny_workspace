@@ -316,6 +316,24 @@ export class LedgerCatalogService {
   }
 
   /**
+   * Every period of one fiscal year of the company, oldest first, as they are now. Locks nothing:
+   * the dates a correction may take are offered from it (route 3.1), and the write that follows
+   * locks the period it picks.
+   */
+  async readYearPeriods(
+    tx: TTx,
+    companyId: string,
+    fiscalYearId: string,
+  ): Promise<IPostingPeriod[]> {
+    const rows = await tx.accountingPeriod.findMany({
+      where: { companyId, fiscalYearId },
+      orderBy: { startDate: 'asc' },
+      select: PERIOD_SELECT,
+    });
+    return rows.map(toPostingPeriod);
+  }
+
+  /**
    * The accounts asked for that the company sees, by id; one it does not see is missing from the
    * map. With `lock`, nobody changes them until the transaction ends.
    */

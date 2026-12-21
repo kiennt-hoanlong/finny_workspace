@@ -18,8 +18,6 @@ export interface IActionCheck {
   companyIsActive: boolean;
   /** The period of the posting date is locked (QT-02). */
   periodIsLocked: boolean;
-  /** A reversal of the entry exists, a draft one included (QT-21 g). */
-  hasReversal: boolean;
   hasCashFlowLines: boolean;
 }
 
@@ -34,16 +32,18 @@ const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
  * - Duplicate (QT-77): any entry made by hand, not a reversal and not of a payroll import.
  * - Edit, delete, post a draft: a draft of a payroll import is posted and deleted with the import;
  *   posting is not offered on a locked period.
- * - Amend, cancel (QT-19, QT-28): a posted entry of an open period with no reversal; a reversal
- *   is neither amended nor cancelled.
- * - Reverse (QT-21): a posted entry of the normal kind, not reversed yet.
+ * - Amend, cancel (QT-19, QT-28), reverse (QT-21): a posted entry of the normal kind; a reversal
+ *   is neither amended, cancelled nor reversed. Only the cell, the status, the kind and the company
+ *   count (chốt 18/12 lệ 9, ngoại lệ UF-2): a locked period, a year whose statements are issued, a
+ *   reversal waiting as a draft and a year with no open period leave the button there, and route
+ *   3.1 says why when it is pressed (the box of design 4.5).
  * - Redo: an entry made by hand that was reversed or cancelled.
  * - Attach (QT-11 f): a file comes and goes on a posted or reversed entry of an open period.
  * - Edit cash flow (QT-79): the cash lines of a posted or reversed entry of an open period, not of
  *   a reversal (data-design 5.7).
  */
 export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[] => {
-  const { status, kind, origin, held, companyIsActive, periodIsLocked, hasReversal } = check;
+  const { status, kind, origin, held, companyIsActive, periodIsLocked } = check;
   const can = (action: EPermissionAction): boolean =>
     hasPermission(held, EAuditModule.Fin13, action);
   const canWrite = (action: EPermissionAction): boolean => companyIsActive && can(action);
@@ -51,7 +51,7 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
   const isNormal = kind === EJournalEntryKind.Normal;
   const isPayroll = origin === EJournalEntryOrigin.PayrollImport;
   const isInBooks = status !== Draft;
-  const isOpenPosted = status === Posted && !periodIsLocked;
+  const isNormalPosted = status === Posted && isNormal;
   const isOpenInBooks = (status === Posted || status === Reversed) && !periodIsLocked;
 
   const offered: Record<EJournalEntryAction, boolean> = {
@@ -62,12 +62,9 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
       status === Draft && !isPayroll && canWrite(EPermissionAction.Delete),
     [EJournalEntryAction.Post]:
       status === Draft && !isPayroll && !periodIsLocked && canWrite(EPermissionAction.Post),
-    [EJournalEntryAction.Amend]:
-      isOpenPosted && isNormal && !hasReversal && canWrite(EPermissionAction.AmendPosted),
-    [EJournalEntryAction.Cancel]:
-      isOpenPosted && isNormal && !hasReversal && canWrite(EPermissionAction.AmendPosted),
-    [EJournalEntryAction.Reverse]:
-      status === Posted && isNormal && !hasReversal && canWrite(EPermissionAction.Post),
+    [EJournalEntryAction.Amend]: isNormalPosted && canWrite(EPermissionAction.AmendPosted),
+    [EJournalEntryAction.Cancel]: isNormalPosted && canWrite(EPermissionAction.AmendPosted),
+    [EJournalEntryAction.Reverse]: isNormalPosted && canWrite(EPermissionAction.Post),
     [EJournalEntryAction.Redo]:
       (status === Reversed || status === Cancelled) &&
       isManual &&

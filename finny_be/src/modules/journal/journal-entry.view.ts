@@ -1,4 +1,5 @@
 import {
+  EJournalEntryOrigin,
   ICashFlowLine,
   ICodedRef,
   IJournalAttachment,
@@ -174,20 +175,25 @@ const toLine = (line: TLineViewRow): IJournalEntryLine => ({
 /**
  * QT-59 d, D-13, through `maskPayrollLines` as every reading route: a reader who may not see pay
  * gets one line per account and side of the pay lines, standing at the first of them, without its
- * employee, its description and the dimensions the lines it adds up may not share.
+ * employee, its description and the dimensions the lines it adds up may not share. The lines of a
+ * revision snapshot (route 3.6) go through it too.
  */
-const toVisibleLines = (row: TEntryViewRow, options: IEntryViewOptions): IJournalEntryLine[] => {
-  const lines = row.lines.map((line) => ({
-    view: toLine(line),
-    entryId: row.id,
-    entryOrigin: row.origin,
-    lineNo: line.lineNo,
-    account: { id: line.account.id, code: line.account.code, name: line.account.name },
-    isPayrollItem: line.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
-    debit: line.debit.toNumber(),
-    credit: line.credit.toNumber(),
-    employeeId: line.employee?.id ?? null,
-    contraAccountText: line.contraAccountText,
+export const maskEntryLines = (
+  entry: { id: string; origin: EJournalEntryOrigin },
+  views: readonly IJournalEntryLine[],
+  options: IEntryViewOptions,
+): IJournalEntryLine[] => {
+  const lines = views.map((view) => ({
+    view,
+    entryId: entry.id,
+    entryOrigin: entry.origin,
+    lineNo: view.lineNo,
+    account: view.account,
+    isPayrollItem: view.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
+    debit: view.debit,
+    credit: view.credit,
+    employeeId: view.employee?.id ?? null,
+    contraAccountText: view.contraAccountText,
   }));
   return maskPayrollLines(lines, options).flatMap((visible) => {
     if (!visible.isPayrollTotal) return [visible.line.view];
@@ -293,7 +299,7 @@ export const toJournalEntryView = (
   cancelledBy: toUserRef(row.cancelledBy),
   cancelledAt: row.cancelledAt?.toISOString() ?? null,
   cancelReason: row.cancelReason,
-  lines: toVisibleLines(row, options),
+  lines: maskEntryLines(row, row.lines.map(toLine), options),
   attachments: row.attachments.map(toAttachment),
   cashFlowLines: row.cashFlowLines.map(toCashFlowLine),
   missingAttachmentReasons: composeMissingAttachmentReasons(row),
