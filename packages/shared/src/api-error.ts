@@ -402,6 +402,7 @@ export const EApiErrorCode = {
    * (`entryId`, `params.entryNumber`).
    */
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
+  /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',
   MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',

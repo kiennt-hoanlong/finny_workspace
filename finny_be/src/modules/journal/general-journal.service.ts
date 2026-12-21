@@ -1,11 +1,8 @@
 import {
-  EAuditModule,
   EJournalEntryOrigin,
   EManualEntryControl,
-  EPermissionAction,
   EExchangeRateType,
   GENERAL_JOURNAL_PAGE_SIZE,
-  hasPermission,
   IGeneralJournalLine,
   IGeneralJournalMeta,
   IGeneralJournalQuery,
@@ -22,12 +19,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { visibleAt } from '../accounts/account.view';
 import { pickCurrentPeriodId } from './accounting-overview.rules';
 import { IDayRange, mergeContraAccountTexts, monthOf, readRangeAsk } from './general-journal.rules';
-import {
-  holdsJournalCell,
-  IJournalAccess,
-  JournalAccessService,
-  seesPayroll,
-} from './journal-access.service';
+import { canExportMisa, JournalAccessService, seesPayroll } from './journal-access.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
@@ -342,12 +334,6 @@ export class GeneralJournalService {
     };
   }
 }
-
-/** Catalogue 0 (M-13): the file holds the whole books, payroll included; nothing can be hidden. */
-const canExportMisa = (access: IJournalAccess): boolean =>
-  hasPermission(access.held, EAuditModule.Fin02, EPermissionAction.Export) &&
-  holdsJournalCell(access, EPermissionAction.View) &&
-  seesPayroll(access);
 
 const toJournalLine = (
   row: IJournalRow,

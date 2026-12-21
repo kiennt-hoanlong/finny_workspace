@@ -58,6 +58,11 @@ import { LedgerIntegrityController } from './ledger-integrity.controller';
 import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
 import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { MisaExportReaderService } from './misa-export-reader.service';
+import { MisaExportWriterService } from './misa-export-writer.service';
+import { MisaExportsController } from './misa-exports.controller';
+import { MisaExportsService } from './misa-exports.service';
+import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
@@ -83,6 +88,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     BalanceReconciliationController,
     LedgerIntegrityController,
     LedgerBooksController,
+    MisaExportsController,
   ],
   providers: [
     LedgerWriteService,
@@ -131,6 +137,10 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     AccountLedgerService,
     LedgerBalanceTablesService,
     LedgerExportService,
+    MisaRuleCatalogService,
+    MisaExportReaderService,
+    MisaExportWriterService,
+    MisaExportsService,
   ],
   exports: [
     LedgerWriteService,

@@ -15,7 +15,9 @@ import {
   EJournalRevisionKind,
   ELedgerCheckType,
   ELedgerIntegrityRunKind,
+  EMisaChoiceStatus,
   EMisaExportSheet,
+  EMisaTransferMode,
   EPayrollImportStatus,
   EReconciliationRunKind,
   EReconciliationRunStatus,
@@ -51,6 +53,9 @@ const ENUMS: readonly (readonly [name: string, database: TValues, shared: TValue
   ['LedgerIntegrityRunKind', $Enums.LedgerIntegrityRunKind, ELedgerIntegrityRunKind],
   ['PayrollImportStatus', $Enums.PayrollImportStatus, EPayrollImportStatus],
   ['MisaExportSheet', $Enums.MisaExportSheet, EMisaExportSheet],
+  // FIN-02 owns these two: the export to MISA reads them.
+  ['MisaTransferMode', $Enums.MisaTransferMode, EMisaTransferMode],
+  ['MisaChoiceStatus', $Enums.MisaChoiceStatus, EMisaChoiceStatus],
   ['StoredFilePurpose', $Enums.StoredFilePurpose, EStoredFilePurpose],
 ];
 

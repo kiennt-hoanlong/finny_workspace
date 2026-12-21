@@ -11,7 +11,7 @@ import {
 } from '@finny/shared';
 import { Cell, Row, Sheet } from 'write-excel-file/node';
 import { BUSINESS_TIME_ZONE } from '../../common/rules/calendar';
-import { toDateColumn } from '../../database/date-column';
+import { dayCell, DONG_FORMAT, headerCell, numberCell, textCell } from './workbook-cells';
 
 /**
  * The Excel files of the ledger and of the balance tables (QT-38): the rows, columns and figures of
@@ -29,25 +29,11 @@ export interface ILedgerFileHead {
   exportedAt: Date;
 }
 
-const DONG_FORMAT = '#,##0';
 const FOREIGN_FORMAT = '#,##0.00';
 const RATE_FORMAT = '#,##0.######';
-const DAY_FORMAT = 'dd/mm/yyyy';
 const HIDDEN_EMPLOYEES = 'Nhân viên (đã ẩn)';
 const TOTAL = 'Tổng cộng';
 
-/**
- * A text cell, whatever it reads like. The type is what keeps "=1+1" or "+84…" from being taken
- * for a formula: every text someone typed goes through here, never as a bare value.
- */
-const textCell = (value: string): Cell => ({ value, type: String, format: '@' });
-const headerCell = (value: string): Cell => ({ value, type: String, fontWeight: 'bold' });
-const dayCell = (day: string): Cell => ({
-  value: toDateColumn(day),
-  type: Date,
-  format: DAY_FORMAT,
-});
-const numberCell = (value: number, format: string): Cell => ({ value, type: Number, format });
 const boldNumberCell = (value: number, format: string): Cell => ({
   value,
   type: Number,
