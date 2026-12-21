@@ -23,6 +23,9 @@ export const getSuggestedPairs = (suggestion: TPostingSuggestion): ISuggestedPai
 export const placeInRows = (emptyRows: number[], rowCount: number, count: number): number[] =>
   Array.from({ length: count }, (_, at) => emptyRows[at] ?? rowCount + at - emptyRows.length);
 
+/** A description of digits alone says nothing: the backend drops the digits (QT-42), then refuses. */
+const hasWords = (description: string): boolean => /[^\d\s]/.test(description);
+
 const firstOf = (refs: (ICodedRef | null)[]): string | undefined =>
   refs.find((ref) => ref !== null)?.id;
 
@@ -31,9 +34,10 @@ const firstOf = (refs: (ICodedRef | null)[]): string | undefined =>
  * first expense item of the rows. `null` while the form has none of the three.
  */
 export const getSuggestionQuery = (
-  description: string,
+  typed: string,
   values: Pick<TEntryFormValues, 'inputMode' | 'lines' | 'pairs'>,
 ): IPostingSuggestionQuery | null => {
+  const description = hasWords(typed) ? typed : '';
   const sides =
     values.inputMode === EJournalEntryInputMode.Pair
       ? values.pairs.flatMap((pair) => [pair.debit, pair.credit])
