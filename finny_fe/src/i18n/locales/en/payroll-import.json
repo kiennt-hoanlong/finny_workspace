@@ -153,6 +153,7 @@
       "done_other": "Posted the payroll import of {{month}}: {{count}} employees, {{first}} to {{last}}",
       "blocked_one": "Not posted: {{count}} entry has errors, so no entry of the import was posted. Open each entry to correct it",
       "blocked_other": "Not posted: {{count}} entries have errors, so no entry of the import was posted. Open each entry to correct it",
+      "periodLocked": "Period {{period}} is locked. Ask someone who may reopen periods in FIN-02 to reopen it, then post",
       "failed": "The import was not posted and its entries stay drafts. Try again in a few minutes"
     },
     "cancel": {

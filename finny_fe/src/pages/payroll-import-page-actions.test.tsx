@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -115,6 +120,47 @@ describe('PayrollImportPage actions', () => {
       within(alert).getByText(/^Tổng Nợ và tổng Có chưa bằng nhau, lệch 500\.000/),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/ledger/payroll-imports/pi-2026-09');
+  });
+
+  it('counts the entries at fault, not what is wrong with them', async () => {
+    const [issue] = payrollImportRefusalFixtures.postBlocked.body.details;
+    refuse('post', '*/payroll-imports/:id/post', {
+      status: 422,
+      body: {
+        code: EApiErrorCode.PayrollImportPostBlocked,
+        details: [issue, { ...issue, lineNo: 3 }],
+      },
+    });
+    await renderImport('pi-2026-09', [View, Post]);
+
+    const dialog = await openDialog('Ghi sổ lần nhập');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi sổ' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Chưa ghi sổ được: 1 bút toán còn lỗi');
+    expect(within(alert).getAllByRole('link')).toHaveLength(1);
+    expect(within(alert).getByText(/^Dòng 3: /)).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'the period was locked since the import was made',
+      { code: EApiErrorCode.PeriodLocked, mentions: ['2026-09'] },
+      'Kỳ 09/2026 đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi ghi sổ',
+    ],
+    [
+      'the company names no chief accountant',
+      { code: EApiErrorCode.ChiefAccountantMissing },
+      'Công ty chưa khai kế toán trưởng',
+    ],
+  ])('says why posting is refused when %s', async (_case, body, text) => {
+    refuse('post', '*/payroll-imports/:id/post', { status: 409, body });
+    await renderImport('pi-2026-09', [View, Post]);
+
+    const dialog = await openDialog('Ghi sổ lần nhập');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi sổ' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(text);
   });
 
   it('says nothing was posted when posting failed on the way (UC 4.16 7b)', async () => {

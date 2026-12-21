@@ -2,8 +2,10 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { formatJournalErrorCode, readLockedPeriod } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
+import { formatSalaryMonth } from './format';
 import { readPayrollImportEntryIssues } from './issues';
 
 import type { IJournalIssue } from '@finny/shared';
@@ -28,31 +30,38 @@ const OWN_CODES = [
 ] as const;
 
 /**
- * The words for a refused "Ghi sổ", "Hủy lần nhập" or "Xóa lần nhập" (routes 8.6 to 8.8). A post
- * that failed on the way is told as UC 4.16 7b tells it: nothing was posted. `null` while nothing
- * was refused.
+ * The words for a refused "Ghi sổ", "Hủy lần nhập" or "Xóa lần nhập" (routes 8.6 to 8.8): those of
+ * the import, then the ones the journal says for every write. A post that failed on the way is told
+ * as UC 4.16 7b tells it: nothing was posted. `null` while nothing was refused.
  */
 export const usePayrollImportActionProblem = (
   action: TPayrollImportAction,
   error: Error | null,
 ): IPayrollImportActionProblem | null => {
   const { t } = useTranslation('payrollImport');
+  const { t: tJournal } = useTranslation('journal');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   if (!error) return null;
 
   const issues = readPayrollImportEntryIssues(error);
   if (issues.length > 0) {
     const key = action === 'cancel' ? 'action.cancel.blocked' : 'action.post.blocked';
-    return { text: t(key, { count: issues.length }), issues };
+    // An entry with several things wrong is one entry to open.
+    const count = new Set(issues.map(({ entryId }) => entryId)).size;
+    return { text: t(key, { count }), issues };
   }
   const ownCode = OWN_CODES.find((code) => hasErrorCode(error, code));
   if (ownCode) return { text: t(`action.error.${ownCode}`), issues };
-  if (hasErrorCode(error, EApiErrorCode.LedgerBusy)) {
-    return { text: t('journal:errors.LEDGER_BUSY'), issues };
+  // Only posting is refused this way: a cancellation names the period entry by entry.
+  const lockedPeriod = readLockedPeriod(error);
+  if (lockedPeriod) {
+    const period = formatSalaryMonth(lockedPeriod);
+    return { text: t('action.post.periodLocked', { period }), issues };
   }
-  if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
-    return { text: t('journal:errors.COMPANY_INACTIVE', { company }), issues };
-  }
+  const journalText = isApiError(error)
+    ? formatJournalErrorCode(tJournal, error.code, company)
+    : null;
+  if (journalText) return { text: journalText, issues };
   if (action === 'post' && isApiError(error) && error.status >= SERVER_ERROR) {
     return { text: t('action.post.failed'), issues };
   }

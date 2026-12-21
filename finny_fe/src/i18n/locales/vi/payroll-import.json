@@ -153,6 +153,7 @@
       "done_other": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
       "blocked_one": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
       "blocked_other": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
+      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi ghi sổ",
       "failed": "Chưa ghi sổ được lần nhập, các bút toán giữ nguyên Nháp. Hãy thử lại sau ít phút"
     },
     "cancel": {
