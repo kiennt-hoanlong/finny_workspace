@@ -119,6 +119,36 @@ describe('the notices of the books', () => {
     ).toContain('thiếu số bút toán BT-2027-00032, BT-2027-00033 và 5 số khác.');
   });
 
+  it.each([
+    [
+      ELedgerCheckType.PeriodChecksum,
+      [],
+      'mã kiểm tra sổ không khớp, sổ đã bị thay đổi sau khi khóa kỳ',
+    ],
+    [
+      ELedgerCheckType.EntryChecksum,
+      ['BT-2027-00003'],
+      'bút toán BT-2027-00003 có mã kiểm tra khác mã đã lưu, sổ đã bị sửa ngoài Finny',
+    ],
+  ])(
+    'says who pressed "Kiểm tra sổ" when it finds %s (FIN-02 Bảng 3.1 row 4)',
+    (checkType, entryNumbers, found) => {
+      expect(
+        composeStoredMail(ENotificationKind.LedgerTamperControl, {
+          companyName: 'Hoàn Long',
+          checkType,
+          months: ['2027-12'],
+          detectedAt: '2028-02-15T03:00:00.000Z',
+          entryNumbers,
+          moreCount: 0,
+          actor: 'Kế toán trưởng',
+        })?.text,
+      ).toBe(
+        `Kế toán trưởng vừa bấm Kiểm tra sổ kỳ 12/2027 của Hoàn Long lúc 10:00 15/02/2028: ${found}. Hệ thống đã mở sự cố sửa dữ liệu. Hãy mở sự cố để theo dõi`,
+      );
+    },
+  );
+
   it('tells the administrators neither an entry nor a figure (row 17)', () => {
     const facts = {
       companyName: 'Hoàn Long',

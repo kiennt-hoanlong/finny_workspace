@@ -1,0 +1,175 @@
+import { EJournalEntryStatus, ON_BOOK_ENTRY_STATUSES } from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { toDateColumn } from '../../database/date-column';
+
+type TTx = Prisma.TransactionClient;
+
+/** A row of a catalogue of FIN-02, by the column of an entry or of its lines that names it. */
+export type TCatalogueRow =
+  | { accountId: string }
+  | { expenseItemId: string }
+  | { projectId: string }
+  | { projectItemId: string }
+  | { fundSourceId: string }
+  | { documentTypeId: string }
+  | { templateId: string };
+
+/** What an account still holds for one company, currency and party. Debit is positive. */
+export interface IAccountRemainder {
+  companyId: string;
+  currencyCode: string;
+  /** Both `null`: what the account holds for nobody, or what its lines without a party left. */
+  partnerId: string | null;
+  employeeId: string | null;
+  /** In dong. */
+  balance: number;
+  /** In `currencyCode`; 0 for an account kept in dong. */
+  foreignBalance: number;
+}
+
+/** What the books say is left in a fund source. Debit is positive. */
+export interface IFundSourceBalance {
+  /** In dong. */
+  balance: number;
+  /** In the currency of the source, 0 for one in dong: what QT-59 g asks of a foreign one. */
+  foreignBalance: number;
+}
+
+const ON_BOOKS: Prisma.JournalEntryWhereInput = { status: { in: [...ON_BOOK_ENTRY_STATUSES] } };
+
+const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput =>
+  'documentTypeId' in row || 'templateId' in row ? row : { lines: { some: row } };
+
+/**
+ * What FIN-13 tells FIN-02 before a row of a catalogue is changed, deleted or put out of use
+ * (fin02-needs C7 to C11). Everything runs in the transaction of the caller and locks nothing.
+ *
+ * To act on an answer, the transaction has to be READ COMMITTED and to hold the row asked about FOR
+ * UPDATE before it asks: a posting holds the rows its lines name FOR SHARE until it ends, so what
+ * is read after that lock is all there is. `prisma.serializable` does not do: its snapshot is older
+ * than the lock, and what was posted while it waited stays unseen.
+ *
+ * A numbering rule and a rule of MISA say by themselves that they were used: `lockedAt` and
+ * `firstUsedAt`, set by the first number given and by the first export.
+ */
+@Injectable()
+export class CatalogueUsageService {
+  /**
+   * An entry names the row, a draft as one in the books; a cancelled one does not count (FIN-02
+   * QT-09 a). Of one company, or of any.
+   */
+  hasLiveEntry(tx: TTx, row: TCatalogueRow, companyId?: string): Promise<boolean> {
+    return this.exists(tx, {
+      ...entriesNaming(row),
+      companyId,
+      status: { not: EJournalEntryStatus.Cancelled },
+    });
+  }
+
+  /** The same, cancelled entries too: the row was used and cannot be deleted (FIN-02 QT-02). */
+  hasEntry(tx: TTx, row: TCatalogueRow, companyId?: string): Promise<boolean> {
+    return this.exists(tx, { ...entriesNaming(row), companyId });
+  }
+
+  /** FIN-02 QT-36 a: the first entry posted in the year locks its policies. */
+  yearHasPostedEntry(tx: TTx, companyId: string, fiscalYearId: string): Promise<boolean> {
+    return this.exists(tx, { ...ON_BOOKS, companyId, fiscalYearId });
+  }
+
+  /** Any entry of the year, a draft or a cancelled one too: the year cannot be deleted. */
+  yearHasEntry(tx: TTx, companyId: string, fiscalYearId: string): Promise<boolean> {
+    return this.exists(tx, { companyId, fiscalYearId });
+  }
+
+  companyHasPostedEntry(tx: TTx, companyId: string): Promise<boolean> {
+    return this.exists(tx, { ...ON_BOOKS, companyId });
+  }
+
+  /** FIN-02 QT-75 c: the year gave an entry number, so the rule changes from the next one only. */
+  async yearHasEntryNumber(tx: TTx, companyId: string, fiscalYearId: string): Promise<boolean> {
+    const counter = await tx.journalNumberCounter.findUnique({
+      where: { companyId_fiscalYearId: { companyId, fiscalYearId } },
+      select: { lastSeq: true },
+    });
+    return counter !== null && counter.lastSeq > 0;
+  }
+
+  /**
+   * FIN-02 QT-10: what is left on the account over every day, for each currency and party; nothing
+   * when it is all settled. 5.000.000 owed by one customer and to another is two rows, not none.
+   * Of one company, or of all of them for an account they share.
+   */
+  async findAccountRemainders(
+    tx: TTx,
+    accountId: string,
+    companyId?: string,
+  ): Promise<IAccountRemainder[]> {
+    const ofCompany =
+      companyId === undefined ? Prisma.empty : Prisma.sql`AND "companyId" = ${companyId}`;
+    // What the parties do not explain is a row of its own: a line may name nobody, and an account
+    // may have begun to ask for a party after its first entries.
+    return tx.$queryRaw<IAccountRemainder[]>`
+      WITH "party" AS (
+        SELECT "companyId", "currencyCode", "partnerId", "employeeId",
+          SUM("debit" - "credit") AS "balance",
+          SUM("foreignDebit" - "foreignCredit") AS "foreignBalance"
+        FROM "account_party_balances" WHERE "accountId" = ${accountId} ${ofCompany}
+        GROUP BY "companyId", "currencyCode", "partnerId", "employeeId"
+      ), "remainder" AS (
+        SELECT * FROM "party"
+        UNION ALL
+        SELECT "companyId", "currencyCode", NULL, NULL, SUM("balance"), SUM("foreignBalance")
+        FROM (
+          SELECT "companyId", "currencyCode", "debit" - "credit" AS "balance",
+            "foreignDebit" - "foreignCredit" AS "foreignBalance"
+          FROM "account_balances" WHERE "accountId" = ${accountId} ${ofCompany}
+          UNION ALL
+          SELECT "companyId", "currencyCode", -"balance", -"foreignBalance" FROM "party"
+        ) AS "all"
+        GROUP BY "companyId", "currencyCode"
+      )
+      SELECT "companyId", "currencyCode", "partnerId", "employeeId",
+        "balance"::double precision AS "balance",
+        "foreignBalance"::double precision AS "foreignBalance"
+      FROM "remainder" WHERE "balance" <> 0 OR "foreignBalance" <> 0
+      ORDER BY "companyId", "currencyCode", "partnerId", "employeeId"`;
+  }
+
+  /**
+   * FIN-02 QT-59 g: what the books leave in each fund source, by the entries posted up to `asOf`
+   * (`YYYY-MM-DD`), or all of them. Every source asked for has a balance, 0 for one never used.
+   */
+  async readFundSourceBalances(
+    tx: TTx,
+    fundSourceIds: readonly string[],
+    asOf?: string,
+  ): Promise<Map<string, IFundSourceBalance>> {
+    const balances = new Map<string, IFundSourceBalance>(
+      fundSourceIds.map((id) => [id, { balance: 0, foreignBalance: 0 }]),
+    );
+    const upTo =
+      asOf === undefined ? Prisma.empty : Prisma.sql`AND l."postingDate" <= ${toDateColumn(asOf)}`;
+    const rows = await tx.$queryRaw<(IFundSourceBalance & { id: string })[]>`
+      SELECT l."fundSourceId" AS "id",
+        SUM(l."debit" - l."credit")::double precision AS "balance",
+        COALESCE(SUM(CASE
+          WHEN e."currencyCode" <> s."currencyCode" THEN 0
+          WHEN l."debit" > 0 THEN l."foreignAmount"
+          ELSE -l."foreignAmount" END), 0)::double precision AS "foreignBalance"
+      FROM "journal_entry_lines" l
+      JOIN "journal_entries" e ON e."id" = l."journalEntryId"
+      JOIN "cash_sources" s ON s."id" = l."fundSourceId"
+      WHERE l."fundSourceId" = ANY(${[...fundSourceIds]}::text[])
+        AND e."status"::text = ANY(${[...ON_BOOK_ENTRY_STATUSES]}::text[]) ${upTo}
+      GROUP BY l."fundSourceId"`;
+    for (const { id, balance, foreignBalance } of rows) {
+      balances.set(id, { balance, foreignBalance });
+    }
+    return balances;
+  }
+
+  private async exists(tx: TTx, where: Prisma.JournalEntryWhereInput): Promise<boolean> {
+    return (await tx.journalEntry.findFirst({ where, select: { id: true } })) !== null;
+  }
+}

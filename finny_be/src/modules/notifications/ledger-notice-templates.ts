@@ -68,6 +68,7 @@ const tamperFactsSchema = z.object({
 const tamperSchema = tamperFactsSchema.extend({
   entryNumbers: z.array(z.string()),
   moreCount: z.number().int().nonnegative(),
+  actor: z.string().optional(),
 }) satisfies z.ZodType<ILedgerTamperNotice>;
 
 const tamperAdminSchema = tamperFactsSchema.extend({
@@ -105,6 +106,12 @@ const describeTampering = (notice: ILedgerTamperNotice): string => {
       return `${books} thiếu số bút toán ${listNumbers(notice)}`;
   }
 };
+
+/** What "Kiểm tra sổ" found: the words of FIN-02 Bảng 3.1 row 4 when it is the code of the period. */
+const describeCheckedPeriod = (notice: ILedgerTamperNotice): string =>
+  notice.checkType === ELedgerCheckType.EntryChecksum
+    ? `bút toán ${listNumbers(notice)} có mã kiểm tra khác mã đã lưu, sổ đã bị sửa ngoài Finny`
+    : 'mã kiểm tra sổ không khớp, sổ đã bị thay đổi sau khi khóa kỳ';
 
 const FAILED_WORK: Readonly<
   Record<TLedgerCheckWork, { subject: string; name: string; after: string }>
@@ -171,6 +178,12 @@ export const composeLedgerMail = (
     }
     case ENotificationKind.LedgerTamperControl: {
       const notice = tamperSchema.parse(payload);
+      if (notice.actor !== undefined) {
+        return {
+          subject: controlSubject,
+          text: `${notice.actor} vừa bấm Kiểm tra sổ kỳ ${listMonths(notice.months)} của ${notice.companyName} lúc ${at(notice.detectedAt)}: ${describeCheckedPeriod(notice)}. Hệ thống đã mở sự cố sửa dữ liệu. Hãy mở sự cố để theo dõi`,
+        };
+      }
       return {
         subject: controlSubject,
         text: `Kiểm tra hằng đêm lúc ${at(notice.detectedAt)} thấy ${describeTampering(notice)}. Hệ thống đã mở sự cố sửa dữ liệu. ${notice.companyName} chưa khóa kỳ và chưa tính lại số dư từ sổ được cho tới khi sự cố được giải quyết`,

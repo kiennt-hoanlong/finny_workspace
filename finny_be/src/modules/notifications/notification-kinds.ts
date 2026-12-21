@@ -435,6 +435,8 @@ export interface ILedgerTamperNotice extends ILedgerTamperFacts {
   entryNumbers: string[];
   /** How many more there are. */
   moreCount: number;
+  /** The role of who pressed "Kiểm tra sổ" (FIN-02 QT-22 g); left out when the night found it. */
+  actor?: string;
 }
 
 /** For administrators, who see no figure of the books and no entry number (QT-59 c). */
