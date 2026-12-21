@@ -63,11 +63,13 @@ export const AppLayout = () => {
           }
         />
         <main className={styles.main}>
-          <LoginNotice />
-          <WorkingCompanyNotice />
-          <PasswordChangeGate>
-            <Outlet />
-          </PasswordChangeGate>
+          <div className={styles.content}>
+            <LoginNotice />
+            <WorkingCompanyNotice />
+            <PasswordChangeGate>
+              <Outlet />
+            </PasswordChangeGate>
+          </div>
         </main>
       </div>
       <SidebarDrawer

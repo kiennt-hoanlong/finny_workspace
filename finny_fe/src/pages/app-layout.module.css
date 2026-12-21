@@ -15,14 +15,22 @@
   min-width: 0;
 }
 
-/* Figma "Content": the page on the muted background, scrolling under the header. */
+/* The box that scrolls under the header. No padding here: sticky elements stop at the padding of
+   the box that scrolls, so the header of a grid would leave a gap where its rows show through. */
 .main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--mindra-space-4);
   min-height: 0;
-  padding: var(--mindra-container-padding);
   overflow-y: auto;
   background: var(--mindra-muted);
+}
+
+/* Figma "Content": the page and the space around it. A short page still fills the screen. */
+.content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-container-padding);
 }
