@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  EPayrollImportSkipReason,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -96,9 +101,36 @@ describe('PayrollImportPage', () => {
     expect(header).toHaveTextContent('Mã nhân viênChức danhLý do');
     // A code the company has no record of has no job title (L2).
     expect(rows.map((row) => row.textContent)).toEqual([
-      'NV-0031Mã nhân viên không có trong danh mục nhân viên',
-      'NV-0012Nhân viên khoNhân viên đã nghỉ việc trước tháng 09/2026',
+      'NV-0031Dòng 9Mã nhân viên không có trong danh mục nhân viên',
+      'NV-0012Dòng 14Nhân viên khoNhân viên đã nghỉ việc trước tháng 09/2026',
     ]);
+  });
+
+  it('says which row of the file was left out for having no employee code', async () => {
+    server.use(
+      http.get('*/payroll-imports/:id', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...payrollImportDraftDetailFixture,
+            skippedCount: 1,
+            skipped: [
+              {
+                lineNo: 5,
+                employeeCode: '',
+                jobTitle: null,
+                reason: EPayrollImportSkipReason.EmployeeNotFound,
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    await renderImport();
+
+    const skipped = screen.getByRole('region', { name: 'Nhân viên bị bỏ qua' });
+    const [, row] = within(skipped).getAllByRole('row');
+    expect(row).toHaveTextContent(/^Để trốngDòng 5/);
   });
 
   it('totals each amount column of the file, in the order of the template (UC 4.16 bước 4)', async () => {

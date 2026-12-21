@@ -57,16 +57,39 @@
     "import": "Import",
     "importing": "Importing…"
   },
+  "fileColumn": {
+    "employeeCode": "Mã nhân viên",
+    "salaryMonth": "Tháng lương",
+    "salary": "Lương",
+    "allowance": "Phụ cấp",
+    "employeeSocialInsurance": "BHXH nhân viên",
+    "employeeHealthInsurance": "BHYT nhân viên",
+    "employeeUnemploymentInsurance": "BHTN nhân viên",
+    "personalIncomeTax": "Thuế TNCN",
+    "netPay": "Thực lĩnh",
+    "expenseAccount": "Tài khoản chi phí",
+    "companySocialInsurance": "BHXH công ty",
+    "companyHealthInsurance": "BHYT công ty",
+    "companyUnemploymentInsurance": "BHTN công ty",
+    "unionFee": "Kinh phí công đoàn",
+    "advanceDeduction": "Tạm ứng trừ lương",
+    "otherDeduction": "Khoản trừ khác",
+    "department": "Phòng ban"
+  },
+  "filePlace": {
+    "row": "Row {{line}}",
+    "cell": "Row {{line}}, column {{columns}}"
+  },
   "fileIssue": {
     "TEMPLATE_MISMATCH": "The file does not match the template. Download the template and import again",
     "NOTHING_TO_IMPORT": "The file has no row to import: it is empty, or every employee in it was skipped. Check the file and import again",
-    "EMPLOYEE_DUPLICATE": "Row {{line}}: employee code {{employeeCode}} is already on row {{firstLine}}. One row per employee",
-    "MONTH_MISMATCH": "Row {{line}}: payroll month {{salaryMonth}} differs from the chosen month {{selectedMonth}}",
-    "NET_PAY_MISMATCH": "Row {{line}}: net pay {{netPay}} differs from salary plus allowance minus insurance, tax, advance and other deductions, which is {{expected}}. Correct the amount",
-    "EXPENSE_ACCOUNT_INVALID": "Row {{line}}: expense account {{accountCode}} cannot be used. Choose a detail account under 154, 622, 641, 642",
-    "AMOUNT_INVALID": "Row {{line}}: invalid amount. The salary must be above 0, the other amounts not negative, and all in whole dong",
-    "DEPARTMENT_REQUIRED": "Row {{line}}: expense account {{accountCode}} requires a department and the Department cell is empty. Enter a department code",
-    "DEPARTMENT_INVALID": "Row {{line}}: department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01 FIN_Quan tri va phan quyen"
+    "EMPLOYEE_DUPLICATE": "{{place}}: employee code {{employeeCode}} is already on row {{firstLine}}. One row per employee",
+    "MONTH_MISMATCH": "{{place}}: payroll month {{salaryMonth}} differs from the chosen month {{selectedMonth}}",
+    "NET_PAY_MISMATCH": "{{place}}: net pay {{netPay}} differs from salary plus allowance minus insurance, tax, advance and other deductions, which is {{expected}}. Correct the amount",
+    "EXPENSE_ACCOUNT_INVALID": "{{place}}: expense account {{accountCode}} cannot be used. Choose a detail account under 154, 622, 641, 642",
+    "AMOUNT_INVALID": "{{place}}: invalid amount. The salary must be above 0, the other amounts not negative, and all in whole dong",
+    "DEPARTMENT_REQUIRED": "{{place}}: expense account {{accountCode}} requires a department and the Department cell is empty. Enter a department code",
+    "DEPARTMENT_INVALID": "{{place}}: department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01 FIN_Quan tri va phan quyen"
   },
   "detail": {
     "crumb": "Payroll {{month}}",
@@ -99,6 +122,7 @@
         "jobTitle": "Job title",
         "reason": "Reason"
       },
+      "noCode": "No code",
       "reason": {
         "EMPLOYEE_NOT_FOUND": "The employee code is not in the employee list",
         "EMPLOYEE_RESIGNED": "The employee left before {{month}}"

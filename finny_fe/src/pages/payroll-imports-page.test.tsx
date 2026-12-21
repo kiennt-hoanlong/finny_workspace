@@ -337,7 +337,7 @@ describe('PayrollImportsPage', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    it('lists everything wrong with a refused file, each with its row (UC 4.16 2c to 2k)', async () => {
+    it('lists everything wrong with a refused file, each with its row and column (UC 4.16 2c to 2k)', async () => {
       refuseUploadWith(payrollImportRefusalFixtures.fileInvalid);
       const { router } = await renderPageSignedIn();
 
@@ -352,13 +352,13 @@ describe('PayrollImportsPage', () => {
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual([
-        'Dòng 2: thực lĩnh 19.800.000 khác lương cộng phụ cấp trừ bảo hiểm, thuế, tạm ứng và khoản trừ khác là 19.780.000. Hãy sửa số',
-        'Dòng 2: tài khoản chi phí 6429 không dùng được. Hãy chọn tài khoản chi tiết thuộc 154, 622, 641, 642',
-        'Dòng 3: tháng lương 08/2026 khác tháng đã chọn 09/2026',
-        'Dòng 3: số tiền không hợp lệ. Lương phải lớn hơn 0, các khoản khác không âm và là số đồng nguyên',
-        'Dòng 3: tài khoản chi phí 6421 bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban',
-        'Dòng 5: mã nhân viên NV-0001 đã có ở dòng 2. Mỗi nhân viên một dòng',
-        'Dòng 5: phòng ban KTX không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 FIN_Quan tri va phan quyen',
+        'Dòng 2, cột Thực lĩnh: thực lĩnh 19.800.000 khác lương cộng phụ cấp trừ bảo hiểm, thuế, tạm ứng và khoản trừ khác là 19.780.000. Hãy sửa số',
+        'Dòng 2, cột Tài khoản chi phí: tài khoản chi phí 6429 không dùng được. Hãy chọn tài khoản chi tiết thuộc 154, 622, 641, 642',
+        'Dòng 3, cột Tháng lương: tháng lương 08/2026 khác tháng đã chọn 09/2026',
+        'Dòng 3, cột Lương, Phụ cấp: số tiền không hợp lệ. Lương phải lớn hơn 0, các khoản khác không âm và là số đồng nguyên',
+        'Dòng 3, cột Phòng ban: tài khoản chi phí 6421 bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban',
+        'Dòng 5, cột Mã nhân viên: mã nhân viên NV-0001 đã có ở dòng 2. Mỗi nhân viên một dòng',
+        'Dòng 5, cột Phòng ban: phòng ban KTX không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 FIN_Quan tri va phan quyen',
       ]);
       expect(within(dialog).getByLabelText(/^Tệp bảng lương/)).toBeInvalid();
       expect(router.state.location.pathname).toBe('/');

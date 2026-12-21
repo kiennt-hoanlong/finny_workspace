@@ -5,8 +5,9 @@ import { useSessionQuery } from '@/features/auth';
 import { formatMonth, readLockedPeriod } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
-import { composeFileIssueParams, formatSalaryMonth } from './format';
+import { formatSalaryMonth } from './format';
 import { readCatchUpRange, readMonthTakenImportId, readPayrollFileIssues } from './issues';
+import { usePayrollFileIssueText } from './use-payroll-file-issue-text';
 
 import type { IAccountingCatchUpRange, IPayrollFileIssue } from '@finny/shared';
 
@@ -42,6 +43,7 @@ export const useImportPayrollProblem = ({
 }: IRefusedImport): IImportPayrollProblem | null => {
   const { t } = useTranslation(['payrollImport', 'journal', 'common']);
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
+  const describeIssue = usePayrollFileIssueText();
   if (!error) return null;
 
   const month = salaryMonth ? formatSalaryMonth(salaryMonth) : '';
@@ -50,8 +52,7 @@ export const useImportPayrollProblem = ({
     const [only] = issues;
     // One thing wrong with the file as a whole, as a file that is not the template: its sentence.
     if (only && issues.length === 1 && only.lineNo === undefined) {
-      const text = t(`payrollImport:fileIssue.${only.code}`, composeFileIssueParams(only));
-      return { ...NOTHING_ELSE, field: 'file', text };
+      return { ...NOTHING_ELSE, field: 'file', text: describeIssue(only) };
     }
     const text = t('payrollImport:dialog.file.refused', { count: issues.length });
     return { field: 'file', text, takenImportId: null, issues };

@@ -1,9 +1,10 @@
-import { EPayrollFileIssueCode } from '@finny/shared';
+import { EPayrollFileIssueCode, EPayrollImportColumn } from '@finny/shared';
 
 import {
   composeFileIssueParams,
   formatSalaryMonth,
   isCatchUpMonth,
+  listFaultyColumns,
   parseSalaryMonth,
 } from './format';
 
@@ -40,6 +41,30 @@ describe('isCatchUpMonth', () => {
   it('leaves out the months before and after it', () => {
     expect(isCatchUpMonth('2025-06', range)).toBe(false);
     expect(isCatchUpMonth('2027-01', range)).toBe(false);
+  });
+});
+
+describe('listFaultyColumns', () => {
+  const { Allowance, NetPay, Salary } = EPayrollImportColumn;
+
+  it('gives the column an issue names', () => {
+    expect(
+      listFaultyColumns({ code: EPayrollFileIssueCode.NetPayMismatch, field: NetPay }),
+    ).toEqual([NetPay]);
+  });
+
+  it('gives every column at fault where the backend lists them, the ones it knows', () => {
+    expect(
+      listFaultyColumns({
+        code: EPayrollFileIssueCode.AmountInvalid,
+        field: Salary,
+        params: { columns: [Salary, Allowance, 'bonus'] },
+      }),
+    ).toEqual([Salary, Allowance]);
+  });
+
+  it('gives none for an issue of the whole file', () => {
+    expect(listFaultyColumns({ code: EPayrollFileIssueCode.TemplateMismatch })).toEqual([]);
   });
 });
 

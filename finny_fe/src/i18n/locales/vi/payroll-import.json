@@ -57,16 +57,39 @@
     "import": "Nhập",
     "importing": "Đang nhập…"
   },
+  "fileColumn": {
+    "employeeCode": "Mã nhân viên",
+    "salaryMonth": "Tháng lương",
+    "salary": "Lương",
+    "allowance": "Phụ cấp",
+    "employeeSocialInsurance": "BHXH nhân viên",
+    "employeeHealthInsurance": "BHYT nhân viên",
+    "employeeUnemploymentInsurance": "BHTN nhân viên",
+    "personalIncomeTax": "Thuế TNCN",
+    "netPay": "Thực lĩnh",
+    "expenseAccount": "Tài khoản chi phí",
+    "companySocialInsurance": "BHXH công ty",
+    "companyHealthInsurance": "BHYT công ty",
+    "companyUnemploymentInsurance": "BHTN công ty",
+    "unionFee": "Kinh phí công đoàn",
+    "advanceDeduction": "Tạm ứng trừ lương",
+    "otherDeduction": "Khoản trừ khác",
+    "department": "Phòng ban"
+  },
+  "filePlace": {
+    "row": "Dòng {{line}}",
+    "cell": "Dòng {{line}}, cột {{columns}}"
+  },
   "fileIssue": {
     "TEMPLATE_MISMATCH": "Tệp không đúng mẫu. Hãy tải mẫu tệp và nhập lại",
     "NOTHING_TO_IMPORT": "Tệp không có dòng nào nhập được: tệp trống, hoặc mọi nhân viên trong tệp đều bị bỏ qua. Hãy kiểm tra tệp rồi nhập lại",
-    "EMPLOYEE_DUPLICATE": "Dòng {{line}}: mã nhân viên {{employeeCode}} đã có ở dòng {{firstLine}}. Mỗi nhân viên một dòng",
-    "MONTH_MISMATCH": "Dòng {{line}}: tháng lương {{salaryMonth}} khác tháng đã chọn {{selectedMonth}}",
-    "NET_PAY_MISMATCH": "Dòng {{line}}: thực lĩnh {{netPay}} khác lương cộng phụ cấp trừ bảo hiểm, thuế, tạm ứng và khoản trừ khác là {{expected}}. Hãy sửa số",
-    "EXPENSE_ACCOUNT_INVALID": "Dòng {{line}}: tài khoản chi phí {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết thuộc 154, 622, 641, 642",
-    "AMOUNT_INVALID": "Dòng {{line}}: số tiền không hợp lệ. Lương phải lớn hơn 0, các khoản khác không âm và là số đồng nguyên",
-    "DEPARTMENT_REQUIRED": "Dòng {{line}}: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban",
-    "DEPARTMENT_INVALID": "Dòng {{line}}: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 FIN_Quan tri va phan quyen"
+    "EMPLOYEE_DUPLICATE": "{{place}}: mã nhân viên {{employeeCode}} đã có ở dòng {{firstLine}}. Mỗi nhân viên một dòng",
+    "MONTH_MISMATCH": "{{place}}: tháng lương {{salaryMonth}} khác tháng đã chọn {{selectedMonth}}",
+    "NET_PAY_MISMATCH": "{{place}}: thực lĩnh {{netPay}} khác lương cộng phụ cấp trừ bảo hiểm, thuế, tạm ứng và khoản trừ khác là {{expected}}. Hãy sửa số",
+    "EXPENSE_ACCOUNT_INVALID": "{{place}}: tài khoản chi phí {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết thuộc 154, 622, 641, 642",
+    "AMOUNT_INVALID": "{{place}}: số tiền không hợp lệ. Lương phải lớn hơn 0, các khoản khác không âm và là số đồng nguyên",
+    "DEPARTMENT_REQUIRED": "{{place}}: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban",
+    "DEPARTMENT_INVALID": "{{place}}: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 FIN_Quan tri va phan quyen"
   },
   "detail": {
     "crumb": "Bảng lương {{month}}",
@@ -99,6 +122,7 @@
         "jobTitle": "Chức danh",
         "reason": "Lý do"
       },
+      "noCode": "Để trống",
       "reason": {
         "EMPLOYEE_NOT_FOUND": "Mã nhân viên không có trong danh mục nhân viên",
         "EMPLOYEE_RESIGNED": "Nhân viên đã nghỉ việc trước tháng {{month}}"
