@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 
 import { formatMonth } from '@/features/journal';
 import { BookEmptyState, formatDayRange } from '@/features/journal-book';
-import { hasErrorCode, isApiError } from '@/lib';
+import { hasErrorCode } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
 import { AccountLedgerTable } from './account-ledger-table';
 import balanceStyles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
+import { LedgerNotFound } from './ledger-not-found';
 
 import type { IAccountLedger } from '@finny/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -17,8 +18,6 @@ import type { TFunction } from 'i18next';
 import type { ILedgerTraceContext } from '../ledger-trace';
 import type { TPartnerCodeMode } from '../search-params';
 import type { ILedgerScreenSlots } from './ledger-failure';
-
-const NOT_FOUND = 404;
 
 /** "Sổ cái tài khoản 331 · Phải trả cho người bán", "Sổ chi tiết 331 · DT00150" (design 4.9). */
 const getLedgerTitle = (
@@ -83,16 +82,9 @@ export const AccountLedgerCard = ({
         </Card>
       );
     }
-    if (isApiError(error, NOT_FOUND)) {
-      return (
-        <Card className={balanceStyles.card}>
-          <BookEmptyState
-            description={t('ledger.notFoundHint')}
-            icon="search"
-            title={t('ledger.notFoundTitle')}
-          />
-        </Card>
-      );
+    // BAD_REQUEST: the id in the address cannot name an account at all.
+    if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
+      return <LedgerNotFound hasPartner={context.partnerId !== null} />;
     }
     const handleRetry = (): void => {
       void ledger.refetch();

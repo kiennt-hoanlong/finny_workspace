@@ -107,6 +107,8 @@
     "tooWideTitle": "Khoảng ngày có quá nhiều dòng",
     "tooWideHint": "Sổ của khoảng ngày này có hơn {{max}} dòng. Hãy thu hẹp khoảng ngày.",
     "notFoundTitle": "Không tìm thấy tài khoản",
-    "notFoundHint": "Công ty không có tài khoản này. Hãy chọn tài khoản khác."
+    "notFoundHint": "Công ty không có tài khoản này. Hãy chọn tài khoản khác.",
+    "partyNotFoundTitle": "Không tìm thấy tài khoản hoặc đối tác",
+    "partyNotFoundHint": "Công ty không có tài khoản hoặc đối tác này. Hãy chọn lại ở bộ lọc."
   }
 }

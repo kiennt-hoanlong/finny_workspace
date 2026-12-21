@@ -106,6 +106,12 @@
   cursor: help;
 }
 
+/* The cell ends at the edge of the page: centred on its 0, the hint would run out of the screen.
+   It ends where the cell does instead. */
+.hinted [role='tooltip'] {
+  translate: calc(-100% + var(--mindra-space-3)) calc(-100% - var(--mindra-space-1-5));
+}
+
 .hinted.hinted.hinted:has(button:hover, button:focus-visible) {
   background: var(--mindra-selection);
 }

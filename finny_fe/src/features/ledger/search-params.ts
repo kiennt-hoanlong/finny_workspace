@@ -1,4 +1,5 @@
-import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { createParser, parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { z } from 'zod';
 
 import type { IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
 
@@ -71,6 +72,14 @@ export const PARTNER_CODE_MODES = ['current', 'posted'] as const;
 
 export type TPartnerCodeMode = (typeof PARTNER_CODE_MODES)[number];
 
+const daySchema = z.iso.date();
+
+/** A day of the calendar. Anything else, such as the end of a link cut short, is no day at all. */
+export const parseAsLedgerDay = createParser({
+  parse: (text) => daySchema.safeParse(text).data ?? null,
+  serialize: (day: string) => day,
+});
+
 /**
  * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
  * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, and `line` is the line a
@@ -78,8 +87,8 @@ export type TPartnerCodeMode = (typeof PARTNER_CODE_MODES)[number];
  */
 export const accountLedgerSearchParams = {
   account: parseAsString,
-  from: parseAsString,
-  to: parseAsString,
+  from: parseAsLedgerDay,
+  to: parseAsLedgerDay,
   q: parseAsString.withDefault(''),
   partner: parseAsString,
   line: parseAsString,
@@ -87,19 +96,23 @@ export const accountLedgerSearchParams = {
 };
 
 /**
- * The days of a ledger: those of the address, an end it leaves out taken from the current period.
- * Days given the wrong way round are swapped, as the periods of the balances are: the form never
- * writes them so, a hand-edited address may. `null` for a company without any period and an
- * address without days.
+ * The days of a ledger: those of the address. An end it leaves out is that of the period the other
+ * end falls in; with neither, both are those of the current period. Days given the wrong way round
+ * are swapped, as the periods of the balances are: the form never writes them so, a hand-edited
+ * address may. `null` for a company without any period and an address without days.
  */
 export const resolveLedgerDays = (
   periods: readonly IAccountingOverviewPeriod[],
   currentPeriodId: string | null,
   asked: { from: string | null; to: string | null },
 ): ILedgerDayRange | null => {
-  const current = periods.find((period) => period.id === currentPeriodId) ?? periods[0];
-  const from = asked.from ?? current?.startDate;
-  const to = asked.to ?? current?.endDate;
+  const day = asked.from ?? asked.to;
+  const period =
+    periods.find(({ startDate, endDate }) => day !== null && startDate <= day && day <= endDate) ??
+    periods.find(({ id }) => id === currentPeriodId) ??
+    periods[0];
+  const from = asked.from ?? period?.startDate;
+  const to = asked.to ?? period?.endDate;
   if (!from || !to) return null;
   return from <= to ? { from, to } : { from: to, to: from };
 };
