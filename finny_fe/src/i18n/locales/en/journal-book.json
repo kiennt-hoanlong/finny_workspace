@@ -217,7 +217,7 @@
     "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may enter the amounts twice in MISA. Export anyway?",
     "catchUpCancel": "No",
     "catchUpConfirm": "Export anyway",
-    "done": "Exported to MISA. Period {{period}}: {{total}} entry lines, file {{file}}",
+    "done": "Exported to MISA. Period {{period}}, entries: {{total}}, file {{file}}",
     "downloadFailed": "Period {{period}} was exported but its file did not arrive. Press Download again.",
     "retryDownload": "Download again"
   }

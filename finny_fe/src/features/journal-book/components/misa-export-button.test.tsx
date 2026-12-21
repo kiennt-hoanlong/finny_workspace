@@ -20,7 +20,7 @@ import { MisaExportButton } from './misa-export-button';
 
 import type { IMisaExportCheck, IMisaExportInput } from '@finny/shared';
 
-const DONE = 'Đã xuất sang MISA. Kỳ 01/2027: 12 dòng bút toán, tệp so-nhat-ky-chung-01-2027.xlsx';
+const DONE = 'Đã xuất sang MISA. Kỳ 01/2027: 5 bút toán, tệp so-nhat-ky-chung-01-2027.xlsx';
 
 /** Answers the check with `check`, and keeps what each request asked for. */
 const recordRequests = (check?: IMisaExportCheck) => {
