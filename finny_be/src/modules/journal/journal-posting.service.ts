@@ -36,6 +36,7 @@ import { IReversalOriginal } from './journal-issue.entry.rules';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
+import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import {
   ILineReferences,
@@ -103,6 +104,7 @@ export class JournalPostingService {
     private readonly read: JournalEntryReadService,
     private readonly amendCheck: JournalAmendCheckService,
     private readonly suggestionStats: PostingSuggestionStatsService,
+    private readonly reversalNotice: JournalReversalNoticeService,
   ) {}
 
   /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
@@ -124,8 +126,8 @@ export class JournalPostingService {
   ): Promise<IJournalNotice[]> {
     return this.ledger.run(companyId, { audit }, async (tx) => {
       const actor: IPostingActor = { companyId, actorId, at: new Date() };
-      const { notices, auditEntries } = await this.postLocked(tx, actor, ask);
-      return { result: notices, auditEntries };
+      const { notices, auditEntries, noticeIds } = await this.postLocked(tx, actor, ask);
+      return { result: notices, auditEntries, noticeIds };
     });
   }
 
@@ -133,7 +135,7 @@ export class JournalPostingService {
     tx: TTx,
     actor: IPostingActor,
     ask: { id: string; version: number },
-  ): Promise<{ notices: IJournalNotice[]; auditEntries: IAuditEntry[] }> {
+  ): Promise<{ notices: IJournalNotice[]; auditEntries: IAuditEntry[]; noticeIds: string[] }> {
     // Step 1: the entry row FOR UPDATE before any of its lines is read.
     await this.ledger.lockEntries(tx, actor.companyId, [ask.id]);
     const entry = await this.readLockedEntry(tx, actor.companyId, ask);
@@ -224,8 +226,19 @@ export class JournalPostingService {
       at: actor.at,
     });
     const reversed = original === null ? [] : [await this.markReversed(tx, actor, entry, original)];
-    // TODO(FIN-13 G3): step 13, the notice CONTROL_JOURNAL_REVERSED to the CEO, needs its kind and
-    // its mail in the notifications module first.
+    // Step 13: sent once all of this is saved.
+    const noticeIds =
+      original === null || original.entryNumber === null
+        ? []
+        : await this.reversalNotice.record(tx, {
+            companyId: actor.companyId,
+            originalNumber: original.entryNumber,
+            reversalNumber: numbers.entryNumber,
+            postingDate: entry.postingDate,
+            authorId: entry.createdById,
+            posterId: actor.actorId,
+            at: actor.at,
+          });
     const missing = await this.findMissingAttachment(tx, entry, facts);
     return {
       notices: [...numbers.notices, ...missing.notices],
@@ -233,6 +246,7 @@ export class JournalPostingService {
         this.composeAuditEntry(actor, entry, numbers, facts, missing.reasons),
         ...reversed,
       ],
+      noticeIds,
     };
   }
 

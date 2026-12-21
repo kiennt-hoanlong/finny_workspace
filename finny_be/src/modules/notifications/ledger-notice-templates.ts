@@ -6,6 +6,7 @@ import {
   ENotificationKind,
   IBalanceRecalculatedNotice,
   IDiscrepancyResolvedNotice,
+  IJournalReversedNotice,
   ILedgerTamperAdminNotice,
   ILedgerTamperNotice,
   IReconciliationDiscrepancyNotice,
@@ -23,6 +24,17 @@ interface ILedgerMailContext {
 
 const isoMoment = z.iso.datetime();
 const month = z.string().regex(/^\d{4}-\d{2}$/);
+
+const reversedSchema = z.object({
+  actor: z.string(),
+  at: isoMoment,
+  companyName: z.string(),
+  originalNumber: z.string(),
+  reversalNumber: z.string(),
+  month,
+  author: z.string(),
+  poster: z.string(),
+}) satisfies z.ZodType<IJournalReversedNotice>;
 
 const discrepancySchema = z.object({
   companyName: z.string(),
@@ -114,7 +126,7 @@ const FAILED_WORK: Readonly<
   },
 };
 
-/** The FIN-13 notices of UC 4.13 and QT-31 f, worded as Bảng 3.1 rows 10 to 13 and 15 to 18. */
+/** The FIN-13 notices, worded as Bảng 3.1 rows 3, 10 to 13 and 15 to 18. */
 export const composeLedgerMail = (
   kind: string,
   payload: unknown,
@@ -122,6 +134,13 @@ export const composeLedgerMail = (
 ): TMailContent | null => {
   const at = (moment: string): string => formatDateTime(new Date(moment));
   switch (kind) {
+    case ENotificationKind.JournalReversedControl: {
+      const notice = reversedSchema.parse(payload);
+      return {
+        subject: controlSubject,
+        text: `${notice.actor} vừa đảo bút toán ${notice.originalNumber} của ${notice.companyName} bằng bút toán ${notice.reversalNumber}, kỳ ${formatMonth(notice.month)}, lúc ${at(notice.at)}. Người lập: ${notice.author}. Người ghi sổ: ${notice.poster}. Mở Finny để xem lý do`,
+      };
+    }
     case ENotificationKind.ReconciliationDiscrepancyControl: {
       const notice = discrepancySchema.parse(payload);
       return {
