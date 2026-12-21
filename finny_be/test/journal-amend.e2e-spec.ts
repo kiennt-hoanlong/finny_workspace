@@ -3,13 +3,16 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
+  ECashFlowClassification,
   ECashFlowDirection,
+  ECashFlowIndicatorSource,
   EJournalAttachmentPurpose,
   EJournalBlockerCode,
   EJournalEntryAction,
   EJournalEntryKind,
   EJournalEntryStatus,
   EJournalIssueCode,
+  EJournalNoticeCode,
   EJournalRevisionKind,
   EMissingAttachmentReason,
   EPermissionAction,
@@ -19,6 +22,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { toDateColumn } from '../src/database/date-column';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -276,6 +280,76 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
       expect(year.reversalPostingDateRange).toBeNull();
     });
+
+    it('says FINANCIAL_STATEMENTS_ISSUED, and amends or cancels nothing of that year (QT-25 d)', async () => {
+      const entry = await postEntry(consultingLines(books));
+      await app.prisma.fiscalYear.update({
+        where: { id: books.year.id },
+        data: { fsIssuedOn: toDateColumn('2028-03-20') },
+      });
+      const blockers = [
+        {
+          code: EJournalBlockerCode.FinancialStatementsIssued,
+          severity: 'ERROR',
+          params: { fiscalYear: 2027 },
+        },
+      ];
+
+      const check = amendCheckSchema.parse((await g3.check(entry.id)).data);
+      const amended = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa diễn giải',
+        entry: amendedOf(entry, consultingLines(books), { description: 'Đổi' }),
+      });
+      const cancelled = await g3.cancel(entry.id, { version: entry.version, reason: 'Trùng' });
+
+      expect(check.amend).toEqual({ allowed: false, blockers });
+      expect(check.cancel).toEqual({ allowed: false, blockers });
+      expect(check.amendPostingDateRange).toBeNull();
+      // A reversal is still the way out, in the year of today (QT-24.1).
+      expect(check.reverse.blockers.map(({ code }) => code)).not.toContain(
+        EJournalBlockerCode.FinancialStatementsIssued,
+      );
+      [amended, cancelled].forEach((reply) => {
+        expect(reply.status).toBe(409);
+        expect(issuesRefusalSchema.parse(reply.body)).toMatchObject({
+          code: EApiErrorCode.JournalEntryAmendBlocked,
+          details: blockers,
+        });
+      });
+      expect(await app.prisma.journalEntryRevision.count()).toBe(0);
+    });
+
+    it('says HAS_SOURCE_DOCUMENT: such an entry is corrected on its voucher (QT-21 i, QT-26 c)', async () => {
+      const saved = await api.create(entryOf(books, consultingLines(books)));
+      const { entry: draft } = savedJournalEntrySchema.parse(saved.data);
+      // As a module of Release 1 will leave it: no route makes one yet.
+      await app.prisma.journalEntry.update({
+        where: { id: draft.id },
+        data: {
+          origin: 'SOURCE_DOCUMENT',
+          sourceModule: 'FIN-05',
+          sourceDocumentType: 'PURCHASE_INVOICE',
+          sourceDocumentId: randomUUID(),
+          sourceEvent: 'POST',
+        },
+      });
+      const posted = await api.post(draft.id, draft.version);
+      const { entry } = postedJournalEntrySchema.parse(posted.data);
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      const refusal = {
+        allowed: false,
+        blockers: [{ code: EJournalBlockerCode.HasSourceDocument, severity: 'ERROR' }],
+      };
+
+      const check = amendCheckSchema.parse((await g3.check(entry.id)).data);
+      const reversed = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+
+      expect(check).toMatchObject({ amend: refusal, cancel: refusal, reverse: refusal });
+      expect(reversed.status).toBe(409);
+      expect(reversed.code).toBe(EApiErrorCode.JournalEntryAmendBlocked);
+      expect(await app.prisma.journalEntry.count()).toBe(1);
+    });
   });
 
   describe('3.2 amend', () => {
@@ -414,6 +488,63 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         details: [{ code: EJournalBlockerCode.PeriodLocked, params: { period: '2027-01' } }],
       });
       expect(await app.prisma.journalEntryRevision.count()).toBe(0);
+    });
+
+    it('undoes the split of a cash line whose amount changes, and says so (QT-79)', async () => {
+      const entry = await postEntry(paymentLines(books));
+      const [line] = entry.cashFlowLines;
+      if (line === undefined) throw new Error('The entry has no cash line');
+      const split = await app.api.post(`/cash-flow-lines/${line.id}/split`, {
+        ...as(),
+        body: {
+          current: [{ id: line.id, version: line.version }],
+          parts: [
+            {
+              classification: ECashFlowClassification.Classified,
+              indicatorId: catalogues.supplierPayments.id,
+              amount: 12_000_000,
+            },
+            {
+              classification: ECashFlowClassification.Excluded,
+              indicatorId: null,
+              amount: 8_000_000,
+            },
+          ],
+          reason: 'Một phần là tiền đặt cọc',
+        },
+      });
+      expect(split.status).toBe(200);
+      const amend = async (version: number, amount: number, description: string) => {
+        const lines = paymentLines(books).map((row) => ({
+          ...row,
+          debit: row.debit === 0 ? 0 : amount,
+          credit: row.credit === 0 ? 0 : amount,
+        }));
+        const reply = await g3.amend(entry.id, {
+          version,
+          reason: 'Sửa theo ủy nhiệm chi',
+          entry: amendedOf(entry, lines, { description }),
+        });
+        expect(reply.status).toBe(200);
+        return amendedSchema.parse(reply.data);
+      };
+
+      const described = await amend(entry.version, 20_000_000, 'Trả tiền Minh An');
+      const resized = await amend(described.entry.version, 25_000_000, 'Trả tiền Minh An');
+
+      // The same money: the parts the accountant made stay.
+      expect(described.notices).toEqual([]);
+      expect(described.entry.cashFlowLines.map(({ amount }) => amount)).toEqual([
+        12_000_000, 8_000_000,
+      ]);
+      expect(resized.notices).toEqual([{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo: 2 }]);
+      expect(resized.entry.cashFlowLines).toMatchObject([
+        {
+          amount: 25_000_000,
+          source: ECashFlowIndicatorSource.Auto,
+          indicator: { id: catalogues.supplierPayments.id },
+        },
+      ]);
     });
 
     it('lets one of two amendments at once win; the other is stale', async () => {
