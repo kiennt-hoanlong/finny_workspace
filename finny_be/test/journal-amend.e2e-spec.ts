@@ -573,6 +573,55 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
     });
 
+    it('keeps a basis and a file of it on the draft of a reversal changed by 1.2', async () => {
+      const entry = await postEntry(consultingLines(books));
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+      await app.prisma.company.update({
+        where: { id: books.company.id },
+        data: { chiefAccountantId: null },
+      });
+      const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+      const draft = reversedSchema.parse(reply.data).entry;
+      const basisFile = {
+        storedFileId: basis.id,
+        purpose: EJournalAttachmentPurpose.ReversalBasis,
+        fileCategory: null,
+        note: null,
+      };
+      const change = (over: object) =>
+        api.update(draft.id, {
+          ...entryOf(books, consultingLines(books)),
+          postingDate: '2027-02-06',
+          attachments: [basisFile],
+          version: draft.version,
+          ...over,
+        });
+
+      const empty = await change({ reversalBasis: '  ', attachments: [] });
+      expect(empty.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(empty.body).fieldErrors).toEqual([
+        { field: 'reversalBasis', code: EApiErrorCode.FieldRequired, mentions: [] },
+        { field: 'attachments', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      const evidenceOnly = await change({
+        attachments: [{ ...basisFile, purpose: EJournalAttachmentPurpose.Evidence }],
+      });
+      expect(evidenceOnly.status).toBe(400);
+
+      // Refused whole: the version did not move, so the same one still saves.
+      const saved = await change({ reversalBasis: ' Biên bản số 13 ' });
+      expect(saved.status).toBe(200);
+      const after = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+      expect(after).toMatchObject({
+        status: EJournalEntryStatus.Draft,
+        postingDate: '2027-02-06',
+        reversalBasis: 'Biên bản số 13',
+      });
+      expect(after.attachments.map(({ purpose }) => purpose)).toEqual([
+        EJournalAttachmentPurpose.ReversalBasis,
+      ]);
+    });
+
     it('refuses an empty basis, then a date of a locked period at its field', async () => {
       const entry = await postEntry(consultingLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
