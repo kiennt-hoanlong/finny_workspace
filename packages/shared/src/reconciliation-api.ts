@@ -93,8 +93,8 @@ export interface IDiscrepancySubject {
   /** `null` for the balance of the account itself, and when `payrollMasked`. */
   party: ILedgerParty | null;
   /**
-   * The balance is of an employee on a payroll account and the caller does not see pay (QT-59 d):
-   * who it is of is left out, the figures stay.
+   * The balance is of an employee and the caller does not see pay (QT-59 d): who it is of is left
+   * out, the figures stay.
    */
   payrollMasked: boolean;
   storedClosing: ISidedAmount;

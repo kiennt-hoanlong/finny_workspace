@@ -365,57 +365,62 @@ describe('Balance reconciliation (e2e)', () => {
       expect(kept?.foreignDebit.toNumber()).toBe(0);
     });
 
-    it('hides whose pay a line is about from someone who does not see pay (QT-59 d)', async () => {
-      const department = await app.prisma.department.create({
-        data: { companyId: books.company.id, code: 'KT', name: 'Kế toán' },
-      });
-      const employee = await app.prisma.employee.create({
-        data: {
-          companyId: books.company.id,
-          departmentId: department.id,
-          code: 'NV001',
-          fullName: 'Trần An',
-        },
-      });
-      const payroll = await app.prisma.account.create({
-        data: {
-          code: '3341',
-          name: 'Phải trả công nhân viên',
-          level: 1,
-          type: 'LIABILITY',
-          balanceNature: 'CREDIT',
-          requiresEmployee: true,
-        },
-      });
-      await app.prisma.accountPartyBalance.create({
-        data: {
-          companyId: books.company.id,
-          periodId: books.january.id,
-          accountId: payroll.id,
-          currencyCode: ACCOUNTING_CURRENCY,
-          employeeId: employee.id,
-          partyKey: `E:${employee.id}`,
-          credit: 12_000_000,
-        },
-      });
-      await runNight(app, nightOf(25));
+    it.each([
+      ['3341', { type: 'LIABILITY', balanceNature: 'CREDIT', requiresEmployee: true }],
+      // What was kept back from someone's pay.
+      ['1388', { type: 'ASSET', balanceNature: 'DEBIT', tracksPartner: true }],
+    ] as const)(
+      'names no employee on %s to someone who does not see pay (QT-59 d)',
+      async (code, flags) => {
+        const department = await app.prisma.department.create({
+          data: { companyId: books.company.id, code: 'KT', name: 'Kế toán' },
+        });
+        const employee = await app.prisma.employee.create({
+          data: {
+            companyId: books.company.id,
+            departmentId: department.id,
+            code: 'NV001',
+            fullName: 'Trần An',
+          },
+        });
+        const payroll = await app.prisma.account.create({
+          data: {
+            code,
+            name: `Tài khoản ${code}`,
+            level: 1,
+            ...flags,
+          },
+        });
+        await app.prisma.accountPartyBalance.create({
+          data: {
+            companyId: books.company.id,
+            periodId: books.january.id,
+            accountId: payroll.id,
+            currencyCode: ACCOUNTING_CURRENCY,
+            employeeId: employee.id,
+            partyKey: `E:${employee.id}`,
+            credit: 12_000_000,
+          },
+        });
+        await runNight(app, nightOf(25));
 
-      expect((await onlyOpen()).party).toEqual({
-        kind: ELedgerPartyKind.Employee,
-        id: employee.id,
-        code: 'NV001',
-        name: 'Trần An',
-      });
-      const viewer = await registerClerk(app, books.company, CompanyRole.HR, [View]);
-      const reply = await reconciliationApi(app, viewer).listOpen();
-      expect(openPageSchema.parse(reply.body).data).toEqual([
-        expect.objectContaining({
-          party: null,
-          payrollMasked: true,
-          storedClosing: { side: EEntrySide.Credit, amount: 12_000_000 },
-        }),
-      ]);
-    });
+        expect((await onlyOpen()).party).toEqual({
+          kind: ELedgerPartyKind.Employee,
+          id: employee.id,
+          code: 'NV001',
+          name: 'Trần An',
+        });
+        const viewer = await registerClerk(app, books.company, CompanyRole.HR, [View]);
+        const reply = await reconciliationApi(app, viewer).listOpen();
+        expect(openPageSchema.parse(reply.body).data).toEqual([
+          expect.objectContaining({
+            party: null,
+            payrollMasked: true,
+            storedClosing: { side: EEntrySide.Credit, amount: 12_000_000 },
+          }),
+        ]);
+      },
+    );
   });
 
   describe('while others write (pair 8)', () => {
