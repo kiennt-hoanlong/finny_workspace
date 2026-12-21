@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { SidebarDrawer } from './sidebar-drawer';
@@ -34,6 +34,21 @@ describe('SidebarDrawer', () => {
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
     await userEvent.keyboard('{Escape}');
     expect([drawer.textContent, onOpenChange.mock.calls]).toEqual(['Tiền mặt', [[false]]]);
+  });
+
+  it('stays open when Escape is pressed on a dialog opened inside it', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <SidebarDrawer open label="Menu" onOpenChange={onOpenChange}>
+        <dialog aria-label="Chọn pháp nhân" onCancel={(event) => event.preventDefault()} />
+      </SidebarDrawer>,
+    );
+
+    within(screen.getByRole('dialog', { name: 'Menu' }))
+      .getByLabelText('Chọn pháp nhân')
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
+
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('is not in the page while closed', () => {

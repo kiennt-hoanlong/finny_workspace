@@ -26,6 +26,8 @@ export const SidebarDrawer = ({
   if (!open) return null;
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    // React passes a nested dialog's cancel up the tree; Escape there is not meant for the drawer.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     onOpenChange(false);
   };

@@ -448,6 +448,19 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     expect(await reminders.remindAll(await daysAfterSending(sent, 5))).toEqual(ran(1, 0));
   });
 
+  it('FIN-02 H41: reminds by "Số ngày nhắc lại" of the request company (Bảng 4.7e dòng 2)', async () => {
+    const sent = await send(await createPartner('KH0008'), 'KH-BINHAN', accountant);
+    const { approverCompanyId } = await app.prisma.partnerCodeChange.findUniqueOrThrow({
+      where: { id: sent.id },
+    });
+    await app.prisma.companyControlSetting.create({
+      data: { companyId: approverCompanyId, key: 'REMINDER_INTERVAL_DAYS', value: '2' },
+    });
+
+    expect(await reminders.remindAll(await daysAfterSending(sent, 1))).toEqual(ran(0, 0));
+    expect(await reminders.remindAll(await daysAfterSending(sent, 2))).toEqual(ran(1, 0));
+  });
+
   it('reminds the step every 5 days, then passes the chief accountant step on (QT-24.4 a, QT-24.2 e)', async () => {
     const sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', accountant);
     const at = (days: number): Promise<Date> => daysAfterSending(sent, days);

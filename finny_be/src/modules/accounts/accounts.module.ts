@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AccessControlModule } from '../access-control/access-control.module';
+import { AccountingRegulationsModule } from '../accounting-regulations/accounting-regulations.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -12,7 +13,14 @@ import { AccountsController } from './accounts.controller';
 
 /** "Hệ thống tài khoản" (FIN-02 UC 4.1, 4.2). */
 @Module({
-  imports: [UsersModule, AuthModule, AuditLogModule, AccessControlModule, NotificationsModule],
+  imports: [
+    UsersModule,
+    AuthModule,
+    AuditLogModule,
+    AccessControlModule,
+    NotificationsModule,
+    AccountingRegulationsModule,
+  ],
   controllers: [AccountsController],
   providers: [
     AccountReadsService,

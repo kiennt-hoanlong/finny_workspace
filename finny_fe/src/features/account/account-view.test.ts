@@ -17,6 +17,7 @@ import {
   describeHistoryEntry,
   getAccountTreeLines,
   getChildFormDefaults,
+  isUnlockingAccount,
   toAccountFormValues,
 } from './account-view';
 import { accountCreateFormSchema, accountFormSchema } from './schemas';
@@ -83,6 +84,12 @@ describe('composeCreateInput, composeUpdateInput', () => {
     expect(input).not.toHaveProperty('manualControlLevel');
   });
 
+  it('H50: a new child never sends the unlock regulation, which only an edit takes', () => {
+    const input = composeCreateInput(accountCreateFormSchema.parse(values), parent);
+
+    expect(input).not.toHaveProperty('unlockRegulationId');
+  });
+
   it('a level other than the parent one is sent', () => {
     expect(
       composeCreateInput(
@@ -106,6 +113,29 @@ describe('composeCreateInput, composeUpdateInput', () => {
     expect(
       composeUpdateInput(account, accountFormSchema.parse(toAccountFormValues(account))),
     ).not.toHaveProperty('postingLocked');
+  });
+
+  it('H53, R60 (FIN-02 US-04): lifting the lock sends it with the regulation chosen', () => {
+    const locked = makeAccount({ id: 'a-4132', code: '4132', postingLocked: true });
+    const lockedValues = toAccountFormValues(locked);
+
+    expect(
+      composeUpdateInput(
+        locked,
+        accountFormSchema.parse({
+          ...lockedValues,
+          postingLocked: false,
+          unlockRegulationId: 'qc-1',
+        }),
+      ),
+    ).toMatchObject({ postingLocked: false, unlockRegulationId: 'qc-1' });
+    expect(
+      composeUpdateInput(
+        locked,
+        accountFormSchema.parse({ ...lockedValues, postingLocked: false }),
+      ),
+    ).toMatchObject({ postingLocked: false, unlockRegulationId: null });
+    expect(isUnlockingAccount(locked, accountFormSchema.parse(lockedValues))).toBe(false);
   });
 });
 

@@ -84,12 +84,18 @@ export const accountFormSchema = z.object({
   requiresCashSource: z.boolean(),
   isForeignMonetaryItem: z.boolean(),
   postingLocked: z.boolean(),
+  /** Luồng sửa 3a: the ground for lifting the lock, empty until chosen. */
+  unlockRegulationId: z.string().default(''),
   manualControlLevel: z.enum(EManualControlLevel),
 });
 
-/** "Thêm tài khoản con": the balance is required (Bảng 4.2 row 9). */
-export const accountCreateFormSchema = accountFormSchema.transform(
-  ({ balanceNature, ...values }, context) => {
+/**
+ * "Thêm tài khoản con": the balance is required (Bảng 4.2 row 9). A new account is never unlocked
+ * on a regulation, so that field is dropped from what is sent.
+ */
+export const accountCreateFormSchema = accountFormSchema
+  .omit({ unlockRegulationId: true })
+  .transform(({ balanceNature, ...values }, context) => {
     if (balanceNature === '') {
       context.addIssue({
         code: 'custom',
@@ -99,8 +105,7 @@ export const accountCreateFormSchema = accountFormSchema.transform(
       return z.NEVER;
     }
     return { ...values, balanceNature };
-  },
-);
+  });
 
 export type TAccountFormValues = z.input<typeof accountFormSchema>;
 /** What "Sửa" submits. */

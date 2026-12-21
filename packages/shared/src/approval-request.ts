@@ -33,15 +33,14 @@ export type EApprovalRequestStatus =
 /** What a request points at: the table its target lives in. */
 export const EApprovalTargetType = {
   CashSource: 'CASH_SOURCE',
+  /** Key `<companyId>:<setting key>`. */
+  ControlSetting: 'CONTROL_SETTING',
 } as const;
 
 export type EApprovalTargetType = (typeof EApprovalTargetType)[keyof typeof EApprovalTargetType];
 
 /** FIN-21 4.9 bước 2: the reason typed in the send dialog. */
 export const APPROVAL_REASON_MAX_LENGTH = 500;
-
-/** FIN-02 QT-83 f, FIN-21 QT-38.2: days a request waits before its decider is reminded. */
-export const APPROVAL_REMINDER_DAYS = 5;
 
 /** A field of the change, with its value before and after (Bảng 4.9b row 4). */
 export interface IApprovalChange {

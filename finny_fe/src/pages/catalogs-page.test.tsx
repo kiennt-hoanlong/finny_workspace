@@ -23,7 +23,11 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Danh mục' })).toBeInTheDocument();
     expect(linksOf('Tài khoản')).toEqual([['Hệ thống tài khoản', '/catalogs/accounts']]);
-    expect(linksOf('Kỳ kế toán')).toEqual([['Năm và kỳ', '/catalogs/fiscal-years']]);
+    // FIN-02 US-04 H60: "Chính sách kế toán" follows the years, as on Figma 383:700.
+    expect(linksOf('Kỳ kế toán')).toEqual([
+      ['Năm và kỳ', '/catalogs/fiscal-years'],
+      ['Chính sách kế toán', '/catalogs/accounting-policies'],
+    ]);
     expect(linksOf('Đối tác')).toEqual([['Danh bạ đối tác', '/catalogs/partners']]);
   });
 

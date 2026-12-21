@@ -131,14 +131,25 @@ export interface ICreateAccountInput extends Partial<TAccountTracking> {
   postingLocked?: boolean;
   /** Left out: the parent's level. Set only with the "Đổi chính sách" cell (QT-81). */
   manualControlLevel?: EManualControlLevel;
+  /**
+   * UC 4.2 nhánh 4e: sent again after the warning, with either button ("Vẫn lưu", "Khai báo quy
+   * chế"); without it, a company that has no regulation on accounts gets the warning first.
+   */
+  acknowledgeMissingRegulation?: boolean;
+  /** 4e: "Khai báo quy chế" was chosen; only "Vẫn lưu" goes in the exception report (QT-85). */
+  isDeclaringRegulation?: boolean;
 }
 
 export interface IUpdateAccountInput extends Partial<TAccountTracking> {
   name?: string;
   nameEn?: string | null;
   isForeignMonetaryItem?: boolean;
-  /** Only to lock here: unlocking needs a regulation (story of FIN-02 regulations). */
-  postingLocked?: true;
+  /**
+   * `false` lifts the lock: it needs `unlockRegulationId` (luồng sửa 3a, QT-11 c) and the caller's
+   * password (mục 2.3 dòng 13).
+   */
+  postingLocked?: boolean;
+  unlockRegulationId?: string | null;
   /** Needs the "Đổi chính sách" cell (QT-81, 3c). */
   manualControlLevel?: EManualControlLevel;
 }

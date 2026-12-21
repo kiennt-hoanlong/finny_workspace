@@ -84,7 +84,8 @@
     "FS_ISSUE_DATE_CHANGE": "Sửa ngày phát hành báo cáo tài chính"
   },
   "target": {
-    "CASH_SOURCE": "Nguồn tiền {{label}}"
+    "CASH_SOURCE": "Nguồn tiền {{label}}",
+    "CONTROL_SETTING": "Tham số kiểm soát {{label}}"
   },
   "changeField": {
     "code": "Mã nguồn tiền",
@@ -96,7 +97,9 @@
     "account": "Tài khoản kế toán",
     "custodian": "Người giữ quỹ",
     "maxCashBalance": "Mức tồn quỹ tối đa",
-    "status": "Trạng thái"
+    "status": "Trạng thái",
+    "PERIOD_LOCK_DEADLINE_DAY": "Hạn khóa kỳ",
+    "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính năm"
   },
   "cashSourceKind": {
     "CASH": "Tiền mặt",

@@ -1,0 +1,31 @@
+import type { IAccountingRegulation } from '@finny/shared';
+import type { TFunction } from 'i18next';
+
+/**
+ * QT-93 b: the row selected once one is deleted, the one above, or below for the first; none
+ * when the list is left empty.
+ */
+export const findNeighbourId = (
+  rows: readonly IAccountingRegulation[],
+  id: string,
+): string | null => {
+  const index = rows.findIndex((row) => row.id === id);
+  return rows[index - 1]?.id ?? rows[index + 1]?.id ?? null;
+};
+
+/** 3b before issue #27: why a referenced regulation is not deleted, or `null` when it may be. */
+export const findRegulationDeleteRefusal = (
+  regulation: IAccountingRegulation,
+  t: TFunction<'accountingPolicy'>,
+): string | null => {
+  if (regulation.isReferencedByPolicy) {
+    return t('error.REGULATION_REFERENCED_BY_POLICY');
+  }
+  if (regulation.unlockedAccountCodes.length > 0) {
+    return t('error.REGULATION_REFERENCED_BY_ACCOUNT', {
+      documentNo: regulation.documentNo,
+      accounts: regulation.unlockedAccountCodes.join(', '),
+    });
+  }
+  return null;
+};

@@ -886,3 +886,30 @@ export const currencySchema = z.strictObject({
   status: z.enum(['ACTIVE', 'INACTIVE']),
   isUsed: z.boolean(),
 });
+
+const storedFileRefSchema = z.strictObject({
+  id: z.uuid(),
+  fileName: z.string(),
+  sizeBytes: z.number().int(),
+});
+
+/** FIN-02 UC 4.7: a row of "Quy chế hạch toán". */
+export const regulationSchema = z.strictObject({
+  id: z.uuid(),
+  documentNo: z.string(),
+  issuedOn: z.iso.date(),
+  appliesFrom: z.iso.date(),
+  topic: z.enum(['VOUCHER', 'ACCOUNT', 'LEDGER', 'EXCHANGE_RATE', 'PROVISION', 'OTHER']),
+  content: z.string(),
+  signedFile: storedFileRefSchema.nullable(),
+  isMissingFile: z.boolean(),
+  isReferenced: z.boolean(),
+  isReferencedByPolicy: z.boolean(),
+  unlockedAccountCodes: z.array(z.string()),
+});
+
+export const regulationDetailSchema = regulationSchema.extend({
+  policyChoices: z.array(z.strictObject({ year: z.number().int(), policyKey: z.string() })),
+  accounts: z.array(z.strictObject({ id: z.uuid(), code: z.string() })),
+  replacedFiles: z.array(storedFileRefSchema.extend({ replacedAt: z.iso.datetime() })),
+});

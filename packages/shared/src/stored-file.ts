@@ -18,6 +18,8 @@ export const EStoredFilePurpose = {
   CashSourceConfirmation: 'CASH_SOURCE_CONFIRMATION',
   /** FIN-21 4.9 bước 2: the evidence sent with a request to the CEO. */
   ApprovalEvidence: 'APPROVAL_EVIDENCE',
+  /** FIN-02 Bảng 4.7a row 7: the signed text of an accounting regulation. */
+  AccountingRegulation: 'ACCOUNTING_REGULATION',
 } as const;
 
 export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];

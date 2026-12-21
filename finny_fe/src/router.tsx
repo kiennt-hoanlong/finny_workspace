@@ -34,6 +34,7 @@ import { USERS_PATH } from '@/features/user';
 import {
   AccessReviewPage,
   AccountingPage,
+  AccountingPoliciesPage,
   AccountsPage,
   AmendJournalEntryPage,
   AppLayout,
@@ -121,6 +122,8 @@ export const routes: RouteObject[] = [
                   // FIN-02 UC 4.13, 4.16.
                   { path: APP_PATHS.currencies, element: <CurrenciesPage /> },
                   { path: APP_PATHS.cashSources, element: <CashSourcesPage /> },
+                  // FIN-02 UC 4.7.
+                  { path: APP_PATHS.accountingPolicies, element: <AccountingPoliciesPage /> },
                   // FIN-02 UC 4.3: the years, and the periods of one year.
                   {
                     path: FISCAL_YEARS_PATH,

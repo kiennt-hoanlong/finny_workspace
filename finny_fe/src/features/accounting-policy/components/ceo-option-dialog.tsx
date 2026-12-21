@@ -1,0 +1,103 @@
+import { findControlSettingDefinition } from '@finny/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import {
+  Button,
+  Callout,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+  Select,
+  SelectOption,
+  useToast,
+} from '@mindra-ui';
+
+import { useChangeCeoOptionMutation } from '../hooks';
+import { findPolicyErrorText } from '../policy-error-text';
+import { composeControlSettingFormSchema } from '../schemas';
+import styles from './accounting-policy.module.css';
+
+import type { IControlSetting } from '@finny/shared';
+
+import type { TControlSettingFormValues } from '../schemas';
+
+/** Stored values of a switch (Bảng 4.7e dòng 1). */
+const SWITCH_ON = '1';
+const SWITCH_OFF = '0';
+
+interface ICeoOptionDialogProps {
+  setting: IControlSetting;
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * "Sửa lựa chọn" of a CEO option (Figma 1475:292947; bước 2, 3). In force once saved; the
+ * confirmation switch is chosen On or Off (issue #28 phần 8).
+ */
+export const CeoOptionDialog = ({ setting, onDone, onCancel }: ICeoOptionDialogProps) => {
+  const { t } = useTranslation('accountingPolicy');
+  const { t: tCommon } = useTranslation('common');
+  const { showToast } = useToast();
+  const { isSwitch } = findControlSettingDefinition(setting.key);
+  const form = useForm<TControlSettingFormValues>({
+    resolver: zodResolver(composeControlSettingFormSchema(setting.key, false)),
+    defaultValues: { value: String(setting.value), reason: '' },
+  });
+  const change = useChangeCeoOptionMutation(() => {
+    showToast(t('setting.toast.ceoSaved', { name: t(`setting.short.${setting.key}`) }));
+    onDone();
+  });
+  const valueError = form.formState.errors.value
+    ? t(`error.CONTROL_VALUE_OUT_OF_RANGE.${setting.key}`)
+    : undefined;
+  const refusal = change.error ? findPolicyErrorText(change.error, t, tCommon) : null;
+
+  return (
+    <Dialog open className={styles.dialog} onOpenChange={onCancel}>
+      <form
+        noValidate
+        className={styles.dialogForm}
+        onSubmit={form.handleSubmit(({ value }) =>
+          change.mutate({ key: setting.key, value: Number(value) }),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {t('setting.form.ceoTitle', { name: t(`setting.name.${setting.key}`) })}
+          </DialogTitle>
+          <DialogDescription>{t('setting.form.ceoDescription')}</DialogDescription>
+        </DialogHeader>
+        <Field data-invalid={valueError !== undefined}>
+          <FieldLabel htmlFor="ceo-option-value">{t('setting.form.value')}</FieldLabel>
+          {isSwitch ? (
+            <Select id="ceo-option-value" {...form.register('value')}>
+              <SelectOption value={SWITCH_ON}>{t('setting.value.on')}</SelectOption>
+              <SelectOption value={SWITCH_OFF}>{t('setting.value.off')}</SelectOption>
+            </Select>
+          ) : (
+            <Input id="ceo-option-value" inputMode="numeric" {...form.register('value')} />
+          )}
+          <FieldError>{valueError}</FieldError>
+        </Field>
+        {refusal ? <Callout title={refusal} tone="destructive" /> : null}
+        <DialogFooter>
+          <Button onClick={onCancel} type="button" variant="outline">
+            {t('action.cancel')}
+          </Button>
+          <Button disabled={change.isPending} type="submit">
+            {t('action.save')}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  );
+};

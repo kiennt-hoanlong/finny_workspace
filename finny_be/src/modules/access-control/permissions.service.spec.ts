@@ -34,6 +34,38 @@ describe('PermissionsService', () => {
     );
   });
 
+  it('names the actor of a control notice with the role that gave the cell (FIN-01 mục 6 dòng 23)', async () => {
+    const db = {
+      user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'Nguyễn Văn A' }) },
+      userCompanyRole: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ roleDefinition: { displayName: 'Kế toán trưởng' } })
+          .mockResolvedValueOnce(null),
+      },
+    } as unknown as Prisma.TransactionClient;
+
+    await expect(service.composeActorLabel(db, 'u-1', 'hl', 'FIN-02.change_policy')).resolves.toBe(
+      'Nguyễn Văn A (Kế toán trưởng)',
+    );
+    await expect(service.composeActorLabel(db, 'u-1', 'hl', 'FIN-02.change_policy')).resolves.toBe(
+      'Nguyễn Văn A',
+    );
+  });
+
+  it('names a CEO who changed a CEO option with the role itself (FIN-02 Bảng 3.1 dòng 14)', async () => {
+    const db = {
+      user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'Trần B' }) },
+      companyRoleDefinition: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ displayName: 'Tổng giám đốc' }),
+      },
+    } as unknown as Prisma.TransactionClient;
+
+    await expect(service.composeHolderLabel(db, 'u-2', ECompanyRole.Ceo)).resolves.toBe(
+      'Trần B (Tổng giám đốc)',
+    );
+  });
+
   it('names the first role, by the order of the roles, that gives the cell (issue #6)', async () => {
     prisma.userCompanyRole.findFirst.mockResolvedValue({
       roleDefinition: { displayName: 'Kế toán trưởng' },

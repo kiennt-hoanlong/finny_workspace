@@ -1,4 +1,6 @@
 import {
+  CONFIRM_PASSWORD_HEADER,
+  decodeConfirmPassword,
   EAuditModule,
   EPermissionAction,
   IAccountRaisePreview,
@@ -9,6 +11,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -17,7 +20,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
@@ -149,8 +152,14 @@ export class AccountsController {
     return this.writes.create(dto, user, context);
   }
 
+  /** Lifting the posting lock asks for the caller's password (FIN-02 mục 2.3 dòng 13). */
   @ApiEnvelope(AccountResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @ApiHeader({
+    name: CONFIRM_PASSWORD_HEADER,
+    description: "The caller's own password, URI-encoded, when lifting the posting lock",
+    required: false,
+  })
   @RequireAccountingPermission(Fin02, Update)
   @Patch(':id')
   update(
@@ -158,8 +167,9 @@ export class AccountsController {
     @Body() dto: UpdateAccountDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
+    @Headers(CONFIRM_PASSWORD_HEADER) confirmPassword: string | undefined,
   ): Promise<IAccountViewRow> {
-    return this.writes.update(id, dto, user, context);
+    return this.writes.update(id, dto, user, context, decodeConfirmPassword(confirmPassword));
   }
 
   @ApiEnvelope(AccountResponseDto)

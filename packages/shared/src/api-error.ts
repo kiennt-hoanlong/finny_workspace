@@ -571,6 +571,50 @@ export const EApiErrorCode = {
   CashSourceStatusChanged: 'CASH_SOURCE_STATUS_CHANGED',
   /** Xóa 4a (QT-02). */
   CashSourceInUse: 'CASH_SOURCE_IN_USE',
+  /** FIN-02 UC 4.7 Quy chế 3a (QT-34 a). */
+  RegulationDocumentNoTaken: 'REGULATION_DOCUMENT_NO_TAKEN',
+  /** Quy chế 3d. */
+  RegulationIssuedInFuture: 'REGULATION_ISSUED_IN_FUTURE',
+  /** Quy chế 3e. */
+  RegulationAppliesBeforeIssued: 'REGULATION_APPLIES_BEFORE_ISSUED',
+  /** Quy chế 3b (QT-34 b). */
+  RegulationReferencedByPolicy: 'REGULATION_REFERENCED_BY_POLICY',
+  /** Issue #27. `mentions`: the regulation, then the account codes. */
+  RegulationReferencedByAccount: 'REGULATION_REFERENCED_BY_ACCOUNT',
+  /** A signed file this caller did not upload, or one a record already holds. */
+  RegulationFileNotAttachable: 'REGULATION_FILE_NOT_ATTACHABLE',
+  /** QT-93 h: the number, topic or start date of a referenced regulation. */
+  RegulationFieldLocked: 'REGULATION_FIELD_LOCKED',
+  /** Lựa chọn 5a (QT-35 c). */
+  PolicyRegulationRequired: 'POLICY_REGULATION_REQUIRED',
+  /** Lựa chọn 5e (QT-35 e). */
+  PolicyReasonRequired: 'POLICY_REASON_REQUIRED',
+  /** Lựa chọn 5c (QT-35 b). */
+  PolicyLegalBasisRequired: 'POLICY_LEGAL_BASIS_REQUIRED',
+  /** Issue #26: dòng 4 not above 0. */
+  PolicyAmountNotPositive: 'POLICY_AMOUNT_NOT_POSITIVE',
+  /** Issue #26: dòng 5 outside 1 to 36. */
+  PolicyMonthsOutOfRange: 'POLICY_MONTHS_OUT_OF_RANGE',
+  /** QT-93 h: dòng 1 and 10 are never changed (issue #26, QT-91 f). */
+  PolicyFixed: 'POLICY_FIXED',
+  /** A choice of a year nobody applied yet: "Áp dụng cho năm" first. */
+  PolicyYearNotApplied: 'POLICY_YEAR_NOT_APPLIED',
+  /** "Áp dụng cho năm" a second time. */
+  PolicyYearAlreadyApplied: 'POLICY_YEAR_ALREADY_APPLIED',
+  /** Tham số 3a. `mentions`: the setting key. */
+  ControlValueOutOfRange: 'CONTROL_VALUE_OUT_OF_RANGE',
+  /** Tham số 3a, confirmation off: no reason. */
+  ControlReasonRequired: 'CONTROL_REASON_REQUIRED',
+  /** Lựa chọn của Tổng giám đốc 2a (QT-88 b). `mentions`: the company. */
+  CeoOptionNotCeo: 'CEO_OPTION_NOT_CEO',
+  /** A parameter key sent to the CEO options route, or the other way round. */
+  ControlSettingWrongGroup: 'CONTROL_SETTING_WRONG_GROUP',
+  /** UC 4.2 nhánh 4e (QT-12): the company has no regulation on accounts; save anyway or declare. */
+  AccountRegulationMissing: 'ACCOUNT_REGULATION_MISSING',
+  /** UC 4.2 luồng sửa 3a (QT-11 c). */
+  AccountUnlockRegulationRequired: 'ACCOUNT_UNLOCK_REGULATION_REQUIRED',
+  /** QT-11 c, QT-63 f: the regulation is not one of the company the account needs. */
+  AccountUnlockRegulationInvalid: 'ACCOUNT_UNLOCK_REGULATION_INVALID',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

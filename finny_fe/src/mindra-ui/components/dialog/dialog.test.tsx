@@ -54,6 +54,26 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('leaves the dialog under a nested one open when Escape is pressed on the nested one', () => {
+    const onOuterChange = vi.fn();
+    const onInnerChange = vi.fn();
+    render(
+      <Dialog open onOpenChange={onOuterChange}>
+        <DialogTitle>Thêm tài khoản con</DialogTitle>
+        <Dialog open onOpenChange={onInnerChange}>
+          <DialogTitle>Chưa có quy chế về tài khoản</DialogTitle>
+        </Dialog>
+      </Dialog>,
+    );
+
+    screen
+      .getByRole('dialog', { name: 'Chưa có quy chế về tài khoản' })
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
+
+    expect(onInnerChange).toHaveBeenCalledWith(false);
+    expect(onOuterChange).not.toHaveBeenCalled();
+  });
+
   it('asks to close on Escape', async () => {
     const onOpenChange = renderDialog(true);
     await userEvent.keyboard('{Escape}');

@@ -1,0 +1,232 @@
+{
+  "page": {
+    "title": "Accounting policies"
+  },
+  "tab": {
+    "regulations": "Accounting regulations",
+    "choices": "Policy choices"
+  },
+  "topic": {
+    "VOUCHER": "Vouchers",
+    "ACCOUNT": "Accounts",
+    "LEDGER": "Ledgers",
+    "EXCHANGE_RATE": "Exchange rates",
+    "PROVISION": "Provisions",
+    "OTHER": "Other",
+    "all": "All topics"
+  },
+  "regulation": {
+    "listTitle": "Accounting regulations",
+    "count": "{{company}} · {{count}} regulations",
+    "empty": "{{company}} has no accounting regulation yet. Press Add regulation to declare one",
+    "emptyFiltered": "No regulation matches. Change the filters",
+    "missingFile": "File missing",
+    "replaced": "Replaced",
+    "column": {
+      "documentNo": "Document number",
+      "issuedOn": "Issued on",
+      "appliesFrom": "Applies from",
+      "topic": "Topic",
+      "file": "Attached file"
+    },
+    "filter": {
+      "topic": "Topic",
+      "missingFile": "File missing"
+    },
+    "field": {
+      "company": "Company",
+      "documentNo": "Document number",
+      "issuedOn": "Issued on",
+      "appliesFrom": "Applies from",
+      "topic": "Topic",
+      "content": "Content",
+      "signedFile": "Signed document"
+    },
+    "hint": {
+      "content": "What was chosen and why",
+      "signedFile": "Should be attached. The copy signed by the legal representative, up to 20 MB.",
+      "locked": "The regulation is referenced: its number, topic and start date cannot change"
+    },
+    "form": {
+      "addTitle": "Add regulation",
+      "editTitle": "Edit regulation {{documentNo}}",
+      "description": "An accounting regulation of {{company}}, the ground for policy choices.",
+      "topicPlaceholder": "Choose a topic"
+    },
+    "detail": {
+      "choices": "Policy choices referring to it",
+      "accounts": "Accounts unlocked on this regulation",
+      "none": "None yet",
+      "choiceOfYear": "{{name}} of {{year}}",
+      "replacedFiles": "Replaced files"
+    },
+    "delete": {
+      "question": "Delete regulation {{documentNo}}? This cannot be undone"
+    },
+    "toast": {
+      "saved": "Regulation {{documentNo}} saved",
+      "deleted": "Regulation {{documentNo}} deleted"
+    }
+  },
+  "policy": {
+    "yearLabel": "Fiscal year",
+    "yearOption": "Year {{year}}",
+    "noYear": "{{company}} has no fiscal year yet. Open a fiscal year first",
+    "openYear": "Open a fiscal year",
+    "tableTitle": "Policy choices of {{year}}",
+    "count": "{{count}} choices · {{locked}} locked",
+    "notApplied": "Year {{year}} has not applied its policy choices. Suggested values are shown. Press Apply to the year to use them",
+    "apply": "Apply to the year",
+    "fixed": "Cannot change",
+    "noRight": "You may not change the accounting policies of {{company}}. Contact an administrator",
+    "column": {
+      "name": "Choice",
+      "value": "Value chosen",
+      "legalBasis": "Legal basis",
+      "regulation": "Regulation",
+      "status": "Status"
+    },
+    "status": {
+      "locked": "Locked",
+      "open": "Not locked"
+    },
+    "name": {
+      "ACTUAL_EXCHANGE_RATE": "Actual transaction rate",
+      "SETTLEMENT_RATE": "Book rate on collections and payments",
+      "CASH_CREDIT_RATE": "Book rate on the credit side of cash",
+      "GOODS_WITHOUT_INVOICE": "Goods received without an invoice",
+      "FIXED_ASSET_THRESHOLD": "Fixed asset threshold",
+      "TOOL_ALLOCATION_MAX_MONTHS": "Longest allocation of tools, in months",
+      "TOOL_EXPENSE_AT_ONCE": "Tools expensed at once",
+      "PREPAID_ALLOCATION_METHOD": "Allocation of prepaid expenses (242)",
+      "TOOL_SALE_UNALLOCATED": "Sale of tools not fully allocated",
+      "SERVICE_COST_FLOW": "Flow of service costs",
+      "CASH_FLOW_METHOD": "Method of the cash flow statement"
+    },
+    "amountValue": "{{amount}} dong, used over 1 year",
+    "monthsValue": "{{count}} months",
+    "form": {
+      "title": "Edit choice: {{name}}",
+      "description": "Year {{year}} · value by law: {{lawValue}}",
+      "value": "Value",
+      "amountSuffix": "dong, used over 1 year",
+      "monthsSuffix": "months",
+      "legalBasis": "Legal basis",
+      "regulation": "Regulation",
+      "regulationPlaceholder": "Choose a regulation",
+      "noRegulation": "No regulation",
+      "reason": "Reason",
+      "reasonPlaceholder": "Why the policy choice changes",
+      "missingFile": "Regulation {{documentNo}} has no copy signed by the legal representative. Attaching one is advised"
+    },
+    "toast": {
+      "applied": "Policy choices of {{year}} applied for {{company}}",
+      "saved": "Choice {{name}} saved"
+    }
+  },
+  "setting": {
+    "parametersTitle": "Control parameters",
+    "parametersNote": "{{count}} parameters, for every year",
+    "ceoTitle": "CEO options",
+    "ceoOnly": "Only a CEO of {{company}} can change this option",
+    "viewOnly": "View only",
+    "column": {
+      "name": "Parameter",
+      "option": "Option",
+      "owner": "Owner",
+      "value": "Value in force",
+      "pending": "New value",
+      "status": "Status"
+    },
+    "owner": {
+      "chiefAccountant": "Chief accountant",
+      "ceo": "CEO"
+    },
+    "status": {
+      "active": "In force",
+      "pending": "Waiting for confirmation"
+    },
+    "name": {
+      "PERIOD_LOCK_DEADLINE_DAY": "Period lock deadline, day of the next month",
+      "FS_ISSUE_DEADLINE_DAYS": "Deadline to fill the issue date of the annual statements",
+      "CEO_CONFIRMS_THRESHOLD_CHANGE": "CEO confirms threshold changes",
+      "REMINDER_INTERVAL_DAYS": "Reminder interval in days"
+    },
+    "short": {
+      "PERIOD_LOCK_DEADLINE_DAY": "Period lock deadline",
+      "FS_ISSUE_DEADLINE_DAYS": "Issue date deadline of the statements",
+      "CEO_CONFIRMS_THRESHOLD_CHANGE": "CEO confirms threshold changes",
+      "REMINDER_INTERVAL_DAYS": "Reminder interval"
+    },
+    "value": {
+      "PERIOD_LOCK_DEADLINE_DAY": "{{value}}",
+      "FS_ISSUE_DEADLINE_DAYS": "{{value}} days after the year ends",
+      "REMINDER_INTERVAL_DAYS": "{{value}} days",
+      "on": "On",
+      "off": "Off"
+    },
+    "pendingTitle": "{{name}} is waiting for confirmation",
+    "pendingNote": "Waiting for the CEO to confirm {{value}}. Meanwhile {{current}} stays in force.",
+    "pendingTooltip": "Waiting for the CEO to confirm {{value}}",
+    "withdraw": "Withdraw request",
+    "form": {
+      "parameterTitle": "Edit parameter: {{name}}",
+      "parameterNow": "In force: {{value}}. The new value applies once saved",
+      "parameterWaits": "In force: {{value}}. The CEO confirms before the new value applies",
+      "ceoTitle": "Edit option: {{name}}",
+      "ceoDescription": "A CEO option. The new value applies once saved",
+      "newValue": "New value",
+      "value": "Value",
+      "reason": "Reason"
+    },
+    "sendNote": "The new value applies once the CEO confirms it",
+    "sendSummary": "Change the control parameter {{name}} of {{company}} from {{before}} to {{after}}",
+    "toast": {
+      "sent": "Sent to the CEO: {{name}} to {{value}}",
+      "changed": "Parameter {{name}} changed to {{value}}",
+      "withdrawn": "Request to change {{name}} withdrawn",
+      "ceoSaved": "Option {{name}} saved"
+    }
+  },
+  "action": {
+    "add": "Add regulation",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "save": "Save",
+    "no": "No",
+    "close": "Close",
+    "chooseFile": "Choose file",
+    "removeFile": "Remove file"
+  },
+  "error": {
+    "required": "{{field}} is empty. Fill in every required field",
+    "tooLong": "{{field}} is too long. Shorten it",
+    "REGULATION_DOCUMENT_NO_TAKEN": "This document number exists at this company. Enter another one",
+    "REGULATION_ISSUED_IN_FUTURE": "The issue date cannot be after today. Enter it again",
+    "REGULATION_APPLIES_BEFORE_ISSUED": "The start date cannot be before the issue date. Enter it again",
+    "REGULATION_REFERENCED_BY_POLICY": "A policy choice refers to this regulation, so it cannot be deleted. Change the regulation of that choice first",
+    "REGULATION_REFERENCED_BY_ACCOUNT": "Regulation {{documentNo}} is the ground for unlocking account {{accounts}}, so it cannot be deleted. Keep this regulation",
+    "REGULATION_FIELD_LOCKED": "This item is locked or seeded and cannot change. Keep it as it is",
+    "fileTooLarge": "File {{name}} is over 20 MB. Make it smaller or choose another file",
+    "fileNotStored": "The file was not uploaded. Try again",
+    "POLICY_REGULATION_REQUIRED": "A value other than the one by law needs a regulation. Choose the accounting regulation that issued this choice",
+    "POLICY_REASON_REQUIRED": "No reason given. Give the reason for changing the policy choice",
+    "POLICY_LEGAL_BASIS_REQUIRED": "No legal basis given. Enter the document and its article",
+    "POLICY_AMOUNT_NOT_POSITIVE": "The fixed asset threshold must be above 0. Enter it again",
+    "POLICY_MONTHS_OUT_OF_RANGE": "The longest allocation of tools must be from 1 to 36 months. Enter it again",
+    "POLICY_FIXED": "This item is locked or seeded and cannot change. Keep it as it is",
+    "POLICY_YEAR_ALREADY_APPLIED": "This year has applied its policy choices. Reload the page to see the latest",
+    "POLICY_YEAR_NOT_APPLIED": "This year has not applied its policy choices. Press Apply to the year first",
+    "CONTROL_VALUE_OUT_OF_RANGE": {
+      "PERIOD_LOCK_DEADLINE_DAY": "The period lock deadline must be from 1 to 28. Enter it again",
+      "FS_ISSUE_DEADLINE_DAYS": "The issue date deadline must be from 1 to 90 days. Enter it again",
+      "REMINDER_INTERVAL_DAYS": "The reminder interval must be from 1 to 30. Enter it again",
+      "CEO_CONFIRMS_THRESHOLD_CHANGE": "Choose On or Off"
+    },
+    "CONTROL_REASON_REQUIRED": "No reason given. Give the reason for changing the parameter",
+    "CEO_OPTION_NOT_CEO": "Only a CEO of {{company}} can change this option",
+    "APPROVAL_TARGET_LOCKED": "The record is waiting for the CEO and cannot change yet. Wait for the decision or withdraw the request",
+    "REGULATION_FILE_NOT_ATTACHABLE": "This file cannot be attached to the regulation. Choose the file again and save"
+  }
+}

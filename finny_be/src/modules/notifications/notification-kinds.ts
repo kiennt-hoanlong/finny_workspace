@@ -1,4 +1,9 @@
-import type { ELedgerCheckType, EManualControlLevel } from '@finny/shared';
+import type {
+  EAccountingPolicyKey,
+  EControlSettingKey,
+  ELedgerCheckType,
+  EManualControlLevel,
+} from '@finny/shared';
 
 export const ENotificationKind = {
   TemporaryPassword: 'TEMP_PASSWORD',
@@ -91,6 +96,14 @@ export const ENotificationKind = {
   CustodianRoleRemoved: 'CUSTODIAN_ROLE_REMOVED',
   /** FIN-01 Bảng 3.3c dòng 4: to those who may change the custodian (QT-37.3 d). */
   CustodianIneligible: 'CUSTODIAN_INELIGIBLE',
+  /** FIN-02 Bảng 3.1 dòng 24: a policy choice left the value by law (QT-84 a). */
+  PolicyChangedControl: 'CONTROL_POLICY_CHANGED',
+  /** FIN-02 Bảng 3.1 dòng 8: a control parameter changed at once (QT-82 f, g). */
+  ControlSettingChangedControl: 'CONTROL_SETTING_CHANGED',
+  /** FIN-02 Bảng 3.1 dòng 14: a CEO option changed (QT-84 b, QT-88 d). */
+  CeoOptionChangedControl: 'CONTROL_CEO_OPTION_CHANGED',
+  /** FIN-02 Bảng 3.1 dòng 10: an account's posting lock lifted on a regulation (QT-11 c). */
+  AccountPostingUnlockedControl: 'CONTROL_ACCOUNT_POSTING_UNLOCKED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -579,4 +592,31 @@ export interface INotificationPayloads {
   [ENotificationKind.CashSourceMaxBalanceChanged]: ICustodianMaxBalanceNotice;
   [ENotificationKind.CustodianRoleRemoved]: ICustodianRoleRemovedNotice;
   [ENotificationKind.CustodianIneligible]: ICustodianIneligibleNotice;
+  [ENotificationKind.PolicyChangedControl]: IPolicyChangedNotice;
+  [ENotificationKind.ControlSettingChangedControl]: IControlSettingChangedNotice;
+  [ENotificationKind.CeoOptionChangedControl]: IControlSettingChangedNotice;
+  [ENotificationKind.AccountPostingUnlockedControl]: IAccountPostingUnlockedNotice;
+}
+
+/** FIN-02 Bảng 3.1 dòng 10: `regulationNo` only when it is a plain code (QT-84 d, issue #30). */
+export interface IAccountPostingUnlockedNotice extends IControlNotice {
+  accountCode: string;
+  isShared: boolean;
+  regulationNo: string | null;
+  regulationCompanyName: string;
+}
+
+/** FIN-02 Bảng 3.1 dòng 24: the choice is named by its key, the reason is never quoted. */
+export interface IPolicyChangedNotice extends IControlNotice {
+  policyKey: EAccountingPolicyKey;
+  year: number;
+  companyName: string;
+}
+
+/** FIN-02 Bảng 3.1 dòng 8, 14: the setting by its key, its values before and after. */
+export interface IControlSettingChangedNotice extends IControlNotice {
+  settingKey: EControlSettingKey;
+  companyName: string;
+  before: number;
+  after: number;
 }

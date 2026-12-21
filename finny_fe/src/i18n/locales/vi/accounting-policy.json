@@ -1,0 +1,232 @@
+{
+  "page": {
+    "title": "Chính sách kế toán"
+  },
+  "tab": {
+    "regulations": "Quy chế hạch toán",
+    "choices": "Lựa chọn chính sách"
+  },
+  "topic": {
+    "VOUCHER": "Chứng từ",
+    "ACCOUNT": "Tài khoản",
+    "LEDGER": "Sổ kế toán",
+    "EXCHANGE_RATE": "Tỷ giá",
+    "PROVISION": "Dự phòng",
+    "OTHER": "Khác",
+    "all": "Mọi chủ đề"
+  },
+  "regulation": {
+    "listTitle": "Quy chế hạch toán",
+    "count": "{{company}} · {{count}} quy chế",
+    "empty": "{{company}} chưa có quy chế hạch toán kế toán. Bấm Thêm quy chế để khai báo",
+    "emptyFiltered": "Không tìm thấy quy chế phù hợp. Hãy đổi bộ lọc",
+    "missingFile": "Thiếu tệp",
+    "replaced": "Đã thay",
+    "column": {
+      "documentNo": "Số văn bản",
+      "issuedOn": "Ngày ban hành",
+      "appliesFrom": "Áp dụng từ",
+      "topic": "Chủ đề",
+      "file": "Tệp đính kèm"
+    },
+    "filter": {
+      "topic": "Chủ đề",
+      "missingFile": "Thiếu tệp"
+    },
+    "field": {
+      "company": "Công ty",
+      "documentNo": "Số văn bản",
+      "issuedOn": "Ngày ban hành",
+      "appliesFrom": "Áp dụng từ",
+      "topic": "Chủ đề",
+      "content": "Nội dung",
+      "signedFile": "Tệp văn bản đã ký"
+    },
+    "hint": {
+      "content": "Nội dung lựa chọn và lý do",
+      "signedFile": "Nên đính kèm. Bản đã ký của người đại diện theo pháp luật, tối đa 20 MB.",
+      "locked": "Quy chế đang được dẫn chiếu nên không đổi được số văn bản, chủ đề và ngày áp dụng"
+    },
+    "form": {
+      "addTitle": "Thêm quy chế",
+      "editTitle": "Sửa quy chế {{documentNo}}",
+      "description": "Quy chế hạch toán kế toán của {{company}}, làm căn cứ cho các lựa chọn chính sách.",
+      "topicPlaceholder": "Chọn chủ đề"
+    },
+    "detail": {
+      "choices": "Lựa chọn chính sách dẫn chiếu",
+      "accounts": "Tài khoản bỏ Khóa ghi sổ theo quy chế này",
+      "none": "Chưa có",
+      "choiceOfYear": "{{name}} năm {{year}}",
+      "replacedFiles": "Tệp đã thay"
+    },
+    "delete": {
+      "question": "Xóa quy chế {{documentNo}}? Thao tác này không hoàn tác được"
+    },
+    "toast": {
+      "saved": "Đã lưu quy chế {{documentNo}}",
+      "deleted": "Đã xóa quy chế {{documentNo}}"
+    }
+  },
+  "policy": {
+    "yearLabel": "Năm tài chính",
+    "yearOption": "Năm {{year}}",
+    "noYear": "{{company}} chưa có năm tài chính. Hãy mở năm tài chính trước",
+    "openYear": "Mở năm tài chính",
+    "tableTitle": "Lựa chọn chính sách năm {{year}}",
+    "count": "{{count}} lựa chọn · {{locked}} đã khóa",
+    "notApplied": "Năm {{year}} chưa áp dụng lựa chọn chính sách. Đang hiện giá trị đề xuất. Bấm Áp dụng cho năm để dùng",
+    "apply": "Áp dụng cho năm",
+    "fixed": "Không đổi được",
+    "noRight": "Bạn không có quyền đổi chính sách kế toán tại {{company}}. Hãy liên hệ quản trị viên",
+    "column": {
+      "name": "Lựa chọn",
+      "value": "Giá trị đang chọn",
+      "legalBasis": "Căn cứ pháp lý",
+      "regulation": "Quy chế dẫn chiếu",
+      "status": "Trạng thái"
+    },
+    "status": {
+      "locked": "Đã khóa",
+      "open": "Chưa khóa"
+    },
+    "name": {
+      "ACTUAL_EXCHANGE_RATE": "Tỷ giá giao dịch thực tế",
+      "SETTLEMENT_RATE": "Tỷ giá ghi sổ khi thu nợ, trả nợ",
+      "CASH_CREDIT_RATE": "Tỷ giá ghi sổ bên Có tài khoản tiền",
+      "GOODS_WITHOUT_INVOICE": "Hàng về chưa có hóa đơn",
+      "FIXED_ASSET_THRESHOLD": "Ngưỡng ghi nhận tài sản cố định",
+      "TOOL_ALLOCATION_MAX_MONTHS": "Số tháng phân bổ công cụ dụng cụ tối đa",
+      "TOOL_EXPENSE_AT_ONCE": "Công cụ dụng cụ ghi một lần",
+      "PREPAID_ALLOCATION_METHOD": "Cách phân bổ chi phí chờ phân bổ (242)",
+      "TOOL_SALE_UNALLOCATED": "Bán công cụ dụng cụ chưa phân bổ hết",
+      "SERVICE_COST_FLOW": "Luồng chi phí dịch vụ",
+      "CASH_FLOW_METHOD": "Phương pháp lập báo cáo lưu chuyển tiền tệ"
+    },
+    "amountValue": "{{amount}} đồng, dùng trên 1 năm",
+    "monthsValue": "{{count}} tháng",
+    "form": {
+      "title": "Sửa lựa chọn: {{name}}",
+      "description": "Năm {{year}} · giá trị nạp sẵn theo luật: {{lawValue}}",
+      "value": "Giá trị",
+      "amountSuffix": "đồng, dùng trên 1 năm",
+      "monthsSuffix": "tháng",
+      "legalBasis": "Căn cứ pháp lý",
+      "regulation": "Quy chế dẫn chiếu",
+      "regulationPlaceholder": "Chọn quy chế",
+      "noRegulation": "Không gắn quy chế",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Nêu lý do đổi lựa chọn chính sách",
+      "missingFile": "Quy chế {{documentNo}} chưa có tệp bản đã ký của người đại diện theo pháp luật. Nên đính kèm tệp"
+    },
+    "toast": {
+      "applied": "Đã áp dụng lựa chọn chính sách năm {{year}} cho {{company}}",
+      "saved": "Đã lưu lựa chọn {{name}}"
+    }
+  },
+  "setting": {
+    "parametersTitle": "Tham số kiểm soát",
+    "parametersNote": "{{count}} tham số, dùng cho mọi năm",
+    "ceoTitle": "Lựa chọn của Tổng giám đốc",
+    "ceoOnly": "Chỉ Tổng giám đốc của {{company}} đổi được lựa chọn này",
+    "viewOnly": "Chỉ xem",
+    "column": {
+      "name": "Tham số",
+      "option": "Lựa chọn",
+      "owner": "Người phụ trách",
+      "value": "Giá trị đang dùng",
+      "pending": "Giá trị mới",
+      "status": "Trạng thái"
+    },
+    "owner": {
+      "chiefAccountant": "Kế toán trưởng",
+      "ceo": "Tổng giám đốc"
+    },
+    "status": {
+      "active": "Đang dùng",
+      "pending": "Chờ xác nhận"
+    },
+    "name": {
+      "PERIOD_LOCK_DEADLINE_DAY": "Hạn khóa kỳ, ngày của tháng sau",
+      "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính năm",
+      "CEO_CONFIRMS_THRESHOLD_CHANGE": "Tổng giám đốc xác nhận khi đổi ngưỡng",
+      "REMINDER_INTERVAL_DAYS": "Số ngày nhắc lại"
+    },
+    "short": {
+      "PERIOD_LOCK_DEADLINE_DAY": "Hạn khóa kỳ",
+      "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính",
+      "CEO_CONFIRMS_THRESHOLD_CHANGE": "Tổng giám đốc xác nhận khi đổi ngưỡng",
+      "REMINDER_INTERVAL_DAYS": "Số ngày nhắc lại"
+    },
+    "value": {
+      "PERIOD_LOCK_DEADLINE_DAY": "{{value}}",
+      "FS_ISSUE_DEADLINE_DAYS": "{{value}} ngày sau ngày kết thúc năm",
+      "REMINDER_INTERVAL_DAYS": "{{value}} ngày",
+      "on": "Bật",
+      "off": "Tắt"
+    },
+    "pendingTitle": "{{name}} đang chờ xác nhận",
+    "pendingNote": "Đang chờ Tổng giám đốc xác nhận giá trị {{value}}. Trong lúc chờ, hệ thống vẫn dùng giá trị {{current}}.",
+    "pendingTooltip": "Đang chờ Tổng giám đốc xác nhận giá trị {{value}}",
+    "withdraw": "Rút đề nghị",
+    "form": {
+      "parameterTitle": "Sửa tham số: {{name}}",
+      "parameterNow": "Giá trị đang dùng: {{value}}. Giá trị mới có hiệu lực ngay khi lưu",
+      "parameterWaits": "Giá trị đang dùng: {{value}}. Tổng giám đốc xác nhận trước khi giá trị mới có hiệu lực",
+      "ceoTitle": "Sửa lựa chọn: {{name}}",
+      "ceoDescription": "Lựa chọn của Tổng giám đốc. Giá trị mới có hiệu lực ngay khi lưu",
+      "newValue": "Giá trị mới",
+      "value": "Giá trị",
+      "reason": "Lý do"
+    },
+    "sendNote": "Giá trị mới có hiệu lực khi Tổng giám đốc xác nhận",
+    "sendSummary": "Đổi tham số kiểm soát {{name}} của {{company}} từ {{before}} sang {{after}}",
+    "toast": {
+      "sent": "Đã gửi Tổng giám đốc xác nhận {{name}} thành {{value}}",
+      "changed": "Đã đổi tham số {{name}} thành {{value}}",
+      "withdrawn": "Đã rút đề nghị đổi {{name}}",
+      "ceoSaved": "Đã lưu lựa chọn {{name}}"
+    }
+  },
+  "action": {
+    "add": "Thêm quy chế",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "no": "Không",
+    "close": "Đóng",
+    "chooseFile": "Chọn tệp",
+    "removeFile": "Bỏ tệp"
+  },
+  "error": {
+    "required": "Chưa nhập {{field}}. Hãy nhập đủ các trường bắt buộc",
+    "tooLong": "{{field}} quá dài. Hãy rút ngắn",
+    "REGULATION_DOCUMENT_NO_TAKEN": "Số văn bản đã tồn tại ở công ty này. Hãy nhập số văn bản khác",
+    "REGULATION_ISSUED_IN_FUTURE": "Ngày ban hành không được sau hôm nay. Hãy nhập lại",
+    "REGULATION_APPLIES_BEFORE_ISSUED": "Ngày áp dụng không được trước ngày ban hành. Hãy nhập lại",
+    "REGULATION_REFERENCED_BY_POLICY": "Quy chế đang được lựa chọn chính sách dẫn chiếu nên không xóa được. Hãy đổi quy chế dẫn chiếu của lựa chọn trước",
+    "REGULATION_REFERENCED_BY_ACCOUNT": "Quy chế {{documentNo}} đang là căn cứ bỏ Khóa ghi sổ của tài khoản {{accounts}} nên không xóa được. Hãy giữ quy chế này",
+    "REGULATION_FIELD_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "fileTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "fileNotStored": "Tải tệp không thành công. Hãy thử lại",
+    "POLICY_REGULATION_REQUIRED": "Giá trị khác mặc định theo luật mà chưa có quy chế. Hãy chọn quy chế hạch toán kế toán đã ban hành lựa chọn này",
+    "POLICY_REASON_REQUIRED": "Chưa nhập lý do. Hãy nhập lý do đổi lựa chọn chính sách",
+    "POLICY_LEGAL_BASIS_REQUIRED": "Chưa nhập căn cứ pháp lý. Hãy nhập số hiệu văn bản và điều khoản",
+    "POLICY_AMOUNT_NOT_POSITIVE": "Ngưỡng ghi nhận tài sản cố định phải lớn hơn 0. Hãy nhập lại",
+    "POLICY_MONTHS_OUT_OF_RANGE": "Số tháng phân bổ công cụ dụng cụ tối đa phải từ 1 đến 36. Hãy nhập lại",
+    "POLICY_FIXED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "POLICY_YEAR_ALREADY_APPLIED": "Năm này đã áp dụng lựa chọn chính sách. Hãy tải lại trang để xem bản mới nhất",
+    "POLICY_YEAR_NOT_APPLIED": "Năm này chưa áp dụng lựa chọn chính sách. Hãy bấm Áp dụng cho năm trước",
+    "CONTROL_VALUE_OUT_OF_RANGE": {
+      "PERIOD_LOCK_DEADLINE_DAY": "Hạn khóa kỳ phải từ 1 đến 28. Hãy nhập lại",
+      "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính phải từ 1 đến 90 ngày. Hãy nhập lại",
+      "REMINDER_INTERVAL_DAYS": "Số ngày nhắc lại phải từ 1 đến 30. Hãy nhập lại",
+      "CEO_CONFIRMS_THRESHOLD_CHANGE": "Hãy chọn Bật hoặc Tắt"
+    },
+    "CONTROL_REASON_REQUIRED": "Chưa nhập lý do. Hãy nhập lý do đổi tham số",
+    "CEO_OPTION_NOT_CEO": "Chỉ Tổng giám đốc của {{company}} đổi được lựa chọn này",
+    "APPROVAL_TARGET_LOCKED": "Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu",
+    "REGULATION_FILE_NOT_ATTACHABLE": "Tệp này không gắn được vào quy chế. Hãy chọn lại tệp rồi lưu"
+  }
+}

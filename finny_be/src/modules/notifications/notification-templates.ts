@@ -41,6 +41,7 @@ import {
   IPartnerMergeMisaReminderNotice,
   ITemporaryLockNotice,
 } from './notification-kinds';
+import { composePolicyMail } from './policy-notice-templates';
 
 /**
  * What a notice says. `alert`, when set, is a line put first and marked apart: red in the HTML of
@@ -671,7 +672,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeCatalogueMail(kind, payload) ??
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??
     composeCashMail(kind, payload, formatDateTime) ??
-    composeLedgerMail(kind, payload, { formatDateTime, controlSubject: CONTROL_SUBJECT });
+    composeLedgerMail(kind, payload, { formatDateTime, controlSubject: CONTROL_SUBJECT }) ??
+    composePolicyMail(kind, payload, formatDateTime);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
-import { formatApprovalTime } from '../format';
+import { formatApprovalTarget, formatApprovalTime } from '../format';
 import { ApprovalStatusBadge } from './approval-status-badge';
 import styles from './approval.module.css';
 
@@ -55,7 +55,7 @@ export const ApprovalTable = ({ rows, selectedId, onSelect }: IApprovalTableProp
             <GridCell>{formatApprovalTime(row.requestedAt)}</GridCell>
             <GridCell>{row.company?.name}</GridCell>
             <GridCell>{t(`kind.${row.kind}`)}</GridCell>
-            <GridCell>{t(`target.${row.targetType}`, { label: row.targetLabel })}</GridCell>
+            <GridCell>{formatApprovalTarget(row, t)}</GridCell>
             <GridCell>{row.requester.fullName}</GridCell>
             <GridCell type="status">
               <ApprovalStatusBadge status={row.status} />

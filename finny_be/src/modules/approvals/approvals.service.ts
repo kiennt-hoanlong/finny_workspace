@@ -1,6 +1,5 @@
 import {
   APPROVAL_REASON_MAX_LENGTH,
-  APPROVAL_REMINDER_DAYS,
   composePermissionCode,
   EApprovalRequestKind,
   EApprovalRequestStatus,
@@ -24,6 +23,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { IStoredFileContent, UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { ControlSettingValuesService } from '../control-settings/control-setting-values.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { approvalRefusal } from './approval-errors';
@@ -48,6 +48,8 @@ export interface IApprovalSubmission {
   targetKey: string;
   /** The record's code, e.g. VCB-HL. */
   targetLabel: string;
+  /** What the decider's notice adds after the request, e.g. "từ ngày 20 sang ngày 15". */
+  detail?: string;
   changes: IApprovalChange[];
   /** What the handler applies once confirmed. */
   data: Record<string, unknown>;
@@ -145,6 +147,7 @@ export class ApprovalsService {
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationsService,
     private readonly files: UploadedFilesService,
+    private readonly settings: ControlSettingValuesService,
   ) {}
 
   /** The phrase a notice names a request by: "Tạo nguồn tiền VCB-HL của Hoàn Long". */
@@ -236,11 +239,11 @@ export class ApprovalsService {
       payload: {
         actor: actorRole ? `${requester.name} (${actorRole})` : requester.name,
         at: row.createdAt.toISOString(),
-        request: ApprovalsService.describe(
+        request: `${ApprovalsService.describe(
           submission.kind,
           submission.targetLabel,
           deciderContext.companyNames.get(submission.companyId) ?? '',
-        ),
+        )}${submission.detail ? `, ${submission.detail},` : ''}`,
       },
     });
   }
@@ -266,20 +269,35 @@ export class ApprovalsService {
     return byKey;
   }
 
-  /** The pending requests of records, with their requesters: who sees "Rút đề nghị". */
+  /**
+   * The pending requests of records, with their requesters (who sees "Rút đề nghị") and what each
+   * would apply (a parameter's new value, Tham số bước 1).
+   */
   async findPending(
     client: TClient,
     targetType: EApprovalTargetType,
     targetKeys: readonly string[],
-  ): Promise<{ id: string; targetKey: string; kind: EApprovalRequestKind; requesterId: string }[]> {
-    return client.approvalRequest.findMany({
+  ): Promise<
+    {
+      id: string;
+      targetKey: string;
+      kind: EApprovalRequestKind;
+      requesterId: string;
+      data: Record<string, unknown>;
+    }[]
+  > {
+    const rows = await client.approvalRequest.findMany({
       where: {
         targetType,
         targetKey: { in: [...targetKeys] },
         status: EApprovalRequestStatus.Pending,
       },
-      select: { id: true, targetKey: true, kind: true, requesterId: true },
+      select: { id: true, targetKey: true, kind: true, requesterId: true, changes: true },
     });
+    return rows.map(({ changes, ...row }) => ({
+      ...row,
+      data: storedChangesSchema.parse(changes).data,
+    }));
   }
 
   /** 4.9 bước 4: the menu shows to a CEO of any company and to whoever sent a request. */
@@ -453,8 +471,9 @@ export class ApprovalsService {
   }
 
   /**
-   * 3a (QT-38.2): reminds the deciders of every request due today, skipping inactive companies.
-   * A request is claimed by a conditional update first, so two runs remind it once (E54).
+   * 3a (QT-38.2): reminds the deciders of every request due today, skipping inactive companies,
+   * every "Số ngày nhắc lại" of the request's company (QT-83 f). A request is claimed by a
+   * conditional update first, so two runs remind it once (E54).
    */
   async remindDue(now: Date): Promise<number> {
     const rows = await this.prisma.approvalRequest.findMany({
@@ -462,11 +481,14 @@ export class ApprovalsService {
       select: REQUEST_SELECT,
     });
     const context = await this.loadDeciderContext(this.prisma);
+    const companyIds = [...new Set(rows.flatMap((row) => (row.companyId ? [row.companyId] : [])))];
+    const days = await this.settings.findReminderDays(this.prisma, companyIds);
     let reminded = 0;
     // One after the other: each is its own transaction and a request is never half reminded.
     for (const row of rows) {
       const isActive = row.company?.status === ECompanyStatus.Active;
-      if (isActive && isReminderDue(row, now, APPROVAL_REMINDER_DAYS)) {
+      const everyDays = (row.companyId && days.get(row.companyId)) || 0;
+      if (isActive && everyDays > 0 && isReminderDue(row, now, everyDays)) {
         const deciders = this.decidersOf(row, context);
         const noticeIds = await this.prisma.serializable(async (tx) => {
           const { count } = await tx.approvalRequest.updateMany({

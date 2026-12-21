@@ -558,6 +558,7 @@ describe('/api/backend/*', () => {
       '/fiscal-years/attachments/upload',
       '/cash-sources/attachments/upload',
       '/approvals/attachments/upload',
+      '/accounting-regulations/attachments/upload',
     ])('reaches the backend at the upload route %s of a FIN-02 or FIN-21 form', async (route) => {
       let received: string | null = null;
       server.use(

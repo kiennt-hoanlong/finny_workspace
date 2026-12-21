@@ -4,6 +4,7 @@ import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { ControlSettingValuesModule } from '../control-settings/control-setting-values.module';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ApprovalHandlerRegistry } from './approval-handlers';
@@ -21,6 +22,7 @@ import { ApprovalsService } from './approvals.service';
     StorageModule,
     FilesModule,
     ScheduledJobsModule,
+    ControlSettingValuesModule,
   ],
   controllers: [ApprovalsController],
   providers: [ApprovalsService, ApprovalHandlerRegistry, ApprovalRemindersService],

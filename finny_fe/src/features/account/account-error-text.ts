@@ -35,6 +35,8 @@ const ACCOUNT_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountStatusChanged,
   EApiErrorCode.AccountInUse,
   EApiErrorCode.AccountExportEmpty,
+  EApiErrorCode.AccountUnlockRegulationRequired,
+  EApiErrorCode.AccountUnlockRegulationInvalid,
 ]);
 
 const CASH_SOURCE_USE_CODES: ReadonlySet<string> = new Set([

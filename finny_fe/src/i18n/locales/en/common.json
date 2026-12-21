@@ -231,6 +231,7 @@
     "entry": {
       "accounts": "Chart of accounts",
       "fiscalYears": "Years and periods",
+      "accountingPolicies": "Accounting policies",
       "currencies": "Currencies",
       "cashSources": "Cash sources",
       "partners": "Partner directory"

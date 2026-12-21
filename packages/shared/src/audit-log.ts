@@ -98,6 +98,12 @@ export const EAuditObjectType = {
   CashSource: 'CASH_SOURCE',
   /** FIN-21: a change waiting for the CEO (UC 4.9). */
   ApprovalRequest: 'APPROVAL_REQUEST',
+  /** FIN-02: an accounting regulation of a company (UC 4.7). */
+  AccountingRegulation: 'ACCOUNTING_REGULATION',
+  /** FIN-02: the policy choices of a fiscal year (UC 4.7). */
+  AccountingPolicy: 'ACCOUNTING_POLICY',
+  /** FIN-02: a control parameter or a CEO option of a company (UC 4.7). */
+  ControlSetting: 'CONTROL_SETTING',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */

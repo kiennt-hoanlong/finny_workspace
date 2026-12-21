@@ -29,6 +29,7 @@ export const LIST_NS_I18N = [
   'currency',
   'cashSource',
   'approval',
+  'accountingPolicy',
 ] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 

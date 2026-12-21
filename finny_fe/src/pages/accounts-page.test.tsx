@@ -303,14 +303,29 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(patched).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the posting lock read only on a locked account: unlocking needs a regulation', async () => {
+    it('FIN-02 US-04 R60: lifting the lock asks for a regulation before anything is sent (3a)', async () => {
+      const patched = vi.fn();
+      server.use(
+        http.patch('*/api/backend/accounts/:id', () => {
+          patched();
+          return HttpResponse.json(makeAccount());
+        }),
+        http.get('*/api/backend/accounting-regulations/options', () => HttpResponse.json([])),
+      );
       renderAccounts({ chart: [makeAccount({ postingLocked: true, parentId: null })] });
       const detail = await select('6417');
 
       await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
       const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('switch', { name: 'Khóa ghi sổ' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-      expect(within(dialog).getByRole('switch', { name: 'Khóa ghi sổ' })).toBeDisabled();
+      expect(
+        await within(dialog).findByText(
+          'Chưa chọn quy chế làm căn cứ bỏ khóa ghi sổ. Hãy chọn quy chế hạch toán kế toán',
+        ),
+      ).toBeInTheDocument();
+      expect(patched).not.toHaveBeenCalled();
     });
 
     it('H09 names the parent and keeps its dimensions on when a filter hides it', async () => {
