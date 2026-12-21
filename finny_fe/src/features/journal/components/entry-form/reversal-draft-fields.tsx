@@ -43,13 +43,12 @@ interface IReversalDraftFieldsProps {
 export const ReversalDraftFields = ({ entry, draft }: IReversalDraftFieldsProps) => {
   const { t } = useTranslation(['journal', 'journalAmend']);
   const id = useId();
-  const { control, formState, register } = draft.form;
-  const { postingDate, documentNumber, report } = draft;
+  const { control, register } = draft.form;
+  const { postingDate, documentNumber, report, basisKey } = draft;
   const periodHint = useOpenPeriodHint(postingDate);
   const original = entry.related.find(
     ({ relation }) => relation === EJournalEntryRelation.Original,
   );
-  const basisKey = formState.errors.reversalBasis?.message;
   const postingDateText = report.fieldTexts.postingDate;
   const noteClass = cn(styles.note, 'mindra-text-xs-regular');
 
