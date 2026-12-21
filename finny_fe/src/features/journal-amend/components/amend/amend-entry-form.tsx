@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { EJournalEntryAction, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,8 @@ import {
 import { Button, buttonVariants, Callout, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
 import { CorrectionBlockedDialog } from '../correction-blocked-dialog';
+import { areFormBlockers } from '../correction-blocker-text';
+import { showOnScreen } from '../show-on-screen';
 import styles from './amend.module.css';
 import { useAmendEntryForm } from './use-amend-entry-form';
 
@@ -34,15 +36,22 @@ const LOCKED_FIELDS = ['documentTypeId', 'documentNumber'] as const;
  * "Sửa bút toán BT-…" (Figma 1475:208508): the form of the entry filled as it was posted, "Lý do sửa
  * *" at the end of "Thông tin chung", "Hủy" and "Lưu". Opened for an entry that may not be amended
  * (an old link, a period locked meanwhile), it says why in the lock box, then goes back.
+ *
+ * `entry` is read again while the form is open. The form stays with the entry it was filled from:
+ * after a change by someone else, "Lưu" is refused and the user reloads (UC 4.5, 4b).
  */
 export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) => {
   const { t } = useTranslation('journalAmend');
   const navigate = useNavigate();
   const reasonId = useId();
-  const amend = useAmendEntryForm(entry);
+  const [filledFrom] = useState(entry);
+  const amend = useAmendEntryForm(filledFrom);
   const entryNumber = entry.entryNumber ?? '';
   const backTo = journalEntryPath(entry.id);
   const reasonErrorId = amend.reasonText ? `${reasonId}-error` : undefined;
+  const leave = (): void => {
+    void navigate(backTo, { replace: true });
+  };
 
   if (!amend.isSent) {
     if (!entry.allowedActions.includes(EJournalEntryAction.Amend))
@@ -51,10 +60,8 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
       return (
         <CorrectionBlockedDialog
           entryNumber={entryNumber}
+          onClose={leave}
           refusal={{ correction: 'amend', blockers: check.amend.blockers, error: null }}
-          onClose={() => {
-            void navigate(backTo, { replace: true });
-          }}
         />
       );
     }
@@ -64,8 +71,8 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
     <>
       <EntryFormHeader title={t('amend.title', { entryNumber })} />
       <JournalEntryForm<'amend'>
-        defaultValues={toSavedEntryFormValues(entry)}
-        initialFiles={toAttachmentFiles(entry)}
+        defaultValues={toSavedEntryFormValues(filledFrom)}
+        initialFiles={toAttachmentFiles(filledFrom)}
         isSaving={amend.isPending}
         lockedFields={LOCKED_FIELDS}
         lookups={lookups}
@@ -90,9 +97,9 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
           </Field>
         }
         notice={
-          amend.unchangedText ? (
-            <Callout title={t('amend.failed')} tone="destructive">
-              {amend.unchangedText}
+          amend.noticeText ? (
+            <Callout ref={showOnScreen} title={t('amend.failed')} tone="destructive">
+              {amend.noticeText}
             </Callout>
           ) : null
         }
@@ -116,7 +123,7 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
       {amend.blockers ? (
         <CorrectionBlockedDialog
           entryNumber={entryNumber}
-          onClose={amend.closeBlocked}
+          onClose={areFormBlockers(amend.blockers) ? amend.closeBlocked : leave}
           refusal={{ correction: 'amend', blockers: amend.blockers, error: null }}
         />
       ) : null}

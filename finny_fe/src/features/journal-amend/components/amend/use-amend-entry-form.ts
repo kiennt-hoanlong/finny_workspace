@@ -47,11 +47,21 @@ const toAmendedEntry = ({
   cashFlowOverrides,
 });
 
+/** What is said above the cards: nothing changed (3b), or someone else changed the entry (4b). */
+const getNoticeKey = (error: Error | null) => {
+  if (hasErrorCode(error, EApiErrorCode.JournalEntryNoChange)) return 'amend.noChange';
+  if (hasErrorCode(error, EApiErrorCode.JournalEntryStale)) return 'amend.stale';
+  return null;
+};
+
 /**
  * "Lưu" of "Sửa bút toán" (UC 4.5 bước 3 to 6, QT-19): the entry keeps its numbers and stays posted.
  * Done, its page opens again with a toast, and with what the change did to its cash flow lines. A
- * period locked meanwhile is said in the lock box; nothing changed, above the cards (3b); anything
- * else, by the form (`saveError`).
+ * period locked meanwhile is said in the lock box; nothing changed or a change by someone else, above
+ * the cards; anything else, by the form (`saveError`).
+ *
+ * `entry` is the entry the form was filled from, not the one read again since: its version is what
+ * keeps this save from undoing a change the user has not seen.
  */
 export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
   const { t } = useTranslation('journalAmend');
@@ -80,7 +90,7 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
 
   const { error } = mutation;
   const isBlocked = hasErrorCode(error, EApiErrorCode.JournalEntryAmendBlocked);
-  const isUnchanged = hasErrorCode(error, EApiErrorCode.JournalEntryNoChange);
+  const noticeKey = getNoticeKey(error);
   const reasonMessage = reasonForm.formState.errors.reason?.message;
   return {
     reasonInput: reasonForm.register('reason'),
@@ -92,8 +102,8 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
     save,
     isPending: mutation.isPending,
     isSent: !mutation.isIdle,
-    saveError: isBlocked || isUnchanged ? null : error,
-    unchangedText: isUnchanged ? t('amend.noChange') : null,
+    saveError: isBlocked || noticeKey ? null : error,
+    noticeText: noticeKey ? t(noticeKey) : null,
     blockers: isBlocked ? readJournalIssues(error) : null,
     closeBlocked: mutation.reset,
   };
