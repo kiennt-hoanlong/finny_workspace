@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 /**
  * The settings the e2e suite runs with: the stack of docker-compose.test.yml at the repository
  * root. They replace whatever the shell holds, so a DATABASE_URL or REDIS_URL exported for
@@ -35,6 +38,11 @@ const SETTINGS: Readonly<Record<string, string>> = {
   THROTTLE_TTL_MS: '60000',
   THROTTLE_LIMIT: '1000000',
   AUTH_THROTTLE_LIMIT: '1000000',
+  // Files stay on this machine, whatever the .env says: the suite never writes to a real bucket.
+  FILE_STORAGE_DRIVER: 'local',
+  FILE_STORAGE_DIR: path.join(tmpdir(), 'finny-e2e-storage'),
+  GCS_BUCKET: '',
+  GCS_PROJECT_ID: '',
 };
 
 Object.assign(process.env, SETTINGS);

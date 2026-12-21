@@ -1,10 +1,14 @@
 import enAccessReview from './locales/en/access-review.json';
 import enAccount from './locales/en/account.json';
+import enApproval from './locales/en/approval.json';
 import enCashFlow from './locales/en/cash-flow.json';
+import enCashSource from './locales/en/cash-source.json';
 import enCommon from './locales/en/common.json';
 import enCompany from './locales/en/company.json';
+import enCurrency from './locales/en/currency.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
+import enFiscalYear from './locales/en/fiscal-year.json';
 import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
@@ -17,11 +21,15 @@ import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
 import viAccessReview from './locales/vi/access-review.json';
 import viAccount from './locales/vi/account.json';
+import viApproval from './locales/vi/approval.json';
 import viCashFlow from './locales/vi/cash-flow.json';
+import viCashSource from './locales/vi/cash-source.json';
 import viCommon from './locales/vi/common.json';
 import viCompany from './locales/vi/company.json';
+import viCurrency from './locales/vi/currency.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
+import viFiscalYear from './locales/vi/fiscal-year.json';
 import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
@@ -54,6 +62,10 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     payrollImport: viPayrollImport,
     journalAmend: viJournalAmend,
     cashFlow: viCashFlow,
+    fiscalYear: viFiscalYear,
+    currency: viCurrency,
+    cashSource: viCashSource,
+    approval: viApproval,
   },
   en: {
     common: enCommon,
@@ -73,5 +85,9 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     payrollImport: enPayrollImport,
     journalAmend: enJournalAmend,
     cashFlow: enCashFlow,
+    fiscalYear: enFiscalYear,
+    currency: enCurrency,
+    cashSource: enCashSource,
+    approval: enApproval,
   },
 };

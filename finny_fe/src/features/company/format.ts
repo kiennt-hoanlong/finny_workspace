@@ -87,6 +87,8 @@ const COMPANY_FIELD_ERRORS = {
   isDualRoleAllowed: {
     [EApiErrorCode.DualRoleEvidenceInvalid]: 'form.error.evidenceMissing',
     [EApiErrorCode.DualRoleHoldersRemain]: 'form.error.dualRoleHoldersRemain',
+    // FIN-02 QT-80 d: one entry per cash source kept by an accountant, each with its name.
+    [EApiErrorCode.DualRoleCustodianNotCashier]: 'form.error.dualRoleCustodianNotCashier',
   },
 } satisfies TDrawnFieldErrors<TCompanyFormField>;
 
@@ -115,7 +117,9 @@ export const composeCompanyFieldErrorText = (
   },
 ): string | undefined => {
   if (!message) return undefined;
-  const mentions = getFieldErrors(error).find((entry) => entry.field === field)?.mentions ?? [];
+  const mentions = getFieldErrors(error)
+    .filter((entry) => entry.field === field)
+    .flatMap((entry) => entry.mentions);
   return t(message, { field: label, name: mentions.join(', ') });
 };
 

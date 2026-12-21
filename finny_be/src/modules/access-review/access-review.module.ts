@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { CustodiansModule } from '../custodians/custodians.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RolesModule } from '../roles/roles.module';
 import { SessionsModule } from '../sessions/sessions.module';
@@ -19,6 +20,7 @@ import { SessionReviewService } from './session-review.service';
     AuditLogModule,
     AccessControlModule,
     NotificationsModule,
+    CustodiansModule,
   ],
   controllers: [AccessReviewController],
   providers: [AccessReviewService, SessionReviewService, LoginAttemptReviewService],

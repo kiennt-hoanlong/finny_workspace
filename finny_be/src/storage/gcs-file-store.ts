@@ -1,0 +1,52 @@
+import { Bucket, Storage } from '@google-cloud/storage';
+import { IFileStore } from './file-store';
+
+/** What the store needs of a bucket, so a test can hand it a fake one. */
+type TBucket = Pick<Bucket, 'file'>;
+
+/**
+ * A Google Cloud Storage bucket. Objects are private: the bucket grants no public access and a
+ * file is read only through the backend, by the module that stores it.
+ */
+export class GcsFileStore implements IFileStore {
+  constructor(private readonly bucket: TBucket) {}
+
+  async write(key: string, bytes: Buffer): Promise<void> {
+    await this.bucket.file(key).save(bytes, {
+      resumable: false,
+      contentType: 'application/octet-stream',
+      // A key already there is refused, never overwritten.
+      preconditionOpts: { ifGenerationMatch: 0 },
+    });
+  }
+
+  async read(key: string): Promise<Buffer> {
+    const [bytes] = await this.bucket.file(key).download();
+    return bytes;
+  }
+
+  async remove(key: string): Promise<void> {
+    await this.bucket.file(key).delete({ ignoreNotFound: true });
+  }
+}
+
+/**
+ * The bucket, reached with the Application Default Credentials of the machine (the service account
+ * of the VM). Each request waits at most `timeoutMs` and is never sent again by the client: a
+ * failed upload is answered to the user, who tries again (FIN-02 4.16 3m).
+ */
+export const openGcsBucket = ({
+  bucketName,
+  projectId,
+  timeoutMs,
+}: {
+  bucketName: string;
+  /** Empty: read from the machine (the metadata server of the VM). */
+  projectId: string;
+  timeoutMs: number;
+}): Bucket =>
+  new Storage({
+    ...(projectId ? { projectId } : {}),
+    timeout: timeoutMs,
+    retryOptions: { autoRetry: false },
+  }).bucket(bucketName);

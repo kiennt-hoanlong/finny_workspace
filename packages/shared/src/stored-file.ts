@@ -12,6 +12,36 @@ export const EStoredFilePurpose = {
   MisaExport: 'MISA_EXPORT',
   /** What shows why a balance discrepancy was marked as resolved (UC 4.13). */
   ReconciliationEvidence: 'RECONCILIATION_EVIDENCE',
+  /** FIN-02 Bảng 4.3 rows 9 and 12: the tax notice and the annual statements of a fiscal year. */
+  FiscalYearDocument: 'FISCAL_YEAR_DOCUMENT',
+  /** FIN-02 Bảng 4.16 row 15: the bank's confirmation that the account is open. */
+  CashSourceConfirmation: 'CASH_SOURCE_CONFIRMATION',
+  /** FIN-21 4.9 bước 2: the evidence sent with a request to the CEO. */
+  ApprovalEvidence: 'APPROVAL_EVIDENCE',
 } as const;
 
 export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];
+
+/** FIN-01 mục 6 dòng 4: 20 x 1.048.576 bytes. */
+export const UPLOAD_FILE_MAX_BYTES = 20 * 1024 * 1024;
+
+export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
+
+/**
+ * The answer of every upload route (FIN-13 model: `POST <module>/attachments/upload`): a file kept,
+ * to attach when its record is saved.
+ */
+export interface IUploadedStoredFile {
+  storedFileId: string;
+  fileName: string;
+  byteSize: number;
+  /** A file of the same content the company already has: warned about, not refused (FIN-21 QT-16). */
+  duplicateOf: { storedFileId: string; fileName: string } | null;
+}
+
+/** A stored file as a record names it once attached. */
+export interface IStoredFileRef {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+}

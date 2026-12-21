@@ -40,7 +40,7 @@ Mục đích: thấy thứ tự các bước giữa người dùng, Finny, Tổn
 | 19 | [Loại chứng từ và quy định đính kèm](#19-loại-chứng-từ-và-quy-định-đính-kèm) | 4.10 | quy định chung và riêng, nhãn Thiếu tệp khi ghi sổ |
 | 20 | [Quy tắc đánh số chứng từ](#20-quy-tắc-đánh-số-chứng-từ) | 4.17 | nhận mẫu từ số gần nhất, quy tắc khóa sau lần cấp số đầu, đổi từ ngày |
 | 21 | [Nghiệp vụ mẫu và tài khoản ngầm định](#21-nghiệp-vụ-mẫu-và-tài-khoản-ngầm-định) | 4.11, 4.12 | bốn bậc điền sẵn tài khoản khi lập chứng từ |
-| 22 | [Loại tiền và ngân hàng lấy tỷ giá](#22-loại-tiền-và-ngân-hàng-lấy-tỷ-giá) | 4.13 | ngân hàng mặc định, điều kiện ngừng dùng |
+| 22 | [Loại tiền](#22-loại-tiền) | 4.13 | đồng tiền hạch toán, điều kiện ngừng dùng và xóa |
 | 23 | [Nhập tỷ giá, nhập từ tệp, thay dòng sai](#23-nhập-tỷ-giá-nhập-từ-tệp-thay-dòng-sai) | 4.13 | dòng đã dùng không sửa, thay dòng báo Tổng giám đốc |
 | 24 | [Chọn tỷ giá khi lập chứng từ](#24-chọn-tỷ-giá-khi-lập-chứng-từ) | 4.13 | thứ tự chọn ngân hàng và ngày tỷ giá |
 | 25 | [Việc hệ thống tự làm theo lịch](#25-việc-hệ-thống-tự-làm-theo-lịch) | QT-22, QT-86, QT-87 | việc không ai bấm |
@@ -267,7 +267,7 @@ sequenceDiagram
     else Đã có năm
         F-->>U: Điền năm kế tiếp, ngày bắt đầu liền sau năm trước, dài 12 tháng (QT-13)
     end
-    Note over F,U: Chế độ kế toán Thông tư 99 và Thông tư 133 chỉ xem (QT-15)
+    Note over F,U: Chế độ kế toán của version gốc và version MISA đều là Thông tư 99, chỉ xem (QT-15)
     U->>F: Nhập theo Bảng 4.3, bấm Lưu
     alt Công ty đã có năm này (5a)
         F-->>U: Không lưu
@@ -1229,9 +1229,9 @@ sequenceDiagram
 
 Ngừng dùng và dùng lại ở cả hai danh mục: ngừng dùng thì hỏi xác nhận, dùng lại thì không hỏi. Mục Ngừng dùng không còn đưa vào gợi ý định khoản hay điền sẵn. Tài khoản ngầm định không có nút Xóa.
 
-## 22. Loại tiền và ngân hàng lấy tỷ giá
+## 22. Loại tiền
 
-Loại tiền dùng chung cả nhóm. Danh sách ngân hàng lấy tỷ giá khai theo từng công ty và từng loại tiền (QT-77).
+Loại tiền dùng chung cả nhóm. Không có danh mục tỷ giá: tỷ giá tính trên dòng bút toán từ số tiền Việt chia số nguyên tệ (QT-54, làm ở FIN-13). Vẽ lại theo bản BA `8586a38` ngày 17/12/2026.
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -1245,56 +1245,41 @@ sequenceDiagram
     alt Mã loại tiền đã tồn tại (2a)
         F-->>T: Không lưu (QT-52)
     else Mã không đúng 3 chữ cái in hoa (2e)
-        F-->>T: Không lưu
+        F-->>T: Không lưu (QT-52)
     else Chưa nhập tên loại tiền (2f)
         F-->>T: Không lưu
     else Đánh dấu đồng tiền hạch toán cho loại khác VND (2b)
-        F-->>T: Không lưu
+        F-->>T: Không lưu (QT-52)
     else Hợp lệ
         F->>F: Lưu ở Đang dùng, ghi nhật ký
-        F-->>T: Báo "Đã thêm loại tiền"
+        F-->>T: Báo "Đã thêm loại tiền", chọn sẵn dòng (QT-93 a)
     end
 
-    X->>F: Bấm Ngừng dùng hoặc Xóa một loại tiền
+    U->>F: Bấm Sửa, đổi tên hoặc số chữ số thập phân, bấm Lưu
+    alt Chưa nhập tên (2f)
+        F-->>U: Không lưu
+    else Đổi mã, hoặc đổi số chữ số thập phân của loại tiền đã được dùng
+        F-->>U: Không lưu, ô bị khóa (Bảng 4.13a)
+    else Hợp lệ
+        F->>F: Lưu, ghi nhật ký giá trị trước và sau
+        F-->>U: Báo "Đã lưu loại tiền"
+    end
+
+    X->>F: Bấm Ngừng dùng, Dùng lại hoặc Xóa một loại tiền
     alt Ngừng dùng VND (2c)
-        F-->>X: Không đổi gì
+        F-->>X: Không đổi gì (QT-52)
     else Ngừng dùng loại tiền còn nguồn tiền Đang dùng gắn vào (2g)
         F-->>X: Không đổi trạng thái
     else Xóa loại tiền đã được dùng (2d)
         F-->>X: Không xóa (QT-02)
-    else Được phép
-        F-->>X: Hỏi xác nhận
+    else Dùng lại
+        F->>F: Chuyển Đang dùng, ghi nhật ký
+        F-->>X: Báo "Đã dùng lại loại tiền"
+    else Ngừng dùng hoặc xóa được phép
+        F-->>X: Hỏi xác nhận (QT-93 d)
         X->>F: Đồng ý
         F->>F: Ngừng dùng hoặc xóa, ghi nhật ký
-    end
-
-    T->>F: Mở thẻ Ngân hàng lấy tỷ giá, bấm Thêm ngân hàng, nhập Bảng 4.13c, bấm Lưu
-    Note over F,T: Ngân hàng của các nguồn tiền ngoại tệ đã có sẵn trong danh sách
-    alt Trùng công ty, ngân hàng và loại tiền với dòng đã có (N3a)
-        F-->>T: Không lưu
-    else Thứ tự ưu tiên trùng ngân hàng khác của cùng công ty và loại tiền (N3c)
-        F-->>T: Không lưu
-    else Hợp lệ
-        F->>F: Lưu ở Đang dùng, ghi nhật ký
-    end
-
-    U->>F: Đánh dấu mặc định ở ngân hàng khác
-    alt Chưa nhập lý do đổi (N4a)
-        F-->>U: Không lưu
-    else Có lý do
-        F->>F: Bỏ dấu ở ngân hàng cũ, lưu lý do, ghi nhật ký
-        Note over F: Ngân hàng mới dùng cho chứng từ có ngày từ ngày đổi.<br/>Chứng từ trước ngày đổi vẫn dùng ngân hàng cũ
-    end
-
-    X->>F: Bỏ dấu mặc định hoặc bấm Ngừng dùng một ngân hàng
-    alt Là ngân hàng mặc định duy nhất và công ty đã có giao dịch ngoại tệ (N4b, N6a)
-        F-->>X: Không lưu (QT-37)
-    else Ngân hàng còn nguồn tiền ngoại tệ Đang dùng (N6b)
-        F-->>X: Không ngừng dùng
-    else Được phép
-        F-->>X: Hỏi xác nhận khi ngừng dùng
-        X->>F: Đồng ý
-        F->>F: Lưu, ghi nhật ký. Tỷ giá và chứng từ cũ giữ nguyên
+        F-->>X: Báo "Đã ngừng dùng" hoặc "Đã xóa loại tiền"
     end
 ```
 

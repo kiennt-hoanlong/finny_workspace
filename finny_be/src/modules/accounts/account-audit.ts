@@ -1,4 +1,5 @@
 import { EAuditAction, EAuditModule, EAuditObjectType, EManualControlLevel } from '@finny/shared';
+import { diffFields } from '../../common/rules/diff-fields';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 
 interface IAuditedAccount {
@@ -22,18 +23,6 @@ export const composeAccountEntry = (
   before: before && { ...before },
   after: after && { ...after },
 });
-
-/** The fields of `after` whose value differs in `before`, on both sides. */
-export const diffFields = (
-  before: Record<string, unknown>,
-  after: Record<string, unknown>,
-): { before: Record<string, unknown>; after: Record<string, unknown> } => {
-  const keys = Object.keys(after).filter((key) => before[key] !== after[key]);
-  return {
-    before: Object.fromEntries(keys.map((key) => [key, before[key]])),
-    after: Object.fromEntries(keys.map((key) => [key, after[key]])),
-  };
-};
 
 /**
  * Issue #5: a child raised with its parent (QT-81 c) has its own Đổi chính sách line, naming the

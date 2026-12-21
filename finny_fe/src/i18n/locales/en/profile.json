@@ -30,7 +30,8 @@
     "role": "Role",
     "note": "Note",
     "reportViewerNote": "Report viewing: every company",
-    "empty": "You have no role at any company"
+    "empty": "You have no role at any company",
+    "custodianOf": "Custodian of: {{sources}}"
   },
   "sessions": {
     "title": "My open sessions",

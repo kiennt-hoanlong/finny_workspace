@@ -738,6 +738,8 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
   it('opens the chart from "Danh mục"', async () => {
     const router = renderAccounts({ route: '/catalogs' });
 
+    await userEvent.click(await screen.findByRole('link', { name: 'Hệ thống tài khoản' }));
+
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(ROUTE);
     });

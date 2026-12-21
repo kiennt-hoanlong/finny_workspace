@@ -16,6 +16,12 @@ class UserStandingResponseDto implements IUserStanding {
 
   @ApiProperty({ type: String, nullable: true })
   departmentName!: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  cashSourceId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'TM-HL Quỹ tiền mặt Hoàn Long' })
+  cashSourceLabel!: string | null;
 }
 
 export class UserLockResultResponseDto implements IUserLockResult {
