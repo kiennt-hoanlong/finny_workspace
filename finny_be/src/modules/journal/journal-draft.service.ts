@@ -1,7 +1,9 @@
 import {
+  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EJournalAttachmentPurpose,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
@@ -18,6 +20,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
@@ -26,6 +29,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
+import { findBlankFields } from './journal-amend.rules';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import {
@@ -65,6 +69,26 @@ const SAVED_DRAFT_SELECT = {
     select: { id: true, storedFileId: true, purpose: true, fileCategory: true, note: true },
   },
 } satisfies Prisma.JournalEntrySelect;
+
+/**
+ * QT-21 a, j: a reversal keeps a basis and at least one file of it, as route 3.4 asks when it is
+ * made. A basis left out of the body stays as saved.
+ */
+const assertReversalBasis = ({
+  reversalBasis,
+  attachments,
+}: Pick<IUpdateJournalEntryInput, 'reversalBasis' | 'attachments'>): void => {
+  const hasFile = attachments.some(
+    ({ purpose }) => purpose === EJournalAttachmentPurpose.ReversalBasis,
+  );
+  const blank = [
+    ...(reversalBasis === undefined ? [] : findBlankFields({ reversalBasis })),
+    ...(hasFile ? [] : ['attachments']),
+  ];
+  if (blank.length > 0) {
+    throw fieldsRejected(blank.map((field) => fieldError(field, EApiErrorCode.FieldRequired)));
+  }
+};
 
 /**
  * Routes 1.1, 1.2 and 1.3: a draft made, changed, deleted (UC 4.2, data-design 5.1). "Lưu và ghi
@@ -281,6 +305,9 @@ export class JournalDraftService {
       where: { id },
       select: SAVED_DRAFT_SELECT,
     });
+    if (saved.kind === EJournalEntryKind.Reversal) {
+      assertReversalBasis(input);
+    }
     const effective = this.composeEffectiveInput(saved, input);
     const prepared = await this.save.prepare(tx, actor.companyId, effective, {
       entryId: id,
@@ -298,7 +325,7 @@ export class JournalDraftService {
         postingDate: toDateColumn(columns.postingDate),
         documentDate: columns.documentDate === null ? null : toDateColumn(columns.documentDate),
         ...(saved.kind === EJournalEntryKind.Reversal && input.reversalBasis !== undefined
-          ? { reversalBasis: input.reversalBasis }
+          ? { reversalBasis: input.reversalBasis.trim() }
           : {}),
       },
     });
