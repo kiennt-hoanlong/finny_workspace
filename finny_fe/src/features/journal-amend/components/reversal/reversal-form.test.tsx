@@ -193,15 +193,17 @@ describe('ReversalForm', () => {
     );
   });
 
-  it('says the reasons in the lock box when the period was locked meanwhile', async () => {
+  it('says in the lock box that the period was locked meanwhile, then goes back', async () => {
     const { status, body } = journalAmendRefusalFixtures.reversalYearLocked;
     answerReversal(status, body);
-    renderForm();
+    const { router } = renderForm();
 
     await fillAndSend();
 
     const dialog = await screen.findByRole('dialog', { name: 'Chưa ghi đảo được bút toán' });
     expect(dialog).toHaveTextContent('Năm 2026 không còn kỳ đang mở.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
   });
 
   it('asks the document number when no numbering rule is in force on the date (M-19)', async () => {

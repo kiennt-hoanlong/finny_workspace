@@ -28,6 +28,9 @@
     "KIND_NOT_NORMAL": "Reversals, closing entries and system-generated entries: you cannot {{verb}}",
     "HAS_SOURCE_DOCUMENT": "The entry comes from a source document. Correct it on that document",
     "LINE_REFERENCED": "Another module uses a line of this entry, so you cannot {{verb}}",
+    "POSTING_DATE_OTHER_FISCAL_YEAR": "The posting date must be in {{year}}. To move the entry to another year, cancel it and record a new one",
+    "DOCUMENT_DATE_OTHER_YEAR": "The document date must be in {{year}}, the year its document number was given for. To move it to another year, cancel the entry and record a new one",
+    "DOCUMENT_DATE_OTHER_MONTH": "The document date must be in {{month}}, the month its document number was given for. To move it to another month, cancel the entry and record a new one",
     "unknown": "You cannot {{verb}} right now. Reload the page and try again"
   },
   "cancel": {
@@ -88,6 +91,8 @@
     "pending": "Saving…",
     "failed": "The entry was not changed",
     "noChange": "Nothing has changed in the entry. Change something, then press Save",
+    "stale": "Someone else has just changed the entry. Reload the page, then edit it",
+    "cashFlowResetTitle": "Check the cash flow indicators again",
     "done": "Entry {{entryNumber}} changed",
     "doneReexport": "Entry {{entryNumber}} changed. It was exported to MISA, so it is marked Needs re-export"
   },

@@ -28,6 +28,9 @@
     "KIND_NOT_NORMAL": "Bút toán đảo, bút toán kết chuyển và bút toán hệ thống tự sinh không {{verb}} được",
     "HAS_SOURCE_DOCUMENT": "Bút toán sinh từ chứng từ nguồn. Hãy sửa trên chứng từ nguồn",
     "LINE_REFERENCED": "Có phân hệ khác đang dùng dòng của bút toán này nên không {{verb}} được",
+    "POSTING_DATE_OTHER_FISCAL_YEAR": "Ngày hạch toán phải nằm trong năm {{year}}. Muốn chuyển sang năm khác, hãy hủy bút toán này rồi lập bút toán mới",
+    "DOCUMENT_DATE_OTHER_YEAR": "Ngày chứng từ phải nằm trong năm {{year}} vì số chứng từ đã cấp cho năm đó. Muốn chuyển sang năm khác, hãy hủy bút toán này rồi lập bút toán mới",
+    "DOCUMENT_DATE_OTHER_MONTH": "Ngày chứng từ phải nằm trong tháng {{month}} vì số chứng từ đã cấp cho tháng đó. Muốn chuyển sang tháng khác, hãy hủy bút toán này rồi lập bút toán mới",
     "unknown": "Bút toán chưa {{verb}} được lúc này. Hãy tải lại trang rồi thử lại"
   },
   "cancel": {
@@ -88,6 +91,8 @@
     "pending": "Đang lưu…",
     "failed": "Chưa sửa được bút toán",
     "noChange": "Bút toán chưa có thay đổi nào. Hãy sửa nội dung rồi bấm Lưu",
+    "stale": "Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa",
+    "cashFlowResetTitle": "Hãy xem lại chỉ tiêu lưu chuyển tiền",
     "done": "Đã sửa bút toán {{entryNumber}}",
     "doneReexport": "Đã sửa bút toán {{entryNumber}}. Bút toán đã xuất sang MISA nên được đánh dấu Cần xuất lại"
   },
