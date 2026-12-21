@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   Callout,
+  cn,
   DataGrid,
   formatVnNumber,
   GridBody,
@@ -19,8 +20,9 @@ import type { IPayrollImportDetail } from '@finny/shared';
 
 /**
  * The employees a file was taken in without (design 4.16 bước 4): the notice that says what it
- * means for the books, then the "Nhân viên bị bỏ qua" card, by row of the file. The job title
- * comes from the employee record, so a code the company has no record of has none.
+ * means for the books, then the "Nhân viên bị bỏ qua" card, by row of the file, which is named under
+ * each code: a row left without a code is found no other way. The job title comes from the employee
+ * record, so a code the company has no record of has none.
  */
 export const PayrollSkippedEmployees = ({ detail }: { detail: IPayrollImportDetail }) => {
   const { t } = useTranslation('payrollImport');
@@ -53,7 +55,14 @@ export const PayrollSkippedEmployees = ({ detail }: { detail: IPayrollImportDeta
           <GridBody>
             {detail.skipped.map((employee) => (
               <GridRow key={employee.lineNo}>
-                <GridCell>{employee.employeeCode}</GridCell>
+                <GridCell>
+                  {employee.employeeCode || (
+                    <span className={styles.muted}>{t('detail.skippedCard.noCode')}</span>
+                  )}
+                  <span className={cn(styles.line, styles.muted, 'mindra-text-xs-regular')}>
+                    {t('filePlace.row', { line: employee.lineNo })}
+                  </span>
+                </GridCell>
                 <GridCell>{employee.jobTitle}</GridCell>
                 <GridCell>{t(`detail.skippedCard.reason.${employee.reason}`, { month })}</GridCell>
               </GridRow>

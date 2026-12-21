@@ -1,4 +1,4 @@
-import { SALARY_MONTH_PATTERN } from '@finny/shared';
+import { EPayrollImportColumn, SALARY_MONTH_PATTERN } from '@finny/shared';
 
 import { formatMonth } from '@/features/journal';
 import { formatVnNumber } from '@mindra-ui';
@@ -33,6 +33,22 @@ const toText = (param: TJournalIssueParam | undefined): string => {
 /** An amount of the file as the books write it: `19.800.000`. */
 const toAmount = (param: TJournalIssueParam | undefined): string =>
   typeof param === 'number' ? formatVnNumber(param, 0) : toText(param);
+
+const isPayrollColumn = (name: string): name is EPayrollImportColumn =>
+  Object.values<string>(EPayrollImportColumn).includes(name);
+
+/**
+ * The columns an issue of a payroll file is about: every one of its row at fault where the backend
+ * lists them (2g), else the one it names. None for an issue of the whole file.
+ */
+export const listFaultyColumns = ({
+  field,
+  params = {},
+}: IPayrollFileIssue): EPayrollImportColumn[] => {
+  const listed = Array.isArray(params.columns) ? params.columns.filter(isPayrollColumn) : [];
+  if (listed.length > 0) return listed;
+  return field ? [field] : [];
+};
 
 /**
  * What the sentence of an issue of a payroll file quotes (UC 4.16, 2a to 2k): the row, and of
