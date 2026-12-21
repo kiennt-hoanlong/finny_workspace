@@ -49,8 +49,12 @@ describe('composePartyKey', () => {
     expect(composePartyKey('EMPLOYEE', line)).toBe('E:employee-1');
   });
 
-  it('gives no key to a line that names nobody of the dimension', () => {
-    expect(composePartyKey('PARTNER', { ...line, partnerId: null })).toBeNull();
+  it('keeps a line that names no partner by its employee (QT-12 a)', () => {
+    expect(composePartyKey('PARTNER', { ...line, partnerId: null })).toBe('E:employee-1');
+  });
+
+  it('gives no key to a line that names nobody it could be kept for', () => {
+    expect(composePartyKey('PARTNER', { partnerId: null, employeeId: null })).toBeNull();
     expect(composePartyKey('EMPLOYEE', { ...line, employeeId: null })).toBeNull();
   });
 });

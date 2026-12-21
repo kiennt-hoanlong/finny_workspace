@@ -33,6 +33,7 @@ import {
   LedgerCatalogService,
   TPeriodLookup,
 } from './ledger-catalog.service';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -78,10 +79,6 @@ export interface IPrepareOptions {
   attachedFileCount: number;
 }
 
-const unique = (ids: readonly (string | null)[]): string[] => [
-  ...new Set(ids.filter((id): id is string => id !== null)),
-];
-
 /**
  * UC 4.2 steps 5 and 9 (data-design 5.1 steps 1 and 2): the entry put in the form it is saved in,
  * and everything wrong with it, read from the catalogues through `LedgerCatalogService`. Saving
@@ -107,17 +104,17 @@ export class JournalEntryCheckService {
     const accounts = await this.catalog.readAccounts(
       tx,
       companyId,
-      unique(header.lines.map(({ accountId }) => accountId)),
+      uniqueIds(header.lines.map(({ accountId }) => accountId)),
       { lock: options.lockPeriodIds !== null },
     );
     const references = await this.catalog.readLineReferences(tx, companyId, {
-      partnerIds: unique(header.lines.map(({ partnerId }) => partnerId)),
-      employeeIds: unique(header.lines.map(({ employeeId }) => employeeId)),
-      departmentIds: unique(header.lines.map(({ departmentId }) => departmentId)),
-      expenseItemIds: unique(header.lines.map(({ expenseItemId }) => expenseItemId)),
-      projectIds: unique(header.lines.map(({ projectId }) => projectId)),
-      projectSubItemIds: unique(header.lines.map(({ projectItemId }) => projectItemId)),
-      cashSourceIds: unique(header.lines.map(({ fundSourceId }) => fundSourceId)),
+      partnerIds: uniqueIds(header.lines.map(({ partnerId }) => partnerId)),
+      employeeIds: uniqueIds(header.lines.map(({ employeeId }) => employeeId)),
+      departmentIds: uniqueIds(header.lines.map(({ departmentId }) => departmentId)),
+      expenseItemIds: uniqueIds(header.lines.map(({ expenseItemId }) => expenseItemId)),
+      projectIds: uniqueIds(header.lines.map(({ projectId }) => projectId)),
+      projectSubItemIds: uniqueIds(header.lines.map(({ projectItemId }) => projectItemId)),
+      cashSourceIds: uniqueIds(header.lines.map(({ fundSourceId }) => fundSourceId)),
     });
     const voucherType =
       header.documentTypeId === null
@@ -196,7 +193,7 @@ export class JournalEntryCheckService {
     const locked = await this.catalog.lockPeriods(
       tx,
       companyId,
-      unique([lookup.period?.id ?? null, ...lockPeriodIds]),
+      uniqueIds([lookup.period?.id ?? null, ...lockPeriodIds]),
     );
     if (lookup.period === null) {
       return lookup;

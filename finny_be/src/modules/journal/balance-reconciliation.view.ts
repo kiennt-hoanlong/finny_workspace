@@ -16,7 +16,6 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { IComparedBalance } from './balance-comparison.rules';
 import { computeDifference, toSidedAmount } from './balance-reconciliation.rules';
-import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 
 export const DISCREPANCY_PERIOD_SELECT = {
   id: true,
@@ -145,9 +144,13 @@ const toParty = ({ partner, employee }: TLineRow): ILedgerParty | null => {
   return null;
 };
 
-/** QT-59 d: what one person is owed for their work, for a caller who does not see pay. */
+/**
+ * QT-59 d, for a caller who does not see pay: a balance does not say which of its lines are about
+ * pay, and those of 141 and 1388 hold what was kept back from it. So nobody is named on any account,
+ * as in "Số dư theo đối tượng".
+ */
 const isPayrollMasked = (line: TLineRow, seesPay: boolean): boolean =>
-  !seesPay && line.employee !== null && line.account.code.startsWith(PAYABLE_TO_EMPLOYEES);
+  !seesPay && line.employee !== null;
 
 const toSubject = (line: TLineRow, seesPay: boolean): IDiscrepancySubject => {
   const payrollMasked = isPayrollMasked(line, seesPay);

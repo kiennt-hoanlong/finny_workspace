@@ -108,8 +108,8 @@ export class LedgerBalanceService {
 
   /**
    * Data-design 3.10: only the lines of an account kept by party, under the partner or the
-   * employee its dimension names (`partyDimensionOf`, `composePartyKey`); a line that names nobody
-   * of that dimension stays out. The partner is the one typed, also after a merge (QT-37).
+   * employee `composePartyKey` picks; a line that names neither stays out. The partner is the one
+   * typed, also after a merge (QT-37).
    */
   private composePartyUpsert(
     lines: Prisma.Sql,
@@ -120,7 +120,9 @@ export class LedgerBalanceService {
         SELECT "companyId", "periodId", "accountId", "currencyCode", "debit", "credit",
           "foreignDebit", "foreignCredit",
           CASE WHEN "accountId" = ANY(${partnerIds}::text[]) THEN "partnerId" END AS "partnerId",
-          CASE WHEN "accountId" = ANY(${employeeIds}::text[]) THEN "employeeId" END AS "employeeId"
+          CASE WHEN "accountId" = ANY(${employeeIds}::text[])
+            OR ("accountId" = ANY(${partnerIds}::text[]) AND "partnerId" IS NULL)
+            THEN "employeeId" END AS "employeeId"
         FROM "amounts"
       )
       INSERT INTO "account_party_balances" AS "balance" ("id", "companyId", "periodId",

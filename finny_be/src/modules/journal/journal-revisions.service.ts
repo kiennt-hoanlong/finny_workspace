@@ -26,16 +26,42 @@ export interface IRevisedEntry {
   periodId: string;
 }
 
-export interface IRevisionWrite {
+/** Who corrects an entry, when and why. */
+interface ICorrection {
+  actorId: string;
+  at: Date;
+  reason: string;
+}
+
+export interface IRevisionWrite extends ICorrection {
   kind: EJournalRevisionKind;
   /** Read with every pay line shown, before anything changed. */
   before: IJournalEntry;
   /** `null` for a cancellation. */
   after: IJournalEntry | null;
-  actorId: string;
-  at: Date;
-  reason: string;
 }
+
+const composeRevisionRow = (entry: IRevisedEntry, write: IRevisionWrite) => {
+  const { checksum, postedById, postedAt } = entry;
+  if (checksum === null || postedById === null || postedAt === null) {
+    throw new Error(`Entry ${entry.id} is revised without the marks of its posting`);
+  }
+  return {
+    journalEntryId: entry.id,
+    revisionNo: entry.revisionCount + 1,
+    kind: write.kind,
+    before: composeRevisionSnapshot(write.before),
+    after: write.after === null ? Prisma.DbNull : composeRevisionSnapshot(write.after),
+    previousChecksum: checksum,
+    previousTotalAmount: entry.totalAmount,
+    previousPostedById: postedById,
+    previousPostedAt: postedAt,
+    previousPeriodId: entry.periodId,
+    editedById: write.actorId,
+    editedAt: write.at,
+    reason: write.reason,
+  } satisfies Prisma.JournalEntryRevisionCreateManyInput;
+};
 
 const REVISION_SELECT = {
   revisionNo: true,
@@ -71,29 +97,27 @@ export class JournalRevisionsService {
    * cancellation ends the entry's changes, so it takes the next one without moving the count.
    */
   async record(tx: TTx, entry: IRevisedEntry, write: IRevisionWrite): Promise<number> {
-    const { checksum, postedById, postedAt } = entry;
-    if (checksum === null || postedById === null || postedAt === null) {
-      throw new Error(`Entry ${entry.id} is revised without the marks of its posting`);
-    }
-    const revisionNo = entry.revisionCount + 1;
-    await tx.journalEntryRevision.create({
-      data: {
-        journalEntryId: entry.id,
-        revisionNo,
-        kind: write.kind,
-        before: composeRevisionSnapshot(write.before),
-        after: write.after === null ? Prisma.DbNull : composeRevisionSnapshot(write.after),
-        previousChecksum: checksum,
-        previousTotalAmount: entry.totalAmount,
-        previousPostedById: postedById,
-        previousPostedAt: postedAt,
-        previousPeriodId: entry.periodId,
-        editedById: write.actorId,
-        editedAt: write.at,
-        reason: write.reason,
-      },
+    const row = composeRevisionRow(entry, write);
+    await tx.journalEntryRevision.create({ data: row });
+    return row.revisionNo;
+  }
+
+  /** The cancellation of many entries at once (data-design 5.8), in one statement. */
+  async recordCancellations(
+    tx: TTx,
+    entries: readonly { entry: IRevisedEntry; before: IJournalEntry }[],
+    correction: ICorrection,
+  ): Promise<void> {
+    await tx.journalEntryRevision.createMany({
+      data: entries.map(({ entry, before }) =>
+        composeRevisionRow(entry, {
+          ...correction,
+          kind: EJournalRevisionKind.Cancel,
+          before,
+          after: null,
+        }),
+      ),
     });
-    return revisionNo;
   }
 
   /** Route 3.5: newest first. */

@@ -1,5 +1,4 @@
 import {
-  ACCOUNTING_CURRENCY,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -36,6 +35,7 @@ import { IReversalOriginal } from './journal-issue.entry.rules';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
+import { composePostAudit, findSensitiveAccountCodes } from './journal-posting-audit';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import {
@@ -46,6 +46,7 @@ import {
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -82,10 +83,6 @@ interface IPostingNumbers {
   documentCycleKey: string;
   notices: IJournalNotice[];
 }
-
-const unique = (ids: readonly (string | null)[]): string[] => [
-  ...new Set(ids.filter((id): id is string => id !== null)),
-];
 
 /**
  * Posting a saved draft (UC 4.4, data-design 5.2), always inside `LedgerWriteService.run`: the lock
@@ -243,7 +240,15 @@ export class JournalPostingService {
     return {
       notices: [...numbers.notices, ...missing.notices],
       auditEntries: [
-        this.composeAuditEntry(actor, entry, numbers, facts, missing.reasons),
+        composePostAudit(entry, {
+          companyId: actor.companyId,
+          actorId: actor.actorId,
+          entryNumber: numbers.entryNumber,
+          documentNumber: numbers.documentNumber,
+          isDocumentNumberTyped: entry.documentNumberSource === EDocumentNumberSource.Manual,
+          isAttachmentMissing: missing.reasons.length > 0,
+          accounts: facts.accounts,
+        }),
         ...reversed,
       ],
       noticeIds,
@@ -392,10 +397,10 @@ export class JournalPostingService {
     const accounts = await this.catalog.readAccounts(
       tx,
       companyId,
-      unique(entry.lines.map(({ accountId }) => accountId)),
+      uniqueIds(entry.lines.map(({ accountId }) => accountId)),
       { lock: true },
     );
-    const cashSourceIds = unique(entry.lines.map(({ fundSourceId }) => fundSourceId));
+    const cashSourceIds = uniqueIds(entry.lines.map(({ fundSourceId }) => fundSourceId));
     await this.catalog.lockCashSources(tx, companyId, cashSourceIds);
     const numbering = await this.numbering.lockNumbering(tx, companyId, {
       postingDate: fromDateColumn(entry.postingDate),
@@ -403,12 +408,12 @@ export class JournalPostingService {
       documentDate: entry.documentDate === null ? null : fromDateColumn(entry.documentDate),
     });
     const references = await this.catalog.readLineReferences(tx, companyId, {
-      partnerIds: unique(entry.lines.map(({ partnerId }) => partnerId)),
-      employeeIds: unique(entry.lines.map(({ employeeId }) => employeeId)),
-      departmentIds: unique(entry.lines.map(({ departmentId }) => departmentId)),
-      expenseItemIds: unique(entry.lines.map(({ expenseItemId }) => expenseItemId)),
-      projectIds: unique(entry.lines.map(({ projectId }) => projectId)),
-      projectSubItemIds: unique(entry.lines.map(({ projectItemId }) => projectItemId)),
+      partnerIds: uniqueIds(entry.lines.map(({ partnerId }) => partnerId)),
+      employeeIds: uniqueIds(entry.lines.map(({ employeeId }) => employeeId)),
+      departmentIds: uniqueIds(entry.lines.map(({ departmentId }) => departmentId)),
+      expenseItemIds: uniqueIds(entry.lines.map(({ expenseItemId }) => expenseItemId)),
+      projectIds: uniqueIds(entry.lines.map(({ projectId }) => projectId)),
+      projectSubItemIds: uniqueIds(entry.lines.map(({ projectItemId }) => projectItemId)),
       cashSourceIds,
     });
     return { period, accounts, references, numbering };
@@ -610,59 +615,11 @@ export class JournalPostingService {
           params: {
             reasons,
             accountCodes: reasons.includes(EMissingAttachmentReason.SensitiveAccount)
-              ? this.sensitiveAccountCodes(entry, facts)
+              ? findSensitiveAccountCodes(entry, facts.accounts)
               : [],
           },
         },
       ],
-    };
-  }
-
-  private sensitiveAccountCodes(entry: TSavedEntry, facts: IPostingFacts): string[] {
-    const codes = entry.lines.flatMap((line) => {
-      const account = facts.accounts.get(line.accountId);
-      return account?.manualControl === EManualEntryControl.Sensitive ? [account.code] : [];
-    });
-    return [...new Set(codes)].sort();
-  }
-
-  /** Data-design section 6: the posting with its flags of exception. */
-  private composeAuditEntry(
-    actor: IPostingActor,
-    entry: TSavedEntry,
-    numbers: IPostingNumbers,
-    facts: IPostingFacts,
-    missingAttachmentReasons: readonly EMissingAttachmentReason[],
-  ): IAuditEntry {
-    const isManualNumber = entry.documentNumberSource === EDocumentNumberSource.Manual;
-    return {
-      action: EAuditAction.Post,
-      objectType: EAuditObjectType.JournalEntry,
-      module: EAuditModule.Fin13,
-      objectId: entry.id,
-      companyId: actor.companyId,
-      before: { status: entry.status, version: entry.version },
-      after: {
-        status: EJournalEntryStatus.Posted,
-        entryNumber: numbers.entryNumber,
-        documentNumber: numbers.documentNumber,
-        kind: entry.kind,
-        origin: entry.origin,
-        reversesEntryId: entry.reversesEntryId,
-        reversalBasis: entry.reversalBasis,
-        initiatedBy: actor.actorId,
-        missingAttachment: missingAttachmentReasons.length > 0,
-        manualDocumentNumber: isManualNumber
-          ? { number: numbers.documentNumber, documentTypeId: entry.documentTypeId }
-          : null,
-        sensitiveAccounts: this.sensitiveAccountCodes(entry, facts),
-        // The book rate is not worked out until route 1.8: nothing can be typed over it yet.
-        bookRateOverridden: null,
-        manualExchangeRate:
-          entry.currencyCode === ACCOUNTING_CURRENCY
-            ? null
-            : { currencyCode: entry.currencyCode, rate: entry.exchangeRate.toFixed(6) },
-      },
     };
   }
 }

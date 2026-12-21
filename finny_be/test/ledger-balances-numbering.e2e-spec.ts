@@ -478,14 +478,21 @@ describe('LedgerBalanceService and JournalNumberingService (e2e)', () => {
       const employee = await hire();
       const entry = await save([
         { accountId: accounts.receivable.id, debit: 120_000, partnerId: partner.id },
-        { accountId: accounts.receivable.id, debit: 80_000, partnerId: partner.id },
+        // The partner it names is whom 131 is kept for, the employee only where there is none.
+        {
+          accountId: accounts.receivable.id,
+          debit: 80_000,
+          partnerId: partner.id,
+          employeeId: employee.id,
+        },
+        { accountId: accounts.receivable.id, debit: 50_000, employeeId: employee.id },
         { accountId: accounts.advance.id, debit: 300_000, employeeId: employee.id },
         // 6427 follows no party: the employee on its line keeps no party balance.
         { accountId: accounts.expense.id, debit: 100_000, employeeId: employee.id },
-        { accountId: accounts.cash.id, credit: 600_000 },
+        { accountId: accounts.cash.id, credit: 650_000 },
       ]);
 
-      await expect(apply([entry.id], 1)).resolves.toMatchObject({ partyRows: 2 });
+      await expect(apply([entry.id], 1)).resolves.toMatchObject({ partyRows: 3 });
 
       const party = {
         foreignDebit: new Prisma.Decimal(0),
@@ -505,6 +512,14 @@ describe('LedgerBalanceService and JournalNumberingService (e2e)', () => {
           },
           {
             ...party,
+            accountId: accounts.receivable.id,
+            partnerId: null,
+            employeeId: employee.id,
+            partyKey: `E:${employee.id}`,
+            debit: new Prisma.Decimal(50_000),
+          },
+          {
+            ...party,
             accountId: accounts.advance.id,
             partnerId: null,
             employeeId: employee.id,
@@ -513,7 +528,7 @@ describe('LedgerBalanceService and JournalNumberingService (e2e)', () => {
           },
         ]),
       );
-      expect(await partyRows()).toHaveLength(2);
+      expect(await partyRows()).toHaveLength(3);
     });
 
     it('puts a foreign line in the bucket of its currency and every other line in VND', async () => {
