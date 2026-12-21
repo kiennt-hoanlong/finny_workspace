@@ -50,9 +50,6 @@ export interface ILedgerRows {
 export const toSidedAmount = (net: number): ISidedAmount =>
   net < 0 ? { side: EEntrySide.Credit, amount: -net } : { side: EEntrySide.Debit, amount: net };
 
-/** The key of the one row that stands for the pay lines of an entry: no line has it as its id. */
-const payrollRowId = (entryId: string): string => `${entryId}:payroll`;
-
 /**
  * `maskPayrollLines` leaves a total for each account and side of an entry. A ledger is of one
  * account, whose children count as itself, and says both sides in one row: the totals of an entry
@@ -99,12 +96,15 @@ const toPlainLine = (line: ILedgerSourceLine): TUnbalancedLine => ({
   payrollMasked: false,
 });
 
-/** Built field by field: nothing of the lines it stands for slips through (QT-59 d). */
+/**
+ * Built field by field: nothing of the lines it stands for slips through (QT-59 d). It has the id of
+ * the first of them, as on the page of the entry (`maskEntryLines`), which brings that line out.
+ */
 const toPayrollLine = (
   total: IPayrollTotal,
-  { entry, postingDate }: Pick<ILedgerSourceLine, 'entry' | 'postingDate'>,
+  { id, entry, postingDate }: Pick<ILedgerSourceLine, 'id' | 'entry' | 'postingDate'>,
 ): TUnbalancedLine => ({
-  id: payrollRowId(total.entryId),
+  id,
   entry,
   postingDate,
   description: null,
@@ -137,12 +137,14 @@ export const composeLedgerRows = ({
   openingNet,
   q,
 }: ILedgerRowsAsk): ILedgerRows => {
-  const entryOf = new Map(lines.map((line) => [line.entryId, line]));
+  const lineKey = ({ entryId, lineNo }: Pick<IPayrollTotal, 'entryId' | 'lineNo'>) =>
+    `${entryId}:${lineNo}`;
+  const sources = new Map(lines.map((line) => [lineKey(line), line]));
   const rows = mergePayrollTotals(maskPayrollLines(lines, { canSeePayroll })).flatMap((row) => {
     if (!row.isPayrollTotal) {
       return [toPlainLine(row.line)];
     }
-    const source = entryOf.get(row.total.entryId);
+    const source = sources.get(lineKey(row.total));
     return source === undefined ? [] : [toPayrollLine(row.total, source)];
   });
 

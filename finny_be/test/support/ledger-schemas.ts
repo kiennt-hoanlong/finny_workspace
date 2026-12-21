@@ -41,7 +41,7 @@ export const accountLedgerSchema = z.strictObject({
   openingBalance: sidedAmountSchema.nullable(),
   lines: z.array(
     z.strictObject({
-      id: z.string(),
+      id: z.uuid(),
       entry: z.strictObject({
         id: z.uuid(),
         entryNumber: z.string().min(1),

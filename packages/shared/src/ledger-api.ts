@@ -122,7 +122,7 @@ export interface ILedgerLineForeign {
 export interface ILedgerLine {
   /**
    * The id of the journal line, which the page of its entry brings out (UC 4.9 bước 3). A row
-   * merged for payroll stands for several lines: its id is a key of its own, not one of theirs.
+   * merged for payroll stands for several lines: it has the id of the first, as on that page.
    */
   id: string;
   entry: ILedgerLineEntry;

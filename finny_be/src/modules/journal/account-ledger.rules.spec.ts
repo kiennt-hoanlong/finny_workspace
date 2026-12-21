@@ -108,7 +108,7 @@ describe('composeLedgerRows', () => {
 
       expect(ledger.lines).toHaveLength(2);
       expect(ledger.lines[0]).toEqual({
-        id: 'e1:payroll',
+        id: 'e1-1',
         entry: pay[0]?.entry,
         postingDate: '2027-01-12',
         description: null,
