@@ -7,6 +7,7 @@ import {
   findEmployeeMailAddress,
   formatDay,
 } from './employee-notice-templates';
+import { composeLedgerMail } from './ledger-notice-templates';
 import {
   ECompanyOfficer,
   ENotificationKind,
@@ -630,7 +631,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composePartnerMail(kind, payload) ??
     composeCatalogueMail(kind, payload) ??
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??
-    composeCashMail(kind, payload, formatDateTime);
+    composeCashMail(kind, payload, formatDateTime) ??
+    composeLedgerMail(kind, payload, { formatDateTime, controlSubject: CONTROL_SUBJECT });
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

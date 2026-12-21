@@ -1,0 +1,77 @@
+import { EEntrySide } from '@finny/shared';
+import { Prisma } from '@prisma/client';
+import { IComparedAmount } from './balance-comparison.rules';
+import {
+  composeNightlyDay,
+  composeStartedRange,
+  computeDifference,
+  toSidedAmount,
+} from './balance-reconciliation.rules';
+
+const pair = (stored: number, recomputed: number): IComparedAmount => ({
+  stored: new Prisma.Decimal(stored),
+  recomputed: new Prisma.Decimal(recomputed),
+});
+
+const EQUAL = pair(0, 0);
+
+describe('composeNightlyDay', () => {
+  it('names the day of the last 23:00 in Viet Nam', () => {
+    // 23:05 on 25/01, then 08:00 the morning after: a night made up is still that of the 25th.
+    expect(composeNightlyDay(new Date('2027-01-25T16:05:00Z'))).toBe('2027-01-25');
+    expect(composeNightlyDay(new Date('2027-01-26T01:00:00Z'))).toBe('2027-01-25');
+    expect(composeNightlyDay(new Date('2027-01-26T16:00:00Z'))).toBe('2027-01-26');
+  });
+
+  it('takes a timer that fires a moment early for the run it is', () => {
+    expect(composeNightlyDay(new Date('2027-01-26T15:59:59.900Z'))).toBe('2027-01-26');
+  });
+});
+
+describe('composeStartedRange', () => {
+  it('takes both days whole, in Viet Nam time', () => {
+    expect(composeStartedRange('2027-01-25', '2027-01-25')).toEqual({
+      gte: new Date('2027-01-24T17:00:00Z'),
+      lt: new Date('2027-01-25T17:00:00Z'),
+    });
+  });
+
+  it('leaves an end open', () => {
+    expect(composeStartedRange(undefined, undefined)).toEqual({});
+  });
+});
+
+describe('toSidedAmount', () => {
+  it('writes a signed balance as a side and a size', () => {
+    expect(toSidedAmount(new Prisma.Decimal(12))).toEqual({ side: EEntrySide.Debit, amount: 12 });
+    expect(toSidedAmount(new Prisma.Decimal(-12))).toEqual({ side: EEntrySide.Credit, amount: 12 });
+    expect(toSidedAmount(new Prisma.Decimal(-0))).toEqual({ side: EEntrySide.Debit, amount: 0 });
+  });
+});
+
+describe('computeDifference (QT-56 a)', () => {
+  it('is recomputed minus stored, on the side of the stored figure', () => {
+    // The example of the contract: stored "35.400.000 Có", recomputed "35.200.000 Có".
+    const credit = pair(35_400_000, 35_200_000);
+    expect(
+      computeDifference({ debit: EQUAL, credit, closing: pair(-35_400_000, -35_200_000) }),
+    ).toBe(-200_000);
+    expect(computeDifference({ debit: EQUAL, credit: EQUAL, closing: pair(100, 80) })).toBe(-20);
+    expect(computeDifference({ debit: EQUAL, credit: EQUAL, closing: pair(-100, 80) })).toBe(-180);
+  });
+
+  it('takes the side of the ledger when nothing is kept', () => {
+    expect(computeDifference({ debit: EQUAL, credit: EQUAL, closing: pair(0, -50) })).toBe(50);
+    expect(computeDifference({ debit: EQUAL, credit: EQUAL, closing: pair(0, 50) })).toBe(50);
+  });
+
+  it('takes the debit, then the credit, when the closing balances agree', () => {
+    const closing = pair(10, 10);
+    expect(computeDifference({ debit: pair(30, 20), credit: pair(20, 10), closing })).toBe(-10);
+    expect(computeDifference({ debit: EQUAL, credit: pair(20, 25), closing })).toBe(5);
+  });
+
+  it('is 0 when only a foreign amount differs', () => {
+    expect(computeDifference({ debit: EQUAL, credit: EQUAL, closing: pair(10, 10) })).toBe(0);
+  });
+});

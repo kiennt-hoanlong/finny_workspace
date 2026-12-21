@@ -3,7 +3,7 @@ import { applyDecorators, SetMetadata } from '@nestjs/common';
 import { NO_ADMINISTRATOR_KEY } from './require-hr-write.decorator';
 import { RequirePermission } from './require-permission.decorator';
 
-type TAccountingModule = typeof EAuditModule.Fin02 | typeof EAuditModule.Fin13;
+export type TAccountingModule = typeof EAuditModule.Fin02 | typeof EAuditModule.Fin13;
 
 /**
  * A route of the accounting figures: the cell at the working company, refused to anyone holding

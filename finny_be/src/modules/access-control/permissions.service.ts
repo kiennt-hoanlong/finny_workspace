@@ -1,7 +1,9 @@
-import { ECompanyRole } from '@finny/shared';
+import { ECompanyRole, EPermissionAction, hasPermission } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TAccountingModule } from '../../common/decorators/require-accounting-permission.decorator';
 import { PrismaService } from '../../database/prisma.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
 
 @Injectable()
 export class PermissionsService {
@@ -75,6 +77,41 @@ export class PermissionsService {
     const byUser = new Map(userIds.map((id) => [id, new Set<string>()]));
     held.forEach(({ userId, companyId }) => byUser.get(userId)?.add(companyId));
     return byUser;
+  }
+
+  /**
+   * The active people the guard lets through `RequireAccountingPermission(module, action)` at the
+   * company, by id: the cell with the View of its module, and the administrator role at no company.
+   * Who a notice about work to do there goes to.
+   */
+  async findAccountingHolders(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    module: TAccountingModule,
+    action: EPermissionAction,
+  ): Promise<string[]> {
+    const roles = await db.userCompanyRole.findMany({
+      where: {
+        companyId,
+        user: {
+          ...ACTIVE_USER_WHERE,
+          companyRoles: { none: { role: ECompanyRole.CompanyAdmin } },
+        },
+      },
+      orderBy: { userId: 'asc' },
+      select: {
+        userId: true,
+        roleDefinition: { select: { permissions: { select: { permissionCode: true } } } },
+      },
+    });
+    const heldBy = new Map<string, string[]>();
+    roles.forEach(({ userId, roleDefinition }) => {
+      const codes = roleDefinition.permissions.map(({ permissionCode }) => permissionCode);
+      heldBy.set(userId, [...(heldBy.get(userId) ?? []), ...codes]);
+    });
+    return [...heldBy]
+      .filter(([, held]) => hasPermission(held, module, action))
+      .map(([userId]) => userId);
   }
 
   /** Whether the user holds the role at the company, whatever cells it has. */

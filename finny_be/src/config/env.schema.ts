@@ -60,11 +60,12 @@ const envShape = z.object({
     .string()
     .regex(/^[A-Za-z0-9+/]{43}=$/, { error: 'must be 32 bytes encoded in base64' }),
   // When the scheduled jobs run, as cron expressions read in Viet Nam time (FIN-01 QT-43.6,
-  // QT-49, QT-46.2). Development may set `* * * * *` to try a job within a minute; every job reads
-  // what is due from the data, so running it more often does nothing twice.
+  // QT-49, QT-46.2, FIN-13 QT-55). Development may set `* * * * *` to try a job within a minute;
+  // every job reads what is due from the data, so running it more often does nothing twice.
   JOB_RESIGNATION_CRON: z.string().min(1).default('0 0 * * *'),
   JOB_RETENTION_CRON: z.string().min(1).default('0 2 * * *'),
   JOB_MONTHLY_REPORT_CRON: z.string().min(1).default('30 0 1 * *'),
+  JOB_LEDGER_CHECK_CRON: z.string().min(1).default('0 23 * * *'),
   // Where uploaded files are kept: `local` on the disk in FILE_STORAGE_DIR (development, tests),
   // `gcs` in the Google Cloud Storage bucket GCS_BUCKET, reached with the credentials of the
   // machine (the service account of the VM, docs/operations.md). Each call to the bucket waits at
@@ -96,8 +97,9 @@ const envShape = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
   // A notice that could not be sent is tried again after this long (FIN-04 QT-28.1: 5 minutes).
   NOTIFICATION_RETRY_SECONDS: z.coerce.number().int().positive().default(300),
-  // The daily jobs (the duplicate scan at 01:00, the code change reminder at 08:00). Off in the
-  // e2e suite, which runs them itself: a scan of its own would change what a test sees.
+  // The daily jobs (the duplicate scan at 01:00, the code change reminder at 08:00) and the check
+  // of the books a start-up makes up when 23:00 was missed. Off in the e2e suite, which runs them
+  // itself: a scan of its own would change what a test sees.
   SCHEDULED_JOBS_ENABLED: z
     .enum(['true', 'false'])
     .default('true')

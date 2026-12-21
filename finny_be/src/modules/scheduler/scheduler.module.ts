@@ -5,16 +5,21 @@ import { StorageModule } from '../../storage/storage.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustodiansModule } from '../custodians/custodians.module';
+import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SessionsModule } from '../sessions/sessions.module';
-import { JobFailureService } from './job-failure.service';
+import { JobFailureModule } from './job-failure.module';
 import { JobRunnerService } from './job-runner.service';
+import { LedgerCheckJobService } from './ledger-check-job.service';
 import { MonthlyReportJobService } from './monthly-report-job.service';
 import { ResignationJobService } from './resignation-job.service';
 import { RetentionJobService } from './retention-job.service';
 import { SchedulerCronService } from './scheduler-cron.service';
 
-/** The jobs Finny runs on its own: 00:00, 02:00 and the monthly report (FIN-01 system-jobs). */
+/**
+ * The jobs Finny runs on its own: 00:00, 02:00 and the monthly report (FIN-01 system-jobs), 23:00
+ * (FIN-13 system-jobs).
+ */
 @Module({
   imports: [
     ScheduleModule.forRoot(),
@@ -25,13 +30,15 @@ import { SchedulerCronService } from './scheduler-cron.service';
     NotificationsModule,
     SessionsModule,
     CustodiansModule,
+    JobFailureModule,
+    JournalModule,
   ],
   providers: [
-    JobFailureService,
     JobRunnerService,
     ResignationJobService,
     RetentionJobService,
     MonthlyReportJobService,
+    LedgerCheckJobService,
     SchedulerCronService,
   ],
   exports: [
@@ -39,6 +46,7 @@ import { SchedulerCronService } from './scheduler-cron.service';
     ResignationJobService,
     RetentionJobService,
     MonthlyReportJobService,
+    LedgerCheckJobService,
   ],
 })
 export class SchedulerModule {}

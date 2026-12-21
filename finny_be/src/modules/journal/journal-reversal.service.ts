@@ -261,7 +261,7 @@ export class JournalReversalService {
       fileCategory: null,
       note: null,
     }));
-    await this.writer.assertOwnFiles(tx, companyId, files, actor.actorId);
+    await this.writer.takeOwnFiles(tx, companyId, files, actor);
     const attached = await Promise.all(
       files.map((file) =>
         tx.journalEntryAttachment.create({

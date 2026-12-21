@@ -20,12 +20,16 @@ const FILE_NAME_MAX_LENGTH = 255;
 /** What a file without a known document type is kept as: the voucher may be any file (QT-11). */
 const UNKNOWN_CONTENT_TYPE = 'application/octet-stream';
 
-/** Catalogue 1.9: whoever may write an entry or attach a file to one. */
+/**
+ * Catalogue 1.9: whoever may write an entry or attach a file to one, or keep the evidence of a
+ * discrepancy they mark as resolved (route 7.4).
+ */
 const UPLOAD_CELLS = [
   EPermissionAction.Create,
   EPermissionAction.Update,
   EPermissionAction.Post,
   EPermissionAction.AmendPosted,
+  EPermissionAction.ConfirmDifference,
 ] as const;
 
 /** An uploaded file as multer hands it over, kept in memory. */

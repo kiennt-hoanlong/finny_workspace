@@ -1,4 +1,4 @@
-import type { EManualControlLevel } from '@finny/shared';
+import type { ELedgerCheckType, EManualControlLevel } from '@finny/shared';
 
 export const ENotificationKind = {
   TemporaryPassword: 'TEMP_PASSWORD',
@@ -54,6 +54,21 @@ export const ENotificationKind = {
   CompanyLostLastHolderControl: 'CONTROL_COMPANY_LOST_LAST_HOLDER',
   JobFailed: 'JOB_FAILED',
   MonthlyReport: 'MONTHLY_REPORT',
+  /** FIN-13 Bảng 3.1 row 10: to the CEO, a run found balances the ledger does not confirm. */
+  ReconciliationDiscrepancyControl: 'CONTROL_RECONCILIATION_DISCREPANCY',
+  /** FIN-13 Bảng 3.1 row 15: the same, to everyone who may resolve them at the company. */
+  ReconciliationDiscrepancy: 'RECONCILIATION_DISCREPANCY',
+  /** FIN-13 Bảng 3.1 row 11: to the CEO, someone marked a discrepancy resolved. */
+  DiscrepancyResolvedControl: 'CONTROL_DISCREPANCY_RESOLVED',
+  /** FIN-13 Bảng 3.1 row 12: to the CEO, the balances were made again from the ledger. */
+  BalanceRecalculatedControl: 'CONTROL_BALANCE_RECALCULATED',
+  /** FIN-13 Bảng 3.1 row 13: to the CEO, the books were changed outside Finny. */
+  LedgerTamperControl: 'CONTROL_LEDGER_TAMPER_DETECTED',
+  /** FIN-13 Bảng 3.1 row 17: the same to the administrators, without an entry or a figure. */
+  LedgerTamperAdmin: 'LEDGER_TAMPER_ADMIN_NOTICE',
+  /** FIN-13 Bảng 3.1 row 18: to the chief accountant, a run stopped half-way. */
+  ReconciliationRunFailed: 'RECONCILIATION_RUN_FAILED',
+
   /** FIN-21 Bảng 3.1 dòng 1: a change waits for the decider (QT-38.1). */
   ApprovalRequestedControl: 'CONTROL_APPROVAL_REQUESTED',
   /** FIN-21 Bảng 3.1 dòng 2: it still waits (QT-38.2). */
@@ -353,6 +368,65 @@ export interface IMonthlyReportNotice {
 }
 
 /** What a stored notice of each kind carries. A temporary password is never among it. */
+/** A run of UC 4.13 and the company it was for. No figure, no note: only counts and months. */
+interface ILedgerRunNotice {
+  companyName: string;
+  startedAt: string;
+}
+
+export interface IReconciliationDiscrepancyNotice extends ILedgerRunNotice {
+  discrepancyCount: number;
+  /** The months of the periods with a line, `YYYY-MM`, oldest first. */
+  months: string[];
+}
+
+/** `actor` is the name of the role that allows it, as the mail says who acted. */
+export interface IDiscrepancyResolvedNotice extends ILedgerRunNotice, IControlNotice {
+  /** The month of the line, `YYYY-MM`. One marking is about one balance: one line of the run named. */
+  months: string[];
+}
+
+export interface IBalanceRecalculatedNotice extends IControlNotice {
+  companyName: string;
+  /** The lines that still differ once the balances were made again. */
+  remainingCount: number;
+}
+
+/** What a check of the books found for the first time (QT-31 f). */
+interface ILedgerTamperFacts {
+  companyName: string;
+  checkType: ELedgerCheckType;
+  /** The months of the periods with a finding, `YYYY-MM`, oldest first. */
+  months: string[];
+  detectedAt: string;
+}
+
+export interface ILedgerTamperNotice extends ILedgerTamperFacts {
+  /** The entries whose checksum differs, or the numbers missing: the first ones. */
+  entryNumbers: string[];
+  /** How many more there are. */
+  moreCount: number;
+}
+
+/** For administrators, who see no figure of the books and no entry number (QT-59 c). */
+export interface ILedgerTamperAdminNotice extends ILedgerTamperFacts {
+  /** When the last check of this kind that found nothing ended; `null` when there was none. */
+  lastMatchedAt: string | null;
+}
+
+/** The background work of the books, as a notice of its failure names it. */
+export const ELedgerCheckWork = {
+  Reconciliation: 'RECONCILIATION',
+  IntegrityCheck: 'INTEGRITY_CHECK',
+  Recalculation: 'RECALCULATION',
+} as const;
+
+export type TLedgerCheckWork = (typeof ELedgerCheckWork)[keyof typeof ELedgerCheckWork];
+
+export interface IReconciliationRunFailedNotice extends ILedgerRunNotice {
+  work: TLedgerCheckWork;
+}
+
 /** A request waiting for the CEO, as the notices name it: "Tạo nguồn tiền VCB-HL của Hoàn Long". */
 export interface IApprovalRequestedNotice extends IControlNotice {
   request: string;
@@ -456,6 +530,13 @@ export interface INotificationPayloads {
   [ENotificationKind.CompanyLostLastHolderControl]: ICompanyLostLastHolderNotice;
   [ENotificationKind.JobFailed]: IJobFailedNotice;
   [ENotificationKind.MonthlyReport]: IMonthlyReportNotice;
+  [ENotificationKind.ReconciliationDiscrepancyControl]: IReconciliationDiscrepancyNotice;
+  [ENotificationKind.ReconciliationDiscrepancy]: IReconciliationDiscrepancyNotice;
+  [ENotificationKind.DiscrepancyResolvedControl]: IDiscrepancyResolvedNotice;
+  [ENotificationKind.BalanceRecalculatedControl]: IBalanceRecalculatedNotice;
+  [ENotificationKind.LedgerTamperControl]: ILedgerTamperNotice;
+  [ENotificationKind.LedgerTamperAdmin]: ILedgerTamperAdminNotice;
+  [ENotificationKind.ReconciliationRunFailed]: IReconciliationRunFailedNotice;
   [ENotificationKind.ApprovalRequestedControl]: IApprovalRequestedNotice;
   [ENotificationKind.ApprovalReminderControl]: IApprovalReminderNotice;
   [ENotificationKind.ApprovalDecided]: IApprovalDecidedNotice;
