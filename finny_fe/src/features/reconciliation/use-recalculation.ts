@@ -38,8 +38,8 @@ export const useRecalculation = ({ onDone }: IRecalculationOptions) => {
   useEffect(() => {
     if (endedId === null || seenId.current === endedId) return;
     seenId.current = endedId;
-    // Most recalculations end before their first read, so nobody saw this one run: the lists, read
-    // as it started, still say that it does.
+    // A recalculation can end before its first read, so that nobody saw it run: the lists, read as
+    // it started, still say that it does.
     void refresh();
     if (!isDone) return;
     // "A recalculation already runs", said to a second press, stopped being true.
