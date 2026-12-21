@@ -13,6 +13,7 @@ import {
   EPermissionAction,
   EReconciliationRunKind,
   EReconciliationRunStatus,
+  EStoredFilePurpose,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { BalanceComparisonService } from '../src/modules/journal/balance-comparison.service';
@@ -470,7 +471,11 @@ describe('Balance reconciliation (e2e)', () => {
       const file = await storeEvidence(app, books.company.id, chief.userId);
       await app.prisma.storedFile.update({
         where: { id: file.id },
-        data: { storageKey: await app.get(FileStorageService).save(bytes) },
+        data: {
+          storageKey: await app
+            .get(FileStorageService)
+            .save(bytes, EStoredFilePurpose.ReconciliationEvidence),
+        },
       });
 
       const reply = await api.resolve(discrepancyId, resolveBody({ storedFileIds: [file.id] }));

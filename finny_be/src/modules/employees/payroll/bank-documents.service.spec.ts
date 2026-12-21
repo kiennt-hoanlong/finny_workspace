@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { IAuthUser } from '../../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../../database/prisma.service';
-import { FileStorageService } from '../../../storage/file-storage.service';
+import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../../../storage/file-storage.service';
 import { BankDocumentsService } from './bank-documents.service';
 
 const user = { id: 'hr-1' } as IAuthUser;
@@ -46,6 +46,7 @@ describe('BankDocumentsService', () => {
     });
     const [[{ data }]] = storedFile.create.mock.calls as [[{ data: Record<string, unknown> }]];
     expect(data).toMatchObject({ contentType: 'application/pdf', uploadedById: 'hr-1' });
+    expect(storage.save).toHaveBeenCalledWith(pdf, BANK_DOCUMENT_FOLDER);
   });
 
   it('refuses a file that is not a PDF or a photo, and keeps nothing (R14)', async () => {

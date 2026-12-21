@@ -14,7 +14,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole, OutboxStatus, SessionEndReason, User, UserStatus } from '@prisma/client';
 import { z } from 'zod';
-import { FileStorageService } from '../src/storage/file-storage.service';
+import { COMPANY_EVIDENCE_FOLDER, FileStorageService } from '../src/storage/file-storage.service';
 import {
   createCompany,
   createUser,
@@ -1001,7 +1001,7 @@ describe('FIN-01 UC 4.6: companies', () => {
       const PDF = Buffer.from('%PDF-1.7 evidence');
       const FILE_NAME = 'Xác nhận siêu nhỏ 2028.pdf';
       const uploadEvidence = async (companyId: string) => {
-        const fileKey = await app.get(FileStorageService).save(PDF);
+        const fileKey = await app.get(FileStorageService).save(PDF, COMPANY_EVIDENCE_FOLDER);
         return app.prisma.companyDualRoleEvidence.create({
           data: {
             companyId,

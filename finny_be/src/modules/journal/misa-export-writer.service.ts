@@ -133,7 +133,7 @@ export class MisaExportWriterService {
     at: Date,
   ): Promise<IStoredWorkbook> {
     const bytes = await writeXlsxFile(composeMisaSheets(plan, comparison)).toBuffer();
-    const storageKey = await this.storage.save(bytes);
+    const storageKey = await this.storage.save(bytes, EStoredFilePurpose.MisaExport);
     try {
       return await this.prisma.storedFile.create({
         data: {

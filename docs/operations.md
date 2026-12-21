@@ -56,7 +56,7 @@ bash infra/backup-postgres.sh dev daily      # nhãn tự đặt
 15 2 * * * cd ~/app && bash infra/backup-postgres.sh dev daily >> backups/backup.log 2>&1
 ```
 
-**Tệp tải lên không nằm trong bản sao lưu database.** Tệp tải lên (giấy tờ ngân hàng của FIN-01 QT-44.2, tệp của biểu mẫu FIN-02 và FIN-21) nằm trong bucket Cloud Storage khi `FILE_STORAGE_DRIVER=gcs` ([mục 12](#12-lưu-tệp-tải-lên-trên-cloud-storage)), hoặc trong volume `files` của service `be` khi là `local`. Script sao lưu chỉ chạy `pg_dump`. Với bucket, bật soft delete hoặc object versioning để lấy lại tệp bị xóa nhầm; với volume, cần thêm bước sao lưu volume trước khi có dữ liệu thật.
+**Tệp tải lên không nằm trong bản sao lưu database.** Tệp tải lên (giấy tờ ngân hàng của FIN-01 QT-44.2, tệp của biểu mẫu FIN-02 và FIN-21) nằm trong bucket Cloud Storage ([mục 12](#12-lưu-tệp-tải-lên-trên-cloud-storage)). Script sao lưu chỉ chạy `pg_dump`. Bật soft delete hoặc object versioning trên bucket để lấy lại tệp bị xóa nhầm.
 
 **Chưa có bản sao ngoài máy chủ.** Mọi file sao lưu nằm cùng đĩa với database: hỏng đĩa hoặc mất máy là mất cả hai. Trước khi có dữ liệu thật, cần chép `backups/` sang nơi khác (ví dụ một bucket) và thử khôi phục từ đó.
 
@@ -212,12 +212,13 @@ sudo du -xh --max-depth=1 /var/lib /var/log | sort -h | tail -n 15
 
 ## 12. Lưu tệp tải lên trên Cloud Storage
 
-Backend lưu tệp tải lên ở nơi `FILE_STORAGE_DRIVER` chỉ định:
+Backend lưu mọi tệp tải lên trong bucket `GCS_BUCKET`; không còn lưu trên ổ đĩa của máy chủ. Thiếu `GCS_BUCKET` thì backend không khởi động và `_deploy.yml` dừng trước khi đụng tới máy chủ. Backend dùng thông tin đăng nhập của máy (Application Default Credentials), không dùng file key. Trên VM, đó là service account gắn vào VM.
 
-- `local` (mặc định): thư mục `FILE_STORAGE_DIR`, trên máy chủ là volume `files`. Dùng cho máy dev và test e2e.
-- `gcs`: bucket `GCS_BUCKET`. Backend dùng thông tin đăng nhập của máy (Application Default Credentials), không dùng file key. Trên VM, đó là service account gắn vào VM.
+Test e2e không dùng bucket thật: `docker-compose.test.yml` (và `be-ci.yml`) chạy emulator `fake-gcs-server` ở cổng 54443, suite tự tạo bucket `finny-e2e` trước khi chạy. `GCS_API_ENDPOINT` chỉ đặt cho emulator này; ở mọi môi trường khác để trống.
 
 Mỗi lời gọi tới bucket chờ tối đa `FILE_STORAGE_TIMEOUT_MS` (mặc định 60 giây) và không tự gửi lại. Tệp ghi dạng `application/octet-stream` với tên là khóa ngẫu nhiên; một khóa đã có thì không bị ghi đè.
+
+Tệp chia thư mục theo loại tệp: khóa có dạng `<loại>/<uuid>`, loại lấy theo mục đích của tệp (`EStoredFilePurpose`) viết thường, nối bằng gạch ngang, ví dụ `fiscal-year-document/0b9e3f1a-….`. Giấy tờ ngân hàng của đề nghị tài khoản lương (FIN-01 QT-44.2) nằm ở `bank-document/`, tệp căn cứ kiêm nhiệm của pháp nhân ở `company-evidence/`. Tệp tải lên trước khi chia thư mục vẫn nằm ở gốc bucket và vẫn đọc, xóa được bình thường.
 
 **Bật trên dev (bucket `finny-storage`, project `finny-hoanlong`):** backend dùng service account đang gắn vào VM, nên quyền vào bucket cấp cho chính tài khoản đó.
 
@@ -248,18 +249,18 @@ Mỗi lời gọi tới bucket chờ tối đa `FILE_STORAGE_TIMEOUT_MS` (mặc 
 
 4. Giữ bucket ở chế độ riêng tư: bật *Public access prevention* và *Uniform bucket-level access*. Backend đọc tệp rồi trả cho người dùng; không ai đọc thẳng từ bucket.
 
-5. Chép tệp đang có trong volume `files` lên bucket, **trước** khi đổi driver. Nếu bỏ qua bước này, các tệp cũ sẽ không đọc được nữa:
+5. Chép tệp đang có trong volume `files` (bản backend trước còn lưu trên ổ đĩa) lên bucket, **trước** khi deploy bản chỉ dùng bucket. Nếu bỏ qua bước này, các tệp cũ sẽ không đọc được nữa:
 
    ```bash
    docker volume ls | grep files                       # tên volume, ví dụ app_files
-   sudo gcloud storage cp --no-clobber \
+   sudo gcloud storage cp --recursive --no-clobber \
      "/var/lib/docker/volumes/app_files/_data/*" gs://finny-storage/
    ```
 
-6. Trong GitHub Environment `dev`, thêm hai variable `FILE_STORAGE_DRIVER=gcs` và `GCS_BUCKET=finny-storage`, rồi deploy lại. `_deploy.yml` dừng trước khi đụng tới máy chủ nếu driver lạ hoặc thiếu bucket; backend cũng không khởi động khi thiếu cấu hình.
+6. Trong GitHub Environment `dev`, thêm variable `GCS_BUCKET=finny-storage`, rồi deploy lại. Thiếu variable này thì `_deploy.yml` dừng trước khi đụng tới máy chủ.
 
 7. Thử tải một tệp ở màn Nguồn tiền hoặc Năm tài chính, rồi tải về lại. Lỗi quyền hoặc scope hiện trong log của container `be` với câu `The file storage did not keep an upload`.
 
-Volume `files` giữ lại sau khi đổi sang `gcs`, để quay về `local` khi cần. Xóa volume khi bucket đã chạy ổn.
+Compose không còn gắn volume `files`, nhưng volume cũ trên máy chủ không tự mất. Xóa nó (`docker volume rm app_files`) khi đã kiểm tệp cũ đọc được từ bucket.
 
-**Thử `gcs` trên máy dev:** chạy `gcloud auth application-default login` bằng tài khoản có quyền Storage Object User trên bucket, rồi đặt `FILE_STORAGE_DRIVER=gcs`, `GCS_BUCKET` và `GCS_PROJECT_ID=finny-hoanlong` trong `.env` của `finny_be`: ở máy dev, thông tin đăng nhập không kèm project. Không dùng bucket của dev cho dữ liệu thử nghiệm lâu dài.
+**Chạy backend trên máy dev:** chạy `gcloud auth application-default login` bằng tài khoản có quyền Storage Object User trên bucket, rồi đặt `GCS_BUCKET` và `GCS_PROJECT_ID=finny-hoanlong` trong `.env` của `finny_be`: ở máy dev, thông tin đăng nhập không kèm project. Không dùng bucket của dev cho dữ liệu thử nghiệm lâu dài.

@@ -16,6 +16,7 @@ import {
   EJournalRevisionKind,
   EMissingAttachmentReason,
   EPermissionAction,
+  EStoredFilePurpose,
   IJournalEntry,
   IJournalEntryLineInput,
   WORKING_COMPANY_HEADER,
@@ -871,7 +872,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const entry = await postEntry(consultingLines(books));
       const storage = app.get(FileStorageService);
       const bytes = Buffer.from('%PDF-1.7 hoa don');
-      const storageKey = await storage.save(bytes);
+      const storageKey = await storage.save(bytes, EStoredFilePurpose.JournalEvidence);
       const file = await app.prisma.storedFile.create({
         data: {
           storageKey,

@@ -57,6 +57,7 @@ describe('UploadedFilesService.upload (FIN-01 mục 6 dòng 4, FIN-02 4.16 3l, 3
   it('keeps the company, the purpose and the SHA-256 of the bytes (FIN-13 model)', async () => {
     const bytes = Buffer.from('%PDF-1.7 xác nhận');
     await service.upload(owner, { fileName: 'a.pdf', bytes });
+    expect(storage.save).toHaveBeenCalledWith(bytes, EStoredFilePurpose.CashSourceConfirmation);
     expect(storedFile.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({

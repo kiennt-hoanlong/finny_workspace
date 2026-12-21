@@ -15,7 +15,7 @@ services:
     image: axllent/mailpit
     restart: always
     ports:
-      - '127.0.0.1:8025:8025'
+      - "127.0.0.1:8025:8025"
 
   be:
     image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_be:${BE_TAG:-dev}
@@ -38,20 +38,14 @@ services:
       PII_HASH_KEY: ${PII_HASH_KEY:?set PII_HASH_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Believes X-Forwarded-For from fe only when the caller is on a Docker network.
-      # Uploaded files: on the `files` volume, or in a Cloud Storage bucket once the GitHub
-      # Environment sets FILE_STORAGE_DRIVER=gcs and GCS_BUCKET (docs/operations.md, mục 12).
-      FILE_STORAGE_DRIVER: ${FILE_STORAGE_DRIVER:-local}
-      GCS_BUCKET: ${GCS_BUCKET:-}
-      FILE_STORAGE_DIR: /app/finny_be/storage
+      # Uploaded files: the Cloud Storage bucket of the GitHub Environment (docs/operations.md, mục 12).
+      GCS_BUCKET: ${GCS_BUCKET:?set GCS_BUCKET}
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12,192.168.0.0/16}
       # The address users open (GitHub Environment variable WEB_APP_URL): notices link to it.
       WEB_APP_URL: ${WEB_APP_URL:-}
     networks: [default, infra]
     ports:
-      - '127.0.0.1:4000:4000'
-    # Uploaded files while FILE_STORAGE_DRIVER is local: back this volume up with the database.
-    volumes:
-      - files:/app/finny_be/storage
+      - "127.0.0.1:4000:4000"
 
   fe:
     image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}finny_fe:${FE_TAG:-dev}
@@ -64,7 +58,7 @@ services:
     depends_on:
       - be
     ports:
-      - '127.0.0.1:3000:3000'
+      - "127.0.0.1:3000:3000"
 
   # The only service open to the internet. Needs ./certs/server.{crt,key} on the VM: a Let's Encrypt
   # certificate that acme.sh (installed for the deploy user) issues and renews by cron. It proves each
@@ -83,8 +77,8 @@ services:
     depends_on:
       - fe
     ports:
-      - '80:80'
-      - '443:443'
+      - "80:80"
+      - "443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/etc/nginx/certs:ro
@@ -94,6 +88,3 @@ networks:
   infra:
     external: true
     name: ${INFRA_NETWORK:?set INFRA_NETWORK}
-
-volumes:
-  files:
