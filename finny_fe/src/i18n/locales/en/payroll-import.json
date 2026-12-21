@@ -111,7 +111,7 @@
     "skippedNotice": {
       "title_one": "{{total}} employee skipped",
       "title_other": "{{total}} employees skipped",
-      "description": "Finny only posts the pay of the {{imported}} employees imported. Correct the file and import it again to post these {{skipped}} employees as well"
+      "description": "Finny only posts the pay of employees already imported ({{imported}}). To post the skipped ones as well ({{skipped}}), correct the file and import it again"
     },
     "skippedCard": {
       "title": "Skipped employees",
@@ -175,6 +175,7 @@
       "pending": "Posting…",
       "done_one": "Posted the payroll import of {{month}}: {{count}} employee, {{first}} to {{last}}",
       "done_other": "Posted the payroll import of {{month}}: {{count}} employees, {{first}} to {{last}}",
+      "doneSingle": "Posted the payroll import of {{month}}: 1 employee, number {{number}}",
       "blocked_one": "Not posted: {{count}} entry has errors, so no entry of the import was posted. Open each entry to correct it",
       "blocked_other": "Not posted: {{count}} entries have errors, so no entry of the import was posted. Open each entry to correct it",
       "periodLocked": "Period {{period}} is locked. Ask someone who may reopen periods in FIN-02 to reopen it, then post",
@@ -191,6 +192,7 @@
       "done": "Cancelled the payroll import of {{month}}",
       "blocked_one": "Not cancelled: {{count}} entry cannot be cancelled, for instance because its period is locked, so no entry of the import was cancelled. Open each entry to see why",
       "blocked_other": "Not cancelled: {{count}} entries cannot be cancelled, for instance because their period is locked, so no entry of the import was cancelled. Open each entry to see why",
+      "periodLocked": "Period {{period}} is locked, so no entry of the import was cancelled. Ask someone who may reopen periods in FIN-02 to reopen it, then cancel",
       "reason": {
         "label": "Reason",
         "required": "No reason entered. Enter the reason for cancelling",

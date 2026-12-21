@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EJournalBlockerCode,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -13,6 +14,7 @@ import { PAYROLL_IMPORT_ROUTE } from '@/features/journal';
 import {
   mindraFixture,
   payrollImportRefusalFixtures,
+  postedPayrollImportFixture,
   renderWithProviders,
   server,
   signInWith,
@@ -91,6 +93,30 @@ describe('PayrollImportPage actions', () => {
     ).toBeInTheDocument();
     expect(bodies).toEqual([{ version: 1 }]);
     expect(router.state.location.pathname).toBe('/ledger/payroll-imports');
+  });
+
+  it('gives the one number of an import of a single employee', async () => {
+    server.use(
+      http.post('*/payroll-imports/:id/post', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...postedPayrollImportFixture,
+            entryNumbers: { first: 'BT-2026-00054', last: 'BT-2026-00054' },
+          },
+        }),
+      ),
+    );
+    await renderImport('pi-2026-09', [View, Post]);
+
+    const dialog = await openDialog('Ghi sổ lần nhập');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi sổ' }));
+
+    expect(
+      await screen.findByText(
+        'Đã ghi sổ lần nhập bảng lương 09/2026: 1 nhân viên, số BT-2026-00054',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('names each entry that keeps the import from being posted, a way to it (UC 4.16 5a)', async () => {
@@ -243,8 +269,30 @@ describe('PayrollImportPage actions', () => {
     expect(router.state.location.pathname).toBe('/ledger/payroll-imports/pi-2026-12');
   });
 
-  it('names each entry that cannot be cancelled, and cancels none (UC 4.16 7a)', async () => {
+  it('says which period to reopen when it keeps the import from being cancelled (UC 4.16 7a)', async () => {
     refuse('post', '*/payroll-imports/:id/cancel', payrollImportRefusalFixtures.cancelBlocked);
+    await renderImport('pi-2026-12', [View, AmendPosted]);
+
+    const dialog = await openDialog('Hủy lần nhập');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do hủy' }), 'Sai tệp');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy lần nhập' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Kỳ 12/2026 đã khóa nên không bút toán nào của lần nhập bị hủy. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi hủy',
+    );
+    expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('names each entry that cannot be cancelled, and cancels none (UC 4.16 7a)', async () => {
+    const [first, second] = payrollImportRefusalFixtures.cancelBlocked.body.details;
+    refuse('post', '*/payroll-imports/:id/cancel', {
+      status: 409,
+      body: {
+        code: EApiErrorCode.PayrollImportCancelBlocked,
+        details: [first, { ...second, code: EJournalBlockerCode.PendingReversalDraft }],
+      },
+    });
     await renderImport('pi-2026-12', [View, AmendPosted]);
 
     const dialog = await openDialog('Hủy lần nhập');
@@ -258,7 +306,7 @@ describe('PayrollImportPage actions', () => {
       '/ledger/entries/je-pi-2026-12-01',
     );
     expect(within(alert).getByRole('link', { name: 'Bút toán BT-2026-00037' })).toBeInTheDocument();
-    // A locked period has no sentence of the journal yet: the dialog's own sentence says it.
+    // The journal has no sentence for these reasons: the dialog's own sentence says it.
     expect(within(alert).getAllByRole('listitem')).toHaveLength(2);
   });
 
