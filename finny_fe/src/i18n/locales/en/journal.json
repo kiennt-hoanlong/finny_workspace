@@ -158,7 +158,8 @@
     "savedNotPosted": "The draft entry was saved but could not be posted",
     "saveFailed": {
       "title": "The entry could not be saved",
-      "marked": "Fix the fields and lines marked in red, then save again."
+      "marked": "Fix the fields and lines marked in red, then save again.",
+      "stale": "Someone else has just changed this entry. Reload the page, then edit it"
     },
     "error": {
       "postingDateRequired": "The posting date is missing. Fill in all required fields",
@@ -243,6 +244,10 @@
       "applyOne": "Use suggestion {{index}}: {{source}}"
     },
     "editTitle": "Edit draft entry",
+    "reversal": {
+      "basisRequired": "The regulatory basis is missing. Enter it, then save again",
+      "filesRequired": "No basis file is attached. Choose one, then save again"
+    },
     "notEditable": {
       "title": "This entry cannot be edited",
       "body": "The entry is no longer a draft, or you may not edit this draft.",
@@ -260,6 +265,7 @@
       "note": "Foreign lines: amount in dong = foreign amount × rate of the line, rounded to the dong, worked out again when either changes, never typed over. Lines that do not track a foreign currency take dong directly.",
       "switchSide": "Move line {{lineNo}} to the {{column}} column",
       "bookRateFailed": "Could not read the Book rate of line {{lineNo}}. Type the rate or try again",
+      "bookRateNone": "The fund source of line {{lineNo}} has no foreign currency balance, so there is no Book rate. Type the rate",
       "rateTypes": {
         "ACTUAL": "Actual",
         "BOOK": "Book",

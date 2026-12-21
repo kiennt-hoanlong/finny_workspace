@@ -1,4 +1,5 @@
 import {
+  ECashFlowIndicatorSource,
   EDocumentNumberSource,
   EEntrySide,
   EJournalEntryInputMode,
@@ -119,7 +120,16 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     inputMode: source.inputMode,
     lines: fill(isPair ? [] : lines.map(toLineRow), JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),
     pairs: fill(isPair ? toPairRows(lines) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
+    chosenCashFlowLineIds: [],
   };
+};
+
+/** The lines whose indicator is not the one of the mapping: split, or chosen by an accountant. */
+const getChosenCashFlowLineIds = ({ lines, cashFlowLines }: IJournalEntry): string[] => {
+  const chosenLineNos = cashFlowLines
+    .filter(({ source }) => source !== ECashFlowIndicatorSource.Auto)
+    .map(({ lineNo }) => lineNo);
+  return lines.filter(({ lineNo }) => chosenLineNos.includes(lineNo)).map(({ id }) => id);
 };
 
 /**
@@ -131,6 +141,7 @@ export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues =
   ...toEntryFormValues(entry),
   documentNumberSource: entry.documentNumberSource,
   documentNumber: entry.documentNumber ?? '',
+  chosenCashFlowLineIds: getChosenCashFlowLineIds(entry),
 });
 
 /** The files a saved entry has, as the box of "Tệp đính kèm" starts with them (A6). */

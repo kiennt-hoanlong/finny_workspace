@@ -7,6 +7,7 @@ import {
   EJournalEntryInputMode,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MIN,
+  JOURNAL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -124,16 +125,18 @@ export const isBlankEntryPair = (pair: TEntryPairFormValues): boolean =>
   isBlankSide(pair.debit) &&
   isBlankSide(pair.credit);
 
+const postingDateSchema = z
+  .string()
+  .nullable()
+  .refine((day) => Boolean(day), 'entryForm.error.postingDateRequired');
+
 /**
  * Bảng 4.2a and 4.2b as the form holds them. Only what keeps the form from being sent is checked
  * here (UC 4.2 9a); the server finds the rest and answers the whole list at once.
  */
 export const entryFormSchema = z
   .object({
-    postingDate: z
-      .string()
-      .nullable()
-      .refine((day) => Boolean(day), 'entryForm.error.postingDateRequired'),
+    postingDate: postingDateSchema,
     documentDate: z.string().nullable(),
     /** Empty: none chosen. */
     documentTypeId: z.string(),
@@ -151,6 +154,11 @@ export const entryFormSchema = z
     lines: z.array(entryLineFormSchema),
     /** The rows of "Cặp Nợ Có"; only those of the way chosen are sent. */
     pairs: z.array(entryPairFormSchema),
+    /**
+     * Of a saved entry: its lines whose cash flow someone split or put under another indicator. The
+     * form does not say of them that the system fills the indicator in.
+     */
+    chosenCashFlowLineIds: z.array(z.string()),
   })
   .superRefine(({ inputMode, lines, pairs }, ctx) => {
     const refuse = (path: (string | number)[], message: string): void => {
@@ -185,6 +193,21 @@ export const entryFormSchema = z
 
 export type TEntryFormValues = z.infer<typeof entryFormSchema>;
 
+/**
+ * What may be changed of a draft reversal (G3): its posting date and "Căn cứ quy định", both
+ * required as on the page "Đảo bút toán" (QT-21). Its files are kept outside the form.
+ */
+export const reversalDraftFormSchema = z.object({
+  postingDate: postingDateSchema,
+  reversalBasis: z
+    .string()
+    .trim()
+    .min(1, 'entryForm.reversal.basisRequired')
+    .max(JOURNAL_REASON_MAX_LENGTH),
+});
+
+export type TReversalDraftFormValues = z.input<typeof reversalDraftFormSchema>;
+
 /** UC 4.2 bước 2: dated today, in dong at a rate of 1, with two empty rows. */
 export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues => ({
   postingDate: today,
@@ -199,4 +222,5 @@ export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues
   inputMode: EJournalEntryInputMode.Line,
   lines: Array.from({ length: JOURNAL_LINES_MIN }, () => ({ ...EMPTY_ENTRY_LINE })),
   pairs: Array.from({ length: NEW_PAIR_ROWS }, () => ({ ...EMPTY_ENTRY_PAIR })),
+  chosenCashFlowLineIds: [],
 });

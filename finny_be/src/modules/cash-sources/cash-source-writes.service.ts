@@ -1,0 +1,662 @@
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EApprovalRequestKind,
+  EApprovalTargetType,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  ECashSourceWarning,
+  ECatalogStatus,
+  EPermissionAction,
+  EStoredFilePurpose,
+  IApiFieldError,
+  IApprovalChange,
+  IApprovalSendInput,
+  ICashSourceCheck,
+  ICashSourceInput,
+  ICashSourceSaved,
+  IChangeCustodianInput,
+  ICreateCashSourceInput,
+  ISendCashSourceInput,
+} from '@finny/shared';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { CashSourceStatus, Prisma } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
+import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { diffFields } from '../../common/rules/diff-fields';
+import { isForeignKeyViolation, isUniqueViolation } from '../../database/prisma-errors';
+import { PrismaService } from '../../database/prisma.service';
+import { UploadedFilesService } from '../../storage/uploaded-files.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { workingCompanyOf } from '../accounts/account-reads.service';
+import { approvalRefusal } from '../approvals/approval-errors';
+import { ApprovalsService } from '../approvals/approvals.service';
+import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { ControlRecipientsService } from '../notifications/control-recipients.service';
+import { ENotificationKind } from '../notifications/notification-kinds';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CashSourceReadsService } from './cash-source-reads.service';
+import {
+  ECashSourceAction,
+  findActionRefusal,
+  TCashSourceAction,
+  findChangedLockedFields,
+  findDraftErrors,
+} from './cash-source.rules';
+import { TCashSourceRow } from './cash-source.view';
+
+type TClient = Prisma.TransactionClient;
+
+const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
+
+const conflict = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
+  new AppException(HttpStatus.CONFLICT, code, message, { mentions });
+
+/** A line of the audit log about one cash source. */
+export const composeCashSourceEntry = (
+  action: EAuditAction,
+  row: { id: string; companyId: string },
+  before: object | null,
+  after: object | null,
+): IAuditEntry => ({
+  action,
+  module: EAuditModule.Fin02,
+  objectType: EAuditObjectType.CashSource,
+  objectId: row.id,
+  companyId: row.companyId,
+  before: before && { ...before },
+  after: after && { ...after },
+});
+
+/** The fields an edit writes, as stored. */
+const toStored = (input: ICashSourceInput) => ({
+  name: input.name.trim(),
+  kind: input.kind,
+  bankId: input.bankId,
+  walletProvider: input.walletProvider,
+  accountNumber: input.accountNumber?.trim() || null,
+  branch: input.branch,
+  currencyCode: input.currencyCode,
+  accountId: input.accountId,
+  minBalance: input.minBalance,
+  maxCashBalance: input.maxCashBalance,
+  confirmationFileId: input.confirmationFileId,
+});
+
+const rowValues = (row: TCashSourceRow) => ({
+  name: row.name,
+  kind: row.kind,
+  bankId: row.bankId,
+  walletProvider: row.walletProvider,
+  accountNumber: row.accountNumber,
+  branch: row.branch,
+  currencyCode: row.currencyCode,
+  accountId: row.accountId,
+  minBalance: row.minBalance?.toNumber() ?? null,
+  maxCashBalance: row.maxCashBalance?.toNumber() ?? null,
+  confirmationFileId: row.confirmationFileId,
+});
+
+/**
+ * The writes of "Nguồn tiền" (FIN-02 UC 4.16). Creating, changing the custodian, stopping and
+ * restarting go through the CEO (QT-59 e): the source is written as it waits and the change is
+ * sent in the same transaction. An edit is saved at once and told to the CEO (QT-59 h).
+ */
+@Injectable()
+export class CashSourceWritesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reads: CashSourceReadsService,
+    private readonly approvals: ApprovalsService,
+    private readonly files: UploadedFilesService,
+    private readonly permissions: PermissionsService,
+    private readonly auditLog: AuditLogService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: ControlRecipientsService,
+  ) {}
+
+  /** "Lưu" of the add form: everything 3a to 3k checks, before the send dialog opens. */
+  async check(user: IAuthUser, input: ICreateCashSourceInput): Promise<ICashSourceCheck> {
+    const companyId = workingCompanyOf(user);
+    return this.prisma.serializable((tx) => this.validate(tx, companyId, input, null));
+  }
+
+  /** "Gửi" of the send dialog: the source waits for the CEO (bước 3). */
+  async create(
+    user: IAuthUser,
+    input: ISendCashSourceInput,
+    context: IAuditContext,
+  ): Promise<ICashSourceSaved> {
+    const companyId = workingCompanyOf(user);
+    let saved: { id: string; warnings: ECashSourceWarning[]; noticeIds: string[] };
+    try {
+      saved = await this.prisma.serializable(async (tx) => {
+        const { warnings } = await this.validate(tx, companyId, input, null);
+        await this.attachConfirmation(tx, input.confirmationFileId, user);
+        const row = await tx.cashSource.create({
+          data: {
+            ...toStored(input),
+            companyId,
+            code: input.code.trim(),
+            custodianUserId: input.custodianUserId,
+            status: CashSourceStatus.PENDING,
+          },
+          select: { id: true, companyId: true, code: true },
+        });
+        await this.auditLog.record(
+          tx,
+          context,
+          composeCashSourceEntry(EAuditAction.Create, row, null, {
+            code: row.code,
+            ...toStored(input),
+            custodianUserId: input.custodianUserId,
+          }),
+        );
+        const noticeIds = await this.approvals.submit(
+          tx,
+          {
+            kind: EApprovalRequestKind.CashSourceCreate,
+            companyId,
+            targetType: EApprovalTargetType.CashSource,
+            targetKey: row.id,
+            targetLabel: row.code,
+            changes: await this.describeCreation(tx, row.code, input),
+            data: {},
+            reason: input.reason,
+            evidenceFileIds: input.evidenceFileIds ?? [],
+            requesterId: user.id,
+          },
+          context,
+        );
+        return { id: row.id, warnings, noticeIds };
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        // The winner of the race decides the answer: still waiting is 1a, otherwise 3a.
+        const winner = await this.prisma.cashSource.findUnique({
+          where: { companyId_code: { companyId, code: input.code.trim() } },
+          select: { status: true },
+        });
+        throw fieldsRejected([
+          fieldError(
+            'code',
+            winner?.status === CashSourceStatus.PENDING
+              ? EApiErrorCode.ApprovalAlreadyPending
+              : EApiErrorCode.CashSourceCodeTaken,
+          ),
+        ]);
+      }
+      throw error;
+    }
+    this.notifications.dispatchAll(saved.noticeIds);
+    return { source: await this.reads.findOne(user, saved.id), warnings: saved.warnings };
+  }
+
+  /**
+   * Luồng sửa bước 1: saved at once, told to the CEO. Sửa 1a locks five fields once confirmed;
+   * the code never changes (issue #23); an inactive source keeps to its name (issue #20).
+   */
+  async update(
+    user: IAuthUser,
+    id: string,
+    input: ICashSourceInput & { code?: string },
+    context: IAuditContext,
+  ): Promise<ICashSourceSaved> {
+    const companyId = workingCompanyOf(user);
+    const { warnings, noticeIds } = await this.prisma.serializable(async (tx) => {
+      const row = await this.reads.findRow(tx, companyId, id);
+      await this.assertMay(tx, row, ECashSourceAction.Edit);
+      const next = toStored(input);
+      const before = rowValues(row);
+      if (input.code !== undefined && input.code.trim() !== row.code) {
+        throw conflict(EApiErrorCode.CashSourceCodeLocked, 'The code of a cash source is fixed');
+      }
+      if (row.status === CashSourceStatus.INACTIVE) {
+        const others = Object.keys(diffFields(before, next).after).filter((key) => key !== 'name');
+        if (others.length > 0) {
+          throw conflict(
+            EApiErrorCode.CashSourceInactiveLocked,
+            'An inactive source keeps to its name',
+            [row.code],
+          );
+        }
+      }
+      const locked = findChangedLockedFields(
+        { ...before, code: row.code },
+        { ...next, code: row.code },
+        row.status !== CashSourceStatus.PENDING,
+      );
+      if (locked.length > 0) {
+        throw conflict(EApiErrorCode.CashSourceFieldLocked, 'Confirmed fields are locked', [
+          row.code,
+          ...locked,
+        ]);
+      }
+      // An inactive source only takes a new name (checked above): nothing else to check.
+      const checked =
+        row.status === CashSourceStatus.INACTIVE
+          ? { warnings: [] }
+          : await this.validate(
+              tx,
+              companyId,
+              { ...input, code: row.code, custodianUserId: row.custodianUserId },
+              row,
+            );
+      if (next.confirmationFileId !== row.confirmationFileId) {
+        await this.attachConfirmation(tx, next.confirmationFileId, user);
+      }
+      const diff = diffFields(before, next);
+      if (Object.keys(diff.after).length === 0) {
+        return { warnings: checked.warnings, noticeIds: [] };
+      }
+      await tx.cashSource.update({ where: { id }, data: next });
+      await this.auditLog.record(
+        tx,
+        context,
+        composeCashSourceEntry(EAuditAction.Update, row, diff.before, diff.after),
+      );
+      return {
+        warnings: checked.warnings,
+        noticeIds: await this.recordEdited(tx, row, user, Object.keys(diff.after)),
+      };
+    });
+    this.notifications.dispatchAll(noticeIds);
+    return { source: await this.reads.findOne(user, id), warnings };
+  }
+
+  /** Luồng sửa bước 2: the new custodian takes over once the CEO confirms (QT-80 e). */
+  async changeCustodian(
+    user: IAuthUser,
+    id: string,
+    input: IChangeCustodianInput,
+    context: IAuditContext,
+  ): Promise<ICashSourceSaved> {
+    const companyId = workingCompanyOf(user);
+    await this.send(user, id, input, context, async (tx, row) => {
+      await this.assertMay(tx, row, ECashSourceAction.ChangeCustodian);
+      if (input.custodianUserId === row.custodianUserId) {
+        throw conflict(EApiErrorCode.CashSourceSameCustodian, 'Already the custodian', [
+          row.custodian.name,
+          row.code,
+        ]);
+      }
+      await this.assertEligible(tx, companyId, input.custodianUserId, 'custodianUserId');
+      const next = await tx.user.findUniqueOrThrow({
+        where: { id: input.custodianUserId },
+        select: { name: true },
+      });
+      return {
+        kind: EApprovalRequestKind.CashSourceCustodianChange,
+        changes: [{ field: 'custodian', before: row.custodian.name, after: next.name }],
+        data: { custodianUserId: input.custodianUserId },
+      };
+    });
+    return { source: await this.reads.findOne(user, id), warnings: [] };
+  }
+
+  /** Luồng sửa bước 3. The balance of QT-59 g is checked once FIN-13 keeps the books. */
+  async deactivate(
+    user: IAuthUser,
+    id: string,
+    input: IApprovalSendInput,
+    context: IAuditContext,
+  ): Promise<ICashSourceSaved> {
+    await this.send(user, id, input, context, async (tx, row) => {
+      await this.assertMay(tx, row, ECashSourceAction.Deactivate);
+      return {
+        kind: EApprovalRequestKind.CashSourceDeactivate,
+        changes: [{ field: 'status', before: row.status, after: CashSourceStatus.INACTIVE }],
+        data: {},
+      };
+    });
+    return { source: await this.reads.findOne(user, id), warnings: [] };
+  }
+
+  /** Luồng sửa bước 3; issue #19: not while its currency or account is out of use. */
+  async reactivate(
+    user: IAuthUser,
+    id: string,
+    input: IApprovalSendInput,
+    context: IAuditContext,
+  ): Promise<ICashSourceSaved> {
+    const companyId = workingCompanyOf(user);
+    await this.send(user, id, input, context, async (tx, row) => {
+      await this.assertMay(tx, row, ECashSourceAction.Reactivate);
+      if (!(await this.isCurrencyActive(tx, row.currencyCode))) {
+        throw conflict(EApiErrorCode.CashSourceReactivateCurrencyInactive, 'Inactive currency', [
+          row.code,
+          row.currencyCode,
+        ]);
+      }
+      if (!(await this.isAccountUsable(tx, companyId, row.accountId))) {
+        throw conflict(EApiErrorCode.CashSourceReactivateAccountUnusable, 'Unusable account', [
+          row.code,
+          row.account.code,
+        ]);
+      }
+      return {
+        kind: EApprovalRequestKind.CashSourceReactivate,
+        changes: [{ field: 'status', before: row.status, after: CashSourceStatus.ACTIVE }],
+        data: {},
+      };
+    });
+    return { source: await this.reads.findOne(user, id), warnings: [] };
+  }
+
+  /** Luồng sửa bước 4: a source no entry uses yet (4a waits for FIN-13 to keep the books). */
+  async remove(user: IAuthUser, id: string, context: IAuditContext): Promise<void> {
+    const companyId = workingCompanyOf(user);
+    try {
+      await this.prisma.serializable(async (tx) => {
+        const row = await this.reads.findRow(tx, companyId, id);
+        await this.assertMay(tx, row, ECashSourceAction.Delete);
+        await tx.cashSource.delete({ where: { id } });
+        await this.auditLog.record(
+          tx,
+          context,
+          composeCashSourceEntry(
+            EAuditAction.Delete,
+            row,
+            { code: row.code, name: row.name },
+            null,
+          ),
+        );
+      });
+    } catch (error) {
+      if (isForeignKeyViolation(error, '_fkey')) {
+        throw conflict(EApiErrorCode.CashSourceInUse, 'The cash source is used');
+      }
+      throw error;
+    }
+  }
+
+  /** A change of a source sent to the CEO with the reason and files of the send dialog. */
+  private async send(
+    user: IAuthUser,
+    id: string,
+    input: IApprovalSendInput,
+    context: IAuditContext,
+    prepare: (
+      tx: TClient,
+      row: TCashSourceRow,
+    ) => Promise<{
+      kind: EApprovalRequestKind;
+      changes: IApprovalChange[];
+      data: Record<string, unknown>;
+    }>,
+  ): Promise<void> {
+    const companyId = workingCompanyOf(user);
+    let noticeIds: string[];
+    try {
+      noticeIds = await this.prisma.serializable(async (tx) => {
+        const row = await this.reads.findRow(tx, companyId, id);
+        const { kind, changes, data } = await prepare(tx, row);
+        return this.approvals.submit(
+          tx,
+          {
+            kind,
+            companyId,
+            targetType: EApprovalTargetType.CashSource,
+            targetKey: row.id,
+            targetLabel: row.code,
+            changes,
+            data,
+            reason: input.reason,
+            evidenceFileIds: input.evidenceFileIds ?? [],
+            requesterId: user.id,
+          },
+          context,
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw approvalRefusal.alreadyPending();
+      }
+      throw error;
+    }
+    this.notifications.dispatchAll(noticeIds);
+  }
+
+  private async assertMay(
+    tx: TClient,
+    row: TCashSourceRow,
+    action: TCashSourceAction,
+  ): Promise<void> {
+    const pending = await this.approvals.findPendingKinds(tx, EApprovalTargetType.CashSource, [
+      row.id,
+    ]);
+    const refusal = findActionRefusal(row.status, pending.get(row.id) ?? [], action);
+    if (refusal) {
+      throw conflict(refusal, 'The action is refused in the current state', [row.code]);
+    }
+  }
+
+  /**
+   * Every rule the database decides, with the pure ones: 3a, 3g, 3k, a currency or an account
+   * out of use (issue #21 câu 5, 6). All wrong fields at once; the warnings of 3f and 3k.
+   */
+  private async validate(
+    tx: TClient,
+    companyId: string,
+    input: ICreateCashSourceInput,
+    current: TCashSourceRow | null,
+  ): Promise<ICashSourceCheck> {
+    const account = await tx.account.findUnique({
+      where: { id: input.accountId },
+      select: { code: true },
+    });
+    const errors: IApiFieldError[] = findDraftErrors({
+      ...input,
+      accountCode: account?.code ?? null,
+    });
+    if (account && !errors.some((error) => error.field === 'accountId')) {
+      if (!(await this.isAccountUsable(tx, companyId, input.accountId))) {
+        errors.push(
+          fieldError('accountId', EApiErrorCode.CashSourceAccountUnusable, [account.code]),
+        );
+      }
+    }
+    if (!(await this.isCurrencyActive(tx, input.currencyCode))) {
+      errors.push(
+        fieldError('currencyCode', EApiErrorCode.CashSourceCurrencyUnusable, [input.currencyCode]),
+      );
+    }
+    if (!current) {
+      const taken = await tx.cashSource.findUnique({
+        where: { companyId_code: { companyId, code: input.code.trim() } },
+        select: { status: true },
+      });
+      if (taken) {
+        errors.push(
+          fieldError(
+            'code',
+            taken.status === CashSourceStatus.PENDING
+              ? EApiErrorCode.ApprovalAlreadyPending
+              : EApiErrorCode.CashSourceCodeTaken,
+          ),
+        );
+      }
+      const custodian = await this.reads.findCustodianFacts(tx, companyId, input.custodianUserId);
+      if (!custodian.isEligible) {
+        errors.push(
+          this.ineligibleError(
+            custodian.companyName,
+            custodian.isDualRoleAllowed,
+            'custodianUserId',
+          ),
+        );
+      }
+    }
+    const accountNumber = input.accountNumber?.trim() || null;
+    const sameNumber = accountNumber
+      ? await tx.cashSource.findMany({
+          where: { accountNumber, id: current ? { not: current.id } : undefined },
+          select: { code: true, companyId: true },
+        })
+      : [];
+    const sameCompany = sameNumber.find((source) => source.companyId === companyId);
+    if (sameCompany) {
+      errors.push(
+        fieldError('accountNumber', EApiErrorCode.CashSourceAccountNumberTaken, [sameCompany.code]),
+      );
+    }
+    if (errors.length > 0) {
+      throw fieldsRejected(errors);
+    }
+    const warnings: ECashSourceWarning[] = [];
+    if (input.kind === 'BANK' && !input.confirmationFileId) {
+      warnings.push(ECashSourceWarning.MissingFile);
+    }
+    if (sameNumber.length > 0) {
+      warnings.push(ECashSourceWarning.AccountNumberElsewhere);
+    }
+    return { warnings };
+  }
+
+  private ineligibleError(
+    companyName: string,
+    isDualRoleAllowed: boolean,
+    field: string,
+  ): IApiFieldError {
+    return fieldError(field, EApiErrorCode.CashSourceCustodianIneligible, [
+      companyName,
+      isDualRoleAllowed ? 'DUAL' : 'CASHIER',
+    ]);
+  }
+
+  private async assertEligible(
+    tx: TClient,
+    companyId: string,
+    userId: string,
+    field: string,
+  ): Promise<void> {
+    const facts = await this.reads.findCustodianFacts(tx, companyId, userId);
+    if (!facts.isEligible) {
+      throw fieldsRejected([
+        this.ineligibleError(facts.companyName, facts.isDualRoleAllowed, field),
+      ]);
+    }
+  }
+
+  async isCurrencyActive(tx: TClient, code: string): Promise<boolean> {
+    const currency = await tx.currency.findUnique({ where: { code }, select: { status: true } });
+    return currency?.status === ECatalogStatus.Active;
+  }
+
+  async isAccountUsable(tx: TClient, companyId: string, accountId: string): Promise<boolean> {
+    const accounts = await this.reads.findPostableAccounts(tx, companyId);
+    return accounts.some((account) => account.id === accountId);
+  }
+
+  /**
+   * A confirmation the caller uploaded at the working company and no record holds yet; a file
+   * already attached is kept.
+   */
+  private async attachConfirmation(
+    tx: TClient,
+    fileId: string | null,
+    user: IAuthUser,
+  ): Promise<void> {
+    const owner = {
+      uploadedById: user.id,
+      companyId: workingCompanyOf(user),
+      purpose: EStoredFilePurpose.CashSourceConfirmation,
+    };
+    if (fileId && !(await this.files.attach(tx, [fileId], owner))) {
+      throw fieldsRejected([
+        fieldError('confirmationFileId', EApiErrorCode.ApprovalFileNotAttachable),
+      ]);
+    }
+  }
+
+  /** Bảng 4.9b row 4: what the CEO reads of a new source. */
+  private async describeCreation(
+    tx: TClient,
+    code: string,
+    input: ICreateCashSourceInput,
+  ): Promise<IApprovalChange[]> {
+    const [account, custodian, bank] = await Promise.all([
+      tx.account.findUniqueOrThrow({
+        where: { id: input.accountId },
+        select: { code: true, name: true },
+      }),
+      tx.user.findUniqueOrThrow({ where: { id: input.custodianUserId }, select: { name: true } }),
+      input.bankId
+        ? tx.bank.findUnique({ where: { id: input.bankId }, select: { shortName: true } })
+        : null,
+    ]);
+    const added = (field: string, after: string | number | null): IApprovalChange => ({
+      field,
+      before: null,
+      after: after === null ? null : String(after),
+    });
+    return [
+      added('code', code),
+      added('name', input.name.trim()),
+      added('kind', input.kind),
+      added('bank', bank?.shortName ?? input.walletProvider),
+      added('accountNumber', input.accountNumber),
+      added('currencyCode', input.currencyCode),
+      added('account', `${account.code} ${account.name}`),
+      added('custodian', custodian.name),
+      added('maxCashBalance', input.maxCashBalance),
+    ].filter((change) => change.after !== null);
+  }
+
+  /** QT-59 h, QT-80 g: the CEO of the company is told; the custodian too when the maximum moved. */
+  private async recordEdited(
+    tx: TClient,
+    row: TCashSourceRow,
+    user: IAuthUser,
+    changed: string[],
+  ): Promise<string[]> {
+    const company = await tx.company.findUniqueOrThrow({
+      where: { id: row.companyId },
+      select: { name: true },
+    });
+    const actor = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { name: true },
+    });
+    const role = await this.permissions.findGrantingRoleName(
+      user.id,
+      row.companyId,
+      composePermissionCode(EAuditModule.Fin02, EPermissionAction.Update),
+      tx,
+    );
+    const isMaxBalanceOnly = changed.length === 1 && changed[0] === 'maxCashBalance';
+    const recipients = await this.recipients.findForCatalogueChange(tx, row.companyId, user.id);
+    const noticeIds = await this.notifications.recordForAll(tx, recipients, {
+      kind: ENotificationKind.CashSourceChangedControl,
+      payload: {
+        actor: role ? `${actor.name} (${role})` : actor.name,
+        at: new Date().toISOString(),
+        sourceCode: row.code,
+        companyName: company.name,
+        isMaxBalanceOnly,
+      },
+    });
+    if (changed.includes('maxCashBalance')) {
+      const seen = await this.permissions.findCompaniesWithCell(
+        tx,
+        [row.custodianUserId],
+        FIN02_VIEW,
+      );
+      noticeIds.push(
+        await this.notifications.record(tx, {
+          recipientUserId: row.custodianUserId,
+          kind: ENotificationKind.CashSourceMaxBalanceChanged,
+          payload: {
+            sourceCode: row.code,
+            companyName: company.name,
+            canViewCatalog: seen.get(row.custodianUserId)?.has(row.companyId) ?? false,
+          },
+        }),
+      );
+    }
+    return noticeIds;
+  }
+}

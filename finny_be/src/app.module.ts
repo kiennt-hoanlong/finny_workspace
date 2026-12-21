@@ -12,12 +12,16 @@ import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
 import { AccessReviewModule } from './modules/access-review/access-review.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
+import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
+import { CashSourcesModule } from './modules/cash-sources/cash-sources.module';
 import { CompaniesModule } from './modules/companies/companies.module';
+import { CurrenciesModule } from './modules/currencies/currencies.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { EmployeesModule } from './modules/employees/employees.module';
+import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
 import { PartnersModule } from './modules/partners/partners.module';
@@ -81,6 +85,10 @@ import { RedisModule } from './redis/redis.module';
     CompaniesModule,
     DepartmentsModule,
     AccountsModule,
+    FiscalYearsModule,
+    CurrenciesModule,
+    ApprovalsModule,
+    CashSourcesModule,
     EmployeesModule,
     SchedulerModule,
     PartnersModule,

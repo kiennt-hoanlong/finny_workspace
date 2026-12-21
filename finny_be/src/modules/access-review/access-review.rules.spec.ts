@@ -45,6 +45,7 @@ const compose = (overrides: Partial<IReviewInput> = {}): IReviewInput => ({
   ],
   companies: [HL, MDR],
   employeesWithoutCitizenId: [],
+  custodianships: [],
   roleNames: new Map([
     [ECompanyRole.Manager, 'Quản lý'],
     [ECompanyRole.Accountant, 'Kế toán'],
@@ -115,6 +116,66 @@ describe('composeReviewRows (FIN-01 UC 4.12, steps 1 and 3)', () => {
       [EAttentionNote.DualRole],
       [EAttentionNote.DualRole],
     ]);
+  });
+
+  it('marks the accounting role of someone keeping cash, naming the source (QT-36, H96)', () => {
+    const rows = composeReviewRows(
+      compose({
+        companies: [{ ...HL, isDualRoleAllowed: true, newestEvidenceAt: NOW }, MDR],
+        assignments: [
+          {
+            userId: 'u1',
+            companyId: 'hl',
+            role: ECompanyRole.Accountant,
+            assignedByName: null,
+            assignedAt: NOW,
+          },
+        ],
+        custodianships: [
+          {
+            sourceId: 's1',
+            companyId: 'hl',
+            custodianUserId: 'u1',
+            label: 'TM-HL Quỹ tiền mặt Hoàn Long',
+            isEligible: true,
+          },
+        ],
+      }),
+    );
+    expect(rows.map(({ notes, cashSourceLabel }) => ({ notes, cashSourceLabel }))).toEqual([
+      { notes: [EAttentionNote.DualRole], cashSourceLabel: 'TM-HL Quỹ tiền mặt Hoàn Long' },
+    ]);
+  });
+
+  it('adds a row of its own for a source whose custodian is no longer eligible (QT-37.3 e, H95)', () => {
+    const rows = composeReviewRows(
+      compose({
+        custodianships: [
+          {
+            sourceId: 's1',
+            companyId: 'hl',
+            custodianUserId: 'u1',
+            label: 'TM-HL Quỹ tiền mặt Hoàn Long',
+            isEligible: false,
+          },
+          {
+            sourceId: 's2',
+            companyId: 'hl',
+            custodianUserId: 'u1',
+            label: 'VCB-HL Tiền gửi',
+            isEligible: true,
+          },
+        ],
+      }),
+    );
+    expect(rows.at(-1)).toMatchObject({
+      key: 'cash-source:s1',
+      role: null,
+      assignedByName: null,
+      cashSourceLabel: 'TM-HL Quỹ tiền mặt Hoàn Long',
+      notes: [EAttentionNote.CustodianIneligible],
+    });
+    expect(rows).toHaveLength(2);
   });
 
   it('shows resignation instead of the locked note (QT-43.4)', () => {

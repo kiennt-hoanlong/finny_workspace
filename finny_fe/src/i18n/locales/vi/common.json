@@ -206,7 +206,8 @@
       "employees": "Nhân viên",
       "roles": "Vai trò và quyền",
       "accessReview": "Rà soát quyền",
-      "sessions": "Phiên đăng nhập"
+      "sessions": "Phiên đăng nhập",
+      "ceoApprovals": "Xác nhận của Tổng giám đốc"
     }
   },
   "input": {
@@ -219,5 +220,20 @@
     "from": "Từ ngày",
     "to": "Đến ngày",
     "pickDate": "Chọn ngày"
+  },
+  "catalog": {
+    "group": {
+      "accounts": "Tài khoản",
+      "periods": "Kỳ kế toán",
+      "money": "Tiền tệ",
+      "partners": "Đối tác"
+    },
+    "entry": {
+      "accounts": "Hệ thống tài khoản",
+      "fiscalYears": "Năm và kỳ",
+      "currencies": "Loại tiền",
+      "cashSources": "Nguồn tiền",
+      "partners": "Danh bạ đối tác"
+    }
   }
 }

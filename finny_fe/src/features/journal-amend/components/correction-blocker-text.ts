@@ -14,10 +14,16 @@ const asText = (param: TJournalIssueParam | undefined): string =>
 /** `2027-01`, as route 3.1 sends a period (chốt 6a A4), the way the books write it: `01/2027`. */
 const asPeriod = (period: string): string => (period ? formatMonth(`${period}-01`) : '');
 
+/** QT-63 c: the cycle the document number was given in, `2027` or `2027-01`. */
+const sayOtherCycle = (t: TFunction<'journalAmend'>, cycleKey: string): string =>
+  cycleKey.includes('-')
+    ? t('blocker.DOCUMENT_DATE_OTHER_MONTH', { month: asPeriod(cycleKey) })
+    : t('blocker.DOCUMENT_DATE_OTHER_YEAR', { year: cycleKey });
+
 /**
  * The sentence of one reason a correction cannot be made now (UC 4.5, 1b, 1c, 1e, 1f; the rest are
- * written in plan P6-T03 §6.2). `null` for a code that is not a reason of route 3.1: the caller
- * then says it as any other issue of an entry.
+ * written in plan P6-T03 §6.2), or of a date an amendment cannot take (QT-63). `null` for any other
+ * code: the caller then says it as any other issue of an entry.
  */
 export const formatCorrectionBlocker = (
   t: TFunction<'journalAmend'>,
@@ -45,10 +51,21 @@ export const formatCorrectionBlocker = (
       return t('blocker.HAS_SOURCE_DOCUMENT');
     case EJournalBlockerCode.LineReferenced:
       return t('blocker.LINE_REFERENCED', { verb });
+    case EJournalBlockerCode.PostingDateOtherFiscalYear:
+      return t('blocker.POSTING_DATE_OTHER_FISCAL_YEAR', { year: asText(params.fiscalYear) });
+    case EJournalBlockerCode.DocumentDateOtherCycle:
+      return sayOtherCycle(t, asText(params.cycleKey));
     default:
       return null;
   }
 };
+
+/**
+ * The amendment was refused for its dates alone (QT-63 a, c): the server names the box, and the user
+ * can still correct it. Any other reason is about the entry itself.
+ */
+export const areFormBlockers = (blockers: IJournalIssue[]): boolean =>
+  blockers.every(({ field }) => field !== undefined);
 
 /** The draft reversal a blocker points at (UC 4.5, 1e), for the link to it. */
 export const readPendingReversalId = (blockers: IJournalIssue[]): string | null => {

@@ -5,6 +5,7 @@ import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-re
 import { IAuthUser } from '../../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../../database/prisma.service';
 import { FileStorageService } from '../../../storage/file-storage.service';
+import { NEVER_ATTACHED_FILE_WHERE } from '../../../storage/unattached-file';
 import { checkBankDocument } from './bank-document.rules';
 
 const FILE_NAME_MAX_LENGTH = 255;
@@ -65,11 +66,17 @@ export class BankDocumentsService {
     userId: string,
     field: string,
   ): Promise<{ id: string; fileName: string }> {
+    const where = { id: documentId, uploadedById: userId, ...NEVER_ATTACHED_FILE_WHERE };
     const document = await tx.storedFile.findFirst({
-      where: { id: documentId, uploadedById: userId, payrollAccountRequest: null },
+      where,
       select: { id: true, fileName: true },
     });
-    return document ?? invalidDocument(field);
+    if (!document) {
+      return invalidDocument(field);
+    }
+    // Marked for good: the 02:00 job removes only a file no record ever took.
+    await tx.storedFile.updateMany({ where, data: { attachedAt: new Date() } });
+    return document;
   }
 
   async read(

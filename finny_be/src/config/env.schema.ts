@@ -66,8 +66,17 @@ const envShape = z.object({
   JOB_RETENTION_CRON: z.string().min(1).default('0 2 * * *'),
   JOB_MONTHLY_REPORT_CRON: z.string().min(1).default('30 0 1 * *'),
   JOB_LEDGER_CHECK_CRON: z.string().min(1).default('0 23 * * *'),
-  // Where uploaded files (bank documents) are kept: a volume that is backed up with the database.
+  // Where uploaded files are kept: `local` on the disk in FILE_STORAGE_DIR (development, tests),
+  // `gcs` in the Google Cloud Storage bucket GCS_BUCKET, reached with the credentials of the
+  // machine (the service account of the VM, docs/operations.md). Each call to the bucket waits at
+  // most FILE_STORAGE_TIMEOUT_MS: a 20 MB upload needs more than an ordinary request.
+  FILE_STORAGE_DRIVER: z.enum(['local', 'gcs']).default('local'),
   FILE_STORAGE_DIR: z.string().min(1).default('./storage'),
+  GCS_BUCKET: z.string().default(''),
+  // The project of the bucket. On the VM it comes from the metadata server and may stay empty; a
+  // development machine signed in with `gcloud auth application-default login` needs it.
+  GCS_PROJECT_ID: z.string().default(''),
+  FILE_STORAGE_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
   CORS_ORIGINS: z.string().default(''),
   // The address users open Finny at, such as https://finny.hoanlong.vn: a notice links to the
   // page it is about. Left out, notices carry no link.
@@ -107,6 +116,9 @@ const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
 const hasMailProviderKey = (env: z.infer<typeof envShape>): boolean =>
   env.MAIL_PROVIDER !== EMailProvider.Resend || Boolean(env.RESEND_API_KEY);
 
+const hasStorageBucket = (env: z.infer<typeof envShape>): boolean =>
+  env.FILE_STORAGE_DRIVER !== 'gcs' || env.GCS_BUCKET.trim() !== '';
+
 export const envSchema = envShape
   .refine(hasDistinctJwtSecrets, {
     path: ['JWT_REFRESH_SECRET'],
@@ -115,6 +127,10 @@ export const envSchema = envShape
   .refine(hasMailProviderKey, {
     path: ['RESEND_API_KEY'],
     error: 'required when MAIL_PROVIDER is resend',
+  })
+  .refine(hasStorageBucket, {
+    path: ['GCS_BUCKET'],
+    error: 'required when FILE_STORAGE_DRIVER is gcs',
   });
 
 export type TEnv = z.infer<typeof envSchema>;

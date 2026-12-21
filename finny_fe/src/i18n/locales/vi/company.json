@@ -95,7 +95,8 @@
       "parentCycle": "Công ty mẹ không hợp lệ vì tạo vòng lặp giữa các pháp nhân. Hãy chọn pháp nhân khác",
       "ratioInvalid": "Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 0 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ",
       "userLocked": "Tài khoản {{name}} đã bị khóa. Hãy chọn người khác",
-      "dualRoleHoldersRemain": "Không bỏ được Được kiêm nhiệm: {{name}} đang giữ cặp vai trò được kiêm nhiệm tại pháp nhân này. Hãy gỡ bớt một vai trò trước"
+      "dualRoleHoldersRemain": "Không bỏ được Được kiêm nhiệm: {{name}} đang giữ cặp vai trò được kiêm nhiệm tại pháp nhân này. Hãy gỡ bớt một vai trò trước",
+      "dualRoleCustodianNotCashier": "Nguồn tiền {{name}} đang do kế toán giữ quỹ. Hãy đổi người giữ quỹ sang thủ quỹ trước"
     },
     "editDescription": "{{name}} · mã pháp nhân, đồng tiền hạch toán, chế độ kế toán chỉ xem",
     "chiefAccountantLater": "Chọn sau, trước khi ghi sổ bút toán đầu tiên",

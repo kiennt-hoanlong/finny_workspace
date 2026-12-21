@@ -15,6 +15,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
+import { NEVER_ATTACHED_FILE_WHERE } from '../../storage/unattached-file';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { SessionsService } from '../sessions/sessions.service';
@@ -225,15 +226,15 @@ export class RetentionJobService {
     }
   }
 
-  /** Bank documents uploaded for a form that was never sent. */
+  /** Files uploaded for a form that was never sent: no record ever took them. */
   private async purgeUnattachedFiles(before: Date): Promise<void> {
     const files = await this.prisma.storedFile.findMany({
-      where: { uploadedAt: { lt: before }, payrollAccountRequest: null },
+      where: { uploadedAt: { lt: before }, ...NEVER_ATTACHED_FILE_WHERE },
       select: { id: true, storageKey: true },
     });
     for (const file of files) {
       const { count } = await this.prisma.storedFile.deleteMany({
-        where: { id: file.id, payrollAccountRequest: null },
+        where: { id: file.id, ...NEVER_ATTACHED_FILE_WHERE },
       });
       if (count > 0) {
         await this.storage.remove(file.storageKey);

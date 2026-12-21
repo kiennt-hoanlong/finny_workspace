@@ -110,6 +110,5 @@ export const useReversalForm = (entry: IJournalEntryDetail, check: IJournalAmend
     isPending: mutation.isPending,
     /** Sent: the page no longer checks whether the entry may be reversed, it says what came of it. */
     isSent: !mutation.isIdle,
-    closeBlocked: mutation.reset,
   };
 };

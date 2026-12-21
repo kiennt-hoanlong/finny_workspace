@@ -1,13 +1,21 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { checkScreenAccess } from './api';
+import { checkScreenAccess, getApprovalAccess } from './api';
 
 import type { IScreenCheckInput } from '@finny/shared';
 
 export const accessKeys = {
   all: ['access'] as const,
   screenCheck: (input: IScreenCheckInput) => [...accessKeys.all, 'screen-check', input] as const,
+  /** Sending a request to the CEO makes it stale: the sender now sees the menu entry. */
+  approvals: () => [...accessKeys.all, 'approvals'] as const,
 };
+
+export const approvalAccessOptions = () =>
+  queryOptions({
+    queryKey: accessKeys.approvals(),
+    queryFn: async ({ signal }) => getApprovalAccess(signal),
+  });
 
 /**
  * One check, so one rejected line, a visit: kept while the page is open and dropped once it is

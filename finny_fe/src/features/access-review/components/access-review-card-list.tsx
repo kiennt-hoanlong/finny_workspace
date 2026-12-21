@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@mindra-ui';
 
-import { joinReviewNotes } from '../format';
+import { composeReviewNotes, joinReviewNotes } from '../format';
 import { AccessReviewUser } from './access-review-user';
 import styles from './access-review.module.css';
 import { AccountStatusBadge } from './account-status-badge';
@@ -23,13 +23,15 @@ export const AccessReviewCardList = ({ rows, className }: IAccessReviewRowsProps
           <div className={styles.cardText}>
             <p className={cn(styles.cardTitle, 'mindra-text-sm-medium')}>
               <AccessReviewUser className={styles.cardLink} row={row} />
-              {row.userId === null && row.employeeLabel === null ? null : ' · '}
+              {row.userId === null && row.employeeLabel === null && row.cashSourceLabel === null
+                ? null
+                : ' · '}
               {row.companyName}
             </p>
             <p className={cn(styles.cardSummary, 'mindra-text-xs-regular')}>
               {joinReviewNotes(
-                [row.roleName, ...row.notes.map((note) => t(`review.note.${note}`))].filter(
-                  (part): part is string => Boolean(part),
+                [row.roleName, ...composeReviewNotes(row, t)].filter((part): part is string =>
+                  Boolean(part),
                 ),
               )}
             </p>

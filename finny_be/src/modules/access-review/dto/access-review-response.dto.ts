@@ -43,6 +43,9 @@ export class AccessReviewRowResponseDto implements IAccessReviewRow {
   @ApiProperty({ type: String, nullable: true })
   employeeLabel!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, example: 'TM-HL Quỹ tiền mặt Hoàn Long' })
+  cashSourceLabel!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   assignedByName!: string | null;
 

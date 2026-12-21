@@ -31,6 +31,23 @@ describe('getAccountErrorText', () => {
     );
   });
 
+  it('FIN-02 R80, R81: 1c names the cash sources, or counts those the viewer may not see', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountUsedByCashSource, ['1121', 'VCB-HL']))).toBe(
+      'Tài khoản 1121 đang được dùng ở nguồn tiền VCB-HL. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    );
+    expect(textOf(refusal(409, EApiErrorCode.AccountUsedByCashSource, ['1121', '2']))).toBe(
+      'Tài khoản 1121 đang được dùng ở 2 nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    );
+  });
+
+  it('FIN-02 R51d: a source waiting for the CEO holds the account (issue #25 câu 9)', () => {
+    expect(
+      textOf(refusal(409, EApiErrorCode.AccountUsedByPendingCashSource, ['1121', 'VCB-HL'])),
+    ).toBe(
+      'Tài khoản 1121 đang gắn với nguồn tiền VCB-HL đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị',
+    );
+  });
+
   it('R19: a child under an inactive parent names the parent, as 2a does (issue #7 câu 5)', () => {
     expect(textOf(refusal(409, EApiErrorCode.AccountParentNotActive, ['6417']))).toBe(
       'Tài khoản cấp trên 6417 đang Ngừng dùng. Hãy dùng lại tài khoản cấp trên trước',

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { APP_PATHS } from '@/constants';
 import { cn } from '@mindra-ui';
 
 import { PARTNERS_PATH } from '../config';
@@ -17,8 +18,8 @@ interface IPartnerBreadcrumbProps {
 }
 
 /**
- * Breadcrumb of the pages under the partner list (designs 4.2, 4.3 and 4.9). The catalog page
- * (FIN-02) does not exist yet, so its crumb is text and the list is the way back.
+ * Breadcrumb of the pages under the partner list (designs 4.2, 4.3 and 4.9). "Danh mục" leads to
+ * the catalogue page (FIN-02); the list is the way back, the only crumb a phone shows.
  */
 export const PartnerBreadcrumb = ({ current, parent }: IPartnerBreadcrumbProps) => {
   const { t } = useTranslation('partner');
@@ -28,7 +29,9 @@ export const PartnerBreadcrumb = ({ current, parent }: IPartnerBreadcrumbProps) 
       aria-label={t('list.breadcrumb')}
       className={cn(styles.breadcrumb, 'mindra-text-sm-regular')}
     >
-      <span className={styles.crumb}>{t('list.catalog')}</span>
+      <Link className={cn(styles.crumb, styles.link)} to={APP_PATHS.catalogs}>
+        {t('list.catalog')}
+      </Link>
       <Link className={cn(styles.crumb, styles.link, !parent && styles.back)} to={PARTNERS_PATH}>
         {t('list.title')}
       </Link>

@@ -75,8 +75,12 @@ export interface IAdminTab {
   /** Key of the label in the `common` namespace. */
   labelKey: `admin.tab.${string}`;
   path: string;
-  /** The tab shows to a user who may View this permission module (FIN-01 QT-33). */
-  viewModule: EAuditModule;
+  /**
+   * The tab shows to a user who may View this permission module (FIN-01 QT-33). `null`: to whoever
+   * takes part in a request to the CEO instead, as `GET /approvals/access` tells (FIN-21 UC 4.9
+   * bước 4).
+   */
+  viewModule: EAuditModule | null;
 }
 
 /**
@@ -125,5 +129,11 @@ export const ADMIN_TABS: IAdminTab[] = [
     labelKey: 'admin.tab.sessions',
     path: APP_PATHS.sessions,
     viewModule: EAuditModule.Fin01,
+  },
+  {
+    id: 'ceoApprovals',
+    labelKey: 'admin.tab.ceoApprovals',
+    path: APP_PATHS.ceoApprovals,
+    viewModule: null,
   },
 ];

@@ -27,7 +27,7 @@ import { formatValidUntil } from '../format';
 import { useUserQuery } from '../hooks';
 import { UserDetail } from './user-detail';
 
-import type { IUserActions, IUserDetail, IUserLockResult } from '@finny/shared';
+import type { IUserActions, IUserDetail, IUserLockResult, IUserStanding } from '@finny/shared';
 
 const NAME = userDetailFixture.name;
 const NO_ACTIONS: IUserActions = {
@@ -461,6 +461,8 @@ describe('UserDetail', () => {
             companyName: 'Hoàn Long',
             departmentId: null,
             departmentName: null,
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
           {
             kind: EUserStandingKind.DepartmentHead,
@@ -468,6 +470,8 @@ describe('UserDetail', () => {
             companyName: 'Hoàn Long',
             departmentId: 'd-1',
             departmentName: 'Bộ phận Kinh doanh',
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
           {
             kind: EUserStandingKind.ChiefAccountant,
@@ -475,6 +479,8 @@ describe('UserDetail', () => {
             companyName: 'Mindra',
             departmentId: null,
             departmentName: null,
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
           {
             kind: EUserStandingKind.LegalRepresentative,
@@ -482,6 +488,8 @@ describe('UserDetail', () => {
             companyName: 'Mindra',
             departmentId: null,
             departmentName: null,
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
         ],
       };
@@ -516,6 +524,8 @@ describe('UserDetail', () => {
             companyName: 'Mindra',
             departmentId: null,
             departmentName: null,
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
           {
             kind: EUserStandingKind.DepartmentHead,
@@ -523,6 +533,8 @@ describe('UserDetail', () => {
             companyName: 'Mindra',
             departmentId: 'd-qc',
             departmentName: 'Bộ phận QC',
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
         ],
       };
@@ -551,6 +563,8 @@ describe('UserDetail', () => {
             companyName: 'Hoàn Long',
             departmentId: 'd-hl',
             departmentName: 'Phòng Kế toán',
+            cashSourceId: null,
+            cashSourceLabel: null,
           },
         ],
       };
@@ -562,6 +576,37 @@ describe('UserDetail', () => {
       await screen.findByRole('link', { name: 'Hoàn Long' });
       expect(screen.getByText('Phòng Kế toán', { exact: false })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Phòng Kế toán' })).not.toBeInTheDocument();
+    });
+
+    it('names the cash sources the user keeps after "của:" (FIN-02 H91, E92)', async () => {
+      const custodian = (id: string, label: string): IUserStanding => ({
+        kind: EUserStandingKind.Custodian,
+        companyId: 'c-1',
+        companyName: 'Hoàn Long',
+        departmentId: null,
+        departmentName: null,
+        cashSourceId: id,
+        cashSourceLabel: label,
+      });
+      const result: IUserLockResult = {
+        endedSessionCount: 0,
+        standings: [
+          custodian('cs-1', 'TM-HL Quỹ tiền mặt Hoàn Long'),
+          custodian('cs-2', 'VCB-HL Tiền gửi Vietcombank Hoàn Long'),
+        ],
+      };
+      answerAction('lock', () => HttpResponse.json(result));
+      await renderAccount();
+      await press('Khóa tài khoản');
+      await press('Khóa');
+
+      await screen.findByText(`Đã khóa tài khoản ${NAME}, kết thúc 0 phiên đăng nhập`);
+      const titles = screen
+        .getAllByRole('status')
+        .map((notice) => notice.querySelector('p')?.textContent);
+      expect(titles.slice(1)).toEqual([
+        'Người này đang là người giữ quỹ của: TM-HL Quỹ tiền mặt Hoàn Long, VCB-HL Tiền gửi Vietcombank Hoàn Long. Hãy chọn người giữ quỹ khác',
+      ]);
     });
 
     it('tells a last administrator why, without the question (2a, R08)', async () => {

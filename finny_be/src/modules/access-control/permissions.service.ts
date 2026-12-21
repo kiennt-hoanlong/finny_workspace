@@ -42,7 +42,7 @@ export class PermissionsService {
   /**
    * The name of the role that gives the user the cell at the company, the first by the order of
    * the roles when several do: who a control notice says acted (FIN-01 mục 6 dòng 23). `null`
-   * when none does. Inside a transaction, give its client as `db`.
+   * when none does. Inside a transaction, pass its client as `db`.
    */
   async findGrantingRoleName(
     userId: string,
@@ -121,6 +121,23 @@ export class PermissionsService {
     }
     const held = await this.prisma.userCompanyRole.count({ where: { userId, companyId, role } });
     return held > 0;
+  }
+
+  /**
+   * The roles the user holds at the company, by code, read through the transaction that names
+   * them in a refusal.
+   */
+  async findRolesAt(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    companyId: string,
+  ): Promise<ECompanyRole[]> {
+    const held = await tx.userCompanyRole.findMany({
+      where: { userId, companyId },
+      orderBy: { role: 'asc' },
+      select: { role: true },
+    });
+    return held.map(({ role }) => role);
   }
 
   private async findCells(holding: Prisma.UserCompanyRoleWhereInput): Promise<string[]> {

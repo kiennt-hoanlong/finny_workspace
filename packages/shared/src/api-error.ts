@@ -78,6 +78,8 @@ export const EApiErrorCode = {
   DualRoleHoldersRemain: 'DUAL_ROLE_HOLDERS_REMAIN',
   /** No valid evidence file: none yet, or not a PDF or an image, or too large (S1f). */
   DualRoleEvidenceInvalid: 'DUAL_ROLE_EVIDENCE_INVALID',
+  /** QT-80 d: an active cash source is kept by someone who is no cashier. `mentions`: its name. */
+  DualRoleCustodianNotCashier: 'DUAL_ROLE_CUSTODIAN_NOT_CASHIER',
   DepartmentCodeTaken: 'DEPARTMENT_CODE_TAKEN',
   /** Another company's, inactive, missing, the department itself or one below it (3c). */
   DepartmentParentInvalid: 'DEPARTMENT_PARENT_INVALID',
@@ -405,6 +407,159 @@ export const EApiErrorCode = {
   MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',
   /** An entry changed while the file was made: ask for the export again. */
   MisaExportStale: 'MISA_EXPORT_STALE',
+  /** FIN-02 UC 4.3 5a: the company has this year. `mentions`: the company, the year. */
+  FiscalYearTaken: 'FISCAL_YEAR_TAKEN',
+  /** 5b: the start is not the day after the last year ends. `mentions`: that day, the last year. */
+  FiscalYearStartNotContiguous: 'FISCAL_YEAR_START_NOT_CONTIGUOUS',
+  /** 5b, QT-13 e. `mentions`: the company, its first year, the year asked for. */
+  FiscalYearBeforeFirst: 'FISCAL_YEAR_BEFORE_FIRST',
+  /** 5f: the year is not the year of the end date. `mentions`: the year, the end date. */
+  FiscalYearEndMismatch: 'FISCAL_YEAR_END_MISMATCH',
+  /** 5e: a later year does not start on the first day of a quarter. */
+  FiscalYearStartNotQuarter: 'FISCAL_YEAR_START_NOT_QUARTER',
+  /** 5c: a later year is not twelve months long. `mentions`: the end date that makes it so. */
+  FiscalYearNotTwelveMonths: 'FISCAL_YEAR_NOT_TWELVE_MONTHS',
+  /** 5d: the first year is longer than 15 months. */
+  FirstFiscalYearTooLong: 'FIRST_FISCAL_YEAR_TOO_LONG',
+  /** 5d: the first year is shorter than 90 days. `mentions`: the end date to choose. */
+  FirstFiscalYearTooShort: 'FIRST_FISCAL_YEAR_TOO_SHORT',
+  /** 5d: the first year does not end on the last day of a quarter. `mentions`: the end date. */
+  FirstFiscalYearEndNotQuarter: 'FIRST_FISCAL_YEAR_END_NOT_QUARTER',
+  /** 5d, 5e1: the first year is unusual and the caller has not confirmed it yet. Nothing is saved. */
+  FirstFiscalYearConfirmationRequired: 'FIRST_FISCAL_YEAR_CONFIRMATION_REQUIRED',
+  FiscalYearEndNotAfterStart: 'FISCAL_YEAR_END_NOT_AFTER_START',
+  /** The file is not one the caller uploaded, or a record holds it already. */
+  FiscalYearFileNotAttachable: 'FISCAL_YEAR_FILE_NOT_ATTACHABLE',
+  /** 1a: the year no longer meets the next one. `mentions`: the year, the next year. */
+  FiscalYearGapWithNext: 'FISCAL_YEAR_GAP_WITH_NEXT',
+  /** 1b: the year no longer meets the one before. `mentions`: the year, the year before. */
+  FiscalYearGapWithPrevious: 'FISCAL_YEAR_GAP_WITH_PREVIOUS',
+  /** 3a: the issue date is not after the year's end, or lies in the future. */
+  FsIssuedOnInvalid: 'FS_ISSUED_ON_INVALID',
+  /** 3b: an issue date once filled is never cleared. */
+  FsIssuedOnCannotClear: 'FS_ISSUED_ON_CANNOT_CLEAR',
+  /** QT-93 h: the field is locked by a rule (QT-14.1 e, QT-15 c, an issue date already filled). */
+  FiscalYearFieldLocked: 'FISCAL_YEAR_FIELD_LOCKED',
+  /**
+   * QT-14.1 a: only the chief accountant chooses the first period kept on Finny. Anyone else keeps
+   * the saved period, or takes the first of the year when the year or its dates change.
+   */
+  FirstPeriodChiefAccountantOnly: 'FIRST_PERIOD_CHIEF_ACCOUNTANT_ONLY',
+  /** The first period is not the first day of a period of the year. */
+  FirstPeriodOutsideYear: 'FIRST_PERIOD_OUTSIDE_YEAR',
+  /** 4a: the year has policy choices or a period lock history. `mentions`: the year. */
+  FiscalYearHasData: 'FISCAL_YEAR_HAS_DATA',
+  /** 4b: the year lies between two others. */
+  FiscalYearBetweenYears: 'FISCAL_YEAR_BETWEEN_YEARS',
+  /**
+   * Someone else changed the year after the form read it. `mentions`: the year, who changed it,
+   * their role at the company (an ECompanyRole code, empty when they hold several or none), when
+   * (ISO date-time).
+   */
+  FiscalYearChanged: 'FISCAL_YEAR_CHANGED',
+  /** Someone else deleted the year after the form read it. `mentions`: as `FiscalYearChanged`. */
+  FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
+  /** UC 4.2 nhánh 1c: a cash source still uses the account (mentions: code, then the sources). */
+  AccountUsedByCashSource: 'ACCOUNT_USED_BY_CASH_SOURCE',
+  /** FIN-02 UC 4.13 2a. */
+  CurrencyCodeTaken: 'CURRENCY_CODE_TAKEN',
+  /** 2b: only VND is the base currency (QT-52 b). */
+  CurrencyBaseOnlyVnd: 'CURRENCY_BASE_ONLY_VND',
+  /** Issue #25 câu 2: VND keeps the base currency mark. */
+  CurrencyBaseFlagLocked: 'CURRENCY_BASE_FLAG_LOCKED',
+  /** 2c. */
+  CurrencyBaseCannotDeactivate: 'CURRENCY_BASE_CANNOT_DEACTIVATE',
+  /** Issue #25 câu 1. */
+  CurrencyBaseCannotDelete: 'CURRENCY_BASE_CANNOT_DELETE',
+  /** 2g: an active cash source uses it (mentions: code, source code). */
+  CurrencyUsedByActiveCashSource: 'CURRENCY_USED_BY_ACTIVE_CASH_SOURCE',
+  /** Issue #19: a cash source waiting for the CEO uses it (mentions: code, source code). */
+  CurrencyUsedByPendingCashSource: 'CURRENCY_USED_BY_PENDING_CASH_SOURCE',
+  /** 2d (QT-02). */
+  CurrencyInUse: 'CURRENCY_IN_USE',
+  /** Issue #25 câu 3: the code is never changed. */
+  CurrencyCodeLocked: 'CURRENCY_CODE_LOCKED',
+  /** Issue #25 câu 4: the decimals of a used currency (mentions: code). */
+  CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
+  /** FIN-01 mục 6 dòng 12: someone changed the status first. */
+  CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
+  /** FIN-21 4.9 1a: the same change of the record already waits (QT-37.7). */
+  ApprovalAlreadyPending: 'APPROVAL_ALREADY_PENDING',
+  /** 1c: nobody else is CEO in the group to decide (QT-36.3 c). */
+  ApprovalNoDecider: 'APPROVAL_NO_DECIDER',
+  /** 1d: the record waits for the CEO and is locked (QT-37.1). */
+  ApprovalTargetLocked: 'APPROVAL_TARGET_LOCKED',
+  /** 6f: the request was handled by another click first. */
+  ApprovalAlreadyHandled: 'APPROVAL_ALREADY_HANDLED',
+  /** Rút đề nghị 2b: the CEO decided first (QT-83 c). */
+  ApprovalWithdrawDecided: 'APPROVAL_WITHDRAW_DECIDED',
+  /** 6b: a rejection needs a note (QT-37.5). */
+  ApprovalNoteRequired: 'APPROVAL_NOTE_REQUIRED',
+  /** 6e: the company of the request is inactive. `mentions`: its name. */
+  ApprovalCompanyInactive: 'APPROVAL_COMPANY_INACTIVE',
+  /** Issue #21 câu 7: only the requester withdraws. */
+  ApprovalNotRequester: 'APPROVAL_NOT_REQUESTER',
+  /** 6a: the requester is locked or gone; the request can only be rejected. */
+  ApprovalRequesterInactive: 'APPROVAL_REQUESTER_INACTIVE',
+  /** 6a, issue #21 câu 4: the requester no longer holds the cell of the change. */
+  ApprovalRequesterLacksPermission: 'APPROVAL_REQUESTER_LACKS_PERMISSION',
+  /** 6a, issue #21 câu 1. `mentions`: the custodian's name, the company. */
+  ApprovalCustodianIneligible: 'APPROVAL_CUSTODIAN_INELIGIBLE',
+  /** 6a, issue #21 câu 2. `mentions`: the account code. */
+  ApprovalAccountUnusable: 'APPROVAL_ACCOUNT_UNUSABLE',
+  /** 6a, issue #21 câu 3. `mentions`: the currency code. */
+  ApprovalCurrencyInactive: 'APPROVAL_CURRENCY_INACTIVE',
+  /** FIN-21 4.9 bước 2: no reason, or only spaces (kiểm thêm #5). */
+  ApprovalReasonRequired: 'APPROVAL_REASON_REQUIRED',
+  ApprovalReasonTooLong: 'APPROVAL_REASON_TOO_LONG',
+  /** An evidence file this caller did not upload, or one a record already holds. */
+  ApprovalFileNotAttachable: 'APPROVAL_FILE_NOT_ATTACHABLE',
+  /** FIN-01 mục 6 dòng 4: a file over 20 MB (FIN-02 4.16 3l, FIN-21 kiểm thêm #11). */
+  UploadFileTooLarge: 'UPLOAD_FILE_TOO_LARGE',
+  /** The file storage did not keep the file (3m, FIN-21 kiểm thêm #11). */
+  UploadFileNotStored: 'UPLOAD_FILE_NOT_STORED',
+  /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
+  AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
+  /** FIN-02 UC 4.16 3a. */
+  CashSourceCodeTaken: 'CASH_SOURCE_CODE_TAKEN',
+  /** 3h. */
+  CashSourceNameRequired: 'CASH_SOURCE_NAME_REQUIRED',
+  /** 3j. */
+  CashSourceAccountRequired: 'CASH_SOURCE_ACCOUNT_REQUIRED',
+  /** 3b (QT-60). */
+  CashSourceAccountNotCash: 'CASH_SOURCE_ACCOUNT_NOT_CASH',
+  /** 3i, issue #22. */
+  CashSourceAccountMismatch: 'CASH_SOURCE_ACCOUNT_MISMATCH',
+  /** 3c. */
+  CashSourceBankRequired: 'CASH_SOURCE_BANK_REQUIRED',
+  /** 3d. */
+  CashSourceAmountNegative: 'CASH_SOURCE_AMOUNT_NEGATIVE',
+  /** 3e. */
+  CashSourceMaxBalanceRequired: 'CASH_SOURCE_MAX_BALANCE_REQUIRED',
+  /** 3g, Đổi người giữ quỹ 2a. `mentions`: the company, then `DUAL` or `CASHIER`. */
+  CashSourceCustodianIneligible: 'CASH_SOURCE_CUSTODIAN_INELIGIBLE',
+  /** 3k, same company. `mentions`: the source that has the number. */
+  CashSourceAccountNumberTaken: 'CASH_SOURCE_ACCOUNT_NUMBER_TAKEN',
+  /** Issue #21 câu 5. `mentions`: the currency. */
+  CashSourceCurrencyUnusable: 'CASH_SOURCE_CURRENCY_UNUSABLE',
+  /** Issue #21 câu 6. `mentions`: the account code. */
+  CashSourceAccountUnusable: 'CASH_SOURCE_ACCOUNT_UNUSABLE',
+  /** Sửa 1a (QT-59 f). `mentions`: the source, then each locked field changed. */
+  CashSourceFieldLocked: 'CASH_SOURCE_FIELD_LOCKED',
+  /** Issue #23, #25 câu 10. */
+  CashSourceCodeLocked: 'CASH_SOURCE_CODE_LOCKED',
+  /** Issue #20, #25 câu 5. `mentions`: the source. */
+  CashSourceInactiveLocked: 'CASH_SOURCE_INACTIVE_LOCKED',
+  /** Issue #25 câu 6. `mentions`: the custodian, the source. */
+  CashSourceSameCustodian: 'CASH_SOURCE_SAME_CUSTODIAN',
+  /** Issue #25 câu 7. `mentions`: the source, the currency. */
+  CashSourceReactivateCurrencyInactive: 'CASH_SOURCE_REACTIVATE_CURRENCY_INACTIVE',
+  /** Issue #25 câu 8. `mentions`: the source, the account code. */
+  CashSourceReactivateAccountUnusable: 'CASH_SOURCE_REACTIVATE_ACCOUNT_UNUSABLE',
+  /** FIN-01 mục 6 dòng 12. */
+  CashSourceStatusChanged: 'CASH_SOURCE_STATUS_CHANGED',
+  /** Xóa 4a (QT-02). */
+  CashSourceInUse: 'CASH_SOURCE_IN_USE',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

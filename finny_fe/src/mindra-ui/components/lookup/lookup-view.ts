@@ -8,6 +8,11 @@ export interface ILookupOption {
   name: string;
   /** Shown between the code and the name when the lookup has `detailLabel` (e.g. a SWIFT code). */
   detail?: string;
+  /**
+   * The label of the group the option belongs to, e.g. "Gợi ý". A heading is drawn above the first
+   * option of each group; options without one follow under no heading.
+   */
+  group?: string;
 }
 
 export type TLookupFilter = (option: ILookupOption, query: string) => boolean;

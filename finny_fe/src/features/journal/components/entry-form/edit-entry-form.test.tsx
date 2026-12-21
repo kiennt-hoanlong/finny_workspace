@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -14,6 +19,7 @@ import {
   signInWith,
 } from '@/test-utils';
 
+import { journalEntryKeys } from '../../queries';
 import { EditEntryForm } from './edit-entry-form';
 
 import type { IJournalEntryDetail, IUpdateJournalEntryInput } from '@finny/shared';
@@ -43,6 +49,7 @@ const renderDraft = (entry: IJournalEntryDetail = journalEntryDetailFixture) => 
       entryId={journalEntryDetailFixture.id}
       loading={<p>loading form</p>}
       renderError={() => <p>failed</p>}
+      renderLines={() => null}
     />,
     { locale: 'vi', route: `/ledger/entries/${journalEntryDetailFixture.id}/edit` },
   );
@@ -108,6 +115,57 @@ describe('EditEntryForm', () => {
       ),
     );
     expect(screen.queryByText('Không sửa được bút toán này')).not.toBeInTheDocument();
+  });
+
+  it('refuses to write over a change made since the form was filled, and keeps what is typed', async () => {
+    const { sent, queryClient } = renderDraft();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.clear(description);
+    await userEvent.type(description, 'Thuê văn phòng quý 1');
+
+    // Someone else saves the draft, and the page reads it again on its own.
+    const changed = {
+      ...journalEntryDetailFixture,
+      version: journalEntryDetailFixture.version + 1,
+      description: 'Người khác sửa',
+    };
+    const reads = vi.fn();
+    server.use(
+      http.get('*/journal-entries/:id', () => {
+        reads();
+        return HttpResponse.json(changed);
+      }),
+      http.put('*/journal-entries/:id', async ({ request }) => {
+        sent.push((await request.json()) as IUpdateJournalEntryInput);
+        return HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 });
+      }),
+    );
+    await queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+    expect(reads).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(
+      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([
+      expect.objectContaining({
+        version: journalEntryDetailFixture.version,
+        description: 'Thuê văn phòng quý 1',
+      }),
+    ]);
+    expect(description).toHaveValue('Thuê văn phòng quý 1');
+  });
+
+  it('keeps the form when reading the draft again fails', async () => {
+    const { queryClient } = renderDraft();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+    await userEvent.type(description, ' và 2');
+
+    server.use(http.get('*/journal-entries/:id', () => new HttpResponse(null, { status: 503 })));
+    await queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+
+    expect(screen.queryByText('failed')).not.toBeInTheDocument();
+    expect(description).toHaveValue(`${journalEntryDetailFixture.description} và 2`);
   });
 
   it('does not open an entry that is no longer a draft', async () => {

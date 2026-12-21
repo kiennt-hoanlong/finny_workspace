@@ -85,4 +85,26 @@ describe('validateEnv', () => {
       expect(() => validateEnv({ ...valid, MAIL_PROVIDER: 'sendgrid' })).toThrow(/MAIL_PROVIDER/);
     });
   });
+
+  describe('file storage', () => {
+    it('keeps files on the disk unless told otherwise', () => {
+      expect(validateEnv(valid).FILE_STORAGE_DRIVER).toBe('local');
+    });
+
+    it('needs a bucket to keep them on Google Cloud Storage', () => {
+      expect(() => validateEnv({ ...valid, FILE_STORAGE_DRIVER: 'gcs' })).toThrow(
+        /GCS_BUCKET: required when FILE_STORAGE_DRIVER is gcs/,
+      );
+      expect(
+        validateEnv({ ...valid, FILE_STORAGE_DRIVER: 'gcs', GCS_BUCKET: 'finny-storage' })
+          .GCS_BUCKET,
+      ).toBe('finny-storage');
+    });
+
+    it('refuses a driver it does not know', () => {
+      expect(() => validateEnv({ ...valid, FILE_STORAGE_DRIVER: 's3' })).toThrow(
+        /FILE_STORAGE_DRIVER/,
+      );
+    });
+  });
 });

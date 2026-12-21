@@ -1,7 +1,9 @@
 import {
   composePermissionCode,
+  EApiErrorCode,
   EAuditModule,
   EJournalEntryAction,
+  EJournalNoticeCode,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -9,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { journalEntryKeys } from '@/features/journal';
 import {
   amendedJournalEntryFixture,
   cancelledJournalEntryDetailFixture,
@@ -132,6 +135,53 @@ describe('UF-2 once the entry read again has changed', () => {
     expect(await screen.findByText(/^Đã sửa bút toán BT-2027-00005/)).toBeVisible();
     await waitFor(() => expect(router.state.location.pathname).toBe(ENTRY_PATH));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says on the page of the entry which line lost its cash flow split (chốt 6a A7)', async () => {
+    const written = serveEntry(() => ({
+      entry: amendedJournalEntryFixture.entry,
+      check: journalAmendCheckFixture,
+    }));
+    const notices = [{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo: 2 }];
+    server.use(
+      http.post('*/journal-entries/:id/amend', () => {
+        written();
+        return HttpResponse.json({ ...amendedJournalEntryFixture, notices });
+      }),
+    );
+    renderAt(`${ENTRY_PATH}/amend`);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai số tiền');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Hãy xem lại chỉ tiêu lưu chuyển tiền')).toBeVisible();
+    expect(screen.getByText(/^Dòng 2 đổi số tiền nên các phần chia/)).toBeVisible();
+  });
+
+  it('sends the version the form was filled from, though the entry was read again since', async () => {
+    const { version } = orbisJournalEntryDetailFixture;
+    const changedElsewhere = serveEntry(() => ({
+      entry: { ...orbisJournalEntryDetailFixture, version: version + 1 },
+      check: journalAmendCheckFixture,
+    }));
+    let body: unknown = null;
+    server.use(
+      http.post('*/journal-entries/:id/amend', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 });
+      }),
+    );
+    const { queryClient } = renderAt(`${ENTRY_PATH}/amend`);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai số tiền');
+
+    changedElsewhere();
+    await queryClient.refetchQueries({ queryKey: journalEntryKeys.detail(id) });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
+    ).toBeVisible();
+    expect(body).toMatchObject({ version });
   });
 
   it('opens the original, now reversed, after the reversal', async () => {

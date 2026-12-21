@@ -69,6 +69,9 @@ export const myProfileSchema = z.object({
   employments: z.array(profileEmploymentSchema),
   personalData: z.array(profilePersonalDataSchema),
   roles: z.array(profileRoleSchema),
+  custodianOf: z.array(
+    z.object({ companyId: z.string(), companyName: z.string(), label: z.string() }),
+  ),
   sessions: z.array(profileSessionSchema),
 }) satisfies z.ZodType<IMyProfile>;
 

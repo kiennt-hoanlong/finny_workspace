@@ -1,0 +1,248 @@
+/* "Danh mục › Nguồn tiền" (FIN-02 UC 4.16): the list, its filters and dialogs. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.tableCard {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.formFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3);
+}
+
+@media (width >= 48rem) {
+  .formFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.dialog {
+  width: min(42.5rem, 100%);
+}
+
+.smallDialog {
+  width: min(32rem, 100%);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  padding: var(--mindra-space-4);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.filter {
+  width: min(13.75rem, 100%);
+}
+
+.checkboxFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-height: var(--mindra-input-height);
+}
+
+.labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1);
+}
+
+.accountNumber {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  font-variant-numeric: tabular-nums;
+  /* Inter lowers a star next to a digit: off, so the eight stars stay level. */
+  font-variant-ligatures: no-contextual;
+}
+
+/* QT-93 f: a button the CEO's decision holds stays readable, dimmed as a disabled one. */
+.dimmed {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.muted {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+/* 3f: the reminder of a bank source without its confirmation. */
+.warning {
+  margin: 0;
+  color: var(--mindra-warning);
+}
+
+.fileBox {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filePicker {
+  position: relative;
+  display: flex;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fileButton {
+  cursor: pointer;
+}
+
+.fileInput:focus-visible + .fileButton {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-border-width-2);
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pagination {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* Issue #24 phần 7: an item of "⋯" held by the CEO's decision says why under its label. */
+.menuItemText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.menuItemHint {
+  color: var(--mindra-muted-foreground);
+}

@@ -1,0 +1,80 @@
+import { EAuditModule } from '@finny/shared';
+
+import { APP_PATHS } from './paths';
+
+/** One entry of the "Danh mục" page: the way to one catalogue screen. */
+export interface ICatalogEntry {
+  id: string;
+  /** Key of the name of the screen in the `common` namespace. */
+  labelKey: `catalog.entry.${string}`;
+  path: string;
+  /** The entry shows to a user who may View this permission module. */
+  viewModule: EAuditModule;
+}
+
+export interface ICatalogGroup {
+  id: string;
+  titleKey: `catalog.group.${string}`;
+  entries: ICatalogEntry[];
+}
+
+/**
+ * Figma 383:700 "Lối vào Danh mục", in the order of the design. Only the screens that exist are
+ * listed: a catalogue adds its entry here when its screen is built.
+ */
+export const CATALOG_GROUPS: ICatalogGroup[] = [
+  {
+    id: 'accounts',
+    titleKey: 'catalog.group.accounts',
+    entries: [
+      {
+        id: 'accounts',
+        labelKey: 'catalog.entry.accounts',
+        path: APP_PATHS.accounts,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
+    id: 'periods',
+    titleKey: 'catalog.group.periods',
+    entries: [
+      {
+        id: 'fiscalYears',
+        labelKey: 'catalog.entry.fiscalYears',
+        path: APP_PATHS.fiscalYears,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
+    id: 'money',
+    titleKey: 'catalog.group.money',
+    entries: [
+      {
+        id: 'currencies',
+        labelKey: 'catalog.entry.currencies',
+        path: APP_PATHS.currencies,
+        viewModule: EAuditModule.Fin02,
+      },
+      {
+        id: 'cashSources',
+        labelKey: 'catalog.entry.cashSources',
+        path: APP_PATHS.cashSources,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
+    id: 'partners',
+    titleKey: 'catalog.group.partners',
+    entries: [
+      {
+        id: 'partners',
+        labelKey: 'catalog.entry.partners',
+        path: APP_PATHS.partners,
+        viewModule: EAuditModule.Fin03,
+      },
+    ],
+  },
+];

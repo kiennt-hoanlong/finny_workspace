@@ -1,0 +1,266 @@
+import { EApiErrorCode, EApprovalRequestKind, ECompanyRole } from '@finny/shared';
+import { CashSourceKind, CashSourceStatus } from '@prisma/client';
+import {
+  ECashSourceAction,
+  findActionRefusal,
+  findChangedLockedFields,
+  findDraftErrors,
+  findSourcesKeptByNonCashier,
+  ICashSourceDraft,
+  isEligibleCustodian,
+  maskAccountNumber,
+} from './cash-source.rules';
+
+const bank: ICashSourceDraft = {
+  name: 'Tiền gửi Vietcombank Hoàn Long',
+  kind: CashSourceKind.BANK,
+  bankId: 'vcb',
+  accountNumber: '0071000123456',
+  currencyCode: 'VND',
+  accountCode: '1121',
+  minBalance: null,
+  maxCashBalance: null,
+};
+const cash: ICashSourceDraft = {
+  ...bank,
+  name: 'Quỹ tiền mặt Hoàn Long',
+  kind: CashSourceKind.CASH,
+  bankId: null,
+  accountNumber: null,
+  accountCode: '1111',
+  maxCashBalance: 50_000_000,
+};
+const codes = (draft: ICashSourceDraft) => findDraftErrors(draft).map((error) => error.code);
+
+describe('cash source rules (FIN-02 UC 4.16)', () => {
+  describe('findDraftErrors', () => {
+    it('accepts a VND bank source on 1121 and a VND cash box on 1111 (H11, H12)', () => {
+      expect(codes(bank)).toEqual([]);
+      expect(codes(cash)).toEqual([]);
+    });
+
+    it('accepts an e-wallet with no bank, account number or file (QT-59 b, E13)', () => {
+      expect(
+        codes({ ...bank, kind: CashSourceKind.E_WALLET, bankId: null, accountNumber: null }),
+      ).toEqual([]);
+    });
+
+    it('3h: no name; 3j: no account', () => {
+      expect(codes({ ...bank, name: '  ' })).toEqual([EApiErrorCode.CashSourceNameRequired]);
+      expect(codes({ ...bank, accountCode: null })).toEqual([
+        EApiErrorCode.CashSourceAccountRequired,
+      ]);
+    });
+
+    it('3b: an account out of 111 and 112, such as 131 or 1281 (R22)', () => {
+      expect(codes({ ...bank, accountCode: '131' })).toEqual([
+        EApiErrorCode.CashSourceAccountNotCash,
+      ]);
+      expect(codes({ ...bank, accountCode: '1281' })).toEqual([
+        EApiErrorCode.CashSourceAccountNotCash,
+      ]);
+    });
+
+    it.each([
+      ['a cash box on 1121', { ...cash, accountCode: '1121' }],
+      ['a bank source on 1111', { ...bank, accountCode: '1111' }],
+      ['a USD bank source on 1121', { ...bank, currencyCode: 'USD' }],
+      ['a VND bank source on 1122 (issue #22)', { ...bank, accountCode: '1122' }],
+      ['a VND cash box on 1112 (issue #22)', { ...cash, accountCode: '1112' }],
+      ['a VND bank source under 1122 (issue #22)', { ...bank, accountCode: '11221' }],
+    ])('3i: %s (R23 to R25b)', (_case, draft) => {
+      expect(codes(draft)).toEqual([EApiErrorCode.CashSourceAccountMismatch]);
+    });
+
+    it('accepts a USD bank source on 1122 or under it, a USD cash box on 1112 (E15, E15b)', () => {
+      expect(codes({ ...bank, currencyCode: 'USD', accountCode: '1122' })).toEqual([]);
+      expect(codes({ ...bank, currencyCode: 'USD', accountCode: '11221' })).toEqual([]);
+      expect(codes({ ...cash, currencyCode: 'USD', accountCode: '1112' })).toEqual([]);
+    });
+
+    it('3c: a bank source without a bank, or without an account number (R28)', () => {
+      expect(codes({ ...bank, bankId: null })).toEqual([EApiErrorCode.CashSourceBankRequired]);
+      expect(codes({ ...bank, accountNumber: ' ' })).toEqual([
+        EApiErrorCode.CashSourceBankRequired,
+      ]);
+    });
+
+    it('3d: a negative minimum or maximum balance (R26)', () => {
+      expect(codes({ ...bank, minBalance: -1 })).toEqual([EApiErrorCode.CashSourceAmountNegative]);
+      expect(codes({ ...cash, maxCashBalance: -1 })).toEqual([
+        EApiErrorCode.CashSourceAmountNegative,
+      ]);
+    });
+
+    it('3e: a cash box with no maximum, or 0; 1 is enough (R27, E12)', () => {
+      expect(codes({ ...cash, maxCashBalance: null })).toEqual([
+        EApiErrorCode.CashSourceMaxBalanceRequired,
+      ]);
+      expect(codes({ ...cash, maxCashBalance: 0 })).toEqual([
+        EApiErrorCode.CashSourceMaxBalanceRequired,
+      ]);
+      expect(codes({ ...cash, maxCashBalance: 1 })).toEqual([]);
+    });
+
+    it('names every wrong field at once (FIN-01 mục 6 dòng 8)', () => {
+      expect(
+        findDraftErrors({ ...bank, name: '', bankId: null, accountCode: '131' }).map(
+          ({ field }) => field,
+        ),
+      ).toEqual(['name', 'accountId', 'bankId']);
+    });
+  });
+
+  describe('isEligibleCustodian (QT-80, FIN-01 QT-37.2)', () => {
+    const { Accountant, ChiefAccountant, Cashier, Manager } = ECompanyRole;
+
+    it('with Được kiêm nhiệm: an accountant, a chief accountant or a cashier (H17, R31)', () => {
+      expect(isEligibleCustodian([Accountant], true)).toBe(true);
+      expect(isEligibleCustodian([ChiefAccountant], true)).toBe(true);
+      expect(isEligibleCustodian([Cashier], true)).toBe(true);
+      expect(isEligibleCustodian([Manager], true)).toBe(false);
+    });
+
+    it('without it: only a cashier (E16, R32)', () => {
+      expect(isEligibleCustodian([Cashier], false)).toBe(true);
+      expect(isEligibleCustodian([Accountant, ChiefAccountant], false)).toBe(false);
+    });
+  });
+
+  describe('findChangedLockedFields (Sửa 1a, QT-59 f, issue #23)', () => {
+    const current = {
+      code: 'VCB-HL',
+      kind: CashSourceKind.BANK,
+      bankId: 'vcb',
+      walletProvider: null,
+      accountNumber: '0071000123456',
+      currencyCode: 'VND',
+      accountId: 'a1121',
+    };
+
+    it('locks nothing of a source never confirmed but its code', () => {
+      expect(
+        findChangedLockedFields(
+          current,
+          { ...current, code: 'VCB1-HL', accountNumber: '1' },
+          false,
+        ),
+      ).toEqual(['code']);
+    });
+
+    it('locks the five fields once confirmed, naming only the changed ones (R40)', () => {
+      expect(
+        findChangedLockedFields(
+          current,
+          { ...current, accountNumber: '1', accountId: 'a1122' },
+          true,
+        ),
+      ).toEqual(['accountNumber', 'accountId']);
+    });
+
+    it('lets an unchanged locked field pass', () => {
+      expect(findChangedLockedFields(current, current, true)).toEqual([]);
+    });
+  });
+
+  describe('findActionRefusal (QT-93 f, FIN-21 1a, 1d, issue #20, user 18/12/2026)', () => {
+    const { ACTIVE, INACTIVE, PENDING } = CashSourceStatus;
+    const { Edit, ChangeCustodian, Deactivate, Reactivate, Delete } = ECashSourceAction;
+    const {
+      CashSourceCreate,
+      CashSourceCustodianChange,
+      CashSourceDeactivate,
+      CashSourceReactivate,
+    } = EApprovalRequestKind;
+
+    it('locks every action of a source waiting to be created (QT-37.7 c, R45)', () => {
+      [Edit, ChangeCustodian, Deactivate, Delete].forEach((action) => {
+        expect(findActionRefusal(PENDING, [CashSourceCreate], action)).toBe(
+          EApiErrorCode.ApprovalTargetLocked,
+        );
+      });
+    });
+
+    it('locks every action while the custodian change waits, and refuses a second one (R44)', () => {
+      expect(findActionRefusal(ACTIVE, [CashSourceCustodianChange], Edit)).toBe(
+        EApiErrorCode.ApprovalTargetLocked,
+      );
+      expect(findActionRefusal(ACTIVE, [CashSourceCustodianChange], ChangeCustodian)).toBe(
+        EApiErrorCode.ApprovalAlreadyPending,
+      );
+    });
+
+    it('lets an edit and a custodian change in while the stop waits, not a delete (E24, R44b)', () => {
+      expect(findActionRefusal(ACTIVE, [CashSourceDeactivate], Edit)).toBeNull();
+      expect(findActionRefusal(ACTIVE, [CashSourceDeactivate], ChangeCustodian)).toBeNull();
+      expect(findActionRefusal(ACTIVE, [CashSourceDeactivate], Delete)).toBe(
+        EApiErrorCode.ApprovalTargetLocked,
+      );
+      expect(findActionRefusal(ACTIVE, [CashSourceDeactivate], Deactivate)).toBe(
+        EApiErrorCode.ApprovalAlreadyPending,
+      );
+    });
+
+    it('keeps an inactive source to its name, no custodian change (issue #20, R42)', () => {
+      expect(findActionRefusal(INACTIVE, [], Edit)).toBeNull();
+      expect(findActionRefusal(INACTIVE, [], ChangeCustodian)).toBe(
+        EApiErrorCode.CashSourceInactiveLocked,
+      );
+      expect(findActionRefusal(INACTIVE, [CashSourceReactivate], Delete)).toBe(
+        EApiErrorCode.ApprovalTargetLocked,
+      );
+    });
+
+    it('refuses a status the source already has (FIN-01 mục 6 dòng 12, R46, R47)', () => {
+      expect(findActionRefusal(ACTIVE, [], Reactivate)).toBe(EApiErrorCode.CashSourceStatusChanged);
+      expect(findActionRefusal(INACTIVE, [], Deactivate)).toBe(
+        EApiErrorCode.CashSourceStatusChanged,
+      );
+    });
+
+    it('lets the usual actions in with nothing pending', () => {
+      [Edit, ChangeCustodian, Deactivate, Delete].forEach((action) => {
+        expect(findActionRefusal(ACTIVE, [], action)).toBeNull();
+      });
+      expect(findActionRefusal(INACTIVE, [], Reactivate)).toBeNull();
+    });
+  });
+
+  describe('maskAccountNumber (QT-59 k)', () => {
+    it('keeps the last four digits behind eight stars, whatever the length (kiểm thêm 4.16 #5)', () => {
+      expect([
+        maskAccountNumber('0071000124567'),
+        maskAccountNumber('1234567890'),
+        maskAccountNumber('12345'),
+      ]).toEqual(['********4567', '********7890', '********2345']);
+    });
+
+    it('leaves a number of four digits or fewer as it is', () => {
+      expect(maskAccountNumber('123')).toBe('123');
+    });
+  });
+});
+
+describe('findSourcesKeptByNonCashier (QT-80 d, FIN-01 QT-36b a)', () => {
+  it('names the active sources whose custodian is no cashier (R82, H80)', () => {
+    expect(
+      findSourcesKeptByNonCashier([
+        {
+          name: 'Tiền mặt Mindra',
+          status: CashSourceStatus.ACTIVE,
+          custodianRoles: [ECompanyRole.ChiefAccountant],
+        },
+        {
+          name: 'Quỹ phụ',
+          status: CashSourceStatus.ACTIVE,
+          custodianRoles: [ECompanyRole.Cashier],
+        },
+        {
+          name: 'Quỹ cũ',
+          status: CashSourceStatus.INACTIVE,
+          custodianRoles: [ECompanyRole.Accountant],
+        },
+      ]),
+    ).toEqual(['Tiền mặt Mindra']);
+  });
+});

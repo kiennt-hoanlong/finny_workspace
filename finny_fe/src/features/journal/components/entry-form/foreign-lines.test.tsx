@@ -92,6 +92,19 @@ const fillInDollars = async () => {
   await pickAccount(2, '1122');
 };
 
+/** 100 USD out of VCB02 on line 2, at "Ghi sổ". */
+const payFromDollars = async () => {
+  await fillInDollars();
+  await typeCell('Số nguyên tệ', 2, '100');
+  await userEvent.click(screen.getByRole('button', { name: 'Chuyển dòng 2 sang cột Số tiền Có' }));
+  await userEvent.click(screen.getByRole('button', { name: /^Nguồn tiền dòng 2:/ }));
+  await userEvent.type(screen.getByRole('combobox', { name: 'Nguồn tiền dòng 2' }), 'VCB02');
+  await userEvent.click(await screen.findByRole('option', { name: /VCB02/ }));
+  await userEvent.click(screen.getByRole('button', { name: /^Loại tỷ giá dòng 2:/ }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Loại tỷ giá dòng 2' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Ghi sổ' }));
+};
+
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -135,23 +148,57 @@ describe('lines of an entry in a foreign currency (T02.7)', () => {
   it('takes the "Ghi sổ" rate of the fund source on money going out', async () => {
     serve();
     await renderForm();
-    await fillInDollars();
-    await typeCell('Số nguyên tệ', 2, '100');
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Chuyển dòng 2 sang cột Số tiền Có' }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: /^Nguồn tiền dòng 2:/ }));
-    await userEvent.type(screen.getByRole('combobox', { name: 'Nguồn tiền dòng 2' }), 'VCB02');
-    await userEvent.click(await screen.findByRole('option', { name: /VCB02/ }));
-
-    await userEvent.click(screen.getByRole('button', { name: /^Loại tỷ giá dòng 2:/ }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Loại tỷ giá dòng 2' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Ghi sổ' }));
+    await payFromDollars();
 
     await waitFor(() =>
       expect(within(getRow(2)).getAllByRole('cell')[7]).toHaveTextContent('2.515.025'),
     );
     expect(within(getRow(2)).getAllByRole('cell')[5]).toHaveTextContent('25.150,25');
+  });
+
+  it('keeps the rate and says so when the fund source has no foreign currency left', async () => {
+    serve();
+    server.use(
+      http.get('*/journal-entries/book-rate', () =>
+        HttpResponse.json({ rate: null, foreignBalance: '0.00', balance: 0 }),
+      ),
+    );
+    await renderForm();
+    await payFromDollars();
+
+    expect(
+      await screen.findByText(
+        'Nguồn tiền của dòng 2 chưa có số dư ngoại tệ nên chưa có tỷ giá Ghi sổ. Hãy nhập tỷ giá',
+      ),
+    ).toBeInTheDocument();
+    expect(within(getRow(2)).getAllByRole('cell')[7]).toHaveTextContent('2.500.000');
+  });
+
+  it('asks for the "Ghi sổ" rate again on another posting date', async () => {
+    serve();
+    const asked: string[] = [];
+    server.use(
+      http.get('*/journal-entries/book-rate', ({ request }) => {
+        const day = new URL(request.url).searchParams.get('postingDate') ?? '';
+        asked.push(day);
+        const rate = day === '2027-02-01' ? '26000.000000' : '25150.250000';
+        return HttpResponse.json({ rate, foreignBalance: '2000.00', balance: 50_300_500 });
+      }),
+    );
+    await renderForm();
+    await payFromDollars();
+    await waitFor(() =>
+      expect(within(getRow(2)).getAllByRole('cell')[7]).toHaveTextContent('2.515.025'),
+    );
+
+    const postingDate = screen.getByRole('textbox', { name: 'Ngày hạch toán' });
+    await userEvent.clear(postingDate);
+    await userEvent.type(postingDate, '01/02/2027');
+
+    await waitFor(() =>
+      expect(within(getRow(2)).getAllByRole('cell')[7]).toHaveTextContent('2.600.000'),
+    );
+    expect(asked).toHaveLength(2);
   });
 
   it('asks for the foreign amount before sending anything', async () => {

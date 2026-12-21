@@ -50,8 +50,10 @@
       "LOCKED_WITH_ROLES": "Locked account still holds roles",
       "RESIGNED_WITH_ROLES": "Resigned employee still holds roles",
       "RESIGNED_ACCOUNT_OPEN": "Resigned employee, account still open",
-      "MISSING_CITIZEN_ID": "Record has no citizen ID number"
-    }
+      "MISSING_CITIZEN_ID": "Record has no citizen ID number",
+      "CUSTODIAN_INELIGIBLE": "Custodian no longer eligible"
+    },
+    "dualRoleWithSources": "Dual role allowed: {{sources}}"
   },
   "sessions": {
     "title": "Login sessions",

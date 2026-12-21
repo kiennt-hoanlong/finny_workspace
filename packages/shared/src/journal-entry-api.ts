@@ -388,14 +388,8 @@ export interface IBookRate {
   balance: number;
 }
 
-/** `POST /journal-entries/attachments/upload`: a file kept, to attach when the entry is saved. */
-export interface IUploadedJournalFile {
-  storedFileId: string;
-  fileName: string;
-  byteSize: number;
-  /** A file of the same content the company already has: warned about, not refused (FIN-21 QT-16). */
-  duplicateOf: { storedFileId: string; fileName: string } | null;
-}
+/** `POST /journal-entries/attachments/upload`: the answer every upload route gives. */
+export type { IUploadedStoredFile as IUploadedJournalFile } from './stored-file';
 
 /** The name of the file part in the multipart body of the upload. */
 export const JOURNAL_ATTACHMENT_FILE_FIELD = 'file';

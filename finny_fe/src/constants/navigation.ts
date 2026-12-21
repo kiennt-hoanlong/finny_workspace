@@ -37,6 +37,11 @@ export interface ISidebarModule {
    * modules that have no pages yet.
    */
   viewModules?: readonly EAuditModule[];
+  /**
+   * The entry also shows to whoever takes part in a request to the CEO, a CEO or a requester
+   * (FIN-21 UC 4.9 bước 4), as `GET /approvals/access` tells.
+   */
+  isForApprovalParticipants?: boolean;
 }
 
 /**
@@ -86,5 +91,6 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
     path: APP_PATHS.system,
     icon: SettingsIcon,
     viewModules: [EAuditModule.Fin01, EAuditModule.Fin01Hr, EAuditModule.Fin21],
+    isForApprovalParticipants: true,
   },
 ];

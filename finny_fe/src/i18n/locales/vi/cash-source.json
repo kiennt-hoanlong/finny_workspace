@@ -1,0 +1,186 @@
+{
+  "page": {
+    "title": "Nguồn tiền",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Nguồn tiền của {{company}}"
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên nguồn tiền",
+    "kind": "Loại nguồn",
+    "bank": "Ngân hàng",
+    "accountNumber": "Số tài khoản",
+    "currency": "Loại tiền",
+    "account": "Tài khoản kế toán",
+    "custodian": "Người giữ quỹ",
+    "status": "Trạng thái",
+    "file": "Tệp xác nhận",
+    "actions": "Thao tác"
+  },
+  "field": {
+    "company": "Công ty",
+    "code": "Mã nguồn tiền",
+    "name": "Tên nguồn tiền",
+    "kind": "Loại nguồn",
+    "bank": "Ngân hàng",
+    "walletProvider": "Nhà cung cấp ví",
+    "accountNumber": "Số tài khoản",
+    "branch": "Chi nhánh",
+    "currency": "Loại tiền",
+    "account": "Tài khoản kế toán",
+    "custodian": "Người giữ quỹ",
+    "maxCashBalance": "Mức tồn quỹ tối đa",
+    "minBalance": "Số dư tối thiểu",
+    "confirmationFile": "Tệp xác nhận mở tài khoản (nên có)",
+    "currentCustodian": "Người giữ quỹ hiện tại",
+    "newCustodian": "Người giữ quỹ mới"
+  },
+  "kind": {
+    "CASH": "Tiền mặt",
+    "BANK": "Ngân hàng",
+    "E_WALLET": "Ví điện tử"
+  },
+  "status": {
+    "PENDING": "Chờ xác nhận",
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "label": {
+    "pendingCustodian": "Chờ xác nhận đổi người giữ quỹ",
+    "pendingDeactivate": "Chờ xác nhận ngừng dùng",
+    "needsCustodianChange": "Cần đổi người giữ quỹ",
+    "missingFile": "Thiếu tệp"
+  },
+  "locked": "Đang chờ Tổng giám đốc xác nhận",
+  "accountLabel": "{{code}} · {{name}}",
+  "sourceLabel": "{{code}} {{name}}",
+  "filter": {
+    "kind": "Loại nguồn",
+    "status": "Trạng thái",
+    "allKinds": "Tất cả",
+    "notInactive": "Tất cả, trừ Ngừng dùng",
+    "missingFile": "Thiếu tệp"
+  },
+  "empty": {
+    "none": "{{company}} chưa có nguồn tiền. Bấm Thêm nguồn tiền để khai báo trước khi ghi bút toán tiền",
+    "filtered": "Không tìm thấy nguồn tiền phù hợp. Hãy đổi bộ lọc"
+  },
+  "waitingCustodian": {
+    "title": "{{code}}: Chờ xác nhận đổi người giữ quỹ",
+    "description": "Đề nghị đổi người giữ quỹ đang chờ Tổng giám đốc xác nhận. Trong lúc chờ, người giữ quỹ vẫn là {{name}}."
+  },
+  "action": {
+    "add": "Thêm nguồn tiền",
+    "edit": "Sửa",
+    "changeCustodian": "Đổi người giữ quỹ",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "delete": "Xóa",
+    "withdraw": "Rút đề nghị",
+    "more": "Thao tác khác của {{code}}",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "chooseFile": "Chọn tệp",
+    "removeFile": "Gỡ",
+    "reveal": "Hiện",
+    "revealNumber": "Hiện số tài khoản {{code}}"
+  },
+  "form": {
+    "suggested": "Gợi ý",
+    "accountCode": "Số hiệu",
+    "accountName": "Tên tài khoản",
+    "noAccount": "Không có tài khoản phù hợp",
+    "noCustodian": "Chưa chọn",
+    "maxCashBalanceHint": "Chỉ bắt buộc với quỹ tiền mặt",
+    "fileHint": "Văn bản ngân hàng xác nhận đã mở tài khoản, tối đa 20 MB"
+  },
+  "dialog": {
+    "addTitle": "Thêm nguồn tiền",
+    "addDescription": "Lưu xong nguồn tiền ở trạng thái Chờ xác nhận, gửi Tổng giám đốc xác nhận.",
+    "editTitle": "Sửa nguồn tiền {{code}}",
+    "custodianTitle": "Đổi người giữ quỹ",
+    "deleteQuestion": "Xóa nguồn tiền {{code}}?",
+    "deleteConsequence": "Thao tác này không hoàn tác được"
+  },
+  "send": {
+    "createNote": "Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận"
+  },
+  "warning": {
+    "MISSING_FILE": "Chưa có tệp xác nhận mở tài khoản của ngân hàng. Nên đính kèm tệp",
+    "ACCOUNT_NUMBER_ELSEWHERE": "Số tài khoản này đang dùng ở nguồn tiền của một công ty khác. Hãy kiểm tra lại"
+  },
+  "notice": {
+    "sent": {
+      "CASH_SOURCE_CREATE": "Đã gửi Tổng giám đốc xác nhận nguồn tiền {{code}}",
+      "CASH_SOURCE_CUSTODIAN_CHANGE": "Đã gửi Tổng giám đốc xác nhận đổi người giữ quỹ {{code}}",
+      "CASH_SOURCE_DEACTIVATE": "Đã gửi Tổng giám đốc xác nhận ngừng dùng nguồn tiền {{code}}",
+      "CASH_SOURCE_REACTIVATE": "Đã gửi Tổng giám đốc xác nhận dùng lại nguồn tiền {{code}}"
+    },
+    "withdrawn": {
+      "CASH_SOURCE_CREATE": "Đã rút đề nghị {{code}}",
+      "CASH_SOURCE_CUSTODIAN_CHANGE": "Đã rút đề nghị đổi người giữ quỹ {{code}}",
+      "CASH_SOURCE_DEACTIVATE": "Đã rút đề nghị ngừng dùng nguồn tiền {{code}}",
+      "CASH_SOURCE_REACTIVATE": "Đã rút đề nghị dùng lại nguồn tiền {{code}}"
+    },
+    "saved": "Đã lưu nguồn tiền {{code}}",
+    "deleted": "Đã xóa nguồn tiền {{code}}"
+  },
+  "lockedField": {
+    "kind": "Loại nguồn",
+    "bankId": "Ngân hàng",
+    "walletProvider": "Nhà cung cấp ví",
+    "accountNumber": "Số tài khoản",
+    "currencyCode": "Loại tiền",
+    "accountId": "Tài khoản kế toán",
+    "code": "Mã nguồn tiền"
+  },
+  "error": {
+    "codeRequired": "Chưa nhập Mã nguồn tiền. Hãy nhập Mã nguồn tiền",
+    "codeTooLong": "Mã nguồn tiền tối đa 30 ký tự. Hãy rút gọn",
+    "codeChars": "Mã nguồn tiền chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+    "codeCut": "Mã nguồn tiền tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "nameTooLong": "Tên nguồn tiền tối đa 200 ký tự. Hãy rút gọn",
+    "nameCut": "Tên nguồn tiền tối đa 200 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "walletTooLong": "Nhà cung cấp ví tối đa 200 ký tự. Hãy rút gọn",
+    "walletCut": "Nhà cung cấp ví tối đa 200 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "accountNumberTooLong": "Số tài khoản tối đa 50 ký tự. Hãy rút gọn",
+    "accountNumberCut": "Số tài khoản tối đa 50 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "branchTooLong": "Chi nhánh tối đa 255 ký tự. Hãy rút gọn",
+    "branchCut": "Chi nhánh tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "currencyRequired": "Chưa chọn Loại tiền. Hãy chọn Loại tiền",
+    "custodianRequired": "Chưa chọn Người giữ quỹ. Hãy chọn Người giữ quỹ",
+    "custodianDualRole": "Người giữ quỹ phải là người dùng đang giữ vai trò Kế toán, Kế toán trưởng hoặc Thủ quỹ tại {{company}}. Hãy chọn người khác",
+    "custodianCashierOnly": "Người giữ quỹ phải là người dùng đang giữ vai trò Thủ quỹ tại {{company}}. Hãy chọn người khác",
+    "workingCompanyChanged": "Bạn đã chuyển sang công ty khác. Hãy mở lại biểu mẫu ở công ty cần lưu",
+    "CASH_SOURCE_CODE_TAKEN": "Mã nguồn tiền đã tồn tại ở công ty này. Hãy nhập mã khác",
+    "CASH_SOURCE_NAME_REQUIRED": "Chưa nhập Tên nguồn tiền. Hãy nhập Tên nguồn tiền",
+    "CASH_SOURCE_ACCOUNT_REQUIRED": "Chưa chọn Tài khoản kế toán. Hãy chọn tài khoản 111 hoặc 112",
+    "CASH_SOURCE_ACCOUNT_NOT_CASH": "Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản 111 hoặc 112",
+    "CASH_SOURCE_ACCOUNT_MISMATCH": "Quỹ tiền mặt gắn 111; ngân hàng, ví gắn 112; ngoại tệ gắn 1112 hoặc 1122. Hãy chọn lại",
+    "CASH_SOURCE_BANK_REQUIRED": "Nguồn tiền ngân hàng chưa có ngân hàng hoặc số tài khoản. Hãy chọn ngân hàng và nhập số tài khoản",
+    "CASH_SOURCE_AMOUNT_NEGATIVE": "Giá trị không được nhỏ hơn 0. Hãy nhập lại",
+    "CASH_SOURCE_MAX_BALANCE_REQUIRED": "Quỹ tiền mặt chưa có mức tồn quỹ tối đa lớn hơn 0. Hãy nhập mức tồn quỹ tối đa",
+    "CASH_SOURCE_ACCOUNT_NUMBER_TAKEN": "Số tài khoản đã có ở nguồn tiền {{source}}. Hãy nhập số khác",
+    "CASH_SOURCE_CURRENCY_UNUSABLE": "Loại tiền {{currency}} đã ngừng dùng. Hãy chọn loại tiền khác",
+    "CASH_SOURCE_ACCOUNT_UNUSABLE": "Tài khoản {{account}} đã ngừng dùng hoặc không còn được hạch toán. Hãy chọn tài khoản khác",
+    "CASH_SOURCE_FIELD_LOCKED": "Nguồn tiền đã được Tổng giám đốc xác nhận nên không sửa được {{fields}}. Hãy tạo nguồn tiền mới nếu cần",
+    "CASH_SOURCE_CODE_LOCKED": "Mã nguồn tiền không sửa được. Hãy tạo nguồn tiền mới nếu cần mã khác",
+    "CASH_SOURCE_INACTIVE_LOCKED": "Nguồn tiền {{source}} đã ngừng dùng nên chỉ sửa được Tên nguồn tiền. Hãy dùng lại nguồn tiền nếu cần sửa ô khác",
+    "CASH_SOURCE_SAME_CUSTODIAN": "{{name}} đang là người giữ quỹ của {{source}}. Hãy chọn người khác",
+    "CASH_SOURCE_REACTIVATE_CURRENCY_INACTIVE": "Chưa dùng lại được nguồn tiền {{source}}: loại tiền {{currency}} đã ngừng dùng. Hãy dùng lại loại tiền {{currency}} trước",
+    "CASH_SOURCE_REACTIVATE_ACCOUNT_UNUSABLE": "Chưa dùng lại được nguồn tiền {{source}}: tài khoản {{account}} đã ngừng dùng hoặc không còn được hạch toán. Hãy dùng lại tài khoản {{account}} trước",
+    "CASH_SOURCE_STATUS_CHANGED": "Việc này vừa được người khác làm. Hãy tải lại trang",
+    "CASH_SOURCE_IN_USE": "Nguồn tiền đã được dùng nên không xóa được. Hãy ngừng dùng nguồn tiền này",
+    "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại"
+  },
+  "pagination": {
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng/trang",
+    "total": "Tổng số: {{total}}"
+  }
+}
