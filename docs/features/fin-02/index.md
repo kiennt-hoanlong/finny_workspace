@@ -12,7 +12,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 | 2 | [US-02-nam-tai-chinh-va-ky](US-02-nam-tai-chinh-va-ky/US-02-nam-tai-chinh-va-ky.md) | TASK-1218 | Năm tài chính và kỳ: mở năm và sinh kỳ, kỳ đầu tiên dùng Finny, sửa, xóa năm, điền ngày phát hành lần đầu (UC 4.3) | 1, FIN-01 US-01, US-03 | DONE; [TC](US-02-nam-tai-chinh-va-ky/TC-02-nam-tai-chinh-va-ky.md) 17 HAPPY, 17 EDGE, 33 ERROR; release 2026-12-17: 67 PASS; e2e backend 18/12 pass; chưa merge |
 | 3 | [US-03-loai-tien-va-nguon-tien](US-03-loai-tien-va-nguon-tien/US-03-loai-tien-va-nguon-tien.md) | TASK-1219 | UC 4.13 phần loại tiền, UC 4.16, QT-83 (màn hình xác nhận theo FIN-21 UC 4.9) | 1 | DONE; [TC](US-03-loai-tien-va-nguon-tien/TC-03-loai-tien-va-nguon-tien.md) 171 case; release 2026-12-18: 169 PASS, 2 BYPASS (H93, H97: lỗi có sẵn của FIN-01); [plan](US-03-loai-tien-va-nguon-tien/plan.md); e2e backend chưa chạy; chưa merge |
 | 4 | [US-04-quy-che-va-chinh-sach-ke-toan](US-04-quy-che-va-chinh-sach-ke-toan/US-04-quy-che-va-chinh-sach-ke-toan.md) | TASK-1220 | UC 4.7; phần để lại của US-01 (UC 4.2 nhánh 4e, luồng sửa 3a); Số ngày nhắc lại cho đề nghị của story 3 và FIN-03 | 1, 2, 3 | Đã có [TC](US-04-quy-che-va-chinh-sach-ke-toan/TC-04-quy-che-va-chinh-sach-ke-toan.md) (36 HAPPY, 29 EDGE, 46 ERROR) và [plan](US-04-quy-che-va-chinh-sach-ke-toan/plan.md). DRAFT: release 18/12/2026 chạy 57 case, 57 PASS (sáu case FAIL lần đầu đã sửa và chạy lại), 54 PENDING; e2e backend chưa chạy; issue #30 còn mở, không chặn |
-| 5 | Khóa và mở lại kỳ | TASK-1221 | UC 4.4; UC 4.3 nhánh 3c (sửa ngày phát hành, thay tệp báo cáo tài chính đã nộp, chờ Tổng giám đốc xác nhận), chốt 18/12/2026 | 2, 3, 4 | chưa có story |
+| 5 | [US-05-khoa-va-mo-lai-ky](US-05-khoa-va-mo-lai-ky/US-05-khoa-va-mo-lai-ky.md) | TASK-1221 | UC 4.4; UC 4.3 nhánh 3c (sửa ngày phát hành, thay tệp báo cáo tài chính đã nộp, chờ Tổng giám đốc xác nhận), chốt 18/12/2026; phần để lại của US-02 (bộ lọc kỳ, nhắc ngày phát hành mỗi tuần); nhắc kỳ quá hạn khóa (QT-86) | 2, 3, 4 | DONE; [TC](US-05-khoa-va-mo-lai-ky/TC-05-khoa-va-mo-lai-ky.md) 119 case (39 HAPPY, 41 EDGE, 39 ERROR): 115 PASS, 4 BYPASS; release 2026-12-21, release lại cùng ngày sau khi nối FIN-13 và cập nhật đặc tả ac14a21 (95 case chạy lại PASS); [plan](US-05-khoa-va-mo-lai-ky/plan.md); còn chờ FIN-21: điều kiện (g), Kiểm tra sổ mở sự cố, lưu trữ tệp, xem Việc để lại; issue #51, #52, #54 chờ BA; PR #140 |
 | 6 | Hạng mục chi phí | TASK-1222 | UC 4.8, 4.9 | 1 | chưa có story |
 | 7 | Dự án và hạng mục con | TASK-1223 | UC 4.15 | 6 | chưa có story |
 | 8 | Loại chứng từ và đánh số chứng từ | TASK-1224 | UC 4.10, 4.17 | 4, 5 | chưa có story |
@@ -38,12 +38,21 @@ Lúc làm US-01 chưa có bút toán nên các luật dưới đây của hệ t
 | US-02 | Năm đã có bút toán: khóa ô Năm, ngày bắt đầu, ngày kết thúc; công ty đã có bút toán ghi sổ: khóa ô Kỳ đầu tiên dùng Finny; ba câu mô tả hộp thoại Sửa của issue #16 (dòng 1, 2, 5) | UC 4.3 luồng sửa 2, QT-15 c, QT-14.1 e |
 | US-02 | Không xóa năm đã có bút toán, chứng từ; công ty đã có bút toán ghi sổ thì không xóa năm chứa kỳ đầu tiên (câu báo ở issue #15) | UC 4.3 nhánh 4a, QT-16 |
 | US-04 | Năm đã có bút toán ghi sổ: khóa ô giá trị của mọi lựa chọn chính sách trong năm, hiện câu hướng dẫn khai báo cho năm sau | UC 4.7 ngoại lệ 5b, QT-36 a |
-| US-02 | Mở năm sau khi năm trước đã khóa kỳ cuối năm: mang số dư sang, không lập bút toán | UC 4.3 bước 6, QT-18 b |
 | US-01 | Bút toán không chọn được tài khoản Khóa ghi sổ, tài khoản không được hạch toán, tài khoản Ngừng dùng; áp mức kiểm soát lập tay | QT-07, QT-84 |
 | US-03 | Không ngừng dùng nguồn tiền còn số dư trên sổ (nguyên tệ với nguồn ngoại tệ), câu báo kèm số dư và liên kết Xem sổ | UC 4.16 Ngừng dùng 3a, QT-59 g |
 | US-03 | Tổng giám đốc xác nhận ngừng dùng thì kiểm lại số dư, còn số dư thì không xác nhận được | UC 4.16 Xác nhận 2c, QT-59 g |
 | US-03 | Khóa loại nguồn, ngân hàng, số tài khoản, loại tiền, tài khoản kế toán khi nguồn tiền đã có dòng bút toán; không xóa nguồn tiền, loại tiền đã có trên bút toán | QT-59 f, QT-02 |
 | US-03 | Liên kết Xem sổ trên mỗi dòng nguồn tiền | UC 4.16 bước 1 |
+
+### Chờ FIN-21
+
+US-05 đã nối các service khóa kỳ của FIN-13 (điều kiện b, d, h, mã kiểm tra sổ, đóng và mở lại dãy số chứng từ, 21/12/2026). Các phần dưới đây cần chức năng của FIN-21 chưa có nên chưa có code.
+
+| Từ story | Việc còn thiếu | Lý do | Nguồn |
+| --- | --- | --- | --- |
+| US-05 | Điều kiện (g): kỳ từ 01/2027 cần báo cáo ngoại lệ của kỳ đã được Tổng giám đốc xác nhận xem, câu báo 3g. Kỳ nhập bù trước 01/2027 không cần, đã đúng đặc tả | Chưa có bảng báo cáo ngoại lệ (FIN-21 QT-40) | UC 4.4 Khóa 3g, QT-66 g, kiểm thêm 2, 10 |
+| US-05 | Kiểm tra sổ thấy lệch: mở sự cố sửa dữ liệu, không mở thêm và không gửi lại tin khi đã có sự cố cùng loại; đổi câu màn hình và thông báo Bảng 3.1 dòng 4 sang nhánh có FIN-21; lấy mốc mới sau sự cố (thao tác `REBASELINE`, câu khớp theo mốc mới) | Chưa có màn hình kết luận, giải quyết sự cố của FIN-21 4.11; user chốt dùng nhánh chưa có FIN-21 (21/12/2026) | UC 4.4 Kiểm tra sổ 4, 4a, QT-22 g, i, issue #37 |
+| US-05 | Tự đưa tệp chỉ gắn với chứng từ của kỳ vào lưu trữ khi khóa kỳ (FIN-13 đã có `findFilesOfPeriodOnly`) | Chưa có lưu trữ của FIN-21 | QT-17 e, FIN-21 QT-28 |
 
 ### Chuyển sang FIN-13
 
@@ -52,7 +61,6 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | Việc | Nguồn |
 | --- | --- |
 | Bảng bộ đếm số chứng từ (trước gọi là `number_sequences`) và hàm cấp số, kể cả tạo quy tắc đang dùng gợi ý ở lần cấp số đầu tiên | UC 4.17 bước 7, QT-73, QT-74 a đến c |
-| Đóng dãy số khi khóa kỳ cuối chu kỳ, mở lại dãy khi mở lại kỳ; dãy đã đóng kèm số cuối trong báo cáo ngoại lệ | QT-74 d, e, g |
 | Số thứ tự nối tiếp số đã cấp khi quy tắc cũ và mới đều Không đánh lại | QT-73 d |
 
 ### Chưa làm theo chốt của user
@@ -66,7 +74,4 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | Từ story | Việc còn thiếu | Làm ở |
 | --- | --- | --- |
 | US-01 | Ngừng dùng và xóa bị chặn khi danh mục khác còn dùng tài khoản (UC 4.2 nhánh 1c) | Mỗi story tạo danh mục trỏ tới tài khoản (3, 6, 9, 10, 11) |
-| US-02 | Nhắc Tổng giám đốc mỗi tuần khi quá hạn điền ngày phát hành báo cáo tài chính (UC 4.3 ngoại lệ 3d, QT-87 e) | Story 5 |
-| US-02 | Bộ lọc trạng thái của danh sách kỳ (mặc định Đang mở) và câu "Không tìm thấy kỳ phù hợp. Hãy đổi bộ lọc" (issue #16) | Story 5 |
-| US-02 | Sửa ngày phát hành đã điền, thay tệp báo cáo, Rút đề nghị (UC 4.3 ngoại lệ 3c, QT-83) | Story 3 |
 | US-01 | Cột Tài khoản MISA trên cây và trong tệp Excel, giá trị Chưa chọn, Không chuyển (UC 4.1 bước 2, 6, nhánh 2a); các quy tắc chuyển sang MISA trong chi tiết tài khoản (bước 5) | Story 11 |
