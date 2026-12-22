@@ -160,6 +160,31 @@ export class AuditLogService {
   }
 
   /**
+   * When a record last took `status`, as its lines "Sửa" logged it: the day a company became
+   * active again (FIN-02 QT-86 b, QT-87 e). `null` when it never did.
+   */
+  async findLastStatusChange(
+    client: Prisma.TransactionClient,
+    {
+      objectType,
+      objectId,
+      status,
+    }: { objectType: EAuditObjectType; objectId: string; status: string },
+  ): Promise<Date | null> {
+    const line = await client.auditLog.findFirst({
+      where: {
+        objectType,
+        objectId,
+        action: EAuditAction.Update,
+        after: { path: ['status'], equals: status },
+      },
+      orderBy: { seq: 'desc' },
+      select: { occurredAt: true },
+    });
+    return line?.occurredAt ?? null;
+  }
+
+  /**
    * QT-49, QT-49b: removes the oldest lines, in one unbroken run from the start of the chain, up to
    * the first line not past `before`; then logs the removal with the number and hash of the last
    * line removed, from which the lines left are checked. The database refuses any other removal:

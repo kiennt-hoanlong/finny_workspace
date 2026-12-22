@@ -10,8 +10,11 @@ export interface IScheduledJob {
   name: string;
   /** A time of day in Vietnam, or how many minutes apart its runs are. */
   at: TJobTime;
-  /** Stops early, leaving nothing half written, once `isStopping` answers true. */
-  run(isStopping: () => boolean): Promise<void>;
+  /**
+   * Stops early, leaving nothing half written, once `isStopping` answers true. `dueAt` is when the
+   * run was due: a run made up later still works for that moment.
+   */
+  run(isStopping: () => boolean, dueAt: Date): Promise<void>;
 }
 
 /** How often the jobs due are looked for. */
@@ -96,7 +99,7 @@ export class ScheduledJobsService implements OnApplicationBootstrap, OnModuleDes
         if (!(await this.claim(job.name, dueAt))) {
           continue;
         }
-        await job.run(() => this.isStopping);
+        await job.run(() => this.isStopping, dueAt);
         // A run cut short by a shutdown is not finished: it is made again later.
         if (!this.isStopping) {
           await this.prisma.scheduledJob.updateMany({
