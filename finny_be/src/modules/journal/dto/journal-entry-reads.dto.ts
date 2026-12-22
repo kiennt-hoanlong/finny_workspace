@@ -178,6 +178,9 @@ export class JournalEntryListQueryDto extends BookPageQueryDto implements IJourn
   @Max(FISCAL_YEAR_MAX)
   fiscalYear?: number;
 
+  @OptionalIdField('One accounting period of the posting date (FIN-02 UC 4.4 3b)')
+  periodId?: string;
+
   @SearchField('Part of the entry number, the document number or the description of an entry')
   q?: string;
 }

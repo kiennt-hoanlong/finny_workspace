@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '@/test-utils';
@@ -51,6 +51,17 @@ describe('DraftEntriesToolbar', () => {
     expect(lastUrl()).toBe('?year=2026');
   });
 
+  it('E35 drops the period of the address when another year is chosen: it is not of that year', async () => {
+    const user = userEvent.setup();
+    const { lastUrl } = renderToolbar('?year=2027&period=ap-2027-01&status=DRAFT');
+
+    await user.click(await findYear());
+    await user.click(screen.getByRole('option', { name: 'Năm tài chính 2026' }));
+
+    // FIN-13 4.7 bước 10: "Kỳ" back to "Tất cả", "Trạng thái" kept.
+    expect(lastUrl()).toBe('?year=2026&status=DRAFT');
+  });
+
   it('shows the year and the search the address holds, and writes a new search', async () => {
     const user = userEvent.setup();
     const { lastUrl } = renderToolbar('?year=2026&q=thuê&page=2');
@@ -64,5 +75,57 @@ describe('DraftEntriesToolbar', () => {
     await user.tab();
 
     await waitFor(() => expect(lastUrl()).toBe('?year=2026&q=PKT'));
+  });
+
+  describe('"Bộ lọc khác" (Figma 1475:254875; its panel is not drawn)', () => {
+    const openMore = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: 'Bộ lọc khác' }));
+      return screen.findByRole('dialog', { name: 'Bộ lọc khác' });
+    };
+
+    it('offers "Kỳ": every period, or one period of the fiscal year chosen', async () => {
+      const user = userEvent.setup();
+      renderToolbar('?year=2026');
+      const panel = await openMore(user);
+
+      await user.click(within(panel).getByRole('combobox', { name: 'Kỳ' }));
+
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Tất cả',
+        '12/2026',
+      ]);
+    });
+
+    it('E35 shows the period the address names, and writes the one chosen', async () => {
+      const user = userEvent.setup();
+      const { lastUrl } = renderToolbar('?year=2026&period=ap-2026-12&status=DRAFT&page=2');
+      const panel = await openMore(user);
+      const field = within(panel).getByRole('combobox', { name: 'Kỳ' });
+      expect(field).toHaveTextContent('12/2026');
+
+      await user.click(field);
+      await user.click(screen.getByRole('option', { name: 'Tất cả' }));
+
+      // FIN-13 4.7 bước 10: "Trạng thái" is a field of its own and stays.
+      expect(lastUrl()).toBe('?year=2026&status=DRAFT');
+    });
+
+    it('E35 offers "Trạng thái": "Tất cả", "Nháp", "Đã hủy", and shows the one of the address', async () => {
+      const user = userEvent.setup();
+      const { lastUrl } = renderToolbar('?year=2026&status=DRAFT');
+      const panel = await openMore(user);
+      const field = within(panel).getByRole('combobox', { name: 'Trạng thái' });
+      expect(field).toHaveTextContent('Nháp');
+
+      await user.click(field);
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Tất cả',
+        'Nháp',
+        'Đã hủy',
+      ]);
+      await user.click(screen.getByRole('option', { name: 'Đã hủy' }));
+
+      expect(lastUrl()).toBe('?year=2026&status=CANCELLED');
+    });
   });
 });

@@ -1,3 +1,5 @@
+import { EJournalEntryStatus } from '@finny/shared';
+
 import {
   isGeneralJournalFiltered,
   toGeneralJournalQuery,
@@ -47,8 +49,10 @@ describe('isGeneralJournalFiltered', () => {
 });
 
 describe('toJournalEntryListQuery', () => {
+  const tab = { year: 2026, q: '', page: 1, period: null, status: null };
+
   it('asks for the fiscal year given, the search without the spaces around it and the page', () => {
-    expect(toJournalEntryListQuery({ year: null, q: ' thuê ', page: 2 }, 2027)).toEqual({
+    expect(toJournalEntryListQuery({ ...tab, year: null, q: ' thuê ', page: 2 }, 2027)).toEqual({
       page: 2,
       fiscalYear: 2027,
       q: 'thuê',
@@ -56,6 +60,30 @@ describe('toJournalEntryListQuery', () => {
   });
 
   it('asks for the first page when the address holds a page before it', () => {
-    expect(toJournalEntryListQuery({ year: 2026, q: '', page: 0 }, 2026).page).toBe(1);
+    expect(toJournalEntryListQuery({ ...tab, page: 0 }, 2026).page).toBe(1);
+  });
+
+  it('E35 asks for the one period the address names', () => {
+    expect(toJournalEntryListQuery({ ...tab, period: 'ap-2026-12' }, 2026)).toEqual({
+      page: 1,
+      fiscalYear: 2026,
+      periodId: 'ap-2026-12',
+      q: '',
+    });
+  });
+
+  it('E35 asks for the drafts only when the address says so', () => {
+    expect(
+      toJournalEntryListQuery(
+        { ...tab, period: 'ap-2026-12', status: EJournalEntryStatus.Draft },
+        2026,
+      ),
+    ).toEqual({
+      page: 1,
+      fiscalYear: 2026,
+      periodId: 'ap-2026-12',
+      status: EJournalEntryStatus.Draft,
+      q: '',
+    });
   });
 });

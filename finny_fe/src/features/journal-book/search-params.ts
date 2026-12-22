@@ -1,4 +1,5 @@
-import { parseAsBoolean, parseAsInteger, parseAsString } from 'nuqs';
+import { OFF_BOOK_ENTRY_STATUSES } from '@finny/shared';
+import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import type { IGeneralJournalQuery, IJournalEntryListQuery } from '@finny/shared';
 import type { inferParserType } from 'nuqs';
@@ -47,6 +48,16 @@ export const toGeneralJournalQuery = ({
  */
 export const draftEntriesSearchParams = {
   year: parseAsInteger,
+  /**
+   * The id of one period (FIN-02 4.4 3b: the drafts that keep a period from locking). Only the
+   * address sets it: the design of the tab (Figma 1475:254875) has no period control.
+   */
+  period: parseAsString,
+  /**
+   * `DRAFT` or `CANCELLED`, also set by the address only (3b: "lọc sẵn bút toán nháp"). Left out:
+   * both, as the tab opens.
+   */
+  status: parseAsStringLiteral(OFF_BOOK_ENTRY_STATUSES),
   q: parseAsString.withDefault(''),
   page: parseAsInteger.withDefault(1),
 };
@@ -55,9 +66,15 @@ export type TDraftEntriesParams = inferParserType<typeof draftEntriesSearchParam
 
 /** What `GET /journal-entries` is asked for the tab the URL describes, in `fiscalYear`. */
 export const toJournalEntryListQuery = (
-  { q, page }: TDraftEntriesParams,
+  { q, page, period, status }: TDraftEntriesParams,
   fiscalYear: number,
-): IJournalEntryListQuery => ({ page: Math.max(1, page), fiscalYear, q: q.trim() });
+): IJournalEntryListQuery => ({
+  page: Math.max(1, page),
+  fiscalYear,
+  ...(period ? { periodId: period } : {}),
+  ...(status ? { status } : {}),
+  q: q.trim(),
+});
 
 /** The page of an entry: `line` is the line a trace came for, which the page marks (chốt 1.1). */
 export const journalEntrySearchParams = {

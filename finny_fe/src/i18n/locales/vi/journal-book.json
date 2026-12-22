@@ -75,7 +75,11 @@
       "title": "Không có bút toán nháp hay đã hủy",
       "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
       "noMatchTitle": "Không có bút toán khớp bộ lọc"
-    }
+    },
+    "moreFilters": "Bộ lọc khác",
+    "period": "Kỳ",
+    "status": "Trạng thái",
+    "all": "Tất cả"
   },
   "entry": {
     "breadcrumb": "Bút toán",

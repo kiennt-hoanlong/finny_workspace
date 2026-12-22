@@ -173,6 +173,25 @@ describe('DraftEntries', () => {
     });
   });
 
+  it('E35 asks for the one period the address names (FIN-02 4.4 3b link), with no control of its own', async () => {
+    const asked = vi.fn<(search: string) => void>();
+    server.use(
+      http.get(LIST_URL, ({ request }) => {
+        asked(new URL(request.url).search);
+        return HttpResponse.json(journalEntryListPageFixture);
+      }),
+    );
+    renderDrafts('?year=2026&period=ap-2026-12&status=DRAFT');
+
+    await screen.findByRole('table');
+    expect(Object.fromEntries(new URLSearchParams(asked.mock.lastCall?.[0]))).toEqual({
+      page: '1',
+      fiscalYear: '2026',
+      periodId: 'ap-2026-12',
+      status: 'DRAFT',
+    });
+  });
+
   it('writes a payroll entry whose details are hidden without its description', async () => {
     const [entry] = journalEntryListFixtures;
     if (!entry) throw new Error('the fixture holds entries');
