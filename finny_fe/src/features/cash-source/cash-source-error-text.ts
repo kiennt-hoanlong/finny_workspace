@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { findApprovalErrorText } from '@/features/approval';
+import { describePendingTarget, findApprovalErrorText } from '@/features/approval';
 import { getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
 
 import type { IApiFieldError } from '@finny/shared';
@@ -71,7 +71,8 @@ export const getCashSourceFieldErrorText = (
   if (code === EApiErrorCode.CashSourceCustodianIneligible) {
     return describeIneligibleCustodian(mentions, context.t);
   }
-  if (code === EApiErrorCode.ApprovalAlreadyPending) return context.tApproval(`error.${code}`);
+  const pending = describePendingTarget(code, mentions, context.tApproval);
+  if (pending) return pending;
   const names = CASH_SOURCE_MENTIONS[code] ?? [];
   const values = Object.fromEntries(names.map((name, index) => [name, mentions[index] ?? '']));
   return context.t(`error.${code}`, values);

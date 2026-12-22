@@ -1,27 +1,44 @@
 import { uploadFile } from '@/features/stored-file';
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, composeConfirmPasswordHeaders, emptyResponseSchema } from '@/lib';
 
 import {
   accountingPeriodListSchema,
+  accountingPeriodSchema,
   fiscalYearDefaultsSchema,
   fiscalYearListSchema,
   fiscalYearSchema,
+  periodLedgerCheckSchema,
+  periodLockHistorySchema,
+  periodLockPreviewSchema,
+  periodReopenResultSchema,
 } from './schemas';
 
 import type {
-  IAccountingPeriodView,
+  IAccountingPeriodListFilter,
+  IAccountingPeriodListItem,
   ICreateFiscalYearInput,
   IFiscalYearDefaults,
+  IFiscalYearDetail,
   IFiscalYearListFilter,
-  IFiscalYearView,
+  IPeriodLedgerCheckResult,
+  IPeriodLockEventView,
+  IPeriodLockPreview,
+  IPeriodReopenResult,
   IUploadedStoredFile,
 } from '@finny/shared';
 
-import type { IDeleteFiscalYearVariables, IUpdateFiscalYearVariables } from './types';
+import type {
+  IDeleteFiscalYearVariables,
+  ILockPeriodVariables,
+  IReopenPeriodVariables,
+  IUpdateFiscalYearVariables,
+} from './types';
 
 const FISCAL_YEARS = '/fiscal-years';
 
 const fiscalYearPath = (id: string): string => `${FISCAL_YEARS}/${encodeURIComponent(id)}`;
+
+const periodPath = (id: string): string => `/accounting-periods/${encodeURIComponent(id)}`;
 
 /** Bảng 4.3 rows 9 and 12: the tax notice or the statements, kept until the year is saved. */
 export const uploadFiscalYearFile = async (file: File): Promise<IUploadedStoredFile> =>
@@ -31,7 +48,7 @@ export const uploadFiscalYearFile = async (file: File): Promise<IUploadedStoredF
 export const getFiscalYears = async (
   filter: IFiscalYearListFilter,
   signal?: AbortSignal,
-): Promise<IFiscalYearView[]> => {
+): Promise<IFiscalYearDetail[]> => {
   const search = filter.status ? `?status=${encodeURIComponent(filter.status)}` : '';
   return apiClient(`${FISCAL_YEARS}${search}`, fiscalYearListSchema, { signal });
 };
@@ -40,22 +57,67 @@ export const getFiscalYears = async (
 export const getFiscalYearDefaults = async (signal?: AbortSignal): Promise<IFiscalYearDefaults> =>
   apiClient(`${FISCAL_YEARS}/defaults`, fiscalYearDefaultsSchema, { signal });
 
-export const getFiscalYear = async (id: string, signal?: AbortSignal): Promise<IFiscalYearView> =>
+export const getFiscalYear = async (id: string, signal?: AbortSignal): Promise<IFiscalYearDetail> =>
   apiClient(fiscalYearPath(id), fiscalYearSchema, { signal });
 
+/** The periods of a year under the status filter, period 1 first (UC 4.4 bước 1). */
 export const getFiscalYearPeriods = async (
   id: string,
+  filter: IAccountingPeriodListFilter,
   signal?: AbortSignal,
-): Promise<IAccountingPeriodView[]> =>
-  apiClient(`${fiscalYearPath(id)}/periods`, accountingPeriodListSchema, { signal });
+): Promise<IAccountingPeriodListItem[]> => {
+  const search = filter.status ? `?status=${encodeURIComponent(filter.status)}` : '';
+  return apiClient(`${fiscalYearPath(id)}/periods${search}`, accountingPeriodListSchema, {
+    signal,
+  });
+};
 
-export const createFiscalYear = async (input: ICreateFiscalYearInput): Promise<IFiscalYearView> =>
+/** What "Khóa kỳ" opens with: the six conditions, 4a and 4b (bước 3, 4). */
+export const getPeriodLockPreview = async (
+  id: string,
+  signal?: AbortSignal,
+): Promise<IPeriodLockPreview> =>
+  apiClient(`${periodPath(id)}/lock-preview`, periodLockPreviewSchema, { signal });
+
+export const lockPeriod = async ({
+  id,
+  input,
+}: ILockPeriodVariables): Promise<IAccountingPeriodListItem> =>
+  apiClient(`${periodPath(id)}/lock`, accountingPeriodSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** Opens the period at once, or sends the request to the CEO (Mở lại 4a): the backend decides. */
+export const reopenPeriod = async (
+  { id, input }: IReopenPeriodVariables,
+  password?: string,
+): Promise<IPeriodReopenResult> =>
+  apiClient(`${periodPath(id)}/reopen`, periodReopenResultSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+    // A reopening done at once asks the password again (FIN-02 mục 2.3 dòng 13); a request does not.
+    ...(password === undefined ? {} : { headers: composeConfirmPasswordHeaders(password) }),
+  });
+
+/** "Lịch sử", the newest first. */
+export const getPeriodHistory = async (
+  id: string,
+  signal?: AbortSignal,
+): Promise<IPeriodLockEventView[]> =>
+  apiClient(`${periodPath(id)}/history`, periodLockHistorySchema, { signal });
+
+/** "Kiểm tra sổ": the hash computed again and compared with the one kept at the lock. */
+export const checkPeriodLedger = async (id: string): Promise<IPeriodLedgerCheckResult> =>
+  apiClient(`${periodPath(id)}/ledger-check`, periodLedgerCheckSchema, { method: 'POST' });
+
+export const createFiscalYear = async (input: ICreateFiscalYearInput): Promise<IFiscalYearDetail> =>
   apiClient(FISCAL_YEARS, fiscalYearSchema, { method: 'POST', body: JSON.stringify(input) });
 
 export const updateFiscalYear = async ({
   id,
   input,
-}: IUpdateFiscalYearVariables): Promise<IFiscalYearView> =>
+}: IUpdateFiscalYearVariables): Promise<IFiscalYearDetail> =>
   apiClient(fiscalYearPath(id), fiscalYearSchema, { method: 'PATCH', body: JSON.stringify(input) });
 
 export const deleteFiscalYear = async ({

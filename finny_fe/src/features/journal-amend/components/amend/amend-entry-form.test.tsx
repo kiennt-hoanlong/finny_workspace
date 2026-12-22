@@ -227,7 +227,7 @@ describe('AmendEntryForm', () => {
     await saveWithReason();
 
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
-    expect(dialog).toHaveTextContent('Kỳ 01/2027 đã khóa.');
+    expect(dialog).toHaveTextContent('Kỳ 01/2027 đã khóa nên không sửa được bút toán.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
   });

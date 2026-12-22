@@ -1,5 +1,8 @@
 import {
   EApiErrorCode,
+  EApprovalBlockedAction,
+  EApprovalRequestKind,
+  EApprovalTargetType,
   EAuditAction,
   EAuditObjectType,
   ECompanyRole,
@@ -15,6 +18,8 @@ import { uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { approvalRefusal } from '../approvals/approval-errors';
+import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
@@ -35,6 +40,7 @@ import {
   findFirstPeriodRefusal,
   findOpeningViolation,
   findStatementsRefusal,
+  isStatementsChangeAwaitingCeo,
   IStatements,
   IYearSpan,
   IYearViolation,
@@ -44,7 +50,7 @@ import {
   FISCAL_YEAR_SELECT,
   fromDay,
   hasLockHistory,
-  IFiscalYearViewRow,
+  IFiscalYearDetailRow,
   toDay,
 } from './fiscal-year.view';
 
@@ -156,6 +162,7 @@ export class FiscalYearWritesService {
     private readonly auditLog: AuditLogService,
     private readonly notices: FiscalYearNoticesService,
     private readonly users: UsersService,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   /** UC 4.3 bước 4 to 6. */
@@ -163,7 +170,7 @@ export class FiscalYearWritesService {
     dto: CreateFiscalYearDto,
     user: IAuthUser,
     context: IAuditContext,
-  ): Promise<IFiscalYearViewRow> {
+  ): Promise<IFiscalYearDetailRow> {
     const caller = await this.readCaller(user);
     const span: IYearSpan = { year: dto.year, startDate: dto.startDate, endDate: dto.endDate };
     const saved = await this.saving(caller, dto.year, async (tx) => {
@@ -211,7 +218,7 @@ export class FiscalYearWritesService {
     dto: UpdateFiscalYearDto,
     user: IAuthUser,
     context: IAuditContext,
-  ): Promise<IFiscalYearViewRow> {
+  ): Promise<IFiscalYearDetailRow> {
     const caller = await this.readCaller(user);
     const noticeIds = await this.saving(caller, dto.year, async (tx) => {
       const row = await this.findOwn(tx, id, caller.companyId, dto.expectedUpdatedAt);
@@ -253,16 +260,24 @@ export class FiscalYearWritesService {
           isSpanChanged,
         });
       }
+      const statements = this.resolveStatements(dto, before, span, caller);
+      const isAwaitingCeo = isStatementsChangeAwaitingCeo({ asked: dto, saved: before });
       const after: IYearValues = {
         ...span,
         taxNoticeNo: keep(dto.taxNoticeNo, before.taxNoticeNo),
         taxNoticeDate: keep(dto.taxNoticeDate, before.taxNoticeDate),
         taxNoticeFileId: keep(dto.taxNoticeFileId, before.taxNoticeFileId),
-        ...this.resolveStatements(dto, before, span, caller),
+        // 3c: the date and the file in force stay until the CEO confirms the new ones.
+        ...(isAwaitingCeo
+          ? { fsIssuedOn: before.fsIssuedOn, fsFileId: before.fsFileId }
+          : statements),
       };
       if (isSpanChanged) {
         this.assertConfirmed(dto, span, isFirstYear);
       }
+      const requested = isAwaitingCeo
+        ? await this.submitStatementsChange(tx, row, before, dto, caller, context)
+        : await this.assertStatementsFree(tx, row, before, after);
       const year = { id, companyId: caller.companyId };
       const isPeriodsChanged = isSpanChanged || firstPeriodStart !== savedFirst;
       // Nothing to save: the row is left alone, so nobody is told the year changed meanwhile.
@@ -270,7 +285,7 @@ export class FiscalYearWritesService {
         !isPeriodsChanged &&
         composeFiscalYearUpdateEntry(year, { ...before }, { ...after }) === null
       ) {
-        return [];
+        return requested;
       }
       await this.attachNewFiles(tx, after, before, caller);
       await tx.fiscalYear.update({ where: { id }, data: toColumns(after) });
@@ -288,7 +303,7 @@ export class FiscalYearWritesService {
       if (entry) {
         await this.auditLog.record(tx, context, entry);
       }
-      return ids;
+      return [...requested, ...ids];
     });
     this.notices.dispatch(noticeIds);
     return this.reads.findOne(user, id);
@@ -576,6 +591,89 @@ export class FiscalYearWritesService {
       fsIssuedOn: fsIssuedOn ?? null,
       fsFileId: fsIssuedOn == null ? null : (fsFileId ?? null),
     };
+  }
+
+  /**
+   * 3c (QT-87 c, QT-83): the new date and file wait in a request to the CEO; the year keeps its own
+   * until then. Without the reason of the send dialog nothing is saved: the screen opens it first.
+   * A new file is taken for the request now, so nobody else can take it meanwhile.
+   */
+  private async submitStatementsChange(
+    tx: Prisma.TransactionClient,
+    row: TWriteRow,
+    saved: IStatements,
+    dto: UpdateFiscalYearDto,
+    caller: ICaller,
+    context: IAuditContext,
+  ): Promise<string[]> {
+    if (dto.approvalReason === undefined) {
+      throw fiscalYearRefusal.needsApproval(row.year);
+    }
+    const asked: IStatements = {
+      fsIssuedOn: dto.fsIssuedOn ?? saved.fsIssuedOn,
+      fsFileId: dto.fsFileId ?? saved.fsFileId,
+    };
+    const isFileNew = asked.fsFileId !== null && asked.fsFileId !== saved.fsFileId;
+    if (isFileNew && asked.fsFileId !== null) {
+      const owner = {
+        uploadedById: caller.userId,
+        companyId: caller.companyId,
+        purpose: EStoredFilePurpose.FiscalYearDocument,
+      };
+      if (!(await this.uploadedFiles.attach(tx, [asked.fsFileId], owner))) {
+        throw fiscalYearRefusal.fileNotAttachable();
+      }
+    }
+    const refs = await this.uploadedFiles.findRefs(
+      tx,
+      [saved.fsFileId, asked.fsFileId].filter((fileId): fileId is string => fileId !== null),
+    );
+    const nameOf = (fileId: string | null): string | null =>
+      refs.find((ref) => ref.id === fileId)?.fileName ?? null;
+    return this.approvals.submit(
+      tx,
+      {
+        kind: EApprovalRequestKind.FsIssueDateChange,
+        companyId: caller.companyId,
+        targetType: EApprovalTargetType.FiscalYear,
+        targetKey: row.id,
+        targetLabel: String(row.year),
+        changes: [
+          ...(asked.fsIssuedOn === saved.fsIssuedOn
+            ? []
+            : [{ field: 'fsIssuedOn', before: saved.fsIssuedOn, after: asked.fsIssuedOn }]),
+          ...(isFileNew
+            ? [{ field: 'fsFile', before: nameOf(saved.fsFileId), after: nameOf(asked.fsFileId) }]
+            : []),
+        ],
+        data: { ...asked },
+        reason: dto.approvalReason,
+        evidenceFileIds: dto.evidenceFileIds ?? [],
+        requesterId: caller.userId,
+      },
+      context,
+    );
+  }
+
+  /** QT-93 f: while a change of the date or the file waits, neither changes another way (3f). */
+  private async assertStatementsFree(
+    tx: Prisma.TransactionClient,
+    { id, year }: Pick<TWriteRow, 'id' | 'year'>,
+    before: IStatements,
+    after: IStatements,
+  ): Promise<string[]> {
+    if (before.fsIssuedOn === after.fsIssuedOn && before.fsFileId === after.fsFileId) {
+      return [];
+    }
+    const pending = await this.approvals.findPending(tx, EApprovalTargetType.FiscalYear, [id]);
+    if (pending.length > 0) {
+      throw approvalRefusal.targetLocked(
+        EApprovalTargetType.FiscalYear,
+        String(year),
+        EApprovalBlockedAction.Update,
+      );
+    }
+    return [];
   }
 
   /** A file the year did not hold before: the caller uploaded it and nothing holds it. */

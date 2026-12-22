@@ -33,7 +33,7 @@ type TQuestion = 'approve' | 'withdraw' | null;
 export const ApprovalDecision = ({ request }: { request: IApprovalRequest }) => {
   const { t } = useTranslation('approval');
   const { showToast } = useToast();
-  const errorText = useApprovalErrorText();
+  const errorText = useApprovalErrorText(request.kind);
   const [question, setQuestion] = useState<TQuestion>(null);
   const approve = useApproveApproval(() => showToast(t('notice.approved')));
   const reject = useRejectApprovalMutation(() => showToast(t('notice.rejected')));
@@ -118,7 +118,7 @@ export const ApprovalDecision = ({ request }: { request: IApprovalRequest }) => 
         onConfirm={() => withdraw.mutate(request.id)}
         question={t('dialog.withdrawQuestion')}
       />
-      <ConfirmPasswordDialog {...approve.dialog} />
+      <ConfirmPasswordDialog {...approve.dialog} description={t('detail.password')} />
     </>
   );
 };

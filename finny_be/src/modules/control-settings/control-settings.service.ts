@@ -1,4 +1,5 @@
 import {
+  EApprovalBlockedAction,
   composePermissionCode,
   CONTROL_SETTING_DEFINITIONS,
   EApiErrorCode,
@@ -166,7 +167,11 @@ export class ControlSettingsService {
         targetKey,
       ]);
       if (pending.length > 0) {
-        throw approvalRefusal.targetLocked();
+        throw approvalRefusal.targetLocked(
+          EApprovalTargetType.ControlSetting,
+          CONTROL_SETTING_LABELS[key],
+          EApprovalBlockedAction.Update,
+        );
       }
       await this.save(tx, companyId, key, input.value, user.id);
       await this.auditLog.record(

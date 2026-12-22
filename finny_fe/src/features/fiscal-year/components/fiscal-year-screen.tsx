@@ -11,17 +11,23 @@ import { Badge, Button, Callout, Card, cn, FileTextIcon } from '@mindra-ui';
 
 import { composeFiscalYearPath } from '../config';
 import { getRowAfterDelete, isFsFileMissing } from '../fiscal-year-view';
-import { useFiscalYearFilter, useFiscalYearListQuery, useSelectedFiscalYear } from '../hooks';
+import {
+  useFiscalYearFilter,
+  useFiscalYearListQuery,
+  useFiscalYearPageParams,
+  useSelectedFiscalYear,
+} from '../hooks';
 import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
 import { FiscalYearBreadcrumb } from './fiscal-year-breadcrumb';
 import { FiscalYearDeleteDialog } from './fiscal-year-delete-dialog';
 import { EditFiscalYearDialog, OpenFiscalYearDialog } from './fiscal-year-form-dialog';
 import { FiscalYearNotices } from './fiscal-year-notices';
-import { FiscalYearStatusFilter } from './fiscal-year-status-filter';
+import { LockStatusFilter } from './fiscal-year-status-filter';
 import { FiscalYearTable } from './fiscal-year-table';
+import { FiscalYearWithdrawDialog } from './fiscal-year-withdraw-dialog';
 import styles from './fiscal-year.module.css';
 
-import type { IFiscalYearView } from '@finny/shared';
+import type { IFiscalYearDetail } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { TFiscalYearNotice } from '../schemas';
@@ -33,18 +39,20 @@ interface IFiscalYearScreenProps {
 
 type TOpenDialog =
   | { kind: 'open' }
-  | { kind: 'edit'; year: IFiscalYearView }
-  | { kind: 'delete'; year: IFiscalYearView }
+  | { kind: 'edit'; year: IFiscalYearDetail }
+  | { kind: 'delete'; year: IFiscalYearDetail }
+  | { kind: 'withdraw'; year: IFiscalYearDetail }
   | null;
 
 const { Fin02 } = EAuditModule;
 
 /** The title row, the filter, the list and its dialogs, once the list is here. */
-const FiscalYearListView = ({ rows }: { rows: IFiscalYearView[] }) => {
+const FiscalYearListView = ({ rows }: { rows: IFiscalYearDetail[] }) => {
   const { t } = useTranslation('fiscalYear');
   const navigate = useNavigate();
   const company = useSessionQuery().data?.activeCompany;
   const filter = useFiscalYearFilter();
+  const [params, setParams] = useFiscalYearPageParams();
   const { selectedId, select } = useSelectedFiscalYear();
   const [dialog, setDialog] = useState<TOpenDialog>(null);
   const [notices, setNotices] = useState<TFiscalYearNotice[]>([]);
@@ -52,30 +60,37 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearView[] }) => {
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
 
-  const openPeriods = (year: IFiscalYearView, state?: { notices: TFiscalYearNotice[] }): void => {
+  const openPeriods = (year: IFiscalYearDetail, state?: { notices: TFiscalYearNotice[] }): void => {
     void navigate(composeFiscalYearPath(year.id), { state });
   };
   // 3e: an issue date saved without its file is kept, with a reminder.
-  const withReminder = (text: string, saved: IFiscalYearView): TFiscalYearNotice[] => [
+  const withReminder = (text: string, saved: IFiscalYearDetail): TFiscalYearNotice[] => [
     { text, tone: 'success' },
     ...(isFsFileMissing(saved)
       ? [{ text: t('notice.missingFsFile'), tone: 'warning' } as const]
       : []),
   ];
-  const handleOpened = (created: IFiscalYearView): void => {
+  const handleOpened = (created: IFiscalYearDetail): void => {
     const values = { year: created.year, company: company?.name ?? '', count: created.periodCount };
     // UC 4.3 bước 7: the sentence, then the periods of the new year.
     openPeriods(created, { notices: withReminder(t('notice.opened', values), created) });
   };
-  const handleSaved = (saved: IFiscalYearView, before: IFiscalYearView): void => {
-    const text = t('notice.saved', { year: saved.year });
+  const handleSaved = (saved: IFiscalYearDetail, before: IFiscalYearDetail, isSent: boolean) => {
+    const text = t(isSent ? 'notice.issueDateSent' : 'notice.saved', { year: saved.year });
     setDialog(null);
     setNotices(
-      before.fsIssuedOn === null ? withReminder(text, saved) : [{ text, tone: 'success' }],
+      before.fsIssuedOn === null && !isSent
+        ? withReminder(text, saved)
+        : [{ text, tone: 'success' }],
     );
     select(saved.id);
   };
-  const handleDeleted = (deleted: IFiscalYearView): void => {
+  const handleWithdrawn = (year: IFiscalYearDetail): void => {
+    setDialog(null);
+    setNotices([{ text: t('notice.issueDateWithdrawn', { year: year.year }), tone: 'success' }]);
+    select(year.id);
+  };
+  const handleDeleted = (deleted: IFiscalYearDetail): void => {
     setDialog(null);
     setNotices([{ text: t('notice.deleted', { year: deleted.year }), tone: 'success' }]);
     select(getRowAfterDelete(rows, deleted.id));
@@ -96,7 +111,12 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearView[] }) => {
       </header>
       <FiscalYearNotices notices={notices} />
       <div>
-        <FiscalYearStatusFilter />
+        <LockStatusFilter
+          value={params.status}
+          onChange={(status) => {
+            void setParams({ status });
+          }}
+        />
       </div>
       <Card className={styles.tableCard}>
         <div className={styles.cardHeader}>
@@ -112,6 +132,7 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearView[] }) => {
               onDelete={(year) => setDialog({ kind: 'delete', year })}
               onEdit={(year) => setDialog({ kind: 'edit', year })}
               onOpen={(year) => openPeriods(year)}
+              onWithdraw={(year) => setDialog({ kind: 'withdraw', year })}
               rows={rows}
               selectedId={selectedId}
             />
@@ -140,7 +161,14 @@ const FiscalYearListView = ({ rows }: { rows: IFiscalYearView[] }) => {
       {dialog?.kind === 'edit' ? (
         <EditFiscalYearDialog
           onClose={() => setDialog(null)}
-          onSaved={(saved) => handleSaved(saved, dialog.year)}
+          onSaved={(saved, isSent) => handleSaved(saved, dialog.year, isSent)}
+          year={dialog.year}
+        />
+      ) : null}
+      {dialog?.kind === 'withdraw' ? (
+        <FiscalYearWithdrawDialog
+          onClose={() => setDialog(null)}
+          onWithdrawn={() => handleWithdrawn(dialog.year)}
           year={dialog.year}
         />
       ) : null}

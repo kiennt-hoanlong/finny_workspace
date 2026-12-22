@@ -6,9 +6,10 @@ import { useDraftEntriesParams } from '../use-draft-entries-params';
 import { useFiscalYears } from '../use-fiscal-years';
 import { BookSearchInput } from './book-search-input';
 import styles from './book-toolbar.module.css';
+import { DraftEntriesMoreFilters } from './draft-entries-more-filters';
 
 /**
- * The search box and the fiscal year above the tab "Bút toán nháp và đã hủy" (Figma 1475:254875).
+ * The search box, the fiscal year and "Bộ lọc khác" above the tab "Bút toán nháp và đã hủy" (Figma 1475:254875).
  * Every change goes back to page 1.
  */
 export const DraftEntriesToolbar = () => {
@@ -34,7 +35,8 @@ export const DraftEntriesToolbar = () => {
           className={styles.select}
           value={String(year ?? currentYear)}
           onChange={(event) => {
-            void setParams({ year: Number(event.target.value), page: null });
+            // FIN-13 4.7 bước 10: "Kỳ" back to "Tất cả", "Trạng thái" kept.
+            void setParams({ year: Number(event.target.value), period: null, page: null });
           }}
         >
           {years.map((fiscalYear) => (
@@ -44,6 +46,7 @@ export const DraftEntriesToolbar = () => {
           ))}
         </Select>
       ) : null}
+      <DraftEntriesMoreFilters year={year ?? currentYear} />
     </div>
   );
 };

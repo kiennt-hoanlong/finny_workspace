@@ -710,6 +710,24 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect([posted.status, posted.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
     });
 
+    it('E35, R03 (FIN-02 4.4 3b): the drafts of one period, and refuses what is not an id', async () => {
+      const january = await save(entryOf(books, consultingLines(books)));
+      await save(
+        entryOf(books, consultingLines(books), {
+          postingDate: '2027-02-10',
+          documentDate: '2027-02-10',
+        }),
+      );
+
+      const ofJanuary = await list(
+        `?status=${EJournalEntryStatus.Draft}&periodId=${books.january.id}`,
+      );
+      const bad = await get('/journal-entries?periodId=2027-01');
+
+      expect(ofJanuary.data.map(({ id }) => id)).toEqual([january.id]);
+      expect([bad.status, bad.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+    });
+
     it('is refused to whoever does not see the journal', async () => {
       const cashier = await registerClerk(app, books.company, CompanyRole.CASHIER, []);
 

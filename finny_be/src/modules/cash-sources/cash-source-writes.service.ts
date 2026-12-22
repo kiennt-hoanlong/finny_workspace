@@ -40,6 +40,8 @@ import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
 import {
+  composeActionRefusalMentions,
+  composeCodeTakenError,
   ECashSourceAction,
   findActionRefusal,
   TCashSourceAction,
@@ -181,12 +183,7 @@ export class CashSourceWritesService {
           select: { status: true },
         });
         throw fieldsRejected([
-          fieldError(
-            'code',
-            winner?.status === CashSourceStatus.PENDING
-              ? EApiErrorCode.ApprovalAlreadyPending
-              : EApiErrorCode.CashSourceCodeTaken,
-          ),
+          composeCodeTakenError(winner?.status === CashSourceStatus.PENDING, input.code.trim()),
         ]);
       }
       throw error;
@@ -390,9 +387,11 @@ export class CashSourceWritesService {
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
     let noticeIds: string[];
+    let code = '';
     try {
       noticeIds = await this.prisma.serializable(async (tx) => {
         const row = await this.reads.findRow(tx, companyId, id);
+        code = row.code;
         const { kind, changes, data } = await prepare(tx, row);
         return this.approvals.submit(
           tx,
@@ -413,7 +412,7 @@ export class CashSourceWritesService {
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw approvalRefusal.alreadyPending();
+        throw approvalRefusal.alreadyPending(EApprovalTargetType.CashSource, code);
       }
       throw error;
     }
@@ -430,7 +429,11 @@ export class CashSourceWritesService {
     ]);
     const refusal = findActionRefusal(row.status, pending.get(row.id) ?? [], action);
     if (refusal) {
-      throw conflict(refusal, 'The action is refused in the current state', [row.code]);
+      throw conflict(
+        refusal,
+        'The action is refused in the current state',
+        composeActionRefusalMentions(refusal, row.code, action),
+      );
     }
   }
 
@@ -471,12 +474,7 @@ export class CashSourceWritesService {
       });
       if (taken) {
         errors.push(
-          fieldError(
-            'code',
-            taken.status === CashSourceStatus.PENDING
-              ? EApiErrorCode.ApprovalAlreadyPending
-              : EApiErrorCode.CashSourceCodeTaken,
-          ),
+          composeCodeTakenError(taken.status === CashSourceStatus.PENDING, input.code.trim()),
         );
       }
       const custodian = await this.reads.findCustodianFacts(tx, companyId, input.custodianUserId);

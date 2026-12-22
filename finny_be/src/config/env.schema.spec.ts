@@ -101,4 +101,16 @@ describe('validateEnv', () => {
       );
     });
   });
+
+  describe('the weekly reminders (FIN-02 QT-86 c)', () => {
+    it('run at 08:15 every Monday unless told otherwise', () => {
+      expect(validateEnv(valid).JOB_WEEKLY_REMINDER_CRON).toBe('15 8 * * 1');
+    });
+
+    it('take only "minute hour * * weekday"', () => {
+      expect(() => validateEnv({ ...valid, JOB_WEEKLY_REMINDER_CRON: '* * * * *' })).toThrow(
+        /JOB_WEEKLY_REMINDER_CRON/,
+      );
+    });
+  });
 });

@@ -142,3 +142,32 @@ describe('UploadedFilesService.attach (FIN-13 model: own file, own company, own 
     await expect(service.attach(tx, ['f-1', 'f-2'], owner)).resolves.toBe(false);
   });
 });
+
+describe('UploadedFilesService.release', () => {
+  const updateMany = jest.fn();
+  const tx = { storedFile: { updateMany } } as unknown as Prisma.TransactionClient;
+  const service = new UploadedFilesService({} as PrismaService, {} as FileStorageService);
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it('H29, H30: gives back a file taken for a request no record holds, for the 02:00 job', async () => {
+    await service.release(tx, ['f-1']);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: { in: ['f-1'] },
+        fiscalYearStatements: { none: {} },
+        replacedFileRecords: { none: {} },
+      }) as unknown,
+      data: { attachedAt: null },
+    });
+  });
+
+  it('does nothing without files', async () => {
+    await service.release(tx, []);
+
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+});

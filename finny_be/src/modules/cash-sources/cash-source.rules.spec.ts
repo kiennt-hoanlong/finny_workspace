@@ -1,6 +1,14 @@
-import { EApiErrorCode, EApprovalRequestKind, ECompanyRole } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EApprovalBlockedAction,
+  EApprovalRequestKind,
+  EApprovalTargetType,
+  ECompanyRole,
+} from '@finny/shared';
 import { CashSourceKind, CashSourceStatus } from '@prisma/client';
 import {
+  composeActionRefusalMentions,
+  composeCodeTakenError,
   ECashSourceAction,
   findActionRefusal,
   findChangedLockedFields,
@@ -262,5 +270,66 @@ describe('findSourcesKeptByNonCashier (QT-80 d, FIN-01 QT-36b a)', () => {
         },
       ]),
     ).toEqual(['Tiền mặt Mindra']);
+  });
+});
+
+describe('composeActionRefusalMentions (FIN-21 4.9 1a, 1d, MSG-CHUNG-09)', () => {
+  it('names the cash source, and for 1d what was refused on it', () => {
+    expect(
+      composeActionRefusalMentions(
+        EApiErrorCode.ApprovalAlreadyPending,
+        'TM-HL',
+        ECashSourceAction.Deactivate,
+      ),
+    ).toEqual([EApprovalTargetType.CashSource, 'TM-HL']);
+    expect(
+      composeActionRefusalMentions(
+        EApiErrorCode.ApprovalTargetLocked,
+        'TM-HL',
+        ECashSourceAction.Edit,
+      ),
+    ).toEqual([EApprovalTargetType.CashSource, 'TM-HL', EApprovalBlockedAction.Update]);
+    expect(
+      composeActionRefusalMentions(
+        EApiErrorCode.ApprovalTargetLocked,
+        'TM-HL',
+        ECashSourceAction.Delete,
+      ),
+    ).toEqual([EApprovalTargetType.CashSource, 'TM-HL', EApprovalBlockedAction.Delete]);
+    expect(
+      composeActionRefusalMentions(
+        EApiErrorCode.ApprovalTargetLocked,
+        'TM-HL',
+        ECashSourceAction.Reactivate,
+      ),
+    ).toEqual([EApprovalTargetType.CashSource, 'TM-HL', EApprovalBlockedAction.ChangeStatus]);
+  });
+
+  it('other refusals keep naming the code only', () => {
+    expect(
+      composeActionRefusalMentions(
+        EApiErrorCode.CashSourceStatusChanged,
+        'TM-HL',
+        ECashSourceAction.Deactivate,
+      ),
+    ).toEqual(['TM-HL']);
+  });
+});
+
+describe('composeCodeTakenError (UC 4.16 3a, FIN-21 4.9 1a)', () => {
+  it('a code waiting for the CEO names the cash source, as MSG-CHUNG-09 says it', () => {
+    expect(composeCodeTakenError(true, 'VCB2-HL')).toEqual({
+      field: 'code',
+      code: EApiErrorCode.ApprovalAlreadyPending,
+      mentions: [EApprovalTargetType.CashSource, 'VCB2-HL'],
+    });
+  });
+
+  it('a code in use is 3a', () => {
+    expect(composeCodeTakenError(false, 'VCB2-HL')).toEqual({
+      field: 'code',
+      code: EApiErrorCode.CashSourceCodeTaken,
+      mentions: [],
+    });
   });
 });

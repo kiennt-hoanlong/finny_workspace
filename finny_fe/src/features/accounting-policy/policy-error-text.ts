@@ -1,5 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
+import { describePendingTarget } from '@/features/approval';
 import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import type { TFunction } from 'i18next';
@@ -21,7 +22,6 @@ const OWN_CODES = [
   EApiErrorCode.PolicyYearAlreadyApplied,
   EApiErrorCode.PolicyYearNotApplied,
   EApiErrorCode.ControlReasonRequired,
-  EApiErrorCode.ApprovalTargetLocked,
 ] as const;
 
 /**
@@ -48,6 +48,10 @@ export const findPolicyErrorText = (
   }
   if (hasErrorCode(error, EApiErrorCode.UploadFileNotStored)) {
     return t('error.fileNotStored');
+  }
+  // FIN-21 4.9 1d (MSG-CHUNG-09), as on every screen of a record waiting for the CEO.
+  if (hasErrorCode(error, EApiErrorCode.ApprovalTargetLocked)) {
+    return describePendingTarget(error.code, error.mentions, t) ?? t(`error.${error.code}`);
   }
   const own = OWN_CODES.find((code) => hasErrorCode(error, code));
   if (own) {

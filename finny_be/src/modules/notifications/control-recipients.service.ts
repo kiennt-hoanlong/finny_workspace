@@ -9,6 +9,11 @@ import {
   chooseControlRecipients,
   chooseRoleRecipients,
 } from './notification-recipients.rules';
+import {
+  chooseOtherCompanyDirectors,
+  choosePeriodReopenRecipients,
+  chooseRelockRecipients,
+} from './period-recipients.rules';
 
 /**
  * Who a control notice goes to (FIN-01 Bảng 3.3a). Only directors who are active (QT-10 b) are
@@ -151,6 +156,46 @@ export class ControlRecipientsService {
       select: { userId: true },
     });
     return [...new Set(holders.map(({ userId }) => userId))];
+  }
+
+  /**
+   * FIN-02 Bảng 3.1 dòng 3 and 19: who a reopening is reported to, and who is asked to lock the
+   * period again. `openerId` is the opener, or the requester of a confirmed request.
+   */
+  async findForPeriodReopen(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    openerId: string,
+  ): Promise<{ control: string[]; relock: string[] }> {
+    const company = await tx.company.findUniqueOrThrow({
+      where: { id: companyId },
+      select: { chiefAccountant: { where: ACTIVE_USER_WHERE, select: { id: true } } },
+    });
+    const input = {
+      companyId,
+      openerId,
+      chiefAccountantId: company.chiefAccountant?.id ?? null,
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    };
+    return {
+      control: choosePeriodReopenRecipients(input),
+      relock: chooseRelockRecipients(input),
+    };
+  }
+
+  /** FIN-02 Bảng 3.1 dòng 27: the CEO of the other company, never `excludedIds` (QT-84 g). */
+  async findOtherCompanyDirectors(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    excludedIds: string[],
+  ): Promise<string[]> {
+    return chooseOtherCompanyDirectors({
+      companyId,
+      excludedIds,
+      directorsByCompany: await this.findDirectors(tx),
+      rootCompanyId: await this.findRootCompanyId(tx),
+    });
   }
 
   /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */

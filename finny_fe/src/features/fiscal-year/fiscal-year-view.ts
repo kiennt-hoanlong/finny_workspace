@@ -63,6 +63,24 @@ export const getPeriodLabel = (periodStart: string): string => {
   return `${month}/${year}`;
 };
 
+const PERIOD_MENTION = /^(\d{4})-(\d{2})$/;
+
+/** A period as the backend names it, `2027-12`, as the screen writes it: `12/2027`. */
+export const formatPeriodMention = (value: string): string => {
+  const match = PERIOD_MENTION.exec(value);
+  return match ? `${match[2]}/${match[1]}` : value;
+};
+
+const HASH_SHOWN = 12;
+const HASH_GROUP = /.{1,4}/g;
+
+/**
+ * Mã kiểm tra sổ as the history shows it (Figma 752:24732): its first 12 characters in capitals,
+ * in groups of four, `C27D-91E4-5A0B`. The whole hash stays in the title of the cell.
+ */
+export const formatLedgerHash = (hash: string): string =>
+  (hash.slice(0, HASH_SHOWN).toUpperCase().match(HASH_GROUP) ?? []).join('-');
+
 /** `iso` moved by whole years; the last day of a month stays the last day (29/02). */
 const shiftYears = (iso: string, years: number): string => {
   const date = parseIso(iso);

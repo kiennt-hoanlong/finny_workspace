@@ -16,6 +16,7 @@ import {
   IGroup,
   ISession,
   openSession,
+  PASSWORD,
   registerAt,
   setUpGroup,
   waitFor,
@@ -713,7 +714,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect(await noticeRecipients()).toHaveLength(1);
     });
 
-    it('R19, R20, R33, H16 a date once filled is neither cleared nor changed; its first file is saved at once, with no second notice', async () => {
+    it('R19, R20, 3c, H16 a date once filled is never cleared, changes only through the CEO; its first file is saved at once, with no second notice', async () => {
       const year = await opened(ktt, calendarYear(2025));
       const filled = fiscalYearSchema.parse(
         (
@@ -751,20 +752,108 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       });
 
       expect(cleared.code).toBe(EApiErrorCode.FsIssuedOnCannotClear);
-      expect(changed.code).toBe(EApiErrorCode.FiscalYearFieldLocked);
-      expect(fileWithNewDate.code).toBe(EApiErrorCode.FiscalYearFieldLocked);
+      expect(changed.code).toBe(EApiErrorCode.FsIssueChangeNeedsApproval);
+      expect(fileWithNewDate.code).toBe(EApiErrorCode.FsIssueChangeNeedsApproval);
       expect(untouched).toMatchObject({ fsIssuedOn: day('2026-01-01'), fsFileId: null });
       expect(same.status).toBe(200);
       expect(attached).toMatchObject({ fsIssuedOn: '2026-01-01', fsFile: { id: file.id } });
       expect([replaced.code, taken.code]).toEqual([
-        EApiErrorCode.FiscalYearFieldLocked,
+        EApiErrorCode.FsIssueChangeNeedsApproval,
         EApiErrorCode.FiscalYearFieldLocked,
       ]);
+      expect(await app.prisma.approvalRequest.count()).toBe(0);
       expect(await lines(EAuditAction.Update)).toHaveLength(2);
       expect(await noticeRecipients()).toHaveLength(1);
       expect(
         (await app.prisma.fiscalYear.findUniqueOrThrow({ where: { id: year.id } })).fsIssuedOn,
       ).toEqual(day('2026-01-01'));
+    });
+  });
+
+  describe('a filled issue date or its file through the CEO (ngoại lệ 3c, QT-87 c)', () => {
+    it('H27, H28, R32: the change waits with the old values in force; confirmed, the old file stays as replaced', async () => {
+      const year = await opened(ktt, calendarYear(2025));
+      const file = await uploaded(ktt, 'bctc-2025.pdf', Buffer.from('x'));
+      const filled = fiscalYearSchema.parse(
+        (
+          await edit(ktt, year.id, {
+            expectedUpdatedAt: year.updatedAt,
+            fsIssuedOn: '2026-01-01',
+            fsFileId: file.id,
+          })
+        ).data,
+      );
+      const next = await uploaded(ktt, 'bctc-2025-v2.pdf', Buffer.from('y'));
+
+      const sent = await edit(ktt, year.id, {
+        expectedUpdatedAt: filled.updatedAt,
+        fsIssuedOn: '2026-01-05',
+        fsFileId: next.id,
+        approvalReason: 'Nộp lại báo cáo tài chính',
+      });
+      const waiting = fiscalYearSchema.parse(sent.data);
+      const second = await edit(ktt, year.id, {
+        expectedUpdatedAt: waiting.updatedAt,
+        fsIssuedOn: '2026-01-06',
+        approvalReason: 'Lần hai',
+      });
+      const request = await app.prisma.approvalRequest.findFirstOrThrow();
+      const tgd = await openSession(app, group.people.ceoHoanLong.email, {
+        ip: IP,
+        companyId: group.hoanLong.id,
+      });
+      const approved = await app.api.post(`/approvals/${request.id}/approve`, {
+        ...tgd,
+        ip: IP,
+        confirmPassword: PASSWORD,
+      });
+      const after = (await list(ktt)).find(({ id }) => id === year.id);
+      const download = await fetch(
+        `${app.baseUrl}/fiscal-years/${year.id}/replaced-files/${file.id}`,
+        { headers: { Authorization: `Bearer ${ktt.token}` } },
+      );
+      await download.arrayBuffer();
+
+      expect(waiting).toMatchObject({
+        fsIssuedOn: '2026-01-01',
+        fsFile: { id: file.id },
+        pendingStatementsChange: {
+          fsIssuedOn: '2026-01-05',
+          fsFile: { id: next.id },
+          canWithdraw: true,
+        },
+      });
+      expect(mentionsSchema.parse(second.body).code).toBe(EApiErrorCode.ApprovalAlreadyPending);
+      expect(approved.status).toBe(200);
+      expect(after).toMatchObject({
+        fsIssuedOn: '2026-01-05',
+        fsFile: { id: next.id },
+        pendingStatementsChange: null,
+        replacedFsFiles: [{ id: file.id }],
+      });
+      expect(download.status).toBe(200);
+    });
+
+    it('H29, H30: refused or withdrawn, the year keeps its date', async () => {
+      const year = await opened(ktt, calendarYear(2025));
+      const filled = fiscalYearSchema.parse(
+        (await edit(ktt, year.id, { expectedUpdatedAt: year.updatedAt, fsIssuedOn: '2026-01-01' }))
+          .data,
+      );
+      await edit(ktt, year.id, {
+        expectedUpdatedAt: filled.updatedAt,
+        fsIssuedOn: '2026-01-05',
+        approvalReason: 'Nộp lại',
+      });
+      const request = await app.prisma.approvalRequest.findFirstOrThrow();
+
+      const withdrawn = await app.api.post(`/approvals/${request.id}/withdraw`, { ...ktt, ip: IP });
+
+      expect(withdrawn.status).toBe(200);
+      expect((await list(ktt)).find(({ id }) => id === year.id)).toMatchObject({
+        fsIssuedOn: '2026-01-01',
+        pendingStatementsChange: null,
+      });
     });
   });
 

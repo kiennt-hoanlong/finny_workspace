@@ -18,8 +18,14 @@ export const composeApprovalTargetPath = (
   targetType: EApprovalTargetType,
   targetId: string,
 ): string => {
-  const search = new URLSearchParams({ [CASH_SOURCE_PARAM]: targetId });
-  return targetType === EApprovalTargetType.CashSource
-    ? `${APP_PATHS.cashSources}?${search.toString()}`
-    : APP_PATHS.catalogs;
+  if (targetType === EApprovalTargetType.CashSource) {
+    return `${APP_PATHS.cashSources}?${new URLSearchParams({ [CASH_SOURCE_PARAM]: targetId }).toString()}`;
+  }
+  // FIN-02 4.3 3c: the year selected on the list (its search param `year`).
+  if (targetType === EApprovalTargetType.FiscalYear) {
+    return `${APP_PATHS.fiscalYears}?${new URLSearchParams({ year: targetId }).toString()}`;
+  }
+  // A period is reached through its year, which the request does not name.
+  if (targetType === EApprovalTargetType.AccountingPeriod) return APP_PATHS.fiscalYears;
+  return APP_PATHS.catalogs;
 };

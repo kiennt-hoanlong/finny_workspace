@@ -16,6 +16,8 @@ export const EAuditAction = {
   Approve: 'APPROVE',
   LockPeriod: 'LOCK_PERIOD',
   Reopen: 'REOPEN',
+  /** FIN-02 QT-22 g: "Kiểm tra sổ" found the books of a locked period changed. */
+  LedgerMismatch: 'LEDGER_MISMATCH',
   ChangePolicy: 'CHANGE_POLICY',
   ConfirmDifference: 'CONFIRM_DIFFERENCE',
   Login: 'LOGIN',
@@ -92,6 +94,8 @@ export const EAuditObjectType = {
   MisaExport: 'MISA_EXPORT',
   /** FIN-02: a fiscal year with its periods (UC 4.3). */
   FiscalYear: 'FISCAL_YEAR',
+  /** FIN-02: a period locked, reopened or checked (UC 4.4). */
+  AccountingPeriod: 'ACCOUNTING_PERIOD',
   /** FIN-02: a currency (UC 4.13). */
   Currency: 'CURRENCY',
   /** FIN-02: a cash box, bank account or e-wallet of a company (UC 4.16). */

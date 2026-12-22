@@ -36,15 +36,14 @@ import { UploadRoute } from '../files/upload-route.decorator';
 import { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
 import { FiscalYearQueryDto, RemoveFiscalYearQueryDto } from './dto/fiscal-year-query.dto';
 import {
-  AccountingPeriodResponseDto,
   FiscalYearDefaultsResponseDto,
-  FiscalYearResponseDto,
+  FiscalYearDetailResponseDto,
 } from './dto/fiscal-year-response.dto';
 import { UpdateFiscalYearDto } from './dto/update-fiscal-year.dto';
 import { FiscalYearFilesService } from './fiscal-year-files.service';
 import { FiscalYearReadsService, workingCompanyOf } from './fiscal-year-reads.service';
 import { FiscalYearWritesService } from './fiscal-year-writes.service';
-import { IAccountingPeriodViewRow, IFiscalYearViewRow } from './fiscal-year.view';
+import { IFiscalYearDetailRow } from './fiscal-year.view';
 
 const { Fin02 } = EAuditModule;
 const { View, Create, Update, Delete: Remove } = EPermissionAction;
@@ -96,13 +95,13 @@ export class FiscalYearsController {
   }
 
   /** Bước 1: the newest year first. */
-  @ApiEnvelope(FiscalYearResponseDto, { isArray: true })
+  @ApiEnvelope(FiscalYearDetailResponseDto, { isArray: true })
   @RequireAccountingPermission(Fin02, View)
   @Get()
   findAll(
     @Query() query: FiscalYearQueryDto,
     @CurrentUser() user: IAuthUser,
-  ): Promise<IFiscalYearViewRow[]> {
+  ): Promise<IFiscalYearDetailRow[]> {
     return this.reads.findAll(user, query);
   }
 
@@ -117,27 +116,15 @@ export class FiscalYearsController {
     return this.reads.findDefaults(user);
   }
 
-  @ApiEnvelope(FiscalYearResponseDto)
+  @ApiEnvelope(FiscalYearDetailResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
   @RequireAccountingPermission(Fin02, View)
   @Get(':id')
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: IAuthUser,
-  ): Promise<IFiscalYearViewRow> {
+  ): Promise<IFiscalYearDetailRow> {
     return this.reads.findOne(user, id);
-  }
-
-  /** Bước 7: the periods of the year, by number. */
-  @ApiEnvelope(AccountingPeriodResponseDto, { isArray: true })
-  @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequireAccountingPermission(Fin02, View)
-  @Get(':id/periods')
-  findPeriods(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: IAuthUser,
-  ): Promise<IAccountingPeriodViewRow[]> {
-    return this.reads.findPeriods(user, id);
   }
 
   /** Always a download: a file of any type is never opened by the browser as a page. */
@@ -161,7 +148,28 @@ export class FiscalYearsController {
     });
   }
 
-  @ApiEnvelope(FiscalYearResponseDto, { status: HttpStatus.CREATED })
+  /** QT-87 c: a statements file replaced once the CEO confirmed, kept as "Đã thay". */
+  @ApiOkResponse({ description: 'The file itself' })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequireAccountingPermission(Fin02, View)
+  @Get(':id/replaced-files/:fileId')
+  async downloadReplaced(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<StreamableFile> {
+    const { bytes, fileName, contentType } = await this.files.readReplaced(
+      workingCompanyOf(user),
+      id,
+      fileId,
+    );
+    return new StreamableFile(bytes, {
+      type: contentType,
+      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    });
+  }
+
+  @ApiEnvelope(FiscalYearDetailResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin02, Create)
   @Post()
@@ -169,11 +177,11 @@ export class FiscalYearsController {
     @Body() dto: CreateFiscalYearDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
-  ): Promise<IFiscalYearViewRow> {
+  ): Promise<IFiscalYearDetailRow> {
     return this.writes.create(dto, user, context);
   }
 
-  @ApiEnvelope(FiscalYearResponseDto)
+  @ApiEnvelope(FiscalYearDetailResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin02, Update)
   @Patch(':id')
@@ -182,7 +190,7 @@ export class FiscalYearsController {
     @Body() dto: UpdateFiscalYearDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
-  ): Promise<IFiscalYearViewRow> {
+  ): Promise<IFiscalYearDetailRow> {
     return this.writes.update(id, dto, user, context);
   }
 

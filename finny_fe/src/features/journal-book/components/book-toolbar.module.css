@@ -41,3 +41,12 @@
     align-self: center;
   }
 }
+
+/* The panel of "Bộ lọc khác", in the look of the other filter panels (partner "Ngày tạo"). */
+.morePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  width: 20rem;
+  padding: var(--mindra-space-3);
+}

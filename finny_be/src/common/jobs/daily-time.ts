@@ -14,8 +14,38 @@ export interface IEveryMinutes {
   everyMinutes: number;
 }
 
-/** When a job is due: once a day at a time in Vietnam, or every few minutes. */
-export type TJobTime = IDailyTime | IEveryMinutes;
+/** A job due once a week: a day of the week (0 Sunday, 1 Monday…) and a time in Vietnam. */
+export interface IWeeklyTime extends IDailyTime {
+  weekday: number;
+}
+
+/** When a job is due: once a day or once a week at a time in Vietnam, or every few minutes. */
+export type TJobTime = IDailyTime | IWeeklyTime | IEveryMinutes;
+
+const WEEK_DAYS = 7;
+
+/** The latest moment at or before `now` when a job due weekly `at` that day and time was due. */
+const lastWeeklyDueTime = (now: Date, at: IWeeklyTime): Date => {
+  let due = lastDueTime(now, at);
+  // The day of the week of the moment in Vietnam; moving back a day keeps the time of day.
+  while (new Date(due.getTime() + VIETNAM_OFFSET_MS).getUTCDay() !== at.weekday) {
+    due = new Date(due.getTime() - DAY_MS);
+  }
+  return due;
+};
+
+/**
+ * A weekly time written as a cron expression, `minute hour * * weekday` (`15 8 * * 1`): the only
+ * form a weekly job takes from the environment. `null` for any other.
+ */
+export const parseWeeklyCron = (cron: string): IWeeklyTime | null => {
+  const match = /^(\d{1,2}) (\d{1,2}) \* \* (\d)$/.exec(cron.trim());
+  if (!match) {
+    return null;
+  }
+  const [minute, hour, weekday] = match.slice(1).map(Number) as [number, number, number];
+  return minute < 60 && hour < 24 && weekday < WEEK_DAYS ? { weekday, hour, minute } : null;
+};
 
 /** The latest moment at or before `now` when a job due daily `at` that time was due. */
 export const lastDueTime = (now: Date, { hour, minute }: IDailyTime): Date => {
@@ -35,7 +65,7 @@ export const lastDueTimeOf = (now: Date, at: TJobTime): Date => {
     const periodMs = at.everyMinutes * MINUTE_MS;
     return new Date(Math.floor(now.getTime() / periodMs) * periodMs);
   }
-  return lastDueTime(now, at);
+  return 'weekday' in at ? lastWeeklyDueTime(now, at) : lastDueTime(now, at);
 };
 
 /** The day of `moment` in Vietnam, counted from 01/01/1970: two moments of one day share it. */

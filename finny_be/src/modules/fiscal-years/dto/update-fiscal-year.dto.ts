@@ -1,6 +1,15 @@
 import { FISCAL_YEAR_MAX, FISCAL_YEAR_MIN, IUpdateFiscalYearInput } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsISO8601, Max, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsISO8601,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { FiscalYearOptionalFieldsDto, IsCalendarDay } from './fiscal-year-fields';
 
@@ -32,4 +41,20 @@ export class UpdateFiscalYearDto
   @OptionalNotNull()
   @IsCalendarDay()
   endDate?: string;
+
+  /**
+   * 3c: the reason of the send dialog. Up to 500 characters and not blank, as every request to
+   * the CEO (checked when the request is sent).
+   */
+  @ApiPropertyOptional()
+  @OptionalNotNull()
+  @IsString()
+  approvalReason?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', isArray: true })
+  @OptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  evidenceFileIds?: string[];
 }

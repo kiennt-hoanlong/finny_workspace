@@ -1,7 +1,9 @@
 import {
   BASE_CURRENCY_CODE,
   EApiErrorCode,
+  EApprovalBlockedAction,
   EApprovalRequestKind,
+  EApprovalTargetType,
   ECompanyRole,
   IApiFieldError,
   MASKED_VISIBLE_DIGITS,
@@ -214,3 +216,39 @@ export const findSourcesKeptByNonCashier = (
         !source.custodianRoles.includes(ECompanyRole.Cashier),
     )
     .map((source) => source.name);
+
+/** FIN-21 4.9 1d: what each action is called in "chưa sửa/xóa/đổi trạng thái được". */
+const BLOCKED_ACTIONS: Readonly<Record<TCashSourceAction, EApprovalBlockedAction>> = {
+  [ECashSourceAction.Edit]: EApprovalBlockedAction.Update,
+  [ECashSourceAction.ChangeCustodian]: EApprovalBlockedAction.Update,
+  [ECashSourceAction.Deactivate]: EApprovalBlockedAction.ChangeStatus,
+  [ECashSourceAction.Reactivate]: EApprovalBlockedAction.ChangeStatus,
+  [ECashSourceAction.Delete]: EApprovalBlockedAction.Delete,
+};
+
+/**
+ * What a refusal of `findActionRefusal` quotes: 1a and 1d name the record (MSG-CHUNG-09), 1d with
+ * what was refused on it; the others, the code of the cash source.
+ */
+export const composeActionRefusalMentions = (
+  refusal: EApiErrorCode,
+  code: string,
+  action: TCashSourceAction,
+): string[] => {
+  if (refusal === EApiErrorCode.ApprovalAlreadyPending) {
+    return [EApprovalTargetType.CashSource, code];
+  }
+  if (refusal === EApiErrorCode.ApprovalTargetLocked) {
+    return [EApprovalTargetType.CashSource, code, BLOCKED_ACTIONS[action]];
+  }
+  return [code];
+};
+
+/**
+ * 3a, or FIN-21 4.9 1a when the code is a cash source still waiting for the CEO to be created:
+ * the latter names it (MSG-CHUNG-09), as every refusal of a record that waits does.
+ */
+export const composeCodeTakenError = (isPending: boolean, code: string): IApiFieldError =>
+  isPending
+    ? error('code', EApiErrorCode.ApprovalAlreadyPending, [EApprovalTargetType.CashSource, code])
+    : error('code', EApiErrorCode.CashSourceCodeTaken);

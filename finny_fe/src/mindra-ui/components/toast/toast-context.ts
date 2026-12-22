@@ -4,8 +4,11 @@ import { createContext, use } from 'react';
 export type TToastTone = 'success' | 'destructive';
 
 export interface IToastContext {
-  /** Shows a sentence in the corner of the screen for a few seconds; `success` by default. */
-  showToast: (message: string, tone?: TToastTone) => void;
+  /**
+   * Shows a sentence in the corner of the screen for a few seconds; `success` by default. The
+   * `description` is the second line of the Figma "Toast".
+   */
+  showToast: (message: string, tone?: TToastTone, description?: string) => void;
 }
 
 export const ToastContext = createContext<IToastContext | null>(null);

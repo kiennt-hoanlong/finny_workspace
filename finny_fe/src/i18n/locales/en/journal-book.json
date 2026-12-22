@@ -75,7 +75,11 @@
       "title": "No draft or cancelled entry",
       "description": "Fiscal year {{year}} has no draft and no cancelled entry.",
       "noMatchTitle": "No entry matches the filters"
-    }
+    },
+    "moreFilters": "More filters",
+    "period": "Period",
+    "status": "Status",
+    "all": "All"
   },
   "entry": {
     "breadcrumb": "Entry",

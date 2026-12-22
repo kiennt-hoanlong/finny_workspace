@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { parseWeeklyCron } from '../common/jobs/daily-time';
 import { EMailProvider } from '../mail/mail-provider';
 
 const splitList = (value: string): string[] =>
@@ -66,6 +67,14 @@ const envShape = z.object({
   JOB_RETENTION_CRON: z.string().min(1).default('0 2 * * *'),
   JOB_MONTHLY_REPORT_CRON: z.string().min(1).default('30 0 1 * *'),
   JOB_LEDGER_CHECK_CRON: z.string().min(1).default('0 23 * * *'),
+  // FIN-02 QT-86 c, QT-87 e: the weekly reminders of periods not locked and statements not filed
+  // in time, 08:15 every Monday. Only `minute hour * * weekday`: a missed week is made up once.
+  JOB_WEEKLY_REMINDER_CRON: z
+    .string()
+    .default('15 8 * * 1')
+    .refine((value) => parseWeeklyCron(value) !== null, {
+      error: 'must be "minute hour * * weekday", such as 15 8 * * 1',
+    }),
   // Uploaded files are kept in the Google Cloud Storage bucket GCS_BUCKET, reached with the
   // credentials of the machine (the service account of the VM, docs/operations.md). Each call to
   // the bucket waits at most FILE_STORAGE_TIMEOUT_MS: a 20 MB upload needs more than an ordinary

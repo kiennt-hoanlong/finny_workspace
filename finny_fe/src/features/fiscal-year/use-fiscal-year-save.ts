@@ -6,28 +6,49 @@ import { createFiscalYear, updateFiscalYear, uploadFiscalYearFile } from './api'
 import { composeCreateInput, composeUpdateInput } from './fiscal-year-view';
 import { STALE_AFTER_WRITE } from './queries';
 
-import type { IFiscalYearDefaults, IFiscalYearView, IUploadedStoredFile } from '@finny/shared';
+import type {
+  IApprovalSendInput,
+  IFiscalYearDefaults,
+  IFiscalYearDetail,
+  IFiscalYearView,
+  IUploadedStoredFile,
+} from '@finny/shared';
 
 import type { TFiscalYearFormFile, TFiscalYearFormValues } from './schemas';
 import type { IFiscalYearFileIds } from './types';
 
+export interface IFiscalYearWriteOptions {
+  /** The user pressed "Mở năm" on the question about an unusual first year (5d, 5e1). */
+  isConfirmed: boolean;
+  /** 4.3 3c: the reason and evidence of the send dialog, for a change that waits for the CEO. */
+  approval?: IApprovalSendInput;
+}
+
 export type TWriteFiscalYear = (
   values: TFiscalYearFormValues,
   files: IFiscalYearFileIds,
-  isConfirmed: boolean,
-) => Promise<IFiscalYearView>;
+  options: IFiscalYearWriteOptions,
+) => Promise<IFiscalYearDetail>;
 
 /** "Mở năm tài chính": writes a new year, as the form that opened on `defaults` holds it. */
 export const composeOpenWrite =
   (defaults: Pick<IFiscalYearDefaults, 'isFirstYear' | 'canChooseFirstPeriod'>): TWriteFiscalYear =>
-  async (values, files, isConfirmed) =>
+  async (values, files, { isConfirmed }) =>
     createFiscalYear(composeCreateInput(values, defaults, files, isConfirmed));
 
-/** "Sửa": writes what the form changed of `year`. */
+/** "Sửa": writes what the form changed of `year`, with the reason of the send dialog if any. */
 export const composeEditWrite =
   (year: IFiscalYearView): TWriteFiscalYear =>
-  async (values, files, isConfirmed) =>
-    updateFiscalYear({ id: year.id, input: composeUpdateInput(year, values, files, isConfirmed) });
+  async (values, files, { isConfirmed, approval }) =>
+    updateFiscalYear({
+      id: year.id,
+      input: {
+        ...composeUpdateInput(year, values, files, isConfirmed),
+        ...(approval
+          ? { approvalReason: approval.reason, evidenceFileIds: approval.evidenceFileIds ?? [] }
+          : {}),
+      },
+    });
 
 interface ISaveVariables {
   values: TFiscalYearFormValues;
@@ -43,7 +64,7 @@ interface ISaveVariables {
  */
 export const useFiscalYearSave = (
   write: TWriteFiscalYear,
-  onSaved: (saved: IFiscalYearView) => void,
+  onSaved: (saved: IFiscalYearDetail) => void,
 ) => {
   const queryClient = useQueryClient();
   const uploaded = useRef(new Map<File, IUploadedStoredFile>());
@@ -56,17 +77,34 @@ export const useFiscalYearSave = (
     return stored.storedFileId;
   };
 
-  return useMutation({
-    mutationFn: async ({ values, isConfirmed }: ISaveVariables) => {
-      const taxNoticeFileId = await resolveFileId(values.taxNoticeFile);
-      const fsFileId = await resolveFileId(values.fsFile);
-      return write(values, { taxNoticeFileId, fsFileId }, isConfirmed);
-    },
+  const writeWith = async (
+    { values, isConfirmed }: ISaveVariables,
+    approval?: IApprovalSendInput,
+  ) => {
+    const taxNoticeFileId = await resolveFileId(values.taxNoticeFile);
+    const fsFileId = await resolveFileId(values.fsFile);
+    return write(values, { taxNoticeFileId, fsFileId }, { isConfirmed, approval });
+  };
+  const refresh = async () => {
+    await Promise.all(
+      STALE_AFTER_WRITE.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
+  };
+
+  const save = useMutation({
+    mutationFn: async (variables: ISaveVariables) => writeWith(variables),
     onSuccess: async (saved) => {
-      await Promise.all(
-        STALE_AFTER_WRITE.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
-      );
+      await refresh();
       onSaved(saved);
     },
   });
+  /**
+   * 4.3 3c: the save refused for want of the CEO's confirmation, sent again with the reason of the
+   * send dialog. The files already uploaded are not uploaded again.
+   */
+  const sendForApproval = async (approval: IApprovalSendInput): Promise<IFiscalYearDetail> => {
+    if (!save.variables) throw new Error('Nothing was saved to send');
+    return writeWith(save.variables, approval);
+  };
+  return { save, sendForApproval, refresh };
 };

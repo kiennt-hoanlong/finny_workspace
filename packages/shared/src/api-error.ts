@@ -354,6 +354,34 @@ export const EApiErrorCode = {
    * 3a). `mentions`: the period, `YYYY-MM`.
    */
   PeriodLocked: 'PERIOD_LOCKED',
+  /**
+   * FIN-02 UC 4.4 bước 5, QT-93 e: the period is locked already, by an earlier command or from the
+   * start (R08). Nothing changed. `mentions`: the period.
+   */
+  PeriodAlreadyLocked: 'PERIOD_ALREADY_LOCKED',
+  /**
+   * 3i: a condition of QT-66 is not met. `details`: the six `IPeriodLockCondition`, numbered 1 to
+   * 6, met or not, each not met with the `mentions` of its message.
+   */
+  PeriodLockConditionsUnmet: 'PERIOD_LOCK_CONDITIONS_UNMET',
+  /**
+   * 4a: locking would make the reopen request of the previous period expire, and the caller has not
+   * confirmed it (the warning line of the lock dialog, then "Khóa kỳ"). `mentions`: the previous period, the period.
+   */
+  PeriodLockExpiresReopen: 'PERIOD_LOCK_EXPIRES_REOPEN',
+  /** Mở lại 1c, Kiểm tra sổ (R28): the period is open. `mentions`: the period. */
+  PeriodNotLocked: 'PERIOD_NOT_LOCKED',
+  /** Mở lại 1b: a reopen request of the period waits for the CEO. `mentions`: the period. */
+  PeriodReopenPending: 'PERIOD_REOPEN_PENDING',
+  /**
+   * Mở lại 2b (QT-14.1 c, QT-20.1 b): the period lies before the first one kept on Finny; it has
+   * no lock to check either. `mentions`: the period, the first period kept on Finny.
+   */
+  PeriodPreLocked: 'PERIOD_PRE_LOCKED',
+  /** Mở lại 2a (QT-20.1 a): a later period is locked. `mentions`: the period locked last. */
+  PeriodNotLastLocked: 'PERIOD_NOT_LAST_LOCKED',
+  /** Mở lại 3a: no reason, or only spaces, in the dialog "Mở lại kỳ". */
+  PeriodReopenReasonRequired: 'PERIOD_REOPEN_REASON_REQUIRED',
   /** A file of a posted entry of a locked period neither comes nor goes (QT-11 f). */
   AttachmentPeriodLocked: 'ATTACHMENT_PERIOD_LOCKED',
   AttachmentReasonRequired: 'ATTACHMENT_REASON_REQUIRED',
@@ -449,6 +477,12 @@ export const EApiErrorCode = {
   FsIssuedOnInvalid: 'FS_ISSUED_ON_INVALID',
   /** 3b: an issue date once filled is never cleared. */
   FsIssuedOnCannotClear: 'FS_ISSUED_ON_CANNOT_CLEAR',
+  /**
+   * UC 4.3 ngoại lệ 3c: the filled issue date or the statements file it holds changes only once
+   * the CEO confirms it. Nothing saved: send it again with the reason of the send dialog
+   * (`approvalReason`). `mentions`: the year.
+   */
+  FsIssueChangeNeedsApproval: 'FS_ISSUE_CHANGE_NEEDS_APPROVAL',
   /** QT-93 h: the field is locked by a rule (QT-14.1 e, QT-15 c, an issue date already filled). */
   FiscalYearFieldLocked: 'FISCAL_YEAR_FIELD_LOCKED',
   /**
@@ -494,11 +528,17 @@ export const EApiErrorCode = {
   CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
   /** FIN-01 mục 6 dòng 12: someone changed the status first. */
   CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
-  /** FIN-21 4.9 1a: the same change of the record already waits (QT-37.7). */
+  /**
+   * FIN-21 4.9 1a: the same change of the record already waits (QT-37.7). `mentions`: the
+   * `EApprovalTargetType` of the record, its label (MSG-CHUNG-09).
+   */
   ApprovalAlreadyPending: 'APPROVAL_ALREADY_PENDING',
   /** 1c: nobody else is CEO in the group to decide (QT-36.3 c). */
   ApprovalNoDecider: 'APPROVAL_NO_DECIDER',
-  /** 1d: the record waits for the CEO and is locked (QT-37.1). */
+  /**
+   * 1d: the record waits for the CEO and is locked (QT-37.1). `mentions`: the
+   * `EApprovalTargetType` of the record, its label, the `EApprovalBlockedAction` refused.
+   */
   ApprovalTargetLocked: 'APPROVAL_TARGET_LOCKED',
   /** 6f: the request was handled by another click first. */
   ApprovalAlreadyHandled: 'APPROVAL_ALREADY_HANDLED',
@@ -512,7 +552,11 @@ export const EApiErrorCode = {
   ApprovalNotRequester: 'APPROVAL_NOT_REQUESTER',
   /** 6a: the requester is locked or gone; the request can only be rejected. */
   ApprovalRequesterInactive: 'APPROVAL_REQUESTER_INACTIVE',
-  /** 6a, issue #21 câu 4: the requester no longer holds the cell of the change. */
+  /**
+   * 6a, issue #21 câu 4, FIN-02 UC 4.4 Mở lại 4b: the requester no longer holds the cell of the
+   * change. `mentions`: the requester's name, their role at the company (an ECompanyRole code,
+   * empty when they hold none there), the company's name.
+   */
   ApprovalRequesterLacksPermission: 'APPROVAL_REQUESTER_LACKS_PERMISSION',
   /** 6a, issue #21 câu 1. `mentions`: the custodian's name, the company. */
   ApprovalCustodianIneligible: 'APPROVAL_CUSTODIAN_INELIGIBLE',

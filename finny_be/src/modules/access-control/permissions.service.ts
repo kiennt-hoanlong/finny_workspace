@@ -59,6 +59,24 @@ export class PermissionsService {
   }
 
   /**
+   * The role that gives the user the cell at the company, by code, the first in the order of QT-24 a
+   * when several do (FIN-01 mục 6 dòng 23); `null` when none does.
+   */
+  async findGrantingRole(
+    userId: string,
+    companyId: string,
+    permissionCode: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ECompanyRole | null> {
+    const held = await db.userCompanyRole.findFirst({
+      where: { userId, companyId, roleDefinition: { permissions: { some: { permissionCode } } } },
+      orderBy: { roleDefinition: { sortOrder: 'asc' } },
+      select: { role: true },
+    });
+    return held?.role ?? null;
+  }
+
+  /**
    * FIN-01 mục 6 dòng 23: whoever did it, as a control notice names them, "{họ tên} (Kế toán
    * trưởng)", with the role that gave the cell at the company.
    */

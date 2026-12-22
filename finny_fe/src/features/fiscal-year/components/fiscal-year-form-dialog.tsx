@@ -15,7 +15,7 @@ import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
 import { composeEditWrite, composeOpenWrite } from '../use-fiscal-year-save';
 import { FiscalYearForm } from './fiscal-year-form';
 
-import type { IFiscalYearDefaults, IFiscalYearView } from '@finny/shared';
+import type { IFiscalYearDefaults, IFiscalYearDetail } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { TFiscalYearFormValues } from '../schemas';
@@ -55,7 +55,7 @@ const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
 interface IOpenFiscalYearDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpened: (created: IFiscalYearView) => void;
+  onOpened: (created: IFiscalYearDetail) => void;
 }
 
 /** "Mở năm tài chính" (UC 4.3 bước 2 to 7), filled with the next year, or this year (3a). */
@@ -92,8 +92,7 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
             canChooseFirstPeriod: defaults.canChooseFirstPeriod,
             areDatesLocked: false,
             isFirstPeriodLocked: false,
-            isIssueDateLocked: false,
-            isFsFileLocked: false,
+            isStatementsChangePending: false,
             filledStartDate: defaults.startDate,
           }}
         />
@@ -103,16 +102,17 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
 };
 
 interface IEditFiscalYearDialogProps {
-  year: IFiscalYearView;
+  year: IFiscalYearDetail;
   onClose: () => void;
-  onSaved: (saved: IFiscalYearView) => void;
+  /** `isSent`: the issue date or the statements wait for the CEO (3c). */
+  onSaved: (saved: IFiscalYearDetail, isSent: boolean) => void;
 }
 
 /**
  * "Sửa" of a year (UC 4.3 luồng sửa 1 to 3), in the layout of "Mở năm tài chính" (issue #9). The
  * fields a rule locks are read only: the year and its dates (QT-15 c), the first period
- * (QT-14.1 a, e), an issue date already filled and statements already attached (3c comes with
- * US-03).
+ * (QT-14.1 a, e), and the issue date and statements while a change of them waits for the CEO
+ * (3c, QT-93 f).
  */
 export const EditFiscalYearDialog = ({ year, onClose, onSaved }: IEditFiscalYearDialogProps) => {
   const { t } = useTranslation('fiscalYear');
@@ -136,8 +136,7 @@ export const EditFiscalYearDialog = ({ year, onClose, onSaved }: IEditFiscalYear
             canChooseFirstPeriod,
             areDatesLocked: year.areDatesLocked,
             isFirstPeriodLocked: year.isFirstPeriodLocked,
-            isIssueDateLocked: year.fsIssuedOn !== null,
-            isFsFileLocked: year.fsIssuedOn !== null && year.fsFile !== null,
+            isStatementsChangePending: year.pendingStatementsChange !== null,
             filledStartDate: null,
           }}
         />

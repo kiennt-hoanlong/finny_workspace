@@ -35,6 +35,7 @@ const ConfirmPasswordError = ({ error, attemptedAt }: { error: unknown; attempte
 
 /** Lives only while the dialog is open, and the password with it. */
 const ConfirmPasswordForm = ({
+  description,
   error,
   isPending,
   attemptedAt,
@@ -56,7 +57,9 @@ const ConfirmPasswordForm = ({
     >
       <DialogHeader>
         <DialogTitle>{t('auth.confirmPassword.title')}</DialogTitle>
-        <DialogDescription>{t('auth.confirmPassword.description')}</DialogDescription>
+        <DialogDescription>
+          {description ?? t('auth.confirmPassword.description')}
+        </DialogDescription>
       </DialogHeader>
       {error ? <ConfirmPasswordError attemptedAt={attemptedAt} error={error} /> : null}
       <Field>

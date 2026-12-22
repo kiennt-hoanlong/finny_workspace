@@ -119,6 +119,8 @@ export interface IJournalEntryListQuery {
   status?: TOffBookEntryStatus;
   /** The fiscal year of the posting date, such as 2027. Left out: every year. */
   fiscalYear?: number;
+  /** One accounting period of the posting date (FIN-02 UC 4.4 3b). Left out: every period. */
+  periodId?: string;
   /** Looked for in the entry number, the document number and the description. */
   q?: string;
 }

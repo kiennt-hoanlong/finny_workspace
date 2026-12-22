@@ -1,4 +1,12 @@
-import { EApiErrorCode, EAuditAction, EAuditObjectType, ELockStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EApprovalBlockedAction,
+  EApprovalRequestKind,
+  EApprovalTargetType,
+  EAuditAction,
+  EAuditObjectType,
+  ELockStatus,
+} from '@finny/shared';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -7,6 +15,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
@@ -184,7 +193,8 @@ describe('FiscalYearWritesService', () => {
   const permissions = { holdsRole: jest.fn(), findRolesAt: jest.fn() };
   const auditLog = { record: jest.fn(), findLastChange: jest.fn() };
   const notices = { recordIssueDateFilled: jest.fn(), dispatch: jest.fn() };
-  const files = { attach: jest.fn() };
+  const files = { attach: jest.fn(), findRefs: jest.fn() };
+  const approvals = { submit: jest.fn(), findPending: jest.fn() };
   const fileOwner = { uploadedById: 'ktt-1', companyId: HL, purpose: 'FISCAL_YEAR_DOCUMENT' };
   const reads = { findOne: jest.fn() };
   let service: FiscalYearWritesService;
@@ -221,6 +231,9 @@ describe('FiscalYearWritesService', () => {
     permissions.holdsRole.mockResolvedValue(true);
     notices.recordIssueDateFilled.mockResolvedValue(['notice-1']);
     files.attach.mockResolvedValue(true);
+    files.findRefs.mockResolvedValue([]);
+    approvals.findPending.mockResolvedValue([]);
+    approvals.submit.mockResolvedValue(['request-notice']);
     service = new FiscalYearWritesService(
       {
         serializable: <T>(work: (tx: FakeDatabase) => Promise<T>) => work(db),
@@ -234,6 +247,7 @@ describe('FiscalYearWritesService', () => {
       auditLog as unknown as AuditLogService,
       notices as unknown as FiscalYearNoticesService,
       { findOne: () => Promise.resolve({ name: 'Kế toán' }) } as unknown as UsersService,
+      approvals as unknown as ApprovalsService,
     );
   });
 
@@ -625,18 +639,19 @@ describe('FiscalYearWritesService', () => {
       expect(notices.recordIssueDateFilled).not.toHaveBeenCalled();
     });
 
-    it('R19, R20: a date once filled is neither cleared nor changed, and sent back is no news', async () => {
+    it('R19, 3c: a date once filled is never cleared; a change asks for the send dialog first', async () => {
       const year = db.seed(2025, { fsIssuedOn: day('2026-03-20'), fsFileId: 'file-1' });
 
       await expect(codeOf(update(year.id, { fsIssuedOn: null }))).resolves.toBe(
         EApiErrorCode.FsIssuedOnCannotClear,
       );
       await expect(codeOf(update(year.id, { fsIssuedOn: '2026-03-21' }))).resolves.toBe(
-        EApiErrorCode.FiscalYearFieldLocked,
+        EApiErrorCode.FsIssueChangeNeedsApproval,
       );
       await expect(codeOf(update(year.id, { fsFileId: 'file-2' }))).resolves.toBe(
-        EApiErrorCode.FiscalYearFieldLocked,
+        EApiErrorCode.FsIssueChangeNeedsApproval,
       );
+      expect(approvals.submit).not.toHaveBeenCalled();
       await update(year.id, { fsIssuedOn: '2026-03-20', fsFileId: 'file-1' });
 
       expect(db.yearOf(year.id).fsIssuedOn).toEqual(day('2026-03-20'));
@@ -666,15 +681,89 @@ describe('FiscalYearWritesService', () => {
       ]);
     });
 
-    it('R33: a first file sent with another date is refused, date and file as they were', async () => {
+    it('E21: a first file sent with another date waits for the CEO, date and file as they were', async () => {
       const year = db.seed(2025, { fsIssuedOn: day('2026-03-20') });
 
-      await expect(
-        codeOf(update(year.id, { fsIssuedOn: '2026-03-21', fsFileId: 'file-1' })),
-      ).resolves.toBe(EApiErrorCode.FiscalYearFieldLocked);
+      await update(year.id, {
+        fsIssuedOn: '2026-03-21',
+        fsFileId: 'file-1',
+        approvalReason: 'Nộp lại báo cáo',
+      });
+
       expect(db.yearOf(year.id)).toMatchObject({ fsIssuedOn: day('2026-03-20'), fsFileId: null });
-      expect(files.attach).not.toHaveBeenCalled();
-      expect(auditLog.record).not.toHaveBeenCalled();
+      expect(approvals.submit).toHaveBeenCalledWith(
+        db,
+        expect.objectContaining({
+          data: { fsIssuedOn: '2026-03-21', fsFileId: 'file-1' },
+        }),
+        context,
+      );
+      expect(files.attach).toHaveBeenCalledWith(db, ['file-1'], fileOwner);
+    });
+
+    it('R32: while a change waits, a first file alone is not taken either', async () => {
+      const year = db.seed(2025, { fsIssuedOn: day('2026-03-20') });
+      approvals.findPending.mockResolvedValue([{ id: 'r-1', targetKey: year.id }]);
+
+      const failure: unknown = await update(year.id, { fsFileId: 'file-1' }).catch(
+        (error: unknown) => error,
+      );
+
+      expect(failure).toMatchObject({
+        code: EApiErrorCode.ApprovalTargetLocked,
+        mentions: [EApprovalTargetType.FiscalYear, '2025', EApprovalBlockedAction.Update],
+      });
+      expect(db.yearOf(year.id).fsFileId).toBeNull();
+    });
+  });
+
+  describe('a filled issue date or its file changed (3c, QT-87 c)', () => {
+    it('H27, H28: sent with the reason, the change waits; the year keeps its date and file', async () => {
+      const year = db.seed(2025, { fsIssuedOn: day('2026-03-30'), fsFileId: 'file-1' });
+      files.findRefs.mockResolvedValue([
+        { id: 'file-1', fileName: 'bctc-2025.pdf', sizeBytes: 1 },
+        { id: 'file-2', fileName: 'bctc-2025-v2.pdf', sizeBytes: 1 },
+      ]);
+
+      await update(year.id, {
+        fsIssuedOn: '2026-04-05',
+        fsFileId: 'file-2',
+        approvalReason: 'Nộp lại báo cáo',
+        evidenceFileIds: ['ev-1'],
+      });
+
+      expect(approvals.submit).toHaveBeenCalledWith(
+        db,
+        {
+          kind: EApprovalRequestKind.FsIssueDateChange,
+          companyId: HL,
+          targetType: EApprovalTargetType.FiscalYear,
+          targetKey: year.id,
+          targetLabel: '2025',
+          changes: [
+            { field: 'fsIssuedOn', before: '2026-03-30', after: '2026-04-05' },
+            { field: 'fsFile', before: 'bctc-2025.pdf', after: 'bctc-2025-v2.pdf' },
+          ],
+          data: { fsIssuedOn: '2026-04-05', fsFileId: 'file-2' },
+          reason: 'Nộp lại báo cáo',
+          evidenceFileIds: ['ev-1'],
+          requesterId: 'ktt-1',
+        },
+        context,
+      );
+      expect(db.yearOf(year.id)).toMatchObject({
+        fsIssuedOn: day('2026-03-30'),
+        fsFileId: 'file-1',
+      });
+      expect(notices.dispatch).toHaveBeenCalledWith(['request-notice']);
+    });
+
+    it('R29: a new date not after the end of the year is told before the send dialog', async () => {
+      const year = db.seed(2025, { fsIssuedOn: day('2026-03-30'), fsFileId: 'file-1' });
+
+      await expect(codeOf(update(year.id, { fsIssuedOn: '2025-12-31' }))).resolves.toBe(
+        EApiErrorCode.FsIssuedOnInvalid,
+      );
     });
   });
 

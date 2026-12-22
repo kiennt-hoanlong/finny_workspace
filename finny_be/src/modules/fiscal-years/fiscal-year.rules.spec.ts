@@ -9,6 +9,7 @@ import {
   findStatementsRefusal,
   isIssueDateValid,
   isPeriodStart,
+  isStatementsChangeAwaitingCeo,
   IStatements,
   IYearSpan,
   needsFirstYearConfirmation,
@@ -435,11 +436,17 @@ describe('findStatementsRefusal (luồng sửa 3, 3a, 3b, QT-87)', () => {
     expect(refusalOf({ fsIssuedOn: null }, filled)).toBe(EApiErrorCode.FsIssuedOnCannotClear);
   });
 
-  it('R20 (QT-93 h): a date once filled, or its file, is not changed here', () => {
-    expect(refusalOf({ fsIssuedOn: '2026-03-21' }, filled)).toBe(
-      EApiErrorCode.FiscalYearFieldLocked,
-    );
-    expect(refusalOf({ fsFileId: 'file-2' }, filled)).toBe(EApiErrorCode.FiscalYearFieldLocked);
+  it('H27, H28 (3c): a new date or a new file of a filled year passes the checks of 3a', () => {
+    expect(refusalOf({ fsIssuedOn: '2026-04-05' }, filled)).toBeUndefined();
+    expect(refusalOf({ fsFileId: 'file-2' }, filled)).toBeUndefined();
+  });
+
+  it('R29 (3a on the way of 3c): a new date not after the end of the year, or in the future', () => {
+    expect(refusalOf({ fsIssuedOn: '2025-12-31' }, filled)).toBe(EApiErrorCode.FsIssuedOnInvalid);
+    expect(refusalOf({ fsIssuedOn: '2026-12-18' }, filled)).toBe(EApiErrorCode.FsIssuedOnInvalid);
+  });
+
+  it('R20 (QT-93 h): the file of a filled year is never taken off', () => {
     expect(refusalOf({ fsFileId: null }, filled)).toBe(EApiErrorCode.FiscalYearFieldLocked);
   });
 
@@ -452,12 +459,12 @@ describe('findStatementsRefusal (luồng sửa 3, 3a, 3b, QT-87)', () => {
     ).toBeUndefined();
   });
 
-  it('R33: a first file sent with another date is refused whole', () => {
+  it('E21: a first file sent with another date passes, to wait for the CEO', () => {
     const missingFile = { fsIssuedOn: '2026-03-20', fsFileId: null };
 
-    expect(refusalOf({ fsIssuedOn: '2026-03-21', fsFileId: 'file-1' }, missingFile)).toBe(
-      EApiErrorCode.FiscalYearFieldLocked,
-    );
+    expect(
+      refusalOf({ fsIssuedOn: '2026-03-21', fsFileId: 'file-1' }, missingFile),
+    ).toBeUndefined();
   });
 
   it('sending back what is saved, or nothing, changes nothing', () => {
@@ -471,5 +478,30 @@ describe('findStatementsRefusal (luồng sửa 3, 3a, 3b, QT-87)', () => {
     expect(
       findStatementsRefusal({ asked: {}, saved: filled, endDate: '2026-03-31', today })?.code,
     ).toBe(EApiErrorCode.FsIssuedOnInvalid);
+  });
+});
+
+describe('isStatementsChangeAwaitingCeo (UC 4.3 ngoại lệ 3c, 3f, QT-87 c)', () => {
+  const filled = { fsIssuedOn: '2026-03-20', fsFileId: 'file-1' };
+  const missingFile = { fsIssuedOn: '2026-03-20', fsFileId: null };
+  const awaits = (asked: object, saved: IStatements): boolean =>
+    isStatementsChangeAwaitingCeo({ asked, saved });
+
+  it('H27, H28: a filled date changed, the file replaced, or both', () => {
+    expect(awaits({ fsIssuedOn: '2026-04-05' }, filled)).toBe(true);
+    expect(awaits({ fsFileId: 'file-2' }, filled)).toBe(true);
+    expect(awaits({ fsIssuedOn: '2026-04-05', fsFileId: 'file-2' }, filled)).toBe(true);
+  });
+
+  it('E21: a first file sent together with a new date', () => {
+    expect(awaits({ fsIssuedOn: '2026-04-05', fsFileId: 'file-1' }, missingFile)).toBe(true);
+  });
+
+  it('E22 (3f): a first file alone, the first date, or the saved values send back, do not', () => {
+    expect(awaits({ fsFileId: 'file-1' }, missingFile)).toBe(false);
+    expect(awaits({ fsIssuedOn: '2026-03-20', fsFileId: 'file-1' }, missingFile)).toBe(false);
+    expect(awaits({ fsIssuedOn: '2026-03-20' }, { fsIssuedOn: null, fsFileId: null })).toBe(false);
+    expect(awaits(filled, filled)).toBe(false);
+    expect(awaits({}, filled)).toBe(false);
   });
 });

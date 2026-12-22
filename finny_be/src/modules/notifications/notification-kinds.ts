@@ -3,6 +3,7 @@ import type {
   EControlSettingKey,
   ELedgerCheckType,
   EManualControlLevel,
+  EPeriodLockConditionCode,
 } from '@finny/shared';
 
 export const ENotificationKind = {
@@ -104,6 +105,24 @@ export const ENotificationKind = {
   CeoOptionChangedControl: 'CONTROL_CEO_OPTION_CHANGED',
   /** FIN-02 Bảng 3.1 dòng 10: an account's posting lock lifted on a regulation (QT-11 c). */
   AccountPostingUnlockedControl: 'CONTROL_ACCOUNT_POSTING_UNLOCKED',
+  /** FIN-02 Bảng 3.1 dòng 1, 2: a period locked, with its hash and what changed since its last lock. */
+  PeriodLockedControl: 'CONTROL_PERIOD_LOCKED',
+  /** FIN-02 Bảng 3.1 dòng 3: a period reopened at once (QT-20.1 e, QT-84 f). */
+  PeriodReopenedControl: 'CONTROL_PERIOD_REOPENED',
+  /** FIN-02 Bảng 3.1 dòng 4, issue #37 "Chưa có FIN-21": "Kiểm tra sổ" found the books changed. */
+  PeriodLedgerMismatchControl: 'CONTROL_PERIOD_LEDGER_MISMATCH',
+  /** FIN-02 Bảng 3.1 dòng 5: a period past its lock deadline, every week (QT-86 b). */
+  PeriodLockOverdueControl: 'CONTROL_PERIOD_LOCK_OVERDUE',
+  /** FIN-02 Bảng 3.1 dòng 6: a year's statements not filed in time, every week (QT-87 e). */
+  FsIssueOverdueControl: 'CONTROL_FS_ISSUE_OVERDUE',
+  /** FIN-02 Bảng 3.1 dòng 18: to the requester, the reopen request expired (QT-20.3 c). */
+  PeriodReopenExpired: 'PERIOD_REOPEN_EXPIRED',
+  /** FIN-02 Bảng 3.1 dòng 23: to the decider, the same. */
+  PeriodReopenExpiredDecider: 'PERIOD_REOPEN_EXPIRED_DECIDER',
+  /** FIN-02 Bảng 3.1 dòng 19: to the named chief accountant, fix and lock again (QT-86 d). */
+  PeriodRelockReminder: 'PERIOD_RELOCK_REMINDER',
+  /** FIN-02 Bảng 3.1 dòng 27: to the CEO of the other company, a reopening confirmed (QT-84 g). */
+  PeriodReopenConfirmedControl: 'CONTROL_PERIOD_REOPEN_CONFIRMED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -596,6 +615,74 @@ export interface INotificationPayloads {
   [ENotificationKind.ControlSettingChangedControl]: IControlSettingChangedNotice;
   [ENotificationKind.CeoOptionChangedControl]: IControlSettingChangedNotice;
   [ENotificationKind.AccountPostingUnlockedControl]: IAccountPostingUnlockedNotice;
+  [ENotificationKind.PeriodLockedControl]: IPeriodLockedNotice;
+  [ENotificationKind.PeriodReopenedControl]: IPeriodActionNotice;
+  [ENotificationKind.PeriodLedgerMismatchControl]: IPeriodLedgerMismatchNotice;
+  [ENotificationKind.PeriodLockOverdueControl]: IPeriodLockOverdueNotice;
+  [ENotificationKind.FsIssueOverdueControl]: IFsIssueOverdueNotice;
+  [ENotificationKind.PeriodReopenExpired]: IPeriodReopenExpiredNotice;
+  [ENotificationKind.PeriodReopenExpiredDecider]: IPeriodReopenExpiredNotice;
+  [ENotificationKind.PeriodRelockReminder]: IPeriodRelockReminderNotice;
+  [ENotificationKind.PeriodReopenConfirmedControl]: IPeriodActionNotice;
+}
+
+/** Something done to a period: who, when. The period is `YYYY-MM`. */
+export interface IPeriodActionNotice extends IControlNotice {
+  period: string;
+  companyName: string;
+}
+
+/** Bảng 3.1 dòng 4: `link` leads to the period list of its year with it selected. */
+export interface IPeriodLedgerMismatchNotice extends IPeriodActionNotice {
+  link: string | null;
+}
+
+/** QT-22 e: the entries numbered as they were added, amended or cancelled since the last lock. */
+/** A type, not an interface: nested in a payload, it must be readable as JSON. */
+export type TPeriodLedgerChange = {
+  previousLockedAt: string;
+  added: string[];
+  amended: string[];
+  cancelled: string[];
+};
+
+/** Bảng 3.1 dòng 1; dòng 2 when `change` is set (the hash differs from the last lock). */
+export interface IPeriodLockedNotice extends IPeriodActionNotice {
+  ledgerHash: string;
+  change: TPeriodLedgerChange | null;
+}
+
+export interface IPeriodLockOverdueNotice {
+  period: string;
+  companyName: string;
+  overdueDays: number;
+  /** yyyy-mm-dd. */
+  deadline: string;
+  unmet: EPeriodLockConditionCode[];
+}
+
+export interface IFsIssueOverdueNotice {
+  year: number;
+  companyName: string;
+  /** yyyy-mm-dd. */
+  yearEndDate: string;
+  days: number;
+}
+
+export interface IPeriodReopenExpiredNotice {
+  at: string;
+  period: string;
+  /** The period whose lock made the request expire. */
+  nextPeriod: string;
+  companyName: string;
+}
+
+export interface IPeriodRelockReminderNotice {
+  actor: string;
+  period: string;
+  companyName: string;
+  /** yyyy-mm-dd (QT-86 d). */
+  deadline: string;
 }
 
 /** FIN-02 Bảng 3.1 dòng 10: `regulationNo` only when it is a plain code (QT-84 d, issue #30). */

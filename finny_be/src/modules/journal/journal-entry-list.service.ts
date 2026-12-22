@@ -80,6 +80,7 @@ export class JournalEntryListService {
       companyId,
       status: { in: statuses },
       ...(query.fiscalYear === undefined ? {} : { fiscalYear: { is: { year: query.fiscalYear } } }),
+      ...(query.periodId === undefined ? {} : { periodId: query.periodId }),
       ...(words === ''
         ? {}
         : { id: { in: await this.search(companyId, statuses, words, canSeePayroll) } }),

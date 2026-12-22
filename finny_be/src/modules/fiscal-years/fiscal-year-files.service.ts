@@ -1,5 +1,6 @@
 import { EFiscalYearFileKind } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ReplacedFileOwnerType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 
@@ -45,6 +46,32 @@ export class FiscalYearFilesService {
       bytes: await this.storage.read(stored.storageKey),
       fileName: stored.fileName,
       contentType: stored.contentType,
+    };
+  }
+
+  /** QT-87 c: a statements file the year replaced, still downloadable ("Đã thay"). */
+  async readReplaced(
+    companyId: string,
+    yearId: string,
+    fileId: string,
+  ): Promise<IFiscalYearFileContent> {
+    const year = await this.prisma.fiscalYear.findFirst({
+      where: { id: yearId, companyId },
+      select: { id: true },
+    });
+    const replaced =
+      year &&
+      (await this.prisma.replacedFile.findFirst({
+        where: { ownerType: ReplacedFileOwnerType.FISCAL_YEAR, ownerId: year.id, fileId },
+        select: { file: { select: { storageKey: true, fileName: true, contentType: true } } },
+      }));
+    if (!replaced) {
+      throw new NotFoundException('File not found');
+    }
+    return {
+      bytes: await this.storage.read(replaced.file.storageKey),
+      fileName: replaced.file.fileName,
+      contentType: replaced.file.contentType,
     };
   }
 }

@@ -1,5 +1,6 @@
 export * from './access-review';
 export * from './account';
+export * from './accounting-period';
 export * from './accounting-lookups';
 export * from './accounting-overview';
 export * from './accounting-policy';

@@ -2,6 +2,7 @@ import { EApprovalTargetType, EControlSettingKey } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
+import { composeApprovalTargetPath } from './config';
 import { formatApprovalChange, formatApprovalTarget } from './format';
 
 const t = createI18n('vi').getFixedT('vi', 'approval');
@@ -67,5 +68,77 @@ describe('formatApprovalChange (Bảng 4.9b row 4)', () => {
     expect(
       formatApprovalChange({ field: 'maxCashBalance', before: null, after: '50000000' }, t),
     ).toBe('Mức tồn quỹ tối đa: 50.000.000');
+  });
+});
+
+describe('the two kinds of FIN-02 UC 4.4 and 4.3 3c', () => {
+  it('names the period to reopen as the screen writes it', () => {
+    expect(
+      formatApprovalTarget(
+        {
+          targetType: EApprovalTargetType.AccountingPeriod,
+          targetLabel: '2027-12',
+          targetId: 'p-1',
+        },
+        t,
+      ),
+    ).toBe('Kỳ 12/2027');
+  });
+
+  it('names the year whose issue date changes', () => {
+    expect(
+      formatApprovalTarget(
+        { targetType: EApprovalTargetType.FiscalYear, targetLabel: '2027', targetId: 'y-1' },
+        t,
+      ),
+    ).toBe('Năm tài chính 2027');
+  });
+
+  it('writes the reopening of a period as its status before and after', () => {
+    expect(formatApprovalChange({ field: 'status', before: 'LOCKED', after: 'OPEN' }, t)).toBe(
+      'Trạng thái: Đã khóa → Đang mở',
+    );
+  });
+
+  it('keeps a period label the backend already wrote', () => {
+    expect(
+      formatApprovalTarget(
+        {
+          targetType: EApprovalTargetType.AccountingPeriod,
+          targetLabel: '03/2026',
+          targetId: 'p-1',
+        },
+        t,
+      ),
+    ).toBe('Kỳ 03/2026');
+  });
+
+  it('writes the old and new issue date as days', () => {
+    expect(
+      formatApprovalChange({ field: 'fsIssuedOn', before: '2028-03-28', after: '2028-04-05' }, t),
+    ).toBe('Ngày phát hành báo cáo tài chính năm: 28/03/2028 → 05/04/2028');
+  });
+
+  it('writes the old and new statements file by name', () => {
+    expect(
+      formatApprovalChange(
+        { field: 'fsFile', before: 'bctc-2027.pdf', after: 'bctc-2027-v2.pdf' },
+        t,
+      ),
+    ).toBe('Tệp báo cáo tài chính đã nộp: bctc-2027.pdf → bctc-2027-v2.pdf');
+  });
+});
+
+describe('"Mở bản ghi đích" of the two kinds of FIN-02', () => {
+  it('opens the list of years, on the year whose issue date changes', () => {
+    expect(composeApprovalTargetPath(EApprovalTargetType.FiscalYear, 'y-2027')).toBe(
+      '/catalogs/fiscal-years?year=y-2027',
+    );
+  });
+
+  it('opens the list of years for a period: its year is not in the request', () => {
+    expect(composeApprovalTargetPath(EApprovalTargetType.AccountingPeriod, 'p-1')).toBe(
+      '/catalogs/fiscal-years',
+    );
   });
 });

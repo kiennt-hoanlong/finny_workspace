@@ -38,7 +38,16 @@ import {
   IAccountExport,
   IAccountingLookups,
   IAccountingOverview,
-  IAccountingPeriodView,
+  IAccountingPeriodListItem,
+  EPeriodLockAction,
+  ELedgerCheckType,
+  EPeriodLedgerCheckOutcome,
+  EPeriodLockConditionCode,
+  EPeriodReopenOutcome,
+  IPeriodLedgerCheckResult,
+  IPeriodLockEventView,
+  IPeriodLockPreview,
+  IPeriodReopenResult,
   IAccountRaisePreview,
   IAccountView,
   IApiFieldError,
@@ -57,7 +66,7 @@ import {
   IEmployeeLookup,
   IFiscalYearDefaults,
   IFiscalYearFile,
-  IFiscalYearView,
+  IFiscalYearDetail,
   ILoginResult,
   IPaginationMeta,
   IPartner,
@@ -477,6 +486,9 @@ export const fieldsRejectedSchema = z.looseObject({
 /** The body of a refusal that names what its message quotes. */
 export const mentionsSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
 
+/** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
+export const errorCodeSchema = z.looseObject({ code: z.string() });
+
 /** A ratio as answers show it: a percentage with two decimals and a dot (`92.00`). */
 const ownershipRatioSchema = z
   .string()
@@ -857,7 +869,17 @@ export const fiscalYearSchema = z.strictObject({
   areDatesLocked: z.boolean(),
   isFirstPeriodLocked: z.boolean(),
   updatedAt: z.iso.datetime(),
-}) satisfies z.ZodType<IFiscalYearView>;
+  pendingStatementsChange: z
+    .strictObject({
+      requestId: z.uuid(),
+      fsIssuedOn: calendarDaySchema.nullable(),
+      fsFile: fiscalYearFileSchema.nullable(),
+      requesterName: z.string(),
+      canWithdraw: z.boolean(),
+    })
+    .nullable(),
+  replacedFsFiles: z.array(fiscalYearFileSchema.extend({ replacedAt: z.iso.datetime() })),
+}) satisfies z.ZodType<IFiscalYearDetail>;
 
 export const accountingPeriodSchema = z.strictObject({
   id: z.uuid(),
@@ -868,7 +890,82 @@ export const accountingPeriodSchema = z.strictObject({
   isPreLocked: z.boolean(),
   lockedByName: z.string().nullable(),
   lockedAt: z.iso.datetime().nullable(),
-}) satisfies z.ZodType<IAccountingPeriodView>;
+  ledgerHash: z.string().length(64).nullable(),
+  pendingReopen: z
+    .strictObject({ requestId: z.uuid(), requesterName: z.string(), canWithdraw: z.boolean() })
+    .nullable(),
+  rights: z.strictObject({
+    canLock: z.boolean(),
+    canReopen: z.boolean(),
+    reopenNeedsApproval: z.boolean(),
+    canCheckLedger: z.boolean(),
+  }),
+}) satisfies z.ZodType<IAccountingPeriodListItem>;
+
+/** FIN-02 UC 4.4: the "Khóa kỳ" dialog. */
+export const periodLockPreviewSchema = z.strictObject({
+  periodId: z.uuid(),
+  period: z.string(),
+  companyName: z.string(),
+  conditions: z.array(
+    z.strictObject({
+      number: z.number().int(),
+      code: z.enum(EPeriodLockConditionCode),
+      isMet: z.boolean(),
+      mentions: z.array(z.string()),
+      isAwaitingSource: z.boolean(),
+      blockingPeriod: z
+        .strictObject({ periodId: z.uuid(), fiscalYearId: z.uuid(), period: z.string() })
+        .optional(),
+      reconciliation: z
+        .strictObject({ runId: z.uuid(), isFinished: z.boolean(), discrepancyCount: z.number() })
+        .optional(),
+      openIncidents: z
+        .array(
+          z.strictObject({
+            id: z.string(),
+            checkType: z.enum(ELedgerCheckType),
+            period: z.strictObject({
+              id: z.uuid(),
+              startDate: calendarDaySchema,
+              endDate: calendarDaySchema,
+            }),
+            openedAt: z.iso.datetime(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+  areConditionsMet: z.boolean(),
+  unclassifiedCash: z.strictObject({ count: z.number(), total: z.number() }).nullable(),
+  canOpenUnclassifiedCash: z.boolean(),
+  expiringReopen: z.strictObject({ requestId: z.uuid(), period: z.string() }).nullable(),
+}) satisfies z.ZodType<IPeriodLockPreview>;
+
+export const periodReopenResultSchema = z.strictObject({
+  outcome: z.enum(EPeriodReopenOutcome),
+  period: accountingPeriodSchema,
+}) satisfies z.ZodType<IPeriodReopenResult>;
+
+export const periodLockEventSchema = z.strictObject({
+  id: z.uuid(),
+  action: z.enum(EPeriodLockAction),
+  actorName: z.string(),
+  occurredAt: z.iso.datetime(),
+  reason: z.string().nullable(),
+  ledgerHash: z.string().nullable(),
+  unclassifiedCashCount: z.number(),
+  unclassifiedCashTotal: z.number(),
+  isLedgerChanged: z.boolean(),
+}) satisfies z.ZodType<IPeriodLockEventView>;
+
+export const periodLedgerCheckSchema = z.strictObject({
+  periodId: z.uuid(),
+  period: z.string(),
+  isMatched: z.boolean(),
+  outcome: z.enum(EPeriodLedgerCheckOutcome),
+  checkedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPeriodLedgerCheckResult>;
 
 export const fiscalYearDefaultsSchema = z.strictObject({
   isFirstYear: z.boolean(),

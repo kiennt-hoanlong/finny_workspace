@@ -43,7 +43,8 @@
     "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang",
     "auditLogWriteFailed": "Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại",
     "ledgerBusy": "Sổ của công ty đang được ghi bởi thao tác khác nên chưa lưu gì. Hãy thử lại sau ít phút",
-    "changedSinceRead": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang"
+    "changedSinceRead": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
+    "unexpectedWithCode": "Hệ thống gặp lỗi, mã tra cứu {{code}}. Hãy thử lại hoặc gửi mã này cho quản trị viên"
   },
   "notFound": {
     "title": "Không tìm thấy trang",

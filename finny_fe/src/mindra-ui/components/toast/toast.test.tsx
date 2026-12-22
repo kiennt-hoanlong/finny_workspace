@@ -5,10 +5,16 @@ import { useToast } from './toast-context';
 
 import type { TToastTone } from './toast-context';
 
-const Trigger = ({ message, tone }: { message: string; tone?: TToastTone }) => {
+interface ITriggerProps {
+  message: string;
+  tone?: TToastTone;
+  description?: string;
+}
+
+const Trigger = ({ message, tone, description }: ITriggerProps) => {
   const { showToast } = useToast();
   return (
-    <button onClick={() => showToast(message, tone)} type="button">
+    <button onClick={() => showToast(message, tone, description)} type="button">
       show
     </button>
   );
@@ -34,6 +40,16 @@ describe('ToastProvider', () => {
     renderToast();
     act(() => screen.getByRole('button').click());
     expect(screen.getByRole('status')).toHaveTextContent('Đã lưu pháp nhân MDR');
+  });
+
+  it('shows a second line under the sentence (Figma "Toast" Description)', () => {
+    render(
+      <ToastProvider>
+        <Trigger description="Lý do: Sửa BT-2027-00012" message="Đã gửi" />
+      </ToastProvider>,
+    );
+    act(() => screen.getByRole('button').click());
+    expect(screen.getByRole('status')).toHaveTextContent('Đã gửiLý do: Sửa BT-2027-00012');
   });
 
   it('announces a refusal as an alert', () => {

@@ -1,5 +1,5 @@
 import { ELockStatus } from '@finny/shared';
-import { toAccountingPeriodView, toFiscalYearView, TFiscalYearRow } from './fiscal-year.view';
+import { toFiscalYearView, TFiscalYearRow } from './fiscal-year.view';
 
 const day = (date: string): Date => new Date(`${date}T00:00:00Z`);
 const period = (status: ELockStatus, lockEvents = 0) => ({ status, _count: { lockEvents } });
@@ -76,32 +76,6 @@ describe('toFiscalYearView', () => {
       taxNoticeDate: '2025-07-15',
       fsIssuedOn: '2026-03-20',
       fsFile: file,
-    });
-  });
-});
-
-describe('toAccountingPeriodView', () => {
-  it('H02 (QT-14.1 c): a period locked from the start has nobody who locked it', () => {
-    expect(
-      toAccountingPeriodView({
-        id: 'p-1',
-        number: 1,
-        startDate: day('2025-01-01'),
-        endDate: day('2025-01-31'),
-        status: ELockStatus.Locked,
-        isPreLocked: true,
-        lockedBy: null,
-        lockedAt: null,
-      }),
-    ).toEqual({
-      id: 'p-1',
-      number: 1,
-      startDate: '2025-01-01',
-      endDate: '2025-01-31',
-      status: ELockStatus.Locked,
-      isPreLocked: true,
-      lockedByName: null,
-      lockedAt: null,
     });
   });
 });
