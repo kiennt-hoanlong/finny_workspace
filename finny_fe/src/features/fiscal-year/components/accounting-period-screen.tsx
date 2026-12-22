@@ -1,32 +1,34 @@
-import { ELockStatus } from '@finny/shared';
+import { useState } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { formatVnDateTime, isApiError } from '@/lib';
-import {
-  Badge,
-  Callout,
-  Card,
-  cn,
-  DataGrid,
-  formatIsoAsVnDate,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-} from '@mindra-ui';
+import { isApiError } from '@/lib';
+import { Badge, Callout, Card, cn, useToast } from '@mindra-ui';
 
-import { useFiscalYearPeriodsQuery, useFiscalYearQuery } from '../hooks';
+import {
+  useFiscalYearPeriodsQuery,
+  useFiscalYearQuery,
+  usePeriodFilter,
+  usePeriodPageParams,
+  useSelectedPeriod,
+} from '../hooks';
 import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
+import { usePeriodLedgerCheck } from '../use-period-actions';
+import { AccountingPeriodTable } from './accounting-period-table';
 import { FiscalYearBreadcrumb } from './fiscal-year-breadcrumb';
 import { FiscalYearNotices } from './fiscal-year-notices';
+import { LockStatusFilter } from './fiscal-year-status-filter';
 import styles from './fiscal-year.module.css';
+import { PeriodDialogs } from './period-dialogs';
+import { PeriodIssuedNote } from './period-issued-note';
 
-import type { IAccountingPeriodView } from '@finny/shared';
+import type { IAccountingPeriodListItem, IFiscalYearDetail } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { TFiscalYearNotice } from '../schemas';
+import type { TPeriodAction } from './accounting-period-table';
+import type { IPeriodDialog } from './period-dialogs';
 
 interface IAccountingPeriodScreenProps {
   /** The id of the year, from the address. */
@@ -38,50 +40,98 @@ interface IAccountingPeriodScreenProps {
   renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
 }
 
-/**
- * The periods of a year, to read (Figma 752:24732). A period locked from the start has nobody
- * who locked it (QT-14.1 c) and says why in "Ghi chú" (issue #16). Locking and reopening come with UC 4.4.
- */
-const AccountingPeriodTable = ({ periods }: { periods: IAccountingPeriodView[] }) => {
+interface IPeriodListViewProps {
+  year: IFiscalYearDetail;
+  periods: IAccountingPeriodListItem[];
+  arrivalNotices: readonly TFiscalYearNotice[];
+}
+
+/** The title, the filter, the list and the dialogs of its rows, once both reads are here. */
+const PeriodListView = ({ year, periods, arrivalNotices }: IPeriodListViewProps) => {
   const { t } = useTranslation('fiscalYear');
+  const company = useSessionQuery().data?.activeCompany;
+  const [params, setParams] = usePeriodPageParams();
+  const { selectedId, select } = useSelectedPeriod();
+  const { showToast } = useToast();
+  const [dialog, setDialog] = useState<IPeriodDialog | null>(null);
+  const [notices, setNotices] = useState<readonly TFiscalYearNotice[]>(arrivalNotices);
+  const check = usePeriodLedgerCheck((notice) => setNotices([notice]));
+
+  // QT-93 a, c: the dialog closes, the toast says what was done, the row is selected.
+  const handleDone = (
+    period: IAccountingPeriodListItem,
+    text: string,
+    description?: string,
+  ): void => {
+    setDialog(null);
+    showToast(text, 'success', description);
+    select(period);
+  };
+  // Khóa 5a (Figma 1475:266945): the dialog closes, the page says nothing changed.
+  const handleFailed = (text: string): void => {
+    setDialog(null);
+    setNotices([{ text, tone: 'destructive' }]);
+  };
+  const handleAction = (action: TPeriodAction, period: IAccountingPeriodListItem): void => {
+    if (action === 'checkLedger') check.mutate(period.id);
+    else setDialog({ action, period });
+  };
 
   return (
-    <DataGrid>
-      <GridHead>
-        <GridRow>
-          <GridHeaderCell type="number">{t('period.number')}</GridHeaderCell>
-          <GridHeaderCell>{t('period.startDate')}</GridHeaderCell>
-          <GridHeaderCell>{t('period.endDate')}</GridHeaderCell>
-          <GridHeaderCell>{t('period.status')}</GridHeaderCell>
-          <GridHeaderCell>{t('period.lockedBy')}</GridHeaderCell>
-          <GridHeaderCell>{t('period.lockedAt')}</GridHeaderCell>
-          <GridHeaderCell>{t('period.note')}</GridHeaderCell>
-        </GridRow>
-      </GridHead>
-      <GridBody>
-        {periods.map((period) => (
-          <GridRow key={period.id}>
-            <GridCell type="number">{period.number}</GridCell>
-            <GridCell>{formatIsoAsVnDate(period.startDate)}</GridCell>
-            <GridCell>{formatIsoAsVnDate(period.endDate)}</GridCell>
-            <GridCell type="status">
-              <Badge variant={period.status === ELockStatus.Open ? 'success' : 'secondary'}>
-                {t(`status.${period.status}`)}
-              </Badge>
-            </GridCell>
-            <GridCell>{period.lockedByName}</GridCell>
-            <GridCell>
-              {period.lockedAt ? formatVnDateTime(new Date(period.lockedAt)) : null}
-            </GridCell>
-            <GridCell>{period.isPreLocked ? t('period.preLockedNote') : null}</GridCell>
-          </GridRow>
-        ))}
-      </GridBody>
-    </DataGrid>
+    <div className={styles.screen}>
+      <FiscalYearBreadcrumb year={year.year} />
+      <header className={styles.header}>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>
+          {t('period.title', { year: year.year })}
+        </h1>
+        {company ? <Badge variant="secondary">{company.name}</Badge> : null}
+      </header>
+      <FiscalYearNotices notices={notices} />
+      <div>
+        <LockStatusFilter
+          value={params.status}
+          onChange={(status) => {
+            void setParams({ status });
+          }}
+        />
+      </div>
+      <Card className={styles.tableCard}>
+        <div className={styles.cardHeader}>
+          <h2 className={cn(styles.cardTitle, 'mindra-text-base-semibold')}>
+            {t('period.cardTitle')}
+          </h2>
+          <span className={cn(styles.cardAside, 'mindra-text-sm-regular')}>
+            {t('period.count', { count: year.periodCount })}
+          </span>
+        </div>
+        <div className={styles.tableScroll}>
+          <AccountingPeriodTable
+            canWrite={company?.isActive !== false}
+            checkingId={check.isPending ? (check.variables ?? null) : null}
+            onAction={handleAction}
+            periods={periods}
+            selectedId={selectedId}
+          />
+        </div>
+        {periods.length === 0 ? (
+          <p className={cn(styles.empty, styles.muted, 'mindra-text-sm-regular')}>
+            {t('period.empty')}
+          </p>
+        ) : null}
+      </Card>
+      <PeriodIssuedNote periods={periods} year={year} />
+      <PeriodDialogs
+        dialog={dialog}
+        fiscalYear={year}
+        onClose={() => setDialog(null)}
+        onDone={handleDone}
+        onFailed={handleFailed}
+      />
+    </div>
   );
 };
 
-/** "Danh mục › Năm và kỳ › 2027": the periods of one year (UC 4.3 bước 7). */
+/** "Danh mục › Năm và kỳ › 2027": the periods of one year (UC 4.3 bước 7, UC 4.4). */
 export const AccountingPeriodScreen = ({
   yearId,
   notices,
@@ -89,14 +139,11 @@ export const AccountingPeriodScreen = ({
   notFound,
   renderError,
 }: IAccountingPeriodScreenProps) => {
-  const { t } = useTranslation('fiscalYear');
-  const company = useSessionQuery().data?.activeCompany;
+  const filter = usePeriodFilter();
   const yearQuery = useFiscalYearQuery(yearId);
-  const periodsQuery = useFiscalYearPeriodsQuery(yearId);
+  const periodsQuery = useFiscalYearPeriodsQuery(yearId, filter);
   const errorText = useFiscalYearErrorText();
   const error = yearQuery.error ?? periodsQuery.error;
-  const year = yearQuery.data;
-  const periods = periodsQuery.data;
 
   if (error) {
     if (isApiError(error, 404)) return notFound;
@@ -110,31 +157,8 @@ export const AccountingPeriodScreen = ({
       requestId: isApiError(error) ? error.requestId : undefined,
     });
   }
-  if (!year || !periods) return loading;
-
+  if (!yearQuery.data || !periodsQuery.data) return loading;
   return (
-    <div className={styles.screen}>
-      <FiscalYearBreadcrumb year={year.year} />
-      <header className={styles.header}>
-        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>
-          {t('period.title', { year: year.year })}
-        </h1>
-        {company ? <Badge variant="secondary">{company.name}</Badge> : null}
-      </header>
-      <FiscalYearNotices notices={notices} />
-      <Card className={styles.tableCard}>
-        <div className={styles.cardHeader}>
-          <h2 className={cn(styles.cardTitle, 'mindra-text-base-semibold')}>
-            {t('period.cardTitle')}
-          </h2>
-          <span className={cn(styles.cardAside, 'mindra-text-sm-regular')}>
-            {t('period.count', { count: periods.length })}
-          </span>
-        </div>
-        <div className={styles.tableScroll}>
-          <AccountingPeriodTable periods={periods} />
-        </div>
-      </Card>
-    </div>
+    <PeriodListView arrivalNotices={notices} periods={periodsQuery.data} year={yearQuery.data} />
   );
 };

@@ -28,6 +28,7 @@ import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
 import { PartnersModule } from './modules/partners/partners.module';
+import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
@@ -89,6 +90,7 @@ import { RedisModule } from './redis/redis.module';
     DepartmentsModule,
     AccountsModule,
     FiscalYearsModule,
+    PeriodLocksModule,
     CurrenciesModule,
     ApprovalsModule,
     CashSourcesModule,

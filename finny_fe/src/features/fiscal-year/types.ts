@@ -1,4 +1,4 @@
-import type { IUpdateFiscalYearInput } from '@finny/shared';
+import type { IPeriodLockInput, IPeriodReopenInput, IUpdateFiscalYearInput } from '@finny/shared';
 
 export interface IUpdateFiscalYearVariables {
   id: string;
@@ -41,13 +41,21 @@ export interface IFiscalYearFormRules {
   areDatesLocked: boolean;
   /** QT-14.1 e. */
   isFirstPeriodLocked: boolean;
-  /** The issue date is filled: changing it is a request to the CEO (3c, US-03). */
-  isIssueDateLocked: boolean;
   /**
-   * The statements are attached: replacing them is a request too (3c). A year with an issue date
-   * and no file yet ("Thiếu tệp") still takes its file (issue #13).
+   * 4.3 3c, QT-93 f: a change of the issue date or the statements waits for the CEO, so both are
+   * read only. A filled date or an attached file otherwise changes through the send dialog.
    */
-  isFsFileLocked: boolean;
+  isStatementsChangePending: boolean;
   /** The start date "Mở năm tài chính" filled, which its hint explains; `null` on "Sửa". */
   filledStartDate: string | null;
+}
+
+export interface ILockPeriodVariables {
+  id: string;
+  input: IPeriodLockInput;
+}
+
+export interface IReopenPeriodVariables {
+  id: string;
+  input: IPeriodReopenInput;
 }

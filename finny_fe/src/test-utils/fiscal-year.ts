@@ -1,9 +1,13 @@
 import { ELockStatus } from '@finny/shared';
 
-import type { IAccountingPeriodView, IFiscalYearView } from '@finny/shared';
+import type {
+  IAccountingPeriodListItem,
+  IAccountingPeriodRights,
+  IFiscalYearDetail,
+} from '@finny/shared';
 
 /** A fiscal year for tests: 2025 of Hoàn Long, the first year, kept on Finny from 07/2025. */
-export const makeFiscalYear = (overrides: Partial<IFiscalYearView> = {}): IFiscalYearView => ({
+export const makeFiscalYear = (overrides: Partial<IFiscalYearDetail> = {}): IFiscalYearDetail => ({
   id: 'y-2025',
   year: 2025,
   startDate: '2025-01-01',
@@ -21,13 +25,23 @@ export const makeFiscalYear = (overrides: Partial<IFiscalYearView> = {}): IFisca
   areDatesLocked: false,
   isFirstPeriodLocked: false,
   updatedAt: '2026-12-16T00:00:00.000Z',
+  pendingStatementsChange: null,
+  replacedFsFiles: [],
   ...overrides,
 });
+
+/** What a viewer with View only may do on a period: nothing but "Lịch sử". */
+export const NO_PERIOD_RIGHTS: IAccountingPeriodRights = {
+  canLock: false,
+  canReopen: false,
+  reopenNeedsApproval: false,
+  canCheckLedger: false,
+};
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
 /** The twelve months of a calendar year, the first `preLocked` of them locked from the start. */
-export const makeMonthlyPeriods = (year: number, preLocked = 0): IAccountingPeriodView[] =>
+export const makeMonthlyPeriods = (year: number, preLocked = 0): IAccountingPeriodListItem[] =>
   Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -41,5 +55,8 @@ export const makeMonthlyPeriods = (year: number, preLocked = 0): IAccountingPeri
       isPreLocked,
       lockedByName: null,
       lockedAt: null,
+      ledgerHash: null,
+      pendingReopen: null,
+      rights: NO_PERIOD_RIGHTS,
     };
   });

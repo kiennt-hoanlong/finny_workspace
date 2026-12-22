@@ -45,7 +45,13 @@
     "stay": "Stay",
     "leave": "Leave anyway",
     "pickDate": "Pick a date",
-    "chooseFile": "Choose file"
+    "chooseFile": "Choose file",
+    "lock": "Lock period",
+    "reopen": "Reopen period",
+    "history": "History",
+    "checkLedger": "Check ledger",
+    "withdraw": "Withdraw request",
+    "close": "Close"
   },
   "field": {
     "company": "Company",
@@ -87,7 +93,14 @@
     "opened": "Opened fiscal year {{year}} of {{company}}, {{count}} periods created",
     "saved": "Saved fiscal year {{year}}",
     "deleted": "Deleted fiscal year {{year}}",
-    "missingFsFile": "The filed financial statements are not attached. Please attach the file"
+    "missingFsFile": "The filed financial statements are not attached. Please attach the file",
+    "locked": "Locked period {{period}} of {{company}}",
+    "reopened": "Reopened period {{period}} of {{company}}",
+    "reopenSent": "Sent to the CEO to confirm reopening period {{period}} of {{company}}",
+    "reopenWithdrawn": "Withdrew the request to reopen period {{period}} of {{company}}",
+    "issueDateSent": "Sent to the CEO to confirm the issue date of the {{year}} financial statements",
+    "issueDateWithdrawn": "Withdrew the request to change the issue date of the {{year}} financial statements",
+    "reason": "Reason: {{reason}}"
   },
   "period": {
     "title": "Periods of fiscal year {{year}}",
@@ -100,7 +113,13 @@
     "lockedBy": "Locked by",
     "lockedAt": "Locked at",
     "note": "Note",
-    "preLockedNote": "Before the first period on Finny"
+    "preLockedNote": "Before the first period on Finny",
+    "empty": "No matching period. Change the filter",
+    "pendingReopen": "Waiting for the CEO to confirm the reopening",
+    "actionSeparator": " · ",
+    "actionsOf": "{{actions}}, period {{period}}",
+    "issuedTitle": "The {{year}} financial statements were issued on {{date}}",
+    "issuedNote": "Reopening a period of this year needs the CEO to confirm. Period {{period}} stays locked until the CEO confirms."
   },
   "error": {
     "yearRequired": "Year is missing. Enter Year",
@@ -132,6 +151,94 @@
     "FISCAL_YEAR_REMOVED_NO_ROLE": "Fiscal year {{year}} was deleted by {{name}} at {{time}}. Reload the page",
     "fileTooLarge": "File {{name}} is larger than 20 MB. Make it smaller or choose another file",
     "UPLOAD_FILE_TOO_LARGE": "File {{name}} is larger than 20 MB. Make it smaller or choose another file",
-    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again"
+    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again",
+    "PERIOD_ALREADY_LOCKED": "Period {{period}} is locked already. Reload the page to see its new status",
+    "PERIOD_NOT_LOCKED": "Period {{period}} is open. Reload the page",
+    "PERIOD_REOPEN_PENDING": "Period {{period}} already has a reopen request waiting for the CEO",
+    "PERIOD_PRE_LOCKED": "Period {{period}} is before the first period on Finny and cannot be reopened. Choose a period from {{first}} on",
+    "PERIOD_NOT_LAST_LOCKED": "Only the period locked last can be reopened. Reopen period {{period}} first",
+    "PERIOD_REOPEN_REASON_REQUIRED": "No Reason entered. Enter a Reason",
+    "reopenForbidden": "You may not reopen periods at {{company}}. Contact an administrator"
+  },
+  "periodLock": {
+    "title": "Lock period",
+    "question": "Lock period {{period}} of {{company}}? Nothing can be posted to it once locked",
+    "periodField": "Accounting period",
+    "actionField": "Action",
+    "conditions": "Conditions to lock the period",
+    "condition": {
+      "PREVIOUS_PERIODS_LOCKED": "Every earlier period is locked",
+      "NO_DRAFT_ENTRIES": "No draft entry left in the period",
+      "BALANCES_RECONCILED": "The balance reconciliation just run has no difference",
+      "CHIEF_ACCOUNTANT_NAMED": "A chief accountant is named",
+      "EXCEPTION_REPORT_SEEN": "The exception report of the period was confirmed as seen",
+      "NO_OPEN_INCIDENT": "No unresolved data incident"
+    },
+    "conditionLine": "{{number}}. {{label}}",
+    "met": "Met",
+    "unmet": "Not met",
+    "unmetText": {
+      "PREVIOUS_PERIODS_LOCKED": "Period {{period}} cannot be locked yet: period {{previous}} is still open. Lock the earlier periods first",
+      "NO_DRAFT_ENTRIES": "Period {{period}} still has {{count}} draft entries. Post or delete them, then lock the period",
+      "CHIEF_ACCOUNTANT_NAMED": "{{company}} has no chief accountant named. Ask an administrator at Hoàn Long to name one in the company details, then lock the period",
+      "BALANCES_RECONCILED": "The balance reconciliation of {{company}} just run has {{count}} unresolved differences. Ask the chief accountant to resolve them, then lock the period",
+      "BALANCES_RECONCILED_UNFINISHED": "The balance reconciliation has not finished, so period {{period}} cannot be locked yet. Press Lock period again in a few minutes",
+      "NO_OPEN_INCIDENT": "{{company}} has an unresolved data incident. Wait for the CEO to confirm its conclusion, then lock the period"
+    },
+    "openDrafts": "Open the general journal",
+    "unclassifiedTitle": "Period {{period}} still has {{count}} unclassified cash lines, total {{total}}",
+    "openUnclassified": "Open the unclassified cash lines",
+    "reason": "Reason",
+    "reasonPlaceholder": "Add a note if needed",
+    "reasonHint": "The ledger check code of the period is sent to the CEO in the control notice.",
+    "reasonCut": "The reason is at most 1,000 characters; the extra was cut. Please check it",
+    "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
+    "failed": "Locking the period failed, nothing changed. Please try again",
+    "unclassifiedNote": "Their indicators cannot be changed once the period is locked. Fix the indicators before locking",
+    "openPeriod": "Open period {{period}}",
+    "openCompany": "Open company details",
+    "openReconciliation": "Open the reconciliation result",
+    "openIncident": "Open the data incident",
+    "expiryTitle": "Period {{previous}} has a reopen request waiting for the CEO",
+    "expiryNote": "Locking period {{period}} will make that request expire. Lock anyway?"
+  },
+  "periodReopen": {
+    "title": "Reopen period",
+    "description": "Reopen period {{period}} of {{company}}? The period goes back to open and the CEO is told at once",
+    "reasonPlaceholder": "Name the entries to fix, no amounts.",
+    "orderTitle": "Reopened in reverse order",
+    "orderNote": "Only the period locked last can be reopened. The ledger check code is cleared from the period; the old value stays in the history.",
+    "sendNote": "The period stays locked until the CEO confirms. Name the entries to fix and why the financial statements must be filed again, no amounts",
+    "withdrawQuestion": "Withdraw the request to reopen period {{period}}?",
+    "withdrawConsequence": "Period {{period}} stays locked.",
+    "failed": "Reopening the period failed, nothing changed. Please try again",
+    "blockedTitle": "Period {{period}} cannot be reopened yet",
+    "password": "Reopening a period needs your password again. Enter the password you use now"
+  },
+  "periodHistory": {
+    "title": "History of period {{period}}",
+    "description": "{{company}} · locks and reopenings, newest first",
+    "action": "Action",
+    "actor": "By",
+    "time": "Time",
+    "reason": "Reason",
+    "hash": "Ledger check code",
+    "actionName": {
+      "LOCK": "Lock period",
+      "REOPEN": "Reopen period",
+      "REBASELINE": "New baseline after an incident"
+    },
+    "ledgerChanged": "The ledger changed since the previous lock",
+    "unclassified": "{{count}} unclassified cash lines left, total {{total}}"
+  },
+  "ledgerCheck": {
+    "matched": "The ledger of period {{period}} has not changed since it was locked",
+    "changed": "The ledger of period {{period}} was changed outside Finny after it was locked. Finny has told the CEO. Ask the chief accountant to check the ledger of this period"
+  },
+  "issueDate": {
+    "sendLabel": "of {{year}}",
+    "replaced": "Replaced",
+    "withdrawQuestion": "Withdraw the request to change the issue date of the {{year}} financial statements?",
+    "withdrawConsequence": "The issue date and the statements file stay as they are."
   }
 }

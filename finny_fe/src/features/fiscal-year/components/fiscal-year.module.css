@@ -218,3 +218,82 @@
   outline: var(--mindra-border-width-2) solid var(--mindra-ring);
   outline-offset: var(--mindra-border-width-2);
 }
+
+/* "Khóa kỳ" (Figma 743:99905): the six conditions, one line each, the badge on the right. */
+.conditions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--mindra-input-border-width) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  list-style: none;
+}
+
+.condition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mindra-space-1) var(--mindra-space-3);
+  align-items: start;
+  padding: var(--mindra-space-2) var(--mindra-space-3);
+}
+
+.condition + .condition {
+  border-top: var(--mindra-input-border-width) solid var(--mindra-border);
+}
+
+.conditionDetail {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  gap: var(--mindra-space-1);
+  align-items: flex-start;
+}
+
+.conditionText {
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
+.textLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.textLink:hover {
+  text-decoration: underline;
+}
+
+.changedLabel {
+  color: var(--mindra-warning-strong);
+}
+
+.hash {
+  font-family: var(--mindra-font-family-mono);
+  white-space: nowrap;
+}
+
+/* "Lịch sử" (Figma 752:24732): five columns. */
+.wideDialog {
+  width: min(55rem, 100%);
+}
+
+/* QT-87 c: the statements files replaced, under the current one. */
+.replacedFiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Dialog Type=Blocked (Figma 1475:267726): 512 wide, the lock icon above the title. */
+.blockedDialog {
+  width: min(32rem, 100%);
+}
+
+.blockedIcon {
+  width: var(--mindra-space-6);
+  height: var(--mindra-space-6);
+}

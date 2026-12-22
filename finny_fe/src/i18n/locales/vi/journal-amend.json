@@ -20,7 +20,7 @@
     "close": "Đóng"
   },
   "blocker": {
-    "PERIOD_LOCKED": "Kỳ {{period}} đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi {{verb}}",
+    "PERIOD_LOCKED": "Kỳ {{period}} đã khóa nên không {{verb}} được bút toán. Hãy nhờ Kế toán trưởng mở lại kỳ rồi {{verb}}",
     "FINANCIAL_STATEMENTS_ISSUED": "Năm {{year}} đã phát hành báo cáo tài chính. Hãy lập bút toán sửa sai sót ghi vào năm đang mở",
     "PENDING_REVERSAL_DRAFT": "{{entryNumber}} đang có bút toán đảo chờ ghi sổ. Hãy ghi sổ hoặc xóa bút toán đảo đó trước",
     "REVERSAL_YEAR_HAS_NO_OPEN_PERIOD": "Năm {{year}} không còn kỳ đang mở. Hãy nhờ người có quyền Mở lại kỳ {{period}} ở FIN-02 mở lại kỳ",

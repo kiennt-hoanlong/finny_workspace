@@ -1,16 +1,27 @@
 import {
   EFiscalYearFileKind,
+  ELedgerCheckType,
   ELockStatus,
+  EPeriodLedgerCheckOutcome,
+  EPeriodLockAction,
+  EPeriodLockConditionCode,
+  EPeriodReopenOutcome,
+  PERIOD_LOCK_REASON_MAX_LENGTH,
   TAX_NOTICE_NO_MAX_LENGTH,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
 import { z } from 'zod';
 
 import type {
-  IAccountingPeriodView,
+  IAccountingPeriodListItem,
   IFiscalYearDefaults,
+  IFiscalYearDetail,
   IFiscalYearFile,
-  IFiscalYearView,
+  IPeriodLedgerCheckResult,
+  IPeriodLockCondition,
+  IPeriodLockEventView,
+  IPeriodLockPreview,
+  IPeriodReopenResult,
 } from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
@@ -38,7 +49,26 @@ export const fiscalYearSchema = z.object({
   areDatesLocked: z.boolean(),
   isFirstPeriodLocked: z.boolean(),
   updatedAt: z.string(),
-}) satisfies z.ZodType<IFiscalYearView>;
+  /** UC 4.3 3c: a new issue date or statements file waiting for the CEO. */
+  pendingStatementsChange: z
+    .object({
+      requestId: z.string(),
+      fsIssuedOn: z.string().nullable(),
+      fsFile: fiscalYearFileSchema.nullable(),
+      requesterName: z.string(),
+      canWithdraw: z.boolean(),
+    })
+    .nullable(),
+  /** QT-87 c: the statements files a confirmed change replaced, "Đã thay". */
+  replacedFsFiles: z.array(
+    z.object({
+      id: z.string(),
+      fileName: z.string(),
+      sizeBytes: z.number(),
+      replacedAt: z.string(),
+    }),
+  ),
+}) satisfies z.ZodType<IFiscalYearDetail>;
 
 export const fiscalYearListSchema = z.array(fiscalYearSchema);
 
@@ -51,9 +81,102 @@ export const accountingPeriodSchema = z.object({
   isPreLocked: z.boolean(),
   lockedByName: z.string().nullable(),
   lockedAt: z.string().nullable(),
-}) satisfies z.ZodType<IAccountingPeriodView>;
+  ledgerHash: z.string().nullable(),
+  pendingReopen: z
+    .object({ requestId: z.string(), requesterName: z.string(), canWithdraw: z.boolean() })
+    .nullable(),
+  rights: z.object({
+    canLock: z.boolean(),
+    canReopen: z.boolean(),
+    reopenNeedsApproval: z.boolean(),
+    canCheckLedger: z.boolean(),
+  }),
+}) satisfies z.ZodType<IAccountingPeriodListItem>;
 
 export const accountingPeriodListSchema = z.array(accountingPeriodSchema);
+
+export const periodLockConditionSchema = z.object({
+  number: z.number(),
+  code: z.enum(EPeriodLockConditionCode),
+  isMet: z.boolean(),
+  mentions: z.array(z.string()),
+  isAwaitingSource: z.boolean(),
+  /** 3a: the earliest period still open, with its year, for the link to it. */
+  blockingPeriod: z
+    .object({ periodId: z.string(), fiscalYearId: z.string(), period: z.string() })
+    .optional(),
+  /** 3d: the reconciliation run when "Khóa kỳ" was pressed, for its sentence and link. */
+  reconciliation: z
+    .object({ runId: z.string(), isFinished: z.boolean(), discrepancyCount: z.number() })
+    .optional(),
+  /** 3h: the data incidents nobody resolved. */
+  openIncidents: z
+    .array(
+      z.object({
+        id: z.string(),
+        checkType: z.enum(ELedgerCheckType),
+        period: z.object({ id: z.string(), startDate: z.string(), endDate: z.string() }),
+        openedAt: z.string(),
+      }),
+    )
+    .optional(),
+}) satisfies z.ZodType<IPeriodLockCondition>;
+
+/** What "Khóa kỳ" opens with (UC 4.4 bước 3, 4, 3i, 4a, 4b). */
+export const periodLockPreviewSchema = z.object({
+  periodId: z.string(),
+  period: z.string(),
+  companyName: z.string(),
+  conditions: z.array(periodLockConditionSchema),
+  areConditionsMet: z.boolean(),
+  unclassifiedCash: z.object({ count: z.number(), total: z.number() }).nullable(),
+  canOpenUnclassifiedCash: z.boolean(),
+  expiringReopen: z.object({ requestId: z.string(), period: z.string() }).nullable(),
+}) satisfies z.ZodType<IPeriodLockPreview>;
+
+export const periodReopenResultSchema = z.object({
+  outcome: z.enum(EPeriodReopenOutcome),
+  period: accountingPeriodSchema,
+}) satisfies z.ZodType<IPeriodReopenResult>;
+
+export const periodLockEventSchema = z.object({
+  id: z.string(),
+  action: z.enum(EPeriodLockAction),
+  actorName: z.string(),
+  occurredAt: z.string(),
+  reason: z.string().nullable(),
+  ledgerHash: z.string().nullable(),
+  unclassifiedCashCount: z.number(),
+  unclassifiedCashTotal: z.number(),
+  isLedgerChanged: z.boolean(),
+}) satisfies z.ZodType<IPeriodLockEventView>;
+
+export const periodLockHistorySchema = z.array(periodLockEventSchema);
+
+export const periodLedgerCheckSchema = z.object({
+  periodId: z.string(),
+  period: z.string(),
+  isMatched: z.boolean(),
+  outcome: z.enum(EPeriodLedgerCheckOutcome),
+  checkedAt: z.string(),
+}) satisfies z.ZodType<IPeriodLedgerCheckResult>;
+
+/**
+ * The reason of "Khóa kỳ" (optional) and of "Mở lại kỳ" (required, 3a), up to 1.000 characters
+ * (Bảng 4.4 row 3). Messages are keys of the `fiscalYear` namespace.
+ */
+const periodReason = z.string().max(PERIOD_LOCK_REASON_MAX_LENGTH, 'periodLock.reasonTooLong');
+
+export const periodLockFormSchema = z.object({ reason: periodReason });
+
+export const periodReopenFormSchema = z.object({
+  reason: periodReason.refine(
+    (value) => value.trim() !== '',
+    'error.PERIOD_REOPEN_REASON_REQUIRED',
+  ),
+});
+
+export type TPeriodReasonValues = z.infer<typeof periodLockFormSchema>;
 
 export const fiscalYearDefaultsSchema = z.object({
   isFirstYear: z.boolean(),

@@ -20,7 +20,7 @@
     "close": "Close"
   },
   "blocker": {
-    "PERIOD_LOCKED": "Period {{period}} is locked. Ask someone allowed to reopen periods in FIN-02 to reopen it, then {{verb}}",
+    "PERIOD_LOCKED": "Period {{period}} is locked, so you cannot {{verb}}. Ask the chief accountant to reopen the period, then {{verb}}",
     "FINANCIAL_STATEMENTS_ISSUED": "The financial statements of {{year}} have been issued. Record a correcting entry in the open year instead",
     "PENDING_REVERSAL_DRAFT": "{{entryNumber}} has a reversal waiting to be posted. Post or delete that reversal first",
     "REVERSAL_YEAR_HAS_NO_OPEN_PERIOD": "{{year}} has no open period left. Ask someone allowed to reopen periods in FIN-02 to reopen {{period}}",

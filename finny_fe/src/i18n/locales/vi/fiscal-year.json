@@ -45,7 +45,13 @@
     "stay": "Ở lại",
     "leave": "Vẫn rời đi",
     "pickDate": "Chọn ngày",
-    "chooseFile": "Chọn tệp"
+    "chooseFile": "Chọn tệp",
+    "lock": "Khóa kỳ",
+    "reopen": "Mở lại kỳ",
+    "history": "Lịch sử",
+    "checkLedger": "Kiểm tra sổ",
+    "withdraw": "Rút đề nghị",
+    "close": "Đóng"
   },
   "field": {
     "company": "Pháp nhân",
@@ -87,7 +93,14 @@
     "opened": "Đã mở năm tài chính {{year}} của {{company}}, sinh {{count}} kỳ",
     "saved": "Đã lưu năm tài chính {{year}}",
     "deleted": "Đã xóa năm tài chính {{year}}",
-    "missingFsFile": "Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp"
+    "missingFsFile": "Chưa gắn tệp báo cáo tài chính đã nộp. Nên gắn tệp",
+    "locked": "Đã khóa kỳ {{period}} của {{company}}",
+    "reopened": "Đã mở lại kỳ {{period}} của {{company}}",
+    "reopenSent": "Đã gửi Tổng giám đốc xác nhận mở lại kỳ {{period}} của {{company}}",
+    "reopenWithdrawn": "Đã rút đề nghị mở lại kỳ {{period}} của {{company}}",
+    "issueDateSent": "Đã gửi Tổng giám đốc xác nhận ngày phát hành báo cáo tài chính năm {{year}}",
+    "issueDateWithdrawn": "Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm {{year}}",
+    "reason": "Lý do: {{reason}}"
   },
   "period": {
     "title": "Danh sách kỳ của năm tài chính {{year}}",
@@ -100,7 +113,13 @@
     "lockedBy": "Người khóa",
     "lockedAt": "Thời điểm khóa",
     "note": "Ghi chú",
-    "preLockedNote": "Trước kỳ đầu tiên dùng Finny"
+    "preLockedNote": "Trước kỳ đầu tiên dùng Finny",
+    "empty": "Không tìm thấy kỳ phù hợp. Hãy đổi bộ lọc",
+    "pendingReopen": "Đang chờ Tổng giám đốc xác nhận mở lại",
+    "actionSeparator": " · ",
+    "actionsOf": "{{actions}}, kỳ {{period}}",
+    "issuedTitle": "Năm {{year}} đã phát hành báo cáo tài chính ngày {{date}}",
+    "issuedNote": "Mở lại kỳ của năm này cần Tổng giám đốc xác nhận. Kỳ {{period}} vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận."
   },
   "error": {
     "yearRequired": "Chưa nhập Năm. Hãy nhập Năm",
@@ -132,6 +151,94 @@
     "FISCAL_YEAR_REMOVED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
     "fileTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
     "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
-    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại"
+    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại",
+    "PERIOD_ALREADY_LOCKED": "Kỳ {{period}} đã khóa. Hãy tải lại trang để xem trạng thái mới",
+    "PERIOD_NOT_LOCKED": "Kỳ {{period}} đang mở. Hãy tải lại trang",
+    "PERIOD_REOPEN_PENDING": "Kỳ {{period}} đã có đề nghị mở lại đang chờ Tổng giám đốc xác nhận",
+    "PERIOD_PRE_LOCKED": "Kỳ {{period}} nằm trước kỳ đầu tiên dùng Finny nên không mở lại được. Hãy chọn kỳ từ {{first}} trở đi",
+    "PERIOD_NOT_LAST_LOCKED": "Chỉ mở lại được kỳ đã khóa sau cùng. Hãy mở lại kỳ {{period}} trước",
+    "PERIOD_REOPEN_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
+    "reopenForbidden": "Bạn không có quyền mở lại kỳ tại {{company}}. Hãy liên hệ quản trị viên"
+  },
+  "periodLock": {
+    "title": "Khóa kỳ",
+    "question": "Khóa kỳ {{period}} của {{company}}? Sau khi khóa không ghi sổ được vào kỳ này",
+    "periodField": "Kỳ kế toán",
+    "actionField": "Thao tác",
+    "conditions": "Điều kiện khóa kỳ",
+    "condition": {
+      "PREVIOUS_PERIODS_LOCKED": "Mọi kỳ trước đã khóa",
+      "NO_DRAFT_ENTRIES": "Không còn bút toán nháp trong kỳ",
+      "BALANCES_RECONCILED": "Đối soát số dư vừa chạy không có dòng lệch",
+      "CHIEF_ACCOUNTANT_NAMED": "Đã khai báo Kế toán trưởng",
+      "EXCEPTION_REPORT_SEEN": "Báo cáo ngoại lệ của kỳ đã được xác nhận đã xem",
+      "NO_OPEN_INCIDENT": "Không có sự cố sửa dữ liệu chưa giải quyết"
+    },
+    "conditionLine": "{{number}}. {{label}}",
+    "met": "Đạt",
+    "unmet": "Chưa đạt",
+    "unmetText": {
+      "PREVIOUS_PERIODS_LOCKED": "Chưa khóa được kỳ {{period}}: kỳ {{previous}} còn đang mở. Hãy khóa các kỳ trước",
+      "NO_DRAFT_ENTRIES": "Kỳ {{period}} còn {{count}} bút toán nháp. Hãy ghi sổ hoặc xóa các bút toán nháp rồi khóa kỳ",
+      "CHIEF_ACCOUNTANT_NAMED": "{{company}} chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở thông tin công ty rồi khóa kỳ",
+      "BALANCES_RECONCILED": "Đối soát số dư của {{company}} vừa chạy có {{count}} dòng lệch chưa xử lý. Hãy nhờ Kế toán trưởng xử lý các dòng lệch rồi khóa kỳ",
+      "BALANCES_RECONCILED_UNFINISHED": "Đối soát số dư chưa chạy xong nên chưa khóa được kỳ {{period}}. Hãy bấm Khóa kỳ lại sau ít phút",
+      "NO_OPEN_INCIDENT": "{{company}} đang có sự cố sửa dữ liệu chưa giải quyết. Hãy chờ Tổng giám đốc xác nhận kết luận rồi khóa kỳ"
+    },
+    "openDrafts": "Mở Sổ nhật ký chung",
+    "unclassifiedTitle": "Kỳ {{period}} còn {{count}} dòng tiền Chưa phân loại, tổng {{total}}",
+    "openUnclassified": "Mở danh sách dòng tiền Chưa phân loại",
+    "reason": "Lý do",
+    "reasonPlaceholder": "Nhập ghi chú nếu cần",
+    "reasonHint": "Mã kiểm tra sổ của kỳ được gửi cho Tổng giám đốc trong thông báo kiểm soát.",
+    "reasonCut": "Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "reasonTooLong": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
+    "failed": "Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "unclassifiedNote": "Khóa kỳ thì không sửa được chỉ tiêu nữa. Hãy sửa chỉ tiêu trước khi khóa kỳ",
+    "openPeriod": "Mở kỳ {{period}}",
+    "openCompany": "Mở thông tin công ty",
+    "openReconciliation": "Mở kết quả đối soát",
+    "openIncident": "Mở sự cố sửa dữ liệu",
+    "expiryTitle": "Kỳ {{previous}} đang có đề nghị mở lại chờ Tổng giám đốc xác nhận",
+    "expiryNote": "Khóa kỳ {{period}} sẽ làm đề nghị đó hết hiệu lực. Vẫn khóa?"
+  },
+  "periodReopen": {
+    "title": "Mở lại kỳ",
+    "description": "Mở lại kỳ {{period}} của {{company}}? Kỳ sẽ về Đang mở và Tổng giám đốc được báo ngay",
+    "reasonPlaceholder": "Nêu số bút toán cần sửa, không ghi số tiền.",
+    "orderTitle": "Mở lại theo thứ tự ngược",
+    "orderNote": "Chỉ mở lại được kỳ đã khóa sau cùng. Mã kiểm tra sổ ở kỳ bị xóa, giá trị cũ còn trong lịch sử.",
+    "sendNote": "Kỳ vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận. Hãy nêu số bút toán cần sửa và lý do phải nộp lại báo cáo tài chính, không ghi số tiền",
+    "withdrawQuestion": "Rút đề nghị mở lại kỳ {{period}}?",
+    "withdrawConsequence": "Kỳ {{period}} vẫn Đã khóa.",
+    "failed": "Mở lại kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "blockedTitle": "Chưa mở lại được kỳ {{period}}",
+    "password": "Mở lại kỳ cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
+  },
+  "periodHistory": {
+    "title": "Lịch sử kỳ {{period}}",
+    "description": "{{company}} · các lần khóa và mở lại, mới nhất ở trên",
+    "action": "Thao tác",
+    "actor": "Người làm",
+    "time": "Thời điểm",
+    "reason": "Lý do",
+    "hash": "Mã kiểm tra sổ",
+    "actionName": {
+      "LOCK": "Khóa kỳ",
+      "REOPEN": "Mở lại kỳ",
+      "REBASELINE": "Lấy mốc mới sau sự cố"
+    },
+    "ledgerChanged": "Sổ đã thay đổi so với lần khóa trước",
+    "unclassified": "Còn {{count}} dòng tiền Chưa phân loại, tổng {{total}}"
+  },
+  "ledgerCheck": {
+    "matched": "Sổ kế toán kỳ {{period}} không thay đổi từ lúc khóa kỳ",
+    "changed": "Sổ kế toán kỳ {{period}} đã bị sửa ngoài Finny sau khi khóa kỳ. Finny đã báo Tổng giám đốc. Hãy báo Kế toán trưởng kiểm tra lại sổ kỳ này"
+  },
+  "issueDate": {
+    "sendLabel": "năm {{year}}",
+    "replaced": "Đã thay",
+    "withdrawQuestion": "Rút đề nghị sửa ngày phát hành báo cáo tài chính năm {{year}}?",
+    "withdrawConsequence": "Ngày phát hành và tệp báo cáo tài chính giữ nguyên."
   }
 }

@@ -84,7 +84,7 @@ describe('EntryCorrectionActions', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
     expect(dialog).toHaveTextContent(
-      'Kỳ 01/2027 đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi sửa',
+      'Kỳ 01/2027 đã khóa nên không sửa được bút toán. Hãy nhờ Kế toán trưởng mở lại kỳ rồi sửa',
     );
     expect(router.state.location.pathname).toBe(journalEntryPath(entry.id));
 
@@ -229,7 +229,7 @@ describe('EntryCorrectionActions, "Hủy bút toán"', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
 
     const lock = await screen.findByRole('dialog', { name: 'Chưa hủy được bút toán' });
-    expect(lock).toHaveTextContent('Kỳ 01/2027 đã khóa.');
+    expect(lock).toHaveTextContent('Kỳ 01/2027 đã khóa nên không hủy được bút toán.');
     expect(lock).toHaveTextContent('mở lại kỳ rồi hủy');
     expect(screen.queryByRole('dialog', { name: 'Hủy bút toán' })).toBeNull();
   });

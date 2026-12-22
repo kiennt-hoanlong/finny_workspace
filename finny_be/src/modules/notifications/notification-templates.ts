@@ -41,6 +41,7 @@ import {
   IPartnerMergeMisaReminderNotice,
   ITemporaryLockNotice,
 } from './notification-kinds';
+import { composePeriodMail } from './period-notice-templates';
 import { composePolicyMail } from './policy-notice-templates';
 
 /**
@@ -673,7 +674,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeEmployeeMail(kind, payload, formatDateTime, composeControlMail) ??
     composeCashMail(kind, payload, formatDateTime) ??
     composeLedgerMail(kind, payload, { formatDateTime, controlSubject: CONTROL_SUBJECT }) ??
-    composePolicyMail(kind, payload, formatDateTime);
+    composePolicyMail(kind, payload, formatDateTime) ??
+    composePeriodMail(kind, payload, formatDateTime);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

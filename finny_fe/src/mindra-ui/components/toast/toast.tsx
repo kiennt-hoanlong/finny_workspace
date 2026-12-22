@@ -15,6 +15,7 @@ interface IToast {
   id: number;
   message: string;
   tone: TToastTone;
+  description: string | undefined;
 }
 
 /**
@@ -26,10 +27,13 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<IToast | null>(null);
   const nextId = useRef(0);
 
-  const showToast = useCallback((message: string, tone: TToastTone = 'success'): void => {
-    nextId.current += 1;
-    setToast({ id: nextId.current, message, tone });
-  }, []);
+  const showToast = useCallback(
+    (message: string, tone: TToastTone = 'success', description?: string): void => {
+      nextId.current += 1;
+      setToast({ id: nextId.current, message, tone, description });
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -44,12 +48,9 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
       {children}
       {toast ? (
         <div className={styles.region}>
-          <Callout
-            key={toast.id}
-            className={styles.toast}
-            title={toast.message}
-            tone={toast.tone}
-          />
+          <Callout key={toast.id} className={styles.toast} title={toast.message} tone={toast.tone}>
+            {toast.description}
+          </Callout>
         </div>
       ) : null}
     </ToastContext>
