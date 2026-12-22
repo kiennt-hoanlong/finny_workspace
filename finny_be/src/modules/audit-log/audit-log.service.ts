@@ -50,11 +50,11 @@ export interface IAuditRejection {
   companyId?: string | null;
 }
 
-/** What is asked of the log about one record of a company. */
+/** What is asked of the log about one record of a company, or of the group (`null`). */
 export interface ILastChangeQuery {
   objectType: EAuditObjectType;
   objectId: string;
-  companyId: string;
+  companyId: string | null;
   actions: readonly EAuditAction[];
 }
 

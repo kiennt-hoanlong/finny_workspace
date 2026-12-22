@@ -21,6 +21,7 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { approvalRefusal } from '../approvals/approval-errors';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
+import { describeChangeActor } from '../audit-log/change-actor';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
 import { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
@@ -463,29 +464,15 @@ export class FiscalYearWritesService {
     });
   }
 
-  /**
-   * Who wrote the line, their role at the company and when. The log keeps no role and nothing in
-   * Finny picks one of several: the role is named only when the person holds exactly one there.
-   * Without a line, `fallback` is the only moment known.
-   */
-  private async describeActor(
+  private describeActor(
     tx: Prisma.TransactionClient,
     line: ILastChange | null,
     companyId: string,
     fallback: Date,
   ): Promise<[string, string, string]> {
-    if (!line) {
-      return ['', '', fallback.toISOString()];
-    }
-    const roles = line.actorId
-      ? await this.permissions.findRolesAt(tx, line.actorId, companyId)
-      : [];
-    const [role] = roles;
-    return [
-      line.actorName ?? '',
-      roles.length === 1 && role ? role : '',
-      line.occurredAt.toISOString(),
-    ];
+    return describeChangeActor(line, fallback, (actorId) =>
+      this.permissions.findRolesAt(tx, actorId, companyId),
+    );
   }
 
   /** "Kỳ đầu tiên dùng Finny" of the company. */

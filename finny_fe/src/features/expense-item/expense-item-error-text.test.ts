@@ -1,0 +1,162 @@
+import { EApiErrorCode, EExpenseItemMissing } from '@finny/shared';
+
+import { createI18n } from '@/i18n';
+import { ApiError } from '@/lib';
+
+import { getExpenseItemErrorText } from './expense-item-error-text';
+
+const i18n = createI18n('vi');
+
+const refusal = (code: EApiErrorCode, mentions: string[] = [], status = 409) =>
+  new ApiError(status, 'English', { code, mentions });
+
+const textOf = (code: EApiErrorCode, mentions: string[] = []) =>
+  getExpenseItemErrorText(refusal(code, mentions), {
+    t: i18n.getFixedT('vi', 'expenseItem'),
+    tAccount: i18n.getFixedT('vi', 'account'),
+    tCommon: i18n.getFixedT('vi', 'common'),
+    companyName: 'Hoàn Long',
+    isAdministrator: false,
+  });
+
+describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
+  it('R10 5b1 names the item that has the name', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemNameTaken, ['VP-THUE', 'Thuê văn phòng'])).toBe(
+      'Đã có hạng mục VP-THUE Thuê văn phòng. Hãy dùng lại hạng mục này',
+    );
+  });
+
+  it('R12 5b1 says the item is stopped', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemNameTakenInactive, ['VP-THUE', 'Thuê văn phòng'])).toBe(
+      'Đã có hạng mục VP-THUE Thuê văn phòng, đang ngừng dùng. Hãy dùng lại hạng mục này',
+    );
+  });
+
+  it('R26 2a names every missing part, joined by commas', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemActivationIncomplete, [
+        'VP-THUE',
+        EExpenseItemMissing.LegalBasis,
+        EExpenseItemMissing.RequiredDocument,
+      ]),
+    ).toBe(
+      'Chưa kích hoạt được hạng mục VP-THUE. Còn thiếu căn cứ pháp lý, hồ sơ bắt buộc. Hãy bổ sung rồi kích hoạt lại',
+    );
+  });
+
+  it('R39 3a names what is missing to use it again', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemReactivationIncomplete, [
+        'VP-THUE',
+        EExpenseItemMissing.RequiredDocument,
+      ]),
+    ).toBe(
+      'Chưa dùng lại được hạng mục VP-THUE. Còn thiếu hồ sơ bắt buộc. Hãy bổ sung rồi bấm Dùng lại',
+    );
+  });
+
+  it('R43 2b counts the items of the group', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemGroupHasItems, ['VP', '3'])).toBe(
+      'Nhóm VP còn 3 hạng mục nên không xóa được. Hãy ngừng dùng nhóm này',
+    );
+  });
+
+  it('R38 1a counts the active items of the group', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemGroupHasActiveItems, ['VP', '2'])).toBe(
+      'Nhóm VP còn 2 hạng mục đang dùng. Hãy ngừng dùng các hạng mục này trước',
+    );
+  });
+
+  it('R28 2b names the group', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemParentNotActive, ['KD'])).toBe(
+      'Nhóm KD chưa Đang dùng. Hãy kích hoạt nhóm cha trước',
+    );
+  });
+
+  it('C3 names the stopped account', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemAccountInactive, ['6427'])).toBe(
+      'Tài khoản 6427 đang ngừng dùng nên không chọn được. Hãy chọn tài khoản khác',
+    );
+  });
+
+  it('R04 5b names the code (MSG-CHUNG-24)', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemCodeTaken, ['VP-THUE'])).toBe(
+      'Mã hạng mục VP-THUE đã có. Hãy nhập mã hạng mục khác',
+    );
+  });
+
+  it('R44, R46 2c names the group Finny loads', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemSystemGroupLocked, ['Chi phí nhân sự'])).toBe(
+      'Hạng mục Chi phí nhân sự do hệ thống quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác',
+    );
+  });
+
+  it('E25 MSG-CHUNG-03 tells the caller they saved it in another tab', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemChangedByYou, ['VP-DIEN', '2027-01-12T03:05:00.000Z']),
+    ).toBe(
+      'Bạn vừa đổi hạng mục VP-DIEN ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    );
+  });
+
+  it.each([
+    [
+      'CHIEF_ACCOUNTANT',
+      'Hạng mục VP-DIEN đã được Nguyễn Văn A, Kế toán trưởng, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    ],
+    ['', 'Hạng mục VP-DIEN đã được Nguyễn Văn A xóa lúc 10:05 12/01/2027. Hãy tải lại trang'],
+  ])('E26 MSG-CHUNG-10 names who deleted it (role: "%s")', (role, sentence) => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemRemoved, [
+        'VP-DIEN',
+        'Nguyễn Văn A',
+        role,
+        '2027-01-12T03:05:00.000Z',
+      ]),
+    ).toBe(sentence);
+  });
+
+  it('R45 2c', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemProjectCostLocked)).toBe(
+      'Hạng mục Chi phí cho dự án do Finny quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác',
+    );
+  });
+
+  it('E20 names who saved the item and when', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemChanged, [
+        'VP-DIEN',
+        'Nguyễn Văn A',
+        'CHIEF_ACCOUNTANT',
+        '2027-01-12T03:05:00.000Z',
+      ]),
+    ).toBe(
+      'Hạng mục VP-DIEN đã được Nguyễn Văn A, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    );
+  });
+
+  it('E20 leaves the role out when the person holds none there', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemChanged, [
+        'VP-DIEN',
+        'Nguyễn Văn A',
+        '',
+        '2027-01-12T03:05:00.000Z',
+      ]),
+    ).toBe(
+      'Hạng mục VP-DIEN đã được Nguyễn Văn A đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    );
+  });
+
+  it('R51 a missing permission uses the common sentence of FIN-02', () => {
+    expect(
+      getExpenseItemErrorText(refusal(EApiErrorCode.PermissionDenied, [], 403), {
+        t: i18n.getFixedT('vi', 'expenseItem'),
+        tAccount: i18n.getFixedT('vi', 'account'),
+        tCommon: i18n.getFixedT('vi', 'common'),
+        companyName: 'Hoàn Long',
+        isAdministrator: false,
+      }),
+    ).toBe('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên');
+  });
+});

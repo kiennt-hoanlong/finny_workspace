@@ -40,6 +40,14 @@ describe('getAccountErrorText', () => {
     );
   });
 
+  it('FIN-02 US-06 R54: 1c names the active expense items that suggest the account', () => {
+    expect(
+      textOf(refusal(409, EApiErrorCode.AccountUsedByExpenseItem, ['6427', 'VP-THUE', 'VP-DIEN'])),
+    ).toBe(
+      'Tài khoản 6427 đang được dùng ở hạng mục chi phí VP-THUE, VP-DIEN. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    );
+  });
+
   it('FIN-02 R51d: a source waiting for the CEO holds the account (issue #25 câu 9)', () => {
     expect(
       textOf(refusal(409, EApiErrorCode.AccountUsedByPendingCashSource, ['1121', 'VCB-HL'])),

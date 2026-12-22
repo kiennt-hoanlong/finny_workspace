@@ -1,0 +1,128 @@
+import { useState } from 'react';
+
+import { useTranslation } from 'react-i18next';
+
+import { LeaveFormQuestion } from '@/features/approval';
+import {
+  Button,
+  Callout,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@mindra-ui';
+
+import { getRefusedField, REFUSED_FIELD_ERROR } from '../expense-item-form-refusal';
+import { getParentChoices } from '../expense-item-view';
+import {
+  useCreateExpenseItemMutation,
+  useExpenseItemListQuery,
+  useSharedAccountChoicesQuery,
+  useUpdateExpenseItemMutation,
+} from '../hooks';
+import { useExpenseItemErrorText } from '../use-expense-item-error-text';
+import { useExpenseItemForm } from '../use-expense-item-form';
+import { ExpenseItemDocumentRows } from './expense-item-document-rows';
+import { ExpenseItemFormFields } from './expense-item-form-fields';
+import styles from './expense-item.module.css';
+
+import type { IExpenseItem, ISaveExpenseItemInput } from '@finny/shared';
+
+interface IExpenseItemFormDialogProps {
+  /** The item to edit; `null` adds one. */
+  item: IExpenseItem | null;
+  /** "Thêm hồ sơ" of the item's page: opens with an empty document row. */
+  hasNewDocument?: boolean;
+  onClose: () => void;
+  onSaved: (saved: IExpenseItem) => void;
+}
+
+/**
+ * "Thêm hạng mục" and "Sửa" (4.8 bước 2 đến 6, luồng sửa 1). A refusal of the backend (5b to 5g,
+ * 1a, 2c) stays in the dialog, under the box it is about if there is one; "Hủy" or Esc after typing asks first (QT-93 i).
+ */
+export const ExpenseItemFormDialog = ({
+  item,
+  hasNewDocument = false,
+  onClose,
+  onSaved,
+}: IExpenseItemFormDialogProps) => {
+  const { t } = useTranslation('expenseItem');
+  const errorText = useExpenseItemErrorText();
+  const form = useExpenseItemForm(item, hasNewDocument);
+  const items = useExpenseItemListQuery().data ?? [];
+  const accounts = useSharedAccountChoicesQuery(item?.suggestedAccount ?? null).data ?? [];
+  const create = useCreateExpenseItemMutation(onSaved);
+  const update = useUpdateExpenseItemMutation(onSaved);
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const save = item ? update : create;
+  // Read while rendering: react-hook-form only tracks the state a render has read.
+  const { isDirty } = form.formState;
+
+  const hasFormRefusal = save.error !== null && getRefusedField(save.error) === undefined;
+  const editDescription = item?.isUsed ? 'dialog.editUsedDescription' : 'dialog.editDescription';
+
+  const showRefusal = (error: unknown): void => {
+    const field = getRefusedField(error);
+    if (!field) return;
+    form.setError(
+      field,
+      { type: REFUSED_FIELD_ERROR, message: errorText(error) },
+      { shouldFocus: true },
+    );
+  };
+  const handleSave = (input: ISaveExpenseItemInput): void => {
+    const options = { onError: showRefusal };
+    if (item) {
+      update.mutate(
+        { id: item.id, input: { ...input, expectedUpdatedAt: item.updatedAt } },
+        options,
+      );
+    } else create.mutate(input, options);
+  };
+  const handleCancel = (): void => {
+    if (isDirty) setIsAskingToLeave(true);
+    else onClose();
+  };
+
+  return (
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+          <DialogHeader>
+            <DialogTitle>
+              {item ? t('dialog.editTitle', { code: item.code }) : t('dialog.addTitle')}
+            </DialogTitle>
+            <DialogDescription>
+              {t(item ? editDescription : 'dialog.addDescription')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className={styles.dialogBody}>
+            <ExpenseItemFormFields
+              accounts={accounts}
+              form={form}
+              item={item}
+              parents={getParentChoices(items, item?.id ?? null, item?.parentId ?? null)}
+            />
+            <ExpenseItemDocumentRows form={form} />
+          </div>
+          {hasFormRefusal ? <Callout title={errorText(save.error)} tone="destructive" /> : null}
+          <DialogFooter>
+            <Button onClick={handleCancel} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={save.isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion
+        isOpen={isAskingToLeave}
+        onLeave={onClose}
+        onStay={() => setIsAskingToLeave(false)}
+      />
+    </>
+  );
+};

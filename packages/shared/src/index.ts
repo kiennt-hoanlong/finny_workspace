@@ -20,6 +20,7 @@ export * from './currency';
 export * from './department';
 export * from './fiscal-year';
 export * from './employee';
+export * from './expense-item';
 export * from './general-journal-api';
 export * from './journal-amend-api';
 export * from './journal-entry';

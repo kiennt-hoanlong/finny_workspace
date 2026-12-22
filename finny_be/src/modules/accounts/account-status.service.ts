@@ -25,6 +25,7 @@ import {
   accountParentNotActiveError,
   accountStatusChangedError,
 } from './account-errors';
+import { findExpenseItemUse } from './account-expense-use.rules';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
 import { ACCOUNT_SELECT, IAccountViewRow, TAccountRow, visibleAt } from './account.view';
 
@@ -53,6 +54,7 @@ export class AccountStatusService {
         throw accountHasActiveChildrenError();
       }
       await this.assertNoCashSourceUse(tx, account, user, true);
+      await this.assertNoExpenseItemUse(tx, account);
       await this.moveStatus(tx, account, ECatalogStatus.Active, ECatalogStatus.Inactive, context);
     });
     return this.reads.findOne(user, id);
@@ -141,6 +143,24 @@ export class AccountStatusService {
     );
     if (use) {
       throw new AppException(HttpStatus.CONFLICT, use.code, 'A cash source uses the account', {
+        mentions: use.mentions,
+      });
+    }
+  }
+
+  /** UC 4.2 nhánh 1c: the expense items suggesting the account. */
+  private async assertNoExpenseItemUse(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+  ): Promise<void> {
+    const items = await tx.expenseItem.findMany({
+      where: { suggestedAccountId: account.id },
+      select: { code: true, status: true },
+      orderBy: { code: 'asc' },
+    });
+    const use = findExpenseItemUse(account.code, items);
+    if (use) {
+      throw new AppException(HttpStatus.CONFLICT, use.code, 'An expense item uses the account', {
         mentions: use.mentions,
       });
     }

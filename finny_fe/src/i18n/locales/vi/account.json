@@ -185,6 +185,7 @@
     "ACCOUNT_EXPORT_EMPTY": "Không có tài khoản nào để xuất. Hãy đổi bộ lọc",
     "ACCOUNT_USED_BY_CASH_SOURCE": "Tài khoản {{code}} đang được dùng ở nguồn tiền {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
+    "ACCOUNT_USED_BY_EXPENSE_ITEM": "Tài khoản {{code}} đang được dùng ở hạng mục chi phí {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Tài khoản {{code}} đang gắn với nguồn tiền {{sources}} đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang gắn với {{count}} nguồn tiền đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_UNLOCK_REGULATION_REQUIRED": "Chưa chọn quy chế làm căn cứ bỏ khóa ghi sổ. Hãy chọn quy chế hạch toán kế toán",

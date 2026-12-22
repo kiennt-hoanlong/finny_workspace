@@ -72,6 +72,18 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
     ],
   },
   {
+    id: 'costs',
+    titleKey: 'catalog.group.costs',
+    entries: [
+      {
+        id: 'expenseItems',
+        labelKey: 'catalog.entry.expenseItems',
+        path: APP_PATHS.expenseItems,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
     id: 'partners',
     titleKey: 'catalog.group.partners',
     entries: [

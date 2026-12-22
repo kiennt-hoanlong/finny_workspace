@@ -35,6 +35,7 @@ export const APP_PATHS = {
   accountingPolicies: '/catalogs/accounting-policies',
   currencies: '/catalogs/currencies',
   cashSources: '/catalogs/cash-sources',
+  expenseItems: '/catalogs/expense-items',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

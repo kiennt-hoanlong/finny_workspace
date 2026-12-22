@@ -8,3 +8,4 @@ export * from './fiscal-year';
 export * from './fiscal-year-app';
 export * from './cash-source';
 export * from './fin02-app';
+export * from './expense-item';

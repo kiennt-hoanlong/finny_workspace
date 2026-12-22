@@ -1,0 +1,143 @@
+import {
+  EApiErrorCode,
+  EExpenseItemMissing,
+  EExpenseItemStatus,
+  EExpenseNature,
+  EPermissionAction,
+} from '@finny/shared';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  makeExpenseGroup,
+  makeExpenseItem,
+  renderFin02App,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
+
+import { routes } from '../router';
+
+import type { IExpenseItem } from '@finny/shared';
+
+const { View, Create, Update, Delete } = EPermissionAction;
+
+const VP = makeExpenseGroup();
+const WAITING = makeExpenseItem({
+  status: EExpenseItemStatus.NotActivated,
+  documents: [],
+  missing: [EExpenseItemMissing.RequiredDocument],
+});
+
+const renderDetail = (item: IExpenseItem, actions = [View, Create, Update, Delete]) => {
+  server.use(
+    http.get('*/api/backend/expense-items', () => HttpResponse.json([VP, item])),
+    http.get(`*/api/backend/expense-items/${item.id}`, () => HttpResponse.json(item)),
+  );
+  return renderFin02App({ routes, route: `/catalogs/expense-items/${item.id}`, actions });
+};
+
+describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:155243)', () => {
+  it('R25 shows each of the three conditions, present or missing', async () => {
+    renderDetail(WAITING);
+
+    const panel = (await screen.findByRole('heading', { name: 'Điều kiện kích hoạt' })).closest(
+      'div',
+    )?.parentElement as HTMLElement;
+    const missing = within(panel).getByText('Ít nhất một hồ sơ bắt buộc').closest('li');
+    expect(missing).toHaveTextContent('Còn thiếu');
+    expect(within(panel).getByText('Căn cứ pháp lý').closest('li')).toHaveTextContent('Đã có');
+    expect(screen.getByRole('button', { name: 'Kích hoạt' })).toBeInTheDocument();
+  });
+
+  it('4.9 kiểm thêm 1: whoever holds only Tạo sees no "Kích hoạt"', async () => {
+    renderDetail(WAITING, [View, Create]);
+
+    await screen.findByRole('heading', { name: 'Điều kiện kích hoạt' });
+    expect(screen.queryByRole('button', { name: 'Kích hoạt' })).not.toBeInTheDocument();
+  });
+
+  it('4.9 kiểm thêm 2: CP-DUAN has no "Sửa", "Ngừng dùng", "Xóa"', async () => {
+    renderDetail(
+      makeExpenseItem({
+        code: 'CP-DUAN',
+        name: 'Chi phí cho dự án',
+        nature: EExpenseNature.DirectService,
+        isSystem: true,
+      }),
+    );
+
+    await screen.findByRole('heading', { name: 'CP-DUAN Chi phí cho dự án' });
+    ['Sửa', 'Ngừng dùng', 'Xóa'].forEach((name) => {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    });
+    // M9 review round 2: an item Finny loads never goes through activation (QT-41 d).
+    expect(screen.queryByRole('heading', { name: 'Điều kiện kích hoạt' })).not.toBeInTheDocument();
+  });
+
+  it('H11 a non deductible item names its reason and needs no document', async () => {
+    renderDetail(makeExpenseItem({ isDeductible: false, documents: [] }));
+
+    const panel = (await screen.findByRole('heading', { name: 'Điều kiện kích hoạt' })).closest(
+      'div',
+    )?.parentElement as HTMLElement;
+    expect(within(panel).getByText('Lý do không được trừ')).toBeInTheDocument();
+    expect(within(panel).queryByText('Ít nhất một hồ sơ bắt buộc')).not.toBeInTheDocument();
+  });
+
+  it('Figma 673:155243: a refused activation stays on the page', async () => {
+    renderDetail(WAITING);
+    server.use(
+      http.post('*/api/backend/expense-items/:id/activate', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.ExpenseItemActivationIncomplete,
+            message: 'refused',
+            mentions: ['VP-THUE', EExpenseItemMissing.RequiredDocument],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Kích hoạt' }));
+
+    const callout = await screen.findByRole('alert');
+    expect(callout).toHaveTextContent('Chưa kích hoạt được hạng mục VP-THUE');
+    expect(callout).toHaveTextContent('Còn thiếu hồ sơ bắt buộc. Hãy bổ sung rồi kích hoạt lại');
+  });
+
+  it('Figma 673:155409: "Thêm hồ sơ" opens "Sửa" with an empty document row', async () => {
+    stubModalDialogs();
+    renderDetail(WAITING);
+    server.use(http.get('*/api/backend/accounts', () => HttpResponse.json([])));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm hồ sơ' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Sửa hạng mục VP-THUE' });
+    expect(within(dialog).getByRole('textbox', { name: 'Tên hồ sơ' })).toHaveValue('');
+  });
+
+  it('E29 QT-93 a: "Ngừng dùng" goes back to the tree, filtered on the new status, with the row', async () => {
+    stubModalDialogs();
+    const active = makeExpenseItem();
+    const { router } = renderDetail(active);
+    server.use(
+      http.post('*/api/backend/expense-items/:id/deactivate', () =>
+        HttpResponse.json({ ...active, status: EExpenseItemStatus.Inactive }),
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ngừng dùng' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ngừng dùng' }),
+    );
+
+    expect(await screen.findByText('Đã ngừng dùng hạng mục VP-THUE')).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({
+      pathname: '/catalogs/expense-items',
+      search: `?status=INACTIVE&item=${active.id}`,
+    });
+  });
+});
