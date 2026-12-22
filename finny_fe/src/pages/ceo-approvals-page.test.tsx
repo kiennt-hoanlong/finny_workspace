@@ -1,4 +1,10 @@
-import { CONFIRM_PASSWORD_HEADER, EApiErrorCode, EApprovalRequestStatus } from '@finny/shared';
+import {
+  CONFIRM_PASSWORD_HEADER,
+  EApiErrorCode,
+  EApprovalRequestKind,
+  EApprovalRequestStatus,
+  EApprovalTargetType,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -131,6 +137,10 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     expect(question).toHaveTextContent('Thay đổi có hiệu lực ngay và không rút lại được');
     await press('Xác nhận', question);
     const password = await screen.findByRole('dialog', { name: /mật khẩu/i });
+    // FIN-02 mục 2.3 dòng 13: the line names the deed.
+    expect(password).toHaveTextContent(
+      'Xác nhận thay đổi cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn',
+    );
     await userEvent.type(within(password).getByLabelText(/Mật khẩu/), 'Secret123');
     await userEvent.click(within(password).getAllByRole('button').at(-1) as HTMLElement);
 
@@ -162,6 +172,39 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeInTheDocument();
   });
 
+  it('R21 says who lost "Mở lại" and where, for a reopening (FIN-02 4.4 Mở lại 4b)', async () => {
+    const reopen = makeApprovalRequest({
+      id: 'ar-p',
+      kind: EApprovalRequestKind.PeriodReopen,
+      targetType: EApprovalTargetType.AccountingPeriod,
+      targetLabel: '12/2025',
+      targetId: 'p-2025-12',
+      changes: [{ field: 'status', before: 'LOCKED', after: 'OPEN' }],
+    });
+    renderApprovals([reopen]);
+    server.use(
+      http.post('*/api/backend/approvals/:id/approve', () =>
+        refuse(EApiErrorCode.ApprovalRequesterLacksPermission, [
+          'Trần Thị Hạnh',
+          'CHIEF_ACCOUNTANT',
+          'Hoàn Long',
+        ]),
+      ),
+    );
+    await openDetail('Kỳ 12/2025');
+    await press('Xác nhận');
+    await press('Xác nhận', screen.getByRole('dialog', { name: 'Xác nhận thay đổi này?' }));
+    const password = await screen.findByRole('dialog', { name: /mật khẩu/i });
+    await userEvent.type(within(password).getByLabelText(/Mật khẩu/), 'Secret123');
+    await userEvent.click(within(password).getAllByRole('button').at(-1) as HTMLElement);
+
+    expect(
+      await screen.findByText(
+        'Không xác nhận được: Kế toán trưởng không còn quyền Mở lại kỳ tại Hoàn Long. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('R50 a rejection needs a note (6b); H41 with one it is rejected', async () => {
     const db = renderApprovals();
     const notes: unknown[] = [];
@@ -174,9 +217,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     );
     await openDetail('VCB-HL');
     await press('Từ chối');
-    expect(
-      await screen.findByText('Chưa nhập ý kiến. Hãy nhập ý kiến khi từ chối'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Chưa nhập Ý kiến. Hãy nhập Ý kiến')).toBeInTheDocument();
     expect(notes).toEqual([]);
 
     await userEvent.type(screen.getByLabelText(/Ý kiến/), 'Chưa có quyết định mở tài khoản');

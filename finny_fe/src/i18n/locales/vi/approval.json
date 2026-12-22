@@ -52,7 +52,8 @@
     "evidence": "Tệp căn cứ",
     "openTarget": "Mở bản ghi đích",
     "changeAdded": "{{label}}: {{after}}",
-    "changeMoved": "{{label}}: {{before}} → {{after}}"
+    "changeMoved": "{{label}}: {{before}} → {{after}}",
+    "password": "Xác nhận thay đổi cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
   },
   "filter": {
     "company": "Công ty",
@@ -85,7 +86,9 @@
   },
   "target": {
     "CASH_SOURCE": "Nguồn tiền {{label}}",
-    "CONTROL_SETTING": "Tham số kiểm soát {{label}}"
+    "CONTROL_SETTING": "Tham số kiểm soát {{label}}",
+    "ACCOUNTING_PERIOD": "Kỳ {{label}}",
+    "FISCAL_YEAR": "Năm tài chính {{label}}"
   },
   "changeField": {
     "code": "Mã nguồn tiền",
@@ -99,7 +102,9 @@
     "maxCashBalance": "Mức tồn quỹ tối đa",
     "status": "Trạng thái",
     "PERIOD_LOCK_DEADLINE_DAY": "Hạn khóa kỳ",
-    "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính năm"
+    "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính năm",
+    "fsIssuedOn": "Ngày phát hành báo cáo tài chính năm",
+    "fsFile": "Tệp báo cáo tài chính đã nộp"
   },
   "cashSourceKind": {
     "CASH": "Tiền mặt",
@@ -117,14 +122,14 @@
     "withdrawn": "Đã rút yêu cầu"
   },
   "error": {
-    "reasonRequired": "Chưa nhập lý do. Hãy nhập lý do rồi gửi",
-    "evidenceTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp",
-    "APPROVAL_ALREADY_PENDING": "Thay đổi này đang chờ Tổng giám đốc xác nhận nên chưa gửi thêm được. Hãy chờ kết quả hoặc rút yêu cầu đang chờ",
+    "reasonRequired": "Chưa nhập Lý do. Hãy nhập Lý do",
+    "evidenceTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
+    "APPROVAL_ALREADY_PENDING": "{{target}} đang có yêu cầu chờ xác nhận nên chưa gửi yêu cầu mới được. Hãy chờ kết quả hoặc rút yêu cầu đó",
     "APPROVAL_NO_DECIDER": "Không có Tổng giám đốc nào khác để xác nhận thay đổi này. Hãy ký văn bản để đội phát triển gán Tổng giám đốc cho công ty",
-    "APPROVAL_TARGET_LOCKED": "Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu",
-    "APPROVAL_ALREADY_HANDLED": "Yêu cầu này đã được xử lý. Hãy tải lại trang để xem",
+    "APPROVAL_TARGET_LOCKED": "{{target}} đang có yêu cầu chờ xác nhận nên chưa {{action}} được. Hãy chờ kết quả hoặc rút yêu cầu đó",
+    "APPROVAL_ALREADY_HANDLED": "Việc này vừa được người khác làm. Hãy tải lại trang",
     "APPROVAL_WITHDRAW_DECIDED": "Đề nghị đã được Tổng giám đốc quyết nên không rút được. Hãy xem kết quả ở Quản trị › Xác nhận của Tổng giám đốc",
-    "APPROVAL_NOTE_REQUIRED": "Chưa nhập ý kiến. Hãy nhập ý kiến khi từ chối",
+    "APPROVAL_NOTE_REQUIRED": "Chưa nhập Ý kiến. Hãy nhập Ý kiến",
     "APPROVAL_COMPANY_INACTIVE": "{{company}} đang ngừng hoạt động nên chưa xác nhận, từ chối hay rút được yêu cầu. Hãy báo quản trị viên tại Hoàn Long cho công ty hoạt động lại",
     "APPROVAL_NOT_REQUESTER": "Chỉ người đề nghị rút được yêu cầu này",
     "APPROVAL_REQUESTER_INACTIVE": "Không xác nhận được: tài khoản của người đề nghị đang bị khóa. Hãy từ chối yêu cầu",
@@ -133,8 +138,26 @@
     "APPROVAL_ACCOUNT_UNUSABLE": "Không xác nhận được: tài khoản {{code}} đã ngừng dùng hoặc không còn được hạch toán. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
     "APPROVAL_CURRENCY_INACTIVE": "Không xác nhận được: loại tiền {{code}} đã ngừng dùng. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
     "APPROVAL_REASON_TOO_LONG": "Lý do tối đa 500 ký tự. Hãy rút gọn",
-    "APPROVAL_REASON_REQUIRED": "Chưa nhập lý do. Hãy nhập lý do rồi gửi",
+    "APPROVAL_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
     "APPROVAL_FILE_NOT_ATTACHABLE": "Tải tệp không thành công. Hãy thử lại",
-    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại"
+    "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại",
+    "APPROVAL_REQUESTER_LACKS_PERMISSION_PERIOD_REOPEN": "Không xác nhận được: {{who}} không còn quyền Mở lại kỳ tại {{company}}. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
+    "APPROVAL_ALREADY_PENDING_UNNAMED": "Thay đổi này đang chờ Tổng giám đốc xác nhận nên chưa gửi thêm được. Hãy chờ kết quả hoặc rút yêu cầu đang chờ",
+    "APPROVAL_TARGET_LOCKED_UNNAMED": "Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu"
+  },
+  "lockStatus": {
+    "OPEN": "Đang mở",
+    "LOCKED": "Đã khóa"
+  },
+  "targetName": {
+    "CASH_SOURCE": "Nguồn tiền {{label}}",
+    "CONTROL_SETTING": "Tham số kiểm soát {{label}}",
+    "ACCOUNTING_PERIOD": "Kỳ {{label}}",
+    "FISCAL_YEAR": "Năm tài chính {{label}}"
+  },
+  "blockedAction": {
+    "UPDATE": "sửa",
+    "DELETE": "xóa",
+    "CHANGE_STATUS": "đổi trạng thái"
   }
 }

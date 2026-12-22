@@ -1,4 +1,5 @@
 import {
+  EApprovalBlockedAction,
   EApiErrorCode,
   EApprovalRequestKind,
   EApprovalTargetType,
@@ -161,6 +162,12 @@ describe('ControlSettingsService', () => {
       );
 
       expect(failure?.code).toBe(EApiErrorCode.ApprovalTargetLocked);
+      // FIN-21 4.9 1d, MSG-CHUNG-09: the record and what was refused on it.
+      expect(failure?.mentions).toEqual([
+        EApprovalTargetType.ControlSetting,
+        'Hạn khóa kỳ',
+        EApprovalBlockedAction.Update,
+      ]);
     });
 
     it('R53: a CEO option is not changed as a parameter', async () => {

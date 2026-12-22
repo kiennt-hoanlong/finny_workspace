@@ -66,7 +66,7 @@ const KIND_LABELS: Readonly<Record<EApprovalRequestKind, string>> = {
   [EApprovalRequestKind.CashSourceReactivate]: 'Dùng lại nguồn tiền',
   [EApprovalRequestKind.ControlSettingChange]: 'Đổi tham số kiểm soát',
   [EApprovalRequestKind.PeriodReopen]: 'Mở lại kỳ',
-  [EApprovalRequestKind.FsIssueDateChange]: 'Sửa ngày phát hành báo cáo tài chính',
+  [EApprovalRequestKind.FsIssueDateChange]: 'Sửa ngày phát hành báo cáo tài chính năm',
 };
 
 const storedChangesSchema = z.object({
@@ -74,6 +74,8 @@ const storedChangesSchema = z.object({
     z.object({ field: z.string(), before: z.string().nullable(), after: z.string().nullable() }),
   ),
   data: z.record(z.string(), z.unknown()),
+  /** The role that gave the requester the cell when it was sent (FIN-01 mục 6 dòng 23). */
+  requesterRole: z.string().optional(),
 });
 
 const REQUEST_SELECT = {
@@ -180,7 +182,7 @@ export class ApprovalsService {
       },
     });
     if (pending > 0) {
-      throw approvalRefusal.alreadyPending();
+      throw approvalRefusal.alreadyPending(submission.targetType, submission.targetLabel);
     }
     const deciderContext = await this.loadDeciderContext(tx);
     const deciders = this.decidersOf(
@@ -198,6 +200,14 @@ export class ApprovalsService {
     if (!(await this.files.attach(tx, submission.evidenceFileIds, evidenceOwner))) {
       throw approvalRefusal.fileNotAttachable();
     }
+    const handler = this.handlers.get(submission.kind);
+    const permissionCode = composePermissionCode(EAuditModule.Fin02, handler.requiredAction);
+    const requesterRole = await this.permissions.findGrantingRole(
+      submission.requesterId,
+      submission.companyId,
+      permissionCode,
+      tx,
+    );
     const row = await tx.approvalRequest.create({
       data: {
         companyId: submission.companyId,
@@ -206,7 +216,11 @@ export class ApprovalsService {
         targetKey: submission.targetKey,
         summary: submission.targetLabel,
         changes: JSON.parse(
-          JSON.stringify({ items: submission.changes, data: submission.data }),
+          JSON.stringify({
+            items: submission.changes,
+            data: submission.data,
+            ...(requesterRole === null ? {} : { requesterRole }),
+          }),
         ) as Prisma.InputJsonValue,
         reason,
         evidenceFileIds: submission.evidenceFileIds,
@@ -223,11 +237,10 @@ export class ApprovalsService {
         changes: submission.changes,
       }),
     );
-    const handler = this.handlers.get(submission.kind);
     const actorRole = await this.permissions.findGrantingRoleName(
       submission.requesterId,
       submission.companyId,
-      composePermissionCode(EAuditModule.Fin02, handler.requiredAction),
+      permissionCode,
       tx,
     );
     const requester = await tx.user.findUniqueOrThrow({
@@ -283,6 +296,7 @@ export class ApprovalsService {
       targetKey: string;
       kind: EApprovalRequestKind;
       requesterId: string;
+      requesterName: string;
       data: Record<string, unknown>;
     }[]
   > {
@@ -292,12 +306,57 @@ export class ApprovalsService {
         targetKey: { in: [...targetKeys] },
         status: EApprovalRequestStatus.Pending,
       },
-      select: { id: true, targetKey: true, kind: true, requesterId: true, changes: true },
+      select: {
+        id: true,
+        targetKey: true,
+        kind: true,
+        requesterId: true,
+        requester: { select: { name: true } },
+        changes: true,
+      },
     });
-    return rows.map(({ changes, ...row }) => ({
+    return rows.map(({ changes, requester, ...row }) => ({
       ...row,
+      requesterName: requester.name,
       data: storedChangesSchema.parse(changes).data,
     }));
+  }
+
+  /**
+   * FIN-02 QT-20.3 c: the pending request of `kind` on the target expires, in the transaction of the
+   * change that makes it pointless. One conditional update: a request decided meanwhile is left as
+   * it is and `null` comes back. Answers who sent it, who would have decided it and the audit line
+   * the caller writes with the rest of its change.
+   */
+  async expirePending(
+    tx: TClient,
+    target: { kind: EApprovalRequestKind; targetType: EApprovalTargetType; targetKey: string },
+  ): Promise<{ requesterId: string; deciderIds: string[]; auditEntry: IAuditEntry } | null> {
+    const row = await tx.approvalRequest.findFirst({
+      where: { ...target, status: EApprovalRequestStatus.Pending },
+      select: REQUEST_SELECT,
+    });
+    if (!row) {
+      return null;
+    }
+    const { count } = await tx.approvalRequest.updateMany({
+      where: { id: row.id, status: EApprovalRequestStatus.Pending },
+      data: { status: EApprovalRequestStatus.Expired },
+    });
+    if (count === 0) {
+      return null;
+    }
+    const deciders = this.decidersOf(row, await this.loadDeciderContext(tx));
+    return {
+      requesterId: row.requesterId,
+      deciderIds: deciders?.userIds ?? [],
+      auditEntry: requestEntry(
+        EAuditAction.Update,
+        row,
+        { status: EApprovalRequestStatus.Pending },
+        { status: EApprovalRequestStatus.Expired },
+      ),
+    };
   }
 
   /** 4.9 bước 4: the menu shows to a CEO of any company and to whoever sent a request. */
@@ -321,6 +380,8 @@ export class ApprovalsService {
           { requesterId: viewer.id },
           { decidedById: viewer.id },
           { status: EApprovalRequestStatus.Pending },
+          // QT-20.3 c: a request that expired stays in the list of whoever would have decided it.
+          { status: EApprovalRequestStatus.Expired },
         ],
       },
       select: REQUEST_SELECT,
@@ -620,7 +681,17 @@ export class ApprovalsService {
       composePermissionCode(EAuditModule.Fin02, action),
     );
     if (!row.companyId || !held.get(row.requesterId)?.has(row.companyId)) {
-      throw approvalRefusal.requesterLacksPermission();
+      // FIN-02 4.4 Mở lại 4b names who lost the cell by the role that gave it when they sent the
+      // request; a request sent before that was kept names the first role they hold there.
+      const [held] = row.companyId
+        ? await this.permissions.findRolesAt(tx, row.requesterId, row.companyId)
+        : [];
+      const role = storedChangesSchema.parse(row.changes).requesterRole ?? held;
+      throw approvalRefusal.requesterLacksPermission([
+        row.requester.name,
+        role ?? '',
+        row.company?.name ?? '',
+      ]);
     }
   }
 

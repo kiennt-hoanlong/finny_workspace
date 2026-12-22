@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EApprovalRequestKind,
   EApprovalRequestStatus,
+  EApprovalTargetType,
   ECashSourceKind,
   ECashSourceStatus,
   ECashSourceWarning,
@@ -468,7 +469,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
 
       expect(
         within(send).getByText(
-          'Tệp QuyChe-HL.pdf lớn hơn 20 MB. Hãy giảm dung lượng hoặc chia thành nhiều tệp',
+          'Tệp QuyChe-HL.pdf lớn hơn 20 MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác',
         ),
       ).toBeInTheDocument();
       expect(within(send).getByLabelText(/Lý do/)).toHaveValue('Lý do');
@@ -520,6 +521,39 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ).not.toBeInTheDocument();
     });
 
+    it.each([
+      [
+        'names the cash source that has a request waiting (1a, MSG-CHUNG-09)',
+        [EApprovalTargetType.CashSource, 'TM-HL'],
+        'Nguồn tiền TM-HL đang có yêu cầu chờ xác nhận nên chưa gửi yêu cầu mới được. Hãy chờ kết quả hoặc rút yêu cầu đó',
+      ],
+      [
+        'keeps the sentence of US-03 when the backend names nothing',
+        [],
+        'Thay đổi này đang chờ Tổng giám đốc xác nhận nên chưa gửi thêm được. Hãy chờ kết quả hoặc rút yêu cầu đang chờ',
+      ],
+    ])('C1 %s', async (_name, mentions, sentence) => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.FieldsRejected,
+              fieldErrors: [
+                { field: 'code', code: EApiErrorCode.ApprovalAlreadyPending, mentions },
+              ],
+            },
+            { status: 400 },
+          ),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+    });
+
     it('H11, R60, E14 checks, then sends with the reason; 3k and 3f are pointed out', async () => {
       const db = renderSources();
       const sent: unknown[] = [];
@@ -554,9 +588,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         'Số tài khoản này đang dùng ở nguồn tiền của một công ty khác. Hãy kiểm tra lại',
       );
       await press('Gửi', send);
-      expect(
-        await within(send).findByText('Chưa nhập lý do. Hãy nhập lý do rồi gửi'),
-      ).toBeInTheDocument();
+      expect(await within(send).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
       expect(sent).toEqual([]);
 
       await userEvent.type(within(send).getByLabelText(/Lý do/), 'Mở tài khoản thu tiền');

@@ -52,7 +52,8 @@
     "evidence": "Supporting files",
     "openTarget": "Open the record",
     "changeAdded": "{{label}}: {{after}}",
-    "changeMoved": "{{label}}: {{before}} → {{after}}"
+    "changeMoved": "{{label}}: {{before}} → {{after}}",
+    "password": "Confirming a change needs your password again. Enter the password you use now"
   },
   "filter": {
     "company": "Company",
@@ -85,7 +86,9 @@
   },
   "target": {
     "CASH_SOURCE": "Cash source {{label}}",
-    "CONTROL_SETTING": "Control parameter {{label}}"
+    "CONTROL_SETTING": "Control parameter {{label}}",
+    "ACCOUNTING_PERIOD": "Period {{label}}",
+    "FISCAL_YEAR": "Fiscal year {{label}}"
   },
   "changeField": {
     "code": "Cash source code",
@@ -99,7 +102,9 @@
     "maxCashBalance": "Maximum cash balance",
     "status": "Status",
     "PERIOD_LOCK_DEADLINE_DAY": "Period lock deadline",
-    "FS_ISSUE_DEADLINE_DAYS": "Issue date deadline of the annual statements"
+    "FS_ISSUE_DEADLINE_DAYS": "Issue date deadline of the annual statements",
+    "fsIssuedOn": "Issue date of the annual financial statements",
+    "fsFile": "Filed financial statements"
   },
   "cashSourceKind": {
     "CASH": "Cash",
@@ -117,14 +122,14 @@
     "withdrawn": "Request withdrawn"
   },
   "error": {
-    "reasonRequired": "The reason is missing. Enter a reason, then send",
-    "evidenceTooLarge": "File {{name}} is larger than 20 MB. Make it smaller or split it into several files",
-    "APPROVAL_ALREADY_PENDING": "This change already waits for the CEO. Wait for the result or withdraw the waiting request",
+    "reasonRequired": "No Reason entered. Enter a Reason",
+    "evidenceTooLarge": "File {{name}} is larger than 20 MB. Make it smaller, split it into several files or choose another file",
+    "APPROVAL_ALREADY_PENDING": "{{target}} has a request waiting for confirmation, so no new request can be sent. Wait for the result or withdraw that request",
     "APPROVAL_NO_DECIDER": "No other CEO can approve this change. Sign a request for the team to assign a CEO to the company",
-    "APPROVAL_TARGET_LOCKED": "The record waits for the CEO and cannot change yet. Wait for the result or withdraw the request",
-    "APPROVAL_ALREADY_HANDLED": "This request has been handled. Reload the page to see it",
+    "APPROVAL_TARGET_LOCKED": "{{target}} has a request waiting for confirmation, so it cannot be {{action}} yet. Wait for the result or withdraw that request",
+    "APPROVAL_ALREADY_HANDLED": "Someone else just did this. Reload the page",
     "APPROVAL_WITHDRAW_DECIDED": "The CEO already decided this request, so it cannot be withdrawn. See the result in Administration › CEO approvals",
-    "APPROVAL_NOTE_REQUIRED": "The comment is missing. Enter a comment to reject",
+    "APPROVAL_NOTE_REQUIRED": "No Comment entered. Enter a Comment",
     "APPROVAL_COMPANY_INACTIVE": "{{company}} is inactive, so the request cannot be approved, rejected or withdrawn. Ask an administrator at Hoàn Long to reactivate the company",
     "APPROVAL_NOT_REQUESTER": "Only the requester can withdraw this request",
     "APPROVAL_REQUESTER_INACTIVE": "Cannot approve: the requester's account is locked. Reject the request",
@@ -133,8 +138,26 @@
     "APPROVAL_ACCOUNT_UNUSABLE": "Cannot approve: account {{code}} is inactive or no longer postable. Reject the request or wait for the requester",
     "APPROVAL_CURRENCY_INACTIVE": "Cannot approve: currency {{code}} is inactive. Reject the request or wait for the requester",
     "APPROVAL_REASON_TOO_LONG": "A reason has at most 500 characters. Shorten it",
-    "APPROVAL_REASON_REQUIRED": "The reason is missing. Enter a reason, then send",
+    "APPROVAL_REASON_REQUIRED": "No Reason entered. Enter a Reason",
     "APPROVAL_FILE_NOT_ATTACHABLE": "The file could not be uploaded. Try again",
-    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again"
+    "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again",
+    "APPROVAL_REQUESTER_LACKS_PERMISSION_PERIOD_REOPEN": "Cannot confirm: {{who}} may no longer reopen periods at {{company}}. Reject the request or wait for the requester to act",
+    "APPROVAL_ALREADY_PENDING_UNNAMED": "This change already waits for the CEO. Wait for the result or withdraw the waiting request",
+    "APPROVAL_TARGET_LOCKED_UNNAMED": "The record waits for the CEO and cannot change yet. Wait for the result or withdraw the request"
+  },
+  "lockStatus": {
+    "OPEN": "Open",
+    "LOCKED": "Locked"
+  },
+  "targetName": {
+    "CASH_SOURCE": "Cash source {{label}}",
+    "CONTROL_SETTING": "Control parameter {{label}}",
+    "ACCOUNTING_PERIOD": "Period {{label}}",
+    "FISCAL_YEAR": "Fiscal year {{label}}"
+  },
+  "blockedAction": {
+    "UPDATE": "edited",
+    "DELETE": "deleted",
+    "CHANGE_STATUS": "changed in status"
   }
 }

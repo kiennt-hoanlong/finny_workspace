@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, EApprovalBlockedAction, EApprovalTargetType } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
@@ -14,11 +14,24 @@ const conflict = (code: EApiErrorCode, message: string, mentions: string[] = [])
 
 /** The refusals of FIN-21 UC 4.9, each read by the frontend from its code. */
 export const approvalRefusal = {
-  alreadyPending: () =>
-    conflict(EApiErrorCode.ApprovalAlreadyPending, 'The same change already waits for the CEO'),
+  /** 1a, MSG-CHUNG-09: names the record that waits. */
+  alreadyPending: (targetType: EApprovalTargetType, targetLabel: string) =>
+    conflict(EApiErrorCode.ApprovalAlreadyPending, 'The same change already waits for the CEO', [
+      targetType,
+      targetLabel,
+    ]),
   noDecider: () => conflict(EApiErrorCode.ApprovalNoDecider, 'No other CEO can decide it'),
-  targetLocked: () =>
-    conflict(EApiErrorCode.ApprovalTargetLocked, 'The record waits for the CEO and is locked'),
+  /** 1d, MSG-CHUNG-09: names the record and what was refused on it. */
+  targetLocked: (
+    targetType: EApprovalTargetType,
+    targetLabel: string,
+    action: EApprovalBlockedAction,
+  ) =>
+    conflict(EApiErrorCode.ApprovalTargetLocked, 'The record waits for the CEO and is locked', [
+      targetType,
+      targetLabel,
+      action,
+    ]),
   alreadyHandled: () =>
     conflict(EApiErrorCode.ApprovalAlreadyHandled, 'The request was handled already'),
   withdrawDecided: () =>
@@ -37,10 +50,12 @@ export const approvalRefusal = {
     ),
   requesterInactive: () =>
     conflict(EApiErrorCode.ApprovalRequesterInactive, 'The requester is locked'),
-  requesterLacksPermission: () =>
+  /** `mentions`: the requester's name, their role at the company (code or empty), the company. */
+  requesterLacksPermission: (mentions: string[]) =>
     conflict(
       EApiErrorCode.ApprovalRequesterLacksPermission,
       'The requester no longer holds the permission of the change',
+      mentions,
     ),
   reasonRequired: () =>
     refuse(HttpStatus.BAD_REQUEST, EApiErrorCode.ApprovalReasonRequired, 'A reason is required'),

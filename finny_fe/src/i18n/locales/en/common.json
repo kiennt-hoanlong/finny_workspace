@@ -43,7 +43,8 @@
     "workingCompanyChanged": "The working company was changed in another tab. Please reload the page",
     "auditLogWriteFailed": "The audit log could not be written, so the action was not carried out. Please try again",
     "ledgerBusy": "Another action is writing to the books of the company, so nothing was saved. Please try again in a few minutes",
-    "changedSinceRead": "Someone else changed this data. Reload the page"
+    "changedSinceRead": "Someone else changed this data. Reload the page",
+    "unexpectedWithCode": "The system ran into an error, reference code {{code}}. Please try again or send this code to an administrator"
   },
   "notFound": {
     "title": "Page not found",

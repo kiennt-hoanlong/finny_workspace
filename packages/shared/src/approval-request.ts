@@ -35,9 +35,26 @@ export const EApprovalTargetType = {
   CashSource: 'CASH_SOURCE',
   /** Key `<companyId>:<setting key>`. */
   ControlSetting: 'CONTROL_SETTING',
+  /** FIN-02 UC 4.4 4a: key, the id of the period to reopen. */
+  AccountingPeriod: 'ACCOUNTING_PERIOD',
+  /** FIN-02 UC 4.3 3c: key, the id of the year whose issue date or statements file changes. */
+  FiscalYear: 'FISCAL_YEAR',
 } as const;
 
 export type EApprovalTargetType = (typeof EApprovalTargetType)[keyof typeof EApprovalTargetType];
+
+/**
+ * FIN-21 4.9 1d, MSG-CHUNG-09: what was refused on a record that waits for the CEO ("sửa", "xóa",
+ * "đổi trạng thái"), third of the `mentions` of `APPROVAL_TARGET_LOCKED`.
+ */
+export const EApprovalBlockedAction = {
+  Update: 'UPDATE',
+  Delete: 'DELETE',
+  ChangeStatus: 'CHANGE_STATUS',
+} as const;
+
+export type EApprovalBlockedAction =
+  (typeof EApprovalBlockedAction)[keyof typeof EApprovalBlockedAction];
 
 /** FIN-21 4.9 bước 2: the reason typed in the send dialog. */
 export const APPROVAL_REASON_MAX_LENGTH = 500;
