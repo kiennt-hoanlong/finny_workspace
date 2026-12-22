@@ -16,7 +16,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 | 6 | [US-06-hang-muc-chi-phi](US-06-hang-muc-chi-phi/US-06-hang-muc-chi-phi.md) | TASK-1222, TASK-1247 | UC 4.8, 4.9; nạp sẵn nhóm CP, CP-DUAN, LUONG; phần UC 4.2 nhánh 1c cho hạng mục chi phí | 1 | DONE 23/12/2026 (TASK-1247, cập nhật chữ theo đặc tả fb1f16c: R60 PASS, chạy lại R44, R46 PASS; kế hoạch ở [plan của US-03](US-03-loai-tien-va-nguon-tien/plan.md)); [TC](US-06-hang-muc-chi-phi/TC-06-hang-muc-chi-phi.md) 27 HAPPY, 29 EDGE, 60 ERROR; release 2026-12-22: 115 PASS, theo đặc tả bản fe3109e; [plan](US-06-hang-muc-chi-phi/plan.md); issue #41, #42 đã trả lời; e2e backend xanh ở CI của PR #141; chưa merge |
 | 7 | [US-07-du-an-va-hang-muc-con](US-07-du-an-va-hang-muc-con/US-07-du-an-va-hang-muc-con.md) | TASK-1223 | Dự án và hạng mục con: danh sách, thêm, sửa, đóng, dùng lại, xóa dự án; thêm, sửa, ngừng dùng, dùng lại, xóa hạng mục con; ô chọn trên bút toán FIN-13 (UC 4.15) | 6 | DONE; [TC](US-07-du-an-va-hang-muc-con/TC-07-du-an-va-hang-muc-con.md) 23 HAPPY, 25 EDGE, 49 ERROR; release 2026-12-22: 97 PASS, theo đặc tả bản fe3109e; [plan](US-07-du-an-va-hang-muc-con/plan.md); issue #44 đã trả lời; chưa merge |
 | 8 | [US-08-loai-chung-tu-va-danh-so](US-08-loai-chung-tu-va-danh-so/US-08-loai-chung-tu-va-danh-so.md) | TASK-1224 | UC 4.10, 4.17; nạp sẵn Phiếu kế toán; nhãn Thiếu tệp theo ngày bật quy định (QT-46 e) | 4, 5 | DONE; [TC](US-08-loai-chung-tu-va-danh-so/TC-08-loai-chung-tu-va-danh-so.md) 32 HAPPY, 30 EDGE, 45 ERROR; release 2026-12-22: 107 PASS; [plan](US-08-loai-chung-tu-va-danh-so/plan.md); issue #53 (Figma); e2e backend chưa chạy; chưa merge |
-| 9 | Nghiệp vụ mẫu và tài khoản ngầm định | TASK-1225 | UC 4.11, 4.12 | 1, 6, 8 | chưa có story |
+| 9 | [US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh](US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh/US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh.md) | TASK-1225 | UC 4.11, 4.12 (trừ điền sẵn tài khoản khi lập chứng từ); nạp sẵn 56 nghiệp vụ mẫu; phần UC 4.2 nhánh 1c cho nghiệp vụ mẫu, tài khoản ngầm định | 1, 6, 8 | DRAFT; [TC](US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh/TC-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh.md) 23 HAPPY, 30 EDGE, 47 ERROR, PENDING; [plan](US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh/plan.md); issue #55 đến #59 ở finny-tai-lieu-ba |
 | 10 | Chỉ tiêu báo cáo và bảng nối lưu chuyển tiền | TASK-1226 | UC 4.5, 4.19 | 1, 9 | chưa có story |
 | 11 | Nối tài khoản sang MISA | TASK-1227 | UC 4.6 | 1, 3, 6, FIN-03 | chưa có story; chờ đặc tả v1.70 và tệp nạp sẵn về MISA |
 
@@ -86,3 +86,11 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | --- | --- | --- |
 | US-01 | Ngừng dùng và xóa bị chặn khi danh mục khác còn dùng tài khoản (UC 4.2 nhánh 1c) | Mỗi story tạo danh mục trỏ tới tài khoản (3, 6, 9, 10, 11) |
 | US-01 | Cột Tài khoản MISA trên cây và trong tệp Excel, giá trị Chưa chọn, Không chuyển (UC 4.1 bước 2, 6, nhánh 2a); các quy tắc chuyển sang MISA trong chi tiết tài khoản (bước 5) | Story 11 |
+| US-09 | Ô và cột Chỉ tiêu lưu chuyển tiền (chỉ xem) ở chi tiết và danh sách nghiệp vụ mẫu (Bảng 4.11a dòng 7) | Story 10 (UC 4.19) |
+
+### Chờ phân hệ lập chứng từ và báo cáo ngoại lệ
+
+| Từ story | Việc còn thiếu | Nguồn |
+| --- | --- | --- |
+| US-09 | Điền sẵn tài khoản khi lập chứng từ theo bốn bậc ưu tiên, và nhánh không tìm thấy dòng khớp (UC 4.12 bước 4, 4a; QT-50 b, c). Release 0 chưa có phân hệ nào gọi | UC 4.12, biểu đồ #21 |
+| US-09 | Đưa thay đổi tài khoản ngầm định vào báo cáo ngoại lệ hằng tháng. Hiện chỉ ghi nhật ký có giá trị trước và sau | QT-85, FIN-21 |
