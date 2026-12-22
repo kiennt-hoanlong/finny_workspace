@@ -1,0 +1,198 @@
+{
+  "page": {
+    "title": "Đánh số chứng từ",
+    "catalog": "Danh mục",
+    "breadcrumb": "Đường dẫn",
+    "cardTitle": "Quy tắc đánh số của {{company}}",
+    "effectiveSince": "Hiệu lực từ {{date}}"
+  },
+  "journalRow": "Số bút toán",
+  "journalName": "bút toán",
+  "filter": {
+    "label": "Trạng thái",
+    "ALL": "Tất cả",
+    "SUGGESTED": "Đang dùng gợi ý",
+    "CUSTOM": "Đã tự chọn",
+    "LOCKED": "Đã khóa"
+  },
+  "column": {
+    "type": "Loại chứng từ",
+    "prefix": "Tiền tố",
+    "pattern": "Mẫu số",
+    "seqLength": "Độ dài phần số",
+    "resetCycle": "Chu kỳ đánh lại số",
+    "startNumber": "Số bắt đầu",
+    "effectiveFrom": "Hiệu lực từ",
+    "sample": "Số ví dụ",
+    "status": "Trạng thái chọn",
+    "actions": "Thao tác"
+  },
+  "cycle": {
+    "YEARLY": "Theo năm",
+    "MONTHLY": "Theo tháng",
+    "NEVER": "Không đánh lại"
+  },
+  "choice": {
+    "SUGGESTED": "Đang dùng gợi ý",
+    "CUSTOM": "Đã tự chọn"
+  },
+  "locked": "Đã dùng để cấp số",
+  "empty": {
+    "filtered": "Không tìm thấy quy tắc phù hợp. Hãy đổi bộ lọc"
+  },
+  "reminder": {
+    "update": "Còn {{count}} loại chứng từ đang dùng gợi ý mặc định. Hãy bấm Thiết lập trước chứng từ đầu tiên",
+    "view": "Còn {{count}} loại chứng từ đang dùng gợi ý mặc định. Hãy nhờ người có quyền Sửa thiết lập trước chứng từ đầu tiên"
+  },
+  "lockedNotice": {
+    "title": "Quy tắc đã dùng để cấp số nên không sửa được",
+    "update": "Hãy bấm Đổi từ ngày để đặt cách đánh số mới",
+    "view": "Hãy nhờ người có quyền Sửa đổi từ ngày"
+  },
+  "action": {
+    "setup": "Thiết lập",
+    "changeFromDate": "Đổi từ ngày",
+    "delete": "Xóa",
+    "more": "Thao tác khác của {{name}}",
+    "save": "Lưu",
+    "cancel": "Hủy"
+  },
+  "dialog": {
+    "setupTitle": "Thiết lập đánh số {{name}}",
+    "setupDescription": "Chọn một cách gợi ý, gõ số chứng từ gần nhất để hệ thống nhận ra mẫu, hoặc gõ mẫu riêng.",
+    "journalDescription": "Gõ mẫu riêng.",
+    "changeTitle": "Đổi từ ngày: {{name}}",
+    "changeDescription": {
+      "YEARLY": "Quy tắc đang dùng đánh lại theo năm. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.",
+      "MONTHLY": "Quy tắc đang dùng đánh lại theo tháng. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.",
+      "NEVER": "Quy tắc đang dùng không đánh lại. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực."
+    },
+    "changeDescriptionIssued": {
+      "YEARLY": "Quy tắc đang dùng đánh lại theo năm, đã cấp tới {{number}}. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.",
+      "MONTHLY": "Quy tắc đang dùng đánh lại theo tháng, đã cấp tới {{number}}. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.",
+      "NEVER": "Quy tắc đang dùng không đánh lại, đã cấp tới {{number}}. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực."
+    }
+  },
+  "field": {
+    "company": "Công ty",
+    "type": "Loại chứng từ",
+    "ways": "Cách đánh số",
+    "latestNumber": "Số chứng từ gần nhất",
+    "prefix": "Tiền tố",
+    "pattern": "Mẫu số",
+    "seqLength": "Độ dài phần số",
+    "resetCycle": "Chu kỳ đánh lại số",
+    "startNumber": "Số bắt đầu",
+    "effectiveFrom": "Hiệu lực từ ngày",
+    "newEffectiveFrom": "Ngày hiệu lực mới",
+    "nextCycleHint": "Ngày đầu chu kỳ kế tiếp",
+    "fixedOne": "Cố định là 1",
+    "fixedDate": "Cố định là {{date}}",
+    "pickDate": "Chọn ngày"
+  },
+  "way": {
+    "YEARLY": "Theo năm",
+    "MONTHLY": "Theo năm và tháng",
+    "NEVER": "Liên tục, không đánh lại",
+    "default": "{{name}} (gợi ý mặc định)",
+    "chosen": "Đã tự chọn",
+    "fromLatest": "{{sample}} · nhận ra từ số gần nhất"
+  },
+  "latest": {
+    "recognized": "Đã nhận ra: {{details}}",
+    "prefix": "tiền tố {{prefix}}",
+    "pattern": "mẫu: {{pattern}}",
+    "length": "độ dài {{length}}",
+    "next": "số tiếp theo {{next}}",
+    "notRecognized": "Không nhận ra cách đánh số từ số {{text}}. Hãy chọn một cách gợi ý hoặc gõ mẫu số"
+  },
+  "sample": {
+    "title": "Số ví dụ: {{sample}}",
+    "setup": {
+      "type": "{{name}} đầu tiên của {{company}} trên Finny sẽ nhận số này.",
+      "journal": "Bút toán đầu tiên của {{company}} trên Finny sẽ nhận số này."
+    },
+    "change": {
+      "type": "{{name}} đầu tiên có ngày từ {{date}} sẽ nhận số này.",
+      "journal": "Bút toán đầu tiên có ngày từ {{date}} sẽ nhận số này."
+    }
+  },
+  "piece": {
+    "PREFIX": "Tiền tố",
+    "YEAR": "Năm 4 số",
+    "SHORT_YEAR": "Năm 2 số",
+    "MONTH": "Tháng",
+    "SEQUENCE": "Số thứ tự"
+  },
+  "word": {
+    "PREFIX": "tiền tố",
+    "YEAR": "năm 4 chữ số",
+    "SHORT_YEAR": "năm 2 chữ số",
+    "MONTH": "tháng 2 chữ số",
+    "SEQUENCE": "số thứ tự"
+  },
+  "separator": {
+    "dash": "gạch ngang",
+    "slash": "gạch chéo",
+    "dot": "dấu chấm",
+    "underscore": "gạch dưới",
+    "space": "khoảng trắng"
+  },
+  "separatorMark": {
+    "dash": "-",
+    "slash": "/",
+    "dot": ".",
+    "underscore": "_",
+    "space": "␣"
+  },
+  "editor": {
+    "insert": "Chèn {{name}}",
+    "remove": "Bỏ {{name}}"
+  },
+  "issue": {
+    "PART_REPEATED": {
+      "PREFIX": "Mẫu số có hai Tiền tố. Hãy bỏ bớt một",
+      "YEAR": "Mẫu số có hai Năm 4 số. Hãy bỏ bớt một",
+      "SHORT_YEAR": "Mẫu số có hai Năm 2 số. Hãy bỏ bớt một",
+      "MONTH": "Mẫu số có hai Tháng. Hãy bỏ bớt một",
+      "SEQUENCE": "Mẫu số có hai Số thứ tự. Hãy bỏ bớt một"
+    },
+    "SEQUENCE_MISSING": "Mẫu số chưa có Số thứ tự. Hãy thêm Số thứ tự vào mẫu số",
+    "YEAR_MISSING": "Đánh lại theo năm thì mẫu số phải có Năm 4 số hoặc Năm 2 số. Hãy sửa mẫu số",
+    "MONTH_MISSING": "Đánh lại theo tháng thì mẫu số phải có năm và Tháng. Hãy sửa mẫu số",
+    "LENGTH_OUT_OF_RANGE": "Độ dài phần số phải từ 3 đến 10 chữ số. Hãy nhập lại",
+    "START_BELOW_ONE": "Số bắt đầu phải từ 1 trở lên. Hãy nhập lại",
+    "PREFIX_MISSING": "Mẫu số có Tiền tố mà chưa nhập tiền tố. Hãy nhập tiền tố"
+  },
+  "error": {
+    "NUMBERING_EFFECTIVE_DATE_TAKEN": "{{type}} đã có quy tắc đánh số hiệu lực từ ngày {{date}}. Hãy chọn ngày hiệu lực khác",
+    "NUMBERING_RULE_LOCKED": {
+      "update": "Quy tắc đã dùng để cấp số nên không sửa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới",
+      "view": "Quy tắc đã dùng để cấp số nên không sửa được. Hãy nhờ người có quyền Sửa đổi từ ngày"
+    },
+    "NUMBERING_RULE_IN_USE": {
+      "update": "Quy tắc đã dùng để cấp số nên không xóa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới",
+      "view": "Quy tắc đã dùng để cấp số nên không xóa được. Hãy nhờ người có quyền Sửa đổi từ ngày"
+    },
+    "NUMBERING_NOT_NEXT_CYCLE": {
+      "YEARLY": "Quy tắc đang dùng đánh lại theo năm. Ngày hiệu lực mới phải là {{date}}. Hãy chọn lại",
+      "MONTHLY": "Quy tắc đang dùng đánh lại theo tháng. Ngày hiệu lực mới phải là ngày đầu tháng sau. Hãy chọn lại"
+    },
+    "NUMBERING_EFFECTIVE_DATE_PAST": "Ngày hiệu lực mới không được trước ngày hôm nay. Hãy chọn từ hôm nay trở đi",
+    "NUMBERING_NUMBER_ISSUED": "Số đầu tiên {{number}} trùng số đã cấp. Hãy đổi mẫu số",
+    "patternTooLong": "Mẫu số tối đa 60 ký tự. Hãy rút gọn",
+    "workingCompanyChanged": "Bạn đã chuyển sang công ty khác. Hãy mở lại biểu mẫu ở công ty cần lưu"
+  },
+  "confirm": {
+    "changeQuestion": "Đổi cách đánh số {{name}} từ ngày {{date}}?",
+    "changeConsequence": "Số đã cấp giữ nguyên. Chứng từ có ngày từ {{date}} nhận số theo cách mới",
+    "deleteQuestion": "Xóa quy tắc đánh số {{name}} từ {{date}}?",
+    "deleteConsequence": "Việc này không hoàn tác được"
+  },
+  "notice": {
+    "setup": "Đã thiết lập đánh số {{name}} của {{company}}: số đầu tiên {{sample}}",
+    "journal": "Đã thiết lập đánh số bút toán của {{company}}",
+    "changed": "Đã đổi cách đánh số {{name}} từ {{date}}",
+    "deleted": "Đã xóa quy tắc đánh số {{name}} từ {{date}}"
+  }
+}

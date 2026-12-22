@@ -1,0 +1,211 @@
+import {
+  composeNumberingPattern,
+  composeSuggestedNumbering,
+  ENumberingIssue,
+  ENumberingPart,
+  ENumberResetCycle,
+  formatDocumentNumber,
+  parseNumberingPattern,
+} from '@finny/shared';
+
+import { JOURNAL_ROW_KEY } from './config';
+
+import type {
+  INumberingFormat,
+  INumberingIssue,
+  INumberingRow,
+  INumberingRuleView,
+  IVoucherTypeNumberingDefault,
+  TNumberingPiece,
+} from '@finny/shared';
+
+import type { TNumberingField, TNumberingRowAction } from './types';
+
+export const getNumberingRowKey = (row: INumberingRow): string =>
+  row.voucherType?.id ?? JOURNAL_ROW_KEY;
+
+/** The rule a write acts on: the latest, in force now or next (Đổi từ ngày 4). */
+export const getCurrentRule = (row: INumberingRow): INumberingRuleView | undefined => row.rules[0];
+
+const SEPARATOR_NAMES: Readonly<Record<string, string>> = {
+  '-': 'dash',
+  '/': 'slash',
+  '.': 'dot',
+  _: 'underscore',
+  ' ': 'space',
+};
+
+/** The name of a separator in the locale files (`separator.<name>`). */
+export const getSeparatorName = (text: string): string => SEPARATOR_NAMES[text] ?? 'dash';
+
+/**
+ * The words of a pattern, piece by piece, as keys of the locale files: "Tiền tố, gạch ngang, số
+ * thứ tự" (Figma 681:60726). `null` when it holds anything else.
+ */
+export const getPatternWordKeys = (pattern: string): string[] | null =>
+  parseNumberingPattern(pattern)?.map((piece) =>
+    piece.kind === 'part' ? `word.${piece.part}` : `separator.${getSeparatorName(piece.text)}`,
+  ) ?? null;
+
+/** The parts a pattern holds: their insert buttons are dimmed (4.17 bước 4). */
+export const getPatternParts = (pieces: readonly TNumberingPiece[]): ENumberingPart[] =>
+  pieces.flatMap((piece) => (piece.kind === 'part' ? [piece.part] : []));
+
+/** 5h: the part a pattern would hold twice once `added` goes in, if any. */
+export const findRepeatedPart = (
+  pieces: readonly TNumberingPiece[],
+  added: readonly TNumberingPiece[],
+): ENumberingPart | undefined => {
+  const parts = getPatternParts([...pieces, ...added]);
+  return parts.find((part, index) => parts.indexOf(part) !== index);
+};
+
+export const appendNumberingPieces = (pattern: string, added: readonly TNumberingPiece[]): string =>
+  composeNumberingPattern([...(parseNumberingPattern(pattern) ?? []), ...added]);
+
+/** Bảng 4.17a: the field each check of 4.17 5a to 5h is told under. */
+export const getNumberingIssueField = (issue: ENumberingIssue): TNumberingField => {
+  switch (issue) {
+    case ENumberingIssue.LengthOutOfRange:
+      return 'seqLength';
+    case ENumberingIssue.StartBelowOne:
+      return 'startNumber';
+    case ENumberingIssue.PrefixMissing:
+      return 'prefix';
+    default:
+      return 'pattern';
+  }
+};
+
+/** The sentence of a check, as a key of the locale files; 5h names the part written twice. */
+export const getNumberingIssueKey = ({ issue, part }: INumberingIssue): string =>
+  issue === ENumberingIssue.PartRepeated
+    ? `numberingRule:issue.${issue}.${part ?? ENumberingPart.Sequence}`
+    : `numberingRule:issue.${issue}`;
+
+export interface INumberingWay {
+  resetCycle: ENumberResetCycle;
+  /** QT-72 b: the first way is the type's own suggestion. */
+  isDefault: boolean;
+  format: INumberingFormat;
+}
+
+const CYCLES = Object.values(ENumberResetCycle);
+
+/**
+ * Bảng 4.17b: the type's own suggestion first, then the suggestions of the other two cycles with
+ * the type's prefix, in the order Theo năm, Theo năm và tháng, Liên tục.
+ */
+export const composeNumberingWays = (type: IVoucherTypeNumberingDefault): INumberingWay[] => {
+  const own = composeSuggestedNumbering(type);
+  const others = CYCLES.filter((cycle) => cycle !== own.resetCycle).map((resetCycle) =>
+    composeSuggestedNumbering({
+      defaultPrefix: type.defaultPrefix,
+      defaultResetCycle: resetCycle,
+      suggestedPattern: null,
+      suggestedSeqLength: null,
+    }),
+  );
+  return [own, ...others].map(({ resetCycle, ...format }, index) => ({
+    resetCycle,
+    isDefault: index === 0,
+    format,
+  }));
+};
+
+export interface INumberingDraft extends INumberingFormat {
+  resetCycle: ENumberResetCycle;
+  startNumber: number | null;
+  /** `YYYY-MM-DD`, or empty. */
+  effectiveFrom: string;
+}
+
+/** Whether a way is what the form holds. */
+export const isWayChosen = (way: INumberingWay, draft: INumberingDraft): boolean =>
+  way.resetCycle === draft.resetCycle &&
+  way.format.pattern === draft.pattern &&
+  way.format.seqLength === draft.seqLength &&
+  way.format.prefix === draft.prefix;
+
+/**
+ * Bảng 4.17a dòng 10: the first number the rule gives, at its effective date (`today` while the
+ * date is empty). The year printed is the year of that date.
+ */
+export const composeSampleNumber = (draft: INumberingDraft, today: string): string => {
+  const date = draft.effectiveFrom === '' ? today : draft.effectiveFrom;
+  return formatDocumentNumber(
+    draft,
+    { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) },
+    draft.startNumber ?? 1,
+  );
+};
+
+/**
+ * The sample of Đổi từ ngày: when the rule in force and the new one both never restart, FIN-13 goes
+ * on with the same sequence (QT-73 d), so the first number follows the last one given.
+ */
+export const composeChangeSampleNumber = (
+  row: INumberingRow,
+  draft: INumberingDraft,
+  today: string,
+): string => {
+  const isContinued =
+    getCurrentRule(row)?.resetCycle === ENumberResetCycle.Never &&
+    draft.resetCycle === ENumberResetCycle.Never &&
+    row.lastIssued !== null;
+  const startNumber = isContinued ? (row.lastIssued ?? 0) + 1 : draft.startNumber;
+  return composeSampleNumber({ ...draft, startNumber }, today);
+};
+
+/** The first day of the month after `today` (`YYYY-MM-DD`). */
+const getNextMonthStart = (today: string): string => {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const next = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+  return `${String(next.year)}-${String(next.month).padStart(2, '0')}-01`;
+};
+
+/**
+ * Đổi từ ngày bước 2: the date the new rule may start, filled in when the cycle tells it: the next
+ * month, or today for a rule that never restarts. A yearly rule waits for the user, who knows the
+ * fiscal year (3a names the date otherwise).
+ */
+export const getChangeDefaultDate = (cycle: ENumberResetCycle, today: string): string => {
+  switch (cycle) {
+    case ENumberResetCycle.Monthly:
+      return getNextMonthStart(today);
+    case ENumberResetCycle.Never:
+      return today;
+    default:
+      return '';
+  }
+};
+
+export interface INumberingRowActions {
+  primary: Extract<TNumberingRowAction, 'setup' | 'changeFromDate'> | null;
+  /** Xóa: only a stored rule that gave no number (QT-73 a). */
+  deletable: INumberingRuleView | null;
+}
+
+/** The buttons of a row, by the cells of FIN-02 the user may write with (4.17 kích hoạt). */
+export const getNumberingRowActions = (
+  row: INumberingRow,
+  { canUpdate, canDelete }: { canUpdate: boolean; canDelete: boolean },
+): INumberingRowActions => {
+  const rule = getCurrentRule(row);
+  if (!rule) return { primary: null, deletable: null };
+  const primary = rule.isLocked ? 'changeFromDate' : 'setup';
+  const isDeletable = canDelete && !rule.isLocked && rule.id !== null;
+  return { primary: canUpdate ? primary : null, deletable: isDeletable ? rule : null };
+};
+
+/** QT-73 e: only the first rule of a type may start past 1; Đổi từ ngày and QT-75 start at 1. */
+export const isStartNumberFixed = (row: INumberingRow, isChange: boolean): boolean =>
+  isChange || row.voucherType === null || row.rules.length > 1;
+
+/**
+ * QT-73 h: the first rule of a row starts on 01/01/2027, whether it is set up from the suggestion or
+ * replaces the only rule stored. A rule after another one, or Đổi từ ngày, takes its own date.
+ */
+export const isEffectiveDateFixed = (row: INumberingRow, isChange: boolean): boolean =>
+  !isChange && row.rules.length <= 1;

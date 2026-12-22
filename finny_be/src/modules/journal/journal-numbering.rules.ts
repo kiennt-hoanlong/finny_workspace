@@ -1,29 +1,16 @@
-import { CATCH_UP_LAST_DAY } from '@finny/shared';
+import {
+  CATCH_UP_LAST_DAY,
+  composeSuggestedNumbering,
+  ENumberingPart,
+  ENumberResetCycle,
+  formatDocumentNumber,
+  INumberingFormat,
+  NUMBERING_PART_TOKENS,
+  SUGGESTED_NUMBERING_FORMATS,
+} from '@finny/shared';
 import { NumberResetCycle } from '@prisma/client';
 
-/**
- * The parts a numbering pattern is made of (FIN-02 QT-71 a, Bảng 4.17a row 5); anything else in the
- * pattern is a separator, printed as it is. FIN-02 has no screen writing `numbering_rules.pattern`
- * yet: this is the spelling FIN-13 reads, to be agreed with FIN-02 when it builds UC 4.17.
- */
-export const NUMBERING_PATTERN_TOKENS = {
-  prefix: '{PREFIX}',
-  year: '{YYYY}',
-  shortYear: '{YY}',
-  month: '{MM}',
-  sequence: '{SEQ}',
-} as const;
-
-const TOKEN_PATTERN = /\{(?:PREFIX|YYYY|YY|MM|SEQ)\}/g;
-
-/** How the numbers of a rule look. */
-export interface INumberingFormat {
-  /** Empty when the rule has none. */
-  prefix: string;
-  pattern: string;
-  /** 3 to 10 digits, zeros added in front (FIN-02 QT-70 b). */
-  seqLength: number;
-}
+const SEQUENCE = NUMBERING_PART_TOKENS[ENumberingPart.Sequence];
 
 /** The rule a number is given by: a row of `numbering_rules`, or a suggestion that has none. */
 export interface INumberingRule extends INumberingFormat {
@@ -68,29 +55,11 @@ export interface INumberingYear {
   endDate: string;
 }
 
-const {
-  prefix: PREFIX,
-  year: YEAR,
-  shortYear: SHORT_YEAR,
-  month: MONTH,
-  sequence: SEQUENCE,
-} = NUMBERING_PATTERN_TOKENS;
-
-/** Bảng 4.17b: the three ways FIN-02 suggests, the first being the default of a type. */
-const SUGGESTED_FORMATS: Readonly<Record<NumberResetCycle, Omit<INumberingFormat, 'prefix'>>> = {
-  [NumberResetCycle.YEARLY]: { pattern: `${PREFIX}-${YEAR}-${SEQUENCE}`, seqLength: 5 },
-  [NumberResetCycle.MONTHLY]: {
-    pattern: `${PREFIX}${SHORT_YEAR}${MONTH}/${SEQUENCE}`,
-    seqLength: 4,
-  },
-  [NumberResetCycle.NEVER]: { pattern: `${PREFIX}-${SEQUENCE}`, seqLength: 6 },
-};
-
 /** QT-08 f, FIN-02 QT-75: entry numbers such as BT-2027-00001 until the company sets its own. */
 export const DEFAULT_ENTRY_NUMBERING: INumberingRule = {
   id: null,
   prefix: 'BT',
-  ...SUGGESTED_FORMATS[NumberResetCycle.YEARLY],
+  ...SUGGESTED_NUMBERING_FORMATS[ENumberResetCycle.Yearly],
   resetCycle: NumberResetCycle.YEARLY,
   startNumber: 1,
   effectiveFrom: null,
@@ -130,24 +99,14 @@ export const pickRuleInForce = (
   return toRule(row, index === 0);
 };
 
-const suggestionOf = (type: IVoucherTypeSuggestion): INumberingRule => {
-  const suggested = SUGGESTED_FORMATS[type.defaultResetCycle];
-  const prefix = type.defaultPrefix ?? '';
-  return {
-    id: null,
-    prefix,
-    // A type with no prefix of its own would print a lone separator first.
-    pattern:
-      type.suggestedPattern ??
-      (prefix === '' ? suggested.pattern.replace(`${PREFIX}-`, '') : suggested.pattern),
-    seqLength: type.suggestedSeqLength ?? suggested.seqLength,
-    resetCycle: type.defaultResetCycle,
-    startNumber: 1,
-    effectiveFrom: null,
-    isFirst: true,
-    isLocked: false,
-  };
-};
+const suggestionOf = (type: IVoucherTypeSuggestion): INumberingRule => ({
+  id: null,
+  ...composeSuggestedNumbering(type),
+  startNumber: 1,
+  effectiveFrom: null,
+  isFirst: true,
+  isLocked: false,
+});
 
 /**
  * How the documents of a voucher type dated `day` are numbered, or `null` when the system gives
@@ -253,28 +212,6 @@ export const composeOpeningLastIssued = (rule: INumberingRule, cycle: INumbering
     ? rule.startNumber - 1
     : 0;
 
-const TOKEN_VALUES: Readonly<
-  Record<string, (format: INumberingFormat, cycle: INumberingCycle, seq: number) => string>
-> = {
-  [PREFIX]: ({ prefix }) => prefix,
-  [YEAR]: (_format, { year }) => String(year).padStart(4, '0'),
-  [SHORT_YEAR]: (_format, { year }) => String(year % 100).padStart(2, '0'),
-  [MONTH]: (_format, { month }) => String(month).padStart(2, '0'),
-  // Past its length the number grows by a digit rather than stop (FIN-02 QT-70 d).
-  [SEQUENCE]: ({ seqLength }, _cycle, seq) => String(seq).padStart(seqLength, '0'),
-};
-
-const renderTokens = (
-  text: string,
-  format: INumberingFormat,
-  cycle: INumberingCycle,
-  seq: number,
-): string =>
-  text.replace(TOKEN_PATTERN, (token) => {
-    const value = TOKEN_VALUES[token];
-    return value === undefined ? token : value(format, cycle, seq);
-  });
-
 /**
  * The number `seq` of a sequence, printed by its rule. A pattern without the sequence would print
  * the same number for every document: FIN-02 refuses to save one (QT-71 b).
@@ -287,7 +224,7 @@ export const formatSequenceNumber = (
   if (!format.pattern.includes(SEQUENCE)) {
     throw new Error(`The numbering pattern "${format.pattern}" has no ${SEQUENCE}`);
   }
-  return renderTokens(format.pattern, format, cycle, seq);
+  return formatDocumentNumber(format, cycle, seq);
 };
 
 const escapeForRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -305,7 +242,7 @@ export const readSequenceNumber = (
   // What surrounds the sequence is matched as printed; the sequence is any run of digits.
   const parts = format.pattern
     .split(SEQUENCE)
-    .map((part) => escapeForRegExp(renderTokens(part, format, cycle, 0)));
+    .map((part) => escapeForRegExp(formatDocumentNumber({ ...format, pattern: part }, cycle, 0)));
   const match = new RegExp(`^${parts.join('(\\d+)')}$`).exec(typed);
   const digits = match?.[1];
   if (digits === undefined) {

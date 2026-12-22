@@ -1,6 +1,6 @@
-import { TPayrollColumnTotals } from '@finny/shared';
+import { INumberingFormat, TPayrollColumnTotals } from '@finny/shared';
 import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
-import { formatSequenceNumber, INumberingCycle, INumberingFormat } from './journal-numbering.rules';
+import { formatSequenceNumber, INumberingCycle } from './journal-numbering.rules';
 import { IPayrollTakenRow } from './payroll-import-file.rules';
 
 /**
