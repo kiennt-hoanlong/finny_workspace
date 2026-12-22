@@ -31,6 +31,7 @@ import { JournalModule } from './modules/journal/journal.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { ProjectsModule } from './modules/projects/projects.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { SetupModule } from './modules/setup/setup.module';
@@ -94,6 +95,7 @@ import { RedisModule } from './redis/redis.module';
     PeriodLocksModule,
     CurrenciesModule,
     ExpenseItemsModule,
+    ProjectsModule,
     ApprovalsModule,
     CashSourcesModule,
     AccountingRegulationsModule,

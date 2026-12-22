@@ -31,6 +31,7 @@ export const EXPENSE_ITEM_SELECT = {
       sampleEntries: true,
       misaMappingRules: true,
       postingSuggestionStats: true,
+      projectSubItems: true,
     },
   },
 } satisfies Prisma.ExpenseItemSelect;

@@ -623,15 +623,15 @@ model PayrollAccountRequest {
 /// A file kept by FileStorageService. A file is uploaded first and attached to a record when that
 /// record is saved; one no record ever took is removed by the 02:00 job.
 model StoredFile {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   /// Where the file storage keeps the bytes.
-  storageKey   String   @unique
+  storageKey   String    @unique
   fileName     String
   contentType  String
   sizeBytes    Int
   uploadedById String
-  uploadedBy   User     @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  uploadedAt   DateTime @default(now())
+  uploadedBy   User      @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedAt   DateTime  @default(now())
   /// Set when a record takes the file, and kept when the record lets it go or is deleted: such a
   /// file is neither removed by the 02:00 job nor attached again (FIN-21 QT-22).
   attachedAt   DateTime?
@@ -1794,6 +1794,8 @@ model ExpenseItem {
 
   misaMappingRules MisaMappingRule[]
 
+  projectSubItems ProjectSubItem[] @relation("ProjectSubItemCostType")
+
   // FIN-13
   journalEntryLines      JournalEntryLine[]
   postingSuggestionStats PostingSuggestionStat[]
@@ -1850,24 +1852,29 @@ model Project {
   @@map("projects")
 }
 
-/// A sub item of one project, the third level of expense items (QT-38 b). It takes its nature,
-/// suggested account, documents and deductibility from "Chi phí cho dự án" (QT-39 d).
+/// A sub item of one project, the third level of expense items (QT-38 b). It takes its nature and
+/// suggested account from "Chi phí cho dự án", its documents and deductibility from its cost type
+/// (QT-39 d).
 model ProjectSubItem {
-  id        String        @id @default(uuid())
-  projectId String
-  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  code      String        @db.VarChar(30)
-  name      String        @db.VarChar(255)
-  nameFold  String
-  status    CatalogStatus @default(ACTIVE)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id         String        @id @default(uuid())
+  projectId  String
+  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code       String        @db.VarChar(30)
+  name       String        @db.VarChar(255)
+  nameFold   String
+  /// Loại chi phí: an expense item of level 2, never "Chi phí cho dự án" (QT-39 d).
+  costTypeId String
+  costType   ExpenseItem   @relation("ProjectSubItemCostType", fields: [costTypeId], references: [id], onDelete: Restrict)
+  status     CatalogStatus @default(ACTIVE)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
 
   // FIN-13
   journalEntryLines JournalEntryLine[]
 
   @@unique([projectId, code])
   @@unique([projectId, nameFold])
+  @@index([costTypeId])
   @@map("project_sub_items")
 }
 
