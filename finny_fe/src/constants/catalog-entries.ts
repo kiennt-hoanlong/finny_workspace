@@ -111,6 +111,12 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
         path: APP_PATHS.sampleEntries,
         viewModule: EAuditModule.Fin02,
       },
+      {
+        id: 'defaultAccounts',
+        labelKey: 'catalog.entry.defaultAccounts',
+        path: APP_PATHS.defaultAccounts,
+        viewModule: EAuditModule.Fin02,
+      },
     ],
   },
   {

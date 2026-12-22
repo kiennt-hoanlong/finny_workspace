@@ -40,6 +40,7 @@ export const APP_PATHS = {
   voucherTypes: '/catalogs/voucher-types',
   numberingRules: '/catalogs/numbering-rules',
   sampleEntries: '/catalogs/sample-entries',
+  defaultAccounts: '/catalogs/default-accounts',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

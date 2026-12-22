@@ -48,6 +48,34 @@ describe('getAccountErrorText', () => {
     );
   });
 
+  it('FIN-02 US-09 H19: 1c names the active sample entries that use the account', () => {
+    expect(
+      textOf(refusal(409, EApiErrorCode.AccountUsedBySampleEntry, ['6427', 'NV060', 'NV014'])),
+    ).toBe(
+      'Tài khoản 6427 đang được dùng ở nghiệp vụ mẫu NV060, NV014. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    );
+  });
+
+  it('FIN-02 US-09 H20: 1c names the default account rows, a blank voucher type as any type', () => {
+    expect(
+      textOf(
+        refusal(409, EApiErrorCode.AccountUsedByDefaultAccount, [
+          '1111',
+          'Phiếu chi|CASH',
+          '|INPUT_VAT',
+        ]),
+      ),
+    ).toBe(
+      'Tài khoản 1111 đang được dùng ở tài khoản ngầm định Phiếu chi, Tiền; Mọi loại chứng từ, Thuế giá trị gia tăng đầu vào. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    );
+  });
+
+  it('FIN-02 US-09 E24: 1c only counts the default account rows the viewer may not see', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountUsedByDefaultAccount, ['331', '1']))).toBe(
+      'Tài khoản 331 đang được dùng ở 1 tài khoản ngầm định. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    );
+  });
+
   it('FIN-02 R51d: a source waiting for the CEO holds the account (issue #25 câu 9)', () => {
     expect(
       textOf(refusal(409, EApiErrorCode.AccountUsedByPendingCashSource, ['1121', 'VCB-HL'])),

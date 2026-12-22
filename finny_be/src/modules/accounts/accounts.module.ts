@@ -1,9 +1,11 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AccountingRegulationsModule } from '../accounting-regulations/accounting-regulations.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { DefaultAccountsModule } from '../default-accounts/default-accounts.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SampleEntriesModule } from '../sample-entries/sample-entries.module';
 import { UsersModule } from '../users/users.module';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import { AccountLinksService } from './account-links.service';
@@ -21,6 +23,8 @@ import { AccountsController } from './accounts.controller';
     AccessControlModule,
     NotificationsModule,
     AccountingRegulationsModule,
+    forwardRef(() => SampleEntriesModule),
+    forwardRef(() => DefaultAccountsModule),
   ],
   controllers: [AccountsController],
   providers: [

@@ -177,7 +177,7 @@ describe('getVisibleCatalogGroups', () => {
       ['fiscalYears', 'accountingPolicies'],
       ['currencies', 'cashSources'],
       ['expenseItems', 'projects'],
-      ['voucherTypes', 'numberingRules', 'sampleEntries'],
+      ['voucherTypes', 'numberingRules', 'sampleEntries', 'defaultAccounts'],
       ['partners'],
     ]);
   });

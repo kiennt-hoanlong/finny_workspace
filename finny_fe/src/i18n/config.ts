@@ -35,6 +35,7 @@ export const LIST_NS_I18N = [
   'voucherType',
   'numberingRule',
   'sampleEntry',
+  'defaultAccount',
 ] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 

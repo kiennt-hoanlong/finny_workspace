@@ -12,6 +12,7 @@ export * from './audit-log';
 export * from './auth';
 export * from './bank';
 export * from './cash-source';
+export * from './default-account';
 export * from './cash-flow';
 export * from './cash-flow-api';
 export * from './company';

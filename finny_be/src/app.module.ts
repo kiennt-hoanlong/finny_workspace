@@ -22,6 +22,7 @@ import { CashSourcesModule } from './modules/cash-sources/cash-sources.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { ControlSettingsModule } from './modules/control-settings/control-settings.module';
 import { CurrenciesModule } from './modules/currencies/currencies.module';
+import { DefaultAccountsModule } from './modules/default-accounts/default-accounts.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { EmployeesModule } from './modules/employees/employees.module';
 import { ExpenseItemsModule } from './modules/expense-items/expense-items.module';
@@ -100,6 +101,7 @@ import { RedisModule } from './redis/redis.module';
     ExpenseItemsModule,
     ProjectsModule,
     SampleEntriesModule,
+    DefaultAccountsModule,
     ApprovalsModule,
     CashSourcesModule,
     AccountingRegulationsModule,

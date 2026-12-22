@@ -17,8 +17,11 @@ import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { DefaultAccountReadsService } from '../default-accounts/default-account-reads.service';
+import { SampleEntryReadsService } from '../sample-entries/sample-entry-reads.service';
 import { composeAccountEntry } from './account-audit';
-import { findCashSourceUse } from './account-cash-use.rules';
+import { findCashSourceUse, IAccountCashUse } from './account-cash-use.rules';
+import { findDefaultAccountUse, findSampleEntryUse } from './account-catalog-use.rules';
 import {
   accountHasActiveChildrenError,
   accountInUseError,
@@ -28,6 +31,12 @@ import {
 import { findExpenseItemUse } from './account-expense-use.rules';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
 import { ACCOUNT_SELECT, IAccountViewRow, TAccountRow, visibleAt } from './account.view';
+
+const throwUse = (use: IAccountCashUse | null, message: string): void => {
+  if (use) {
+    throw new AppException(HttpStatus.CONFLICT, use.code, message, { mentions: use.mentions });
+  }
+};
 
 /**
  * "Ngừng dùng", "Dùng lại" and "Xóa" (FIN-02 UC 4.2), all for the Delete cell. A change of status
@@ -41,6 +50,8 @@ export class AccountStatusService {
     private readonly reads: AccountReadsService,
     private readonly auditLog: AuditLogService,
     private readonly permissions: PermissionsService,
+    private readonly sampleEntries: SampleEntryReadsService,
+    private readonly defaultAccounts: DefaultAccountReadsService,
   ) {}
 
   /** 1b: no active child may be left under it. */
@@ -55,6 +66,7 @@ export class AccountStatusService {
       }
       await this.assertNoCashSourceUse(tx, account, user, true);
       await this.assertNoExpenseItemUse(tx, account);
+      await this.assertNoCatalogUse(tx, account, user);
       await this.moveStatus(tx, account, ECatalogStatus.Active, ECatalogStatus.Inactive, context);
     });
     return this.reads.findOne(user, id);
@@ -164,6 +176,26 @@ export class AccountStatusService {
         mentions: use.mentions,
       });
     }
+  }
+
+  /** UC 4.2 nhánh 1c: the sample entries and default account rows using the account. */
+  private async assertNoCatalogUse(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+    user: IAuthUser,
+  ): Promise<void> {
+    const entries = await this.sampleEntries.findUsingAccount(tx, account.id);
+    throwUse(findSampleEntryUse(account.code, entries), 'A sample entry uses the account');
+    const rows = await this.defaultAccounts.findUsingAccount(tx, account.id);
+    const seen = await this.permissions.findCompaniesWithCell(
+      tx,
+      [user.id],
+      composePermissionCode(EAuditModule.Fin02, EPermissionAction.View),
+    );
+    throwUse(
+      findDefaultAccountUse(account.code, rows, seen.get(user.id) ?? new Set()),
+      'A default account uses the account',
+    );
   }
 
   private async findVisible(

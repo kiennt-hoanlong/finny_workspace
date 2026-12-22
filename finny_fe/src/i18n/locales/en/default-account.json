@@ -1,0 +1,123 @@
+{
+  "page": {
+    "title": "Default accounts",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "cardTitle": "Default accounts",
+    "cardHint": "A legal entity's own rows are checked before the shared rows"
+  },
+  "filter": {
+    "scope": "Scope",
+    "voucherType": "Voucher type",
+    "lineRole": "Line role",
+    "status": "Status",
+    "all": "All"
+  },
+  "column": {
+    "scope": "Scope",
+    "voucherType": "Voucher type",
+    "transactionKind": "Transaction kind",
+    "lineRole": "Line role",
+    "side": "Side",
+    "account": "Account",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "field": {
+    "scope": "Scope",
+    "company": "Legal entity",
+    "voucherType": "Voucher type",
+    "anyVoucherType": "Any voucher type",
+    "transactionKind": "Transaction kind",
+    "anyTransactionKind": "Any transaction kind",
+    "blankHint": "Leave empty to apply to every kind",
+    "lineRole": "Line role",
+    "lineRolePlaceholder": "Choose a line role",
+    "side": "Side",
+    "sidePlaceholder": "Choose a side",
+    "account": "Account",
+    "accountPlaceholder": "Choose an account",
+    "accountSharedHint": "A shared row only takes shared accounts",
+    "accountCompanyHint": "A legal entity's own row also takes the own accounts of {{company}}",
+    "accountChoice": "{{code}} - {{name}}"
+  },
+  "scope": {
+    "SHARED": "Shared by the group",
+    "COMPANY": "Own",
+    "companyRow": "Own to {{company}}"
+  },
+  "anyVoucherType": "Any",
+  "anyTransactionKind": "Any",
+  "transactionKind": {
+    "CUSTOMER_RECEIPT": "Customer receipt",
+    "SUPPLIER_PAYMENT": "Supplier payment",
+    "ADVANCE": "Advance",
+    "ADVANCE_SETTLEMENT": "Advance settlement",
+    "TAX_PAYMENT": "Tax payment",
+    "INTERNAL_TRANSFER": "Internal transfer",
+    "OTHER_RECEIPT": "Other receipt",
+    "OTHER_PAYMENT": "Other payment"
+  },
+  "lineRole": {
+    "CASH": "Cash",
+    "PAYABLE": "Payable",
+    "RECEIVABLE": "Receivable",
+    "ADVANCE": "Advance",
+    "INPUT_VAT": "Input VAT",
+    "OUTPUT_VAT": "Output VAT",
+    "REVENUE": "Revenue",
+    "REVENUE_DEDUCTION": "Revenue deduction",
+    "EXPENSE": "Expense",
+    "FX_GAIN": "Exchange gain",
+    "FX_LOSS": "Exchange loss"
+  },
+  "side": {
+    "DEBIT": "Debit",
+    "CREDIT": "Credit"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "ALL": "All"
+  },
+  "action": {
+    "add": "Add",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "dialog": {
+    "addTitle": "Add default account",
+    "editTitle": "Edit default account",
+    "description": "Applies only to vouchers made after saving; existing vouchers and entries stay as they are.",
+    "deactivateQuestion": "Deactivate default account {{voucherType}}, {{lineRole}}?",
+    "deactivateConsequence": "This row will no longer be used to fill in accounts"
+  },
+  "notice": {
+    "added": "Added default account {{voucherType}}, {{lineRole}}, {{side}} {{account}}",
+    "saved": "Saved default account {{voucherType}}, {{lineRole}}",
+    "deactivated": "Deactivated default account {{voucherType}}, {{lineRole}}",
+    "reactivated": "Reactivated default account {{voucherType}}, {{lineRole}}"
+  },
+  "empty": {
+    "filtered": "No default account matches",
+    "none": "No default accounts yet"
+  },
+  "error": {
+    "required": {
+      "lineRole": "No line role chosen. Choose a line role",
+      "side": "No side chosen. Choose a side",
+      "accountId": "No account entered. Enter an account"
+    },
+    "DEFAULT_ACCOUNT_TAKEN": "A default account already exists for this combination. Edit the existing row",
+    "DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED": "Account {{code}} cannot be used. Choose the most detailed account in use",
+    "DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE": "Voucher type {{code}} is inactive. Choose another voucher type",
+    "statusChanged": {
+      "ACTIVE": "This default account row is active. Reload the page to see its new status",
+      "INACTIVE": "This default account row is inactive. Reload the page to see its new status"
+    },
+    "statusChangedAny": "Someone else just did this. Reload the page to see the new status"
+  }
+}

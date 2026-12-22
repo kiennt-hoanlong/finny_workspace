@@ -189,12 +189,32 @@
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Tài khoản {{code}} đang gắn với nguồn tiền {{sources}} đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Tài khoản {{code}} đang gắn với {{count}} nguồn tiền đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",
     "ACCOUNT_UNLOCK_REGULATION_REQUIRED": "Chưa chọn quy chế làm căn cứ bỏ khóa ghi sổ. Hãy chọn quy chế hạch toán kế toán",
-    "ACCOUNT_UNLOCK_REGULATION_INVALID": "Quy chế này không làm căn cứ được cho tài khoản. Hãy chọn quy chế của công ty sở hữu tài khoản, của Hoàn Long với tài khoản dùng chung"
+    "ACCOUNT_UNLOCK_REGULATION_INVALID": "Quy chế này không làm căn cứ được cho tài khoản. Hãy chọn quy chế của công ty sở hữu tài khoản, của Hoàn Long với tài khoản dùng chung",
+    "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Tài khoản {{code}} đang được dùng ở nghiệp vụ mẫu {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
+    "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Tài khoản {{code}} đang được dùng ở tài khoản ngầm định {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
+    "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} tài khoản ngầm định. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước"
   },
   "regulationMissing": {
     "title": "Chưa có quy chế về tài khoản",
     "description": "Tài khoản mở thêm ngoài Phụ lục II Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về tài khoản. Hãy khai báo quy chế hoặc chọn Vẫn lưu",
     "saveAnyway": "Vẫn lưu",
     "declare": "Khai báo quy chế"
+  },
+  "defaultAccountUse": {
+    "row": "{{voucherType}}, {{lineRole}}",
+    "anyVoucherType": "Mọi loại chứng từ",
+    "lineRole": {
+      "CASH": "Tiền",
+      "PAYABLE": "Phải trả",
+      "RECEIVABLE": "Phải thu",
+      "ADVANCE": "Tạm ứng",
+      "INPUT_VAT": "Thuế giá trị gia tăng đầu vào",
+      "OUTPUT_VAT": "Thuế giá trị gia tăng đầu ra",
+      "REVENUE": "Doanh thu",
+      "REVENUE_DEDUCTION": "Giảm trừ doanh thu",
+      "EXPENSE": "Chi phí",
+      "FX_GAIN": "Lãi chênh lệch tỷ giá",
+      "FX_LOSS": "Lỗ chênh lệch tỷ giá"
+    }
   }
 }

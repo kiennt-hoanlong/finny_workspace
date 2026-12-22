@@ -848,11 +848,27 @@ export const EApiErrorCode = {
    * role, when.
    */
   SampleEntryRemoved: 'SAMPLE_ENTRY_REMOVED',
+  // FIN-02 default accounts (UC 4.12).
+  /** 3a (QT-50 a). */
+  DefaultAccountTaken: 'DEFAULT_ACCOUNT_TAKEN',
+  /** 3b. `mentions`: the field (`lineRole`, `side`, `accountId`). */
+  DefaultAccountFieldRequired: 'DEFAULT_ACCOUNT_FIELD_REQUIRED',
+  /** QT-04, QT-02 b: an account the row may not take. `mentions`: its code. */
+  DefaultAccountAccountNotAllowed: 'DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED',
+  /** QT-02 b: an inactive voucher type. `mentions`: its code. */
+  DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
+  /** QT-93 e. `mentions`: the status the row has now. */
+  DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
   /**
    * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
    * the entry codes.
    */
   AccountUsedBySampleEntry: 'ACCOUNT_USED_BY_SAMPLE_ENTRY',
+  /**
+   * UC 4.2 nhánh 1c: an active default account row uses the account. `mentions`: the account code,
+   * then each row as "voucher type name|line role" the viewer may see, or how many there are.
+   */
+  AccountUsedByDefaultAccount: 'ACCOUNT_USED_BY_DEFAULT_ACCOUNT',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];
