@@ -20,7 +20,7 @@ import {
 import { LedgerIncidentsService } from './ledger-incidents.service';
 import { LedgerIntegrityCheckService } from './ledger-integrity-check.service';
 import { findPeriodChange, IPeriodChange, IPeriodWindow } from './period-changes.rules';
-import { readPeriodChecksum } from './period-checksum';
+import { readPeriodChecksum, recomputePeriodChecksum } from './period-checksum';
 
 type TTx = Prisma.TransactionClient;
 
@@ -99,24 +99,30 @@ export class PeriodLockService {
     return { runId: run.id };
   }
 
-  /** C1, C3 and C3b: all of them at once, as the dialog shows them. */
+  /**
+   * C1, C3 and C3b: all of them at once, as the dialog shows them. `runId` `null`: no run was made
+   * (FIN-02's weekly reminder); the drafts and the incidents are read, and (d) is not met.
+   */
   async readConditions(
     tx: TTx,
-    { companyId, periodId, runId }: { companyId: string; periodId: string; runId: string },
+    { companyId, periodId, runId }: { companyId: string; periodId: string; runId: string | null },
   ): Promise<IPeriodLockConditions> {
     const { startDate } = await this.findPeriod(tx, companyId, periodId);
     const draftCount = await tx.journalEntry.count({
       where: { companyId, periodId, status: EJournalEntryStatus.Draft },
     });
-    const run = await tx.balanceReconciliationRun.findFirst({
-      where: { id: runId, companyId, periodId, kind: EReconciliationRunKind.PeriodLock },
-      select: {
-        status: true,
-        _count: {
-          select: { discrepancies: { where: { period: { startDate: { lte: startDate } } } } },
-        },
-      },
-    });
+    const run =
+      runId === null
+        ? null
+        : await tx.balanceReconciliationRun.findFirst({
+            where: { id: runId, companyId, periodId, kind: EReconciliationRunKind.PeriodLock },
+            select: {
+              status: true,
+              _count: {
+                select: { discrepancies: { where: { period: { startDate: { lte: startDate } } } } },
+              },
+            },
+          });
     const isReconciled = run?.status === EReconciliationRunStatus.Done;
     const discrepancyCount = run?._count.discrepancies ?? 0;
     const openIncidents = await this.incidents.findOpen(tx, companyId);
@@ -134,6 +140,15 @@ export class PeriodLockService {
   async computeChecksum(tx: TTx, companyId: string, periodId: string): Promise<string> {
     const period = await this.findPeriod(tx, companyId, periodId);
     return readPeriodChecksum(tx, companyId, period);
+  }
+
+  /**
+   * FIN-02 QT-22 g, h, "Kiểm tra sổ": the same checksum, each entry's own worked out again from
+   * its rows, so that a line changed outside Finny shows. Compared with what the lock kept.
+   */
+  async recomputeChecksum(tx: TTx, companyId: string, periodId: string): Promise<string> {
+    const period = await this.findPeriod(tx, companyId, periodId);
+    return recomputePeriodChecksum(tx, companyId, period);
   }
 
   /**

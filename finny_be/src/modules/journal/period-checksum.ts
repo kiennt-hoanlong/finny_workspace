@@ -1,4 +1,7 @@
+import { EJournalEntryStatus } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { computeEntryChecksum } from './journal-entry-checksum.rules';
+import { SAVED_ENTRY_SELECT } from './journal-entry-saved';
 import { computePeriodChecksum, FIRST_PERIOD_CHECKSUM } from './ledger-integrity.rules';
 
 /**
@@ -22,4 +25,38 @@ export const readPeriodChecksum = async (
     select: { entryNumber: true, status: true, checksum: true },
   });
   return computePeriodChecksum(previous?.ledgerHash ?? FIRST_PERIOD_CHECKSUM, entries);
+};
+
+/**
+ * The same checksum, each entry's own worked out again from the rows the books hold now
+ * (FIN-02 QT-22 g, h, "Kiểm tra sổ"): a line changed outside Finny makes it differ from what the
+ * lock kept, which `readPeriodChecksum` would not see. The period before gives the checksum kept on
+ * it, as for the lock.
+ */
+export const recomputePeriodChecksum = async (
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  period: { id: string; startDate: Date },
+): Promise<string> => {
+  const previous = await tx.accountingPeriod.findFirst({
+    where: { companyId, startDate: { lt: period.startDate } },
+    orderBy: { startDate: 'desc' },
+    select: { ledgerHash: true },
+  });
+  const entries = await tx.journalEntry.findMany({
+    where: { companyId, periodId: period.id, entryNumberSeq: { not: null } },
+    orderBy: { entryNumberSeq: 'asc' },
+    select: SAVED_ENTRY_SELECT,
+  });
+  return computePeriodChecksum(
+    previous?.ledgerHash ?? FIRST_PERIOD_CHECKSUM,
+    entries.map((entry) => ({
+      entryNumber: entry.entryNumber,
+      status: entry.status,
+      checksum:
+        entry.status === EJournalEntryStatus.Cancelled
+          ? null
+          : computeEntryChecksum(entry, entry.lines),
+    })),
+  );
 };

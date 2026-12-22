@@ -316,6 +316,25 @@ export class LedgerCatalogService {
   }
 
   /**
+   * FIN-02 lock and reopen: holds periods of the company FOR UPDATE, oldest first, so that no
+   * posting, draft or other lock reads them half changed. Answers nothing: read them afterwards.
+   */
+  async lockPeriodsForChange(
+    tx: TTx,
+    companyId: string,
+    periodIds: readonly string[],
+  ): Promise<void> {
+    if (periodIds.length === 0) {
+      return;
+    }
+    await tx.$queryRaw`
+      SELECT "id" FROM "accounting_periods"
+      WHERE "companyId" = ${companyId} AND "id" IN (${Prisma.join([...periodIds])})
+      ORDER BY "startDate"
+      FOR UPDATE`;
+  }
+
+  /**
    * Every period of one fiscal year of the company, oldest first, as they are now. Locks nothing:
    * the dates a correction may take are offered from it (route 3.1), and the write that follows
    * locks the period it picks.
