@@ -14,7 +14,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 | 4 | [US-04-quy-che-va-chinh-sach-ke-toan](US-04-quy-che-va-chinh-sach-ke-toan/US-04-quy-che-va-chinh-sach-ke-toan.md) | TASK-1220 | UC 4.7; phần để lại của US-01 (UC 4.2 nhánh 4e, luồng sửa 3a); Số ngày nhắc lại cho đề nghị của story 3 và FIN-03 | 1, 2, 3 | Đã có [TC](US-04-quy-che-va-chinh-sach-ke-toan/TC-04-quy-che-va-chinh-sach-ke-toan.md) (36 HAPPY, 29 EDGE, 46 ERROR) và [plan](US-04-quy-che-va-chinh-sach-ke-toan/plan.md). DRAFT: release 18/12/2026 chạy 57 case, 57 PASS (sáu case FAIL lần đầu đã sửa và chạy lại), 54 PENDING; e2e backend chưa chạy; issue #30 còn mở, không chặn |
 | 5 | [US-05-khoa-va-mo-lai-ky](US-05-khoa-va-mo-lai-ky/US-05-khoa-va-mo-lai-ky.md) | TASK-1221 | UC 4.4; UC 4.3 nhánh 3c (sửa ngày phát hành, thay tệp báo cáo tài chính đã nộp, chờ Tổng giám đốc xác nhận), chốt 18/12/2026; phần để lại của US-02 (bộ lọc kỳ, nhắc ngày phát hành mỗi tuần); nhắc kỳ quá hạn khóa (QT-86) | 2, 3, 4 | DONE; [TC](US-05-khoa-va-mo-lai-ky/TC-05-khoa-va-mo-lai-ky.md) 119 case (39 HAPPY, 41 EDGE, 39 ERROR): 115 PASS, 4 BYPASS; release 2026-12-21, release lại cùng ngày sau khi nối FIN-13 và cập nhật đặc tả ac14a21 (95 case chạy lại PASS); [plan](US-05-khoa-va-mo-lai-ky/plan.md); còn chờ FIN-21: điều kiện (g), Kiểm tra sổ mở sự cố, lưu trữ tệp, xem Việc để lại; issue #51, #52, #54 chờ BA; PR #140 |
 | 6 | [US-06-hang-muc-chi-phi](US-06-hang-muc-chi-phi/US-06-hang-muc-chi-phi.md) | TASK-1222 | UC 4.8, 4.9; nạp sẵn nhóm CP, CP-DUAN, LUONG; phần UC 4.2 nhánh 1c cho hạng mục chi phí | 1 | DONE; [TC](US-06-hang-muc-chi-phi/TC-06-hang-muc-chi-phi.md) 27 HAPPY, 29 EDGE, 59 ERROR; release 2026-12-22: 115 PASS, theo đặc tả bản fe3109e; [plan](US-06-hang-muc-chi-phi/plan.md); issue #41, #42 đã trả lời; e2e backend xanh ở CI của PR #141; chưa merge |
-| 7 | Dự án và hạng mục con | TASK-1223 | UC 4.15 | 6 | chưa có story |
+| 7 | [US-07-du-an-va-hang-muc-con](US-07-du-an-va-hang-muc-con/US-07-du-an-va-hang-muc-con.md) | TASK-1223 | Dự án và hạng mục con: danh sách, thêm, sửa, đóng, dùng lại, xóa dự án; thêm, sửa, ngừng dùng, dùng lại, xóa hạng mục con; ô chọn trên bút toán FIN-13 (UC 4.15) | 6 | DONE; [TC](US-07-du-an-va-hang-muc-con/TC-07-du-an-va-hang-muc-con.md) 23 HAPPY, 25 EDGE, 49 ERROR; release 2026-12-22: 97 PASS, theo đặc tả bản fe3109e; [plan](US-07-du-an-va-hang-muc-con/plan.md); issue #44 đã trả lời; chưa merge |
 | 8 | Loại chứng từ và đánh số chứng từ | TASK-1224 | UC 4.10, 4.17 | 4, 5 | chưa có story |
 | 9 | Nghiệp vụ mẫu và tài khoản ngầm định | TASK-1225 | UC 4.11, 4.12 | 1, 6, 8 | chưa có story |
 | 10 | Chỉ tiêu báo cáo và bảng nối lưu chuyển tiền | TASK-1226 | UC 4.5, 4.19 | 1, 9 | chưa có story |
@@ -62,6 +62,7 @@ Release 0 chưa có phiếu nên các phần dưới đây bỏ theo quy ước 
 | Từ story | Việc còn thiếu | Nguồn |
 | --- | --- | --- |
 | US-06 | Ngừng dùng hạng mục còn phiếu chưa ghi sổ: hộp xác nhận nêu thêm "Còn 3 phiếu chưa ghi sổ dùng VP-THUE. Các phiếu này vẫn giữ hạng mục" | UC 4.9 Ngừng dùng 1b |
+| US-07 | Phiếu chi chọn Chi phí cho dự án, dự án và hạng mục con: hồ sơ bắt buộc và dấu được trừ lấy theo loại chi phí, tính chất và tài khoản gợi ý 154 theo Chi phí cho dự án | UC 4.15 kiểm thêm 6, QT-39 d |
 
 ### Chuyển sang FIN-13
 
