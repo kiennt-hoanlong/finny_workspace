@@ -50,3 +50,17 @@ const VN_SECONDS = new Intl.DateTimeFormat('vi-VN', {
 /** A moment to the second, in Vietnam time: `12/01/2027 09:05:41`. */
 export const formatVnDateTimeSeconds = (date: Date): string =>
   `${formatVnDate(date)} ${VN_SECONDS.format(date)}`;
+
+const ISO_MOMENT = /^\d{4}-\d{2}-\d{2}T/;
+
+/**
+ * An ISO moment a refusal quotes, as the "changed since read" sentence writes it, in Vietnam time:
+ * `10:05 12/01/2027`. Any other text is kept as it came.
+ */
+export const formatVnMomentText = (value: string): string => {
+  // `Date` reads other spellings too, and reads them wrong (12/01 as December): ISO only.
+  if (!ISO_MOMENT.test(value)) return value;
+  const moment = new Date(value);
+  if (Number.isNaN(moment.getTime())) return value;
+  return `${formatVnTime(moment)} ${formatVnDate(moment)}`;
+};

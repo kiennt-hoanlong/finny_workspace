@@ -528,6 +528,68 @@ export const EApiErrorCode = {
   CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
   /** FIN-01 mục 6 dòng 12: someone changed the status first. */
   CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
+  /** UC 4.2 nhánh 1c: an active expense item suggests the account (mentions: code, then items). */
+  AccountUsedByExpenseItem: 'ACCOUNT_USED_BY_EXPENSE_ITEM',
+  // FIN-02 expense items (UC 4.8, 4.9). `mentions` are named on each code.
+  /** 5b (mentions: the code). */
+  ExpenseItemCodeTaken: 'EXPENSE_ITEM_CODE_TAKEN',
+  /** 5b1: the name is the name of another item (mentions: its code, its name). */
+  ExpenseItemNameTaken: 'EXPENSE_ITEM_NAME_TAKEN',
+  /** 5b1, the other item is inactive (mentions: its code, its name). */
+  ExpenseItemNameTakenInactive: 'EXPENSE_ITEM_NAME_TAKEN_INACTIVE',
+  /** 5c: the parent is an item of level 2. */
+  ExpenseItemParentNotGroup: 'EXPENSE_ITEM_PARENT_NOT_GROUP',
+  /** QT-93 g: nothing new under an inactive group (mentions: its code). */
+  ExpenseItemParentInactive: 'EXPENSE_ITEM_PARENT_INACTIVE',
+  /** 5d. */
+  ExpenseItemCostElementRequired: 'EXPENSE_ITEM_COST_ELEMENT_REQUIRED',
+  /** 5e. */
+  ExpenseItemAccountNotForNature: 'EXPENSE_ITEM_ACCOUNT_NOT_FOR_NATURE',
+  /** 5g. */
+  ExpenseItemOtherNeeds811: 'EXPENSE_ITEM_OTHER_NEEDS_811',
+  /** QT-02 b: a stopped account is not chosen anew (mentions: the account). */
+  ExpenseItemAccountInactive: 'EXPENSE_ITEM_ACCOUNT_INACTIVE',
+  /** QT-04: the suggested account is not a shared one. */
+  ExpenseItemAccountNotShared: 'EXPENSE_ITEM_ACCOUNT_NOT_SHARED',
+  /** 5f. */
+  ExpenseItemDocumentNameTaken: 'EXPENSE_ITEM_DOCUMENT_NAME_TAKEN',
+  /** Sửa 1a (QT-41 c). */
+  ExpenseItemActiveIncomplete: 'EXPENSE_ITEM_ACTIVE_INCOMPLETE',
+  /** QT-02: the code of a used item. */
+  ExpenseItemCodeLocked: 'EXPENSE_ITEM_CODE_LOCKED',
+  /** QT-93 h, issue #41: the code of an item Finny loads. */
+  ExpenseItemSystemLocked: 'EXPENSE_ITEM_SYSTEM_LOCKED',
+  /** Sửa, xóa 2c: the code or the deletion of the groups CP, NS (mentions: the name of the group). */
+  ExpenseItemSystemGroupLocked: 'EXPENSE_ITEM_SYSTEM_GROUP_LOCKED',
+  /** Sửa, xóa 2c (QT-38 d). */
+  ExpenseItemProjectCostLocked: 'EXPENSE_ITEM_PROJECT_COST_LOCKED',
+  /** Ngừng dùng 1c (QT-38 d). */
+  ExpenseItemProjectCostCannotDeactivate: 'EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE',
+  /** Xóa 2a (QT-02). */
+  ExpenseItemInUse: 'EXPENSE_ITEM_IN_USE',
+  /** Xóa 2b (mentions: the group, how many items it has). */
+  ExpenseItemGroupHasItems: 'EXPENSE_ITEM_GROUP_HAS_ITEMS',
+  /** 2a (mentions: the code, then the EExpenseItemMissing values). */
+  ExpenseItemActivationIncomplete: 'EXPENSE_ITEM_ACTIVATION_INCOMPLETE',
+  /** 2b (mentions: the group). */
+  ExpenseItemParentNotActive: 'EXPENSE_ITEM_PARENT_NOT_ACTIVE',
+  /** Ngừng dùng 1a (mentions: the group, how many of its items are active). */
+  ExpenseItemGroupHasActiveItems: 'EXPENSE_ITEM_GROUP_HAS_ACTIVE_ITEMS',
+  /** Dùng lại 3a (mentions: as `ExpenseItemActivationIncomplete`). */
+  ExpenseItemReactivationIncomplete: 'EXPENSE_ITEM_REACTIVATION_INCOMPLETE',
+  /** Dùng lại 3b (mentions: the group). */
+  ExpenseItemParentStopped: 'EXPENSE_ITEM_PARENT_STOPPED',
+  /** QT-93 e: the item is no longer in the status the action starts from (mentions: code, status). */
+  ExpenseItemStatusChanged: 'EXPENSE_ITEM_STATUS_CHANGED',
+  /**
+   * Someone else saved the item after the form read it. `mentions`: the code, who, their role at
+   * the working company (empty when several or none), when (ISO date-time).
+   */
+  ExpenseItemChanged: 'EXPENSE_ITEM_CHANGED',
+  /** MSG-CHUNG-03: the caller saved it themselves since. `mentions`: the code, when (ISO date-time). */
+  ExpenseItemChangedByYou: 'EXPENSE_ITEM_CHANGED_BY_YOU',
+  /** MSG-CHUNG-10: the item was deleted since it was read. `mentions`: as `ExpenseItemChanged`. */
+  ExpenseItemRemoved: 'EXPENSE_ITEM_REMOVED',
   /**
    * FIN-21 4.9 1a: the same change of the record already waits (QT-37.7). `mentions`: the
    * `EApprovalTargetType` of the record, its label (MSG-CHUNG-09).

@@ -227,6 +227,7 @@
       "accounts": "Accounts",
       "periods": "Accounting periods",
       "money": "Money",
+      "costs": "Costs",
       "partners": "Partners"
     },
     "entry": {
@@ -235,6 +236,7 @@
       "accountingPolicies": "Accounting policies",
       "currencies": "Currencies",
       "cashSources": "Cash sources",
+      "expenseItems": "Expense items",
       "partners": "Partner directory"
     }
   }

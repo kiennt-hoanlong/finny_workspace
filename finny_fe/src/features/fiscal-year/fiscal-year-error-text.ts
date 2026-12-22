@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { formatVnDate, formatVnTime, getErrorTextKey, isApiError } from '@/lib';
+import { formatVnMomentText, getErrorTextKey, isApiError } from '@/lib';
 import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { TFunction } from 'i18next';
@@ -120,22 +120,12 @@ const SOMEONE_ELSE_CODES: ReadonlySet<string> = new Set([
 ]);
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const ISO_MOMENT = /^\d{4}-\d{2}-\d{2}T/;
-
-/** A moment as the common sentence writes it, in Vietnam time: `10:05 12/01/2027`. */
-const formatMoment = (value: string): string => {
-  // `Date` reads other spellings too, and reads them wrong (12/01 as December): ISO only.
-  if (!ISO_MOMENT.test(value)) return value;
-  const moment = new Date(value);
-  if (Number.isNaN(moment.getTime())) return value;
-  return `${formatVnTime(moment)} ${formatVnDate(moment)}`;
-};
 
 /** A mention is written for the reader; a value that is already text is kept as it came. */
 const writeMention = (value: string, kind: TMentionKind, tCommon: TFunction<'common'>): string => {
   if (kind === 'date') return ISO_DAY.test(value) ? formatIsoAsVnDate(value) : value;
   if (kind === 'role') return tCommon(`companyRole.${value}`, { defaultValue: value });
-  if (kind === 'time') return formatMoment(value);
+  if (kind === 'time') return formatVnMomentText(value);
   return value;
 };
 

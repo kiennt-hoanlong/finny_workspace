@@ -176,6 +176,7 @@ describe('getVisibleCatalogGroups', () => {
       ['accounts'],
       ['fiscalYears', 'accountingPolicies'],
       ['currencies', 'cashSources'],
+      ['expenseItems'],
       ['partners'],
     ]);
   });

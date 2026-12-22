@@ -1,0 +1,191 @@
+{
+  "page": {
+    "title": "Hạng mục chi phí",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Hạng mục"
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên",
+    "nature": "Tính chất chi phí",
+    "account": "Tài khoản gợi ý",
+    "deductible": "Được trừ khi tính thuế thu nhập doanh nghiệp",
+    "documents": "Số hồ sơ",
+    "status": "Trạng thái",
+    "actions": "Thao tác"
+  },
+  "filter": {
+    "search": "Tìm mã, tên hạng mục",
+    "status": "Trạng thái",
+    "nature": "Tính chất chi phí",
+    "deductible": "Được trừ",
+    "all": "Tất cả"
+  },
+  "nature": {
+    "DIRECT_SERVICE": "Trực tiếp dịch vụ",
+    "SELLING": "Bán hàng",
+    "ADMIN": "Quản lý",
+    "OTHER": "Chi phí khác"
+  },
+  "costElement": {
+    "DIRECT_MATERIAL": "Nguyên vật liệu trực tiếp",
+    "DIRECT_LABOR": "Nhân công trực tiếp",
+    "OVERHEAD": "Chi phí sản xuất chung"
+  },
+  "status": {
+    "NOT_ACTIVATED": "Chưa kích hoạt",
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "requiredAt": {
+    "ON_SUBMIT": "Lúc nộp phiếu",
+    "ON_POSTING": "Lúc ghi sổ"
+  },
+  "missing": {
+    "LEGAL_BASIS": "căn cứ pháp lý",
+    "DEDUCTION_CONDITION": "điều kiện được trừ",
+    "REQUIRED_DOCUMENT": "hồ sơ bắt buộc"
+  },
+  "badge": {
+    "fixed": "Cố định"
+  },
+  "yes": "Có",
+  "no": "Không",
+  "empty": {
+    "noMatch": "Không tìm thấy hạng mục phù hợp",
+    "noneWaiting": "Không có hạng mục nào chờ kích hoạt"
+  },
+  "action": {
+    "add": "Thêm hạng mục",
+    "edit": "Sửa",
+    "activate": "Kích hoạt",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "delete": "Xóa",
+    "export": "Xuất ra Excel",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "addDocument": "Thêm dòng",
+    "removeDocument": "Xóa dòng",
+    "addFirstDocument": "Thêm hồ sơ"
+  },
+  "field": {
+    "code": "Mã hạng mục",
+    "name": "Tên hạng mục",
+    "parent": "Nhóm cha",
+    "parentHint": "Để trống nếu là nhóm cấp 1",
+    "parentNone": "Không có, nhóm cấp 1",
+    "level": "Cấp",
+    "levelHint": "Hệ thống tự tính",
+    "nature": "Tính chất chi phí",
+    "natureHint": "Yếu tố chi phí chỉ hiện khi tính chất là Trực tiếp dịch vụ",
+    "costElement": "Yếu tố chi phí",
+    "account": "Tài khoản chi phí gợi ý",
+    "accountNone": "Không chọn",
+    "legalBasis": "Căn cứ pháp lý",
+    "activationHint": "Cần có để kích hoạt",
+    "deductionCondition": "Điều kiện để chi phí được trừ",
+    "nonDeductibleReason": "Lý do không được trừ",
+    "isDeductible": "Được trừ khi tính thuế thu nhập doanh nghiệp",
+    "documents": "Hồ sơ của hạng mục",
+    "documentName": "Tên hồ sơ",
+    "documentRequired": "Hồ sơ bắt buộc",
+    "requiredAt": "Cần có lúc",
+    "sortOrder": "Thứ tự hiển thị",
+    "choose": "Chọn"
+  },
+  "detail": {
+    "info": "Thông tin hạng mục",
+    "conditions": "Điều kiện kích hoạt",
+    "groupConditions": "Nhóm cấp 1 chỉ cần mã, tên và tính chất chi phí để kích hoạt.",
+    "hasIt": "Đã có",
+    "missingIt": "Còn thiếu",
+    "atLeastOne": "Ít nhất một hồ sơ bắt buộc",
+    "documents": "Hồ sơ",
+    "documentCount": "{{count}} hồ sơ",
+    "noDocuments": "Chưa có hồ sơ nào. Hạng mục cần ít nhất một hồ sơ bắt buộc mới kích hoạt được.",
+    "none": "Không có",
+    "notFound": "Không tìm thấy hạng mục này"
+  },
+  "dialog": {
+    "addTitle": "Thêm hạng mục",
+    "addDescription": "Lưu xong hạng mục ở trạng thái Chưa kích hoạt, chờ kích hoạt.",
+    "editTitle": "Sửa hạng mục {{code}}",
+    "deactivateQuestion": "Ngừng dùng hạng mục {{code}}?",
+    "deactivateConsequence": "Phiếu mới không chọn được hạng mục này",
+    "deleteQuestion": "Xóa hạng mục {{code}}?",
+    "deleteConsequence": "Việc này không hoàn tác được",
+    "editDescription": "Sửa xong, hạng mục giữ trạng thái hiện tại.",
+    "editUsedDescription": "Hạng mục đã dùng nên không đổi được Mã. Sửa xong, hạng mục giữ trạng thái hiện tại."
+  },
+  "notice": {
+    "added": "Đã thêm hạng mục {{code}}. Hãy kích hoạt để dùng trên chứng từ",
+    "saved": "Đã lưu hạng mục {{code}}",
+    "activated": "Đã kích hoạt hạng mục {{code}}",
+    "deactivated": "Đã ngừng dùng hạng mục {{code}}",
+    "reactivated": "Đã dùng lại hạng mục {{code}}",
+    "deleted": "Đã xóa hạng mục {{code}}",
+    "exported": "Đã xuất {{count}} hạng mục chi phí ra Excel",
+    "notDeleted": "Chưa xóa được hạng mục {{code}}",
+    "groupNotDeleted": "Chưa xóa được nhóm {{code}}"
+  },
+  "export": {
+    "sheet": "Hạng mục chi phí",
+    "fileName": "hang-muc-chi-phi-{{day}}.xlsx",
+    "group": "Nhóm",
+    "level": "Cấp",
+    "requiredDocuments": "Hồ sơ bắt buộc"
+  },
+  "error": {
+    "codeRequired": "Chưa nhập Mã hạng mục. Hãy nhập Mã hạng mục",
+    "codeTooLong": "Mã hạng mục tối đa 30 ký tự. Hãy rút gọn",
+    "codeChars": "Mã hạng mục chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+    "nameRequired": "Chưa nhập Tên hạng mục. Hãy nhập Tên hạng mục",
+    "nameTooLong": "Tên hạng mục tối đa 255 ký tự. Hãy rút gọn",
+    "nameCut": "Tên hạng mục tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "documentNameRequired": "Chưa nhập Tên hồ sơ. Hãy nhập Tên hồ sơ",
+    "documentNameTooLong": "Tên hồ sơ tối đa 255 ký tự. Hãy rút gọn",
+    "sortOrderRequired": "Chưa nhập Thứ tự hiển thị. Hãy nhập Thứ tự hiển thị",
+    "sortOrderTooBig": "Thứ tự hiển thị tối đa 999. Hãy nhập lại",
+    "costElementRequired": "Hạng mục Trực tiếp dịch vụ chưa có yếu tố chi phí. Hãy chọn Nguyên vật liệu trực tiếp, Nhân công trực tiếp hoặc Chi phí sản xuất chung",
+    "exportEmpty": "Không có hạng mục nào để xuất. Hãy đổi bộ lọc",
+    "exportFailed": "Xuất tệp không thành công. Hãy thử lại",
+    "EXPENSE_ITEM_CODE_TAKEN": "Mã hạng mục {{code}} đã có. Hãy nhập mã hạng mục khác",
+    "EXPENSE_ITEM_NAME_TAKEN": "Đã có hạng mục {{code}} {{name}}. Hãy dùng lại hạng mục này",
+    "EXPENSE_ITEM_NAME_TAKEN_INACTIVE": "Đã có hạng mục {{code}} {{name}}, đang ngừng dùng. Hãy dùng lại hạng mục này",
+    "EXPENSE_ITEM_PARENT_NOT_GROUP": "Nhóm và hạng mục chỉ có hai cấp. Hãy chọn một nhóm cấp 1 làm nhóm cha. Muốn khai hạng mục con, hãy mở dự án",
+    "EXPENSE_ITEM_PARENT_INACTIVE": "Nhóm {{group}} đang ngừng dùng. Hãy dùng lại nhóm trước",
+    "EXPENSE_ITEM_COST_ELEMENT_REQUIRED": "Hạng mục Trực tiếp dịch vụ chưa có yếu tố chi phí. Hãy chọn Nguyên vật liệu trực tiếp, Nhân công trực tiếp hoặc Chi phí sản xuất chung",
+    "EXPENSE_ITEM_ACCOUNT_NOT_FOR_NATURE": "Hạng mục bán hàng, quản lý không dùng tài khoản 154, 632. Hãy chọn tài khoản thuộc 641 hoặc 642",
+    "EXPENSE_ITEM_OTHER_NEEDS_811": "Hạng mục chi phí khác chỉ dùng tài khoản thuộc 811. Hãy chọn tài khoản 811",
+    "EXPENSE_ITEM_ACCOUNT_INACTIVE": "Tài khoản {{account}} đang ngừng dùng nên không chọn được. Hãy chọn tài khoản khác",
+    "EXPENSE_ITEM_ACCOUNT_NOT_SHARED": "Hạng mục chi phí chỉ dùng tài khoản dùng chung. Hãy chọn tài khoản dùng chung",
+    "EXPENSE_ITEM_DOCUMENT_NAME_TAKEN": "Hồ sơ này đã có trong danh sách. Hãy đổi tên hồ sơ",
+    "EXPENSE_ITEM_ACTIVE_INCOMPLETE": "Hạng mục đang dùng phải có đủ căn cứ pháp lý, điều kiện để chi phí được trừ và hồ sơ bắt buộc. Hãy nhập đủ ba mục này",
+    "EXPENSE_ITEM_CODE_LOCKED": "Hạng mục đã được dùng nên không sửa được mã. Hãy giữ nguyên",
+    "EXPENSE_ITEM_SYSTEM_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "EXPENSE_ITEM_SYSTEM_GROUP_LOCKED": "Hạng mục {{name}} do hệ thống quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác",
+    "EXPENSE_ITEM_PROJECT_COST_LOCKED": "Hạng mục Chi phí cho dự án do Finny quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác",
+    "EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE": "Hạng mục Chi phí cho dự án do Finny quản lý nên không ngừng dùng được. Hãy chọn hạng mục khác",
+    "EXPENSE_ITEM_IN_USE": "Hạng mục đã được dùng nên không xóa được. Hãy ngừng dùng hạng mục này",
+    "EXPENSE_ITEM_GROUP_HAS_ITEMS": "Nhóm {{group}} còn {{count}} hạng mục nên không xóa được. Hãy ngừng dùng nhóm này",
+    "EXPENSE_ITEM_ACTIVATION_INCOMPLETE": "Chưa kích hoạt được hạng mục {{code}}. Còn thiếu {{missing}}. Hãy bổ sung rồi kích hoạt lại",
+    "EXPENSE_ITEM_PARENT_NOT_ACTIVE": "Nhóm {{group}} chưa Đang dùng. Hãy kích hoạt nhóm cha trước",
+    "EXPENSE_ITEM_GROUP_HAS_ACTIVE_ITEMS": "Nhóm {{group}} còn {{count}} hạng mục đang dùng. Hãy ngừng dùng các hạng mục này trước",
+    "EXPENSE_ITEM_REACTIVATION_INCOMPLETE": "Chưa dùng lại được hạng mục {{code}}. Còn thiếu {{missing}}. Hãy bổ sung rồi bấm Dùng lại",
+    "EXPENSE_ITEM_PARENT_STOPPED": "Nhóm {{group}} đang ngừng dùng. Hãy dùng lại nhóm trước",
+    "EXPENSE_ITEM_STATUS_CHANGED": "Hạng mục {{code}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới",
+    "EXPENSE_ITEM_CHANGED": "Hạng mục {{code}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "EXPENSE_ITEM_CHANGED_NO_ROLE": "Hạng mục {{code}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "EXPENSE_ITEM_CHANGED_BY_YOU": "Bạn vừa đổi hạng mục {{code}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "EXPENSE_ITEM_REMOVED": "Hạng mục {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "EXPENSE_ITEM_REMOVED_NO_ROLE": "Hạng mục {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang"
+  },
+  "format": {
+    "choice": "{{code}} · {{name}}",
+    "title": "{{code}} {{name}}",
+    "actionSeparator": " · ",
+    "actionsOf": "{{actions}}, hạng mục {{code}}"
+  }
+}

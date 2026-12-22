@@ -3,6 +3,7 @@ import {
   formatVnDate,
   formatVnDateTime,
   formatVnDateTimeSeconds,
+  formatVnMomentText,
   formatVnTime,
   getVnTodayIso,
 } from './format-time';
@@ -50,5 +51,15 @@ describe('getVnTodayIso', () => {
     vi.stubEnv('TZ', 'UTC');
     expect(getVnTodayIso(new Date('2027-02-04T16:59:00.000Z'))).toBe('2027-02-04');
     expect(getVnTodayIso(new Date('2027-02-04T17:00:00.000Z'))).toBe('2027-02-05');
+  });
+});
+
+describe('formatVnMomentText', () => {
+  it('writes an ISO moment as time then day, in Vietnam time', () => {
+    expect(formatVnMomentText('2027-01-12T03:05:00.000Z')).toBe('10:05 12/01/2027');
+  });
+
+  it('keeps any other text as it came', () => {
+    expect(formatVnMomentText('12/01/2027')).toBe('12/01/2027');
   });
 });

@@ -185,6 +185,7 @@
     "ACCOUNT_EXPORT_EMPTY": "No account to export. Change the filters",
     "ACCOUNT_USED_BY_CASH_SOURCE": "Account {{code}} is used by cash source {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_CASH_SOURCE_COUNT": "Account {{code}} is used by {{count}} cash sources. Change the account or deactivate those first",
+    "ACCOUNT_USED_BY_EXPENSE_ITEM": "Account {{code}} is used by expense item {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Account {{code}} belongs to cash source {{sources}}, which waits for the CEO. Wait for the decision or ask the requester to withdraw it",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Account {{code}} belongs to {{count}} cash sources waiting for the CEO. Wait for the decision or ask the requester to withdraw them",
     "ACCOUNT_UNLOCK_REGULATION_REQUIRED": "No regulation chosen as the ground for unlocking. Choose an accounting regulation",

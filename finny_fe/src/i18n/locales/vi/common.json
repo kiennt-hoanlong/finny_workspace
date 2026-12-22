@@ -227,6 +227,7 @@
       "accounts": "Tài khoản",
       "periods": "Kỳ kế toán",
       "money": "Tiền tệ",
+      "costs": "Chi phí",
       "partners": "Đối tác"
     },
     "entry": {
@@ -235,6 +236,7 @@
       "accountingPolicies": "Chính sách kế toán",
       "currencies": "Loại tiền",
       "cashSources": "Nguồn tiền",
+      "expenseItems": "Hạng mục chi phí",
       "partners": "Danh bạ đối tác"
     }
   }

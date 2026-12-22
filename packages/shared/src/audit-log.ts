@@ -100,6 +100,8 @@ export const EAuditObjectType = {
   Currency: 'CURRENCY',
   /** FIN-02: a cash box, bank account or e-wallet of a company (UC 4.16). */
   CashSource: 'CASH_SOURCE',
+  /** FIN-02: an expense group or item with its documents (UC 4.8, 4.9). */
+  ExpenseItem: 'EXPENSE_ITEM',
   /** FIN-21: a change waiting for the CEO (UC 4.9). */
   ApprovalRequest: 'APPROVAL_REQUEST',
   /** FIN-02: an accounting regulation of a company (UC 4.7). */

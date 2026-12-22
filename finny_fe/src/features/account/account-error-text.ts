@@ -39,19 +39,21 @@ const ACCOUNT_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUnlockRegulationInvalid,
 ]);
 
-const CASH_SOURCE_USE_CODES: ReadonlySet<string> = new Set([
+/** UC 4.2 1c: another catalogue uses the account; the codes follow the account code. */
+const CATALOG_USE_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUsedByCashSource,
   EApiErrorCode.AccountUsedByPendingCashSource,
+  EApiErrorCode.AccountUsedByExpenseItem,
 ]);
 
 /** A count the backend sends in the place of codes the viewer may not see (UC 4.2 1c). */
 const COUNT_PATTERN = /^\d+$/;
 
 /**
- * UC 4.2 1c, issue #25 câu 9: the cash sources that use the account, by code, or how many when
- * one belongs to a company the viewer may not view.
+ * UC 4.2 1c, issue #25 câu 9: the cash sources or expense items that use the account, by code, or
+ * how many when one belongs to a company the viewer may not view.
  */
-const describeCashSourceUse = (
+const describeCatalogUse = (
   { code, mentions }: { code: EApiErrorCode; mentions: string[] },
   t: TFunction<'account'>,
 ): string => {
@@ -68,7 +70,7 @@ export const getAccountErrorText = (
   { t, tCommon, companyName, isAdministrator }: IAccountErrorTextContext,
 ): string => {
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
-  if (CASH_SOURCE_USE_CODES.has(error.code)) return describeCashSourceUse(error, t);
+  if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
   if (ACCOUNT_CODES.has(error.code)) {
     const names = MENTION_NAMES[error.code] ?? [];
     const values = Object.fromEntries(names.map((name, index) => [name, error.mentions[index]]));

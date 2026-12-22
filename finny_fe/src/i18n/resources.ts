@@ -9,6 +9,7 @@ import enCompany from './locales/en/company.json';
 import enCurrency from './locales/en/currency.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
+import enExpenseItem from './locales/en/expense-item.json';
 import enFiscalYear from './locales/en/fiscal-year.json';
 import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
@@ -31,6 +32,7 @@ import viCompany from './locales/vi/company.json';
 import viCurrency from './locales/vi/currency.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
+import viExpenseItem from './locales/vi/expense-item.json';
 import viFiscalYear from './locales/vi/fiscal-year.json';
 import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
@@ -67,6 +69,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     fiscalYear: viFiscalYear,
     currency: viCurrency,
     cashSource: viCashSource,
+    expenseItem: viExpenseItem,
     approval: viApproval,
     accountingPolicy: viAccountingPolicy,
   },
@@ -91,6 +94,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     fiscalYear: enFiscalYear,
     currency: enCurrency,
     cashSource: enCashSource,
+    expenseItem: enExpenseItem,
     approval: enApproval,
     accountingPolicy: enAccountingPolicy,
   },

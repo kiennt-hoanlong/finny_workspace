@@ -1,0 +1,191 @@
+{
+  "page": {
+    "title": "Expense items",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "cardTitle": "Items"
+  },
+  "column": {
+    "code": "Code",
+    "name": "Name",
+    "nature": "Expense nature",
+    "account": "Suggested account",
+    "deductible": "Deductible for corporate income tax",
+    "documents": "Documents",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "filter": {
+    "search": "Search item code or name",
+    "status": "Status",
+    "nature": "Expense nature",
+    "deductible": "Deductible",
+    "all": "All"
+  },
+  "nature": {
+    "DIRECT_SERVICE": "Direct service",
+    "SELLING": "Selling",
+    "ADMIN": "Administrative",
+    "OTHER": "Other expense"
+  },
+  "costElement": {
+    "DIRECT_MATERIAL": "Direct materials",
+    "DIRECT_LABOR": "Direct labor",
+    "OVERHEAD": "Production overhead"
+  },
+  "status": {
+    "NOT_ACTIVATED": "Not activated",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "requiredAt": {
+    "ON_SUBMIT": "On submission",
+    "ON_POSTING": "On posting"
+  },
+  "missing": {
+    "LEGAL_BASIS": "legal basis",
+    "DEDUCTION_CONDITION": "deduction condition",
+    "REQUIRED_DOCUMENT": "required document"
+  },
+  "badge": {
+    "fixed": "Fixed"
+  },
+  "yes": "Yes",
+  "no": "No",
+  "empty": {
+    "noMatch": "No matching expense item",
+    "noneWaiting": "No item waits to be activated"
+  },
+  "action": {
+    "add": "Add item",
+    "edit": "Edit",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "export": "Export to Excel",
+    "save": "Save",
+    "cancel": "Cancel",
+    "addDocument": "Add row",
+    "removeDocument": "Remove row",
+    "addFirstDocument": "Add document"
+  },
+  "field": {
+    "code": "Item code",
+    "name": "Item name",
+    "parent": "Parent group",
+    "parentHint": "Leave empty for a level 1 group",
+    "parentNone": "None, level 1 group",
+    "level": "Level",
+    "levelHint": "Set by the system",
+    "nature": "Expense nature",
+    "natureHint": "The cost element shows only for direct service items",
+    "costElement": "Cost element",
+    "account": "Suggested expense account",
+    "accountNone": "None",
+    "legalBasis": "Legal basis",
+    "activationHint": "Needed to activate",
+    "deductionCondition": "Deduction condition",
+    "nonDeductibleReason": "Reason it is not deductible",
+    "isDeductible": "Deductible for corporate income tax",
+    "documents": "Documents of the item",
+    "documentName": "Document name",
+    "documentRequired": "Required",
+    "requiredAt": "Needed",
+    "sortOrder": "Display order",
+    "choose": "Choose"
+  },
+  "detail": {
+    "info": "Item details",
+    "conditions": "Activation conditions",
+    "groupConditions": "A level 1 group only needs its code, name and expense nature to be activated.",
+    "hasIt": "Present",
+    "missingIt": "Missing",
+    "atLeastOne": "At least one required document",
+    "documents": "Documents",
+    "documentCount": "{{count}} documents",
+    "noDocuments": "No documents yet. The item needs at least one required document to be activated.",
+    "none": "None",
+    "notFound": "This expense item was not found"
+  },
+  "dialog": {
+    "addTitle": "Add item",
+    "addDescription": "Once saved, the item is not activated and waits to be activated.",
+    "editTitle": "Edit item {{code}}",
+    "deactivateQuestion": "Deactivate item {{code}}?",
+    "deactivateConsequence": "New vouchers cannot choose this item",
+    "deleteQuestion": "Delete item {{code}}?",
+    "deleteConsequence": "This cannot be undone",
+    "editDescription": "The item keeps its current status after the edit.",
+    "editUsedDescription": "The item has been used, so its code cannot change. It keeps its current status after the edit."
+  },
+  "notice": {
+    "added": "Item {{code}} added. Activate it to use it on vouchers",
+    "saved": "Item {{code}} saved",
+    "activated": "Item {{code}} activated",
+    "deactivated": "Item {{code}} deactivated",
+    "reactivated": "Item {{code}} reactivated",
+    "deleted": "Item {{code}} deleted",
+    "exported": "Exported {{count}} expense items to Excel",
+    "notDeleted": "Item {{code}} was not deleted",
+    "groupNotDeleted": "Group {{code}} was not deleted"
+  },
+  "export": {
+    "sheet": "Expense items",
+    "fileName": "expense-items-{{day}}.xlsx",
+    "group": "Group",
+    "level": "Level",
+    "requiredDocuments": "Required documents"
+  },
+  "error": {
+    "codeRequired": "Item code is missing. Enter the item code",
+    "codeTooLong": "Item code has at most 30 characters. Shorten it",
+    "codeChars": "Item code only has unaccented letters, digits and - _ . Enter it again",
+    "nameRequired": "Item name is missing. Enter the item name",
+    "nameTooLong": "Item name has at most 255 characters. Shorten it",
+    "nameCut": "Item name has at most 255 characters, the rest was cut. Check it again",
+    "documentNameRequired": "Document name is missing. Enter the document name",
+    "documentNameTooLong": "Document name has at most 255 characters. Shorten it",
+    "sortOrderRequired": "Display order is missing. Enter the display order",
+    "sortOrderTooBig": "Display order is at most 999. Enter it again",
+    "costElementRequired": "The direct service item has no cost element. Choose direct materials, direct labor or production overhead",
+    "exportEmpty": "No item to export. Change the filters",
+    "exportFailed": "The file could not be exported. Try again",
+    "EXPENSE_ITEM_CODE_TAKEN": "Item code {{code}} already exists. Enter another item code",
+    "EXPENSE_ITEM_NAME_TAKEN": "Item {{code}} {{name}} already exists. Use that item again",
+    "EXPENSE_ITEM_NAME_TAKEN_INACTIVE": "Item {{code}} {{name}} already exists and is inactive. Use that item again",
+    "EXPENSE_ITEM_PARENT_NOT_GROUP": "Groups and items have only two levels. Choose a level 1 group as the parent. To add sub-items, open the project",
+    "EXPENSE_ITEM_PARENT_INACTIVE": "Group {{group}} is inactive. Reactivate the group first",
+    "EXPENSE_ITEM_COST_ELEMENT_REQUIRED": "The direct service item has no cost element. Choose direct materials, direct labor or production overhead",
+    "EXPENSE_ITEM_ACCOUNT_NOT_FOR_NATURE": "Selling and administrative items do not use accounts 154, 632. Choose an account under 641 or 642",
+    "EXPENSE_ITEM_OTHER_NEEDS_811": "Other expense items only use accounts under 811. Choose account 811",
+    "EXPENSE_ITEM_ACCOUNT_INACTIVE": "Account {{account}} is inactive and cannot be chosen. Choose another account",
+    "EXPENSE_ITEM_ACCOUNT_NOT_SHARED": "Expense items only use shared accounts. Choose a shared account",
+    "EXPENSE_ITEM_DOCUMENT_NAME_TAKEN": "This document is already in the list. Rename the document",
+    "EXPENSE_ITEM_ACTIVE_INCOMPLETE": "An active item needs its legal basis, deduction condition and required documents. Enter all three",
+    "EXPENSE_ITEM_CODE_LOCKED": "The item is in use, so its code cannot change. Keep it",
+    "EXPENSE_ITEM_SYSTEM_LOCKED": "This is locked or loaded by the system and cannot change. Keep it",
+    "EXPENSE_ITEM_SYSTEM_GROUP_LOCKED": "Item {{name}} is managed by the system, so its code cannot change and it cannot be deleted. Choose another item",
+    "EXPENSE_ITEM_PROJECT_COST_LOCKED": "The project cost item is managed by Finny and cannot be edited or deleted. Choose another item",
+    "EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE": "The project cost item is managed by Finny and cannot be deactivated. Choose another item",
+    "EXPENSE_ITEM_IN_USE": "The item is in use and cannot be deleted. Deactivate it",
+    "EXPENSE_ITEM_GROUP_HAS_ITEMS": "Group {{group}} still has {{count}} items and cannot be deleted. Deactivate the group",
+    "EXPENSE_ITEM_ACTIVATION_INCOMPLETE": "Item {{code}} cannot be activated yet. Missing {{missing}}. Add it, then activate again",
+    "EXPENSE_ITEM_PARENT_NOT_ACTIVE": "Group {{group}} is not active. Activate the parent group first",
+    "EXPENSE_ITEM_GROUP_HAS_ACTIVE_ITEMS": "Group {{group}} still has {{count}} active items. Deactivate those items first",
+    "EXPENSE_ITEM_REACTIVATION_INCOMPLETE": "Item {{code}} cannot be reactivated yet. Missing {{missing}}. Add it, then click Reactivate",
+    "EXPENSE_ITEM_PARENT_STOPPED": "Group {{group}} is inactive. Reactivate the group first",
+    "EXPENSE_ITEM_STATUS_CHANGED": "Item {{code}} is {{status}}. Reload the page to see the new status",
+    "EXPENSE_ITEM_CHANGED": "Item {{code}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "EXPENSE_ITEM_CHANGED_NO_ROLE": "Item {{code}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "EXPENSE_ITEM_CHANGED_BY_YOU": "You just changed item {{code}} in another browser tab at {{time}}. Reload the page to see the latest version",
+    "EXPENSE_ITEM_REMOVED": "Item {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Reload the page",
+    "EXPENSE_ITEM_REMOVED_NO_ROLE": "Item {{code}} was deleted by {{name}} at {{time}}. Reload the page"
+  },
+  "format": {
+    "choice": "{{code}} · {{name}}",
+    "title": "{{code}} {{name}}",
+    "actionSeparator": " · ",
+    "actionsOf": "{{actions}}, item {{code}}"
+  }
+}

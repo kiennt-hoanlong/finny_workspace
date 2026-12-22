@@ -1194,7 +1194,7 @@ Bước 2, trường thêm vì chức năng:
 | `costElement` | enum, trống được | 21 | `DIRECT_MATERIAL` (621), `DIRECT_LABOR` (622), `OVERHEAD` (627); bắt buộc khi nature là `DIRECT_SERVICE` |
 | `suggestedAccountId` | FK `accounts`, trống được | 21 | tài khoản chi phí gợi ý, chỉ tài khoản dùng chung |
 | `isDeductible` | boolean | 21 | được trừ khi tính thuế thu nhập doanh nghiệp |
-| `isSystem` | boolean | 21 | hạng mục do hệ thống nạp (`CP-DUAN`, `LUONG`): không sửa mã, không xóa; chặt hơn `isSeeded` của các bảng khác (chốt 16/12/2026) |
+| `isSystem` | boolean | 21 | hạng mục do hệ thống nạp (`CP`, `CP-DUAN`, `NS`, `LUONG`): không sửa mã, không xóa; chặt hơn `isSeeded` của các bảng khác (chốt 16/12/2026, nhóm `CP`, `NS` thêm 21/12/2026) |
 | `legalBasis` | text, trống được | 22. Kích hoạt hạng mục | căn cứ pháp lý; cần có để kích hoạt (QT-41) |
 | `deductionCondition` | text, trống được | 22 | điều kiện để chi phí được trừ; khi `isDeductible` là `false` thì cột này chứa lý do không được trừ (QT-41 b). Một cột cho hai nghĩa, màn hình đổi tên ô theo `isDeductible` (chốt 16/12/2026) |
 
@@ -1223,7 +1223,12 @@ Dữ liệu minh họa:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | VP | Văn phòng | trống | 1 | ADMIN | trống | false | ACTIVE |
 | VP-THUE | Thuê văn phòng | VP | 2 | ADMIN | 6427 | false | NOT_ACTIVATED |
-| CP-DUAN | Chi phí cho dự án | trống | 2 | DIRECT_SERVICE | 154 | true | ACTIVE |
+| CP | Chi phí dự án | trống | 1 | DIRECT_SERVICE | trống | true | ACTIVE |
+| CP-DUAN | Chi phí cho dự án | CP | 2 | DIRECT_SERVICE | 154 | true | ACTIVE |
+| NS | Chi phí nhân sự | trống | 1 | ADMIN | trống | true | ACTIVE |
+| LUONG | Lương và các khoản trích theo lương | NS | 2 | ADMIN | trống | true | ACTIVE |
+
+Bốn dòng CP, CP-DUAN, NS, LUONG nạp bằng migration `20261221090000_fin02_seed_expense_items` (QT-38 d, e1; issue #41 ở finny-tai-lieu-ba chốt nhóm NS ngày 21/12/2026). `isSystem` khóa mã và chặn xóa cả bốn dòng; riêng CP-DUAN không sửa, không ngừng dùng.
 
 **`expense_item_documents`** (Bảng 4.8b)
 

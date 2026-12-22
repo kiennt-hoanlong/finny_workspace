@@ -51,3 +51,6 @@ export * from './cash-sources-page';
 export * from './accounting-policies-page';
 export * from './ceo-approvals-page';
 export * from './currencies-page';
+export * from './expense-item-detail-page';
+export * from './expense-item-routes';
+export * from './expense-items-page';

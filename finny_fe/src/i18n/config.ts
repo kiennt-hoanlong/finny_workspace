@@ -28,6 +28,7 @@ export const LIST_NS_I18N = [
   'fiscalYear',
   'currency',
   'cashSource',
+  'expenseItem',
   'approval',
   'accountingPolicy',
 ] as const;

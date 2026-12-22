@@ -13,7 +13,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 | 3 | [US-03-loai-tien-va-nguon-tien](US-03-loai-tien-va-nguon-tien/US-03-loai-tien-va-nguon-tien.md) | TASK-1219 | UC 4.13 phần loại tiền, UC 4.16, QT-83 (màn hình xác nhận theo FIN-21 UC 4.9) | 1 | DONE; [TC](US-03-loai-tien-va-nguon-tien/TC-03-loai-tien-va-nguon-tien.md) 171 case; release 2026-12-18: 169 PASS, 2 BYPASS (H93, H97: lỗi có sẵn của FIN-01); [plan](US-03-loai-tien-va-nguon-tien/plan.md); e2e backend chưa chạy; chưa merge |
 | 4 | [US-04-quy-che-va-chinh-sach-ke-toan](US-04-quy-che-va-chinh-sach-ke-toan/US-04-quy-che-va-chinh-sach-ke-toan.md) | TASK-1220 | UC 4.7; phần để lại của US-01 (UC 4.2 nhánh 4e, luồng sửa 3a); Số ngày nhắc lại cho đề nghị của story 3 và FIN-03 | 1, 2, 3 | Đã có [TC](US-04-quy-che-va-chinh-sach-ke-toan/TC-04-quy-che-va-chinh-sach-ke-toan.md) (36 HAPPY, 29 EDGE, 46 ERROR) và [plan](US-04-quy-che-va-chinh-sach-ke-toan/plan.md). DRAFT: release 18/12/2026 chạy 57 case, 57 PASS (sáu case FAIL lần đầu đã sửa và chạy lại), 54 PENDING; e2e backend chưa chạy; issue #30 còn mở, không chặn |
 | 5 | [US-05-khoa-va-mo-lai-ky](US-05-khoa-va-mo-lai-ky/US-05-khoa-va-mo-lai-ky.md) | TASK-1221 | UC 4.4; UC 4.3 nhánh 3c (sửa ngày phát hành, thay tệp báo cáo tài chính đã nộp, chờ Tổng giám đốc xác nhận), chốt 18/12/2026; phần để lại của US-02 (bộ lọc kỳ, nhắc ngày phát hành mỗi tuần); nhắc kỳ quá hạn khóa (QT-86) | 2, 3, 4 | DONE; [TC](US-05-khoa-va-mo-lai-ky/TC-05-khoa-va-mo-lai-ky.md) 119 case (39 HAPPY, 41 EDGE, 39 ERROR): 115 PASS, 4 BYPASS; release 2026-12-21, release lại cùng ngày sau khi nối FIN-13 và cập nhật đặc tả ac14a21 (95 case chạy lại PASS); [plan](US-05-khoa-va-mo-lai-ky/plan.md); còn chờ FIN-21: điều kiện (g), Kiểm tra sổ mở sự cố, lưu trữ tệp, xem Việc để lại; issue #51, #52, #54 chờ BA; PR #140 |
-| 6 | Hạng mục chi phí | TASK-1222 | UC 4.8, 4.9 | 1 | chưa có story |
+| 6 | [US-06-hang-muc-chi-phi](US-06-hang-muc-chi-phi/US-06-hang-muc-chi-phi.md) | TASK-1222 | UC 4.8, 4.9; nạp sẵn nhóm CP, CP-DUAN, LUONG; phần UC 4.2 nhánh 1c cho hạng mục chi phí | 1 | DONE; [TC](US-06-hang-muc-chi-phi/TC-06-hang-muc-chi-phi.md) 27 HAPPY, 29 EDGE, 59 ERROR; release 2026-12-22: 115 PASS, theo đặc tả bản fe3109e; [plan](US-06-hang-muc-chi-phi/plan.md); issue #41, #42 đã trả lời; e2e backend xanh ở CI của PR #141; chưa merge |
 | 7 | Dự án và hạng mục con | TASK-1223 | UC 4.15 | 6 | chưa có story |
 | 8 | Loại chứng từ và đánh số chứng từ | TASK-1224 | UC 4.10, 4.17 | 4, 5 | chưa có story |
 | 9 | Nghiệp vụ mẫu và tài khoản ngầm định | TASK-1225 | UC 4.11, 4.12 | 1, 6, 8 | chưa có story |
@@ -53,6 +53,15 @@ US-05 đã nối các service khóa kỳ của FIN-13 (điều kiện b, d, h, m
 | US-05 | Điều kiện (g): kỳ từ 01/2027 cần báo cáo ngoại lệ của kỳ đã được Tổng giám đốc xác nhận xem, câu báo 3g. Kỳ nhập bù trước 01/2027 không cần, đã đúng đặc tả | Chưa có bảng báo cáo ngoại lệ (FIN-21 QT-40) | UC 4.4 Khóa 3g, QT-66 g, kiểm thêm 2, 10 |
 | US-05 | Kiểm tra sổ thấy lệch: mở sự cố sửa dữ liệu, không mở thêm và không gửi lại tin khi đã có sự cố cùng loại; đổi câu màn hình và thông báo Bảng 3.1 dòng 4 sang nhánh có FIN-21; lấy mốc mới sau sự cố (thao tác `REBASELINE`, câu khớp theo mốc mới) | Chưa có màn hình kết luận, giải quyết sự cố của FIN-21 4.11; user chốt dùng nhánh chưa có FIN-21 (21/12/2026) | UC 4.4 Kiểm tra sổ 4, 4a, QT-22 g, i, issue #37 |
 | US-05 | Tự đưa tệp chỉ gắn với chứng từ của kỳ vào lưu trữ khi khóa kỳ (FIN-13 đã có `findFilesOfPeriodOnly`) | Chưa có lưu trữ của FIN-21 | QT-17 e, FIN-21 QT-28 |
+| US-06 | Báo cáo ngoại lệ có dòng đổi tài khoản chi phí gợi ý, dấu được trừ, tính chất chi phí, yếu tố chi phí của hạng mục đã có bút toán | Chưa có báo cáo ngoại lệ hằng tháng (FIN-21 QT-40); story đã lưu nhật ký giá trị trước, sau để báo cáo đọc sau | UC 4.8 Sửa bước 1, QT-41 e, QT-85 |
+
+### Chờ phiếu đề nghị, phiếu chi (FIN-05)
+
+Release 0 chưa có phiếu nên các phần dưới đây bỏ theo quy ước 2 của issue #38 ở finny-tai-lieu-ba.
+
+| Từ story | Việc còn thiếu | Nguồn |
+| --- | --- | --- |
+| US-06 | Ngừng dùng hạng mục còn phiếu chưa ghi sổ: hộp xác nhận nêu thêm "Còn 3 phiếu chưa ghi sổ dùng VP-THUE. Các phiếu này vẫn giữ hạng mục" | UC 4.9 Ngừng dùng 1b |
 
 ### Chuyển sang FIN-13
 
