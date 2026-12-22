@@ -815,6 +815,44 @@ export const EApiErrorCode = {
   NumberingNumberIssued: 'NUMBERING_NUMBER_ISSUED',
   /** QT-73 e, QT-75: a start number or cycle the rule may not take. */
   NumberingValueFixed: 'NUMBERING_VALUE_FIXED',
+  // FIN-02 sample transactions (UC 4.11). `mentions` are named on each code.
+  /** 4a (QT-48, MSG-CHUNG-24). `mentions`: the code. */
+  SampleEntryCodeTaken: 'SAMPLE_ENTRY_CODE_TAKEN',
+  /** QT-93 h (issue #59): a new code for a seeded or a used entry. */
+  SampleEntryCodeLocked: 'SAMPLE_ENTRY_CODE_LOCKED',
+  /** 4b (QT-49). */
+  SampleEntryNoLines: 'SAMPLE_ENTRY_NO_LINES',
+  /** 4c (QT-49). */
+  SampleEntryLineAccountMissing: 'SAMPLE_ENTRY_LINE_ACCOUNT_MISSING',
+  /** 4d. */
+  SampleEntryNameRequired: 'SAMPLE_ENTRY_NAME_REQUIRED',
+  /** 4e. `mentions`: the line number used twice. */
+  SampleEntryLineNoTaken: 'SAMPLE_ENTRY_LINE_NO_TAKEN',
+  /** QT-04, QT-02 b (MSG-CHUNG-54): an account that is not shared and active. `mentions`: its code. */
+  SampleEntryAccountNotAllowed: 'SAMPLE_ENTRY_ACCOUNT_NOT_ALLOWED',
+  /**
+   * QT-02 b: an inactive voucher type or an expense item not in use. `mentions`: which
+   * (`voucherType` or `expenseItem`), its code.
+   */
+  SampleEntryCatalogNotActive: 'SAMPLE_ENTRY_CATALOG_NOT_ACTIVE',
+  /** Xóa 2a (QT-48). */
+  SampleEntrySeeded: 'SAMPLE_ENTRY_SEEDED',
+  /** Xóa 2b (QT-02): an entry or a cash flow mapping uses it. */
+  SampleEntryInUse: 'SAMPLE_ENTRY_IN_USE',
+  /** QT-93 e: an earlier command changed the status already. `mentions`: the code, its status. */
+  SampleEntryStatusChanged: 'SAMPLE_ENTRY_STATUS_CHANGED',
+  /** Someone else saved it after the form read it. `mentions`: as `ExpenseItemChanged`. */
+  SampleEntryChanged: 'SAMPLE_ENTRY_CHANGED',
+  /**
+   * Someone else deleted it after the form read it (MSG-CHUNG-10). `mentions`: the code, who, their
+   * role, when.
+   */
+  SampleEntryRemoved: 'SAMPLE_ENTRY_REMOVED',
+  /**
+   * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
+   * the entry codes.
+   */
+  AccountUsedBySampleEntry: 'ACCOUNT_USED_BY_SAMPLE_ENTRY',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

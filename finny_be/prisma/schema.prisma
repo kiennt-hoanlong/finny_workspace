@@ -9,9 +9,9 @@ datasource db {
 
 // Some constraints Prisma cannot describe live only in the SQL of the migration that creates them:
 // partial and expression unique indexes (one root company, one pending payroll request per
-// employee, one pending code change per partner, role display names and voucher type codes unique
-// ignoring case), CHECK constraints, and the trigger that keeps the audit log append only. Look
-// there before relying on, or changing, the rules of these tables.
+// employee, one pending code change per partner, role display names, voucher type and sample
+// transaction codes unique ignoring case), CHECK constraints, and the trigger that keeps the audit
+// log append only. Look there before relying on, or changing, the rules of these tables.
 
 enum Role {
   USER
@@ -2027,7 +2027,8 @@ enum EntrySide {
 }
 
 /// A sample transaction, shared by the group (QT-48). FIN-13 matches its keywords with an entry's
-/// description to suggest debit and credit accounts. Seeded rows are edited, never deleted.
+/// description to suggest debit and credit accounts. Seeded rows are edited, never deleted. The
+/// code is also unique ignoring case (`sample_entries_code_ci_key` on upper(code), in SQL only).
 model SampleEntry {
   id            String        @id @default(uuid())
   code          String        @unique @db.VarChar(30)

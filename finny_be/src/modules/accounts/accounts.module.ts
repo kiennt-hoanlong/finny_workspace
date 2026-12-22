@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { AccountControlNoticesService } from './account-control-notices.service';
+import { AccountLinksService } from './account-links.service';
 import { AccountReadsService } from './account-reads.service';
 import { AccountStatusService } from './account-status.service';
 import { AccountWritesService } from './account-writes.service';
@@ -27,6 +28,8 @@ import { AccountsController } from './accounts.controller';
     AccountWritesService,
     AccountStatusService,
     AccountControlNoticesService,
+    AccountLinksService,
   ],
+  exports: [AccountLinksService],
 })
 export class AccountsModule {}

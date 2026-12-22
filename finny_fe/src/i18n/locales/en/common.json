@@ -243,7 +243,8 @@
       "projects": "Projects",
       "voucherTypes": "Voucher types",
       "numberingRules": "Document numbering",
-      "partners": "Partner directory"
+      "partners": "Partner directory",
+      "sampleEntries": "Sample transactions"
     }
   }
 }

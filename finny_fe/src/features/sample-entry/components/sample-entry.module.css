@@ -1,0 +1,214 @@
+/* "Danh mục › Nghiệp vụ mẫu" (FIN-02 UC 4.11): list, detail and the add, edit form. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 20rem;
+}
+
+.filter {
+  width: min(12rem, 100%);
+}
+
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.cardHint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.codeButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mindra-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.codeButton:hover {
+  text-decoration: underline;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mindra-space-1);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.pagination {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.dialog {
+  width: min(56rem, 100%);
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.formFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.linesTitle {
+  margin: 0;
+}
+
+.lineNo {
+  width: 4.5rem;
+}
+
+.account {
+  min-width: 9rem;
+}
+
+.linesError {
+  margin: 0;
+  color: var(--mindra-destructive);
+}
+
+.addLine {
+  align-self: flex-start;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--mindra-space-2) var(--mindra-space-4);
+  margin: 0;
+}
+
+.factLabel {
+  color: var(--mindra-muted-foreground);
+}
+
+.factValue {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.fact {
+  display: contents;
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+}

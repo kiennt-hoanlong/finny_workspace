@@ -105,6 +105,12 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
         path: APP_PATHS.numberingRules,
         viewModule: EAuditModule.Fin02,
       },
+      {
+        id: 'sampleEntries',
+        labelKey: 'catalog.entry.sampleEntries',
+        path: APP_PATHS.sampleEntries,
+        viewModule: EAuditModule.Fin02,
+      },
     ],
   },
   {

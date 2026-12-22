@@ -11,3 +11,4 @@ export * from './fin02-app';
 export * from './expense-item';
 export * from './project';
 export * from './voucher-type';
+export * from './sample-entry';

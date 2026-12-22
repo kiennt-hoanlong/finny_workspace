@@ -10,6 +10,7 @@ import {
   FiscalYearPeriodsPage,
   FiscalYearsPage,
   NumberingRulesPage,
+  SampleEntriesPage,
   VoucherTypePage,
   VoucherTypesPage,
 } from '@/pages';
@@ -31,6 +32,8 @@ export const catalogRoutes: RouteObject[] = [
   // FIN-02 UC 4.10: the list, and one type or "Thêm loại chứng từ".
   { path: APP_PATHS.voucherTypes, element: <VoucherTypesPage /> },
   { path: `${APP_PATHS.voucherTypes}/:id`, element: <VoucherTypePage /> },
+  // FIN-02 UC 4.11.
+  { path: APP_PATHS.sampleEntries, element: <SampleEntriesPage /> },
   // FIN-02 UC 4.3: the years, and the periods of one year.
   {
     path: FISCAL_YEARS_PATH,

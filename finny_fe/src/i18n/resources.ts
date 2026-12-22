@@ -22,6 +22,7 @@ import enProfile from './locales/en/profile.json';
 import enProject from './locales/en/project.json';
 import enReconciliation from './locales/en/reconciliation.json';
 import enRole from './locales/en/role.json';
+import enSampleEntry from './locales/en/sample-entry.json';
 import enUser from './locales/en/user.json';
 import enVoucherType from './locales/en/voucher-type.json';
 import viAccessReview from './locales/vi/access-review.json';
@@ -48,6 +49,7 @@ import viProfile from './locales/vi/profile.json';
 import viProject from './locales/vi/project.json';
 import viReconciliation from './locales/vi/reconciliation.json';
 import viRole from './locales/vi/role.json';
+import viSampleEntry from './locales/vi/sample-entry.json';
 import viUser from './locales/vi/user.json';
 import viVoucherType from './locales/vi/voucher-type.json';
 
@@ -81,6 +83,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     accountingPolicy: viAccountingPolicy,
     voucherType: viVoucherType,
     numberingRule: viNumberingRule,
+    sampleEntry: viSampleEntry,
   },
   en: {
     common: enCommon,
@@ -109,5 +112,6 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     accountingPolicy: enAccountingPolicy,
     voucherType: enVoucherType,
     numberingRule: enNumberingRule,
+    sampleEntry: enSampleEntry,
   },
 };

@@ -1,5 +1,6 @@
-import { IExpenseItem } from '@finny/shared';
+import { EExpenseItemStatus, IExpenseItem } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EXPENSE_ITEM_SELECT, toExpenseItemView } from './expense-item.view';
 
@@ -28,5 +29,17 @@ export class ExpenseItemReadsService {
       throw new NotFoundException('Expense item not found');
     }
     return toExpenseItemView(row);
+  }
+
+  /** For a catalogue that points to the item (QT-02 b); `null` when it is unknown. */
+  async findLinkFact(
+    client: Prisma.TransactionClient,
+    id: string,
+  ): Promise<{ code: string; isActive: boolean } | null> {
+    const row = await client.expenseItem.findUnique({
+      where: { id },
+      select: { code: true, status: true },
+    });
+    return row && { code: row.code, isActive: row.status === EExpenseItemStatus.Active };
   }
 }

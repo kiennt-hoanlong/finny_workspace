@@ -1,0 +1,141 @@
+{
+  "page": {
+    "title": "Sample transactions",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogues",
+    "cardTitle": "Sample transactions",
+    "cardHint": "Posting suggestions when entering journal entries"
+  },
+  "filter": {
+    "search": "Search code, name, keyword, account",
+    "searchField": "Search box",
+    "voucherType": "Voucher type",
+    "expenseItem": "Expense item",
+    "origin": "Source",
+    "status": "Status",
+    "all": "All"
+  },
+  "origin": {
+    "all": "Preloaded and added",
+    "SEEDED": "Preloaded",
+    "CUSTOM": "Added"
+  },
+  "status": {
+    "ACTIVE": "In use",
+    "INACTIVE": "Stopped",
+    "ALL": "All"
+  },
+  "column": {
+    "code": "Code",
+    "name": "Transaction name",
+    "voucherType": "Voucher type",
+    "expenseItem": "Expense item",
+    "lineCount": "Lines",
+    "origin": "Source",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "action": {
+    "add": "Add sample transaction",
+    "edit": "Edit",
+    "deactivate": "Stop using",
+    "reactivate": "Use again",
+    "delete": "Delete",
+    "more": "More actions for {{code}}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "addLine": "Add line",
+    "removeLine": "Remove line {{lineNo}}"
+  },
+  "empty": {
+    "filtered": "No matching sample transaction",
+    "none": "No sample transactions yet"
+  },
+  "notice": {
+    "added": "Added sample transaction {{code}}",
+    "saved": "Saved sample transaction {{code}}",
+    "deactivated": "Stopped using sample transaction {{code}}",
+    "reactivated": "Sample transaction {{code}} is in use again",
+    "deleted": "Deleted sample transaction {{code}}"
+  },
+  "dialog": {
+    "addTitle": "Add sample transaction",
+    "addDescription": "Account boxes list only shared accounts in use.",
+    "editTitle": "Edit sample transaction {{code}}",
+    "detailTitle": "Sample transaction {{code}}",
+    "deactivateQuestion": "Stop using sample transaction {{code}}?",
+    "deactivateConsequence": "It will no longer be offered as a posting suggestion",
+    "deleteQuestion": "Delete sample transaction {{code}}?",
+    "deleteConsequence": "This cannot be undone",
+    "deleteBlockedTitle": "Could not delete transaction {{code}}",
+    "loadFailed": "Could not load the accounts, voucher types and expense items"
+  },
+  "field": {
+    "code": "Transaction code",
+    "name": "Transaction name",
+    "voucherType": "Voucher type",
+    "expenseItem": "Expense item",
+    "description": "Description",
+    "keywords": "Keywords",
+    "lines": "Posting lines",
+    "none": "None"
+  },
+  "line": {
+    "lineNo": "No.",
+    "debit": "Debit",
+    "credit": "Credit",
+    "amountMethod": "Amount",
+    "description": "Line description",
+    "account": "Choose an account",
+    "lineNoOf": "Number of line {{lineNo}}",
+    "debitOf": "Debit account of line {{lineNo}}",
+    "creditOf": "Credit account of line {{lineNo}}",
+    "amountMethodOf": "Amount of line {{lineNo}}",
+    "descriptionOf": "Description of line {{lineNo}}",
+    "accountCode": "Number",
+    "accountName": "Account name",
+    "noAccount": "No matching account"
+  },
+  "amountMethod": {
+    "GOODS_AMOUNT": "Goods amount",
+    "VAT_AMOUNT": "VAT amount",
+    "TOTAL_PAYMENT": "Total payment",
+    "PRINCIPAL": "Principal",
+    "GAIN": "Gain",
+    "LOSS": "Loss",
+    "MANUAL": "Entered by hand"
+  },
+  "pagination": {
+    "total": "{{total}} transactions",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page"
+  },
+  "error": {
+    "cut": "{{field}} takes at most {{max}} characters; the rest was cut. Please check",
+    "codeRequired": "Transaction code is missing. Please enter the transaction code",
+    "codeCharacters": "Transaction code may only hold letters without marks, digits and - _ . Please enter it again",
+    "lineNoInvalid": "A line number must be a whole number from 1. Please enter it again",
+    "SAMPLE_ENTRY_CODE_TAKEN": "Sample transaction code {{code}} already exists. Please enter another sample transaction code",
+    "SAMPLE_ENTRY_NO_LINES": "The sample transaction has no posting line. Please add at least one line",
+    "SAMPLE_ENTRY_LINE_ACCOUNT_MISSING": "A line lacks its debit or credit account. Please choose both accounts",
+    "SAMPLE_ENTRY_NAME_REQUIRED": "Transaction name is missing. Please enter the transaction name",
+    "SAMPLE_ENTRY_LINE_NO_TAKEN": "Line number {{lineNo}} is used twice. Please change the number",
+    "SAMPLE_ENTRY_ACCOUNT_NOT_ALLOWED": "Account {{account}} cannot be used. Please choose the most detailed account in use",
+    "SAMPLE_ENTRY_CATALOG_NOT_ACTIVE": {
+      "voucherType": "Voucher type {{code}} is inactive. Please choose another voucher type",
+      "expenseItem": "Expense item {{code}} is not in use. Please choose an expense item in use"
+    },
+    "SAMPLE_ENTRY_SEEDED": "A preloaded transaction cannot be deleted. Please stop using it instead",
+    "SAMPLE_ENTRY_IN_USE": "The sample transaction is already used, so it cannot be deleted. Please stop using it instead",
+    "SAMPLE_ENTRY_STATUS_CHANGED": "Sample transaction {{code}} is {{status}}. Please reload the page to see its status",
+    "SAMPLE_ENTRY_CHANGED": "Sample transaction {{code}} was changed by {{name}}, {{role}}, at {{time}}. Please reload the page to see the latest version",
+    "SAMPLE_ENTRY_CHANGED_NO_ROLE": "Sample transaction {{code}} was changed by {{name}} at {{time}}. Please reload the page to see the latest version",
+    "SAMPLE_ENTRY_REMOVED": "Sample transaction {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Please reload the page",
+    "SAMPLE_ENTRY_REMOVED_NO_ROLE": "Sample transaction {{code}} was deleted by {{name}} at {{time}}. Please reload the page",
+    "SAMPLE_ENTRY_CODE_LOCKED": "This item is locked or preloaded and cannot be changed. Please keep it as it is"
+  }
+}

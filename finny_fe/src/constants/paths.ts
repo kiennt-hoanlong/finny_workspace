@@ -39,6 +39,7 @@ export const APP_PATHS = {
   projects: '/catalogs/projects',
   voucherTypes: '/catalogs/voucher-types',
   numberingRules: '/catalogs/numbering-rules',
+  sampleEntries: '/catalogs/sample-entries',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

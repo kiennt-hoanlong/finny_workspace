@@ -1,0 +1,141 @@
+{
+  "page": {
+    "title": "Nghiệp vụ mẫu",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Nghiệp vụ mẫu",
+    "cardHint": "Gợi ý định khoản khi lập bút toán"
+  },
+  "filter": {
+    "search": "Tìm mã, tên, từ khóa, tài khoản",
+    "searchField": "Ô tìm",
+    "voucherType": "Loại chứng từ",
+    "expenseItem": "Hạng mục chi phí",
+    "origin": "Nguồn",
+    "status": "Trạng thái",
+    "all": "Tất cả"
+  },
+  "origin": {
+    "all": "Nạp sẵn và tự thêm",
+    "SEEDED": "Nạp sẵn",
+    "CUSTOM": "Tự thêm"
+  },
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng",
+    "ALL": "Tất cả"
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên nghiệp vụ",
+    "voucherType": "Loại chứng từ",
+    "expenseItem": "Hạng mục chi phí",
+    "lineCount": "Số dòng",
+    "origin": "Nguồn",
+    "status": "Trạng thái",
+    "actions": "Thao tác"
+  },
+  "action": {
+    "add": "Thêm nghiệp vụ mẫu",
+    "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "delete": "Xóa",
+    "more": "Thao tác khác với {{code}}",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "addLine": "Thêm dòng",
+    "removeLine": "Xóa dòng {{lineNo}}"
+  },
+  "empty": {
+    "filtered": "Không tìm thấy nghiệp vụ mẫu phù hợp",
+    "none": "Chưa có nghiệp vụ mẫu"
+  },
+  "notice": {
+    "added": "Đã thêm nghiệp vụ mẫu {{code}}",
+    "saved": "Đã lưu nghiệp vụ mẫu {{code}}",
+    "deactivated": "Đã ngừng dùng nghiệp vụ mẫu {{code}}",
+    "reactivated": "Đã dùng lại nghiệp vụ mẫu {{code}}",
+    "deleted": "Đã xóa nghiệp vụ mẫu {{code}}"
+  },
+  "dialog": {
+    "addTitle": "Thêm nghiệp vụ mẫu",
+    "addDescription": "Ô tài khoản chỉ hiện tài khoản dùng chung Đang dùng.",
+    "editTitle": "Sửa nghiệp vụ mẫu {{code}}",
+    "detailTitle": "Nghiệp vụ mẫu {{code}}",
+    "deactivateQuestion": "Ngừng dùng nghiệp vụ mẫu {{code}}?",
+    "deactivateConsequence": "Nghiệp vụ này sẽ không còn được đưa vào gợi ý định khoản",
+    "deleteQuestion": "Xóa nghiệp vụ mẫu {{code}}?",
+    "deleteConsequence": "Việc này không hoàn tác được",
+    "deleteBlockedTitle": "Chưa xóa được nghiệp vụ {{code}}",
+    "loadFailed": "Chưa tải được danh sách tài khoản, loại chứng từ, hạng mục chi phí"
+  },
+  "field": {
+    "code": "Mã nghiệp vụ",
+    "name": "Tên nghiệp vụ",
+    "voucherType": "Loại chứng từ",
+    "expenseItem": "Hạng mục chi phí",
+    "description": "Diễn giải",
+    "keywords": "Từ khóa",
+    "lines": "Dòng định khoản",
+    "none": "Không chọn"
+  },
+  "line": {
+    "lineNo": "STT",
+    "debit": "TK Nợ",
+    "credit": "TK Có",
+    "amountMethod": "Cách tính số tiền",
+    "description": "Diễn giải dòng",
+    "account": "Chọn tài khoản",
+    "lineNoOf": "Số thứ tự dòng {{lineNo}}",
+    "debitOf": "Tài khoản Nợ dòng {{lineNo}}",
+    "creditOf": "Tài khoản Có dòng {{lineNo}}",
+    "amountMethodOf": "Cách tính số tiền dòng {{lineNo}}",
+    "descriptionOf": "Diễn giải dòng {{lineNo}}",
+    "accountCode": "Số hiệu",
+    "accountName": "Tên tài khoản",
+    "noAccount": "Không có tài khoản phù hợp"
+  },
+  "amountMethod": {
+    "GOODS_AMOUNT": "Tiền hàng",
+    "VAT_AMOUNT": "Tiền thuế GTGT",
+    "TOTAL_PAYMENT": "Tổng tiền thanh toán",
+    "PRINCIPAL": "Vốn gốc",
+    "GAIN": "Phần lãi",
+    "LOSS": "Phần lỗ",
+    "MANUAL": "Tự nhập"
+  },
+  "pagination": {
+    "total": "{{total}} nghiệp vụ",
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng mỗi trang"
+  },
+  "error": {
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "codeRequired": "Chưa nhập Mã nghiệp vụ. Hãy nhập Mã nghiệp vụ",
+    "codeCharacters": "Mã nghiệp vụ chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+    "lineNoInvalid": "Số thứ tự dòng phải là số nguyên từ 1. Hãy nhập lại",
+    "SAMPLE_ENTRY_CODE_TAKEN": "Mã nghiệp vụ mẫu {{code}} đã có. Hãy nhập mã nghiệp vụ mẫu khác",
+    "SAMPLE_ENTRY_NO_LINES": "Nghiệp vụ mẫu chưa có dòng định khoản. Hãy thêm ít nhất một dòng",
+    "SAMPLE_ENTRY_LINE_ACCOUNT_MISSING": "Có dòng thiếu tài khoản Nợ hoặc tài khoản Có. Hãy chọn đủ hai tài khoản",
+    "SAMPLE_ENTRY_NAME_REQUIRED": "Chưa nhập Tên nghiệp vụ. Hãy nhập Tên nghiệp vụ",
+    "SAMPLE_ENTRY_LINE_NO_TAKEN": "Số thứ tự dòng {{lineNo}} bị trùng. Hãy đổi số thứ tự",
+    "SAMPLE_ENTRY_ACCOUNT_NOT_ALLOWED": "Tài khoản {{account}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+    "SAMPLE_ENTRY_CATALOG_NOT_ACTIVE": {
+      "voucherType": "Loại chứng từ {{code}} đã ngừng dùng. Hãy chọn loại chứng từ khác",
+      "expenseItem": "Hạng mục chi phí {{code}} không ở trạng thái Đang dùng. Hãy chọn hạng mục chi phí đang dùng"
+    },
+    "SAMPLE_ENTRY_SEEDED": "Nghiệp vụ nạp sẵn không xóa được. Hãy ngừng dùng nghiệp vụ này",
+    "SAMPLE_ENTRY_IN_USE": "Nghiệp vụ mẫu đã được dùng nên không xóa được. Hãy ngừng dùng nghiệp vụ này",
+    "SAMPLE_ENTRY_STATUS_CHANGED": "Nghiệp vụ mẫu {{code}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới",
+    "SAMPLE_ENTRY_CHANGED": "Nghiệp vụ mẫu {{code}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "SAMPLE_ENTRY_CHANGED_NO_ROLE": "Nghiệp vụ mẫu {{code}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "SAMPLE_ENTRY_REMOVED": "Nghiệp vụ mẫu {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "SAMPLE_ENTRY_REMOVED_NO_ROLE": "Nghiệp vụ mẫu {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
+    "SAMPLE_ENTRY_CODE_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên"
+  }
+}

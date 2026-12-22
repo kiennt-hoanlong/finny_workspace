@@ -1,0 +1,108 @@
+import { useState } from 'react';
+
+import { useTranslation } from 'react-i18next';
+
+import { LeaveFormQuestion } from '@/features/approval';
+import {
+  Button,
+  Callout,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@mindra-ui';
+
+import { useSampleEntryFieldErrors } from '../use-sample-entry-form';
+import { SampleEntryFormFields } from './sample-entry-form-fields';
+import { SampleEntryLinesEditor } from './sample-entry-lines-editor';
+import styles from './sample-entry.module.css';
+
+import type { ISampleEntryRef } from '@finny/shared';
+
+import type { TSampleEntryFormValues } from '../schemas';
+import type { TSampleEntryForm } from '../use-sample-entry-form';
+
+export interface ISampleEntryChoices {
+  accounts: ISampleEntryRef[];
+  voucherTypes: ISampleEntryRef[];
+  expenseItems: ISampleEntryRef[];
+}
+
+interface ISampleEntryFormShellProps {
+  title: string;
+  form: TSampleEntryForm;
+  choices: ISampleEntryChoices;
+  /** Bảng 4.11a dòng 1: a preloaded or used entry keeps its code (issue #59). */
+  isCodeLocked: boolean;
+  isPending: boolean;
+  /** The last refusal of "Lưu": under its field, or above the buttons. */
+  error: unknown;
+  onSave: (values: TSampleEntryFormValues) => void;
+  onClose: () => void;
+}
+
+/**
+ * The dialog of "Thêm nghiệp vụ mẫu" (Figma a1) and of "Sửa" in its layout: Bảng 4.11a, the lines
+ * of Bảng 4.11b, "Hủy" and "Lưu". "Hủy" or Esc with data typed asks first (QT-93 i).
+ */
+export const SampleEntryFormShell = ({
+  title,
+  form,
+  choices,
+  isCodeLocked,
+  isPending,
+  error,
+  onSave,
+  onClose,
+}: ISampleEntryFormShellProps) => {
+  const { t } = useTranslation('sampleEntry');
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const { errorOf, refusal } = useSampleEntryFieldErrors(form, error);
+  // Read during render so react-hook-form tracks it.
+  const { isDirty } = form.formState;
+
+  const handleCancel = (): void => {
+    if (isDirty) setIsAskingToLeave(true);
+    else onClose();
+  };
+
+  return (
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{t('dialog.addDescription')}</DialogDescription>
+          </DialogHeader>
+          <SampleEntryFormFields
+            errorOf={errorOf}
+            expenseItems={choices.expenseItems}
+            form={form}
+            isCodeLocked={isCodeLocked}
+            voucherTypes={choices.voucherTypes}
+          />
+          <SampleEntryLinesEditor
+            accounts={choices.accounts}
+            errorText={errorOf('lines')}
+            form={form}
+          />
+          {refusal ? <Callout title={refusal} tone="destructive" /> : null}
+          <DialogFooter>
+            <Button onClick={handleCancel} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion
+        isOpen={isAskingToLeave}
+        onLeave={onClose}
+        onStay={() => setIsAskingToLeave(false)}
+      />
+    </>
+  );
+};
