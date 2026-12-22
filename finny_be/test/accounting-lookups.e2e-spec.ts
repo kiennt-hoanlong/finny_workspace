@@ -150,25 +150,71 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
           },
         ],
       });
+      const costTypeId = (
+        await prisma.expenseItem.findUniqueOrThrow({ where: { code: 'CP-VP-01' } })
+      ).id;
+      // FIN-02 4.15 1g: a sub item whose cost type stopped is not offered.
+      const stoppedCostType = await prisma.expenseItem.create({
+        data: {
+          code: 'CP-VP-02',
+          name: 'Điện nước',
+          nameFold: 'dien nuoc',
+          parentId: parent.id,
+          level: 2,
+          nature: 'ADMIN',
+          status: 'INACTIVE',
+        },
+      });
+      const customerPartnerId = (
+        await prisma.partner.create({
+          data: {
+            code: 'KH0001',
+            name: 'Công ty An Phát',
+            isCustomer: true,
+            createdById: people.chiefAccountant.id,
+            updatedById: people.chiefAccountant.id,
+          },
+        })
+      ).id;
       await prisma.project.create({
         data: {
           companyId: mindra.id,
           code: 'DA-02',
           name: 'Dự án hai',
+          customerPartnerId,
           subItems: {
             create: [
-              { code: 'HM-02', name: 'Thi công', nameFold: 'thi cong' },
-              { code: 'HM-01', name: 'Thiết kế', nameFold: 'thiet ke' },
-              { code: 'HM-03', name: 'Bỏ', nameFold: 'bo', status: 'INACTIVE' },
+              { code: 'HM-02', name: 'Thi công', nameFold: 'thi cong', costTypeId },
+              { code: 'HM-01', name: 'Thiết kế', nameFold: 'thiet ke', costTypeId },
+              { code: 'HM-03', name: 'Bỏ', nameFold: 'bo', status: 'INACTIVE', costTypeId },
+              {
+                code: 'HM-04',
+                name: 'Điện',
+                nameFold: 'dien',
+                costTypeId: stoppedCostType.id,
+              },
             ],
           },
         },
       });
       await prisma.project.createMany({
         data: [
-          { companyId: mindra.id, code: 'DA-01', name: 'Dự án một' },
-          { companyId: mindra.id, code: 'DA-03', name: 'Dự án đã đóng', status: 'CLOSED' },
-          { companyId: hoanLong.id, code: 'DA-HL', name: 'Dự án của Hoàn Long' },
+          { companyId: mindra.id, code: 'DA-01', name: 'Dự án một', customerPartnerId },
+          {
+            companyId: mindra.id,
+            code: 'DA-03',
+            name: 'Dự án đã đóng',
+            status: 'CLOSED',
+            customerPartnerId,
+          },
+          // FIN-02 4.15 3d (QT-40 b): an internal project is not offered.
+          { companyId: mindra.id, code: 'DA-04', name: 'Dự án nội bộ' },
+          {
+            companyId: hoanLong.id,
+            code: 'DA-HL',
+            name: 'Dự án của Hoàn Long',
+            customerPartnerId,
+          },
         ],
       });
 

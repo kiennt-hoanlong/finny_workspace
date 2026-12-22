@@ -38,12 +38,18 @@ const REFERENCES: ILineReferences = {
     isProjectCost: false,
     isPayrollItem: false,
   }),
-  projects: byId({ id: 'project-closed', code: 'DA03', status: ProjectStatus.CLOSED }),
+  projects: byId({
+    id: 'project-closed',
+    code: 'DA03',
+    status: ProjectStatus.CLOSED,
+    customerPartnerId: 'partner',
+  }),
   projectSubItems: byId({
     id: 'sub-item',
     projectId: 'project-closed',
     code: 'HM01',
     status: CatalogStatus.ACTIVE,
+    costTypeStatus: ExpenseItemStatus.ACTIVE,
   }),
   cashSources: byId({
     id: 'fund',

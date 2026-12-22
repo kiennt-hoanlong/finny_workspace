@@ -193,6 +193,7 @@
         "RATE_TYPE": "Dòng {{lineNo}}: tài khoản {{accountCode}} theo dõi nguyên tệ. Hãy chọn loại tỷ giá"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "Nhân viên không thuộc công ty này. Hãy chọn nhân viên của công ty {{company}}",
+      "PROJECT_WITHOUT_CUSTOMER": "Hạng mục Chi phí cho dự án chỉ dùng cho dự án có khách hàng. Hãy chọn dự án có khách hàng hoặc đổi hạng mục",
       "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Hạn thanh toán {{dueDate}} ở dòng {{lineNo}} trước ngày chứng từ {{documentDate}}. Hãy chọn hạn thanh toán từ ngày chứng từ trở đi",
       "DOCUMENT_INFO_MISSING": "Chưa nhập {{fields}}. Hãy nhập đủ thông tin chứng từ",
       "DOCUMENT_SEQUENCE_CLOSED": "Dãy số tự động của {{documentType}} đã đóng vì kỳ {{period}} đã khóa. Hãy tự nhập số chứng từ",

@@ -193,6 +193,7 @@
         "RATE_TYPE": "Line {{lineNo}}: account {{accountCode}} tracks a foreign currency. Choose a rate type"
       },
       "LINE_EMPLOYEE_NOT_IN_COMPANY": "The employee does not belong to this company. Choose an employee of {{company}}",
+      "PROJECT_WITHOUT_CUSTOMER": "The item Project costs is only for a project with a customer. Choose a project with a customer or change the item",
       "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "The due date {{dueDate}} on line {{lineNo}} is before the document date {{documentDate}}. Choose a due date on or after the document date",
       "DOCUMENT_INFO_MISSING": "The {{fields}} is missing. Fill in the document information",
       "DOCUMENT_SEQUENCE_CLOSED": "The automatic numbering of {{documentType}} is closed because period {{period}} is locked. Type the document number yourself",
