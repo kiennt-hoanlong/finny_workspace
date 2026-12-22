@@ -29,6 +29,7 @@ export const LIST_NS_I18N = [
   'currency',
   'cashSource',
   'expenseItem',
+  'project',
   'approval',
   'accountingPolicy',
 ] as const;

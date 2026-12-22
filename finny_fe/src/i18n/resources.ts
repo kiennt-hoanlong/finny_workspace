@@ -18,6 +18,7 @@ import enLedger from './locales/en/ledger.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
 import enProfile from './locales/en/profile.json';
+import enProject from './locales/en/project.json';
 import enReconciliation from './locales/en/reconciliation.json';
 import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
@@ -41,6 +42,7 @@ import viLedger from './locales/vi/ledger.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
 import viProfile from './locales/vi/profile.json';
+import viProject from './locales/vi/project.json';
 import viReconciliation from './locales/vi/reconciliation.json';
 import viRole from './locales/vi/role.json';
 import viUser from './locales/vi/user.json';
@@ -70,6 +72,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     currency: viCurrency,
     cashSource: viCashSource,
     expenseItem: viExpenseItem,
+    project: viProject,
     approval: viApproval,
     accountingPolicy: viAccountingPolicy,
   },
@@ -95,6 +98,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     currency: enCurrency,
     cashSource: enCashSource,
     expenseItem: enExpenseItem,
+    project: enProject,
     approval: enApproval,
     accountingPolicy: enAccountingPolicy,
   },

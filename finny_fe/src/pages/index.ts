@@ -54,3 +54,6 @@ export * from './currencies-page';
 export * from './expense-item-detail-page';
 export * from './expense-item-routes';
 export * from './expense-items-page';
+export * from './project-detail-page';
+export * from './project-routes';
+export * from './projects-page';

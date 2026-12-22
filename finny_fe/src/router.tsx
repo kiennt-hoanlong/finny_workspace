@@ -51,7 +51,7 @@ import {
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
-  EXPENSE_ITEM_ROUTE,
+  EXPENSE_CATALOG_ROUTES,
   FiscalYearPeriodsPage,
   FiscalYearsPage,
   GeneralLedgerPage,
@@ -125,7 +125,7 @@ export const routes: RouteObject[] = [
                   { path: APP_PATHS.cashSources, element: <CashSourcesPage /> },
                   // FIN-02 UC 4.7.
                   { path: APP_PATHS.accountingPolicies, element: <AccountingPoliciesPage /> },
-                  EXPENSE_ITEM_ROUTE,
+                  ...EXPENSE_CATALOG_ROUTES,
                   // FIN-02 UC 4.3: the years, and the periods of one year.
                   {
                     path: FISCAL_YEARS_PATH,

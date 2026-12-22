@@ -81,6 +81,12 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
         path: APP_PATHS.expenseItems,
         viewModule: EAuditModule.Fin02,
       },
+      {
+        id: 'projects',
+        labelKey: 'catalog.entry.projects',
+        path: APP_PATHS.projects,
+        viewModule: EAuditModule.Fin02,
+      },
     ],
   },
   {

@@ -19,7 +19,6 @@ import {
   isProjectCostItem,
   pickChoice,
   splitRefusal,
-  stripTypedCode,
 } from './expense-item-view';
 
 import type { IExpenseItem } from '@finny/shared';
@@ -180,16 +179,6 @@ describe('review round 1', () => {
       'KD',
       'VP',
     ]);
-  });
-});
-
-describe('stripTypedCode (2.3 dòng 15)', () => {
-  it('R05 keeps letters without marks, digits and - _ .', () => {
-    expect(stripTypedCode('VP-THUE_01.a')).toBe('VP-THUE_01.a');
-  });
-
-  it('R05 drops any other character typed', () => {
-    expect(stripTypedCode('VP#1 Êđ/')).toBe('VP1');
   });
 });
 

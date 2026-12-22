@@ -186,15 +186,6 @@ export const pickChoice = <TChoice extends string>(
   fallback: TChoice,
 ): TChoice => choices.find((choice) => choice === value) ?? fallback;
 
-/** Any character a catalogue code may not hold (2.3 dòng 15). */
-const NOT_CODE_CHARACTER = /[^A-Za-z0-9._-]/g;
-
-/**
- * 2.3 dòng 15: a code box takes only what the catalogue rule allows as it is typed. A paste is not
- * filtered: it goes in and "Lưu" says what is wrong with it.
- */
-export const stripTypedCode = (value: string): string => value.replace(NOT_CODE_CHARACTER, '');
-
 /** Bảng 4.8b dòng 3: a new document goes last, after the highest order on the form. */
 export const getNextDocumentOrder = (documents: readonly { sortOrder: number | null }[]): number =>
   Math.max(0, ...documents.map(({ sortOrder }) => sortOrder ?? 0)) + 1;

@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 
-import { EXPENSE_ITEM_CODE_MAX_LENGTH } from '@finny/shared';
+import { EXPENSE_ITEM_CODE_MAX_LENGTH, EXPENSE_ITEM_CODE_PATTERN } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { stripTypedCode } from '@/lib';
 import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
-import { stripTypedCode } from '../expense-item-view';
 import styles from './expense-item.module.css';
 
 import type { ISaveExpenseItemInput } from '@finny/shared';
@@ -41,7 +41,7 @@ export const ExpenseItemCodeField = ({ form, errorText, isLocked }: IExpenseItem
         onChange={(event) => {
           // 2.3 dòng 15: typing drops what the rule refuses; a paste stays for "Lưu" to name.
           const { value } = event.target;
-          const kept = isPasting.current ? value : stripTypedCode(value);
+          const kept = isPasting.current ? value : stripTypedCode(value, EXPENSE_ITEM_CODE_PATTERN);
           isPasting.current = false;
           form.setValue('code', kept, {
             shouldDirty: true,

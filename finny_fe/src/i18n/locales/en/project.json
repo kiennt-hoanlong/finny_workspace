@@ -1,0 +1,167 @@
+{
+  "page": {
+    "title": "Projects",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "cardTitle": "Projects of {{company}}",
+    "info": "Project information",
+    "subItems": "Sub items"
+  },
+  "column": {
+    "code": "Code",
+    "name": "Name",
+    "customer": "Customer",
+    "manager": "Manager",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "status": "Status",
+    "costType": "Cost type",
+    "actions": "Actions"
+  },
+  "filter": {
+    "search": "Search project code, name",
+    "status": "Status",
+    "customer": "Customer",
+    "all": "All"
+  },
+  "status": {
+    "IN_PROGRESS": "In progress",
+    "CLOSED": "Closed"
+  },
+  "subItemStatus": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "costTypeStatus": {
+    "NOT_ACTIVATED": "Not activated",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "label": {
+    "internal": "Internal",
+    "resigned": "Left",
+    "costTypeStopped": "Cost type no longer in use",
+    "deductible": "Deductible",
+    "notDeductible": "Not deductible"
+  },
+  "empty": {
+    "noMatch": "No matching project",
+    "none": "{{company}} has no project yet. Press Add project to declare one",
+    "notFound": "Project not found",
+    "noSubItem": "Project {{code}} has no sub item yet",
+    "noSubItemAdd": "Project {{code}} has no sub item yet. Press Add sub item to declare one"
+  },
+  "action": {
+    "add": "Add project",
+    "addSubItem": "Add sub item",
+    "edit": "Edit",
+    "close": "Close project",
+    "reactivate": "Reactivate",
+    "deactivate": "Deactivate",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "dismiss": "Close"
+  },
+  "field": {
+    "company": "Company",
+    "code": "Project code",
+    "name": "Project name",
+    "customer": "Customer",
+    "customerHint": "Only active partners marked as customers",
+    "manager": "Project manager",
+    "none": "None",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "pickStartDate": "Pick the start date",
+    "pickEndDate": "Pick the end date",
+    "status": "Status",
+    "statusHint": "Always In progress when added",
+    "project": "Project",
+    "category": "Expense item",
+    "subItemCode": "Sub item code",
+    "subItemName": "Sub item name",
+    "costType": "Cost type",
+    "chooseCostType": "Choose a cost type",
+    "nature": "Expense nature",
+    "account": "Suggested expense account",
+    "documents": "Required documents",
+    "deductible": "Deductible for corporate income tax"
+  },
+  "dialog": {
+    "addTitle": "Add project",
+    "addDescription": "Leave Customer empty for an internal project: it cannot be used with the item Project costs",
+    "editTitle": "Edit project {{code}}",
+    "addSubItemTitle": "Add sub item",
+    "editSubItemTitle": "Edit sub item {{name}}",
+    "subItemPath": "Catalogs › Projects › {{code}}",
+    "closeQuestion": "Close project {{code}}?",
+    "closeConsequence": "New documents cannot pick this project",
+    "deleteQuestion": "Delete project {{code}}?",
+    "deleteConsequence": "This cannot be undone",
+    "deleteBlockedTitle": "Project {{code}} was not deleted",
+    "deactivateSubItemQuestion": "Deactivate sub item {{name}}?",
+    "deactivateSubItemConsequence": "New documents cannot pick this sub item",
+    "deleteSubItemQuestion": "Delete sub item {{name}}?"
+  },
+  "notice": {
+    "added": "Project {{code}} added",
+    "saved": "Project {{code}} saved",
+    "closed": "Project {{code}} closed",
+    "reactivated": "Project {{code}} reactivated",
+    "deleted": "Project {{code}} deleted",
+    "subItemAdded": "Sub item {{name}} added to project {{projectCode}}",
+    "subItemSaved": "Sub item {{name}} saved",
+    "subItemDeactivated": "Sub item {{name}} deactivated",
+    "subItemReactivated": "Sub item {{name}} reactivated",
+    "subItemDeleted": "Sub item {{name}} deleted"
+  },
+  "pagination": {
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page",
+    "total": "Total: {{total}}"
+  },
+  "format": {
+    "title": "{{code}} {{name}}",
+    "account": "{{code}} - {{name}}",
+    "resigned": "{{name}} (Left)",
+    "actionSeparator": " · ",
+    "actionsOf": "{{actions}}, {{code}}",
+    "notDeductible": "Not deductible: {{reason}}"
+  },
+  "error": {
+    "codeRequired": "Project code is missing. Enter the project code",
+    "codeTooLong": "The project code has at most 30 characters. Shorten it",
+    "codeChars": "Project code only takes letters without marks, digits and - _ . Enter it again",
+    "nameRequired": "Project name is missing. Enter the project name",
+    "nameTooLong": "The project name has at most 255 characters. Shorten it",
+    "nameCut": "The project name has at most 255 characters; the rest was cut. Check it",
+    "subItemCodeRequired": "Sub item code is missing. Enter the sub item code",
+    "subItemCodeTooLong": "The sub item code has at most 30 characters. Shorten it",
+    "subItemCodeChars": "Sub item code only takes letters without marks, digits and - _ . Enter it again",
+    "subItemNameRequired": "Sub item name is missing. Enter the sub item name",
+    "subItemNameTooLong": "The sub item name has at most 255 characters. Shorten it",
+    "subItemNameCut": "The sub item name has at most 255 characters; the rest was cut. Check it",
+    "locked": "This item is locked or preloaded and cannot change. Keep it as it is",
+    "PROJECT_CODE_TAKEN": "Project code {{code}} already exists at {{company}}. Enter another project code",
+    "PROJECT_END_BEFORE_START": "The end date must be after the start date. Fix the end date",
+    "PROJECT_CUSTOMER_NOT_SELECTABLE": "The customer chosen can no longer be picked. Choose again",
+    "PROJECT_MANAGER_NOT_SELECTABLE": "The project manager chosen can no longer be picked. Choose again",
+    "PROJECT_IN_USE": "The project is in use and cannot be deleted. Close the project instead",
+    "PROJECT_STATUS_CHANGED": "Project {{code}} is now {{status}}. Reload the page to see the new status",
+    "PROJECT_SUB_ITEM_CODE_TAKEN": "The sub item code already exists in project {{projectCode}}. Enter another code",
+    "PROJECT_SUB_ITEM_NAME_TAKEN": "Project {{projectCode}} already has sub item {{name}}. Reuse that sub item",
+    "PROJECT_CLOSED": "Project {{projectCode}} is closed and takes no new sub item. Reactivate the project",
+    "PROJECT_INTERNAL": "Project {{projectCode}} is internal and takes no sub item. Give the project a customer first",
+    "PROJECT_SUB_ITEM_COST_TYPE_REQUIRED": "Cost type is not chosen. Choose a cost type",
+    "PROJECT_SUB_ITEM_COST_TYPE_NOT_ACTIVE": "Cost type {{code}} {{name}} is {{status}}. Choose a cost type in use",
+    "PROJECT_SUB_ITEM_COST_TYPE_NOT_ITEM": "The cost type must be a level 2 item, not Project costs or a group. Choose again",
+    "PROJECT_SUB_ITEM_IN_USE": "The sub item is in use and cannot be deleted. Deactivate it instead",
+    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Sub item {{name}} is now {{status}}. Reload the page to see the new status",
+    "connectionLost": "Finny cannot be reached. The data is not saved. Check the network, then click Save again",
+    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save in"
+  }
+}
