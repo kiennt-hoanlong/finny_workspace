@@ -1,16 +1,23 @@
-import { ECompanyRole, IFiscalYearDefaults, IFiscalYearListFilter } from '@finny/shared';
+import {
+  EApprovalTargetType,
+  ECompanyRole,
+  IFiscalYearDefaults,
+  IFiscalYearListFilter,
+  IPendingStatementsChange,
+} from '@finny/shared';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ReplacedFileOwnerType } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
+import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { ApprovalsService } from '../approvals/approvals.service';
 import { composeYearDefaults } from './fiscal-year.rules';
 import {
-  ACCOUNTING_PERIOD_SELECT,
   FISCAL_YEAR_SELECT,
-  IAccountingPeriodViewRow,
+  IFiscalYearDetailRow,
   IFiscalYearViewRow,
-  toAccountingPeriodView,
   toDay,
   toFiscalYearView,
 } from './fiscal-year.view';
@@ -32,32 +39,26 @@ export class FiscalYearReadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
+    private readonly approvals: ApprovalsService,
+    private readonly files: UploadedFilesService,
   ) {}
 
   /** The newest year first. */
-  async findAll(user: IAuthUser, { status }: IFiscalYearListFilter): Promise<IFiscalYearViewRow[]> {
-    const years = await this.findYears(workingCompanyOf(user));
+  async findAll(
+    user: IAuthUser,
+    { status }: IFiscalYearListFilter,
+  ): Promise<IFiscalYearDetailRow[]> {
+    const years = await this.findYears(user);
     return status === undefined ? years : years.filter((year) => year.status === status);
   }
 
   /** A year of another company is not found. */
-  async findOne(user: IAuthUser, id: string): Promise<IFiscalYearViewRow> {
-    const year = (await this.findYears(workingCompanyOf(user))).find((row) => row.id === id);
+  async findOne(user: IAuthUser, id: string): Promise<IFiscalYearDetailRow> {
+    const year = (await this.findYears(user)).find((row) => row.id === id);
     if (!year) {
       throw new NotFoundException('Fiscal year not found');
     }
     return year;
-  }
-
-  async findPeriods(user: IAuthUser, id: string): Promise<IAccountingPeriodViewRow[]> {
-    const year = await this.prisma.fiscalYear.findFirst({
-      where: { id, companyId: workingCompanyOf(user) },
-      select: { periods: { orderBy: { number: 'asc' }, select: ACCOUNTING_PERIOD_SELECT } },
-    });
-    if (!year) {
-      throw new NotFoundException('Fiscal year not found');
-    }
-    return year.periods.map(toAccountingPeriodView);
   }
 
   /** Bước 3, 3a. "Today" is the day it is in Viet Nam. */
@@ -82,7 +83,54 @@ export class FiscalYearReadsService {
     };
   }
 
-  private async findYears(companyId: string): Promise<IFiscalYearViewRow[]> {
+  /** 3c, QT-87 c: what waits for the CEO and the statements files replaced, for each year. */
+  private async findYears(user: IAuthUser): Promise<IFiscalYearDetailRow[]> {
+    const years = await this.findYearViews(workingCompanyOf(user));
+    const ids = years.map(({ id }) => id);
+    const [pending, replaced] = await Promise.all([
+      this.approvals.findPending(this.prisma, EApprovalTargetType.FiscalYear, ids),
+      this.prisma.replacedFile.findMany({
+        where: { ownerType: ReplacedFileOwnerType.FISCAL_YEAR, ownerId: { in: ids } },
+        orderBy: { replacedAt: 'desc' },
+        select: {
+          ownerId: true,
+          replacedAt: true,
+          file: { select: { id: true, fileName: true, sizeBytes: true } },
+        },
+      }),
+    ]);
+    const askedFiles = await this.files.findRefs(
+      this.prisma,
+      pending.flatMap(({ data }) => (typeof data.fsFileId === 'string' ? [data.fsFileId] : [])),
+    );
+    const pendingOf = (year: IFiscalYearViewRow): IPendingStatementsChange | null => {
+      const request = pending.find(({ targetKey }) => targetKey === year.id);
+      if (!request) {
+        return null;
+      }
+      const { fsIssuedOn, fsFileId } = request.data;
+      return {
+        requestId: request.id,
+        fsIssuedOn: typeof fsIssuedOn === 'string' ? fsIssuedOn : null,
+        // Only a new file is named: the date may change alone.
+        fsFile:
+          fsFileId === year.fsFile?.id
+            ? null
+            : (askedFiles.find(({ id }) => id === fsFileId) ?? null),
+        requesterName: request.requesterName,
+        canWithdraw: request.requesterId === user.id,
+      };
+    };
+    return years.map((year) => ({
+      ...year,
+      pendingStatementsChange: pendingOf(year),
+      replacedFsFiles: replaced
+        .filter(({ ownerId }) => ownerId === year.id)
+        .map(({ file, replacedAt }) => ({ ...file, replacedAt: replacedAt.toISOString() })),
+    }));
+  }
+
+  private async findYearViews(companyId: string): Promise<IFiscalYearViewRow[]> {
     const [company, years] = await Promise.all([
       this.prisma.company.findUnique({
         where: { id: companyId },

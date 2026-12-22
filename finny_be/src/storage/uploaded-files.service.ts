@@ -11,7 +11,7 @@ import { Prisma } from '@prisma/client';
 import { AppException } from '../common/exceptions/app.exception';
 import { PrismaService } from '../database/prisma.service';
 import { FileStorageService } from './file-storage.service';
-import { NEVER_ATTACHED_FILE_WHERE } from './unattached-file';
+import { HELD_BY_NO_RECORD_WHERE, NEVER_ATTACHED_FILE_WHERE } from './unattached-file';
 
 /** A file of any type is never given a type a browser would open as a page. */
 const STORED_CONTENT_TYPE = 'application/octet-stream';
@@ -132,6 +132,20 @@ export class UploadedFilesService {
       data: { attachedAt: new Date() },
     });
     return count === new Set(fileIds).size;
+  }
+
+  /**
+   * Gives back files taken for something that will never hold them (a request refused or
+   * withdrawn): attached no more, and held by no record, they go with the 02:00 job.
+   */
+  async release(tx: Prisma.TransactionClient, fileIds: readonly string[]): Promise<void> {
+    if (fileIds.length === 0) {
+      return;
+    }
+    await tx.storedFile.updateMany({
+      where: { id: { in: [...fileIds] }, ...HELD_BY_NO_RECORD_WHERE },
+      data: { attachedAt: null },
+    });
   }
 
   async findRefs(

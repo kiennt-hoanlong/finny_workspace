@@ -16,18 +16,20 @@ import {
 import { isFsFileMissing } from '../fiscal-year-view';
 import styles from './fiscal-year.module.css';
 
-import type { IFiscalYearView } from '@finny/shared';
+import type { IFiscalYearDetail } from '@finny/shared';
 import type { KeyboardEvent, MouseEvent } from 'react';
 
 interface IFiscalYearTableProps {
-  rows: IFiscalYearView[];
+  rows: IFiscalYearDetail[];
   selectedId: string | null;
   /** Each button shows with its cell of FIN-02 at an active company (QT-63, QT-16.2). */
   canUpdate: boolean;
   canDelete: boolean;
-  onOpen: (year: IFiscalYearView) => void;
-  onEdit: (year: IFiscalYearView) => void;
-  onDelete: (year: IFiscalYearView) => void;
+  onOpen: (year: IFiscalYearDetail) => void;
+  onEdit: (year: IFiscalYearDetail) => void;
+  onDelete: (year: IFiscalYearDetail) => void;
+  /** 4.3 3c: the requester withdraws the change of the issue date waiting for the CEO. */
+  onWithdraw: (year: IFiscalYearDetail) => void;
 }
 
 const OPEN_KEYS = new Set(['Enter', ' ']);
@@ -45,10 +47,14 @@ export const FiscalYearTable = ({
   onOpen,
   onEdit,
   onDelete,
+  onWithdraw,
 }: IFiscalYearTableProps) => {
   const { t } = useTranslation('fiscalYear');
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: IFiscalYearView): void => {
+  const handleKeyDown = (
+    event: KeyboardEvent<HTMLTableRowElement>,
+    row: IFiscalYearDetail,
+  ): void => {
     if (event.target !== event.currentTarget || !OPEN_KEYS.has(event.key)) return;
     event.preventDefault();
     onOpen(row);
@@ -110,6 +116,15 @@ export const FiscalYearTable = ({
                     variant="outline"
                   >
                     {t('action.edit')}
+                  </Button>
+                ) : null}
+                {canUpdate && row.pendingStatementsChange?.canWithdraw ? (
+                  <Button
+                    onClick={(event) => act(event, () => onWithdraw(row))}
+                    size="sm"
+                    variant="outline"
+                  >
+                    {t('action.withdraw')}
                   </Button>
                 ) : null}
                 {canDelete ? (

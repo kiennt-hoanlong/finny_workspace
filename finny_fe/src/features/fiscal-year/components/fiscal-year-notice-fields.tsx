@@ -6,16 +6,17 @@ import { Field, FieldLabel, LimitedInput } from '@mindra-ui';
 import { composeFiscalYearFileUrl } from '../config';
 import { FiscalYearDateField } from './fiscal-year-date-field';
 import { FiscalYearFileField } from './fiscal-year-file-field';
+import { FiscalYearReplacedFiles } from './fiscal-year-replaced-files';
 import styles from './fiscal-year.module.css';
 
-import type { IFiscalYearView } from '@finny/shared';
+import type { IFiscalYearDetail } from '@finny/shared';
 
 import type { TFiscalYearFormFile } from '../schemas';
 import type { IFiscalYearFieldsProps } from './fiscal-year-period-fields';
 
 /** A file downloads only while it is the one the saved year holds. */
 const getDownloadUrl = (
-  savedYear: IFiscalYearView | undefined,
+  savedYear: IFiscalYearDetail | undefined,
   kind: EFiscalYearFileKind,
   value: TFiscalYearFormFile | null,
 ): string | null => {
@@ -35,7 +36,7 @@ export const FiscalYearNoticeFields = ({
   rules,
   errorOf,
   savedYear,
-}: IFiscalYearFieldsProps & { savedYear: IFiscalYearView | undefined }) => {
+}: IFiscalYearFieldsProps & { savedYear: IFiscalYearDetail | undefined }) => {
   const { t } = useTranslation('fiscalYear');
   const [taxNoticeDate, taxNoticeFile, fsIssuedOn, fsFile] = form.watch([
     'taxNoticeDate',
@@ -43,9 +44,10 @@ export const FiscalYearNoticeFields = ({
     'fsIssuedOn',
     'fsFile',
   ]);
-  // The statements are attached with an issue date: one typed here, or the one the year has.
-  const hasIssueDate = fsIssuedOn !== null || rules.isIssueDateLocked;
-  const isFsFileReadOnly = rules.isFsFileLocked || !hasIssueDate;
+  // The statements are attached with an issue date; neither changes while a change waits (3c).
+  const isPending = rules.isStatementsChangePending;
+  const isFsFileReadOnly = isPending || fsIssuedOn === null;
+  const fsFileHint = isFsFileReadOnly ? null : t('hint.file');
 
   return (
     <>
@@ -79,7 +81,7 @@ export const FiscalYearNoticeFields = ({
       <FiscalYearDateField
         errorText={errorOf('fsIssuedOn')}
         id="fiscal-year-fs-issued-on"
-        isReadOnly={rules.isIssueDateLocked}
+        isReadOnly={isPending}
         label={t('field.fsIssuedOn')}
         onBlur={handlers.dropStatementsIfNoDate}
         onChange={(value) => handlers.set('fsIssuedOn', value)}
@@ -90,13 +92,16 @@ export const FiscalYearNoticeFields = ({
         className={styles.secondColumn}
         downloadUrl={getDownloadUrl(savedYear, EFiscalYearFileKind.Statements, fsFile)}
         errorText={errorOf('fsFile')}
-        hint={isFsFileReadOnly ? null : t('hint.file')}
+        hint={fsFileHint}
         id="fiscal-year-fs-file"
         isReadOnly={isFsFileReadOnly}
         label={t('field.fsFile')}
         onChange={(file) => handlers.changeFile('fsFile', file)}
         value={fsFile}
       />
+      {savedYear && savedYear.replacedFsFiles.length > 0 ? (
+        <FiscalYearReplacedFiles className={styles.secondColumn} year={savedYear} />
+      ) : null}
     </>
   );
 };

@@ -20,12 +20,13 @@ import { dropStatementsWithoutDate } from '../fiscal-year-view';
 import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
 import { useFiscalYearForm } from '../use-fiscal-year-form';
 import { useFiscalYearSave } from '../use-fiscal-year-save';
+import { FiscalYearApprovalSend } from './fiscal-year-approval-send';
 import { FiscalYearConfirmDialog } from './fiscal-year-confirm-dialog';
 import { FiscalYearNoticeFields } from './fiscal-year-notice-fields';
 import { FiscalYearPeriodFields } from './fiscal-year-period-fields';
 import styles from './fiscal-year.module.css';
 
-import type { IFiscalYearView } from '@finny/shared';
+import type { IFiscalYearDetail } from '@finny/shared';
 
 import type { TFiscalYearFormValues } from '../schemas';
 import type { IFiscalYearDatesBase, IFiscalYearFormRules } from '../types';
@@ -39,10 +40,11 @@ interface IFiscalYearFormProps {
   datesBase: IFiscalYearDatesBase;
   rules: IFiscalYearFormRules;
   /** "Sửa": the year as saved, whose files download. */
-  savedYear?: IFiscalYearView;
+  savedYear?: IFiscalYearDetail;
   write: TWriteFiscalYear;
   onClose: () => void;
-  onSaved: (saved: IFiscalYearView) => void;
+  /** `isSent`: the change waits for the CEO (4.3 3c) rather than saved. */
+  onSaved: (saved: IFiscalYearDetail, isSent: boolean) => void;
 }
 
 /** The name of the file a field of the form holds, for the sentence of a file too large. */
@@ -77,7 +79,9 @@ export const FiscalYearForm = ({
   const errorText = useFiscalYearErrorText();
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const { form, isDirty, ...handlers } = useFiscalYearForm(defaultValues, datesBase);
-  const save = useFiscalYearSave(write, onSaved);
+  const { save, sendForApproval, refresh } = useFiscalYearSave(write, (saved) =>
+    onSaved(saved, false),
+  );
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const { errors } = form.formState;
   const values = form.watch();
@@ -87,7 +91,9 @@ export const FiscalYearForm = ({
     save.error,
     EApiErrorCode.FirstFiscalYearConfirmationRequired,
   );
-  const refusal = save.error && !isAskingToConfirm ? save.error : null;
+  // 3c: nothing saved; the change goes through the send dialog.
+  const isAskingApproval = hasErrorCode(save.error, EApiErrorCode.FsIssueChangeNeedsApproval);
+  const refusal = save.error && !isAskingToConfirm && !isAskingApproval ? save.error : null;
   const refusedField = getFiscalYearErrorField(refusal);
   // A sentence under a field stays while the values it is about are the ones that were refused.
   const refused = save.variables?.values;
@@ -153,6 +159,16 @@ export const FiscalYearForm = ({
           </DialogFooter>
         </form>
       </Dialog>
+      {isAskingApproval ? (
+        <FiscalYearApprovalSend
+          onCancel={() => save.reset()}
+          send={sendForApproval}
+          year={Number(values.year)}
+          onSent={(saved) => {
+            void refresh().then(() => onSaved(saved, true));
+          }}
+        />
+      ) : null}
       <FiscalYearConfirmDialog
         cancelLabel={t('action.no')}
         confirmLabel={t('action.confirmOpen')}

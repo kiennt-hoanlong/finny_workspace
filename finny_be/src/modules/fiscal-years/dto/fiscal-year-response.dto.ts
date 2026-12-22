@@ -1,11 +1,13 @@
 import {
   ELockStatus,
-  IAccountingPeriodView,
+  IFiscalYearDetail,
+  IPendingStatementsChange,
+  IReplacedFiscalYearFile,
   IFiscalYearDefaults,
   IFiscalYearFile,
   IFiscalYearView,
 } from '@finny/shared';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FiscalYearFileResponseDto implements IFiscalYearFile {
   @ApiProperty({ format: 'uuid' })
@@ -72,30 +74,41 @@ export class FiscalYearResponseDto implements IFiscalYearView {
   updatedAt!: string;
 }
 
-export class AccountingPeriodResponseDto implements IAccountingPeriodView {
+class PendingStatementsChangeResponseDto implements IPendingStatementsChange {
   @ApiProperty({ format: 'uuid' })
-  id!: string;
+  requestId!: string;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  fsIssuedOn!: string | null;
+
+  @ApiPropertyOptional({ type: FiscalYearFileResponseDto, nullable: true })
+  fsFile!: FiscalYearFileResponseDto | null;
 
   @ApiProperty()
-  number!: number;
+  requesterName!: string;
 
-  @ApiProperty({ format: 'date' })
-  startDate!: string;
+  @ApiProperty()
+  canWithdraw!: boolean;
+}
 
-  @ApiProperty({ format: 'date' })
-  endDate!: string;
+class ReplacedFiscalYearFileResponseDto
+  extends FiscalYearFileResponseDto
+  implements IReplacedFiscalYearFile
+{
+  @ApiProperty({ format: 'date-time' })
+  replacedAt!: string;
+}
 
-  @ApiProperty({ enum: ELockStatus })
-  status!: ELockStatus;
+/** A year with what waits for the CEO (3c) and its replaced statements files (QT-87 c). */
+export class FiscalYearDetailResponseDto
+  extends FiscalYearResponseDto
+  implements IFiscalYearDetail
+{
+  @ApiPropertyOptional({ type: PendingStatementsChangeResponseDto, nullable: true })
+  pendingStatementsChange!: PendingStatementsChangeResponseDto | null;
 
-  @ApiProperty({ description: 'Locked from the start, by nobody (QT-14.1 c)' })
-  isPreLocked!: boolean;
-
-  @ApiProperty({ type: String, nullable: true })
-  lockedByName!: string | null;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  lockedAt!: string | null;
+  @ApiProperty({ type: ReplacedFiscalYearFileResponseDto, isArray: true })
+  replacedFsFiles!: ReplacedFiscalYearFileResponseDto[];
 }
 
 /** What the form "Mở năm tài chính" opens with. */

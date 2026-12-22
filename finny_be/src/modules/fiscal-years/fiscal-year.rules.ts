@@ -294,9 +294,9 @@ export interface IStatementsChange {
 }
 
 /**
- * Luồng sửa 3, in the order of its flow chart: 3b, then 3a. A date once filled, and the file filed
- * with it, change only through a request the CEO confirms (3c), which is not here: any other
- * value is refused as a locked field (QT-93 h).
+ * Luồng sửa 3, in the order of its flow chart: 3b, then 3a. A filled date may change and the file
+ * it holds may be replaced, but only through a request the CEO confirms (3c,
+ * `isStatementsChangeAwaitingCeo`); taking the file off is refused as a locked field (QT-93 h).
  */
 export const findStatementsRefusal = ({
   asked,
@@ -312,12 +312,28 @@ export const findStatementsRefusal = ({
   if (asked.fsIssuedOn === null) {
     return violation(EApiErrorCode.FsIssuedOnCannotClear);
   }
-  const isDateChanged = asked.fsIssuedOn !== undefined && asked.fsIssuedOn !== saved.fsIssuedOn;
-  // Issue #13: a year filled without its file takes a first file at once; a file it holds stays.
-  const isFileReplaced =
-    saved.fsFileId !== null && asked.fsFileId !== undefined && asked.fsFileId !== saved.fsFileId;
-  if (isDateChanged || isFileReplaced) {
+  if (saved.fsFileId !== null && asked.fsFileId === null) {
     return violation(EApiErrorCode.FiscalYearFieldLocked);
   }
-  return saved.fsIssuedOn > endDate ? null : violation(EApiErrorCode.FsIssuedOnInvalid);
+  const issuedOn = asked.fsIssuedOn ?? saved.fsIssuedOn;
+  return isIssueDateValid(issuedOn, endDate, issuedOn === saved.fsIssuedOn ? issuedOn : today)
+    ? null
+    : violation(EApiErrorCode.FsIssuedOnInvalid);
+};
+
+/**
+ * 3c, QT-87 c: a filled date changed, the file it holds replaced, or a first file sent together
+ * with a new date, waits for the CEO. A first file alone saves at once (3f, issue #13).
+ */
+export const isStatementsChangeAwaitingCeo = ({
+  asked,
+  saved,
+}: Pick<IStatementsChange, 'asked' | 'saved'>): boolean => {
+  if (saved.fsIssuedOn === null) {
+    return false;
+  }
+  const isDateChanged = asked.fsIssuedOn != null && asked.fsIssuedOn !== saved.fsIssuedOn;
+  const isFileReplaced =
+    saved.fsFileId !== null && asked.fsFileId != null && asked.fsFileId !== saved.fsFileId;
+  return isDateChanged || isFileReplaced;
 };

@@ -116,4 +116,10 @@ export interface IUpdateFiscalYearInput {
   fsIssuedOn?: string | null;
   fsFileId?: string | null;
   isUnusualFirstYearConfirmed?: boolean;
+  /**
+   * 3c: the reason typed in the send dialog when the filled issue date or the statements file
+   * changes. Left out, such a change is refused with `FS_ISSUE_CHANGE_NEEDS_APPROVAL`.
+   */
+  approvalReason?: string;
+  evidenceFileIds?: string[];
 }

@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   firstYearDefaultsFixture,
+  makeApprovalRequest,
   makeFiscalYear,
   renderFiscalYearApp,
   server,
@@ -13,7 +14,7 @@ import {
 
 import { routes } from '../router';
 
-import type { IFiscalYearView, IUpdateFiscalYearInput } from '@finny/shared';
+import type { IFiscalYearDetail, IUpdateFiscalYearInput } from '@finny/shared';
 
 const Y2025 = makeFiscalYear({ taxNoticeNo: '12/TB-HL' });
 
@@ -21,8 +22,8 @@ type TRefusal = { code: string; mentions?: string[] } | null;
 
 /** Answers `PATCH /fiscal-years/:id` with the year as `after` leaves it, or with `refusal`. */
 const answerUpdate = (
-  db: { years: IFiscalYearView[] },
-  after: Partial<IFiscalYearView> = {},
+  db: { years: IFiscalYearDetail[] },
+  after: Partial<IFiscalYearDetail> = {},
   refusal: TRefusal = null,
 ) => {
   const bodies: IUpdateFiscalYearInput[] = [];
@@ -53,7 +54,7 @@ const answerUpload = () => {
 };
 
 const openEdit = async (
-  year: IFiscalYearView = Y2025,
+  year: IFiscalYearDetail = Y2025,
   options: Partial<Parameters<typeof renderFiscalYearApp>[0]> = {},
 ) => {
   const app = renderFiscalYearApp({ routes, years: [year], ...options });
@@ -398,14 +399,14 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('H09 shows a filled issue date and its file read only', async () => {
+    it('H27 keeps a filled issue date and its file open to change; the file downloads', async () => {
       await openEdit({
         ...Y2025,
         fsIssuedOn: '2026-03-20',
         fsFile: { id: 'f-2', fileName: 'bctc.pdf', sizeBytes: 3 },
       });
 
-      expect(field('Ngày phát hành báo cáo tài chính năm')).toHaveAttribute('readonly');
+      expect(field('Ngày phát hành báo cáo tài chính năm')).not.toHaveAttribute('readonly');
       expect(field('Ngày phát hành báo cáo tài chính năm')).toHaveValue('20/03/2026');
       expect(screen.getByRole('link', { name: 'bctc.pdf' })).toHaveAttribute(
         'href',
@@ -415,7 +416,8 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
         'download',
         'bctc.pdf',
       );
-      expect(screen.queryByRole('button', { name: 'Gỡ' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Gỡ' })).toBeInTheDocument();
+      expect(screen.queryByLabelText('Lý do')).not.toBeInTheDocument();
     });
 
     it('H10 saves the date without a file, reminds, and marks the year "Thiếu tệp"', async () => {
@@ -452,12 +454,11 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       );
     });
 
-    it('H16 attaches the statements to a year that misses them: the date stays read only', async () => {
+    it('H16 attaches the statements to a year that misses them, saved at once (3f)', async () => {
       const fsFile = { id: 'f-new', fileName: 'bctc.pdf', sizeBytes: 3 };
       const { db } = await openEdit({ ...Y2025, fsIssuedOn: '2026-03-20' });
       const bodies = answerUpdate(db, { fsFile });
       answerUpload();
-      expect(field('Ngày phát hành báo cáo tài chính năm')).toHaveAttribute('readonly');
 
       await userEvent.upload(field('Tệp báo cáo tài chính đã nộp'), new File(['pdf'], 'bctc.pdf'));
       await save();
@@ -494,6 +495,169 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
         field('Ngày phát hành báo cáo tài chính năm'),
       );
       expect(field('Ngày phát hành báo cáo tài chính năm')).toHaveAttribute('aria-invalid', 'true');
+    });
+  });
+
+  describe('a filled issue date or file changes only once the CEO confirms (4.3 3c)', () => {
+    const FILED = makeFiscalYear({
+      taxNoticeNo: '12/TB-HL',
+      fsIssuedOn: '2026-03-30',
+      fsFile: { id: 'f-old', fileName: 'bctc-2025.pdf', sizeBytes: 3 },
+    });
+    const SENT_TEXT = 'Đã gửi Tổng giám đốc xác nhận ngày phát hành báo cáo tài chính năm 2025';
+
+    /** The first save asks for the send dialog; the one with its reason waits for the CEO. */
+    const answerChange = (db: { years: IFiscalYearDetail[] }) => {
+      const bodies: IUpdateFiscalYearInput[] = [];
+      server.use(
+        http.patch('*/api/backend/fiscal-years/:id', async ({ request }) => {
+          const body = (await request.json()) as IUpdateFiscalYearInput;
+          bodies.push(body);
+          if (!body.approvalReason) {
+            return HttpResponse.json(
+              { code: EApiErrorCode.FsIssueChangeNeedsApproval, mentions: ['2025'] },
+              { status: 409 },
+            );
+          }
+          const pending = {
+            requestId: 'r-fs',
+            fsIssuedOn: body.fsIssuedOn ?? null,
+            fsFile: null,
+            requesterName: 'Trần Thị Hạnh',
+            canWithdraw: true,
+          };
+          const saved = { ...FILED, pendingStatementsChange: pending };
+          Object.assign(db, { years: [saved] });
+          return HttpResponse.json(saved);
+        }),
+      );
+      return bodies;
+    };
+
+    const changeDateAndSave = async () => {
+      const app = await openEdit(FILED);
+      const bodies = answerChange(app.db);
+      await retype('Ngày phát hành báo cáo tài chính năm', '05042026');
+      await save();
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      return { ...app, bodies, send };
+    };
+
+    it('H27 opens the send dialog, sends the change with its reason and says so', async () => {
+      const { bodies, send } = await changeDateAndSave();
+
+      expect(
+        within(send).getByText('Sửa ngày phát hành báo cáo tài chính năm 2025 của Hoàn Long'),
+      ).toBeInTheDocument();
+      await userEvent.type(within(send).getByLabelText('Lý do'), 'Nộp lại báo cáo sau kiểm toán');
+      await userEvent.click(within(send).getByRole('button', { name: 'Gửi' }));
+
+      expect(await screen.findByText(SENT_TEXT)).toBeInTheDocument();
+      expect(bodies).toEqual([
+        { expectedUpdatedAt: FILED.updatedAt, fsIssuedOn: '2026-04-05' },
+        {
+          expectedUpdatedAt: FILED.updatedAt,
+          fsIssuedOn: '2026-04-05',
+          approvalReason: 'Nộp lại báo cáo sau kiểm toán',
+          evidenceFileIds: [],
+        },
+      ]);
+      expect(
+        within(screen.getByRole('row', { name: /^2025 / })).getByText('Rút đề nghị'),
+      ).toBeInTheDocument();
+    });
+
+    it('R30 an empty reason sends nothing', async () => {
+      const { bodies, send } = await changeDateAndSave();
+
+      await userEvent.click(within(send).getByRole('button', { name: 'Gửi' }));
+
+      expect(await within(send).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
+      expect(bodies).toHaveLength(1);
+    });
+
+    it('E22 "Không" closes the send dialog and sends nothing', async () => {
+      const { bodies, send } = await changeDateAndSave();
+
+      await userEvent.click(within(send).getByRole('button', { name: 'Không' }));
+
+      expect(
+        screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
+      ).not.toBeInTheDocument();
+      expect(bodies).toHaveLength(1);
+    });
+
+    it('R32 keeps the issue date and the file read only while a change waits', async () => {
+      await openEdit({
+        ...FILED,
+        pendingStatementsChange: {
+          requestId: 'r-fs',
+          fsIssuedOn: '2026-04-05',
+          fsFile: null,
+          requesterName: 'Trần Thị Hạnh',
+          canWithdraw: true,
+        },
+      });
+
+      expect(field('Ngày phát hành báo cáo tài chính năm')).toHaveAttribute('readonly');
+      expect(screen.queryByRole('button', { name: 'Gỡ' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Đang chờ Tổng giám đốc xác nhận')).not.toBeInTheDocument();
+    });
+
+    it('H28 lists a replaced statements file as "Đã thay", still downloadable', async () => {
+      await openEdit({
+        ...FILED,
+        replacedFsFiles: [
+          {
+            id: 'f-0',
+            fileName: 'bctc-2025-v1.pdf',
+            sizeBytes: 3,
+            replacedAt: '2026-04-06T01:00:00Z',
+          },
+        ],
+      });
+
+      const link = screen.getByRole('link', { name: 'bctc-2025-v1.pdf' });
+      expect(link).toHaveAttribute('href', '/api/backend/fiscal-years/y-2025/replaced-files/f-0');
+      expect(link.parentElement).toHaveTextContent('Đã thay');
+    });
+
+    it('H30 the requester withdraws the change from the list, after a question', async () => {
+      const app = renderFiscalYearApp({
+        routes,
+        years: [
+          {
+            ...FILED,
+            pendingStatementsChange: {
+              requestId: 'r-fs',
+              fsIssuedOn: '2026-04-05',
+              fsFile: null,
+              requesterName: 'Trần Thị Hạnh',
+              canWithdraw: true,
+            },
+          },
+        ],
+      });
+      const withdrawn: string[] = [];
+      server.use(
+        http.post('*/api/backend/approvals/:id/withdraw', ({ params }) => {
+          withdrawn.push(String(params.id));
+          Object.assign(app.db, { years: [FILED] });
+          return HttpResponse.json(makeApprovalRequest({ id: 'r-fs' }));
+        }),
+      );
+      const row = await screen.findByRole('row', { name: /^2025 / });
+
+      await userEvent.click(within(row).getByRole('button', { name: 'Rút đề nghị' }));
+      const question = await screen.findByRole('dialog', {
+        name: 'Rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025?',
+      });
+      await userEvent.click(within(question).getByRole('button', { name: 'Rút đề nghị' }));
+
+      expect(
+        await screen.findByText('Đã rút đề nghị sửa ngày phát hành báo cáo tài chính năm 2025'),
+      ).toBeInTheDocument();
+      expect(withdrawn).toEqual(['r-fs']);
     });
   });
 });

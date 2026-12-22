@@ -33,6 +33,13 @@ export const fiscalYearRefusal = {
   /** QT-93 h (QT-15 c, QT-14.1 e). */
   fieldLocked: () =>
     conflict(EApiErrorCode.FiscalYearFieldLocked, 'The field is locked and cannot be changed'),
+  /** 3c: the change of a filled issue date or of its file goes to the CEO with a reason. */
+  needsApproval: (year: number) =>
+    conflict(
+      EApiErrorCode.FsIssueChangeNeedsApproval,
+      'The change waits for the CEO: send it with a reason',
+      [String(year)],
+    ),
   /** 4a (QT-16 a). */
   hasData: (year: number) =>
     conflict(EApiErrorCode.FiscalYearHasData, 'The fiscal year has data', [String(year)]),
