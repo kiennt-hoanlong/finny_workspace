@@ -142,7 +142,7 @@ export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJourna
     code: 'PKT',
     name: 'Phiếu kế toán',
     isActive: true,
-    attachmentRequired: false,
+    attachmentRules: [],
   },
   ...overrides,
 });

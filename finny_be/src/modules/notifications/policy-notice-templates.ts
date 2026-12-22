@@ -10,6 +10,7 @@ import {
   IAccountPostingUnlockedNotice,
   IControlSettingChangedNotice,
   IPolicyChangedNotice,
+  IVoucherRetentionChangedNotice,
 } from './notification-kinds';
 
 type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
@@ -106,8 +107,14 @@ const settingSchema = z.object({
   after: z.number(),
 }) satisfies z.ZodType<IControlSettingChangedNotice>;
 
+const retentionSchema = z.object({
+  actor: z.string(),
+  at: isoMoment,
+  voucherTypeName: z.string(),
+}) satisfies z.ZodType<IVoucherRetentionChangedNotice>;
+
 /**
- * FIN-02 Bảng 3.1 dòng 8, 14, 24. The reason a user typed is never quoted (QT-84 d); the
+ * FIN-02 Bảng 3.1 dòng 8, 14, 24, 25. The reason a user typed is never quoted (QT-84 d); the
  * threshold amount is not named either, only that the value left the one by law.
  */
 export const composePolicyMail = (
@@ -141,6 +148,13 @@ export const composePolicyMail = (
     }
     case ENotificationKind.AccountPostingUnlockedControl:
       return composeUnlocked(unlockedSchema.parse(payload), formatDateTime);
+    case ENotificationKind.VoucherRetentionChangedControl: {
+      const notice = retentionSchema.parse(payload);
+      return {
+        subject: CONTROL_SUBJECT,
+        text: `${notice.actor} vừa đổi thời hạn lưu trữ của loại chứng từ ${notice.voucherTypeName} lúc ${formatDateTime(new Date(notice.at))}. Mở Finny để xem thời hạn mới. ${REVIEW}`,
+      };
+    }
     default:
       return null;
   }

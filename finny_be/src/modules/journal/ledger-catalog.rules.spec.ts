@@ -2,6 +2,7 @@ import { EAccountPostingBlock, EJournalIssueCode } from '@finny/shared';
 import { CatalogStatus } from '@prisma/client';
 import {
   findAccountPostingBlock,
+  IAttachmentRule,
   isAttachmentRequired,
   pickPostingPeriod,
 } from './ledger-catalog.rules';
@@ -65,20 +66,35 @@ describe('pickPostingPeriod', () => {
 });
 
 describe('isAttachmentRequired', () => {
+  const rule = (over: Partial<IAttachmentRule>): IAttachmentRule => ({
+    companyId: null,
+    attachmentRequired: true,
+    requiredSince: null,
+    ...over,
+  });
+
   it('asks for no file when the voucher type has no rule', () => {
-    expect(isAttachmentRequired([])).toBe(false);
+    expect(isAttachmentRequired([], '2027-01-05')).toBe(false);
   });
 
   it('follows the shared rule when the company has none of its own', () => {
-    expect(isAttachmentRequired([{ companyId: null, attachmentRequired: true }])).toBe(true);
+    expect(isAttachmentRequired([rule({})], '2027-01-05')).toBe(true);
   });
 
   it('lets the rule of the company win over the shared one', () => {
-    const rules = [
-      { companyId: null, attachmentRequired: true },
-      { companyId: 'company-1', attachmentRequired: false },
-    ];
+    const rules = [rule({}), rule({ companyId: 'company-1', attachmentRequired: false })];
 
-    expect(isAttachmentRequired(rules)).toBe(false);
+    expect(isAttachmentRequired(rules, '2027-01-05')).toBe(false);
+  });
+
+  it('asks for no file for a document dated before the rule was turned on (QT-46 e)', () => {
+    const rules = [rule({ requiredSince: '2026-12-21' })];
+
+    expect(isAttachmentRequired(rules, '2026-12-20')).toBe(false);
+    expect(isAttachmentRequired(rules, '2026-12-21')).toBe(true);
+  });
+
+  it('asks for the file of an entry with no document date yet', () => {
+    expect(isAttachmentRequired([rule({ requiredSince: '2026-12-21' })], null)).toBe(true);
   });
 });

@@ -1,0 +1,204 @@
+import {
+  CASH_SOURCE_CODE_PATTERN,
+  DEFAULT_SUGGESTED_PATTERN,
+  EAuditModule,
+  ECatalogStatus,
+  ENumberingIssue,
+  ENumberResetCycle,
+  ERetentionPeriod,
+  findNumberingIssues,
+  NUMBERING_DEFAULT_SEQ_LENGTH,
+  NUMBERING_PATTERN_MAX_LENGTH,
+  NUMBERING_PREFIX_MAX_LENGTH,
+  NUMBERING_SEQ_LENGTH_MAX,
+  NUMBERING_SEQ_LENGTH_MIN,
+  VOUCHER_TYPE_CODE_MAX_LENGTH,
+  VOUCHER_TYPE_NAME_MAX_LENGTH,
+  VOUCHER_TYPE_TT99_FORM_MAX_LENGTH,
+} from '@finny/shared';
+import { z } from 'zod';
+
+import { getNumberingIssueKey } from '@/features/numbering-rule';
+
+import { ATTACHMENT_RULE_NOTE_MAX_LENGTH } from './config';
+
+import type {
+  IVoucherAttachmentRule,
+  IVoucherAttachmentRuleInput,
+  IVoucherType,
+  IVoucherTypeDetail,
+  IVoucherTypeInput,
+} from '@finny/shared';
+
+export const voucherAttachmentRuleSchema = z.object({
+  id: z.string(),
+  company: z.object({ id: z.string(), name: z.string() }).nullable(),
+  attachmentRequired: z.boolean(),
+  note: z.string().nullable(),
+  requiredSince: z.string().nullable(),
+}) satisfies z.ZodType<IVoucherAttachmentRule>;
+
+export const voucherTypeSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  defaultPrefix: z.string().nullable(),
+  suggestedPattern: z.string(),
+  suggestedSeqLength: z.number(),
+  defaultResetCycle: z.enum(ENumberResetCycle),
+  moduleCode: z.enum(EAuditModule).nullable(),
+  tt99FormNo: z.string().nullable(),
+  isCustomForm: z.boolean(),
+  retention: z.enum(ERetentionPeriod),
+  isDirectPosting: z.boolean(),
+  isSystem: z.boolean(),
+  status: z.enum(ECatalogStatus),
+  attachmentRequired: z.boolean(),
+  isUsed: z.boolean(),
+  hasDocuments: z.boolean(),
+}) satisfies z.ZodType<IVoucherType>;
+
+export const voucherTypeListSchema = z.array(voucherTypeSchema);
+
+export const voucherTypeDetailSchema = voucherTypeSchema.extend({
+  attachmentRules: z.array(voucherAttachmentRuleSchema),
+}) satisfies z.ZodType<IVoucherTypeDetail>;
+
+/** The choices of "Mẫu tự thiết kế", a select in Figma 673:155700. */
+export const CUSTOM_FORM_CHOICES = ['false', 'true'] as const;
+
+/** What the form of Bảng 4.10a holds while it is typed in: selects and boxes hold text. */
+export interface IVoucherTypeFormValues {
+  code: string;
+  name: string;
+  defaultPrefix: string;
+  moduleCode: '' | EAuditModule;
+  tt99FormNo: string;
+  isCustomForm: (typeof CUSTOM_FORM_CHOICES)[number];
+  retention: '' | ERetentionPeriod;
+  isDirectPosting: boolean;
+  defaultResetCycle: ENumberResetCycle;
+  suggestedPattern: string;
+  suggestedSeqLength: string;
+}
+
+const toNullable = (text: string): string | null => (text === '' ? null : text);
+
+const optionalText = (max: number, tooLong: string) =>
+  z.string().trim().max(max, { error: tooLong }).transform(toNullable);
+
+/** 5d: empty takes the default length; anything else is a whole number from 3 to 10. */
+const seqLengthSchema = z
+  .string()
+  .trim()
+  .transform((text, ctx) => {
+    if (text === '') return null;
+    const length = Number(text);
+    if (
+      Number.isInteger(length) &&
+      length >= NUMBERING_SEQ_LENGTH_MIN &&
+      length <= NUMBERING_SEQ_LENGTH_MAX
+    ) {
+      return length;
+    }
+    ctx.addIssue({
+      code: 'custom',
+      message: getNumberingIssueKey({ issue: ENumberingIssue.LengthOutOfRange }),
+    });
+    return z.NEVER;
+  });
+
+const retentionSchema = z
+  .union([z.literal(''), z.enum(ERetentionPeriod)])
+  .transform((retention, ctx) => {
+    if (retention !== '') return retention;
+    ctx.addIssue({ code: 'custom', message: 'error.VOUCHER_TYPE_RETENTION_REQUIRED' });
+    return z.NEVER;
+  });
+
+type TVoucherTypeOutput = Omit<IVoucherTypeInput, 'acknowledgeMissingRegulation'>;
+
+/**
+ * 3d: the suggested numbering checked as 4.17 checks a rule, an empty pattern as the default one
+ * (QT-43 d), so a default pattern with no prefix is 5f. 5d is the field's own check.
+ */
+const checkSuggestedNumbering = (input: TVoucherTypeOutput, ctx: z.RefinementCtx): void => {
+  const issues = findNumberingIssues({
+    prefix: input.defaultPrefix ?? '',
+    pattern: input.suggestedPattern ?? DEFAULT_SUGGESTED_PATTERN,
+    seqLength: input.suggestedSeqLength ?? NUMBERING_DEFAULT_SEQ_LENGTH,
+    resetCycle: input.defaultResetCycle,
+    startNumber: 1,
+  });
+  issues.forEach(({ issue, part }) => {
+    if (issue === ENumberingIssue.LengthOutOfRange) return;
+    const isPrefix = issue === ENumberingIssue.PrefixMissing;
+    ctx.addIssue({
+      code: 'custom',
+      path: [isPrefix ? 'defaultPrefix' : 'suggestedPattern'],
+      message: getNumberingIssueKey({ issue, part }),
+    });
+  });
+};
+
+/**
+ * Bảng 4.10a with the checks the form can make before sending: 3c, 3d, 3g, 3i, the lengths and
+ * the characters of a code (FIN-02 mục 2.3 dòng 15, the same rule as every catalogue code). The
+ * messages are keys of the `voucherType` namespace.
+ */
+export const voucherTypeFormSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(1, { error: 'error.codeRequired' })
+      .max(VOUCHER_TYPE_CODE_MAX_LENGTH, { error: 'error.codeTooLong' })
+      .regex(CASH_SOURCE_CODE_PATTERN, { error: 'error.codeChars' }),
+    name: z
+      .string()
+      .trim()
+      .min(1, { error: 'error.VOUCHER_TYPE_NAME_REQUIRED' })
+      .max(VOUCHER_TYPE_NAME_MAX_LENGTH, { error: 'error.nameTooLong' }),
+    defaultPrefix: optionalText(NUMBERING_PREFIX_MAX_LENGTH, 'error.prefixTooLong'),
+    moduleCode: z
+      .union([z.literal(''), z.enum(EAuditModule)])
+      .transform((module) => (module === '' ? null : module)),
+    tt99FormNo: optionalText(VOUCHER_TYPE_TT99_FORM_MAX_LENGTH, 'error.tt99FormNoTooLong'),
+    isCustomForm: z.enum(CUSTOM_FORM_CHOICES).transform((choice) => choice === 'true'),
+    retention: retentionSchema,
+    isDirectPosting: z.boolean(),
+    defaultResetCycle: z.enum(ENumberResetCycle),
+    suggestedPattern: optionalText(NUMBERING_PATTERN_MAX_LENGTH, 'error.patternTooLong'),
+    suggestedSeqLength: seqLengthSchema,
+  })
+  .superRefine((input, ctx) => {
+    checkSuggestedNumbering(input, ctx);
+    if (input.isDirectPosting && input.retention === ERetentionPeriod.FiveYears) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['retention'],
+        message: 'error.VOUCHER_TYPE_RETENTION_TOO_SHORT',
+      });
+    }
+  }) satisfies z.ZodType<TVoucherTypeOutput, IVoucherTypeFormValues>;
+
+/** Bảng 4.10b: what the rule dialog holds; the company only when a company's own rule is added. */
+export interface IAttachmentRuleFormValues {
+  companyId: string;
+  attachmentRequired: boolean;
+  note: string;
+}
+
+export const attachmentRuleFormSchema = z.object({
+  companyId: z.string(),
+  attachmentRequired: z.boolean(),
+  note: optionalText(ATTACHMENT_RULE_NOTE_MAX_LENGTH, 'error.noteTooLong'),
+}) satisfies z.ZodType<
+  IVoucherAttachmentRuleInput & { companyId: string },
+  IAttachmentRuleFormValues
+>;
+
+/** "Thêm quy định riêng": the company is required (R19). */
+export const ownAttachmentRuleFormSchema = attachmentRuleFormSchema.extend({
+  companyId: z.string().min(1, { error: 'error.companyRequired' }),
+});

@@ -1,0 +1,173 @@
+{
+  "page": {
+    "title": "Loại chứng từ",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Loại chứng từ",
+    "sharedBy": "Dùng chung cho {{companies}}",
+    "addTitle": "Thêm loại chứng từ"
+  },
+  "filter": {
+    "search": "Tìm mã, tên loại chứng từ",
+    "searchField": "Ô tìm",
+    "module": "Phân hệ",
+    "status": "Trạng thái",
+    "all": "Tất cả"
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên",
+    "prefix": "Tiền tố số chứng từ mặc định",
+    "pattern": "Mẫu số gợi ý",
+    "module": "Phân hệ",
+    "tt99FormNo": "Số hiệu mẫu theo Thông tư 99",
+    "resetCycle": "Chu kỳ đánh lại số mặc định",
+    "retention": "Thời hạn lưu trữ",
+    "attachmentRequired": "Cần đính kèm",
+    "status": "Trạng thái",
+    "actions": "Thao tác"
+  },
+  "field": {
+    "code": "Mã loại chứng từ",
+    "name": "Tên loại chứng từ",
+    "prefix": "Tiền tố số chứng từ mặc định",
+    "module": "Phân hệ",
+    "modulePlaceholder": "Chọn phân hệ",
+    "tt99FormNo": "Số hiệu mẫu theo Thông tư 99",
+    "isCustomForm": "Mẫu tự thiết kế",
+    "retention": "Thời hạn lưu trữ",
+    "retentionPlaceholder": "Chọn thời hạn",
+    "resetCycle": "Chu kỳ đánh lại số mặc định",
+    "isDirectPosting": "Dùng trực tiếp để ghi sổ",
+    "isDirectPostingHint": "Có đánh dấu thì Thời hạn lưu trữ chỉ chọn 10 năm hoặc Vĩnh viễn",
+    "pattern": "Mẫu số gợi ý",
+    "seqLength": "Độ dài phần số gợi ý",
+    "seqLengthHint": "Từ 3 đến 10",
+    "sample": "{{name}} đầu tiên năm {{year}}: {{number}}",
+    "sampleUnnamed": "Chứng từ đầu tiên năm {{year}}: {{number}}"
+  },
+  "module": "{{code}} {{name}}",
+  "form": {
+    "cardTitle": "Thông tin loại chứng từ",
+    "cardHint": "Gợi ý đánh số dùng khi công ty chưa đặt quy tắc riêng ở Đánh số chứng từ"
+  },
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng",
+    "ALL": "Tất cả"
+  },
+  "retention": {
+    "FIVE_YEARS": "5 năm",
+    "TEN_YEARS": "10 năm",
+    "PERMANENT": "Vĩnh viễn"
+  },
+  "resetCycle": {
+    "YEARLY": "Theo năm",
+    "MONTHLY": "Theo tháng",
+    "NEVER": "Không đánh lại"
+  },
+  "pattern": {
+    "PREFIX": "tiền tố",
+    "YEAR": "năm 4 chữ số",
+    "SHORT_YEAR": "năm 2 chữ số",
+    "MONTH": "tháng",
+    "SEQUENCE": "số thứ tự",
+    "separator": {
+      "dash": "gạch ngang",
+      "slash": "gạch chéo",
+      "dot": "dấu chấm",
+      "underscore": "gạch dưới",
+      "space": "khoảng trắng"
+    }
+  },
+  "yes": "Có",
+  "no": "Không",
+  "list": {
+    "separator": ", ",
+    "and": " và ",
+    "or": " hoặc "
+  },
+  "empty": {
+    "filtered": "Không tìm thấy loại chứng từ phù hợp",
+    "none": "Chưa có loại chứng từ nào"
+  },
+  "action": {
+    "add": "Thêm loại chứng từ",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "delete": "Xóa",
+    "edit": "Sửa",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "saveAnyway": "Vẫn lưu",
+    "declareRegulation": "Khai báo quy chế"
+  },
+  "dialog": {
+    "deactivateQuestion": "Ngừng dùng loại chứng từ {{code}}?",
+    "deactivateConsequence": "Loại này sẽ không chọn được khi lập chứng từ mới",
+    "deleteQuestion": "Xóa loại chứng từ {{code}}?",
+    "deleteConsequence": "Việc này không hoàn tác được",
+    "systemDeactivateTitle": "Chưa ngừng dùng được loại chứng từ {{code}}",
+    "systemDeleteTitle": "Chưa xóa được loại chứng từ {{code}}",
+    "regulationTitle": "Chưa có quy chế về chứng từ",
+    "regulationGeneral": "Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ. Hãy khai báo quy chế hoặc chọn Vẫn lưu",
+    "regulationNamed": "Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ ở {{companies}}. Hãy khai báo quy chế hoặc chọn Vẫn lưu",
+    "regulationOthers": "{{names}} và {{count}} công ty khác"
+  },
+  "rule": {
+    "cardTitle": "Quy định",
+    "cardHint": "Ghi sổ lấy quy định riêng của công ty nếu có",
+    "scope": "Phạm vi",
+    "allCompanies": "Mọi công ty",
+    "attachmentRequired": "Cần đính kèm",
+    "note": "Ghi chú",
+    "company": "Công ty",
+    "companyPlaceholder": "Chọn công ty",
+    "add": "Thêm quy định riêng",
+    "editSharedTitle": "Sửa quy định chung của {{type}}",
+    "editOwnTitle": "Sửa quy định riêng của {{company}}",
+    "deleteQuestion": "Xóa quy định riêng của {{company}} cho {{type}}?",
+    "deleteConsequence": "{{company}} sẽ dùng quy định chung",
+    "trackedTitle": "Đổi Cần đính kèm được theo dõi",
+    "trackedText": "Mỗi lần đổi được ghi nhật ký và đưa vào báo cáo ngoại lệ của tháng."
+  },
+  "notice": {
+    "added": "Đã thêm loại chứng từ {{code}}",
+    "saved": "Đã lưu loại chứng từ {{code}}",
+    "deactivated": "Đã ngừng dùng loại chứng từ {{code}}",
+    "reactivated": "Đã dùng lại loại chứng từ {{code}}",
+    "deleted": "Đã xóa loại chứng từ {{code}}",
+    "sharedRuleSaved": "Đã lưu quy định của {{type}}",
+    "ownRuleSaved": "Đã lưu quy định riêng của {{company}} cho {{type}}",
+    "ownRuleAdded": "Đã thêm quy định riêng của {{company}} cho {{type}}",
+    "ownRuleDeleted": "Đã xóa quy định riêng của {{company}} cho {{type}}"
+  },
+  "error": {
+    "codeRequired": "Chưa nhập Mã loại chứng từ. Hãy nhập Mã loại chứng từ",
+    "codeChars": "Mã loại chứng từ chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+    "codeTooLong": "Mã loại chứng từ tối đa 30 ký tự. Hãy rút gọn",
+    "nameTooLong": "Tên loại chứng từ tối đa 200 ký tự. Hãy rút gọn",
+    "prefixTooLong": "Tiền tố số chứng từ mặc định tối đa 10 ký tự. Hãy rút gọn",
+    "tt99FormNoTooLong": "Số hiệu mẫu theo Thông tư 99 tối đa 20 ký tự. Hãy rút gọn",
+    "patternTooLong": "Mẫu số gợi ý tối đa 60 ký tự. Hãy rút gọn",
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "noteTooLong": "Ghi chú tối đa 2000 ký tự. Hãy rút gọn",
+    "companyRequired": "Chưa chọn Công ty. Hãy chọn Công ty",
+    "VOUCHER_TYPE_CODE_TAKEN": "Mã loại chứng từ đã tồn tại. Hãy nhập mã khác",
+    "VOUCHER_TYPE_NAME_REQUIRED": "Chưa nhập Tên loại chứng từ. Hãy nhập Tên loại chứng từ",
+    "VOUCHER_TYPE_RETENTION_REQUIRED": "Chưa chọn thời hạn lưu trữ. Hãy chọn thời hạn lưu trữ",
+    "VOUCHER_TYPE_RETENTION_REDUCED": "Loại {{name}} đã có chứng từ nên không giảm thời hạn lưu từ {{retention}}. Hãy chọn {{choices}}",
+    "VOUCHER_TYPE_RETENTION_TOO_SHORT": "{{name}} dùng trực tiếp để ghi sổ nên chỉ chọn 10 năm hoặc Vĩnh viễn. Hãy chọn lại",
+    "VOUCHER_TYPE_REGULATION_MISSING": "Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ. Hãy khai báo quy chế hoặc chọn Vẫn lưu",
+    "VOUCHER_TYPE_SYSTEM": "Phiếu kế toán là loại chứng từ Finny dùng để tự lập chứng từ, không ngừng dùng hay xóa được. Loại này luôn dùng được",
+    "VOUCHER_TYPE_IN_USE": "Loại chứng từ đã được dùng nên không xóa được. Hãy ngừng dùng loại chứng từ này",
+    "VOUCHER_TYPE_FIELD_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "VOUCHER_ATTACHMENT_RULE_TAKEN": "{{company}} đã có quy định riêng cho {{type}}. Hãy sửa dòng quy định riêng đã có",
+    "statusChanged": {
+      "ACTIVE": "Loại chứng từ {{code}} đang dùng. Hãy tải lại trang để xem trạng thái mới",
+      "INACTIVE": "Loại chứng từ {{code}} đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới"
+    },
+    "statusChangedAny": "Việc này vừa được người khác làm. Hãy tải lại trang để xem trạng thái mới"
+  }
+}

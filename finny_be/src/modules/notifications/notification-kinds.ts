@@ -123,6 +123,8 @@ export const ENotificationKind = {
   PeriodRelockReminder: 'PERIOD_RELOCK_REMINDER',
   /** FIN-02 Bảng 3.1 dòng 27: to the CEO of the other company, a reopening confirmed (QT-84 g). */
   PeriodReopenConfirmedControl: 'CONTROL_PERIOD_REOPEN_CONFIRMED',
+  /** FIN-02 Bảng 3.1 dòng 25: to every CEO, a voucher type's retention changed (QT-44, QT-84 a). */
+  VoucherRetentionChangedControl: 'CONTROL_VOUCHER_RETENTION_CHANGED',
 } as const;
 
 export type TNotificationKind = (typeof ENotificationKind)[keyof typeof ENotificationKind];
@@ -624,6 +626,12 @@ export interface INotificationPayloads {
   [ENotificationKind.PeriodReopenExpiredDecider]: IPeriodReopenExpiredNotice;
   [ENotificationKind.PeriodRelockReminder]: IPeriodRelockReminderNotice;
   [ENotificationKind.PeriodReopenConfirmedControl]: IPeriodActionNotice;
+  [ENotificationKind.VoucherRetentionChangedControl]: IVoucherRetentionChangedNotice;
+}
+
+/** FIN-02 Bảng 3.1 dòng 25: the type by its name, as the notice names it. */
+export interface IVoucherRetentionChangedNotice extends IControlNotice {
+  voucherTypeName: string;
 }
 
 /** Something done to a period: who, when. The period is `YYYY-MM`. */

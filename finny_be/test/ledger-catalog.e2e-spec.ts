@@ -2,6 +2,7 @@ import { EAccountPostingBlock, EJournalIssueCode, EManualEntryControl } from '@f
 import { Prisma } from '@prisma/client';
 import { toDateColumn } from '../src/database/date-column';
 import { isLockTimeout } from '../src/database/prisma-errors';
+import { isAttachmentRequired } from '../src/modules/journal/ledger-catalog.rules';
 import { LedgerCatalogService } from '../src/modules/journal/ledger-catalog.service';
 import { createCompany, createUser } from './support/actors';
 import { ITestApp, startApp } from './support/app';
@@ -445,14 +446,14 @@ describe('LedgerCatalogService (e2e)', () => {
       const here = await catalog.findVoucherType(app.prisma, company, type.id);
       const there = await catalog.findVoucherType(app.prisma, other, type.id);
 
-      expect(here).toEqual({
+      expect(here).toMatchObject({
         id: type.id,
         code: `${OWN}-PC`,
         name: 'Phiếu chi',
         isActive: true,
-        attachmentRequired: true,
       });
-      expect(there?.attachmentRequired).toBe(false);
+      expect(isAttachmentRequired(here?.attachmentRules ?? [], '2027-01-05')).toBe(true);
+      expect(isAttachmentRequired(there?.attachmentRules ?? [], '2027-01-05')).toBe(false);
     });
 
     it('asks for no file when the type has no rule, and finds no type that does not exist', async () => {
@@ -468,7 +469,7 @@ describe('LedgerCatalogService (e2e)', () => {
       const found = await catalog.findVoucherType(app.prisma, company, type.id);
       const missing = await catalog.findVoucherType(app.prisma, company, 'no-such-type');
 
-      expect(found).toMatchObject({ isActive: false, attachmentRequired: false });
+      expect(found).toMatchObject({ isActive: false, attachmentRules: [] });
       expect(missing).toBeNull();
     });
   });

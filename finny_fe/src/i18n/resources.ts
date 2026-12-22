@@ -15,6 +15,7 @@ import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
 import enLedger from './locales/en/ledger.json';
+import enNumberingRule from './locales/en/numbering-rule.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
 import enProfile from './locales/en/profile.json';
@@ -22,6 +23,7 @@ import enProject from './locales/en/project.json';
 import enReconciliation from './locales/en/reconciliation.json';
 import enRole from './locales/en/role.json';
 import enUser from './locales/en/user.json';
+import enVoucherType from './locales/en/voucher-type.json';
 import viAccessReview from './locales/vi/access-review.json';
 import viAccount from './locales/vi/account.json';
 import viAccountingPolicy from './locales/vi/accounting-policy.json';
@@ -39,6 +41,7 @@ import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
 import viLedger from './locales/vi/ledger.json';
+import viNumberingRule from './locales/vi/numbering-rule.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
 import viProfile from './locales/vi/profile.json';
@@ -46,6 +49,7 @@ import viProject from './locales/vi/project.json';
 import viReconciliation from './locales/vi/reconciliation.json';
 import viRole from './locales/vi/role.json';
 import viUser from './locales/vi/user.json';
+import viVoucherType from './locales/vi/voucher-type.json';
 
 import type { TLocale, TLocaleResources } from './config';
 
@@ -75,6 +79,8 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     project: viProject,
     approval: viApproval,
     accountingPolicy: viAccountingPolicy,
+    voucherType: viVoucherType,
+    numberingRule: viNumberingRule,
   },
   en: {
     common: enCommon,
@@ -101,5 +107,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     project: enProject,
     approval: enApproval,
     accountingPolicy: enAccountingPolicy,
+    voucherType: enVoucherType,
+    numberingRule: enNumberingRule,
   },
 };

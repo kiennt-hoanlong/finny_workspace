@@ -32,6 +32,8 @@ export const LIST_NS_I18N = [
   'project',
   'approval',
   'accountingPolicy',
+  'voucherType',
+  'numberingRule',
 ] as const;
 export type TNamespace = (typeof LIST_NS_I18N)[number];
 

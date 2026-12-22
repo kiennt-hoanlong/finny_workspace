@@ -43,7 +43,7 @@ export interface ILedgerWriteOutcome<TResult> {
 
 type TLedgerWork<TResult> = (tx: Prisma.TransactionClient) => Promise<ILedgerWriteOutcome<TResult>>;
 
-const ledgerBusy = (): AppException =>
+export const ledgerBusy = (): AppException =>
   new AppException(
     HttpStatus.CONFLICT,
     EApiErrorCode.LedgerBusy,

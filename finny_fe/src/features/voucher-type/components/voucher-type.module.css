@@ -1,0 +1,192 @@
+/* "Danh mục › Loại chứng từ" (FIN-02 UC 4.10; Figma 753:28606, 673:155700): list and detail. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-3);
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 18rem;
+}
+
+.filter {
+  width: 10rem;
+}
+
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: 1px solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.cardHint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.codeLink {
+  color: var(--mindra-primary);
+}
+
+.codeLink:hover {
+  text-decoration: underline;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mindra-space-1);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3) var(--mindra-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: var(--mindra-space-4);
+  border: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+}
+
+.checkboxField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.checkboxHint {
+  margin: 0;
+  padding-inline-start: var(--mindra-space-6);
+  color: var(--mindra-muted-foreground);
+}
+
+.rulesFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-4);
+}
+
+.dialog {
+  width: min(32rem, 100%);
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.blockedIcon {
+  width: var(--mindra-space-6);
+  height: var(--mindra-space-6);
+}

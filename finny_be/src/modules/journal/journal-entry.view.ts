@@ -11,7 +11,11 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { maskEntryDescription, maskPayrollLines } from './journal-payroll.rules';
-import { isAttachmentRequired, PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+import {
+  isAttachmentRequired,
+  PAYROLL_EXPENSE_ITEM_CODE,
+  toAttachmentRule,
+} from './ledger-catalog.rules';
 
 const USER_REF = { select: { id: true, name: true } } as const;
 const CODED_REF = { select: { id: true, code: true, name: true } } as const;
@@ -56,7 +60,9 @@ export const ENTRY_VIEW_SELECT = {
       id: true,
       code: true,
       name: true,
-      attachmentRules: { select: { companyId: true, attachmentRequired: true } },
+      attachmentRules: {
+        select: { companyId: true, attachmentRequired: true, requiredSince: true },
+      },
     },
   },
   documentNumber: true,
@@ -251,9 +257,10 @@ export const composeMissingAttachmentReasons = (row: TEntryViewRow) =>
   findMissingAttachmentReasons({
     origin: row.origin,
     isFileAskedByDocumentType: isAttachmentRequired(
-      row.documentType?.attachmentRules.filter(
-        ({ companyId }) => companyId === null || companyId === row.companyId,
-      ) ?? [],
+      row.documentType?.attachmentRules
+        .filter(({ companyId }) => companyId === null || companyId === row.companyId)
+        .map(toAttachmentRule) ?? [],
+      formatDay(row.documentDate),
     ),
     lines: row.lines.map((line) => ({
       manualEntryControl: line.account.manualControlLevel,

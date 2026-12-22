@@ -768,6 +768,53 @@ export const EApiErrorCode = {
   AccountUnlockRegulationRequired: 'ACCOUNT_UNLOCK_REGULATION_REQUIRED',
   /** QT-11 c, QT-63 f: the regulation is not one of the company the account needs. */
   AccountUnlockRegulationInvalid: 'ACCOUNT_UNLOCK_REGULATION_INVALID',
+  /** FIN-02 UC 4.10 3a (QT-43 a). */
+  VoucherTypeCodeTaken: 'VOUCHER_TYPE_CODE_TAKEN',
+  /** 4.10 3g. */
+  VoucherTypeNameRequired: 'VOUCHER_TYPE_NAME_REQUIRED',
+  /** 4.10 3c (QT-44). */
+  VoucherTypeRetentionRequired: 'VOUCHER_TYPE_RETENTION_REQUIRED',
+  /** 4.10 3h (QT-44). `mentions`: the type name, the retention it has. */
+  VoucherTypeRetentionReduced: 'VOUCHER_TYPE_RETENTION_REDUCED',
+  /** 4.10 3i (QT-44). `mentions`: the type name. */
+  VoucherTypeRetentionTooShort: 'VOUCHER_TYPE_RETENTION_TOO_SHORT',
+  /** 4.10 3d: the suggested numbering breaks a rule of 4.17. `mentions`: the `ENumberingIssue`. */
+  VoucherTypeNumberingInvalid: 'VOUCHER_TYPE_NUMBERING_INVALID',
+  /**
+   * 4.10 3b (QT-45): a custom form with no regulation on vouchers; choose to save anyway.
+   * `mentions`: how many other companies lack one, then the names the caller may view.
+   */
+  VoucherTypeRegulationMissing: 'VOUCHER_TYPE_REGULATION_MISSING',
+  /** 4.10 3f, Ngừng dùng 1a, Xóa 2b (QT-76). */
+  VoucherTypeSystem: 'VOUCHER_TYPE_SYSTEM',
+  /** 4.10 Xóa 2a (QT-02). */
+  VoucherTypeInUse: 'VOUCHER_TYPE_IN_USE',
+  /** QT-93 h: the code of a used type, the custom form of Phiếu kế toán. */
+  VoucherTypeFieldLocked: 'VOUCHER_TYPE_FIELD_LOCKED',
+  /** QT-93 e: an earlier command changed the status already. `mentions`: the type, its status. */
+  VoucherTypeStatusChanged: 'VOUCHER_TYPE_STATUS_CHANGED',
+  /** 4.10 5a (QT-46 a). `mentions`: the company, the type. */
+  VoucherAttachmentRuleTaken: 'VOUCHER_ATTACHMENT_RULE_TAKEN',
+  /** QT-46 a: the shared rule of a type is never deleted, only a company's own. */
+  VoucherAttachmentRuleShared: 'VOUCHER_ATTACHMENT_RULE_SHARED',
+  /** 4.17 5a to 5f, 5h (QT-70, QT-71). `mentions`: the `ENumberingIssue`, for 5h the part. */
+  NumberingRuleInvalid: 'NUMBERING_RULE_INVALID',
+  /** 4.17 5g (QT-70 c). `mentions`: the type, the date. */
+  NumberingEffectiveDateTaken: 'NUMBERING_EFFECTIVE_DATE_TAKEN',
+  /** 4.17 2a (QT-73 a): the rule gave a number; Đổi từ ngày instead. */
+  NumberingRuleLocked: 'NUMBERING_RULE_LOCKED',
+  /** 4.17 Xóa 2a (QT-73 a). */
+  NumberingRuleInUse: 'NUMBERING_RULE_IN_USE',
+  /** Đổi từ ngày on a rule that gave no number yet: Thiết lập edits it. */
+  NumberingRuleNotLocked: 'NUMBERING_RULE_NOT_LOCKED',
+  /** Đổi từ ngày 3a (QT-73 c). `mentions`: the cycle, the date it must be for a yearly rule. */
+  NumberingNotNextCycle: 'NUMBERING_NOT_NEXT_CYCLE',
+  /** Đổi từ ngày 3b (QT-73 c). */
+  NumberingEffectiveDatePast: 'NUMBERING_EFFECTIVE_DATE_PAST',
+  /** Đổi từ ngày 3c (QT-74). `mentions`: the first number. */
+  NumberingNumberIssued: 'NUMBERING_NUMBER_ISSUED',
+  /** QT-73 e, QT-75: a start number or cycle the rule may not take. */
+  NumberingValueFixed: 'NUMBERING_VALUE_FIXED',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

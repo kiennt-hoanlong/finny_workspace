@@ -1,5 +1,4 @@
 import { APP_PATHS } from '@/constants';
-import { ACCOUNTS_PATH } from '@/features/account';
 import {
   CHANGE_PASSWORD_PATH,
   GuestOnly,
@@ -10,7 +9,6 @@ import {
 import { COMPANIES_PATH } from '@/features/company';
 import { DEPARTMENTS_PATH } from '@/features/department';
 import { EMPLOYEES_PATH } from '@/features/employee';
-import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
@@ -34,26 +32,19 @@ import { USERS_PATH } from '@/features/user';
 import {
   AccessReviewPage,
   AccountingPage,
-  AccountingPoliciesPage,
-  AccountsPage,
   AmendJournalEntryPage,
   AppLayout,
   CashFlowPage,
-  CashSourcesPage,
   CatalogsPage,
   CeoApprovalsPage,
   ChangePasswordPage,
   CompaniesPage,
   CompanyDetailPage,
-  CurrenciesPage,
   DepartmentsPage,
   EditJournalEntryPage,
   EditPartnerPage,
   EmployeeDetailPage,
   EmployeesPage,
-  EXPENSE_CATALOG_ROUTES,
-  FiscalYearPeriodsPage,
-  FiscalYearsPage,
   GeneralLedgerPage,
   HomePage,
   ImportPartnersPage,
@@ -88,6 +79,8 @@ import {
   UsersPage,
 } from '@/pages';
 
+import { catalogRoutes } from './catalog-routes';
+
 import type { RouteObject } from 'react-router';
 
 /**
@@ -118,22 +111,8 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <HomePage /> },
                   { path: APP_PATHS.catalogs, element: <CatalogsPage /> },
-                  // FIN-02 UC 4.1, 4.2.
-                  { path: ACCOUNTS_PATH, element: <AccountsPage /> },
-                  // FIN-02 UC 4.13, 4.16.
-                  { path: APP_PATHS.currencies, element: <CurrenciesPage /> },
-                  { path: APP_PATHS.cashSources, element: <CashSourcesPage /> },
-                  // FIN-02 UC 4.7.
-                  { path: APP_PATHS.accountingPolicies, element: <AccountingPoliciesPage /> },
-                  ...EXPENSE_CATALOG_ROUTES,
-                  // FIN-02 UC 4.3: the years, and the periods of one year.
-                  {
-                    path: FISCAL_YEARS_PATH,
-                    children: [
-                      { index: true, element: <FiscalYearsPage /> },
-                      { path: ':id', element: <FiscalYearPeriodsPage /> },
-                    ],
-                  },
+                  // FIN-02: the catalogue screens.
+                  ...catalogRoutes,
                   {
                     path: PARTNERS_PATH,
                     children: [
@@ -194,13 +173,8 @@ export const routes: RouteObject[] = [
                       { path: ':id', element: <UserDetailPage /> },
                     ],
                   },
-                  {
-                    path: COMPANIES_PATH,
-                    children: [
-                      { index: true, element: <CompaniesPage /> },
-                      { path: ':id', element: <CompanyDetailPage /> },
-                    ],
-                  },
+                  { path: COMPANIES_PATH, element: <CompaniesPage /> },
+                  { path: `${COMPANIES_PATH}/:id`, element: <CompanyDetailPage /> },
                   { path: DEPARTMENTS_PATH, element: <DepartmentsPage /> },
                   // FIN-01 UC 4.8.
                   {

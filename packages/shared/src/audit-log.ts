@@ -114,6 +114,12 @@ export const EAuditObjectType = {
   AccountingPolicy: 'ACCOUNTING_POLICY',
   /** FIN-02: a control parameter or a CEO option of a company (UC 4.7). */
   ControlSetting: 'CONTROL_SETTING',
+  /** FIN-02: a voucher type (UC 4.10). */
+  VoucherType: 'VOUCHER_TYPE',
+  /** FIN-02: whether a voucher type needs its original file, shared or a company's (UC 4.10). */
+  VoucherAttachmentRule: 'VOUCHER_ATTACHMENT_RULE',
+  /** FIN-02: how a company numbers a voucher type or its entries (UC 4.17). */
+  NumberingRule: 'NUMBERING_RULE',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */

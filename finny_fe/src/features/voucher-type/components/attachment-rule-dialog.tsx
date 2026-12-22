@@ -1,0 +1,165 @@
+import { useState } from 'react';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import { ApprovalTextField, LeaveFormQuestion } from '@/features/approval';
+import { getCompanyShortName, useWorkingCompaniesQuery } from '@/features/auth';
+import {
+  Button,
+  Callout,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  Select,
+  SelectOption,
+} from '@mindra-ui';
+
+import { ATTACHMENT_RULE_NOTE_MAX_LENGTH } from '../config';
+import { useCreateAttachmentRuleMutation, useUpdateAttachmentRuleMutation } from '../hooks';
+import { attachmentRuleFormSchema, ownAttachmentRuleFormSchema } from '../schemas';
+import { useVoucherTypeErrorText } from '../use-voucher-type-error-text';
+import styles from './voucher-type.module.css';
+
+import type {
+  IVoucherAttachmentRule,
+  IVoucherAttachmentRuleInput,
+  IVoucherTypeDetail,
+} from '@finny/shared';
+
+import type { IAttachmentRuleFormValues } from '../schemas';
+
+interface IAttachmentRuleDialogProps {
+  type: IVoucherTypeDetail;
+  /** The rule to edit; `null` adds a company's own rule. */
+  rule: IVoucherAttachmentRule | null;
+  onClose: () => void;
+  onDone: (saved: IVoucherAttachmentRule) => void;
+}
+
+type TRuleOutput = IVoucherAttachmentRuleInput & { companyId: string };
+
+/** The active companies the user works in that have no own rule for the type yet (QT-46 a). */
+const useFreeCompanies = (type: IVoucherTypeDetail) => {
+  const taken = new Set(
+    type.attachmentRules.flatMap(({ company }) => (company ? [company.id] : [])),
+  );
+  const companies = useWorkingCompaniesQuery(true).data ?? [];
+  return companies.filter(({ id, isActive }) => isActive && !taken.has(id));
+};
+
+/**
+ * Bảng 4.10b. "Thêm quy định riêng" (bước 5, 6): a company, "Cần đính kèm" and a note; 5a stays in
+ * the dialog. "Sửa" of a rule (bước 4): "Cần đính kèm" and the note of the shared rule or of a
+ * company's own. Not drawn in Figma: built from the spec with the fields of the rules table.
+ */
+export const AttachmentRuleDialog = ({
+  type,
+  rule,
+  onClose,
+  onDone,
+}: IAttachmentRuleDialogProps) => {
+  const { t } = useTranslation('voucherType');
+  const errorText = useVoucherTypeErrorText();
+  const companies = useFreeCompanies(type);
+  const isAdd = rule === null;
+  const form = useForm<IAttachmentRuleFormValues, unknown, TRuleOutput>({
+    resolver: zodResolver(isAdd ? ownAttachmentRuleFormSchema : attachmentRuleFormSchema),
+    defaultValues: {
+      companyId: '',
+      attachmentRequired: rule?.attachmentRequired ?? true,
+      note: rule?.note ?? '',
+    },
+  });
+  const create = useCreateAttachmentRuleMutation(onDone);
+  const update = useUpdateAttachmentRuleMutation(onDone);
+  const save = isAdd ? create : update;
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const { errors, isDirty } = form.formState;
+  const companyError = errors.companyId?.message;
+  const noteError = errors.note?.message;
+  const title = rule
+    ? t(rule.company ? 'rule.editOwnTitle' : 'rule.editSharedTitle', {
+        company: rule.company?.name,
+        type: type.name,
+      })
+    : t('rule.add');
+
+  const handleSave = ({ companyId, attachmentRequired, note }: TRuleOutput): void => {
+    if (rule)
+      update.mutate({ typeId: type.id, ruleId: rule.id, input: { attachmentRequired, note } });
+    else create.mutate({ typeId: type.id, input: { companyId, attachmentRequired, note } });
+  };
+  const handleCancel = (): void => {
+    if (isDirty) setIsAskingToLeave(true);
+    else onClose();
+  };
+
+  return (
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+        <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          {isAdd ? (
+            <Field data-invalid={Boolean(companyError)}>
+              <FieldLabel className={styles.required} htmlFor="attachment-rule-company">
+                {t('rule.company')}
+              </FieldLabel>
+              <Select
+                aria-invalid={Boolean(companyError)}
+                id="attachment-rule-company"
+                {...form.register('companyId')}
+              >
+                <SelectOption value="">{t('rule.companyPlaceholder')}</SelectOption>
+                {companies.map((company) => (
+                  <SelectOption key={company.id} value={company.id}>
+                    {getCompanyShortName(company)}
+                  </SelectOption>
+                ))}
+              </Select>
+              <FieldError>{companyError ? t(companyError) : undefined}</FieldError>
+            </Field>
+          ) : null}
+          <label className={cn(styles.checkboxLabel, 'mindra-text-sm-regular')}>
+            <Checkbox {...form.register('attachmentRequired')} />
+            {t('rule.attachmentRequired')}
+          </label>
+          <ApprovalTextField
+            errorText={noteError ? t(noteError) : undefined}
+            id="attachment-rule-note"
+            label={t('rule.note')}
+            maxLength={ATTACHMENT_RULE_NOTE_MAX_LENGTH}
+            cutNote={t('error.cut', {
+              field: t('rule.note'),
+              max: ATTACHMENT_RULE_NOTE_MAX_LENGTH,
+            })}
+            {...form.register('note')}
+          />
+          {save.error ? <Callout title={errorText(save.error)} tone="destructive" /> : null}
+          <DialogFooter>
+            <Button onClick={handleCancel} type="button" variant="outline">
+              {t('action.cancel')}
+            </Button>
+            <Button disabled={save.isPending} type="submit">
+              {t('action.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion
+        isOpen={isAskingToLeave}
+        onLeave={onClose}
+        onStay={() => setIsAskingToLeave(false)}
+      />
+    </>
+  );
+};

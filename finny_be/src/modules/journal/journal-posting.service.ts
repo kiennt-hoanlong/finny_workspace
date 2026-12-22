@@ -38,6 +38,7 @@ import { IPostingNumbering, JournalNumberingService } from './journal-numbering.
 import { composePostAudit, findSensitiveAccountCodes } from './journal-posting-audit';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
+import { isAttachmentRequired } from './ledger-catalog.rules';
 import {
   ILineReferences,
   IPostingAccount,
@@ -596,7 +597,10 @@ export class JournalPostingService {
     ]);
     const reasons = findMissingAttachmentReasons({
       origin: entry.origin,
-      isFileAskedByDocumentType: rules?.attachmentRequired ?? false,
+      isFileAskedByDocumentType: isAttachmentRequired(
+        rules?.attachmentRules ?? [],
+        entry.documentDate === null ? null : fromDateColumn(entry.documentDate),
+      ),
       lines: entry.lines.map((line) => ({
         manualEntryControl:
           facts.accounts.get(line.accountId)?.manualControl ?? EManualEntryControl.Free,

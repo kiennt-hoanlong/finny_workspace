@@ -114,6 +114,19 @@ describe('notices of accounting policies and control settings (FIN-02 Bảng 3.1
     expect(quoteRegulationNo(documentNo)).toBe(quoted);
   });
 
+  it('US-08 H07: tells every CEO the retention of a voucher type changed (dòng 25)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.VoucherRetentionChangedControl, {
+        actor: 'Nguyễn Văn A (Kế toán trưởng)',
+        at: AT,
+        voucherTypeName: 'Phiếu thu',
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát',
+      text: 'Nguyễn Văn A (Kế toán trưởng) vừa đổi thời hạn lưu trữ của loại chứng từ Phiếu thu lúc 09:00 12/01/2027. Mở Finny để xem thời hạn mới. Hãy xem lại nếu việc này không theo chỉ đạo',
+    });
+  });
+
   it('H22: a parameter waiting for the CEO is named with its values (FIN-21 dòng 1)', () => {
     expect(describeControlChange(EControlSettingKey.PeriodLockDeadlineDay, 20, 15)).toBe(
       'từ ngày 20 sang ngày 15',
