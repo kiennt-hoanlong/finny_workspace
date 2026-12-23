@@ -1,0 +1,255 @@
+/* "Danh mục › Đánh số chứng từ" (FIN-02 UC 4.17): the rules, their dialogs and pattern editor. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.filter {
+  width: min(13.75rem, 100%);
+}
+
+.tableCard {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.cardNote {
+  color: var(--mindra-muted-foreground);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.patternCell {
+  min-width: 14rem;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+}
+
+.lockIcon {
+  color: var(--mindra-foreground);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.dialog {
+  width: min(42.5rem, 100%);
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.formFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-4);
+}
+
+.threeColumns {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mindra-space-4);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.waysLegend {
+  margin-block-end: var(--mindra-space-2);
+  padding: 0;
+}
+
+.way {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-background);
+  cursor: pointer;
+}
+
+.way:has(input:checked) {
+  border-color: var(--mindra-primary);
+  background: var(--mindra-muted);
+}
+
+.way:has(input:focus-visible) {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-border-width-1);
+}
+
+/* The radio stays for keyboards and screen readers; the card shows the choice. */
+.wayRadio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wayText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+}
+
+.waySample {
+  color: var(--mindra-muted-foreground);
+}
+
+.patternEditor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+.patternBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  min-height: var(--mindra-space-8);
+  padding: var(--mindra-space-1) var(--mindra-space-2);
+  border: var(--mindra-input-border-width) solid var(--mindra-input);
+  border-radius: var(--mindra-input-radius);
+  background: var(--mindra-background);
+}
+
+.patternBox:focus-within {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-border-width-0);
+}
+
+.patternBoxInvalid {
+  border-color: var(--mindra-destructive);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-0-5);
+  padding-inline-start: var(--mindra-space-2);
+  border-radius: var(--mindra-radius-sm);
+  background: var(--mindra-secondary);
+  color: var(--mindra-secondary-foreground);
+}
+
+.patternInput {
+  flex: 1;
+  min-width: 4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.insertButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-1-5);
+}
+
+.blockedIcon {
+  width: var(--mindra-space-6);
+  height: var(--mindra-space-6);
+}

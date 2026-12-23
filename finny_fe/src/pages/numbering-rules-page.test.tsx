@@ -1,0 +1,732 @@
+import {
+  EApiErrorCode,
+  ENumberingChoiceStatus,
+  ENumberResetCycle,
+  EPermissionAction,
+} from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { mindraFixture, renderFin02App, server, stubModalDialogs } from '@/test-utils';
+
+import { routes } from '../router';
+
+import type {
+  INumberingRow,
+  INumberingRuleInput,
+  INumberingRuleView,
+  INumberingScreen,
+} from '@finny/shared';
+
+const { View, Create, Update, Delete } = EPermissionAction;
+const ROUTE = '/catalogs/numbering-rules';
+
+const makeRule = (overrides: Partial<INumberingRuleView> = {}): INumberingRuleView => ({
+  id: null,
+  prefix: 'PT',
+  pattern: '{PREFIX}-{YYYY}-{SEQ}',
+  seqLength: 5,
+  resetCycle: ENumberResetCycle.Yearly,
+  startNumber: 1,
+  effectiveFrom: null,
+  effectiveTo: null,
+  choiceStatus: ENumberingChoiceStatus.Suggested,
+  isLocked: false,
+  sampleNumber: 'PT-2027-00001',
+  ...overrides,
+});
+
+const PT: INumberingRow = {
+  voucherType: { id: 't-pt', code: 'PT', name: 'Phiếu thu' },
+  rules: [makeRule()],
+  lastIssuedNumber: null,
+  lastIssued: null,
+};
+const PC: INumberingRow = {
+  voucherType: { id: 't-pc', code: 'PC', name: 'Phiếu chi' },
+  rules: [
+    makeRule({
+      id: 'r-pc',
+      prefix: 'PC',
+      effectiveFrom: '2027-01-01',
+      choiceStatus: ENumberingChoiceStatus.Custom,
+      isLocked: true,
+      sampleNumber: 'PC-2027-00001',
+    }),
+  ],
+  lastIssuedNumber: 'PC-2027-00128',
+  lastIssued: 128,
+};
+const GBN: INumberingRow = {
+  voucherType: { id: 't-gbn', code: 'GBN', name: 'Giấy báo nợ' },
+  rules: [
+    makeRule({
+      id: 'r-gbn',
+      prefix: 'GBN',
+      pattern: '{PREFIX}-{SEQ}',
+      seqLength: 6,
+      resetCycle: ENumberResetCycle.Never,
+      effectiveFrom: '2027-01-01',
+      choiceStatus: ENumberingChoiceStatus.Custom,
+      sampleNumber: 'GBN-000001',
+    }),
+  ],
+  lastIssuedNumber: null,
+  lastIssued: null,
+};
+const JOURNAL: INumberingRow = {
+  voucherType: null,
+  rules: [makeRule({ prefix: 'BT', sampleNumber: 'BT-2027-00001' })],
+  lastIssuedNumber: null,
+  lastIssued: null,
+};
+
+interface IRenderOptions {
+  screen?: Partial<INumberingScreen>;
+  actions?: EPermissionAction[];
+  company?: typeof mindraFixture;
+}
+
+const refusal = (code: EApiErrorCode, mentions: string[] = [], status = 409) =>
+  HttpResponse.json({ code, mentions }, { status });
+
+/** The backend of the screen; the test answers the writes it checks. */
+const renderNumbering = ({
+  screen: data = {},
+  actions = [View, Create, Update, Delete],
+  company,
+}: IRenderOptions = {}) => {
+  const db = {
+    screen: { rows: [GBN, PC, PT, JOURNAL], suggestedTypeCount: null, ...data },
+    searches: [] as string[],
+  };
+  server.use(
+    http.get('*/api/backend/numbering-rules', ({ request }) => {
+      db.searches.push(new URL(request.url).search);
+      return HttpResponse.json(db.screen);
+    }),
+    http.get('*/api/backend/voucher-types/:id', ({ params }) =>
+      HttpResponse.json({
+        id: params.id,
+        defaultPrefix: params.id === 't-gbn' ? 'GBN' : 'PT',
+        suggestedPattern: '{PREFIX}-{YYYY}-{SEQ}',
+        suggestedSeqLength: 5,
+        defaultResetCycle: ENumberResetCycle.Yearly,
+      }),
+    ),
+  );
+  renderFin02App({ routes, route: ROUTE, actions, ...(company ? { company } : {}) });
+  return db;
+};
+
+const rowOf = async (name: string) => screen.findByRole('row', { name: new RegExp(`^${name} `) });
+
+const press = async (name: string | RegExp, inside: HTMLElement = document.body) =>
+  userEvent.click(within(inside).getByRole('button', { name }));
+
+const openSetup = async (name: string): Promise<HTMLElement> => {
+  await press('Thiết lập', await rowOf(name));
+  return screen.findByRole('dialog', { name: `Thiết lập đánh số ${name}` });
+};
+
+/** Captures the body a write sends, and answers with `row`. */
+const answerWrite = (method: 'put' | 'post', path: string, row: INumberingRow) => {
+  const sent: INumberingRuleInput[] = [];
+  server.use(
+    http[method](`*/api/backend/numbering-rules/${path}`, async ({ request }) => {
+      sent.push((await request.json()) as INumberingRuleInput);
+      return HttpResponse.json(row);
+    }),
+  );
+  return sent;
+};
+
+/**
+ * Answers Đổi từ ngày with `row`: the check before the question (`?checkOnly=true`) and the save,
+ * each body captured apart.
+ */
+const answerChange = (row: INumberingRow) => {
+  const calls = { checked: [] as INumberingRuleInput[], sent: [] as INumberingRuleInput[] };
+  server.use(
+    http.post('*/api/backend/numbering-rules/change-from-date', async ({ request }) => {
+      const isCheck = new URL(request.url).searchParams.get('checkOnly') === 'true';
+      (isCheck ? calls.checked : calls.sent).push((await request.json()) as INumberingRuleInput);
+      return HttpResponse.json(row);
+    }),
+  );
+  return calls;
+};
+
+/** Refuses the check of Đổi từ ngày; a save would answer 500. */
+const refuseChangeCheck = (code: EApiErrorCode, mentions: string[] = []) => {
+  const sent: string[] = [];
+  server.use(
+    http.post('*/api/backend/numbering-rules/change-from-date', ({ request }) => {
+      sent.push(new URL(request.url).search);
+      return new URL(request.url).searchParams.get('checkOnly') === 'true'
+        ? refusal(code, mentions, 400)
+        : HttpResponse.json({}, { status: 500 });
+    }),
+  );
+  return sent;
+};
+
+const sampleOf = (dialog: HTMLElement) => within(dialog).getByText(/^Số ví dụ: /);
+
+describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  beforeEach(() => {
+    stubModalDialogs();
+  });
+
+  describe('the list', () => {
+    it('H20 shows the 9 columns of bước 1, the journal row last, the lock', async () => {
+      renderNumbering();
+
+      const pc = await rowOf('Phiếu chi');
+      expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+        'Loại chứng từ',
+        'Tiền tố',
+        'Mẫu số',
+        'Độ dài phần số',
+        'Chu kỳ đánh lại số',
+        'Số bắt đầu',
+        'Hiệu lực từ',
+        'Số ví dụ',
+        'Trạng thái chọn',
+        '',
+      ]);
+      expect(
+        within(pc).getByText('Tiền tố, gạch ngang, năm 4 chữ số, gạch ngang, số thứ tự'),
+      ).toBeInTheDocument();
+      expect(within(pc).getByRole('img', { name: 'Đã dùng để cấp số' })).toBeInTheDocument();
+      expect(within(pc).getByText('01/01/2027')).toBeInTheDocument();
+      expect(within(await rowOf('Phiếu thu')).getByText('Đang dùng gợi ý')).toBeInTheDocument();
+      const rows = screen.getAllByRole('row');
+      expect(rows.at(-1)).toHaveTextContent(/^Số bút toán/);
+    });
+
+    it('E23 asks the backend again by the filter', async () => {
+      const db = renderNumbering();
+      await rowOf('Phiếu thu');
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Đã khóa' }));
+
+      await waitFor(() => expect(db.searches.at(-1)).toBe('?filter=LOCKED'));
+      expect(db.searches[0]).toBe('');
+    });
+
+    it('E23 says so when the filter leaves no row', async () => {
+      renderNumbering({ screen: { rows: [] } });
+
+      expect(
+        await screen.findByText('Không tìm thấy quy tắc phù hợp. Hãy đổi bộ lọc'),
+      ).toBeInTheDocument();
+    });
+
+    it('H35 reminds a Sửa holder of the types on the suggestion (1a)', async () => {
+      renderNumbering({ screen: { suggestedTypeCount: 4 }, company: mindraFixture });
+
+      expect(
+        await screen.findByText(
+          'Còn 4 loại chứng từ đang dùng gợi ý mặc định. Hãy bấm Thiết lập trước chứng từ đầu tiên',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('E16 shows View only users no button, and their versions of 1a and 2a', async () => {
+      renderNumbering({ screen: { suggestedTypeCount: 4 }, actions: [View] });
+
+      const pc = await rowOf('Phiếu chi');
+      expect(within(pc).queryByRole('button')).not.toBeInTheDocument();
+      expect(within(await rowOf('Phiếu thu')).queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Còn 4 loại chứng từ đang dùng gợi ý mặc định. Hãy nhờ người có quyền Sửa thiết lập trước chứng từ đầu tiên',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Hãy nhờ người có quyền Sửa đổi từ ngày')).toBeInTheDocument();
+    });
+
+    it('R35 gives a locked rule Đổi từ ngày, no Thiết lập, and the 2a text', async () => {
+      renderNumbering();
+
+      const pc = await rowOf('Phiếu chi');
+      expect(within(pc).getByRole('button', { name: 'Đổi từ ngày' })).toBeInTheDocument();
+      expect(within(pc).queryByRole('button', { name: 'Thiết lập' })).not.toBeInTheDocument();
+      expect(screen.getByText('Quy tắc đã dùng để cấp số nên không sửa được')).toBeInTheDocument();
+      expect(screen.getByText('Hãy bấm Đổi từ ngày để đặt cách đánh số mới')).toBeInTheDocument();
+    });
+  });
+
+  describe('Thiết lập', () => {
+    it('H21 offers the ways of Bảng 4.17b, saves way 3 and says the first number', async () => {
+      renderNumbering();
+      const saved: INumberingRow = {
+        ...PT,
+        rules: [
+          makeRule({
+            id: 'r-pt',
+            pattern: '{PREFIX}-{SEQ}',
+            seqLength: 6,
+            sampleNumber: 'PT-000001',
+          }),
+        ],
+      };
+      const sent = answerWrite('put', 'setup', saved);
+      const dialog = await openSetup('Phiếu thu');
+
+      expect(within(dialog).getByLabelText('Công ty')).toHaveValue('Hoàn Long');
+      expect(within(dialog).getByLabelText('Loại chứng từ')).toHaveValue('Phiếu thu');
+      const ways = await within(dialog).findAllByRole('radio');
+      expect(ways.map((way) => way.closest('label')?.textContent)).toEqual([
+        expect.stringContaining('Theo năm (gợi ý mặc định)PT-2027-00001'),
+        expect.stringContaining('Theo năm và thángPT2701/0001'),
+        expect.stringContaining('Liên tục, không đánh lạiPT-000001'),
+      ]);
+      expect(ways[0]).toBeChecked();
+      expect(within(dialog).getByLabelText('Hiệu lực từ ngày')).toHaveAttribute('readonly');
+      expect(within(dialog).getByLabelText('Hiệu lực từ ngày')).toHaveValue('01/01/2027');
+      expect(within(dialog).getByText('Cố định là 01/01/2027')).toBeInTheDocument();
+
+      await userEvent.click(within(dialog).getByRole('radio', { name: /Liên tục/ }));
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT-000001');
+      await press('Lưu', dialog);
+
+      expect(
+        await screen.findByText(
+          'Đã thiết lập đánh số Phiếu thu của Hoàn Long: số đầu tiên PT-000001',
+        ),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([
+        {
+          voucherTypeId: 't-pt',
+          prefix: 'PT',
+          pattern: '{PREFIX}-{SEQ}',
+          seqLength: 6,
+          resetCycle: ENumberResetCycle.Never,
+          startNumber: 1,
+          effectiveFrom: '2027-01-01',
+        },
+      ]);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('H22 fills the form from the latest number (3b)', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Giấy báo nợ');
+
+      await userEvent.type(
+        within(dialog).getByLabelText('Số chứng từ gần nhất'),
+        'GBN-000345{Enter}',
+      );
+
+      expect(within(dialog).getByLabelText('Tiền tố')).toHaveValue('GBN');
+      expect(within(dialog).getByLabelText('Độ dài phần số')).toHaveValue('6');
+      expect(within(dialog).getByLabelText('Số bắt đầu')).toHaveValue('346');
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Chu kỳ đánh lại số' }),
+      ).toHaveTextContent('Không đánh lại');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: GBN-000346');
+      expect(
+        within(dialog).getByText(
+          'Đã nhận ra: tiền tố GBN; mẫu: tiền tố, gạch ngang, số thứ tự; độ dài 6; số tiếp theo 346',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('H24 reads a monthly number into a new cycle at 1 (3b)', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+
+      await userEvent.type(
+        within(dialog).getByLabelText('Số chứng từ gần nhất'),
+        'PT2612/0345{Enter}',
+      );
+
+      expect(within(dialog).getByLabelText('Số bắt đầu')).toHaveValue('1');
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT2701/0001');
+    });
+
+    it('R31 keeps the form and says 3a when the number is not read', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+
+      await userEvent.type(within(dialog).getByLabelText('Số chứng từ gần nhất'), 'PC/A{Enter}');
+
+      expect(
+        within(dialog).getByText(
+          'Không nhận ra cách đánh số từ số PC/A. Hãy chọn một cách gợi ý hoặc gõ mẫu số',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Tiền tố')).toHaveValue('PT');
+    });
+
+    it('H25 builds a pattern piece by piece, the sample following each change', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Giấy báo nợ');
+
+      await press('Bỏ Số thứ tự', dialog);
+      await press('Bỏ gạch ngang', dialog);
+      await press('Bỏ Tiền tố', dialog);
+      await press('Năm 2 số', dialog);
+      expect(within(dialog).getByRole('button', { name: 'Năm 2 số' })).toBeDisabled();
+      await press('Tiền tố', dialog);
+      await press('Chèn gạch ngang', dialog);
+      await press('Chèn gạch ngang', dialog);
+      expect(within(dialog).getAllByRole('button', { name: 'Bỏ gạch ngang' })).toHaveLength(2);
+      await userEvent.click(within(dialog).getByLabelText('Mẫu số'));
+      await userEvent.keyboard('{Backspace}');
+      await press('Số thứ tự', dialog);
+      const length = within(dialog).getByLabelText('Độ dài phần số');
+      await userEvent.clear(length);
+      await userEvent.type(length, '4');
+
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: 27GBN-0001');
+    });
+
+    it('R30 refuses a part typed a second time at once (5h)', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+
+      await userEvent.type(within(dialog).getByLabelText('Mẫu số'), '{{YYYY}{Enter}');
+
+      expect(
+        within(dialog).getByText('Mẫu số có hai Năm 4 số. Hãy bỏ bớt một'),
+      ).toBeInTheDocument();
+    });
+
+    it('Backspace removes the last piece', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+
+      await userEvent.click(within(dialog).getByLabelText('Mẫu số'));
+      await userEvent.keyboard('{Backspace}');
+
+      expect(
+        within(dialog).queryByRole('button', { name: 'Bỏ Số thứ tự' }),
+      ).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Số thứ tự' })).toBeEnabled();
+    });
+
+    it('R23 R26 R27 checks before sending (5a, 5d, 5e)', async () => {
+      renderNumbering();
+      const sent = answerWrite('put', 'setup', PT);
+      const dialog = await openSetup('Phiếu thu');
+
+      await press('Bỏ Số thứ tự', dialog);
+      const length = within(dialog).getByLabelText('Độ dài phần số');
+      await userEvent.clear(length);
+      await userEvent.type(length, '2');
+      const start = within(dialog).getByLabelText('Số bắt đầu');
+      await userEvent.clear(start);
+      await userEvent.type(start, '0');
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText('Mẫu số chưa có Số thứ tự. Hãy thêm Số thứ tự vào mẫu số'),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText('Độ dài phần số phải từ 3 đến 10 chữ số. Hãy nhập lại'),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText('Số bắt đầu phải từ 1 trở lên. Hãy nhập lại'),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([]);
+    });
+
+    it('R24 R28 checks the year of a yearly cycle and the prefix (5b, 5f)', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+
+      await press('Bỏ Năm 4 số', dialog);
+      await userEvent.clear(within(dialog).getByLabelText('Tiền tố'));
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText(
+          'Đánh lại theo năm thì mẫu số phải có Năm 4 số hoặc Năm 2 số. Hãy sửa mẫu số',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText('Mẫu số có Tiền tố mà chưa nhập tiền tố. Hãy nhập tiền tố'),
+      ).toBeInTheDocument();
+    });
+
+    it('R29 tells 5g of the backend under the date', async () => {
+      renderNumbering();
+      server.use(
+        http.put('*/api/backend/numbering-rules/setup', () =>
+          refusal(EApiErrorCode.NumberingEffectiveDateTaken, ['Phiếu thu', '01/01/2027']),
+        ),
+      );
+      const dialog = await openSetup('Phiếu thu');
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText(
+          'Phiếu thu đã có quy tắc đánh số hiệu lực từ ngày 01/01/2027. Hãy chọn ngày hiệu lực khác',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('QT-73 h leaves the date open on a rule that replaces a later one', async () => {
+      const later: INumberingRow = {
+        ...PC,
+        rules: [makeRule({ id: 'r-pc-2', prefix: 'PC', effectiveFrom: '2028-01-01' }), ...PC.rules],
+      };
+      renderNumbering({ screen: { rows: [later] } });
+      await userEvent.click(await screen.findByRole('button', { name: 'Thiết lập' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Thiết lập đánh số Phiếu chi' });
+
+      expect(within(dialog).getByLabelText('Hiệu lực từ ngày')).not.toHaveAttribute('readonly');
+      expect(within(dialog).queryByText('Cố định là 01/01/2027')).not.toBeInTheDocument();
+    });
+
+    it('H36 sets up the journal numbers: Theo năm and 1 fixed, no ways', async () => {
+      renderNumbering({ company: mindraFixture });
+      const sent = answerWrite('put', 'setup', JOURNAL);
+      const dialog = await openSetup('Số bút toán');
+
+      expect(within(dialog).getByText('Gõ mẫu riêng.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+      expect(within(dialog).queryByLabelText('Loại chứng từ')).not.toBeInTheDocument();
+      expect(within(dialog).queryByLabelText('Số chứng từ gần nhất')).not.toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Chu kỳ đánh lại số')).toHaveAttribute('readonly');
+      expect(within(dialog).getByLabelText('Số bắt đầu')).toHaveAttribute('readonly');
+      const prefix = within(dialog).getByLabelText('Tiền tố');
+      await userEvent.clear(prefix);
+      await userEvent.type(prefix, 'SBT');
+      await press('Lưu', dialog);
+
+      expect(
+        await screen.findByText('Đã thiết lập đánh số bút toán của Mindra'),
+      ).toBeInTheDocument();
+      expect(sent[0]).toMatchObject({
+        voucherTypeId: null,
+        prefix: 'SBT',
+        resetCycle: ENumberResetCycle.Yearly,
+        startNumber: 1,
+      });
+    });
+  });
+
+  describe('Đổi từ ngày', () => {
+    const openChange = async (name = 'Phiếu chi'): Promise<HTMLElement> => {
+      await press('Đổi từ ngày', await rowOf(name));
+      return screen.findByRole('dialog', { name: `Đổi từ ngày: ${name}` });
+    };
+    const askedChange = () => screen.queryByRole('dialog', { name: /^Đổi cách đánh số/ });
+
+    it('H30 checks, then asks, then saves and says the new date', async () => {
+      renderNumbering();
+      const calls = answerChange(PC);
+      const dialog = await openChange();
+
+      expect(
+        within(dialog).getByText(
+          'Quy tắc đang dùng đánh lại theo năm, đã cấp tới PC-2027-00128. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Số bắt đầu')).toHaveAttribute('readonly');
+      await userEvent.type(within(dialog).getByLabelText('Ngày hiệu lực mới'), '01/01/2028');
+      await userEvent.click(
+        await within(dialog).findByRole('radio', { name: /Theo năm và tháng/ }),
+      );
+      await press('Lưu', dialog);
+      const question = await screen.findByRole('dialog', {
+        name: 'Đổi cách đánh số Phiếu chi từ ngày 01/01/2028?',
+      });
+      expect(calls.checked).toHaveLength(1);
+      expect(calls.sent).toEqual([]);
+      await press('Đổi từ ngày', question);
+
+      expect(
+        await screen.findByText('Đã đổi cách đánh số Phiếu chi từ 01/01/2028'),
+      ).toBeInTheDocument();
+      const expected = {
+        voucherTypeId: 't-pc',
+        pattern: '{PREFIX}{YY}{MM}/{SEQ}',
+        resetCycle: ENumberResetCycle.Monthly,
+        startNumber: 1,
+        effectiveFrom: '2028-01-01',
+      };
+      expect(calls.checked[0]).toMatchObject(expected);
+      expect(calls.sent[0]).toMatchObject(expected);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('E24 keeps the dialog and its data on "Không"', async () => {
+      renderNumbering();
+      const calls = answerChange(PC);
+      const dialog = await openChange();
+      await userEvent.type(within(dialog).getByLabelText('Ngày hiệu lực mới'), '01/01/2028');
+      await press('Lưu', dialog);
+
+      await press('Không', await screen.findByRole('dialog', { name: /^Đổi cách đánh số/ }));
+
+      expect(screen.getByRole('dialog', { name: 'Đổi từ ngày: Phiếu chi' })).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Ngày hiệu lực mới')).toHaveValue('01/01/2028');
+      expect(calls.checked).toHaveLength(1);
+      expect(calls.sent).toEqual([]);
+    });
+
+    it('R37 tells 3b before asking, and leaves out what was not given yet', async () => {
+      const lockedGbn: INumberingRow = {
+        ...GBN,
+        rules: GBN.rules.map((rule) => ({ ...rule, isLocked: true })),
+      };
+      renderNumbering({ screen: { rows: [lockedGbn, PC, PT, JOURNAL] } });
+      const sent = refuseChangeCheck(EApiErrorCode.NumberingEffectiveDatePast);
+      const dialog = await openChange('Giấy báo nợ');
+
+      expect(
+        within(dialog).getByText(
+          'Quy tắc đang dùng không đánh lại. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.',
+        ),
+      ).toBeInTheDocument();
+      const date = within(dialog).getByLabelText('Ngày hiệu lực mới');
+      await userEvent.clear(date);
+      await userEvent.type(date, '20/12/2026');
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText(
+          'Ngày hiệu lực mới không được trước ngày hôm nay. Hãy chọn từ hôm nay trở đi',
+        ),
+      ).toBeInTheDocument();
+      expect(askedChange()).not.toBeInTheDocument();
+      expect(sent).toEqual(['?checkOnly=true']);
+    });
+
+    it('R38 tells the yearly 3a under the date before asking', async () => {
+      renderNumbering();
+      const sent = refuseChangeCheck(EApiErrorCode.NumberingNotNextCycle, ['YEARLY', '01/01/2028']);
+      const dialog = await openChange();
+      await userEvent.type(within(dialog).getByLabelText('Ngày hiệu lực mới'), '01/02/2028');
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText(
+          'Quy tắc đang dùng đánh lại theo năm. Ngày hiệu lực mới phải là 01/01/2028. Hãy chọn lại',
+        ),
+      ).toBeInTheDocument();
+      expect(askedChange()).not.toBeInTheDocument();
+      expect(sent).toEqual(['?checkOnly=true']);
+    });
+
+    it('H32 goes on counting when both rules never restart (QT-73 d)', async () => {
+      const lockedGbn: INumberingRow = {
+        ...GBN,
+        rules: GBN.rules.map((rule) => ({ ...rule, isLocked: true })),
+        lastIssuedNumber: 'GBN-000350',
+        lastIssued: 350,
+      };
+      renderNumbering({ screen: { rows: [lockedGbn, PC, PT, JOURNAL] } });
+      const dialog = await openChange('Giấy báo nợ');
+
+      expect(
+        within(dialog).getByText(
+          'Quy tắc đang dùng không đánh lại, đã cấp tới GBN-000350. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.',
+        ),
+      ).toBeInTheDocument();
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: GBN-000351');
+    });
+  });
+
+  describe('Xóa', () => {
+    const openDelete = async (): Promise<HTMLElement> => {
+      await press('Thao tác khác của Giấy báo nợ', await rowOf('Giấy báo nợ'));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
+      return screen.findByRole('dialog', {
+        name: 'Xóa quy tắc đánh số Giấy báo nợ từ 01/01/2027?',
+      });
+    };
+
+    it('H34 asks first, deletes and says so', async () => {
+      renderNumbering();
+      const deleted: string[] = [];
+      server.use(
+        http.delete('*/api/backend/numbering-rules/:id', ({ params }) => {
+          deleted.push(String(params.id));
+          return HttpResponse.json(GBN);
+        }),
+      );
+      const question = await openDelete();
+      expect(within(question).getByText('Việc này không hoàn tác được')).toBeInTheDocument();
+
+      await press('Xóa', question);
+
+      expect(
+        await screen.findByText('Đã xóa quy tắc đánh số Giấy báo nợ từ 01/01/2027'),
+      ).toBeInTheDocument();
+      expect(deleted).toEqual(['r-gbn']);
+    });
+
+    it('R44 deletes nothing on "Không"', async () => {
+      renderNumbering();
+      const question = await openDelete();
+
+      await press('Không', question);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      {
+        who: 'with Sửa',
+        actions: [View, Update, Delete],
+        text: 'Quy tắc đã dùng để cấp số nên không xóa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới',
+      },
+      {
+        who: 'without Sửa',
+        actions: [View, Delete],
+        text: 'Quy tắc đã dùng để cấp số nên không xóa được. Hãy nhờ người có quyền Sửa đổi từ ngày',
+      },
+    ])('R42 tells Xóa 2a at once on a locked rule, asking nothing: $who', async (given) => {
+      renderNumbering({ actions: given.actions });
+
+      await press('Thao tác khác của Phiếu chi', await rowOf('Phiếu chi'));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
+
+      const box = await screen.findByRole('dialog', {
+        name: 'Chưa xóa được quy tắc đánh số Phiếu chi',
+      });
+      expect(within(box).getByText(given.text)).toBeInTheDocument();
+      expect(within(box).queryByRole('button', { name: 'Xóa' })).not.toBeInTheDocument();
+      await press('Đóng', box);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('R42 tells Xóa 2a in the question when the rule was locked meanwhile', async () => {
+      renderNumbering();
+      server.use(
+        http.delete('*/api/backend/numbering-rules/:id', () =>
+          refusal(EApiErrorCode.NumberingRuleInUse),
+        ),
+      );
+      const question = await openDelete();
+
+      await press('Xóa', question);
+
+      expect(
+        await within(question).findByText(
+          'Quy tắc đã dùng để cấp số nên không xóa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('offers no Xóa on a suggestion with no row', async () => {
+      renderNumbering();
+
+      expect(
+        within(await rowOf('Phiếu thu')).queryByRole('button', { name: /Thao tác khác/ }),
+      ).not.toBeInTheDocument();
+    });
+  });
+});

@@ -1,0 +1,200 @@
+{
+  "page": {
+    "title": "Document numbering",
+    "catalog": "Catalogues",
+    "breadcrumb": "Breadcrumb",
+    "cardTitle": "Numbering rules of {{company}}",
+    "effectiveSince": "Effective from {{date}}"
+  },
+  "journalRow": "Journal entry number",
+  "journalName": "journal entries",
+  "filter": {
+    "label": "Status",
+    "ALL": "All",
+    "SUGGESTED": "Using the suggestion",
+    "CUSTOM": "Chosen",
+    "LOCKED": "Locked"
+  },
+  "column": {
+    "type": "Document type",
+    "prefix": "Prefix",
+    "pattern": "Pattern",
+    "seqLength": "Number length",
+    "resetCycle": "Restart cycle",
+    "startNumber": "Start number",
+    "effectiveFrom": "Effective from",
+    "sample": "Sample number",
+    "status": "Choice",
+    "actions": "Actions"
+  },
+  "cycle": {
+    "YEARLY": "Yearly",
+    "MONTHLY": "Monthly",
+    "NEVER": "Never restart"
+  },
+  "choice": {
+    "SUGGESTED": "Using the suggestion",
+    "CUSTOM": "Chosen"
+  },
+  "locked": "Used to give numbers",
+  "empty": {
+    "filtered": "No rule matches. Change the filter"
+  },
+  "reminder": {
+    "update": "{{count}} document types still use the default suggestion. Press Set up before the first document",
+    "view": "{{count}} document types still use the default suggestion. Ask someone with Edit rights to set them up before the first document"
+  },
+  "lockedNotice": {
+    "title": "A rule that gave numbers cannot be edited",
+    "update": "Press Change from date to set a new way of numbering",
+    "view": "Ask someone with Edit rights to change it from a date"
+  },
+  "action": {
+    "setup": "Set up",
+    "changeFromDate": "Change from date",
+    "delete": "Delete",
+    "more": "More actions for {{name}}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "dialog": {
+    "setupTitle": "Set up numbering of {{name}}",
+    "setupDescription": "Pick a suggested way, type the latest document number so the system recognises the pattern, or type your own pattern.",
+    "journalDescription": "Type your own pattern.",
+    "changeTitle": "Change from date: {{name}}",
+    "lockedDeleteTitle": "The numbering rule of {{name}} cannot be deleted",
+    "changeDescription": {
+      "YEARLY": "The rule in use restarts every year. The new rule applies to documents dated from its effective date.",
+      "MONTHLY": "The rule in use restarts every month. The new rule applies to documents dated from its effective date.",
+      "NEVER": "The rule in use never restarts. The new rule applies to documents dated from its effective date."
+    },
+    "changeDescriptionIssued": {
+      "YEARLY": "The rule in use restarts every year and has given numbers up to {{number}}. The new rule applies to documents dated from its effective date.",
+      "MONTHLY": "The rule in use restarts every month and has given numbers up to {{number}}. The new rule applies to documents dated from its effective date.",
+      "NEVER": "The rule in use never restarts and has given numbers up to {{number}}. The new rule applies to documents dated from its effective date."
+    }
+  },
+  "field": {
+    "company": "Company",
+    "type": "Document type",
+    "ways": "Way of numbering",
+    "latestNumber": "Latest document number",
+    "prefix": "Prefix",
+    "pattern": "Pattern",
+    "seqLength": "Number length",
+    "resetCycle": "Restart cycle",
+    "startNumber": "Start number",
+    "effectiveFrom": "Effective from",
+    "newEffectiveFrom": "New effective date",
+    "nextCycleHint": "First day of the next cycle",
+    "fixedOne": "Fixed at 1",
+    "fixedDate": "Fixed at {{date}}",
+    "pickDate": "Pick a date"
+  },
+  "way": {
+    "YEARLY": "By year",
+    "MONTHLY": "By year and month",
+    "NEVER": "Running, never restarted",
+    "default": "{{name}} (default suggestion)",
+    "chosen": "Chosen",
+    "fromLatest": "{{sample}} · read from the latest number"
+  },
+  "latest": {
+    "recognized": "Recognised: {{details}}",
+    "prefix": "prefix {{prefix}}",
+    "pattern": "pattern: {{pattern}}",
+    "length": "length {{length}}",
+    "next": "next number {{next}}",
+    "notRecognized": "Cannot recognise the numbering of {{text}}. Pick a suggested way or type a pattern"
+  },
+  "sample": {
+    "title": "Sample number: {{sample}}",
+    "setup": {
+      "type": "The first {{name}} of {{company}} on Finny gets this number.",
+      "journal": "The first journal entry of {{company}} on Finny gets this number."
+    },
+    "change": {
+      "type": "The first {{name}} dated from {{date}} gets this number.",
+      "journal": "The first journal entry dated from {{date}} gets this number."
+    }
+  },
+  "piece": {
+    "PREFIX": "Prefix",
+    "YEAR": "4-digit year",
+    "SHORT_YEAR": "2-digit year",
+    "MONTH": "Month",
+    "SEQUENCE": "Sequence"
+  },
+  "word": {
+    "PREFIX": "prefix",
+    "YEAR": "4-digit year",
+    "SHORT_YEAR": "2-digit year",
+    "MONTH": "2-digit month",
+    "SEQUENCE": "sequence"
+  },
+  "separator": {
+    "dash": "dash",
+    "slash": "slash",
+    "dot": "dot",
+    "underscore": "underscore",
+    "space": "space"
+  },
+  "separatorMark": {
+    "dash": "-",
+    "slash": "/",
+    "dot": ".",
+    "underscore": "_",
+    "space": "␣"
+  },
+  "editor": {
+    "insert": "Insert {{name}}",
+    "remove": "Remove {{name}}"
+  },
+  "issue": {
+    "PART_REPEATED": {
+      "PREFIX": "The pattern has two Prefix parts. Remove one",
+      "YEAR": "The pattern has two 4-digit year parts. Remove one",
+      "SHORT_YEAR": "The pattern has two 2-digit year parts. Remove one",
+      "MONTH": "The pattern has two Month parts. Remove one",
+      "SEQUENCE": "The pattern has two Sequence parts. Remove one"
+    },
+    "SEQUENCE_MISSING": "The pattern has no Sequence. Add Sequence to the pattern",
+    "YEAR_MISSING": "A yearly restart needs a 4-digit or 2-digit year in the pattern. Fix the pattern",
+    "MONTH_MISSING": "A monthly restart needs a year and Month in the pattern. Fix the pattern",
+    "LENGTH_OUT_OF_RANGE": "The number length must be 3 to 10 digits. Enter it again",
+    "START_BELOW_ONE": "The start number must be 1 or more. Enter it again",
+    "PREFIX_MISSING": "The pattern has a Prefix but no prefix is entered. Enter a prefix"
+  },
+  "error": {
+    "NUMBERING_EFFECTIVE_DATE_TAKEN": "{{type}} already has a numbering rule effective from {{date}}. Pick another effective date",
+    "NUMBERING_RULE_LOCKED": {
+      "update": "A rule that gave numbers cannot be edited. Press Change from date to set a new way of numbering",
+      "view": "A rule that gave numbers cannot be edited. Ask someone with Edit rights to change it from a date"
+    },
+    "NUMBERING_RULE_IN_USE": {
+      "update": "A rule that gave numbers cannot be deleted. Press Change from date to set a new way of numbering",
+      "view": "A rule that gave numbers cannot be deleted. Ask someone with Edit rights to change it from a date"
+    },
+    "NUMBERING_NOT_NEXT_CYCLE": {
+      "YEARLY": "The rule in use restarts every year. The new effective date must be {{date}}. Pick again",
+      "MONTHLY": "The rule in use restarts every month. The new effective date must be the first day of next month. Pick again"
+    },
+    "NUMBERING_EFFECTIVE_DATE_PAST": "The new effective date cannot be before today. Pick today or later",
+    "NUMBERING_NUMBER_ISSUED": "The first number {{number}} was already given. Change the pattern",
+    "patternTooLong": "Pattern is at most 60 characters. Shorten it",
+    "workingCompanyChanged": "You switched to another company. Open the form again in the company to save"
+  },
+  "confirm": {
+    "changeQuestion": "Change the numbering of {{name}} from {{date}}?",
+    "changeConsequence": "Numbers already given stay. Documents dated from {{date}} get numbers the new way",
+    "deleteQuestion": "Delete the numbering rule of {{name}} from {{date}}?",
+    "deleteConsequence": "This cannot be undone"
+  },
+  "notice": {
+    "setup": "Numbering of {{name}} set up for {{company}}: first number {{sample}}",
+    "journal": "Journal entry numbering set up for {{company}}",
+    "changed": "Numbering of {{name}} changed from {{date}}",
+    "deleted": "Numbering rule of {{name}} from {{date}} deleted"
+  }
+}

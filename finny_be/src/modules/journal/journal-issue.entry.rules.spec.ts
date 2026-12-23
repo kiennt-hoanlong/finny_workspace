@@ -39,7 +39,7 @@ const VOUCHER_TYPE: IPostingVoucherType = {
   code: 'PC',
   name: 'Phiếu chi',
   isActive: true,
-  attachmentRequired: false,
+  attachmentRules: [],
 };
 
 const ENTRY: TEntry = {

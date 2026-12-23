@@ -31,7 +31,8 @@ import {
 } from './journal-numbering.rules';
 import {
   findAccountPostingBlock,
-  isAttachmentRequired,
+  IAttachmentRule,
+  toAttachmentRule,
   PAYROLL_EXPENSE_ITEM_CODE,
   pickPostingPeriod,
   PROJECT_COST_EXPENSE_ITEM_CODE,
@@ -208,8 +209,8 @@ export interface IPostingVoucherType {
   code: string;
   name: string;
   isActive: boolean;
-  /** An entry of this type needs a file at the company (QT-11 e). */
-  attachmentRequired: boolean;
+  /** The attachment rules of the type at the company: its own and the shared one (QT-11 e). */
+  attachmentRules: IAttachmentRule[];
 }
 
 /** What is numbered: the documents of a voucher type, or the entries (`voucherTypeId: null`). */
@@ -506,7 +507,7 @@ export class LedgerCatalogService {
         status: true,
         attachmentRules: {
           where: { OR: [{ companyId: null }, { companyId }] },
-          select: { companyId: true, attachmentRequired: true },
+          select: { companyId: true, attachmentRequired: true, requiredSince: true },
         },
       },
     });
@@ -518,7 +519,7 @@ export class LedgerCatalogService {
       code: row.code,
       name: row.name,
       isActive: row.status === CatalogStatus.ACTIVE,
-      attachmentRequired: isAttachmentRequired(row.attachmentRules),
+      attachmentRules: row.attachmentRules.map(toAttachmentRule),
     };
   }
 
@@ -554,6 +555,10 @@ export class LedgerCatalogService {
       OR: [{ voucherTypeId: { in: typeIds } }, ...(asksEntries ? [{ voucherTypeId: null }] : [])],
     } satisfies Prisma.NumberingRuleWhereInput;
     if (lock) {
+      // The suggestions of the types too: FIN-02 changes one only under FOR UPDATE, after it kept
+      // the old one for every company that numbered by it (4.10 3e).
+      await tx.$queryRaw`
+        SELECT "id" FROM "voucher_types" WHERE "id" = ANY(${typeIds}::text[]) ORDER BY "id" FOR SHARE`;
       await tx.$queryRaw`
         SELECT "id" FROM "numbering_rules"
         WHERE "companyId" = ${companyId}

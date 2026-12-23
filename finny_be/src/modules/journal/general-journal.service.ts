@@ -23,7 +23,7 @@ import { canExportMisa, JournalAccessService, seesPayroll } from './journal-acce
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
-import { isAttachmentRequired, PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 
 type TMetaExtra = Omit<IGeneralJournalMeta, 'page' | 'limit' | 'total' | 'totalPages'>;
 
@@ -46,7 +46,6 @@ interface ICatalogFacts {
   payrollAccountIds: string[];
   payrollItemIds: string[];
   /** QT-11 e: the voucher types whose entries need a file at the company. */
-  fileAskingTypeIds: string[];
   /** QT-68: the accounts on which an entry made by hand needs a file. */
   sensitiveAccountIds: string[];
 }
@@ -113,7 +112,15 @@ const rowsSql = ({
             SELECT 1 FROM "journal_entry_attachments" a
             WHERE a."journalEntryId" = e."id" AND a."detachedAt" IS NULL)
           AND e."origin" <> ${PayrollImport}::"JournalEntryOrigin"
-          AND (COALESCE(e."documentTypeId" = ANY(${facts.fileAskingTypeIds}), false)
+          -- The rule of the company first, else the shared one; on from its day (FIN-02 QT-46).
+          AND (COALESCE((
+              SELECT r."attachmentRequired" AND (r."requiredSince" IS NULL
+                OR e."documentDate" IS NULL OR e."documentDate" >= r."requiredSince")
+              FROM "voucher_attachment_rules" r
+              WHERE r."voucherTypeId" = e."documentTypeId"
+                AND (r."companyId" = e."companyId" OR r."companyId" IS NULL)
+              ORDER BY r."companyId" NULLS LAST
+              LIMIT 1), false)
             OR (e."origin" = ${Manual}::"JournalEntryOrigin" AND EXISTS (
               SELECT 1 FROM "journal_entry_lines" s
               WHERE s."journalEntryId" = e."id" AND s."accountId" = ANY(${facts.sensitiveAccountIds})))
@@ -298,7 +305,7 @@ export class GeneralJournalService {
   }
 
   private async readCatalogFacts(companyId: string): Promise<ICatalogFacts> {
-    const [payrollAccounts, payrollItems, voucherTypes, sensitiveAccounts] = await Promise.all([
+    const [payrollAccounts, payrollItems, sensitiveAccounts] = await Promise.all([
       this.prisma.account.findMany({
         where: { AND: [visibleAt(companyId), { code: { startsWith: PAYABLE_TO_EMPLOYEES } }] },
         select: { id: true },
@@ -306,15 +313,6 @@ export class GeneralJournalService {
       this.prisma.expenseItem.findMany({
         where: { code: PAYROLL_EXPENSE_ITEM_CODE },
         select: { id: true },
-      }),
-      this.prisma.voucherType.findMany({
-        select: {
-          id: true,
-          attachmentRules: {
-            where: { OR: [{ companyId: null }, { companyId }] },
-            select: { companyId: true, attachmentRequired: true },
-          },
-        },
       }),
       this.prisma.account.findMany({
         where: {
@@ -327,9 +325,6 @@ export class GeneralJournalService {
     return {
       payrollAccountIds: ids(payrollAccounts),
       payrollItemIds: ids(payrollItems),
-      fileAskingTypeIds: ids(
-        voucherTypes.filter(({ attachmentRules }) => isAttachmentRequired(attachmentRules)),
-      ),
       sensitiveAccountIds: ids(sensitiveAccounts),
     };
   }

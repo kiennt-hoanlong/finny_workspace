@@ -1,0 +1,173 @@
+{
+  "page": {
+    "title": "Voucher types",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogues",
+    "cardTitle": "Voucher types",
+    "sharedBy": "Shared by {{companies}}",
+    "addTitle": "Add voucher type"
+  },
+  "filter": {
+    "search": "Search code, voucher type name",
+    "searchField": "Search",
+    "module": "Module",
+    "status": "Status",
+    "all": "All"
+  },
+  "column": {
+    "code": "Code",
+    "name": "Name",
+    "prefix": "Default number prefix",
+    "pattern": "Suggested pattern",
+    "module": "Module",
+    "tt99FormNo": "Form number under Circular 99",
+    "resetCycle": "Default numbering cycle",
+    "retention": "Retention period",
+    "attachmentRequired": "Attachment required",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "field": {
+    "code": "Voucher type code",
+    "name": "Voucher type name",
+    "prefix": "Default number prefix",
+    "module": "Module",
+    "modulePlaceholder": "Choose a module",
+    "tt99FormNo": "Form number under Circular 99",
+    "isCustomForm": "Custom form",
+    "retention": "Retention period",
+    "retentionPlaceholder": "Choose a period",
+    "resetCycle": "Default numbering cycle",
+    "isDirectPosting": "Used directly for posting",
+    "isDirectPostingHint": "When ticked, the retention period can only be 10 years or Permanent",
+    "pattern": "Suggested pattern",
+    "seqLength": "Suggested number length",
+    "seqLengthHint": "From 3 to 10",
+    "sample": "First {{name}} of {{year}}: {{number}}",
+    "sampleUnnamed": "First voucher of {{year}}: {{number}}"
+  },
+  "module": "{{code}} {{name}}",
+  "form": {
+    "cardTitle": "Voucher type details",
+    "cardHint": "The suggested numbering applies while a company has no rule of its own in Document numbering"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "ALL": "All"
+  },
+  "retention": {
+    "FIVE_YEARS": "5 years",
+    "TEN_YEARS": "10 years",
+    "PERMANENT": "Permanent"
+  },
+  "resetCycle": {
+    "YEARLY": "Yearly",
+    "MONTHLY": "Monthly",
+    "NEVER": "Never"
+  },
+  "pattern": {
+    "PREFIX": "prefix",
+    "YEAR": "4-digit year",
+    "SHORT_YEAR": "2-digit year",
+    "MONTH": "month",
+    "SEQUENCE": "sequence number",
+    "separator": {
+      "dash": "dash",
+      "slash": "slash",
+      "dot": "dot",
+      "underscore": "underscore",
+      "space": "space"
+    }
+  },
+  "yes": "Yes",
+  "no": "No",
+  "list": {
+    "separator": ", ",
+    "and": " and ",
+    "or": " or "
+  },
+  "empty": {
+    "filtered": "No matching voucher type found",
+    "none": "No voucher types yet"
+  },
+  "action": {
+    "add": "Add voucher type",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "saveAnyway": "Save anyway",
+    "declareRegulation": "Declare a regulation"
+  },
+  "dialog": {
+    "deactivateQuestion": "Deactivate voucher type {{code}}?",
+    "deactivateConsequence": "It can no longer be chosen for new vouchers",
+    "deleteQuestion": "Delete voucher type {{code}}?",
+    "deleteConsequence": "This cannot be undone",
+    "systemDeactivateTitle": "Voucher type {{code}} cannot be deactivated",
+    "systemDeleteTitle": "Voucher type {{code}} cannot be deleted",
+    "regulationTitle": "No regulation on vouchers",
+    "regulationGeneral": "A voucher form other than Appendix I of Circular 99 must be set out in the accounting regulation. There is no regulation on vouchers. Declare a regulation or choose Save anyway",
+    "regulationNamed": "A voucher form other than Appendix I of Circular 99 must be set out in the accounting regulation. There is no regulation on vouchers at {{companies}}. Declare a regulation or choose Save anyway",
+    "regulationOthers": "{{names}} and {{count}} other companies"
+  },
+  "rule": {
+    "cardTitle": "Rules",
+    "cardHint": "Posting uses a company's own rule when it has one",
+    "scope": "Scope",
+    "allCompanies": "All companies",
+    "attachmentRequired": "Attachment required",
+    "note": "Note",
+    "company": "Company",
+    "companyPlaceholder": "Choose a company",
+    "add": "Add company rule",
+    "editSharedTitle": "Edit the shared rule of {{type}}",
+    "editOwnTitle": "Edit the rule of {{company}}",
+    "deleteQuestion": "Delete the rule of {{company}} for {{type}}?",
+    "deleteConsequence": "{{company}} will use the shared rule",
+    "trackedTitle": "Changes to Attachment required are tracked",
+    "trackedText": "Each change is logged and goes into the monthly exception report."
+  },
+  "notice": {
+    "added": "Voucher type {{code}} added",
+    "saved": "Voucher type {{code}} saved",
+    "deactivated": "Voucher type {{code}} deactivated",
+    "reactivated": "Voucher type {{code}} reactivated",
+    "deleted": "Voucher type {{code}} deleted",
+    "sharedRuleSaved": "Rule of {{type}} saved",
+    "ownRuleSaved": "Rule of {{company}} for {{type}} saved",
+    "ownRuleAdded": "Rule of {{company}} for {{type}} added",
+    "ownRuleDeleted": "Rule of {{company}} for {{type}} deleted"
+  },
+  "error": {
+    "codeRequired": "Voucher type code is empty. Enter the voucher type code",
+    "codeChars": "Voucher type code takes only unaccented letters, digits and - _ . Enter it again",
+    "codeTooLong": "Voucher type code is at most 30 characters. Shorten it",
+    "nameTooLong": "Voucher type name is at most 200 characters. Shorten it",
+    "prefixTooLong": "Default number prefix is at most 10 characters. Shorten it",
+    "tt99FormNoTooLong": "Form number under Circular 99 is at most 20 characters. Shorten it",
+    "patternTooLong": "Suggested pattern is at most 60 characters. Shorten it",
+    "cut": "{{field}} is at most {{max}} characters; the rest was cut. Check it",
+    "noteTooLong": "Note is at most 2000 characters. Shorten it",
+    "companyRequired": "No company chosen. Choose a company",
+    "VOUCHER_TYPE_CODE_TAKEN": "The voucher type code already exists. Enter another code",
+    "VOUCHER_TYPE_NAME_REQUIRED": "Voucher type name is empty. Enter the voucher type name",
+    "VOUCHER_TYPE_RETENTION_REQUIRED": "No retention period chosen. Choose a retention period",
+    "VOUCHER_TYPE_RETENTION_REDUCED": "{{name}} already has vouchers, so its retention cannot go below {{retention}}. Choose {{choices}}",
+    "VOUCHER_TYPE_RETENTION_TOO_SHORT": "{{name}} is used directly for posting, so only 10 years or Permanent can be chosen. Choose again",
+    "VOUCHER_TYPE_REGULATION_MISSING": "A voucher form other than Appendix I of Circular 99 must be set out in the accounting regulation. There is no regulation on vouchers. Declare a regulation or choose Save anyway",
+    "VOUCHER_TYPE_SYSTEM": "The accounting voucher is the type Finny uses to make vouchers itself; it cannot be deactivated or deleted. It is always available",
+    "VOUCHER_TYPE_IN_USE": "The voucher type is in use, so it cannot be deleted. Deactivate it instead",
+    "VOUCHER_TYPE_FIELD_LOCKED": "This item is locked or preloaded, so it cannot be changed. Keep it as it is",
+    "VOUCHER_ATTACHMENT_RULE_TAKEN": "{{company}} already has its own rule for {{type}}. Edit the existing rule",
+    "statusChanged": {
+      "ACTIVE": "Voucher type {{code}} is active. Reload the page to see the new status",
+      "INACTIVE": "Voucher type {{code}} is already inactive. Reload the page to see the new status"
+    },
+    "statusChangedAny": "Someone has just done this. Reload the page to see the new status"
+  }
+}

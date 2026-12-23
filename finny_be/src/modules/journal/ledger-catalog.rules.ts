@@ -1,5 +1,6 @@
 import { EAccountPostingBlock, EJournalIssueCode } from '@finny/shared';
 import { CatalogStatus } from '@prisma/client';
+import { fromDateColumn } from '../../database/date-column';
 
 /**
  * The two expense items FIN-02 loads itself and never lets anyone rename (FIN-02 database,
@@ -69,15 +70,40 @@ export interface IAttachmentRule {
   /** Null for the rule every company shares. */
   companyId: string | null;
   attachmentRequired: boolean;
+  /** `YYYY-MM-DD`: the day it was last turned on (FIN-02 QT-46 e). */
+  requiredSince: string | null;
 }
 
+/** A row of `voucher_attachment_rules` as the rules read it. */
+export const toAttachmentRule = (row: {
+  companyId: string | null;
+  attachmentRequired: boolean;
+  requiredSince: Date | null;
+}): IAttachmentRule => ({
+  companyId: row.companyId,
+  attachmentRequired: row.attachmentRequired,
+  requiredSince: row.requiredSince === null ? null : fromDateColumn(row.requiredSince),
+});
+
+/** The rule of the company wins over the shared one (FIN-02 QT-46 b). */
+export const pickAttachmentRule = (rules: readonly IAttachmentRule[]): IAttachmentRule | null =>
+  rules.find((rule) => rule.companyId !== null) ??
+  rules.find((rule) => rule.companyId === null) ??
+  null;
+
 /**
- * Whether an entry of a voucher type needs a file (QT-11 e): the rule of the company wins over the
- * shared one, and a type with no rule asks for none. The rules carry no start day, so the answer is
- * the one of today for an entry of any date.
+ * Whether an entry of a voucher type needs a file (QT-11 e). A type with no rule asks for none. A
+ * rule turned on asks only from the day it was turned on (FIN-02 QT-46 e); turned off, it asks for
+ * none at once. An entry with no document date yet is asked.
  */
-export const isAttachmentRequired = (rules: readonly IAttachmentRule[]): boolean => {
-  const own = rules.find((rule) => rule.companyId !== null);
-  const shared = rules.find((rule) => rule.companyId === null);
-  return (own ?? shared)?.attachmentRequired ?? false;
+export const isAttachmentRequired = (
+  rules: readonly IAttachmentRule[],
+  documentDate: string | null,
+): boolean => {
+  const rule = pickAttachmentRule(rules);
+  return (
+    rule !== null &&
+    rule.attachmentRequired &&
+    (rule.requiredSince === null || documentDate === null || documentDate >= rule.requiredSince)
+  );
 };

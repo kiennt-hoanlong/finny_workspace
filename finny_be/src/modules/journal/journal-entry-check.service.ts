@@ -26,6 +26,7 @@ import { TLineReferenceValues } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { IJournalLineContext, normalizeLine } from './journal-line.rules';
 import { JournalNumberingService } from './journal-numbering.service';
+import { isAttachmentRequired } from './ledger-catalog.rules';
 import {
   ILineReferences,
   IPostingAccount,
@@ -138,7 +139,10 @@ export class JournalEntryCheckService {
       totalAmount: totalOf(lines),
       missingAttachmentReasons: findMissingAttachmentReasons({
         origin: options.origin,
-        isFileAskedByDocumentType: voucherType?.attachmentRequired ?? false,
+        isFileAskedByDocumentType: isAttachmentRequired(
+          voucherType?.attachmentRules ?? [],
+          header.documentDate,
+        ),
         lines: lines.map(({ accountId, rateType }) => ({
           manualEntryControl: accounts.get(accountId)?.manualControl ?? EManualEntryControl.Free,
           rateType,

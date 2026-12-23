@@ -9,9 +9,9 @@ datasource db {
 
 // Some constraints Prisma cannot describe live only in the SQL of the migration that creates them:
 // partial and expression unique indexes (one root company, one pending payroll request per
-// employee, one pending code change per partner, role display names unique ignoring case), CHECK
-// constraints, and the trigger that keeps the audit log append only. Look there before relying
-// on, or changing, the rules of these tables.
+// employee, one pending code change per partner, role display names and voucher type codes unique
+// ignoring case), CHECK constraints, and the trigger that keeps the audit log append only. Look
+// there before relying on, or changing, the rules of these tables.
 
 enum Role {
   USER
@@ -1897,12 +1897,15 @@ enum NumberingChoiceStatus {
 
 /// Voucher types, shared by the group (QT-43). The four default* and suggested* columns are the
 /// numbering a company uses until it sets its own rule (4.17). "Phiếu kế toán" is loaded by the
-/// system and never stopped or deleted (QT-76).
+/// system and never stopped or deleted (QT-76). The code is also unique ignoring case and spaces
+/// (`voucher_types_code_ci_key` on upper(btrim(code)), in SQL only).
 model VoucherType {
   id                 String           @id @default(uuid())
   code               String           @unique @db.VarChar(30)
   name               String           @db.VarChar(200)
   tt99FormNo         String?          @db.VarChar(20)
+  /// A row of the FIN-01 module catalogue (`EAuditModule`), empty for most types (Bảng 4.10a dòng 4).
+  moduleCode         String?          @db.VarChar(20)
   isCustomForm       Boolean          @default(false)
   retention          RetentionPeriod
   isDirectPosting    Boolean          @default(false)
@@ -1937,6 +1940,8 @@ model VoucherAttachmentRule {
   companyId          String?
   company            Company?    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   attachmentRequired Boolean     @default(true)
+  /// The day it was last turned on: documents dated before it need no file (QT-46 e).
+  requiredSince      DateTime?   @db.Date
   note               String?
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt

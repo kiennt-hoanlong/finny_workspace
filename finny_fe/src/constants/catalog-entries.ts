@@ -90,6 +90,24 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
     ],
   },
   {
+    id: 'documents',
+    titleKey: 'catalog.group.documents',
+    entries: [
+      {
+        id: 'voucherTypes',
+        labelKey: 'catalog.entry.voucherTypes',
+        path: APP_PATHS.voucherTypes,
+        viewModule: EAuditModule.Fin02,
+      },
+      {
+        id: 'numberingRules',
+        labelKey: 'catalog.entry.numberingRules',
+        path: APP_PATHS.numberingRules,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
     id: 'partners',
     titleKey: 'catalog.group.partners',
     entries: [
