@@ -3,7 +3,7 @@ user_story:
   id: US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh
   group: fin-02
   title: "Khai báo nghiệp vụ mẫu (nạp sẵn 56 nghiệp vụ) và tài khoản ngầm định dùng chung, riêng từng pháp nhân"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.11, 4.12; QT-02, QT-04, QT-48 đến QT-50, QT-63, QT-85, QT-93; mục 2.3 dòng 6, 7, 15, 16; mục 4.2 nhánh 1c, Xóa 3a, QT-10 c (bản fe3109e, 22/12/2026)"
     sequence: "docs/product/release-0/fin-02/sequences.md#21-nghiệp-vụ-mẫu-và-tài-khoản-ngầm-định"
@@ -45,3 +45,5 @@ Không có câu nào chặn việc làm. BA đã trả lời cả năm issue ở
 - Issue #57: câu báo tài khoản ngầm định ghi gì khi dòng để trống loại chứng từ Trả lời: "Mọi loại chứng từ".
 - Issue #58: dùng lại mục đang trỏ tới tài khoản đã Ngừng dùng thì cho hay chặn Trả lời: cho, không kiểm tài khoản.
 - Issue #59: ô Mã nghiệp vụ có khóa khi sửa nghiệp vụ đã có không Trả lời: khóa khi nghiệp vụ nạp sẵn hoặc đã được dùng; gửi thẳng thì câu QT-93 h.
+
+Last synced: 2026-12-23
