@@ -105,7 +105,7 @@ export class VoucherTypeWritesService {
       });
       return await this.reads.findOne(id);
     } catch (error) {
-      throw toVoucherTypeWriteError(error);
+      throw toVoucherTypeWriteError(error, input.code);
     }
   }
 
@@ -159,7 +159,7 @@ export class VoucherTypeWritesService {
         },
       );
     } catch (error) {
-      throw toVoucherTypeWriteError(error);
+      throw toVoucherTypeWriteError(error, input.code);
     }
     this.notifications.dispatchAll(noticeIds);
     return this.reads.findOne(id);

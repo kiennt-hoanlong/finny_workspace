@@ -38,7 +38,7 @@
   },
   "locked": "Used to give numbers",
   "empty": {
-    "filtered": "No rule matches. Change the filter"
+    "filtered": "No matching numbering rule found. Change the search or the filters"
   },
   "reminder": {
     "update": "{{count}} document types still use the default suggestion. Press Set up before the first document",

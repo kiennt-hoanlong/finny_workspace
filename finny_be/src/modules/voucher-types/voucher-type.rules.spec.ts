@@ -88,7 +88,7 @@ describe('voucher type rules (FIN-02 UC 4.10)', () => {
     it('3a: the code is taken (R01), before 3g; a locked code first', () => {
       expect(refusal({ name: '' }, null, true)).toEqual({
         code: EApiErrorCode.VoucherTypeCodeTaken,
-        mentions: [],
+        mentions: ['GBN'],
       });
       expect(refusal({ code: 'PT' }, paymentVoucher, true)?.code).toBe(
         EApiErrorCode.VoucherTypeFieldLocked,

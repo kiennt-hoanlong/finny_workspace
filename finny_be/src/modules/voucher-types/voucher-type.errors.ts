@@ -42,11 +42,11 @@ const CODE_TARGETS: ReadonlySet<string> = new Set([
 
 /**
  * What a failed create or edit answers: 3a when an index on the code refused it (two saves at
- * once), "busy" when the type stayed held by a posting too long. Any other error as it is.
+ * once) naming that code, "busy" when the type stayed held by a posting too long. Any other error as it is.
  */
-export const toVoucherTypeWriteError = (error: unknown): unknown => {
+export const toVoucherTypeWriteError = (error: unknown, code: string): unknown => {
   if (uniqueViolationFields(error).some((field) => CODE_TARGETS.has(field))) {
-    return voucherTypeConflict(EApiErrorCode.VoucherTypeCodeTaken);
+    return voucherTypeConflict(EApiErrorCode.VoucherTypeCodeTaken, [code.trim()]);
   }
   return isLockTimeout(error) || isTransactionTimeout(error) ? ledgerBusy() : error;
 };

@@ -1,3 +1,4 @@
+import { EVoucherTypeStatusFilter } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
@@ -33,7 +34,15 @@ export const useSelectedVoucherType = () => {
   const select = (id: string | null): void => {
     void setParams({ [SELECTED_VOUCHER_TYPE_PARAM]: id });
   };
-  return { selectedId: params[SELECTED_VOUCHER_TYPE_PARAM], select };
+  /** A type whose status changed: a filter that would hide it moves to its new status (QT-93 a). */
+  const selectMoved = ({ id, status }: IVoucherType): void => {
+    const isShown = params.status === EVoucherTypeStatusFilter.All || params.status === status;
+    void setParams({
+      [SELECTED_VOUCHER_TYPE_PARAM]: id,
+      ...(isShown ? {} : { status }),
+    });
+  };
+  return { selectedId: params[SELECTED_VOUCHER_TYPE_PARAM], select, selectMoved };
 };
 
 /**

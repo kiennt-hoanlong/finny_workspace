@@ -154,7 +154,7 @@
     "cut": "{{field}} is at most {{max}} characters; the rest was cut. Check it",
     "noteTooLong": "Note is at most 2000 characters. Shorten it",
     "companyRequired": "No company chosen. Choose a company",
-    "VOUCHER_TYPE_CODE_TAKEN": "The voucher type code already exists. Enter another code",
+    "VOUCHER_TYPE_CODE_TAKEN": "Voucher type code {{code}} already exists. Enter another voucher type code",
     "VOUCHER_TYPE_NAME_REQUIRED": "Voucher type name is empty. Enter the voucher type name",
     "VOUCHER_TYPE_RETENTION_REQUIRED": "No retention period chosen. Choose a retention period",
     "VOUCHER_TYPE_RETENTION_REDUCED": "{{name}} already has vouchers, so its retention cannot go below {{retention}}. Choose {{choices}}",

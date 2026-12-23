@@ -18,8 +18,10 @@ const engineError = (sqlState: string) =>
   );
 
 const answerOf = (error: unknown) => {
-  const mapped = toVoucherTypeWriteError(error);
-  return mapped instanceof AppException ? [mapped.getStatus(), mapped.code] : mapped;
+  const mapped = toVoucherTypeWriteError(error, ' PC ');
+  return mapped instanceof AppException
+    ? [mapped.getStatus(), mapped.code, mapped.mentions]
+    : mapped;
 };
 
 describe('toVoucherTypeWriteError', () => {
@@ -33,6 +35,7 @@ describe('toVoucherTypeWriteError', () => {
     expect(answerOf(knownError('P2002', { modelName: 'VoucherType', target }))).toEqual([
       HttpStatus.CONFLICT,
       EApiErrorCode.VoucherTypeCodeTaken,
+      ['PC'],
     ]);
   });
 
@@ -47,7 +50,7 @@ describe('toVoucherTypeWriteError', () => {
     const other = knownError('P2002', { target: ['voucherTypeId', 'companyId'] });
     const plain = new Error('boom');
 
-    expect(toVoucherTypeWriteError(other)).toBe(other);
-    expect(toVoucherTypeWriteError(plain)).toBe(plain);
+    expect(toVoucherTypeWriteError(other, 'PC')).toBe(other);
+    expect(toVoucherTypeWriteError(plain, 'PC')).toBe(plain);
   });
 });

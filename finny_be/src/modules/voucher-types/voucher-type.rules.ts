@@ -84,7 +84,7 @@ export const findVoucherTypeRefusal = (
     return refuse(EApiErrorCode.VoucherTypeFieldLocked, [locked]);
   }
   if (isCodeTaken) {
-    return refuse(EApiErrorCode.VoucherTypeCodeTaken);
+    return refuse(EApiErrorCode.VoucherTypeCodeTaken, [input.code.trim()]);
   }
   const name = input.name.trim();
   if (name === '') {

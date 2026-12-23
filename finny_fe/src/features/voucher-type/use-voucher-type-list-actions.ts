@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { ECatalogStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useToast } from '@mindra-ui';
@@ -19,25 +20,25 @@ export type TVoucherTypeListAction = 'deactivate' | 'reactivate' | 'delete';
 
 /**
  * The presses of the list and what each write leaves (QT-93 a to c): the dialog closes, the
- * sentence of Bảng 3.2 dòng 9 shows in the corner for 5 seconds, the filters stay, the row is
- * selected, or the row above once it is deleted. Phiếu kế toán answers 3f and a used type Xóa 2a
+ * sentence of Bảng 3.2 dòng 9 shows in the corner for 5 seconds, the filters stay but for a
+ * status that would hide the row, the row is selected, or the row above once it is deleted. Phiếu kế toán answers 3f and a used type Xóa 2a
  * without a request.
  */
 export const useVoucherTypeListActions = (rows: IVoucherType[]) => {
   const { t } = useTranslation('voucherType');
   const { showToast } = useToast();
   const errorText = useVoucherTypeErrorText();
-  const { select } = useSelectedVoucherType();
+  const { select, selectMoved } = useSelectedVoucherType();
   const [dialog, setDialog] = useState<IVoucherTypeListDialog | null>(null);
 
-  const finish = (key: string, code: string, selectedId: string | null): void => {
+  const finish = (key: string, code: string): void => {
     setDialog(null);
     showToast(t(key, { code }));
-    select(selectedId);
   };
-  const reactivate = useReactivateVoucherTypeMutation((saved) =>
-    finish('notice.reactivated', saved.code, saved.id),
-  );
+  const reactivate = useReactivateVoucherTypeMutation((saved) => {
+    finish('notice.reactivated', saved.code);
+    selectMoved(saved);
+  });
 
   const handleAction = (action: TVoucherTypeListAction, type: IVoucherType): void => {
     if (action === 'reactivate') {
@@ -63,10 +64,16 @@ export const useVoucherTypeListActions = (rows: IVoucherType[]) => {
     if (dialog === null) return;
     const { kind, type } = dialog;
     if (kind === 'delete') {
-      const ids = rows.map(({ id }) => id);
-      finish('notice.deleted', type.code, getRowAfterRemoval(ids, type.id));
+      finish('notice.deleted', type.code);
+      select(
+        getRowAfterRemoval(
+          rows.map(({ id }) => id),
+          type.id,
+        ),
+      );
     } else {
-      finish('notice.deactivated', type.code, type.id);
+      finish('notice.deactivated', type.code);
+      selectMoved({ ...type, status: ECatalogStatus.Inactive });
     }
   };
 
