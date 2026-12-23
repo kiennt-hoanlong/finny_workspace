@@ -57,6 +57,7 @@ export const LoginForm = () => {
             cutNote={t('input.cut', { field: t('auth.email'), max: EMAIL_MAX_LENGTH })}
             id="login-email"
             maxLength={EMAIL_MAX_LENGTH}
+            placeholder={t('auth.emailPlaceholder')}
             type="email"
             {...register('email')}
           />
@@ -72,6 +73,7 @@ export const LoginForm = () => {
             fieldName={t('auth.password')}
             id="login-password"
             maxLength={LOGIN_PASSWORD_MAX_LENGTH}
+            placeholder={t('auth.passwordPlaceholder')}
             {...register('password')}
           />
           {errors.password?.message ? <FieldError>{t(errors.password.message)}</FieldError> : null}
