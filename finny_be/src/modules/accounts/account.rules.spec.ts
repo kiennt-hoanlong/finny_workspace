@@ -1,4 +1,5 @@
 import {
+  EAccountPostingBlock,
   EAccountType,
   ECatalogStatus,
   ECatalogStatusFilter,
@@ -9,6 +10,7 @@ import {
 import {
   composePostableIds,
   filterAccountTree,
+  findAccountPostingBlock,
   findRaisedChildren,
   splitRaisedCodes,
   hasParentCodePrefix,
@@ -57,6 +59,28 @@ describe('composePostableIds (QT-07, QT-64)', () => {
     const accounts = [account('6417', null), account('64171', '6417', HL)];
 
     expect(composePostableIds(accounts, HL).has('6417')).toBe(false);
+  });
+});
+
+describe('findAccountPostingBlock', () => {
+  const OPEN = { isPostable: true, status: ECatalogStatus.Active, postingLocked: false };
+
+  it('lets a line go to an active leaf account that is not locked', () => {
+    expect(findAccountPostingBlock(OPEN)).toBeNull();
+  });
+
+  it.each([
+    [{ ...OPEN, isPostable: false }, EAccountPostingBlock.NotLeaf],
+    [{ ...OPEN, status: ECatalogStatus.Inactive }, EAccountPostingBlock.Inactive],
+    [{ ...OPEN, postingLocked: true }, EAccountPostingBlock.PostingLocked],
+  ])('refuses %j as %s', (account, block) => {
+    expect(findAccountPostingBlock(account)).toBe(block);
+  });
+
+  it('names the parent first when the account is also out of use and locked', () => {
+    const account = { isPostable: false, status: ECatalogStatus.Inactive, postingLocked: true };
+
+    expect(findAccountPostingBlock(account)).toBe(EAccountPostingBlock.NotLeaf);
   });
 });
 

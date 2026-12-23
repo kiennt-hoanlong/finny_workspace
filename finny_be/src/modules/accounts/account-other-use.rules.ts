@@ -13,6 +13,7 @@ export const ACCOUNT_OTHER_USES = {
   reportLineContraAccounts: true,
   cashFlowMappings: true,
   misaMappingRules: true,
+  oldMisaAccounts: true,
   journalEntryLines: true,
   accountBalances: true,
   accountPartyBalances: true,

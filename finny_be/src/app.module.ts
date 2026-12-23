@@ -30,6 +30,7 @@ import { ExpenseItemsModule } from './modules/expense-items/expense-items.module
 import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
+import { MisaAccountsModule } from './modules/misa-accounts/misa-accounts.module';
 import { NumberingRulesModule } from './modules/numbering-rules/numbering-rules.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
@@ -97,6 +98,7 @@ import { RedisModule } from './redis/redis.module';
     CompaniesModule,
     DepartmentsModule,
     AccountsModule,
+    MisaAccountsModule,
     FiscalYearsModule,
     PeriodLocksModule,
     CurrenciesModule,

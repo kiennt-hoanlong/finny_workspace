@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { EAccountType, EBalanceNature, EManualControlLevel } from '@finny/shared';
 import { composeSeedSql, parseCsv, toSeedAccounts } from './account-seed.rules';
 
@@ -5,7 +7,8 @@ const HEADER =
   'Số hiệu tài khoản,Tên tài khoản,Tên tiếng Anh,Tài khoản cấp trên,Loại tài khoản,Tính chất số dư,' +
   'Theo dõi đối tượng công nợ,Theo dõi nguyên tệ,Bắt buộc nhân viên,Bắt buộc phòng ban,Bắt buộc dự án,' +
   'Bắt buộc hạng mục chi phí,Bắt buộc nguồn tiền,Khoản mục tiền tệ có gốc ngoại tệ,Khóa ghi sổ,' +
-  'Mức kiểm soát lập tay,Tài khoản MISA gợi ý,Trạng thái chọn';
+  'Mức kiểm soát lập tay,Tài khoản MISA cũ (Thông tư 133)';
+const PRISMA_DIR = path.join(__dirname, '../../../prisma');
 const NO = 'Không';
 const row = (fields: string[]): string => fields.join(',');
 /** The seven tracking columns: "Có" where given, "Không" elsewhere. */
@@ -26,7 +29,6 @@ const CSV = [
     NO,
     'Nhạy cảm',
     '1111',
-    '',
   ]),
   row([
     '1111',
@@ -39,7 +41,6 @@ const CSV = [
     NO,
     NO,
     'Nhạy cảm',
-    '',
     '',
   ]),
   row([
@@ -54,7 +55,6 @@ const CSV = [
     'Có',
     'Tự do',
     '',
-    '',
   ]),
   row([
     '153',
@@ -67,7 +67,6 @@ const CSV = [
     NO,
     NO,
     'Tự do',
-    '',
     '',
   ]),
 ].join('\r\n');
@@ -120,13 +119,13 @@ describe('account seed (FIN-02 system-jobs Dữ liệu nạp sẵn)', () => {
   });
 
   it('refuses a parent that is not in the file', () => {
-    const orphan = `${CSV}\r\n${row(['3341', 'Phải trả công nhân viên', 'Payables to staff', '334', 'Nợ phải trả', 'Lưỡng tính', ...flags([]), NO, NO, 'Tự do', '', ''])}`;
+    const orphan = `${CSV}\r\n${row(['3341', 'Phải trả công nhân viên', 'Payables to staff', '334', 'Nợ phải trả', 'Lưỡng tính', ...flags([]), NO, NO, 'Tự do', ''])}`;
 
     expect(() => toSeedAccounts(parseCsv(orphan))).toThrow('3341');
   });
 
   it('QT-81 refuses a child looser than its parent', () => {
-    const looser = CSV.replace(`${NO},${NO},Nhạy cảm,,\r\n136`, `${NO},${NO},Tự do,,\r\n136`);
+    const looser = CSV.replace(`${NO},${NO},Nhạy cảm,\r\n136`, `${NO},${NO},Tự do,\r\n136`);
 
     expect(() => toSeedAccounts(parseCsv(looser))).toThrow('1111');
   });
@@ -169,5 +168,19 @@ describe('account seed (FIN-02 system-jobs Dữ liệu nạp sẵn)', () => {
     expect(composeSeedSql(toSeedAccounts(parseCsv(quoted)).accounts)).toContain(
       "'Phải thu nội bộ ''HL'''",
     );
+  });
+
+  it('US-11 H15 the 17-column file still gives the merged migration, word for word', () => {
+    const rows = parseCsv(
+      readFileSync(path.join(PRISMA_DIR, 'seed-data/nap-san-tai-khoan-tt99.csv'), 'utf8'),
+    );
+    const migration = readFileSync(
+      path.join(PRISMA_DIR, 'migrations/20261217090000_fin02_seed_accounts/migration.sql'),
+      'utf8',
+    );
+
+    expect(rows[0]).toHaveLength(17);
+    expect(rows[0]?.[16]).toBe('Tài khoản MISA cũ (Thông tư 133)');
+    expect(migration.endsWith(`\n${composeSeedSql(toSeedAccounts(rows).accounts)}\n`)).toBe(true);
   });
 });

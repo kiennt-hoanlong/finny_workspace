@@ -99,6 +99,7 @@ model User {
   cashFlowMappingsUpdated CashFlowMapping[] @relation("CashFlowMappingUpdatedBy")
 
   misaMappingChoices MisaMappingRule[] @relation("MisaMappingRuleChosenBy")
+  misaAccountEdits   MisaAccount[]     @relation("MisaAccountEditedBy")
 
   // FIN-13
   journalEntriesCreated        JournalEntry[]                 @relation("JournalEntryCreatedBy")
@@ -1382,6 +1383,7 @@ model Account {
   cashFlowMappings         CashFlowMapping[]   @relation("CashFlowMappingContra")
 
   misaMappingRules MisaMappingRule[]
+  oldMisaAccounts  MisaAccount[]
 
   // FIN-13
   journalEntryLines          JournalEntryLine[]
@@ -2228,17 +2230,25 @@ enum MisaChoiceStatus {
   CUSTOM
 }
 
-/// Accounts open on MISA (TT133), shared by the group (QT-27). Separate from accounts: another
-/// chart, never chosen on an entry.
+/// Accounts of the old MISA books (TT133), shared by the group and seeded (QT-27): users add,
+/// rename and delete none. Each row looks up the shared Finny account its entries go to when the
+/// books before 2027 are typed in (QT-30); empty when none is chosen. The editor and the time are
+/// empty together until somebody changes the row (CHECK misa_accounts_edit_check). Nothing uses
+/// parentId and status any more.
 model MisaAccount {
-  id        String        @id @default(uuid())
-  code      String        @unique @db.VarChar(20)
-  name      String        @db.VarChar(255)
-  parentId  String?
-  parent    MisaAccount?  @relation("MisaAccountParent", fields: [parentId], references: [id], onDelete: Restrict)
-  status    CatalogStatus @default(ACTIVE)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  code           String        @unique @db.VarChar(20)
+  name           String        @db.VarChar(255)
+  parentId       String?
+  parent         MisaAccount?  @relation("MisaAccountParent", fields: [parentId], references: [id], onDelete: Restrict)
+  status         CatalogStatus @default(ACTIVE)
+  finnyAccountId String?
+  finnyAccount   Account?      @relation(fields: [finnyAccountId], references: [id], onDelete: Restrict)
+  editedById     String?
+  editedBy       User?         @relation("MisaAccountEditedBy", fields: [editedById], references: [id], onDelete: Restrict)
+  editedAt       DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   children     MisaAccount[]     @relation("MisaAccountParent")
   mappingRules MisaMappingRule[]

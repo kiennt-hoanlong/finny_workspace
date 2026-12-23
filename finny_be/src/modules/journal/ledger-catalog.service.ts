@@ -17,7 +17,7 @@ import {
   ReportTemplate,
 } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
-import { composePostableIds } from '../accounts/account.rules';
+import { composePostableIds, findAccountPostingBlock } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
 import { CashFlowMappingLookupService } from '../cash-flow-mappings/cash-flow-mapping-lookup.service';
 import { ICashFlowMappingTable } from '../cash-flow-mappings/cash-flow-mapping.rules';
@@ -29,7 +29,6 @@ import {
   pickEntryRule,
 } from './journal-numbering.rules';
 import {
-  findAccountPostingBlock,
   IAttachmentRule,
   toAttachmentRule,
   PAYROLL_EXPENSE_ITEM_CODE,

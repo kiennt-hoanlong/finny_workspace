@@ -1,5 +1,4 @@
-import { EAccountPostingBlock, EJournalIssueCode } from '@finny/shared';
-import { CatalogStatus } from '@prisma/client';
+import { EJournalIssueCode } from '@finny/shared';
 import { fromDateColumn } from '../../database/date-column';
 
 /**
@@ -9,28 +8,6 @@ import { fromDateColumn } from '../../database/date-column';
  */
 export const PROJECT_COST_EXPENSE_ITEM_CODE = 'CP-DUAN';
 export const PAYROLL_EXPENSE_ITEM_CODE = 'LUONG';
-
-export interface IPostingBlockCheck {
-  /** "Được hạch toán" at the company: no child seen there, or 4111. */
-  isPostable: boolean;
-  status: CatalogStatus;
-  postingLocked: boolean;
-}
-
-/** Why no line may be written to an account (UC 4.2, exception 4a): the first reason that holds. */
-export const findAccountPostingBlock = ({
-  isPostable,
-  status,
-  postingLocked,
-}: IPostingBlockCheck): EAccountPostingBlock | null => {
-  if (!isPostable) {
-    return EAccountPostingBlock.NotLeaf;
-  }
-  if (status !== CatalogStatus.ACTIVE) {
-    return EAccountPostingBlock.Inactive;
-  }
-  return postingLocked ? EAccountPostingBlock.PostingLocked : null;
-};
 
 export type TPeriodIssue =
   typeof EJournalIssueCode.PeriodNotFound | typeof EJournalIssueCode.PeriodBeforeFirst;

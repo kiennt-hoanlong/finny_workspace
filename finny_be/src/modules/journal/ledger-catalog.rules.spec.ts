@@ -1,33 +1,5 @@
-import { EAccountPostingBlock, EJournalIssueCode } from '@finny/shared';
-import { CatalogStatus } from '@prisma/client';
-import {
-  findAccountPostingBlock,
-  IAttachmentRule,
-  isAttachmentRequired,
-  pickPostingPeriod,
-} from './ledger-catalog.rules';
-
-describe('findAccountPostingBlock', () => {
-  const OPEN = { isPostable: true, status: CatalogStatus.ACTIVE, postingLocked: false };
-
-  it('lets a line go to an active leaf account that is not locked', () => {
-    expect(findAccountPostingBlock(OPEN)).toBeNull();
-  });
-
-  it.each([
-    [{ ...OPEN, isPostable: false }, EAccountPostingBlock.NotLeaf],
-    [{ ...OPEN, status: CatalogStatus.INACTIVE }, EAccountPostingBlock.Inactive],
-    [{ ...OPEN, postingLocked: true }, EAccountPostingBlock.PostingLocked],
-  ])('refuses %j as %s', (account, block) => {
-    expect(findAccountPostingBlock(account)).toBe(block);
-  });
-
-  it('names the parent first when the account is also out of use and locked', () => {
-    const account = { isPostable: false, status: CatalogStatus.INACTIVE, postingLocked: true };
-
-    expect(findAccountPostingBlock(account)).toBe(EAccountPostingBlock.NotLeaf);
-  });
-});
+import { EJournalIssueCode } from '@finny/shared';
+import { IAttachmentRule, isAttachmentRequired, pickPostingPeriod } from './ledger-catalog.rules';
 
 describe('pickPostingPeriod', () => {
   const FIRST = '2026-07-01';

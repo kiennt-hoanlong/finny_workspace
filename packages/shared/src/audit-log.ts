@@ -96,6 +96,8 @@ export const EAuditObjectType = {
   FiscalYear: 'FISCAL_YEAR',
   /** FIN-02: a period locked, reopened or checked (UC 4.4). */
   AccountingPeriod: 'ACCOUNTING_PERIOD',
+  /** FIN-02: a row of the lookup of old MISA accounts (UC 4.6). */
+  MisaAccount: 'MISA_ACCOUNT',
   /** FIN-02: a currency (UC 4.13). */
   Currency: 'CURRENCY',
   /** FIN-02: a cash box, bank account or e-wallet of a company (UC 4.16). */
