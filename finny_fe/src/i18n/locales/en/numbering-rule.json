@@ -55,13 +55,15 @@
     "delete": "Delete",
     "more": "More actions for {{name}}",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "dialog": {
     "setupTitle": "Set up numbering of {{name}}",
     "setupDescription": "Pick a suggested way, type the latest document number so the system recognises the pattern, or type your own pattern.",
     "journalDescription": "Type your own pattern.",
     "changeTitle": "Change from date: {{name}}",
+    "lockedDeleteTitle": "The numbering rule of {{name}} cannot be deleted",
     "changeDescription": {
       "YEARLY": "The rule in use restarts every year. The new rule applies to documents dated from its effective date.",
       "MONTHLY": "The rule in use restarts every month. The new rule applies to documents dated from its effective date.",

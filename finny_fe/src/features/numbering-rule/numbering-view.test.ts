@@ -171,11 +171,20 @@ describe('numbering-view', () => {
       });
     });
 
-    it('R35 Đổi từ ngày and no Xóa on a locked rule', () => {
-      expect(getNumberingRowActions(makeRow([makeRule({ isLocked: true })]), all)).toEqual({
+    it('R35 R42 Đổi từ ngày and Xóa on a locked rule, stored or suggested', () => {
+      const rule = makeRule({ isLocked: true });
+      expect(getNumberingRowActions(makeRow([rule]), all)).toEqual({
         primary: 'changeFromDate',
-        deletable: null,
+        deletable: rule,
       });
+      const suggestion = makeRule({ id: null, isLocked: true });
+      expect(getNumberingRowActions(makeRow([suggestion]), all).deletable).toBe(suggestion);
+    });
+
+    it('R42 no Xóa on a locked rule without the Xóa right', () => {
+      const row = makeRow([makeRule({ isLocked: true })]);
+      const actions = getNumberingRowActions(row, { canUpdate: true, canDelete: false });
+      expect(actions).toEqual({ primary: 'changeFromDate', deletable: null });
     });
 
     it('no Xóa on a suggestion with no row', () => {

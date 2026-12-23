@@ -183,7 +183,7 @@ export const getChangeDefaultDate = (cycle: ENumberResetCycle, today: string): s
 
 export interface INumberingRowActions {
   primary: Extract<TNumberingRowAction, 'setup' | 'changeFromDate'> | null;
-  /** Xóa: only a stored rule that gave no number (QT-73 a). */
+  /** Xóa: a stored rule; on a locked one the press only tells Xóa 2a (QT-73 a). */
   deletable: INumberingRuleView | null;
 }
 
@@ -195,7 +195,7 @@ export const getNumberingRowActions = (
   const rule = getCurrentRule(row);
   if (!rule) return { primary: null, deletable: null };
   const primary = rule.isLocked ? 'changeFromDate' : 'setup';
-  const isDeletable = canDelete && !rule.isLocked && rule.id !== null;
+  const isDeletable = canDelete && (rule.isLocked || rule.id !== null);
   return { primary: canUpdate ? primary : null, deletable: isDeletable ? rule : null };
 };
 

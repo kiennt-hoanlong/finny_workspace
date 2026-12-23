@@ -248,3 +248,8 @@
   flex-wrap: wrap;
   gap: var(--mindra-space-1-5);
 }
+
+.blockedIcon {
+  width: var(--mindra-space-6);
+  height: var(--mindra-space-6);
+}

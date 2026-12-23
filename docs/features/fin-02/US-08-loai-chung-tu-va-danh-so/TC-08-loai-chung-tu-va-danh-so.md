@@ -1,5 +1,5 @@
-Last run: 2026-12-22
-Last synced: 2026-12-22
+Last run: 2026-12-23
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần cấp số của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.10, 4.17, QT-43 đến QT-46, QT-70 đến QT-76, QT-93, Bảng 3.1 dòng 25 (bản 61eeb22); sequences.md#19, #20 -->
@@ -143,7 +143,7 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 | R39 | Đổi từ ngày, 5a đến 5h | Quy tắc PC đã khóa; đổi từ 01/01/2028 với mẫu thiếu năm, chu kỳ Theo năm | Không lưu, câu 5b | PASS | artifacts/R39-buoc-1-cau-5b.png |
 | R40 | Đổi từ ngày 3c | API: quy tắc GBN Không đánh lại mẫu Tiền tố, gạch ngang, Năm 4 số, gạch ngang, Số thứ tự đã cấp GBN-2028-00001; đổi từ hôm nay sang Theo năm cùng mẫu, độ dài | Không lưu, câu 3c nêu GBN-2028-00001 | PASS | |
 | R41 | QT-73 e | API: Đổi từ ngày với số bắt đầu 5 | Không lưu, số bắt đầu của quy tắc đổi từ ngày phải là 1 | PASS | |
-| R42 | Xóa 2a | KTT có quyền Xóa và Sửa bấm Xóa ở quy tắc PC đã khóa (API); người có quyền Xóa không có Sửa | Không xóa; câu Xóa 2a bản Đổi từ ngày; bản nhờ người có quyền Sửa cho người không có Sửa | PASS | |
+| R42 | Xóa 2a | KTT có quyền Xóa và Sửa bấm Xóa ở quy tắc PC đã khóa (màn hình và API); người có quyền Xóa không có Sửa | Nút Xóa vẫn hiện; bấm thì hiện ngay câu Xóa 2a, không hỏi xác nhận, không xóa; bản Đổi từ ngày cho người có quyền Sửa, bản nhờ người có quyền Sửa cho người không có Sửa | PASS | artifacts/R42-buoc-1-hop-chua-xoa-duoc-co-quyen-sua.png, artifacts/R42-buoc-2-hop-chua-xoa-duoc-khong-quyen-sua.png |
 | R43 | Đổi từ ngày 3a | Quy tắc MD Theo tháng đã khóa; đổi từ 15/01/2027 (giờ giả 10/01/2027) | Không lưu, câu 3a bản theo tháng | PASS | |
 | R44 | Xóa | Ở hộp xóa quy tắc bấm Không | Không xóa, không ghi nhật ký | PASS | artifacts/R44-buoc-1-hop-xoa-quy-tac.png, artifacts/R44-buoc-2-bam-khong-van-con.png |
 | R45 | Phân quyền | API: KTT làm việc ở HL sửa, xóa quy tắc của MD bằng id | Bị từ chối, không đổi gì | PASS | |
@@ -185,7 +185,7 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 - Dữ liệu, giờ giả: chạy bản backend thứ hai ở cổng 4018 (cùng DB, tắt việc chạy theo lịch, Date dời bằng `--require fake-now.cjs`), đã tắt sau khi chạy. R43 giờ giả 10/01/2027 10:00 giờ Việt Nam. E26 dời một ngày và sang năm 2027 vì quy tắc nào cũng bắt đầu 01/01/2027: giờ giả 16/03/2027 00:30 giờ Việt Nam (15/03 UTC), đổi SGBN từ 15/03/2027 bị câu 3b, từ 16/03/2027 lưu được. Với giờ thật, đổi SGBN từ hôm nay 22/12/2026 bị trả câu 5g "Giấy báo nợ S đã có quy tắc đánh số hiệu lực từ ngày 22/12/2026", câu này sai sự thật (quy tắc có từ 01/01/2027).
 - R37: ngày "hôm qua" dời thành 21/12/2026.
 - E23: lọc không ra dòng kiểm ở Công ty Thử nghiệm, lọc Đã khóa.
-- R42, R45, R47, R29, R36, R41, R40, E26, R43, E28, E29: kiểm bằng lệnh gửi thẳng; câu tiếng Việt suy từ mã lỗi và `mentions` theo `numbering-error-text.ts` và locale `numbering-rule.json` (R42: người không có Sửa nhận bản "nhờ người có quyền Sửa" vì `canUpdate` false; màn hình không hiện nút Xóa ở quy tắc đã khóa).
+- R42, R45, R47, R29, R36, R41, R40, E26, R43, E28, E29: kiểm bằng lệnh gửi thẳng; câu tiếng Việt suy từ mã lỗi và `mentions` theo `numbering-error-text.ts` và locale `numbering-rule.json` (R42: người không có Sửa nhận bản "nhờ người có quyền Sửa" vì `canUpdate` false).
 - H31, H32, H36, E19, E27, E28: ghi sổ FIN-13 qua API `POST /journal-entries` (post: true); bút toán CX của H36 lưu nháp rồi ghi sổ bằng `POST /journal-entries/:id/post`.
 - Chạy lại 22/12/2026 (H30, H32, H37, E24, E25, E27, R32, R37, R38, R39) sau bản sửa Đổi từ ngày (Lưu kiểm trước bằng `checkOnly`, rồi mới hỏi): dữ liệu mới vì lần chạy trước đã đổi các quy tắc. Thêm loại chứng từ RPC "Phiếu chi R" (thay PC: gợi ý Theo năm ở HL, khóa bằng hai phiếu tới RPC-2027-00002) cho H30, E24, R38, R39; RPT "Phiếu thu R" (thay PT) ở Mindra cho H32 (quy tắc tiền tố PT, Tiền tố, gạch ngang, Số thứ tự, Không đánh lại, số bắt đầu 346, ghi sổ 5 phiếu tới PT-000350) và ở HL cho R32 (hộp Thiết lập, không lưu); RGBN "Giấy báo nợ R" (thay GBN) ở HL cho R37, E25 (quy tắc tiền tố GBN, Không đánh lại, khóa bằng GBN-000001); RTU "Giấy đề nghị tạm ứng R" (thay TU) ở HL cho E27 (gợi ý khóa bằng RTU-2027-00001, chưa có dòng quy tắc). H37 dùng Số bút toán của Mindra (gợi ý BT đã cấp tới BT-2027-00014, chưa đổi) vì HL đã đổi số bút toán từ 01/01/2028 ở lần chạy trước; tiền tố mới BTM.
 - Chạy lại: ở mọi case Đổi từ ngày, bấm Lưu với ngày hoặc mẫu sai thì câu báo hiện trong hộp, không mở hộp hỏi và không lưu (R37 câu 3b, R38 câu 3a, R39 câu 5b); hợp lệ thì hộp hỏi "Đổi cách đánh số <tên> từ ngày <ngày>?" mở. Dòng mô tả của hộp theo Figma: "Quy tắc đang dùng đánh lại theo năm, đã cấp tới RPC-2027-00002. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực." (bản không đánh lại ở R37, H32).
@@ -195,3 +195,4 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 - E25 (chạy lại): bản backend 4018 giờ giả 16/03/2027 10:00 giờ Việt Nam, đổi RGBN của HL từ hôm nay 16/03/2027 sang Tiền tố, gạch ngang, Năm 4 số, gạch ngang, Số thứ tự, Theo năm qua lệnh gửi thẳng: `checkOnly=true` trả 200 không lưu, lệnh thật lưu, số bắt đầu 1, quy tắc cũ hết hiệu lực 15/03/2027; bản 4018 đã tắt.
 - E27 (chạy lại): sau khi đổi RTU từ 01/01/2028 sang Tiền tố, gạch ngang, Số thứ tự, Không đánh lại, FIN-13 ghi sổ phiếu ngày 30/12/2027 nhận RTU-2027-00002 (gợi ý cũ), phiếu ngày 03/01/2028 nhận RTU-000001.
 - H37 (chạy lại): sau khi đổi, số bút toán năm 2027 của Mindra giữ nguyên (BT-2027-00013, BT-2027-00014); quy tắc BT cũ hết hiệu lực 31/12/2027.
+- R42 (chạy lại 23/12/2026, theo trả lời của BA ở issue #53): nút Xóa hiện cả ở quy tắc đã khóa, bấm thì hộp "Chưa xóa được quy tắc đánh số Phiếu chi" hiện ngay câu 2a. Dữ liệu: đặt `lockedAt` cho quy tắc PC bằng SQL thay cho ghi sổ; bản không có quyền Sửa kiểm bằng cách tắt ô Sửa FIN-02 của mọi vai trò. Gợi ý đã khóa (PT) và quy tắc chưa khóa (GBN) cũng đã bấm thử. Ảnh của các case khác chụp trước khi có nút này ở dòng đã khóa.

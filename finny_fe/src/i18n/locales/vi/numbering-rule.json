@@ -55,13 +55,15 @@
     "delete": "Xóa",
     "more": "Thao tác khác của {{name}}",
     "save": "Lưu",
-    "cancel": "Hủy"
+    "cancel": "Hủy",
+    "close": "Đóng"
   },
   "dialog": {
     "setupTitle": "Thiết lập đánh số {{name}}",
     "setupDescription": "Chọn một cách gợi ý, gõ số chứng từ gần nhất để hệ thống nhận ra mẫu, hoặc gõ mẫu riêng.",
     "journalDescription": "Gõ mẫu riêng.",
     "changeTitle": "Đổi từ ngày: {{name}}",
+    "lockedDeleteTitle": "Chưa xóa được quy tắc đánh số {{name}}",
     "changeDescription": {
       "YEARLY": "Quy tắc đang dùng đánh lại theo năm. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.",
       "MONTHLY": "Quy tắc đang dùng đánh lại theo tháng. Quy tắc mới chỉ áp dụng cho chứng từ có ngày từ ngày hiệu lực.",

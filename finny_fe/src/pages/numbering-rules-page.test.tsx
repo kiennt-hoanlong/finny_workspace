@@ -253,13 +253,12 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(screen.getByText('Hãy nhờ người có quyền Sửa đổi từ ngày')).toBeInTheDocument();
     });
 
-    it('R35 gives a locked rule Đổi từ ngày, no Thiết lập, no Xóa, and the 2a text', async () => {
+    it('R35 gives a locked rule Đổi từ ngày, no Thiết lập, and the 2a text', async () => {
       renderNumbering();
 
       const pc = await rowOf('Phiếu chi');
       expect(within(pc).getByRole('button', { name: 'Đổi từ ngày' })).toBeInTheDocument();
       expect(within(pc).queryByRole('button', { name: 'Thiết lập' })).not.toBeInTheDocument();
-      expect(within(pc).queryByRole('button', { name: /Thao tác khác/ })).not.toBeInTheDocument();
       expect(screen.getByText('Quy tắc đã dùng để cấp số nên không sửa được')).toBeInTheDocument();
       expect(screen.getByText('Hãy bấm Đổi từ ngày để đặt cách đánh số mới')).toBeInTheDocument();
     });
@@ -678,7 +677,33 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('R42 tells Xóa 2a in the question', async () => {
+    it.each([
+      {
+        who: 'with Sửa',
+        actions: [View, Update, Delete],
+        text: 'Quy tắc đã dùng để cấp số nên không xóa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới',
+      },
+      {
+        who: 'without Sửa',
+        actions: [View, Delete],
+        text: 'Quy tắc đã dùng để cấp số nên không xóa được. Hãy nhờ người có quyền Sửa đổi từ ngày',
+      },
+    ])('R42 tells Xóa 2a at once on a locked rule, asking nothing: $who', async (given) => {
+      renderNumbering({ actions: given.actions });
+
+      await press('Thao tác khác của Phiếu chi', await rowOf('Phiếu chi'));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
+
+      const box = await screen.findByRole('dialog', {
+        name: 'Chưa xóa được quy tắc đánh số Phiếu chi',
+      });
+      expect(within(box).getByText(given.text)).toBeInTheDocument();
+      expect(within(box).queryByRole('button', { name: 'Xóa' })).not.toBeInTheDocument();
+      await press('Đóng', box);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('R42 tells Xóa 2a in the question when the rule was locked meanwhile', async () => {
       renderNumbering();
       server.use(
         http.delete('*/api/backend/numbering-rules/:id', () =>

@@ -1,11 +1,23 @@
+import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useWritePermission } from '@/features/access';
 import { ConfirmQuestionDialog } from '@/features/approval';
-import { formatIsoAsVnDate } from '@mindra-ui';
+import {
+  Button,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  formatIsoAsVnDate,
+  LockIcon,
+} from '@mindra-ui';
 
 import { useDeleteNumberingMutation } from '../hooks';
 import { useNumberingErrorText } from '../use-numbering-error-text';
 import { NumberingRuleDialog } from './numbering-rule-dialog';
+import styles from './numbering-rule.module.css';
 
 import type { INumberingRow, INumberingRuleView } from '@finny/shared';
 
@@ -52,6 +64,36 @@ const DeleteNumberingQuestion = ({ row, rule, onClose, onDone }: IDeleteQuestion
   );
 };
 
+interface ILockedRuleDialogProps {
+  row: INumberingRow;
+  onClose: () => void;
+}
+
+/** Xóa 2a on a rule that gave numbers: told at once, with no question before it. */
+const LockedNumberingDialog = ({ row, onClose }: ILockedRuleDialogProps) => {
+  const { t } = useTranslation('numberingRule');
+  const canUpdate = useWritePermission(EAuditModule.Fin02, EPermissionAction.Update);
+  const name = row.voucherType?.name ?? t('journalName');
+  const version = canUpdate ? 'update' : 'view';
+
+  return (
+    <Dialog open className={styles.dialog} onOpenChange={onClose}>
+      <DialogHeader>
+        <LockIcon aria-hidden="true" className={styles.blockedIcon} />
+        <DialogTitle>{t('dialog.lockedDeleteTitle', { name })}</DialogTitle>
+        <DialogDescription>
+          {t(`error.${EApiErrorCode.NumberingRuleInUse}.${version}`)}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button onClick={onClose} variant="outline">
+          {t('action.close')}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+};
+
 /** The dialog a press on the list opened. */
 export const NumberingDialogs = ({
   dialog,
@@ -60,6 +102,9 @@ export const NumberingDialogs = ({
   onDone,
 }: INumberingDialogsProps) => {
   if (dialog === null) return null;
+  if (dialog.kind === 'delete' && dialog.rule.isLocked) {
+    return <LockedNumberingDialog onClose={onClose} row={dialog.row} />;
+  }
   if (dialog.kind === 'delete') {
     return (
       <DeleteNumberingQuestion
