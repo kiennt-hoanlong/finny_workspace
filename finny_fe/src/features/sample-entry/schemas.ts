@@ -1,0 +1,80 @@
+import {
+  ECatalogStatus,
+  EEntryAmountMethod,
+  SAMPLE_ENTRY_CODE_MAX_LENGTH,
+  SAMPLE_ENTRY_CODE_PATTERN,
+  SAMPLE_ENTRY_NAME_MAX_LENGTH,
+  SAMPLE_ENTRY_TEXT_MAX_LENGTH,
+} from '@finny/shared';
+import { z } from 'zod';
+
+import type { ISampleEntry, ISampleEntryNextCode } from '@finny/shared';
+
+const refSchema = z.object({ id: z.string(), code: z.string(), name: z.string() });
+
+export const sampleEntrySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  voucherType: refSchema.nullable(),
+  expenseItem: refSchema.nullable(),
+  description: z.string().nullable(),
+  keywords: z.string().nullable(),
+  isSeeded: z.boolean(),
+  isUsed: z.boolean(),
+  status: z.enum(ECatalogStatus),
+  lines: z.array(
+    z.object({
+      lineNo: z.number().int(),
+      debitAccount: refSchema,
+      creditAccount: refSchema,
+      amountMethod: z.enum(EEntryAmountMethod).nullable(),
+      description: z.string().nullable(),
+    }),
+  ),
+  updatedAt: z.string(),
+}) satisfies z.ZodType<ISampleEntry>;
+
+export const sampleEntryListSchema = z.array(sampleEntrySchema);
+
+export const sampleEntryNextCodeSchema = z.object({
+  code: z.string(),
+}) satisfies z.ZodType<ISampleEntryNextCode>;
+
+/** Values of a select left empty: no voucher type, expense item, account or amount method. */
+const choice = z.string();
+
+/**
+ * A row of Bảng 4.11b. An empty account is answered by the backend with 4c, after 4d, 4e, 4a,
+ * 4b: the form leaves it, so the sentence shown is the first of the diagram.
+ */
+export const sampleEntryLineFormSchema = z.object({
+  lineNo: z.number().int().min(1, 'error.lineNoInvalid'),
+  debitAccountId: choice,
+  creditAccountId: choice,
+  amountMethod: z.union([z.enum(EEntryAmountMethod), z.literal('')]),
+  description: z.string().max(SAMPLE_ENTRY_TEXT_MAX_LENGTH),
+});
+
+/**
+ * "Thêm nghiệp vụ mẫu" and "Sửa" (Bảng 4.11a). The browser checks what the field alone decides
+ * (MSG-CHUNG-14, MSG-CHUNG-19, lengths); the name and the lines go to the diagram of bước 4.
+ */
+export const sampleEntryFormSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, 'error.codeRequired')
+    .max(SAMPLE_ENTRY_CODE_MAX_LENGTH)
+    .regex(SAMPLE_ENTRY_CODE_PATTERN, 'error.codeCharacters'),
+  name: z.string().max(SAMPLE_ENTRY_NAME_MAX_LENGTH),
+  voucherTypeId: choice,
+  expenseItemId: choice,
+  description: z.string().max(SAMPLE_ENTRY_TEXT_MAX_LENGTH),
+  keywords: z.string().max(SAMPLE_ENTRY_TEXT_MAX_LENGTH),
+  lines: z.array(sampleEntryLineFormSchema),
+});
+
+export type TSampleEntryFormValues = z.infer<typeof sampleEntryFormSchema>;
+
+export type TSampleEntryLineFormValues = z.infer<typeof sampleEntryLineFormSchema>;

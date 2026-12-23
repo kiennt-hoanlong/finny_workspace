@@ -44,10 +44,21 @@ const CATALOG_USE_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUsedByCashSource,
   EApiErrorCode.AccountUsedByPendingCashSource,
   EApiErrorCode.AccountUsedByExpenseItem,
+  EApiErrorCode.AccountUsedBySampleEntry,
+  EApiErrorCode.AccountUsedByDefaultAccount,
 ]);
 
 /** A count the backend sends in the place of codes the viewer may not see (UC 4.2 1c). */
 const COUNT_PATTERN = /^\d+$/;
+
+/** A default account row the backend names as "voucher type name|LINE_ROLE" (US-09). */
+const describeDefaultAccountRow = (row: string, t: TFunction<'account'>): string => {
+  const [voucherType = '', lineRole = ''] = row.split('|');
+  return t('defaultAccountUse.row', {
+    voucherType: voucherType === '' ? t('defaultAccountUse.anyVoucherType') : voucherType,
+    lineRole: t(`defaultAccountUse.lineRole.${lineRole}`, { defaultValue: lineRole }),
+  });
+};
 
 /**
  * UC 4.2 1c, issue #25 câu 9: the cash sources or expense items that use the account, by code, or
@@ -61,7 +72,11 @@ const describeCatalogUse = (
   const [only] = sources;
   const isCount = sources.length === 1 && only !== undefined && COUNT_PATTERN.test(only);
   const key = isCount ? `error.${code}_COUNT` : `error.${code}`;
-  return t(key, { code: account, sources: sources.join(', '), count: Number(only) });
+  const names =
+    code === EApiErrorCode.AccountUsedByDefaultAccount
+      ? sources.map((row) => describeDefaultAccountRow(row, t)).join('; ')
+      : sources.join(', ');
+  return t(key, { code: account, sources: names, count: Number(only) });
 };
 
 /** The sentence of a failed request on the chart, word for word as UC 4.1 and 4.2 write it. */

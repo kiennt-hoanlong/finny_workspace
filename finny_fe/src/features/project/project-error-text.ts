@@ -1,6 +1,6 @@
 import { EApiErrorCode, ECatalogStatus, EExpenseItemStatus, EProjectStatus } from '@finny/shared';
 
-import { getErrorTextKey, isApiError } from '@/lib';
+import { getErrorTextKey, isApiError, isConnectionLost } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -86,11 +86,6 @@ const describeTextField = (
       return null;
   }
 };
-
-/** NFR 7: no answer from Finny, here or behind this app's server; what was typed stays. */
-const isConnectionLost = (error: unknown): boolean =>
-  error instanceof TypeError ||
-  (isApiError(error) && error.code === EApiErrorCode.UpstreamUnavailable);
 
 /** The sentence of a failed request on the projects, word for word as UC 4.15 writes it. */
 export const getProjectErrorText = (error: unknown, context: IProjectErrorTextContext): string => {

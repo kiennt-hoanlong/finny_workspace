@@ -18,5 +18,6 @@ import { ExpenseItemsController } from './expense-items.controller';
     ExpenseItemWritesService,
     ExpenseItemStatusService,
   ],
+  exports: [ExpenseItemReadsService],
 })
 export class ExpenseItemsModule {}

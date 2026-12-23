@@ -120,6 +120,10 @@ export const EAuditObjectType = {
   VoucherAttachmentRule: 'VOUCHER_ATTACHMENT_RULE',
   /** FIN-02: how a company numbers a voucher type or its entries (UC 4.17). */
   NumberingRule: 'NUMBERING_RULE',
+  /** FIN-02: a sample transaction with its lines (UC 4.11). */
+  SampleEntry: 'SAMPLE_ENTRY',
+  /** FIN-02: a default account row, shared or a company's own (UC 4.12). */
+  DefaultAccount: 'DEFAULT_ACCOUNT',
   /** A refused attempt that is about a screen, not a record. */
   Screen: 'SCREEN',
   /** A run of a scheduled job (00:00, 02:00, the monthly report). */

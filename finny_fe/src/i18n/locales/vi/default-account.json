@@ -1,0 +1,125 @@
+{
+  "page": {
+    "title": "Tài khoản ngầm định",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Tài khoản ngầm định",
+    "cardHint": "Dòng riêng của pháp nhân được xét trước dòng dùng chung"
+  },
+  "filter": {
+    "scope": "Phạm vi",
+    "voucherType": "Loại chứng từ",
+    "lineRole": "Vai trò dòng",
+    "status": "Trạng thái",
+    "all": "Tất cả"
+  },
+  "column": {
+    "scope": "Phạm vi",
+    "voucherType": "Loại chứng từ",
+    "transactionKind": "Loại nghiệp vụ",
+    "lineRole": "Vai trò dòng",
+    "side": "Bên",
+    "account": "Tài khoản",
+    "status": "Trạng thái",
+    "actions": "Thao tác"
+  },
+  "field": {
+    "scope": "Phạm vi",
+    "company": "Pháp nhân",
+    "voucherType": "Loại chứng từ",
+    "anyVoucherType": "Mọi loại chứng từ",
+    "transactionKind": "Loại nghiệp vụ",
+    "anyTransactionKind": "Mọi loại nghiệp vụ",
+    "blankHint": "Để trống là áp dụng cho mọi loại",
+    "lineRole": "Vai trò dòng",
+    "lineRolePlaceholder": "Chọn vai trò dòng",
+    "side": "Bên",
+    "sidePlaceholder": "Chọn bên",
+    "account": "Tài khoản",
+    "accountPlaceholder": "Chọn tài khoản",
+    "accountSharedHint": "Dòng dùng chung chỉ chọn được tài khoản dùng chung",
+    "accountCompanyHint": "Dòng riêng chọn được cả tài khoản riêng của {{company}}",
+    "accountChoice": "{{code}} - {{name}}"
+  },
+  "scope": {
+    "SHARED": "Dùng chung cả nhóm",
+    "COMPANY": "Riêng",
+    "companyRow": "Riêng {{company}}"
+  },
+  "anyVoucherType": "Mọi loại",
+  "anyTransactionKind": "Mọi loại",
+  "transactionKind": {
+    "CUSTOMER_RECEIPT": "Thu tiền khách hàng",
+    "SUPPLIER_PAYMENT": "Trả nhà cung cấp",
+    "ADVANCE": "Tạm ứng",
+    "ADVANCE_SETTLEMENT": "Hoàn ứng",
+    "TAX_PAYMENT": "Nộp thuế",
+    "INTERNAL_TRANSFER": "Chuyển tiền nội bộ",
+    "OTHER_RECEIPT": "Thu khác",
+    "OTHER_PAYMENT": "Chi khác"
+  },
+  "lineRole": {
+    "CASH": "Tiền",
+    "PAYABLE": "Phải trả",
+    "RECEIVABLE": "Phải thu",
+    "ADVANCE": "Tạm ứng",
+    "INPUT_VAT": "Thuế giá trị gia tăng đầu vào",
+    "OUTPUT_VAT": "Thuế giá trị gia tăng đầu ra",
+    "REVENUE": "Doanh thu",
+    "REVENUE_DEDUCTION": "Giảm trừ doanh thu",
+    "EXPENSE": "Chi phí",
+    "FX_GAIN": "Lãi chênh lệch tỷ giá",
+    "FX_LOSS": "Lỗ chênh lệch tỷ giá"
+  },
+  "side": {
+    "DEBIT": "Nợ",
+    "CREDIT": "Có"
+  },
+  "status": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng",
+    "ALL": "Tất cả"
+  },
+  "action": {
+    "add": "Thêm",
+    "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "reactivate": "Dùng lại",
+    "cancel": "Hủy",
+    "save": "Lưu"
+  },
+  "dialog": {
+    "addTitle": "Thêm tài khoản ngầm định",
+    "editTitle": "Sửa tài khoản ngầm định",
+    "description": "Chỉ áp dụng cho chứng từ lập sau lúc lưu; chứng từ và bút toán đã có giữ nguyên.",
+    "deactivateQuestion": "Ngừng dùng tài khoản ngầm định {{voucherType}}, {{lineRole}}?",
+    "deactivateConsequence": "Dòng này sẽ không còn được dùng để điền sẵn tài khoản"
+  },
+  "notice": {
+    "added": "Đã thêm tài khoản ngầm định {{voucherType}}, {{lineRole}}, {{side}} {{account}}",
+    "saved": "Đã lưu tài khoản ngầm định {{voucherType}}, {{lineRole}}",
+    "deactivated": "Đã ngừng dùng tài khoản ngầm định {{voucherType}}, {{lineRole}}",
+    "reactivated": "Đã dùng lại tài khoản ngầm định {{voucherType}}, {{lineRole}}"
+  },
+  "empty": {
+    "filtered": "Không có tài khoản ngầm định phù hợp",
+    "none": "Chưa có tài khoản ngầm định nào"
+  },
+  "error": {
+    "required": {
+      "lineRole": "Chưa chọn Vai trò dòng. Hãy chọn Vai trò dòng",
+      "side": "Chưa chọn Bên. Hãy chọn Bên",
+      "accountId": "Chưa nhập Tài khoản. Hãy nhập Tài khoản"
+    },
+    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
+    "DEFAULT_ACCOUNT_TAKEN": "Đã có tài khoản ngầm định cho tổ hợp này. Hãy sửa dòng đã có",
+    "DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED": "Tài khoản {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+    "DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE": "Loại chứng từ {{code}} đã ngừng dùng. Hãy chọn loại chứng từ khác",
+    "statusChanged": {
+      "ACTIVE": "Dòng tài khoản ngầm định này đang dùng. Hãy tải lại trang để xem trạng thái mới",
+      "INACTIVE": "Dòng tài khoản ngầm định này đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới"
+    },
+    "statusChangedAny": "Việc này vừa được người khác làm. Hãy tải lại trang để xem trạng thái mới"
+  }
+}

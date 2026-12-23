@@ -392,6 +392,34 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     expect(box).toHaveValue('VP1');
   });
 
+  it('R05 typing goes on at the caret after a dropped character', async () => {
+    renderExpenseItems([VP]);
+    await rowOf('VP');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+    const box = within(screen.getByRole('dialog', { name: 'Thêm hạng mục' })).getByLabelText(
+      'Mã hạng mục',
+    );
+    await userEvent.type(box, 'VP060');
+
+    await userEvent.type(box, '#5', { initialSelectionStart: 3 });
+
+    expect(box).toHaveValue('VP0560');
+  });
+
+  it('R05 a paste stays as it is in the code box', async () => {
+    renderExpenseItems([VP]);
+    await rowOf('VP');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục' }));
+    const box = within(screen.getByRole('dialog', { name: 'Thêm hạng mục' })).getByLabelText(
+      'Mã hạng mục',
+    );
+
+    await userEvent.click(box);
+    await userEvent.paste('VP 1!');
+
+    expect(box).toHaveValue('VP 1!');
+  });
+
   it('Figma 743:106470: the documents are a table with the four columns of Bảng 4.8b', async () => {
     renderExpenseItems([VP]);
     await rowOf('VP');

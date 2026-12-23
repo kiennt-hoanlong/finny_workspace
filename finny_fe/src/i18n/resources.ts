@@ -7,6 +7,7 @@ import enCashSource from './locales/en/cash-source.json';
 import enCommon from './locales/en/common.json';
 import enCompany from './locales/en/company.json';
 import enCurrency from './locales/en/currency.json';
+import enDefaultAccount from './locales/en/default-account.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
 import enExpenseItem from './locales/en/expense-item.json';
@@ -22,6 +23,7 @@ import enProfile from './locales/en/profile.json';
 import enProject from './locales/en/project.json';
 import enReconciliation from './locales/en/reconciliation.json';
 import enRole from './locales/en/role.json';
+import enSampleEntry from './locales/en/sample-entry.json';
 import enUser from './locales/en/user.json';
 import enVoucherType from './locales/en/voucher-type.json';
 import viAccessReview from './locales/vi/access-review.json';
@@ -33,6 +35,7 @@ import viCashSource from './locales/vi/cash-source.json';
 import viCommon from './locales/vi/common.json';
 import viCompany from './locales/vi/company.json';
 import viCurrency from './locales/vi/currency.json';
+import viDefaultAccount from './locales/vi/default-account.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
 import viExpenseItem from './locales/vi/expense-item.json';
@@ -48,6 +51,7 @@ import viProfile from './locales/vi/profile.json';
 import viProject from './locales/vi/project.json';
 import viReconciliation from './locales/vi/reconciliation.json';
 import viRole from './locales/vi/role.json';
+import viSampleEntry from './locales/vi/sample-entry.json';
 import viUser from './locales/vi/user.json';
 import viVoucherType from './locales/vi/voucher-type.json';
 
@@ -81,6 +85,8 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     accountingPolicy: viAccountingPolicy,
     voucherType: viVoucherType,
     numberingRule: viNumberingRule,
+    sampleEntry: viSampleEntry,
+    defaultAccount: viDefaultAccount,
   },
   en: {
     common: enCommon,
@@ -109,5 +115,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     accountingPolicy: enAccountingPolicy,
     voucherType: enVoucherType,
     numberingRule: enNumberingRule,
+    sampleEntry: enSampleEntry,
+    defaultAccount: enDefaultAccount,
   },
 };

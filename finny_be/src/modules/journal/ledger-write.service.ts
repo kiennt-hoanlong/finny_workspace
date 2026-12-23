@@ -74,6 +74,8 @@ export class LedgerWriteService {
    * It locks in the order every module follows, so that two transactions never wait for each
    * other: the books (done here), the entries by id, the periods by date, the accounts, fund
    * sources and numbering rules by id, the number sequences, and the audit log last (done here).
+   * The sample entry of an entry is held FOR KEY SHARE before or after its period: work that locks
+   * a sample entry for update must not lock a period too.
    *
    * A unique index that refuses a row leaves the transaction unusable: catch it around `run`.
    */

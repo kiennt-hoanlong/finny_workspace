@@ -189,12 +189,32 @@
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Account {{code}} belongs to cash source {{sources}}, which waits for the CEO. Wait for the decision or ask the requester to withdraw it",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Account {{code}} belongs to {{count}} cash sources waiting for the CEO. Wait for the decision or ask the requester to withdraw them",
     "ACCOUNT_UNLOCK_REGULATION_REQUIRED": "No regulation chosen as the ground for unlocking. Choose an accounting regulation",
-    "ACCOUNT_UNLOCK_REGULATION_INVALID": "This regulation cannot ground the account. Choose one of the company that owns the account, of Hoan Long for a shared account"
+    "ACCOUNT_UNLOCK_REGULATION_INVALID": "This regulation cannot ground the account. Choose one of the company that owns the account, of Hoan Long for a shared account",
+    "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Account {{code}} is used by sample transaction {{sources}}. Change the account or deactivate those first",
+    "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Account {{code}} is used by default account {{sources}}. Change the account or deactivate those first",
+    "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Account {{code}} is used by {{count}} default accounts. Change the account or deactivate those first"
   },
   "regulationMissing": {
     "title": "No regulation on accounts",
     "description": "An account added beyond Appendix II of Circular 99 must be written in an accounting regulation. There is no regulation on accounts yet. Declare one or choose Save anyway",
     "saveAnyway": "Save anyway",
     "declare": "Declare a regulation"
+  },
+  "defaultAccountUse": {
+    "row": "{{voucherType}}, {{lineRole}}",
+    "anyVoucherType": "Any voucher type",
+    "lineRole": {
+      "CASH": "Cash",
+      "PAYABLE": "Payable",
+      "RECEIVABLE": "Receivable",
+      "ADVANCE": "Advance",
+      "INPUT_VAT": "Input VAT",
+      "OUTPUT_VAT": "Output VAT",
+      "REVENUE": "Revenue",
+      "REVENUE_DEDUCTION": "Revenue deduction",
+      "EXPENSE": "Expense",
+      "FX_GAIN": "Exchange gain",
+      "FX_LOSS": "Exchange loss"
+    }
   }
 }

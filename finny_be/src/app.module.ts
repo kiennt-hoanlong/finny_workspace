@@ -22,6 +22,7 @@ import { CashSourcesModule } from './modules/cash-sources/cash-sources.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { ControlSettingsModule } from './modules/control-settings/control-settings.module';
 import { CurrenciesModule } from './modules/currencies/currencies.module';
+import { DefaultAccountsModule } from './modules/default-accounts/default-accounts.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { EmployeesModule } from './modules/employees/employees.module';
 import { ExpenseItemsModule } from './modules/expense-items/expense-items.module';
@@ -34,6 +35,7 @@ import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { SampleEntriesModule } from './modules/sample-entries/sample-entries.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UserAdminModule } from './modules/users/user-admin.module';
@@ -98,6 +100,8 @@ import { RedisModule } from './redis/redis.module';
     CurrenciesModule,
     ExpenseItemsModule,
     ProjectsModule,
+    SampleEntriesModule,
+    DefaultAccountsModule,
     ApprovalsModule,
     CashSourcesModule,
     AccountingRegulationsModule,

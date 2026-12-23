@@ -1,4 +1,9 @@
-import { IVoucherType, IVoucherTypeDetail, IVoucherTypeListQuery } from '@finny/shared';
+import {
+  ECatalogStatus,
+  IVoucherType,
+  IVoucherTypeDetail,
+  IVoucherTypeListQuery,
+} from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -41,6 +46,18 @@ export class VoucherTypeReadsService {
 
   async findSummary(id: string): Promise<IVoucherType> {
     return toVoucherTypeView(await this.findRow(this.prisma, id));
+  }
+
+  /** For a catalogue that points to the type (QT-02 b); `null` when it is unknown. */
+  async findLinkFact(
+    client: TClient,
+    id: string,
+  ): Promise<{ code: string; isActive: boolean } | null> {
+    const row = await client.voucherType.findUnique({
+      where: { id },
+      select: { code: true, status: true },
+    });
+    return row && { code: row.code, isActive: row.status === ECatalogStatus.Active };
   }
 
   async findRow(client: TClient, id: string): Promise<TVoucherTypeRow> {
