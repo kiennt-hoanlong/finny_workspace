@@ -107,12 +107,81 @@ describe('LoginForm', () => {
     expect(password).toHaveAttribute('type', 'password');
   });
 
-  it('always tells how to get a forgotten password back, and offers no link (2a)', () => {
-    renderWithProviders(<LoginForm />, { locale: 'vi' });
-    expect(
-      screen.getByText('Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  it.each([
+    [
+      'vi',
+      'Quên mật khẩu? Hãy nhờ quản trị viên cấp lại mật khẩu tạm. Nếu bạn là quản trị viên duy nhất, hãy báo Tổng giám đốc Hoàn Long',
+    ],
+    [
+      'en',
+      'Forgot your password? Ask an administrator for a new temporary password. If you are the only administrator, tell the General Director of Hoàn Long',
+    ],
+  ] as const)(
+    'always tells how to get a forgotten password back, and offers no link (2a, H23, H24): %s',
+    (locale, text) => {
+      renderWithProviders(<LoginForm />, { locale });
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    },
+  );
+
+  describe('placeholders (TASK-1235)', () => {
+    it.each([
+      ['vi', 'Nhập email', 'Nhập mật khẩu'],
+      ['en', 'Enter your email', 'Enter your password'],
+    ] as const)('hints what to type in both boxes (H25, H26): %s', (locale, email, password) => {
+      renderWithProviders(<LoginForm />, { locale });
+      expect(screen.getByLabelText(LABELS[locale].email)).toHaveAttribute('placeholder', email);
+      expect(screen.getByLabelText(LABELS[locale].password)).toHaveAttribute(
+        'placeholder',
+        password,
+      );
+    });
+
+    it.each([
+      ['email', 'Nhập email'],
+      ['password', 'Nhập mật khẩu'],
+    ] as const)(
+      'gives way to what is typed in the %s box and comes back once it is cleared (E20)',
+      async (field, placeholder) => {
+        renderWithProviders(<LoginForm />, { locale: 'vi' });
+        const input = screen.getByPlaceholderText(placeholder);
+        expect(input).toBe(screen.getByLabelText(LABELS.vi[field]));
+
+        await userEvent.type(input, 'a');
+        expect(input.matches(':placeholder-shown')).toBe(false);
+
+        await userEvent.clear(input);
+        expect(input.matches(':placeholder-shown')).toBe(true);
+      },
+    );
+
+    it('stays in the password box while the password is shown and hidden again (E21)', async () => {
+      renderWithProviders(<LoginForm />, { locale: 'vi' });
+      const password = screen.getByLabelText(LABELS.vi.password);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+      expect(password).toHaveAttribute('type', 'text');
+      expect(password).toHaveAttribute('placeholder', 'Nhập mật khẩu');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
+      expect(password).toHaveAttribute('type', 'password');
+      expect(password).toHaveAttribute('placeholder', 'Nhập mật khẩu');
+    });
+
+    it('stays in both boxes next to the messages of empty fields (2b, R23)', async () => {
+      renderWithProviders(<LoginForm />, { locale: 'vi' });
+      await fillAndSubmit('', '', 'vi');
+
+      expect(
+        await screen.findByText('Chưa nhập Email. Hãy nhập đủ email và mật khẩu'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Chưa nhập Mật khẩu. Hãy nhập đủ email và mật khẩu'),
+      ).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Nhập email')).toHaveValue('');
+      expect(screen.getByPlaceholderText('Nhập mật khẩu')).toHaveValue('');
+    });
   });
 
   it('posts the credentials and returns to ?next', async () => {
@@ -185,12 +254,21 @@ describe('LoginForm', () => {
       vi.useRealTimers();
     });
 
-    it('says when the lock that this attempt started ends (3b)', async () => {
+    it('says when the lock that this attempt started ends (3b, R16)', async () => {
       await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 5), 'vi');
       expect(lockEnd('vi')).toBe('09:20');
       expect(
         await screen.findByText(
-          'Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến 09:20 và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau',
+          'Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến 09:20. Hãy thử lại sau',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('says the same in English (3b, R18)', async () => {
+      await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 5));
+      expect(
+        await screen.findByText(
+          'You entered the wrong password 5 times. The account is temporarily locked until 09:20. Please try again later',
         ),
       ).toBeInTheDocument();
     });
@@ -199,7 +277,7 @@ describe('LoginForm', () => {
       await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 3), 'vi');
       expect(
         await screen.findByText(
-          'Bạn đã nhập sai 3 lần. Tài khoản bị khóa tạm đến 09:20 và hệ thống đã gửi email báo cho chủ tài khoản. Hãy thử lại sau',
+          'Bạn đã nhập sai 3 lần. Tài khoản bị khóa tạm đến 09:20. Hãy thử lại sau',
         ),
       ).toBeInTheDocument();
     });
