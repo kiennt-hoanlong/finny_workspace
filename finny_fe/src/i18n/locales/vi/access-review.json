@@ -111,6 +111,7 @@
     "from": "Từ ngày",
     "to": "Đến ngày",
     "pickDate": "Chọn ngày",
+    "methodValue": "Cách đăng nhập: {{value}}",
     "resultValue": "Kết quả: {{value}}",
     "all": "Tất cả",
     "notice": "Lượt của email không có tài khoản hiện là \"không hợp lệ\"",

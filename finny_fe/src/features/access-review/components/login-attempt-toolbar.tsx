@@ -1,4 +1,4 @@
-import { ELoginAttemptResult } from '@finny/shared';
+import { ELoginAttemptResult, ELoginMethod } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, DateInput, Select, SelectOption } from '@mindra-ui';
@@ -8,13 +8,13 @@ import { sessionsSearchParams } from '../search-params';
 import styles from './access-review.module.css';
 import { AttemptEmailInput } from './attempt-email-input';
 
-/** Value of the option that keeps every result: a select has no `null`. */
+/** Value of the option that keeps every method or result: a select has no `null`. */
 const ALL = '';
 
-/** Filters of the attempts tab (Bảng 3.8): date range, email, result. */
+/** Filters of the attempts tab (Bảng 3.8): date range, email, login method, result. */
 export const LoginAttemptToolbar = () => {
   const { t } = useTranslation('accessReview');
-  const [{ from, to, result }, setParams] = useSessionsParams();
+  const [{ from, to, method, result }, setParams] = useSessionsParams();
 
   return (
     <div className={styles.toolbar}>
@@ -41,6 +41,24 @@ export const LoginAttemptToolbar = () => {
           void setParams({ to: value, page: null });
         }}
       />
+      <Select
+        aria-label={t('attempts.column.method')}
+        className={cn(styles.filter, styles.methodFilter)}
+        value={method ?? ALL}
+        onChange={(event) => {
+          const next = sessionsSearchParams.method.parse(event.target.value);
+          void setParams({ method: next, page: null });
+        }}
+      >
+        <SelectOption value={ALL}>
+          {t('attempts.methodValue', { value: t('attempts.all') })}
+        </SelectOption>
+        {Object.values(ELoginMethod).map((value) => (
+          <SelectOption key={value} value={value}>
+            {t('attempts.methodValue', { value: t(`attempts.methodLabel.${value}`) })}
+          </SelectOption>
+        ))}
+      </Select>
       <Select
         aria-label={t('attempts.column.result')}
         className={styles.filter}

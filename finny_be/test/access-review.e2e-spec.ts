@@ -1,11 +1,12 @@
 import {
+  EApiErrorCode,
   EAttentionNote,
   ECompanyRole,
   ELoginAttemptResult,
   ELoginMethod,
   ESessionState,
 } from '@finny/shared';
-import { CompanyRole, UserStatus } from '@prisma/client';
+import { CompanyRole, LoginFailureReason, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import {
   createCompany,
@@ -21,11 +22,18 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
   accessReviewRowSchema,
+  pageMetaSchema,
   reviewLoginAttemptSchema,
   reviewSessionSchema,
   sessionsEndedSchema,
   userDetailSchema,
 } from './support/schemas';
+
+const loginAttemptPageSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(reviewLoginAttemptSchema),
+  meta: pageMetaSchema,
+});
 
 describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
   let app: ITestApp;
@@ -246,6 +254,109 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
 
       const methods = (await attemptsOf(email)).map(({ method }) => method);
       expect(methods.sort()).toEqual([ELoginMethod.Lark, ELoginMethod.Password]);
+    });
+
+    describe('filtered by the login method', () => {
+      const pageOf = async (query: Record<string, string>, session = qt) => {
+        const reply = await app.api.get(
+          `/access-review/login-attempts?${new URLSearchParams(query).toString()}`,
+          { token: session.token },
+        );
+        expect(reply.status).toBe(200);
+        return loginAttemptPageSchema.parse(reply.body);
+      };
+
+      it('keeps the attempts made that way and counts only them (US-08 H36)', async () => {
+        const { id, email } = group.people.directorMindra;
+        await signIn(app, email);
+        await signIn(app, email, { password: 'Wrong-passw0rd' });
+        await app.prisma.loginAttempt.create({
+          data: {
+            emailInput: email,
+            userId: id,
+            method: ELoginMethod.Lark,
+            result: ELoginAttemptResult.Success,
+            ip: '203.0.113.10',
+          },
+        });
+
+        const all = await pageOf({ email });
+        const withPassword = await pageOf({ email, method: ELoginMethod.Password });
+        const throughLark = await pageOf({ email, method: ELoginMethod.Lark });
+
+        expect(all.meta.total).toBe(3);
+        expect(withPassword.data.map(({ method }) => method)).toEqual([
+          ELoginMethod.Password,
+          ELoginMethod.Password,
+        ]);
+        expect(withPassword.meta.total).toBe(2);
+        expect(throughLark.data.map(({ method }) => method)).toEqual([ELoginMethod.Lark]);
+        expect(throughLark.meta.total).toBe(1);
+      });
+
+      it('goes together with the other filters (US-08 E38)', async () => {
+        const { id: userId, email } = group.people.directorMindra;
+        const wanted = {
+          attemptedAt: new Date('2026-12-02T03:00:00.000Z'),
+          emailInput: email,
+          userId,
+          ip: '203.0.113.10',
+          method: ELoginMethod.Password,
+          result: ELoginAttemptResult.Failed,
+          failureReason: LoginFailureReason.WRONG_PASSWORD,
+        };
+        await app.prisma.loginAttempt.createMany({
+          data: [
+            wanted,
+            // Each of the others misses exactly one of the filters.
+            { ...wanted, attemptedAt: new Date('2026-12-01T03:00:00.000Z') },
+            { ...wanted, method: ELoginMethod.Lark },
+            { ...wanted, result: ELoginAttemptResult.Success, failureReason: null },
+            { ...wanted, emailInput: 'nguoi-khac@mindra.vn' },
+          ],
+        });
+
+        const { data, meta } = await pageOf({
+          email,
+          method: ELoginMethod.Password,
+          result: ELoginAttemptResult.Failed,
+          from: '2026-12-02T00:00:00.000+07:00',
+          to: '2026-12-02T23:59:59.999+07:00',
+        });
+
+        expect(data).toMatchObject([
+          {
+            emailInput: email,
+            method: ELoginMethod.Password,
+            result: ELoginAttemptResult.Failed,
+            attemptedAt: wanted.attemptedAt.toISOString(),
+          },
+        ]);
+        expect(meta.total).toBe(1);
+      });
+
+      it('still hides the tries of an unknown email from a viewer elsewhere (US-08 E39)', async () => {
+        const email = 'khong-co@mindra.vn';
+        await Promise.all([1, 2, 3].map(() => signIn(app, email, { password: 'Wrong-passw0rd' })));
+        const director = await openSession(app, group.people.directorMindra.email);
+        const query = { email, method: ELoginMethod.Password };
+
+        expect((await pageOf(query, director)).meta.total).toBe(0);
+        expect((await pageOf(query)).meta.total).toBe(3);
+      });
+
+      it.each(['SSO', 'password', ''])(
+        'refuses "%s", which is not a login method (US-08 R21)',
+        async (method) => {
+          const reply = await app.api.get(`/access-review/login-attempts?method=${method}`, {
+            token: qt.token,
+          });
+
+          expect(reply.status).toBe(400);
+          expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
+          expect(reply.data).toBeUndefined();
+        },
+      );
     });
   });
 });

@@ -2,6 +2,7 @@ import {
   ADMIN_LIST_PAGE_SIZE,
   ECompanyRole,
   ELoginAttemptResult,
+  ELoginMethod,
   EReviewAccountStatus,
   ESessionState,
   IAccessReviewQuery,
@@ -90,6 +91,11 @@ export class LoginAttemptReviewQueryDto
   @IsString()
   @MaxLength(254)
   email?: string;
+
+  @ApiPropertyOptional({ enum: ELoginMethod })
+  @IsOptional()
+  @IsEnum(ELoginMethod)
+  method?: ELoginMethod;
 
   @ApiPropertyOptional({ enum: ELoginAttemptResult })
   @IsOptional()

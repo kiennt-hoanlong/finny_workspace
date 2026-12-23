@@ -1,4 +1,4 @@
-Last run: 2026-12-23 (H31 đến H33, E29 đến E36 của TASK-1236; các case khác chạy 2026-12-10)
+Last run: 2026-12-23 (H31 đến H36, E29 đến E42, R21 của TASK-1236; các case khác chạy 2026-12-10)
 Last synced: 2026-12-23
 
 <!-- Mode: Mixed -->
@@ -38,9 +38,12 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | H28 | Kết thúc phiên | QTV bấm Kết thúc ở một phiên Đang mở của Trưởng bộ phận QC, xác nhận | Phiên chuyển Đã kết thúc; câu báo Bảng 3.6; một dòng nhật ký; thao tác kế tiếp của phiên đó về đăng nhập với câu 6a | PASS |
 | H29 | K1d | QTV bấm "Kết thúc tất cả phiên" ở trang chi tiết Trưởng bộ phận QC (2 phiên mở) | Hỏi theo K1d nêu đúng số phiên; đồng ý thì cả hai phiên kết thúc; câu báo Bảng 3.6 | PASS |
 | H30 | Kết thúc phiên, Bảng 3.3a | QTV kết thúc một phiên của Tổng giám đốc MDR | Tổng giám đốc khác trong nhóm nhận ngay thông báo kiểm soát; Tổng giám đốc bị kết thúc phiên không nhận tin này | PASS |
-| H31 | Bảng 3.8 | QTV mở Hệ thống, Phiên đăng nhập, tab Lượt đăng nhập, cửa sổ 1440 | Bảng có bảy cột theo thứ tự: Thời điểm, Email đã nhập, Người dùng, Cách đăng nhập, Kết quả, Lý do thất bại, Địa chỉ IP; mọi dòng hiện "Tài khoản Finny"; cột không có nút hay liên kết; thanh lọc vẫn bốn ô như trước | PASS |
+| H31 | Bảng 3.8 | QTV mở Hệ thống, Phiên đăng nhập, tab Lượt đăng nhập, cửa sổ 1440 | Bảng có bảy cột theo thứ tự: Thời điểm, Email đã nhập, Người dùng, Cách đăng nhập, Kết quả, Lý do thất bại, Địa chỉ IP; mọi dòng hiện "Tài khoản Finny"; cột không có nút hay liên kết; thanh lọc có năm ô: email, từ ngày, đến ngày, cách đăng nhập, kết quả, ô Cách đăng nhập ở "Tất cả" | PASS |
 | H32 | 4.1 bước 4 | Một người dùng đăng nhập thành công ở màn hình đăng nhập; QTV mở lại tab | Lượt mới nhất của email đó: Thành công, cách đăng nhập "Tài khoản Finny"; dòng `login_attempts` có `method = PASSWORD` | PASS |
 | H33 | Bảng 3.8 | Gọi API danh sách lượt khi đã có lượt thành công và lượt thất bại | Mỗi dòng có trường `method` là PASSWORD; các trường khác và `meta` như trước | PASS |
+| H34 | 4.12 phiên 2 | QTV đang ở trang 2 của tab Lượt đăng nhập, mở ô "Cách đăng nhập" rồi chọn "Tài khoản Finny" | Ô có ba lựa chọn "Cách đăng nhập: Tất cả", "Cách đăng nhập: Tài khoản Finny", "Cách đăng nhập: Qua Lark", đứng trước ô Kết quả; danh sách về trang 1, chỉ còn lượt Tài khoản Finny; URL và yêu cầu gửi đi có `method=PASSWORD` | PASS |
+| H35 | 4.12 phiên 2 | Có một lượt LARK chèn sẵn như E33; QTV chọn "Cách đăng nhập: Qua Lark", rồi chọn lại "Tất cả" | Chọn Qua Lark: chỉ còn dòng đó; chọn Tất cả: danh sách đầy lại, URL không còn `method` | PASS |
+| H36 | Bảng 3.8 | Người trong phạm vi có lượt PASSWORD và một lượt LARK; gọi API danh sách lượt không tham số, rồi `method=PASSWORD`, rồi `method=LARK` | Không tham số trả cả hai loại; mỗi giá trị chỉ trả lượt đúng cách đó; `meta.total` bằng số lượt khớp | PASS |
 | E01 | QT-11a, kiểm thêm 1 của 4.9 | MDR có hai quản trị viên A, B. Cùng lúc QTV khóa B, còn B gỡ vai trò Quản trị của A (gọi API, e2e) | Chỉ việc ghi trước thành công; việc sau bị chặn theo QT-11, không đổi gì | PASS |
 | E02 | 3a, QT-25 | Hai QTV cùng gán Kế toán cho một người tại MDR cùng lúc (e2e) | Một lần lưu thành công; lần sau nhận câu báo 3a, không có dòng gán trùng | PASS |
 | E03 | QT-11a, QT-27 | Cùng lúc gán Thủ quỹ và Kế toán cho một người tại pháp nhân X không đánh dấu, mỗi yêu cầu một vai trò (e2e) | Chỉ một vai trò được gán; yêu cầu sau bị chặn với câu 3c | PASS |
@@ -77,6 +80,12 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | E34 | Bảng 3.8 | Cửa sổ 768: QTV mở tab | Bảng có cột Cách đăng nhập giữa Email đã nhập và Kết quả (Người dùng và Địa chỉ IP ẩn như trước); bảng không tràn ngang, chữ không đè nhau | PASS |
 | E35 | Bảng 3.8 | Cửa sổ 390: QTV mở tab | Danh sách thẻ như trước khi có cột, không thêm dòng hay chữ nào về cách đăng nhập | PASS |
 | E36 | Bảng 3.8 | Có dòng LARK như E33; chuyển giao diện sang EN, mở tab, cửa sổ 1440 | Tiêu đề cột "Login method"; giá trị "Finny account" và "Via Lark" | PASS |
+| E37 | Bảng 3.8 | Chưa có lượt Qua Lark nào; QTV chọn "Cách đăng nhập: Qua Lark" | Danh sách trống, hiện câu danh sách trống của tab | PASS |
+| E38 | 4.12 phiên 2 | Một email có lượt thành công và thất bại ở hai ngày khác nhau; lọc Tài khoản Finny, kết quả Thất bại, email đó, khoảng ngày chỉ chứa một ngày | Chỉ còn lượt thất bại của email đó trong ngày đã chọn; `meta.total` đúng số đó | PASS |
+| E39 | QT-06 c | Email không có tài khoản đã thử 3 lần; Giám đốc Mindra rồi QTV gọi API với `method=PASSWORD` và email đó | Giám đốc Mindra: 0 lượt; QTV: 3 lượt | PASS |
+| E40 | Bảng 3.8 | Mở thẳng URL của tab có `method=LARK` rồi tải lại trang; sau đó sửa tay URL thành `method=abc` | `LARK`: cả hai lần ô lọc hiện "Cách đăng nhập: Qua Lark", yêu cầu có `method=LARK`. `abc`: ô lọc ở "Tất cả", yêu cầu không gửi `method`, danh sách hiện đủ, không báo lỗi | PASS |
+| E41 | Bảng 3.8 | Cửa sổ 768, rồi 390: QTV mở tab và chọn "Cách đăng nhập: Tài khoản Finny" | Ở cả hai cỡ: thanh lọc có ô Cách đăng nhập, các ô không đè nhau và không tràn ngang, danh sách lọc theo lựa chọn; ở 390 thẻ vẫn không hiện cách đăng nhập (như E35) | PASS |
+| E42 | Bảng 3.8 | Chuyển giao diện sang EN, mở ô lọc | Ba lựa chọn "Login method: All", "Login method: Finny account", "Login method: Via Lark" | PASS |
 | R01 | 3b, QT-27 c | Pháp nhân có đánh dấu; gán Kế toán cho người giữ Tổng giám đốc tại MDR (gọi API) | Vai trò hiện mờ trên màn hình; API từ chối với câu 3b căn cứ "kiểm soát nội bộ của Finny" | PASS |
 | R02 | 3c | Pháp nhân X không đánh dấu; gán Thủ quỹ cho người giữ Kế toán tại X | Từ chối với câu 3c, không lưu vai trò nào | PASS |
 | R03 | 3b, QT-45.1, kiểm thêm 3 của 4.9 | Gán Quản trị tại HL cho Kế toán trưởng (chỉ giữ Kế toán trưởng tại MDR) | Từ chối với câu 3b của QT-45.1, không lưu | PASS |
@@ -97,6 +106,7 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | R18 | S1a | Đổi tên vai trò thành chuỗi trống hoặc chỉ khoảng trắng (gọi API) | Từ chối với câu S1a | PASS |
 | R19 | QT-24 | Gọi API thêm hoặc xóa vai trò | Không có route; màn hình không có nút thêm, xóa, tắt vai trò | PASS |
 | R20 | K1b, QT-33 | Người chỉ có quyền Xem FIN-01 gọi API kết thúc phiên của người khác | Từ chối 403, phiên vẫn mở | PASS |
+| R21 | Bảng 3.8 | Gọi API danh sách lượt lần lượt với `method=SSO`, `method=password` (chữ thường), `method=` (rỗng) | Cả ba lần: 400, mã `VALIDATION_FAILED`, không trả dòng nào | PASS |
 
 ## Ảnh chụp
 
@@ -108,6 +118,13 @@ Chỉ có cho các case của TASK-1236:
 - artifacts/E34-buoc-1-cua-so-768.png: E34, bảng vừa khung 639 px, chữ dài xuống dòng.
 - artifacts/E35-buoc-1-cua-so-390.png: E35, thẻ điện thoại giữ nguyên.
 - artifacts/E36-buoc-2-tieng-anh.png: E36, bản tiếng Anh.
+- artifacts/H34-buoc-1-ba-lua-chon.png, artifacts/H34-buoc-2-ve-trang-1.png: H34, ba lựa chọn của ô lọc, rồi danh sách về trang 1.
+- artifacts/H35-buoc-1-chi-con-qua-lark.png: H35, chỉ còn dòng Qua Lark.
+- artifacts/E37-buoc-1-danh-sach-trong.png: E37, chưa có lượt Qua Lark nào.
+- artifacts/E38-buoc-1-loc-ket-hop.png: E38, lọc cùng lúc bốn điều kiện.
+- artifacts/E40-buoc-2-tai-lai-van-giu.png: E40, tải lại trang vẫn giữ bộ lọc.
+- artifacts/E41-buoc-1-cua-so-768.png, artifacts/E41-buoc-2-cua-so-390.png: E41, ô lọc ở tablet và điện thoại.
+- artifacts/E42-buoc-1-tieng-anh.png: E42, ba lựa chọn bản tiếng Anh.
 
 ## Ghi chú kết quả
 
@@ -162,3 +179,4 @@ Cách chạy khác với chữ của case:
 - Cột "Hết hạn chậm nhất" ở tab Phiên đăng nhập chỉ có giờ (04:29), không có ngày, dù mốc này rơi vào hôm sau.
 - Gán Quản trị ở pháp nhân không đánh dấu cho người đang giữ Quản lý, Người lập phiếu ở pháp nhân có đánh dấu vẫn hỏi lại 3g (QT-45.1 tính trên mọi pháp nhân).
 - H33, E29 đến E32 và phần API của E33 kiểm bằng test e2e của backend. Dòng `method = LARK` ở E33, E36 được chèn thẳng vào database của môi trường kiểm, vì chưa nơi nào ghi giá trị này.
+- H36, E39, R21 kiểm bằng test e2e của backend; E38 kiểm cả bằng e2e và trên trình duyệt. H34 cần trang 2 nên chèn thêm 45 lượt thử vào database local rồi xóa đi.
