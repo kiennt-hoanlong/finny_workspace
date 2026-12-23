@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditSource,
   ECompanyStatus,
+  ELoginMethod,
   ELoginNotice,
 } from '@finny/shared';
 import {
@@ -118,6 +119,7 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       expect(await attemptsOf(user.email)).toMatchObject([
         {
           userId: user.id,
+          method: ELoginMethod.Password,
           result: LoginResult.SUCCESS,
           failureReason: null,
           ip: IP1,
@@ -414,6 +416,24 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       // Only the wrong password counts.
       expect((await counterOf(user.email))?.attempts).toBe(1);
     });
+  });
+
+  it('US-08 E29 records every failed login as made with a password, whatever the reason', async () => {
+    const user = await userAtWork();
+    const locked = await userAtWork({ status: UserStatus.LOCKED });
+    const expired = await userAtWork({ mustChangePassword: true, tempPasswordUntil: ago(MINUTE) });
+
+    await failWith(user.email, MAX_ATTEMPTS + 1);
+    await login(uniqueEmail());
+    await login('abc');
+    await login(locked.email);
+    await login(expired.email);
+
+    const attempts = await app.prisma.loginAttempt.findMany();
+    expect(new Set(attempts.map(({ failureReason }) => failureReason))).toEqual(
+      new Set(Object.values(LoginFailureReason)),
+    );
+    expect(attempts).toMatchObject(attempts.map(() => ({ method: ELoginMethod.Password })));
   });
 
   describe('temporary lock of an email and IP address', () => {

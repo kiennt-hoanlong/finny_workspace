@@ -1,4 +1,10 @@
-import { EApiErrorCode, EAuditAction, EAuditSource, ELoginNotice } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditSource,
+  ELoginMethod,
+  ELoginNotice,
+} from '@finny/shared';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { LoginFailureReason, SessionEndReason, UserStatus } from '@prisma/client';
@@ -191,6 +197,7 @@ describe('AuthService', () => {
         emailInput: INVALID_EMAIL_MARK,
         userId: null,
         ip: IP,
+        method: ELoginMethod.Password,
         failureReason: LoginFailureReason.INVALID_EMAIL,
       });
     });
@@ -359,7 +366,11 @@ describe('AuthService', () => {
           expect.objectContaining({ userId: account.id, activeCompanyId: company.id, ip: IP }),
         );
         expect(attempts.record).toHaveBeenCalledWith(
-          expect.objectContaining({ userId: account.id, failureReason: null }),
+          expect.objectContaining({
+            userId: account.id,
+            method: ELoginMethod.Password,
+            failureReason: null,
+          }),
           tx,
         );
         expect(auditLog.record).toHaveBeenCalledWith(

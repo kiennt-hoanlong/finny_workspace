@@ -181,6 +181,12 @@ enum LoginFailureReason {
   TEMP_PASSWORD_EXPIRED
 }
 
+/// How the person signed in. LARK is written by nothing yet: that login comes with FIN-04.
+enum LoginMethod {
+  PASSWORD
+  LARK
+}
+
 /// Every press of "log in", successful or not. Append only.
 model LoginAttempt {
   id            String              @id @default(uuid())
@@ -189,6 +195,7 @@ model LoginAttempt {
   emailInput    String?
   userId        String?
   user          User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  method        LoginMethod         @default(PASSWORD)
   result        LoginResult
   /// Set exactly when `result` is FAILED (CHECK constraint).
   failureReason LoginFailureReason?

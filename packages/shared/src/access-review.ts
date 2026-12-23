@@ -108,6 +108,14 @@ export const ELoginAttemptResult = {
 
 export type ELoginAttemptResult = (typeof ELoginAttemptResult)[keyof typeof ELoginAttemptResult];
 
+/** How the person signed in (QT-06 a). Nothing records `Lark` yet: that login is FIN-04's. */
+export const ELoginMethod = {
+  Password: 'PASSWORD',
+  Lark: 'LARK',
+} as const;
+
+export type ELoginMethod = (typeof ELoginMethod)[keyof typeof ELoginMethod];
+
 /** One row of the "Lượt đăng nhập" tab (UC 4.12, QT-06). Read only. */
 export interface IReviewLoginAttempt {
   id: string;
@@ -115,6 +123,7 @@ export interface IReviewLoginAttempt {
   /** As typed, or "không hợp lệ" for an input that is not an email (QT-06). */
   emailInput: string | null;
   userName: string | null;
+  method: ELoginMethod;
   result: ELoginAttemptResult;
   failureReason: string | null;
   ip: string;

@@ -1,3 +1,4 @@
+import { ELoginMethod } from '@finny/shared';
 import { ConfigService } from '@nestjs/config';
 import { LoginFailureReason, LoginResult, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
@@ -146,7 +147,13 @@ describe('LoginAttemptsService', () => {
     [LoginResult.FAILED, LoginFailureReason.WRONG_PASSWORD],
     [LoginResult.SUCCESS, null],
   ])('records an attempt as %s when the reason is %s', async (result, failureReason) => {
-    const attempt = { emailInput: 'qc@mindra.vn', userId: 'user-1', ip: IP, failureReason };
+    const attempt = {
+      emailInput: 'qc@mindra.vn',
+      userId: 'user-1',
+      ip: IP,
+      method: ELoginMethod.Password,
+      failureReason,
+    };
 
     await service.record(attempt);
 

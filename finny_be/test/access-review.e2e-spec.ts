@@ -1,4 +1,10 @@
-import { EAttentionNote, ECompanyRole, ESessionState } from '@finny/shared';
+import {
+  EAttentionNote,
+  ECompanyRole,
+  ELoginAttemptResult,
+  ELoginMethod,
+  ESessionState,
+} from '@finny/shared';
 import { CompanyRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import {
@@ -185,6 +191,15 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
   });
 
   describe('login attempts', () => {
+    const attemptsOf = async (email: string) => {
+      const reply = await app.api.get(
+        `/access-review/login-attempts?email=${encodeURIComponent(email)}`,
+        { token: qt.token },
+      );
+      expect(reply.status).toBe(200);
+      return z.array(reviewLoginAttemptSchema).parse(reply.data);
+    };
+
     it('shows the tries of an unknown email only to a viewer at the root company (kiểm thêm 4)', async () => {
       const unknown = 'khong-co@mindra.vn';
       await Promise.all([1, 2, 3].map(() => signIn(app, unknown, { password: 'Wrong-passw0rd' })));
@@ -195,8 +210,42 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       const forDirector = await app.api.get(query, { token: director.token });
 
       const attempts = z.array(reviewLoginAttemptSchema);
-      expect(attempts.parse(forAdministrator.data)).toHaveLength(3);
+      expect(attempts.parse(forAdministrator.data)).toMatchObject(
+        [1, 2, 3].map(() => ({ method: ELoginMethod.Password })),
+      );
       expect(attempts.parse(forDirector.data)).toHaveLength(0);
+    });
+
+    it('says how each login was made, successful or not (US-08 H33)', async () => {
+      const { email } = group.people.directorMindra;
+      await signIn(app, email, { password: 'Wrong-passw0rd' });
+      await signIn(app, email);
+
+      expect(await attemptsOf(email)).toMatchObject([
+        { result: ELoginAttemptResult.Success, method: ELoginMethod.Password },
+        { result: ELoginAttemptResult.Failed, method: ELoginMethod.Password },
+      ]);
+    });
+
+    it('reads a row written without the method, as the release before writes it, as a password login (US-08 E30)', async () => {
+      const email = 'ban-truoc@mindra.vn';
+      await app.prisma.$executeRaw`
+        INSERT INTO "login_attempts" ("id", "emailInput", "result", "failureReason", "ip")
+        VALUES (gen_random_uuid(), ${email}, 'FAILED', 'UNKNOWN_EMAIL', '203.0.113.10')`;
+
+      expect(await attemptsOf(email)).toMatchObject([{ method: ELoginMethod.Password }]);
+    });
+
+    it('tells a login through Lark from one with a password (US-08 E33)', async () => {
+      const { id, email } = group.people.directorMindra;
+      await signIn(app, email);
+      // Nothing records such a login yet (FIN-04), so the row is written here.
+      await app.prisma.$executeRaw`
+        INSERT INTO "login_attempts" ("id", "emailInput", "userId", "method", "result", "ip")
+        VALUES (gen_random_uuid(), ${email}, ${id}, 'LARK', 'SUCCESS', '203.0.113.10')`;
+
+      const methods = (await attemptsOf(email)).map(({ method }) => method);
+      expect(methods.sort()).toEqual([ELoginMethod.Lark, ELoginMethod.Password]);
     });
   });
 });

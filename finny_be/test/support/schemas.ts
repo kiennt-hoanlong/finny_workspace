@@ -651,6 +651,7 @@ export const reviewLoginAttemptSchema = z.strictObject({
   attemptedAt: z.iso.datetime(),
   emailInput: z.string().nullable(),
   userName: z.string().nullable(),
+  method: z.enum(['PASSWORD', 'LARK']),
   result: z.enum(['SUCCESS', 'FAILED']),
   failureReason: z.string().nullable(),
   ip: z.string(),

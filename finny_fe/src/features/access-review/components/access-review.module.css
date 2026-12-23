@@ -108,6 +108,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A cell of the grid keeps to one line; a long text wraps instead of pushing columns out of view. */
+.table .wrapText {
+  padding-block: var(--mindra-space-1);
+  white-space: normal;
+}
+
 .nameLink,
 .cardLink {
   color: var(--mindra-primary);

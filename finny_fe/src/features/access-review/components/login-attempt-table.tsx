@@ -29,6 +29,7 @@ export const LoginAttemptTable = ({ attempts, className }: ILoginAttemptRowsProp
           <GridHeaderCell>{t('attempts.column.attemptedAt')}</GridHeaderCell>
           <GridHeaderCell>{t('attempts.column.email')}</GridHeaderCell>
           <GridHeaderCell className={styles.wideOnly}>{t('attempts.column.user')}</GridHeaderCell>
+          <GridHeaderCell>{t('attempts.column.method')}</GridHeaderCell>
           <GridHeaderCell>{t('attempts.column.result')}</GridHeaderCell>
           <GridHeaderCell>{t('attempts.column.failureReason')}</GridHeaderCell>
           <GridHeaderCell className={styles.wideOnly}>{t('attempts.column.ip')}</GridHeaderCell>
@@ -38,12 +39,13 @@ export const LoginAttemptTable = ({ attempts, className }: ILoginAttemptRowsProp
         {attempts.map((attempt) => (
           <GridRow key={attempt.id}>
             <GridCell>{formatAttemptTime(attempt.attemptedAt)}</GridCell>
-            <GridCell>{attempt.emailInput}</GridCell>
+            <GridCell className={styles.wrapText}>{attempt.emailInput}</GridCell>
             <GridCell className={styles.wideOnly}>{attempt.userName}</GridCell>
+            <GridCell>{t(`attempts.methodLabel.${attempt.method}`)}</GridCell>
             <GridCell type="status">
               <LoginAttemptResultBadge result={attempt.result} />
             </GridCell>
-            <GridCell>{getReason(attempt)}</GridCell>
+            <GridCell className={styles.wrapText}>{getReason(attempt)}</GridCell>
             <GridCell className={styles.wideOnly}>{attempt.ip}</GridCell>
           </GridRow>
         ))}
