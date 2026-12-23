@@ -62,3 +62,18 @@
 - Biểu đồ hoạt động của UC 4.1 (nút "Có vai trò ở pháp nhân đang hoạt động và chưa nghỉ việc?" → Không → chỉ mở Hồ sơ của tôi) lệch với chữ của 5b và QT-08 b bản v2.39. Code theo chữ; cần báo BA sửa biểu đồ.
 - Giới hạn đã biết (review): nút Đăng nhập chỉ nhớ email của lần bị khóa gần nhất. Bị khóa với email A, gửi thử email B, rồi gõ lại A thì nút bật; máy chủ vẫn từ chối bằng câu 3c nên không sai về an toàn.
 - Release 2026-12-10: H20, H21 FAIL lần đầu vì không biểu mẫu FIN-01 nào báo chưa lưu; sửa bằng `useUnsavedChanges` ở form Hồ sơ của tôi, hộp Thêm/Sửa người dùng (`use-user-form.ts`) và form Đổi mật khẩu, chạy lại PASS.
+
+## Sửa chữ màn hình đăng nhập theo đặc tả ngày 2026-12-22 (TASK-1235, TASK-1237, TASK-1238)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Viết test trước cho form đăng nhập: câu 3b mới (vi với 5 lần và 3 lần, en), dòng 2a mới (vi, en), chữ gợi ý của hai ô (vi, en; ô Mật khẩu còn chữ gợi ý khi bấm Hiện mật khẩu; ô có chữ gợi ý sau câu báo 2b) | R16, R18, H23 đến H26, E20, E21, R23, E18 (cũ) | `finny_fe/src/features/auth/components/login-form.test.tsx` |
+| 2 | Sửa `auth.lockStarted` (bỏ đoạn gửi email) và `auth.forgotPassword` (thêm câu cho quản trị viên duy nhất, không dấu chấm cuối) ở cả hai ngôn ngữ | R16 đến R20, E23, H23, H24 | `finny_fe/src/i18n/locales/vi/common.json`, `finny_fe/src/i18n/locales/en/common.json` |
+| 3 | Thêm khóa `auth.emailPlaceholder`, `auth.passwordPlaceholder` ở cả hai ngôn ngữ; form đăng nhập truyền `placeholder` cho ô Email và ô Mật khẩu | H25, H26, E20 đến E22, R23 | hai file locale trên, `finny_fe/src/features/auth/components/login-form.tsx` |
+| 4 | Kiểm phần không đổi: chạy lại test có sẵn của câu khóa tạm ở màn hình Đổi mật khẩu, hộp xác nhận bằng mật khẩu và câu 5b; không sửa `auth.locked`, `auth.notice.*`, `auth.brand.*`, `home.*`, `password-input.tsx` | H27, H28, E24, E25, R21, R22 | — (`change-password-form.test.tsx`, `confirm-password-dialog.test.tsx`, `login-notice.test.tsx` chỉ chạy, không sửa) |
+
+- Chữ gợi ý truyền từ `login-form.tsx` qua props. `PasswordInput` dùng chung với màn hình Đổi mật khẩu và hộp xác nhận bằng mật khẩu nên không đặt chữ gợi ý mặc định ở đó.
+- Đặc tả không có bản tiếng Anh. Chữ tiếng Anh: 3b "You entered the wrong password {{attempts}} times. The account is temporarily locked until {{time}}. Please try again later"; 2a "Forgot your password? Ask an administrator for a new temporary password. If you are the only administrator, tell the General Director of Hoàn Long"; chữ gợi ý "Enter your email", "Enter your password".
+- Chỉ frontend đổi; backend, `packages/shared`, mã lỗi và việc xếp email báo khóa tạm giữ nguyên, nên `/work` không cần chạy e2e của backend. R17, R19, E23 kiểm ở `/release` trên app thật và mailpit.
+- Ảnh `artifacts/H04-man-hinh-dang-nhap.png` và `artifacts/R05-khoa-tam.png` chụp chữ cũ; `/release` chụp lại.
+- Mô tả PR phải nêu: dòng 2a theo đặc tả, không có dấu chấm cuối, khác Expected của TASK-1235; TASK-1237 và mục 1 của TASK-1235 không sửa code vì BA thống nhất dùng "pháp nhân" từ ngày 2026-12-22 (issue #47 ở finny-tai-lieu-ba: https://github.com/anhdt-mindra/finny-tai-lieu-ba/issues/47#issuecomment-7935477395); chuỗi Actual trong mô tả TASK-1238 chép nhầm, ảnh của bug và app thật đều hiện câu "Bạn đã nhập sai 5 lần…".
