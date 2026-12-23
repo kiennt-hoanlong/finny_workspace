@@ -1,0 +1,150 @@
+{
+  "page": {
+    "title": "Report lines",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "linesTitle": "Lines of {{template}}",
+    "shared": "Shared by every legal entity"
+  },
+  "template": {
+    "label": "Statement",
+    "B01": "B01 Statement of financial position",
+    "B02": "B02 Income statement",
+    "B03": "B03 Cash flow statement"
+  },
+  "mapping": {
+    "hint": "Direct method. Detail lines follow the",
+    "link": "Cash flow line mapping"
+  },
+  "filter": {
+    "search": "Search by line code or name",
+    "searchField": "The search box",
+    "label": "Filter lines",
+    "all": "All",
+    "unassigned": "Without an account",
+    "total": "Total lines",
+    "negative": "Shown in brackets"
+  },
+  "column": {
+    "code": "Code",
+    "name": "Line",
+    "isTotal": "Total line",
+    "formula": "Formula",
+    "isNegative": "In brackets",
+    "accountCount": "Assigned accounts",
+    "account": "Account",
+    "method": "Amount taken",
+    "contraAccount": "Contra account",
+    "sign": "Sign",
+    "term": "Term",
+    "origin": "Source",
+    "actions": "Actions"
+  },
+  "badge": {
+    "total": "Total",
+    "negative": "In brackets",
+    "seeded": "Preloaded",
+    "custom": "Added"
+  },
+  "accounts": {
+    "title": "Accounts of line {{code}}",
+    "empty": "Line {{code}} has no account yet",
+    "emptyAdd": "Line {{code}} has no account yet. Press Add row to assign one",
+    "openingCash": "Line 60 takes the opening debit balance of the accounts assigned to line 110 of B01",
+    "formula": "Formula: {{formula}}",
+    "cashAccounts": "111; 112; 113"
+  },
+  "empty": {
+    "filtered": "No matching line found. Change the search or the filter"
+  },
+  "action": {
+    "add": "Add row",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "reload": "Reload"
+  },
+  "dialog": {
+    "addTitle": "Add row",
+    "editTitle": "Edit row",
+    "description": "The change goes into the monthly exception report. Statements already prepared keep their figures.",
+    "deleteQuestion": "Delete account {{account}} from line {{line}}?",
+    "deleteConsequence": "This cannot be undone"
+  },
+  "field": {
+    "line": "Line",
+    "account": "Account",
+    "accountHint": "Shared accounts in use only",
+    "method": "Amount taken",
+    "methodPlaceholder": "Choose the amount taken",
+    "contraAccount": "Contra account",
+    "sign": "Sign",
+    "signPlaceholder": "Choose a sign",
+    "term": "Term",
+    "termPlaceholder": "Choose a term",
+    "dualHint": "Account {{account}} can hold both balances: choose an amount detailed by partner or by object"
+  },
+  "method": {
+    "DEBIT_BALANCE": "Debit balance",
+    "CREDIT_BALANCE": "Credit balance",
+    "NET_BALANCE": "Net balance",
+    "DEBIT_TURNOVER": "Debit turnover",
+    "CREDIT_TURNOVER": "Credit turnover",
+    "DEBIT_BALANCE_BY_PARTNER": "Total debit balance by partner",
+    "CREDIT_BALANCE_BY_PARTNER": "Total credit balance by partner",
+    "DEBIT_BALANCE_BY_OBJECT": "Total debit balance by object",
+    "CREDIT_BALANCE_BY_OBJECT": "Total credit balance by object",
+    "DEBIT_BALANCE_BY_SUB_ACCOUNT": "Total debit balance by sub-account",
+    "CREDIT_BALANCE_BY_SUB_ACCOUNT": "Total credit balance by sub-account",
+    "CASH_FLOW_LINE": "By the cash flow line of each cash line",
+    "OPENING_DEBIT_BALANCE": "Opening debit balance",
+    "OPENING_CREDIT_BALANCE": "Opening credit balance",
+    "OPENING_DEBIT_BALANCE_BY_PARTNER": "Total opening debit balance by partner",
+    "OPENING_CREDIT_BALANCE_BY_PARTNER": "Total opening credit balance by partner",
+    "DEBIT_TURNOVER_EXCL_CLOSING": "Debit turnover, closing entries left out",
+    "CREDIT_TURNOVER_EXCL_CLOSING": "Credit turnover, closing entries left out"
+  },
+  "sign": {
+    "PLUS": "Add",
+    "MINUS": "Subtract"
+  },
+  "term": {
+    "SHORT": "Short term",
+    "LONG": "Long term",
+    "CASH_EQUIVALENT": "Cash equivalent",
+    "NONE": "Not split"
+  },
+  "notice": {
+    "added": "Account {{account}} added to line {{line}} of {{template}}",
+    "saved": "Account {{account}} of line {{line}} saved",
+    "deleted": "Account {{account}} deleted from line {{line}}"
+  },
+  "error": {
+    "cut": "{{field}} takes at most {{max}} characters, the rest was cut. Check it again",
+    "offline": "Finny could not be reached. Nothing was saved. Check the network, then press Save again",
+    "WORKING_COMPANY_CHANGED": "You have moved to another legal entity. Open the form again at the one to save in",
+    "required": {
+      "accountId": "No Account chosen. Choose an Account",
+      "method": "No Amount taken chosen. Choose an Amount taken",
+      "sign": "No Sign chosen. Choose a Sign",
+      "term": "No Term chosen. Choose a Term"
+    },
+    "REPORT_LINE_ACCOUNT_TAKEN": "This row is already on the line. Edit the existing row",
+    "REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED": "Account {{account}} can hold both balances. Choose an amount detailed by partner or by object",
+    "REPORT_LINE_ACCOUNT_CONTRA_NOT_TURNOVER": "A contra account goes with a turnover only. Remove the contra account or change the amount taken",
+    "REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED": "Account {{account}} is not split by term. Choose Not split",
+    "REPORT_LINE_ACCOUNT_CASH_EQUIVALENT": "Only account 1281 takes Cash equivalent. Choose another term",
+    "REPORT_LINE_ACCOUNT_PRIVATE": "Account {{account}} belongs to {{company}} alone. Choose a shared account",
+    "REPORT_LINE_ACCOUNT_INACTIVE": "Account {{account}} is no longer in use. Choose an account in use",
+    "REPORT_LINE_ACCOUNT_CONTRA_ON_B01": "A contra account is for B02 and B03 only. Remove the contra account",
+    "REPORT_LINE_ACCOUNT_CASH_FLOW_METHOD": "By the cash flow line of each cash line is for B03 only. Choose another amount taken",
+    "REPORT_LINE_LOCKED": "This item is locked or preloaded, so it cannot be changed. Leave it as it is",
+    "REPORT_LINE_ACCOUNT_SEEDED": "A preloaded row cannot be deleted. Edit the row to change the amount it takes",
+    "REPORT_LINE_ACCOUNT_CHANGED": "Account {{account}} of line {{line}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "REPORT_LINE_ACCOUNT_CHANGED_NO_ROLE": "Account {{account}} of line {{line}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "REPORT_LINE_ACCOUNT_CHANGED_BY_YOU": "You changed account {{account}} of line {{line}} in another browser tab at {{time}}. Reload the page to see the latest version",
+    "REPORT_LINE_ACCOUNT_REMOVED": "Account {{account}} of line {{line}} was deleted by {{name}}, {{role}}, at {{time}}. Reload the page",
+    "REPORT_LINE_ACCOUNT_REMOVED_NO_ROLE": "Account {{account}} of line {{line}} was deleted by {{name}} at {{time}}. Reload the page"
+  }
+}

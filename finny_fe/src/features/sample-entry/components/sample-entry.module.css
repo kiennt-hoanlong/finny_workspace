@@ -220,6 +220,23 @@
   white-space: pre-line;
 }
 
+/* Wraps in the list, so the columns after it stay in sight. */
+.targets {
+  max-width: 18rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+
+.targetsBox {
+  padding: var(--mindra-space-2);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+  background: var(--mindra-muted);
+  white-space: pre-line;
+}
+
 .fact {
   display: contents;
 }

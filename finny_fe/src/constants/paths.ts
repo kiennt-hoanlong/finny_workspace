@@ -41,6 +41,8 @@ export const APP_PATHS = {
   numberingRules: '/catalogs/numbering-rules',
   sampleEntries: '/catalogs/sample-entries',
   defaultAccounts: '/catalogs/default-accounts',
+  reportLines: '/catalogs/report-lines',
+  cashFlowMappings: '/catalogs/cash-flow-mappings',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

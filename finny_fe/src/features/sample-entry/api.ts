@@ -1,9 +1,16 @@
 import { apiClient, emptyResponseSchema } from '@/lib';
 
-import { sampleEntryListSchema, sampleEntryNextCodeSchema, sampleEntrySchema } from './schemas';
+import {
+  cashFlowTargetsSchema,
+  sampleEntryListSchema,
+  sampleEntryNextCodeSchema,
+  sampleEntrySchema,
+} from './schemas';
 
 import type {
+  ICashFlowTarget,
   ISampleEntry,
+  ISampleEntryCashFlowPreviewInput,
   ISampleEntryInput,
   ISampleEntryListQuery,
   ISampleEntryNextCode,
@@ -38,6 +45,16 @@ export const getSampleEntries = async (
 /** 4.11 bước 2: the code Finny fills in, such as NV057. */
 export const getNextSampleEntryCode = async (signal?: AbortSignal): Promise<ISampleEntryNextCode> =>
   apiClient(`${SAMPLE_ENTRIES}/next-code`, sampleEntryNextCodeSchema, { signal });
+
+/** Issue #71: where the lines being typed go on B03. Reads the mapping, saves nothing. */
+export const previewCashFlow = async (
+  input: ISampleEntryCashFlowPreviewInput,
+  signal?: AbortSignal,
+): Promise<ICashFlowTarget[]> =>
+  apiClient(`${SAMPLE_ENTRIES}/cash-flow-preview`, cashFlowTargetsSchema, {
+    ...send('POST', input),
+    signal,
+  });
 
 export const createSampleEntry = async (input: ISampleEntryInput): Promise<ISampleEntry> =>
   apiClient(SAMPLE_ENTRIES, sampleEntrySchema, send('POST', input));

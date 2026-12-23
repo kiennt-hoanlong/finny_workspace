@@ -30,6 +30,7 @@
     "name": "Transaction name",
     "voucherType": "Voucher type",
     "expenseItem": "Expense item",
+    "cashFlowTargets": "Cash flow line",
     "lineCount": "Lines",
     "origin": "Source",
     "status": "Status",
@@ -78,6 +79,7 @@
     "expenseItem": "Expense item",
     "description": "Description",
     "keywords": "Keywords",
+    "cashFlowTargets": "Cash flow line",
     "lines": "Posting lines",
     "none": "None"
   },
@@ -105,6 +107,10 @@
     "GAIN": "Gain",
     "LOSS": "Loss",
     "MANUAL": "Entered by hand"
+  },
+  "cashFlow": {
+    "EXCLUDED": "Not counted",
+    "UNCLASSIFIED": "Not classified"
   },
   "pagination": {
     "total": "{{total}} transactions",

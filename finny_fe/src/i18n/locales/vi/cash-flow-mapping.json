@@ -1,0 +1,114 @@
+{
+  "page": {
+    "title": "Bảng nối chỉ tiêu lưu chuyển tiền",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "current": "Nối lưu chuyển tiền",
+    "cardTitle": "Bảng nối",
+    "shared": "Dùng chung cho mọi pháp nhân"
+  },
+  "filter": {
+    "search": "Tìm theo số hiệu tài khoản đối ứng",
+    "searchField": "Ô tìm",
+    "direction": "Chiều",
+    "indicator": "Chỉ tiêu",
+    "all": "Tất cả"
+  },
+  "column": {
+    "direction": "Chiều",
+    "contraAccount": "Tài khoản đối ứng",
+    "sampleEntry": "Nghiệp vụ mẫu",
+    "indicator": "Chỉ tiêu",
+    "origin": "Nguồn",
+    "updatedBy": "Người sửa gần nhất",
+    "actions": "Thao tác"
+  },
+  "direction": {
+    "IN": "Tiền vào",
+    "OUT": "Tiền ra"
+  },
+  "target": {
+    "excluded": "Không tính",
+    "unclassified": "Chưa phân loại",
+    "indicator": "chỉ tiêu {{code}}"
+  },
+  "badge": {
+    "seeded": "Nạp sẵn",
+    "custom": "Tự thêm"
+  },
+  "action": {
+    "add": "Thêm dòng",
+    "tryOut": "Thử tra",
+    "lookUp": "Xem chỉ tiêu",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "deleteRow": "Xóa dòng",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "close": "Đóng"
+  },
+  "empty": {
+    "filtered": "Không có dòng nối phù hợp"
+  },
+  "lookup": {
+    "title": "Thử tra",
+    "hint": "Chỉ để xem, không lưu",
+    "result": "Chỉ tiêu sẽ được gắn",
+    "matched": "Dòng nối đã khớp"
+  },
+  "dialog": {
+    "addTitle": "Thêm dòng nối",
+    "editTitle": "Sửa dòng nối",
+    "description": "Dòng tiền ghi sổ từ lúc lưu dùng bảng mới. Dòng tiền đã ghi sổ giữ chỉ tiêu cũ.",
+    "deleteQuestion": "Xóa dòng nối {{row}}?",
+    "deleteConsequence": "Dòng tiền ghi sổ sau đó sẽ dùng dòng chung hơn"
+  },
+  "field": {
+    "direction": "Chiều",
+    "directionPlaceholder": "Chọn chiều",
+    "contraAccount": "Tài khoản đối ứng",
+    "contraAccountHint": "Chỉ tài khoản dùng chung Đang dùng",
+    "sampleEntry": "Nghiệp vụ mẫu",
+    "sampleEntryNone": "Không có nghiệp vụ mẫu",
+    "indicator": "Chỉ tiêu",
+    "indicatorPlaceholder": "Chọn chỉ tiêu"
+  },
+  "notice": {
+    "added": "Đã thêm dòng nối {{row}} vào {{target}}",
+    "saved": "Đã đổi dòng {{row}} sang {{target}}",
+    "deleted": "Đã xóa dòng nối {{row}}"
+  },
+  "pagination": {
+    "total": "{{total}} dòng nối",
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng mỗi trang"
+  },
+  "error": {
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "offline": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "WORKING_COMPANY_CHANGED": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
+    "required": {
+      "direction": "Chưa chọn chiều. Hãy chọn Tiền vào hoặc Tiền ra",
+      "contraAccountId": "Chưa chọn tài khoản đối ứng. Hãy chọn tài khoản",
+      "indicatorId": "Chưa chọn Chỉ tiêu. Hãy chọn Chỉ tiêu"
+    },
+    "CASH_FLOW_MAPPING_TAKEN": "Đã có dòng {{direction}}, tài khoản {{account}}, nghiệp vụ mẫu {{entry}}. Hãy sửa dòng đã có",
+    "CASH_FLOW_MAPPING_TAKEN_NO_ENTRY": "Đã có dòng {{direction}}, tài khoản {{account}}, không có nghiệp vụ mẫu. Hãy sửa dòng đã có",
+    "CASH_FLOW_MAPPING_ACCOUNT_PRIVATE": "Tài khoản {{account}} là tài khoản riêng của {{company}}. Hãy chọn tài khoản dùng chung",
+    "CASH_FLOW_MAPPING_LINE_IS_TOTAL": "Chỉ tiêu {{line}} là dòng tổng. Hãy chọn chỉ tiêu chi tiết",
+    "CASH_FLOW_MAPPING_LINE_NOT_MAPPED": "Chỉ tiêu {{line}} không nhận dòng nối. Hãy chọn chỉ tiêu chi tiết",
+    "CASH_FLOW_MAPPING_ENTRY_MISMATCH": "Nghiệp vụ mẫu {{entry}} không có dòng tiền đối ứng tài khoản {{account}}. Hãy chọn nghiệp vụ khác hoặc để trống",
+    "CASH_FLOW_MAPPING_ACCOUNT_INACTIVE": "Tài khoản {{account}} đã ngừng dùng. Hãy chọn tài khoản đang dùng",
+    "CASH_FLOW_MAPPING_ENTRY_INACTIVE": "Nghiệp vụ mẫu {{entry}} đã ngừng dùng. Hãy chọn nghiệp vụ mẫu đang dùng",
+    "CASH_FLOW_MAPPING_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "CASH_FLOW_MAPPING_SEEDED": "Dòng nạp sẵn không xóa được. Hãy sửa chỉ tiêu của dòng",
+    "CASH_FLOW_MAPPING_CHANGED": "Dòng nối {{row}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "CASH_FLOW_MAPPING_CHANGED_NO_ROLE": "Dòng nối {{row}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "CASH_FLOW_MAPPING_CHANGED_BY_YOU": "Bạn vừa đổi dòng nối {{row}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "CASH_FLOW_MAPPING_REMOVED": "Dòng nối {{row}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "CASH_FLOW_MAPPING_REMOVED_NO_ROLE": "Dòng nối {{row}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang"
+  }
+}

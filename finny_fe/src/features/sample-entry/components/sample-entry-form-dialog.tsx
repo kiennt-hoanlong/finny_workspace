@@ -37,6 +37,7 @@ const AddSampleEntryForm = ({
   return (
     <SampleEntryFormShell
       choices={choices}
+      entry={null}
       error={create.error}
       form={form}
       isCodeLocked={false}
@@ -64,6 +65,7 @@ const EditSampleEntryForm = ({
   return (
     <SampleEntryFormShell
       choices={choices}
+      entry={entry}
       error={update.error}
       form={form}
       isCodeLocked={isSampleEntryCodeLocked(entry)}

@@ -61,4 +61,6 @@ export * from './projects-page';
 export * from './voucher-types-page';
 export * from './voucher-type-page';
 export * from './sample-entries-page';
+export * from './report-lines-page';
+export * from './cash-flow-mappings-page';
 export * from './default-accounts-page';

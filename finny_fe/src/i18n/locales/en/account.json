@@ -124,6 +124,10 @@
     "exported": "Exported {{count}} accounts to Excel"
   },
   "empty": "No account matches. Change the search or the filters",
+  "lookup": {
+    "placeholder": "Choose an account",
+    "empty": "No matching account"
+  },
   "detail": {
     "title": "Account details",
     "history": "Change history",

@@ -1,4 +1,5 @@
 import {
+  ECashFlowClassification,
   ECatalogStatus,
   EEntryAmountMethod,
   SAMPLE_ENTRY_CODE_MAX_LENGTH,
@@ -8,9 +9,17 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import type { ISampleEntry, ISampleEntryNextCode } from '@finny/shared';
+import type { ICashFlowTarget, ISampleEntry, ISampleEntryNextCode } from '@finny/shared';
 
 const refSchema = z.object({ id: z.string(), code: z.string(), name: z.string() });
+
+const cashFlowTargetSchema = z.object({
+  classification: z.enum(ECashFlowClassification),
+  indicator: refSchema.nullable(),
+}) satisfies z.ZodType<ICashFlowTarget>;
+
+/** Bảng 4.11a dòng 7: where the cash lines go; empty without a cash line. */
+export const cashFlowTargetsSchema = z.array(cashFlowTargetSchema);
 
 export const sampleEntrySchema = z.object({
   id: z.string(),
@@ -32,6 +41,7 @@ export const sampleEntrySchema = z.object({
       description: z.string().nullable(),
     }),
   ),
+  cashFlowTargets: cashFlowTargetsSchema,
   updatedAt: z.string(),
 }) satisfies z.ZodType<ISampleEntry>;
 

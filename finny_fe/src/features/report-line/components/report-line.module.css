@@ -1,0 +1,190 @@
+/* "Danh mục › Chỉ tiêu báo cáo" (FIN-02 UC 4.5): the tree, the accounts of a line, their form. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 20rem;
+}
+
+.filter {
+  width: min(12rem, 100%);
+}
+
+.mappingHint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  margin: 0;
+  margin-inline-start: auto;
+  color: var(--mindra-muted-foreground);
+}
+
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.cardHint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.cardFooter {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+/* B01 has 126 lines: the tree scrolls on its own, so the accounts under it stay in sight. */
+.treeScroll {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:focus-visible {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: calc(-1 * var(--mindra-border-width-2));
+}
+
+/* A long text goes on several lines, so the columns after it stay in sight. */
+.wrapped {
+  display: block;
+  max-width: 24rem;
+  white-space: normal;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mindra-space-1);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.formula {
+  margin: 0;
+  padding: var(--mindra-space-4);
+}
+
+.loading {
+  height: var(--mindra-space-8);
+  margin: var(--mindra-space-4);
+}
+
+.failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-4);
+}
+
+.dialog {
+  max-width: 40rem;
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.formFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
