@@ -282,6 +282,27 @@ describe('Danh mục › Tài khoản ngầm định (FIN-02 UC 4.12)', () => {
     expect(screen.getByRole('dialog', { name: 'Thêm tài khoản ngầm định' })).toBeInTheDocument();
   });
 
+  it('E29 says the working company changed since the form opened, and stays open', async () => {
+    renderDefaults();
+    server.use(
+      http.post('*/api/backend/default-accounts', () =>
+        refuse(EApiErrorCode.WorkingCompanyChanged),
+      ),
+    );
+    await openAdd();
+    await choose('Vai trò dòng', 'Tiền');
+    await choose('Bên', 'Có');
+    await choose('Tài khoản', '1111 - Tiền Việt Nam');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText(
+        'Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Thêm tài khoản ngầm định' })).toBeInTheDocument();
+  });
+
   it('H15 edits a row with every field open and says "Đã lưu"', async () => {
     const db = renderDefaults();
     server.use(

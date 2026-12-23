@@ -10,14 +10,16 @@ const i18n = createI18n('vi');
 const refusal = (code: EApiErrorCode, mentions: string[] = [], status = 409) =>
   new ApiError(status, 'English', { code, mentions });
 
+const context = {
+  t: i18n.getFixedT('vi', 'sampleEntry'),
+  tAccount: i18n.getFixedT('vi', 'account'),
+  tCommon: i18n.getFixedT('vi', 'common'),
+  companyName: 'Hoàn Long',
+  isAdministrator: false,
+};
+
 const textOf = (code: EApiErrorCode, mentions: string[] = []) =>
-  getSampleEntryErrorText(refusal(code, mentions), {
-    t: i18n.getFixedT('vi', 'sampleEntry'),
-    tAccount: i18n.getFixedT('vi', 'account'),
-    tCommon: i18n.getFixedT('vi', 'common'),
-    companyName: 'Hoàn Long',
-    isAdministrator: false,
-  });
+  getSampleEntryErrorText(refusal(code, mentions), context);
 
 describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', () => {
   it.each([
@@ -100,6 +102,20 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
         '2027-01-12T03:05:00.000Z',
       ]),
     ).toBe('Nghiệp vụ mẫu NV060 đã được Nguyễn Văn A xóa lúc 10:05 12/01/2027. Hãy tải lại trang');
+  });
+
+  it('R46 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
+    const lost =
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
+    expect(getSampleEntryErrorText(new TypeError('Failed to fetch'), context)).toBe(lost);
+    const gateway = new ApiError(502, 'English', { code: EApiErrorCode.UpstreamUnavailable });
+    expect(getSampleEntryErrorText(gateway, context)).toBe(lost);
+  });
+
+  it('E29 names the company changed in another tab: the form is opened again', () => {
+    expect(textOf(EApiErrorCode.WorkingCompanyChanged)).toBe(
+      'Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu',
+    );
   });
 
   it('R28 QT-93 e names the status the entry has', () => {

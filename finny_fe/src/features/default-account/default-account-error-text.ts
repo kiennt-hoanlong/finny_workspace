@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, isApiError } from '@/lib';
+import { getErrorTextKey, isApiError, isConnectionLost } from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -70,9 +70,12 @@ export const getDefaultAccountErrorText = (
   error: unknown,
   { t, tAccount, tCommon, companyName, isAdministrator }: IDefaultAccountErrorTextContext,
 ): string => {
+  if (isConnectionLost(error)) return t('error.connectionLost');
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
   const own = describeOwnRefusal(error, t);
   if (own !== null) return own;
+  // 2.3 dòng 9: the form was opened at another company than the one now worked in.
+  if (error.code === EApiErrorCode.WorkingCompanyChanged) return t('error.workingCompanyChanged');
   if (error.code === EApiErrorCode.CompanyInactive) {
     return tAccount('error.companyInactive', { company: companyName });
   }

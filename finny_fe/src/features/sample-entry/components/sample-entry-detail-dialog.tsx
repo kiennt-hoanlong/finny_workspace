@@ -73,28 +73,30 @@ export const SampleEntryDetailDialog = ({
           <Badge variant="secondary">{t(entry.isSeeded ? 'origin.SEEDED' : 'origin.CUSTOM')}</Badge>
         </dd>
       </dl>
-      <DataGrid>
-        <GridHead>
-          <GridRow>
-            <GridHeaderCell>{t('line.lineNo')}</GridHeaderCell>
-            <GridHeaderCell>{t('line.debit')}</GridHeaderCell>
-            <GridHeaderCell>{t('line.credit')}</GridHeaderCell>
-            <GridHeaderCell>{t('line.amountMethod')}</GridHeaderCell>
-            <GridHeaderCell>{t('line.description')}</GridHeaderCell>
-          </GridRow>
-        </GridHead>
-        <GridBody>
-          {entry.lines.map((line) => (
-            <GridRow key={line.lineNo}>
-              <GridCell>{line.lineNo}</GridCell>
-              <GridCell>{composeRefText(line.debitAccount)}</GridCell>
-              <GridCell>{composeRefText(line.creditAccount)}</GridCell>
-              <GridCell>{t(`amountMethod.${line.amountMethod ?? 'MANUAL'}`)}</GridCell>
-              <GridCell>{line.description}</GridCell>
+      <div className={styles.linesScroll}>
+        <DataGrid>
+          <GridHead>
+            <GridRow>
+              <GridHeaderCell>{t('line.lineNo')}</GridHeaderCell>
+              <GridHeaderCell>{t('line.debit')}</GridHeaderCell>
+              <GridHeaderCell>{t('line.credit')}</GridHeaderCell>
+              <GridHeaderCell>{t('line.amountMethod')}</GridHeaderCell>
+              <GridHeaderCell>{t('line.description')}</GridHeaderCell>
             </GridRow>
-          ))}
-        </GridBody>
-      </DataGrid>
+          </GridHead>
+          <GridBody>
+            {entry.lines.map((line) => (
+              <GridRow key={line.lineNo}>
+                <GridCell>{line.lineNo}</GridCell>
+                <GridCell>{composeRefText(line.debitAccount)}</GridCell>
+                <GridCell>{composeRefText(line.creditAccount)}</GridCell>
+                <GridCell>{t(`amountMethod.${line.amountMethod ?? 'MANUAL'}`)}</GridCell>
+                <GridCell>{line.description}</GridCell>
+              </GridRow>
+            ))}
+          </GridBody>
+        </DataGrid>
+      </div>
       <DialogFooter>
         {actions.map((action) => (
           <Button

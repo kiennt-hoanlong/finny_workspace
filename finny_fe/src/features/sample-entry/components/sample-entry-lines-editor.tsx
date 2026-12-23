@@ -66,88 +66,90 @@ export const SampleEntryLinesEditor = ({
     <section aria-label={t('field.lines')} className={styles.lines}>
       <h3 className={cn(styles.linesTitle, 'mindra-text-sm-semibold')}>{t('field.lines')}</h3>
       {fields.length > 0 ? (
-        <DataGrid>
-          <GridHead>
-            <GridRow>
-              <GridHeaderCell>{t('line.lineNo')}</GridHeaderCell>
-              <GridHeaderCell>{t('line.debit')}</GridHeaderCell>
-              <GridHeaderCell>{t('line.credit')}</GridHeaderCell>
-              <GridHeaderCell>{t('line.amountMethod')}</GridHeaderCell>
-              <GridHeaderCell>{t('line.description')}</GridHeaderCell>
-              <GridHeaderCell aria-label={t('column.actions')} />
-            </GridRow>
-          </GridHead>
-          <GridBody>
-            {fields.map((field, index) => {
-              const lineNo = form.getValues(`lines.${index}.lineNo`);
-              return (
-                <GridRow key={field.id}>
-                  <GridCell>
-                    <Input
-                      aria-label={t('line.lineNoOf', { lineNo })}
-                      className={styles.lineNo}
-                      min={1}
-                      type="number"
-                      {...form.register(`lines.${index}.lineNo`, { valueAsNumber: true })}
-                    />
-                  </GridCell>
-                  <GridCell>
-                    <SampleEntryAccountCell
-                      accounts={accounts}
-                      form={form}
-                      index={index}
-                      isInvalid={Boolean(errorText)}
-                      label={t('line.debitOf', { lineNo })}
-                      side="debitAccountId"
-                    />
-                  </GridCell>
-                  <GridCell>
-                    <SampleEntryAccountCell
-                      accounts={accounts}
-                      form={form}
-                      index={index}
-                      isInvalid={Boolean(errorText)}
-                      label={t('line.creditOf', { lineNo })}
-                      side="creditAccountId"
-                    />
-                  </GridCell>
-                  <GridCell>
-                    <Select
-                      aria-label={t('line.amountMethodOf', { lineNo })}
-                      {...form.register(`lines.${index}.amountMethod`)}
-                    >
-                      <SelectOption value="">{t('amountMethod.MANUAL')}</SelectOption>
-                      {AMOUNT_METHODS.filter((method) => method !== EEntryAmountMethod.Manual).map(
-                        (method) => (
+        <div className={styles.linesScroll}>
+          <DataGrid>
+            <GridHead>
+              <GridRow>
+                <GridHeaderCell>{t('line.lineNo')}</GridHeaderCell>
+                <GridHeaderCell>{t('line.debit')}</GridHeaderCell>
+                <GridHeaderCell>{t('line.credit')}</GridHeaderCell>
+                <GridHeaderCell>{t('line.amountMethod')}</GridHeaderCell>
+                <GridHeaderCell>{t('line.description')}</GridHeaderCell>
+                <GridHeaderCell aria-label={t('column.actions')} />
+              </GridRow>
+            </GridHead>
+            <GridBody>
+              {fields.map((field, index) => {
+                const lineNo = form.getValues(`lines.${index}.lineNo`);
+                return (
+                  <GridRow key={field.id}>
+                    <GridCell>
+                      <Input
+                        aria-label={t('line.lineNoOf', { lineNo })}
+                        className={styles.lineNo}
+                        min={1}
+                        type="number"
+                        {...form.register(`lines.${index}.lineNo`, { valueAsNumber: true })}
+                      />
+                    </GridCell>
+                    <GridCell>
+                      <SampleEntryAccountCell
+                        accounts={accounts}
+                        form={form}
+                        index={index}
+                        isInvalid={Boolean(errorText)}
+                        label={t('line.debitOf', { lineNo })}
+                        side="debitAccountId"
+                      />
+                    </GridCell>
+                    <GridCell>
+                      <SampleEntryAccountCell
+                        accounts={accounts}
+                        form={form}
+                        index={index}
+                        isInvalid={Boolean(errorText)}
+                        label={t('line.creditOf', { lineNo })}
+                        side="creditAccountId"
+                      />
+                    </GridCell>
+                    <GridCell>
+                      <Select
+                        aria-label={t('line.amountMethodOf', { lineNo })}
+                        {...form.register(`lines.${index}.amountMethod`)}
+                      >
+                        <SelectOption value="">{t('amountMethod.MANUAL')}</SelectOption>
+                        {AMOUNT_METHODS.filter(
+                          (method) => method !== EEntryAmountMethod.Manual,
+                        ).map((method) => (
                           <SelectOption key={method} value={method}>
                             {t(`amountMethod.${method}`)}
                           </SelectOption>
-                        ),
-                      )}
-                    </Select>
-                  </GridCell>
-                  <GridCell>
-                    <Input
-                      aria-label={t('line.descriptionOf', { lineNo })}
-                      maxLength={SAMPLE_ENTRY_TEXT_MAX_LENGTH}
-                      {...form.register(`lines.${index}.description`)}
-                    />
-                  </GridCell>
-                  <GridCell>
-                    <IconButton
-                      aria-label={t('action.removeLine', { lineNo })}
-                      onClick={() => remove(index)}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      <TrashIcon />
-                    </IconButton>
-                  </GridCell>
-                </GridRow>
-              );
-            })}
-          </GridBody>
-        </DataGrid>
+                        ))}
+                      </Select>
+                    </GridCell>
+                    <GridCell>
+                      <Input
+                        aria-label={t('line.descriptionOf', { lineNo })}
+                        maxLength={SAMPLE_ENTRY_TEXT_MAX_LENGTH}
+                        {...form.register(`lines.${index}.description`)}
+                      />
+                    </GridCell>
+                    <GridCell>
+                      <IconButton
+                        aria-label={t('action.removeLine', { lineNo })}
+                        onClick={() => remove(index)}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        <TrashIcon />
+                      </IconButton>
+                    </GridCell>
+                  </GridRow>
+                );
+              })}
+            </GridBody>
+          </DataGrid>
+        </div>
       ) : null}
       {errorText ? (
         <p className={cn(styles.linesError, 'mindra-text-sm-regular')} role="alert">

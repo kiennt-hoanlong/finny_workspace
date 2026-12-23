@@ -111,6 +111,8 @@
       "side": "No side chosen. Choose a side",
       "accountId": "No account entered. Enter an account"
     },
+    "connectionLost": "Finny cannot be reached. The data is not saved. Check the network, then click Save again",
+    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save in",
     "DEFAULT_ACCOUNT_TAKEN": "A default account already exists for this combination. Edit the existing row",
     "DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED": "Account {{code}} cannot be used. Choose the most detailed account in use",
     "DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE": "Voucher type {{code}} is inactive. Choose another voucher type",

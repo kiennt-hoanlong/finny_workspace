@@ -53,3 +53,8 @@ export const getErrorTextKey = (error: unknown): TErrorTextKey => {
   if (error instanceof TypeError) return 'error.network';
   return 'error.unexpected';
 };
+
+/** FIN-02 NFR 7: no answer from Finny, here or behind this app's server; what was typed stays. */
+export const isConnectionLost = (error: unknown): boolean =>
+  error instanceof TypeError ||
+  (isApiError(error) && error.code === EApiErrorCode.UpstreamUnavailable);

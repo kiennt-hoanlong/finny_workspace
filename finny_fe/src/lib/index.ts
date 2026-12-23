@@ -9,6 +9,7 @@ export * from './format-time';
 export * from './http';
 export * from './query-client';
 export * from './schemas';
+export * from './typed-code';
 export * from './use-debounced-value';
 export * from './use-hold-escape';
 export * from './use-unsaved-changes';

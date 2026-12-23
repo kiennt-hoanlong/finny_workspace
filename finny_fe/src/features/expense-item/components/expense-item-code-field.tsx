@@ -1,9 +1,7 @@
-import { useRef } from 'react';
-
 import { EXPENSE_ITEM_CODE_MAX_LENGTH, EXPENSE_ITEM_CODE_PATTERN } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { stripTypedCode } from '@/lib';
+import { filterTypedCode } from '@/lib';
 import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
 import styles from './expense-item.module.css';
@@ -24,7 +22,6 @@ interface IExpenseItemCodeFieldProps {
 export const ExpenseItemCodeField = ({ form, errorText, isLocked }: IExpenseItemCodeFieldProps) => {
   const { t } = useTranslation('expenseItem');
   const codeField = form.register('code');
-  const isPasting = useRef(false);
 
   return (
     <Field data-invalid={Boolean(errorText)}>
@@ -39,17 +36,8 @@ export const ExpenseItemCodeField = ({ form, errorText, isLocked }: IExpenseItem
         readOnly={isLocked}
         {...codeField}
         onChange={(event) => {
-          // 2.3 dòng 15: typing drops what the rule refuses; a paste stays for "Lưu" to name.
-          const { value } = event.target;
-          const kept = isPasting.current ? value : stripTypedCode(value, EXPENSE_ITEM_CODE_PATTERN);
-          isPasting.current = false;
-          form.setValue('code', kept, {
-            shouldDirty: true,
-            shouldValidate: form.formState.isSubmitted,
-          });
-        }}
-        onPaste={() => {
-          isPasting.current = true;
+          filterTypedCode(event, EXPENSE_ITEM_CODE_PATTERN);
+          void codeField.onChange(event);
         }}
       />
       <FieldError>{errorText}</FieldError>

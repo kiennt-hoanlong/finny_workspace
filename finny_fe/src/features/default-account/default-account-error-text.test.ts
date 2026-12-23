@@ -60,6 +60,20 @@ describe('getDefaultAccountErrorText (UC 4.12)', () => {
     ).toBe('Dòng tài khoản ngầm định này đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới');
   });
 
+  it('R46 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
+    const lost =
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
+    expect(getDefaultAccountErrorText(new TypeError('Failed to fetch'), context)).toBe(lost);
+    const gateway = new ApiError(502, 'English', { code: EApiErrorCode.UpstreamUnavailable });
+    expect(getDefaultAccountErrorText(gateway, context)).toBe(lost);
+  });
+
+  it('E29 names the company changed in another tab: the form is opened again', () => {
+    expect(textOf(refusal(EApiErrorCode.WorkingCompanyChanged))).toBe(
+      'Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu',
+    );
+  });
+
   it('E28 an inactive company is read only', () => {
     expect(textOf(refusal(EApiErrorCode.CompanyInactive, [], 403))).toBe(
       'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ công ty hoạt động lại',

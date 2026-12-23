@@ -159,6 +159,95 @@ describe('SampleEntriesPage (FIN-02 UC 4.11)', () => {
     });
   });
 
+  it('R12 the code box drops a character outside the rule as it is typed', async () => {
+    renderEntries();
+    const box = within(await openAddForm()).getByLabelText('Mã nghiệp vụ');
+    await userEvent.clear(box);
+
+    await userEvent.type(box, 'NV 06!Ê-_.a');
+
+    expect(box).toHaveValue('NV06-_.a');
+  });
+
+  it('R12 typing goes on at the caret after a dropped character', async () => {
+    renderEntries();
+    const box = within(await openAddForm()).getByLabelText('Mã nghiệp vụ');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'NV060');
+
+    await userEvent.type(box, '#5', { initialSelectionStart: 3 });
+
+    expect(box).toHaveValue('NV0560');
+  });
+
+  it('R12 a paste stays in the code box and "Lưu" names what is wrong, sending nothing', async () => {
+    renderEntries();
+    let isSent = false;
+    server.use(
+      http.post('*/api/backend/sample-entries', () => {
+        isSent = true;
+        return HttpResponse.json(NV060, { status: 201 });
+      }),
+    );
+    const dialog = await openAddForm();
+    const box = within(dialog).getByLabelText('Mã nghiệp vụ');
+    await userEvent.clear(box);
+    await userEvent.paste('NV 06!');
+    expect(box).toHaveValue('NV 06!');
+
+    await press('Lưu', dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'Mã nghiệp vụ chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại',
+      ),
+    ).toBeInTheDocument();
+    expect(box).toBeInvalid();
+    expect(isSent).toBe(false);
+  });
+
+  it('R11 the code box stops at 30 characters and says when a paste was cut', async () => {
+    renderEntries();
+    const dialog = await openAddForm();
+    const box = within(dialog).getByLabelText('Mã nghiệp vụ');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'N'.repeat(31));
+    expect(box).toHaveValue('N'.repeat(30));
+
+    await userEvent.clear(box);
+    await userEvent.paste('N'.repeat(31));
+
+    expect(box).toHaveValue('N'.repeat(30));
+    expect(
+      await within(dialog).findByText(
+        'Mã nghiệp vụ tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('E29 says the working company changed since the form opened, and keeps the form', async () => {
+    renderEntries();
+    server.use(
+      http.post('*/api/backend/sample-entries', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.WorkingCompanyChanged, message: 'Company changed' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const dialog = await openAddForm();
+    await userEvent.type(within(dialog).getByLabelText('Tên nghiệp vụ'), 'Thuê kho');
+
+    await press('Lưu', dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Tên nghiệp vụ')).toHaveValue('Thuê kho');
+  });
+
   it('E03 offers only the shared accounts in use on a line (QT-04)', async () => {
     renderEntries();
     const dialog = await openAddForm();

@@ -1,6 +1,12 @@
 import { EApiErrorCode, ECatalogStatus } from '@finny/shared';
 
-import { formatVnMomentText, getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import {
+  formatVnMomentText,
+  getErrorTextKey,
+  isApiError,
+  isConnectionLost,
+  pickMentionValues,
+} from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -72,6 +78,7 @@ export const getSampleEntryErrorText = (
   context: ISampleEntryErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
+  if (isConnectionLost(error)) return t('error.connectionLost');
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
   const { code, mentions } = error;
   if (code === EApiErrorCode.SampleEntryChanged) {
@@ -91,6 +98,8 @@ export const getSampleEntryErrorText = (
   }
   const names = MENTIONS[code];
   if (names) return t(`error.${code}`, pickMentionValues(error, names));
+  // 2.3 dòng 9: the form was opened at another company than the one now worked in.
+  if (code === EApiErrorCode.WorkingCompanyChanged) return t('error.workingCompanyChanged');
   if (code === EApiErrorCode.CompanyInactive) {
     return tAccount('error.companyInactive', { company: companyName });
   }

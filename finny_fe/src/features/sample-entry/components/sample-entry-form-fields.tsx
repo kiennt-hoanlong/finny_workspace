@@ -1,17 +1,20 @@
 import {
   SAMPLE_ENTRY_CODE_MAX_LENGTH,
+  SAMPLE_ENTRY_CODE_PATTERN,
   SAMPLE_ENTRY_NAME_MAX_LENGTH,
   SAMPLE_ENTRY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ApprovalTextField } from '@/features/approval';
+import { filterTypedCode } from '@/lib';
 import { cn, Field, FieldError, FieldLabel, LimitedInput, Select, SelectOption } from '@mindra-ui';
 
 import { composeRefText } from '../sample-entry-view';
 import styles from './sample-entry.module.css';
 
 import type { ISampleEntryRef } from '@finny/shared';
+import type { ChangeEvent } from 'react';
 
 import type { TSampleEntryFieldError, TSampleEntryForm } from '../use-sample-entry-form';
 
@@ -25,7 +28,10 @@ interface ITextFieldProps {
   isReadOnly?: boolean;
 }
 
-/** A box of Bảng 4.11a: typing stops at its length, a longer paste is cut and says so. */
+/**
+ * A box of Bảng 4.11a: typing stops at its length, a longer paste is cut and says so. The code box
+ * also drops what a code may not hold as it is typed (2.3 dòng 15).
+ */
 const SampleEntryTextField = ({
   form,
   name,
@@ -36,6 +42,11 @@ const SampleEntryTextField = ({
 }: ITextFieldProps) => {
   const { t } = useTranslation('sampleEntry');
   const id = `sample-entry-${name}`;
+  const field = form.register(name);
+  const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    if (name === 'code') filterTypedCode(event, SAMPLE_ENTRY_CODE_PATTERN);
+    void field.onChange(event);
+  };
   return (
     <Field data-invalid={Boolean(errorText)}>
       <FieldLabel className={styles.required} htmlFor={id}>
@@ -48,7 +59,8 @@ const SampleEntryTextField = ({
         id={id}
         maxLength={maxLength}
         readOnly={isReadOnly}
-        {...form.register(name)}
+        {...field}
+        onChange={handleChange}
       />
       <FieldError>{errorText}</FieldError>
     </Field>

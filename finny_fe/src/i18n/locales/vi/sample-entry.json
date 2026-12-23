@@ -119,6 +119,8 @@
     "codeRequired": "Chưa nhập Mã nghiệp vụ. Hãy nhập Mã nghiệp vụ",
     "codeCharacters": "Mã nghiệp vụ chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
     "lineNoInvalid": "Số thứ tự dòng phải là số nguyên từ 1. Hãy nhập lại",
+    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "SAMPLE_ENTRY_CODE_TAKEN": "Mã nghiệp vụ mẫu {{code}} đã có. Hãy nhập mã nghiệp vụ mẫu khác",
     "SAMPLE_ENTRY_NO_LINES": "Nghiệp vụ mẫu chưa có dòng định khoản. Hãy thêm ít nhất một dòng",
     "SAMPLE_ENTRY_LINE_ACCOUNT_MISSING": "Có dòng thiếu tài khoản Nợ hoặc tài khoản Có. Hãy chọn đủ hai tài khoản",
