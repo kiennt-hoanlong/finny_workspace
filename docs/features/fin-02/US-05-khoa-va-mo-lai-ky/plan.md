@@ -34,3 +34,7 @@
 - Ba điều kiện (d), (g), (h) đi qua một hàm `findPendingModuleConditions` trả Đạt kèm chú thích nguồn chưa có, để khi FIN-13 4.13 và FIN-21 có thì chỉ sửa một chỗ. Việc nhắc quá hạn chỉ liệt kê a, b, f.
 - Khóa kỳ kỳ N+1 và xác nhận đề nghị mở lại kỳ N cùng chạy trong `prisma.serializable`: khóa đổi đề nghị sang Hết hiệu lực, xác nhận kiểm lại kỳ còn là kỳ khóa sau cùng, nên chỉ một việc thành (E05).
 - Khóa kỳ: FIN-02 mục 2.3 dòng 11 cho cả việc khóa 30 giây; lượt đối soát chạy lúc mở hộp khóa kỳ (tối đa 10 giây của FIN-13) nằm ngoài transaction khóa (timeout 30 giây), nên lệnh khóa có thể vượt 30 giây khi đối soát chạy chậm. Chấp nhận trong Release 0, ghi để theo dõi.
+
+## TASK-1247 (23/12/2026)
+
+Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 23 (dòng ghi chú hộp gửi mở lại kỳ, case H40) và việc 28 (dòng ghi chú hộp gửi khi sửa ngày phát hành hoặc thay tệp, case H41).

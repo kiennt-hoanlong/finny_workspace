@@ -42,3 +42,7 @@
 - Đặt lại Khóa ghi sổ thì xóa quy chế căn cứ của lần bỏ khóa trước (đặc tả không nói); nhật ký vẫn giữ quy chế cũ, và quy chế đó xóa được nếu không còn ai dẫn chiếu.
 - Hộp 4e gửi lại kèm `isDeclaringRegulation` khi chọn "Khai báo quy chế": chỉ "Vẫn lưu" vào báo cáo ngoại lệ (QT-85).
 - Quy chế 3f: tệp quá 20 MB vẫn hiện tên trong ô cho tới khi bấm "Lưu"; luật cỡ tệp nằm trong schema nên "Lưu" bị chặn với câu 3f, tệp không bao giờ được tải lên và quy chế không lưu. Đó là cách hiểu "không nhận tệp đó".
+
+## TASK-1247 (23/12/2026)
+
+Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 18 (hộp hỏi xóa quy chế, case H61), việc 21 (câu thiếu lý do, case R63, R64, R65) và việc 27 (dòng ghi chú hộp gửi khi đổi tham số, case H62).

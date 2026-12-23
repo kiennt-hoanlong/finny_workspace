@@ -5,12 +5,12 @@ user_story:
   title: "Loại tiền, nguồn tiền và màn hình Xác nhận của Tổng giám đốc"
   status: DONE
   sources:
-    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.13 (phần loại tiền), 4.16; docs/r0-fin-21.md mục 4.9 (bản 31d385b, 18/12/2026)"
+    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.13 (phần loại tiền), 4.16; docs/r0-fin-21.md mục 4.9 (bản 31d385b, 18/12/2026). Chữ của TASK-1247 đối chiếu docs/r0-fin-02.md bản fb1f16c, 23/12/2026"
     sequence: "docs/product/release-0/fin-02/sequences.md#1-đề-nghị-chờ-tổng-giám-đốc-xác-nhận, #7-thêm-nguồn-tiền, #8-sửa-đổi-người-giữ-quỹ-ngừng-dùng-nguồn-tiền, #22-loại-tiền"
     database: "docs/product/release-0/fin-02/database.md, nhóm F (currencies, cash_sources) và H (approval_requests); bảng đã tạo 16/12/2026"
     figma: "FIN-02 383:1029 (4.13), 383:1095 (4.16); FIN-21 386:1176 (4.9)"
-  tasky: TASK-1219
-  in_scope: "UC 4.13 luồng loại tiền: bước 1 đến 6, nhánh 2a đến 2g. UC 4.16: luồng chính bước 1 đến 4 kèm Rút đề nghị; luồng sửa, đổi người giữ quỹ, ngừng dùng, dùng lại, xóa; nhánh 3a đến 3m, 4a, Sửa 1a (phần đã được Tổng giám đốc xác nhận), Đổi người giữ quỹ 2a, Rút đề nghị 2b, Từ chối. FIN-21 UC 4.9 cho bốn loại đề nghị của nguồn tiền (Bảng 4.9 dòng 1): hộp gửi chung có lý do bắt buộc và tệp căn cứ (bước 2, kiểm thêm 5 đến 12), tìm người quyết định (QT-36.1, QT-36.3, 1b, 1c), một đề nghị chờ cho mỗi việc (1a), khóa bản ghi đang chờ (1d, QT-93 f), nhắc lại sau 5 ngày (3a), menu Quản trị › Xác nhận của Tổng giám đốc, danh sách, chi tiết, xác nhận có kiểm lại, từ chối, rút (4a, 6a, 6b, 6c, 6e, 6f). Nạp sẵn VND. Mục Nguồn tiền ở trang Lối vào Danh mục (issue #12; mục Loại tiền ẩn tới khi có màn hình). Thông báo kiểm soát và tin cho người đề nghị, người giữ quỹ (QT-80 g, QT-84). Phần của danh mục khác: ngừng dùng, xóa tài khoản bị chặn khi nguồn tiền còn dùng (UC 4.2 nhánh 1c); bỏ Được kiêm nhiệm của công ty bị chặn khi người giữ quỹ không giữ vai trò Thủ quỹ (QT-80 d). Phần người giữ quỹ ở FIN-01 (user chốt 18/12/2026): tin khi gỡ vai trò (4.9 G3b, QT-37.3 b, d), câu trong hộp khóa và tin khi khóa, khóa khẩn (4.5 bước 5a), dòng thêm trong tin nghỉ việc và tin cho người có ô Sửa FIN-02 (QT-43.3 c), người đã ghi nghỉ việc không chọn được làm người giữ quỹ (QT-43 b), dòng người giữ quỹ ở Hồ sơ của tôi, dòng cần chú ý và ghi chú Được kiêm nhiệm ở màn rà soát quyền (4.12, QT-37.3 e), số đếm trong báo cáo ngoại lệ hằng tháng (Bảng 3.3b); mọi chỗ bỏ qua nguồn tiền Ngừng dùng và Chờ xác nhận tạo (issue #20)."
+  tasky: TASK-1219, TASK-1247
+  in_scope: "UC 4.13 luồng loại tiền: bước 1 đến 6, nhánh 2a đến 2g. UC 4.16: luồng chính bước 1 đến 4 kèm Rút đề nghị; luồng sửa, đổi người giữ quỹ, ngừng dùng, dùng lại, xóa; nhánh 3a đến 3m, 4a, Sửa 1a (phần đã được Tổng giám đốc xác nhận), Đổi người giữ quỹ 2a, Rút đề nghị 2b, Từ chối. FIN-21 UC 4.9 cho bốn loại đề nghị của nguồn tiền (Bảng 4.9 dòng 1): hộp gửi chung có lý do bắt buộc và tệp căn cứ (bước 2, kiểm thêm 5 đến 12), tìm người quyết định (QT-36.1, QT-36.3, 1b, 1c), một đề nghị chờ cho mỗi việc (1a), khóa bản ghi đang chờ (1d, QT-93 f), nhắc lại sau 5 ngày (3a), menu Quản trị › Xác nhận của Tổng giám đốc, danh sách, chi tiết, xác nhận có kiểm lại, từ chối, rút (4a, 6a, 6b, 6c, 6e, 6f). Nạp sẵn VND. Mục Nguồn tiền ở trang Lối vào Danh mục (issue #12; mục Loại tiền ẩn tới khi có màn hình). Thông báo kiểm soát và tin cho người đề nghị, người giữ quỹ (QT-80 g, QT-84). Phần của danh mục khác: ngừng dùng, xóa tài khoản bị chặn khi nguồn tiền còn dùng (UC 4.2 nhánh 1c); bỏ Được kiêm nhiệm của công ty bị chặn khi người giữ quỹ không giữ vai trò Thủ quỹ (QT-80 d). Phần người giữ quỹ ở FIN-01 (user chốt 18/12/2026): tin khi gỡ vai trò (4.9 G3b, QT-37.3 b, d), câu trong hộp khóa và tin khi khóa, khóa khẩn (4.5 bước 5a), dòng thêm trong tin nghỉ việc và tin cho người có ô Sửa FIN-02 (QT-43.3 c), người đã ghi nghỉ việc không chọn được làm người giữ quỹ (QT-43 b), dòng người giữ quỹ ở Hồ sơ của tôi, dòng cần chú ý và ghi chú Được kiêm nhiệm ở màn rà soát quyền (4.12, QT-37.3 e), số đếm trong báo cáo ngoại lệ hằng tháng (Bảng 3.3b); mọi chỗ bỏ qua nguồn tiền Ngừng dùng và Chờ xác nhận tạo (issue #20). Cập nhật chữ theo đặc tả bản fb1f16c, 23/12/2026 (TASK-1247, chỉ đổi chữ, không đổi luồng): hộp hỏi ngừng dùng và xóa loại tiền, hộp hỏi xóa nguồn tiền, câu 2c, tên đề nghị Thêm nguồn tiền, câu Sửa 1a và 1c."
   out_of_scope: "Tỷ giá trên dòng bút toán (luồng tỷ giá của 4.13, QT-54) và dòng 111, 112 bắt buộc có nguồn tiền (QT-61): FIN-13. Các luật cần bút toán và số dư, chưa làm vì chưa có bút toán: ngừng dùng bị chặn khi còn số dư (Ngừng dùng 3a), kiểm lại số dư lúc xác nhận ngừng dùng (Xác nhận 2c), liên kết Xem sổ, khóa năm ô khi nguồn tiền đã có dòng bút toán, xóa bị chặn vì đã có bút toán; ghi vào mục Việc để lại của index. Ba loại đề nghị khác của Bảng 4.9: đổi tham số kiểm soát (story 4), mở lại kỳ (story 5), sửa ngày phát hành và thay tệp báo cáo tài chính, UC 4.3 nhánh 3c (story 5). Số ngày nhắc lại đổi được (QT-88): story 4; tới lúc đó dùng 5 ngày nạp sẵn. Mục nguồn tiền trong báo cáo ngoại lệ hằng tháng (QT-85). Tin Lark: gửi qua email như các tin khác cho tới khi nối Lark. Phần Figma chưa vẽ (trang Loại tiền, các phần còn thiếu của Nguồn tiền và Xác nhận của Tổng giám đốc) làm theo cách bố trí dev ghi ở issue #24, BA đồng ý 18/12/2026."
   depends_on: [US-01-he-thong-tai-khoan, US-02-nam-tai-chinh-va-ky (chỉ trang Lối vào Danh mục), FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan, FIN-01 US-04-cai-dat-ban-dau-va-thong-bao]
   acceptance_criteria:
@@ -26,6 +26,9 @@ user_story:
     - "Đề nghị chờ quá 5 ngày thì người quyết định nhận nhắc lại, rồi cứ 5 ngày một lần; công ty ngừng hoạt động thì không nhắc (FIN-21 3a, QT-83 f, QT-38.2)"
     - "Người giữ quỹ mất điều kiện vì bị gỡ vai trò, bị khóa hoặc nghỉ việc: việc đó vẫn làm được; quản trị viên và người có ô Sửa FIN-02 (không còn ai thì Tổng giám đốc) nhận đúng tin, hộp khóa nêu nguồn tiền; màn rà soát quyền có dòng Người giữ quỹ không còn đủ điều kiện tới khi đổi người giữ quỹ, báo cáo tháng đếm dòng đó; Hồ sơ của tôi có dòng người giữ quỹ (FIN-01 4.9 G3b, 4.5 bước 5a, QT-37.3, QT-43.3 c, Bảng 3.3b, 3.3c)"
     - "Ngừng dùng hoặc xóa tài khoản kế toán mà nguồn tiền còn gắn thì bị chặn; bỏ Được kiêm nhiệm của công ty bị chặn khi nguồn tiền đang dùng có người giữ quỹ không giữ vai trò Thủ quỹ (UC 4.2 nhánh 1c, QT-80 d)"
+    - "TASK-1247: hộp hỏi ngừng dùng loại tiền, hộp hỏi xóa loại tiền và xóa nguồn tiền, câu chặn ngừng dùng VND ghi đúng chữ của đặc tả bản fb1f16c, 23/12/2026 (4.13 bước 4, 6, 2c; 4.16 Xóa bước 4; QT-93 d)"
+    - "TASK-1247: đề nghị thêm nguồn tiền có tên Thêm nguồn tiền ở hộp gửi, màn hình Xác nhận của Tổng giám đốc và các tin gửi đi; câu Sửa 1a, 1c ghi Hãy thêm nguồn tiền mới; tin đã ghi vào hàng chờ trước lần đổi giữ chữ cũ (Bảng 3.3 dòng 1, FIN-21 Bảng 3.1 dòng 1, 2, 8, 4.16 Sửa 1a, 1c)"
+    - "TASK-1247: hộp gửi chung khi đổi người giữ quỹ, ngừng dùng, dùng lại nguồn tiền có dòng ghi chú riêng cho từng việc, đúng chữ của đặc tả bản fb1f16c (Bảng 3.3 dòng 2, 3, 4)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -36,7 +39,8 @@ user_story:
       - "Tìm Tổng giám đốc thay khi công ty không có, và chuyển sang công ty khác, đã có ở luồng đổi mã đối tác của FIN-03; cần tách ra dùng chung."
       - "Figma 4.13 còn vẽ danh mục tỷ giá và ngân hàng lấy tỷ giá đã bỏ, không có khung cho trang Loại tiền; biểu đồ 23, 24 trong sequences.md còn vẽ phần tỷ giá đã bỏ."
       - "Figma lệch đặc tả ở 739:23614 (thiếu ô Lý do) và 743:122734 (tệp xác nhận đánh dấu bắt buộc, chữ câu 3b): BA chốt làm theo đặc tả (issue #17, #18), thiết kế sẽ sửa khung."
-    last_verified: 2026-12-17
+      - "TASK-1247: file locale currency, cash-source, approval và bảng tên đề nghị ở backend (approvals.service.ts) còn chữ trước bản fb1f16c; tên đề nghị không lưu trong bảng đề nghị, chỉ có trong tin đã ghi vào hàng chờ gửi."
+    last_verified: 2026-12-23
 ```
 
 ## Open questions for PO
@@ -65,4 +69,4 @@ user_story:
 14. **(đã trả lời 18/12/2026) Issue #29: chữ của bộ lọc trạng thái mặc định và câu chỉ ghi số lượng nguồn tiền ở 1c.**
    Trả lời: đồng ý cả hai, "Tất cả, trừ Ngừng dùng"; "Tài khoản 1121 đang được dùng ở 2 nguồn tiền. …" và bản đang chờ Tổng giám đốc xác nhận.
 
-Last synced: 2026-12-18
+Last synced: 2026-12-23

@@ -37,3 +37,7 @@
 - Cập nhật theo đặc tả bản fe3109e (22/12/2026): nhóm CP, NS có mã lỗi riêng để câu 2c nêu tên nhóm. `expense-item-changes.service.ts` đọc nhật ký để biết hạng mục vừa bị ai sửa hay xóa (MSG-CHUNG-02, 03, 10).
 - Sau khi đổi trạng thái hoặc xóa, `composeExpensePlace` tính bộ lọc và dòng được chọn (QT-93 a, b); trang chi tiết về cây với cùng kết quả đó qua địa chỉ trang.
 - Nhật ký không ghi vai trò dùng lúc lưu, nên câu báo chỉ nêu vai trò khi người đó giữ đúng một vai ở pháp nhân, như các danh mục khác.
+
+## TASK-1247 (23/12/2026)
+
+Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 22 (câu 2c của nhóm CP, NS, case R60).

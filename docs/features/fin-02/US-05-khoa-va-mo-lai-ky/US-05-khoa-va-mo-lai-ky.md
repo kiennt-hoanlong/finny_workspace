@@ -5,11 +5,11 @@ user_story:
   title: "Khóa kỳ, mở lại kỳ, lịch sử và kiểm tra sổ; sửa ngày phát hành báo cáo tài chính chờ Tổng giám đốc xác nhận; nhắc quá hạn mỗi tuần"
   status: DONE
   sources:
-    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.4; mục 4.3 ngoại lệ 3c, 3d; QT-86, QT-87 c, e (bản ac14a21, 21/12/2026)"
+    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.4; mục 4.3 ngoại lệ 3c, 3d; QT-86, QT-87 c, e (bản ac14a21, 21/12/2026). Chữ của TASK-1247 đối chiếu bản fb1f16c, 23/12/2026"
     sequence: "docs/product/release-0/fin-02/sequences.md#2-khóa-kỳ, #3-mở-lại-kỳ, #4-xem-lịch-sử-và-kiểm-tra-sổ, #6-sửa-năm-ngày-phát-hành-báo-cáo-tài-chính-xóa-năm, #1-đề-nghị-chờ-tổng-giám-đốc-xác-nhận, #25-việc-hệ-thống-tự-làm-theo-lịch"
     database: "docs/product/release-0/fin-02/database.md, đợt 5 (period_lock_events); bảng và các cột khóa kỳ của accounting_periods đã có"
     figma: "FIN-02 383:867 (4.4), 383:851 (4.3)"
-  tasky: TASK-1221
+  tasky: TASK-1221, TASK-1247
   in_scope: "UC 4.4 cả ba luồng. Khóa kỳ: bước 1 đến 6, ngoại lệ 1a, 3a đến 3i, 4a, 4b, 5a, lệnh khóa thứ hai (QT-93 e). Mở lại kỳ: bước 1 đến 6, ngoại lệ 1a, 1b, 1c, 2a, 2b, 3a, 4a, 4b; loại đề nghị Mở lại kỳ trên màn hình Xác nhận của Tổng giám đốc (FIN-21 4.9). Lịch sử và kiểm tra sổ: bước 1 đến 4, ngoại lệ Kiểm tra sổ 4a theo nhánh chưa có FIN-21 (không mở sự cố, mỗi lần bấm thấy lệch gửi một tin; user chốt 21/12/2026, issue #37). Kiểm thêm 1 đến 23 của 4.4 trừ các phần ở out_of_scope. Phần để lại của US-02: bộ lọc trạng thái của danh sách kỳ và câu 1a (issue #16), UC 4.3 ngoại lệ 3c (sửa ngày phát hành đã điền, thay tệp báo cáo, rút đề nghị; loại đề nghị Sửa ngày phát hành trên màn hình Xác nhận), ngoại lệ 3d (nhắc mỗi tuần khi quá 90 ngày chưa điền ngày phát hành, QT-87 e). Việc nhắc mỗi tuần kỳ quá hạn khóa (QT-86), dùng tham số Hạn khóa kỳ và Số ngày quá hạn ngày phát hành của US-04. Bộ lọc theo kỳ cho tab Bút toán nháp của FIN-13 để liên kết câu 3b mở đúng bút toán nháp của kỳ (user chốt 21/12/2026). Liên kết câu 3f tới trang thông tin công ty (3i). Kiểm tra sổ vẫn làm được khi công ty ngừng hoạt động, vì là việc của người có quyền Xem (FIN-01 QT-16.2, user chốt 21/12/2026). Nối vào các service FIN-13 dành cho khóa kỳ (commit 19202ec7, user chốt 21/12/2026): điều kiện (b), (d) đối soát số dư chạy lúc bấm Khóa kỳ, (h) sự cố sửa dữ liệu; mã kiểm tra sổ của kỳ; đóng và mở lại dãy số chứng từ khi khóa và mở lại kỳ (QT-74 d, e). Theo bản đặc tả 21/12/2026: mở lại kỳ phải nhập lại mật khẩu (mục 2.3 dòng 13), khóa kỳ làm đề nghị mở lại hết hiệu lực hiện dòng cảnh báo trong hộp khóa kỳ thay cho hộp hỏi riêng (4a), tab Bút toán nháp và đã hủy của FIN-13 có thêm ô Trạng thái trong Bộ lọc khác, các câu báo theo bảng câu dùng chung FIN-01 mục 7 (sửa cả câu ở file dùng chung và file FIN-13, user chốt 21/12/2026)."
   out_of_scope: "Kiểm tra sổ mở sự cố (nhánh có FIN-21): chưa có màn hình kết luận, giải quyết sự cố của FIN-21 4.11, user chốt dùng nhánh chưa có FIN-21. Điều kiện (g) báo cáo ngoại lệ đã được xác nhận xem: FIN-21 QT-40 chưa có báo cáo ngoại lệ; QT-66 g không áp cho kỳ nhập bù trước 01/2027 nên các kỳ đó đúng đặc tả, kỳ từ 01/2027 tạm hiện Đạt cho tới khi có FIN-21. Lấy mốc mới sau sự cố (QT-22 i, thao tác REBASELINE và câu khớp theo mốc mới): cần luồng kết luận và giải quyết sự cố của FIN-21. Tự đưa tệp của kỳ vào lưu trữ khi khóa (QT-17 e, FIN-21 QT-28): FIN-21 chưa có lưu trữ. Ba chỗ trên ghi vào mục Việc để lại của index. Báo cáo ngoại lệ hằng tháng (QT-85): story này chỉ ghi nhật ký đủ để báo cáo đọc sau. Bước chặn 3j, 3l và dòng 3k: từ Release 2, 3. Tin Lark: gửi qua email như các tin khác cho tới khi nối Lark. Bố trí tablet, điện thoại."
   depends_on: [US-02-nam-tai-chinh-va-ky, US-03-loai-tien-va-nguon-tien (bảng đề nghị, hộp gửi chung, màn hình Xác nhận, kho tệp), US-04-quy-che-va-chinh-sach-ke-toan (tham số Hạn khóa kỳ, Số ngày quá hạn ngày phát hành, Số ngày nhắc lại), FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan, FIN-01 US-04-cai-dat-ban-dau-va-thong-bao, FIN-13 bút toán (bút toán nháp, số bút toán, mã kiểm tra của bút toán, dòng tiền)]
@@ -23,6 +23,8 @@ user_story:
     - "Lịch sử của kỳ liệt kê các lần khóa, mở lại mới nhất ở trên với thao tác, người làm, thời điểm, lý do, mã; dòng khóa có mã khác lần khóa liền trước gắn nhãn Sổ đã thay đổi; không ai sửa, xóa được dòng lịch sử; Kiểm tra sổ ở kỳ Đã khóa tính lại mã và hiện câu khớp, hoặc câu lệch không mở sự cố và mỗi lần bấm thấy lệch Tổng giám đốc nhận một thông báo kiểm soát nêu kỳ và người bấm, kèm liên kết mở danh sách kỳ (nhánh chưa có FIN-21, issue #37; Lịch sử bước 1 đến 4, Kiểm tra sổ 4a, QT-21, QT-22 g, h, kiểm thêm 5, 12)"
     - "Sửa ngày phát hành đã điền, thay tệp báo cáo đã có, hoặc cả hai: biểu mẫu sửa năm không có ô lý do, lưu thì mở hộp gửi chung; gửi xong ngày và tệp cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận; xác nhận thì tệp cũ giữ nhãn Đã thay và vẫn tải được; từ chối hoặc rút thì giữ nguyên, hiện đúng câu (4.3 ngoại lệ 3c, QT-87 c, QT-83, 4.3 kiểm thêm 6, 13)"
     - "08:15 thứ Hai mỗi tuần, chạy bù một lần nếu lỡ: Tổng giám đốc nhận thông báo cho mỗi kỳ quá hạn khóa (số ngày quá hạn, điều kiện chưa đạt; kỳ mở lại tính từ hạn mới) và cho mỗi năm quá số ngày tham số mà chưa điền ngày phát hành; không nhắc kỳ, năm nhập bù trước 01/2027 và công ty ngừng hoạt động, số ngày đếm tiếp từ ngày hoạt động lại (QT-86, QT-87 e, 4.3 ngoại lệ 3d)"
+    - "TASK-1247: dòng ghi chú của hộp gửi khi mở lại kỳ của năm đã phát hành báo cáo tài chính ghi đúng chữ của đặc tả bản fb1f16c, 23/12/2026 (nêu sai sót cần điều chỉnh), chữ nhắc trong ô Lý do của hộp Mở lại kỳ giữ nguyên; chỉ đổi chữ (4a, Bảng 3.3 dòng 5, Bảng 4.4 dòng 3)"
+    - "TASK-1247: hộp gửi chung khi sửa ngày phát hành đã điền hoặc thay tệp báo cáo tài chính năm có dòng ghi chú đúng chữ của đặc tả bản fb1f16c (4.3 3c, Bảng 3.3 dòng 6)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -33,7 +35,8 @@ user_story:
       - "Chưa rõ FIN-13 lấy số dư đầu năm sau theo cách nào: /plan xác nhận khóa kỳ cuối năm có cần ghi gì để mang số dư sang (QT-18 b) hay số dư đã cộng dồn qua năm."
       - "FIN-13 đã có PeriodLockService (đối soát lúc khóa, điều kiện b, d, h, mã kiểm tra sổ, bút toán đổi giữa hai lần khóa, dòng tiền Chưa phân loại, Kiểm tra sổ mở sự cố) và DocumentSequenceLockService (commit 19202ec7): story nối vào, bỏ các hàm tự làm trùng. Chưa có báo cáo ngoại lệ, kết luận sự cố, lưu trữ tệp của FIN-21: xử lý theo out_of_scope."
       - "Figma 4.4 có 19 khung; chưa thấy khung cho 1a (lọc không ra kỳ), 3d (đối soát), 3g (báo cáo ngoại lệ), 4a (khóa làm đề nghị hết hiệu lực), 4b (cảnh báo dòng tiền). Làm theo đặc tả, /plan rà lại từng khung và mở issue cho BA phần còn thiếu."
-    last_verified: 2026-12-21
+      - "TASK-1247: dòng ghi chú hộp gửi mở lại kỳ trong locale fiscal-year còn chữ trước bản fb1f16c; hộp gửi khi sửa ngày phát hành hoặc thay tệp chưa có dòng ghi chú."
+    last_verified: 2026-12-23
 ```
 
 ## Open questions for PO
@@ -46,4 +49,4 @@ user_story:
 1. **(đã trả lời 21/12/2026) Issue #37 ở finny-tai-lieu-ba: câu báo Kiểm tra sổ khi chưa có sự cố của FIN-21, và văn phong câu.**
    Trả lời: chọn A, vẫn cho bấm Kiểm tra sổ, không mở sự cố; mỗi lần bấm thấy lệch gửi một tin. Câu mới bỏ "mã kiểm tra sổ", ghi "sổ kế toán kỳ …", "bị sửa ngoài Finny". Story này dùng cột "Chưa có FIN-21" của bảng trong issue cho câu lệch trên màn hình và thông báo Bảng 3.1 dòng 4, và câu khớp "Sổ kế toán kỳ 12/2027 không thay đổi từ lúc khóa kỳ". Khi có FIN-21 thì chuyển sang cột "Có FIN-21".
 
-Last synced: 2026-12-21
+Last synced: 2026-12-23

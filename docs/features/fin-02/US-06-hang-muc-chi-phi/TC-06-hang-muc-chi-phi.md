@@ -1,8 +1,9 @@
-Last run: 2026-12-22 (chạy lại mọi case trên màn hình sau khi trang danh sách, trang chi tiết và biểu mẫu dựng lại theo Figma; case gửi thẳng và đồng thời giữ kết quả 2026-12-21, R57 và E24 chạy lại. Chiều 2026-12-22 chạy lại các case đổi theo đặc tả bản fe3109e: R04, H12, H13, H14, H17, E10, E12, E16, E20, R44, R46 và case mới H27, E25 đến E29, R59)
-Last synced: 2026-12-22
+Last run: 2026-12-23 (TASK-1247: case mới R60; chạy lại R44, R46). Trước đó: 2026-12-22 (chạy lại mọi case trên màn hình sau khi trang danh sách, trang chi tiết và biểu mẫu dựng lại theo Figma; case gửi thẳng và đồng thời giữ kết quả 2026-12-21, R57 và E24 chạy lại. Chiều 2026-12-22 chạy lại các case đổi theo đặc tả bản fe3109e: R04, H12, H13, H14, H17, E10, E12, E16, E20, R44, R46 và case mới H27, E25 đến E29, R59)
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng và case đồng thời) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.8, 4.9 (bản fe3109e); docs/product/release-0/fin-02/sequences.md#17-hạng-mục-chi-phí-thêm-kích-hoạt-ngừng-dùng; issue #41, #42 -->
+<!-- TASK-1247 (23/12/2026): thêm R60; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 
 Dữ liệu dựng sẵn: Kế toán trưởng `claude.test@mindra.vn` tại Hoàn Long (HL) và Mindra (MDR); nhóm VP "Văn phòng" (Quản lý, Đang dùng) có VP-THUE "Thuê văn phòng" (Đang dùng, đủ ba điều kiện, tài khoản gợi ý 6427) và VP-DIEN (Chưa kích hoạt); hạng mục nạp sẵn CP, CP-DUAN, NS, LUONG.
 Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; Xem + Xuất dữ liệu (ô FIN-02 của ma trận quyền).
@@ -39,6 +40,7 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | Ngoài phạm vi | Dòng báo cáo ngoại lệ khi đổi tài khoản gợi ý, dấu được trừ, tính chất, yếu tố của hạng mục đã có bút toán | — | Báo cáo của FIN-21 chưa có; H21 chỉ kiểm nhật ký có đủ giá trị trước, sau |
 | Ngoài phạm vi | Kiểm thêm FIN-05 của 4.8 (chọn hạng mục trên phiếu, điền sẵn theo đối tác, nhãn Thiếu tệp, nhãn Không được trừ trên dòng phiếu) | — | FIN-05 chưa có |
 | Câu hỏi mở | không có | — | — |
+| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: câu 2c của nhóm CP, NS ghi do Finny quản lý | 1/1 câu | R60 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -157,6 +159,7 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | R57 | Bảng 4.8b dòng 3 | Gửi thẳng thứ tự hiển thị 1000 (giới hạn của dev: 999) | Không lưu, 400 | PASS | |
 | R58 | Hủy biểu mẫu | Gõ vào một ô của biểu mẫu rồi bấm Hủy | Hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?", chưa đóng biểu mẫu | PASS | artifacts/R58-buoc-1-hoi-truoc-khi-roi-di.png |
 | R59 | 5d, QT-39 b | Thêm nhóm cấp 1 tính chất Trực tiếp dịch vụ, không chọn yếu tố chi phí | Không lưu, câu 5d | PASS | artifacts/R59-buoc-1-nhom-thieu-yeu-to.png |
+| R60 | Sửa, xóa 2c, QT-38 d (TASK-1247) | API: gửi thẳng xóa nhóm NS; lần khác gửi thẳng đổi mã nhóm CP | Không đổi gì, mã lỗi nêu tên nhóm; câu của mã lỗi: "Hạng mục Chi phí nhân sự do Finny quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác" (nhóm CP: Chi phí dự án); màn hình không có nút nên chữ kiểm ở unit test frontend | PASS |  |
 
 ## Ảnh chụp
 
