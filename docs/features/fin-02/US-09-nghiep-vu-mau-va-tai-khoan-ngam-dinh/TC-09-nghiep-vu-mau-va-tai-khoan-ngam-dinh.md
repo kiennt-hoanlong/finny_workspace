@@ -172,4 +172,5 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 - H23: NV030 dòng 1 sửa từ Có 511 thành Có 5113 ngày 23/12/2026 theo tệp nạp sẵn của BA (bản d246e9e); test seed kiểm thêm hai dòng của NV030, PASS.
 - H23, quyết định của user 23/12/2026: 24 nghiệp vụ nạp sẵn trỏ vào tài khoản cha 111, 112, 334 giữ như tệp BA, không đổi sang tài khoản con. Khi dùng gợi ý, người lập chọn tài khoản con; bút toán còn tài khoản cha thì không lưu được, kể cả nháp, câu báo LINE_ACCOUNT_NOT_POSTABLE (FIN-02 QT-07, FIN-13 QT-14b).
 - Ngày 23/12/2026 chạy lại toàn bộ case trên app sau khi rebase lên develop 31d776f.
+- Ngày 23/12/2026 chạy lại toàn bộ case trên app sau khi rebase lên develop e3353cc1, lô cuối (E01, E31, R05, R10 đến R12) trên adb14324 (PT, PC, HDM, HDB, PCT đã nạp sẵn, ô chọn loại chứng từ có đủ sáu loại): 103 PASS, 0 FAIL. H23 lấy từ test e2e như trên. Ảnh giữ của lần chạy trước.
 - E32 thêm ngày 23/12/2026 khi đối chiếu với đặc tả gốc: trước đó app chặn đúng nhưng hiện câu của người khác sửa.
