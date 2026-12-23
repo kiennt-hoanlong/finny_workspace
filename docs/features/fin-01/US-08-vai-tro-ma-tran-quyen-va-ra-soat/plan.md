@@ -47,7 +47,7 @@ Rà soát quyền và Phiên đăng nhập (đối chiếu Figma 736:300616, 739
 - Hộp xác nhận khi kết thúc phiên của người khác (luồng kết thúc phiên bước 1 "rồi xác nhận"): Figma chỉ vẽ hộp K1c cho phiên của mình và đi thẳng từ danh sách sang trạng thái đã kết thúc (739:105164). Màn desktop dùng nút "Kết thúc ▾" như Figma; menu của nút chưa có khung, đang có một mục "Kết thúc phiên này". Điện thoại bấm "Kết thúc" là kết thúc ngay.
 - Câu báo lỗi khi kết thúc phiên hoặc ghi lần in thất bại: chưa có khung; đang hiện khung Callout đỏ với câu chung của `common:error.*` (riêng phiên đã kết thúc từ trước: "Phiên này đã kết thúc từ trước").
 - Lọc "Người dùng" ở tab Phiên đăng nhập (Figma vẽ, Bảng 3.8 có): API `GET /access-review/sessions` chưa nhận tham số người dùng, chưa làm.
-- Bộ lọc "Cách đăng nhập" (Mật khẩu, Qua Lark) ở tab Lượt đăng nhập: Bảng 3.8 của đặc tả mới có ghi, chủ dự án quyết chưa làm (2026-12-23). Cột đã làm ở TASK-1236, xem mục dưới.
+- Bộ lọc "Cách đăng nhập" (Tài khoản Finny, Qua Lark) ở tab Lượt đăng nhập: Bảng 3.8 của đặc tả mới có ghi, chủ dự án quyết chưa làm (2026-12-23). Cột đã làm ở TASK-1236, xem mục dưới.
 - Thiết bị dạng "Chrome · Windows": API chỉ có trình duyệt và loại thiết bị, màn hình hiện "Chrome · Máy tính".
 - Ghi chú "Được kiêm nhiệm · giữ quỹ TM-HL": API chưa trả tên nguồn tiền, chỉ hiện "Được kiêm nhiệm". Ghi chú thứ chín "Người giữ quỹ không còn đủ điều kiện" (bước 3) chưa có trong `EAttentionNote`.
 - Khoảng ngày ở tab Lượt đăng nhập: Figma vẽ một ô khoảng ngày; mindra-ui chưa có ô chọn khoảng ngày nên đang dùng hai ô Từ ngày, Đến ngày.
@@ -71,4 +71,5 @@ Thay quyết định cũ "cột và bộ lọc Cách đăng nhập: chưa làm".
 - Schema zod của frontend bắt buộc có `method`: backend và frontend lên cùng một lần deploy và rollback cùng nhau.
 - Cột hiện ở cả tablet; thêm cột làm bảng tràn ở cửa sổ 768, nên ô Email đã nhập và ô Lý do thất bại xuống dòng (class `wrapText`), ở mọi độ rộng của bảng này.
 - Migration kiểm bằng test e2e riêng `finny_be/test/login-attempt-method-migration.e2e-spec.ts` (E31).
+- Nhãn của `PASSWORD` là "Tài khoản Finny" ("Finny account"), chủ dự án chọn thay cho "Mật khẩu" của QT-06 e, vì chữ đó đứng trong bảng dễ hiểu nhầm là đang hiện mật khẩu. Issue #75 ở finny-tai-lieu-ba: hỏi BA cập nhật đặc tả.
 - Chưa đối chiếu Figma.
