@@ -3,7 +3,7 @@ user_story:
   id: US-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien
   group: fin-02
   title: "Chỉ tiêu báo cáo B01, B02, B03 với dòng gắn tài khoản; bảng nối chỉ tiêu lưu chuyển tiền (nạp sẵn 84 dòng); ô Chỉ tiêu lưu chuyển tiền của nghiệp vụ mẫu"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.5, 4.19; mục 4.11 bước 1 và Bảng 4.11a dòng 7; QT-01, QT-02, QT-04, QT-24 đến QT-26, QT-63, QT-85, QT-90 đến QT-93; mục 2.3 dòng 6, 7, 16; Bảng 3.2 dòng 5, 18 (bản fb1f16c, 23/12/2026) cùng các câu trả lời của BA ở issue #63, #69 đến #74 mà đặc tả chưa chép vào. Tệp nạp sẵn ở docs/tep-nap-san: nap-san-mau-bao-cao.csv (174 chỉ tiêu, 8 cột), nap-san-dong-gan-chi-tieu.csv (151 dòng); bảng nối theo Bảng 4.19b. Bản chép docs/product/release-0/fin-02 là v1.68, cũ hơn: chỗ khác thì theo repo BA"
     sequence: "docs/product/release-0/fin-02/sequences.md#14-gắn-tài-khoản-vào-chỉ-tiêu-báo-cáo, #15-bảng-nối-chỉ-tiêu-lưu-chuyển-tiền (đã soát lại theo bản fb1f16c)"
