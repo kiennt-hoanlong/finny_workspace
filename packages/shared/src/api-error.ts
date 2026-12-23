@@ -871,6 +871,68 @@ export const EApiErrorCode = {
    * then each row as "voucher type name|line role" the viewer may see, or how many there are.
    */
   AccountUsedByDefaultAccount: 'ACCOUNT_USED_BY_DEFAULT_ACCOUNT',
+  // FIN-02 accounts of the report lines (UC 4.5).
+  /** 5c. `mentions`: every empty required field, in the order of the form. */
+  ReportLineAccountFieldRequired: 'REPORT_LINE_ACCOUNT_FIELD_REQUIRED',
+  /** 5a (QT-25). */
+  ReportLineAccountTaken: 'REPORT_LINE_ACCOUNT_TAKEN',
+  /** 5b (QT-26). `mentions`: the account. */
+  ReportLineAccountMethodNotAllowed: 'REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED',
+  /** 5d: a contra account without a turnover method. */
+  ReportLineAccountContraNotTurnover: 'REPORT_LINE_ACCOUNT_CONTRA_NOT_TURNOVER',
+  /** Issue #69 dòng 11: an account that is not split by term. `mentions`: the account. */
+  ReportLineAccountTermNotAllowed: 'REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED',
+  /** Issue #69 dòng 11: "Tương đương tiền" on an account other than 1281 and those under it. */
+  ReportLineAccountCashEquivalent: 'REPORT_LINE_ACCOUNT_CASH_EQUIVALENT',
+  /** QT-04, issue #69 dòng 17: a company's own account. `mentions`: the account, the company. */
+  ReportLineAccountPrivate: 'REPORT_LINE_ACCOUNT_PRIVATE',
+  /** QT-02 b, issue #69 dòng 18: a stopped account chosen anew. `mentions`: the account. */
+  ReportLineAccountInactive: 'REPORT_LINE_ACCOUNT_INACTIVE',
+  /** Issue #69 dòng 19: a contra account on a line of B01. */
+  ReportLineAccountContraOnB01: 'REPORT_LINE_ACCOUNT_CONTRA_ON_B01',
+  /** Issue #69 dòng 20: the method of B03 on a line of B01 or B02. */
+  ReportLineAccountCashFlowMethod: 'REPORT_LINE_ACCOUNT_CASH_FLOW_METHOD',
+  /** QT-24 a, QT-91 e, QT-93 h: a total line, or any line of B03. */
+  ReportLineLocked: 'REPORT_LINE_LOCKED',
+  /** 6a (QT-24 c): a preloaded row is edited, not deleted. */
+  ReportLineAccountSeeded: 'REPORT_LINE_ACCOUNT_SEEDED',
+  /**
+   * MSG-CHUNG-02: someone else saved the row after it was read. `mentions`: the account, the line,
+   * then who, their role at the working company (empty when several or none), when (ISO date-time).
+   */
+  ReportLineAccountChanged: 'REPORT_LINE_ACCOUNT_CHANGED',
+  /** MSG-CHUNG-03: the caller saved it themselves since. `mentions`: the account, the line, when. */
+  ReportLineAccountChangedByYou: 'REPORT_LINE_ACCOUNT_CHANGED_BY_YOU',
+  /** MSG-CHUNG-10: deleted since it was read. `mentions`: as `ReportLineAccountChanged`. */
+  ReportLineAccountRemoved: 'REPORT_LINE_ACCOUNT_REMOVED',
+  // FIN-02 mapping of cash lines to B03 (UC 4.19). A row is named by three mentions: its direction
+  // (`ECashFlowDirection`), its contra account, its sample transaction (empty when it has none).
+  /** 5a (QT-90 c). `mentions`: the row. */
+  CashFlowMappingTaken: 'CASH_FLOW_MAPPING_TAKEN',
+  /** 5b (QT-04). `mentions`: the account, the company. */
+  CashFlowMappingAccountPrivate: 'CASH_FLOW_MAPPING_ACCOUNT_PRIVATE',
+  /** 5c (QT-90 b). `mentions`: the line. */
+  CashFlowMappingLineIsTotal: 'CASH_FLOW_MAPPING_LINE_IS_TOTAL',
+  /** Issue #69 dòng 12: line 60 takes no row. `mentions`: the line. */
+  CashFlowMappingLineNotMapped: 'CASH_FLOW_MAPPING_LINE_NOT_MAPPED',
+  /** 5d (issue #70). `mentions`: the sample transaction, the account. */
+  CashFlowMappingEntryMismatch: 'CASH_FLOW_MAPPING_ENTRY_MISMATCH',
+  /** 5e. `mentions`: every empty required field, in the order of the form. */
+  CashFlowMappingFieldRequired: 'CASH_FLOW_MAPPING_FIELD_REQUIRED',
+  /** Issue #69 dòng 21: a stopped account chosen anew. `mentions`: the account. */
+  CashFlowMappingAccountInactive: 'CASH_FLOW_MAPPING_ACCOUNT_INACTIVE',
+  /** Issue #69 dòng 22: a stopped sample transaction chosen anew. `mentions`: its code. */
+  CashFlowMappingEntryInactive: 'CASH_FLOW_MAPPING_ENTRY_INACTIVE',
+  /** QT-90 e, QT-93 h: a preloaded row changes its line of B03 only. */
+  CashFlowMappingLocked: 'CASH_FLOW_MAPPING_LOCKED',
+  /** 7a (QT-90 e). */
+  CashFlowMappingSeeded: 'CASH_FLOW_MAPPING_SEEDED',
+  /** MSG-CHUNG-02. `mentions`: the row, then who, their role, when, as `ReportLineAccountChanged`. */
+  CashFlowMappingChanged: 'CASH_FLOW_MAPPING_CHANGED',
+  /** MSG-CHUNG-03. `mentions`: the row, when. */
+  CashFlowMappingChangedByYou: 'CASH_FLOW_MAPPING_CHANGED_BY_YOU',
+  /** MSG-CHUNG-10. `mentions`: as `CashFlowMappingChanged`. */
+  CashFlowMappingRemoved: 'CASH_FLOW_MAPPING_REMOVED',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

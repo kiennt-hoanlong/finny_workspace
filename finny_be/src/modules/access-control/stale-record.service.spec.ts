@@ -1,0 +1,64 @@
+import { EAuditAction, EAuditObjectType } from '@finny/shared';
+import { Prisma } from '@prisma/client';
+import { StaleRecordService } from './stale-record.service';
+
+const AT = new Date('2027-01-12T03:05:00.000Z');
+
+describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
+  const auditLog = { findLastChange: jest.fn() };
+  const permissions = { findRolesAt: jest.fn() };
+  const tx = {} as Prisma.TransactionClient;
+  const context = { actorId: 'me', companyId: 'company-hl' };
+  const record = { objectType: EAuditObjectType.CashFlowMapping, objectId: 'row-1' };
+  const service = new StaleRecordService(auditLog as never, permissions as never);
+
+  const lastChange = (actorId: string, before: object = {}) =>
+    auditLog.findLastChange.mockResolvedValue({
+      occurredAt: AT,
+      actorId,
+      actorName: 'Trần Thị B',
+      before,
+    });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    permissions.findRolesAt.mockResolvedValue(['CHIEF_ACCOUNTANT']);
+  });
+
+  it('E39 names who else saved the record, their role and when (MSG-CHUNG-02)', async () => {
+    lastChange('other');
+
+    expect(await service.describeChange(tx, record, AT, context as never)).toEqual({
+      isOwn: false,
+      mentions: ['Trần Thị B', 'CHIEF_ACCOUNTANT', AT.toISOString()],
+    });
+  });
+
+  it('E40 tells the caller they saved it themselves (MSG-CHUNG-03)', async () => {
+    lastChange('me');
+
+    expect(await service.describeChange(tx, record, AT, context as never)).toEqual({
+      isOwn: true,
+      mentions: [AT.toISOString()],
+    });
+  });
+
+  it('E41 names who deleted the record, with the values it had (MSG-CHUNG-10)', async () => {
+    lastChange('other', { code: '331' });
+
+    expect(await service.describeRemoval(tx, record, context as never)).toEqual({
+      values: { code: '331' },
+      mentions: ['Trần Thị B', 'CHIEF_ACCOUNTANT', AT.toISOString()],
+    });
+    expect(auditLog.findLastChange).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ objectId: 'row-1', actions: [EAuditAction.Delete] }),
+    );
+  });
+
+  it('R24 knows nothing of a record the log never saw deleted', async () => {
+    auditLog.findLastChange.mockResolvedValue(null);
+
+    expect(await service.describeRemoval(tx, record, context as never)).toBeNull();
+  });
+});

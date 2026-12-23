@@ -1,6 +1,5 @@
 import {
   EAccountPostingBlock,
-  ECashFlowDirection,
   EDepartmentStatus,
   EManualEntryControl,
   EPartnerStatus,
@@ -8,7 +7,6 @@ import {
 import { Injectable } from '@nestjs/common';
 import {
   BalanceNature,
-  CashFlowDirection,
   CashSourceStatus,
   CatalogStatus,
   EmployeeStatus,
@@ -21,7 +19,8 @@ import {
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { composePostableIds } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
-import { ICashFlowMappingRow, ICashFlowMappingTable } from './journal-cash-flow.rules';
+import { CashFlowMappingLookupService } from '../cash-flow-mappings/cash-flow-mapping-lookup.service';
+import { ICashFlowMappingTable } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import {
   INumberingLookup,
   INumberingRuleRow,
@@ -49,11 +48,6 @@ export interface ICashFlowIndicator {
   /** A line that adds up others takes no cash line of its own (4.14 ngoại lệ 4c). */
   isTotal: boolean;
 }
-
-const CASH_FLOW_DIRECTIONS: Readonly<Record<CashFlowDirection, ECashFlowDirection>> = {
-  [CashFlowDirection.INFLOW]: ECashFlowDirection.In,
-  [CashFlowDirection.OUTFLOW]: ECashFlowDirection.Out,
-};
 
 const PERIOD_SELECT = {
   id: true,
@@ -274,6 +268,8 @@ const idIn = (ids: readonly string[]): { id: { in: string[] } } => ({ id: { in: 
  */
 @Injectable()
 export class LedgerCatalogService {
+  constructor(private readonly cashFlowMappings: CashFlowMappingLookupService) {}
+
   /** The period a posting date falls in, or why it has none. Locks nothing. */
   async findPeriodByDate(tx: TTx, companyId: string, date: string): Promise<TPeriodLookup> {
     const day = toDateColumn(date);
@@ -630,60 +626,15 @@ export class LedgerCatalogService {
   }
 
   /**
-   * FIN-02 QT-90: the rows of the mapping of cash lines that may apply to these contra accounts,
-   * those made for an account above one of them included, with the chain of each account up the
-   * chart of the company. Shared by the group: the rows have no company. Locks nothing: FIN-13
-   * keeps what a row said with the cash line, since the row itself may go.
+   * FIN-02 QT-90: the rows of the mapping of cash lines that may apply to these contra accounts.
+   * Locks nothing: FIN-13 keeps what a row said with the cash line, since the row itself may go.
    */
   async readCashFlowMappings(
     tx: TTx,
     companyId: string,
     contraAccountIds: readonly string[],
   ): Promise<ICashFlowMappingTable> {
-    if (contraAccountIds.length === 0) {
-      return { rows: [], chains: new Map() };
-    }
-    const chart = await tx.account.findMany({
-      where: visibleAt(companyId),
-      select: { id: true, parentId: true },
-    });
-    const parentOf = new Map(chart.map(({ id, parentId }) => [id, parentId]));
-    const chainOf = (accountId: string): string[] => {
-      const chain: string[] = [];
-      let current: string | null | undefined = accountId;
-      while (current && !chain.includes(current)) {
-        chain.push(current);
-        current = parentOf.get(current);
-      }
-      return chain;
-    };
-    const chains = new Map(contraAccountIds.map((id) => [id, chainOf(id)]));
-    const rows = await tx.cashFlowMapping.findMany({
-      where: { contraAccountId: { in: [...new Set([...chains.values()].flat())] } },
-      select: {
-        id: true,
-        direction: true,
-        contraAccountId: true,
-        sampleEntryId: true,
-        reportLineId: true,
-        isExcluded: true,
-        contraAccount: { select: { code: true, name: true } },
-      },
-    });
-    return {
-      chains,
-      rows: rows.map((row): ICashFlowMappingRow => ({
-        id: row.id,
-        direction: CASH_FLOW_DIRECTIONS[row.direction],
-        contraAccountId: row.contraAccountId,
-        sampleEntryId: row.sampleEntryId,
-        reportLineId: row.reportLineId,
-        isExcluded: row.isExcluded,
-        // Names the mapping row by its contra account, the reason the screen gives for the
-        // indicator ("dòng nối 331 khớp", chốt 6b A4); the indicator itself is shown apart.
-        label: `${row.contraAccount.code} – ${row.contraAccount.name}`,
-      })),
-    };
+    return this.cashFlowMappings.readTable(tx, companyId, contraAccountIds);
   }
 
   /** The lines of B03 asked for, by id; an id that is no line of B03 is missing from the map. */

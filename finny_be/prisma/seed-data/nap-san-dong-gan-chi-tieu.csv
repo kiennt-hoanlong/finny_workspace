@@ -1,0 +1,152 @@
+Mẫu báo cáo,Mã số,Tài khoản,Cách lấy số,Tài khoản đối ứng,Dấu,Kỳ hạn
+B01,111,111,Dư Nợ,"",Cộng,Không tách
+B01,111,112,Dư Nợ,"",Cộng,Không tách
+B01,111,113,Dư Nợ,"",Cộng,Không tách
+B01,112,1281,Dư Nợ,"",Cộng,Tương đương tiền
+B01,121,121,Dư Nợ,"",Cộng,Không tách
+B01,122,2291,Dư Có,"",Trừ,Không tách
+B01,123,1281,Dư Nợ,"",Cộng,Ngắn hạn
+B01,123,1282,Dư Nợ,"",Cộng,Không tách
+B01,123,1283,Dư Nợ,"",Cộng,Ngắn hạn
+B01,123,1288,Dư Nợ,"",Cộng,Không tách
+B01,125,2288,Dư Nợ,"",Cộng,Không tách
+B01,131,131,Tổng dư Nợ chi tiết theo đối tác,"",Cộng,Ngắn hạn
+B01,132,331,Tổng dư Nợ chi tiết theo đối tác,"",Cộng,Ngắn hạn
+B01,133,1362,Dư Nợ,"",Cộng,Không tách
+B01,133,1363,Dư Nợ,"",Cộng,Không tách
+B01,133,1368,Dư Nợ,"",Cộng,Không tách
+B01,135,1383,Dư Nợ,"",Cộng,Không tách
+B01,135,1388,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Ngắn hạn
+B01,135,141,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Không tách
+B01,135,244,Dư Nợ,"",Cộng,Ngắn hạn
+B01,135,334,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Không tách
+B01,135,3388,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Ngắn hạn
+B01,136,2293,Dư Có,"",Trừ,Không tách
+B01,137,1381,Dư Nợ,"",Cộng,Không tách
+B01,141,151,Dư Nợ,"",Cộng,Không tách
+B01,141,152,Dư Nợ,"",Cộng,Không tách
+B01,141,153,Dư Nợ,"",Cộng,Không tách
+B01,141,154,Dư Nợ,"",Cộng,Không tách
+B01,141,155,Dư Nợ,"",Cộng,Không tách
+B01,141,156,Dư Nợ,"",Cộng,Không tách
+B01,141,157,Dư Nợ,"",Cộng,Không tách
+B01,141,158,Dư Nợ,"",Cộng,Không tách
+B01,142,2294,Dư Có,"",Trừ,Không tách
+B01,161,242,Dư Nợ,"",Cộng,Ngắn hạn
+B01,162,133,Dư Nợ,"",Cộng,Không tách
+B01,163,333,Tổng dư Nợ từng tài khoản chi tiết,"",Cộng,Không tách
+B01,164,171,Dư Nợ,"",Cộng,Không tách
+B01,211,131,Tổng dư Nợ chi tiết theo đối tác,"",Cộng,Dài hạn
+B01,212,331,Tổng dư Nợ chi tiết theo đối tác,"",Cộng,Dài hạn
+B01,213,1361,Dư Nợ,"",Cộng,Không tách
+B01,215,1388,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Dài hạn
+B01,215,244,Dư Nợ,"",Cộng,Dài hạn
+B01,222,211,Dư Nợ,"",Cộng,Không tách
+B01,223,2141,Dư Có,"",Trừ,Không tách
+B01,225,212,Dư Nợ,"",Cộng,Không tách
+B01,226,2142,Dư Có,"",Trừ,Không tách
+B01,228,213,Dư Nợ,"",Cộng,Không tách
+B01,229,2143,Dư Có,"",Trừ,Không tách
+B01,241,217,Dư Nợ,"",Cộng,Không tách
+B01,242,2147,Dư Có,"",Trừ,Không tách
+B01,252,241,Dư Nợ,"",Cộng,Không tách
+B01,261,221,Dư Nợ,"",Cộng,Không tách
+B01,262,222,Dư Nợ,"",Cộng,Không tách
+B01,263,2281,Dư Nợ,"",Cộng,Không tách
+B01,264,2292,Dư Có,"",Trừ,Không tách
+B01,265,1281,Dư Nợ,"",Cộng,Dài hạn
+B01,265,1283,Dư Nợ,"",Cộng,Dài hạn
+B01,271,242,Dư Nợ,"",Cộng,Dài hạn
+B01,272,243,Dư Nợ,"",Cộng,Không tách
+B01,311,331,Tổng dư Có chi tiết theo đối tác,"",Cộng,Ngắn hạn
+B01,312,131,Tổng dư Có chi tiết theo đối tác,"",Cộng,Ngắn hạn
+B01,313,332,Dư Có,"",Cộng,Không tách
+B01,314,333,Tổng dư Có từng tài khoản chi tiết,"",Cộng,Không tách
+B01,315,334,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Không tách
+B01,316,335,Dư Có,"",Cộng,Không tách
+B01,317,3362,Dư Có,"",Cộng,Không tách
+B01,317,3363,Dư Có,"",Cộng,Không tách
+B01,317,3368,Dư Có,"",Cộng,Không tách
+B01,318,337,Dư Có,"",Cộng,Không tách
+B01,319,3387,Dư Có,"",Cộng,Ngắn hạn
+B01,320,3381,Dư Có,"",Cộng,Không tách
+B01,320,3382,Dư Có,"",Cộng,Không tách
+B01,320,3383,Dư Có,"",Cộng,Không tách
+B01,320,3384,Dư Có,"",Cộng,Không tách
+B01,320,3386,Dư Có,"",Cộng,Không tách
+B01,320,3388,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Ngắn hạn
+B01,320,344,Dư Có,"",Cộng,Ngắn hạn
+B01,320,141,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Không tách
+B01,320,1388,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Ngắn hạn
+B01,321,341,Dư Có,"",Cộng,Ngắn hạn
+B01,322,352,Dư Có,"",Cộng,Không tách
+B01,323,353,Dư Có,"",Cộng,Không tách
+B01,324,357,Dư Có,"",Cộng,Không tách
+B01,331,331,Tổng dư Có chi tiết theo đối tác,"",Cộng,Dài hạn
+B01,332,131,Tổng dư Có chi tiết theo đối tác,"",Cộng,Dài hạn
+B01,335,3361,Dư Có,"",Cộng,Không tách
+B01,337,3387,Dư Có,"",Cộng,Dài hạn
+B01,338,3388,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Dài hạn
+B01,338,344,Dư Có,"",Cộng,Dài hạn
+B01,338,1388,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Dài hạn
+B01,339,341,Dư Có,"",Cộng,Dài hạn
+B01,339,3431,Dư Có,"",Cộng,Không tách
+B01,340,3432,Dư Có,"",Cộng,Không tách
+B01,342,347,Dư Có,"",Cộng,Không tách
+B01,344,356,Dư Có,"",Cộng,Không tách
+B01,411a,41111,Dư Có,"",Cộng,Không tách
+B01,411b,41112,Dư Có,"",Cộng,Không tách
+B01,412,4112,Số dư thuần,"",Trừ,Không tách
+B01,413,4113,Dư Có,"",Cộng,Không tách
+B01,414,4118,Dư Có,"",Cộng,Không tách
+B01,415,419,Dư Nợ,"",Trừ,Không tách
+B01,416,412,Số dư thuần,"",Trừ,Không tách
+B01,417,413,Số dư thuần,"",Trừ,Không tách
+B01,418,414,Dư Có,"",Cộng,Không tách
+B01,419,418,Dư Có,"",Cộng,Không tách
+B01,420a,4211,Số dư thuần,"",Trừ,Không tách
+B01,420b,4212,Số dư thuần,"",Trừ,Không tách
+B02,01,511,Phát sinh Có không kể kết chuyển,"",Cộng,Không tách
+B02,01,511,Phát sinh Nợ không kể kết chuyển,"",Trừ,Không tách
+B02,02,521,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,02,521,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,11,632,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,11,632,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,22,515,Phát sinh Có không kể kết chuyển,"",Cộng,Không tách
+B02,22,515,Phát sinh Nợ không kể kết chuyển,"",Trừ,Không tách
+B02,23,635,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,23,635,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,24,635,Phát sinh Nợ không kể kết chuyển,335,Cộng,Không tách
+B02,25,641,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,25,641,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,26,642,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,26,642,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,31,711,Phát sinh Có không kể kết chuyển,"",Cộng,Không tách
+B02,31,711,Phát sinh Nợ không kể kết chuyển,"",Trừ,Không tách
+B02,32,811,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,32,811,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,51,8211,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,51,8211,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B02,52,8212,Phát sinh Nợ không kể kết chuyển,"",Cộng,Không tách
+B02,52,8212,Phát sinh Có không kể kết chuyển,"",Trừ,Không tách
+B03,01,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,02,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,03,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,04,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,05,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,06,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,07,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,21,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,22,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,23,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,24,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,25,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,26,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,27,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,31,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,32,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,33,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,34,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,35,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,36,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách
+B03,61,111; 112; 113,Theo chỉ tiêu lưu chuyển tiền trên dòng tiền,"",Cộng,Không tách

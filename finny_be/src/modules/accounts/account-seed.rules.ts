@@ -197,7 +197,8 @@ export const toSeedAccounts = (
   return { accounts, inherited };
 };
 
-const text = (value: string | null): string =>
+/** A value of a seed as SQL writes it: quoted, or NULL. */
+export const toSqlText = (value: string | null): string =>
   value === null ? 'NULL' : `'${value.replaceAll("'", "''")}'`;
 
 const COLUMNS = [
@@ -220,20 +221,20 @@ const COLUMNS = [
 const valuesOf = (account: ISeedAccount): string =>
   [
     'gen_random_uuid()::text',
-    text(account.code),
-    text(account.name),
-    text(account.nameEn),
+    toSqlText(account.code),
+    toSqlText(account.name),
+    toSqlText(account.nameEn),
     account.parentCode === null
       ? 'NULL'
-      : `(SELECT "id" FROM "accounts" WHERE "code" = ${text(account.parentCode)} AND "companyId" IS NULL)`,
+      : `(SELECT "id" FROM "accounts" WHERE "code" = ${toSqlText(account.parentCode)} AND "companyId" IS NULL)`,
     String(account.level),
-    `${text(account.type)}::"AccountType"`,
-    `${text(account.balanceNature)}::"BalanceNature"`,
+    `${toSqlText(account.type)}::"AccountType"`,
+    `${toSqlText(account.balanceNature)}::"BalanceNature"`,
     ...ACCOUNT_TRACKING_FIELDS.map((field) => String(account[field])),
     String(account.isForeignMonetaryItem),
     'true',
     String(account.postingLocked),
-    `${text(account.manualControlLevel)}::"ManualControlLevel"`,
+    `${toSqlText(account.manualControlLevel)}::"ManualControlLevel"`,
     'CURRENT_TIMESTAMP',
   ].join(', ');
 

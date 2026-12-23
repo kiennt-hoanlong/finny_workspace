@@ -13,7 +13,7 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
-import { isCashAccount } from './journal-cash-flow.rules';
+import { isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { findEntryRateIssues, mergeDocumentInfoIssues } from './journal-entry-draft.rules';

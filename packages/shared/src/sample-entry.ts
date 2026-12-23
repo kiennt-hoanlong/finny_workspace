@@ -1,4 +1,5 @@
 import { ECatalogStatus } from './account';
+import type { ICashFlowTarget } from './cash-flow-mapping';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 
 /**
@@ -93,6 +94,11 @@ export interface ISampleEntry {
   isUsed: boolean;
   status: ECatalogStatus;
   lines: ISampleEntryLine[];
+  /**
+   * Bảng 4.11a dòng 7: where the mapping of UC 4.19 sends its cash lines, each target once. Empty:
+   * no line on a cash account, so the field is not shown.
+   */
+  cashFlowTargets: ICashFlowTarget[];
   updatedAt: string;
 }
 
@@ -120,6 +126,13 @@ export interface ISampleEntryInput {
 /** "Sửa" (4.11 bước 5): another save since the form read it refuses this one (mục 2.3 dòng 6). */
 export interface IUpdateSampleEntryInput extends ISampleEntryInput {
   expectedUpdatedAt: string;
+}
+
+/** The targets of the lines being typed, before the entry is saved (issue #71). */
+export interface ISampleEntryCashFlowPreviewInput {
+  /** The entry being edited, so that the rows made for it count; `null` for a new one. */
+  sampleEntryId: string | null;
+  lines: Pick<ISampleEntryLineInput, 'debitAccountId' | 'creditAccountId'>[];
 }
 
 export interface ISampleEntryNextCode {

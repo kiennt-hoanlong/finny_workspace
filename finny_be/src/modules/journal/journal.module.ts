@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
+import { CashFlowMappingLookupModule } from '../cash-flow-mappings/cash-flow-mapping-lookup.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { JobFailureModule } from '../scheduler/job-failure.module';
 import { AccountLedgerService } from './account-ledger.service';
@@ -83,6 +84,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
   imports: [
     AccessControlModule,
     AuditLogModule,
+    CashFlowMappingLookupModule,
     JobFailureModule,
     NotificationsModule,
     StorageModule,
