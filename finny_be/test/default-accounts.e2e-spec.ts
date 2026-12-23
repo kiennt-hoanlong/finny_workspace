@@ -45,6 +45,7 @@ describe('FIN-02 UC 4.12: default accounts (e2e)', () => {
   const mentionsOf = (reply: IReply) => mentionsSchema.parse(reply.body).mentions;
   const rowOf = (reply: IReply): TRow => defaultAccountSchema.parse(reply.data);
 
+  /** A shared account of level 1, or one of a company under the shared account it extends. */
   const account = async (code: string, companyId: string | null = null): Promise<string> =>
     (
       await app.prisma.account.create({
@@ -54,7 +55,7 @@ describe('FIN-02 UC 4.12: default accounts (e2e)', () => {
           level: companyId ? 2 : 1,
           type: 'ASSET',
           companyId,
-          parentId: companyId ? await account(`${code}P`) : null,
+          parentId: companyId ? await account(code.slice(0, -1)) : null,
         },
       })
     ).id;

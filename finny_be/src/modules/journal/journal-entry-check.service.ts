@@ -100,7 +100,7 @@ export class JournalEntryCheckService {
   ): Promise<IPreparedEntry> {
     const header = normalizeEntryHeader(input);
     await this.assertCurrency(tx, header.currencyCode);
-    await this.assertTemplate(tx, header.templateId);
+    await this.assertTemplate(tx, header.templateId, { lock: options.lockPeriodIds !== null });
     const period = await this.readPeriod(tx, companyId, header.postingDate, options.lockPeriodIds);
     const accounts = await this.catalog.readAccounts(
       tx,
@@ -172,9 +172,24 @@ export class JournalEntryCheckService {
     }
   }
 
-  /** The sample entry the form was filled from (QT-07) must be one of the catalogue. */
-  private async assertTemplate(tx: TTx, templateId: string | null): Promise<void> {
-    if (templateId !== null && (await tx.sampleEntry.count({ where: { id: templateId } })) === 0) {
+  /**
+   * The sample entry the form was filled from (QT-07) must be one of the catalogue. Saving holds it
+   * FOR KEY SHARE, as its foreign key will: a delete under way ends first and refuses the save, a
+   * later one waits and finds the entry (FIN-02 UC 4.11, 2b). An edit that keeps its code does not
+   * wait.
+   */
+  private async assertTemplate(
+    tx: TTx,
+    templateId: string | null,
+    { lock }: { lock: boolean },
+  ): Promise<void> {
+    if (templateId === null) {
+      return;
+    }
+    const found = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "sample_entries" WHERE "id" = ${templateId}
+      ${lock ? Prisma.sql`FOR KEY SHARE` : Prisma.empty}`;
+    if (found.length === 0) {
       throw journalEntryErrors.rejected(`templateId: ${templateId} is not a sample entry`);
     }
   }

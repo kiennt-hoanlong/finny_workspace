@@ -44,6 +44,11 @@ export const SAMPLE_ENTRY_TEXT_MAX_LENGTH = 1000;
 export const SAMPLE_ENTRY_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 /** No sample in the seed has more than three lines; the limit bounds a request. */
 export const SAMPLE_ENTRY_MAX_LINES = 100;
+/**
+ * The largest JSON body a write of `/sample-entries` takes: `SAMPLE_ENTRY_MAX_LINES` lines and the
+ * texts of the entry, all at their longest in Vietnamese (3 bytes a letter), come to about 330 KB.
+ */
+export const SAMPLE_ENTRY_MAX_BODY_BYTES = 512 * 1024;
 export const SAMPLE_ENTRY_CODE_PREFIX = 'NV';
 /** NV001: the digits of a code Finny suggests (4.11 bước 2). */
 export const SAMPLE_ENTRY_CODE_DIGITS = 3;

@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
+  EAuditModule,
   EJournalEntryStatus,
   EJournalIssueCode,
   EPermissionAction,
   IJournalEntry,
+  TAmendedJournalEntry,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
+import { allow } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -266,6 +269,99 @@ describe('Journal entries: writes that overlap (e2e)', () => {
         }),
       ]);
       expect(await app.prisma.journalEntry.count()).toBe(0);
+    });
+  });
+
+  describe('saving an entry made from a sample entry being deleted (FIN-02 US-09 E09)', () => {
+    let sampleId: string;
+
+    beforeEach(async () => {
+      const sample = await app.prisma.sampleEntry.create({
+        data: { code: 'NV060', name: 'Trả tiền thuê kho' },
+      });
+      sampleId = sample.id;
+    });
+
+    const madeFromSample = () => entryOf(books, consultingLines(books), { templateId: sampleId });
+
+    /** The sample entry deleted and not committed yet, then a write that names it. */
+    const writeBehindDelete = async <TReply>(write: () => Promise<TReply>) => {
+      const letGo = await holdRows(app, (tx) => tx.sampleEntry.delete({ where: { id: sampleId } }));
+      const writing = write();
+      await waitForBlocked(app, 1);
+      await letGo();
+      return writing;
+    };
+
+    it('refuses a new draft, and saves nothing', async () => {
+      const saving = await writeBehindDelete(() => api.create(madeFromSample()));
+
+      expect([saving.status, saving.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      expect(await app.prisma.journalEntry.count()).toBe(0);
+    });
+
+    it('refuses the save of a draft, which stays as it was', async () => {
+      const draft = await createDraft();
+
+      const saving = await writeBehindDelete(() =>
+        api.update(draft.id, { ...madeFromSample(), version: draft.version }),
+      );
+
+      expect([saving.status, saving.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      expect(await readRow(draft.id)).toMatchObject({ version: draft.version });
+    });
+
+    it('refuses the amendment of a posted entry, which stays as it was', async () => {
+      const draft = await createDraft();
+      const posted = await api.post(draft.id, draft.version);
+      const { entry } = postedJournalEntrySchema.parse(posted.data);
+      const sent = madeFromSample();
+      const amended: TAmendedJournalEntry = {
+        postingDate: sent.postingDate,
+        documentDate: sent.documentDate,
+        description: sent.description,
+        currencyCode: sent.currencyCode,
+        exchangeRate: sent.exchangeRate,
+        templateId: sampleId,
+        inputMode: sent.inputMode,
+        lines: sent.lines,
+        attachments: [],
+        cashFlowOverrides: [],
+      };
+
+      const amending = await writeBehindDelete(() =>
+        app.api.post(`/journal-entries/${entry.id}/amend`, {
+          token: clerk.token,
+          companyId: clerk.companyId,
+          body: { version: entry.version, reason: 'Chọn lại nghiệp vụ mẫu', entry: amended },
+        }),
+      );
+
+      expect([amending.status, amending.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      expect(await readRow(entry.id)).toMatchObject({ version: entry.version });
+      expect(await readPayable()).toEqual([[0, 33_000_000]]);
+    });
+
+    it('saves the draft that came first: the delete waits, then is refused', async () => {
+      await allow(app, CompanyRole.CHIEF_ACCOUNTANT, [
+        [EAuditModule.Fin02, View],
+        [EAuditModule.Fin02, Delete],
+      ]);
+      const letGo = await holdRows(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "audit_log_head" FOR UPDATE`,
+      );
+      const saving = api.create(madeFromSample());
+      await waitForBlocked(app, 1);
+      const deleting = app.api.delete(`/sample-entries/${sampleId}`, {
+        token: clerk.token,
+        companyId: clerk.companyId,
+      });
+      await waitForBlocked(app, 2);
+      await letGo();
+
+      expect((await saving).status).toBe(201);
+      expect((await deleting).code).toBe(EApiErrorCode.SampleEntryInUse);
     });
   });
 

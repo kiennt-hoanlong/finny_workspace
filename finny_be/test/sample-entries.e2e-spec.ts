@@ -6,9 +6,12 @@ import {
   ECatalogStatus,
   EEntryAmountMethod,
   EPermissionAction,
+  SAMPLE_ENTRY_MAX_LINES,
+  SAMPLE_ENTRY_NAME_MAX_LENGTH,
+  SAMPLE_ENTRY_TEXT_MAX_LENGTH,
   SYSTEM_VOUCHER_TYPE_CODE,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { toDateColumn } from '../src/database/date-column';
 import { allow, createCompany, IGroup, ISession, openSession, setUpGroup } from './support/actors';
@@ -16,6 +19,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { sampleEntrySchema } from './support/catalog-schemas';
 import { resetDatabase } from './support/database';
+import { holdRows, waitForBlocked } from './support/overlap';
 import { mentionsSchema } from './support/schemas';
 
 const IP = '203.0.113.190';
@@ -24,6 +28,9 @@ const { Fin02 } = EAuditModule;
 const { View, Create, Update } = EPermissionAction;
 
 type TEntry = z.infer<typeof sampleEntrySchema>;
+
+/** Writes a draft entry made from the sample entry (FIN-13 `templateId`). */
+type TWriteUse = (templateId: string, client?: Prisma.TransactionClient) => Promise<void>;
 
 /**
  * FIN-02 UC 4.11, sequence 20: "Nghiệp vụ mẫu", shared by the group. The rules that hold only
@@ -109,8 +116,8 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     return openSession(app, group.people.salesHead.email, { ip: IP, companyId: group.hoanLong.id });
   };
 
-  /** A draft entry of another company made from the sample entry (FIN-13 `templateId`). */
-  const useInEntry = async (templateId: string): Promise<void> => {
+  /** Another company with a period; the answer writes its entries. */
+  const openBooks = async (): Promise<TWriteUse> => {
     const company = await createCompany(app);
     const year = await app.prisma.fiscalYear.create({
       data: {
@@ -129,23 +136,31 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
         endDate: toDateColumn('2027-01-31'),
       },
     });
-    await app.prisma.journalEntry.create({
-      data: {
-        companyId: company.id,
-        status: 'DRAFT',
-        kind: 'NORMAL',
-        origin: 'MANUAL',
-        postingDate: toDateColumn('2027-01-12'),
-        fiscalYearId: year.id,
-        periodId: period.id,
-        documentNumberSource: 'SYSTEM',
-        inputMode: 'LINE',
-        totalAmount: 0,
-        templateId,
-        createdById: group.people.chiefAccountant.id,
-        updatedById: group.people.chiefAccountant.id,
-      },
-    });
+    return async (templateId, client = app.prisma) => {
+      await client.journalEntry.create({
+        data: {
+          companyId: company.id,
+          status: 'DRAFT',
+          kind: 'NORMAL',
+          origin: 'MANUAL',
+          postingDate: toDateColumn('2027-01-12'),
+          fiscalYearId: year.id,
+          periodId: period.id,
+          documentNumberSource: 'SYSTEM',
+          inputMode: 'LINE',
+          totalAmount: 1_000_000,
+          templateId,
+          createdById: group.people.chiefAccountant.id,
+          updatedById: group.people.chiefAccountant.id,
+        },
+      });
+    };
+  };
+
+  /** A draft entry of another company made from the sample entry (FIN-13 `templateId`). */
+  const useInEntry = async (templateId: string): Promise<void> => {
+    const writeEntry = await openBooks();
+    await writeEntry(templateId);
   };
 
   beforeAll(async () => {
@@ -182,6 +197,26 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
       [2, '331'],
     ]);
     expect(await logCount(entry.id, EAuditAction.Create)).toBe(1);
+  });
+
+  it('E22 adds and edits an entry of the most lines and the longest texts, past 100 KB', async () => {
+    // Three bytes a letter in UTF-8, the most a Vietnamese one takes.
+    const text = 'ệ'.repeat(SAMPLE_ENTRY_TEXT_MAX_LENGTH);
+    const longest = {
+      name: 'ệ'.repeat(SAMPLE_ENTRY_NAME_MAX_LENGTH),
+      description: text,
+      keywords: text,
+      lines: Array.from({ length: SAMPLE_ENTRY_MAX_LINES }, (_, index) =>
+        line(index + 1, { description: text }),
+      ),
+    };
+
+    const entry = await added(longest);
+    const edited = await edit(ktt, entry, longest);
+
+    expect(entry.lines).toHaveLength(SAMPLE_ENTRY_MAX_LINES);
+    expect(edited.status).toBe(200);
+    expect(entryOf(edited).lines.every(({ description }) => description === text)).toBe(true);
   });
 
   it('E02 suggests the code after the largest NVxxx', async () => {
@@ -272,9 +307,9 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     const replies = await Promise.all([add(ktt, { code: 'NV070' }), add(ktt, { code: 'nv070' })]);
 
     expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
-    expect(replies.some((reply) => codeOf(reply) === EApiErrorCode.SampleEntryCodeTaken)).toBe(
-      true,
-    );
+    expect(replies.filter(({ status }) => status === 409).map(codeOf)).toEqual([
+      EApiErrorCode.SampleEntryCodeTaken,
+    ]);
     expect(
       await app.prisma.sampleEntry.count({
         where: { code: { equals: 'NV070', mode: 'insensitive' } },
@@ -366,9 +401,9 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     ]);
 
     expect(stops.map((reply) => reply.status).sort()).toEqual([200, 409]);
-    expect(stops.some((reply) => codeOf(reply) === EApiErrorCode.SampleEntryStatusChanged)).toBe(
-      true,
-    );
+    expect(stops.filter(({ status }) => status === 409).map(codeOf)).toEqual([
+      EApiErrorCode.SampleEntryStatusChanged,
+    ]);
     expect(await logCount(entry.id, EAuditAction.Update)).toBe(1);
     expect(entryOf(await act(ktt, entry.id, 'reactivate')).status).toBe(Active);
     expect(codeOf(await act(ktt, entry.id, 'reactivate'))).toBe(
@@ -397,7 +432,13 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     await useInEntry(used.id);
     const mapped = await added({ code: 'NV062' });
     await app.prisma.cashFlowMapping.create({
-      data: { direction: 'INFLOW', contraAccountId: accounts.a331, sampleEntryId: mapped.id },
+      data: {
+        direction: 'INFLOW',
+        contraAccountId: accounts.a331,
+        sampleEntryId: mapped.id,
+        // A mapping names a report line or is kept out of the report (cash_flow_mappings_line_check).
+        isExcluded: true,
+      },
     });
 
     expect(codeOf(await remove(ktt, used.id))).toBe(EApiErrorCode.SampleEntryInUse);
@@ -410,16 +451,32 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
 
   it('E09 a delete and a use written at once never leave an entry without its sample', async () => {
     const entry = await added();
+    const writeEntry = await openBooks();
 
-    const [deleted] = await Promise.allSettled([remove(ktt, entry.id), useInEntry(entry.id)]);
+    const [deleted] = await Promise.allSettled([remove(ktt, entry.id), writeEntry(entry.id)]);
 
     const isGone = (await app.prisma.sampleEntry.count({ where: { id: entry.id } })) === 0;
     const uses = await app.prisma.journalEntry.count({ where: { templateId: entry.id } });
-    const answer = deleted.status === 'fulfilled' ? codeOf(deleted.value) : null;
+    const answer = deleted.status === 'fulfilled' ? deleted.value.code : null;
     expect([
       ['deleted', 0],
       ['kept', 1, EApiErrorCode.SampleEntryInUse],
     ]).toContainEqual(isGone ? ['deleted', uses] : ['kept', uses, answer]);
+  });
+
+  it('E09 a delete that began before the use was saved waits for it, then is refused', async () => {
+    const entry = await added();
+    const writeEntry = await openBooks();
+    const saveUse = await holdRows(app, (tx) => writeEntry(entry.id, tx));
+
+    const deleting = remove(ktt, entry.id);
+    await waitForBlocked(app, 1);
+    await saveUse();
+
+    const reply = await deleting;
+    expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.SampleEntryInUse]);
+    expect(await app.prisma.sampleEntryLine.count({ where: { sampleEntryId: entry.id } })).toBe(2);
+    expect(await logCount(entry.id, EAuditAction.Delete)).toBe(0);
   });
 
   it('H08 a stopped entry leaves the suggestions of FIN-13, a reused one comes back', async () => {
@@ -507,9 +564,10 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
   });
 
   it('R25 whoever lacks Xem does not read the list', async () => {
-    const outsider = await openSession(app, group.people.salesHead.email, {
+    // At Mindra the head of HR holds the HR role alone, which has no FIN-02 cell (Bảng 4.11c).
+    const outsider = await openSession(app, group.people.hrHead.email, {
       ip: IP,
-      companyId: group.hoanLong.id,
+      companyId: group.mindra.id,
     });
 
     expect((await app.api.get('/sample-entries', { token: outsider.token })).status).toBe(403);
