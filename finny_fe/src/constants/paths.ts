@@ -36,6 +36,7 @@ export const APP_PATHS = {
   currencies: '/catalogs/currencies',
   cashSources: '/catalogs/cash-sources',
   expenseItems: '/catalogs/expense-items',
+  projects: '/catalogs/projects',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

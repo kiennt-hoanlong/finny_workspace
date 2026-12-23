@@ -41,6 +41,16 @@ describe('Lối vào Danh mục (FIN-02, Figma 383:700, issue #12)', () => {
     ]);
   });
 
+  it('FIN-02 US-07 H16 leads to "Dự án" under "Chi phí"', async () => {
+    renderCatalogs([EAuditModule.Fin02]);
+
+    await screen.findByRole('heading', { level: 1, name: 'Danh mục' });
+    expect(linksOf('Chi phí')).toEqual([
+      ['Hạng mục chi phí', '/catalogs/expense-items'],
+      ['Dự án', '/catalogs/projects'],
+    ]);
+  });
+
   it('E14 hides the groups of FIN-02 from whoever may only view FIN-03', async () => {
     renderCatalogs([EAuditModule.Fin03]);
 

@@ -167,6 +167,8 @@ export interface ILineProject {
   id: string;
   code: string;
   status: ProjectStatus;
+  /** Null: an internal project, never named on a line (FIN-02 QT-40 b). */
+  customerPartnerId: string | null;
 }
 
 export interface ILineProjectSubItem {
@@ -174,6 +176,8 @@ export interface ILineProjectSubItem {
   projectId: string;
   code: string;
   status: CatalogStatus;
+  /** Its cost type stopped: not named anew until it has another (FIN-02 4.15 1g). */
+  costTypeStatus: ExpenseItemStatus;
 }
 
 export interface ILineCashSource {
@@ -448,11 +452,17 @@ export class LedgerCatalogService {
         }),
         tx.project.findMany({
           where: { companyId, ...idIn(ids.projectIds) },
-          select: { id: true, code: true, status: true },
+          select: { id: true, code: true, status: true, customerPartnerId: true },
         }),
         tx.projectSubItem.findMany({
           where: { project: { companyId }, ...idIn(ids.projectSubItemIds) },
-          select: { id: true, projectId: true, code: true, status: true },
+          select: {
+            id: true,
+            projectId: true,
+            code: true,
+            status: true,
+            costType: { select: { status: true } },
+          },
         }),
         tx.cashSource.findMany({
           where: { companyId, ...idIn(ids.cashSourceIds) },
@@ -471,7 +481,12 @@ export class LedgerCatalogService {
         })),
       ),
       projects: byId(projects),
-      projectSubItems: byId(projectSubItems),
+      projectSubItems: byId(
+        projectSubItems.map(({ costType, ...subItem }) => ({
+          ...subItem,
+          costTypeStatus: costType.status,
+        })),
+      ),
       cashSources: byId(cashSources),
     };
   }

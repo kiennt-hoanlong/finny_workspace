@@ -30,6 +30,7 @@ const { Active, Inactive, NotActivated } = EExpenseItemStatus;
 
 const itemSchema = z.looseObject({
   id: z.uuid(),
+  isUsed: z.boolean(),
   code: z.string(),
   parentId: z.uuid().nullable(),
   status: z.enum(EExpenseItemStatus),
@@ -307,6 +308,43 @@ describe('FIN-02 UC 4.8, 4.9: expense items', () => {
     expect(codeOf(await app.api.delete(`/expense-items/${item.id}`, { ...ktt, ip: IP }))).toBe(
       EApiErrorCode.ExpenseItemInUse,
     );
+  });
+
+  it('US-07 R36 refuses to delete the cost type of a project sub item (QT-02 a)', async () => {
+    const { item } = await groupWithItem();
+    await act(ktt, item.id, 'activate');
+    const customer = await app.prisma.partner.create({
+      data: {
+        code: 'KH0001',
+        name: 'Công ty An Phát',
+        isCustomer: true,
+        createdById: group.people.chiefAccountant.id,
+        updatedById: group.people.chiefAccountant.id,
+      },
+    });
+    await app.prisma.project.create({
+      data: {
+        companyId: group.hoanLong.id,
+        code: 'DA-2027-01',
+        name: 'Cổng thanh toán',
+        customerPartnerId: customer.id,
+        subItems: {
+          create: {
+            code: 'GD',
+            name: 'Thiết kế giao diện',
+            nameFold: 'thiet ke giao dien',
+            costTypeId: item.id,
+          },
+        },
+      },
+    });
+
+    const refused = await app.api.delete(`/expense-items/${item.id}`, { ...ktt, ip: IP });
+
+    expect(codeOf(refused)).toBe(EApiErrorCode.ExpenseItemInUse);
+    expect(
+      itemOf(await app.api.get(`/expense-items/${item.id}`, { token: ktt.token })).isUsed,
+    ).toBe(true);
   });
 
   it('R44, R45, R46 protect the items Finny loads', async () => {

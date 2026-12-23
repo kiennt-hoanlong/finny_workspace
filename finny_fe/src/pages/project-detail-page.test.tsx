@@ -1,0 +1,365 @@
+import {
+  EApiErrorCode,
+  ECatalogStatus,
+  EExpenseItemStatus,
+  EPermissionAction,
+  EProjectStatus,
+} from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import {
+  makeCostType,
+  makeProjectDetail,
+  makeProjectFormOptions,
+  makeSubItem,
+  renderFin02App,
+  server,
+  stubModalDialogs,
+} from '@/test-utils';
+
+import { routes } from '../router';
+
+import type { IProjectDetail } from '@finny/shared';
+
+const { View, Create, Update, Delete } = EPermissionAction;
+
+const GD = makeSubItem();
+const LT = makeSubItem({ id: 's-lt', code: 'LT', name: 'Lập trình', isUsed: true });
+const KT = makeSubItem({
+  id: 's-kt',
+  code: 'KT',
+  name: 'Kiểm thử',
+  status: ECatalogStatus.Inactive,
+});
+const TB = makeSubItem({
+  id: 's-tb',
+  code: 'TB',
+  name: 'Thiết bị mạng',
+  costType: makeCostType({
+    id: 'e-tb-mua',
+    code: 'TB-MUA',
+    name: 'Thiết bị mua ngoài',
+    status: EExpenseItemStatus.Inactive,
+  }),
+});
+const DA01 = makeProjectDetail({ subItems: [GD, LT, KT, TB] });
+const ROUTE = `/catalogs/projects/${DA01.id}`;
+
+const renderProject = (
+  project: IProjectDetail = DA01,
+  actions = [View, Create, Update, Delete],
+) => {
+  const db = { project };
+  server.use(
+    http.get('*/api/backend/projects/form-options', () =>
+      HttpResponse.json(makeProjectFormOptions()),
+    ),
+    http.get('*/api/backend/projects/:id', () => HttpResponse.json(db.project)),
+  );
+  renderFin02App({ routes, route: ROUTE, actions });
+  return db;
+};
+
+const subItemRow = async (code: string) =>
+  within(await screen.findByRole('region', { name: 'Hạng mục con' })).findByRole('row', {
+    name: new RegExp(`^${code} `),
+  });
+
+/** The menu of a row (Figma 1481:48884): its button names the actions, a press opens them. */
+const runRowAction = async (row: HTMLElement, action: string) => {
+  await userEvent.click(within(row).getByRole('button'));
+  await userEvent.click(await screen.findByRole('menuitem', { name: action }));
+};
+
+const choose = async (name: string | RegExp, option: string, scope: HTMLElement) => {
+  await userEvent.click(within(scope).getByRole('combobox', { name }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
+
+const openAddSubItem = async () => {
+  await subItemRow('GD');
+  await userEvent.click(screen.getByRole('button', { name: 'Thêm hạng mục con' }));
+  return screen.getByRole('dialog', { name: 'Thêm hạng mục con' });
+};
+
+describe('Trang dự án và hạng mục con (FIN-02 UC 4.15)', () => {
+  beforeEach(() => {
+    stubModalDialogs();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('shows the project and the buttons of each sub item by its state', async () => {
+    renderProject();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'DA-2027-01 Xây dựng cổng thông tin khách hàng An Phát',
+      }),
+    ).toBeInTheDocument();
+    const buttonsOf = async (code: string) =>
+      within(await subItemRow(code))
+        .queryAllByRole('button')
+        .map((button) => button.textContent);
+    expect(await buttonsOf('GD')).toEqual(['Sửa · Xóa']);
+    expect(await buttonsOf('LT')).toEqual(['Sửa · Ngừng dùng']);
+    // QT-93 g: a stopped sub item is still edited.
+    expect(await buttonsOf('KT')).toEqual(['Sửa · Dùng lại']);
+    // Figma 1481:76484: the columns of the buttons have no title.
+    screen.getAllByRole('table').forEach((table) => {
+      expect(within(table).getAllByRole('columnheader').at(-1)).toHaveTextContent(/^$/);
+    });
+  });
+
+  it('H19 1g marks a sub item whose cost type stopped', async () => {
+    renderProject();
+
+    expect(
+      within(await subItemRow('TB')).getByText('Loại chi phí đã ngừng dùng'),
+    ).toBeInTheDocument();
+    expect(within(await subItemRow('GD')).queryByText('Loại chi phí đã ngừng dùng')).toBeNull();
+  });
+
+  it('E23 edits only the name of a sub item of a closed project, and never restarts it', async () => {
+    renderProject({ ...DA01, status: EProjectStatus.Closed });
+
+    const labelOf = async (code: string) =>
+      within(await subItemRow(code)).getByRole('button').textContent;
+    expect(await labelOf('GD')).toBe('Sửa · Xóa');
+    expect(await labelOf('LT')).toBe('Sửa · Ngừng dùng');
+    expect(await labelOf('KT')).toBe('Sửa');
+    expect(screen.queryByRole('button', { name: 'Thêm hạng mục con' })).not.toBeInTheDocument();
+
+    await runRowAction(await subItemRow('GD'), 'Sửa');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/Mã hạng mục con/)).toHaveAttribute('readonly');
+    expect(within(dialog).getByLabelText(/Loại chi phí/)).toHaveAttribute('readonly');
+    expect(within(dialog).getByLabelText(/Tên hạng mục con/)).not.toHaveAttribute('readonly');
+  });
+
+  it('H22 says a project has no sub item yet, and how to add one when it can', async () => {
+    renderProject({ ...DA01, subItems: [] });
+
+    expect(
+      await screen.findByText(
+        'Dự án DA-2027-01 chưa có hạng mục con. Bấm Thêm hạng mục con để khai báo',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('H22 leaves the button out of the sentence on an internal project', async () => {
+    renderProject({ ...DA01, customer: null, subItems: [] });
+
+    expect(await screen.findByText('Dự án DA-2027-01 chưa có hạng mục con')).toBeInTheDocument();
+  });
+
+  it('H03 has no Thêm hạng mục con on an internal project (1d)', async () => {
+    renderProject({ ...DA01, customer: null });
+
+    await subItemRow('GD');
+    expect(screen.queryByRole('button', { name: 'Thêm hạng mục con' })).not.toBeInTheDocument();
+  });
+
+  it('H08 H09 adds a sub item, the read-only fields from CP-DUAN and the cost type', async () => {
+    const db = renderProject();
+    const bodies: unknown[] = [];
+    const added = makeSubItem({ id: 's-tk', code: 'TK', name: 'Thiết kế logo' });
+    server.use(
+      http.post('*/api/backend/projects/:id/sub-items', async ({ request }) => {
+        bodies.push(await request.json());
+        db.project = { ...DA01, subItems: [...DA01.subItems, added] };
+        return HttpResponse.json(added, { status: 201 });
+      }),
+    );
+    const dialog = await openAddSubItem();
+
+    expect(within(dialog).getByLabelText('Dự án')).toHaveValue(
+      'DA-2027-01 Xây dựng cổng thông tin khách hàng An Phát',
+    );
+    expect(within(dialog).getByLabelText('Hạng mục')).toHaveValue('CP-DUAN Chi phí cho dự án');
+    expect(within(dialog).getByLabelText('Tính chất chi phí')).toHaveValue('Trực tiếp dịch vụ');
+    expect(within(dialog).getByLabelText('Tài khoản chi phí gợi ý')).toHaveValue(
+      '154 - Chi phí sản xuất, kinh doanh dở dang',
+    );
+    expect(within(dialog).getByLabelText('Hồ sơ bắt buộc')).toHaveValue('');
+    expect(
+      within(dialog).getByLabelText('Được trừ khi tính thuế thu nhập doanh nghiệp'),
+    ).toHaveValue('');
+
+    await choose(/Loại chi phí/, 'CT-PHI Chi phí tiếp khách', dialog);
+    expect(
+      within(dialog).getByLabelText('Được trừ khi tính thuế thu nhập doanh nghiệp'),
+    ).toHaveValue('Không được trừ: Không có hóa đơn hợp lệ');
+
+    await choose(/Loại chi phí/, 'DV-NGOAI Dịch vụ thuê ngoài', dialog);
+    expect(within(dialog).getByLabelText('Hồ sơ bắt buộc')).toHaveValue('Hợp đồng');
+    await userEvent.type(within(dialog).getByLabelText(/Mã hạng mục con/), 'TK');
+    await userEvent.type(within(dialog).getByLabelText(/Tên hạng mục con/), 'Thiết kế logo');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await screen.findByText('Đã thêm hạng mục con Thiết kế logo vào dự án DA-2027-01'),
+    ).toBeInTheDocument();
+    expect(bodies).toEqual([{ code: 'TK', name: 'Thiết kế logo', costTypeId: 'e-dv-ngoai' }]);
+    expect(await subItemRow('TK')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('R22 1e asks for the cost type; R15 1a shows the refusal under the code', async () => {
+    renderProject();
+    server.use(
+      http.post('*/api/backend/projects/:id/sub-items', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.ProjectSubItemCodeTaken, message: 'x', mentions: ['DA-2027-01'] },
+          { status: 409 },
+        ),
+      ),
+    );
+    const dialog = await openAddSubItem();
+    await userEvent.type(within(dialog).getByLabelText(/Mã hạng mục con/), 'GD');
+    await userEvent.type(within(dialog).getByLabelText(/Tên hạng mục con/), 'Khác');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await within(dialog).findByText('Chưa chọn Loại chi phí. Hãy chọn Loại chi phí'),
+    ).toBeInTheDocument();
+    await choose(/Loại chi phí/, 'DV-NGOAI Dịch vụ thuê ngoài', dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(
+      await within(dialog).findByText(
+        'Mã hạng mục con đã tồn tại trong dự án DA-2027-01. Hãy nhập mã khác',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('E16 H19 edits a used sub item: code locked, the stopped cost type kept', async () => {
+    const bodies: unknown[] = [];
+    renderProject({ ...DA01, subItems: [{ ...TB, isUsed: true }] });
+    server.use(
+      http.patch('*/api/backend/projects/:id/sub-items/:subItemId', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ ...TB, name: 'Thiết bị mạng mới' });
+      }),
+    );
+    await runRowAction(await subItemRow('TB'), 'Sửa');
+    const dialog = screen.getByRole('dialog', { name: 'Sửa hạng mục con Thiết bị mạng' });
+
+    expect(within(dialog).getByLabelText(/Mã hạng mục con/)).toHaveAttribute('readonly');
+    expect(within(dialog).getByRole('combobox', { name: /Loại chi phí/ })).toHaveTextContent(
+      'TB-MUA Thiết bị mua ngoài',
+    );
+    const name = within(dialog).getByLabelText(/Tên hạng mục con/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Thiết bị mạng mới');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Đã lưu hạng mục con Thiết bị mạng mới')).toBeInTheDocument();
+    expect(bodies).toEqual([{ code: 'TB', name: 'Thiết bị mạng mới', costTypeId: 'e-tb-mua' }]);
+  });
+
+  it('H11 asks before stopping a used sub item', async () => {
+    renderProject();
+    server.use(
+      http.post('*/api/backend/projects/:id/sub-items/:subItemId/deactivate', () =>
+        HttpResponse.json({ ...LT, status: ECatalogStatus.Inactive }),
+      ),
+    );
+    await runRowAction(await subItemRow('LT'), 'Ngừng dùng');
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Ngừng dùng hạng mục con Lập trình?')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Chứng từ mới không chọn được hạng mục con này'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
+
+    expect(await screen.findByText('Đã ngừng dùng hạng mục con Lập trình')).toBeInTheDocument();
+  });
+
+  it('H12 asks with a red Xóa before deleting an unused sub item', async () => {
+    renderProject();
+    server.use(
+      http.delete(
+        '*/api/backend/projects/:id/sub-items/:subItemId',
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    await runRowAction(await subItemRow('GD'), 'Xóa');
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Xóa hạng mục con Thiết kế giao diện?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Việc này không hoàn tác được')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    expect(await screen.findByText('Đã xóa hạng mục con Thiết kế giao diện')).toBeInTheDocument();
+  });
+
+  it('H07 deleting the project from its page does not read the deleted project again', async () => {
+    renderProject();
+    let reads = 0;
+    server.use(
+      http.get('*/api/backend/projects/:id', () => {
+        reads += 1;
+        return HttpResponse.json(DA01);
+      }),
+      http.get('*/api/backend/projects', () => HttpResponse.json([])),
+      http.delete('*/api/backend/projects/:id', () => new HttpResponse(null, { status: 204 })),
+    );
+    const info = await screen.findByRole('region', { name: 'Thông tin dự án' });
+    reads = 0;
+    await runRowAction(info, 'Xóa');
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xóa' }),
+    );
+
+    expect(await screen.findByText('Đã xóa dự án DA-2027-01')).toBeInTheDocument();
+    expect(reads).toBe(0);
+  });
+
+  it('H04 saving the project from its page stays on the page', async () => {
+    const db = renderProject();
+    server.use(
+      http.patch('*/api/backend/projects/:id', () => {
+        db.project = { ...DA01, name: 'Cổng mới' };
+        return HttpResponse.json(db.project);
+      }),
+    );
+    const info = await screen.findByRole('region', { name: 'Thông tin dự án' });
+    await runRowAction(info, 'Sửa');
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText(/Tên dự án/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Cổng mới');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Đã lưu dự án DA-2027-01')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'DA-2027-01 Cổng mới' }),
+    ).toBeInTheDocument();
+  });
+
+  it('H13 Dùng lại a sub item asks nothing', async () => {
+    renderProject();
+    server.use(
+      http.post('*/api/backend/projects/:id/sub-items/:subItemId/reactivate', () =>
+        HttpResponse.json({ ...KT, status: ECatalogStatus.Active }),
+      ),
+    );
+    await runRowAction(await subItemRow('KT'), 'Dùng lại');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText('Đã dùng lại hạng mục con Kiểm thử')).toBeInTheDocument();
+  });
+
+  it('R45 shows Thêm hạng mục con but no other button to whoever may only create', async () => {
+    renderProject(DA01, [View, Create]);
+
+    await subItemRow('GD');
+    expect(screen.getByRole('button', { name: 'Thêm hạng mục con' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Sửa/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: /Đóng dự án/ })).not.toBeInTheDocument();
+  });
+});

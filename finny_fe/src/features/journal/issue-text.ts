@@ -175,6 +175,9 @@ export const formatJournalIssue = (
     }
     case EJournalIssueCode.LineEmployeeNotInCompany:
       return t('entryForm.issue.LINE_EMPLOYEE_NOT_IN_COMPANY', { company: companyName });
+    // FIN-02 UC 4.15 3d (QT-40 b): "Chi phí cho dự án" on a line with an internal project.
+    case EJournalIssueCode.ProjectWithoutCustomer:
+      return t('entryForm.issue.PROJECT_WITHOUT_CUSTOMER');
     case EJournalIssueCode.LineDueDateBeforeDocumentDate:
       return t('entryForm.issue.LINE_DUE_DATE_BEFORE_DOCUMENT_DATE', {
         lineNo: rowNo,

@@ -181,6 +181,20 @@ describe('formatJournalIssue', () => {
     expect(formatJournalErrorCode(t, EApiErrorCode.Forbidden, '')).toBeNull();
   });
 
+  it('FIN-02 4.15 3d refuses an internal project on a line of Chi phí cho dự án', () => {
+    expect(
+      tell(
+        issue(EJournalIssueCode.ProjectWithoutCustomer, {
+          lineNo: 2,
+          field: 'projectId',
+          params: { reference: 'DA-2027-02' },
+        }),
+      ),
+    ).toBe(
+      'Hạng mục Chi phí cho dự án chỉ dùng cho dự án có khách hàng. Hãy chọn dự án có khách hàng hoặc đổi hạng mục',
+    );
+  });
+
   it('has no sentence for a code this form does not reach', () => {
     expect(tell(issue(EJournalIssueCode.RateBankDefaultMissing))).toBeNull();
   });

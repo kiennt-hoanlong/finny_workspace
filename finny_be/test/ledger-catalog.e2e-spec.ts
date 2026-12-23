@@ -281,8 +281,35 @@ describe('LedgerCatalogService (e2e)', () => {
       const project = await app.prisma.project.create({
         data: { companyId, code: 'DA01', name: 'Dự án Sông Hồng' },
       });
+      const group = await app.prisma.expenseItem.create({
+        data: {
+          code: `NH-${companyId.slice(0, 8)}`,
+          name: `Nhóm dịch vụ ${companyId}`,
+          nameFold: `nhom dich vu ${companyId}`,
+          level: 1,
+          nature: 'ADMIN',
+          status: 'ACTIVE',
+        },
+      });
+      const costType = await app.prisma.expenseItem.create({
+        data: {
+          parentId: group.id,
+          code: `DV-${companyId.slice(0, 8)}`,
+          name: `Dịch vụ thuê ngoài ${companyId}`,
+          nameFold: `dich vu thue ngoai ${companyId}`,
+          level: 2,
+          nature: 'ADMIN',
+          status: 'ACTIVE',
+        },
+      });
       const subItem = await app.prisma.projectSubItem.create({
-        data: { projectId: project.id, code: 'TK', name: 'Thiết kế', nameFold: 'thiet ke' },
+        data: {
+          projectId: project.id,
+          code: 'TK',
+          name: 'Thiết kế',
+          nameFold: 'thiet ke',
+          costTypeId: costType.id,
+        },
       });
       return { department, employee, project, subItem };
     };
@@ -369,9 +396,17 @@ describe('LedgerCatalogService (e2e)', () => {
         isProjectCost: false,
         isPayrollItem: true,
       });
-      expect([...references.projects.keys()]).toEqual([own.project.id]);
+      expect([...references.projects.values()]).toEqual([
+        { id: own.project.id, code: 'DA01', status: 'IN_PROGRESS', customerPartnerId: null },
+      ]);
       expect([...references.projectSubItems.values()]).toEqual([
-        { id: own.subItem.id, projectId: own.project.id, code: 'TK', status: 'ACTIVE' },
+        {
+          id: own.subItem.id,
+          projectId: own.project.id,
+          code: 'TK',
+          status: 'ACTIVE',
+          costTypeStatus: 'ACTIVE',
+        },
       ]);
       expect(references.cashSources.get(cashSource.id)).toEqual({
         id: cashSource.id,

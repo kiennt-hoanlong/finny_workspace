@@ -12,7 +12,14 @@ const shouldRetry = (failureCount: number, error: Error): boolean =>
   !(error instanceof ApiContractError) &&
   failureCount < MAX_RETRIES;
 
+/**
+ * A write runs at once even when the browser says it is offline: it fails now and shows why
+ * (NFR 7), instead of waiting and being sent on its own when the network comes back.
+ */
 export const makeQueryClient = (): QueryClient =>
   new QueryClient({
-    defaultOptions: { queries: { staleTime: STALE_TIME_MS, retry: shouldRetry } },
+    defaultOptions: {
+      queries: { staleTime: STALE_TIME_MS, retry: shouldRetry },
+      mutations: { networkMode: 'always' },
+    },
   });

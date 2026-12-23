@@ -148,14 +148,18 @@ export class AccountingLookupsService {
     });
   }
 
+  /**
+   * FIN-02 QT-40 b, c, QT-57 b: projects in progress with a customer, each with its sub items in
+   * use whose cost type is in use (4.15 1g).
+   */
   private findProjects(companyId: string): Promise<IProjectLookup[]> {
     return this.prisma.project.findMany({
-      where: { companyId, status: ProjectStatus.IN_PROGRESS },
+      where: { companyId, status: ProjectStatus.IN_PROGRESS, customerPartnerId: { not: null } },
       orderBy: BY_CODE,
       select: {
         ...CODED_REF,
         subItems: {
-          where: { status: CatalogStatus.ACTIVE },
+          where: { status: CatalogStatus.ACTIVE, costType: { status: ExpenseItemStatus.ACTIVE } },
           orderBy: BY_CODE,
           select: CODED_REF,
         },

@@ -99,6 +99,25 @@ const findEmployeeIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
 };
 
 /**
+ * FIN-02 4.15 3d (QT-40 b): a project in progress without a customer is internal, never named on a
+ * line. A closed one is already out of use.
+ */
+const findInternalProjectIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
+  const { projectId } = check.line;
+  const project = projectId === null ? undefined : check.references.projects.get(projectId);
+  return project?.status === ProjectStatus.IN_PROGRESS && project.customerPartnerId === null
+    ? [
+        {
+          code: EJournalIssueCode.ProjectWithoutCustomer,
+          severity: severityOfChoice(check, 'projectId'),
+          field: 'projectId',
+          params: { reference: project.code },
+        },
+      ]
+    : [];
+};
+
+/**
  * What the line points to is in use, at the company of the entry (UC 4.2 exception 4b; a draft that
  * names what went out of use is refused at posting, M-08).
  */
@@ -132,12 +151,17 @@ export const findReferenceIssues = (check: IReferenceIssueCheck): TLineIssue[] =
       projects,
       ({ status }) => status === ProjectStatus.IN_PROGRESS,
     ),
-    // A sub-item is of one project (FIN-02 QT-40 c): it is kept only while the project is.
+    ...findInternalProjectIssues(check),
+    // A sub-item is of one project (FIN-02 QT-40 c): it is kept only while the project is. One
+    // whose cost type stopped is not named anew (FIN-02 4.15 1g).
     ...findCatalogIssues(
       check,
       'projectItemId',
       projectSubItems,
-      (subItem) => subItem.status === CatalogStatus.ACTIVE && subItem.projectId === projectId,
+      (subItem) =>
+        subItem.status === CatalogStatus.ACTIVE &&
+        subItem.costTypeStatus === ExpenseItemStatus.ACTIVE &&
+        subItem.projectId === projectId,
       ['projectId'],
     ),
     ...findCatalogIssues(

@@ -187,6 +187,8 @@ export const EJournalIssueCode = {
   LineReferenceInactive: 'LINE_REFERENCE_INACTIVE',
   /** QT-12 b. */
   LineEmployeeNotInCompany: 'LINE_EMPLOYEE_NOT_IN_COMPANY',
+  /** FIN-02 4.15 3d (QT-40 b): `field` is `projectId`, an internal project. `params.reference`: its code. */
+  ProjectWithoutCustomer: 'PROJECT_WITHOUT_CUSTOMER',
   LineDueDateBeforeDocumentDate: 'LINE_DUE_DATE_BEFORE_DOCUMENT_DATE',
   /** QT-15 j. `params.rateType`. */
   LineRateTypeWrongSide: 'LINE_RATE_TYPE_WRONG_SIDE',

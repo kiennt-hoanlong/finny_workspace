@@ -590,6 +590,53 @@ export const EApiErrorCode = {
   ExpenseItemChangedByYou: 'EXPENSE_ITEM_CHANGED_BY_YOU',
   /** MSG-CHUNG-10: the item was deleted since it was read. `mentions`: as `ExpenseItemChanged`. */
   ExpenseItemRemoved: 'EXPENSE_ITEM_REMOVED',
+  // FIN-02 projects and their sub items (UC 4.15). `mentions` are named on each code.
+  /** 3a (QT-57 a; mentions: the code). The company is the working one. */
+  ProjectCodeTaken: 'PROJECT_CODE_TAKEN',
+  /** 3c, sent around the form (mentions: the field, `code` or `name`). */
+  ProjectFieldRequired: 'PROJECT_FIELD_REQUIRED',
+  /** FIN-02 mục 2.3 dòng 15: the code has a character outside the rule. */
+  ProjectCodeInvalid: 'PROJECT_CODE_INVALID',
+  /** As `ProjectFieldRequired`, for a sub item. */
+  ProjectSubItemFieldRequired: 'PROJECT_SUB_ITEM_FIELD_REQUIRED',
+  /** As `ProjectCodeInvalid`, for a sub item. */
+  ProjectSubItemCodeInvalid: 'PROJECT_SUB_ITEM_CODE_INVALID',
+  /** 3b. */
+  ProjectEndBeforeStart: 'PROJECT_END_BEFORE_START',
+  /** 4.15 bước 2: the customer is not an active partner marked as customer. */
+  ProjectCustomerNotSelectable: 'PROJECT_CUSTOMER_NOT_SELECTABLE',
+  /** Bảng 4.15 dòng 5: the manager is not an active user of the working company. */
+  ProjectManagerNotSelectable: 'PROJECT_MANAGER_NOT_SELECTABLE',
+  /** QT-93 h: the code of a project with journal entries. */
+  ProjectCodeLocked: 'PROJECT_CODE_LOCKED',
+  /** 4.15 hạng mục con bước 4: a closed project and its sub items change their name only. */
+  ProjectClosedNameOnly: 'PROJECT_CLOSED_NAME_ONLY',
+  /** 5a (QT-58 b). */
+  ProjectInUse: 'PROJECT_IN_USE',
+  /** QT-93 e: the project is no longer in the status the action starts from (mentions: code, status). */
+  ProjectStatusChanged: 'PROJECT_STATUS_CHANGED',
+  /** 3d (QT-40 b): a journal line names an internal project. */
+  ProjectWithoutCustomer: 'PROJECT_WITHOUT_CUSTOMER',
+  /** Hạng mục con 1a (mentions: the project code). */
+  ProjectSubItemCodeTaken: 'PROJECT_SUB_ITEM_CODE_TAKEN',
+  /** Hạng mục con 1b (mentions: the name of the other sub item, the project code). */
+  ProjectSubItemNameTaken: 'PROJECT_SUB_ITEM_NAME_TAKEN',
+  /** Hạng mục con 1c (mentions: the project code). */
+  ProjectClosed: 'PROJECT_CLOSED',
+  /** Hạng mục con 1d (mentions: the project code). */
+  ProjectInternal: 'PROJECT_INTERNAL',
+  /** Hạng mục con 1e. */
+  ProjectSubItemCostTypeRequired: 'PROJECT_SUB_ITEM_COST_TYPE_REQUIRED',
+  /** Hạng mục con 1f (mentions: code, name, EExpenseItemStatus of the cost type). */
+  ProjectSubItemCostTypeNotActive: 'PROJECT_SUB_ITEM_COST_TYPE_NOT_ACTIVE',
+  /** Hạng mục con 1h: "Chi phí cho dự án" or a group. */
+  ProjectSubItemCostTypeNotItem: 'PROJECT_SUB_ITEM_COST_TYPE_NOT_ITEM',
+  /** QT-93 h: the code of a used sub item. */
+  ProjectSubItemCodeLocked: 'PROJECT_SUB_ITEM_CODE_LOCKED',
+  /** QT-02, MSG-CHUNG-55: a used sub item is stopped, not deleted. */
+  ProjectSubItemInUse: 'PROJECT_SUB_ITEM_IN_USE',
+  /** QT-93 e (mentions: name, status). */
+  ProjectSubItemStatusChanged: 'PROJECT_SUB_ITEM_STATUS_CHANGED',
   /**
    * FIN-21 4.9 1a: the same change of the record already waits (QT-37.7). `mentions`: the
    * `EApprovalTargetType` of the record, its label (MSG-CHUNG-09).

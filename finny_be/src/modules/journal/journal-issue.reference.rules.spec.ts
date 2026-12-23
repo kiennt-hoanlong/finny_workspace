@@ -32,6 +32,20 @@ const expenseItem = (id: string, code: string, status: ExpenseItemStatus) => ({
   isPayrollItem: false,
 });
 
+const project = (
+  id: string,
+  code: string,
+  status: ProjectStatus,
+  customerPartnerId: string | null = 'customer',
+) => ({ id, code, status, customerPartnerId });
+
+const subItem = (
+  id: string,
+  code: string,
+  status: CatalogStatus,
+  costTypeStatus: ExpenseItemStatus = ExpenseItemStatus.ACTIVE,
+) => ({ id, projectId: 'project', code, status, costTypeStatus });
+
 const fund = (id: string, code: string, status: CashSourceStatus) => ({
   id,
   code,
@@ -60,13 +74,15 @@ const REFERENCES: ILineReferences = {
     expenseItem('item-new', 'CP-MOI', ExpenseItemStatus.NOT_ACTIVATED),
   ),
   projects: byId(
-    { id: 'project', code: 'DA01', status: ProjectStatus.IN_PROGRESS },
-    { id: 'project-other', code: 'DA02', status: ProjectStatus.IN_PROGRESS },
-    { id: 'project-closed', code: 'DA03', status: ProjectStatus.CLOSED },
+    project('project', 'DA01', ProjectStatus.IN_PROGRESS),
+    project('project-other', 'DA02', ProjectStatus.IN_PROGRESS),
+    project('project-closed', 'DA03', ProjectStatus.CLOSED),
+    project('project-internal', 'DA04', ProjectStatus.IN_PROGRESS, null),
   ),
   projectSubItems: byId(
-    { id: 'sub-item', projectId: 'project', code: 'HM01', status: CatalogStatus.ACTIVE },
-    { id: 'sub-item-stopped', projectId: 'project', code: 'HM02', status: CatalogStatus.INACTIVE },
+    subItem('sub-item', 'HM01', CatalogStatus.ACTIVE),
+    subItem('sub-item-stopped', 'HM02', CatalogStatus.INACTIVE),
+    subItem('sub-item-cost-stopped', 'HM03', CatalogStatus.ACTIVE, ExpenseItemStatus.INACTIVE),
   ),
   cashSources: byId(
     fund('fund', 'VCB-01', CashSourceStatus.ACTIVE),
@@ -138,6 +154,7 @@ describe('findReferenceIssues (UC 4.2 exception 4b, M-08)', () => {
     [{ projectId: 'project-closed' }, 'projectId', 'DA03'],
     [{ projectId: 'project', projectItemId: 'sub-item-stopped' }, 'projectItemId', 'HM02'],
     [{ projectId: 'project', projectItemId: 'sub-item-unknown' }, 'projectItemId', null],
+    [{ projectId: 'project', projectItemId: 'sub-item-cost-stopped' }, 'projectItemId', 'HM03'],
     [{ fundSourceId: 'fund-closed' }, 'fundSourceId', 'VCB-02'],
     [{ fundSourceId: 'fund-pending' }, 'fundSourceId', 'VCB-03'],
   ])('refuses %j at %s', (line, field, reference) => {
@@ -147,6 +164,25 @@ describe('findReferenceIssues (UC 4.2 exception 4b, M-08)', () => {
   it('refuses a sub-item of another project (FIN-02 QT-40 c)', () => {
     expect(find({ projectId: 'project-other', projectItemId: 'sub-item' })).toEqual([
       outOfUse('projectItemId', 'HM01'),
+    ]);
+  });
+
+  it('refuses an internal project (FIN-02 4.15 3d, QT-40 b)', () => {
+    expect(find({ projectId: 'project-internal' })).toEqual([
+      {
+        code: EJournalIssueCode.ProjectWithoutCustomer,
+        severity: ERROR,
+        field: 'projectId',
+        params: { reference: 'DA04' },
+      },
+    ]);
+  });
+
+  it('keeps on a saved line a project that became internal since', () => {
+    const line = { projectId: 'project-internal' };
+
+    expect(find(line, line).map(({ code, severity }) => [code, severity])).toEqual([
+      [EJournalIssueCode.ProjectWithoutCustomer, WARNING],
     ]);
   });
 

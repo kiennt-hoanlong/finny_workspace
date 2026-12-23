@@ -1,0 +1,167 @@
+{
+  "page": {
+    "title": "Dự án",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "cardTitle": "Dự án của {{company}}",
+    "info": "Thông tin dự án",
+    "subItems": "Hạng mục con"
+  },
+  "column": {
+    "code": "Mã",
+    "name": "Tên",
+    "customer": "Khách hàng",
+    "manager": "Người quản lý",
+    "startDate": "Ngày bắt đầu",
+    "endDate": "Ngày kết thúc",
+    "status": "Trạng thái",
+    "costType": "Loại chi phí",
+    "actions": "Thao tác"
+  },
+  "filter": {
+    "search": "Tìm mã, tên dự án",
+    "status": "Trạng thái",
+    "customer": "Khách hàng",
+    "all": "Tất cả"
+  },
+  "status": {
+    "IN_PROGRESS": "Đang thực hiện",
+    "CLOSED": "Đã đóng"
+  },
+  "subItemStatus": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "costTypeStatus": {
+    "NOT_ACTIVATED": "Chưa kích hoạt",
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
+  "label": {
+    "internal": "Nội bộ",
+    "resigned": "Đã nghỉ",
+    "costTypeStopped": "Loại chi phí đã ngừng dùng",
+    "deductible": "Được trừ",
+    "notDeductible": "Không được trừ"
+  },
+  "empty": {
+    "noMatch": "Không tìm thấy dự án phù hợp",
+    "none": "{{company}} chưa có dự án. Bấm Thêm dự án để khai báo",
+    "notFound": "Không tìm thấy dự án này",
+    "noSubItem": "Dự án {{code}} chưa có hạng mục con",
+    "noSubItemAdd": "Dự án {{code}} chưa có hạng mục con. Bấm Thêm hạng mục con để khai báo"
+  },
+  "action": {
+    "add": "Thêm dự án",
+    "addSubItem": "Thêm hạng mục con",
+    "edit": "Sửa",
+    "close": "Đóng dự án",
+    "reactivate": "Dùng lại",
+    "deactivate": "Ngừng dùng",
+    "delete": "Xóa",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "dismiss": "Đóng"
+  },
+  "field": {
+    "company": "Pháp nhân",
+    "code": "Mã dự án",
+    "name": "Tên dự án",
+    "customer": "Khách hàng",
+    "customerHint": "Chỉ đối tác Đang dùng là khách hàng",
+    "manager": "Người quản lý dự án",
+    "none": "Không chọn",
+    "startDate": "Ngày bắt đầu",
+    "endDate": "Ngày kết thúc",
+    "pickStartDate": "Chọn ngày bắt đầu",
+    "pickEndDate": "Chọn ngày kết thúc",
+    "status": "Trạng thái",
+    "statusHint": "Khi thêm luôn là Đang thực hiện",
+    "project": "Dự án",
+    "category": "Hạng mục",
+    "subItemCode": "Mã hạng mục con",
+    "subItemName": "Tên hạng mục con",
+    "costType": "Loại chi phí",
+    "chooseCostType": "Chọn loại chi phí",
+    "nature": "Tính chất chi phí",
+    "account": "Tài khoản chi phí gợi ý",
+    "documents": "Hồ sơ bắt buộc",
+    "deductible": "Được trừ khi tính thuế thu nhập doanh nghiệp"
+  },
+  "dialog": {
+    "addTitle": "Thêm dự án",
+    "addDescription": "Để trống Khách hàng là dự án nội bộ: không dùng được với hạng mục Chi phí cho dự án",
+    "editTitle": "Sửa dự án {{code}}",
+    "addSubItemTitle": "Thêm hạng mục con",
+    "editSubItemTitle": "Sửa hạng mục con {{name}}",
+    "subItemPath": "Danh mục › Dự án › {{code}}",
+    "closeQuestion": "Đóng dự án {{code}}?",
+    "closeConsequence": "Chứng từ mới không chọn được dự án này",
+    "deleteQuestion": "Xóa dự án {{code}}?",
+    "deleteConsequence": "Việc này không hoàn tác được",
+    "deleteBlockedTitle": "Chưa xóa được dự án {{code}}",
+    "deactivateSubItemQuestion": "Ngừng dùng hạng mục con {{name}}?",
+    "deactivateSubItemConsequence": "Chứng từ mới không chọn được hạng mục con này",
+    "deleteSubItemQuestion": "Xóa hạng mục con {{name}}?"
+  },
+  "notice": {
+    "added": "Đã thêm dự án {{code}}",
+    "saved": "Đã lưu dự án {{code}}",
+    "closed": "Đã đóng dự án {{code}}",
+    "reactivated": "Đã dùng lại dự án {{code}}",
+    "deleted": "Đã xóa dự án {{code}}",
+    "subItemAdded": "Đã thêm hạng mục con {{name}} vào dự án {{projectCode}}",
+    "subItemSaved": "Đã lưu hạng mục con {{name}}",
+    "subItemDeactivated": "Đã ngừng dùng hạng mục con {{name}}",
+    "subItemReactivated": "Đã dùng lại hạng mục con {{name}}",
+    "subItemDeleted": "Đã xóa hạng mục con {{name}}"
+  },
+  "pagination": {
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng/trang",
+    "total": "Tổng số: {{total}}"
+  },
+  "format": {
+    "title": "{{code}} {{name}}",
+    "account": "{{code}} - {{name}}",
+    "resigned": "{{name}} (Đã nghỉ)",
+    "actionSeparator": " · ",
+    "actionsOf": "{{actions}}, {{code}}",
+    "notDeductible": "Không được trừ: {{reason}}"
+  },
+  "error": {
+    "codeRequired": "Chưa nhập Mã dự án. Hãy nhập Mã dự án",
+    "codeTooLong": "Mã dự án tối đa 30 ký tự. Hãy rút gọn",
+    "codeChars": "Mã dự án chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+    "nameRequired": "Chưa nhập Tên dự án. Hãy nhập Tên dự án",
+    "nameTooLong": "Tên dự án tối đa 255 ký tự. Hãy rút gọn",
+    "nameCut": "Tên dự án tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "subItemCodeRequired": "Chưa nhập Mã hạng mục con. Hãy nhập Mã hạng mục con",
+    "subItemCodeTooLong": "Mã hạng mục con tối đa 30 ký tự. Hãy rút gọn",
+    "subItemCodeChars": "Mã hạng mục con chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+    "subItemNameRequired": "Chưa nhập Tên hạng mục con. Hãy nhập Tên hạng mục con",
+    "subItemNameTooLong": "Tên hạng mục con tối đa 255 ký tự. Hãy rút gọn",
+    "subItemNameCut": "Tên hạng mục con tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "locked": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "PROJECT_CODE_TAKEN": "Mã dự án {{code}} đã có ở {{company}}. Hãy nhập mã dự án khác",
+    "PROJECT_END_BEFORE_START": "Ngày kết thúc phải sau ngày bắt đầu. Hãy sửa ngày kết thúc",
+    "PROJECT_CUSTOMER_NOT_SELECTABLE": "Khách hàng đã chọn không còn chọn được. Hãy chọn lại",
+    "PROJECT_MANAGER_NOT_SELECTABLE": "Người quản lý dự án đã chọn không còn chọn được. Hãy chọn lại",
+    "PROJECT_IN_USE": "Dự án đã được dùng nên không xóa được. Hãy chuyển dự án sang Đã đóng",
+    "PROJECT_STATUS_CHANGED": "Dự án {{code}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới",
+    "PROJECT_SUB_ITEM_CODE_TAKEN": "Mã hạng mục con đã tồn tại trong dự án {{projectCode}}. Hãy nhập mã khác",
+    "PROJECT_SUB_ITEM_NAME_TAKEN": "Đã có hạng mục con {{name}} trong dự án {{projectCode}}. Hãy dùng lại hạng mục con này",
+    "PROJECT_CLOSED": "Dự án {{projectCode}} đã đóng nên không thêm hạng mục con được. Hãy dùng lại dự án",
+    "PROJECT_INTERNAL": "Dự án {{projectCode}} là dự án nội bộ nên không thêm hạng mục con được. Hãy gắn khách hàng cho dự án trước",
+    "PROJECT_SUB_ITEM_COST_TYPE_REQUIRED": "Chưa chọn Loại chi phí. Hãy chọn Loại chi phí",
+    "PROJECT_SUB_ITEM_COST_TYPE_NOT_ACTIVE": "Loại chi phí {{code}} {{name}} đang {{status}}. Hãy chọn loại chi phí đang dùng",
+    "PROJECT_SUB_ITEM_COST_TYPE_NOT_ITEM": "Loại chi phí phải là một hạng mục cấp 2, không phải Chi phí cho dự án hoặc nhóm. Hãy chọn lại",
+    "PROJECT_SUB_ITEM_IN_USE": "Hạng mục con đã được dùng nên không xóa được. Hãy ngừng dùng hạng mục con này",
+    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Hạng mục con {{name}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới",
+    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu"
+  }
+}
