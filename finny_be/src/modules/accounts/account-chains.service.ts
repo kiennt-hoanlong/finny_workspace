@@ -62,6 +62,7 @@ export class AccountChainsService {
       }),
     );
   }
+
   /** Whether the company sees the account: a shared one, or its own (QT-01). */
   async isVisible(
     client: Prisma.TransactionClient,
