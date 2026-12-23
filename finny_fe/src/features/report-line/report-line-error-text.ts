@@ -50,8 +50,12 @@ const FIELD_OF_CODE: Partial<Record<EApiErrorCode, TReportLineField>> = {
   [EApiErrorCode.ReportLineAccountContraOnB01]: 'contraAccountId',
   [EApiErrorCode.ReportLineAccountTermNotAllowed]: 'term',
   [EApiErrorCode.ReportLineAccountCashEquivalent]: 'term',
-  [EApiErrorCode.ReportLineAccountPrivate]: 'accountId',
-  [EApiErrorCode.ReportLineAccountInactive]: 'accountId',
+};
+
+/** The refusals about either account of the row, and where `mentions` says which one. */
+const ACCOUNT_FIELD_PLACE: Partial<Record<EApiErrorCode, number>> = {
+  [EApiErrorCode.ReportLineAccountPrivate]: 2,
+  [EApiErrorCode.ReportLineAccountInactive]: 1,
 };
 
 /** The fields a refusal of "Lưu" marks, the sentence under the first; none: above the buttons. */
@@ -59,6 +63,10 @@ export const getReportLineErrorFields = (error: unknown): TReportLineField[] => 
   if (!isApiError(error)) return [];
   if (error.code === EApiErrorCode.ReportLineAccountFieldRequired) {
     return REPORT_LINE_ACCOUNT_REQUIRED_FIELDS.filter((field) => error.mentions.includes(field));
+  }
+  const place = ACCOUNT_FIELD_PLACE[error.code];
+  if (place !== undefined) {
+    return [error.mentions[place] === 'contraAccountId' ? 'contraAccountId' : 'accountId'];
   }
   const field = FIELD_OF_CODE[error.code];
   return field ? [field] : [];

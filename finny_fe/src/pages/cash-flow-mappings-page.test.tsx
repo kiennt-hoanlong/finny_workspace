@@ -353,6 +353,37 @@ describe('Danh mục › Nối lưu chuyển tiền (FIN-02 UC 4.19)', () => {
     });
   });
 
+  it.each([
+    [
+      'Nghiệp vụ mẫu',
+      EApiErrorCode.CashFlowMappingEntryMismatch,
+      ['NV051', '515'],
+      'Nghiệp vụ mẫu NV051 không có dòng tiền đối ứng tài khoản 515. Hãy chọn nghiệp vụ khác hoặc để trống',
+    ],
+    [
+      'Tài khoản đối ứng',
+      EApiErrorCode.CashFlowMappingAccountPrivate,
+      ['331', 'Hoàn Long'],
+      'Tài khoản 331 là tài khoản riêng của Hoàn Long. Hãy chọn tài khoản dùng chung',
+    ],
+    [
+      'Chiều',
+      EApiErrorCode.CashFlowMappingFieldRequired,
+      ['direction'],
+      'Chưa chọn chiều. Hãy chọn Tiền vào hoặc Tiền ra',
+    ],
+  ])('R58 says a refusal about "%s" of a preloaded row', async (field, code, mentions, text) => {
+    renderMappings();
+    refuseWrite('patch', code, mentions);
+    await press('Sửa', await rowOf(SEEDED_ROW));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa dòng nối' });
+
+    await press('Lưu', dialog);
+
+    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(field)).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('H30, E54 keeps a stopped account and sample transaction the row holds', async () => {
     const stopped = makeCashFlowMapping({
       contraAccount: { id: 'acc-419', code: '419', name: 'Cổ phiếu quỹ' },

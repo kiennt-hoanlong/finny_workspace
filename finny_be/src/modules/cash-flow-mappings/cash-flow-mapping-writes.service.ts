@@ -14,7 +14,6 @@ import { ISharedRecord, StaleRecordService } from '../access-control/stale-recor
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { fromDirectionColumn, toDirectionColumn } from './cash-flow-direction';
 import { CashFlowMappingFactsService } from './cash-flow-mapping-facts.service';
-import { CashFlowMappingReadsService } from './cash-flow-mapping-reads.service';
 import {
   cashFlowMappingRefusal,
   composeMappingEntry,
@@ -30,6 +29,7 @@ import {
 import {
   CASH_FLOW_MAPPING_SELECT,
   composeMappingValues,
+  toCashFlowMappingView,
   TCashFlowMappingRow,
 } from './cash-flow-mapping.view';
 
@@ -65,12 +65,11 @@ export class CashFlowMappingWritesService {
     private readonly auditLog: AuditLogService,
     private readonly staleRecords: StaleRecordService,
     private readonly facts: CashFlowMappingFactsService,
-    private readonly reads: CashFlowMappingReadsService,
   ) {}
 
   /** Bước 5: marked Tự thêm. */
-  async create(input: ICashFlowMappingInput, context: IAuditContext): Promise<ICashFlowMapping> {
-    const id = await this.saving(input, async (tx) => {
+  create(input: ICashFlowMappingInput, context: IAuditContext): Promise<ICashFlowMapping> {
+    return this.saving(input, async (tx) => {
       const data = await this.composeData(tx, input, null);
       const created = await tx.cashFlowMapping.create({
         data: { ...data, isSeeded: false, updatedById: context.actorId },
@@ -81,18 +80,17 @@ export class CashFlowMappingWritesService {
         context,
         composeMappingEntry(EAuditAction.Create, created.id, null, composeMappingValues(created)),
       );
-      return created.id;
+      return toCashFlowMappingView(created);
     });
-    return this.reads.findOne(id);
   }
 
   /** Bước 6: a preloaded row changes its line of B03 only, an added one every field. */
-  async update(
+  update(
     id: string,
     { expectedUpdatedAt, ...input }: IUpdateCashFlowMappingInput,
     context: IAuditContext,
   ): Promise<ICashFlowMapping> {
-    await this.saving(input, async (tx) => {
+    return this.saving(input, async (tx) => {
       const row = await this.findFresh(tx, id, expectedUpdatedAt, context);
       const key = { ...row, direction: fromDirectionColumn(row.direction) };
       if (row.isSeeded && !isMappingKeyKept(key, input)) {
@@ -120,8 +118,8 @@ export class CashFlowMappingWritesService {
           composeMappingValues(saved),
         ),
       );
+      return toCashFlowMappingView(saved);
     });
-    return this.reads.findOne(id);
   }
 
   /** Bước 7, 7a: the cash lines already posted keep their line of B03 (QT-90 f). */

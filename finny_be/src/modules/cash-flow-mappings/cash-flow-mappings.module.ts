@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AccessControlModule } from '../access-control/access-control.module';
-import { AccountsModule } from '../accounts/accounts.module';
+import { AccountChainsModule } from '../accounts/account-chains.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { ReportLineLookupModule } from '../report-lines/report-line-lookup.module';
 import { SampleEntriesModule } from '../sample-entries/sample-entries.module';
 import { CashFlowMappingFactsService } from './cash-flow-mapping-facts.service';
 import { CashFlowMappingLookupModule } from './cash-flow-mapping-lookup.module';
@@ -16,7 +17,8 @@ import { CashFlowMappingsController } from './cash-flow-mappings.controller';
     AuthModule,
     AuditLogModule,
     AccessControlModule,
-    AccountsModule,
+    AccountChainsModule,
+    ReportLineLookupModule,
     SampleEntriesModule,
     CashFlowMappingLookupModule,
   ],

@@ -8,6 +8,12 @@ import type { ICashFlowTarget, ISampleEntry } from '@finny/shared';
 
 import type { TSampleEntryForm } from './use-sample-entry-form';
 
+interface ICashFlowPreview {
+  targets: ICashFlowTarget[];
+  /** Why the last reading failed: said in the field, which then shows no line. */
+  error: Error | null;
+}
+
 /**
  * Where the lines typed in the form go on B03, asked again each time an account changes. Until the
  * first answer the form shows what the entry had when it was read.
@@ -15,11 +21,11 @@ import type { TSampleEntryForm } from './use-sample-entry-form';
 export const useCashFlowTargets = (
   form: TSampleEntryForm,
   entry: ISampleEntry | null,
-): ICashFlowTarget[] => {
+): ICashFlowPreview => {
   const lines = useWatch({ control: form.control, name: 'lines' });
   const input = composeCashFlowPreviewInput(entry?.id ?? null, lines);
-  const { data, isError } = useQuery(sampleEntryCashFlowOptions(input));
+  const { data, error } = useQuery(sampleEntryCashFlowOptions(input));
 
-  if (input === null || isError) return [];
-  return data ?? entry?.cashFlowTargets ?? [];
+  if (input === null || error) return { targets: [], error };
+  return { targets: data ?? entry?.cashFlowTargets ?? [], error: null };
 };

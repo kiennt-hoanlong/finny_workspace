@@ -389,7 +389,7 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
 
     const { line, row } = await addG1();
     const stopped = { method: DebitBalance, term: EReportTerm.None };
-    const refusal = [EApiErrorCode.ReportLineAccountInactive, ['1368']];
+    const refusal = [EApiErrorCode.ReportLineAccountInactive, ['1368', 'accountId']];
     expect(answerOf(await add(ktt, line, await body('1368', stopped)))).toEqual(refusal);
     expect(
       answerOf(await edit(ktt, line, row, { ...stopped, accountId: await accountId('1368') })),
@@ -440,6 +440,25 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
     expect(await rowsOf(line)).toEqual([]);
   });
 
+  it('R56 names the empty fields before a change made meanwhile, as the diagram does', async () => {
+    const { line, row } = await addG1();
+    await edit(ktt, line, row, { sign: EReportSign.Minus });
+
+    expect(answerOf(await edit(ktt, line, row, { sign: null }))).toEqual([
+      EApiErrorCode.ReportLineAccountFieldRequired,
+      ['sign'],
+    ]);
+  });
+
+  it('refuses a time that is no instant, on a save and on a delete', async () => {
+    const { line, row } = await addG1();
+    const stale = { ...row, updatedAt: '2026-W52-1' };
+
+    expect((await edit(ktt, line, stale)).status).toBe(400);
+    expect((await remove(ktt, line, stale)).status).toBe(400);
+    expect(await rowsOf(line)).toEqual([row]);
+  });
+
   it('R04, R08, R09, R10, R11, R14, R16, R18 refuses what the form does not offer', async () => {
     await addSpecialAccounts();
     const { line, row } = await addG1();
@@ -480,8 +499,8 @@ describe('FIN-02 UC 4.5: accounts of the report lines (e2e)', () => {
       [code.ReportLineAccountMethodNotAllowed, ['131']],
       [code.ReportLineAccountContraNotTurnover, []],
       [code.ReportLineAccountContraOnB01, []],
-      [code.ReportLineAccountPrivate, ['64171', group.hoanLong.name]],
-      [code.ReportLineAccountPrivate, ['64171', group.hoanLong.name]],
+      [code.ReportLineAccountPrivate, ['64171', group.hoanLong.name, 'accountId']],
+      [code.ReportLineAccountPrivate, ['64171', group.hoanLong.name, 'contraAccountId']],
       [code.ReportLineAccountTermNotAllowed, ['111']],
       [code.ReportLineAccountCashEquivalent, []],
       [code.ReportLineAccountCashFlowMethod, []],

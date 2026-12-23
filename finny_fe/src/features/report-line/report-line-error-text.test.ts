@@ -45,12 +45,12 @@ describe('getReportLineErrorText (UC 4.5)', () => {
     ],
     [
       EApiErrorCode.ReportLineAccountPrivate,
-      ['64171', 'Hoàn Long'],
+      ['64171', 'Hoàn Long', 'accountId'],
       'Tài khoản 64171 là tài khoản riêng của Hoàn Long. Hãy chọn tài khoản dùng chung',
     ],
     [
       EApiErrorCode.ReportLineAccountInactive,
-      ['1283'],
+      ['1283', 'accountId'],
       'Tài khoản 1283 đã ngừng dùng. Hãy chọn tài khoản đang dùng',
     ],
     [
@@ -96,6 +96,16 @@ describe('getReportLineErrorText (UC 4.5)', () => {
     const error = refusal(EApiErrorCode.ReportLineAccountFieldRequired, ['sign', 'term'], 400);
     expect(textOf(error)).toBe('Chưa chọn Dấu. Hãy chọn Dấu');
     expect(getReportLineErrorFields(error)).toEqual(['sign', 'term']);
+  });
+
+  it.each([
+    [EApiErrorCode.ReportLineAccountPrivate, ['64171', 'Hoàn Long']],
+    [EApiErrorCode.ReportLineAccountInactive, ['1368']],
+  ])('R14, R15 marks the account %s is about, either side', (code, named) => {
+    expect(getReportLineErrorFields(refusal(code, [...named, 'accountId']))).toEqual(['accountId']);
+    expect(getReportLineErrorFields(refusal(code, [...named, 'contraAccountId']))).toEqual([
+      'contraAccountId',
+    ]);
   });
 
   it('R31 says a save that did not reach Finny was not saved (MSG-CHUNG-34)', () => {

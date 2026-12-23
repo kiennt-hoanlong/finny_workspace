@@ -7,7 +7,8 @@ import {
   IUpdateReportLineAccountInput,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsISO8601, IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsInstant } from '../../../common/decorators/is-instant.decorator';
 
 export class ReportLineQueryDto {
   @ApiProperty({ enum: EReportTemplate })
@@ -48,12 +49,12 @@ export class UpdateReportLineAccountInputDto
   implements IUpdateReportLineAccountInput
 {
   @ApiProperty({ format: 'date-time', description: '`updatedAt` of the row as it was read' })
-  @IsISO8601({ strict: true })
+  @IsInstant()
   expectedUpdatedAt!: string;
 }
 
 export class RemoveReportLineAccountQueryDto {
   @ApiProperty({ format: 'date-time', description: '`updatedAt` of the row as it was read' })
-  @IsISO8601({ strict: true })
+  @IsInstant()
   expectedUpdatedAt!: string;
 }

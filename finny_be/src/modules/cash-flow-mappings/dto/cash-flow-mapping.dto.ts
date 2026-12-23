@@ -7,16 +7,9 @@ import {
   IUpdateCashFlowMappingInput,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsIn,
-  IsISO8601,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsInstant } from '../../../common/decorators/is-instant.decorator';
+import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 
 const DIRECTIONS = Object.values(ECashFlowDirection);
 /** The code of a line of B03, or "Không tính". */
@@ -80,7 +73,7 @@ export class CashFlowMappingInputDto implements ICashFlowMappingInput {
   indicatorId: string | null = null;
 
   @ApiProperty({ description: '"Không tính": sent without an indicator' })
-  @IsOptional()
+  @OptionalNotNull()
   @IsBoolean()
   isExcluded = false;
 }
@@ -90,12 +83,12 @@ export class UpdateCashFlowMappingInputDto
   implements IUpdateCashFlowMappingInput
 {
   @ApiProperty({ format: 'date-time', description: '`updatedAt` of the row as it was read' })
-  @IsISO8601({ strict: true })
+  @IsInstant()
   expectedUpdatedAt!: string;
 }
 
 export class RemoveCashFlowMappingQueryDto {
   @ApiProperty({ format: 'date-time', description: '`updatedAt` of the row as it was read' })
-  @IsISO8601({ strict: true })
+  @IsInstant()
   expectedUpdatedAt!: string;
 }

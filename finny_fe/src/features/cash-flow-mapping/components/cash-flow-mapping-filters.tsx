@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
+import { Field, FieldLabel, SearchInput, Select, SelectOption } from '@mindra-ui';
 
 import { composeRefText } from '../cash-flow-mapping-view';
+import { MAPPING_SEARCH_MAX_LENGTH } from '../config';
 import { useCashFlowMappingChoicesQuery, useMappingPageParams } from '../hooks';
 import { CASH_FLOW_FILTER_ALL, DIRECTION_FILTERS, EXCLUDED_INDICATOR } from '../search-params';
-import { CashFlowMappingSearchInput } from './cash-flow-mapping-search-input';
 import styles from './cash-flow-mapping.module.css';
 
 import type { ChangeEvent } from 'react';
@@ -29,7 +29,16 @@ export const CashFlowMappingFilters = () => {
 
   return (
     <div className={styles.filters}>
-      <CashFlowMappingSearchInput className={styles.search} />
+      <SearchInput
+        className={styles.search}
+        cutNote={t('error.cut', { field: t('filter.searchField'), max: MAPPING_SEARCH_MAX_LENGTH })}
+        label={t('filter.search')}
+        maxLength={MAPPING_SEARCH_MAX_LENGTH}
+        value={params.q}
+        onSearch={(text) => {
+          void setParams({ q: text || null, page: null });
+        }}
+      />
       <Field className={styles.filter}>
         <FieldLabel htmlFor="mapping-direction-filter">{t('filter.direction')}</FieldLabel>
         <Select id="mapping-direction-filter" onChange={handleDirection} value={params.direction}>

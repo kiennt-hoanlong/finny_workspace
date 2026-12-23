@@ -77,17 +77,38 @@ const NameFields = ({ form, row, choices, propsOf }: ICashFlowMappingFormFieldsP
   );
 };
 
-/** QT-90 e: what names a preloaded row is read only. */
-const LockedNameFields = ({ row }: { row: ICashFlowMapping }) => {
+/**
+ * QT-90 e: what names a preloaded row is read only. A refusal may still be about one of them, such as
+ * 5d once the sample transaction lost its cash line: it is said there too.
+ */
+const LockedNameFields = ({
+  row,
+  propsOf,
+}: Pick<ICashFlowMappingFormFieldsProps, 'propsOf'> & { row: ICashFlowMapping }) => {
   const { t } = useTranslation('cashFlowMapping');
   const facts = [
-    ['direction', t(`direction.${row.direction}`)],
-    ['contraAccount', composeRefText(row.contraAccount)],
-    ['sampleEntry', row.sampleEntry ? composeRefText(row.sampleEntry) : t('field.sampleEntryNone')],
+    ['direction', 'direction', t(`direction.${row.direction}`)],
+    ['contraAccount', 'contraAccountId', composeRefText(row.contraAccount)],
+    [
+      'sampleEntry',
+      'sampleEntryId',
+      row.sampleEntry ? composeRefText(row.sampleEntry) : t('field.sampleEntryNone'),
+    ],
   ] as const;
-  return facts.map(([name, value]) => (
-    <CashFlowMappingField key={name} id={`mapping-${name}`} label={t(`field.${name}`)}>
-      <Input readOnly className={styles.readOnly} id={`mapping-${name}`} value={value} />
+  return facts.map(([name, field, value]) => (
+    <CashFlowMappingField
+      key={name}
+      id={`mapping-${name}`}
+      label={t(`field.${name}`)}
+      {...propsOf(field)}
+    >
+      <Input
+        readOnly
+        aria-invalid={propsOf(field).isInvalid}
+        className={styles.readOnly}
+        id={`mapping-${name}`}
+        value={value}
+      />
     </CashFlowMappingField>
   ));
 };
@@ -99,7 +120,7 @@ export const CashFlowMappingFormFields = (props: ICashFlowMappingFormFieldsProps
 
   return (
     <div className={styles.formFields}>
-      {row?.isSeeded ? <LockedNameFields row={row} /> : <NameFields {...props} />}
+      {row?.isSeeded ? <LockedNameFields propsOf={propsOf} row={row} /> : <NameFields {...props} />}
       <CashFlowMappingField
         isRequired
         id="mapping-indicator"

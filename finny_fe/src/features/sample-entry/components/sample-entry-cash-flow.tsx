@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { cn, Field, FieldLabel } from '@mindra-ui';
+import { getErrorTextKey } from '@/lib';
+import { cn, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { composeCashFlowText } from '../sample-entry-view';
 import { useCashFlowTargets } from '../use-sample-entry-cash-flow';
@@ -31,15 +32,16 @@ interface ISampleEntryCashFlowFieldProps {
 
 /**
  * Bảng 4.11a dòng 7, read only: the backend works it out from the lines as they are typed. An entry
- * without a cash line has no such field.
+ * without a cash line has no such field; a reading that failed says so.
  */
 export const SampleEntryCashFlowField = ({ form, entry }: ISampleEntryCashFlowFieldProps) => {
   const { t } = useTranslation('sampleEntry');
-  const targets = useCashFlowTargets(form, entry);
+  const { t: tCommon } = useTranslation('common');
+  const { targets, error } = useCashFlowTargets(form, entry);
 
-  if (targets.length === 0) return null;
+  if (targets.length === 0 && !error) return null;
   return (
-    <Field>
+    <Field data-invalid={error !== null}>
       <FieldLabel htmlFor="sample-entry-cash-flow">{t('field.cashFlowTargets')}</FieldLabel>
       <output
         className={cn(styles.targetsBox, 'mindra-text-sm-regular')}
@@ -47,6 +49,7 @@ export const SampleEntryCashFlowField = ({ form, entry }: ISampleEntryCashFlowFi
       >
         {targets.map((target) => composeCashFlowText(t, target)).join('\n')}
       </output>
+      {error ? <FieldError>{tCommon(getErrorTextKey(error))}</FieldError> : null}
     </Field>
   );
 };

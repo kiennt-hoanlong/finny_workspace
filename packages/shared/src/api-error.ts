@@ -884,9 +884,15 @@ export const EApiErrorCode = {
   ReportLineAccountTermNotAllowed: 'REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED',
   /** Issue #69 dòng 11: "Tương đương tiền" on an account other than 1281 and those under it. */
   ReportLineAccountCashEquivalent: 'REPORT_LINE_ACCOUNT_CASH_EQUIVALENT',
-  /** QT-04, issue #69 dòng 17: a company's own account. `mentions`: the account, the company. */
+  /**
+   * QT-04, issue #69 dòng 17: a company's own account. `mentions`: the account, the company, the
+   * field it is in (`accountId` or `contraAccountId`).
+   */
   ReportLineAccountPrivate: 'REPORT_LINE_ACCOUNT_PRIVATE',
-  /** QT-02 b, issue #69 dòng 18: a stopped account chosen anew. `mentions`: the account. */
+  /**
+   * QT-02 b, issue #69 dòng 18: a stopped account chosen anew. `mentions`: the account, the field it
+   * is in, as above.
+   */
   ReportLineAccountInactive: 'REPORT_LINE_ACCOUNT_INACTIVE',
   /** Issue #69 dòng 19: a contra account on a line of B01. */
   ReportLineAccountContraOnB01: 'REPORT_LINE_ACCOUNT_CONTRA_ON_B01',

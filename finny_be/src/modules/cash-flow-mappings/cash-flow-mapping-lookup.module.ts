@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AccountChainsModule } from '../accounts/account-chains.module';
+import { ReportLineLookupModule } from '../report-lines/report-line-lookup.module';
 import { CashFlowMappingLookupService } from './cash-flow-mapping-lookup.service';
 
 /**
@@ -6,6 +8,7 @@ import { CashFlowMappingLookupService } from './cash-flow-mapping-lookup.service
  * without a module that refers back to them.
  */
 @Module({
+  imports: [AccountChainsModule, ReportLineLookupModule],
   providers: [CashFlowMappingLookupService],
   exports: [CashFlowMappingLookupService],
 })

@@ -1,8 +1,9 @@
-import { ECashFlowDirection, ICashFlowMappingInput } from '@finny/shared';
+import { ECashFlowDirection, EReportTemplate, ICashFlowMappingInput } from '@finny/shared';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma, ReportTemplate } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AccountChainsService } from '../accounts/account-chains.service';
+import { ReportLineLookupService } from '../report-lines/report-line-lookup.service';
 import { SampleEntryReadsService } from '../sample-entries/sample-entry-reads.service';
 import { toDirectionColumn } from './cash-flow-direction';
 import { CashFlowMappingLookupService } from './cash-flow-mapping-lookup.service';
@@ -20,6 +21,7 @@ export class CashFlowMappingFactsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accounts: AccountChainsService,
+    private readonly reportLines: ReportLineLookupService,
     private readonly sampleEntries: SampleEntryReadsService,
     private readonly lookups: CashFlowMappingLookupService,
   ) {}
@@ -75,10 +77,7 @@ export class CashFlowMappingFactsService {
 
   private async findIndicator(tx: TClient, id: string | null): Promise<IMappingFacts['indicator']> {
     if (id === null) return null;
-    const line = await tx.reportLine.findFirst({
-      where: { id, template: ReportTemplate.B03 },
-      select: { code: true, isTotal: true },
-    });
+    const [line] = await this.reportLines.findLines(tx, EReportTemplate.B03, [id]);
     if (!line) {
       throw new BadRequestException('Unknown line of B03');
     }

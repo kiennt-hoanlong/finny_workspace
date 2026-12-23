@@ -3,12 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
-import { cn, Select, SelectOption, Tabs, TabsList, TabsTrigger } from '@mindra-ui';
+import { cn, SearchInput, Select, SelectOption, Tabs, TabsList, TabsTrigger } from '@mindra-ui';
 
-import { SELECTED_REPORT_LINE_PARAM } from '../config';
+import { REPORT_LINE_SEARCH_MAX_LENGTH, SELECTED_REPORT_LINE_PARAM } from '../config';
 import { useReportLinePageParams } from '../hooks';
 import { REPORT_LINE_FILTERS, REPORT_TEMPLATES } from '../search-params';
-import { ReportLineSearchInput } from './report-line-search-input';
 import styles from './report-line.module.css';
 
 import type { ChangeEvent } from 'react';
@@ -45,7 +44,7 @@ export const ReportTemplateTabs = () => {
 /** The search and the filter over the tree; on B03, the way to the mapping it follows (QT-91 e). */
 export const ReportLineToolbar = () => {
   const { t } = useTranslation('reportLine');
-  const [{ template, filter }, setParams] = useReportLinePageParams();
+  const [{ template, filter, q }, setParams] = useReportLinePageParams();
   const handleFilter = (event: ChangeEvent<HTMLSelectElement>): void => {
     const { value } = event.target;
     if (isFilter(value)) void setParams({ filter: value });
@@ -53,7 +52,19 @@ export const ReportLineToolbar = () => {
 
   return (
     <div className={styles.toolbar}>
-      <ReportLineSearchInput className={styles.search} />
+      <SearchInput
+        className={styles.search}
+        label={t('filter.search')}
+        maxLength={REPORT_LINE_SEARCH_MAX_LENGTH}
+        value={q}
+        cutNote={t('error.cut', {
+          field: t('filter.searchField'),
+          max: REPORT_LINE_SEARCH_MAX_LENGTH,
+        })}
+        onSearch={(text) => {
+          void setParams({ q: text || null });
+        }}
+      />
       <div className={styles.filter}>
         <Select aria-label={t('filter.label')} onChange={handleFilter} value={filter}>
           {REPORT_LINE_FILTERS.map((value) => (

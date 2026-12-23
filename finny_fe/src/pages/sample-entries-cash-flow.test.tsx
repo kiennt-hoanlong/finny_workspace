@@ -1,4 +1,4 @@
-import { ECashFlowClassification } from '@finny/shared';
+import { EApiErrorCode, ECashFlowClassification } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -137,6 +137,26 @@ describe('"Chỉ tiêu lưu chuyển tiền" of a sample transaction (Bảng 4.1
 
     await press('Xóa dòng 1', dialog);
     await waitFor(() => expect(within(dialog).queryByLabelText(LABEL)).not.toBeInTheDocument());
+  });
+
+  it('R59 says the lines could not be read when the preview fails, and keeps the field', async () => {
+    renderEntries();
+    server.use(
+      http.post('*/api/backend/sample-entries/cash-flow-preview', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.Internal, message: 'down', mentions: [] },
+          { status: 500 },
+        ),
+      ),
+    );
+    await press('Sửa', await openDetail('NV061'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa nghiệp vụ mẫu NV061' });
+    expect(
+      await within(dialog).findByText('Đã có lỗi xảy ra. Vui lòng thử lại.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(LABEL)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Tiền chi trả/)).not.toBeInTheDocument();
   });
 
   it('H34 opens "Sửa" on the lines of the entry, asked for that entry', async () => {

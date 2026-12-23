@@ -17,7 +17,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | Nhánh biểu đồ | #14 thêm, sửa, xóa dòng gắn: 6a, 5c, 5a, 5b, 5d, hợp lệ; lệnh gửi thẳng bị từ chối | 7/7 | R22, R01, R12, R04, R10, H14, H16, H18, R19, R20, R21 |
 | Nhánh biểu đồ | #15 mở màn: Quản trị (1a), có quyền Xem; lọc, tìm | 3/3 | R29, H21, H22 |
 | Nhánh biểu đồ | #15 thử tra: 3a, 3b, đủ hai ô (khớp, Chưa phân loại) | 3/3 | R32, R33, H24, E24 |
-| Nhánh biểu đồ | #15 thêm, sửa dòng nối: 5a, 5b, 5c, 5d, 5e, hợp lệ; sửa cùng lúc | 7/7 | R35, R37, R39, R42, R45, H27, H29, E39, E34 |
+| Nhánh biểu đồ | #15 thêm, sửa dòng nối: 5a, 5b, 5c, 5d, 5e, hợp lệ; sửa cùng lúc | 7/7 | R35, R37, R39, R42, R58, R45, H27, H29, E39, E34 |
 | Nhánh biểu đồ | #15 xóa dòng nối: nạp sẵn (7a), tự thêm | 2/2 | R51, H31 |
 | Nhánh biểu đồ | #15 gắn chỉ tiêu khi ghi sổ: có nghiệp vụ mẫu, không nghiệp vụ mẫu, không khớp; dòng đã ghi sổ giữ chỉ tiêu cũ | 4/4 | E44, H32, E45, E24 |
 | Phân vùng | Dòng gắn, ô Tài khoản: dùng chung Đang dùng, rỗng, riêng, Ngừng dùng, không tồn tại | 5/5 | H14, E52, R02, R14, R15, R57 |
@@ -45,7 +45,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | Trạng thái × thao tác | Chỉ tiêu báo cáo: thêm, sửa, xóa chỉ tiêu | 0 chuyển, 3/3 ô cấm | R23 |
 | Phân quyền | KTT, KT, NT, QL, NV0, QT × nút và lệnh của hai màn; pháp nhân ngừng hoạt động; đổi pháp nhân giữa chừng; dùng chung giữa hai pháp nhân | 10/10 cột | H14, R25, R26, H20, H24, R27, R28, R29, E22, R30, E21, H19, H27 |
 | Đồng thời | Hai lệnh thêm cùng dòng gắn; hai lệnh thêm cùng dòng nối; hai người sửa một dòng nối (lần lượt, hai thẻ, cùng lúc); sửa dòng vừa bị xóa; xóa hai lần; hai người sửa một dòng gắn (lần lượt, hai thẻ, cùng lúc), xóa dòng gắn hoặc dòng nối vừa bị đổi; thiếu mốc thời điểm mở | 14/14 | E16, E32, E39, E40, E42, E41, E18, R52, E17, E57, R53 |
-| Phụ thuộc lỗi | Mất kết nối lúc lưu (không có phụ thuộc ngoài nào khác trên đường ghi) | 1/1 | R31 |
+| Phụ thuộc lỗi | Mất kết nối lúc lưu (không có phụ thuộc ngoài nào khác trên đường ghi); lệnh xem trước chỉ tiêu của nghiệp vụ mẫu lỗi | 2/2 | R31, R59 |
 | Mốc thời gian | Đổi bảng nối chỉ áp cho dòng tiền ghi sổ sau lúc đổi | 2/2 | H32, E44 |
 | Danh sách | Cây chỉ tiêu: ba mẫu, tìm, ba bộ lọc, trạng thái trống; bảng nối: hai bộ lọc, tìm, sắp cột, phân trang | 11/11 | H05, H06, H08, H12, H13, E05, E06, E07, H22, E23 |
 | Dữ liệu nạp sẵn | Ba tệp: nạp đủ, chạy lại, database đã có dữ liệu người dùng, ràng buộc tài khoản trống, dòng nạp sẵn hợp lệ theo quy tắc | 7/7 | H01, H02, H03, E01, E02, E03, E04 |
@@ -214,3 +214,5 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | R55 | 4.2 Xóa 3a, #72 | KTT ở Hệ thống tài khoản xóa tài khoản 419 (chưa có bút toán, đang có dòng nối và dòng gắn) | Không xóa, câu 3a | PENDING | |
 | R56 | 5c, #69 dòng 16 | KTT thêm dòng gắn, bỏ trống cả Tài khoản và Cách lấy số, Lưu | Không lưu; hai ô cùng đỏ; chỉ hiện câu của ô Tài khoản, theo thứ tự Tài khoản, Cách lấy số, Dấu, Kỳ hạn (#69 dòng 16) | PENDING | |
 | R57 | #69 dòng 18 | API: sửa G1 đổi tài khoản sang 1368 (Ngừng dùng) | Không lưu, trả câu tài khoản đã ngừng dùng nêu 1368; G1 giữ tài khoản 131 | PENDING | |
+| R58 | 5d, 4.19 bước 6 | NV051 đã bỏ dòng Nợ 112 / Có 515; KTT sửa dòng nối nạp sẵn Tiền vào, 515, NV051 sang chỉ tiêu 27 (chiều, tài khoản, nghiệp vụ mẫu khóa) | Không lưu, kiểm như bước 5; ô Nghiệp vụ mẫu đỏ, hiện đúng câu 5d nêu NV051 và 515; dòng giữ chỉ tiêu cũ | PENDING | |
+| R59 | Bảng 4.11a dòng 7 | KTT mở Sửa một nghiệp vụ mẫu có dòng tiền khi lệnh xem trước chỉ tiêu bị lỗi | Ô Chỉ tiêu lưu chuyển tiền vẫn còn và báo lỗi đọc, không hiện chỉ tiêu cũ; các ô khác vẫn sửa được | PENDING | |

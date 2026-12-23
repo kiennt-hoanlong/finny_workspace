@@ -1,6 +1,7 @@
 import { ECatalogStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { visibleAt } from './account.view';
 
 /** What a catalogue shared by the group checks of an account at any level (QT-04, QT-02 b). */
 export interface IAccountChainFact {
@@ -60,5 +61,39 @@ export class AccountChainsService {
         return [[id, fact] as const];
       }),
     );
+  }
+  /** Whether the company sees the account: a shared one, or its own (QT-01). */
+  async isVisible(
+    client: Prisma.TransactionClient,
+    companyId: string,
+    id: string,
+  ): Promise<boolean> {
+    return (await client.account.count({ where: { id, ...visibleAt(companyId) } })) > 0;
+  }
+
+  /**
+   * The id of each account, then those above it up the chart the company sees; `companyId` is `null`
+   * for the shared chart. An account not on the chart has itself alone.
+   */
+  async findIdChains(
+    client: Prisma.TransactionClient,
+    companyId: string | null,
+    ids: readonly string[],
+  ): Promise<Map<string, string[]>> {
+    const chart = await client.account.findMany({
+      where: companyId === null ? { companyId: null } : visibleAt(companyId),
+      select: { id: true, parentId: true },
+    });
+    const parentOf = new Map(chart.map(({ id, parentId }) => [id, parentId]));
+    const chainOf = (accountId: string): string[] => {
+      const chain: string[] = [];
+      let current: string | null | undefined = accountId;
+      while (current && !chain.includes(current)) {
+        chain.push(current);
+        current = parentOf.get(current);
+      }
+      return chain;
+    };
+    return new Map(ids.map((id) => [id, chainOf(id)]));
   }
 }

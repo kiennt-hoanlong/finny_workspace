@@ -64,14 +64,21 @@ export interface ISaveFacts {
   isTaken: boolean;
 }
 
-/** QT-04, then QT-02 b, on either account of the row. */
-const findAccountConflict = (account: IAccountFacts): IReportLineConflict | null => {
+/** QT-04, then QT-02 b, on either account of the row; the field tells the form which one. */
+const findAccountConflict = (
+  account: IAccountFacts,
+  field: 'accountId' | 'contraAccountId',
+): IReportLineConflict | null => {
   if (account.companyName !== null) {
-    return conflict(EApiErrorCode.ReportLineAccountPrivate, [account.code, account.companyName]);
+    return conflict(EApiErrorCode.ReportLineAccountPrivate, [
+      account.code,
+      account.companyName,
+      field,
+    ]);
   }
   return account.isActive || account.isKept
     ? null
-    : conflict(EApiErrorCode.ReportLineAccountInactive, [account.code]);
+    : conflict(EApiErrorCode.ReportLineAccountInactive, [account.code, field]);
 };
 
 /** 5b, 5d, then the term (issue #69 dòng 11). */
@@ -99,8 +106,8 @@ export const findSaveConflict = (facts: ISaveFacts): IReportLineConflict | null 
   if (isTaken) return conflict(EApiErrorCode.ReportLineAccountTaken);
   const refused =
     findChoiceConflict(facts) ??
-    findAccountConflict(account) ??
-    (contraAccount && findAccountConflict(contraAccount));
+    findAccountConflict(account, 'accountId') ??
+    (contraAccount && findAccountConflict(contraAccount, 'contraAccountId'));
   if (refused) return refused;
   if (contraAccount && template === EReportTemplate.B01) {
     return conflict(EApiErrorCode.ReportLineAccountContraOnB01);

@@ -513,12 +513,30 @@ describe('FIN-02 UC 4.19: cash flow mapping (e2e)', () => {
       await add(ktt, { ...sent, indicatorId: await lineId('111', 'B01') }),
       await edit(ktt, row, { expectedUpdatedAt: undefined }),
       await edit(ktt, row, { expectedUpdatedAt: 'hôm qua' }),
+      await edit(ktt, row, { expectedUpdatedAt: '2026-W52-1' }),
+      await remove(ktt, { ...row, updatedAt: '2026-W52-1' }),
+      await add(ktt, { ...sent, isExcluded: null }),
       await askLookup({ direction: Out, accountId: MISSING }),
       await askLookup({ direction: 'X', accountId: row.contraAccount.id }),
     ].map(({ status }) => status);
 
     expect(statuses).toEqual(statuses.map(() => 400));
     expect(await list()).toHaveLength(84);
+  });
+
+  it('R58 a preloaded row whose sample transaction lost its cash line is refused with 5d', async () => {
+    const row = await find(In, '515', 'NV051');
+    const line = await app.prisma.sampleEntryLine.findFirstOrThrow({
+      where: { sampleEntry: { code: 'NV051' }, creditAccount: { code: '515' } },
+      select: { id: true },
+    });
+    await app.prisma.sampleEntryLine.delete({ where: { id: line.id } });
+
+    expect(answerOf(await edit(ktt, row, { indicatorId: await lineId('27') }))).toEqual([
+      EApiErrorCode.CashFlowMappingEntryMismatch,
+      ['NV051', '515'],
+    ]);
+    expect(await find(In, '515', 'NV051')).toEqual(row);
   });
 
   it('R51 does not delete a preloaded row (7a)', async () => {

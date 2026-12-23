@@ -1,12 +1,13 @@
 import {
   ECashFlowClassification,
-  getReportLineTitle,
+  EReportTemplate,
   ICashFlowTarget,
   ICodedRef,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { visibleAt } from '../accounts/account.view';
+import { AccountChainsService } from '../accounts/account-chains.service';
+import { ReportLineLookupService } from '../report-lines/report-line-lookup.service';
 import { fromDirectionColumn } from './cash-flow-direction';
 import {
   classifyCashFlowPart,
@@ -42,6 +43,11 @@ const compareTargets = (left: ICashFlowTarget, right: ICashFlowTarget): number =
  */
 @Injectable()
 export class CashFlowMappingLookupService {
+  constructor(
+    private readonly accounts: AccountChainsService,
+    private readonly reportLines: ReportLineLookupService,
+  ) {}
+
   /**
    * The rows that may apply to these contra accounts, those made for an account above one of them
    * included, with the chain of each account up the chart of the company; `companyId` is `null` when
@@ -55,21 +61,7 @@ export class CashFlowMappingLookupService {
     if (contraAccountIds.length === 0) {
       return { rows: [], chains: new Map() };
     }
-    const chart = await tx.account.findMany({
-      where: companyId === null ? { companyId: null } : visibleAt(companyId),
-      select: { id: true, parentId: true },
-    });
-    const parentOf = new Map(chart.map(({ id, parentId }) => [id, parentId]));
-    const chainOf = (accountId: string): string[] => {
-      const chain: string[] = [];
-      let current: string | null | undefined = accountId;
-      while (current && !chain.includes(current)) {
-        chain.push(current);
-        current = parentOf.get(current);
-      }
-      return chain;
-    };
-    const chains = new Map(contraAccountIds.map((id) => [id, chainOf(id)]));
+    const chains = await this.accounts.findIdChains(tx, companyId, contraAccountIds);
     const rows = await tx.cashFlowMapping.findMany({
       where: { contraAccountId: { in: [...new Set([...chains.values()].flat())] } },
       select: {
@@ -98,16 +90,6 @@ export class CashFlowMappingLookupService {
     };
   }
 
-  /** The lines of B03 by id, named as beside their code. */
-  async readIndicators(tx: TClient, ids: readonly string[]): Promise<Map<string, ICodedRef>> {
-    if (ids.length === 0) return new Map();
-    const rows = await tx.reportLine.findMany({
-      where: { id: { in: [...ids] } },
-      select: { id: true, code: true, name: true },
-    });
-    return new Map(rows.map((row) => [row.id, { ...row, name: getReportLineTitle(row.name) }]));
-  }
-
   /**
    * Bảng 4.11a dòng 7: where the cash lines of each sample transaction go, each target once, the
    * lines of B03 by code (issue #71). In the order of `entries`; empty without a cash line.
@@ -123,7 +105,12 @@ export class CashFlowMappingLookupService {
     const classes = entries.map(({ id, moves }) =>
       moves.map((move) => classifyCashFlowPart(move, table, id)),
     );
-    const indicators = await this.readIndicators(tx, indicatorIdsOf(classes.flat()));
+    const lines = await this.reportLines.findLines(
+      tx,
+      EReportTemplate.B03,
+      indicatorIdsOf(classes.flat()),
+    );
+    const indicators = new Map(lines.map(({ id, code, name }) => [id, { id, code, name }]));
     return classes.map((found) => composeTargets(found, indicators));
   }
 }

@@ -123,11 +123,12 @@ export class ReportLineAccountWritesService {
   ): Promise<IReportLineAccount> {
     return this.saving(async (tx) => {
       const row = await this.findRow(tx, reportLineId, id, context);
+      // QT-93 h before 5c: the preloaded row of a line of B03 names no account of its own.
       refuse(findLineConflict(row.reportLine));
+      const data = requireFields(input);
       if (row.updatedAt.getTime() !== Date.parse(expectedUpdatedAt)) {
         throw await this.composeStaleRefusal(tx, row, context);
       }
-      const data = requireFields(input);
       const line = { ...row.reportLine, id: reportLineId };
       await this.assertSavable(tx, data, { line, current: row });
       const { count } = await tx.reportLineAccount.updateMany({

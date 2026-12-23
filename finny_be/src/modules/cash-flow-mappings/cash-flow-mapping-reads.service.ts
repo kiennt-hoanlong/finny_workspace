@@ -1,6 +1,6 @@
 import {
   ECashFlowClassification,
-  getReportLineTitle,
+  EReportTemplate,
   ICashFlowLookup,
   ICashFlowLookupQuery,
   ICashFlowMapping,
@@ -11,7 +11,8 @@ import {
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, ReportTemplate } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { visibleAt } from '../accounts/account.view';
+import { AccountChainsService } from '../accounts/account-chains.service';
+import { ReportLineLookupService } from '../report-lines/report-line-lookup.service';
 import { SampleEntryReadsService } from '../sample-entries/sample-entry-reads.service';
 import { toDirectionColumn } from './cash-flow-direction';
 import { CashFlowMappingLookupService } from './cash-flow-mapping-lookup.service';
@@ -47,6 +48,8 @@ export class CashFlowMappingReadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly lookups: CashFlowMappingLookupService,
+    private readonly accounts: AccountChainsService,
+    private readonly reportLines: ReportLineLookupService,
     private readonly sampleEntries: SampleEntryReadsService,
   ) {}
 
@@ -59,7 +62,7 @@ export class CashFlowMappingReadsService {
     return rows.map(toCashFlowMappingView).sort(compareMappings);
   }
 
-  async findOne(id: string): Promise<ICashFlowMapping> {
+  private async findOne(id: string): Promise<ICashFlowMapping> {
     const row = await this.prisma.cashFlowMapping.findUnique({
       where: { id },
       select: CASH_FLOW_MAPPING_SELECT,
@@ -73,17 +76,11 @@ export class CashFlowMappingReadsService {
   /** What the selects offer (quy tắc hiển thị): entries in use that move money, QT-90 b. */
   async findChoices(): Promise<ICashFlowMappingChoices> {
     const [lines, entries] = await Promise.all([
-      this.prisma.reportLine.findMany({
-        where: { template: ReportTemplate.B03 },
-        select: { id: true, code: true, name: true, isTotal: true },
-        orderBy: { sortOrder: 'asc' },
-      }),
+      this.reportLines.findLines(this.prisma, EReportTemplate.B03),
       this.sampleEntries.findMoves(this.prisma),
     ]);
     return {
-      indicators: lines
-        .filter(isMappableLine)
-        .map((line) => toRef({ ...line, name: getReportLineTitle(line.name) })),
+      indicators: lines.filter(isMappableLine).map(toRef),
       sampleEntries: entries
         .filter(({ isActive, moves }) => isActive && moves.length > 0)
         .map(toRef),
@@ -98,8 +95,7 @@ export class CashFlowMappingReadsService {
     companyId: string,
     { direction, accountId, sampleEntryId }: ICashFlowLookupQuery,
   ): Promise<ICashFlowLookup> {
-    const isAccountKnown =
-      (await this.prisma.account.count({ where: { id: accountId, ...visibleAt(companyId) } })) > 0;
+    const isAccountKnown = await this.accounts.isVisible(this.prisma, companyId, accountId);
     const isEntryKnown =
       sampleEntryId === undefined ||
       (await this.sampleEntries.findMoves(this.prisma, [sampleEntryId])).length > 0;

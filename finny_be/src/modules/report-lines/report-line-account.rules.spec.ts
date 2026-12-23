@@ -123,17 +123,17 @@ describe('findSaveConflict (4.5 bước 5, the diagram)', () => {
 
   it('R14 names the company of its own account, either side (issue #69 dòng 17)', () => {
     const own = { ...accountOf('64171'), companyName: 'Hoàn Long' };
-    const expected = {
+    const refusalOn = (field: string) => ({
       code: EApiErrorCode.ReportLineAccountPrivate,
-      mentions: ['64171', 'Hoàn Long'],
-    };
+      mentions: ['64171', 'Hoàn Long', field],
+    });
     const base = {
       template: EReportTemplate.B02,
       method: EReportLineMethod.DebitTurnover,
       term: EReportTerm.None,
     };
-    expect(conflictOf({ ...base, account: own })).toEqual(expected);
-    expect(conflictOf({ ...base, contraAccount: own })).toEqual(expected);
+    expect(conflictOf({ ...base, account: own })).toEqual(refusalOn('accountId'));
+    expect(conflictOf({ ...base, contraAccount: own })).toEqual(refusalOn('contraAccountId'));
   });
 
   it('R15, R57, E53 a stopped account is refused only when chosen anew', () => {
@@ -141,9 +141,17 @@ describe('findSaveConflict (4.5 bước 5, the diagram)', () => {
     const base = { method: EReportLineMethod.DebitBalance, term: EReportTerm.None };
     expect(conflictOf({ ...base, account: stopped })).toEqual({
       code: EApiErrorCode.ReportLineAccountInactive,
-      mentions: ['1368'],
+      mentions: ['1368', 'accountId'],
     });
     expect(conflictOf({ ...base, account: { ...stopped, isKept: true } })).toBeNull();
+    expect(
+      conflictOf({
+        template: EReportTemplate.B02,
+        method: EReportLineMethod.DebitTurnover,
+        term: EReportTerm.None,
+        contraAccount: stopped,
+      })?.mentions,
+    ).toEqual(['1368', 'contraAccountId']);
   });
 
   it('R18 the method of B03 on B01, B02 (issue #69 dòng 20)', () => {
