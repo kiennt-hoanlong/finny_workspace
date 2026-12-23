@@ -3,6 +3,7 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
+  ELoginMethod,
   ILoginNotice,
   ISessionState,
   ITokenPair,
@@ -268,7 +269,13 @@ export class AuthService {
     { email, ip, userId }: ILoginTryContext,
     failureReason: LoginFailureReason,
   ): Promise<void> {
-    return this.loginAttempts.record({ emailInput: email.stored, userId, ip, failureReason });
+    return this.loginAttempts.record({
+      emailInput: email.stored,
+      userId,
+      ip,
+      method: ELoginMethod.Password,
+      failureReason,
+    });
   }
 
   /**
@@ -318,7 +325,13 @@ export class AuthService {
         userAgent: audit.userAgent,
       });
       await this.loginAttempts.record(
-        { emailInput: email.stored, userId: found.id, ip, failureReason: null },
+        {
+          emailInput: email.stored,
+          userId: found.id,
+          ip,
+          method: ELoginMethod.Password,
+          failureReason: null,
+        },
         tx,
       );
       await this.auditLog.record(

@@ -2,6 +2,7 @@ import {
   EAttentionNote,
   ECompanyRole,
   ELoginAttemptResult,
+  ELoginMethod,
   EReviewAccountStatus,
   ESessionDevice,
   ESessionState,
@@ -133,6 +134,9 @@ export class ReviewLoginAttemptResponseDto implements IReviewLoginAttempt {
 
   @ApiProperty({ type: String, nullable: true })
   userName!: string | null;
+
+  @ApiProperty({ enum: ELoginMethod })
+  method!: ELoginMethod;
 
   @ApiProperty({ enum: ELoginAttemptResult })
   result!: ELoginAttemptResult;

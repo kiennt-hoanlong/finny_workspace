@@ -1,4 +1,4 @@
-import { ELoginAttemptResult } from '@finny/shared';
+import { ELoginAttemptResult, ELoginMethod } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -16,6 +16,7 @@ const failed: IReviewLoginAttempt = {
   attemptedAt: '2027-01-12T02:05:41.000Z',
   emailInput: 'ghost@mindra.vn',
   userName: null,
+  method: ELoginMethod.Password,
   result: ELoginAttemptResult.Failed,
   failureReason: 'UNKNOWN_EMAIL',
   ip: '42.118.5.201',
@@ -34,9 +35,19 @@ const succeeded: IReviewLoginAttempt = {
   attemptedAt: '2027-01-12T01:30:12.000Z',
   emailInput: 'tuananh@hoanlong.vn',
   userName: 'Tuấn Anh',
+  method: ELoginMethod.Password,
   result: ELoginAttemptResult.Success,
   failureReason: null,
   ip: '113.161.72.20',
+};
+
+/** Written by nothing yet (FIN-04), but the column already has words for it (QT-06 a). */
+const viaLark: IReviewLoginAttempt = {
+  ...succeeded,
+  id: 'a-4',
+  emailInput: 'minhchau@mindra.vn',
+  userName: 'Minh Châu',
+  method: ELoginMethod.Lark,
 };
 
 const envelope = (rows: IReviewLoginAttempt[]) => ({
@@ -45,7 +56,10 @@ const envelope = (rows: IReviewLoginAttempt[]) => ({
   meta: { page: 1, limit: 50, total: rows.length, totalPages: rows.length > 0 ? 1 : 0 },
 });
 
-const renderAttempts = (rows: IReviewLoginAttempt[] = [failed, invalid, succeeded]) => {
+const renderAttempts = (
+  rows: IReviewLoginAttempt[] = [failed, invalid, succeeded],
+  locale: 'vi' | 'en' = 'vi',
+) => {
   const requests: URLSearchParams[] = [];
   server.use(
     http.get('*/api/backend/access-review/login-attempts', ({ request }) => {
@@ -58,7 +72,7 @@ const renderAttempts = (rows: IReviewLoginAttempt[] = [failed, invalid, succeede
       <LoginAttemptToolbar />
       <LoginAttemptList loading={<p>loading</p>} renderError={() => <p>error</p>} />
     </>,
-    { locale: 'vi', searchParams: '?tab=attempts', hasUrlMemory: true },
+    { locale, searchParams: '?tab=attempts', hasUrlMemory: true },
   );
   return requests;
 };
@@ -76,6 +90,7 @@ describe('LoginAttemptList', () => {
       'Thời điểm',
       'Email đã nhập',
       'Người dùng',
+      'Cách đăng nhập',
       'Kết quả',
       'Lý do thất bại',
       'Địa chỉ IP',
@@ -98,6 +113,28 @@ describe('LoginAttemptList', () => {
 
     const table = await screen.findByRole('table');
     expect(within(table).getByText('không hợp lệ')).toBeInTheDocument();
+  });
+
+  it('says how each login was made, in the table only (US-08 H31, E33, E35)', async () => {
+    renderAttempts([succeeded, viaLark]);
+
+    const table = await screen.findByRole('table');
+    const methodOf = (email: string) =>
+      within(within(table).getByText(email).closest('tr') as HTMLElement).getAllByRole('cell')[3];
+    expect(methodOf('tuananh@hoanlong.vn')).toHaveTextContent(/^Tài khoản Finny$/);
+    expect(methodOf('minhchau@mindra.vn')).toHaveTextContent(/^Qua Lark$/);
+    // The cards of a phone stay as they were.
+    const cards = within(screen.getByRole('list'));
+    expect(cards.queryByText(/Tài khoản Finny|Qua Lark/)).not.toBeInTheDocument();
+  });
+
+  it('names the column and both methods in English (US-08 E36)', async () => {
+    renderAttempts([succeeded, viaLark], 'en');
+
+    const table = within(await screen.findByRole('table'));
+    expect(table.getByRole('columnheader', { name: 'Login method' })).toBeInTheDocument();
+    expect(table.getByText('Finny account')).toBeInTheDocument();
+    expect(table.getByText('Via Lark')).toBeInTheDocument();
   });
 
   it('filters by email, date range and result (H27)', async () => {

@@ -119,9 +119,14 @@
       "attemptedAt": "Thời điểm",
       "email": "Email đã nhập",
       "user": "Người dùng",
+      "method": "Cách đăng nhập",
       "result": "Kết quả",
       "failureReason": "Lý do thất bại",
       "ip": "Địa chỉ IP"
+    },
+    "methodLabel": {
+      "PASSWORD": "Tài khoản Finny",
+      "LARK": "Qua Lark"
     },
     "resultLabel": {
       "SUCCESS": "Thành công",

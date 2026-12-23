@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ELoginMethod } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LoginFailureReason, LoginResult, Prisma } from '@prisma/client';
@@ -30,6 +31,7 @@ export interface ILoginAttemptRecord {
   emailInput: string;
   userId: string | null;
   ip: string;
+  method: ELoginMethod;
   failureReason: LoginFailureReason | null;
 }
 
