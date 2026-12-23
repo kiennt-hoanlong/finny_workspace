@@ -1,0 +1,125 @@
+/* "Danh mục › Bảng tra tài khoản MISA cũ" (FIN-02 UC 4.6, Figma 383:911): the list and its dialog. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.title {
+  margin: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-3);
+}
+
+.search {
+  position: relative;
+  flex: 0 1 20rem;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--mindra-space-2);
+  color: var(--mindra-muted-foreground);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  padding-inline-start: var(--mindra-space-8);
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.actions {
+  display: flex;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.tableCard {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+/* The two names share the room left and are cut there, so "Sửa" stays on screen. */
+.nameCell {
+  width: 50%;
+  min-width: 10.5rem;
+  max-width: 0;
+}
+
+.nameText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+/* 680px in Figma 753:29991. */
+.dialog {
+  max-width: 42.5rem;
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-dialog-gap);
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

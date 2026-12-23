@@ -15,3 +15,4 @@ export * from './sample-entry';
 export * from './default-account';
 export * from './report-line';
 export * from './cash-flow-mapping';
+export * from './misa-account';

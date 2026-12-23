@@ -17,6 +17,7 @@ import enJournalAmend from './locales/en/journal-amend.json';
 import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
 import enLedger from './locales/en/ledger.json';
+import enMisaAccount from './locales/en/misa-account.json';
 import enNumberingRule from './locales/en/numbering-rule.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
@@ -47,6 +48,7 @@ import viJournalAmend from './locales/vi/journal-amend.json';
 import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
 import viLedger from './locales/vi/ledger.json';
+import viMisaAccount from './locales/vi/misa-account.json';
 import viNumberingRule from './locales/vi/numbering-rule.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
@@ -85,6 +87,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     cashSource: viCashSource,
     expenseItem: viExpenseItem,
     project: viProject,
+    misaAccount: viMisaAccount,
     approval: viApproval,
     accountingPolicy: viAccountingPolicy,
     voucherType: viVoucherType,
@@ -117,6 +120,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     cashSource: enCashSource,
     expenseItem: enExpenseItem,
     project: enProject,
+    misaAccount: enMisaAccount,
     approval: enApproval,
     accountingPolicy: enAccountingPolicy,
     voucherType: enVoucherType,

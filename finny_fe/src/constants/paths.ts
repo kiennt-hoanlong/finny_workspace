@@ -43,6 +43,7 @@ export const APP_PATHS = {
   defaultAccounts: '/catalogs/default-accounts',
   reportLines: '/catalogs/report-lines',
   cashFlowMappings: '/catalogs/cash-flow-mappings',
+  misaAccounts: '/catalogs/misa-accounts',
   system: '/system',
   users: '/system/users',
   companies: '/system/companies',

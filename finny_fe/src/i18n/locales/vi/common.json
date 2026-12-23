@@ -239,6 +239,7 @@
     },
     "entry": {
       "accounts": "Hệ thống tài khoản",
+      "misaAccounts": "Bảng tra tài khoản MISA cũ",
       "fiscalYears": "Năm và kỳ",
       "accountingPolicies": "Chính sách kế toán",
       "currencies": "Loại tiền",
