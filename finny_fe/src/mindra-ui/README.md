@@ -19,8 +19,8 @@ mindra-ui/
 │                   Field (vertical / horizontal), Checkbox, Switch, Badge, Card, Tabs (block / line),
 │                   Tooltip, Dialog, Callout, Skeleton, Menu (+ MenuItem, MenuGroup, MenuSeparator,
 │                   MenuHeader), Popover (+ PopoverPanel), PageSizeSelect,
-│                   DataGrid (cells, actions cell, editable cells, tree cell, row selection, totals),
-│                   GridToolbar, Pagination, RecordCard
+│                   DataGrid (cells, sort header cell, actions cell, editable cells, tree cell, row selection, totals),
+│                   GridToolbar, Pagination, GridPagination, RecordCard
 ├── blocks/         app shell: Sidebar (+ SidebarItem, panel button, SidebarDrawer), AppHeader (+ entity menu, data year,
 │                   search, account menu, notifications), KpiTile, FormFooter — router-agnostic (linkComponent)
 ├── hooks/          useControllableState; useMediaQuery (+ BREAKPOINT_QUERIES); popups: usePopup, useAnchoredPosition, useDismiss

@@ -219,23 +219,6 @@
   outline-offset: var(--mindra-border-width-2);
 }
 
-.sortButton {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mindra-space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.pagination {
-  padding: var(--mindra-space-3) var(--mindra-space-4);
-  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
-}
-
 /* Issue #24 phần 7: an item of "⋯" held by the CEO's decision says why under its label. */
 .menuItemText {
   display: flex;

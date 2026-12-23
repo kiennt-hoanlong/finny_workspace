@@ -191,3 +191,15 @@
   display: inline-flex;
   color: var(--mindra-muted-foreground);
 }
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
