@@ -1,5 +1,5 @@
-Last run: 2026-12-10
-Last synced: 2026-12-10
+Last run: 2026-12-23 (H31 đến H33, E29 đến E36 của TASK-1236; các case khác chạy 2026-12-10)
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: uc-4-09, uc-4-10, uc-4-11, uc-4-12; sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập -->
@@ -38,6 +38,9 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | H28 | Kết thúc phiên | QTV bấm Kết thúc ở một phiên Đang mở của Trưởng bộ phận QC, xác nhận | Phiên chuyển Đã kết thúc; câu báo Bảng 3.6; một dòng nhật ký; thao tác kế tiếp của phiên đó về đăng nhập với câu 6a | PASS |
 | H29 | K1d | QTV bấm "Kết thúc tất cả phiên" ở trang chi tiết Trưởng bộ phận QC (2 phiên mở) | Hỏi theo K1d nêu đúng số phiên; đồng ý thì cả hai phiên kết thúc; câu báo Bảng 3.6 | PASS |
 | H30 | Kết thúc phiên, Bảng 3.3a | QTV kết thúc một phiên của Tổng giám đốc MDR | Tổng giám đốc khác trong nhóm nhận ngay thông báo kiểm soát; Tổng giám đốc bị kết thúc phiên không nhận tin này | PASS |
+| H31 | Bảng 3.8 | QTV mở Hệ thống, Phiên đăng nhập, tab Lượt đăng nhập, cửa sổ 1440 | Bảng có bảy cột theo thứ tự: Thời điểm, Email đã nhập, Người dùng, Cách đăng nhập, Kết quả, Lý do thất bại, Địa chỉ IP; mọi dòng hiện "Mật khẩu"; cột không có nút hay liên kết; thanh lọc vẫn bốn ô như trước | PASS |
+| H32 | 4.1 bước 4 | Một người dùng đăng nhập thành công ở màn hình đăng nhập; QTV mở lại tab | Lượt mới nhất của email đó: Thành công, cách đăng nhập "Mật khẩu"; dòng `login_attempts` có `method = PASSWORD` | PASS |
+| H33 | Bảng 3.8 | Gọi API danh sách lượt khi đã có lượt thành công và lượt thất bại | Mỗi dòng có trường `method` là PASSWORD; các trường khác và `meta` như trước | PASS |
 | E01 | QT-11a, kiểm thêm 1 của 4.9 | MDR có hai quản trị viên A, B. Cùng lúc QTV khóa B, còn B gỡ vai trò Quản trị của A (gọi API, e2e) | Chỉ việc ghi trước thành công; việc sau bị chặn theo QT-11, không đổi gì | PASS |
 | E02 | 3a, QT-25 | Hai QTV cùng gán Kế toán cho một người tại MDR cùng lúc (e2e) | Một lần lưu thành công; lần sau nhận câu báo 3a, không có dòng gán trùng | PASS |
 | E03 | QT-11a, QT-27 | Cùng lúc gán Thủ quỹ và Kế toán cho một người tại pháp nhân X không đánh dấu, mỗi yêu cầu một vai trò (e2e) | Chỉ một vai trò được gán; yêu cầu sau bị chặn với câu 3c | PASS |
@@ -66,6 +69,14 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | E26 | K1c | QTV bấm Kết thúc ở chính phiên đang dùng | Hỏi câu K1c; đồng ý thì xử lý như đăng xuất | PASS |
 | E27 | QT-16.2 | Pháp nhân đang làm việc ngừng hoạt động, mở Phiên đăng nhập | Xem được, không có nút Kết thúc; gọi API kết thúc bị từ chối | PASS |
 | E28 | QT-06 | Lượt đăng nhập với chuỗi không phải email | Cột email hiện "không hợp lệ" | PASS |
+| E29 | QT-06 e | Tạo lượt thất bại với từng lý do của QT-06 a: sai mật khẩu, email không có tài khoản, email không hợp lệ, đang khóa tạm, tài khoản đã khóa, mật khẩu tạm hết hạn | Cả sáu lượt có `method = PASSWORD` | PASS |
+| E30 | operations mục 5 | Chèn một dòng vào `login_attempts` bằng SQL không nêu cột `method`, như bản backend ngay trước ghi | Lệnh chèn thành công; dòng có `method = PASSWORD`; API trả dòng đó với `method` là PASSWORD | PASS |
+| E31 | QT-06 e | Database test lùi về trước migration này, có sẵn hai lượt đăng nhập; chạy `prisma migrate deploy` | Migration chạy xong không lỗi; cả hai dòng cũ có `method = PASSWORD`, các cột khác giữ nguyên | PASS |
+| E32 | QT-06 c | Email không có tài khoản đã thử 3 lần; Giám đốc Mindra rồi QTV gọi API lọc theo email đó | Giám đốc Mindra: 0 lượt; QTV: 3 lượt, mỗi lượt có `method` là PASSWORD | PASS |
+| E33 | QT-06 a | Một lượt của người trong phạm vi được chèn thẳng với `method = LARK`; QTV gọi API rồi mở tab | API trả dòng đó với `method` là LARK; trên bảng dòng đó hiện "Qua Lark", các dòng khác vẫn "Mật khẩu" | PASS |
+| E34 | Bảng 3.8 | Cửa sổ 768: QTV mở tab | Bảng có cột Cách đăng nhập giữa Email đã nhập và Kết quả (Người dùng và Địa chỉ IP ẩn như trước); bảng không tràn ngang, chữ không đè nhau | PASS |
+| E35 | Bảng 3.8 | Cửa sổ 390: QTV mở tab | Danh sách thẻ như trước khi có cột, không thêm dòng hay chữ nào về cách đăng nhập | PASS |
+| E36 | Bảng 3.8 | Có dòng LARK như E33; chuyển giao diện sang EN, mở tab, cửa sổ 1440 | Tiêu đề cột "Login method"; giá trị "Password" và "Via Lark" | PASS |
 | R01 | 3b, QT-27 c | Pháp nhân có đánh dấu; gán Kế toán cho người giữ Tổng giám đốc tại MDR (gọi API) | Vai trò hiện mờ trên màn hình; API từ chối với câu 3b căn cứ "kiểm soát nội bộ của Finny" | PASS |
 | R02 | 3c | Pháp nhân X không đánh dấu; gán Thủ quỹ cho người giữ Kế toán tại X | Từ chối với câu 3c, không lưu vai trò nào | PASS |
 | R03 | 3b, QT-45.1, kiểm thêm 3 của 4.9 | Gán Quản trị tại HL cho Kế toán trưởng (chỉ giữ Kế toán trưởng tại MDR) | Từ chối với câu 3b của QT-45.1, không lưu | PASS |
@@ -86,6 +97,17 @@ Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (
 | R18 | S1a | Đổi tên vai trò thành chuỗi trống hoặc chỉ khoảng trắng (gọi API) | Từ chối với câu S1a | PASS |
 | R19 | QT-24 | Gọi API thêm hoặc xóa vai trò | Không có route; màn hình không có nút thêm, xóa, tắt vai trò | PASS |
 | R20 | K1b, QT-33 | Người chỉ có quyền Xem FIN-01 gọi API kết thúc phiên của người khác | Từ chối 403, phiên vẫn mở | PASS |
+
+## Ảnh chụp
+
+Chỉ có cho các case của TASK-1236:
+
+- artifacts/man-hinh-truoc-luot-dang-nhap.png: ảnh của người báo lỗi, bảng chưa có cột Cách đăng nhập.
+- artifacts/H31-buoc-3-bay-cot-moi-dong-mat-khau.png: H31 và H32, bảng bảy cột ở cửa sổ 1440.
+- artifacts/E33-buoc-2-dong-qua-lark.png: E33, một dòng Qua Lark cạnh các dòng Mật khẩu.
+- artifacts/E34-buoc-1-cua-so-768.png: E34, bảng vừa khung 639 px, chữ dài xuống dòng.
+- artifacts/E35-buoc-1-cua-so-390.png: E35, thẻ điện thoại giữ nguyên.
+- artifacts/E36-buoc-2-tieng-anh.png: E36, bản tiếng Anh.
 
 ## Ghi chú kết quả
 
@@ -139,3 +161,4 @@ Cách chạy khác với chữ của case:
 - E24: bảng lượt đăng nhập trống hiện "Không có lượt đăng nhập nào trong khoảng ngày đã chọn" dù chưa chọn ngày.
 - Cột "Hết hạn chậm nhất" ở tab Phiên đăng nhập chỉ có giờ (04:29), không có ngày, dù mốc này rơi vào hôm sau.
 - Gán Quản trị ở pháp nhân không đánh dấu cho người đang giữ Quản lý, Người lập phiếu ở pháp nhân có đánh dấu vẫn hỏi lại 3g (QT-45.1 tính trên mọi pháp nhân).
+- H33, E29 đến E32 và phần API của E33 kiểm bằng test e2e của backend. Dòng `method = LARK` ở E33, E36 được chèn thẳng vào database của môi trường kiểm, vì chưa nơi nào ghi giá trị này.
