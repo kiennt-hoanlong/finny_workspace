@@ -741,7 +741,7 @@ sequenceDiagram
 
 ## 14. Gắn tài khoản vào chỉ tiêu báo cáo
 
-Cây chỉ tiêu B01, B02, B03 được nạp sẵn và chỉ xem. Người dùng chỉ khai dòng gắn tài khoản của từng chỉ tiêu.
+Cây chỉ tiêu B01, B02, B03 được nạp sẵn và chỉ xem. Người dùng chỉ khai dòng gắn tài khoản của từng chỉ tiêu. Soát lại theo đặc tả bản fb1f16c (23/12/2026): cây dựng từ cột Chỉ tiêu cấp trên (QT-24 e); mọi chỉ tiêu B03 không có nút Thêm dòng, chỉ tiêu 60 không có dòng gắn (QT-91 c); lệnh gửi thẳng vào dòng tổng và chỉ tiêu B03 bị từ chối (QT-24 a). Theo trả lời của BA ở issue #69, #73 (23/12/2026, đặc tả chưa chép vào): QT-26 áp cho đúng 7 số hiệu, kỳ hạn sai với tài khoản thì không lưu.
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -750,24 +750,36 @@ sequenceDiagram
     participant F as Finny
 
     U->>F: Chọn mẫu B01, B02 hoặc B03
-    F-->>U: Cây chỉ tiêu nạp sẵn: mã số, tên, dòng tổng, công thức, số dòng đã gắn (QT-24)
+    F-->>U: Chỉ tiêu nạp sẵn: mã số, tên, dòng tổng, công thức, ghi âm, số dòng đã gắn (QT-24)
+    Note over F,U: B01 hiện cây theo cột Chỉ tiêu cấp trên, B02 và B03 hiện danh sách phẳng (QT-24 e)
+    opt Tìm theo mã số, tên, hoặc lọc chưa có dòng gắn, dòng tổng, ghi âm
+        F-->>U: Chỉ tiêu khớp, giữ các chỉ tiêu cấp trên
+    end
     U->>F: Bấm một chỉ tiêu
     alt Chỉ tiêu chi tiết hoặc chỉ tiêu 61 của B03
-        F-->>U: Dòng gắn sẵn "Theo chỉ tiêu lưu chuyển tiền trên dòng tiền", không sửa, không xóa (QT-91)
+        F-->>U: Dòng gắn sẵn "Theo chỉ tiêu lưu chuyển tiền trên dòng tiền", không thêm, không sửa, không xóa (QT-91 e)
         Note over F,U: Đường dẫn mở Bảng nối chỉ tiêu lưu chuyển tiền, xem biểu đồ 15
+    else Chỉ tiêu 60 của B03
+        F-->>U: Không có dòng gắn, không có nút Thêm dòng, hiện câu lấy số theo chỉ tiêu 110 của B01 (QT-91 c)
+    else Dòng tổng
+        F-->>U: Chỉ có công thức nạp sẵn, không có nút Thêm dòng (QT-24 d)
     else Chỉ tiêu khác
-        F-->>U: Các dòng gắn tài khoản của chỉ tiêu
+        F-->>U: Các dòng gắn tài khoản của chỉ tiêu, hoặc câu chưa có dòng gắn
         U->>F: Thêm dòng, sửa hoặc xóa một dòng, bấm Lưu
         Note over F,U: Ô tài khoản chỉ có tài khoản dùng chung (QT-04)
         alt Xóa dòng gắn nạp sẵn của B01, B02 (6a)
             F-->>U: Không xóa
         else Thiếu trường bắt buộc (5c)
-            F-->>U: Không lưu
+            F-->>U: Không lưu, tô đỏ mọi ô còn trống, báo câu của ô trống đầu tiên: Tài khoản, Cách lấy số, Dấu, Kỳ hạn
         else Trùng dòng đã có: cùng tài khoản, cách lấy số, tài khoản đối ứng, kỳ hạn (5a)
             F-->>U: Không lưu (QT-25)
         else Tài khoản lưỡng tính mà cách lấy số ngoài danh sách được chọn (5b)
             F-->>U: Không lưu (QT-26)
         else Có tài khoản đối ứng mà cách lấy số không phải phát sinh (5d)
+            F-->>U: Không lưu
+        else Kỳ hạn không hợp với tài khoản (issue #69 dòng 11)
+            F-->>U: Không lưu
+        else Gửi thẳng tài khoản riêng, tài khoản đã ngừng dùng, tài khoản đối ứng ở B01, cách theo chỉ tiêu lưu chuyển tiền ở B01 hoặc B02 (issue #69 dòng 17 đến 20)
             F-->>U: Không lưu
         else Hợp lệ
             F->>F: Lưu, hoặc xóa sau khi hỏi xác nhận. Ghi nhật ký, vào báo cáo ngoại lệ (QT-85)
@@ -775,11 +787,14 @@ sequenceDiagram
             F-->>U: Báo đã lưu, ở lại danh sách dòng gắn
         end
     end
+    opt Gửi thẳng lệnh thêm dòng vào dòng tổng hoặc vào bất kỳ chỉ tiêu nào của B03, hoặc sửa, xóa dòng nạp sẵn của B03
+        F-->>U: Từ chối, không lưu (QT-24 a, QT-93 h)
+    end
 ```
 
 ## 15. Bảng nối chỉ tiêu lưu chuyển tiền
 
-Bảng dùng chung cả nhóm và được nạp sẵn. Nửa dưới của biểu đồ là việc FIN-13 dùng bảng này khi một dòng tiền được ghi sổ (QT-90).
+Bảng dùng chung cả nhóm và được nạp sẵn. Nửa dưới của biểu đồ là việc FIN-13 dùng bảng này khi một dòng tiền được ghi sổ (QT-90). Soát lại theo đặc tả bản fb1f16c (23/12/2026): thử tra có nút Xem chỉ tiêu và hai ô bắt buộc (3a, 3b), thiếu trường khi lưu báo theo thứ tự ô (5e). Thử tra và ô Chỉ tiêu lưu chuyển tiền của nghiệp vụ mẫu (4.11, Bảng 4.11a dòng 7) tra theo cùng thứ tự với lúc ghi sổ, trừ bậc do phân hệ lập chứng từ quy định. Theo trả lời của BA ở issue #69, #70 (23/12/2026, đặc tả chưa chép vào): chỉ tiêu 60 có câu riêng, 5d xét cùng chiều và tài khoản con.
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -788,16 +803,27 @@ sequenceDiagram
     participant F as Finny
     participant S as FIN-13 Sổ cái
 
-    U->>F: Chọn menu Danh mục, Nối lưu chuyển tiền, hoặc đường dẫn ở mẫu B03
+    U->>F: Mở trang Danh mục, Nối lưu chuyển tiền, hoặc đường dẫn ở mẫu B03
     alt Người mở giữ vai trò Quản trị (1a)
         F-->>U: Không hiện bảng
     else Có quyền Xem
-        F-->>U: Bảng nối: chiều, tài khoản đối ứng, nghiệp vụ mẫu, chỉ tiêu, Nạp sẵn hoặc Tự thêm
+        F-->>U: Bảng nối: chiều, tài khoản đối ứng, nghiệp vụ mẫu, chỉ tiêu, Nạp sẵn hoặc Tự thêm, người sửa gần nhất
+    end
+
+    opt Lọc theo chiều, chỉ tiêu, tìm theo số hiệu tài khoản đối ứng
+        F-->>U: Dòng khớp, không có thì câu không có dòng nối phù hợp
     end
 
     opt Thử tra
-        U->>F: Chọn chiều, tài khoản đối ứng, nghiệp vụ mẫu nếu có
-        F-->>U: Chỉ tiêu sẽ gắn và dòng nối đã khớp, không khớp thì Chưa phân loại (QT-92)
+        U->>F: Chọn chiều, tài khoản đối ứng, nghiệp vụ mẫu nếu có, bấm Xem chỉ tiêu
+        alt Chưa chọn chiều (3a)
+            F-->>U: Không tra, báo ở ô Chiều
+        else Chưa chọn tài khoản đối ứng (3b)
+            F-->>U: Không tra, báo ở ô Tài khoản đối ứng
+        else Đủ hai ô
+            F-->>U: Chỉ tiêu sẽ gắn và dòng nối đã khớp, không khớp thì Chưa phân loại (QT-90 d, QT-92)
+        end
+        Note over F,U: Chỉ để xem, không lưu gì
     end
 
     U->>F: Thêm dòng hoặc sửa một dòng, bấm Lưu
@@ -806,16 +832,17 @@ sequenceDiagram
         F-->>U: Không lưu
     else Tài khoản đối ứng là tài khoản riêng (5b)
         F-->>U: Không lưu (QT-04)
-    else Chỉ tiêu là dòng tổng (5c)
+    else Chỉ tiêu là dòng tổng (5c), hoặc là chỉ tiêu 60 (issue #69 dòng 12)
         F-->>U: Không lưu
-    else Nghiệp vụ mẫu không có dòng tiền đối ứng tài khoản đã chọn (5d)
+    else Nghiệp vụ mẫu không có dòng tiền cùng chiều đối ứng tài khoản đã chọn hoặc tài khoản con của nó (5d)
         F-->>U: Không lưu
     else Thiếu trường bắt buộc (5e)
-        F-->>U: Không lưu
+        F-->>U: Không lưu, tô đỏ mọi ô còn trống, báo câu của ô trống đầu tiên: Chiều, Tài khoản đối ứng, Chỉ tiêu
     else Hợp lệ
         F->>F: Lưu, dòng mới mang nhãn Tự thêm. Ghi nhật ký, vào báo cáo ngoại lệ (QT-85)
-        F-->>U: Báo "Đã thêm dòng nối", chọn sẵn dòng mới
+        F-->>U: Báo "Đã thêm dòng nối" hoặc "Đã đổi dòng", chọn sẵn dòng
     end
+    Note over F,U: Khi sửa hoặc xóa: dòng đã bị người khác sửa hoặc xóa từ lúc mở thì không lưu (2.3 dòng 6)
 
     U->>F: Bấm Xóa trên một dòng
     alt Dòng nạp sẵn (7a)
@@ -824,6 +851,7 @@ sequenceDiagram
         F-->>U: Hỏi xác nhận
         U->>F: Bấm Xóa dòng
         F->>F: Xóa, ghi nhật ký, vào báo cáo ngoại lệ
+        F-->>U: Báo đã xóa, chọn sẵn dòng liền trên
     end
 
     S->>F: Một dòng tiền được ghi sổ, cần chỉ tiêu lưu chuyển tiền

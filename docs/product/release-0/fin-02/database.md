@@ -1626,14 +1626,14 @@ Bước 2, trường thêm vì chức năng:
 
 | Cột | Kiểu | Chức năng cần | Ghi chú |
 | --- | --- | --- | --- |
-| `parentId` | FK `report_lines`, trống được | 14. Gắn tài khoản vào chỉ tiêu | chỉ tiêu cấp trên, để hiện cây và giữ cấp trên khi tìm. Tệp nạp sẵn chưa có cột này: đã hỏi BA (mục 6) |
+| `parentId` | FK `report_lines`, trống được | 14. Gắn tài khoản vào chỉ tiêu | chỉ tiêu cấp trên, để hiện cây và giữ cấp trên khi tìm. Lấy từ cột Chỉ tiêu cấp trên của tệp nạp sẵn (QT-24 e): B01 có cây, B02 và B03 để trống |
 | `isTotal` | boolean | 14 | dòng tổng; ẩn nút Thêm dòng |
 | `formula` | text, trống được | 14 | công thức cộng của dòng tổng, không sửa được |
 | `isNegative` | boolean | 14 | Ghi âm: hiện số trong ngoặc đơn |
 
 Chức năng không cần cột riêng: cột "số dòng tài khoản đã gắn" và bộ lọc "chưa có dòng gắn" đếm lúc đọc.
 
-Ràng buộc: unique `(template, code)`. Cột lấy theo tệp mẫu báo cáo 7 cột BA sẽ đính lại (mục 6).
+Ràng buộc: unique `(template, code)`. Cột lấy theo tệp mẫu báo cáo 8 cột của repo BA (mục 6). Nạp sẵn 174 dòng.
 
 Giá trị enum:
 
@@ -1661,7 +1661,7 @@ Bước 1, trường cơ bản của một dòng gắn tài khoản:
 | Cột | Kiểu | Ghi chú |
 | --- | --- | --- |
 | `reportLineId` | FK `report_lines` | dòng gắn của chỉ tiêu nào |
-| `accountId` | FK `accounts` | chỉ tài khoản dùng chung |
+| `accountId` | FK `accounts`, trống được | chỉ tài khoản dùng chung. Trống ở 21 dòng nạp sẵn của B03, là dòng lấy số theo chỉ tiêu trên dòng tiền của cả ba tài khoản tiền (tệp ghi "111; 112; 113"); chốt 23/12/2026, cột được nới bằng migration của story 10 |
 | `method` | enum | cách lấy số, 18 giá trị, ví dụ `DEBIT_BALANCE` (dư Nợ), `CREDIT_TURNOVER` (phát sinh Có) (QT-26) |
 | `sign` | enum | `PLUS` (cộng vào chỉ tiêu), `MINUS` (trừ khỏi chỉ tiêu) |
 
@@ -1673,7 +1673,7 @@ Bước 2, trường thêm vì chức năng:
 | `term` | enum | 14 | kỳ hạn: `SHORT` (ngắn hạn), `LONG` (dài hạn), `CASH_EQUIVALENT` (tương đương tiền), `NONE` (không tách) |
 | `isSeeded` | boolean | 14 | dòng gắn nạp sẵn: không xóa (ngoại lệ 6a); dòng nạp sẵn của B03 không sửa, không xóa (QT-91 e) |
 
-Ràng buộc: unique `(reportLineId, accountId, method, contraAccountId, term)` coi `NULL` là trùng (QT-25).
+Ràng buộc: unique `(reportLineId, accountId, method, contraAccountId, term)` coi `NULL` là trùng (QT-25). CHECK: `accountId` trống khi và chỉ khi `method` là `CASH_FLOW_LINE` (chốt 23/12/2026). Nạp sẵn 151 dòng: B01 107, B02 23, B03 21.
 
 Giá trị enum:
 
@@ -1710,6 +1710,7 @@ Dữ liệu minh họa:
 | --- | --- | --- | --- | --- | --- |
 | B02, 01 | 511 | CREDIT_TURNOVER_EXCL_CLOSING | trống | PLUS | true |
 | B01, 111 | 111 | DEBIT_BALANCE | trống | PLUS | true |
+| B03, 02 | trống | CASH_FLOW_LINE | trống | PLUS | true |
 
 **`cash_flow_mappings`** (Bảng 4.19a). Dùng chung cả nhóm.
 
@@ -1879,7 +1880,8 @@ Bốn tệp CSV của BA đã đưa vào `finny_be/prisma/seed-data/`, chép ngu
 | --- | --- | --- | --- |
 | `nap-san-tai-khoan-tt99.csv` | 195 (71 cấp 1, 114 cấp 2, 10 cấp 3; tệp BA đính ngày 17/12/2026) | 18 cột: số hiệu, tên, tên tiếng Anh, tài khoản cấp trên, loại, tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, khóa ghi sổ, mức kiểm soát lập tay, tài khoản MISA gợi ý, trạng thái chọn | `accounts` (16 cột đầu; hai cột MISA dùng ở đợt 11) |
 | `nap-san-nghiep-vu-mau.csv` | 87 dòng định khoản của 56 nghiệp vụ | mã, tên, loại chứng từ, từ khóa, số thứ tự dòng, tài khoản Nợ, tài khoản Có, cách tính số tiền, diễn giải dòng | `sample_entries`, `sample_entry_lines` |
-| `nap-san-mau-bao-cao.csv` | 174 | mẫu báo cáo, thứ tự, mã số, tên chỉ tiêu | `report_lines` |
+| `nap-san-mau-bao-cao.csv` | 174 | bản trong repo còn 4 cột (mẫu báo cáo, thứ tự, mã số, tên chỉ tiêu); bản 8 cột của repo BA (fb1f16c) thêm dòng tổng, công thức, ghi âm, chỉ tiêu cấp trên, chép vào ở story 10 | `report_lines` |
+| `nap-san-dong-gan-chi-tieu.csv` | 151 (B01 107, B02 23, B03 21) | mẫu báo cáo, mã số, tài khoản, cách lấy số, tài khoản đối ứng, dấu, kỳ hạn; có ở repo BA từ bản fb1f16c (23/12/2026), chép vào ở story 10 | `report_line_accounts` |
 | `nap-san-anh-xa-luu-chuyen-tien.csv` | 84 | chiều, tài khoản đối ứng, nghiệp vụ mẫu, mã chỉ tiêu, tên chỉ tiêu | `cash_flow_mappings` |
 
 Dữ liệu về MISA (đợt 11) chưa có tệp nào: xem dòng 6 của bảng dưới.
@@ -1889,11 +1891,11 @@ Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6
 | # | Thiếu gì | BA trả lời | Trạng thái |
 | --- | --- | --- | --- |
 | 1 | Tệp tài khoản thiếu tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, tên tiếng Anh | BA sẽ bổ sung các cột này, mỗi chiều ghi Có hoặc Không. Tệp gửi lại tách 413 thành 4131 (không khóa ghi sổ) và 4132 (khóa) cho khớp QT-11 b, và có thêm 5111, 5113, 5211, 5212, 5213 | xong 17/12/2026: tệp 195 dòng, nạp bằng migration `20261217090000_fin02_seed_accounts` |
-| 2 | Tệp mẫu báo cáo thiếu dòng tổng, công thức, ghi âm | Tệp đầy đủ có 7 cột, thêm Dòng tổng, Công thức, Ghi âm; 39 dòng tổng đều có công thức, 16 chỉ tiêu Ghi âm. Trang bàn giao đính nhầm bản 4 cột, BA sẽ đính lại | chờ tệp; chặn đợt 10 |
-| 3 | Dòng gắn tài khoản nạp sẵn của B01, B02 | Tệp đã có: `nap-san-dong-gan-chi-tieu.csv`, 155 dòng, đủ cột tài khoản, cách lấy số, tài khoản đối ứng, dấu, kỳ hạn. Trang quên đính, BA sẽ đính lại | chờ tệp; chặn đợt 10 |
+| 2 | Tệp mẫu báo cáo thiếu dòng tổng, công thức, ghi âm | Tệp đầy đủ có 7 cột, thêm Dòng tổng, Công thức, Ghi âm; 39 dòng tổng đều có công thức, 16 chỉ tiêu Ghi âm. Trang bàn giao đính nhầm bản 4 cột, BA sẽ đính lại | xong: tệp 8 cột có ở `docs/tep-nap-san/` của repo BA (bản fb1f16c) |
+| 3 | Dòng gắn tài khoản nạp sẵn của B01, B02 | Tệp đã có: `nap-san-dong-gan-chi-tieu.csv`, 155 dòng, đủ cột tài khoản, cách lấy số, tài khoản đối ứng, dấu, kỳ hạn. Trang quên đính, BA sẽ đính lại | xong 23/12/2026 (issue #63 ở finny-tai-lieu-ba): tệp 151 dòng, gồm cả 21 dòng B03; BA trả lời issue #73: tệp giữ nguyên, QT-26 áp cho đúng 7 số hiệu và 333 được thêm hai cách từng tài khoản chi tiết |
 | 4 | Nghiệp vụ mẫu không có hạng mục chi phí và diễn giải chung | Đúng: 56 nghiệp vụ nạp sẵn để trống hai ô này | xong |
 | 5 | Bảng nối lưu chuyển tiền 84 hay 85 dòng | Release 0 nạp 84 dòng trong tệp. Dòng 85 nạp từ Release 2, tài khoản đúng là 332, không phải 338 | xong |
-| 7 | Chỉ tiêu cấp trên của từng chỉ tiêu báo cáo (để hiện cây chỉ tiêu ở 4.5) | chưa trả lời; hỏi ngày 15/12/2026 | chờ BA; cột `report_lines.parentId` để trống cho tới khi có |
+| 7 | Chỉ tiêu cấp trên của từng chỉ tiêu báo cáo (để hiện cây chỉ tiêu ở 4.5) | Tệp mẫu báo cáo có cột Chỉ tiêu cấp trên; QT-24 e: cây dựng từ cột này, không suy từ công thức | xong: nạp `report_lines.parentId` ở story 10 |
 | 6 | Danh mục tài khoản MISA theo Thông tư 133 và bảng gợi ý nối Thông tư 99 sang Thông tư 133 | 15/12/2026: Finny vẫn nạp sẵn cả hai, như đặc tả v1.70; tệp tài khoản Thông tư 99 giữ hai cột MISA (tài khoản MISA gợi ý, trạng thái chọn). Kiểm cùng ngày: tài liệu bàn giao vẫn là v1.68, tệp tài khoản chỉ có sáu cột, chưa có tệp danh mục tài khoản MISA | chờ đặc tả v1.70 và tệp; chặn đợt 11 |
 
 Khi BA đính lại tệp: chép vào `finny_be/prisma/seed-data/` rồi sinh một migration mới bằng `prisma/generate-account-seed.ts`; không sửa migration đã merge.
