@@ -3,7 +3,7 @@ import { composeStoredMail } from './notification-templates';
 
 // 10:00 04/01/2027 in Vietnam.
 const AT = '2027-01-04T03:00:00.000Z';
-const REQUEST = 'Tạo nguồn tiền VCB-HL của Hoàn Long';
+const REQUEST = 'Thêm nguồn tiền VCB-HL của Hoàn Long';
 
 describe('notices of cash sources and CEO approvals (FIN-02 Bảng 3.1, FIN-21 Bảng 3.1)', () => {
   it('tells the decider of a new request without its reason (FIN-21 dòng 1, H30)', () => {
@@ -15,7 +15,7 @@ describe('notices of cash sources and CEO approvals (FIN-02 Bảng 3.1, FIN-21 B
       }),
     ).toEqual({
       subject: 'Finny: thông báo kiểm soát',
-      text: 'Nguyễn Văn A (Kế toán trưởng) vừa gửi yêu cầu Tạo nguồn tiền VCB-HL của Hoàn Long lúc 10:00 04/01/2027. Mở Finny để xem lý do. Hãy xác nhận hoặc từ chối',
+      text: 'Nguyễn Văn A (Kế toán trưởng) vừa gửi yêu cầu Thêm nguồn tiền VCB-HL của Hoàn Long lúc 10:00 04/01/2027. Mở Finny để xem lý do. Hãy xác nhận hoặc từ chối',
     });
   });
 
@@ -24,7 +24,7 @@ describe('notices of cash sources and CEO approvals (FIN-02 Bảng 3.1, FIN-21 B
       composeStoredMail(ENotificationKind.ApprovalReminderControl, { request: REQUEST, since: AT })
         .text,
     ).toBe(
-      'Yêu cầu Tạo nguồn tiền VCB-HL của Hoàn Long đang chờ Tổng giám đốc xác nhận từ ngày 04/01/2027. Hãy xác nhận hoặc từ chối',
+      'Yêu cầu Thêm nguồn tiền VCB-HL của Hoàn Long đang chờ Tổng giám đốc xác nhận từ ngày 04/01/2027. Hãy xác nhận hoặc từ chối',
     );
   });
 
@@ -33,12 +33,12 @@ describe('notices of cash sources and CEO approvals (FIN-02 Bảng 3.1, FIN-21 B
     expect(
       composeStoredMail(ENotificationKind.ApprovalDecided, { ...decided, isApproved: true }).text,
     ).toBe(
-      'Trần B (Tổng giám đốc) đã xác nhận yêu cầu Tạo nguồn tiền VCB-HL của Hoàn Long. Hãy mở yêu cầu để xem chi tiết',
+      'Trần B (Tổng giám đốc) đã xác nhận yêu cầu Thêm nguồn tiền VCB-HL của Hoàn Long. Hãy mở yêu cầu để xem chi tiết',
     );
     expect(
       composeStoredMail(ENotificationKind.ApprovalDecided, { ...decided, isApproved: false }).text,
     ).toBe(
-      'Trần B (Tổng giám đốc) đã từ chối yêu cầu Tạo nguồn tiền VCB-HL của Hoàn Long lúc 10:00 04/01/2027. Mở Finny để xem lý do',
+      'Trần B (Tổng giám đốc) đã từ chối yêu cầu Thêm nguồn tiền VCB-HL của Hoàn Long lúc 10:00 04/01/2027. Mở Finny để xem lý do',
     );
   });
 

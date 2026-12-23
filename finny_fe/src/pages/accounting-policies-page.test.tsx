@@ -236,11 +236,11 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
       await userEvent.click(within(row).getByRole('button', { name: 'Xóa' }));
 
       expect(await screen.findByText(text)).toBeInTheDocument();
-      expect(screen.queryByText(/Thao tác này không hoàn tác được/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Việc này không hoàn tác được/)).not.toBeInTheDocument();
     },
   );
 
-  it('H06 (QT-93 b): after a delete the row above is selected', async () => {
+  it('H06, H61 (QT-93 b, d): after a delete the row above is selected', async () => {
     const rows = ['01', '02', '03'].map((no) =>
       makeRegulation({ id: `qc-${no}`, documentNo: `${no}/2027/QC-HL` }),
     );
@@ -258,6 +258,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     const middle = await screen.findByRole('row', { name: /02\/2027\/QC-HL/ });
     await userEvent.click(within(middle).getByRole('button', { name: 'Xóa' }));
     const question = await screen.findByRole('dialog');
+    expect(question).toHaveTextContent('Xóa quy chế 02/2027/QC-HL? Việc này không hoàn tác được');
     await userEvent.click(within(question).getByRole('button', { name: 'Xóa' }));
 
     expect(await screen.findByText('Đã xóa quy chế 02/2027/QC-HL')).toBeInTheDocument();
@@ -320,6 +321,41 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     await waitFor(() =>
       expect(sent).toHaveBeenCalledWith(expect.objectContaining({ value: '50000000' })),
     );
+  });
+
+  it('R65 (5e): a value off the law without a reason is told so under "Lý do"', async () => {
+    serve();
+    server.use(
+      http.get('*/api/backend/accounting-regulations/options', () =>
+        HttpResponse.json([
+          { id: 'qc-1', documentNo: '01/2027/QC-HL', topic: 'OTHER', isMissingFile: false },
+        ]),
+      ),
+      http.patch('*/api/backend/accounting-policies/:id/:key', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.FieldsRejected,
+            message: 'refused',
+            fieldErrors: [
+              { field: 'reason', code: EApiErrorCode.PolicyReasonRequired, mentions: [] },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderFin02App({ routes, route: CHOICES, actions: ALL });
+
+    const row = await screen.findByRole('row', { name: /Số tháng phân bổ công cụ dụng cụ/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.clear(within(dialog).getByLabelText('Giá trị'));
+    await userEvent.type(within(dialog).getByLabelText('Giá trị'), '24');
+    await userEvent.click(within(dialog).getByLabelText('Quy chế dẫn chiếu'));
+    await userEvent.click(await screen.findByRole('option', { name: '01/2027/QC-HL' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
   });
 
   it('H20 (4a): without "Đổi chính sách" a parameter has no Sửa', async () => {
@@ -412,7 +448,7 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     expect(screen.queryByRole('button', { name: 'Áp dụng cho năm' })).not.toBeInTheDocument();
   });
 
-  it('H22: with the confirmation on, saving a parameter opens the send dialog', async () => {
+  it('H22, H62: with the confirmation on, saving a parameter opens the send dialog', async () => {
     serve();
     renderFin02App({ routes, route: CHOICES, actions: ALL });
 
@@ -425,9 +461,40 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByRole('button', { name: 'Gửi' })).toBeInTheDocument();
+    // Bảng 3.3 dòng 7.
+    expect(
+      screen.getByText('Giá trị cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận'),
+    ).toBeInTheDocument();
   });
 
-  it('R41 (3a): a reason over 1.000 characters is told it is too long', async () => {
+  it.each([
+    ['empty', ''],
+    ['of blanks only', '   '],
+  ])('R63 (3a): a reason %s is told under "Lý do" and nothing is sent', async (_case, reason) => {
+    const sent = vi.fn();
+    serve({ settings: makeSettings({ requiresCeoConfirmation: false }) });
+    server.use(
+      http.patch('*/api/backend/control-settings/parameters/:key', () => {
+        sent();
+        return HttpResponse.json(makeSettings());
+      }),
+    );
+    renderFin02App({ routes, route: CHOICES, actions: ALL });
+
+    const row = await screen.findByRole('row', { name: /Hạn khóa kỳ, ngày của tháng sau/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.clear(within(dialog).getByLabelText('Giá trị mới'));
+    await userEvent.type(within(dialog).getByLabelText('Giá trị mới'), '15');
+    await userEvent.click(within(dialog).getByLabelText('Lý do'));
+    await userEvent.paste(reason);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('R41, R63 (3a): a reason over 1.000 characters is told it is too long', async () => {
     serve({ settings: makeSettings({ requiresCeoConfirmation: false }) });
     renderFin02App({ routes, route: CHOICES, actions: ALL });
 

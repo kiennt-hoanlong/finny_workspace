@@ -35,3 +35,7 @@
 - Issue #15 và #16 (BA trả lời 17/12/2026): xóa năm đầu khi còn năm sau thì kỳ đầu tiên về kỳ 1 của năm còn lại (H17, việc 8); dòng mô tả hộp thoại Sửa và cột Ghi chú của kỳ (E15, E16, việc 11, 12). Phần cần bút toán của hai câu trả lời này chờ FIN-13.
 - Câu "bản ghi vừa bị đổi" của FIN-01 mục 6 dòng 7 còn hai ý chưa làm: chính người dùng đổi ở thẻ trình duyệt khác thì câu phải là "Bạn vừa đổi ... ở thẻ trình duyệt khác lúc ..." (hiện nêu tên chính họ); người giữ nhiều vai thì nêu vai dùng lúc lưu (nhật ký chưa lưu vai, việc của FIN-01). Đã ghi backlog harness.
 - Review: round 1 FAIL (4 critical), round 2 PASS. Sau round 2 sửa thêm bốn minor: ô Kỳ đầu tiên trở về kỳ đã lưu khi năm và ngày trở về giá trị cũ, component không import `api.ts`, kiểm ngày phát hành trước hộp hỏi 5d, một tệp không nằm ở cả hai ô của một năm.
+
+## TASK-1247 (23/12/2026)
+
+Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 18 (hộp xác nhận xóa năm, case H18).

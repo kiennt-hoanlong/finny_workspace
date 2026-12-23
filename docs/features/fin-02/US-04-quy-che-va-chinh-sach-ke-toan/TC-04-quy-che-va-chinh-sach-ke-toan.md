@@ -1,8 +1,9 @@
-Last run: 2026-12-18
-Last synced: 2026-12-18
+Last run: 2026-12-23 (TASK-1247: case mới H61, H62, R63, R64, R65; chạy lại H06, R23). Trước đó: 2026-12-18
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời, hàm đọc cho phân hệ khác và việc chạy theo lịch) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.7, 4.2 (4e, luồng sửa 3a); docs/r0-fin-21.md 4.9 (bản 31d385b); issue #26, #27, #28, #30; sequences.md#16, #9, #10, #1 -->
+<!-- TASK-1247 (23/12/2026): thêm H61, H62, R63 đến R65; R41, R42 chuyển BYPASS; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL) và Mindra (MD) đang hoạt động, HL đã mở năm 2026 và 2027, MD đã mở năm 2027. Kế toán trưởng (KTT, có Tạo, Sửa, Xóa, Đổi chính sách) ở HL và MD; Kế toán (KT, có Tạo, Sửa, Xóa, không có Đổi chính sách) ở HL; Quản lý (QL, chỉ Xem) ở HL; Tổng giám đốc HL (TGĐ HL); Giám đốc MD (GĐ MD); Quản trị (QTV). Lựa chọn "Tổng giám đốc xác nhận khi đổi ngưỡng" gọi tắt là lựa chọn xác nhận, mặc định Bật.
 Case ghi "API" kiểm bằng lệnh gửi thẳng. Tám phần Figma chưa vẽ làm theo bố trí ở issue #28 nên vẫn kiểm trên màn hình. Tin Lark kiểm ở hộp thư email (chưa nối Lark). Câu báo ghi bằng mã nhánh hoặc số issue chứa chữ.
@@ -52,6 +53,7 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng. Tám phần Figma chưa vẽ 
 | Ngoài phạm vi | Báo cáo ngoại lệ hằng tháng (QT-85) | — | Story này chỉ kiểm dòng nhật ký |
 | Ngoài phạm vi | Phân trang danh sách quy chế quá 50 dòng | — | Quy ước chung của FIN-01 US-10, đã có test ở đó |
 | Câu hỏi mở | Số văn bản có gạch chéo trong tin bỏ Khóa ghi sổ | — | Issue #30, không chặn; H53 theo đề xuất A |
+| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: hộp hỏi xóa quy chế, câu thiếu lý do của Tham số 3a (đang Tắt; hộp gửi khi đang Bật), câu 5e, dòng ghi chú hộp gửi khi đổi tham số | 5/5 câu | H61, R63, R64, R65, H62 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -150,8 +152,8 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng. Tám phần Figma chưa vẽ 
 | R33 | QT-63 | QL gửi API đổi tham số; người không có quyền Xem FIN-02 mở trang | Bị từ chối 403; trang hiện câu thiếu quyền | PENDING | |
 | R34 | Trạng thái | API: gửi Áp dụng cho năm với năm đã áp dụng | Không ghi đè, báo năm đã áp dụng; 11 dòng cũ giữ nguyên | PENDING | |
 | R40 | Tham số 3a | Lựa chọn xác nhận Tắt; KTT nhập Hạn khóa kỳ 0, rồi 29; Hạn điền ngày phát hành 0, -1, 1,5, chữ, 91 | Mỗi lần không lưu, đúng câu 3a của từng tham số | PENDING | |
-| R41 | Tham số 3a | Lựa chọn xác nhận Tắt; KTT để trống Lý do; lần khác chỉ khoảng trắng; lần khác 1.001 ký tự | Hai lần đầu câu "Chưa nhập lý do. Hãy nhập lý do đổi tham số"; lần ba câu quá dài; không lần nào lưu, không gửi tin | PASS | artifacts/R41-buoc-1-thieu-ly-do.png, artifacts/R41-buoc-2-ly-do-qua-dai.png |
-| R42 | Tham số 3a, kiểm thêm 5 | Lựa chọn xác nhận Bật; ở hộp gửi để trống lý do, bấm Gửi | Không gửi, câu "Chưa nhập lý do. Hãy nhập lý do rồi gửi"; không có đề nghị, không có tin | PASS | artifacts/R42-buoc-1-gui-thieu-ly-do.png |
+| R41 | Tham số 3a | Lựa chọn xác nhận Tắt; KTT để trống Lý do; lần khác chỉ khoảng trắng; lần khác 1.001 ký tự | Hai lần đầu câu "Chưa nhập lý do. Hãy nhập lý do đổi tham số"; lần ba câu quá dài; không lần nào lưu, không gửi tin | BYPASS | artifacts/R41-buoc-1-thieu-ly-do.png, artifacts/R41-buoc-2-ly-do-qua-dai.png |
+| R42 | Tham số 3a, kiểm thêm 5 | Lựa chọn xác nhận Bật; ở hộp gửi để trống lý do, bấm Gửi | Không gửi, câu "Chưa nhập lý do. Hãy nhập lý do rồi gửi"; không có đề nghị, không có tin | BYPASS | artifacts/R42-buoc-1-gui-thieu-ly-do.png |
 | R43 | Tham số 3b | Hạn khóa kỳ đang có đề nghị chờ giá trị 15; KTT xem dòng; API: gửi đổi tiếp | Nút Sửa tắt, hiện câu 3b nêu 15; lệnh gửi thẳng bị chặn theo FIN-21 QT-37.1 d, vẫn chỉ một đề nghị | PASS | artifacts/H22-buoc-1-da-gui-cho-xac-nhan.png |
 | R44 | Lựa chọn 4a | API: KT (không có Đổi chính sách) gửi đổi tham số, ở cả hai chế độ Bật và Tắt | Bị từ chối với câu 4a; không lưu, không có đề nghị | PENDING | |
 | R45 | QT-83 c | TGĐ đã xác nhận đề nghị; API: người đề nghị gửi Rút | Không rút, câu đề nghị đã được quyết của QT-83 c; giá trị mới giữ nguyên | PENDING | |
@@ -166,6 +168,11 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng. Tám phần Figma chưa vẽ 
 | R60 | 4.2 sửa 3a | KTT bỏ đánh dấu Khóa ghi sổ của 4132, không chọn quy chế, bấm Lưu | Không lưu, câu 3a của UC 4.2; tài khoản vẫn khóa; không gửi tin | PASS | artifacts/R60-buoc-1-bo-khoa-thieu-quy-che.png |
 | R61 | QT-63 f | API: bỏ khóa tài khoản dùng chung 4132, gửi id quy chế thuộc MD | Không lưu | PENDING | |
 | R62 | QT-11 c | API: bỏ khóa tài khoản riêng của MD, gửi id quy chế thuộc HL | Không lưu | PENDING | |
+| H61 | Quy chế 3, QT-93 d (TASK-1247) | Quy chế 02/2027/QC-HL chưa ai dẫn chiếu; KTT bấm Xóa, rồi bấm Không | Hộp hỏi ghi "Xóa quy chế 02/2027/QC-HL? Việc này không hoàn tác được", nút Xóa tô đỏ và Không; bấm Không thì quy chế còn | PASS | artifacts/H61-buoc-1-hop-hoi-xoa-quy-che.png |
+| R63 | Tham số 3a (TASK-1247), thay R41 | Lựa chọn xác nhận Tắt; KTT sửa Hạn khóa kỳ, để trống Lý do; lần khác chỉ khoảng trắng; lần khác 1.001 ký tự | Hai lần đầu dưới ô Lý do ghi "Chưa nhập Lý do. Hãy nhập Lý do"; lần ba câu quá dài; không lần nào lưu, không gửi tin | PASS | artifacts/R63-buoc-1-thieu-ly-do.png, artifacts/R63-buoc-2-ly-do-qua-dai.png |
+| R64 | Tham số 3a, FIN-21 4.9 bước 2 (TASK-1247), thay R42 | Lựa chọn xác nhận Bật; ở hộp gửi để trống lý do, bấm Gửi | Không gửi, hộp gửi ghi "Chưa nhập Lý do. Hãy nhập Lý do"; không có đề nghị, không có tin | PASS | artifacts/R64-buoc-1-gui-thieu-ly-do.png |
+| R65 | Lựa chọn 5e (TASK-1247) | KTT sửa dòng 5 thành 24 (khác nạp sẵn), chọn quy chế, để trống Lý do, bấm Lưu | Không lưu, dưới ô Lý do ghi "Chưa nhập Lý do. Hãy nhập Lý do" | PASS | artifacts/R65-buoc-1-thieu-ly-do.png |
+| H62 | Tham số 3, Bảng 3.3 dòng 7 (TASK-1247) | Lựa chọn xác nhận Bật; KTT sửa Hạn khóa kỳ 20 thành 15, bấm Lưu, rồi bấm Không ở hộp gửi | Hộp gửi có dòng ghi chú "Giá trị cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận"; bấm Không thì không có đề nghị, giá trị vẫn 20 | PASS | artifacts/H62-buoc-1-ghi-chu-doi-tham-so.png |
 
 ## Ảnh chụp
 
@@ -174,3 +181,8 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng. Tám phần Figma chưa vẽ 
 - artifacts/vai-tro-quan-ly-the-quy-che.png: Quản lý (chỉ Xem) ở thẻ Quy chế: không có nút Thêm quy chế, Sửa, Xóa.
 - artifacts/vai-tro-quan-ly-the-lua-chon.png: Quản lý ở thẻ Lựa chọn: không có nút Áp dụng, Sửa; nút Sửa của lựa chọn Tổng giám đốc bị tắt.
 - artifacts/vai-tro-tong-giam-doc-the-lua-chon.png: Tổng giám đốc HL ở thẻ Lựa chọn: nút Sửa của hai lựa chọn Tổng giám đốc bật.
+
+## Ghi chú kết quả
+
+- R41: BYPASS. Đặc tả fb1f16c (Tham số 3a) ghi "Chưa nhập Lý do. Hãy nhập Lý do", thay câu "Chưa nhập lý do. Hãy nhập lý do đổi tham số"; thay bằng R63. Kết quả PASS ngày 18/12/2026 là theo chữ cũ.
+- R42: BYPASS. Như R41 với câu của hộp gửi ("Chưa nhập lý do. Hãy nhập lý do rồi gửi"); thay bằng R64. Hộp gửi đã ghi chữ mới từ trước, TASK-1247 không sửa code cho case này.

@@ -5,7 +5,7 @@ user_story:
   title: "Năm tài chính và kỳ: mở năm và sinh kỳ tháng, chọn kỳ đầu tiên dùng Finny, sửa và xóa năm, điền ngày phát hành báo cáo tài chính lần đầu"
   status: DONE
   sources:
-    use_case: "finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026, commit 8586a38). Bản chép docs/product/release-0/fin-02/uc-4-03-mo-nam-tai-chinh-va-sinh-ky-ke-toan.md là v1.68, đã cũ ở ba chỗ: chế độ kế toán version MISA (nay là Thông tư 99), đoạn Release 4 của ngày phát hành (đã bỏ), nhãn Pháp nhân (đặc tả nay ghi Công ty)"
+    use_case: "finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026, commit 8586a38). Bản chép docs/product/release-0/fin-02/uc-4-03-mo-nam-tai-chinh-va-sinh-ky-ke-toan.md là v1.68, đã cũ ở ba chỗ: chế độ kế toán version MISA (nay là Thông tư 99), đoạn Release 4 của ngày phát hành (đã bỏ), nhãn Pháp nhân (đặc tả nay ghi Công ty). Chữ của TASK-1247 đối chiếu bản fb1f16c, 23/12/2026"
     sequence: "docs/product/release-0/fin-02/sequences.md#5-mở-năm-tài-chính, #6-sửa-năm-ngày-phát-hành-báo-cáo-tài-chính-xóa-năm"
     database: "docs/product/release-0/fin-02/database.md, đợt 2 (fiscal_years, accounting_periods, companies.firstPeriodStart); migration đã có trên develop"
     figma: "383:851"
@@ -17,7 +17,7 @@ user_story:
       - "752:24732 (mục 4.4) Lịch sử kỳ và kiểm tra sổ: phần nền là trang Danh sách kỳ của năm (đường dẫn Danh mục › Năm và kỳ › 2027, bảng 12 kỳ); story này dùng bảng đó, không có cột thao tác khóa kỳ"
       - "383:700 Lối vào Danh mục: trang liệt kê các danh mục, có mục Năm tài chính và kỳ kế toán"
       - "Khung tham chiếu, không làm: 757:31233 và 757:31373 (màn dùng chung của FIN-14, cách điền ngày phát hành từ Release 4), 757:31506 (Xác nhận của Tổng giám đốc, story 3), 757:31639 (Số dư đầu kỳ, BA đã bỏ)"
-  tasky: TASK-1218
+  tasky: TASK-1218, TASK-1247
   in_scope: "UC 4.3: luồng chính bước 1 đến 7 với 3a, 5a đến 5g, 5e1; luồng sửa bước 1, 2 với 1a, 1b; điền ngày phát hành và tệp báo cáo lần đầu (bước 3, 3a, 3e) kèm thông báo kiểm soát cho Tổng giám đốc; xóa năm (bước 4, 4a phần lựa chọn chính sách và lịch sử khóa kỳ, 4b). Trang Lối vào Danh mục (chỉ hiện mục đã có màn hình và người dùng có quyền Xem), trang danh sách năm, trang danh sách kỳ của năm (chỉ xem), API, kiểu dùng chung, mã lỗi, tải tệp đính kèm tối đa 20 MB, kiểm ô quyền FIN-02 (Xem, Tạo, Sửa, Xóa) và vai trò Kế toán trưởng cho ô kỳ đầu tiên, ghi nhật ký."
   out_of_scope: "Sửa ngày phát hành đã điền, thay tệp, Rút đề nghị (3b phần sửa, 3c): US-03, khi có đề nghị chờ Tổng giám đốc xác nhận; tới lúc đó ô ngày phát hành đã điền chỉ xem. Nhắc mỗi tuần khi quá hạn điền ngày phát hành (3d, QT-87 e): US-05, chung việc chạy theo lịch với nhắc quá hạn khóa kỳ và cần tham số của US-04. Khóa, mở lại kỳ, lịch sử, kiểm tra sổ: US-05. Các luật cần bút toán, chứng từ (khóa ô khi năm đã có bút toán, khóa ô kỳ đầu tiên sau lần ghi sổ đầu tiên, 4a phần bút toán và chứng từ, mang số dư sang năm sau QT-18 b): chờ FIN-13, ghi ở mục Việc để lại của index. Mục của FIN-02 trong báo cáo ngoại lệ hằng tháng (QT-85)."
   depends_on: [US-01-he-thong-tai-khoan, FIN-01 US-01-nhat-ky-truy-cap, FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan]
@@ -33,6 +33,7 @@ user_story:
     - "Người có quyền Xóa xóa được năm trống ở đầu hoặc cuối sau khi xác nhận, các kỳ xóa theo, xóa năm đầu tiên thì kỳ đầu tiên dùng Finny của công ty được bỏ; bị chặn với đúng câu báo khi năm đã có lựa chọn chính sách hoặc lịch sử khóa kỳ, hoặc năm nằm giữa hai năm khác (luồng sửa 4, 4a, 4b, QT-16, QT-93 b, d)"
     - "Bấm Danh mục trên menu mở trang Lối vào: chỉ hiện mục đã có màn hình mà người dùng có quyền Xem (Hệ thống tài khoản, Năm và kỳ, Danh bạ đối tác), tên mục theo tên màn hình trong đặc tả, nhóm hết mục thì ẩn; biểu mẫu đã nhập dữ liệu mà bấm Hủy thì hỏi lại trước khi đóng (issue #12, issue #8, FIN-01 mục 6 dòng 19 g)"
     - "Mỗi nút chỉ hiện với người có đúng ô quyền (Mở năm: Tạo, Sửa: Sửa, Xóa: Xóa); thiếu quyền mà gọi thẳng thì bị từ chối và ghi nhật ký Bị từ chối; công ty ngừng hoạt động thì chỉ xem; mở, sửa, xóa năm và điền ngày phát hành đều ghi nhật ký kèm giá trị trước và sau (QT-63, QT-62, FIN-01 QT-16)"
+    - "TASK-1247: hộp xác nhận xóa năm ghi đúng chữ của đặc tả bản fb1f16c, 23/12/2026, chỉ đổi chữ (luồng sửa 4, QT-93 d)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -43,7 +44,8 @@ user_story:
       - "Chưa có FIN-13: không có bút toán, chứng từ, số dư, nên QT-15 c phần bút toán, QT-14.1 e phần ghi sổ, 4a phần bút toán và chứng từ, QT-18 b chưa làm được."
       - "Figma chưa vẽ: nút Sửa và Xóa trên dòng năm, bộ lọc trạng thái, hộp xác nhận xóa, câu báo khi xong, ghi chú 'Chỉ Kế toán trưởng chọn được kỳ đầu tiên', nhãn Thiếu tệp, ô Tệp báo cáo tài chính đã nộp, biểu mẫu sửa khi năm chưa bị khóa ô. BA trả lời 17/12/2026 (issue #9, #11): làm ngay theo đặc tả với cách bố trí dev đề xuất, bản dev là chuẩn, thiết kế vẽ bổ sung theo."
       - "Figma ghi khác đặc tả ở ba chỗ (hộp hỏi năm đầu, Thông tư 133 ở ô version MISA, nút Hủy hay Không). BA trả lời 17/12/2026 (issue #8): theo đặc tả, biểu mẫu dùng nút Hủy."
-    last_verified: 2026-12-17
+      - "TASK-1247: câu hộp xác nhận xóa năm trong locale fiscal-year còn chữ trước bản fb1f16c."
+    last_verified: 2026-12-23
 ```
 
 ## Open questions for PO
@@ -75,4 +77,4 @@ user_story:
 9. **(đã trả lời 17/12/2026) issue #16 ở finny-tai-lieu-ba: ba chỗ trên màn hình chưa có chữ.**
    Trả lời: giữ câu lọc không ra năm của dev; hộp thoại Sửa có dòng mô tả theo sáu trường hợp (story này làm hai trường hợp "năm đã có kỳ từng khóa", ba trường hợp cần bút toán chờ FIN-13); kỳ khóa sẵn ghi "Trước kỳ đầu tiên dùng Finny" ở cột Ghi chú. Bộ lọc trạng thái của danh sách kỳ và câu "Không tìm thấy kỳ phù hợp. Hãy đổi bộ lọc" thuộc story 5.
 
-Last synced: 2026-12-17
+Last synced: 2026-12-23

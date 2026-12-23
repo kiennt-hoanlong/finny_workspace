@@ -60,7 +60,7 @@ export interface IApprovalSubmission {
 
 /** Bảng 4.9 dòng 1, as the notices and the screen name the change. */
 const KIND_LABELS: Readonly<Record<EApprovalRequestKind, string>> = {
-  [EApprovalRequestKind.CashSourceCreate]: 'Tạo nguồn tiền',
+  [EApprovalRequestKind.CashSourceCreate]: 'Thêm nguồn tiền',
   [EApprovalRequestKind.CashSourceCustodianChange]: 'Đổi người giữ quỹ',
   [EApprovalRequestKind.CashSourceDeactivate]: 'Ngừng dùng nguồn tiền',
   [EApprovalRequestKind.CashSourceReactivate]: 'Dùng lại nguồn tiền',
@@ -152,7 +152,7 @@ export class ApprovalsService {
     private readonly settings: ControlSettingValuesService,
   ) {}
 
-  /** The phrase a notice names a request by: "Tạo nguồn tiền VCB-HL của Hoàn Long". */
+  /** The phrase a notice names a request by: "Thêm nguồn tiền VCB-HL của Hoàn Long". */
   static describe(kind: EApprovalRequestKind, targetLabel: string, companyName: string): string {
     return `${KIND_LABELS[kind]} ${targetLabel} của ${companyName}`;
   }

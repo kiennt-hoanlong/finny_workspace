@@ -76,7 +76,7 @@
     "EXPIRED": "Expired"
   },
   "kind": {
-    "CASH_SOURCE_CREATE": "Create cash source",
+    "CASH_SOURCE_CREATE": "Add cash source",
     "CASH_SOURCE_CUSTODIAN_CHANGE": "Change custodian",
     "CASH_SOURCE_DEACTIVATE": "Deactivate cash source",
     "CASH_SOURCE_REACTIVATE": "Reactivate cash source",

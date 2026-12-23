@@ -156,7 +156,7 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     expect(within(dialog).getByLabelText('Số chữ số thập phân')).toHaveAttribute('readonly');
   });
 
-  it('H04 asks before stopping USD, then says so in the corner', async () => {
+  it('H04, H98 asks before stopping USD, then says so in the corner', async () => {
     const db = renderCurrencies();
     server.use(
       http.post('*/api/backend/currencies/:code/deactivate', () => {
@@ -167,6 +167,9 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     );
     await press('Ngừng dùng', await rowOf('USD'));
     const question = screen.getByRole('dialog', { name: 'Ngừng dùng loại tiền USD?' });
+    expect(
+      within(question).getByText('Loại tiền này sẽ không chọn được trên chứng từ mới'),
+    ).toBeInTheDocument();
     await press('Ngừng dùng', question);
 
     expect(await screen.findByText('Đã ngừng dùng loại tiền USD')).toBeInTheDocument();
@@ -174,6 +177,23 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     expect(
       within(await rowOf('USD')).getByRole('button', { name: 'Dùng lại' }),
     ).toBeInTheDocument();
+  });
+
+  it('R91 (2c) keeps the question open and VND in use', async () => {
+    renderCurrencies();
+    server.use(
+      http.post('*/api/backend/currencies/:code/deactivate', () =>
+        refuse(EApiErrorCode.CurrencyBaseCannotDeactivate),
+      ),
+    );
+    await press('Ngừng dùng', await rowOf('VND'));
+    const question = screen.getByRole('dialog', { name: 'Ngừng dùng loại tiền VND?' });
+    await press('Ngừng dùng', question);
+
+    expect(await within(question).findByRole('alert')).toHaveTextContent(
+      'VND là đồng tiền hạch toán nên không ngừng dùng được. Hãy giữ loại tiền này',
+    );
+    expect(await rowOf('VND')).toHaveTextContent('Đang dùng');
   });
 
   it('R08 keeps the question open with 2g when an active cash source uses USD', async () => {
@@ -208,7 +228,7 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     );
   });
 
-  it('H05 deletes after the question and selects the row above', async () => {
+  it('H05, H99 deletes after the question and selects the row above', async () => {
     const db = renderCurrencies();
     server.use(
       http.delete('*/api/backend/currencies/:code', () => {
@@ -218,6 +238,7 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     );
     await press('Xóa', await rowOf('USD'));
     const question = screen.getByRole('dialog', { name: 'Xóa loại tiền USD?' });
+    expect(within(question).getByText('Việc này không hoàn tác được')).toBeInTheDocument();
     await press('Xóa', question);
 
     expect(await screen.findByText('Đã xóa loại tiền USD')).toBeInTheDocument();

@@ -61,7 +61,7 @@
       "replacedFiles": "Tệp đã thay"
     },
     "delete": {
-      "question": "Xóa quy chế {{documentNo}}? Thao tác này không hoàn tác được"
+      "question": "Xóa quy chế {{documentNo}}? Việc này không hoàn tác được"
     },
     "toast": {
       "saved": "Đã lưu quy chế {{documentNo}}",
@@ -179,7 +179,7 @@
       "value": "Giá trị",
       "reason": "Lý do"
     },
-    "sendNote": "Giá trị mới có hiệu lực khi Tổng giám đốc xác nhận",
+    "sendNote": "Giá trị cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận",
     "sendSummary": "Đổi tham số kiểm soát {{name}} của {{company}} từ {{before}} sang {{after}}",
     "toast": {
       "sent": "Đã gửi Tổng giám đốc xác nhận {{name}} thành {{value}}",
@@ -211,7 +211,7 @@
     "fileTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
     "fileNotStored": "Tải tệp không thành công. Hãy thử lại",
     "POLICY_REGULATION_REQUIRED": "Giá trị khác mặc định theo luật mà chưa có quy chế. Hãy chọn quy chế hạch toán kế toán đã ban hành lựa chọn này",
-    "POLICY_REASON_REQUIRED": "Chưa nhập lý do. Hãy nhập lý do đổi lựa chọn chính sách",
+    "POLICY_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
     "POLICY_LEGAL_BASIS_REQUIRED": "Chưa nhập căn cứ pháp lý. Hãy nhập số hiệu văn bản và điều khoản",
     "POLICY_AMOUNT_NOT_POSITIVE": "Ngưỡng ghi nhận tài sản cố định phải lớn hơn 0. Hãy nhập lại",
     "POLICY_MONTHS_OUT_OF_RANGE": "Số tháng phân bổ công cụ dụng cụ tối đa phải từ 1 đến 36. Hãy nhập lại",
@@ -224,7 +224,7 @@
       "REMINDER_INTERVAL_DAYS": "Số ngày nhắc lại phải từ 1 đến 30. Hãy nhập lại",
       "CEO_CONFIRMS_THRESHOLD_CHANGE": "Hãy chọn Bật hoặc Tắt"
     },
-    "CONTROL_REASON_REQUIRED": "Chưa nhập lý do. Hãy nhập lý do đổi tham số",
+    "CONTROL_REASON_REQUIRED": "Chưa nhập Lý do. Hãy nhập Lý do",
     "CEO_OPTION_NOT_CEO": "Chỉ Tổng giám đốc của {{company}} đổi được lựa chọn này",
     "APPROVAL_TARGET_LOCKED": "Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu",
     "REGULATION_FILE_NOT_ATTACHABLE": "Tệp này không gắn được vào quy chế. Hãy chọn lại tệp rồi lưu"

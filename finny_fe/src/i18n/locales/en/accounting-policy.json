@@ -179,7 +179,7 @@
       "value": "Value",
       "reason": "Reason"
     },
-    "sendNote": "The new value applies once the CEO confirms it",
+    "sendNote": "The old value stays in use until the CEO confirms the new one",
     "sendSummary": "Change the control parameter {{name}} of {{company}} from {{before}} to {{after}}",
     "toast": {
       "sent": "Sent to the CEO: {{name}} to {{value}}",
@@ -211,7 +211,7 @@
     "fileTooLarge": "File {{name}} is over 20 MB. Make it smaller or choose another file",
     "fileNotStored": "The file was not uploaded. Try again",
     "POLICY_REGULATION_REQUIRED": "A value other than the one by law needs a regulation. Choose the accounting regulation that issued this choice",
-    "POLICY_REASON_REQUIRED": "No reason given. Give the reason for changing the policy choice",
+    "POLICY_REASON_REQUIRED": "No Reason entered. Enter a Reason",
     "POLICY_LEGAL_BASIS_REQUIRED": "No legal basis given. Enter the document and its article",
     "POLICY_AMOUNT_NOT_POSITIVE": "The fixed asset threshold must be above 0. Enter it again",
     "POLICY_MONTHS_OUT_OF_RANGE": "The longest allocation of tools must be from 1 to 36 months. Enter it again",
@@ -224,7 +224,7 @@
       "REMINDER_INTERVAL_DAYS": "The reminder interval must be from 1 to 30. Enter it again",
       "CEO_CONFIRMS_THRESHOLD_CHANGE": "Choose On or Off"
     },
-    "CONTROL_REASON_REQUIRED": "No reason given. Give the reason for changing the parameter",
+    "CONTROL_REASON_REQUIRED": "No Reason entered. Enter a Reason",
     "CEO_OPTION_NOT_CEO": "Only a CEO of {{company}} can change this option",
     "APPROVAL_TARGET_LOCKED": "The record is waiting for the CEO and cannot change yet. Wait for the decision or withdraw the request",
     "REGULATION_FILE_NOT_ATTACHABLE": "This file cannot be attached to the regulation. Choose the file again and save"

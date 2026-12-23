@@ -104,7 +104,12 @@
     "deleteConsequence": "This cannot be undone"
   },
   "send": {
-    "createNote": "The cash source cannot be used until the CEO approves it"
+    "createNote": "The cash source cannot be used until the CEO approves it",
+    "note": {
+      "CASH_SOURCE_CUSTODIAN_CHANGE": "The custodian stays the same until the CEO approves the change",
+      "CASH_SOURCE_DEACTIVATE": "The cash source can still be used until the CEO approves the deactivation",
+      "CASH_SOURCE_REACTIVATE": "The cash source cannot be used until the CEO approves the reactivation"
+    }
   },
   "warning": {
     "MISSING_FILE": "The bank's confirmation is missing. Attaching it is recommended",
@@ -164,8 +169,8 @@
     "CASH_SOURCE_ACCOUNT_NUMBER_TAKEN": "Cash source {{source}} already has this account number. Enter another number",
     "CASH_SOURCE_CURRENCY_UNUSABLE": "Currency {{currency}} is inactive. Choose another currency",
     "CASH_SOURCE_ACCOUNT_UNUSABLE": "Account {{account}} is inactive or no longer postable. Choose another account",
-    "CASH_SOURCE_FIELD_LOCKED": "The CEO confirmed this cash source, so {{fields}} cannot change. Create a new cash source if needed",
-    "CASH_SOURCE_CODE_LOCKED": "A cash source code cannot change. Create a new cash source if another code is needed",
+    "CASH_SOURCE_FIELD_LOCKED": "The CEO confirmed this cash source, so {{fields}} cannot change. Add a new cash source if needed",
+    "CASH_SOURCE_CODE_LOCKED": "A cash source code cannot change. Add a new cash source if another code is needed",
     "CASH_SOURCE_INACTIVE_LOCKED": "Cash source {{source}} is inactive, so only its name can change. Reactivate it to change other fields",
     "CASH_SOURCE_SAME_CUSTODIAN": "{{name}} already keeps the cash of {{source}}. Choose someone else",
     "CASH_SOURCE_REACTIVATE_CURRENCY_INACTIVE": "Cash source {{source}} cannot be reactivated: currency {{currency}} is inactive. Reactivate currency {{currency}} first",

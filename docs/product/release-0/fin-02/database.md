@@ -897,7 +897,7 @@ Giá trị enum:
 
 | Cột | Mã | Nghĩa | Giải thích |
 | --- | --- | --- | --- |
-| `kind` | `CASH_SOURCE_CREATE` | Tạo nguồn tiền | Nguồn tiền mới chỉ dùng được sau khi xác nhận (QT-59) |
+| `kind` | `CASH_SOURCE_CREATE` | Thêm nguồn tiền | Nguồn tiền mới chỉ dùng được sau khi xác nhận (QT-59) |
 | `kind` | `CASH_SOURCE_CUSTODIAN_CHANGE` | Đổi người giữ quỹ | Người giữ quỹ mới có hiệu lực sau khi xác nhận (QT-80) |
 | `kind` | `CASH_SOURCE_DEACTIVATE` | Ngừng dùng nguồn tiền | Chỉ gửi được khi số dư trên sổ bằng 0 |
 | `kind` | `CASH_SOURCE_REACTIVATE` | Dùng lại nguồn tiền |  |
@@ -914,7 +914,7 @@ Dữ liệu minh họa:
 
 | companyId | kind | targetKey | summary | requesterId | status |
 | --- | --- | --- | --- | --- | --- |
-| Hoàn Long | CASH_SOURCE_CREATE | VCB-HL | Tạo nguồn tiền VCB-HL | Kế toán trưởng | PENDING |
+| Hoàn Long | CASH_SOURCE_CREATE | VCB-HL | Thêm nguồn tiền VCB-HL | Kế toán trưởng | PENDING |
 | Hoàn Long | CONTROL_SETTING_CHANGE | PERIOD_LOCK_DEADLINE_DAY | Đổi Hạn khóa kỳ từ 20 thành 15 | Kế toán trưởng | APPROVED |
 | Mindra | PERIOD_REOPEN | kỳ 12/2027 | Mở lại kỳ 12/2027 | Kế toán trưởng | WITHDRAWN |
 

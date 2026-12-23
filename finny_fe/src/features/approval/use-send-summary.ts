@@ -6,7 +6,7 @@ import type { EApprovalRequestKind } from '@finny/shared';
 
 /**
  * What the send dialog says the change is, as the request will name it (Figma 739:23614):
- * "Tạo nguồn tiền TCB-HL của Hoàn Long". The company is the working one.
+ * "Thêm nguồn tiền TCB-HL của Hoàn Long". The company is the working one.
  */
 export const useSendSummary = (): ((kind: EApprovalRequestKind, label: string) => string) => {
   const { t } = useTranslation('approval');

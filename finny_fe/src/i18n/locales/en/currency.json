@@ -58,7 +58,7 @@
     "CURRENCY_CODE_TAKEN": "This currency code already exists. Enter another code",
     "CURRENCY_BASE_ONLY_VND": "The base currency is already VND. Untick base currency",
     "CURRENCY_BASE_FLAG_LOCKED": "The base currency is always VND. Keep this mark",
-    "CURRENCY_BASE_CANNOT_DEACTIVATE": "The base currency cannot be deactivated",
+    "CURRENCY_BASE_CANNOT_DEACTIVATE": "VND is the base currency and cannot be deactivated. Keep this currency",
     "CURRENCY_BASE_CANNOT_DELETE": "VND is the base currency and cannot be deleted. Keep this currency",
     "CURRENCY_USED_BY_ACTIVE_CASH_SOURCE": "Currency {{code}} is used by cash source {{source}}. Deactivate that cash source first",
     "CURRENCY_USED_BY_PENDING_CASH_SOURCE": "Currency {{code}} belongs to cash source {{source}}, which waits for the CEO. Wait for the decision or ask the requester to withdraw it",

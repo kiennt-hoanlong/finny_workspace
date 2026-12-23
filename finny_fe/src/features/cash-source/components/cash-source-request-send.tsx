@@ -1,4 +1,5 @@
 import { EApprovalRequestKind } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
 
 import { ApprovalSendDialog, useSendSummary } from '@/features/approval';
 
@@ -47,6 +48,7 @@ export const CashSourceRequestSend = ({
   onCancel,
   onSent,
 }: ICashSourceRequestSendProps) => {
+  const { t } = useTranslation('cashSource');
   const summary = useSendSummary();
   const errorText = useCashSourceErrorText();
   const refresh = useRefreshCashSources();
@@ -54,6 +56,7 @@ export const CashSourceRequestSend = ({
   return (
     <ApprovalSendDialog<ICashSourceSaved>
       describeError={errorText}
+      note={t(`send.note.${kind}`)}
       onCancel={onCancel}
       send={sendOf(kind, source.id, custodianUserId)}
       summary={summary(kind, source.code)}

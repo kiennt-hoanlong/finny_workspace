@@ -1,8 +1,9 @@
-Last run: 2026-12-17
-Last synced: 2026-12-17
+Last run: 2026-12-23 (TASK-1247: case mới H18; chạy lại H11). Trước đó: 2026-12-17
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và dữ liệu dựng qua database) -->
 <!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-02.md mục 4.3 (bản 17/12/2026); docs/product/release-0/fin-02/sequences.md#5, #6; issue #8 đến #12 ở finny-tai-lieu-ba -->
+<!-- TASK-1247 (23/12/2026): thêm H18; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 
 Dữ liệu dựng sẵn: hai công ty Hoàn Long (HL) và Mindra (MD), chưa có năm tài chính nào; Kế toán trưởng (KTT) ở cả hai, có đủ Xem, Tạo, Sửa, Xóa ở FIN-02; Kế toán (KT) ở HL có Xem, Tạo, Sửa, không giữ vai trò Kế toán trưởng; Quản lý (QL) ở HL chỉ Xem; Tổng giám đốc (TGĐ) ở HL; Quản trị (QTV).
 "Dựng qua DB" là chèn thẳng dòng vào database vì chức năng tạo dữ liệu đó thuộc story sau (khóa kỳ, lựa chọn chính sách). Mỗi case bắt đầu từ trạng thái ghi trong cột điều kiện; ngày "hôm nay" tính theo giờ Việt Nam.
@@ -34,6 +35,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | Trạng thái × thao tác | Xóa năm đầu khi còn năm sau (issue #15) | 1/1 | H17 |
 | Ngoài phạm vi | Khóa ô và chặn xóa vì đã có bút toán, chứng từ; khóa ô kỳ đầu tiên sau lần ghi sổ đầu; mang số dư sang năm sau | — | Chờ FIN-13 (mục Việc để lại) |
 | Trạng thái × thao tác | Năm đang Thiếu tệp × gắn tệp lần đầu, gắn tệp kèm đổi ngày (issue #13, BA trả lời 17/12/2026) | 1/1 chuyển hợp lệ, 1/1 ô cấm | H16; R33 |
+| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: hộp xác nhận xóa năm | 1/1 câu | H18 |
 
 ## Case
 
@@ -49,7 +51,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | H08 | Sửa 1 | MD chỉ có năm 2027 (01/01 đến 31/12); KTT bấm Sửa, đổi Năm thành 2028, bấm Lưu | Hai ngày điền lại 01/01/2028 và 31/12/2028; lưu xong các kỳ sinh lại theo năm 2028, không còn kỳ của 2027; ô Kỳ đầu tiên về kỳ 01/2028 | PASS | artifacts/H08-buoc-1-doi-nam-hai-ngay-dien-lai.png, artifacts/H08-buoc-2-da-luu-nam-2028.png |
 | H09 | Sửa 3, QT-84 | HL có năm 2025 chưa điền ngày phát hành; KT bấm Sửa, điền 20/03/2026, gắn tệp báo cáo PDF, bấm Lưu; rồi mở lại Sửa | Câu báo "Đã lưu năm tài chính 2025"; hàng chờ có một thông báo kiểm soát dòng 26 gửi TGĐ của HL; nhật ký có dòng Sửa; dòng năm không có nhãn Thiếu tệp; mở lại thì ô ngày phát hành và ô tệp báo cáo chỉ xem | PASS | artifacts/H09-buoc-1-dien-ngay-va-gan-tep.png, artifacts/H09-buoc-2-da-luu-khong-co-nhan-thieu-tep.png, artifacts/H09-buoc-3-mo-lai-hai-o-chi-xem.png |
 | H10 | 3e | HL có năm 2025 chưa điền ngày phát hành; KT điền 20/03/2026, không gắn tệp, bấm Lưu | Vẫn lưu; hiện lời nhắc 3e; dòng năm 2025 có nhãn Thiếu tệp cạnh trạng thái; TGĐ có thông báo kiểm soát | PASS | artifacts/H10-buoc-1-luu-thieu-tep.png |
-| H11 | Sửa 4, QT-93 b | HL có 2025, 2026 đều trống; KTT bấm Xóa ở dòng 2026, bấm Xóa ở hộp xác nhận | Hộp xác nhận ghi đúng câu của bước 4, nút Xóa tô đỏ; xóa xong hiện "Đã xóa năm tài chính 2026", năm và 12 kỳ không còn, dòng 2025 được chọn; nhật ký có dòng Xóa | PASS | artifacts/H11-buoc-1-hop-xac-nhan-xoa.png, artifacts/H11-buoc-2-da-xoa-chon-dong-2025.png |
+| H11 | Sửa 4, QT-93 b | HL có 2025, 2026 đều trống; KTT bấm Xóa ở dòng 2026, bấm Xóa ở hộp xác nhận | Hộp xác nhận ghi đúng câu của bước 4, nút Xóa tô đỏ; xóa xong hiện "Đã xóa năm tài chính 2026", năm và 12 kỳ không còn, dòng 2025 được chọn; nhật ký có dòng Xóa | PASS | artifacts/H11-buoc-1-hop-xac-nhan-xoa.png, artifacts/H11-buoc-2-da-xoa-chon-dong-ke-tiep.png |
 | H12 | QT-16, database đợt 2 | HL chỉ có năm 2025 trống với kỳ đầu tiên 07/2025; KTT xóa năm 2025 | Xóa được; danh sách về trạng thái trống; kỳ đầu tiên của công ty bị bỏ; mở năm lại thì ô Kỳ đầu tiên về mặc định kỳ 1 | PASS | artifacts/H12-buoc-1-xoa-nam-duy-nhat-ve-trang-thai-trong.png, artifacts/H12-buoc-2-mo-lai-ky-dau-tien-ve-ky-1.png |
 | H13 | 3a, QT-14.1 a | HL chưa có năm; KT bấm Mở năm tài chính, bấm Lưu | Ô Kỳ đầu tiên chỉ xem, có ghi chú "Chỉ Kế toán trưởng chọn được kỳ đầu tiên"; lưu được, mọi kỳ Đang mở, kỳ đầu tiên của công ty là kỳ 1 | PASS | artifacts/H13-buoc-1-ky-dau-tien-chi-xem.png, artifacts/H13-buoc-2-luu-xong-danh-sach-ky.png |
 | H14 | 5e1, QT-13 d | MD chưa có năm; KTT nhập 15/11/2027 đến 31/12/2028, Năm 2028, bấm Lưu, bấm Mở năm | Có hộp hỏi 5d; lưu xong kỳ 1 từ 15/11/2027 đến 30/11/2027, các kỳ sau trọn tháng, tổng 14 kỳ | PASS | artifacts/H14-buoc-1-ky-dau-tu-15-11-den-30-11.png |
@@ -106,6 +108,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 | E15 | issue #16 chỗ 2 | Năm 2025 là năm đầu, có kỳ từng khóa (dựng qua DB), KTT mở Sửa; năm 2026 không phải năm đầu, có kỳ từng khóa, KTT mở Sửa; năm không bị khóa ô, KT (không phải Kế toán trưởng) mở Sửa | Lần lượt: dòng mô tả câu 3 của issue #16 (có "kỳ đầu tiên dùng Finny"); dòng mô tả câu 4; không có dòng mô tả dù ô Kỳ đầu tiên chỉ xem | PASS | artifacts/E15-buoc-1-nam-dau-co-ky-tung-khoa.png, artifacts/E15-buoc-2-nam-sau-co-ky-tung-khoa.png, artifacts/E15-buoc-3-khong-khoa-o-khong-co-dong-mo-ta.png |
 | E16 | issue #16 chỗ 3 | HL có năm 2025 với kỳ đầu tiên 07/2025; QL mở danh sách kỳ của 2025 | Kỳ 1 đến 6 có Ghi chú "Trước kỳ đầu tiên dùng Finny", cột Người khóa và Thời điểm khóa trống; kỳ 7 đến 12 Ghi chú trống | PASS | artifacts/E16-buoc-1-ghi-chu-ky-khoa-san.png |
 | E17 | issue #16 chỗ 1 | HL có năm 2025, 2026 đều Đang mở; QL lọc Đã khóa | Đầu bảng và ô lọc còn nguyên; thân bảng hiện "Không tìm thấy năm tài chính phù hợp. Hãy đổi bộ lọc", không có nút | PASS | artifacts/E17-buoc-1-loc-khong-ra-nam.png |
+| H18 | Sửa 4, QT-93 d (TASK-1247) | HL có 2025, 2026 đều trống; KTT bấm Xóa ở dòng 2026, rồi bấm Không | Hộp xác nhận ghi "Xóa năm tài chính 2026? Việc này không hoàn tác được", nút Xóa tô đỏ và Không; bấm Không thì năm 2026 còn | PASS | artifacts/H18-buoc-1-hop-xac-nhan-xoa-nam.png |
 
 ## Ảnh chụp
 
@@ -120,3 +123,7 @@ Sau lượt chạy, sửa ba lỗi giao diện thấy trong lúc chạy (không 
 - artifacts/man-hinh-o-tep-sau-khi-chon.png: Ô Bản chụp thông báo sau khi chọn tệp, có tên tệp và nút Gỡ.
 - artifacts/hoi-quy-he-thong-tai-khoan-tu-loi-vao.png: Hồi quy: Hệ thống tài khoản mở từ trang Lối vào.
 - artifacts/hoi-quy-danh-ba-doi-tac-tu-loi-vao.png: Hồi quy: Danh bạ đối tác mở từ trang Lối vào.
+
+## Ghi chú kết quả
+
+- H11: chạy lại ngày 23/12/2026 với HL có 2025, 2026, 2027, xóa năm 2027 còn trống; dòng 2026 kế tiếp được chọn.

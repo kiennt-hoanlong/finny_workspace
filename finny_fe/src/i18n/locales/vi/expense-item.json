@@ -165,7 +165,7 @@
     "EXPENSE_ITEM_ACTIVE_INCOMPLETE": "Hạng mục đang dùng phải có đủ căn cứ pháp lý, điều kiện để chi phí được trừ và hồ sơ bắt buộc. Hãy nhập đủ ba mục này",
     "EXPENSE_ITEM_CODE_LOCKED": "Hạng mục đã được dùng nên không sửa được mã. Hãy giữ nguyên",
     "EXPENSE_ITEM_SYSTEM_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
-    "EXPENSE_ITEM_SYSTEM_GROUP_LOCKED": "Hạng mục {{name}} do hệ thống quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác",
+    "EXPENSE_ITEM_SYSTEM_GROUP_LOCKED": "Hạng mục {{name}} do Finny quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác",
     "EXPENSE_ITEM_PROJECT_COST_LOCKED": "Hạng mục Chi phí cho dự án do Finny quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác",
     "EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE": "Hạng mục Chi phí cho dự án do Finny quản lý nên không ngừng dùng được. Hãy chọn hạng mục khác",
     "EXPENSE_ITEM_IN_USE": "Hạng mục đã được dùng nên không xóa được. Hãy ngừng dùng hạng mục này",

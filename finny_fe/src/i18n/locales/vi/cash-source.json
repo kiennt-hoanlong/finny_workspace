@@ -101,10 +101,15 @@
     "editTitle": "Sửa nguồn tiền {{code}}",
     "custodianTitle": "Đổi người giữ quỹ",
     "deleteQuestion": "Xóa nguồn tiền {{code}}?",
-    "deleteConsequence": "Thao tác này không hoàn tác được"
+    "deleteConsequence": "Việc này không hoàn tác được"
   },
   "send": {
-    "createNote": "Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận"
+    "createNote": "Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận",
+    "note": {
+      "CASH_SOURCE_CUSTODIAN_CHANGE": "Người giữ quỹ vẫn là người cũ cho tới khi Tổng giám đốc xác nhận",
+      "CASH_SOURCE_DEACTIVATE": "Nguồn tiền vẫn dùng được cho tới khi Tổng giám đốc xác nhận",
+      "CASH_SOURCE_REACTIVATE": "Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận"
+    }
   },
   "warning": {
     "MISSING_FILE": "Chưa có tệp xác nhận mở tài khoản của ngân hàng. Nên đính kèm tệp",
@@ -164,8 +169,8 @@
     "CASH_SOURCE_ACCOUNT_NUMBER_TAKEN": "Số tài khoản đã có ở nguồn tiền {{source}}. Hãy nhập số khác",
     "CASH_SOURCE_CURRENCY_UNUSABLE": "Loại tiền {{currency}} đã ngừng dùng. Hãy chọn loại tiền khác",
     "CASH_SOURCE_ACCOUNT_UNUSABLE": "Tài khoản {{account}} đã ngừng dùng hoặc không còn được hạch toán. Hãy chọn tài khoản khác",
-    "CASH_SOURCE_FIELD_LOCKED": "Nguồn tiền đã được Tổng giám đốc xác nhận nên không sửa được {{fields}}. Hãy tạo nguồn tiền mới nếu cần",
-    "CASH_SOURCE_CODE_LOCKED": "Mã nguồn tiền không sửa được. Hãy tạo nguồn tiền mới nếu cần mã khác",
+    "CASH_SOURCE_FIELD_LOCKED": "Nguồn tiền đã được Tổng giám đốc xác nhận nên không sửa được {{fields}}. Hãy thêm nguồn tiền mới nếu cần",
+    "CASH_SOURCE_CODE_LOCKED": "Mã nguồn tiền không sửa được. Hãy thêm nguồn tiền mới nếu cần mã khác",
     "CASH_SOURCE_INACTIVE_LOCKED": "Nguồn tiền {{source}} đã ngừng dùng nên chỉ sửa được Tên nguồn tiền. Hãy dùng lại nguồn tiền nếu cần sửa ô khác",
     "CASH_SOURCE_SAME_CUSTODIAN": "{{name}} đang là người giữ quỹ của {{source}}. Hãy chọn người khác",
     "CASH_SOURCE_REACTIVATE_CURRENCY_INACTIVE": "Chưa dùng lại được nguồn tiền {{source}}: loại tiền {{currency}} đã ngừng dùng. Hãy dùng lại loại tiền {{currency}} trước",

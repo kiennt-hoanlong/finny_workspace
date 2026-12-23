@@ -543,11 +543,16 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       return { ...app, bodies, send };
     };
 
-    it('H27 opens the send dialog, sends the change with its reason and says so', async () => {
+    it('H27, H41 opens the send dialog, sends the change with its reason and says so', async () => {
       const { bodies, send } = await changeDateAndSave();
 
       expect(
         within(send).getByText('Sửa ngày phát hành báo cáo tài chính năm 2025 của Hoàn Long'),
+      ).toBeInTheDocument();
+      expect(
+        within(send).getByText(
+          'Ngày phát hành và tệp cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận',
+        ),
       ).toBeInTheDocument();
       await userEvent.type(within(send).getByLabelText('Lý do'), 'Nộp lại báo cáo sau kiểm toán');
       await userEvent.click(within(send).getByRole('button', { name: 'Gửi' }));

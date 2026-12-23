@@ -1,8 +1,9 @@
-Last run: 2026-12-21
-Last synced: 2026-12-21
+Last run: 2026-12-23 (TASK-1247: case mới H40, H41; chạy lại H19). Trước đó: 2026-12-21
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời, mã kiểm tra sổ và việc chạy theo lịch) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.4, 4.3 ngoại lệ 3c, 3d, QT-18, QT-20 đến QT-23, QT-66, QT-67, QT-86, QT-87, QT-92, Bảng 3.1, 3.2 (bản 31d385b); docs/r0-fin-13.md thuật ngữ Mã kiểm tra sổ của kỳ; issue #37; sequences.md#2, #3, #4, #6, #1, #25 -->
+<!-- TASK-1247 (23/12/2026): thêm H40, H41; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL) và Mindra (MD) đang hoạt động, kỳ đầu tiên dùng Finny 07/2025, HL đã mở năm 2025, 2026, 2027, MD đã mở năm 2025, 2026. Kế toán trưởng đứng tên (KTT) ở HL và MD; Kế toán (KT, có Khóa kỳ, không có Mở lại) ở HL; Quản lý (QL, chỉ Xem) ở HL; Trưởng bộ phận nhân sự (NS, vai trò Nhân sự và Quản lý) ở HL; Tổng giám đốc HL (TGĐ HL, Xem và Mở lại); Giám đốc MD (GĐ MD, vai trò Tổng giám đốc ở MD); Quản trị (QTV). Năm 2025 của HL đã điền ngày phát hành 30/03/2026 kèm tệp.
 Case ghi "API" kiểm bằng lệnh gửi thẳng. Case ghi "giờ giả" chạy việc theo lịch với đồng hồ đặt sẵn (test e2e). Tin Lark kiểm ở hộp thư email (chưa nối Lark). Câu báo ghi bằng mã nhánh hoặc dòng của Bảng 3.1, 3.2; câu Kiểm tra sổ (khớp, lệch) và thông báo Bảng 3.1 dòng 4 theo cột "Chưa có FIN-21" của issue #37.
@@ -45,6 +46,7 @@ Ba điều kiện (d), (g), (h) hiện Đạt theo out_of_scope của story; kh�
 | Nối FIN-13 | Điều kiện (d) lệch, đối soát lỗi; (h) sự cố; (f) và (h) cùng lúc; Kiểm tra sổ mở sự cố, đã có sự cố; đóng, mở lại dãy số; mã khớp kiểm tra hằng đêm | 7/7 | R36, R37, R38, E38, H35, E39, H36, H37 |
 | Ngoài phạm vi | Tự đưa tệp vào lưu trữ (QT-17 e); báo cáo ngoại lệ (QT-85); kiểm thêm 17 (QT-17 f do FIN-13); 3j, 3k, 3l | — | FIN-21, Release 2 và 3 |
 | Ngoài phạm vi | Mang số dư sang năm sau (QT-18 b): số dư cộng dồn qua kỳ và năm (user duyệt 21/12/2026), khóa kỳ cuối năm không ghi gì thêm; chưa có màn hình số dư để kiểm số đầu năm | — | H08 chỉ kiểm không lập bút toán, không thêm dòng số dư; xem plan |
+| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: dòng ghi chú hộp gửi khi mở lại kỳ của năm đã phát hành báo cáo tài chính; chữ nhắc ô Lý do giữ nguyên; dòng ghi chú hộp gửi khi sửa ngày phát hành hoặc thay tệp | 2/2 câu | H40, H41 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -167,6 +169,8 @@ Ba điều kiện (d), (g), (h) hiện Đạt theo out_of_scope của story; kh�
 | E39 | Kiểm tra sổ 4a, issue #37 | Sau H35 (sự cố còn Đang mở); KTT bấm Kiểm tra sổ ở cùng kỳ | Câu lệch cột "Có FIN-21" khi đã có sự cố cùng loại, nêu ngày mở sự cố; không mở thêm sự cố; TGĐ HL không nhận thêm tin | BYPASS | |
 | E40 | FIN-13 4.7 bước 10, kiểm thêm 21 | Tab Bút toán nháp và đã hủy của HL năm 2025: mở Bộ lọc khác, chọn Kỳ 08/2025 và Trạng thái Nháp; rồi đổi năm sang 2026; rồi bấm liên kết 3b từ hộp khóa kỳ | Lọc đúng nháp của 08/2025; đổi năm thì Kỳ về Tất cả, Trạng thái giữ Nháp; liên kết 3b mở tab với Kỳ chọn sẵn và Trạng thái Nháp | PASS | artifacts/E40-buoc-1-bo-loc-khac-tu-lien-ket.png, artifacts/E40-buoc-2-loc-ky-02-2026-nhap.png, artifacts/E40-buoc-3-doi-nam-ky-ve-tat-ca.png |
 | E41 | Khóa 4a | Như H39; ở hộp khóa kỳ bấm Không, lần khác bấm Esc | Hộp đóng; 01/2026 vẫn Đang mở; đề nghị vẫn Chờ xác nhận; không có tin | PASS | artifacts/E41-buoc-1-bam-khong-dong-hop.png, artifacts/E41-buoc-2-bam-esc-dong-hop.png |
+| H40 | 4a, Bảng 3.3 dòng 5 (TASK-1247) | Như H19: năm 2025 HL đã điền ngày phát hành, 12/2025 là kỳ khóa sau cùng; KTT bấm Mở lại kỳ ở 12/2025. Lần khác TGĐ HL bấm Mở lại kỳ | Hộp gửi chung có dòng ghi chú "Kỳ vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận. Hãy nêu sai sót cần điều chỉnh và lý do phải nộp lại báo cáo tài chính, không ghi số tiền"; hộp Mở lại kỳ của TGĐ giữ chữ nhắc trong ô Lý do "Nêu số bút toán cần sửa, không ghi số tiền." | PASS | artifacts/H40-buoc-1-ghi-chu-mo-lai-ky.png, artifacts/H40-buoc-2-tgd-hop-mo-lai.png |
+| H41 | 4.3 3c, Bảng 3.3 dòng 6 (TASK-1247) | Năm 2025 HL đã điền ngày phát hành 30/03/2026 và có tệp báo cáo; KTT sửa ngày thành 05/04/2026, bấm Lưu, rồi bấm Không ở hộp gửi; lần khác chỉ thay tệp | Cả hai lần hộp gửi chung có dòng ghi chú "Ngày phát hành và tệp cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận"; bấm Không thì ngày và tệp cũ giữ nguyên | PASS | artifacts/H41-buoc-1-ghi-chu-sua-ngay.png, artifacts/H41-buoc-2-ghi-chu-thay-tep.png |
 
 ## Ảnh chụp
 

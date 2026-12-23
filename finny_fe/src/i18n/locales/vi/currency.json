@@ -39,9 +39,9 @@
     "addTitle": "Thêm loại tiền",
     "editTitle": "Sửa loại tiền {{code}}",
     "deactivateQuestion": "Ngừng dùng loại tiền {{code}}?",
-    "deactivateConsequence": "Loại tiền sẽ không chọn được trên chứng từ mới",
+    "deactivateConsequence": "Loại tiền này sẽ không chọn được trên chứng từ mới",
     "deleteQuestion": "Xóa loại tiền {{code}}?",
-    "deleteConsequence": "Thao tác này không hoàn tác được"
+    "deleteConsequence": "Việc này không hoàn tác được"
   },
   "notice": {
     "added": "Đã thêm loại tiền {{code}}",
@@ -58,7 +58,7 @@
     "CURRENCY_CODE_TAKEN": "Mã loại tiền đã tồn tại. Hãy nhập mã khác",
     "CURRENCY_BASE_ONLY_VND": "Đồng tiền hạch toán đã là VND. Hãy bỏ đánh dấu đồng tiền hạch toán",
     "CURRENCY_BASE_FLAG_LOCKED": "Đồng tiền hạch toán luôn là VND. Hãy giữ đánh dấu này",
-    "CURRENCY_BASE_CANNOT_DEACTIVATE": "Không ngừng dùng được đồng tiền hạch toán",
+    "CURRENCY_BASE_CANNOT_DEACTIVATE": "VND là đồng tiền hạch toán nên không ngừng dùng được. Hãy giữ loại tiền này",
     "CURRENCY_BASE_CANNOT_DELETE": "VND là đồng tiền hạch toán nên không xóa được. Hãy giữ loại tiền này",
     "CURRENCY_USED_BY_ACTIVE_CASH_SOURCE": "Loại tiền {{code}} đang được dùng ở nguồn tiền {{source}}. Hãy ngừng dùng nguồn tiền đó trước",
     "CURRENCY_USED_BY_PENDING_CASH_SOURCE": "Loại tiền {{code}} đang gắn với nguồn tiền {{source}} đang chờ Tổng giám đốc xác nhận. Hãy chờ Tổng giám đốc quyết định hoặc nhờ người đề nghị rút đề nghị",

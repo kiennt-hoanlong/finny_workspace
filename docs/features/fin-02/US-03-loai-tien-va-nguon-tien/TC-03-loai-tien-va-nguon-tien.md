@@ -1,8 +1,9 @@
-Last run: 2026-12-18
-Last synced: 2026-12-18
+Last run: 2026-12-23 (TASK-1247: case mới H98, H99, H100, H101, H102, H103, H104, H105, R91, R92, R93; chạy lại H04, H05, H11, H26, H30, H32, H40, H41, H50, R07, R40). Trước đó: 2026-12-18
+Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình có design, Integration cho phần chờ design, lệnh gửi thẳng, đồng thời và việc chạy theo lịch) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.13, 4.16; docs/r0-fin-21.md 4.9 (bản 31d385b); sequences.md#1, #7, #8, #22 -->
+<!-- TASK-1247 (23/12/2026): thêm H98 đến H105, R91 đến R93; R43b chuyển BYPASS; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL, mã nhỏ nhất) và Mindra (MD), cả hai có đánh dấu Được kiêm nhiệm trừ khi case nói khác. Kế toán trưởng (KTT) ở HL và MD; Kế toán (KT) và Thủ quỹ (TQ) ở HL; Tổng giám đốc HL (TGĐ HL); Giám đốc MD (GĐ MD); Quản lý (QL, chỉ Xem FIN-02) ở HL; Quản trị (QTV). Hệ thống tài khoản nạp sẵn (US-01).
 Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ làm theo cách bố trí ở issue #24 (BA đồng ý 18/12/2026) nên các case đó cũng kiểm trên màn hình. Tin Lark kiểm ở hộp thư email (chưa nối Lark).
@@ -68,6 +69,7 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 | Quy ước chung | FIN-02 mục 2.3: hỏi lại mật khẩu khi xác nhận (dòng 13), ký tự của Mã nguồn tiền (dòng 15), phân trang 50 dòng và sắp xếp (dòng 7), đổi công ty lúc đang mở biểu mẫu (dòng 9); dòng được chọn ở trang khác (QT-93 a) | 5/5 | H40, R57, R29, E25, R76, E26 |
 | Ngoài phạm vi | Hai người sửa cùng một nguồn tiền, loại tiền (FIN-01 mục 6 dòng 7): FIN-02 mục 2.3 dòng 6 không liệt kê hai bản ghi này | — | Không làm; lần lưu sau ghi đè như US-01 |
 | Lối vào | Mục Nguồn tiền ở trang Lối vào Danh mục (issue #12) | 2/2 | H18, R74 |
+| Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: hộp hỏi ngừng dùng loại tiền, hộp hỏi xóa loại tiền, hộp hỏi xóa nguồn tiền, câu 2c, tên đề nghị Thêm nguồn tiền (màn hình; tin), câu Sửa 1a, câu Sửa 1c, dòng ghi chú hộp gửi khi đổi người giữ quỹ, ngừng dùng, dùng lại | 11/11 câu | H98, H99, H100, R91, H101, H102, R92, R93, H103, H104, H105 |
 
 ## Case
 
@@ -182,7 +184,7 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 | E45 | 2b của Rút, 6f | Lệnh rút và lệnh xác nhận cùng một đề nghị gửi cùng lúc (e2e) | Chỉ một lệnh có hiệu lực; lệnh kia hiện câu Rút đề nghị 2b hoặc 6f; trạng thái nguồn tiền khớp với lệnh có hiệu lực | PASS |  |
 | R42 | Issue #20 | TCB-HL Ngừng dùng; xem dòng; lệnh gửi thẳng đổi người giữ quỹ | Menu ⋯ chỉ có Dùng lại và Xóa, không có Đổi người giữ quỹ; lệnh gửi thẳng không tạo đề nghị, câu số 5 của issue #25 | PASS | artifacts/R42-buoc-1-menu-ngung-dung.png |
 | R43 | Issue #20 | TCB-HL Ngừng dùng; lệnh gửi thẳng sửa chi nhánh, mức tồn quỹ | Không lưu, câu số 5 của issue #25 | PASS |  |
-| R43b | Issue #23 | VCB-HL Đang dùng; biểu mẫu Sửa; lệnh gửi thẳng đổi mã | Ô Mã chỉ xem; lệnh gửi thẳng không lưu, câu số 10 của issue #25 | PASS |  |
+| R43b | Issue #23 | VCB-HL Đang dùng; biểu mẫu Sửa; lệnh gửi thẳng đổi mã | Ô Mã chỉ xem; lệnh gửi thẳng không lưu, câu số 10 của issue #25 | BYPASS |  |
 | R44 | FIN-21 1d, QT-93 f | TM-HL chờ đổi người giữ quỹ; KTT xem dòng; lệnh gửi thẳng sửa, xóa, ngừng dùng, đổi người giữ quỹ lần nữa | Nút Sửa mờ, hiện "Đang chờ Tổng giám đốc xác nhận" khi di chuột; trong menu ⋯ các mục Đổi người giữ quỹ, Ngừng dùng, Xóa mờ, dưới tên có câu đó; lệnh gửi thẳng không lưu, câu 1d (đổi người giữ quỹ lần nữa: câu 1a) | PASS | artifacts/R44-buoc-1-sua-mo-khi-cho.png, artifacts/R44-buoc-2-menu-muc-mo.png |
 | R44b | QT-93 f, issue #20 | VCB-HL chờ ngừng dùng; lệnh gửi thẳng xóa, ngừng dùng lần nữa | Trong menu ⋯ mục Ngừng dùng, Xóa mờ, Đổi người giữ quỹ bấm được; xóa không lưu, câu 1d; ngừng dùng lần nữa câu 1a | PASS | artifacts/R44b-buoc-1-menu-cho-ngung-dung.png |
 | R45 | QT-37.7 c | VCB2-HL Chờ xác nhận (tạo); lệnh gửi thẳng sửa, xóa, ngừng dùng | Không đổi, câu 1d | PASS |  |
@@ -244,6 +246,17 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 | R80 | UC 4.2 1c | 1121 gắn với VCB-HL Đang dùng; ngừng dùng 1121 | Câu 1c nêu VCB-HL, 1121 vẫn Đang dùng | PASS |  |
 | R81 | UC 4.2 1c | 1121 dùng chung gắn với nguồn tiền của MD; người dùng HL không có Xem ở MD ngừng dùng 1121 | Bị chặn, danh sách chỉ ghi số lượng mục, không hiện mã | PASS |  |
 | R82 | QT-80 d, FIN-01 QT-36 | MD có Được kiêm nhiệm, TM-MD Đang dùng do KTT MD giữ; QTV bỏ đánh dấu | Không lưu, câu "Nguồn tiền Tiền mặt Mindra đang do kế toán giữ quỹ. Hãy đổi người giữ quỹ sang thủ quỹ trước" | PASS |  |
+| H98 | Chính 4, QT-93 d (TASK-1247) | USD Đang dùng, không còn nguồn tiền gắn; người có quyền Xóa bấm Ngừng dùng ở dòng USD, rồi bấm Không | Hộp hỏi ghi "Ngừng dùng loại tiền USD? Loại tiền này sẽ không chọn được trên chứng từ mới" (câu hỏi ở tiêu đề, vế sau ngay dưới), nút Ngừng dùng và Không; bấm Không thì USD vẫn Đang dùng | PASS | artifacts/H98-buoc-1-hop-hoi-ngung-dung-usd.png |
+| H99 | Chính 6, QT-93 d (TASK-1247) | EUR chưa được dùng; người có quyền Xóa bấm Xóa ở dòng EUR, rồi bấm Không | Hộp hỏi ghi "Xóa loại tiền EUR? Việc này không hoàn tác được", nút Xóa tô đỏ và Không; bấm Không thì EUR còn | PASS | artifacts/H99-buoc-1-hop-hoi-xoa-eur.png |
+| H100 | 4.16 Xóa bước 4, QT-93 d (TASK-1247) | VCB2-HL Đang dùng chưa có bút toán; người có quyền Xóa chọn Xóa ở dòng VCB2-HL, rồi bấm Không | Hộp hỏi ghi "Xóa nguồn tiền VCB2-HL? Việc này không hoàn tác được", nút Xóa tô đỏ và Không; bấm Không thì VCB2-HL còn | PASS | artifacts/H100-buoc-1-hop-hoi-xoa-nguon-tien.png |
+| H101 | Bảng 3.3 dòng 1, FIN-21 4.9 bước 2, 4 (TASK-1247) | KTT HL điền biểu mẫu thêm VCB3-HL, bấm Lưu, nhập lý do, bấm Gửi; TGĐ HL mở Quản trị › Xác nhận của Tổng giám đốc rồi mở đề nghị | Hộp gửi tự điền "Thêm nguồn tiền VCB3-HL của Hoàn Long"; cột loại đề nghị ở danh sách và dòng loại ở chi tiết ghi "Thêm nguồn tiền"; không chỗ nào còn "Tạo nguồn tiền" | PASS | artifacts/H101-buoc-1-hop-gui.png, artifacts/H101-buoc-2-da-gui.png, artifacts/H101-buoc-3-chi-tiet-tgd.png |
+| H102 | FIN-21 Bảng 3.1 dòng 1, 8 (TASK-1247) | Sau H101: xem hộp thư TGĐ HL; TGĐ HL xác nhận, xem hộp thư KTT HL. Lần khác, với VCB4-HL, TGĐ HL từ chối | Tin dòng 1 và hai tin dòng 8 (xác nhận, từ chối) gọi đề nghị là "Thêm nguồn tiền VCB3-HL của Hoàn Long" (lần từ chối: VCB4-HL); tin nhắc lại dòng 2 ghép tên bằng cùng một hàm, kiểm ở unit test | PASS | artifacts/H102-buoc-1-hai-ket-qua.png |
+| R91 | 2c (TASK-1247) | Người có quyền Xóa bấm Ngừng dùng ở dòng VND, bấm Ngừng dùng ở hộp hỏi | Hộp hỏi vẫn mở, ô báo ghi "VND là đồng tiền hạch toán nên không ngừng dùng được. Hãy giữ loại tiền này"; VND vẫn Đang dùng | PASS | artifacts/R91-buoc-1-chan-ngung-dung-vnd.png |
+| R92 | Sửa 1a (TASK-1247) | API: VCB-HL đã được Tổng giám đốc xác nhận; lệnh gửi thẳng đổi số tài khoản | Không lưu, mã lỗi nêu ô Số tài khoản; câu của mã lỗi: "Nguồn tiền đã được Tổng giám đốc xác nhận nên không sửa được Số tài khoản. Hãy thêm nguồn tiền mới nếu cần" (biểu mẫu khóa ô nên chữ kiểm ở unit test frontend) | PASS |  |
+| R93 | Sửa 1c (TASK-1247), thay R43b | VCB-HL Đang dùng; mở biểu mẫu Sửa; API: lệnh gửi thẳng đổi mã | Ô Mã chỉ xem; lệnh gửi thẳng không lưu; câu của mã lỗi: "Mã nguồn tiền không sửa được. Hãy thêm nguồn tiền mới nếu cần mã khác" (chữ kiểm ở unit test frontend) | PASS | artifacts/R93-buoc-1-o-ma-chi-xem.png |
+| H103 | Bảng 3.3 dòng 2 (TASK-1247) | TM-HL Đang dùng; KTT chọn Đổi người giữ quỹ, chọn người mới, bấm Lưu, rồi bấm Không ở hộp gửi | Hộp gửi có dòng ghi chú "Người giữ quỹ vẫn là người cũ cho tới khi Tổng giám đốc xác nhận"; bấm Không thì không có đề nghị | PASS | artifacts/H103-buoc-1-ghi-chu-doi-nguoi-giu-quy.png |
+| H104 | Bảng 3.3 dòng 3 (TASK-1247) | VCB-HL Đang dùng; người có quyền Xóa chọn Ngừng dùng, rồi bấm Không ở hộp gửi | Hộp gửi có dòng ghi chú "Nguồn tiền vẫn dùng được cho tới khi Tổng giám đốc xác nhận"; bấm Không thì không có đề nghị | PASS | artifacts/H104-buoc-1-ghi-chu-ngung-dung.png |
+| H105 | Bảng 3.3 dòng 4 (TASK-1247) | VCB2-HL Ngừng dùng, loại tiền và tài khoản kế toán Đang dùng; người có quyền Xóa chọn Dùng lại, rồi bấm Không ở hộp gửi | Hộp gửi có dòng ghi chú "Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận"; bấm Không thì không có đề nghị | PASS | artifacts/H105-buoc-1-ghi-chu-dung-lai.png |
 
 ## Ảnh chụp
 
@@ -259,3 +272,5 @@ Case ghi "API" kiểm thêm bằng lệnh gửi thẳng; phần Figma chưa vẽ
 
 - H93: BYPASS. Việc 00:00 của FIN-01 chưa gửi tin cho quản trị viên khi hồ sơ tới ngày nghỉ việc (FIN-01 QT-43.3 a). Đây là lỗi có sẵn ngoài story, đã ghi backlog harness, nên câu người giữ quỹ chưa có tin nào để gắn vào. Tin dòng 4 cho KTT dùng chung đường với H90, H91.
 - H97: BYPASS. Báo cáo ngoại lệ tháng của FIN-01 chưa có mục "Dòng cần chú ý" (lỗi có sẵn ngoài story, đã ghi backlog harness).
+- R43b: BYPASS. Đặc tả fb1f16c (4.16 Sửa 1c) ghi "Hãy thêm nguồn tiền mới nếu cần mã khác", thay chữ câu số 10 của issue #25; thay bằng R93. Kết quả PASS ngày 18/12/2026 là theo chữ cũ.
+- H50: chạy lại ngày 23/12/2026 bằng cách lùi thời điểm gửi đề nghị 5 ngày trong database rồi để việc nhắc chạy; tin nhắc gọi đề nghị là "Thêm nguồn tiền".
