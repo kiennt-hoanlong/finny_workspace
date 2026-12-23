@@ -2,11 +2,11 @@ Last run: PENDING
 Last synced: 2026-12-23
 
 <!-- Mode: Mixed (Browser cho màn hình; Integration cho dữ liệu nạp sẵn, lệnh gửi thẳng, đồng thời và phần ghi sổ của FIN-13) -->
-<!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.5, 4.19, 4.11 bước 1 và Bảng 4.11a dòng 7, QT-01, QT-02, QT-04, QT-24 đến QT-26, QT-63, QT-85, QT-90 đến QT-93, mục 2.3 (bản fb1f16c, 23/12/2026; issue #63); docs/tep-nap-san; sequences.md#14, #15 -->
+<!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.5, 4.19, 4.11 bước 1 và Bảng 4.11a dòng 7, QT-01, QT-02, QT-04, QT-24 đến QT-26, QT-63, QT-85, QT-90 đến QT-93, mục 2.3 (bản fb1f16c, 23/12/2026; câu trả lời issue #63, #69 đến #74; chủ dự án chốt 23/12/2026 về hai người sửa cùng một dòng); docs/tep-nap-san; sequences.md#14, #15 -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL), Mindra (MD) đang hoạt động, Công ty Y (CY) ngừng hoạt động. Kế toán trưởng (KTT: Xem, Tạo, Sửa, Xóa FIN-02 ở HL, MD, CY; lập và ghi sổ bút toán FIN-13 ở HL); Kế toán (KT: Xem, Sửa ở HL); Người thêm (NT: Xem, Tạo ở HL); Quản lý (QL: chỉ Xem ở HL); Nhân viên (NV0: không có ô Xem FIN-02); Quản trị (QT: vai trò Quản trị).
 Dữ liệu nạp sẵn: 195 tài khoản, 56 nghiệp vụ mẫu, 174 chỉ tiêu, 151 dòng gắn, 84 dòng nối. Tài khoản 64171 là tài khoản riêng của HL (dưới 6417); 1368 dùng chung đã Ngừng dùng. Nghiệp vụ mẫu tự thêm: NV060 (Nợ 331 / Có 1121), NV061 (Nợ 6427 / Có 1121 và Nợ 6421 / Có 1121), NV062 (Ngừng dùng, Nợ 331 / Có 1121), NV063 (Nợ 121 / Có 1121); NV008 nạp sẵn không có dòng tiền, NV012 nạp sẵn có Nợ 331 / Có 112.
-G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi tiết theo đối tác, Cộng, Ngắn hạn). N1 là dòng nối tự thêm Tiền ra, 331, NV060, chỉ tiêu 21. Case ghi "API" kiểm bằng lệnh gửi thẳng, "DB" kiểm trên database test. Câu báo ghi bằng mã nhánh của 4.5, 4.19, mã quy tắc hoặc mã MSG-CHUNG; mã #63, #69 đến #74 là issue ở finny-tai-lieu-ba mà case làm theo câu trả lời của BA (23/12/2026); #69 gồm cả dòng 13 đến 20.
+G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi tiết theo đối tác, Cộng, Ngắn hạn). N1 là dòng nối tự thêm Tiền ra, 331, NV060, chỉ tiêu 21. Case ghi "API" kiểm bằng lệnh gửi thẳng, "DB" kiểm trên database test. Câu báo ghi bằng mã nhánh của 4.5, 4.19, mã quy tắc hoặc mã MSG-CHUNG; mã #63, #69 đến #74 là issue ở finny-tai-lieu-ba mà case làm theo câu trả lời của BA (23/12/2026); #69 gồm cả dòng 13 đến 23.
 
 ## Coverage
 
@@ -44,7 +44,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | Trạng thái × thao tác | Dòng nối nạp sẵn, tự thêm × đổi chỉ tiêu, đổi ô khác, Xóa | 4/4 chuyển, 2/2 ô cấm | H29, H30, E37, H31, R48, R51, R50 |
 | Trạng thái × thao tác | Chỉ tiêu báo cáo: thêm, sửa, xóa chỉ tiêu | 0 chuyển, 3/3 ô cấm | R23 |
 | Phân quyền | KTT, KT, NT, QL, NV0, QT × nút và lệnh của hai màn; pháp nhân ngừng hoạt động; đổi pháp nhân giữa chừng; dùng chung giữa hai pháp nhân | 10/10 cột | H14, R25, R26, H20, H24, R27, R28, R29, E22, R30, E21, H19, H27 |
-| Đồng thời | Hai lệnh thêm cùng dòng gắn; hai lệnh thêm cùng dòng nối; hai người sửa một dòng nối (lần lượt, hai thẻ, cùng lúc); sửa dòng vừa bị xóa; xóa hai lần; hai người sửa một dòng gắn; thiếu mốc thời điểm mở | 10/10 | E16, E32, E39, E40, E42, E41, E18, R52, E17, R53 |
+| Đồng thời | Hai lệnh thêm cùng dòng gắn; hai lệnh thêm cùng dòng nối; hai người sửa một dòng nối (lần lượt, hai thẻ, cùng lúc); sửa dòng vừa bị xóa; xóa hai lần; hai người sửa một dòng gắn (lần lượt, hai thẻ, cùng lúc), xóa dòng gắn hoặc dòng nối vừa bị đổi; thiếu mốc thời điểm mở | 14/14 | E16, E32, E39, E40, E42, E41, E18, R52, E17, E57, R53 |
 | Phụ thuộc lỗi | Mất kết nối lúc lưu (không có phụ thuộc ngoài nào khác trên đường ghi) | 1/1 | R31 |
 | Mốc thời gian | Đổi bảng nối chỉ áp cho dòng tiền ghi sổ sau lúc đổi | 2/2 | H32, E44 |
 | Danh sách | Cây chỉ tiêu: ba mẫu, tìm, ba bộ lọc, trạng thái trống; bảng nối: hai bộ lọc, tìm, sắp cột, phân trang | 11/11 | H05, H06, H08, H12, H13, E05, E06, E07, H22, E23 |
@@ -60,6 +60,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | Đã trả lời | Issue #73: QT-26 đúng 7 số hiệu, 333 thêm hai cách; kỳ hạn cho 11 tài khoản và tài khoản con, Tương đương tiền cho 1281 và con | — | E04, E08, E09, E10, E12, E55, R08, R16 |
 | Đã trả lời | Issue #74: làm theo đặc tả; cột Người sửa gần nhất hiện họ tên và thời điểm | — | H21, H27 |
 | Đã trả lời | Issue #69 dòng 13 đến 20: câu khi thiếu Tài khoản, Cách lấy số, Dấu, Kỳ hạn và khi nhiều ô trống; tài khoản riêng, tài khoản Ngừng dùng ở dòng gắn; đối ứng ở B01; cách Theo chỉ tiêu lưu chuyển tiền gửi thẳng | — | R02, R01, R03, R56, R14, R15, R57, E52, E53, R11, R18 |
+| Đã trả lời | Issue #69 dòng 21 đến 23: tài khoản đối ứng, nghiệp vụ mẫu Ngừng dùng ở dòng nối | — | R38, R44, E54 |
 | Câu hỏi mở | Không có | — | — |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
@@ -115,8 +116,8 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | E14 | QT-25 | KTT ở chỉ tiêu 24 của B02 (đã có dòng nạp sẵn 635, Phát sinh Nợ không kể kết chuyển, đối ứng 335) thêm dòng giống hệt nhưng đối ứng 911 | Lưu được: khác tài khoản đối ứng thì không trùng | PENDING | |
 | E15 | QT-25 | KTT mở Sửa G1, không đổi gì, Lưu | Lưu được, không báo trùng với chính nó | PENDING | |
 | E16 | QT-25, 5a | API: hai lệnh thêm cùng một dòng (cùng chỉ tiêu, tài khoản, cách lấy số, đối ứng, kỳ hạn) gửi cùng lúc | Đúng một lệnh lưu, lệnh kia nhận câu 5a; database có đúng một dòng | PENDING | |
-| E17 | 2.3 dòng 6 | KT và KTT cùng mở Sửa G1; KT lưu Dấu Trừ, rồi KTT lưu Kỳ hạn Dài hạn | Cả hai lệnh lưu được, dòng mang giá trị của lệnh sau (2.3 dòng 6 không liệt kê dòng gắn tài khoản) | PENDING | |
-| E18 | 4.5 bước 6 | KT đang mở Sửa G1 thì KTT xóa G1; KT bấm Lưu | Không lưu, không tạo lại dòng; màn hình báo dòng không còn (MSG-CHUNG-10) | PENDING | |
+| E17 | 2.3 dòng 6, chốt 23/12/2026 | KT và KTT cùng mở Sửa G1; KT lưu Dấu Trừ, rồi KTT lưu Kỳ hạn Dài hạn; làm lại với KTT mở hai thẻ trình duyệt, lưu ở thẻ một rồi thẻ hai; API: hai lệnh sửa G1 cùng mốc thời điểm mở gửi cùng lúc | Lệnh sau không lưu, không ghi đè: dòng giữ giá trị của lệnh trước (Trừ, Ngắn hạn); màn hình hiện câu MSG-CHUNG-02 nêu dòng gắn, người đổi và thời điểm, hoặc MSG-CHUNG-03 khi chính mình đổi ở thẻ khác; hai lệnh cùng lúc thì đúng một lệnh lưu | PENDING | |
+| E18 | 4.5 bước 6, 2.3 dòng 6, chốt 23/12/2026 | KT đang mở Sửa G1 thì KTT xóa G1; KT bấm Lưu; làm lại: KTT mở hộp xóa G1, KT đổi G1, KTT bấm Xóa | Không lưu, không tạo lại dòng, hiện câu MSG-CHUNG-10 nêu người xóa và thời điểm; lần sau không xóa, hiện câu MSG-CHUNG-02 | PENDING | |
 | E19 | QT-93 i, 2.3 dòng 8 | Ở hộp Thêm dòng của cả hai màn: chưa nhập gì bấm Esc; đã chọn một ô rồi bấm Hủy, chọn Ở lại; bấm Hủy lần nữa, chọn Vẫn rời đi | Chưa nhập: đóng ngay; đã nhập: hỏi đúng câu MSG-CHUNG-37; Ở lại giữ dữ liệu đã nhập; Vẫn rời đi đóng hộp, không lưu gì | PENDING | |
 | E20 | QT-93 d, 2.3 dòng 8 | Ở hộp xóa dòng gắn và hộp xóa dòng nối: bấm Không; bấm Esc; nhấn Enter | Không và Esc đóng hộp, không xóa; Enter không xóa | PENDING | |
 | E21 | 2.3 dòng 9 | KTT mở Thêm dòng nối ở HL, sang thẻ khác chuyển pháp nhân sang MD, quay lại bấm Lưu | Không lưu, hiện câu của 2.3 dòng 9 | PENDING | |
@@ -152,9 +153,10 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | E51 | 4.2 nhánh 1c, #72 | KTT ở Hệ thống tài khoản ngừng dùng tài khoản 419 (chưa có bút toán; đang có một dòng nối và một dòng gắn nạp sẵn) | Ngừng dùng được, không bị hai danh mục này chặn; dòng nối và dòng gắn của 419 còn nguyên; ô chọn tài khoản ở hai biểu mẫu không còn 419 | PENDING | |
 | E52 | 4.5 quy tắc hiển thị, QT-04, #69 dòng 18 | KTT mở Thêm dòng gắn ở một chỉ tiêu của B01, xem ô Tài khoản | Có tài khoản dùng chung Đang dùng ở mọi cấp (131, 1281, 3411); không có 64171 (riêng) và 1368 (Ngừng dùng) | PENDING | |
 | E53 | #69 dòng 18, #72 | KTT ngừng dùng tài khoản 419; mở Sửa dòng nạp sẵn của B01 chỉ tiêu 415 (419, Dư Nợ), đổi Dấu, Lưu | Ô Tài khoản vẫn hiện 419; lưu được, câu Đã lưu: dòng đã gắn từ trước không bị chặn vì tài khoản Ngừng dùng | PENDING | |
-| E54 | 4.19 bước 6, #72 | Tài khoản 419 đã Ngừng dùng; KTT sửa dòng nạp sẵn Tiền ra, 419 sang chỉ tiêu 36 | Lưu được, câu Đã đổi; dòng giữ tài khoản 419 | PENDING | |
+| E54 | 4.19 bước 6, #72, #69 dòng 23 | Tài khoản 419 đã Ngừng dùng; KTT sửa dòng nạp sẵn Tiền ra, 419 sang chỉ tiêu 36 | Lưu được, câu Đã đổi; dòng giữ tài khoản 419 | PENDING | |
 | E55 | Bảng 4.5 dòng 6, #73 | DB dựng tài khoản dùng chung 12811 dưới 1281; API: thêm dòng 12811, Dư Nợ, Tương đương tiền; thêm dòng 3411, Dư Có, Dài hạn | Cả hai lưu được: tài khoản con theo tài khoản cấp trên, Tương đương tiền dùng được cho con của 1281 | PENDING | |
 | E56 | Bảng 4.11a dòng 7, #71 | KTT mở chi tiết NV001 rồi bấm Sửa; trên biểu mẫu thêm dòng Nợ 6427 / Có 1121 | Chi tiết và biểu mẫu của NV001 không có ô Chỉ tiêu lưu chuyển tiền; thêm dòng tiền thì ô hiện ra với 02 | PENDING | |
+| E57 | 2.3 dòng 6, chốt 23/12/2026 | KTT mở hộp xóa N1; KT đổi chỉ tiêu của N1 sang 07; KTT bấm Xóa dòng | Không xóa, hiện câu MSG-CHUNG-02 nêu dòng nối, người đổi và thời điểm; N1 còn với chỉ tiêu 07 | PENDING | |
 | R01 | 5c, #69 dòng 14 | KTT thêm dòng gắn, chọn tài khoản 111, bỏ trống Cách lấy số, Lưu | Không lưu, ô Cách lấy số đỏ, hiện câu 5c theo chữ "Chưa chọn Cách lấy số…" của #69 dòng 14; dữ liệu đã nhập còn trên biểu mẫu | PENDING | |
 | R02 | 5c, #69 dòng 13 | KTT thêm dòng gắn, bỏ trống Tài khoản, Lưu | Không lưu, ô Tài khoản đỏ, hiện câu "Chưa chọn Tài khoản…" của #69 dòng 13 | PENDING | |
 | R03 | Bảng 4.5 dòng 5, 6, #69 dòng 15 | API: thêm dòng gắn thiếu Dấu; thêm dòng gắn thiếu Kỳ hạn | Không lưu cả hai; trả câu "Chưa chọn Dấu…" và câu "Chưa chọn Kỳ hạn…" của #69 dòng 15 | PENDING | |
@@ -192,13 +194,13 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | R35 | 5a, QT-90 c | KTT thêm dòng Tiền ra, 331, không có nghiệp vụ mẫu, chỉ tiêu 07 | Không lưu, đúng câu 5a | PENDING | |
 | R36 | 5a, #69 | KTT thêm dòng Tiền vào, 515, NV051, chỉ tiêu 27 | Không lưu, câu 5a nêu nghiệp vụ mẫu NV051 (#69 dòng 6) | PENDING | |
 | R37 | 5b, QT-04 | API: thêm dòng nối với tài khoản đối ứng 64171 | Không lưu, đúng câu 5b nêu 64171 và Hoàn Long | PENDING | |
-| R38 | QT-02 b | API: thêm dòng nối với tài khoản 1368 (Ngừng dùng); với tài khoản không tồn tại | Từ chối cả hai, không lưu | PENDING | |
+| R38 | QT-02 b, #69 dòng 21 | API: thêm dòng nối với tài khoản 1368 (Ngừng dùng); với tài khoản không tồn tại | Không lưu cả hai; lệnh đầu trả câu tài khoản đã ngừng dùng nêu 1368 (#69 dòng 21); lệnh sau bị từ chối | PENDING | |
 | R39 | 5c, QT-90 b | API: thêm dòng nối với chỉ tiêu 20 | Không lưu, đúng câu 5c | PENDING | |
 | R40 | QT-90 b, #69 dòng 12 | API: thêm dòng nối với chỉ tiêu 60 | Không lưu, câu riêng "Chỉ tiêu 60 không nhận dòng nối…" của #69 dòng 12, không dùng câu 5c | PENDING | |
 | R41 | QT-90 b | API: thêm dòng nối với chỉ tiêu 111 của B01; với chỉ tiêu không tồn tại | Từ chối cả hai, không lưu | PENDING | |
 | R42 | 5d | API: thêm dòng Tiền ra, 331, NV008 | Không lưu, đúng câu 5d nêu NV008 và 331 | PENDING | |
 | R43 | 5d, #70 | KTT thêm dòng Tiền ra, 515, NV051, chỉ tiêu 07 | Không lưu, câu 5d: NV051 chỉ có dòng tiền vào đối ứng 515 | PENDING | |
-| R44 | QT-02 b | API: thêm dòng nối với NV062 (Ngừng dùng); với nghiệp vụ mẫu không tồn tại | Từ chối cả hai, không lưu | PENDING | |
+| R44 | QT-02 b, #69 dòng 22 | API: thêm dòng nối với NV062 (Ngừng dùng); với nghiệp vụ mẫu không tồn tại | Không lưu cả hai; lệnh đầu trả câu nghiệp vụ mẫu đã ngừng dùng nêu NV062 (#69 dòng 22); lệnh sau bị từ chối | PENDING | |
 | R45 | 5e | KTT thêm dòng nối, chỉ chọn Tài khoản đối ứng 121, Lưu | Không lưu; ô Chiều và ô Chỉ tiêu cùng đỏ; chỉ hiện câu của ô Chiều | PENDING | |
 | R46 | 5e | KTT thêm dòng nối, chọn Tiền ra và chỉ tiêu 07, bỏ trống Tài khoản đối ứng, Lưu | Không lưu; ô Tài khoản đối ứng đỏ; hiện câu của ô Tài khoản đối ứng | PENDING | |
 | R47 | 5e | KTT thêm dòng nối, chọn Tiền ra và 121, bỏ trống Chỉ tiêu, Lưu | Không lưu; ô Chỉ tiêu đỏ; hiện câu của ô Chỉ tiêu theo bản fb1f16c | PENDING | |

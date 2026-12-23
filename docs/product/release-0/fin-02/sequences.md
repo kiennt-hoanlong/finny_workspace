@@ -741,7 +741,7 @@ sequenceDiagram
 
 ## 14. Gắn tài khoản vào chỉ tiêu báo cáo
 
-Cây chỉ tiêu B01, B02, B03 được nạp sẵn và chỉ xem. Người dùng chỉ khai dòng gắn tài khoản của từng chỉ tiêu. Soát lại theo đặc tả bản fb1f16c (23/12/2026): cây dựng từ cột Chỉ tiêu cấp trên (QT-24 e); mọi chỉ tiêu B03 không có nút Thêm dòng, chỉ tiêu 60 không có dòng gắn (QT-91 c); lệnh gửi thẳng vào dòng tổng và chỉ tiêu B03 bị từ chối (QT-24 a). Theo trả lời của BA ở issue #69, #73 (23/12/2026, đặc tả chưa chép vào): QT-26 áp cho đúng 7 số hiệu, kỳ hạn sai với tài khoản thì không lưu.
+Cây chỉ tiêu B01, B02, B03 được nạp sẵn và chỉ xem. Người dùng chỉ khai dòng gắn tài khoản của từng chỉ tiêu. Soát lại theo đặc tả bản fb1f16c (23/12/2026): cây dựng từ cột Chỉ tiêu cấp trên (QT-24 e); mọi chỉ tiêu B03 không có nút Thêm dòng, chỉ tiêu 60 không có dòng gắn (QT-91 c); lệnh gửi thẳng vào dòng tổng và chỉ tiêu B03 bị từ chối (QT-24 a). Theo trả lời của BA ở issue #69, #73 (23/12/2026, đặc tả chưa chép vào): QT-26 áp cho đúng 7 số hiệu, kỳ hạn sai với tài khoản thì không lưu. Hai người sửa cùng một dòng gắn thì ai lưu trước được giữ (chủ dự án chốt 23/12/2026), như dòng nối ở biểu đồ 15.
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -771,6 +771,8 @@ sequenceDiagram
             F-->>U: Không xóa
         else Thiếu trường bắt buộc (5c)
             F-->>U: Không lưu, tô đỏ mọi ô còn trống, báo câu của ô trống đầu tiên: Tài khoản, Cách lấy số, Dấu, Kỳ hạn
+        else Dòng đã bị người khác sửa hoặc xóa từ lúc mở (2.3 dòng 6)
+            F-->>U: Không lưu, không ghi đè, báo ai đổi hoặc xóa và lúc nào
         else Trùng dòng đã có: cùng tài khoản, cách lấy số, tài khoản đối ứng, kỳ hạn (5a)
             F-->>U: Không lưu (QT-25)
         else Tài khoản lưỡng tính mà cách lấy số ngoài danh sách được chọn (5b)
@@ -794,7 +796,7 @@ sequenceDiagram
 
 ## 15. Bảng nối chỉ tiêu lưu chuyển tiền
 
-Bảng dùng chung cả nhóm và được nạp sẵn. Nửa dưới của biểu đồ là việc FIN-13 dùng bảng này khi một dòng tiền được ghi sổ (QT-90). Soát lại theo đặc tả bản fb1f16c (23/12/2026): thử tra có nút Xem chỉ tiêu và hai ô bắt buộc (3a, 3b), thiếu trường khi lưu báo theo thứ tự ô (5e). Thử tra và ô Chỉ tiêu lưu chuyển tiền của nghiệp vụ mẫu (4.11, Bảng 4.11a dòng 7) tra theo cùng thứ tự với lúc ghi sổ, trừ bậc do phân hệ lập chứng từ quy định. Theo trả lời của BA ở issue #69, #70 (23/12/2026, đặc tả chưa chép vào): chỉ tiêu 60 có câu riêng, 5d xét cùng chiều và tài khoản con.
+Bảng dùng chung cả nhóm và được nạp sẵn. Nửa dưới của biểu đồ là việc FIN-13 dùng bảng này khi một dòng tiền được ghi sổ (QT-90). Soát lại theo đặc tả bản fb1f16c (23/12/2026): thử tra có nút Xem chỉ tiêu và hai ô bắt buộc (3a, 3b), thiếu trường khi lưu báo theo thứ tự ô (5e). Thử tra và ô Chỉ tiêu lưu chuyển tiền của nghiệp vụ mẫu (4.11, Bảng 4.11a dòng 7) tra theo cùng thứ tự với lúc ghi sổ, trừ bậc do phân hệ lập chứng từ quy định. Theo trả lời của BA ở issue #69, #70 (23/12/2026, đặc tả chưa chép vào): chỉ tiêu 60 có câu riêng, 5d xét cùng chiều và tài khoản con, tài khoản đối ứng và nghiệp vụ mẫu đã ngừng dùng gửi thẳng có câu riêng (dòng 21, 22), dòng nối đã có thì vẫn đổi được chỉ tiêu (dòng 23).
 
 ```mermaid
 %%{init: {"sequence": {"mirrorActors": false}}}%%
@@ -830,7 +832,7 @@ sequenceDiagram
     Note over F,U: Dòng nạp sẵn chỉ đổi được chỉ tiêu. Dòng tự thêm đổi được mọi ô
     alt Trùng dòng đã có ở cả ba ô: chiều, tài khoản đối ứng, nghiệp vụ mẫu (5a)
         F-->>U: Không lưu
-    else Tài khoản đối ứng là tài khoản riêng (5b)
+    else Tài khoản đối ứng là tài khoản riêng (5b), hoặc chọn mới tài khoản, nghiệp vụ mẫu đã ngừng dùng (issue #69 dòng 21, 22)
         F-->>U: Không lưu (QT-04)
     else Chỉ tiêu là dòng tổng (5c), hoặc là chỉ tiêu 60 (issue #69 dòng 12)
         F-->>U: Không lưu
