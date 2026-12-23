@@ -121,11 +121,11 @@ describe('LoginAttemptList', () => {
     const table = await screen.findByRole('table');
     const methodOf = (email: string) =>
       within(within(table).getByText(email).closest('tr') as HTMLElement).getAllByRole('cell')[3];
-    expect(methodOf('tuananh@hoanlong.vn')).toHaveTextContent(/^Mật khẩu$/);
+    expect(methodOf('tuananh@hoanlong.vn')).toHaveTextContent(/^Tài khoản Finny$/);
     expect(methodOf('minhchau@mindra.vn')).toHaveTextContent(/^Qua Lark$/);
     // The cards of a phone stay as they were.
     const cards = within(screen.getByRole('list'));
-    expect(cards.queryByText(/Mật khẩu|Qua Lark/)).not.toBeInTheDocument();
+    expect(cards.queryByText(/Tài khoản Finny|Qua Lark/)).not.toBeInTheDocument();
   });
 
   it('names the column and both methods in English (US-08 E36)', async () => {
@@ -133,7 +133,7 @@ describe('LoginAttemptList', () => {
 
     const table = within(await screen.findByRole('table'));
     expect(table.getByRole('columnheader', { name: 'Login method' })).toBeInTheDocument();
-    expect(table.getByText('Password')).toBeInTheDocument();
+    expect(table.getByText('Finny account')).toBeInTheDocument();
     expect(table.getByText('Via Lark')).toBeInTheDocument();
   });
 
