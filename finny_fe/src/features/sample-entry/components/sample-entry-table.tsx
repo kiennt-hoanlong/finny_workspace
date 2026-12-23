@@ -44,9 +44,9 @@ const ACTION_KEYS: Record<TSampleEntryAction, string> = {
 };
 
 /**
- * The entries (4.11 bước 1; Figma a5): code, name, voucher type, expense item, cash flow
- * lines (issue #55), number of lines, "Nạp sẵn" or "Tự thêm", status, then "Ngừng dùng" or "Dùng lại" and "Xóa". The code opens the
- * detail, where "Sửa" is.
+ * The entries (4.11 bước 1; Figma a5): code, name, voucher type, expense item, cash flow lines
+ * (issue #55), number of lines, "Nạp sẵn" or "Tự thêm", status, then "Ngừng dùng" or "Dùng lại" and
+ * "Xóa". The code opens the detail, where "Sửa" is.
  */
 export const SampleEntryTable = ({
   rows,

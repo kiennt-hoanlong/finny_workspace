@@ -1,6 +1,12 @@
 import { CASH_FLOW_MAPPING_REQUIRED_FIELDS, EApiErrorCode } from '@finny/shared';
 
-import { formatVnMomentText, getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import {
+  formatVnMomentText,
+  getErrorTextKey,
+  isApiError,
+  isConnectionLost,
+  pickMentionValues,
+} from '@/lib';
 
 import { composeMappingName } from './cash-flow-mapping-view';
 
@@ -102,7 +108,7 @@ export const getCashFlowMappingErrorText = (
   context: ICashFlowMappingErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (error instanceof TypeError) return t('error.offline');
+  if (isConnectionLost(error)) return t('error.connectionLost');
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
   const { code } = error;
   if (STALE_CODES.has(code)) return describeStaleRow(error, context);

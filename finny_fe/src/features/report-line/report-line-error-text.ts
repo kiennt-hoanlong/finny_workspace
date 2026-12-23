@@ -1,6 +1,12 @@
 import { EApiErrorCode, REPORT_LINE_ACCOUNT_REQUIRED_FIELDS } from '@finny/shared';
 
-import { formatVnMomentText, getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import {
+  formatVnMomentText,
+  getErrorTextKey,
+  isApiError,
+  isConnectionLost,
+  pickMentionValues,
+} from '@/lib';
 
 import type { TFunction } from 'i18next';
 
@@ -85,7 +91,7 @@ export const getReportLineErrorText = (
   context: IReportLineErrorTextContext,
 ): string => {
   const { t, tAccount, tCommon, companyName, isAdministrator } = context;
-  if (error instanceof TypeError) return t('error.offline');
+  if (isConnectionLost(error)) return t('error.connectionLost');
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
   const { code, mentions } = error;
   if (SOMEONE_ELSE_CODES.has(code)) return describeSomeoneElse(error, context);

@@ -122,7 +122,7 @@
   },
   "error": {
     "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "offline": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
     "WORKING_COMPANY_CHANGED": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "required": {
       "accountId": "Chưa chọn Tài khoản. Hãy chọn Tài khoản",

@@ -99,9 +99,10 @@ describe('getReportLineErrorText (UC 4.5)', () => {
   });
 
   it('R31 says a save that did not reach Finny was not saved (MSG-CHUNG-34)', () => {
-    expect(textOf(new TypeError('offline'))).toBe(
-      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
-    );
+    const lost =
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
+    expect(textOf(new TypeError('offline'))).toBe(lost);
+    expect(textOf(refusal(EApiErrorCode.UpstreamUnavailable, [], 502))).toBe(lost);
   });
 
   it('E21 says the working company changed since the form opened (2.3 dòng 9)', () => {

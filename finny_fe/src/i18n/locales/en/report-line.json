@@ -122,7 +122,7 @@
   },
   "error": {
     "cut": "{{field}} takes at most {{max}} characters, the rest was cut. Check it again",
-    "offline": "Finny could not be reached. Nothing was saved. Check the network, then press Save again",
+    "connectionLost": "Finny could not be reached. Nothing was saved. Check the network, then press Save again",
     "WORKING_COMPANY_CHANGED": "You have moved to another legal entity. Open the form again at the one to save in",
     "required": {
       "accountId": "No Account chosen. Choose an Account",

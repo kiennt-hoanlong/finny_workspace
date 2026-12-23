@@ -118,9 +118,10 @@ describe('getCashFlowMappingErrorText (UC 4.19)', () => {
   });
 
   it('R31 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
-    expect(textOf(new TypeError('Failed to fetch'))).toBe(
-      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
-    );
+    const lost =
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
+    expect(textOf(new TypeError('Failed to fetch'))).toBe(lost);
+    expect(textOf(refusal(EApiErrorCode.UpstreamUnavailable, [], 502))).toBe(lost);
   });
 
   it('R29 has the administrator role read its own sentence', () => {
