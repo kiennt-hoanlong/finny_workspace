@@ -136,6 +136,7 @@
     "SAMPLE_ENTRY_STATUS_CHANGED": "Sample transaction {{code}} is {{status}}. Please reload the page to see its status",
     "SAMPLE_ENTRY_CHANGED": "Sample transaction {{code}} was changed by {{name}}, {{role}}, at {{time}}. Please reload the page to see the latest version",
     "SAMPLE_ENTRY_CHANGED_NO_ROLE": "Sample transaction {{code}} was changed by {{name}} at {{time}}. Please reload the page to see the latest version",
+    "SAMPLE_ENTRY_CHANGED_BY_YOU": "You just changed sample transaction {{code}} in another browser tab at {{time}}. Reload the page to see the latest version",
     "SAMPLE_ENTRY_REMOVED": "Sample transaction {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Please reload the page",
     "SAMPLE_ENTRY_REMOVED_NO_ROLE": "Sample transaction {{code}} was deleted by {{name}} at {{time}}. Please reload the page",
     "SAMPLE_ENTRY_CODE_LOCKED": "This item is locked or preloaded and cannot be changed. Please keep it as it is"

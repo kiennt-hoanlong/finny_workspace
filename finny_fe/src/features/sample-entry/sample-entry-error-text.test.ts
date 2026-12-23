@@ -104,6 +104,14 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
     ).toBe('Nghiệp vụ mẫu NV060 đã được Nguyễn Văn A xóa lúc 10:05 12/01/2027. Hãy tải lại trang');
   });
 
+  it('E32 MSG-CHUNG-03 says the user saved the entry in another tab, and when', () => {
+    expect(
+      textOf(EApiErrorCode.SampleEntryChangedByYou, ['NV060', '2027-01-12T03:05:00.000Z']),
+    ).toBe(
+      'Bạn vừa đổi nghiệp vụ mẫu NV060 ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    );
+  });
+
   it('R46 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
     const lost =
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';

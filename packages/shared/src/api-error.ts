@@ -843,6 +843,8 @@ export const EApiErrorCode = {
   SampleEntryStatusChanged: 'SAMPLE_ENTRY_STATUS_CHANGED',
   /** Someone else saved it after the form read it. `mentions`: as `ExpenseItemChanged`. */
   SampleEntryChanged: 'SAMPLE_ENTRY_CHANGED',
+  /** The caller saved it in another tab after the form read it. `mentions`: the code, when. */
+  SampleEntryChangedByYou: 'SAMPLE_ENTRY_CHANGED_BY_YOU',
   /**
    * Someone else deleted it after the form read it (MSG-CHUNG-10). `mentions`: the code, who, their
    * role, when.

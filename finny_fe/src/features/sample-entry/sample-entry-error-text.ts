@@ -84,6 +84,10 @@ export const getSampleEntryErrorText = (
   if (code === EApiErrorCode.SampleEntryChanged) {
     return describeActor('SAMPLE_ENTRY_CHANGED', mentions, context);
   }
+  if (code === EApiErrorCode.SampleEntryChangedByYou) {
+    const [entry = '', time = ''] = mentions;
+    return t(`error.${code}`, { code: entry, time: formatVnMomentText(time) });
+  }
   if (code === EApiErrorCode.SampleEntryRemoved) {
     return describeActor('SAMPLE_ENTRY_REMOVED', mentions, context);
   }

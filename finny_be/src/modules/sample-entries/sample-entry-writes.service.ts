@@ -303,6 +303,13 @@ export class SampleEntryWritesService {
       companyId: null,
       actions: [EAuditAction.Update, EAuditAction.Create],
     });
+    // MSG-CHUNG-03: the caller's own save, in another tab.
+    if (line?.actorId && line.actorId === context.actorId) {
+      throw sampleEntryRefusal({
+        code: EApiErrorCode.SampleEntryChangedByYou,
+        mentions: [row.code, line.occurredAt.toISOString()],
+      });
+    }
     throw sampleEntryRefusal({
       code: EApiErrorCode.SampleEntryChanged,
       mentions: [row.code, ...(await this.describeActor(tx, line, row.updatedAt, context))],

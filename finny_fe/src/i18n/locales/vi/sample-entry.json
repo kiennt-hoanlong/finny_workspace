@@ -136,6 +136,7 @@
     "SAMPLE_ENTRY_STATUS_CHANGED": "Nghiệp vụ mẫu {{code}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới",
     "SAMPLE_ENTRY_CHANGED": "Nghiệp vụ mẫu {{code}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "SAMPLE_ENTRY_CHANGED_NO_ROLE": "Nghiệp vụ mẫu {{code}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "SAMPLE_ENTRY_CHANGED_BY_YOU": "Bạn vừa đổi nghiệp vụ mẫu {{code}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
     "SAMPLE_ENTRY_REMOVED": "Nghiệp vụ mẫu {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
     "SAMPLE_ENTRY_REMOVED_NO_ROLE": "Nghiệp vụ mẫu {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
     "SAMPLE_ENTRY_CODE_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên"

@@ -371,15 +371,31 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
 
   it('E08 refuses a save over a newer one, naming who saved it', async () => {
     const entry = await added({ code: 'NV060' });
-    await edit(ktt, entry, { name: 'Bản A' });
+    const editor = await sessionWith([
+      [Fin02, View],
+      [Fin02, Update],
+    ]);
+    expect((await edit(editor, entry, { name: 'Bản A' })).status).toBe(200);
 
     const late = await edit(ktt, entry, { name: 'Bản B' });
 
     expect(codeOf(late)).toBe(EApiErrorCode.SampleEntryChanged);
-    expect(mentionsOf(late).slice(0, 2)).toEqual(['NV060', group.people.chiefAccountant.name]);
+    expect(mentionsOf(late).slice(0, 2)).toEqual(['NV060', group.people.salesHead.name]);
     expect((await app.prisma.sampleEntry.findUniqueOrThrow({ where: { id: entry.id } })).name).toBe(
       'Bản A',
     );
+  });
+
+  it('E32 refuses a save over a newer one of the same person, in another tab (MSG-CHUNG-03)', async () => {
+    const entry = await added({ code: 'NV060' });
+    const newer = entryOf(await edit(ktt, entry, { name: 'Bản A' }));
+
+    const late = await edit(ktt, entry, { name: 'Bản B' });
+
+    expect([late.status, codeOf(late)]).toEqual([409, EApiErrorCode.SampleEntryChangedByYou]);
+    expect(mentionsOf(late)).toEqual(['NV060', expect.any(String)]);
+    const stored = entryOf(await app.api.get(`/sample-entries/${entry.id}`, { token: ktt.token }));
+    expect(stored).toEqual(newer);
   });
 
   it('R27 an edit of a deleted entry names who deleted it', async () => {

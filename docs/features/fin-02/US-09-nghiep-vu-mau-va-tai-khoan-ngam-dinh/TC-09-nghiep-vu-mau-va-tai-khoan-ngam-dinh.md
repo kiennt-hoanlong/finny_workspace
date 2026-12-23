@@ -151,6 +151,7 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 | H24 | Bảng 4.11a dòng 1 | KTT mở Sửa NV001 (nạp sẵn), rồi NV061 (tự thêm, đã có bút toán) | Ô Mã chỉ xem ở cả hai; ô Tên và các dòng định khoản vẫn sửa được; Lưu được với mã cũ | PASS | artifacts/H24-buoc-1-o-ma-chi-xem-nv001.png, artifacts/H24-buoc-1-o-ma-chi-xem-nv061.png |
 | E31 | Bảng 4.11a dòng 1 | KTT mở Sửa NV060 (tự thêm, chưa dùng), đổi mã thành "NV-THUE_1.A"; Lưu | Lưu được, câu "Đã lưu nghiệp vụ mẫu NV-THUE_1.A"; mã gồm chữ không dấu, số và - _ . được nhận | PASS | artifacts/E31-buoc-1-doi-ma.png |
 | R48 | QT-93 h | API: sửa NV001 đổi mã thành NV001A; sửa NV061 đổi mã thành NV061A | Từ chối cả hai, câu QT-93 h, không lưu | PASS |  |
+| E32 | 2.3 dòng 6, MSG-CHUNG-03 | KTT mở sửa NV060; cùng tài khoản đó sửa và lưu NV060 ở thẻ khác; quay lại thẻ cũ bấm Lưu | Không lưu, câu "Bạn vừa đổi nghiệp vụ mẫu NV060 ở thẻ trình duyệt khác lúc {giờ ngày}. Hãy tải lại trang để xem bản mới nhất"; dữ liệu của thẻ mới giữ nguyên | PASS | artifacts/E32-buoc-1-vua-doi-o-the-khac.png |
 
 ## Ảnh chụp
 
@@ -171,3 +172,4 @@ Tài khoản ngầm định: D1 chung "PC, Tiền, Có 1111"; D2 riêng HL "tr�
 - H23: NV030 dòng 1 sửa từ Có 511 thành Có 5113 ngày 23/12/2026 theo tệp nạp sẵn của BA (bản d246e9e); test seed kiểm thêm hai dòng của NV030, PASS.
 - H23, quyết định của user 23/12/2026: 24 nghiệp vụ nạp sẵn trỏ vào tài khoản cha 111, 112, 334 giữ như tệp BA, không đổi sang tài khoản con. Khi dùng gợi ý, người lập chọn tài khoản con; bút toán còn tài khoản cha thì không lưu được, kể cả nháp, câu báo LINE_ACCOUNT_NOT_POSTABLE (FIN-02 QT-07, FIN-13 QT-14b).
 - Ngày 23/12/2026 chạy lại toàn bộ case trên app sau khi rebase lên develop 31d776f.
+- E32 thêm ngày 23/12/2026 khi đối chiếu với đặc tả gốc: trước đó app chặn đúng nhưng hiện câu của người khác sửa.
