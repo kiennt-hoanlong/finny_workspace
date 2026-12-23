@@ -125,7 +125,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
         },
       ]);
       await waitFor(() => expect(router.state.location.pathname).toBe(`${LIST}/vt-gbn`));
-      expect(await screen.findByRole('cell', { name: 'Mọi công ty' })).toBeInTheDocument();
+      expect(await screen.findByRole('cell', { name: 'Mọi pháp nhân' })).toBeInTheDocument();
     });
 
     it('R02, R03, R05 refuse an empty code, name and retention before sending', async () => {
@@ -207,29 +207,33 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
     it('R01 shows 3a under the code', async () => {
       renderType(null);
       server.use(
-        http.post('*/api/backend/voucher-types', () => refuse(EApiErrorCode.VoucherTypeCodeTaken)),
+        http.post('*/api/backend/voucher-types', () =>
+          refuse(EApiErrorCode.VoucherTypeCodeTaken, ['PC']),
+        ),
       );
       await fillNewType();
       await press('Lưu');
 
       expect(
-        await screen.findByText('Mã loại chứng từ đã tồn tại. Hãy nhập mã khác'),
+        await screen.findByText('Mã loại chứng từ PC đã có. Hãy nhập mã loại chứng từ khác'),
       ).toBeInTheDocument();
     });
 
     it('R01 drops 3a once the code is typed again', async () => {
       renderType(null);
       server.use(
-        http.post('*/api/backend/voucher-types', () => refuse(EApiErrorCode.VoucherTypeCodeTaken)),
+        http.post('*/api/backend/voucher-types', () =>
+          refuse(EApiErrorCode.VoucherTypeCodeTaken, ['PC']),
+        ),
       );
       await fillNewType();
       await press('Lưu');
-      await screen.findByText('Mã loại chứng từ đã tồn tại. Hãy nhập mã khác');
+      await screen.findByText('Mã loại chứng từ PC đã có. Hãy nhập mã loại chứng từ khác');
 
       await userEvent.type(screen.getByLabelText('Mã loại chứng từ'), 'X');
 
       expect(
-        screen.queryByText('Mã loại chứng từ đã tồn tại. Hãy nhập mã khác'),
+        screen.queryByText('Mã loại chứng từ PC đã có. Hãy nhập mã loại chứng từ khác'),
       ).not.toBeInTheDocument();
     });
   });
@@ -348,7 +352,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       const dialog = await screen.findByRole('dialog', { name: 'Chưa có quy chế về chứng từ' });
       expect(
         within(dialog).getByText(
-          'Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ ở Hoàn Long và 1 công ty khác. Hãy khai báo quy chế hoặc chọn Vẫn lưu',
+          'Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ ở Hoàn Long và 1 pháp nhân khác. Hãy khai báo quy chế hoặc chọn Vẫn lưu',
         ),
       ).toBeInTheDocument();
       fireEvent.keyDown(document, { key: 'Escape' });
@@ -428,7 +432,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
           },
         ),
       );
-      await press('Sửa', await screen.findByRole('row', { name: /Mọi công ty/ }));
+      await press('Sửa', await screen.findByRole('row', { name: /Mọi pháp nhân/ }));
       const dialog = screen.getByRole('dialog', { name: 'Sửa quy định chung của Phiếu chi' });
       await userEvent.click(within(dialog).getByLabelText('Cần đính kèm'));
       await userEvent.type(within(dialog).getByLabelText('Ghi chú'), 'Lưu bản giấy');
@@ -446,7 +450,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
           HttpResponse.json(makeAttachmentRule({ attachmentRequired: false })),
         ),
       );
-      await press('Sửa', await screen.findByRole('row', { name: /Mọi công ty/ }));
+      await press('Sửa', await screen.findByRole('row', { name: /Mọi pháp nhân/ }));
       const dialog = screen.getByRole('dialog', { name: 'Sửa quy định chung của Phiếu chi' });
       await userEvent.click(within(dialog).getByLabelText('Cần đính kèm'));
       await press('Lưu', dialog);
@@ -470,10 +474,10 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       const dialog = screen.getByRole('dialog', { name: 'Thêm quy định riêng' });
       await press('Lưu', dialog);
       expect(
-        await within(dialog).findByText('Chưa chọn Công ty. Hãy chọn Công ty'),
+        await within(dialog).findByText('Chưa chọn Pháp nhân. Hãy chọn Pháp nhân'),
       ).toBeInTheDocument();
 
-      await choose('Công ty', 'Hoàn Long', dialog);
+      await choose('Pháp nhân', 'Hoàn Long', dialog);
       await press('Lưu', dialog);
 
       expect(
@@ -495,7 +499,7 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       );
       await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy định riêng' }));
       const dialog = screen.getByRole('dialog', { name: 'Thêm quy định riêng' });
-      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Công ty' }));
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Pháp nhân' }));
       expect(screen.queryByRole('option', { name: 'Mindra' })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('option', { name: 'Hoàn Long' }));
       await press('Lưu', dialog);

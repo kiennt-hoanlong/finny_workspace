@@ -279,21 +279,27 @@ interface IDateParts {
   month: number | null;
 }
 
-const isMonth = (text: string): boolean => Number(text) >= 1 && Number(text) <= 12;
-const isFullYear = (text: string): boolean => /^(19|20)\d\d$/.test(text);
+export const isNumberingMonth = (text: string): boolean => Number(text) >= 1 && Number(text) <= 12;
+export const isNumberingFullYear = (text: string): boolean => /^(19|20)\d\d$/.test(text);
 
 /** A group of digits before the sequence: a year, a year and month, or nothing it can read. */
-const readDateGroup = (digits: string): { pieces: ENumberingPart[]; date: IDateParts } | null => {
-  if (digits.length === 4 && isFullYear(digits)) {
+export const readNumberingDateGroup = (
+  digits: string,
+): { pieces: ENumberingPart[]; date: IDateParts } | null => {
+  if (digits.length === 4 && isNumberingFullYear(digits)) {
     return { pieces: [ENumberingPart.Year], date: { year: Number(digits), month: null } };
   }
-  if (digits.length === 6 && isFullYear(digits.slice(0, 4)) && isMonth(digits.slice(4))) {
+  if (
+    digits.length === 6 &&
+    isNumberingFullYear(digits.slice(0, 4)) &&
+    isNumberingMonth(digits.slice(4))
+  ) {
     return {
       pieces: [ENumberingPart.Year, ENumberingPart.Month],
       date: { year: Number(digits.slice(0, 4)), month: Number(digits.slice(4)) },
     };
   }
-  if (digits.length === 4 && isMonth(digits.slice(2))) {
+  if (digits.length === 4 && isNumberingMonth(digits.slice(2))) {
     return {
       pieces: [ENumberingPart.ShortYear, ENumberingPart.Month],
       date: { year: 2000 + Number(digits.slice(0, 2)), month: Number(digits.slice(2)) },
@@ -348,7 +354,7 @@ export const readLatestNumber = (
       prefix = group;
       pieces.push({ kind: 'part', part: ENumberingPart.Prefix });
     } else if (/^\d+$/.test(group)) {
-      const read = readDateGroup(group);
+      const read = readNumberingDateGroup(group);
       if (read === null || date.year !== null) {
         return null;
       }

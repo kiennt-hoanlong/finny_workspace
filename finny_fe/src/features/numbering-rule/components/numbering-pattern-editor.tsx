@@ -1,26 +1,14 @@
-import { useState } from 'react';
-
-import {
-  ENumberingIssue,
-  ENumberingPart,
-  NUMBERING_SEPARATORS,
-  parseNumberingPattern,
-} from '@finny/shared';
+import { ENumberingIssue, ENumberingPart, NUMBERING_SEPARATORS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Button, cn, FieldError, IconButton, XIcon } from '@mindra-ui';
 
-import {
-  appendNumberingPieces,
-  findRepeatedPart,
-  getNumberingIssueKey,
-  getPatternParts,
-  getSeparatorName,
-} from '../numbering-view';
+import { getNumberingIssueKey, getPatternParts, getSeparatorName } from '../numbering-view';
+import { usePatternTyping } from '../use-pattern-typing';
 import styles from './numbering-rule.module.css';
 
 import type { TNumberingPiece } from '@finny/shared';
-import type { KeyboardEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent } from 'react';
 
 interface INumberingPatternEditorProps {
   /** The id of the typing box, for the label of the field. */
@@ -33,9 +21,6 @@ interface INumberingPatternEditorProps {
 }
 
 const PARTS = Object.values(ENumberingPart);
-
-const isSeparator = (text: string): boolean =>
-  (NUMBERING_SEPARATORS as readonly string[]).includes(text);
 
 /** A key per piece: a part appears once, a separator by how many came before it. */
 const keyPieces = (pieces: readonly TNumberingPiece[]) =>
@@ -51,8 +36,8 @@ const keyPieces = (pieces: readonly TNumberingPiece[]) =>
 /**
  * The "Mẫu số" field of 4.17 bước 4 (QT-71): one chip per piece with an x, Backspace removes the
  * last one; a button inserts each part, dimmed once the pattern holds it; separators go in as many
- * times as wanted. A pattern typed in tokens is checked as it goes in: a part twice is refused at
- * once with 5h.
+ * times as wanted. A pattern may also be typed or pasted, in tokens or as a number written out
+ * ("PC-2027-00001"): a part twice is refused at once with 5h.
  */
 export const NumberingPatternEditor = ({
   id,
@@ -62,43 +47,25 @@ export const NumberingPatternEditor = ({
   disabled = false,
 }: INumberingPatternEditorProps) => {
   const { t } = useTranslation('numberingRule');
-  const [typed, setTyped] = useState('');
-  const [repeated, setRepeated] = useState<ENumberingPart | null>(null);
-  const pieces = parseNumberingPattern(value) ?? [];
-  const parts = getPatternParts(pieces);
+  const typing = usePatternTyping(value, onChange);
+  const { pieces, repeated } = typing;
+  const parts = getPatternParts(typing.allPieces);
   const errorId = `${id}-repeated`;
 
-  const insert = (added: TNumberingPiece[]): boolean => {
-    const part = findRepeatedPart(pieces, added);
-    setRepeated(part ?? null);
-    if (part === undefined) onChange(appendNumberingPieces(value, added));
-    return part === undefined;
-  };
-  const remove = (index: number): void => {
-    setRepeated(null);
-    onChange(
-      appendNumberingPieces(
-        '',
-        pieces.filter((_, position) => position !== index),
-      ),
-    );
-  };
-  const handleTyped = (text: string): void => {
-    if (isSeparator(text)) {
-      insert([{ kind: 'separator', text }]);
-      return;
-    }
-    setTyped(text);
+  const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const { nativeEvent } = event;
+    const isPasted =
+      nativeEvent instanceof InputEvent && nativeEvent.inputType === 'insertFromPaste';
+    typing.type(event.target.value, isPasted);
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Backspace' && typed === '' && pieces.length > 0) {
+    if (event.key === 'Backspace' && typing.text === '' && pieces.length > 0) {
       event.preventDefault();
-      remove(pieces.length - 1);
+      typing.remove(pieces.length - 1);
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      const added = parseNumberingPattern(typed);
-      if (added && insert(added)) setTyped('');
+      typing.commit();
     }
   };
   const describePiece = (piece: TNumberingPiece): string =>
@@ -117,7 +84,7 @@ export const NumberingPatternEditor = ({
             <IconButton
               aria-label={t('editor.remove', { name: describePiece(piece) })}
               disabled={disabled}
-              onClick={() => remove(position)}
+              onClick={() => typing.remove(position)}
               size="sm"
               variant="ghost"
             >
@@ -131,9 +98,9 @@ export const NumberingPatternEditor = ({
           className={styles.patternInput}
           disabled={disabled}
           id={id}
-          onChange={(event) => handleTyped(event.target.value)}
+          onChange={handleChange}
           onKeyDown={handleKeyDown}
-          value={typed}
+          value={typing.text}
         />
       </div>
       <div className={styles.insertButtons}>
@@ -141,7 +108,7 @@ export const NumberingPatternEditor = ({
           <Button
             key={part}
             disabled={disabled || parts.includes(part)}
-            onClick={() => insert([{ kind: 'part', part }])}
+            onClick={() => typing.insert({ kind: 'part', part })}
             size="sm"
             type="button"
             variant="outline"
@@ -154,7 +121,7 @@ export const NumberingPatternEditor = ({
             key={text}
             aria-label={t('editor.insert', { name: t(`separator.${getSeparatorName(text)}`) })}
             disabled={disabled}
-            onClick={() => insert([{ kind: 'separator', text }])}
+            onClick={() => typing.insert({ kind: 'separator', text })}
             size="sm"
             type="button"
             variant="outline"

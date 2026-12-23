@@ -225,7 +225,9 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       renderNumbering({ screen: { rows: [] } });
 
       expect(
-        await screen.findByText('Không tìm thấy quy tắc phù hợp. Hãy đổi bộ lọc'),
+        await screen.findByText(
+          'Không tìm thấy quy tắc đánh số phù hợp. Hãy đổi từ khóa hoặc bộ lọc',
+        ),
       ).toBeInTheDocument();
     });
 
@@ -281,7 +283,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       const sent = answerWrite('put', 'setup', saved);
       const dialog = await openSetup('Phiếu thu');
 
-      expect(within(dialog).getByLabelText('Công ty')).toHaveValue('Hoàn Long');
+      expect(within(dialog).getByLabelText('Pháp nhân')).toHaveValue('Hoàn Long');
       expect(within(dialog).getByLabelText('Loại chứng từ')).toHaveValue('Phiếu thu');
       const ways = await within(dialog).findAllByRole('radio');
       expect(ways.map((way) => way.closest('label')?.textContent)).toEqual([
@@ -399,6 +401,53 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       expect(
         within(dialog).getByText('Mẫu số có hai Năm 4 số. Hãy bỏ bớt một'),
       ).toBeInTheDocument();
+    });
+
+    it.each(['paste', 'type'] as const)(
+      'BA-Q-079 refuses "PC-2027-2027" at once with 5h: %s',
+      async (way) => {
+        renderNumbering();
+        const dialog = await openSetup('Phiếu thu');
+        const box = within(dialog).getByLabelText('Mẫu số');
+        await userEvent.click(box);
+        await userEvent.keyboard('{Backspace>5/}');
+
+        if (way === 'paste') await userEvent.paste('PC-2027-2027');
+        else await userEvent.type(box, 'PC-2027-2027');
+
+        expect(
+          within(dialog).getByText('Mẫu số có hai Năm 4 số. Hãy bỏ bớt một'),
+        ).toBeInTheDocument();
+        expect(box).toHaveValue(way === 'paste' ? '' : 'PC-2027-202');
+      },
+    );
+
+    it('BA-Q-079 turns a pasted number into pieces', async () => {
+      renderNumbering();
+      const dialog = await openSetup('Phiếu thu');
+      const box = within(dialog).getByLabelText('Mẫu số');
+      await userEvent.click(box);
+      await userEvent.keyboard('{Backspace>5/}');
+
+      await userEvent.paste('PC/2027/00001');
+
+      expect(box).toHaveValue('');
+      expect(within(dialog).getAllByRole('button', { name: 'Bỏ gạch chéo' })).toHaveLength(2);
+      expect(sampleOf(dialog)).toHaveTextContent('Số ví dụ: PT/2027/00001');
+    });
+
+    it('BA-Q-079 checks the text left in the box on Lưu, and saves nothing', async () => {
+      renderNumbering();
+      const sent = answerWrite('put', 'setup', PT);
+      const dialog = await openSetup('Phiếu thu');
+
+      await userEvent.type(within(dialog).getByLabelText('Mẫu số'), '00001');
+      await press('Lưu', dialog);
+
+      expect(
+        await within(dialog).findByText('Mẫu số có hai Số thứ tự. Hãy bỏ bớt một'),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([]);
     });
 
     it('Backspace removes the last piece', async () => {

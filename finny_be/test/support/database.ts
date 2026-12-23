@@ -47,9 +47,9 @@ export const resetDatabase = async (prisma: PrismaClient): Promise<void> => {
     prisma.$executeRaw`ALTER TABLE "misa_exports" ENABLE TRIGGER "misa_exports_no_truncate"`,
     // FIN-02 UC 4.13: VND is seeded by a migration, the truncate above took it away.
     prisma.$executeRaw`INSERT INTO "currencies" ("code", "name", "decimals", "isBase", "status", "updatedAt") VALUES ('VND', 'Đồng Việt Nam', 0, true, 'ACTIVE', CURRENT_TIMESTAMP)`,
-    // FIN-02 QT-76: the shared rule of Phiếu kế toán is seeded by a migration too; the truncate took
-    // it away with the companies.
-    prisma.$executeRaw`INSERT INTO "voucher_attachment_rules" ("id", "voucherTypeId", "companyId", "attachmentRequired", "updatedAt") SELECT gen_random_uuid()::text, "id", NULL, true, CURRENT_TIMESTAMP FROM "voucher_types" WHERE "code" = 'PKT'`,
+    // FIN-02 QT-76: Bảng 4.10c: the shared rules of the seeded types come from migrations too; the
+    // truncate took them away with the companies.
+    prisma.$executeRaw`INSERT INTO "voucher_attachment_rules" ("id", "voucherTypeId", "companyId", "attachmentRequired", "updatedAt") SELECT gen_random_uuid()::text, "id", NULL, true, CURRENT_TIMESTAMP FROM "voucher_types" WHERE "code" IN ('PKT', 'PT', 'PC', 'HDM', 'HDB', 'PCT')`,
     prisma.$executeRaw`UPDATE "audit_log_head" SET "lastSeq" = 0, "lastHash" = ''`,
     prisma.companyRoleDefinition.createMany({
       data: ROLES.map((code, index) => ({
