@@ -195,6 +195,11 @@
     width: auto;
   }
 
+  /* Wide enough for its longest option, "Cách đăng nhập: Tài khoản Finny". */
+  .toolbar .methodFilter {
+    flex-basis: 15.75rem;
+  }
+
   .toolbar .search {
     flex: 1 1 10rem;
     max-width: 14rem;

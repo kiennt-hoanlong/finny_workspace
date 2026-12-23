@@ -2,6 +2,7 @@ import {
   ADMIN_LIST_PAGE_SIZE,
   ECompanyRole,
   ELoginAttemptResult,
+  ELoginMethod,
   EReviewAccountStatus,
   ESessionState,
 } from '@finny/shared';
@@ -62,6 +63,7 @@ export const sessionsSearchParams = {
   from: parseAsString,
   to: parseAsString,
   email: parseAsString.withDefault(''),
+  method: parseAsStringLiteral(Object.values(ELoginMethod)),
   result: parseAsStringLiteral(Object.values(ELoginAttemptResult)),
 };
 
@@ -80,12 +82,14 @@ export const toLoginAttemptQuery = ({
   from,
   to,
   email,
+  method,
   result,
   page,
 }: TSessionsParams): ILoginAttemptReviewQuery => ({
   from: from ? `${from}T00:00:00.000${VN_OFFSET}` : undefined,
   to: to ? `${to}T23:59:59.999${VN_OFFSET}` : undefined,
   email: email.trim() || undefined,
+  method: method ?? undefined,
   result: result ?? undefined,
   page,
   limit: ADMIN_LIST_PAGE_SIZE,

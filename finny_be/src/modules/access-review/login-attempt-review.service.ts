@@ -33,6 +33,7 @@ export class LoginAttemptReviewService {
       ...(query.email
         ? { emailInput: { contains: query.email.trim(), mode: 'insensitive' as const } }
         : {}),
+      ...(query.method ? { method: query.method } : {}),
       ...(query.result ? { result: query.result } : {}),
       ...(query.from || query.to
         ? {

@@ -133,6 +133,7 @@ export interface ILoginAttemptReviewQuery {
   from?: string;
   to?: string;
   email?: string;
+  method?: ELoginMethod;
   result?: ELoginAttemptResult;
   page?: number;
   limit?: number;

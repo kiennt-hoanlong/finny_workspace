@@ -111,6 +111,7 @@
     "from": "From",
     "to": "To",
     "pickDate": "Pick a date",
+    "methodValue": "Login method: {{value}}",
     "resultValue": "Result: {{value}}",
     "all": "All",
     "notice": "Attempts with an email that has no account show as \"không hợp lệ\" (invalid)",

@@ -10,6 +10,7 @@ import { LoginAttemptList } from './login-attempt-list';
 import { LoginAttemptToolbar } from './login-attempt-toolbar';
 
 import type { IReviewLoginAttempt } from '@finny/shared';
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 
 const failed: IReviewLoginAttempt = {
   id: 'a-1',
@@ -58,13 +59,19 @@ const envelope = (rows: IReviewLoginAttempt[]) => ({
 
 const renderAttempts = (
   rows: IReviewLoginAttempt[] = [failed, invalid, succeeded],
-  locale: 'vi' | 'en' = 'vi',
+  {
+    locale = 'vi',
+    searchParams = '?tab=attempts',
+    onUrlUpdate,
+  }: { locale?: 'vi' | 'en'; searchParams?: string; onUrlUpdate?: OnUrlUpdateFunction } = {},
 ) => {
   const requests: URLSearchParams[] = [];
   server.use(
     http.get('*/api/backend/access-review/login-attempts', ({ request }) => {
-      requests.push(new URL(request.url).searchParams);
-      return HttpResponse.json(envelope(rows));
+      const query = new URL(request.url).searchParams;
+      requests.push(query);
+      const method = query.get('method');
+      return HttpResponse.json(envelope(rows.filter((row) => !method || row.method === method)));
     }),
   );
   renderWithProviders(
@@ -72,9 +79,14 @@ const renderAttempts = (
       <LoginAttemptToolbar />
       <LoginAttemptList loading={<p>loading</p>} renderError={() => <p>error</p>} />
     </>,
-    { locale, searchParams: '?tab=attempts', hasUrlMemory: true },
+    { locale, searchParams, onUrlUpdate, hasUrlMemory: true },
   );
   return requests;
+};
+
+const chooseMethod = async (option: string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Cách đăng nhập' }));
+  await userEvent.click(screen.getByRole('option', { name: option }));
 };
 
 describe('LoginAttemptList', () => {
@@ -129,7 +141,7 @@ describe('LoginAttemptList', () => {
   });
 
   it('names the column and both methods in English (US-08 E36)', async () => {
-    renderAttempts([succeeded, viaLark], 'en');
+    renderAttempts([succeeded, viaLark], { locale: 'en' });
 
     const table = within(await screen.findByRole('table'));
     expect(table.getByRole('columnheader', { name: 'Login method' })).toBeInTheDocument();
@@ -154,6 +166,104 @@ describe('LoginAttemptList', () => {
     const last = requests.at(-1);
     expect(last?.get('from')).toBe('2027-01-12T00:00:00.000+07:00');
     expect(last?.get('to')).toBe('2027-01-12T23:59:59.999+07:00');
+  });
+
+  it('has the login method among its filters, before the result, on "Tất cả" (US-08 H31, H34)', async () => {
+    renderAttempts();
+    await screen.findByRole('table');
+
+    const [method, result] = screen.getAllByRole('combobox');
+    expect(method).toHaveAccessibleName('Cách đăng nhập');
+    expect(method).toHaveTextContent('Cách đăng nhập: Tất cả');
+    expect(result).toHaveAccessibleName('Kết quả');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Cách đăng nhập' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Cách đăng nhập: Tất cả',
+      'Cách đăng nhập: Tài khoản Finny',
+      'Cách đăng nhập: Qua Lark',
+    ]);
+  });
+
+  it('keeps the logins with a Finny account and goes back to page 1 (US-08 H34)', async () => {
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    const requests = renderAttempts([succeeded, viaLark], {
+      searchParams: '?tab=attempts&page=2',
+      onUrlUpdate,
+    });
+    await screen.findByText('minhchau@mindra.vn');
+    expect(requests.at(-1)?.get('page')).toBe('2');
+
+    await chooseMethod('Cách đăng nhập: Tài khoản Finny');
+
+    await waitFor(() => expect(screen.queryByText('minhchau@mindra.vn')).not.toBeInTheDocument());
+    expect(screen.getByText('tuananh@hoanlong.vn')).toBeInTheDocument();
+    expect(requests.at(-1)?.get('method')).toBe(ELoginMethod.Password);
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe('?tab=attempts&method=PASSWORD');
+  });
+
+  it('keeps the logins through Lark, and shows them all again on "Tất cả" (US-08 H35)', async () => {
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderAttempts([succeeded, viaLark], { onUrlUpdate });
+    await screen.findByText('tuananh@hoanlong.vn');
+
+    await chooseMethod('Cách đăng nhập: Qua Lark');
+    await waitFor(() => expect(screen.queryByText('tuananh@hoanlong.vn')).not.toBeInTheDocument());
+    expect(screen.getByText('minhchau@mindra.vn')).toBeInTheDocument();
+
+    await chooseMethod('Cách đăng nhập: Tất cả');
+    expect(await screen.findByText('tuananh@hoanlong.vn')).toBeInTheDocument();
+    expect(screen.getByText('minhchau@mindra.vn')).toBeInTheDocument();
+    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe('?tab=attempts');
+  });
+
+  it('says the list is empty while no login came through Lark (US-08 E37)', async () => {
+    renderAttempts([succeeded]);
+    await screen.findByRole('table');
+
+    await chooseMethod('Cách đăng nhập: Qua Lark');
+
+    expect(
+      await screen.findByText('Không có lượt đăng nhập nào trong khoảng ngày đã chọn'),
+    ).toBeInTheDocument();
+  });
+
+  it('opens filtered from the address of the page (US-08 E40)', async () => {
+    const requests = renderAttempts([succeeded, viaLark], {
+      searchParams: '?tab=attempts&method=LARK',
+    });
+
+    expect(await screen.findByText('minhchau@mindra.vn')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Cách đăng nhập' })).toHaveTextContent(
+      'Cách đăng nhập: Qua Lark',
+    );
+    expect(requests.map((query) => query.get('method'))).toEqual([ELoginMethod.Lark]);
+  });
+
+  it('reads an unknown method in the address as "Tất cả" (US-08 E40)', async () => {
+    const requests = renderAttempts([succeeded, viaLark], {
+      searchParams: '?tab=attempts&method=abc',
+    });
+
+    expect(await screen.findByText('minhchau@mindra.vn')).toBeInTheDocument();
+    expect(screen.getByText('tuananh@hoanlong.vn')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Cách đăng nhập' })).toHaveTextContent(
+      'Cách đăng nhập: Tất cả',
+    );
+    expect(requests.map((query) => query.has('method'))).toEqual([false]);
+  });
+
+  it('names the choices of the login method in English (US-08 E42)', async () => {
+    renderAttempts(undefined, { locale: 'en' });
+    await screen.findByRole('table');
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Login method' }));
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Login method: All',
+      'Login method: Finny account',
+      'Login method: Via Lark',
+    ]);
   });
 
   it('says no attempt is in the range when the list is empty', async () => {
