@@ -7,7 +7,6 @@ const ROOT = path.join(__dirname, '..');
 const migration = (name: string): string =>
   path.join(ROOT, 'prisma/migrations', name, 'migration.sql');
 const ACCOUNTS = migration('20261217090000_fin02_seed_accounts');
-const VOUCHER_TYPES = migration('20261221150000_fin02_voucher_type_module_and_attachment_since');
 const SAMPLE_ENTRIES = migration('20261222090000_fin02_seed_sample_entries');
 
 /** Runs a migration's SQL as Postgres runs it on deploy. */
@@ -20,9 +19,12 @@ const run = (file: string): void => {
   );
 };
 
+/**
+ * The accounts were emptied by `resetDatabase`; Phiếu kế toán was not, and is still there from the
+ * migrations of the global setup. The migration that loads it also adds columns, so it runs once.
+ */
 const seedAll = (): void => {
   run(ACCOUNTS);
-  run(VOUCHER_TYPES);
   run(SAMPLE_ENTRIES);
 };
 
@@ -65,6 +67,33 @@ describe('FIN-02 seeded sample transactions (QT-48 b, US-09)', () => {
       expect.objectContaining({ lineNo: 1, creditAccount: { code: '3383' }, amountMethod: null }),
       expect.objectContaining({ lineNo: 2, creditAccount: { code: '3384' } }),
       expect.objectContaining({ lineNo: 3, creditAccount: { code: '3386' } }),
+    ]);
+  });
+
+  it('H23 credits the service revenue of NV030 to 5113, not to its parent 511 (QT-07)', async () => {
+    seedAll();
+
+    const lines = await prisma.sampleEntryLine.findMany({
+      where: { sampleEntry: { code: 'NV030' } },
+      orderBy: { lineNo: 'asc' },
+      select: {
+        debitAccount: { select: { code: true } },
+        creditAccount: { select: { code: true } },
+        amountMethod: true,
+      },
+    });
+
+    expect(lines).toEqual([
+      {
+        debitAccount: { code: '131' },
+        creditAccount: { code: '5113' },
+        amountMethod: 'GOODS_AMOUNT',
+      },
+      {
+        debitAccount: { code: '131' },
+        creditAccount: { code: '33311' },
+        amountMethod: 'VAT_AMOUNT',
+      },
     ]);
   });
 

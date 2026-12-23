@@ -110,7 +110,7 @@ WITH "seed" ("code", "name", "voucherTypeCode", "keywords") AS (VALUES
   ('NV028', 1, '6427', '331', 'GOODS_AMOUNT', NULL),
   ('NV028', 2, '1331', '331', 'VAT_AMOUNT', NULL),
   ('NV029', 1, '6428', '331', NULL, NULL),
-  ('NV030', 1, '131', '511', 'GOODS_AMOUNT', NULL),
+  ('NV030', 1, '131', '5113', 'GOODS_AMOUNT', NULL),
   ('NV030', 2, '131', '33311', 'VAT_AMOUNT', NULL),
   ('NV031', 1, '6427', '331', NULL, NULL),
   ('NV032', 1, '331', '3335', NULL, NULL),
