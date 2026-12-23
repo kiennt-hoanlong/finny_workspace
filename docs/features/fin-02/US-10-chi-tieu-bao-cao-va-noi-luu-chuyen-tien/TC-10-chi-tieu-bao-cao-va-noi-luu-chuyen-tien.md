@@ -225,7 +225,7 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 
 ## Ghi chú kết quả
 
-- H02, E01, E02, E04 về PENDING ngày 23/12/2026: BA đổi tệp dòng gắn nạp sẵn từ 151 sang 155 dòng (issue #77), lần chạy trước theo tệp cũ. Chỉ tiêu 135 của B01 giờ có thêm 4 dòng, nên cột số dòng của 135 trong ảnh cây B01 chụp trước đó là số cũ.
+- BA đổi tệp dòng gắn nạp sẵn từ 151 sang 155 dòng ngày 23/12/2026 (issue #77): chỉ tiêu 135 của B01 có thêm 4 dòng. Ảnh chụp ở lần chạy đầu có thể còn số dòng cũ của chỉ tiêu 135.
 - Chạy ngày 23/12/2026 trên backend và frontend thật (Postgres, Redis, trình duyệt Chrome có giao diện, cửa sổ 1440 x 900), database nạp bằng migration. Case ghi "API", "DB" không có ảnh.
 - E17, E18, E39, E41, E57: người thứ hai thao tác bằng lệnh gửi thẳng trong lúc người thứ nhất đang mở hộp trên trình duyệt. E40 dùng hai thẻ trình duyệt thật.
 - E04: tài khoản 1368 ở trạng thái Đang dùng như lúc mới nạp (dữ liệu dựng của các case khác cho nó Ngừng dùng).
