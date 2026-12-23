@@ -225,7 +225,9 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       renderNumbering({ screen: { rows: [] } });
 
       expect(
-        await screen.findByText('Không tìm thấy quy tắc phù hợp. Hãy đổi bộ lọc'),
+        await screen.findByText(
+          'Không tìm thấy quy tắc đánh số phù hợp. Hãy đổi từ khóa hoặc bộ lọc',
+        ),
       ).toBeInTheDocument();
     });
 
@@ -281,7 +283,7 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
       const sent = answerWrite('put', 'setup', saved);
       const dialog = await openSetup('Phiếu thu');
 
-      expect(within(dialog).getByLabelText('Công ty')).toHaveValue('Hoàn Long');
+      expect(within(dialog).getByLabelText('Pháp nhân')).toHaveValue('Hoàn Long');
       expect(within(dialog).getByLabelText('Loại chứng từ')).toHaveValue('Phiếu thu');
       const ways = await within(dialog).findAllByRole('radio');
       expect(ways.map((way) => way.closest('label')?.textContent)).toEqual([

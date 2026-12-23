@@ -248,6 +248,35 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
       });
     });
 
+    it.each([
+      ['PT', 'Phiếu thu', '01-TT'],
+      ['PC', 'Phiếu chi', '02-TT'],
+      ['HDM', 'Hóa đơn mua', null],
+      ['HDB', 'Hóa đơn bán', null],
+      ['PCT', 'Phiếu chuyển tiền', null],
+    ])('Bảng 4.10c loads %s with its shared rule', async (code, name, tt99FormNo) => {
+      const { id } = await app.prisma.voucherType.findUniqueOrThrow({
+        where: { code },
+        select: { id: true },
+      });
+
+      expect(detailSchema.parse((await api.read(id)).data)).toMatchObject({
+        name,
+        tt99FormNo,
+        defaultPrefix: code,
+        suggestedPattern: '{PREFIX}-{YYYY}-{SEQ}',
+        suggestedSeqLength: 5,
+        defaultResetCycle: 'YEARLY',
+        moduleCode: null,
+        isCustomForm: false,
+        retention: ERetentionPeriod.TenYears,
+        isDirectPosting: true,
+        isSystem: false,
+        status: 'ACTIVE',
+        attachmentRules: [{ company: null, attachmentRequired: true }],
+      });
+    });
+
     it('H01, E03, R16 lists by code, filters by module and status, finds marks aside', async () => {
       await created({ code: `${OWN}PC`, name: 'Phiếu chi', defaultPrefix: 'PC' });
       const stopped = await created({ code: `${OWN}PT`, name: 'Phiếu thu', defaultPrefix: 'PT' });
@@ -298,6 +327,7 @@ describe('FIN-02 UC 4.10: voucher types (e2e)', () => {
       const reply = await api.create(bodyOf({ code: ` ${OWN.toLowerCase()}pc ` }));
 
       expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.VoucherTypeCodeTaken]);
+      expect(mentionsSchema.parse(reply.body).mentions).toEqual([`${OWN.toLowerCase()}pc`]);
     });
 
     it('E14 a create and an edit to one code in another case at once keep one (QT-43 a)', async () => {

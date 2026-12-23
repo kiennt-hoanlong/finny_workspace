@@ -24,7 +24,7 @@ export interface IVoucherTypeErrorTextContext {
 
 /** The refusals of UC 4.10 that quote nothing, or what they quote in the order of `mentions`. */
 const VOUCHER_TYPE_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
-  [EApiErrorCode.VoucherTypeCodeTaken]: [],
+  [EApiErrorCode.VoucherTypeCodeTaken]: ['code'],
   [EApiErrorCode.VoucherTypeNameRequired]: [],
   [EApiErrorCode.VoucherTypeRetentionRequired]: [],
   [EApiErrorCode.VoucherTypeRetentionTooShort]: ['name'],

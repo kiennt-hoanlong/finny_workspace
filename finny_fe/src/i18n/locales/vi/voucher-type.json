@@ -49,7 +49,7 @@
   "module": "{{code}} {{name}}",
   "form": {
     "cardTitle": "Thông tin loại chứng từ",
-    "cardHint": "Gợi ý đánh số dùng khi công ty chưa đặt quy tắc riêng ở Đánh số chứng từ"
+    "cardHint": "Gợi ý đánh số dùng khi pháp nhân chưa đặt quy tắc riêng ở Đánh số chứng từ"
   },
   "status": {
     "ACTIVE": "Đang dùng",
@@ -113,17 +113,17 @@
     "regulationTitle": "Chưa có quy chế về chứng từ",
     "regulationGeneral": "Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ. Hãy khai báo quy chế hoặc chọn Vẫn lưu",
     "regulationNamed": "Mẫu chứng từ khác Phụ lục I Thông tư 99 phải được ghi trong Quy chế hạch toán kế toán. Chưa có quy chế về chứng từ ở {{companies}}. Hãy khai báo quy chế hoặc chọn Vẫn lưu",
-    "regulationOthers": "{{names}} và {{count}} công ty khác"
+    "regulationOthers": "{{names}} và {{count}} pháp nhân khác"
   },
   "rule": {
     "cardTitle": "Quy định",
-    "cardHint": "Ghi sổ lấy quy định riêng của công ty nếu có",
+    "cardHint": "Ghi sổ lấy quy định riêng của pháp nhân nếu có",
     "scope": "Phạm vi",
-    "allCompanies": "Mọi công ty",
+    "allCompanies": "Mọi pháp nhân",
     "attachmentRequired": "Cần đính kèm",
     "note": "Ghi chú",
-    "company": "Công ty",
-    "companyPlaceholder": "Chọn công ty",
+    "company": "Pháp nhân",
+    "companyPlaceholder": "Chọn pháp nhân",
     "add": "Thêm quy định riêng",
     "editSharedTitle": "Sửa quy định chung của {{type}}",
     "editOwnTitle": "Sửa quy định riêng của {{company}}",
@@ -153,8 +153,8 @@
     "patternTooLong": "Mẫu số gợi ý tối đa 60 ký tự. Hãy rút gọn",
     "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
     "noteTooLong": "Ghi chú tối đa 2000 ký tự. Hãy rút gọn",
-    "companyRequired": "Chưa chọn Công ty. Hãy chọn Công ty",
-    "VOUCHER_TYPE_CODE_TAKEN": "Mã loại chứng từ đã tồn tại. Hãy nhập mã khác",
+    "companyRequired": "Chưa chọn Pháp nhân. Hãy chọn Pháp nhân",
+    "VOUCHER_TYPE_CODE_TAKEN": "Mã loại chứng từ {{code}} đã có. Hãy nhập mã loại chứng từ khác",
     "VOUCHER_TYPE_NAME_REQUIRED": "Chưa nhập Tên loại chứng từ. Hãy nhập Tên loại chứng từ",
     "VOUCHER_TYPE_RETENTION_REQUIRED": "Chưa chọn thời hạn lưu trữ. Hãy chọn thời hạn lưu trữ",
     "VOUCHER_TYPE_RETENTION_REDUCED": "Loại {{name}} đã có chứng từ nên không giảm thời hạn lưu từ {{retention}}. Hãy chọn {{choices}}",

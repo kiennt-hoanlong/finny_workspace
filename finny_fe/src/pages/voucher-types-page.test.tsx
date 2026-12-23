@@ -179,6 +179,9 @@ describe('Danh mục › Loại chứng từ (FIN-02 UC 4.10, the list)', () => 
 
     expect(await screen.findByText('Đã ngừng dùng loại chứng từ PT')).toBeInTheDocument();
     expect(await rowOf('PT')).toHaveAttribute('aria-selected', 'true');
+    // QT-93 a: "Đang dùng" would hide the row, so the filter moves to its new status.
+    await waitFor(() => expect(db.searches.at(-1)).toContain('status=INACTIVE'));
+    expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent('Ngừng dùng');
   });
 
   it('H14 "Dùng lại" asks nothing; "Xóa" asks, then selects the row above', async () => {
@@ -201,6 +204,25 @@ describe('Danh mục › Loại chứng từ (FIN-02 UC 4.10, the list)', () => 
 
     expect(await screen.findByText('Đã xóa loại chứng từ PT')).toBeInTheDocument();
     expect(await rowOf('PC')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('QT-93 a keeps the filter "Tất cả" when a type changes status', async () => {
+    const { db } = renderTypes([PC, PT]);
+    server.use(
+      http.post('*/api/backend/voucher-types/vt-pt/deactivate', () =>
+        HttpResponse.json({ ...PT, status: ECatalogStatus.Inactive }),
+      ),
+    );
+    await rowOf('PT');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Tất cả' }));
+    await userEvent.click(within(await rowOf('PT')).getByRole('button', { name: 'Ngừng dùng' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Ngừng dùng' }),
+    );
+
+    expect(await screen.findByText('Đã ngừng dùng loại chứng từ PT')).toBeInTheDocument();
+    expect(db.searches.at(-1)).toContain('status=ALL');
   });
 
   it('R20 keeps a used type: Xóa 2a at once, without the question', async () => {
