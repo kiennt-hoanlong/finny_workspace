@@ -47,7 +47,7 @@ Rà soát quyền và Phiên đăng nhập (đối chiếu Figma 736:300616, 739
 - Hộp xác nhận khi kết thúc phiên của người khác (luồng kết thúc phiên bước 1 "rồi xác nhận"): Figma chỉ vẽ hộp K1c cho phiên của mình và đi thẳng từ danh sách sang trạng thái đã kết thúc (739:105164). Màn desktop dùng nút "Kết thúc ▾" như Figma; menu của nút chưa có khung, đang có một mục "Kết thúc phiên này". Điện thoại bấm "Kết thúc" là kết thúc ngay.
 - Câu báo lỗi khi kết thúc phiên hoặc ghi lần in thất bại: chưa có khung; đang hiện khung Callout đỏ với câu chung của `common:error.*` (riêng phiên đã kết thúc từ trước: "Phiên này đã kết thúc từ trước").
 - Lọc "Người dùng" ở tab Phiên đăng nhập (Figma vẽ, Bảng 3.8 có): API `GET /access-review/sessions` chưa nhận tham số người dùng, chưa làm.
-- Bộ lọc "Cách đăng nhập" (Tài khoản Finny, Qua Lark) ở tab Lượt đăng nhập: Bảng 3.8 của đặc tả mới có ghi, chủ dự án quyết chưa làm (2026-12-23). Cột đã làm ở TASK-1236, xem mục dưới.
+- Cột và bộ lọc "Cách đăng nhập" (Tài khoản Finny, Qua Lark) ở tab Lượt đăng nhập: làm ở TASK-1236, xem hai mục dưới. Không còn là mục chờ.
 - Thiết bị dạng "Chrome · Windows": API chỉ có trình duyệt và loại thiết bị, màn hình hiện "Chrome · Máy tính".
 - Ghi chú "Được kiêm nhiệm · giữ quỹ TM-HL": API chưa trả tên nguồn tiền, chỉ hiện "Được kiêm nhiệm". Ghi chú thứ chín "Người giữ quỹ không còn đủ điều kiện" (bước 3) chưa có trong `EAttentionNote`.
 - Khoảng ngày ở tab Lượt đăng nhập: Figma vẽ một ô khoảng ngày; mindra-ui chưa có ô chọn khoảng ngày nên đang dùng hai ô Từ ngày, Đến ngày.
@@ -67,9 +67,29 @@ Rà soát quyền và Phiên đăng nhập (đối chiếu Figma 736:300616, 739
 Thay quyết định cũ "cột và bộ lọc Cách đăng nhập: chưa làm". Test case: H31 đến H33, E29 đến E36.
 
 - Enum `ELoginMethod` (`PASSWORD`, `LARK`) ở `@finny/shared`; cột `method` NOT NULL DEFAULT `PASSWORD` ở `login_attempts`. Chưa nơi nào ghi `LARK`: FIN-04 ghi khi làm đăng nhập qua Lark, không cần migration nữa.
-- Nơi ghi luôn truyền `method` tường minh. DEFAULT chỉ để điền dòng cũ và để bản backend ngay trước ghi tiếp được (`docs/operations.md` mục 5). Không thêm index vì chưa có bộ lọc.
+- Nơi ghi luôn truyền `method` tường minh. DEFAULT chỉ để điền dòng cũ và để bản backend ngay trước ghi tiếp được (`docs/operations.md` mục 5). Không thêm index, kể cả khi có bộ lọc (mục dưới).
 - Schema zod của frontend bắt buộc có `method`: backend và frontend lên cùng một lần deploy và rollback cùng nhau.
 - Cột hiện ở cả tablet; thêm cột làm bảng tràn ở cửa sổ 768, nên ô Email đã nhập và ô Lý do thất bại xuống dòng (class `wrapText`), ở mọi độ rộng của bảng này.
 - Migration kiểm bằng test e2e riêng `finny_be/test/login-attempt-method-migration.e2e-spec.ts` (E31).
-- Nhãn của `PASSWORD` là "Tài khoản Finny" ("Finny account"), chủ dự án chọn thay cho "Mật khẩu" của QT-06 e, vì chữ đó đứng trong bảng dễ hiểu nhầm là đang hiện mật khẩu. Issue #75 ở finny-tai-lieu-ba: hỏi BA cập nhật đặc tả.
+- Nhãn của `PASSWORD` là "Tài khoản Finny" ("Finny account"), chủ dự án chọn thay cho "Mật khẩu" của QT-06 e, vì chữ đó đứng trong bảng dễ hiểu nhầm là đang hiện mật khẩu. Issue #75 ở finny-tai-lieu-ba: BA đồng ý và sẽ sửa đặc tả cho khớp.
 - Chưa đối chiếu Figma.
+
+## TASK-1236: bộ lọc Cách đăng nhập (2026-12-23)
+
+Chủ dự án quyết làm luôn bộ lọc của Bảng 3.8 và 4.12 bước 2. Test case: H34 đến H36, E37 đến E42, R21; H31 chạy lại.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Shared: thêm `method` vào `ILoginAttemptReviewQuery`; build lại gói | — | `packages/shared/src/access-review.ts` |
+| 2 | Backend: DTO query nhận `method` (`@IsOptional`, `@IsEnum(ELoginMethod)`); service thêm điều kiện vào `where`, dùng chung cho danh sách và tổng số | H36, E38, E39, R21 | `finny_be/src/modules/access-review/dto/access-review-query.dto.ts`, `login-attempt-review.service.ts`, `finny_be/test/access-review.e2e-spec.ts` |
+| 3 | Frontend dữ liệu: tham số URL `method` (`parseAsStringLiteral`), đưa vào `toLoginAttemptQuery` | E40 | `finny_fe/src/features/access-review/search-params.ts` |
+| 4 | Frontend ô chọn "Cách đăng nhập" đặt trước ô Kết quả, đổi thì về trang 1; chữ vi, en | H31, H34, H35, E37, E41, E42 | `components/login-attempt-toolbar.tsx`, `login-attempt-list.test.tsx`, `i18n/locales/vi/access-review.json`, `en/access-review.json` |
+| 5 | Chạy đủ lint, prettier, type-check, test, `i18n:check` ở hai app và e2e backend; kiểm trên trình duyệt ở 1440, 768, 390 | mọi case trên | — |
+
+- Tham số query và tham số URL cùng tên `method`. Giá trị lạ trên URL coi như Tất cả (parser của nuqs trả null); giá trị lạ hoặc rỗng gọi thẳng API thì 400.
+- Lựa chọn của ô lọc dùng lại nhãn `attempts.methodLabel` của cột, theo mẫu ô Kết quả ("Cách đăng nhập: Tất cả"); issue #75: hai lựa chọn cùng chữ như cột.
+- Không thêm index cho `method`: chỉ hai giá trị và gần như mọi dòng là `PASSWORD`, nên index không chọn lọc. Danh sách vẫn đi theo index `attemptedAt`, như bộ lọc Kết quả; bảng chỉ giữ 2 năm.
+- Không đổi schema Prisma hay migration: cột và enum đã có từ phần cột.
+- Thẻ điện thoại vẫn không hiện cách đăng nhập (E35); ô lọc thì có ở mọi cỡ cửa sổ, vì thanh lọc dùng chung.
+- Chưa đối chiếu Figma.
+- Ô lọc này rộng hơn ô Kết quả (class `methodFilter`, 15.75rem): ở độ rộng chung, chữ "Cách đăng nhập: Tài khoản Finny" bị cắt.
