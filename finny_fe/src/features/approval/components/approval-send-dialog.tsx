@@ -28,7 +28,7 @@ import type { TApprovalReasonValues } from '../schemas';
 import type { TApprovalSend } from '../types';
 
 interface IApprovalSendDialogProps<TData> {
-  /** What the system fills in: "Tạo nguồn tiền TCB-HL của Hoàn Long". */
+  /** What the system fills in: "Thêm nguồn tiền TCB-HL của Hoàn Long". */
   summary: string;
   /** The line of the kind of change: "Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận". */
   note?: string;

@@ -106,6 +106,12 @@ describe('ApprovalsService', () => {
     notifications.recordForAll.mockResolvedValue(['n-1']);
   });
 
+  it('H101, H102 (FIN-02 Bảng 3.3 dòng 1): the notices name a new cash source "Thêm nguồn tiền"', () => {
+    expect(
+      ApprovalsService.describe(EApprovalRequestKind.CashSourceCreate, 'VCB-HL', 'Hoàn Long'),
+    ).toBe('Thêm nguồn tiền VCB-HL của Hoàn Long');
+  });
+
   it('E34 (FIN-01 mục 6 dòng 23): a request keeps the role that gives its requester the cell', async () => {
     tx.approvalRequest.count.mockResolvedValue(0);
     tx.approvalRequest.create.mockResolvedValue({

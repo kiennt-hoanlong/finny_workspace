@@ -297,12 +297,12 @@ describe('Danh mục › Năm và kỳ (FIN-02 UC 4.3): the list of years', () =
       return screen.findByRole('dialog');
     };
 
-    it('H11 asks with the sentence of step 4, "Xóa" in red and "Không"', async () => {
+    it('H11, H18 asks with the sentence of step 4, "Xóa" in red and "Không"', async () => {
       const { router } = renderYears();
 
       const dialog = await askToDelete(2026);
 
-      expect(dialog).toHaveTextContent('Xóa năm tài chính 2026? Thao tác này không hoàn tác được');
+      expect(dialog).toHaveTextContent('Xóa năm tài chính 2026? Việc này không hoàn tác được');
       expect(
         within(dialog)
           .getAllByRole('button')

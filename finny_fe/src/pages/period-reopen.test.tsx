@@ -291,13 +291,13 @@ describe('Mở lại kỳ (FIN-02 UC 4.4 luồng mở lại; Figma 743:101845)',
       return { ...app, bodies, dialog };
     };
 
-    it('H19 opens the send dialog with the note of 4a, not "Mở lại kỳ"', async () => {
+    it('H19, H40 opens the send dialog with the note of 4a, not "Mở lại kỳ"', async () => {
       const { dialog } = await openSend();
 
       expect(within(dialog).getByText('Mở lại kỳ 07/2025 của Hoàn Long')).toBeInTheDocument();
       expect(
         within(dialog).getByText(
-          'Kỳ vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận. Hãy nêu số bút toán cần sửa và lý do phải nộp lại báo cáo tài chính, không ghi số tiền',
+          'Kỳ vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận. Hãy nêu sai sót cần điều chỉnh và lý do phải nộp lại báo cáo tài chính, không ghi số tiền',
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: 'Mở lại kỳ' })).not.toBeInTheDocument();

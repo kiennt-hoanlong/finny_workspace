@@ -492,7 +492,7 @@ export interface IReconciliationRunFailedNotice extends ILedgerRunNotice {
   work: TLedgerCheckWork;
 }
 
-/** A request waiting for the CEO, as the notices name it: "Tạo nguồn tiền VCB-HL của Hoàn Long". */
+/** A request waiting for the CEO, as the notices name it: "Thêm nguồn tiền VCB-HL của Hoàn Long". */
 export interface IApprovalRequestedNotice extends IControlNotice {
   request: string;
 }

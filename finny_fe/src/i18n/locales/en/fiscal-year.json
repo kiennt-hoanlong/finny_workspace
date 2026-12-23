@@ -208,7 +208,7 @@
     "reasonPlaceholder": "Name the entries to fix, no amounts.",
     "orderTitle": "Reopened in reverse order",
     "orderNote": "Only the period locked last can be reopened. The ledger check code is cleared from the period; the old value stays in the history.",
-    "sendNote": "The period stays locked until the CEO confirms. Name the entries to fix and why the financial statements must be filed again, no amounts",
+    "sendNote": "The period stays locked until the CEO confirms. Name the error to correct and why the financial statements must be filed again, no amounts",
     "withdrawQuestion": "Withdraw the request to reopen period {{period}}?",
     "withdrawConsequence": "Period {{period}} stays locked.",
     "failed": "Reopening the period failed, nothing changed. Please try again",
@@ -237,6 +237,7 @@
   },
   "issueDate": {
     "sendLabel": "of {{year}}",
+    "sendNote": "The old issue date and file stay in use until the CEO confirms the change",
     "replaced": "Replaced",
     "withdrawQuestion": "Withdraw the request to change the issue date of the {{year}} financial statements?",
     "withdrawConsequence": "The issue date and the statements file stay as they are."

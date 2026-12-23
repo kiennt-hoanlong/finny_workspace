@@ -31,6 +31,7 @@ export const FiscalYearApprovalSend = ({
   return (
     <ApprovalSendDialog
       describeError={errorText}
+      note={t('issueDate.sendNote')}
       onCancel={onCancel}
       onSent={onSent}
       send={send}

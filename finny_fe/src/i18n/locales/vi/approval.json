@@ -76,7 +76,7 @@
     "EXPIRED": "Hết hiệu lực"
   },
   "kind": {
-    "CASH_SOURCE_CREATE": "Tạo nguồn tiền",
+    "CASH_SOURCE_CREATE": "Thêm nguồn tiền",
     "CASH_SOURCE_CUSTODIAN_CHANGE": "Đổi người giữ quỹ",
     "CASH_SOURCE_DEACTIVATE": "Ngừng dùng nguồn tiền",
     "CASH_SOURCE_REACTIVATE": "Dùng lại nguồn tiền",

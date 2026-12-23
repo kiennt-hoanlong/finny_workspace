@@ -85,9 +85,9 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
     );
   });
 
-  it('R44, R46 2c names the group Finny loads', () => {
+  it('R44, R46, R60 2c names the group Finny loads', () => {
     expect(textOf(EApiErrorCode.ExpenseItemSystemGroupLocked, ['Chi phí nhân sự'])).toBe(
-      'Hạng mục Chi phí nhân sự do hệ thống quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác',
+      'Hạng mục Chi phí nhân sự do Finny quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác',
     );
   });
 

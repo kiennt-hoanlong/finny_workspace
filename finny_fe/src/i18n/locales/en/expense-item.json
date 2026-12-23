@@ -165,7 +165,7 @@
     "EXPENSE_ITEM_ACTIVE_INCOMPLETE": "An active item needs its legal basis, deduction condition and required documents. Enter all three",
     "EXPENSE_ITEM_CODE_LOCKED": "The item is in use, so its code cannot change. Keep it",
     "EXPENSE_ITEM_SYSTEM_LOCKED": "This is locked or loaded by the system and cannot change. Keep it",
-    "EXPENSE_ITEM_SYSTEM_GROUP_LOCKED": "Item {{name}} is managed by the system, so its code cannot change and it cannot be deleted. Choose another item",
+    "EXPENSE_ITEM_SYSTEM_GROUP_LOCKED": "Item {{name}} is managed by Finny, so its code cannot change and it cannot be deleted. Choose another item",
     "EXPENSE_ITEM_PROJECT_COST_LOCKED": "The project cost item is managed by Finny and cannot be edited or deleted. Choose another item",
     "EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE": "The project cost item is managed by Finny and cannot be deactivated. Choose another item",
     "EXPENSE_ITEM_IN_USE": "The item is in use and cannot be deleted. Deactivate it",

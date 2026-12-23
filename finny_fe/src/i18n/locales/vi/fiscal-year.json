@@ -84,7 +84,7 @@
     "openNextDescription": "Năm tiếp theo của {{company}}. Lưu xong hệ thống sinh {{count}} kỳ tháng Đang mở.",
     "editTitle": "Sửa năm tài chính {{year}}",
     "unusualFirstYear": "Năm tài chính đầu tiên khác 12 tháng hoặc không bắt đầu ngày đầu quý chỉ dùng cho doanh nghiệp mới thành lập. Bạn có chắc không?",
-    "delete": "Xóa năm tài chính {{year}}? Thao tác này không hoàn tác được",
+    "delete": "Xóa năm tài chính {{year}}? Việc này không hoàn tác được",
     "unsaved": "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?",
     "lockedFirstYear": "Năm đã có kỳ từng khóa: năm, ngày bắt đầu, ngày kết thúc và kỳ đầu tiên dùng Finny không sửa được.",
     "lockedYear": "Năm đã có kỳ từng khóa: năm, ngày bắt đầu và ngày kết thúc không sửa được."
@@ -208,7 +208,7 @@
     "reasonPlaceholder": "Nêu số bút toán cần sửa, không ghi số tiền.",
     "orderTitle": "Mở lại theo thứ tự ngược",
     "orderNote": "Chỉ mở lại được kỳ đã khóa sau cùng. Mã kiểm tra sổ ở kỳ bị xóa, giá trị cũ còn trong lịch sử.",
-    "sendNote": "Kỳ vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận. Hãy nêu số bút toán cần sửa và lý do phải nộp lại báo cáo tài chính, không ghi số tiền",
+    "sendNote": "Kỳ vẫn Đã khóa cho tới khi Tổng giám đốc xác nhận. Hãy nêu sai sót cần điều chỉnh và lý do phải nộp lại báo cáo tài chính, không ghi số tiền",
     "withdrawQuestion": "Rút đề nghị mở lại kỳ {{period}}?",
     "withdrawConsequence": "Kỳ {{period}} vẫn Đã khóa.",
     "failed": "Mở lại kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
@@ -237,6 +237,7 @@
   },
   "issueDate": {
     "sendLabel": "năm {{year}}",
+    "sendNote": "Ngày phát hành và tệp cũ vẫn dùng cho tới khi Tổng giám đốc xác nhận",
     "replaced": "Đã thay",
     "withdrawQuestion": "Rút đề nghị sửa ngày phát hành báo cáo tài chính năm {{year}}?",
     "withdrawConsequence": "Ngày phát hành và tệp báo cáo tài chính giữ nguyên."

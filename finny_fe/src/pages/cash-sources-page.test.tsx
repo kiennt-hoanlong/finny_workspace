@@ -554,7 +554,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
     });
 
-    it('H11, R60, E14 checks, then sends with the reason; 3k and 3f are pointed out', async () => {
+    it('H11, R60, E14, H101 checks, then sends with the reason; 3k and 3f are pointed out', async () => {
       const db = renderSources();
       const sent: unknown[] = [];
       const created = makeCashSource({
@@ -580,7 +580,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       await press('Lưu', dialog);
 
       const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
-      expect(send).toHaveTextContent('Tạo nguồn tiền VCB2-HL của Hoàn Long');
+      expect(send).toHaveTextContent('Thêm nguồn tiền VCB2-HL của Hoàn Long');
       expect(send).toHaveTextContent(
         'Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận',
       );
@@ -721,7 +721,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(dialog).getByLabelText('Mức tồn quỹ tối đa')).toHaveAttribute('readonly');
     });
 
-    it('H22 sends a new custodian through the send dialog', async () => {
+    it('H22, H103 sends a new custodian through the send dialog', async () => {
       renderSources();
       const bodies: unknown[] = [];
       server.use(
@@ -738,6 +738,9 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       await press('Lưu', dialog);
       const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
       expect(send).toHaveTextContent('Đổi người giữ quỹ TM-HL của Hoàn Long');
+      expect(
+        within(send).getByText('Người giữ quỹ vẫn là người cũ cho tới khi Tổng giám đốc xác nhận'),
+      ).toBeInTheDocument();
       await userEvent.type(within(send).getByLabelText(/Lý do/), 'Thủ quỹ nghỉ việc');
       await press('Gửi', send);
 
@@ -749,7 +752,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ]);
     });
 
-    it('H24 "Ngừng dùng" opens the send dialog in the place of its question', async () => {
+    it('H24, H104 "Ngừng dùng" opens the send dialog in the place of its question', async () => {
       renderSources();
       server.use(
         http.post('*/api/backend/cash-sources/:id/deactivate', () => HttpResponse.json(saved(VCB))),
@@ -757,11 +760,25 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       await chooseInMenu('Ngừng dùng', await rowOf('VCB-HL'));
       const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
       expect(send).toHaveTextContent('Ngừng dùng nguồn tiền VCB-HL của Hoàn Long');
+      expect(
+        within(send).getByText('Nguồn tiền vẫn dùng được cho tới khi Tổng giám đốc xác nhận'),
+      ).toBeInTheDocument();
       await userEvent.type(within(send).getByLabelText(/Lý do/), 'Đóng tài khoản');
       await press('Gửi', send);
 
       expect(
         await screen.findByText('Đã gửi Tổng giám đốc xác nhận ngừng dùng nguồn tiền VCB-HL'),
+      ).toBeInTheDocument();
+    });
+
+    it('H105 "Dùng lại" opens the send dialog with its own note', async () => {
+      renderSources({ rows: [{ ...VCB, status: ECashSourceStatus.Inactive }] });
+      await chooseInMenu('Dùng lại', await rowOf('VCB-HL'));
+
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      expect(send).toHaveTextContent('Dùng lại nguồn tiền VCB-HL của Hoàn Long');
+      expect(
+        within(send).getByText('Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận'),
       ).toBeInTheDocument();
     });
 
@@ -848,7 +865,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ).toBeInTheDocument();
     });
 
-    it('H26 deletes after the question and selects the row above', async () => {
+    it('H26, H100 deletes after the question and selects the row above', async () => {
       const db = renderSources();
       server.use(
         http.delete('*/api/backend/cash-sources/:id', () => {
@@ -857,7 +874,9 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         }),
       );
       await chooseInMenu('Xóa', await rowOf('VCB-HL'));
-      await press('Xóa', screen.getByRole('dialog', { name: 'Xóa nguồn tiền VCB-HL?' }));
+      const question = screen.getByRole('dialog', { name: 'Xóa nguồn tiền VCB-HL?' });
+      expect(within(question).getByText('Việc này không hoàn tác được')).toBeInTheDocument();
+      await press('Xóa', question);
 
       expect(await screen.findByText('Đã xóa nguồn tiền VCB-HL')).toBeInTheDocument();
       await waitFor(async () =>
