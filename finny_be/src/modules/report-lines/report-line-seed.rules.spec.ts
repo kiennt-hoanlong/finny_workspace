@@ -68,10 +68,10 @@ describe('toSeedReportLines (QT-24, nap-san-mau-bao-cao.csv)', () => {
 });
 
 describe('toSeedReportLineAccounts (QT-24 c, nap-san-dong-gan-chi-tieu.csv)', () => {
-  it('H02 reads 151 rows, the 21 of B03 without an account (QT-91 b)', () => {
+  it('H02 reads 155 rows, the 21 of B03 without an account (QT-91 b)', () => {
     const ofB03 = accounts.filter(({ template }) => template === EReportTemplate.B03);
 
-    expect(accounts).toHaveLength(151);
+    expect(accounts).toHaveLength(155);
     expect(ofB03).toHaveLength(21);
     ofB03.forEach((row) => {
       expect(row).toMatchObject({
@@ -83,6 +83,22 @@ describe('toSeedReportLineAccounts (QT-24 c, nap-san-dong-gan-chi-tieu.csv)', ()
       });
     });
     expect(ofB03.map(({ code }) => code)).not.toContain('60');
+  });
+
+  it('H02 takes insurance and union fees account by account, never net (issue #77)', () => {
+    const codes = ['3382', '3383', '3384', '3386'];
+    const rowsOf = (code: string) =>
+      accounts
+        .filter((row) => row.template === EReportTemplate.B01 && row.code === code)
+        .filter(({ accountCode }) => codes.includes(accountCode ?? ''))
+        .map(({ accountCode, method }) => [accountCode, method]);
+
+    expect(rowsOf('135')).toEqual(
+      codes.map((code) => [code, EReportLineMethod.DebitBalanceBySubAccount]),
+    );
+    expect(rowsOf('320')).toEqual(
+      codes.map((code) => [code, EReportLineMethod.CreditBalanceBySubAccount]),
+    );
   });
 
   it('E04 holds no row of B01, B02 the rules of the form would refuse (issue #73)', () => {

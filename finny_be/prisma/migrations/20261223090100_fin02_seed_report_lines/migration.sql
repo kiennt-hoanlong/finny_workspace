@@ -1,4 +1,4 @@
--- FIN-02 QT-24: the 174 lines of B01, B02, B03 (Circular 99) and the 151 rows that say which
+-- FIN-02 QT-24: the 174 lines of B01, B02, B03 (Circular 99) and the 155 rows that say which
 -- account each takes its figure from, generated from prisma/seed-data/nap-san-mau-bao-cao.csv and
 -- nap-san-dong-gan-chi-tieu.csv by prisma/generate-report-seed.ts. A row whose account is gone is
 -- left out and named in a WARNING (docs/operations.md mục 5).
@@ -342,6 +342,10 @@ BEGIN
   ('B01', '135', '244', 'DEBIT_BALANCE', NULL, 'PLUS', 'SHORT'),
   ('B01', '135', '334', 'DEBIT_BALANCE_BY_OBJECT', NULL, 'PLUS', 'NONE'),
   ('B01', '135', '3388', 'DEBIT_BALANCE_BY_OBJECT', NULL, 'PLUS', 'SHORT'),
+  ('B01', '135', '3382', 'DEBIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
+  ('B01', '135', '3383', 'DEBIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
+  ('B01', '135', '3384', 'DEBIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
+  ('B01', '135', '3386', 'DEBIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
   ('B01', '136', '2293', 'CREDIT_BALANCE', NULL, 'MINUS', 'NONE'),
   ('B01', '137', '1381', 'DEBIT_BALANCE', NULL, 'PLUS', 'NONE'),
   ('B01', '141', '151', 'DEBIT_BALANCE', NULL, 'PLUS', 'NONE'),
@@ -391,10 +395,10 @@ BEGIN
   ('B01', '318', '337', 'CREDIT_BALANCE', NULL, 'PLUS', 'NONE'),
   ('B01', '319', '3387', 'CREDIT_BALANCE', NULL, 'PLUS', 'SHORT'),
   ('B01', '320', '3381', 'CREDIT_BALANCE', NULL, 'PLUS', 'NONE'),
-  ('B01', '320', '3382', 'CREDIT_BALANCE', NULL, 'PLUS', 'NONE'),
-  ('B01', '320', '3383', 'CREDIT_BALANCE', NULL, 'PLUS', 'NONE'),
-  ('B01', '320', '3384', 'CREDIT_BALANCE', NULL, 'PLUS', 'NONE'),
-  ('B01', '320', '3386', 'CREDIT_BALANCE', NULL, 'PLUS', 'NONE'),
+  ('B01', '320', '3382', 'CREDIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
+  ('B01', '320', '3383', 'CREDIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
+  ('B01', '320', '3384', 'CREDIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
+  ('B01', '320', '3386', 'CREDIT_BALANCE_BY_SUB_ACCOUNT', NULL, 'PLUS', 'NONE'),
   ('B01', '320', '3388', 'CREDIT_BALANCE_BY_OBJECT', NULL, 'PLUS', 'SHORT'),
   ('B01', '320', '344', 'CREDIT_BALANCE', NULL, 'PLUS', 'SHORT'),
   ('B01', '320', '141', 'CREDIT_BALANCE_BY_OBJECT', NULL, 'PLUS', 'NONE'),
@@ -484,7 +488,7 @@ BEGIN
       "gap"."template", "gap"."line", "gap"."account", "gap"."method", "gap"."missing";
   END LOOP;
   IF "skipped" > 0 THEN
-    RAISE WARNING 'nap-san-dong-gan-chi-tieu.csv: % of 151 rows skipped', "skipped";
+    RAISE WARNING 'nap-san-dong-gan-chi-tieu.csv: % of 155 rows skipped', "skipped";
   END IF;
 
   INSERT INTO "report_line_accounts" ("id", "reportLineId", "accountId", "method", "contraAccountId", "sign", "term", "isSeeded", "updatedAt")

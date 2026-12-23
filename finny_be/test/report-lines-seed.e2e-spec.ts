@@ -102,7 +102,7 @@ describe('FIN-02 seeded report lines and cash flow mapping (US-10)', () => {
     expect(lines).toHaveLength(174);
     expect(asSet(lines)).toEqual(asSet(toSeedReportLines(read('nap-san-mau-bao-cao.csv'))));
     const rows = await readAccounts();
-    expect(rows).toHaveLength(151);
+    expect(rows).toHaveLength(155);
     expect(asSet(rows)).toEqual(
       asSet(toSeedReportLineAccounts(read('nap-san-dong-gan-chi-tieu.csv'))),
     );
@@ -153,7 +153,7 @@ describe('FIN-02 seeded report lines and cash flow mapping (US-10)', () => {
 
     runMigrations([reportLines, cashFlowMappings]);
 
-    expect(await counts()).toEqual([174, 151, 84]);
+    expect(await counts()).toEqual([174, 155, 84]);
     expect(
       (await prisma.cashFlowMapping.findUniqueOrThrow({ where: { id: mapping.id } })).reportLineId,
     ).toBe(line07.id);
@@ -168,7 +168,7 @@ describe('FIN-02 seeded report lines and cash flow mapping (US-10)', () => {
 
     runMigrations([reportLines, cashFlowMappings]);
 
-    expect(await counts()).toEqual([174, 150, 83]);
+    expect(await counts()).toEqual([174, 154, 83]);
   });
 
   it('E02 does not load a row made for a sample entry that is gone as one for every entry', async () => {
@@ -178,7 +178,7 @@ describe('FIN-02 seeded report lines and cash flow mapping (US-10)', () => {
 
     runMigrations([reportLines, cashFlowMappings]);
 
-    expect(await counts()).toEqual([174, 151, 83]);
+    expect(await counts()).toEqual([174, 155, 83]);
     const interest = await prisma.cashFlowMapping.findMany({
       where: { contraAccount: { code: '515' } },
       select: { sampleEntryId: true, reportLine: { select: { code: true } } },

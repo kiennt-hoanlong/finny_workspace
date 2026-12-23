@@ -41,5 +41,5 @@ export const runMigrations = (names: readonly string[]): void => {
   }
 };
 
-/** 195 accounts, 56 sample entries, 174 report lines with 151 accounts, 84 mapping rows. */
+/** 195 accounts, 56 sample entries, 174 report lines with 155 accounts, 84 mapping rows. */
 export const seedCatalogs = (): void => runMigrations(Object.values(SEED_MIGRATIONS));

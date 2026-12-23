@@ -21,6 +21,10 @@ B01,135,141,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Không t
 B01,135,244,Dư Nợ,"",Cộng,Ngắn hạn
 B01,135,334,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Không tách
 B01,135,3388,Tổng dư Nợ chi tiết từng đối tượng,"",Cộng,Ngắn hạn
+B01,135,3382,Tổng dư Nợ từng tài khoản chi tiết,"",Cộng,Không tách
+B01,135,3383,Tổng dư Nợ từng tài khoản chi tiết,"",Cộng,Không tách
+B01,135,3384,Tổng dư Nợ từng tài khoản chi tiết,"",Cộng,Không tách
+B01,135,3386,Tổng dư Nợ từng tài khoản chi tiết,"",Cộng,Không tách
 B01,136,2293,Dư Có,"",Trừ,Không tách
 B01,137,1381,Dư Nợ,"",Cộng,Không tách
 B01,141,151,Dư Nợ,"",Cộng,Không tách
@@ -70,10 +74,10 @@ B01,317,3368,Dư Có,"",Cộng,Không tách
 B01,318,337,Dư Có,"",Cộng,Không tách
 B01,319,3387,Dư Có,"",Cộng,Ngắn hạn
 B01,320,3381,Dư Có,"",Cộng,Không tách
-B01,320,3382,Dư Có,"",Cộng,Không tách
-B01,320,3383,Dư Có,"",Cộng,Không tách
-B01,320,3384,Dư Có,"",Cộng,Không tách
-B01,320,3386,Dư Có,"",Cộng,Không tách
+B01,320,3382,Tổng dư Có từng tài khoản chi tiết,"",Cộng,Không tách
+B01,320,3383,Tổng dư Có từng tài khoản chi tiết,"",Cộng,Không tách
+B01,320,3384,Tổng dư Có từng tài khoản chi tiết,"",Cộng,Không tách
+B01,320,3386,Tổng dư Có từng tài khoản chi tiết,"",Cộng,Không tách
 B01,320,3388,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Ngắn hạn
 B01,320,344,Dư Có,"",Cộng,Ngắn hạn
 B01,320,141,Tổng dư Có chi tiết từng đối tượng,"",Cộng,Không tách
