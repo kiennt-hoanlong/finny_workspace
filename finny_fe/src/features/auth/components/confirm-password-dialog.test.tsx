@@ -111,7 +111,8 @@ describe('ConfirmPasswordDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'unlock' }));
     await confirmWith('wrong-password');
     await screen.findByText(WRONG);
-    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('button', { name: 'Hủy' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'unlock' }));

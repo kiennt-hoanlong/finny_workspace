@@ -48,6 +48,11 @@ export const approvalRefusal = {
       EApiErrorCode.ApprovalNotRequester,
       'Only the requester withdraws a request',
     ),
+  requesterTemporarilyLocked: () =>
+    conflict(
+      EApiErrorCode.ApprovalRequesterTemporarilyLocked,
+      'Wrong passwords locked the requester for a while',
+    ),
   requesterInactive: () =>
     conflict(EApiErrorCode.ApprovalRequesterInactive, 'The requester is locked'),
   /** `mentions`: the requester's name, their role at the company (code or empty), the company. */

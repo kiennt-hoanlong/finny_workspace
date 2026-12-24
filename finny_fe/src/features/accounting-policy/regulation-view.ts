@@ -1,3 +1,5 @@
+import { describeUnlockedAccounts } from './policy-error-text';
+
 import type { IAccountingRegulation } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
@@ -13,7 +15,7 @@ export const findNeighbourId = (
   return rows[index - 1]?.id ?? rows[index + 1]?.id ?? null;
 };
 
-/** 3b before issue #27: why a referenced regulation is not deleted, or `null` when it may be. */
+/** 3b: why a referenced regulation is not deleted, or `null` when it may be. */
 export const findRegulationDeleteRefusal = (
   regulation: IAccountingRegulation,
   t: TFunction<'accountingPolicy'>,
@@ -21,11 +23,12 @@ export const findRegulationDeleteRefusal = (
   if (regulation.isReferencedByPolicy) {
     return t('error.REGULATION_REFERENCED_BY_POLICY');
   }
-  if (regulation.unlockedAccountCodes.length > 0) {
-    return t('error.REGULATION_REFERENCED_BY_ACCOUNT', {
-      documentNo: regulation.documentNo,
-      accounts: regulation.unlockedAccountCodes.join(', '),
-    });
-  }
-  return null;
+  // The backend sends the codes in the order of the chart.
+  const [account, ...others] = regulation.unlockedAccountCodes;
+  return account === undefined
+    ? null
+    : describeUnlockedAccounts(
+        { documentNo: regulation.documentNo, account, others: others.length },
+        t,
+      );
 };

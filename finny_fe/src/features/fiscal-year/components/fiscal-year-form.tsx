@@ -4,6 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { getLostFile } from '@/features/stored-file';
 import { hasErrorCode } from '@/lib';
 import {
   Button,
@@ -93,7 +94,9 @@ export const FiscalYearForm = ({
   );
   // 3c: nothing saved; the change goes through the send dialog.
   const isAskingApproval = hasErrorCode(save.error, EApiErrorCode.FsIssueChangeNeedsApproval);
-  const refusal = save.error && !isAskingToConfirm && !isAskingApproval ? save.error : null;
+  const lostFile = getLostFile(save.error);
+  const isAnswered = isAskingToConfirm || isAskingApproval || lostFile !== null;
+  const refusal = save.error && !isAnswered ? save.error : null;
   const refusedField = getFiscalYearErrorField(refusal);
   // A sentence under a field stays while the values it is about are the ones that were refused.
   const refused = save.variables?.values;
@@ -142,6 +145,7 @@ export const FiscalYearForm = ({
               errorOf={errorOf}
               form={form}
               handlers={handlers}
+              lostFile={lostFile}
               rules={rules}
               savedYear={savedYear}
             />

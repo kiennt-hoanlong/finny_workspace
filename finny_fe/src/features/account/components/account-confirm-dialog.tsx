@@ -47,7 +47,7 @@ export const AccountConfirmDialog = ({
       {error ? <Callout title={errorText(error)} tone="destructive" /> : null}
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
-          {t('action.cancel')}
+          {t('action.no')}
         </Button>
         <Button disabled={isPending} onClick={onConfirm} variant="destructive">
           {confirmLabel}

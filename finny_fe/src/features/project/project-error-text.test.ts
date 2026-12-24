@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import { getProjectErrorText } from './project-error-text';
 
@@ -162,7 +162,7 @@ describe('getProjectErrorText (UC 4.15 luồng ngoại lệ)', () => {
   it('R48 says the data was not saved when Finny cannot be reached (NFR 7)', () => {
     const lost =
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
-    expect(getProjectErrorText(new TypeError('Failed to fetch'), context)).toBe(lost);
+    expect(getProjectErrorText(new NetworkError(), context)).toBe(lost);
     const gateway = new ApiError(502, 'English', { code: EApiErrorCode.UpstreamUnavailable });
     expect(getProjectErrorText(gateway, context)).toBe(lost);
   });

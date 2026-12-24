@@ -7,6 +7,7 @@ import {
   EAuditModule,
 } from '@finny/shared';
 import { CashSourceKind, CashSourceStatus, CompanyRole } from '@prisma/client';
+import { toDateColumn } from '../src/database/date-column';
 import { allow, IGroup, ISession, openSession, setUpGroup } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -140,9 +141,9 @@ describe('FIN-02 UC 4.13: currencies', () => {
     const replies = await Promise.all([add(ktt, { code: 'GBP' }), add(ktt, { code: 'GBP' })]);
 
     expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
-    expect(codeOf(replies.find((reply) => reply.status === 409) as IReply)).toBe(
-      EApiErrorCode.CurrencyCodeTaken,
-    );
+    const refused = replies.find((reply) => reply.status === 409) as IReply;
+    expect(codeOf(refused)).toBe(EApiErrorCode.CurrencyCodeTaken);
+    expect(mentionsOf(refused)).toEqual(['GBP']);
     expect(await app.prisma.currency.count({ where: { code: 'GBP' } })).toBe(1);
   });
 
@@ -217,6 +218,63 @@ describe('FIN-02 UC 4.13: currencies', () => {
     expect(codeOf(remove)).toBe(EApiErrorCode.CurrencyInUse);
     expect(codeOf(decimals)).toBe(EApiErrorCode.CurrencyDecimalsLocked);
     expect(mentionsOf(decimals)).toEqual(['USD']);
+  });
+
+  it('R105, R106 a currency only a journal entry uses keeps its decimals and is not deleted', async () => {
+    await add(ktt, { code: 'USD' });
+    const companyId = group.hoanLong.id;
+    const year = await app.prisma.fiscalYear.create({
+      data: {
+        companyId,
+        year: 2027,
+        startDate: toDateColumn('2027-01-01'),
+        endDate: toDateColumn('2027-12-31'),
+      },
+    });
+    const period = await app.prisma.accountingPeriod.create({
+      data: {
+        companyId,
+        fiscalYearId: year.id,
+        number: 1,
+        startDate: toDateColumn('2027-01-01'),
+        endDate: toDateColumn('2027-01-31'),
+      },
+    });
+    // A draft is enough: QT-02 a counts a row pointing to it, whatever its status.
+    await app.prisma.journalEntry.create({
+      data: {
+        companyId,
+        status: 'DRAFT',
+        kind: 'NORMAL',
+        origin: 'MANUAL',
+        postingDate: toDateColumn('2027-01-15'),
+        fiscalYearId: year.id,
+        periodId: period.id,
+        documentNumberSource: 'SYSTEM',
+        currencyCode: 'USD',
+        exchangeRate: 25_000,
+        inputMode: 'LINE',
+        totalAmount: 25_000,
+        createdById: ktt.userId,
+        updatedById: ktt.userId,
+      },
+    });
+    const edit = (decimals: number) =>
+      app.api.patch('/currencies/USD', {
+        ...ktt,
+        ip: IP,
+        body: { name: 'Đô la', decimals, isBase: false },
+      });
+
+    expect((await list(ktt)).find(({ code }) => code === 'USD')?.isUsed).toBe(true);
+    const decimals = await edit(0);
+    expect(codeOf(decimals)).toBe(EApiErrorCode.CurrencyDecimalsLocked);
+    expect(mentionsOf(decimals)).toEqual(['USD']);
+    expect((await edit(2)).status).toBe(200);
+    expect(codeOf(await app.api.delete('/currencies/USD', { ...ktt, ip: IP }))).toBe(
+      EApiErrorCode.CurrencyInUse,
+    );
+    expect((await list(ktt)).find(({ code }) => code === 'USD')?.decimals).toBe(2);
   });
 
   it('R16 refuses another code in an edit (issue #25 câu 3)', async () => {

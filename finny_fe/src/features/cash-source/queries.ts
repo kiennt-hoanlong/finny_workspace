@@ -18,6 +18,8 @@ export const cashSourceListOptions = (query: ICashSourceQuery) =>
     queryKey: cashSourceKeys.list(query),
     queryFn: async ({ signal }) => getCashSources(query, signal),
     placeholderData: keepPreviousData,
+    // `isAccountUsable` and `isCurrencyActive` follow catalogues that change on other pages.
+    staleTime: 0,
   });
 
 /** Read each time a form opens: who may keep the cash changes with the roles (QT-80). */

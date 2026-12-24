@@ -12,6 +12,10 @@ export const RouteError = () => {
   };
 
   return (
-    <ErrorState onRetry={handleRetry} requestId={isApiError(error) ? error.requestId : undefined} />
+    <ErrorState
+      error={error}
+      onRetry={handleRetry}
+      requestId={isApiError(error) ? error.requestId : undefined}
+    />
   );
 };

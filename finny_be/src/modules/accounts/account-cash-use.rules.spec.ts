@@ -56,6 +56,38 @@ describe('findCashSourceUse (UC 4.2 nhánh 1c, issue #19)', () => {
     ).toBe(EApiErrorCode.AccountUsedByPendingCashSource);
   });
 
+  it('R102: with an active source and one waiting, a stop names the active one', () => {
+    const both = [
+      source('VCB9-HL', HL, CashSourceStatus.PENDING),
+      source('VCB-HL', HL, CashSourceStatus.ACTIVE),
+    ];
+    expect(findCashSourceUse('1121', both, new Set([HL]), true)).toEqual({
+      code: EApiErrorCode.AccountUsedByCashSource,
+      mentions: ['1121', 'VCB-HL'],
+    });
+  });
+
+  it('QT-60 e: only counts either kind for a viewer without View at their company', () => {
+    const active = source('VCB-MD', MD, CashSourceStatus.ACTIVE);
+    const pending = source('VCB9-MD', MD, CashSourceStatus.PENDING);
+    expect(findCashSourceUse('1121', [pending, active], new Set([HL]), true)).toEqual({
+      code: EApiErrorCode.AccountUsedByCashSource,
+      mentions: ['1121', '1'],
+    });
+    expect(findCashSourceUse('1121', [pending], new Set([HL]), false)).toEqual({
+      code: EApiErrorCode.AccountUsedByPendingCashSource,
+      mentions: ['1121', '1'],
+    });
+  });
+
+  it.each([CashSourceStatus.ACTIVE, CashSourceStatus.INACTIVE])(
+    'R103: a deletion with a source waiting and one %s leaves it to the foreign key (3a)',
+    (status) => {
+      const both = [source('VCB9-HL', HL, CashSourceStatus.PENDING), source('VCB-HL', HL, status)];
+      expect(findCashSourceUse('1121', both, new Set([HL]), false)).toBeNull();
+    },
+  );
+
   it('lets an inactive source with nothing pending pass, and a deletion leaves active ones to the foreign key', () => {
     expect(
       findCashSourceUse(

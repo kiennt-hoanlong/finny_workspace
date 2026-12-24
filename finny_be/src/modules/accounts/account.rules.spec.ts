@@ -1,6 +1,7 @@
 import {
   EAccountType,
   ECatalogStatus,
+  ECatalogStatusFilter,
   EManualControlLevel,
   IAccountListFilter,
   isLooserControlLevel,
@@ -210,6 +211,17 @@ describe('filterAccountTree (UC 4.1 bước 1, 3, 4)', () => {
   it('H03: finds by code and by English name', () => {
     expect(ids({ q: '64' })).toEqual(['641', '6417', '642', '6427']);
     expect(ids({ q: 'outside' })).toEqual(['642', '6427']);
+  });
+
+  it('H26, R26: every status with ALL; without a status, active accounts only', () => {
+    expect(ids({ status: ECatalogStatusFilter.All, type: EAccountType.Expense })).toEqual([
+      '641',
+      '6417',
+      '642',
+      '6427',
+      '6428',
+    ]);
+    expect(ids({ type: EAccountType.Expense })).not.toContain('6428');
   });
 
   it('H04: each filter keeps only the rows that meet it', () => {

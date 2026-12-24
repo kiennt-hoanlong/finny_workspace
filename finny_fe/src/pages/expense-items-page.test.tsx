@@ -150,6 +150,24 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     );
   });
 
+  it('R61 2a: an item not deductible is told to give its reason', async () => {
+    renderExpenseItems();
+    server.use(
+      http.post('*/api/backend/expense-items/:id/activate', () =>
+        refuse(EApiErrorCode.ExpenseItemActivationIncomplete, [
+          'VP-DIEN',
+          EExpenseItemMissing.NonDeductibleReason,
+        ]),
+      ),
+    );
+
+    await pickAction('VP-DIEN', 'Kích hoạt');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa kích hoạt được hạng mục VP-DIENCòn thiếu lý do không được trừ. Hãy bổ sung rồi kích hoạt lại',
+    );
+  });
+
   it('H13 Dùng lại asks nothing and says it is done (issue #42)', async () => {
     const db = renderExpenseItems();
     server.use(

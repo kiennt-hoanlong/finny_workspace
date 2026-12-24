@@ -70,6 +70,22 @@ describe('FIN-02 weekly reminders of periods and statements', () => {
     });
   });
 
+  it('H44: a legal entity with no chief accountant named is told so as the condition not met', async () => {
+    await app.prisma.company.update({
+      where: { id: books.company.id },
+      data: { chiefAccountantId: null },
+    });
+
+    await jobs.runDueJobs(mondayAt0815('2027-03-01'));
+
+    const [january] = await noticesOf(PERIOD_OVERDUE);
+    expect(january?.recipientUserIds).toEqual([ceoId]);
+    expect(january?.payload).toMatchObject({
+      period: '2027-01',
+      unmet: [EPeriodLockConditionCode.ChiefAccountantNamed],
+    });
+  });
+
   it('E12: nothing before the deadline; 2 days after it', async () => {
     await jobs.runDueJobs(mondayAt0815('2027-02-15'));
     const before = await noticesOf(PERIOD_OVERDUE);

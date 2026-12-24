@@ -5,6 +5,9 @@ import {
   IAccountingPeriodRights,
 } from '@finny/shared';
 import { addMonths } from '../../common/rules/calendar';
+import { EPeriodChange, TPeriodChange } from '../journal/period-changes.rules';
+import { IChangedEntry } from '../journal/period-lock.service';
+import { TPeriodLedgerChange } from '../notifications/notification-kinds';
 
 /** A rule of UC 4.4 the request breaks, and what its message quotes. */
 export interface IPeriodRefusal {
@@ -69,27 +72,59 @@ export const composeRelockDeadline = (reopenedOn: string, deadlineDay: number): 
     : withDay(addMonths(`${reopenedOn.slice(0, 8)}01`, 1), deadlineDay);
 };
 
-interface IHistoryLine {
-  action: EPeriodLockAction;
+/** Each "Khóa kỳ" of a period with the one right before it. `events` are the newest first. */
+export const pairRelocks = <T extends { action: EPeriodLockAction }>(
+  events: readonly T[],
+): { lock: T; previous: T }[] => {
+  const locks = events.filter((event) => event.action === EPeriodLockAction.Lock);
+  return locks.flatMap((lock, place) => {
+    const previous = locks[place + 1];
+    return previous ? [{ lock, previous }] : [];
+  });
+};
+
+/** A moment a hash was stored on a period. */
+export interface ISeal {
   ledgerHash: string | null;
+  occurredAt: Date;
+}
+
+/** The hash a period had at `at`; `null` when none was stored yet. `seals` are the newest first. */
+export const findSealAt = (seals: readonly ISeal[], at: Date): string | null =>
+  seals.find(({ occurredAt }) => occurredAt <= at)?.ledgerHash ?? null;
+
+/** The hash of a lock, and the hash of the period before that it was made from (QT-22 b). */
+interface IChainedHash {
+  ledgerHash: string | null;
+  chainedTo: string | null;
 }
 
 /**
- * Lịch sử bước 2: a lock whose hash differs from the lock right before it is marked; reopenings
- * and "Lấy mốc mới sau sự cố" never are. `events` are the newest first.
+ * QT-22 e: how the books of a period changed between two locks, for the notice of the second one
+ * and for its mark in the history (Lịch sử bước 2); `null` when they did not. The hash chains to
+ * the period before, so another hash with no numbered entry added, amended or cancelled is that
+ * period's change, but only if its hash did change: otherwise these books were changed outside
+ * Finny, which is told with no entry to list.
  */
-export const markLedgerChanges = <T extends IHistoryLine>(
-  events: readonly T[],
-): (T & { isLedgerChanged: boolean })[] => {
-  const locks = events.filter((event) => event.action === EPeriodLockAction.Lock);
-  return events.map((event) => {
-    const place = locks.indexOf(event);
-    const before = place >= 0 ? locks[place + 1] : undefined;
-    return {
-      ...event,
-      isLedgerChanged: before !== undefined && before.ledgerHash !== event.ledgerHash,
-    };
-  });
+export const composeLedgerChange = (
+  previous: (IChainedHash & Pick<ISeal, 'occurredAt'>) | null,
+  { ledgerHash, chainedTo }: IChainedHash,
+  entries: readonly Pick<IChangedEntry, 'change' | 'entryNumber'>[],
+): TPeriodLedgerChange | null => {
+  if (previous === null || previous.ledgerHash === ledgerHash) {
+    return null;
+  }
+  const numbersOf = (change: TPeriodChange): string[] =>
+    entries.flatMap((entry) =>
+      entry.change === change && entry.entryNumber !== null ? [entry.entryNumber] : [],
+    );
+  const added = numbersOf(EPeriodChange.Added);
+  const amended = numbersOf(EPeriodChange.Amended);
+  const cancelled = numbersOf(EPeriodChange.Cancelled);
+  const isListEmpty = added.length + amended.length + cancelled.length === 0;
+  return isListEmpty && previous.chainedTo !== chainedTo
+    ? null
+    : { previousLockedAt: previous.occurredAt.toISOString(), added, amended, cancelled };
 };
 
 /** What the buttons of a row follow (bước 1, QT-67, FIN-01 QT-16.2). */

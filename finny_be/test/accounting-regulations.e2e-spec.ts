@@ -40,10 +40,10 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
   const added = async (session: ISession, overrides: object = {}) =>
     regulationSchema.parse((await add(session, overrides)).data);
   /** An account whose posting lock was lifted on the strength of the regulation (QT-11 c). */
-  const unlockWith = (regulationId: string) =>
+  const unlockWith = (regulationId: string, code = '136') =>
     app.prisma.account.create({
       data: {
-        code: `4132${Date.now() % 10000}`,
+        code,
         name: 'Chênh lệch tỷ giá',
         level: 1,
         type: 'EQUITY',
@@ -127,7 +127,11 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     expect(replies.map((reply) => reply.status).sort()).toEqual([201, 400]);
     const refused = replies.find((reply) => reply.status === 400);
     expect(fieldsRejectedSchema.parse(refused?.body).fieldErrors).toEqual([
-      { field: 'documentNo', code: EApiErrorCode.RegulationDocumentNoTaken, mentions: [] },
+      {
+        field: 'documentNo',
+        code: EApiErrorCode.RegulationDocumentNoTaken,
+        mentions: ['01/2026/QC-HL', group.hoanLong.name],
+      },
     ]);
     expect(
       await app.prisma.accountingRegulation.count({ where: { companyId: group.hoanLong.id } }),
@@ -193,7 +197,8 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
   it('H06, R09 deletes an unreferenced regulation; one an account points at stays (issue #27)', async () => {
     const free = await added(ktt);
     const kept = await added(ktt, { documentNo: '02/2026/QC-HL' });
-    const account = await unlockWith(kept.id);
+    await unlockWith(kept.id, '336');
+    const account = await unlockWith(kept.id, '136');
 
     const removed = await app.api.delete(`/accounting-regulations/${free.id}`, { ...ktt, ip: IP });
     const refused = await app.api.delete(`/accounting-regulations/${kept.id}`, { ...ktt, ip: IP });
@@ -202,7 +207,8 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     expect(refused.status).toBe(409);
     expect(mentionsSchema.parse(refused.body)).toMatchObject({
       code: EApiErrorCode.RegulationReferencedByAccount,
-      mentions: ['02/2026/QC-HL', account.code],
+      // E54: the first of the two, and how many others.
+      mentions: ['02/2026/QC-HL', account.code, '1'],
     });
     expect(await app.prisma.accountingRegulation.count()).toBe(1);
   });

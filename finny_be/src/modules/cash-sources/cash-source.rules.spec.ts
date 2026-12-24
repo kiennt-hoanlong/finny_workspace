@@ -318,18 +318,18 @@ describe('composeActionRefusalMentions (FIN-21 4.9 1a, 1d, MSG-CHUNG-09)', () =>
 
 describe('composeCodeTakenError (UC 4.16 3a, FIN-21 4.9 1a)', () => {
   it('a code waiting for the CEO names the cash source, as MSG-CHUNG-09 says it', () => {
-    expect(composeCodeTakenError(true, 'VCB2-HL')).toEqual({
+    expect(composeCodeTakenError(true, 'VCB2-HL', 'Hoàn Long')).toEqual({
       field: 'code',
       code: EApiErrorCode.ApprovalAlreadyPending,
       mentions: [EApprovalTargetType.CashSource, 'VCB2-HL'],
     });
   });
 
-  it('a code in use is 3a', () => {
-    expect(composeCodeTakenError(false, 'VCB2-HL')).toEqual({
+  it('R100: a code in use is 3a, naming it and the company (MSG-CHUNG-24)', () => {
+    expect(composeCodeTakenError(false, 'VCB2-HL', 'Hoàn Long')).toEqual({
       field: 'code',
       code: EApiErrorCode.CashSourceCodeTaken,
-      mentions: [],
+      mentions: ['VCB2-HL', 'Hoàn Long'],
     });
   });
 });

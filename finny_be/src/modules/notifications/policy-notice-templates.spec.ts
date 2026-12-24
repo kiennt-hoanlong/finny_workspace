@@ -1,7 +1,7 @@
 import { EAccountingPolicyKey, EControlSettingKey } from '@finny/shared';
 import { ENotificationKind } from './notification-kinds';
 import { composeStoredMail } from './notification-templates';
-import { describeControlChange, quoteRegulationNo } from './policy-notice-templates';
+import { describeControlChange } from './policy-notice-templates';
 
 // 09:00 12/01/2027 in Vietnam.
 const AT = '2027-01-12T02:00:00.000Z';
@@ -76,43 +76,46 @@ describe('notices of accounting policies and control settings (FIN-02 Bảng 3.1
     );
   });
 
-  it('H53: tells the CEO a shared account was unlocked on a regulation (dòng 10)', () => {
+  it('H65: tells the CEO an account was unlocked, the regulation by its company only (dòng 10)', () => {
+    const unlocked = { actor: 'Nguyễn Văn A (Kế toán trưởng)', at: AT };
     expect(
       composeStoredMail(ENotificationKind.AccountPostingUnlockedControl, {
-        actor: 'Nguyễn Văn A (Kế toán trưởng)',
-        at: AT,
-        accountCode: '4132',
+        ...unlocked,
+        accountCode: '136',
         isShared: true,
-        regulationNo: '01/2027/QC-HL',
         regulationCompanyName: 'Hoàn Long',
-      }).text,
-    ).toBe(
-      'Nguyễn Văn A (Kế toán trưởng) vừa bỏ Khóa ghi sổ của tài khoản dùng chung 4132 lúc 09:00 12/01/2027, căn cứ quy chế hạch toán kế toán 01/2027/QC-HL của Hoàn Long. Hãy xem lại nếu việc này không theo chỉ đạo',
-    );
-  });
-
-  it('issue #30: a number that is not a plain code is not quoted', () => {
+      }),
+    ).toEqual({
+      subject: 'Finny: thông báo kiểm soát',
+      text: 'Nguyễn Văn A (Kế toán trưởng) vừa bỏ Khóa ghi sổ của tài khoản dùng chung 136 lúc 09:00 12/01/2027, căn cứ một quy chế hạch toán kế toán của Hoàn Long. Mở Finny để xem quy chế. Hãy xem lại nếu việc này không theo chỉ đạo',
+    });
     expect(
       composeStoredMail(ENotificationKind.AccountPostingUnlockedControl, {
-        actor: 'A (Kế toán trưởng)',
-        at: AT,
+        ...unlocked,
         accountCode: '64171',
         isShared: false,
-        regulationNo: null,
         regulationCompanyName: 'Mindra',
       }).text,
-    ).toBe(
-      'A (Kế toán trưởng) vừa bỏ Khóa ghi sổ của tài khoản 64171 lúc 09:00 12/01/2027, căn cứ một quy chế hạch toán kế toán của Mindra. Mở Finny để xem. Hãy xem lại nếu việc này không theo chỉ đạo',
-    );
+    ).toContain('Khóa ghi sổ của tài khoản 64171 lúc');
   });
 
-  it.each([
-    ['01/2027/QC-HL', '01/2027/QC-HL'],
-    ['QĐ 12/2027', null],
-    ['a'.repeat(51), null],
-  ])('issue #30: the number %p goes in the notice as %p', (documentNo, quoted) => {
-    expect(quoteRegulationNo(documentNo)).toBe(quoted);
-  });
+  it.each(['01/2027/QC-HL', null])(
+    'issue #30: a notice recorded before with the number %p no longer quotes it',
+    (regulationNo) => {
+      expect(
+        composeStoredMail(ENotificationKind.AccountPostingUnlockedControl, {
+          actor: 'A (Kế toán trưởng)',
+          at: AT,
+          accountCode: '136',
+          isShared: true,
+          regulationNo,
+          regulationCompanyName: 'Hoàn Long',
+        }).text,
+      ).toBe(
+        'A (Kế toán trưởng) vừa bỏ Khóa ghi sổ của tài khoản dùng chung 136 lúc 09:00 12/01/2027, căn cứ một quy chế hạch toán kế toán của Hoàn Long. Mở Finny để xem quy chế. Hãy xem lại nếu việc này không theo chỉ đạo',
+      );
+    },
+  );
 
   it('US-08 H07: tells every CEO the retention of a voucher type changed (dòng 25)', () => {
     expect(

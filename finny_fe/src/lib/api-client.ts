@@ -3,7 +3,8 @@ import { EApiErrorCode } from '@finny/shared';
 import { ApiContractError } from './api-contract-error';
 import { hasErrorCode } from './api-error';
 import { BACKEND_PROXY_PATH, BFF_AUTH_ENDPOINTS } from './endpoints';
-import { readFileName, readResponse, readResponseAs, withJsonHeaders } from './http';
+import { readBlob, readFileName, readResponse, readResponseAs, withJsonHeaders } from './http';
+import { rejectAsNetworkError } from './network-error';
 import { withWorkingCompany } from './working-company';
 
 import type { z } from 'zod';
@@ -23,12 +24,14 @@ export interface IApiRequestInit extends RequestInit {
 }
 
 /**
- * Every request ends: after REQUEST_TIMEOUT_MS (or its own `timeoutMs`) it is aborted and rejects with a `TimeoutError`
- * (a `DOMException`). A write that timed out may still have been carried out, so nothing here
- * sends it again; a query is retried by the query client like any other failure.
+ * Every request ends: after REQUEST_TIMEOUT_MS (or its own `timeoutMs`) it is aborted and rejects
+ * with a `TimeoutError` (a `DOMException`). One that gets no answer rejects with a `NetworkError`.
+ * A write that timed out may still have been carried out, so nothing here sends it again; a query
+ * is retried by the query client like any other failure.
  */
 const send = async (url: string, request?: IApiRequestInit): Promise<Response> => {
   const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = request ?? {};
+  const headers = withJsonHeaders(init);
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort(new DOMException('The request took too long', 'TimeoutError'));
@@ -41,10 +44,10 @@ const send = async (url: string, request?: IApiRequestInit): Promise<Response> =
   try {
     return await fetch(url, {
       ...init,
-      headers: withJsonHeaders(init),
+      headers,
       credentials: 'same-origin',
       signal: controller.signal,
-    });
+    }).catch(rejectAsNetworkError);
   } finally {
     clearTimeout(timer);
     caller?.removeEventListener('abort', abortWithCaller);
@@ -144,7 +147,7 @@ export const apiClient = async <TSchema extends z.ZodType>(
 export const apiFileClient = async (path: string): Promise<Blob> => {
   const response = await sendToBackend(path);
   if (!response.ok) await readResponse(response);
-  return response.blob();
+  return readBlob(response);
 };
 
 /** A file the backend wrote, under the name it gave it. */
@@ -163,5 +166,5 @@ export const apiNamedFileClient = async (path: string, init?: RequestInit): Prom
   if (!response.ok) await readResponse(response);
   const fileName = readFileName(response);
   if (!fileName) throw new ApiContractError(new Error('The file has no name'));
-  return { blob: await response.blob(), fileName };
+  return { blob: await readBlob(response), fileName };
 };

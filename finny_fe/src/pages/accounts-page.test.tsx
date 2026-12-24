@@ -1,10 +1,13 @@
 import {
   composePermissionCode,
+  CONFIRM_PASSWORD_HEADER,
   EApiErrorCode,
   EAuditModule,
   ECatalogStatus,
+  ECatalogStatusFilter,
   EManualControlLevel,
   EPermissionAction,
+  ERegulationTopic,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -140,6 +143,50 @@ const select = async (code: string) => {
   return screen.findByRole('region', { name: 'Chi tiết tài khoản' });
 };
 
+const PASSWORD_DIALOG = 'Xác nhận bằng mật khẩu';
+const CONTROL_LEVEL_PASSWORD =
+  'Đổi mức kiểm soát lập tay cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn';
+
+/** Opens "Sửa" of 6417 and picks a control level. */
+const pickLevel = async (level: string) => {
+  const detail = await select('6417');
+  await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+  const form = await screen.findByRole('dialog', { name: 'Sửa tài khoản 6417' });
+  await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
+  await userEvent.click(await screen.findByRole('option', { name: level }));
+  return form;
+};
+
+const UNLOCK_PASSWORD = 'Bỏ khóa ghi sổ cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn';
+const GROUND = {
+  id: '6f1c2a34-0000-4000-8000-00000000000a',
+  documentNo: '01/2027/QC-HL',
+  topic: ERegulationTopic.Account,
+  isMissingFile: false,
+};
+
+/** Opens "Sửa" of 6417, lifts its posting lock and picks the ground. */
+const openUnlockForm = async (): Promise<HTMLElement> => {
+  const detail = await select('6417');
+  await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+  const form = await screen.findByRole('dialog');
+  await userEvent.click(within(form).getByRole('switch', { name: 'Khóa ghi sổ' }));
+  await userEvent.click(
+    await within(form).findByRole('combobox', { name: 'Quy chế làm căn cứ bỏ khóa ghi sổ' }),
+  );
+  await userEvent.click(await screen.findByRole('option', { name: /01\/2027\/QC-HL/ }));
+  return form;
+};
+
+/** Types the caller's password in the dialog of mục 2.3 dòng 13 and confirms. */
+const confirmPassword = async (password = 'password123') => {
+  const dialog = await screen.findByRole('dialog', { name: PASSWORD_DIALOG });
+  await userEvent.clear(within(dialog).getByLabelText('Mật khẩu'));
+  await userEvent.type(within(dialog).getByLabelText('Mật khẩu'), password);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
+  return dialog;
+};
+
 describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
   beforeEach(() => {
     stubModalDialogs();
@@ -157,6 +204,41 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       expect(within(own).getByText('Riêng')).toBeInTheDocument();
       expect(screen.getByRole('row', { name: /^641 / })).toHaveTextContent('Không');
+    });
+
+    it('R32 says the connection was lost, and "Tải lại" reads the chart again', async () => {
+      renderAccounts();
+      let isLost = true;
+      server.use(
+        http.get('*/api/backend/accounts', () =>
+          isLost ? HttpResponse.error() : HttpResponse.json(CHART),
+        ),
+      );
+
+      expect(
+        await screen.findByText('Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại'),
+      ).toBeInTheDocument();
+      isLost = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+      expect(await screen.findByRole('row', { name: /^6417/ })).toBeInTheDocument();
+    });
+
+    it('R33 keeps "Đã có lỗi xảy ra" with the request id for a failure of the server', async () => {
+      renderAccounts();
+      server.use(
+        http.get('*/api/backend/accounts', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.Internal, message: 'x', requestId: 'req-9' },
+            { status: 500 },
+          ),
+        ),
+      );
+
+      expect(await screen.findByText('Đã có lỗi xảy ra')).toBeInTheDocument();
+      expect(screen.getByText('Mã yêu cầu: req-9')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+      expect(screen.queryByText(/^Không kết nối được/)).not.toBeInTheDocument();
     });
 
     it('E04 says so when nothing matches', async () => {
@@ -251,11 +333,11 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(posted).not.toHaveBeenCalled();
     });
 
-    it('R07 shows the sentence of 4b the backend answers', async () => {
+    it('R07, R27 shows the sentence of 4b under the code', async () => {
       server.use(
         http.post('*/api/backend/accounts', () =>
           HttpResponse.json(
-            { code: EApiErrorCode.AccountCodeTaken, mentions: [] },
+            { code: EApiErrorCode.AccountCodeTaken, mentions: ['64171'] },
             { status: 409 },
           ),
         ),
@@ -270,8 +352,12 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
       expect(
-        await within(dialog).findByText('Số hiệu tài khoản đã tồn tại. Hãy nhập số hiệu khác'),
+        await within(dialog).findByText(
+          'Số hiệu tài khoản 64171 đã có. Hãy nhập số hiệu tài khoản khác',
+        ),
       ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Số hiệu tài khoản')).toBeInvalid();
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
     });
   });
 
@@ -340,32 +426,160 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       ).toBeInTheDocument();
     });
 
-    it('H10 sends a changed level with "Đổi chính sách"', async () => {
-      let body: unknown;
+    it('H10, H28 a changed level is saved with the password, asked in a dialog naming the change', async () => {
+      const patches: { body: unknown; password: string | null }[] = [];
       server.use(
         http.patch('*/api/backend/accounts/:id', async ({ request }) => {
-          body = await request.json();
+          patches.push({
+            body: await request.json(),
+            password: request.headers.get(CONFIRM_PASSWORD_HEADER),
+          });
           return HttpResponse.json(
             makeAccount({ manualControlLevel: EManualControlLevel.Blocked }),
           );
         }),
       );
       renderAccounts();
+      const form = await pickLevel('Chặn');
+
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+      const dialog = await screen.findByRole('dialog', { name: PASSWORD_DIALOG });
+      expect(within(dialog).getByText(CONTROL_LEVEL_PASSWORD)).toBeInTheDocument();
+      expect(patches).toEqual([]);
+      await confirmPassword();
+
+      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      expect(patches).toEqual([
+        {
+          body: expect.objectContaining({
+            manualControlLevel: EManualControlLevel.Blocked,
+          }) as unknown,
+          password: 'password123',
+        },
+      ]);
+    });
+
+    it('E18 an edit that keeps the level is saved without a password', async () => {
+      const passwords: (string | null)[] = [];
+      server.use(
+        http.patch('*/api/backend/accounts/:id', ({ request }) => {
+          passwords.push(request.headers.get(CONFIRM_PASSWORD_HEADER));
+          return HttpResponse.json(makeAccount({ name: 'Tên mới' }));
+        }),
+      );
+      renderAccounts();
       const detail = await select('6417');
 
       await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
-      const dialog = await screen.findByRole('dialog');
-      await userEvent.click(
-        within(dialog).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }),
-      );
-      await userEvent.click(await screen.findByRole('option', { name: 'Chặn' }));
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      const form = await screen.findByRole('dialog');
+      await userEvent.clear(within(form).getByLabelText('Tên tài khoản'));
+      await userEvent.type(within(form).getByLabelText('Tên tài khoản'), 'Tên mới');
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
 
       expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
-      expect(body).toMatchObject({ manualControlLevel: EManualControlLevel.Blocked });
+      expect(passwords).toEqual([null]);
+      expect(screen.queryByRole('dialog', { name: PASSWORD_DIALOG })).not.toBeInTheDocument();
     });
 
-    it('H18 names the children a stricter level raises, and saves once confirmed', async () => {
+    it('R29 a wrong password stays in its dialog; "Đóng" goes back to the form as it was filled', async () => {
+      const patched = vi.fn(() =>
+        HttpResponse.json({ code: EApiErrorCode.PasswordConfirmationWrong }, { status: 403 }),
+      );
+      server.use(http.patch('*/api/backend/accounts/:id', patched));
+      renderAccounts();
+      const form = await pickLevel('Chặn');
+
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+      const dialog = await confirmPassword('wrong-password');
+      expect(
+        await within(dialog).findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn'),
+      ).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+
+      expect(screen.queryByRole('dialog', { name: PASSWORD_DIALOG })).not.toBeInTheDocument();
+      expect(
+        within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }),
+      ).toHaveTextContent('Chặn');
+      expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+      expect(patched).toHaveBeenCalledTimes(1);
+    });
+
+    it('3b refused once the password was right is told on the form, not in the password dialog', async () => {
+      server.use(
+        http.patch('*/api/backend/accounts/:id', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.AccountControlLooserThanParent, mentions: [] },
+            { status: 409 },
+          ),
+        ),
+      );
+      renderAccounts();
+      const form = await pickLevel('Tự do');
+
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+      await confirmPassword();
+
+      expect(
+        await within(form).findByText(
+          'Tài khoản con không được đặt mức kiểm soát lỏng hơn tài khoản cấp trên. Hãy chọn mức bằng hoặc chặt hơn',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: PASSWORD_DIALOG })).not.toBeInTheDocument();
+    });
+
+    it('US-04 H65: lifting the posting lock names itself in the password dialog', async () => {
+      server.use(
+        http.get('*/api/backend/accounting-regulations/options', () => HttpResponse.json([GROUND])),
+      );
+      renderAccounts({ chart: [makeAccount({ postingLocked: true, parentId: null })] });
+      const form = await openUnlockForm();
+      await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+
+      const dialog = await screen.findByRole('dialog', { name: PASSWORD_DIALOG });
+      expect(within(dialog).getByText(UNLOCK_PASSWORD)).toBeInTheDocument();
+    });
+
+    it('H30, R37 (issue #81): lifting the lock and changing the level asks once, as the unlock; "Đóng" saves nothing', async () => {
+      const passwords: (string | null)[] = [];
+      server.use(
+        http.get('*/api/backend/accounting-regulations/options', () => HttpResponse.json([GROUND])),
+        http.patch('*/api/backend/accounts/:id', async ({ request }) => {
+          expect(await request.json()).toMatchObject({
+            postingLocked: false,
+            unlockRegulationId: GROUND.id,
+            manualControlLevel: EManualControlLevel.Free,
+          });
+          passwords.push(request.headers.get(CONFIRM_PASSWORD_HEADER));
+          return HttpResponse.json(makeAccount({ parentId: null }));
+        }),
+      );
+      const chart = [
+        makeAccount({
+          postingLocked: true,
+          parentId: null,
+          manualControlLevel: EManualControlLevel.Blocked,
+        }),
+      ];
+      renderAccounts({ chart });
+      const form = await openUnlockForm();
+      await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Tự do' }));
+      const submit = () => userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+
+      await submit();
+      const dialog = await screen.findByRole('dialog', { name: PASSWORD_DIALOG });
+      expect(within(dialog).getByText(UNLOCK_PASSWORD)).toBeInTheDocument();
+      expect(screen.queryByText(CONTROL_LEVEL_PASSWORD)).not.toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+      expect(passwords).toEqual([]);
+
+      await submit();
+      await confirmPassword();
+      expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
+      expect(passwords).toEqual(['password123']);
+    });
+
+    it('H18, H29 names the children a stricter level raises, then asks the password once and saves', async () => {
       const patched = vi.fn(() =>
         HttpResponse.json(makeAccount({ manualControlLevel: EManualControlLevel.Blocked })),
       );
@@ -392,11 +606,18 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(asked).toBe(EManualControlLevel.Blocked);
       expect(patched).not.toHaveBeenCalled();
       await userEvent.click(within(confirm).getByRole('button', { name: 'Nâng và lưu' }));
+      // H29: the password is asked once, after the raise is confirmed.
+      expect(
+        screen.queryByRole('dialog', { name: /sẽ nâng 2 tài khoản con/ }),
+      ).not.toBeInTheDocument();
+      expect(patched).not.toHaveBeenCalled();
+      expect(await screen.findByText(CONTROL_LEVEL_PASSWORD)).toBeInTheDocument();
+      await confirmPassword();
       expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
       expect(patched).toHaveBeenCalledTimes(1);
     });
 
-    it('H20 counts the own accounts of a company the user does not see (issue #14)', async () => {
+    it('H20, H27 counts the own accounts of a company the user does not see (issue #14)', async () => {
       renderAccounts();
       server.use(
         http.get('*/api/backend/accounts/:id/control-raise', () =>
@@ -413,7 +634,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
 
       expect(
         await screen.findByRole('dialog', {
-          name: 'Đổi 6417 sang Chặn sẽ nâng 2 tài khoản con (64171 và 1 tài khoản của công ty khác) lên Chặn. Tiếp tục?',
+          name: 'Đổi 6417 sang Chặn sẽ nâng 2 tài khoản con (64171 và 1 tài khoản của pháp nhân khác) lên Chặn. Tiếp tục?',
         }),
       ).toBeInTheDocument();
     });
@@ -441,7 +662,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       expect(patched).not.toHaveBeenCalled();
     });
 
-    it('E12 a looser level asks nothing first', async () => {
+    it('E12, E19 a looser level raises nothing, but asks the password too', async () => {
       const preview = vi.fn(() => HttpResponse.json({ codes: [], otherCompanyCount: 0 }));
       const patched = vi.fn(() => HttpResponse.json(makeAccount()));
       renderAccounts({ chart: [makeAccount({ parentId: null })] });
@@ -456,6 +677,7 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       await userEvent.click(within(form).getByRole('combobox', { name: 'Mức kiểm soát lập tay' }));
       await userEvent.click(await screen.findByRole('option', { name: 'Tự do' }));
       await userEvent.click(within(form).getByRole('button', { name: 'Lưu' }));
+      await confirmPassword();
 
       expect(await screen.findByText('Đã lưu tài khoản 6417')).toBeInTheDocument();
       expect(preview).not.toHaveBeenCalled();
@@ -587,7 +809,96 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
       ).toBeInTheDocument();
     });
 
-    it('H11 says it is done when the deactivated account leaves the "Đang dùng" tree', async () => {
+    /** The chart as the backend filters it, 6417 at `status` until a write moves it. */
+    const serveMoving = (status: ECatalogStatus) => {
+      const db = { account: makeAccount({ status, parentId: null }) };
+      const move = (to: ECatalogStatus) => () => {
+        db.account = { ...db.account, status: to };
+        return HttpResponse.json(db.account);
+      };
+      server.use(
+        http.get('*/api/backend/accounts', ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('status');
+          return HttpResponse.json(
+            asked === ECatalogStatusFilter.All || asked === db.account.status ? [db.account] : [],
+          );
+        }),
+        http.post('*/api/backend/accounts/:id/deactivate', move(ECatalogStatus.Inactive)),
+        http.post('*/api/backend/accounts/:id/reactivate', move(ECatalogStatus.Active)),
+      );
+    };
+    const statusFilter = () => screen.getByRole('combobox', { name: 'Trạng thái' });
+    const deactivate = async () => {
+      const detail = await select('6417');
+      await userEvent.click(within(detail).getByRole('button', { name: 'Ngừng dùng' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
+    };
+    const findDetailWith = async (button: string) => {
+      const detail = await screen.findByRole('region', { name: 'Chi tiết tài khoản' });
+      return within(detail).findByRole('button', { name: button });
+    };
+
+    it('H11, H24 the status filter follows a deactivated account, which stays selected', async () => {
+      renderAccounts();
+      serveMoving(ECatalogStatus.Active);
+
+      await deactivate();
+
+      expect(await screen.findByText('Đã ngừng dùng tài khoản 6417')).toBeInTheDocument();
+      expect(await findDetailWith('Dùng lại')).toBeInTheDocument();
+      expect(statusFilter()).toHaveTextContent('Ngừng dùng');
+      expect(screen.getByRole('row', { name: /^6417/ })).toBeInTheDocument();
+    });
+
+    it('H12, H25 the status filter follows a reactivated account, which stays selected', async () => {
+      renderAccounts({ route: `${ROUTE}?status=INACTIVE` });
+      serveMoving(ECatalogStatus.Inactive);
+      const detail = await select('6417');
+
+      await userEvent.click(within(detail).getByRole('button', { name: 'Dùng lại' }));
+
+      expect(await screen.findByText('Đã dùng lại tài khoản 6417')).toBeInTheDocument();
+      expect(await findDetailWith('Ngừng dùng')).toBeInTheDocument();
+      expect(statusFilter()).toHaveTextContent('Đang dùng');
+    });
+
+    it.each([
+      ['E15', 'ALL', 'Tất cả'],
+      ['E17 (6417 shown as a parent)', 'INACTIVE', 'Ngừng dùng'],
+    ])('%s: a filter the account still meets is kept', async (_case, status, label) => {
+      renderAccounts({ route: `${ROUTE}?status=${status}` });
+      serveMoving(ECatalogStatus.Active);
+      server.use(
+        http.get('*/api/backend/accounts', () =>
+          HttpResponse.json([makeAccount({ parentId: null })]),
+        ),
+      );
+
+      await deactivate();
+
+      expect(await screen.findByText('Đã ngừng dùng tài khoản 6417')).toBeInTheDocument();
+      expect(statusFilter()).toHaveTextContent(label);
+      expect(screen.getByRole('region', { name: 'Chi tiết tài khoản' })).toBeInTheDocument();
+    });
+
+    it('H26 the status filter offers "Tất cả", "Đang dùng" chosen at first', async () => {
+      renderAccounts();
+      serveMoving(ECatalogStatus.Inactive);
+      await waitFor(() => expect(statusFilter()).toHaveTextContent('Đang dùng'));
+
+      await userEvent.click(statusFilter());
+      expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+        'Đang dùng',
+        'Ngừng dùng',
+        'Tất cả',
+      ]);
+      await userEvent.click(screen.getByRole('option', { name: 'Tất cả' }));
+
+      expect(await screen.findByRole('row', { name: /^6417/ })).toHaveTextContent('Ngừng dùng');
+    });
+
+    it('H11 says it is done even when the account leaves the tree before the write answers', async () => {
       let chart = CHART;
       const write = gate();
       const { queryClient } = renderAccounts();
@@ -599,37 +910,43 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
           return HttpResponse.json(makeAccount({ status: ECatalogStatus.Inactive }));
         }),
       );
-      const detail = await select('6417');
-
-      await userEvent.click(within(detail).getByRole('button', { name: 'Ngừng dùng' }));
-      const dialog = await screen.findByRole('dialog');
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
+      await deactivate();
       await leaveTree(queryClient);
       write.open();
 
       expect(await screen.findByText('Đã ngừng dùng tài khoản 6417')).toBeInTheDocument();
+      expect(statusFilter()).toHaveTextContent('Ngừng dùng');
     });
 
-    it('H12 says it is done when the reactivated account leaves the "Ngừng dùng" tree', async () => {
-      let chart = [makeAccount({ status: ECatalogStatus.Inactive, parentId: null })];
-      const write = gate();
-      const { queryClient } = renderAccounts({ chart, route: `${ROUTE}?status=INACTIVE` });
-      server.use(
-        http.get('*/api/backend/accounts', () => HttpResponse.json(chart)),
-        http.post('*/api/backend/accounts/:id/reactivate', async () => {
-          chart = [];
-          await write.passed;
-          return HttpResponse.json(makeAccount({ parentId: null }));
-        }),
-      );
-      const detail = await select('6417');
+    it.each([
+      [
+        'H21',
+        'Ngừng dùng',
+        'Ngừng dùng tài khoản 6417?',
+        'Tài khoản sẽ không chọn được trên chứng từ mới',
+      ],
+      ['H22', 'Xóa', 'Xóa tài khoản 6417?', 'Việc này không hoàn tác được'],
+    ])(
+      '%s "%s" asks in the words of QT-93 d; "Không" does nothing',
+      async (_case, name, title, body) => {
+        const sent = vi.fn();
+        renderAccounts();
+        server.use(
+          http.post('*/api/backend/accounts/:id/deactivate', sent),
+          http.delete('*/api/backend/accounts/:id', sent),
+        );
+        const detail = await select('6417');
 
-      await userEvent.click(within(detail).getByRole('button', { name: 'Dùng lại' }));
-      await leaveTree(queryClient);
-      write.open();
+        await userEvent.click(within(detail).getByRole('button', { name }));
+        const dialog = await screen.findByRole('dialog', { name: title });
+        expect(within(dialog).getByText(body)).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
 
-      expect(await screen.findByText('Đã dùng lại tài khoản 6417')).toBeInTheDocument();
-    });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(sent).not.toHaveBeenCalled();
+      },
+    );
 
     it('H13 says it is done and selects the parent once the account is deleted', async () => {
       let chart = CHART;

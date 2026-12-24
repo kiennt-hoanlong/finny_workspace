@@ -22,7 +22,7 @@ describe('buildAccountExportSheets (UC 4.1 bước 6, H05)', () => {
 
   it('heads the file with the company, the time and who exported, in Vietnam time', () => {
     expect(rows.slice(0, 3)).toEqual([
-      ['Công ty', 'Hoàn Long'],
+      ['Pháp nhân', 'Hoàn Long'],
       ['Ngày giờ xuất', '05/01/2027 09:15'],
       ['Người xuất', 'Kế toán'],
     ]);

@@ -91,6 +91,8 @@ export const ENotificationKind = {
   CashSourceCustodianAssigned: 'CASH_SOURCE_CUSTODIAN_ASSIGNED',
   /** FIN-02 Bảng 3.1 dòng 21: to the former custodian. */
   CashSourceCustodianReleased: 'CASH_SOURCE_CUSTODIAN_RELEASED',
+  /** FIN-02 Bảng 3.1 dòng 28: to who asked for the change, the source was stopped (QT-59 n). */
+  CashSourceCustodianChangeExpired: 'CASH_SOURCE_CUSTODIAN_CHANGE_EXPIRED',
   /** FIN-02 Bảng 3.1 dòng 22: to the custodian, the maximum cash balance changed. */
   CashSourceMaxBalanceChanged: 'CASH_SOURCE_MAX_BALANCE_CHANGED',
   /** FIN-01 Bảng 3.3c dòng 3: to the administrators, a custodian lost a role (QT-37.3 b). */
@@ -534,6 +536,11 @@ export interface ICustodianReleasedNotice extends ICustodianNoticeBase {
   fromDay: string;
 }
 
+export interface ICustodianChangeExpiredNotice extends ICustodianNoticeBase {
+  /** When the CEO confirmed the stop. */
+  at: string;
+}
+
 export interface ICustodianMaxBalanceNotice extends ICustodianNoticeBase {
   canViewCatalog: boolean;
 }
@@ -610,6 +617,7 @@ export interface INotificationPayloads {
   [ENotificationKind.CashSourceChangedControl]: ICashSourceChangedNotice;
   [ENotificationKind.CashSourceCustodianAssigned]: ICustodianAssignedNotice;
   [ENotificationKind.CashSourceCustodianReleased]: ICustodianReleasedNotice;
+  [ENotificationKind.CashSourceCustodianChangeExpired]: ICustodianChangeExpiredNotice;
   [ENotificationKind.CashSourceMaxBalanceChanged]: ICustodianMaxBalanceNotice;
   [ENotificationKind.CustodianRoleRemoved]: ICustodianRoleRemovedNotice;
   [ENotificationKind.CustodianIneligible]: ICustodianIneligibleNotice;
@@ -654,7 +662,10 @@ export type TPeriodLedgerChange = {
   cancelled: string[];
 };
 
-/** Bảng 3.1 dòng 1; dòng 2 when `change` is set (the hash differs from the last lock). */
+/**
+ * Bảng 3.1 dòng 1; dòng 2 when `change` is set: the books of the period changed since the last lock.
+ * Its lists are empty when they were changed outside Finny.
+ */
 export interface IPeriodLockedNotice extends IPeriodActionNotice {
   ledgerHash: string;
   change: TPeriodLedgerChange | null;
@@ -693,11 +704,10 @@ export interface IPeriodRelockReminderNotice {
   deadline: string;
 }
 
-/** FIN-02 Bảng 3.1 dòng 10: `regulationNo` only when it is a plain code (QT-84 d, issue #30). */
+/** FIN-02 Bảng 3.1 dòng 10, without the number of the regulation (QT-84 d, issue #30). */
 export interface IAccountPostingUnlockedNotice extends IControlNotice {
   accountCode: string;
   isShared: boolean;
-  regulationNo: string | null;
   regulationCompanyName: string;
 }
 

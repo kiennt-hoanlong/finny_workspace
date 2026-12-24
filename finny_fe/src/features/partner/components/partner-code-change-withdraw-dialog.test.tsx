@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { NetworkError } from '@/lib';
 import { renderWithProviders, stubModalDialogs } from '@/test-utils';
 
 import { PartnerCodeChangeWithdrawDialog } from './partner-code-change-withdraw-dialog';
@@ -70,7 +71,7 @@ describe('PartnerCodeChangeWithdrawDialog', () => {
   });
 
   it('says why the withdrawal failed and lets the user try again', () => {
-    renderDialog({ error: new TypeError('Failed to fetch') });
+    renderDialog({ error: new NetworkError() });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',

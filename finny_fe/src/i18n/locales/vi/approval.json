@@ -39,7 +39,7 @@
   "detail": {
     "title": "Chi tiết yêu cầu",
     "aside": "Thay đổi chỉ có hiệu lực khi Tổng giám đốc xác nhận",
-    "company": "Công ty",
+    "company": "Pháp nhân",
     "kind": "Loại thay đổi",
     "requester": "Người đề nghị",
     "requestedAt": "Thời điểm đề nghị",
@@ -56,13 +56,13 @@
     "password": "Xác nhận thay đổi cần nhập lại mật khẩu. Hãy nhập mật khẩu đang dùng của bạn"
   },
   "filter": {
-    "company": "Công ty",
+    "company": "Pháp nhân",
     "status": "Trạng thái",
     "all": "Tất cả"
   },
   "column": {
     "requestedAt": "Thời điểm đề nghị",
-    "company": "Công ty",
+    "company": "Pháp nhân",
     "kind": "Loại thay đổi",
     "target": "Bản ghi đích",
     "requester": "Người đề nghị",
@@ -125,13 +125,14 @@
     "reasonRequired": "Chưa nhập Lý do. Hãy nhập Lý do",
     "evidenceTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
     "APPROVAL_ALREADY_PENDING": "{{target}} đang có yêu cầu chờ xác nhận nên chưa gửi yêu cầu mới được. Hãy chờ kết quả hoặc rút yêu cầu đó",
-    "APPROVAL_NO_DECIDER": "Không có Tổng giám đốc nào khác để xác nhận thay đổi này. Hãy ký văn bản để đội phát triển gán Tổng giám đốc cho công ty",
+    "APPROVAL_NO_DECIDER": "Không có Tổng giám đốc nào khác để xác nhận thay đổi này. Hãy ký văn bản để đội phát triển gán Tổng giám đốc cho pháp nhân",
     "APPROVAL_TARGET_LOCKED": "{{target}} đang có yêu cầu chờ xác nhận nên chưa {{action}} được. Hãy chờ kết quả hoặc rút yêu cầu đó",
     "APPROVAL_ALREADY_HANDLED": "Việc này vừa được người khác làm. Hãy tải lại trang",
     "APPROVAL_WITHDRAW_DECIDED": "Đề nghị đã được Tổng giám đốc quyết nên không rút được. Hãy xem kết quả ở Quản trị › Xác nhận của Tổng giám đốc",
     "APPROVAL_NOTE_REQUIRED": "Chưa nhập Ý kiến. Hãy nhập Ý kiến",
-    "APPROVAL_COMPANY_INACTIVE": "{{company}} đang ngừng hoạt động nên chưa xác nhận, từ chối hay rút được yêu cầu. Hãy báo quản trị viên tại Hoàn Long cho công ty hoạt động lại",
+    "APPROVAL_COMPANY_INACTIVE": "{{company}} đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại",
     "APPROVAL_NOT_REQUESTER": "Chỉ người đề nghị rút được yêu cầu này",
+    "APPROVAL_REQUESTER_TEMPORARILY_LOCKED": "Không xác nhận được: tài khoản của người đề nghị đang bị khóa. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",
     "APPROVAL_REQUESTER_INACTIVE": "Không xác nhận được: tài khoản của người đề nghị đang bị khóa. Hãy từ chối yêu cầu",
     "APPROVAL_REQUESTER_LACKS_PERMISSION": "Không xác nhận được: người đề nghị không còn quyền làm thay đổi này. Hãy từ chối yêu cầu",
     "APPROVAL_CUSTODIAN_INELIGIBLE": "Không xác nhận được: {{name}} không còn đủ điều kiện giữ quỹ tại {{company}}. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý",

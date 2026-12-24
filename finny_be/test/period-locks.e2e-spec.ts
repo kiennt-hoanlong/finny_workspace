@@ -35,6 +35,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { holdRows, waitForBlocked } from './support/overlap';
 import {
   integritySchema,
   reconciliationApi,
@@ -58,6 +59,18 @@ const { View, LockPeriod, Reopen } = EPermissionAction;
 const conditionsRefusalSchema = z.looseObject({
   code: z.literal(EApiErrorCode.PeriodLockConditionsUnmet),
   details: periodLockPreviewSchema.shape.conditions,
+});
+
+const lockNoticeSchema = z.looseObject({
+  period: z.string(),
+  ledgerHash: z.string(),
+  change: z
+    .looseObject({
+      added: z.string().array(),
+      amended: z.string().array(),
+      cancelled: z.string().array(),
+    })
+    .nullable(),
 });
 
 interface ISession {
@@ -397,55 +410,71 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
       expect(history.map(({ isLedgerChanged }) => isLedgerChanged)).toEqual([true, false, false]);
     });
 
+    const registerCorrector = async () => {
+      const { token, companyId } = await registerClerk(
+        app,
+        books.company,
+        CompanyRole.CHIEF_ACCOUNTANT,
+        [
+          View,
+          EPermissionAction.Create,
+          EPermissionAction.Update,
+          EPermissionAction.Delete,
+          EPermissionAction.Post,
+          EPermissionAction.AmendPosted,
+        ],
+      );
+      return { token, companyId };
+    };
+    type TSavedEntry = Awaited<ReturnType<typeof postInJanuary>>;
+    const amend = (
+      caller: { token: string; companyId: string },
+      entry: TSavedEntry,
+      over: { description: string; postingDate?: string },
+    ) =>
+      app.api.post(`/journal-entries/${entry.id}/amend`, {
+        ...caller,
+        body: {
+          version: entry.version,
+          reason: 'Sửa theo chứng từ gốc',
+          entry: {
+            postingDate: over.postingDate ?? entry.postingDate,
+            documentDate: over.postingDate ?? entry.documentDate,
+            description: over.description,
+            currencyCode: entry.currencyCode,
+            exchangeRate: entry.exchangeRate,
+            templateId: null,
+            inputMode: entry.inputMode,
+            lines: consultingLines(books).map((line, index) => ({
+              ...line,
+              id: entry.lines[index]?.id,
+            })),
+            attachments: [],
+            cashFlowOverrides: [],
+          },
+        },
+      });
+    const cancel = (caller: { token: string; companyId: string }, entry: TSavedEntry) =>
+      app.api.post(`/journal-entries/${entry.id}/cancel`, {
+        ...caller,
+        body: { version: entry.version, reason: 'Nhập trùng' },
+      });
+
     it('H17, QT-22 e: a lock again names the entries amended (one moved to another period) and cancelled', async () => {
-      const corrector = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
-        View,
-        EPermissionAction.Create,
-        EPermissionAction.Update,
-        EPermissionAction.Delete,
-        EPermissionAction.Post,
-        EPermissionAction.AmendPosted,
-      ]);
-      const asCorrector = { token: corrector.token, companyId: corrector.companyId };
+      const corrector = await registerCorrector();
       const amended = await postInJanuary('Chi phí tư vấn A');
       const cancelled = await postInJanuary('Chi phí tư vấn B');
       const moved = await postInJanuary('Chi phí tư vấn C');
       await lock(ktt, books.january.id);
       await reopen(ktt, books.january.id);
-      const amendOf = (
-        entry: typeof amended,
-        over: { description: string; postingDate?: string },
-      ) =>
-        app.api.post(`/journal-entries/${entry.id}/amend`, {
-          ...asCorrector,
-          body: {
-            version: entry.version,
-            reason: 'Sửa theo chứng từ gốc',
-            entry: {
-              postingDate: over.postingDate ?? entry.postingDate,
-              documentDate: over.postingDate ?? entry.documentDate,
-              description: over.description,
-              currencyCode: entry.currencyCode,
-              exchangeRate: entry.exchangeRate,
-              templateId: null,
-              inputMode: entry.inputMode,
-              lines: consultingLines(books).map((line, index) => ({
-                ...line,
-                id: entry.lines[index]?.id,
-              })),
-              attachments: [],
-              cashFlowOverrides: [],
-            },
-          },
-        });
 
       const replies = [
-        await amendOf(amended, { description: 'Chi phí tư vấn A, sửa' }),
-        await app.api.post(`/journal-entries/${cancelled.id}/cancel`, {
-          ...asCorrector,
-          body: { version: cancelled.version, reason: 'Nhập trùng' },
+        await amend(corrector, amended, { description: 'Chi phí tư vấn A, sửa' }),
+        await cancel(corrector, cancelled),
+        await amend(corrector, moved, {
+          description: 'Chi phí tư vấn C',
+          postingDate: '2027-02-10',
         }),
-        await amendOf(moved, { description: 'Chi phí tư vấn C', postingDate: '2027-02-10' }),
       ];
       const relocked = await lock(ktt, books.january.id);
 
@@ -458,6 +487,160 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
           amended: [amended.entryNumber, moved.entryNumber],
           cancelled: [cancelled.entryNumber],
         },
+      });
+    });
+
+    it('E44 a lock that waited for an entry being saved is dated after it', async () => {
+      await postInJanuary();
+      const letGo = await holdRows(
+        app,
+        (tx) =>
+          tx.$queryRaw`
+            SELECT "id" FROM "accounting_periods" WHERE "id" = ${books.january.id} FOR SHARE`,
+      );
+      const locking = lock(ktt, books.january.id);
+      await waitForBlocked(app, 1);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+      const releasedAt = Date.now();
+      await letGo();
+
+      expect((await locking).status).toBe(200);
+      const { lockedAt } = await periodRow(books.january.id);
+      expect(lockedAt?.getTime()).toBeGreaterThanOrEqual(releasedAt);
+      const event = await app.prisma.periodLockEvent.findFirstOrThrow({
+        where: { periodId: books.january.id },
+      });
+      expect(event.occurredAt).toEqual(lockedAt);
+    });
+
+    it('H46 books changed outside Finny while the period was open: dòng 2 without a list, and the mark', async () => {
+      const entry = await postInJanuary();
+      await lock(ktt, books.january.id);
+      await reopen(ktt, books.january.id);
+      await app.prisma.journalEntry.update({
+        where: { id: entry.id },
+        data: { checksum: 'f'.repeat(64) },
+      });
+
+      expect((await lock(ktt, books.january.id)).status).toBe(200);
+
+      const notices = await app.prisma.notificationOutbox.findMany({
+        where: { kind: 'CONTROL_PERIOD_LOCKED' },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(lockNoticeSchema.parse(notices.at(-1)?.payload).change).toMatchObject({
+        added: [],
+        amended: [],
+        cancelled: [],
+      });
+      const [last] = await historyOf(ktt, books.january.id);
+      expect(last?.isLedgerChanged).toBe(true);
+    });
+
+    describe('issue #54: two periods reopened, the first one corrected', () => {
+      let corrector: { token: string; companyId: string };
+      let january: TSavedEntry;
+      let february: TSavedEntry;
+
+      const postInFebruary = async (description: string): Promise<TSavedEntry> => {
+        const reply = await journalApi(app.api, books.accountant).create({
+          ...entryOf(books, consultingLines(books), {
+            description,
+            postingDate: '2027-02-10',
+            documentDate: '2027-02-10',
+          }),
+          post: true,
+        });
+        expect(reply.status).toBe(201);
+        return savedJournalEntrySchema.parse(reply.data).entry;
+      };
+      const lockNotices = async (period: string) =>
+        (
+          await app.prisma.notificationOutbox.findMany({
+            where: { kind: 'CONTROL_PERIOD_LOCKED' },
+            orderBy: { createdAt: 'asc' },
+          })
+        )
+          .map(({ payload }) => lockNoticeSchema.parse(payload))
+          .filter((payload) => payload.period === period);
+      const marksOf = async (periodId: string) =>
+        (await historyOf(ktt, periodId)).map(({ action, isLedgerChanged }) => [
+          action,
+          isLedgerChanged,
+        ]);
+      const { Lock, Reopen: Reopened } = EPeriodLockAction;
+
+      beforeEach(async () => {
+        corrector = await registerCorrector();
+        january = await postInJanuary('Chi phí tư vấn tháng 1');
+        february = await postInFebruary('Chi phí tư vấn tháng 2');
+        await lock(ktt, books.january.id);
+        await lock(ktt, books.february.id);
+        await reopen(ktt, books.february.id);
+        await reopen(ktt, books.january.id);
+        const amended = await amend(corrector, january, { description: 'Chi phí tư vấn, sửa' });
+        expect(amended.status).toBe(200);
+      });
+
+      it('H42, H43, E42: the period after gets dòng 1 with its new hash and no mark, until its own entries change', async () => {
+        await lock(ktt, books.january.id);
+        await lock(ktt, books.february.id);
+
+        const { ledgerHash } = await periodRow(books.february.id);
+        const [, januaryAgain] = await lockNotices('2027-01');
+        const [first, februaryAgain] = await lockNotices('2027-02');
+        expect(januaryAgain?.change).toMatchObject({ amended: [january.entryNumber] });
+        expect(februaryAgain).toMatchObject({ change: null, ledgerHash });
+        expect(februaryAgain?.ledgerHash).not.toBe(first?.ledgerHash);
+        expect(await marksOf(books.january.id)).toEqual([
+          [Lock, true],
+          [Reopened, false],
+          [Lock, false],
+        ]);
+        expect(await marksOf(books.february.id)).toEqual([
+          [Lock, false],
+          [Reopened, false],
+          [Lock, false],
+        ]);
+
+        await reopen(ktt, books.february.id);
+        const added = await postInFebruary('Chi phí tư vấn bổ sung');
+        await lock(ktt, books.february.id);
+
+        const [, , third] = await lockNotices('2027-02');
+        expect(third?.change).toMatchObject({
+          added: [added.entryNumber],
+          amended: [],
+          cancelled: [],
+        });
+        expect(await marksOf(books.february.id)).toEqual([
+          [Lock, true],
+          [Reopened, false],
+          [Lock, false],
+          [Reopened, false],
+          [Lock, false],
+        ]);
+      });
+
+      it('E43: both periods changed: each notice lists the entries of its own period', async () => {
+        expect((await cancel(corrector, february)).status).toBe(200);
+
+        await lock(ktt, books.january.id);
+        await lock(ktt, books.february.id);
+
+        const [, februaryAgain] = await lockNotices('2027-02');
+        expect(februaryAgain?.change).toMatchObject({
+          added: [],
+          amended: [],
+          cancelled: [february.entryNumber],
+        });
+        expect(await marksOf(books.february.id)).toEqual([
+          [Lock, true],
+          [Reopened, false],
+          [Lock, false],
+        ]);
       });
     });
 

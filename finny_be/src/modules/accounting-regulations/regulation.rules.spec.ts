@@ -106,17 +106,18 @@ describe('regulation rules (FIN-02 UC 4.7, Quy chế)', () => {
       ).toEqual({ code: EApiErrorCode.RegulationReferencedByPolicy, mentions: ['01/2027/QC-HL'] });
     });
 
-    it('R09 (issue #27): an unlocked account points at it, named with the regulation', () => {
-      expect(
-        findRegulationDeleteConflict('01/2027/QC-HL', {
-          policyCount: 0,
-          accountCodes: ['4132', '136'],
-        }),
-      ).toEqual({
-        code: EApiErrorCode.RegulationReferencedByAccount,
-        mentions: ['01/2027/QC-HL', '4132, 136'],
-      });
-    });
+    it.each([
+      ['R09', ['136'], ['01/2027/QC-HL', '136']],
+      ['E54', ['336', '136'], ['01/2027/QC-HL', '136', '1']],
+      ['R68', ['336', '1361', '136'], ['01/2027/QC-HL', '136', '2']],
+    ])(
+      '%s (3b, QT-34 b): names the first of the unlocked accounts and counts the rest',
+      (_case, accountCodes, mentions) => {
+        expect(
+          findRegulationDeleteConflict('01/2027/QC-HL', { policyCount: 0, accountCodes }),
+        ).toEqual({ code: EApiErrorCode.RegulationReferencedByAccount, mentions });
+      },
+    );
 
     it('E52 (issue #27): both point at it, the policy sentence goes first', () => {
       expect(

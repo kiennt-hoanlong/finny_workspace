@@ -8,6 +8,7 @@ import {
   IApprovalRequestedNotice,
   ICashSourceChangedNotice,
   ICustodianAssignedNotice,
+  ICustodianChangeExpiredNotice,
   ICustodianIneligibleNotice,
   ICustodianMaxBalanceNotice,
   ICustodianReleasedNotice,
@@ -18,6 +19,7 @@ type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
 const TASK_SUBJECT = 'Finny: việc cần xử lý';
+const APPROVAL_SUBJECT = 'Finny: yêu cầu xác nhận';
 
 const isoMoment = z.iso.datetime();
 const calendarDay = z.iso.date();
@@ -60,6 +62,12 @@ const releasedSchema = z.object({
   companyName: z.string(),
   fromDay: calendarDay,
 }) satisfies z.ZodType<ICustodianReleasedNotice>;
+
+const changeExpiredSchema = z.object({
+  sourceCode: z.string(),
+  companyName: z.string(),
+  at: isoMoment,
+}) satisfies z.ZodType<ICustodianChangeExpiredNotice>;
 
 const maxBalanceSchema = z.object({
   sourceCode: z.string(),
@@ -118,7 +126,7 @@ const composeIneligible = (notice: ICustodianIneligibleNotice): TMailContent => 
 
 /**
  * The notices of cash sources and of changes waiting for the CEO: FIN-21 Bảng 3.1 dòng 1, 2, 8,
- * FIN-02 Bảng 3.1 dòng 11, 20 to 22, FIN-01 Bảng 3.3c dòng 3, 4. None names an amount or quotes
+ * FIN-02 Bảng 3.1 dòng 11, 20 to 22, 28, FIN-01 Bảng 3.3c dòng 3, 4. None names an amount or quotes
  * what a user typed (FIN-02 QT-84 d). Lark notices go by email until Lark is connected.
  */
 export const composeCashMail = (
@@ -160,6 +168,13 @@ export const composeCashMail = (
       return {
         subject: TASK_SUBJECT,
         text: `Quỹ ${notice.sourceCode} của ${notice.companyName} đã giao cho người giữ quỹ mới từ ${formatDay(notice.fromDay)}. Hãy bàn giao quỹ`,
+      };
+    }
+    case ENotificationKind.CashSourceCustodianChangeExpired: {
+      const notice = changeExpiredSchema.parse(payload);
+      return {
+        subject: APPROVAL_SUBJECT,
+        text: `Đề nghị đổi người giữ quỹ ${notice.sourceCode} của ${notice.companyName} đã hết hiệu lực vì quỹ vừa được ngừng dùng lúc ${formatDateTime(new Date(notice.at))}. Quỹ giữ nguyên người giữ quỹ cũ`,
       };
     }
     case ENotificationKind.CashSourceMaxBalanceChanged: {

@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { getUploadRefusal } from '@/features/stored-file';
+import { getLostFile, getUploadRefusal } from '@/features/stored-file';
 import {
   Button,
   Callout,
@@ -66,11 +66,16 @@ export const ApprovalSendDialog = <TData,>({
   const { mutate, isPending, error } = useApprovalSendMutation(send, onSent);
   const reasonError = formState.errors.reason?.message;
   // A file the store refused is the dialog's own matter; any other refusal is the module's.
-  const upload = getUploadRefusal(error);
-  const refusal =
-    upload?.kind === 'tooLarge'
-      ? t('error.evidenceTooLarge', { name: upload.fileName ?? '' })
-      : (findApprovalErrorText(error, t) ?? (error ? describeError(error) : null));
+  const describeFailure = (): string | null => {
+    const upload = getUploadRefusal(error);
+    // Told under the files, with the way to pick them again.
+    if (error === null || upload?.kind === 'connectionLost') return null;
+    if (upload?.kind === 'tooLarge') {
+      return t('error.evidenceTooLarge', { name: upload.fileName ?? '' });
+    }
+    return findApprovalErrorText(error, t) ?? describeError(error);
+  };
+  const refusal = describeFailure();
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onCancel}>
@@ -95,7 +100,7 @@ export const ApprovalSendDialog = <TData,>({
           maxLength={APPROVAL_REASON_MAX_LENGTH}
           {...register('reason')}
         />
-        <ApprovalEvidenceField files={files} onChange={setFiles} />
+        <ApprovalEvidenceField files={files} lostFile={getLostFile(error)} onChange={setFiles} />
         {note ? <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{note}</p> : null}
         {refusal ? <Callout title={refusal} tone="destructive" /> : null}
         <DialogFooter>

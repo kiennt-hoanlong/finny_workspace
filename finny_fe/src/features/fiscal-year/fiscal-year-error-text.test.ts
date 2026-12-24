@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import {
   getFiscalYearErrorField,
@@ -207,7 +207,7 @@ describe('getFiscalYearErrorText, word for word as UC 4.3 writes it', () => {
 
   it('R28 names the inactive company', () => {
     expect(textOf(EApiErrorCode.CompanyInactive)).toBe(
-      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ công ty hoạt động lại',
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
     );
   });
 
@@ -224,7 +224,7 @@ describe('getFiscalYearErrorText, word for word as UC 4.3 writes it', () => {
     expect(getFiscalYearErrorText(new ApiError(500, 'English', null), context)).toBe(
       context.tCommon('error.unexpected'),
     );
-    expect(getFiscalYearErrorText(new TypeError('offline'), context)).toBe(
+    expect(getFiscalYearErrorText(new NetworkError(), context)).toBe(
       context.tCommon('error.network'),
     );
   });
@@ -240,7 +240,7 @@ describe('getFiscalYearErrorField', () => {
 
   it('has no field for a refusal about the whole year, or for another failure', () => {
     expect(getFiscalYearErrorField(refusal(409, EApiErrorCode.FiscalYearChanged))).toBeNull();
-    expect(getFiscalYearErrorField(new TypeError('offline'))).toBeNull();
+    expect(getFiscalYearErrorField(new NetworkError())).toBeNull();
   });
 });
 

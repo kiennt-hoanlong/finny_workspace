@@ -6,7 +6,6 @@ import {
   ECashSourceKind,
   ECashSourceStatus,
   ECashSourceWarning,
-  ECatalogStatus,
   EPermissionAction,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
@@ -47,6 +46,7 @@ const TM = makeCashSource({
   confirmationFile: null,
 });
 const LOCKED = 'Đang chờ Tổng giám đốc xác nhận';
+const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 
 interface IRenderOptions {
   rows?: ICashSource[];
@@ -270,7 +270,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       await userEvent.click(screen.getByRole('checkbox', { name: 'Thiếu tệp' }));
 
       expect(
-        await screen.findByText('Không tìm thấy nguồn tiền phù hợp. Hãy đổi bộ lọc'),
+        await screen.findByText('Không tìm thấy nguồn tiền phù hợp. Hãy đổi từ khóa hoặc bộ lọc'),
       ).toBeInTheDocument();
     });
 
@@ -364,7 +364,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(dialog).getByRole('combobox', { name: 'Người giữ quỹ' })).toHaveTextContent(
         'Trần Thị Hạnh',
       );
-      expect(within(dialog).getByLabelText('Công ty')).toHaveValue(hoanLongFixture.name);
+      expect(within(dialog).getByLabelText('Pháp nhân')).toHaveValue(hoanLongFixture.name);
       await userEvent.click(within(dialog).getByRole('combobox', { name: 'Tài khoản kế toán' }));
       expect(await screen.findByText('Gợi ý')).toBeInTheDocument();
     });
@@ -453,6 +453,77 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       );
     });
 
+    it('R107 a confirmation whose upload is lost is asked for again, never sent again by itself', async () => {
+      const checked = vi.fn();
+      let uploads = 0;
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/attachments/upload', () => {
+          uploads += 1;
+          return HttpResponse.error();
+        }),
+        http.post('*/api/backend/cash-sources/check', checked),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await userEvent.upload(
+        within(dialog).getByLabelText('Tệp xác nhận mở tài khoản (nên có)'),
+        new File(['pdf'], 'xac-nhan.pdf'),
+      );
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findByText(CONNECTION_LOST)).toBeInTheDocument();
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+      const openBox = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
+      await press('Tải lại', dialog);
+
+      expect(openBox.mock.contexts).toEqual([
+        within(dialog).getByLabelText('Tệp xác nhận mở tài khoản (nên có)'),
+      ]);
+      // The button pressed is gone: the keyboard goes on from the field, not from the page.
+      expect(within(dialog).getByLabelText('Tệp xác nhận mở tài khoản (nên có)')).toHaveFocus();
+      openBox.mockRestore();
+      expect(within(dialog).queryByText('xac-nhan.pdf')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Mã nguồn tiền')).toHaveValue('VCB2-HL');
+      expect(uploads).toBe(1);
+      expect(checked).not.toHaveBeenCalled();
+    });
+
+    it('R108 evidence whose upload is lost is asked for again; the reason stays', async () => {
+      const sent = vi.fn();
+      let uploads = 0;
+      renderSources();
+      server.use(
+        http.post('*/api/backend/approvals/attachments/upload', () => {
+          uploads += 1;
+          return HttpResponse.error();
+        }),
+        http.post('*/api/backend/cash-sources/:id/deactivate', sent),
+      );
+      await chooseInMenu('Ngừng dùng', await rowOf('VCB-HL'));
+      const send = await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      await userEvent.type(within(send).getByLabelText('Lý do'), 'Đóng tài khoản');
+      await userEvent.upload(
+        within(send).getByLabelText('Tệp căn cứ'),
+        new File(['pdf'], 'can-cu.pdf'),
+      );
+      await press('Gửi', send);
+
+      expect(await within(send).findByText(CONNECTION_LOST)).toBeInTheDocument();
+      expect(within(send).getAllByRole('alert')).toHaveLength(1);
+      const openBox = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
+      await press('Tải lại', send);
+
+      expect(openBox.mock.contexts).toEqual([within(send).getByLabelText('Tệp căn cứ')]);
+      openBox.mockRestore();
+      expect(within(send).queryByText('can-cu.pdf')).not.toBeInTheDocument();
+      expect(within(send).queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
+      expect(within(send).getByLabelText('Lý do')).toHaveValue('Đóng tài khoản');
+      expect(uploads).toBe(1);
+      expect(sent).not.toHaveBeenCalled();
+    });
+
     it('R63 the send dialog takes no evidence file over 20 MB and keeps the reason', async () => {
       renderSources();
       server.use(
@@ -496,7 +567,11 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
             {
               code: EApiErrorCode.FieldsRejected,
               fieldErrors: [
-                { field: 'code', code: EApiErrorCode.CashSourceCodeTaken, mentions: [] },
+                {
+                  field: 'code',
+                  code: EApiErrorCode.CashSourceCodeTaken,
+                  mentions: ['VCB-HL', 'Hoàn Long'],
+                },
                 { field: 'accountId', code: EApiErrorCode.CashSourceAccountNotCash, mentions: [] },
               ],
             },
@@ -509,7 +584,9 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       await press('Lưu', dialog);
 
       expect(
-        await within(dialog).findByText('Mã nguồn tiền đã tồn tại ở công ty này. Hãy nhập mã khác'),
+        await within(dialog).findByText(
+          'Mã nguồn tiền VCB-HL đã có ở Hoàn Long. Hãy nhập mã nguồn tiền khác',
+        ),
       ).toBeInTheDocument();
       expect(
         within(dialog).getByText(
@@ -585,7 +662,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         'Nguồn tiền chưa dùng được cho tới khi Tổng giám đốc xác nhận',
       );
       expect(send).toHaveTextContent(
-        'Số tài khoản này đang dùng ở nguồn tiền của một công ty khác. Hãy kiểm tra lại',
+        'Số tài khoản này đang dùng ở nguồn tiền của một pháp nhân khác. Hãy kiểm tra lại',
       );
       await press('Gửi', send);
       expect(await within(send).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
@@ -668,7 +745,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       await press('Gửi', send);
 
       expect(await within(send).findByRole('alert')).toHaveTextContent(
-        'Không có Tổng giám đốc nào khác để xác nhận thay đổi này. Hãy ký văn bản để đội phát triển gán Tổng giám đốc cho công ty',
+        'Không có Tổng giám đốc nào khác để xác nhận thay đổi này. Hãy ký văn bản để đội phát triển gán Tổng giám đốc cho pháp nhân',
       );
     });
   });
@@ -789,17 +866,10 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
             code: 'TCB-USD',
             currencyCode: 'USD',
             status: ECashSourceStatus.Inactive,
+            isCurrencyActive: false,
           }),
         ],
       });
-      server.use(
-        http.get('*/api/backend/currencies', () =>
-          HttpResponse.json([
-            makeCurrency(),
-            makeCurrency({ code: 'USD', isBase: false, status: ECatalogStatus.Inactive }),
-          ]),
-        ),
-      );
       await chooseInMenu('Dùng lại', await rowOf('TCB-USD'));
 
       expect(
@@ -810,6 +880,64 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(
         screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
       ).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'E102 the account',
+        true,
+        'Chưa dùng lại được nguồn tiền TCB-USD: tài khoản 1121 đã ngừng dùng hoặc không còn được hạch toán. Hãy dùng lại tài khoản 1121 trước',
+      ],
+      [
+        'E103 the currency, then not the account,',
+        false,
+        'Chưa dùng lại được nguồn tiền TCB-USD: loại tiền USD đã ngừng dùng. Hãy dùng lại loại tiền USD trước',
+      ],
+    ])(
+      '%s out of use stops "Dùng lại" before the send dialog',
+      async (_case, isCurrencyActive, sentence) => {
+        const sent = vi.fn();
+        renderSources({
+          rows: [
+            makeCashSource({
+              code: 'TCB-USD',
+              currencyCode: 'USD',
+              status: ECashSourceStatus.Inactive,
+              isAccountUsable: false,
+              isCurrencyActive,
+            }),
+          ],
+        });
+        server.use(
+          // The row tells: the list of currencies may be slow, or never come.
+          http.get('*/api/backend/currencies', () => HttpResponse.error()),
+          http.post('*/api/backend/cash-sources/:id/reactivate', sent),
+        );
+        await chooseInMenu('Dùng lại', await rowOf('TCB-USD'));
+
+        expect(await screen.findByText(sentence)).toBeInTheDocument();
+        expect(screen.getAllByText(/^Chưa dùng lại được/)).toHaveLength(1);
+        expect(
+          screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
+        ).not.toBeInTheDocument();
+        expect(sent).not.toHaveBeenCalled();
+      },
+    );
+
+    it('H106 an inactive source waiting to be used again says so beside its status', async () => {
+      renderSources({
+        rows: [
+          {
+            ...VCB,
+            status: ECashSourceStatus.Inactive,
+            pendingKinds: [EApprovalRequestKind.CashSourceReactivate],
+          },
+        ],
+      });
+
+      const row = await rowOf('VCB-HL');
+      expect(within(row).getByText('Ngừng dùng')).toBeInTheDocument();
+      expect(within(row).getByText('Chờ xác nhận dùng lại')).toBeInTheDocument();
     });
 
     it('H31 withdraws a creation: the source leaves the list', async () => {

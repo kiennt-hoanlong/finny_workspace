@@ -240,7 +240,7 @@ const CONTROL_LEVEL_WORDS: Record<EManualControlLevel, string> = {
 const composeControlLevelMail = (notice: IAccountControlLevelChangedNotice): TMailContent => {
   const { raisedCodes, otherCompanyCount } = notice;
   const total = raisedCodes.length + otherCompanyCount;
-  const others = otherCompanyCount > 0 ? [`${otherCompanyCount} tài khoản của công ty khác`] : [];
+  const others = otherCompanyCount > 0 ? [`${otherCompanyCount} tài khoản của pháp nhân khác`] : [];
   const named = raisedCodes.length > 0 ? [raisedCodes.join(', ')] : [];
   const raised =
     total > 0

@@ -15,6 +15,8 @@ export interface IStoredApproval {
   data: Record<string, unknown>;
   requesterId: string;
   decidedById: string | null;
+  /** `null` until it is decided; the moment of the decision when `apply` runs. */
+  decidedAt: Date | null;
 }
 
 /**

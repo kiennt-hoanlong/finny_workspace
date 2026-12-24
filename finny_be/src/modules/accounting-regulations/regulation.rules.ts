@@ -58,7 +58,10 @@ export const findRegulationLockedChange = (
   return isChanged ? EApiErrorCode.RegulationFieldLocked : null;
 };
 
-/** 3b (QT-34 b) before issue #27: a policy choice is named first when both point at it. */
+/**
+ * 3b (QT-34 b): a policy choice is named first when both point at it. Of the accounts, the first in
+ * the order of the chart is named and the rest are counted.
+ */
 export const findRegulationDeleteConflict = (
   documentNo: string,
   references: { policyCount: number; accountCodes: readonly string[] },
@@ -66,11 +69,11 @@ export const findRegulationDeleteConflict = (
   if (references.policyCount > 0) {
     return { code: EApiErrorCode.RegulationReferencedByPolicy, mentions: [documentNo] };
   }
-  if (references.accountCodes.length > 0) {
-    return {
-      code: EApiErrorCode.RegulationReferencedByAccount,
-      mentions: [documentNo, references.accountCodes.join(', ')],
-    };
-  }
-  return null;
+  const [first, ...others] = [...references.accountCodes].sort();
+  return first === undefined
+    ? null
+    : {
+        code: EApiErrorCode.RegulationReferencedByAccount,
+        mentions: [documentNo, first, ...(others.length > 0 ? [String(others.length)] : [])],
+      };
 };

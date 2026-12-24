@@ -64,6 +64,10 @@ export interface ICashSource {
   withdrawableRequestId: string | null;
   /** Confirmed once by the CEO: the five fields of QT-59 f are locked. */
   isConfirmed: boolean;
+  /** Its account is in use and still posted to at the company; without it no "Dùng lại" (3b). */
+  isAccountUsable: boolean;
+  /** The currency is in use; otherwise the source cannot be used again (Dùng lại 3a, QT-59 o). */
+  isCurrencyActive: boolean;
 }
 
 export interface ICashSourceQuery {

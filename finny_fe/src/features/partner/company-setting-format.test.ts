@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 import { partnerCompanySettingFixture, savedCompanySettingFixture } from '@/test-utils';
 
 import {
@@ -102,7 +102,7 @@ describe('getCompanySettingErrorText', () => {
     expect(
       getCompanySettingErrorText(refusal(403, EApiErrorCode.PermissionDenied), 'Mindra', t),
     ).toBe('Bạn không có quyền thực hiện thao tác này.');
-    expect(getCompanySettingErrorText(new TypeError('Failed to fetch'), 'Mindra', t)).toBe(
+    expect(getCompanySettingErrorText(new NetworkError(), 'Mindra', t)).toBe(
       'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
     );
   });

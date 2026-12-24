@@ -17,7 +17,7 @@ interface ICurrencyErrorTextContext {
 
 /** The refusals of UC 4.13 and issue #19, #25, with what each quotes in the order of `mentions`. */
 const CURRENCY_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
-  [EApiErrorCode.CurrencyCodeTaken]: [],
+  [EApiErrorCode.CurrencyCodeTaken]: ['code'],
   [EApiErrorCode.CurrencyBaseOnlyVnd]: [],
   [EApiErrorCode.CurrencyBaseFlagLocked]: [],
   [EApiErrorCode.CurrencyBaseCannotDeactivate]: [],

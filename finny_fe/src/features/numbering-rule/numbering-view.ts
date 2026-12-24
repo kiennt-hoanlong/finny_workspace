@@ -3,9 +3,12 @@ import {
   composeSuggestedNumbering,
   ENumberingIssue,
   ENumberingPart,
+  ENumberingRowFilter,
   ENumberResetCycle,
   formatDocumentNumber,
+  matchesRowFilter,
   parseNumberingPattern,
+  pickRuleInForce,
 } from '@finny/shared';
 
 import { JOURNAL_ROW_KEY } from './config';
@@ -23,6 +26,19 @@ import type { TNumberingField, TNumberingRowAction } from './types';
 
 export const getNumberingRowKey = (row: INumberingRow): string =>
   row.voucherType?.id ?? JOURNAL_ROW_KEY;
+
+/**
+ * QT-93 a: the filter of the screen once a write left a row with `rules`. Kept while it still shows
+ * the row, else the one of the rule now in force. `today` is `YYYY-MM-DD`.
+ */
+export const pickFilterShowing = (
+  rules: readonly INumberingRuleView[],
+  filter: ENumberingRowFilter,
+  today: string,
+): ENumberingRowFilter => {
+  if (matchesRowFilter(rules, filter, today)) return filter;
+  return pickRuleInForce(rules, today)?.choiceStatus ?? ENumberingRowFilter.All;
+};
 
 /** The rule a write acts on: the latest, in force now or next (Đổi từ ngày 4). */
 export const getCurrentRule = (row: INumberingRow): INumberingRuleView | undefined => row.rules[0];

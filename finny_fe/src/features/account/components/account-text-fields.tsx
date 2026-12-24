@@ -49,13 +49,20 @@ interface IAccountTextFieldsProps<TOutput> {
   form: TAccountFormApi<TOutput>;
   /** "Sửa": the code is not changed here. */
   isEdit: boolean;
+  /** 4b, already a sentence: the backend found the code taken. */
+  codeRefusal: string | null;
 }
 
 /** Bảng 4.2 rows 3 to 5: the code, the name and the English name. */
-export const AccountTextFields = <TOutput,>({ form, isEdit }: IAccountTextFieldsProps<TOutput>) => {
+export const AccountTextFields = <TOutput,>({
+  form,
+  isEdit,
+  codeRefusal,
+}: IAccountTextFieldsProps<TOutput>) => {
   const { t } = useTranslation('account');
   const { errors } = form.formState;
   const errorOf = (message: string | undefined) => (message ? t(message) : null);
+  const codeError = errorOf(errors.code?.message) ?? codeRefusal;
   const keepCodeDigits = (text: string): void => {
     const digits = keepDigits(text);
     if (digits !== text) form.setValue('code', digits);
@@ -63,12 +70,12 @@ export const AccountTextFields = <TOutput,>({ form, isEdit }: IAccountTextFields
 
   return (
     <>
-      <Field data-invalid={Boolean(errors.code)}>
+      <Field data-invalid={Boolean(codeError)}>
         <FieldLabel className={styles.required} htmlFor="account-code">
           {t('field.code')}
         </FieldLabel>
         <Input
-          aria-invalid={Boolean(errors.code)}
+          aria-invalid={Boolean(codeError)}
           autoComplete="off"
           className={cn(isEdit && styles.readOnly)}
           id="account-code"
@@ -78,7 +85,7 @@ export const AccountTextFields = <TOutput,>({ form, isEdit }: IAccountTextFields
           readOnly={isEdit}
           {...form.register('code', { onChange: (event) => keepCodeDigits(event.target.value) })}
         />
-        <FieldError>{errorOf(errors.code?.message)}</FieldError>
+        <FieldError>{codeError}</FieldError>
       </Field>
       <Field className={styles.wide} data-invalid={Boolean(errors.name)}>
         <FieldLabel className={styles.required} htmlFor="account-name">

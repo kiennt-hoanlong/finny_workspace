@@ -47,8 +47,13 @@ describe('PeriodHistoryService', () => {
       work(tx as Prisma.TransactionClient),
     ),
   };
-  const facts = { findOwn: jest.fn(), findCompany: jest.fn() };
-  const ledgerLocks = { recomputeChecksum: jest.fn() };
+  const facts = {
+    findOwn: jest.fn(),
+    findCompany: jest.fn(),
+    findNeighbour: jest.fn(),
+    findSeals: jest.fn(),
+  };
+  const ledgerLocks = { recomputeChecksum: jest.fn(), findChangedEntries: jest.fn() };
   const catalog = { lockPeriods: jest.fn() };
   const notices = { recordLedgerMismatch: jest.fn(), dispatch: jest.fn() };
   const auditLog = { record: jest.fn() };
@@ -61,6 +66,21 @@ describe('PeriodHistoryService', () => {
     auditLog as unknown as AuditLogService,
   );
 
+  const lockEvent = (
+    id: string,
+    on: string,
+    hash: string,
+    action: EPeriodLockAction = EPeriodLockAction.Lock,
+  ) => ({
+    id,
+    action,
+    actor: { name: 'KTT' },
+    occurredAt: new Date(`${on}T00:00:00Z`),
+    reason: null,
+    ledgerHash: hash.repeat(64),
+    unclassifiedCashCount: 0,
+    unclassifiedCashTotal: new Prisma.Decimal(0),
+  });
   const codeOf = async (promise: Promise<unknown>): Promise<EApiErrorCode | undefined> => {
     const error: unknown = await promise.catch((caught: unknown) => caught);
     return error instanceof AppException ? error.code : undefined;
@@ -71,6 +91,9 @@ describe('PeriodHistoryService', () => {
     facts.findOwn.mockResolvedValue(periodRow());
     facts.findCompany.mockResolvedValue({ id: 'hl', name: 'Hoàn Long', firstPeriod: '2025-07' });
     notices.recordLedgerMismatch.mockResolvedValue(['n-4']);
+    ledgerLocks.findChangedEntries.mockResolvedValue([]);
+    facts.findNeighbour.mockResolvedValue(periodRow({ id: 'p-06' }));
+    facts.findSeals.mockResolvedValue([]);
   });
 
   it('H24: the history, newest first, with the changed books marked', async () => {
@@ -98,6 +121,10 @@ describe('PeriodHistoryService', () => {
       },
     ]);
 
+    ledgerLocks.findChangedEntries.mockResolvedValue([
+      { journalEntryId: 'e1', entryNumber: 'BT-2025-00001', change: 'AMENDED' },
+    ]);
+
     const history = await service.findHistory(user, 'p-07');
 
     expect(prisma.periodLockEvent.findMany).toHaveBeenCalledWith(
@@ -111,6 +138,70 @@ describe('PeriodHistoryService', () => {
         isLedgerChanged: true,
       }),
       expect.objectContaining({ id: 'l1', reason: 'Khóa', isLedgerChanged: false }),
+    ]);
+  });
+
+  it('H43, E42: each relock is marked by the entries of the period changed in its own window', async () => {
+    prisma.periodLockEvent.findMany.mockResolvedValue([
+      lockEvent('l4', '2026-04-07', 'c'),
+      lockEvent('r3', '2026-04-06', 'c', EPeriodLockAction.Reopen),
+      lockEvent('l3', '2026-04-05', 'c'),
+      lockEvent('r2', '2026-04-04', 'b', EPeriodLockAction.Reopen),
+      lockEvent('l2', '2026-04-03', 'b'),
+      lockEvent('r1', '2026-04-02', 'a', EPeriodLockAction.Reopen),
+      lockEvent('l1', '2026-04-01', 'a'),
+    ]);
+    ledgerLocks.findChangedEntries.mockImplementation(
+      (_client: unknown, _companyId: string, { to }: { to: Date }) =>
+        Promise.resolve(
+          to.toISOString().startsWith('2026-04-05')
+            ? [{ journalEntryId: 'e1', entryNumber: 'BT-2025-00001', change: 'ADDED' }]
+            : [],
+        ),
+    );
+
+    // The period before was locked again between l1 and l2: that alone gave l2 another hash.
+    facts.findSeals.mockResolvedValue([
+      { ledgerHash: 'q'.repeat(64), occurredAt: new Date('2026-04-02T12:00:00Z') },
+      { ledgerHash: 'p'.repeat(64), occurredAt: new Date('2026-03-31T00:00:00Z') },
+    ]);
+
+    const history = await service.findHistory(user, 'p-07');
+
+    expect(history.filter(({ isLedgerChanged }) => isLedgerChanged).map(({ id }) => id)).toEqual([
+      'l3',
+    ]);
+    // Only the relocks whose hash differs are looked up: not l4 (same hash), nor the first lock.
+    expect(ledgerLocks.findChangedEntries.mock.calls).toEqual([
+      [
+        prisma,
+        'hl',
+        { periodId: 'p-07', from: new Date('2026-04-03'), to: new Date('2026-04-05') },
+      ],
+      [
+        prisma,
+        'hl',
+        { periodId: 'p-07', from: new Date('2026-04-01'), to: new Date('2026-04-03') },
+      ],
+    ]);
+  });
+
+  it('H46: a relock with another hash on the same period before it is marked, even with no entry found', async () => {
+    prisma.periodLockEvent.findMany.mockResolvedValue([
+      lockEvent('l2', '2026-04-03', 'b'),
+      lockEvent('r1', '2026-04-02', 'a', EPeriodLockAction.Reopen),
+      lockEvent('l1', '2026-04-01', 'a'),
+    ]);
+    facts.findSeals.mockResolvedValue([
+      { ledgerHash: 'p'.repeat(64), occurredAt: new Date('2026-03-31T00:00:00Z') },
+    ]);
+
+    const history = await service.findHistory(user, 'p-07');
+
+    expect(history.map(({ id, isLedgerChanged }) => [id, isLedgerChanged])).toEqual([
+      ['l2', true],
+      ['r1', false],
+      ['l1', false],
     ]);
   });
 

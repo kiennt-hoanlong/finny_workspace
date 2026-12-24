@@ -1,9 +1,10 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { apiClient, ApiError, hasErrorCode } from '@/lib';
+import { apiClient, ApiError, hasErrorCode, isConnectionLost } from '@/lib';
 
 import { STORED_FILE_FIELD, STORED_FILE_UPLOAD_TIMEOUT_MS } from './config';
 import { uploadedFileSchema } from './schemas';
+import { UploadConnectionLostError } from './upload-rules';
 
 import type { IUploadedStoredFile } from '@finny/shared';
 
@@ -29,6 +30,7 @@ export const uploadFile = async (path: string, file: File): Promise<IUploadedSto
         error.requestId,
       );
     }
+    if (isConnectionLost(error)) throw new UploadConnectionLostError(file, error);
     throw error;
   });
 };

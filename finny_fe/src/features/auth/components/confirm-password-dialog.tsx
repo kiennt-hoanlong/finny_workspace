@@ -74,7 +74,7 @@ const ConfirmPasswordForm = ({
       </Field>
       <DialogFooter>
         <Button onClick={onCancel} type="button" variant="outline">
-          {t('auth.confirmPassword.cancel')}
+          {t('auth.confirmPassword.close')}
         </Button>
         <Button disabled={isPending || password === ''} type="submit">
           {isPending ? t('auth.confirmPassword.submitting') : t('auth.confirmPassword.submit')}

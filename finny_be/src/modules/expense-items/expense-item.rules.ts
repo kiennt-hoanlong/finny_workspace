@@ -141,7 +141,11 @@ export const findMissing = (item: IExpenseItemFacts): EExpenseItemMissing[] => {
     missing.push(EExpenseItemMissing.LegalBasis);
   }
   if (!hasText(item.deductionCondition)) {
-    missing.push(EExpenseItemMissing.DeductionCondition);
+    missing.push(
+      item.isDeductible
+        ? EExpenseItemMissing.DeductionCondition
+        : EExpenseItemMissing.NonDeductibleReason,
+    );
   }
   if (item.isDeductible && !item.documents.some((document) => document.isRequired)) {
     missing.push(EExpenseItemMissing.RequiredDocument);

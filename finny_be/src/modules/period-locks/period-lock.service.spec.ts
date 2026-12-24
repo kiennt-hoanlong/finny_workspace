@@ -98,6 +98,7 @@ describe('PeriodLockService (FIN-02 UC 4.4 luồng khóa, on FIN-13 PeriodLockSe
     findNeighbour: jest.fn(),
     findConditionFacts: jest.fn(),
     findUnclassifiedCash: jest.fn(),
+    findSeals: jest.fn(),
   };
   const approvals = { findPending: jest.fn(), expirePending: jest.fn() };
   const notices = { recordLocked: jest.fn(), recordReopenExpired: jest.fn() };
@@ -142,6 +143,7 @@ describe('PeriodLockService (FIN-02 UC 4.4 luồng khóa, on FIN-13 PeriodLockSe
     facts.findUnclassifiedCash.mockResolvedValue({ count: 2, total: 7_500_000 });
     ledgerLocks.computeChecksum.mockResolvedValue(HASH);
     ledgerLocks.findChangedEntries.mockResolvedValue([]);
+    facts.findSeals.mockResolvedValue([]);
     sequences.close.mockResolvedValue({
       sequences: [],
       auditEntries: [{ action: EAuditAction.Update, objectType: 'DOCUMENT_NUMBER_SEQUENCE' }],
@@ -167,7 +169,7 @@ describe('PeriodLockService (FIN-02 UC 4.4 luồng khóa, on FIN-13 PeriodLockSe
     expect(ledgerLocks.computeChecksum).toHaveBeenCalledWith(tx, 'hl', 'p-09');
     expect(tx.accountingPeriod.update).toHaveBeenCalledWith({
       where: { id: 'p-09' },
-      data: { ledgerHash: HASH },
+      data: { ledgerHash: HASH, lockedAt: expect.any(Date) as unknown },
     });
     expect(tx.periodLockEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -282,6 +284,81 @@ describe('PeriodLockService (FIN-02 UC 4.4 luồng khóa, on FIN-13 PeriodLockSe
           cancelled: ['BT-2025-00003'],
         },
       }),
+    );
+  });
+
+  it('E44: the moment of the lock is read once the period is held, so no entry falls between', async () => {
+    let heldAt = Infinity;
+    tx.accountingPeriod.updateMany.mockImplementationOnce(async () => {
+      // An entry being saved holds the period; the lock waits for it.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+      heldAt = Date.now();
+      return { count: 1 };
+    });
+    tx.periodLockEvent.findFirst.mockResolvedValue({
+      ledgerHash: 'a'.repeat(64),
+      occurredAt: new Date('2026-04-01T00:00:00Z'),
+    });
+
+    await service.lock(user, 'p-09', {}, context);
+
+    const [[, , { to }]] = ledgerLocks.findChangedEntries.mock.calls as [
+      [unknown, unknown, { to: Date }],
+    ];
+    expect(to.getTime()).toBeGreaterThanOrEqual(heldAt);
+    expect(tx.accountingPeriod.update).toHaveBeenCalledWith({
+      where: { id: 'p-09' },
+      data: { ledgerHash: HASH, lockedAt: to },
+    });
+    expect(tx.periodLockEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ occurredAt: to }) as unknown,
+    });
+  });
+
+  it('H46: another hash on the same period before it is told, even with no entry to list', async () => {
+    const lockedBefore = new Date('2026-04-01T00:00:00Z');
+    tx.periodLockEvent.findFirst.mockResolvedValue({
+      ledgerHash: 'a'.repeat(64),
+      occurredAt: lockedBefore,
+    });
+    facts.findSeals.mockResolvedValue([
+      { ledgerHash: 'p'.repeat(64), occurredAt: new Date('2026-03-01T00:00:00Z') },
+    ]);
+
+    await service.lock(user, 'p-09', {}, context);
+
+    expect(facts.findSeals).toHaveBeenCalledWith(tx, 'p-08');
+    expect(notices.recordLocked).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        change: {
+          previousLockedAt: lockedBefore.toISOString(),
+          added: [],
+          amended: [],
+          cancelled: [],
+        },
+      }),
+    );
+  });
+
+  it('H42, issue #54: another hash only because the period before changed is dòng 1', async () => {
+    tx.periodLockEvent.findFirst.mockResolvedValue({
+      ledgerHash: 'a'.repeat(64),
+      occurredAt: new Date('2026-04-01T00:00:00Z'),
+    });
+    facts.findSeals.mockResolvedValue([
+      { ledgerHash: 'q'.repeat(64), occurredAt: new Date('2026-04-02T00:00:00Z') },
+      { ledgerHash: 'p'.repeat(64), occurredAt: new Date('2026-03-01T00:00:00Z') },
+    ]);
+
+    await service.lock(user, 'p-09', {}, context);
+
+    expect(ledgerLocks.findChangedEntries).toHaveBeenCalledTimes(1);
+    expect(notices.recordLocked).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ change: null, ledgerHash: HASH }),
     );
   });
 

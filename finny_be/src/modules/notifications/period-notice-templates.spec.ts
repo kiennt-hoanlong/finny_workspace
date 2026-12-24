@@ -42,7 +42,7 @@ describe('notices of locking and reopening periods (FIN-02 Bảng 3.1)', () => {
     );
   });
 
-  it('dòng 2 without a list: only the chain before it changed', () => {
+  it('H46: dòng 2 without a list: the books changed outside Finny', () => {
     const text = composeStoredMail(ENotificationKind.PeriodLockedControl, {
       ...base,
       actor: ACTOR,
@@ -120,7 +120,7 @@ describe('notices of locking and reopening periods (FIN-02 Bảng 3.1)', () => {
         ],
       }).text,
     ).toBe(
-      'Kỳ 03/2027 của Mindra đã quá hạn khóa kỳ 7 ngày, hạn là 20/04/2027. Điều kiện khóa chưa đạt: còn kỳ trước chưa khóa; công ty chưa khai báo kế toán trưởng; còn sự cố sửa dữ liệu chưa giải quyết. Hãy nhắc Kế toán trưởng khóa kỳ',
+      'Kỳ 03/2027 của Mindra đã quá hạn khóa kỳ 7 ngày, hạn là 20/04/2027. Điều kiện khóa chưa đạt: còn kỳ trước chưa khóa; pháp nhân chưa khai báo kế toán trưởng; còn sự cố sửa dữ liệu chưa giải quyết. Hãy nhắc Kế toán trưởng khóa kỳ',
     );
     expect(
       composeStoredMail(ENotificationKind.PeriodLockOverdueControl, {

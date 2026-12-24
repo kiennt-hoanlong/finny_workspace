@@ -86,6 +86,28 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     expect(within(panel).queryByText('Ít nhất một hồ sơ bắt buộc')).not.toBeInTheDocument();
   });
 
+  it('E30 marks the missing reason of an item not deductible', async () => {
+    renderDetail(
+      makeExpenseItem({
+        code: 'VP-KHONGHD',
+        status: EExpenseItemStatus.NotActivated,
+        isDeductible: false,
+        deductionCondition: null,
+        documents: [],
+        missing: [EExpenseItemMissing.NonDeductibleReason],
+      }),
+    );
+
+    const panel = (await screen.findByRole('heading', { name: 'Điều kiện kích hoạt' })).closest(
+      'div',
+    )?.parentElement as HTMLElement;
+    expect(
+      within(panel)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Căn cứ pháp lýĐã có', 'Lý do không được trừCòn thiếu']);
+  });
+
   it('Figma 673:155243: a refused activation stays on the page', async () => {
     renderDetail(WAITING);
     server.use(

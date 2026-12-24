@@ -39,6 +39,7 @@ const STATUS_VARIANTS: Record<ECashSourceStatus, TBadgeVariant> = {
 
 const LABEL_VARIANTS: Record<TCashSourceLabel, TBadgeVariant> = {
   pendingCustodian: 'warning',
+  pendingReactivate: 'warning',
   pendingDeactivate: 'warning',
   needsCustodianChange: 'destructive',
 };

@@ -103,6 +103,11 @@
   opacity: 0;
 }
 
+.fileInput:focus-visible + label {
+  outline: var(--mindra-border-width-2) solid var(--mindra-ring);
+  outline-offset: var(--mindra-border-width-2);
+}
+
 .list {
   display: flex;
   flex-direction: column;

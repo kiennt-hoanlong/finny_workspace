@@ -14,6 +14,7 @@ interface IAccountDetailPanelProps {
   account: IAccountView;
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
+  onMoved: (account: IAccountView) => void;
 }
 
 /**
@@ -21,7 +22,12 @@ interface IAccountDetailPanelProps {
  * Bảng 4.2, the buttons of UC 4.2 and the change history. "Xem sổ" waits for FIN-13, the MISA
  * rules for UC 4.6.
  */
-export const AccountDetailPanel = ({ account, onNotice, onSelect }: IAccountDetailPanelProps) => {
+export const AccountDetailPanel = ({
+  account,
+  onNotice,
+  onSelect,
+  onMoved,
+}: IAccountDetailPanelProps) => {
   const { t } = useTranslation('account');
   const { data: parent } = useAccountParentQuery(account.parentId);
   const title = `${account.code} · ${account.name}`;
@@ -48,6 +54,7 @@ export const AccountDetailPanel = ({ account, onNotice, onSelect }: IAccountDeta
       <h2 className="mindra-text-lg-semibold">{title}</h2>
       <AccountRowActions
         account={account}
+        onMoved={onMoved}
         onNotice={onNotice}
         onSelect={onSelect}
         parent={parent}

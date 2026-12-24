@@ -12,6 +12,10 @@ import { ILockTarget, TemporaryLockService } from './temporary-lock.service';
 const refusal = (code: EApiErrorCode, message: string): AppException =>
   new AppException(HttpStatus.FORBIDDEN, code, message);
 
+/** A change that must not be made without the caller's own password came without it. */
+export const passwordConfirmationRequiredError = (): AppException =>
+  refusal(EApiErrorCode.PasswordConfirmationRequired, 'Confirm with your password');
+
 /**
  * Checks the password a signed-in user types again: before a sensitive action (FIN-01 QT-03b) and
  * when changing it (UC 4.2). A wrong one counts like a wrong login, under the same pair of email
@@ -31,7 +35,7 @@ export class PasswordConfirmationService {
     audit: IAuditContext,
   ): Promise<void> {
     if (!password || password.length > LOGIN_PASSWORD_MAX_LENGTH) {
-      throw refusal(EApiErrorCode.PasswordConfirmationRequired, 'Confirm with your password');
+      throw passwordConfirmationRequiredError();
     }
     await this.check(user, password, audit, () =>
       refusal(EApiErrorCode.PasswordConfirmationWrong, 'Wrong password'),

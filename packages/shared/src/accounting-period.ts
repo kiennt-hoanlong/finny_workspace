@@ -201,7 +201,10 @@ export interface IPeriodLockEventView {
   /** QT-92 d: what was left "Chưa phân loại" when it was locked; 0 on a reopening. */
   unclassifiedCashCount: number;
   unclassifiedCashTotal: number;
-  /** Lịch sử bước 2: a lock whose hash differs from the lock before it. */
+  /**
+   * Lịch sử bước 2: a lock after which the books of the period itself are not what the lock before
+   * it sealed. Another hash only because the period before changed does not count (QT-22 e).
+   */
   isLedgerChanged: boolean;
 }
 

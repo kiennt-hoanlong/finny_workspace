@@ -399,6 +399,42 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('R40 statements whose upload is lost are asked for again, the other file kept', async () => {
+      const lost = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+      const { db, dialog } = await openEdit();
+      const bodies = answerUpdate(db);
+      const uploads: string[] = [];
+      server.use(
+        http.post('*/api/backend/fiscal-years/attachments/upload', () => {
+          uploads.push('upload');
+          return uploads.length === 1
+            ? HttpResponse.json(
+                { storedFileId: 'f-tb', fileName: 'thong-bao.pdf', byteSize: 3, duplicateOf: null },
+                { status: 201 },
+              )
+            : HttpResponse.error();
+        }),
+      );
+      await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'thong-bao.pdf'));
+      await userEvent.type(field('Ngày phát hành báo cáo tài chính năm'), '20032026');
+      await userEvent.upload(field('Tệp báo cáo tài chính đã nộp'), new File(['pdf'], 'bctc.pdf'));
+
+      await save();
+
+      expect(await within(dialog).findByText(lost)).toBeInTheDocument();
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+      const openBox = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Tải lại' }));
+
+      expect(openBox.mock.contexts).toEqual([field('Tệp báo cáo tài chính đã nộp')]);
+      openBox.mockRestore();
+      expect(within(dialog).queryByText('bctc.pdf')).not.toBeInTheDocument();
+      expect(within(dialog).getByText('thong-bao.pdf')).toBeInTheDocument();
+      expect(within(dialog).queryByText(lost)).not.toBeInTheDocument();
+      expect(uploads).toHaveLength(2);
+      expect(bodies).toEqual([]);
+    });
+
     it('H27 keeps a filled issue date and its file open to change; the file downloads', async () => {
       await openEdit({
         ...Y2025,

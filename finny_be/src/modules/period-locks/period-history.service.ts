@@ -2,6 +2,7 @@ import {
   EAuditAction,
   ELockStatus,
   EPeriodLedgerCheckOutcome,
+  EPeriodLockAction,
   IPeriodLedgerCheckResult,
   IPeriodLockEventView,
 } from '@finny/shared';
@@ -15,8 +16,8 @@ import { PeriodLockService as LedgerPeriodLockService } from '../journal/period-
 import { PeriodFactsService } from './period-facts.service';
 import { periodCompanyOf } from './period-list.service';
 import { periodLockRefusal } from './period-lock.errors';
-import { markLedgerChanges, monthOf } from './period-lock.rules';
-import { composePeriodEntry, toDayOf } from './period-lock.view';
+import { composeLedgerChange, findSealAt, ISeal, monthOf, pairRelocks } from './period-lock.rules';
+import { composePeriodEntry, toDayOf, TPeriodRow } from './period-lock.view';
 import { PeriodNoticesService } from './period-notices.service';
 
 /** `IPeriodLockEventView` before it is written as JSON, where the moment becomes a string. */
@@ -42,7 +43,8 @@ export class PeriodHistoryService {
 
   /** Bước 1, 2: newest first. */
   async findHistory(user: IAuthUser, id: string): Promise<IPeriodLockEventRow[]> {
-    const period = await this.facts.findOwn(this.prisma, periodCompanyOf(user), id);
+    const companyId = periodCompanyOf(user);
+    const period = await this.facts.findOwn(this.prisma, companyId, id);
     const events = await this.prisma.periodLockEvent.findMany({
       where: { periodId: period.id },
       orderBy: { occurredAt: 'desc' },
@@ -57,13 +59,55 @@ export class PeriodHistoryService {
         unclassifiedCashTotal: true,
       },
     });
-    return markLedgerChanges(
-      events.map(({ actor, unclassifiedCashTotal, ...event }) => ({
-        ...event,
-        actorName: actor.name,
-        unclassifiedCashTotal: unclassifiedCashTotal.toNumber(),
-      })),
+    const changedLockIds = await this.findChangedLocks(companyId, period, events);
+    return events.map(({ actor, unclassifiedCashTotal, ...event }) => ({
+      ...event,
+      actorName: actor.name,
+      unclassifiedCashTotal: unclassifiedCashTotal.toNumber(),
+      isLedgerChanged: changedLockIds.has(event.id),
+    }));
+  }
+
+  /**
+   * The locks to mark (Lịch sử bước 2), by the rule of the notice sent as each was made. The
+   * changes are read from the revisions of the entries, so a window of the past still answers what
+   * it answered then. One lookup per pair whose hash differs, one after the other: a period
+   * reopened many times must not take every connection of the pool.
+   */
+  private async findChangedLocks(
+    companyId: string,
+    period: Pick<TPeriodRow, 'id' | 'startDate'>,
+    events: readonly {
+      id: string;
+      action: EPeriodLockAction;
+      ledgerHash: string | null;
+      occurredAt: Date;
+    }[],
+  ): Promise<ReadonlySet<string>> {
+    const changed = new Set<string>();
+    const pairs = pairRelocks(events).filter(
+      ({ lock, previous }) => lock.ledgerHash !== previous.ledgerHash,
     );
+    if (pairs.length === 0) {
+      return changed;
+    }
+    const before = await this.facts.findNeighbour(this.prisma, companyId, period, 'previous');
+    const seals = await this.facts.findSeals(this.prisma, before?.id);
+    const chained = <T extends ISeal>(seal: T) => ({
+      ...seal,
+      chainedTo: findSealAt(seals, seal.occurredAt),
+    });
+    for (const { lock, previous } of pairs) {
+      const entries = await this.ledgerLocks.findChangedEntries(this.prisma, companyId, {
+        periodId: period.id,
+        from: previous.occurredAt,
+        to: lock.occurredAt,
+      });
+      if (composeLedgerChange(chained(previous), chained(lock), entries) !== null) {
+        changed.add(lock.id);
+      }
+    }
+    return changed;
   }
 
   /**

@@ -242,6 +242,23 @@ describe('FIN-02 UC 4.8, 4.9: expense items', () => {
     expect(mentionsOf(incomplete)).toEqual(['VP-THUE', EExpenseItemMissing.RequiredDocument]);
     expect(await statusOf(item.id)).toBe(NotActivated);
 
+    // R61: an item not deductible lacks its reason, not a deduction condition.
+    const unexplained = itemOf(
+      await add(ktt, {
+        code: 'VP-KHONGHD',
+        name: 'Không hóa đơn',
+        parentId: item.parentId,
+        isDeductible: false,
+        deductionCondition: null,
+        documents: [],
+      }),
+    );
+    expect(unexplained.missing).toEqual([EExpenseItemMissing.NonDeductibleReason]);
+    expect(mentionsOf(await act(ktt, unexplained.id, 'activate'))).toEqual([
+      'VP-KHONGHD',
+      EExpenseItemMissing.NonDeductibleReason,
+    ]);
+
     const ready = itemOf(
       await add(ktt, { code: 'VP-DIEN', name: 'Điện nước', parentId: item.parentId }),
     );

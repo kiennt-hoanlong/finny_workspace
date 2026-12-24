@@ -1,5 +1,5 @@
 import { EApprovalRequestKind, ICashSource } from '@finny/shared';
-import { CashSourceKind, CashSourceStatus, Prisma } from '@prisma/client';
+import { CashSourceKind, CashSourceStatus, CatalogStatus, Prisma } from '@prisma/client';
 import { maskAccountNumber } from './cash-source.rules';
 
 export const CASH_SOURCE_SELECT = {
@@ -14,6 +14,7 @@ export const CASH_SOURCE_SELECT = {
   accountNumber: true,
   branch: true,
   currencyCode: true,
+  currency: { select: { status: true } },
   accountId: true,
   account: { select: { id: true, code: true, name: true } },
   custodianUserId: true,
@@ -36,6 +37,8 @@ export interface ICashSourceViewContext {
   withdrawableRequestId: string | null;
   /** The custodian resigned at the company (QT-59 l). */
   isCustodianResigned: boolean;
+  /** The accounts the company may post to now (QT-59 o). */
+  postableAccountIds: ReadonlySet<string>;
 }
 
 const toNumber = (amount: Prisma.Decimal | null): number | null =>
@@ -70,5 +73,7 @@ export const toCashSourceView = (
     pendingKinds: context.pendingKinds,
     withdrawableRequestId: context.withdrawableRequestId,
     isConfirmed: row.status !== CashSourceStatus.PENDING,
+    isAccountUsable: context.postableAccountIds.has(row.accountId),
+    isCurrencyActive: row.currency.status === CatalogStatus.ACTIVE,
   };
 };

@@ -14,13 +14,13 @@ import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
 
 /**
  * Lựa chọn bước 4. A missing basis, regulation or reason is answered by the field codes of 5a,
- * 5c, 5e, every field at once, so the DTO checks only shape and length.
+ * 5c, 5e, every field at once, and a value too long by its own (MSG-CHUNG-21), so the DTO checks
+ * only the shape, and the length of the rest.
  */
 export class UpdatePolicyChoiceDto implements IUpdatePolicyChoiceInput {
   @ApiProperty({ maxLength: POLICY_TEXT_MAX_LENGTH })
   @Transform(trimText)
   @IsString()
-  @MaxLength(POLICY_TEXT_MAX_LENGTH)
   value!: string;
 
   @ApiProperty({ maxLength: POLICY_LEGAL_BASIS_MAX_LENGTH })

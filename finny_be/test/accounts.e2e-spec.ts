@@ -18,6 +18,7 @@ import {
   IGroup,
   ISession,
   openSession,
+  PASSWORD,
   registerAt,
   setUpGroup,
   waitFor,
@@ -144,6 +145,18 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       expect(atMd.map(({ code, isPostable }) => [code, isPostable])).toEqual([['1388', true]]);
     });
 
+    it('R26 reads every status with ALL, active accounts without one, and refuses another', async () => {
+      const parent = await shared('6417', null);
+      await shared('64171', parent.id, { status: ECatalogStatus.Inactive });
+      await shared('64172', parent.id);
+      const codes = async (query: string) => (await tree(ktt, query)).map(({ code }) => code);
+
+      expect(await codes('?status=ALL')).toEqual(['6417', '64171', '64172']);
+      expect(await codes('?status=INACTIVE')).toContain('64171');
+      expect(await codes('')).toEqual(['6417', '64172']);
+      expect((await app.api.get('/accounts?status=XYZ', { token: ktt.token })).status).toBe(400);
+    });
+
     it('R02 refuses whoever holds the administrator role, and logs it', async () => {
       const admin = await openSession(app, group.people.administrator.email, { ip: IP });
 
@@ -267,6 +280,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
 
       expect(sharedTaken.code).toBe(EApiErrorCode.AccountCodeTaken);
       expect(ownTaken.code).toBe(EApiErrorCode.AccountCodeTaken);
+      expect([mentionsOf(sharedTaken), mentionsOf(ownTaken)]).toEqual([['1388'], ['13881']]);
       expect(ownOfOther.code).toBe(EApiErrorCode.AccountCodeOwnedByCompany);
       expect(mentionsOf(ownOfOther)).toEqual(['13881', group.hoanLong.name]);
       expect(sameAtMindra.status).toBe(201);
@@ -380,6 +394,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
           ...ktt,
           ip: IP,
           body: { manualControlLevel: level },
+          confirmPassword: PASSWORD,
         });
 
       const looser = await patch(EManualControlLevel.Free);
@@ -420,6 +435,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ...ktt,
         ip: IP,
         body: { manualControlLevel: EManualControlLevel.Sensitive },
+        confirmPassword: PASSWORD,
       });
 
       expect(accountRaisePreviewSchema.parse(preview.data)).toEqual({
@@ -476,6 +492,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       const saved = await app.api.patch(`/accounts/${parent.id}`, {
         ...asKt,
         body: { manualControlLevel: EManualControlLevel.Blocked },
+        confirmPassword: PASSWORD,
       });
 
       expect(saved.status).toBe(200);
@@ -509,6 +526,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ...ktt,
         ip: IP,
         body: { manualControlLevel: EManualControlLevel.Free },
+        confirmPassword: PASSWORD,
       });
 
       expect(
@@ -528,6 +546,7 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
         ...ktt,
         ip: IP,
         body: { manualControlLevel: EManualControlLevel.Sensitive },
+        confirmPassword: PASSWORD,
       });
 
       expect((await recipients()).sort()).toEqual(
@@ -613,6 +632,173 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       expect(reply.code).toBe(EApiErrorCode.AccountPolicyChangeDenied);
       expect(mentionsOf(reply)).toEqual([group.hoanLong.name]);
       expect(await app.prisma.notificationOutbox.count()).toBe(0);
+    });
+
+    describe("the caller's password for a new control level (mục 2.3 dòng 13)", () => {
+      const { Free, Sensitive, Blocked } = EManualControlLevel;
+      let childId: string;
+
+      const patch = (
+        session: Pick<ISession, 'token' | 'companyId'>,
+        body: object,
+        confirmPassword?: string,
+      ) =>
+        app.api.patch(`/accounts/${childId}`, {
+          token: session.token,
+          companyId: session.companyId,
+          ip: IP,
+          body,
+          ...(confirmPassword === undefined ? {} : { confirmPassword }),
+        });
+      const levelOf = async (id: string) =>
+        (await app.prisma.account.findUniqueOrThrow({ where: { id } })).manualControlLevel;
+      const wrongTries = async () =>
+        (await app.prisma.loginFailureCounter.findMany()).reduce(
+          (sum, { attempts }) => sum + attempts,
+          0,
+        );
+      const setUp = async (parentLevel: EManualControlLevel, level: EManualControlLevel) => {
+        const parent = await shared('6417', null, { manualControlLevel: parentLevel });
+        childId = (await own(group.hoanLong.id, '64171', parent.id)).id;
+        await app.prisma.account.update({
+          where: { id: childId },
+          data: { manualControlLevel: level },
+        });
+        return parent;
+      };
+
+      it('R28 without it nothing is saved, logged or sent', async () => {
+        await setUp(Free, Free);
+
+        const reply = await patch(ktt, { name: 'Đổi tên', manualControlLevel: Sensitive });
+
+        expect(reply.status).toBe(403);
+        expect(reply.code).toBe(EApiErrorCode.PasswordConfirmationRequired);
+        expect(await levelOf(childId)).toBe(Free);
+        expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(0);
+        expect(await lines(EAuditAction.Update)).toHaveLength(0);
+        expect(await outbox()).toHaveLength(0);
+      });
+
+      it('R29 H28 a wrong one is counted like a wrong login and changes nothing; the right one saves', async () => {
+        await setUp(Free, Free);
+
+        const wrong = await patch(ktt, { manualControlLevel: Sensitive }, 'wrong-Passw0rd');
+
+        expect(wrong.code).toBe(EApiErrorCode.PasswordConfirmationWrong);
+        expect(await levelOf(childId)).toBe(Free);
+        expect(await wrongTries()).toBe(1);
+
+        expect((await patch(ktt, { manualControlLevel: Sensitive }, PASSWORD)).status).toBe(200);
+        expect(await levelOf(childId)).toBe(Sensitive);
+        expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(1);
+        expect(await recipients()).toEqual([group.people.ceoHoanLong.id]);
+      });
+
+      it('E19 a looser level asks for it too', async () => {
+        await setUp(Free, Blocked);
+
+        expect((await patch(ktt, { manualControlLevel: Free })).code).toBe(
+          EApiErrorCode.PasswordConfirmationRequired,
+        );
+        expect((await patch(ktt, { manualControlLevel: Free }, PASSWORD)).status).toBe(200);
+        expect(await outbox()).toHaveLength(1);
+      });
+
+      it('E18 the level the account already has asks for none and tells nobody', async () => {
+        await setUp(Free, Sensitive);
+
+        const reply = await patch(ktt, { name: 'Đổi tên', manualControlLevel: Sensitive });
+
+        expect(reply.status).toBe(200);
+        expect(accountSchema.parse(reply.data).name).toBe('Đổi tên');
+        expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(0);
+        expect(await outbox()).toHaveLength(0);
+      });
+
+      it('H29 the children raised with the account are saved by the one password', async () => {
+        const parent = await setUp(Free, Free);
+
+        const reply = await app.api.patch(`/accounts/${parent.id}`, {
+          ...ktt,
+          ip: IP,
+          body: { manualControlLevel: Blocked },
+          confirmPassword: PASSWORD,
+        });
+
+        expect(reply.status).toBe(200);
+        expect([await levelOf(parent.id), await levelOf(childId)]).toEqual([Blocked, Blocked]);
+        expect(await toldOf(group.people.ceoHoanLong.id)).toMatchObject({
+          accountCode: '6417',
+          raisedCodes: ['64171'],
+        });
+      });
+
+      it('R30 without "Đổi chính sách" it is 3c, and a wrong password is not counted', async () => {
+        await setUp(Free, Free);
+        await allow(app, CompanyRole.ACCOUNTANT, ACCOUNTANT_CELLS);
+        const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+        const asKt = { token: kt.accessToken, companyId: kt.companyId };
+
+        const replies = [
+          await patch(asKt, { manualControlLevel: Sensitive }),
+          await patch(asKt, { manualControlLevel: Sensitive }, 'wrong-Passw0rd'),
+        ];
+
+        expect(replies.map(({ code }) => code)).toEqual([
+          EApiErrorCode.AccountPolicyChangeDenied,
+          EApiErrorCode.AccountPolicyChangeDenied,
+        ]);
+        expect(await wrongTries()).toBe(0);
+        expect(await levelOf(childId)).toBe(Free);
+      });
+
+      it('R31 looser than the parent is 3b, asked for no password', async () => {
+        await setUp(Sensitive, Sensitive);
+
+        expect((await patch(ktt, { manualControlLevel: Free })).code).toBe(
+          EApiErrorCode.AccountControlLooserThanParent,
+        );
+        // 3b before 3c, as the flow chart of 4.2 has it.
+        await allow(app, CompanyRole.ACCOUNTANT, ACCOUNTANT_CELLS);
+        const kt = await registerAt(app, group.hoanLong, [CompanyRole.ACCOUNTANT]);
+        const asKt = { token: kt.accessToken, companyId: kt.companyId };
+        expect((await patch(asKt, { manualControlLevel: Free }, 'wrong-Passw0rd')).code).toBe(
+          EApiErrorCode.AccountControlLooserThanParent,
+        );
+        expect(await wrongTries()).toBe(0);
+        expect(await levelOf(childId)).toBe(Sensitive);
+      });
+
+      it('E20 a new child stricter than its parent asks for none (issue #89)', async () => {
+        const parent = await setUp(Free, Free);
+
+        const reply = await add(ktt, {
+          scope: EAccountScope.Company,
+          parentId: parent.id,
+          code: '64175',
+          name: 'X',
+          manualControlLevel: Blocked,
+        });
+
+        expect(reply.status).toBe(201);
+        expect(accountSchema.parse(reply.data).manualControlLevel).toBe(Blocked);
+        expect(await outbox()).toHaveLength(0);
+      });
+
+      it('E21 an edit carrying the old level cannot undo a change saved at the same moment', async () => {
+        await setUp(Free, Sensitive);
+
+        const [renamed, blocked] = await Promise.all([
+          patch(ktt, { name: 'Đổi tên', manualControlLevel: Sensitive }),
+          patch(ktt2, { manualControlLevel: Blocked }, PASSWORD),
+        ]);
+
+        expect(blocked.status).toBe(200);
+        expect(await levelOf(childId)).toBe(Blocked);
+        expect([undefined, EApiErrorCode.PasswordConfirmationRequired]).toContain(renamed.code);
+        expect(await lines(EAuditAction.ChangePolicy)).toHaveLength(1);
+      });
     });
   });
 

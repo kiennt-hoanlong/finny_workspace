@@ -44,6 +44,37 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
     );
   });
 
+  it('R61, R62 2a names the reason an item not deductible lacks', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemActivationIncomplete, [
+        'VP-KHONGHD',
+        EExpenseItemMissing.NonDeductibleReason,
+      ]),
+    ).toBe(
+      'Chưa kích hoạt được hạng mục VP-KHONGHD. Còn thiếu lý do không được trừ. Hãy bổ sung rồi kích hoạt lại',
+    );
+    expect(
+      textOf(EApiErrorCode.ExpenseItemActivationIncomplete, [
+        'VP-KHONGHD2',
+        EExpenseItemMissing.LegalBasis,
+        EExpenseItemMissing.NonDeductibleReason,
+      ]),
+    ).toBe(
+      'Chưa kích hoạt được hạng mục VP-KHONGHD2. Còn thiếu căn cứ pháp lý, lý do không được trừ. Hãy bổ sung rồi kích hoạt lại',
+    );
+  });
+
+  it('R63 3a names it too', () => {
+    expect(
+      textOf(EApiErrorCode.ExpenseItemReactivationIncomplete, [
+        'VP-KHONGHD',
+        EExpenseItemMissing.NonDeductibleReason,
+      ]),
+    ).toBe(
+      'Chưa dùng lại được hạng mục VP-KHONGHD. Còn thiếu lý do không được trừ. Hãy bổ sung rồi bấm Dùng lại',
+    );
+  });
+
   it('R39 3a names what is missing to use it again', () => {
     expect(
       textOf(EApiErrorCode.ExpenseItemReactivationIncomplete, [

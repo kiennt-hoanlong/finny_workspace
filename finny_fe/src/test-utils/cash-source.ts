@@ -45,6 +45,8 @@ export const makeCashSource = (overrides: Partial<ICashSource> = {}): ICashSourc
   pendingKinds: [],
   withdrawableRequestId: null,
   isConfirmed: true,
+  isAccountUsable: true,
+  isCurrencyActive: true,
   ...overrides,
 });
 

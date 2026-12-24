@@ -1,4 +1,9 @@
-import { EPolicyValueKind, findPolicyDefinition, isPolicyValueAtLaw } from '@finny/shared';
+import {
+  EPolicyValueKind,
+  findPolicyDefinition,
+  isPolicyValueAtLaw,
+  POLICY_TEXT_MAX_LENGTH,
+} from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -16,13 +21,14 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  LimitedInput,
   Select,
   SelectOption,
 } from '@mindra-ui';
 
 import { formatPolicyValue, toPolicyFormValue, toPolicyInputValue } from '../format';
 import { useRegulationOptionsQuery, useUpdatePolicyChoiceMutation } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
+import { findPolicyErrorText, getPolicyFieldErrorText } from '../policy-error-text';
 import { policyChoiceFormSchema } from '../schemas';
 import styles from './accounting-policy.module.css';
 
@@ -83,6 +89,7 @@ export const PolicyChoiceDialog = ({
     control: form.control,
     name: ['value', 'regulationId'],
   });
+  const name = t(`policy.name.${choice.key}`);
   const definition = findPolicyDefinition(choice.key);
   const isOffLaw = !isPolicyValueAtLaw(choice.key, toPolicyInputValue(choice.key, value));
   const suffixKey = SUFFIX_KEYS[definition.valueKind];
@@ -95,7 +102,7 @@ export const PolicyChoiceDialog = ({
       return t(key, { field: t(LABEL_KEYS[field]) });
     }
     const server = serverErrors.find((item) => item.field === field);
-    return server ? t(`error.${server.code}`) : undefined;
+    return server ? getPolicyFieldErrorText(server.code, name, t) : undefined;
   };
   const refusal =
     save.error && serverErrors.length === 0 ? findPolicyErrorText(save.error, t, tCommon) : null;
@@ -115,9 +122,7 @@ export const PolicyChoiceDialog = ({
     <Dialog open className={styles.dialog} onOpenChange={onCancel}>
       <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
         <DialogHeader>
-          <DialogTitle>
-            {t('policy.form.title', { name: t(`policy.name.${choice.key}`) })}
-          </DialogTitle>
+          <DialogTitle>{t('policy.form.title', { name })}</DialogTitle>
           <DialogDescription>
             {t('policy.form.description', {
               year,
@@ -128,9 +133,11 @@ export const PolicyChoiceDialog = ({
         <Field data-invalid={errorOf('value') !== undefined}>
           <FieldLabel htmlFor="policy-value">{t('policy.form.value')}</FieldLabel>
           <div className={styles.inline}>
-            <Input
+            <LimitedInput
+              cutNote={t('policy.form.valueCut', { name, max: POLICY_TEXT_MAX_LENGTH })}
               id="policy-value"
               inputMode={definition.valueKind === EPolicyValueKind.Text ? 'text' : 'numeric'}
+              maxLength={POLICY_TEXT_MAX_LENGTH}
               {...form.register('value')}
             />
             {suffixKey ? <span className="mindra-text-sm-regular">{t(suffixKey)}</span> : null}

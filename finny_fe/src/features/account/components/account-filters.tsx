@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { ACCOUNT_QUERY_MAX_LENGTH, ECatalogStatus } from '@finny/shared';
+import { ACCOUNT_QUERY_MAX_LENGTH, ECatalogStatusFilter } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Checkbox, Input, Select, SelectOption } from '@mindra-ui';
@@ -82,13 +82,14 @@ export const AccountFilters = () => {
         value={params.status}
         onChange={(event) =>
           update({
-            status: Object.values(ECatalogStatus).find((v) => v === event.target.value) ?? null,
+            status:
+              Object.values(ECatalogStatusFilter).find((v) => v === event.target.value) ?? null,
           })
         }
       >
-        {Object.values(ECatalogStatus).map((value) => (
+        {Object.values(ECatalogStatusFilter).map((value) => (
           <SelectOption key={value} value={value}>
-            {t(`status.${value}`)}
+            {value === ECatalogStatusFilter.All ? t('filter.any') : t(`status.${value}`)}
           </SelectOption>
         ))}
       </Select>

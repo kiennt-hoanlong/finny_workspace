@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { isFileTooLarge } from '@/features/stored-file';
+import { isFileTooLarge, UploadReload } from '@/features/stored-file';
 import {
   Button,
   buttonVariants,
@@ -18,8 +18,12 @@ import styles from './approval.module.css';
 
 import type { ChangeEvent } from 'react';
 
+const INPUT_ID = 'approval-evidence';
+
 interface IApprovalEvidenceFieldProps {
   files: File[];
+  /** The file whose upload got no answer; nothing was sent, so "Tải lại" picks them all again. */
+  lostFile: File | null;
   onChange: (files: File[]) => void;
 }
 
@@ -27,9 +31,14 @@ interface IApprovalEvidenceFieldProps {
  * "Tệp căn cứ" of the send dialog (FIN-21 4.9 bước 2, Figma 739:23614): not required, several
  * files, each at most 20 MB. A larger one is not taken and says so; the reason typed stays.
  */
-export const ApprovalEvidenceField = ({ files, onChange }: IApprovalEvidenceFieldProps) => {
+export const ApprovalEvidenceField = ({
+  files,
+  lostFile,
+  onChange,
+}: IApprovalEvidenceFieldProps) => {
   const { t } = useTranslation('approval');
   const [tooLarge, setTooLarge] = useState<string | null>(null);
+  const isLost = lostFile !== null && files.includes(lostFile);
 
   const handlePick = (event: ChangeEvent<HTMLInputElement>): void => {
     const picked = [...(event.currentTarget.files ?? [])];
@@ -40,8 +49,8 @@ export const ApprovalEvidenceField = ({ files, onChange }: IApprovalEvidenceFiel
   const remove = (place: number): void => onChange(files.filter((_, index) => index !== place));
 
   return (
-    <Field data-invalid={tooLarge !== null}>
-      <FieldLabel htmlFor="approval-evidence">{t('send.evidence')}</FieldLabel>
+    <Field data-invalid={tooLarge !== null || isLost}>
+      <FieldLabel htmlFor={INPUT_ID}>{t('send.evidence')}</FieldLabel>
       {files.map((file, place) => (
         <div key={`${file.name}:${String(place)}`} className={styles.fileBox}>
           <FileTextIcon />
@@ -62,13 +71,13 @@ export const ApprovalEvidenceField = ({ files, onChange }: IApprovalEvidenceFiel
         <input
           multiple
           className={styles.fileInput}
-          id="approval-evidence"
+          id={INPUT_ID}
           onChange={handlePick}
           type="file"
         />
         <label
           className={buttonVariants({ variant: 'outline', className: styles.fileButton })}
-          htmlFor="approval-evidence"
+          htmlFor={INPUT_ID}
         >
           <UploadIcon />
           {t('action.chooseFiles')}
@@ -80,6 +89,7 @@ export const ApprovalEvidenceField = ({ files, onChange }: IApprovalEvidenceFiel
       <FieldError>
         {tooLarge === null ? null : t('error.evidenceTooLarge', { name: tooLarge })}
       </FieldError>
+      {isLost ? <UploadReload inputId={INPUT_ID} onClear={() => onChange([])} /> : null}
     </Field>
   );
 };

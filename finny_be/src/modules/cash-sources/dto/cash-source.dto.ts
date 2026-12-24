@@ -276,6 +276,12 @@ export class CashSourceResponseDto implements ICashSource {
 
   @ApiProperty()
   isConfirmed!: boolean;
+
+  @ApiProperty({ description: 'The account is in use and still posted to (Dùng lại 3b)' })
+  isAccountUsable!: boolean;
+
+  @ApiProperty({ description: 'The currency is in use (Dùng lại 3a)' })
+  isCurrencyActive!: boolean;
 }
 
 export class CashSourceCheckResponseDto implements ICashSourceCheck {

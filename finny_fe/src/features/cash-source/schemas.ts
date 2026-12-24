@@ -45,6 +45,8 @@ export const cashSourceSchema = z.object({
   pendingKinds: z.array(z.enum(EApprovalRequestKind)),
   withdrawableRequestId: z.string().nullable(),
   isConfirmed: z.boolean(),
+  isAccountUsable: z.boolean(),
+  isCurrencyActive: z.boolean(),
 }) satisfies z.ZodType<ICashSource>;
 
 export const cashSourceListSchema = z.array(cashSourceSchema);

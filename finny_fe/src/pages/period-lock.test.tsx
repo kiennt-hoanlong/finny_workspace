@@ -228,12 +228,13 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
       within(lines[1] as HTMLElement).getByRole('link', { name: 'Mở Sổ nhật ký chung' }),
     ).toHaveAttribute('href', `/ledger/journal/drafts?year=2025&period=${AUGUST}&status=DRAFT`);
     expect(lines[2]).toHaveTextContent('Đạt');
-    // E36, Figma 743:100922: the way to the company details, where the chief accountant is named.
+    // H45, E36, Figma 743:100922: the way to the company details, where the chief accountant is
+    // named.
     expect(
-      within(lines[3] as HTMLElement).getByRole('link', { name: 'Mở thông tin công ty' }),
+      within(lines[3] as HTMLElement).getByRole('link', { name: 'Mở Khai báo pháp nhân' }),
     ).toHaveAttribute('href', `/system/companies/${hoanLongFixture.id}`);
     expect(lines[3]).toHaveTextContent(
-      'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở thông tin công ty rồi khóa kỳ',
+      'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi khóa kỳ',
     );
     expect(within(dialog).getByRole('button', { name: 'Khóa kỳ' })).toBeDisabled();
   });

@@ -6,8 +6,8 @@ const conflict = (code: EApiErrorCode, message: string, mentions: string[] = [])
   new AppException(HttpStatus.CONFLICT, code, message, { mentions });
 
 /** 4b: the code is taken in the scope the account is added to (QT-05). */
-export const accountCodeTakenError = (): AppException =>
-  conflict(EApiErrorCode.AccountCodeTaken, 'Account code already in use');
+export const accountCodeTakenError = (code: string): AppException =>
+  conflict(EApiErrorCode.AccountCodeTaken, 'Account code already in use', [code]);
 
 /** 4b1: a new shared account would have the code of a company's own account. */
 export const accountCodeOwnedByCompanyError = (code: string, companyName: string): AppException =>

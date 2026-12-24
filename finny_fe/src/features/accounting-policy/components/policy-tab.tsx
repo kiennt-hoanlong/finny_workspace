@@ -10,7 +10,7 @@ import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 import { useAccountingPolicyParams } from '../hooks';
 import styles from './accounting-policy.module.css';
 import { ControlSettingsSection } from './control-settings-section';
-import { PolicyYearSection } from './policy-year-section';
+import { PolicySections } from './policy-sections';
 
 import type { ChangeEvent } from 'react';
 
@@ -64,18 +64,20 @@ export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) =>
         </Select>
       </Field>
       {yearId ? (
-        <PolicyYearSection
+        <PolicySections
           company={company}
           fiscalYearId={yearId}
           loading={loading}
           renderError={renderError}
         />
       ) : (
-        <Callout title={t('policy.noYear', { company })} tone="info">
-          {canOpenYear ? <Link to={FISCAL_YEARS_PATH}>{t('policy.openYear')}</Link> : null}
-        </Callout>
+        <>
+          <Callout title={t('policy.noYear', { company })} tone="info">
+            {canOpenYear ? <Link to={FISCAL_YEARS_PATH}>{t('policy.openYear')}</Link> : null}
+          </Callout>
+          <ControlSettingsSection company={company} loading={loading} renderError={renderError} />
+        </>
       )}
-      <ControlSettingsSection company={company} loading={loading} renderError={renderError} />
     </div>
   );
 };

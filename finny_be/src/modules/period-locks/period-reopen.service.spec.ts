@@ -294,6 +294,7 @@ describe('PeriodReopenService and its approval handler', () => {
       data: { periodId: 'p-03', reason: 'Nộp lại báo cáo' },
       requesterId: 'kt',
       decidedById: 'tgd',
+      decidedAt: null,
     };
 
     it('4b: the requester must still hold "Mở lại"', () => {

@@ -20,6 +20,7 @@ const APPROVAL_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.ApprovalNoteRequired]: [],
   [EApiErrorCode.ApprovalCompanyInactive]: ['company'],
   [EApiErrorCode.ApprovalNotRequester]: [],
+  [EApiErrorCode.ApprovalRequesterTemporarilyLocked]: [],
   [EApiErrorCode.ApprovalRequesterInactive]: [],
   [EApiErrorCode.ApprovalRequesterLacksPermission]: [],
   [EApiErrorCode.ApprovalCustodianIneligible]: ['name', 'company'],

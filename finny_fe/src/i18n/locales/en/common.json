@@ -32,6 +32,8 @@
   "error": {
     "title": "Something went wrong",
     "retry": "Try again",
+    "connectionLost": "Could not connect to Finny. Check the network, then press Reload",
+    "reload": "Reload",
     "requestId": "Request ID: {{id}}",
     "timeout": "The server took too long to answer. Your action may have gone through: check before you try again.",
     "network": "Could not reach the server. Check your connection and try again.",
@@ -114,6 +116,7 @@
       "password": "Password",
       "wrong": "Incorrect password. Please enter your password again",
       "cancel": "Cancel",
+      "close": "Close",
       "submit": "Confirm",
       "submitting": "Checking…",
       "ownPassword": "Your password",

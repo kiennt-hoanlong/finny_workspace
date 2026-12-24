@@ -180,7 +180,7 @@
     "unmetText": {
       "PREVIOUS_PERIODS_LOCKED": "Period {{period}} cannot be locked yet: period {{previous}} is still open. Lock the earlier periods first",
       "NO_DRAFT_ENTRIES": "Period {{period}} still has {{count}} draft entries. Post or delete them, then lock the period",
-      "CHIEF_ACCOUNTANT_NAMED": "{{company}} has no chief accountant named. Ask an administrator at Hoàn Long to name one in the company details, then lock the period",
+      "CHIEF_ACCOUNTANT_NAMED": "{{company}} has no chief accountant named. Ask an administrator at Hoàn Long to name one on the Companies screen, then lock the period",
       "BALANCES_RECONCILED": "The balance reconciliation of {{company}} just run has {{count}} unresolved differences. Ask the chief accountant to resolve them, then lock the period",
       "BALANCES_RECONCILED_UNFINISHED": "The balance reconciliation has not finished, so period {{period}} cannot be locked yet. Press Lock period again in a few minutes",
       "NO_OPEN_INCIDENT": "{{company}} has an unresolved data incident. Wait for the CEO to confirm its conclusion, then lock the period"
@@ -196,7 +196,7 @@
     "failed": "Locking the period failed, nothing changed. Please try again",
     "unclassifiedNote": "Their indicators cannot be changed once the period is locked. Fix the indicators before locking",
     "openPeriod": "Open period {{period}}",
-    "openCompany": "Open company details",
+    "openCompany": "Open Companies",
     "openReconciliation": "Open the reconciliation result",
     "openIncident": "Open the data incident",
     "expiryTitle": "Period {{previous}} has a reopen request waiting for the CEO",

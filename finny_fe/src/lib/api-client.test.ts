@@ -6,6 +6,7 @@ import { server } from '@/test-utils/msw';
 
 import {
   apiClient,
+  apiFileClient,
   apiNamedFileClient,
   bffClient,
   onPasswordChangeRequired,
@@ -14,6 +15,7 @@ import {
 } from './api-client';
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
+import { NetworkError } from './network-error';
 import { paginatedSchema } from './schemas';
 
 const pongSchema = z.object({ pong: z.boolean() });
@@ -312,6 +314,28 @@ describe('apiClient', () => {
       items: [{ id: 1 }],
       meta,
     });
+  });
+});
+
+describe('a connection that is lost', () => {
+  /** The answer starts, then the connection drops before its body is all here. */
+  const cutBody = (): HttpResponse<ReadableStream> =>
+    new HttpResponse(
+      new ReadableStream({
+        start: (controller) => controller.error(new TypeError('network error')),
+      }),
+      { headers: { 'content-disposition': 'attachment; filename="things.xlsx"' } },
+    );
+
+  it.each([
+    ['no answer came', () => HttpResponse.error()],
+    ['the answer was cut', cutBody],
+  ])('rejects with a NetworkError when %s', async (_case, answer) => {
+    server.use(http.get('*/ping', answer));
+
+    await expect(apiClient('/ping', pongSchema)).rejects.toBeInstanceOf(NetworkError);
+    await expect(apiFileClient('/ping')).rejects.toBeInstanceOf(NetworkError);
+    await expect(apiNamedFileClient('/ping')).rejects.toBeInstanceOf(NetworkError);
   });
 });
 

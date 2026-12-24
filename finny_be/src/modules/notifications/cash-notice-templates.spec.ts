@@ -94,6 +94,19 @@ describe('notices of cash sources and CEO approvals (FIN-02 Bảng 3.1, FIN-21 B
     ).toBe('Quỹ TM-HL của Hoàn Long đã giao cho người giữ quỹ mới từ 05/01/2027. Hãy bàn giao quỹ');
   });
 
+  it('tells who asked for a custodian change that the source was stopped (dòng 28, H108)', () => {
+    expect(
+      composeStoredMail(ENotificationKind.CashSourceCustodianChangeExpired, {
+        sourceCode: 'TM-HL',
+        companyName: 'Hoàn Long',
+        at: '2027-02-15T03:00:00.000Z',
+      }),
+    ).toEqual({
+      subject: 'Finny: yêu cầu xác nhận',
+      text: 'Đề nghị đổi người giữ quỹ TM-HL của Hoàn Long đã hết hiệu lực vì quỹ vừa được ngừng dùng lúc 10:00 15/02/2027. Quỹ giữ nguyên người giữ quỹ cũ',
+    });
+  });
+
   it('tells the custodian of a new maximum balance, naming no amount (dòng 22, H21)', () => {
     const changed = { sourceCode: 'TM-HL', companyName: 'Hoàn Long' };
     expect(

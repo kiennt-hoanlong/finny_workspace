@@ -628,6 +628,35 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(bodies).toEqual([]);
     });
 
+    it('R40 a copy whose upload is lost is asked for again, and saves no year', async () => {
+      const lost = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+      const { db, dialog } = await openForm();
+      const bodies = answerCreate(db);
+      const uploads: string[] = [];
+      server.use(
+        http.post('*/api/backend/fiscal-years/attachments/upload', () => {
+          uploads.push('upload');
+          return HttpResponse.error();
+        }),
+      );
+      await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'thong-bao.pdf'));
+
+      await save();
+
+      expect(await within(dialog).findByText(lost)).toBeInTheDocument();
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+      const openBox = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Tải lại' }));
+
+      expect(openBox.mock.contexts).toEqual([field('Bản chụp thông báo')]);
+      openBox.mockRestore();
+      expect(field('Bản chụp thông báo')).toHaveFocus();
+      expect(within(dialog).queryByText('thong-bao.pdf')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText(lost)).not.toBeInTheDocument();
+      expect(uploads).toHaveLength(1);
+      expect(bodies).toEqual([]);
+    });
+
     it('5g names the file the store refused as too large (413)', async () => {
       const { db } = await openForm();
       const bodies = answerCreate(db);

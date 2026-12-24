@@ -1,7 +1,7 @@
 import { EApiErrorCode, ECatalogStatus } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import { getSampleEntryErrorField, getSampleEntryErrorText } from './sample-entry-error-text';
 
@@ -115,7 +115,7 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
   it('R46 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
     const lost =
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
-    expect(getSampleEntryErrorText(new TypeError('Failed to fetch'), context)).toBe(lost);
+    expect(getSampleEntryErrorText(new NetworkError(), context)).toBe(lost);
     const gateway = new ApiError(502, 'English', { code: EApiErrorCode.UpstreamUnavailable });
     expect(getSampleEntryErrorText(gateway, context)).toBe(lost);
   });

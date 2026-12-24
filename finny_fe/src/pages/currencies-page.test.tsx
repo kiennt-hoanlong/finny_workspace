@@ -130,10 +130,10 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     ).toBeInTheDocument();
   });
 
-  it('R01 shows 2a in the dialog when the code exists', async () => {
+  it('R01, R99 shows 2a under the code when it exists', async () => {
     renderCurrencies([VND]);
     server.use(
-      http.post('*/api/backend/currencies', () => refuse(EApiErrorCode.CurrencyCodeTaken)),
+      http.post('*/api/backend/currencies', () => refuse(EApiErrorCode.CurrencyCodeTaken, ['VND'])),
     );
     await rowOf('VND');
     await press('Thêm loại tiền');
@@ -143,8 +143,9 @@ describe('Danh mục › Loại tiền (FIN-02 UC 4.13, issue #24 phần A)', ()
     await press('Lưu', dialog);
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Mã loại tiền đã tồn tại. Hãy nhập mã khác',
+      'Mã loại tiền VND đã có. Hãy nhập mã loại tiền khác',
     );
+    expect(within(dialog).getByLabelText('Mã loại tiền')).toBeInvalid();
   });
 
   it('H03 edits with the code read only; a used currency keeps its decimals read only', async () => {

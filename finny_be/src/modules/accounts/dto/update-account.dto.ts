@@ -36,7 +36,10 @@ export class UpdateAccountDto extends AccountSwitchesDto implements IUpdateAccou
   @IsUUID()
   unlockRegulationId?: string | null;
 
-  @ApiPropertyOptional({ enum: EManualControlLevel, description: 'Needs the change policy cell' })
+  @ApiPropertyOptional({
+    enum: EManualControlLevel,
+    description: 'A new level needs the change policy cell and x-confirm-password',
+  })
   @OptionalNotNull()
   @IsEnum(EManualControlLevel)
   manualControlLevel?: EManualControlLevel;

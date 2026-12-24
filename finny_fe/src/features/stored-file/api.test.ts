@@ -6,6 +6,7 @@ import { server } from '@/test-utils';
 
 import { uploadFile } from './api';
 import { STORED_FILE_UPLOAD_TIMEOUT_MS } from './config';
+import { getLostFile } from './upload-rules';
 
 describe('uploadFile (POST <module>/attachments/upload)', () => {
   afterEach(() => {
@@ -73,6 +74,19 @@ describe('uploadFile (POST <module>/attachments/upload)', () => {
 
     expect(hasErrorCode(failure, EApiErrorCode.UploadFileTooLarge)).toBe(true);
     expect(failure).toMatchObject({ mentions: ['bctc.pdf'] });
+  });
+
+  it('R107: marks a file whose upload got no answer, so the form knows it is not its save', async () => {
+    server.use(
+      http.post('*/api/backend/cash-sources/attachments/upload', () => HttpResponse.error()),
+    );
+    const file = new File(['pdf'], 'bctc.pdf');
+
+    const failure = await uploadFile('/cash-sources/attachments/upload', file).catch(
+      (error: unknown) => error,
+    );
+
+    expect(getLostFile(failure)).toBe(file);
   });
 
   it('waits 120 seconds for the file store, past the wait of any other call, and never again', async () => {

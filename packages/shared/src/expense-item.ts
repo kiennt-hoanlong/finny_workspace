@@ -45,6 +45,8 @@ export type EDocumentRequiredAt = (typeof EDocumentRequiredAt)[keyof typeof EDoc
 export const EExpenseItemMissing = {
   LegalBasis: 'LEGAL_BASIS',
   DeductionCondition: 'DEDUCTION_CONDITION',
+  /** The same field of an item that is not deductible: why it is not (QT-41 b). */
+  NonDeductibleReason: 'NON_DEDUCTIBLE_REASON',
   RequiredDocument: 'REQUIRED_DOCUMENT',
 } as const;
 

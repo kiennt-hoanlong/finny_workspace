@@ -8,7 +8,7 @@ import {
 } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiContractError, ApiError } from '@/lib';
+import { ApiContractError, ApiError, NetworkError } from '@/lib';
 import {
   foreignPartnerFixture,
   inactiveDuplicateSuggestionFixture,
@@ -457,9 +457,7 @@ describe('getPartnerMergeErrorKey', () => {
     expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject')).toBe(
       'common:error.forbidden',
     );
-    expect(getPartnerMergeErrorKey(new TypeError('Failed to fetch'), 'reject')).toBe(
-      'common:error.network',
-    );
+    expect(getPartnerMergeErrorKey(new NetworkError(), 'reject')).toBe('common:error.network');
   });
 
   it.each([
@@ -482,9 +480,7 @@ describe('getPartnerMergeErrorKey', () => {
     expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'create')).toBe(
       'common:error.timeout',
     );
-    expect(getPartnerMergeErrorKey(new TypeError('Failed to fetch'), 'create')).toBe(
-      'common:error.network',
-    );
+    expect(getPartnerMergeErrorKey(new NetworkError(), 'create')).toBe('common:error.network');
   });
 
   it('keeps the rules of a merge to the merge', () => {
