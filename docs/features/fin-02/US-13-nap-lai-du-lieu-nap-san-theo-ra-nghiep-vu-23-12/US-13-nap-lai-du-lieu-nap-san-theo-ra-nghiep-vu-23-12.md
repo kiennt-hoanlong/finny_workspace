@@ -38,18 +38,18 @@ user_story:
 
 ## Open questions for PO
 
-Câu hỏi cho BA chưa tạo issue (chủ dự án chưa duyệt). Bản nháp nằm ở [cau-hoi-ba-1263.md](../US-12-phep-kiem-va-cau-bao-theo-ra-nghiep-vu-23-12/cau-hoi-ba-1263.md); số câu dưới đây theo tệp đó. Quyết định của chủ dự án nằm ở mục E của báo cáo [bao-cao-spec-1263.md](../US-12-phep-kiem-va-cau-bao-theo-ra-nghiep-vu-23-12/bao-cao-spec-1263.md).
+Câu hỏi cho BA đã tạo issue ở finny-tai-lieu-ba ngày 24/12/2026: #83 đến #88. Quyết định của chủ dự án nằm ở mục E của báo cáo [bao-cao-spec-1263.md](../US-12-phep-kiem-va-cau-bao-theo-ra-nghiep-vu-23-12/bao-cao-spec-1263.md).
 
 1. **(blocking) Chủ dự án chốt các quyết định về cấu trúc bảng và dữ liệu: E3 (ba thuộc tính của tài khoản, ai thêm), E4 (cách bỏ 4131, 4132 và thời điểm so với FIN-13), E5 (dòng nạp sẵn người dùng đã sửa), E6 (hai dòng nối 413), E7 (số hiệu mới trùng tài khoản đã tự thêm).**
    Why it matters: mỗi quyết định đổi nội dung của một migration; story không tự chốt việc xóa hay ghi đè dữ liệu.
    Best guess: theo cột Đề xuất ở mục E của báo cáo.
-2. **(blocking cho phạm vi) Câu BA-1: Release 0 chưa có màn lập B01, B02 thì các quy tắc lấy số (việc 3, 4, 7, 8, 9 ý b, c) và nghiệm thu 4.5 dòng 7 đến 10, 12 đến 15 kiểm ở đâu.**
+2. **(blocking cho phạm vi) Issue #83 (BA-1): Release 0 chưa có màn lập B01, B02 thì các quy tắc lấy số (việc 3, 4, 7, 8, 9 ý b, c) và nghiệm thu 4.5 dòng 7 đến 10, 12 đến 15 kiểm ở đâu.**
    Why it matters: story đang để các việc này ngoài phạm vi vì chưa có nơi dùng.
    Best guess: không làm ở Release 0; chỉ lưu khai báo dòng gắn, quy tắc lấy số làm cùng phân hệ báo cáo tài chính.
-3. **(non-blocking) Câu BA-3: bút toán, số dư đã ghi vào 4131, 4132 (nếu có) xử lý thế nào khi bỏ hai tài khoản.**
+3. **(non-blocking) Issue #85 (BA-3): bút toán, số dư đã ghi vào 4131, 4132 (nếu có) xử lý thế nào khi bỏ hai tài khoản.**
    Why it matters: quyết định E4 cần quy tắc nghiệp vụ khi tài khoản đã có số liệu.
    Best guess: môi trường hiện chưa có dữ liệu thật; có bút toán thì giữ tài khoản ở trạng thái Ngừng dùng và báo lại.
-4. **(non-blocking) Câu BA-4: dòng tra 1361, 3361 vẫn trỏ tài khoản đang Khóa ghi sổ trong khi 1368, 3368 đổi sang 1388, 3388.**
+4. **(non-blocking) Issue #86 (BA-4): dòng tra 1361, 3361 vẫn trỏ tài khoản đang Khóa ghi sổ trong khi 1368, 3368 đổi sang 1388, 3388.**
    Why it matters: bảng tra nạp sẵn; đổi sau thì thêm một migration.
    Best guess: giữ theo tệp, QT-30 c chỉ nêu ngoại lệ 1368, 3368.
 

@@ -240,7 +240,7 @@ Các quyết định của từng migration nằm ở mục E (E3 đến E7); b�
 
 ## F. Câu hỏi BA
 
-Bản nháp đủ nội dung theo `.claude/rules/ba-questions.md` nằm ở tệp `cau-hoi-ba-1263.md` (cùng thư mục). Chưa tạo issue.
+Đã tạo issue ở finny-tai-lieu-ba ngày 24/12/2026: BA-1 #83, BA-2 #84, BA-3 #85, BA-4 #86, BA-5 #87, BA-6 #88.
 
 | Mã | Tóm tắt | Chặn | Đoán tốt nhất |
 | --- | --- | --- | --- |
@@ -265,4 +265,4 @@ Bản nháp đủ nội dung theo `.claude/rules/ba-questions.md` nằm ở tệ
 8. Mốc `createdAt` bằng `updatedAt` chỉ kiểm trên database dựng mới từ migration của develop, chưa kiểm trên database dev đã chạy lâu.
 9. Không đọc được lịch sử git của repo BA tại máy (clone nông); các bản cũ của tệp lấy qua REST (`fb1f16c`, `fa60771`).
 10. Ước lượng số tệp ở mục C là ước theo số module chạm tới, chưa có plan chi tiết.
-11. Harness: `harness.db` chưa có nên đã chạy `init` (tệp nằm ở gốc repo, được gitignore), rồi `intake` (id 1, làn high_risk) và `story add` cho hai story. Chưa nối Tasky, chưa tạo issue, chưa commit.
+11. Harness: `harness.db` chưa có nên đã chạy `init` (tệp nằm ở gốc repo, được gitignore), rồi `intake` (id 1, làn high_risk) và `story add` cho hai story.

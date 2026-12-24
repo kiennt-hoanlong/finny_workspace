@@ -41,18 +41,18 @@ user_story:
 
 ## Open questions for PO
 
-Câu hỏi cho BA chưa tạo issue (chủ dự án chưa duyệt). Bản nháp nằm ở [cau-hoi-ba-1263.md](cau-hoi-ba-1263.md); số câu dưới đây theo tệp đó. Quyết định của chủ dự án nằm ở mục E của báo cáo [bao-cao-spec-1263.md](bao-cao-spec-1263.md).
+Câu hỏi cho BA đã tạo issue ở finny-tai-lieu-ba ngày 24/12/2026: #83 đến #88. Quyết định của chủ dự án nằm ở mục E của báo cáo [bao-cao-spec-1263.md](bao-cao-spec-1263.md).
 
 1. **(blocking) Chủ dự án chốt cách chia story và PR của TASK-1263 (E1) và phạm vi các phép kiểm nền chờ FIN-13 (E2).**
    Why it matters: story này là đề xuất tách phần làm được ngay; nếu giữ một PR thì story này và US-13 gộp lại. Việc 1, 14, 18, 25 không làm được nếu không làm phép kiểm nền.
    Best guess: hai PR; làm phép kiểm nền cho đúng bốn việc đó.
-2. **(blocking cho việc 14) Câu BA-6: năm chưa bấm Áp dụng cho năm thì sửa ô giá trị ở đâu.**
+2. **(blocking cho việc 14) Issue #88 (BA-6): năm chưa bấm Áp dụng cho năm thì sửa ô giá trị ở đâu.**
    Why it matters: hiện chỉ sửa được từng lựa chọn sau khi áp dụng; theo điều kiện khóa mới, năm nhập bù bấm Áp dụng cho năm là khóa ngay với giá trị đề xuất.
    Best guess: cho sửa giá trị đề xuất trên màn hình trước khi bấm Áp dụng cho năm.
-3. **(non-blocking) Câu BA-2: nghiệp vụ mẫu tự thêm đã mang mã trong dải NV057 đến NV103.**
+3. **(non-blocking) Issue #84 (BA-2): nghiệp vụ mẫu tự thêm đã mang mã trong dải NV057 đến NV103.**
    Why it matters: quyết định có phải đổi dữ liệu đã có hay không.
    Best guess: giữ nguyên, chỉ chặn khi thêm mới hoặc đổi mã.
-4. **(non-blocking) Câu BA-5: vế "có mã độc" của MSG-CHUNG-27 khi Finny chưa có bộ quét mã độc (cùng E10).**
+4. **(non-blocking) Issue #87 (BA-5): vế "có mã độc" của MSG-CHUNG-27 khi Finny chưa có bộ quét mã độc (cùng E10).**
    Why it matters: phạm vi của việc 28.
    Best guess: làm kiểm đuôi và kiểm nội dung tệp theo chữ ký tệp; quét mã độc để lại.
 5. **(non-blocking) Chủ dự án chốt ai viết hàm đọc số dư cuối năm ở module journal cho việc 11 (E8).**
