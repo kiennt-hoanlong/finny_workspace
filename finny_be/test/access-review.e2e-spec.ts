@@ -406,6 +406,7 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
         expect((await pageOf({ email })).data).toMatchObject([
           { userName: name, result: ELoginAttemptResult.Success, failureReason: null },
         ]);
+        expect(await totalFor(director, email)).toBe(0);
       });
 
       it('hides them from a viewer elsewhere (US-08 R22)', async () => {
@@ -445,6 +446,10 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
         expect(reply.status).toBe(204);
         expect(await totalFor(director, email)).toBe(0);
         expect(await totalFor(qt, email)).toBe(2);
+
+        await signIn(app, email, { password: 'Wrong-passw0rd', ip });
+        expect(await totalFor(director, email)).toBe(0);
+        expect(await totalFor(qt, email)).toBe(3);
       });
 
       it('goes by the roles held now: the first one assigned (US-08 E45)', async () => {
@@ -544,6 +549,18 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
           expect(await totalFor(qt, email)).toBe(0);
         },
       );
+
+      it('leaves someone holding a role only at an inactive company to its viewers (US-08 E50)', async () => {
+        const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
+        const { id, email } = await createUser(app);
+        await grantRole(app, id, inactive.id, CompanyRole.ACCOUNTANT);
+        const viewer = await createUser(app, { defaultCompanyId: inactive.id });
+        await grantRole(app, viewer.id, inactive.id, CompanyRole.COMPANY_ADMIN);
+        await failLogins(email, 2);
+
+        expect(await totalFor(await openSession(app, viewer.email), email)).toBe(2);
+        expect(await totalFor(qt, email)).toBe(0);
+      });
     });
   });
 });

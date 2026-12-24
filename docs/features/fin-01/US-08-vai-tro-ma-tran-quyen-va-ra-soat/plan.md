@@ -96,7 +96,7 @@ Chủ dự án quyết làm luôn bộ lọc của Bảng 3.8 và 4.12 bước 2
 
 ## Sửa bug TASK-1311: lượt của tài khoản không còn vai trò (2026-12-24)
 
-Tab Lượt đăng nhập bỏ sót lượt của tài khoản không giữ vai trò ở pháp nhân nào: điều kiện lọc chỉ nhận lượt của người có vai trò trong phạm vi (`findReviewedUserIds`) và lượt không gắn tài khoản (`userId` null), trong khi lượt sai mật khẩu của một tài khoản có thật luôn mang `userId`. Test case: H37 đến H39, E43 đến E49, R22 đến R24.
+Tab Lượt đăng nhập bỏ sót lượt của tài khoản không giữ vai trò ở pháp nhân nào: điều kiện lọc chỉ nhận lượt của người có vai trò trong phạm vi (`findReviewedUserIds`) và lượt không gắn tài khoản (`userId` null), trong khi lượt sai mật khẩu của một tài khoản có thật luôn mang `userId`. Test case: H37 đến H39, E43 đến E50, R22 đến R24.
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
@@ -106,7 +106,7 @@ Tab Lượt đăng nhập bỏ sót lượt của tài khoản không giữ vai 
 | 4 | Chạy lint, prettier, type-check, test của backend và frontend, e2e của backend, i18n:check; kiểm trên app thật H37 đến H39, E43, E49, R22 | mọi case trên | — |
 
 - Vế thêm vào `OR` là bộ lọc quan hệ của Prisma trong chính câu truy vấn (`user: { companyRoles: { none: {} } }`, ra `NOT EXISTS`), đặt cùng chỗ với vế `userId: null` nên chỉ có khi người xem có quyền Xem tại pháp nhân gốc. Không đọc danh sách id về rồi `notIn`. Danh sách và tổng số dùng chung `where` như cũ; các bộ lọc vẫn `AND` với cả khối `OR`.
-- "Không còn vai trò" là không có dòng nào ở `user_company_roles`, tính lúc xem, kể cả pháp nhân ngừng hoạt động (R24, E44, E45).
+- "Không còn vai trò" là không có dòng nào ở `user_company_roles`, tính lúc xem, kể cả pháp nhân ngừng hoạt động (R24, E44, E45, E50; BA xác nhận ở issue #104).
 - `seesUnknownEmails` gác cả hai loại lượt nên đổi tên cho đúng nghĩa; cách tính giữ nguyên.
 - Không đổi `SessionReviewService`: tab Phiên đăng nhập giữ phạm vi theo 4.12 bước 1 (story, câu hỏi 7).
 - Không đổi schema, migration, index (khóa chính của `user_company_roles` bắt đầu bằng `userId`), `@finny/shared`. Frontend chỉ đổi khóa `attempts.reason.WRONG_PASSWORD` ở hai file locale; khung thông tin của tab và các lý do khác, kể cả "Email không hợp lệ", giữ nguyên (story, câu hỏi 6 và 8).

@@ -1,4 +1,4 @@
-Last run: 2026-12-24 (H37 đến H39, E43 đến E49, R22 đến R24 của TASK-1311; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last run: 2026-12-24 (H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
 Last synced: 2026-12-24
 
 <!-- Mode: Mixed -->
@@ -6,7 +6,7 @@ Last synced: 2026-12-24
 
 Dữ liệu: lệnh cài đặt ban đầu (QT-47), Hoàn Long (HL) và Mindra (MDR) đều có đánh dấu Được kiêm nhiệm trừ khi case ghi khác. "QTV" là quản trị viên nạp sẵn (Quản trị tại HL và MDR). Case ghi "gọi API" kiểm ở máy chủ, không qua màn hình. Case đồng thời (E01 đến E06) viết thành test e2e, chủ dự án chạy.
 
-Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E49, R22 đến R24), theo đặc tả finny-tai-lieu-ba 5faf683, 4.12 luồng xem phiên bước 2. Mỗi case ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. Các case cũ của file chưa có bảng coverage.
+Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E50, R22 đến R24), theo đặc tả finny-tai-lieu-ba 5faf683, 4.12 luồng xem phiên bước 2. Mỗi case ghi "Kiểm:" bằng test e2e của backend, test frontend hay trên app thật. Các case cũ của file chưa có bảng coverage.
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E49, R22 �
 | H36 | Bảng 3.8 | Người trong phạm vi có lượt PASSWORD và một lượt LARK; gọi API danh sách lượt không tham số, rồi `method=PASSWORD`, rồi `method=LARK` | Không tham số trả cả hai loại; mỗi giá trị chỉ trả lượt đúng cách đó; `meta.total` bằng số lượt khớp | PASS |
 | H37 | 4.12 phiên 2, 4.1 3d | Tài khoản Đã khóa (khóa tay), không giữ vai trò ở pháp nhân nào, nhập sai mật khẩu 5 lần ở màn hình đăng nhập; QTV mở tab Lượt đăng nhập, lọc theo email đó. Kiểm: e2e và app thật | Thấy đủ 5 lượt Thất bại, cách "Tài khoản Finny", cột Người dùng hiện họ tên của tài khoản; lý do là lý do sai mật khẩu của 4.1 bước 3a (`WRONG_PASSWORD`), không phải "Tài khoản đã khóa"; `meta.total` là 5 | PASS |
 | H38 | 4.12 phiên 2 | Tài khoản Đang hoạt động, không giữ vai trò ở pháp nhân nào, nhập sai mật khẩu 5 lần; QTV lọc theo email đó. Kiểm: e2e và app thật | Thấy đủ 5 lượt Thất bại kèm thời điểm, lý do, địa chỉ IP; `meta.total` là 5 | PASS |
-| H39 | 4.12 phiên 2, 4.1 5b | Tài khoản Đang hoạt động không giữ vai trò nào đăng nhập đúng mật khẩu (vào Hồ sơ của tôi); QTV lọc theo email đó. Kiểm: e2e và app thật | Thấy một lượt Thành công, cột Lý do thất bại trống, cột Người dùng hiện họ tên của tài khoản | PASS |
+| H39 | 4.12 phiên 2, 4.1 5b | Tài khoản Đang hoạt động không giữ vai trò nào đăng nhập đúng mật khẩu (vào Hồ sơ của tôi); QTV lọc theo email đó. Kiểm: e2e và app thật | Thấy một lượt Thành công, cột Lý do thất bại trống, cột Người dùng hiện họ tên của tài khoản; Giám đốc Mindra không thấy lượt này | PASS |
 | E01 | QT-11a, kiểm thêm 1 của 4.9 | MDR có hai quản trị viên A, B. Cùng lúc QTV khóa B, còn B gỡ vai trò Quản trị của A (gọi API, e2e) | Chỉ việc ghi trước thành công; việc sau bị chặn theo QT-11, không đổi gì | PASS |
 | E02 | 3a, QT-25 | Hai QTV cùng gán Kế toán cho một người tại MDR cùng lúc (e2e) | Một lần lưu thành công; lần sau nhận câu báo 3a, không có dòng gán trùng | PASS |
 | E03 | QT-11a, QT-27 | Cùng lúc gán Thủ quỹ và Kế toán cho một người tại pháp nhân X không đánh dấu, mỗi yêu cầu một vai trò (e2e) | Chỉ một vai trò được gán; yêu cầu sau bị chặn với câu 3c | PASS |
@@ -105,12 +105,13 @@ Coverage của phần bổ sung TASK-1311 (H37 đến H39, E43 đến E49, R22 �
 | E41 | Bảng 3.8 | Cửa sổ 768, rồi 390: QTV mở tab và chọn "Cách đăng nhập: Tài khoản Finny" | Ở cả hai cỡ: thanh lọc có ô Cách đăng nhập, các ô không đè nhau và không tràn ngang, danh sách lọc theo lựa chọn; ở 390 thẻ vẫn không hiện cách đăng nhập (như E35) | PASS |
 | E42 | Bảng 3.8 | Chuyển giao diện sang EN, mở ô lọc | Ba lựa chọn "Login method: All", "Login method: Finny account", "Login method: Via Lark" | PASS |
 | E43 | 4.12 phiên 2 | Tài khoản Đã khóa còn giữ vai trò ở MDR, không giữ ở HL, nhập sai mật khẩu 5 lần; QTV rồi Giám đốc Mindra lọc theo email đó. Kiểm: e2e và app thật | Cả hai thấy đủ 5 lượt, như trước bản sửa: tài khoản còn vai trò thì theo phạm vi của tab phiên | PASS |
-| E44 | 4.12 phiên 2, 4.9 gỡ | Người chỉ giữ một vai trò, ở MDR, đã có 2 lượt; Giám đốc Mindra lọc theo email đó, rồi QTV gỡ vai trò ấy, Giám đốc Mindra và QTV lọc lại. Kiểm: e2e | Trước khi gỡ Giám đốc Mindra thấy 2 lượt; sau khi gỡ Giám đốc Mindra không thấy lượt nào, QTV vẫn thấy đủ 2 lượt | PASS |
+| E44 | 4.12 phiên 2, 4.9 gỡ | Người chỉ giữ một vai trò, ở MDR, đã có 2 lượt; Giám đốc Mindra lọc theo email đó, rồi QTV gỡ vai trò ấy, Giám đốc Mindra và QTV lọc lại, rồi người đó nhập sai thêm một lần. Kiểm: e2e | Trước khi gỡ Giám đốc Mindra thấy 2 lượt; sau khi gỡ Giám đốc Mindra không thấy lượt nào, QTV vẫn thấy đủ 2 lượt; lượt thử sau khi gỡ cũng chỉ QTV thấy (3 lượt) | PASS |
 | E45 | 4.12 phiên 2, 4.9 gán | Tài khoản không giữ vai trò nào đã có 2 lượt; QTV gán cho tài khoản một vai trò ở MDR; Giám đốc Mindra rồi QTV lọc theo email đó. Kiểm: e2e | Cả hai thấy đủ 2 lượt cũ: phạm vi tính theo vai trò lúc xem, không theo lúc thử đăng nhập | PASS |
 | E46 | Bảng 3.8 | Tài khoản không giữ vai trò nào có 51 lượt chèn thẳng vào database; QTV gọi API lọc theo email đó, trang 1 rồi trang 2. Kiểm: e2e | `meta.total` là 51 ở cả hai trang; trang 1 có 50 dòng, trang 2 có 1 dòng, không dòng nào lặp | PASS |
 | E47 | 4.12 phiên 2 | Tài khoản không giữ vai trò nào có lượt thất bại và thành công ở hai ngày khác nhau, thêm một lượt Qua Lark chèn thẳng; QTV lọc email đó, Tài khoản Finny, Thất bại, khoảng ngày chỉ chứa một ngày. Kiểm: e2e | Chỉ còn lượt thất bại bằng Tài khoản Finny trong ngày đã chọn; `meta.total` đúng số đó | PASS |
 | E48 | Bảng 3.8 | Bốn lượt chèn thẳng, thời điểm giảm dần lần lượt của: tài khoản không vai trò, người có vai trò ở MDR, tài khoản không vai trò, email không có tài khoản; QTV gọi API lọc khoảng ngày chỉ chứa bốn lượt đó. Kiểm: e2e | Bốn dòng đúng thứ tự thời điểm giảm dần ấy, xen nhau theo thời điểm chứ không gom theo loại lượt | PASS |
 | E49 | QT-06 a, Bảng 3.8 | QTV mở tab Lượt đăng nhập có lượt sai mật khẩu (`WRONG_PASSWORD`), rồi chuyển giao diện sang EN. Kiểm: test frontend và app thật | Cột Lý do thất bại ghi "Sai email hoặc mật khẩu"; bản EN ghi "Wrong email or password" | PASS |
+| E50 | 4.12 phiên 2, issue #104 | Tài khoản chỉ giữ vai trò ở một pháp nhân đang ngừng hoạt động, có 2 lượt thất bại; người giữ Quản trị ở pháp nhân đó rồi QTV (không giữ vai trò nào ở đó) lọc theo email đó. Kiểm: e2e | Người xem ở pháp nhân đó thấy đủ 2 lượt; QTV không thấy lượt nào: lượt theo phạm vi của pháp nhân, không chuyển về Hoàn Long | PASS |
 | R01 | 3b, QT-27 c | Pháp nhân có đánh dấu; gán Kế toán cho người giữ Tổng giám đốc tại MDR (gọi API) | Vai trò hiện mờ trên màn hình; API từ chối với câu 3b căn cứ "kiểm soát nội bộ của Finny" | PASS |
 | R02 | 3c | Pháp nhân X không đánh dấu; gán Thủ quỹ cho người giữ Kế toán tại X | Từ chối với câu 3c, không lưu vai trò nào | PASS |
 | R03 | 3b, QT-45.1, kiểm thêm 3 của 4.9 | Gán Quản trị tại HL cho Kế toán trưởng (chỉ giữ Kế toán trưởng tại MDR) | Từ chối với câu 3b của QT-45.1, không lưu | PASS |
@@ -213,4 +214,4 @@ Cách chạy khác với chữ của case:
 - Gán Quản trị ở pháp nhân không đánh dấu cho người đang giữ Quản lý, Người lập phiếu ở pháp nhân có đánh dấu vẫn hỏi lại 3g (QT-45.1 tính trên mọi pháp nhân).
 - H33, E29 đến E32 và phần API của E33 kiểm bằng test e2e của backend. Dòng `method = LARK` ở E33, E36 được chèn thẳng vào database của môi trường kiểm, vì chưa nơi nào ghi giá trị này.
 - H36, E39, R21 kiểm bằng test e2e của backend; E38 kiểm cả bằng e2e và trên trình duyệt. H34 cần trang 2 nên chèn thêm 45 lượt thử vào database local rồi xóa đi.
-- H37, H38, E43: khóa bằng API khóa tài khoản và nhập sai qua API đăng nhập, rồi xem kết quả trên trình duyệt. H39 đăng nhập trên màn hình đăng nhập. E44 đến E48, R23, R24 kiểm bằng test e2e của backend.
+- H37, H38, E43: khóa bằng API khóa tài khoản và nhập sai qua API đăng nhập, rồi xem kết quả trên trình duyệt. H39 đăng nhập trên màn hình đăng nhập. E44 đến E48, E50, R23, R24 kiểm bằng test e2e của backend.
