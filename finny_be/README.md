@@ -5,7 +5,7 @@ NestJS + TypeScript + PostgreSQL.
 ## Yêu cầu
 - Node 24+ (xem `.nvmrc` ở thư mục gốc)
 - pnpm 12 (`corepack enable`, xem [README gốc](../README.md))
-- Redis 7 trở lên, cho bộ đếm rate limit (docker compose của repo đã dùng `redis:7-alpine`)
+- Redis 7 trở lên, cho bộ đếm rate limit và số lần đăng nhập sai trong 1 giờ (docker compose của repo đã dùng `redis:7-alpine`)
 - PostgreSQL 17 có ICU và gói `contrib` (image `postgres:17-alpine` của repo có sẵn): danh sách người dùng cần extension `unaccent` và collation `vi-x-icu`
 
 ## Bắt đầu
@@ -129,7 +129,13 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Sai `LOGIN_MAX_ATTEMPTS` lần liên tiếp thì cặp đó bị khoá `LOGIN_LOCK_MINUTES` phút. Lần sai gây khoá trả `LOGIN_LOCK_STARTED`, các lần sau trả `LOGIN_LOCKED`; cả hai kèm `retryAfterSeconds`.
 - Lượt thử được giữ chỗ trước khi kiểm mật khẩu, nên gửi dồn nhiều request cùng lúc cũng không thử được quá số lần cho phép.
 - Mỗi lần thử ghi một dòng vào `login_attempts`. Email sai dạng hoặc dài quá 254 ký tự được ghi là "không hợp lệ" và trả lời giống sai mật khẩu.
-- Lần khoá được lưu cùng một dòng nhật ký Khóa tạm và một tin báo chủ tài khoản trong `notification_outbox` (nhiều nhất một tin mỗi giờ cho một tài khoản).
+- Lần khoá được lưu cùng một dòng nhật ký Khóa tạm và một tin báo chủ tài khoản trong `notification_outbox` (nhiều nhất một tin mỗi giờ cho một tài khoản, tính chung với tin ở mục dưới).
+
+### Một email bị sai nhiều lần trong 1 giờ (FIN-01 QT-05b)
+- Lần sai ở màn hình đăng nhập còn được cộng theo email, từ mọi địa chỉ IP, trong Redis (`LoginFailureWindowService`, khóa `login-failures:<sha256 của email>`). Lần sai quá `LOGIN_ALERT_WINDOW_MINUTES` phút thôi được tính; đăng nhập đúng không xóa số này. Sai ở "Đổi mật khẩu" và ở hộp hỏi lại mật khẩu không được cộng.
+- Từ `LOGIN_ALERT_ATTEMPTS` lần sai, mọi kết quả đăng nhập của email đó, kể cả đăng nhập đúng và `LOGIN_LOCKED`, trả về muộn hơn `LOGIN_ALERT_DELAY_MS` ms, có tài khoản hay không cũng vậy. Email không bị khóa. Chủ tài khoản đang hoạt động nhận tin "nhiều lần nhập sai mật khẩu".
+- Redis lỗi hoặc không trả lời trong 1 giây thì đăng nhập trả 500, không bỏ qua bước đếm. Redis mất dữ liệu thì số này về 0; khóa tạm nằm ở Postgres nên không đổi.
+- Việc nào xóa khóa tạm và số lần sai của một email (`LoginAttemptsService.clear`, `removeLocks`) thì sau khi transaction đã lưu phải gọi `LoginFailureWindowService.forget`.
 
 ### Người dùng (FIN-01 UC 4.4, 4.5)
 - Danh sách hiện người có vai trò tại pháp nhân đang làm việc và người chưa có vai trò ở đâu; Tổng giám đốc đang hoạt động thấy thêm mọi tài khoản giữ vai trò Quản trị. Xếp theo họ tên (collation `vi-x-icu`), tìm họ tên không phân biệt dấu và chữ hoa (`unaccent`), tìm email theo một phần.

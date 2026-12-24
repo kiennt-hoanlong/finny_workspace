@@ -1,11 +1,13 @@
 import { Type } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import Redis from 'ioredis';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { PrismaService } from '../../src/database/prisma.service';
 import { IMailMessage } from '../../src/mail/mail-transport';
 import { MailService } from '../../src/mail/mail.service';
+import { REDIS_CLIENT } from '../../src/redis/redis.constants';
 import { createApi, IApi } from './api';
 import { resetDatabase } from './database';
 import { ProbeController } from './probe.controller';
@@ -18,6 +20,8 @@ export interface ITestApp {
   /** `http://127.0.0.1:<port>/api/v1`, for a call the JSON helpers cannot make (a file upload). */
   baseUrl: string;
   prisma: PrismaService;
+  /** The client of the application. Its data outlives a test: touch only keys of your own emails. */
+  redis: Redis;
   /** Every mail the application sent, oldest first. Nothing leaves the process. */
   outbox: IMailMessage[];
   /** Addresses the mail server refuses for now: sending to one of them fails. */
@@ -63,6 +67,7 @@ export const startApp = async (): Promise<ITestApp> => {
     root: createApi(url),
     baseUrl: `${url}/api/v1`,
     prisma,
+    redis: app.get<Redis>(REDIS_CLIENT),
     outbox,
     refusedAddresses,
     get: (provider) => app.get(provider),

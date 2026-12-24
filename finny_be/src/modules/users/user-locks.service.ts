@@ -13,6 +13,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { LoginFailureWindowService } from '../auth/login-failure-window.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { CustodianNoticesService } from '../custodians/custodian-notices.service';
@@ -30,6 +31,8 @@ import { ADMINISTRATOR_WHERE, UserScopeService } from './user-scope.service';
 import { UserStandingService } from './user-standing.service';
 
 interface ILockOutcome extends IUserLockResult {
+  /** Whose recent login failures go once the lock is saved. */
+  email: string;
   noticeIds: string[];
 }
 
@@ -57,6 +60,7 @@ export class UserLocksService {
     private readonly passwordMail: TemporaryPasswordMailService,
     private readonly sessions: SessionsService,
     private readonly loginAttempts: LoginAttemptsService,
+    private readonly failureWindow: LoginFailureWindowService,
     private readonly passwordConfirmation: PasswordConfirmationService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly notifications: NotificationsService,
@@ -87,13 +91,14 @@ export class UserLocksService {
       audit,
     };
     try {
-      const { noticeIds, ...result } = await this.prisma.serializable(async (tx) => {
+      const { email, noticeIds, ...result } = await this.prisma.serializable(async (tx) => {
         if ((await this.standing.findLastHolders(tx, id)).length > 0) {
           // Thrown to roll the transaction back; logged as refused once outside of it.
           throw userRefusal.lastHolder();
         }
         return this.lockIn(tx, request, EAuditAction.Update);
       });
+      await this.failureWindow.forget([email]);
       this.notifications.dispatchAll(noticeIds);
       return result;
     } catch (error) {
@@ -141,9 +146,10 @@ export class UserLocksService {
     const lock = { id, actorId: user.id, actor: await this.scope.findActorName(user), audit };
     // Serializable, so the companies named as left without an administrator are those of the
     // moment the lock is saved.
-    const { noticeIds, ...result } = await this.prisma.serializable((tx) =>
+    const { email, noticeIds, ...result } = await this.prisma.serializable((tx) =>
       this.lockIn(tx, lock, EAuditAction.EmergencyLock),
     );
+    await this.failureWindow.forget([email]);
     this.notifications.dispatchAll(noticeIds);
     return result;
   }
@@ -201,6 +207,7 @@ export class UserLocksService {
       );
       return { email: before.email, noticeIds };
     });
+    await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
       email: saved.email,
@@ -283,6 +290,6 @@ export class UserLocksService {
         after: { status: UserStatus.LOCKED, lockedAt: at, lockedById: actorId },
       }),
     );
-    return { endedSessionCount, standings, noticeIds };
+    return { email: account.email, endedSessionCount, standings, noticeIds };
   }
 }

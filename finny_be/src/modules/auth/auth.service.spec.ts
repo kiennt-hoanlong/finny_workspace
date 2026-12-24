@@ -15,13 +15,16 @@ import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { TUserCredentials, UserCredentialsService } from '../users/user-credentials.service';
 import { UsersService } from '../users/users.service';
 import { INVALID_EMAIL_MARK } from './auth.rules';
 import { AuthService } from './auth.service';
+import { LoginAlertService } from './login-alert.service';
 import { LoginAttemptsService } from './login-attempts.service';
+import { LoginFailureWindowService } from './login-failure-window.service';
 import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
 
@@ -30,6 +33,10 @@ jest.mock('argon2', () => ({ hash: jest.fn(), verify: jest.fn() }));
 const NOW = new Date('2026-06-01T09:05:00.000Z');
 const LOCK_END = new Date('2026-06-01T09:20:00.000Z');
 const IP = '203.0.113.10';
+const ALERT_SETTINGS: Record<string, number> = {
+  LOGIN_ALERT_ATTEMPTS: 5,
+  LOGIN_ALERT_DELAY_MS: 5000,
+};
 const EMAIL = 'qc@mindra.vn';
 const audit: IAuditContext = {
   source: EAuditSource.User,
@@ -87,6 +94,7 @@ describe('AuthService', () => {
     giveBack: jest.fn(),
     record: jest.fn(),
   };
+  const failureWindow = { count: jest.fn(), record: jest.fn() };
   const workingCompany = {
     chooseAtLogin: jest.fn(),
     findById: jest.fn(),
@@ -114,6 +122,8 @@ describe('AuthService', () => {
     jest.mocked(argon2.hash).mockResolvedValue('dummy-hash');
     jwt.signAsync.mockResolvedValueOnce('access').mockResolvedValueOnce('refresh');
     attempts.begin.mockResolvedValue({ lockedUntil: null, isLast: false, isOverLimit: false });
+    failureWindow.count.mockResolvedValue(0);
+    failureWindow.record.mockResolvedValue({ count: 1, addresses: 0 });
     credentials.findByEmail.mockResolvedValue(account);
     credentials.confirmSignIn.mockResolvedValue(true);
     verify.mockResolvedValue(true);
@@ -142,6 +152,13 @@ describe('AuthService', () => {
         auditLog as unknown as AuditLogService,
         notifications as unknown as NotificationsService,
         { get: () => 5 } as unknown as ConfigService<TEnv, true>,
+      ),
+      failureWindow as unknown as LoginFailureWindowService,
+      // The real one too: what it decides is part of every answer.
+      new LoginAlertService(
+        prisma as unknown as PrismaService,
+        notifications as unknown as NotificationsService,
+        { get: (key: string) => ALERT_SETTINGS[key] } as unknown as ConfigService<TEnv, true>,
       ),
       permissions as unknown as PermissionsService,
       auditLog as unknown as AuditLogService,
@@ -396,6 +413,238 @@ describe('AuthService', () => {
         );
         // The refresh token itself is never stored.
         expect(JSON.stringify(sessions.start.mock.calls)).not.toContain('"refresh"');
+      });
+    });
+
+    // FIN-01 UC 4.1 step 3f, QT-05b. How failures are counted in Redis: test/login-alert.e2e-spec.ts.
+    describe('an email with many wrong passwords within the hour', () => {
+      /** The code of the answer (`undefined`: signed in) and how long it took, on the fake clock. */
+      const timed = async (work: Promise<unknown>) => {
+        const startedAt = Date.now();
+        const answer = codeOf(work).then((code) => ({ code, ms: Date.now() - startedAt }));
+        await jest.runAllTimersAsync();
+        return answer;
+      };
+      const wrongPassword = (count: number, addresses = 2): void => {
+        verify.mockResolvedValue(false);
+        failureWindow.count.mockResolvedValue(count - 1);
+        failureWindow.record.mockResolvedValue({ count, addresses });
+      };
+
+      it('reads the count under the hash of the typed email before anything is written', async () => {
+        await login('  QC@Mindra.vn ');
+
+        expect(failureWindow.count).toHaveBeenCalledWith(LoginAttemptsService.hashEmail(EMAIL));
+        expect(failureWindow.count.mock.invocationCallOrder[0]).toBeLessThan(
+          attempts.begin.mock.invocationCallOrder[0] ?? 0,
+        );
+      });
+
+      it.each([
+        [4, 0],
+        [5, 5000],
+        [6, 5000],
+      ])('E26 H30 H29 answers wrong password number %i after %i ms', async (count, ms) => {
+        wrongPassword(count);
+
+        await expect(timed(login())).resolves.toEqual({
+          code: EApiErrorCode.InvalidCredentials,
+          ms,
+        });
+
+        expect(failureWindow.record).toHaveBeenCalledTimes(1);
+        expect(failureWindow.record).toHaveBeenCalledWith(
+          LoginAttemptsService.hashEmail(EMAIL),
+          IP,
+        );
+      });
+
+      it('E30 answers an email without an account after the same time, with the same commands', async () => {
+        wrongPassword(5);
+        const forAccount = await timed(login());
+        const commands = failureWindow.count.mock.calls.length;
+        credentials.findByEmail.mockResolvedValue(null);
+
+        await expect(timed(login())).resolves.toEqual(forAccount);
+
+        expect(failureWindow.count).toHaveBeenCalledTimes(commands * 2);
+        expect(failureWindow.record).toHaveBeenCalledTimes(2);
+        // Only the account was told.
+        expect(notifications.record).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        [4, 0],
+        [5, 5000],
+      ])('E39 H31 signs in with %i failures after %i ms, and counts nothing', async (count, ms) => {
+        failureWindow.count.mockResolvedValue(count);
+
+        await expect(timed(login())).resolves.toEqual({ code: undefined, ms });
+
+        expect(sessions.start).toHaveBeenCalledTimes(1);
+        expect(failureWindow.record).not.toHaveBeenCalled();
+      });
+
+      it('has saved the session and left its transaction before it waits', async () => {
+        failureWindow.count.mockResolvedValue(5);
+        const answered = jest.fn();
+
+        const work = login().then(answered);
+        await jest.advanceTimersByTimeAsync(4999);
+
+        expect(sessions.start).toHaveBeenCalledTimes(1);
+        await expect(prisma.$transaction.mock.results[0]?.value).resolves.toBeDefined();
+        expect(answered).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        await work;
+        expect(answered).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        [
+          'H36 a locked pair (3c)',
+          EApiErrorCode.LoginLocked,
+          () =>
+            attempts.begin.mockResolvedValue({
+              lockedUntil: LOCK_END,
+              isLast: false,
+              isOverLimit: false,
+            }),
+        ],
+        [
+          'a pair past its limit without a lock',
+          EApiErrorCode.LoginLocked,
+          () => {
+            attempts.begin.mockResolvedValue({
+              lockedUntil: null,
+              isLast: false,
+              isOverLimit: true,
+            });
+            attempts.lock.mockResolvedValue({ lockedUntil: LOCK_END, isStarter: false });
+          },
+        ],
+        [
+          'E40 a locked account (3d)',
+          EApiErrorCode.AccountLocked,
+          () =>
+            credentials.findByEmail.mockResolvedValue({ ...account, status: UserStatus.LOCKED }),
+        ],
+        [
+          'a temporary password past its time (3e)',
+          EApiErrorCode.TemporaryPasswordExpired,
+          () =>
+            credentials.findByEmail.mockResolvedValue({
+              ...account,
+              mustChangePassword: true,
+              tempPasswordUntil: NOW,
+            }),
+        ],
+      ])('waits before answering %s, and counts nothing', async (_case, code, arrange) => {
+        failureWindow.count.mockResolvedValue(5);
+        arrange();
+
+        await expect(timed(login())).resolves.toEqual({ code, ms: 5000 });
+
+        expect(failureWindow.record).not.toHaveBeenCalled();
+        expect(notifications.record).not.toHaveBeenCalled();
+      });
+
+      it('E32 waits before saying that the pair is locked now (3b)', async () => {
+        wrongPassword(5, 1);
+        attempts.begin.mockResolvedValue({ lockedUntil: null, isLast: true, isOverLimit: false });
+        attempts.lock.mockResolvedValue({ lockedUntil: LOCK_END, isStarter: true });
+
+        await expect(timed(login())).resolves.toEqual({
+          code: EApiErrorCode.LoginLockStarted,
+          ms: 5000,
+        });
+      });
+
+      it('H34 tells the owner the real numbers of the hour', async () => {
+        wrongPassword(7, 3);
+
+        await timed(login());
+
+        expect(notifications.record).toHaveBeenCalledTimes(1);
+        expect(notifications.record).toHaveBeenCalledWith(tx, {
+          kind: ENotificationKind.RepeatedWrongPasswords,
+          recipientUserId: account.id,
+          payload: { failures: 7, addresses: 3 },
+        });
+        expect(notifications.dispatch).toHaveBeenCalledWith('notice-1');
+      });
+
+      it('E40 does not tell the owner of a locked account, and still waits', async () => {
+        wrongPassword(5);
+        credentials.findByEmail.mockResolvedValue({ ...account, status: UserStatus.LOCKED });
+
+        await expect(timed(login())).resolves.toEqual({
+          code: EApiErrorCode.InvalidCredentials,
+          ms: 5000,
+        });
+
+        expect(prisma.serializable).not.toHaveBeenCalled();
+      });
+
+      it('answers after the same time however long the notice takes, and whether or not it fails', async () => {
+        wrongPassword(5);
+        prisma.serializable.mockImplementation(() => new Promise(() => undefined));
+        await expect(timed(login())).resolves.toEqual({
+          code: EApiErrorCode.InvalidCredentials,
+          ms: 5000,
+        });
+
+        prisma.serializable.mockImplementation(() => Promise.reject(new Error('no connection')));
+        await expect(timed(login())).resolves.toEqual({
+          code: EApiErrorCode.InvalidCredentials,
+          ms: 5000,
+        });
+        expect(notifications.dispatch).not.toHaveBeenCalled();
+      });
+
+      it('counts a try refused because the password was replaced during the check, telling nobody', async () => {
+        credentials.confirmSignIn.mockResolvedValue(false);
+        failureWindow.record.mockResolvedValue({ count: 5, addresses: 2 });
+
+        await expect(timed(login())).resolves.toEqual({
+          code: EApiErrorCode.InvalidCredentials,
+          ms: 5000,
+        });
+
+        expect(failureWindow.record).toHaveBeenCalledTimes(1);
+        expect(notifications.record).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['with an account', account],
+        ['without an account', null],
+      ])(
+        'R27 fails as a system error when the failure cannot be counted, for an email %s',
+        async (_case, found) => {
+          wrongPassword(5);
+          credentials.findByEmail.mockResolvedValue(found);
+          const failure = new Error('READONLY');
+          failureWindow.record.mockRejectedValue(failure);
+
+          // Not an AppException: the exception filter answers the general 500.
+          await expect(codeOf(login())).resolves.toBe(failure);
+
+          // The history and the count of the pair, both in Postgres, are already saved.
+          expect(attempts.begin).toHaveBeenCalledTimes(1);
+          expect(attempts.record).toHaveBeenCalledTimes(1);
+          expect(notifications.record).not.toHaveBeenCalled();
+        },
+      );
+
+      it('R28 writes nothing at all when the count cannot be read, even with the right password', async () => {
+        const failure = new Error('READONLY');
+        failureWindow.count.mockRejectedValue(failure);
+
+        await expect(codeOf(login())).resolves.toBe(failure);
+
+        expect(attempts.begin).not.toHaveBeenCalled();
+        expect(attempts.record).not.toHaveBeenCalled();
+        expect(sessions.start).not.toHaveBeenCalled();
       });
     });
   });

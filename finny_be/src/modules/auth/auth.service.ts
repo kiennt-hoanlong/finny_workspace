@@ -29,7 +29,9 @@ import { IUserView } from '../users/user.view';
 import { UsersService } from '../users/users.service';
 import { ILoginEmail, readLoginEmail } from './auth.rules';
 import { LoginDto } from './dto/login.dto';
+import { LoginAlertService } from './login-alert.service';
 import { ILock, LoginAttemptsService, UNKNOWN_IP } from './login-attempts.service';
+import { LoginFailureWindowService } from './login-failure-window.service';
 import { TemporaryLockService } from './temporary-lock.service';
 import { WorkingCompanyService } from './working-company.service';
 
@@ -94,6 +96,16 @@ interface ILoginTryContext {
   audit: IAuditContext;
 }
 
+/** How the checks of a login ended. Returned, not thrown: an answer may still have to wait. */
+type TLoginOutcome =
+  | { view: ILoginView }
+  | { refusal: AppException }
+  | {
+      refusal: AppException;
+      /** The try counts as a wrong password of the email. `ownerId`: who may be told of it. */
+      wrongTry: { ownerId: string | null };
+    };
+
 @Injectable()
 export class AuthService {
   private readonly dummyHash = argon2.hash(randomUUID());
@@ -108,19 +120,46 @@ export class AuthService {
     private readonly loginAttempts: LoginAttemptsService,
     private readonly workingCompany: WorkingCompanyService,
     private readonly temporaryLock: TemporaryLockService,
+    private readonly failureWindow: LoginFailureWindowService,
+    private readonly loginAlert: LoginAlertService,
     private readonly permissions: PermissionsService,
     private readonly auditLog: AuditLogService,
   ) {}
 
   /**
-   * FIN-01 UC 4.1. The order of the checks is fixed (sequence diagram 1): temporary lock, then
-   * email and password together, and only with the right password the state of the account. That
-   * order is what keeps an answer from revealing whether an email has an account.
+   * FIN-01 UC 4.1, with step 3f around the checks: an email with many wrong passwords within the
+   * hour is answered later, whatever the answer, and its owner is told.
+   *
+   * The count is read before anything is written, so a Redis that fails refuses the login with
+   * nothing half done, and once a session is saved no command to Redis is left to fail.
    */
   async login(dto: LoginDto, audit: IAuditContext): Promise<ILoginView> {
     const email = readLoginEmail(dto.email);
     const emailHash = LoginAttemptsService.hashEmail(email.normalized);
     const ip = audit.ip ?? UNKNOWN_IP;
+    let failures = await this.failureWindow.count(emailHash);
+    const outcome = await this.check(dto.password, { email, emailHash, ip, audit });
+    if ('wrongTry' in outcome) {
+      const recent = await this.failureWindow.record(emailHash, ip);
+      this.loginAlert.tellOwner(outcome.wrongTry.ownerId, recent);
+      failures = recent.count;
+    }
+    await this.loginAlert.holdBack(failures);
+    if ('refusal' in outcome) {
+      throw outcome.refusal;
+    }
+    return outcome.view;
+  }
+
+  /**
+   * The order of the checks is fixed (sequence diagram 1): temporary lock, then email and password
+   * together, and only with the right password the state of the account. That order is what keeps
+   * an answer from revealing whether an email has an account.
+   */
+  private async check(
+    password: string,
+    { email, emailHash, ip, audit }: Omit<ILoginTryContext, 'userId'>,
+  ): Promise<TLoginOutcome> {
     // Taken before the password is looked at, so a burst of guesses cannot outrun the limit.
     const attempt = await this.loginAttempts.begin(emailHash, ip);
     const found = email.isValid ? await this.credentials.findByEmail(email.normalized) : null;
@@ -128,44 +167,54 @@ export class AuthService {
 
     if (attempt.lockedUntil) {
       await this.recordFailure(tryContext, LoginFailureReason.TEMP_LOCKED);
-      throw new TooManyLoginAttemptsException(EApiErrorCode.LoginLocked, attempt.lockedUntil);
+      return {
+        refusal: new TooManyLoginAttemptsException(EApiErrorCode.LoginLocked, attempt.lockedUntil),
+      };
     }
     if (attempt.isOverLimit) {
       await this.recordFailure(tryContext, LoginFailureReason.TEMP_LOCKED);
-      throw this.temporaryLock.toError(await this.startLock(tryContext));
+      return { refusal: this.temporaryLock.toError(await this.startLock(tryContext)) };
     }
 
     // Always run one argon2 verification so unknown emails take as long as real ones.
     const passwordHash = found?.passwordHash ?? (await this.dummyHash);
-    const isPasswordRight = await argon2.verify(passwordHash, dto.password);
+    const isPasswordRight = await argon2.verify(passwordHash, password);
     if (!found || !isPasswordRight) {
       await this.recordFailure(tryContext, this.wrongCredentialsReason(email, found));
       const lock = attempt.isLast ? await this.startLock(tryContext) : null;
-      throw lock?.isStarter ? this.temporaryLock.toError(lock) : invalidCredentials();
+      return {
+        refusal: lock?.isStarter ? this.temporaryLock.toError(lock) : invalidCredentials(),
+        wrongTry: { ownerId: found?.status === UserStatus.ACTIVE ? found.id : null },
+      };
     }
 
     if (found.status === UserStatus.LOCKED) {
       const hasResigned = await this.usersService.hasResigned(found.id);
-      throw await this.refuse(
-        tryContext,
-        LoginFailureReason.ACCOUNT_LOCKED,
-        hasResigned ? ACCOUNT_LOCKED_RESIGNED : ACCOUNT_LOCKED,
-      );
+      return {
+        refusal: await this.refuse(
+          tryContext,
+          LoginFailureReason.ACCOUNT_LOCKED,
+          hasResigned ? ACCOUNT_LOCKED_RESIGNED : ACCOUNT_LOCKED,
+        ),
+      };
     }
     if (hasExpiredTemporaryPassword(found)) {
-      throw await this.refuse(
-        tryContext,
-        LoginFailureReason.TEMP_PASSWORD_EXPIRED,
-        TEMPORARY_PASSWORD_EXPIRED,
-      );
+      return {
+        refusal: await this.refuse(
+          tryContext,
+          LoginFailureReason.TEMP_PASSWORD_EXPIRED,
+          TEMPORARY_PASSWORD_EXPIRED,
+        ),
+      };
     }
-    const session = await this.openSession(found, tryContext);
-    if (!session) {
-      // The password was replaced, or the account locked, while this one was being checked.
+    const view = await this.openSession(found, tryContext);
+    if (!view) {
+      // The password was replaced, or the account locked, while this one was being checked: what
+      // was read of the account no longer holds, so nobody is told on the strength of it.
       await this.recordFailure(tryContext, LoginFailureReason.WRONG_PASSWORD);
-      throw invalidCredentials();
+      return { refusal: invalidCredentials(), wrongTry: { ownerId: null } };
     }
-    return session;
+    return { view };
   }
 
   /**

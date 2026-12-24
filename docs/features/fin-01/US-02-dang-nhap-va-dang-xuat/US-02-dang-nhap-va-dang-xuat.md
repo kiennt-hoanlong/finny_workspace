@@ -2,17 +2,17 @@
 user_story:
   id: US-02-dang-nhap-va-dang-xuat
   group: fin-01
-  title: "Đăng nhập và đăng xuất: phiên 12 giờ hoặc 30 phút, lượt đăng nhập, khóa tạm theo email và IP"
+  title: "Đăng nhập và đăng xuất: phiên 12 giờ hoặc 30 phút, lượt đăng nhập, khóa tạm theo email và IP, chờ thêm và email khi một email bị nhập sai nhiều lần"
   status: DONE
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md
     sequence: "docs/product/release-0/fin-01/sequences.md#1-đăng-nhập"
-    rules: "FIN-01 QT-01, QT-03 f, QT-05 a đến d và g, QT-06, QT-07 a b f, QT-08 a b, QT-10 b, QT-43.4; FIN-21 Bảng 4.2 dòng 12 và 19"
+    rules: "FIN-01 QT-01, QT-03 f, QT-05 a đến d và g, QT-05 h (phần số lần sai trong 1 giờ), QT-05a, QT-05b, QT-06, QT-07 a b f, QT-08 a b, QT-10 b, QT-43.4, Bảng 3.3d dòng Khóa tạm và dòng 5 lần nhập sai trong 1 giờ, mục 6 dòng 6; FIN-21 Bảng 4.2 dòng 12 và 19"
     figma: "382:706"
-    latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md mục 4.1, bản ngày 2026-12-22 (bản chép ở use_case còn là v2.39)"
-  tasky: TASK-1131, TASK-1141, TASK-1235, TASK-1237, TASK-1238
-  in_scope: "Luồng chính, luồng đăng xuất và các nhánh 2a, 2b, 3a đến 3e, 5a (phần chặn), 5b đến 5d, 6a của UC 4.1, cả backend và màn hình đăng nhập. Gỡ luồng tự đăng ký bằng OTP và route xóa người dùng. Mã truy vết của mỗi request do server sinh. Bổ sung theo đặc tả v2.39 (TASK-1141, TASK-1142): Phần đăng nhập, đăng xuất của TASK-1141: vào pháp nhân ngừng hoạt động để xem khi không còn pháp nhân đang hoạt động (5b, QT-08 b); câu 5a, 5b, 5c mới; nút Đăng nhập mờ khi email đang khóa tạm (3c); câu khóa tạm lấy số lần theo cấu hình; ô Email giữ địa chỉ khi phiên hết hạn (6a); hỏi trước khi đăng xuất khi còn biểu mẫu chưa lưu; nút Hiện mật khẩu, Ẩn mật khẩu. Sửa chữ màn hình đăng nhập theo đặc tả ngày 2026-12-22 (TASK-1235 mục 2 và 3, TASK-1238), chỉ frontend, cả tiếng Việt và tiếng Anh: câu 3b không còn nhắc việc gửi email; dòng 2a thêm câu cho quản trị viên duy nhất; ô Email và ô Mật khẩu có chữ gợi ý. Đã chốt ngày 2026-12-23: dòng 2a theo đúng chữ đặc tả, không có dấu chấm cuối câu; Expected của TASK-1235 có dấu chấm, mô tả PR phải nêu điểm khác này."
-  out_of_scope: "Màn hình đổi mật khẩu và trang Hồ sơ của tôi (US-05; story này chỉ chặn và chuyển hướng tới đó). Gửi email khóa tạm (US-04; story này chỉ xếp tin vào hàng chờ). 6b, kiểm quyền từng màn hình và chuyển pháp nhân trong phiên (US-03). Cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm và QT-05 h (US-06). QT-05 e f ở đổi mật khẩu và hỏi lại mật khẩu (US-05, US-03). Xem và kết thúc phiên của người khác (US-08). Xóa lượt đăng nhập hết hạn lưu (US-09). Bỏ cột `users.role`, `emailVerifiedAt` (US-03 và release sau). Nhánh 3f, QT-05b (email khi một email bị sai 20 lần trong 1 giờ, thuộc TASK-1142): không làm. Chủ dự án quyết định ngày 2026-12-10: email khóa tạm khi sai 5 lần ở màn hình đăng nhập (QT-05 b) là đủ cảnh báo; lệch đặc tả, cần báo BA. Cách đăng nhập của mỗi lượt (QT-06 e, TASK-1142): làm cùng đăng nhập qua Lark ở FIN-04, vì hiện chỉ có đăng nhập bằng mật khẩu (chủ dự án quyết định ngày 2026-12-10); TASK-1142 đánh dấu bị chặn. Đổi \"pháp nhân\" thành \"công ty\" ở câu 5b (TASK-1237) và ở hai dòng giới thiệu bên trái màn hình đăng nhập (TASK-1235 mục 1): không làm, đã chốt ngày 2026-12-23. Lý do: BA thống nhất dùng \"pháp nhân\" trên toàn FIN-01 từ ngày 2026-12-22 (https://github.com/anhdt-mindra/finny-tai-lieu-ba/issues/47#issuecomment-7935477395), đặc tả ngày 2026-12-22 ghi câu 5b với \"pháp nhân\" đúng như code đang có; hai bug tạo ngày 2026-12-21, trước khi đổi. Mô tả PR phải nêu lý do này. Các điểm đặc tả ngày 2026-12-22 đổi so với bản chép v2.39 mà không thuộc ba task trên: không làm ở story này, chưa đối chiếu hết với code (2b bỏ trống cả hai ô; 3d câu khóa do nghỉ việc; 3f ngưỡng 5 lần và chờ thêm 5 giây; 5b câu không có quyền khi mở thẳng màn hình khác; 5c và dòng nhắc cạnh ô Email đổi \"công ty\" thành \"pháp nhân\", code còn ghi \"công ty\"; 6a câu phiên kết thúc vì đổi vai trò và nút Back; 4.2 bước 2a, 2f: lần sai thứ 5 ở màn hình đổi mật khẩu và hộp hỏi lại mật khẩu hiện câu 3b, code đang hiện câu 3c)."
+    latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md mục 4.1, bản ngày 2026-12-22 (bản chép ở use_case còn là v2.39). Riêng nhánh 3f, QT-05, QT-05a, QT-05b, Bảng 3.3d và dòng 3 của bảng kiểm thêm mục 4.1: bản ngày 2026-12-24, commit 5faf683 (bản chép còn ghi 20 lần và không có chờ thêm, không dùng), cùng trả lời của BA ngày 2026-12-24 ở issue #99 đến #103 của repo đó (đặc tả sẽ sửa QT-05b và Bảng 3.3d theo các trả lời này)"
+  tasky: TASK-1131, TASK-1141, TASK-1235, TASK-1237, TASK-1238, TASK-1284
+  in_scope: "Luồng chính, luồng đăng xuất và các nhánh 2a, 2b, 3a đến 3e, 5a (phần chặn), 5b đến 5d, 6a của UC 4.1, cả backend và màn hình đăng nhập. Gỡ luồng tự đăng ký bằng OTP và route xóa người dùng. Mã truy vết của mỗi request do server sinh. Bổ sung theo đặc tả v2.39 (TASK-1141, TASK-1142): Phần đăng nhập, đăng xuất của TASK-1141: vào pháp nhân ngừng hoạt động để xem khi không còn pháp nhân đang hoạt động (5b, QT-08 b); câu 5a, 5b, 5c mới; nút Đăng nhập mờ khi email đang khóa tạm (3c); câu khóa tạm lấy số lần theo cấu hình; ô Email giữ địa chỉ khi phiên hết hạn (6a); hỏi trước khi đăng xuất khi còn biểu mẫu chưa lưu; nút Hiện mật khẩu, Ẩn mật khẩu. Sửa chữ màn hình đăng nhập theo đặc tả ngày 2026-12-22 (TASK-1235 mục 2 và 3, TASK-1238), chỉ frontend, cả tiếng Việt và tiếng Anh: câu 3b không còn nhắc việc gửi email; dòng 2a thêm câu cho quản trị viên duy nhất; ô Email và ô Mật khẩu có chữ gợi ý. Đã chốt ngày 2026-12-23: dòng 2a theo đúng chữ đặc tả, không có dấu chấm cuối câu; Expected của TASK-1235 có dấu chấm, mô tả PR phải nêu điểm khác này. Bug TASK-1284 (đặc tả ngày 2026-12-24), chỉ backend: nhánh 3f và QT-05b ở màn hình đăng nhập. Cộng lần sai của một email từ mọi địa chỉ IP trong 1 giờ; từ lần sai thứ 5 mỗi lần đăng nhập của email đó chờ thêm 5 giây; email bảo mật \"Finny: nhiều lần nhập sai mật khẩu\" với hạn mức một email mỗi giờ dùng chung với email khóa tạm; các việc ở QT-05 h xóa cả số lần sai này. Số lần sai trong 1 giờ lưu ở Redis, không thêm bảng (chủ dự án duyệt ngày 2026-12-24). Màn hình đăng nhập không đổi chữ, chỉ kiểm nút Đăng nhập chờ được 5 giây."
+  out_of_scope: "Màn hình đổi mật khẩu và trang Hồ sơ của tôi (US-05; story này chỉ chặn và chuyển hướng tới đó). Gửi email khóa tạm (US-04; story này chỉ xếp tin vào hàng chờ). 6b, kiểm quyền từng màn hình và chuyển pháp nhân trong phiên (US-03). Cấp mật khẩu tạm, khóa, mở khóa, gỡ khóa tạm và QT-05 h (US-06). QT-05 e f ở đổi mật khẩu và hỏi lại mật khẩu (US-05, US-03). Xem và kết thúc phiên của người khác (US-08). Xóa lượt đăng nhập hết hạn lưu (US-09). Bỏ cột `users.role`, `emailVerifiedAt` (US-03 và release sau). Nhánh 3f, QT-05b: quyết định không làm ngày 2026-12-10 của chủ dự án (khi đặc tả còn ghi 20 lần, thuộc TASK-1142) được thay bằng bug TASK-1284 ngày 2026-12-24; phần ở màn hình đăng nhập nay thuộc in_scope. Lần sai ở màn hình Đổi mật khẩu và hộp hỏi lại mật khẩu (QT-05 e) không thuộc QT-05b: không cộng vào 5 lần trong 1 giờ, không chờ thêm, không gửi email \"nhiều lần nhập sai mật khẩu\" (BA chốt ở issue #101); hai chỗ này giữ nguyên code. Cách đăng nhập của mỗi lượt (QT-06 e, TASK-1142): làm cùng đăng nhập qua Lark ở FIN-04, vì hiện chỉ có đăng nhập bằng mật khẩu (chủ dự án quyết định ngày 2026-12-10); TASK-1142 đánh dấu bị chặn. Đổi \"pháp nhân\" thành \"công ty\" ở câu 5b (TASK-1237) và ở hai dòng giới thiệu bên trái màn hình đăng nhập (TASK-1235 mục 1): không làm, đã chốt ngày 2026-12-23. Lý do: BA thống nhất dùng \"pháp nhân\" trên toàn FIN-01 từ ngày 2026-12-22 (https://github.com/anhdt-mindra/finny-tai-lieu-ba/issues/47#issuecomment-7935477395), đặc tả ngày 2026-12-22 ghi câu 5b với \"pháp nhân\" đúng như code đang có; hai bug tạo ngày 2026-12-21, trước khi đổi. Mô tả PR phải nêu lý do này. Các điểm đặc tả ngày 2026-12-22 đổi so với bản chép v2.39 mà không thuộc ba task trên: không làm ở story này, chưa đối chiếu hết với code (2b bỏ trống cả hai ô; 3d câu khóa do nghỉ việc; 5b câu không có quyền khi mở thẳng màn hình khác; 5c và dòng nhắc cạnh ô Email đổi \"công ty\" thành \"pháp nhân\", code còn ghi \"công ty\"; 6a câu phiên kết thúc vì đổi vai trò và nút Back; 4.2 bước 2a, 2f: lần sai thứ 5 ở màn hình đổi mật khẩu và hộp hỏi lại mật khẩu hiện câu 3b, code đang hiện câu 3c)."
   depends_on: [US-01-nhat-ky-truy-cap]
   acceptance_criteria:
     - "Đăng nhập đúng email và mật khẩu (email không phân biệt hoa thường) tạo phiên với pháp nhân đang làm việc, ghi lượt thành công và một dòng nhật ký Đăng nhập, rồi mở trang sau đăng nhập hiện có; trang chủ theo pháp nhân chưa có (Chính, QT-01, QT-06)"
@@ -35,6 +35,15 @@ user_story:
     - "TASK-1235 mục 3: ô Email đang trống hiện chữ gợi ý \"Nhập email\", ô Mật khẩu đang trống hiện \"Nhập mật khẩu\"; có chữ trong ô thì chữ gợi ý mất; nhãn ô, câu báo 2b và nút Hiện mật khẩu không đổi; ô mật khẩu ở màn hình đổi mật khẩu và hộp xác nhận bằng mật khẩu không có thêm chữ gợi ý (đặc tả không quy định chữ gợi ý, làm theo bug)"
     - "Giao diện tiếng Anh: câu 3b, dòng 2a và hai chữ gợi ý đổi theo cùng nghĩa với bản tiếng Việt (3b, 2a, TASK-1235, TASK-1238)"
     - "Câu 5b \"Tài khoản chưa có vai trò ở pháp nhân nào. Hãy liên hệ quản trị viên\" và hai dòng giới thiệu bên trái màn hình đăng nhập giữ nguyên chữ \"pháp nhân\" (5b, TASK-1237, TASK-1235 mục 1)"
+    - "TASK-1284, 3f: một email bị nhập sai đủ 5 lần trong 1 giờ ở màn hình đăng nhập, cộng từ mọi địa chỉ IP, thì từ lần sai thứ 5 mỗi lần đăng nhập của email đó chờ thêm 5 giây rồi mới có kết quả, kể cả lần nhập đúng và lần gặp câu 3c; câu báo vẫn là câu của nhánh đó, không khóa thêm, nhập đúng vẫn vào được (3f, QT-05b a d, issue #100)"
+    - "TASK-1284: mỗi lần sai chỉ thôi được tính khi đã quá 1 giờ; đăng nhập đúng không xóa số lần sai trong 1 giờ, nên 4 lần sai, 1 lần đúng, 1 lần sai từ cùng một địa chỉ IP là đủ 5 lần; lần thử lúc cặp đang khóa tạm không cộng (QT-05b a, QT-05 d, issue #99, #100)"
+    - "TASK-1284, 3f: email không có tài khoản và email sai dạng cũng được cộng và chờ như email có tài khoản; câu báo, mã lỗi và thời gian trả lời của hai loại không phân biệt được; các lần sai gửi cùng lúc đều được đếm đủ (3f, QT-05a, QT-05b d, mục 6 dòng 6)"
+    - "TASK-1284, 3f: mỗi lần sai từ lần thứ 5 trong 1 giờ đều xét gửi cho chủ tài khoản email \"Finny: nhiều lần nhập sai mật khẩu\" đúng chữ Bảng 3.3d, ghi số lần sai và số địa chỉ IP thật của 1 giờ qua tính tới lúc gửi; email không có tài khoản và tài khoản Đã khóa (kể cả khóa do nghỉ việc) không nhận email này nhưng vẫn chờ thêm (3f, QT-05b a b, Bảng 3.3d, issue #103)"
+    - "TASK-1284: mỗi tài khoản nhiều nhất một email về nhập sai trong 1 giờ, tính chung email trên với email khóa tạm, kể cả khi các lần sai gửi cùng lúc; lần sai vừa khóa cặp vừa đủ 5 lần trong 1 giờ thì gửi email khóa tạm (QT-05 b, QT-05b b, issue #102)"
+    - "TASK-1284: khóa tạm theo cặp email và địa chỉ IP giữ nguyên (5 lần liên tiếp, 15 phút, dòng nhật ký, câu 3b và 3c, email khóa tạm); mỗi lần thử vẫn là một lượt đăng nhập với lý do như trước (3b, 3c, QT-05 a đến d, g, QT-06)"
+    - "TASK-1284: lần sai ở màn hình Đổi mật khẩu và hộp hỏi lại mật khẩu không cộng vào 5 lần trong 1 giờ, không chờ thêm, không làm gửi email \"nhiều lần nhập sai mật khẩu\"; hai chỗ này vẫn đếm theo cặp, khóa tạm và gửi email khóa tạm như cũ (QT-05 e, mục 4.2 bước 2a 2f, issue #101)"
+    - "TASK-1284: khóa, mở khóa, khóa khẩn, thêm tài khoản, cấp lại mật khẩu tạm, đổi email và gỡ khóa tạm xóa cả số lần sai trong 1 giờ của email, lần thử kế tiếp không còn chờ thêm (QT-05 h, issue #99)"
+    - "TASK-1284: kho lưu số lần sai trong 1 giờ lỗi hoặc không trả lời thì đăng nhập báo lỗi hệ thống chung, như nhau với mọi email, không tạo phiên và không treo; việc của QT-05 h vẫn lưu được; mất số đếm thì khóa tạm không bị ảnh hưởng (mục 6 dòng 14)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -50,7 +59,12 @@ user_story:
       - "Đặc tả 2026-12-22: câu 3b ở locale `common` (vi, en) còn đoạn gửi email; dòng 2a (vi, en) thiếu câu cho quản trị viên duy nhất"
       - "Đặc tả 2026-12-22: ô Email và ô Mật khẩu ở màn hình đăng nhập chưa có chữ gợi ý, locale chưa có khóa cho hai chữ này"
       - "Đặc tả 2026-12-22: bản chép UC 4.1 trong `docs/product` còn là v2.39, câu 3b và 2a ở đó là câu cũ"
-    last_verified: 2026-12-23
+      - "TASK-1284: chưa có chỗ nào cộng lần sai của một email qua nhiều địa chỉ IP; bảng `login_attempts` không dùng cho việc này (email sai dạng ghi chung một chữ, các việc ở QT-05 h không xóa được lượt)"
+      - "TASK-1284: Redis mới chỉ dùng cho giới hạn số yêu cầu và kiểm sức khỏe; client dùng chung chưa đặt thời gian chờ cho từng lệnh"
+      - "TASK-1284: đăng nhập chưa có bước chờ thêm; chưa có loại thông báo và mẫu email \"nhiều lần nhập sai mật khẩu\"; hạn mức một email mỗi giờ mới xét riêng loại khóa tạm"
+      - "TASK-1284: các hàm làm việc của QT-05 h chưa có bước nào ở Redis; bước xóa số đếm phải gọi sau khi transaction đã lưu"
+      - "TASK-1284: biểu đồ 1 của `sequences.md` chưa vẽ nhánh 3f; `.claude/rules/security-backend.md` và README của backend chưa nhắc QT-05b"
+    last_verified: 2026-12-24
 ```
 
 ## Open questions for PO
@@ -84,4 +98,21 @@ user_story:
    Why it matters: sau quyết định giữ "pháp nhân" ở câu 5b và hai dòng giới thiệu, hai chỗ này lệch đặc tả theo chiều ngược lại và QC có thể báo tiếp.
    Đã chốt ngày 2026-12-23: không sửa ở PR này, thuộc TASK-1246. Dòng nhắc cạnh ô Email đặc tả chỉ ghi "Dùng email pháp nhân…", chưa đủ câu, khi làm phải hỏi BA.
 
-Last synced: 2026-12-23
+Câu 8 đến 12 là của bug TASK-1284; BA đã trả lời cả năm ngày 2026-12-24 ở repo `finny-tai-lieu-ba`. Issue còn mở tới khi code và test làm xong theo trả lời.
+
+8. **(đã trả lời, issue #99) Đăng nhập đúng có xóa số lần sai trong 1 giờ của email không?**
+   Trả lời: không. Mỗi lần sai chỉ thôi được tính khi quá 1 giờ; chỉ các việc ở QT-05 h xóa. BA bỏ câu "cần sai trên ít nhất hai địa chỉ IP" của QT-05b a.
+
+9. **(đã trả lời, issue #100) Lần thử lúc cặp đang khóa tạm (3c) có chờ thêm 5 giây không?**
+   Trả lời: có chờ, không cộng vào 5 lần trong 1 giờ.
+
+10. **(đã trả lời, issue #101) Lần sai ở Đổi mật khẩu và hộp hỏi lại mật khẩu có thuộc QT-05b không?**
+   Trả lời: không cộng, không chờ, không gửi email "nhiều lần nhập sai mật khẩu"; vẫn khóa tạm và gửi email khóa tạm theo QT-05.
+
+11. **(đã trả lời, issue #102) Lần sai vừa khóa tạm vừa đủ 5 lần trong 1 giờ: gửi email nào?**
+   Trả lời: email khóa tạm; lần sai thêm trong giờ đó không có email nào nữa.
+
+12. **(đã trả lời, issue #103) Số ghi trong email "nhiều lần nhập sai mật khẩu"; lúc nào xét gửi; tài khoản Đã khóa.**
+   Trả lời: số lần và số địa chỉ IP thật tính tới lúc gửi; mỗi lần sai từ lần thứ 5 đều xét gửi, hạn mức quyết định; tài khoản Đã khóa không nhận email này nhưng vẫn chờ thêm, email khóa tạm giữ như cũ.
+
+Last synced: 2026-12-24
