@@ -559,6 +559,8 @@ export const EApiErrorCode = {
   ExpenseItemDocumentNameTaken: 'EXPENSE_ITEM_DOCUMENT_NAME_TAKEN',
   /** Sửa 1a (QT-41 c). */
   ExpenseItemActiveIncomplete: 'EXPENSE_ITEM_ACTIVE_INCOMPLETE',
+  /** Sửa 1a of an item that is not deductible: its documents are not asked for (QT-41 c). */
+  ExpenseItemActiveNotDeductibleIncomplete: 'EXPENSE_ITEM_ACTIVE_NOT_DEDUCTIBLE_INCOMPLETE',
   /** QT-02: the code of a used item. */
   ExpenseItemCodeLocked: 'EXPENSE_ITEM_CODE_LOCKED',
   /** QT-93 h, issue #41: the code of an item Finny loads. */

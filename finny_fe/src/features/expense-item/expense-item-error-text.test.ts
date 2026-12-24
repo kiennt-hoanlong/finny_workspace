@@ -88,8 +88,28 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
 
   it('R43 2b counts the items of the group', () => {
     expect(textOf(EApiErrorCode.ExpenseItemGroupHasItems, ['VP', '3'])).toBe(
-      'Nhóm VP còn 3 hạng mục nên không xóa được. Hãy ngừng dùng nhóm này',
+      'Nhóm VP còn 3 hạng mục nên không xóa được. Hãy xóa hoặc ngừng dùng các hạng mục trong nhóm trước',
     );
+  });
+
+  it.each([
+    [
+      'R23 5e',
+      EApiErrorCode.ExpenseItemAccountNotForNature,
+      'Hạng mục bán hàng, quản lý không dùng tài khoản 154, 632. Hãy chọn tài khoản khác',
+    ],
+    [
+      'R22 1a',
+      EApiErrorCode.ExpenseItemActiveIncomplete,
+      'Hạng mục đang dùng phải có đủ căn cứ pháp lý, điều kiện để chi phí được trừ và hồ sơ bắt buộc. Hãy nhập đủ ba mục này',
+    ],
+    [
+      'R20, R21 1a',
+      EApiErrorCode.ExpenseItemActiveNotDeductibleIncomplete,
+      'Hạng mục không được trừ đang dùng phải có đủ căn cứ pháp lý và lý do không được trừ. Hãy nhập đủ hai mục này',
+    ],
+  ])('%s in the words of the spec', (_case, code, text) => {
+    expect(textOf(code, [])).toBe(text);
   });
 
   it('R38 1a counts the active items of the group', () => {

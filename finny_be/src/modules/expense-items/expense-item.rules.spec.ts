@@ -363,6 +363,35 @@ describe('findUpdateConflict (4.8 luồng sửa)', () => {
     );
   });
 
+  it.each([
+    ['R20', { legalBasis: ' ' }],
+    ['R21', { deductionCondition: null }],
+  ])('%s 1a has a refusal of its own for an item that is not deductible', (_case, after) => {
+    const current = item({ status: Active, isDeductible: false, documents: [] });
+    expect(findUpdateConflict(current, sent, { ...current, ...after })).toEqual({
+      code: EApiErrorCode.ExpenseItemActiveNotDeductibleIncomplete,
+      mentions: [],
+    });
+  });
+
+  it('H24 asks no document of an active item that is not deductible, E60 nothing of LUONG', () => {
+    const current = item({ status: Active, isDeductible: false, documents: [] });
+    expect(findUpdateConflict(current, sent, { ...current, name: 'Tên mới' })).toBeNull();
+    const payroll = item({ code: 'LUONG', isSystem: true, status: Active, legalBasis: null });
+    expect(
+      findUpdateConflict(payroll, { code: 'LUONG', parentCode: 'VP' }, { ...payroll, name: 'X' }),
+    ).toBeNull();
+  });
+
+  it('1a asks what the item is after the edit: no longer deductible, or again', () => {
+    const current = item({ status: Active, documents: [{ isRequired: true }] });
+    const stripped = item({ status: Active, documents: [] });
+    expect(findUpdateConflict(current, sent, { ...stripped, isDeductible: false })).toBeNull();
+    expect(findUpdateConflict({ ...stripped, isDeductible: false }, sent, stripped)?.code).toBe(
+      EApiErrorCode.ExpenseItemActiveIncomplete,
+    );
+  });
+
   it('E07 accepts an active item that keeps one required document', () => {
     const current = item({
       status: Active,
