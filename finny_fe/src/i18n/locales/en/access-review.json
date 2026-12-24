@@ -134,7 +134,7 @@
       "FAILED": "Failed"
     },
     "reason": {
-      "WRONG_PASSWORD": "Wrong password",
+      "WRONG_PASSWORD": "Wrong email or password",
       "UNKNOWN_EMAIL": "Email has no account",
       "INVALID_EMAIL": "Invalid email",
       "TEMP_LOCKED": "Temporarily locked",
