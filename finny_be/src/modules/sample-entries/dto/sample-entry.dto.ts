@@ -102,7 +102,7 @@ export class SampleEntryLineDto implements ISampleEntryLineInput {
 
 /** "Thêm nghiệp vụ mẫu" (Bảng 4.11a). An empty name is answered with 4d. */
 export class SampleEntryInputDto implements ISampleEntryInput {
-  @ApiProperty({ maxLength: SAMPLE_ENTRY_CODE_MAX_LENGTH, example: 'NV057' })
+  @ApiProperty({ maxLength: SAMPLE_ENTRY_CODE_MAX_LENGTH, example: 'NV104' })
   @Transform(trimText)
   @IsString()
   @MinLength(1)
@@ -195,5 +195,5 @@ export class SampleEntryResponseDto implements ISampleEntry {
 }
 
 export class SampleEntryNextCodeResponseDto implements ISampleEntryNextCode {
-  @ApiProperty({ example: 'NV057' }) code!: string;
+  @ApiProperty({ example: 'NV104' }) code!: string;
 }

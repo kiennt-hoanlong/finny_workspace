@@ -53,6 +53,8 @@ export const SAMPLE_ENTRY_MAX_BODY_BYTES = 512 * 1024;
 export const SAMPLE_ENTRY_CODE_PREFIX = 'NV';
 /** NV001: the digits of a code Finny suggests (4.11 bước 2). */
 export const SAMPLE_ENTRY_CODE_DIGITS = 3;
+/** QT-48 a: NV001 to NV103 are kept for the entries Finny loads; a user's own start at NV104. */
+export const SAMPLE_ENTRY_LAST_RESERVED_NUMBER = 103;
 
 export interface ISampleEntryListQuery {
   /** Code, name, keywords or a debit or credit account number, ignoring marks and case. */

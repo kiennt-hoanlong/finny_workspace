@@ -850,6 +850,8 @@ export const EApiErrorCode = {
   // FIN-02 sample transactions (UC 4.11). `mentions` are named on each code.
   /** 4a (QT-48, MSG-CHUNG-24). `mentions`: the code. */
   SampleEntryCodeTaken: 'SAMPLE_ENTRY_CODE_TAKEN',
+  /** 4a1 (QT-48 a): a code of NV001 to NV103, kept for the entries Finny loads. `mentions`: it. */
+  SampleEntryCodeReserved: 'SAMPLE_ENTRY_CODE_RESERVED',
   /** QT-93 h (issue #59): a new code for a seeded or a used entry. */
   SampleEntryCodeLocked: 'SAMPLE_ENTRY_CODE_LOCKED',
   /** 4b (QT-49). */

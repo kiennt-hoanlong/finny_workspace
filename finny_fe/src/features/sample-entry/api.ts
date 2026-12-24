@@ -42,7 +42,7 @@ export const getSampleEntries = async (
   return apiClient(`${SAMPLE_ENTRIES}${suffix}`, sampleEntryListSchema, { signal });
 };
 
-/** 4.11 bước 2: the code Finny fills in, such as NV057. */
+/** 4.11 bước 2: the code Finny fills in, such as NV104. */
 export const getNextSampleEntryCode = async (signal?: AbortSignal): Promise<ISampleEntryNextCode> =>
   apiClient(`${SAMPLE_ENTRIES}/next-code`, sampleEntryNextCodeSchema, { signal });
 
