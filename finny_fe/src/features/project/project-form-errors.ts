@@ -10,6 +10,7 @@ const PROJECT_FIELDS: Partial<Record<EApiErrorCode, keyof IProjectFormValues>> =
   [EApiErrorCode.ProjectCodeLocked]: 'code',
   [EApiErrorCode.ProjectEndBeforeStart]: 'endDate',
   [EApiErrorCode.ProjectCustomerNotSelectable]: 'customerPartnerId',
+  [EApiErrorCode.ProjectCustomerRequired]: 'customerPartnerId',
   [EApiErrorCode.ProjectManagerNotSelectable]: 'managerUserId',
 };
 

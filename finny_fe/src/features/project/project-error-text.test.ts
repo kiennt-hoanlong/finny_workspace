@@ -36,7 +36,12 @@ describe('getProjectErrorText (UC 4.15 luồng ngoại lệ)', () => {
     [
       EApiErrorCode.ProjectEndBeforeStart,
       [],
-      'Ngày kết thúc phải sau ngày bắt đầu. Hãy sửa ngày kết thúc',
+      'Ngày kết thúc không được trước ngày bắt đầu. Hãy sửa ngày kết thúc',
+    ],
+    [
+      EApiErrorCode.ProjectCustomerRequired,
+      ['DA-2027-01'],
+      'Dự án DA-2027-01 đã có bút toán nên không bỏ trống Khách hàng được. Hãy giữ khách hàng hoặc chọn khách hàng khác',
     ],
     [
       EApiErrorCode.ProjectInUse,

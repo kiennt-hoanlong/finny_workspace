@@ -609,6 +609,8 @@ export const EApiErrorCode = {
   ProjectEndBeforeStart: 'PROJECT_END_BEFORE_START',
   /** 4.15 bước 2: the customer is not an active partner marked as customer. */
   ProjectCustomerNotSelectable: 'PROJECT_CUSTOMER_NOT_SELECTABLE',
+  /** Bảng 4.15 dòng 4: a project with journal entries keeps a customer (mentions: the code). */
+  ProjectCustomerRequired: 'PROJECT_CUSTOMER_REQUIRED',
   /** Bảng 4.15 dòng 5: the manager is not an active user of the working company. */
   ProjectManagerNotSelectable: 'PROJECT_MANAGER_NOT_SELECTABLE',
   /** QT-93 h: the code of a project with journal entries. */

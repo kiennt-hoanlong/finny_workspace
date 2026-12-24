@@ -342,6 +342,24 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       ]);
     });
 
+    it('R17 shows under the customer why a project with entries keeps one', async () => {
+      renderProjects([{ ...DA01, isUsed: true }]);
+      server.use(
+        http.patch('*/api/backend/projects/:id', () =>
+          refuse(EApiErrorCode.ProjectCustomerRequired, ['DA-2027-01']),
+        ),
+      );
+      await runRowAction(await rowOf('DA-2027-01'), 'Sửa');
+      const dialog = screen.getByRole('dialog', { name: 'Sửa dự án DA-2027-01' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      const refusal = await within(dialog).findByText(
+        'Dự án DA-2027-01 đã có bút toán nên không bỏ trống Khách hàng được. Hãy giữ khách hàng hoặc chọn khách hàng khác',
+      );
+      const customer = within(dialog).getByRole('combobox', { name: 'Khách hàng' });
+      expect(refusal.closest('[data-invalid="true"]')).toContainElement(customer);
+    });
+
     it('E15 locks the code of a used project', async () => {
       renderProjects([{ ...DA01, isUsed: true }]);
       const row = await rowOf('DA-2027-01');

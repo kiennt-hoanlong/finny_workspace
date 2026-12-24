@@ -1,0 +1,242 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  EPermissionAction,
+  IJournalEntry,
+  PROJECT_COST_ITEM_CODE,
+} from '@finny/shared';
+import { CompanyRole, ExpenseItem, Partner, Project } from '@prisma/client';
+import { allow } from './support/actors';
+import { IReply } from './support/api';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import {
+  addJournalCatalogues,
+  dropJournalCatalogues,
+  entryOf,
+  IClerk,
+  IJournalBooks,
+  IJournalCatalogues,
+  journalApi,
+  lineOf,
+  openJournalBooks,
+  registerClerk,
+} from './support/journal-books';
+import { savedJournalEntrySchema } from './support/journal-schemas';
+import { waitForBlocked } from './support/overlap';
+import { createGate } from './support/reconciliation';
+import { mentionsSchema } from './support/schemas';
+
+const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
+const CODE = 'DA-2027-01';
+
+/** US-12, FIN-02 Bảng 4.15 dòng 4: a project with entries keeps a customer. */
+describe('The customer of a project with journal entries (e2e)', () => {
+  let app: ITestApp;
+  let catalogues: IJournalCatalogues;
+  let books: IJournalBooks;
+  let clerk: IClerk;
+  let anPhat: Partner;
+  let saoMai: Partner;
+  let projectCost: ExpenseItem;
+
+  const customer = (code: string, name: string): Promise<Partner> =>
+    app.prisma.partner.create({
+      data: { code, name, isCustomer: true, createdById: clerk.userId, updatedById: clerk.userId },
+    });
+
+  const addProject = (customerPartnerId: string | null = anPhat.id): Promise<Project> =>
+    app.prisma.project.create({
+      data: { companyId: books.company.id, code: CODE, name: 'Cổng thanh toán', customerPartnerId },
+    });
+
+  const edit = (id: string, over: object = {}): Promise<IReply> =>
+    app.api.patch(`/projects/${id}`, {
+      token: clerk.token,
+      companyId: clerk.companyId,
+      body: {
+        code: CODE,
+        name: 'Cổng thanh toán',
+        customerPartnerId: null,
+        managerUserId: null,
+        startDate: null,
+        endDate: null,
+        ...over,
+      },
+    });
+
+  const saveEntry = async (projectId: string, post: boolean): Promise<IJournalEntry> => {
+    const onProject = { expenseItemId: projectCost.id, projectId };
+    const party = { partnerId: books.partners.songHong.id };
+    const lines = [
+      lineOf(books.accounts.expense, { debit: 1_000_000 }, onProject),
+      lineOf(books.accounts.payable, { credit: 1_000_000 }, party),
+    ];
+    const reply = await journalApi(app.api, clerk).create({ ...entryOf(books, lines), post });
+    expect(reply.status).toBe(201);
+    const { entry, postResult } = savedJournalEntrySchema.parse(reply.data);
+    if (post) {
+      expect(postResult).toMatchObject({ posted: true, issues: [] });
+    }
+    return entry;
+  };
+
+  const customerOf = async (id: string) =>
+    (await app.prisma.project.findUniqueOrThrow({ where: { id } })).customerPartnerId;
+
+  const expectKept = async (reply: IReply, project: Project): Promise<void> => {
+    expect(reply.status).toBe(409);
+    expect(mentionsSchema.parse(reply.body)).toMatchObject({
+      code: EApiErrorCode.ProjectCustomerRequired,
+      mentions: [CODE],
+    });
+    expect(await customerOf(project.id)).toBe(anPhat.id);
+    expect(
+      await app.prisma.auditLog.count({
+        where: { objectId: project.id, action: EAuditAction.Update },
+      }),
+    ).toBe(0);
+  };
+
+  beforeAll(async () => {
+    app = await startApp();
+    catalogues = await addJournalCatalogues(app);
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    books = await openJournalBooks(app, catalogues);
+    clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Create,
+      Update,
+      Delete,
+      Post,
+      AmendPosted,
+    ]);
+    await allow(app, CompanyRole.CHIEF_ACCOUNTANT, [
+      [EAuditModule.Fin02, View],
+      [EAuditModule.Fin02, Update],
+    ]);
+    anPhat = await customer('KH-AP', 'Công ty An Phát');
+    saoMai = await customer('KH-SM', 'Công ty Sao Mai');
+    projectCost = await app.prisma.expenseItem.upsert({
+      where: { code: PROJECT_COST_ITEM_CODE },
+      update: {},
+      create: {
+        code: PROJECT_COST_ITEM_CODE,
+        name: 'Chi phí cho dự án',
+        nameFold: 'chi phi cho du an',
+        level: 1,
+        nature: 'DIRECT_SERVICE',
+        status: 'ACTIVE',
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await resetDatabase(app.prisma);
+    await dropJournalCatalogues(app, catalogues);
+    await app.close();
+  });
+
+  it('R17, R18 is not left empty once an entry in the books names the project', async () => {
+    const project = await addProject();
+    await saveEntry(project.id, true);
+
+    await expectKept(await edit(project.id), project);
+  });
+
+  it('E56 a draft keeps it too; a cancelled entry does not', async () => {
+    const project = await addProject();
+    const entry = await saveEntry(project.id, true);
+    const draft = await saveEntry(project.id, false);
+    const cancelled = await app.api.post(`/journal-entries/${entry.id}/cancel`, {
+      token: clerk.token,
+      companyId: clerk.companyId,
+      body: { version: entry.version, reason: 'Lập nhầm' },
+    });
+    expect(cancelled.status).toBe(200);
+
+    await expectKept(await edit(project.id), project);
+
+    expect((await journalApi(app.api, clerk).remove(draft.id, draft.version)).status).toBe(204);
+    expect((await edit(project.id)).status).toBe(200);
+    expect(await customerOf(project.id)).toBeNull();
+  });
+
+  it('H22 changes to another customer', async () => {
+    const project = await addProject();
+    await saveEntry(project.id, true);
+
+    expect((await edit(project.id, { customerPartnerId: saoMai.id })).status).toBe(200);
+    expect(await customerOf(project.id)).toBe(saoMai.id);
+  });
+
+  it('E57 keeps a customer out of use while the rest is edited', async () => {
+    const project = await addProject();
+    await saveEntry(project.id, true);
+    await app.prisma.partner.update({ where: { id: anPhat.id }, data: { status: 'INACTIVE' } });
+
+    const renamed = await edit(project.id, { customerPartnerId: anPhat.id, name: 'Tên mới' });
+
+    expect(renamed.status).toBe(200);
+    expect(renamed.data).toMatchObject({ name: 'Tên mới', customer: { id: anPhat.id } });
+  });
+
+  it('E59 an internal project with an entry still changes its name', async () => {
+    const project = await addProject();
+    await saveEntry(project.id, true);
+    // Its customer was taken away before this rule was there.
+    await app.prisma.project.update({
+      where: { id: project.id },
+      data: { customerPartnerId: null },
+    });
+
+    expect((await edit(project.id, { name: 'Tên mới' })).status).toBe(200);
+  });
+
+  it.each([
+    ['is refused once it is saved', true],
+    ['goes through once it is given up', false],
+  ])('E58 waits for the entry being written, and %s', async (_case, isSaved) => {
+    const project = await addProject();
+    const other = await app.prisma.project.create({
+      data: { companyId: books.company.id, code: 'DA-2027-02', name: 'Khác' },
+    });
+    const entry = await saveEntry(project.id, false);
+    const line = await app.prisma.journalEntryLine.findFirstOrThrow({
+      where: { journalEntryId: entry.id, projectId: project.id },
+    });
+    // The only line of the project moves away, then comes back in a transaction left open.
+    const name = (projectId: string) => ({ where: { id: line.id }, data: { projectId } });
+    await app.prisma.journalEntryLine.update(name(other.id));
+    const written = createGate();
+    const end = createGate();
+    const writing = app.prisma
+      .$transaction(async (tx) => {
+        await tx.journalEntryLine.update(name(project.id));
+        written.open();
+        await end.opened;
+        if (!isSaved) {
+          throw new Error('given up');
+        }
+      })
+      .catch((error: unknown) => error);
+    await written.opened;
+
+    const editing = edit(project.id);
+    await waitForBlocked(app, 1);
+    end.open();
+    await writing;
+    const reply = await editing;
+
+    if (isSaved) {
+      await expectKept(reply, project);
+    } else {
+      expect(reply.status).toBe(200);
+      expect(await customerOf(project.id)).toBeNull();
+    }
+  });
+});

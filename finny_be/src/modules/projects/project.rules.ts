@@ -113,6 +113,13 @@ export const findProjectCodeLock = (
 ): IProjectConflict | null =>
   current.isUsed && sentCode !== current.code ? conflict(EApiErrorCode.ProjectCodeLocked) : null;
 
+/** Bảng 4.15 dòng 4: the save takes the customer away, which a project with entries refuses. */
+export const isCustomerCleared = (currentId: string | null, sentId: string | null): boolean =>
+  currentId !== null && sentId === null;
+
+export const projectCustomerRequired = ({ code }: Pick<IProjectFacts, 'code'>): IProjectConflict =>
+  conflict(EApiErrorCode.ProjectCustomerRequired, [code]);
+
 /** What a save changes besides the name. Dates are `YYYY-MM-DD`. */
 export interface IProjectLockedFields {
   code: string;
