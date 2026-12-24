@@ -171,7 +171,7 @@
     "EXPENSE_ITEM_PROJECT_COST_LOCKED": "The project cost item is managed by Finny and cannot be edited or deleted. Choose another item",
     "EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE": "The project cost item is managed by Finny and cannot be deactivated. Choose another item",
     "EXPENSE_ITEM_IN_USE": "The item is in use and cannot be deleted. Deactivate it",
-    "EXPENSE_ITEM_GROUP_HAS_ITEMS": "Group {{group}} still has {{count}} items and cannot be deleted. Delete or deactivate the items of the group first",
+    "EXPENSE_ITEM_GROUP_HAS_ITEMS": "Group {{group}} still has {{count}} items and cannot be deleted. Delete the items of the group first, or deactivate the group",
     "EXPENSE_ITEM_ACTIVATION_INCOMPLETE": "Item {{code}} cannot be activated yet. Missing {{missing}}. Add it, then activate again",
     "EXPENSE_ITEM_PARENT_NOT_ACTIVE": "Group {{group}} is not active. Activate the parent group first",
     "EXPENSE_ITEM_GROUP_HAS_ACTIVE_ITEMS": "Group {{group}} still has {{count}} active items. Deactivate those items first",

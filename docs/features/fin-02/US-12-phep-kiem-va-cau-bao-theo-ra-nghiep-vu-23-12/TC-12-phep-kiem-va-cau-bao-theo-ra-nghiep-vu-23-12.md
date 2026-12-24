@@ -34,7 +34,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Đồng thời | Bỏ trống Khách hàng cùng lúc một dòng bút toán gắn dự án đang được lưu | 1/1 | E58 |
 | Biên | Ngày kết thúc dự án: trước, bằng ngày bắt đầu | 2/2 | H23, R19 |
 | Bảng quyết định | Hạng mục chi phí Đang dùng: được trừ × mất căn cứ, mất điều kiện hoặc lý do, mất hồ sơ; hạng mục LUONG | 5/5 cột | H24, E60, R20 đến R22 |
-| Phân vùng | Câu 5e và câu Xóa 2b của hạng mục chi phí | 2/2 | R23, R24 |
+| Phân vùng | Câu 5e và câu Xóa 2b của hạng mục chi phí | 2/2 | R23, R24, R61 |
 | Phân vùng | Script cập nhật PCT (trước là migration, đổi 24/12/2026 theo quyết định dữ liệu nạp sẵn làm bằng script): còn giá trị nạp sẵn, đã là Có, không có PCT, chạy lại; chạy thử không ghi; cột khác đã bị người dùng sửa; ghi nhật ký | 7/7 | H25, E61, E62, E90 đến E92 |
 | Phụ thuộc | Lệnh cập nhật: gọi sai tham số, bước lỗi giữa chừng | 2/2 | R53 |
 | Phân vùng | Tệp tải lên: bốn đuôi hợp lệ, đuôi chữ hoa; sai đuôi, không đuôi, đổi đuôi, nội dung loại khác được phép, tệp rỗng, webp và heic; bốn ô; màn hình và gửi thẳng | 10/10 vùng | H26, E63, E64, R25 đến R30 |
@@ -267,3 +267,4 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | R58 | Bảng 4.16 trường 5 (e2e) | Gửi thẳng lệnh kiểm và lệnh thêm nguồn tiền mang mã của dòng "Ngân hàng nước ngoài", lần lượt loại Ngân hàng, Ví điện tử, Tiền mặt | Từ chối cả hai lệnh ở mọi loại, lỗi nằm ở ô Ngân hàng; không có nguồn tiền, đề nghị, nhật ký hay thông báo nào được tạo | PENDING | |
 | R59 | Bảng 4.7b dòng 4 (biên) | Sửa Ngưỡng thành 9.999.999.999.999, rồi 10.000.000.000.000. Lần khác gửi thẳng lệnh Áp dụng và lệnh sửa một lựa chọn với số có 14 chữ số, 400 chữ số | 13 chữ số thì nhận. Từ 14 chữ số: không lưu, hiện "Ngưỡng ghi nhận tài sản cố định tối đa 13 ký tự. Hãy rút gọn"; gửi thẳng bị từ chối bằng mã giá trị quá dài, giá trị đã lưu không đổi | PENDING | |
 | R60 | 4.2 1a (e2e; FIN-13 QT-37) | 331: Minh An dư Nợ 8.000.000 đ, Sông Hồng dư Có 5.000.000 đ, một đối tác khác dư Có 3.000.000 đ. Gộp Minh An vào Sông Hồng, bấm Ngừng dùng | Vẫn bị chặn, câu nêu đối tác giữ lại: Sông Hồng dư Nợ 3.000.000 đ, không nêu Minh An | PENDING | |
+| R61 | 4.8 Xóa 2b (issue #98) | Nhóm VP còn 3 hạng mục, có hạng mục Đang dùng và Ngừng dùng. Bấm Xóa ở nhóm VP; lần khác ngừng dùng hết hạng mục rồi bấm Ngừng dùng nhóm | Không xóa, hiện "Nhóm VP còn 3 hạng mục nên không xóa được. Hãy xóa các hạng mục trong nhóm trước, hoặc ngừng dùng nhóm này"; ngừng dùng nhóm thì được | PENDING | |

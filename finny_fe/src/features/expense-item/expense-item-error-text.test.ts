@@ -88,7 +88,7 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
 
   it('R43 2b counts the items of the group', () => {
     expect(textOf(EApiErrorCode.ExpenseItemGroupHasItems, ['VP', '3'])).toBe(
-      'Nhóm VP còn 3 hạng mục nên không xóa được. Hãy xóa hoặc ngừng dùng các hạng mục trong nhóm trước',
+      'Nhóm VP còn 3 hạng mục nên không xóa được. Hãy xóa các hạng mục trong nhóm trước, hoặc ngừng dùng nhóm này',
     );
   });
 

@@ -341,7 +341,7 @@ describe('Danh mục › Hạng mục chi phí (FIN-02 UC 4.8, 4.9)', () => {
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Chưa xóa được nhóm VPNhóm VP còn 3 hạng mục nên không xóa được. Hãy xóa hoặc ngừng dùng các hạng mục trong nhóm trước',
+      'Chưa xóa được nhóm VPNhóm VP còn 3 hạng mục nên không xóa được. Hãy xóa các hạng mục trong nhóm trước, hoặc ngừng dùng nhóm này',
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await rowOf('VP')).toHaveAttribute('aria-selected', 'true');

@@ -171,7 +171,7 @@
     "EXPENSE_ITEM_PROJECT_COST_LOCKED": "Hạng mục Chi phí cho dự án do Finny quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác",
     "EXPENSE_ITEM_PROJECT_COST_CANNOT_DEACTIVATE": "Hạng mục Chi phí cho dự án do Finny quản lý nên không ngừng dùng được. Hãy chọn hạng mục khác",
     "EXPENSE_ITEM_IN_USE": "Hạng mục đã được dùng nên không xóa được. Hãy ngừng dùng hạng mục này",
-    "EXPENSE_ITEM_GROUP_HAS_ITEMS": "Nhóm {{group}} còn {{count}} hạng mục nên không xóa được. Hãy xóa hoặc ngừng dùng các hạng mục trong nhóm trước",
+    "EXPENSE_ITEM_GROUP_HAS_ITEMS": "Nhóm {{group}} còn {{count}} hạng mục nên không xóa được. Hãy xóa các hạng mục trong nhóm trước, hoặc ngừng dùng nhóm này",
     "EXPENSE_ITEM_ACTIVATION_INCOMPLETE": "Chưa kích hoạt được hạng mục {{code}}. Còn thiếu {{missing}}. Hãy bổ sung rồi kích hoạt lại",
     "EXPENSE_ITEM_PARENT_NOT_ACTIVE": "Nhóm {{group}} chưa Đang dùng. Hãy kích hoạt nhóm cha trước",
     "EXPENSE_ITEM_GROUP_HAS_ACTIVE_ITEMS": "Nhóm {{group}} còn {{count}} hạng mục đang dùng. Hãy ngừng dùng các hạng mục này trước",
