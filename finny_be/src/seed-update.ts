@@ -7,16 +7,13 @@ import { SeedUpdateService } from './modules/seed-update/seed-update.service';
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/**
- * The application without its HTTP server, and without the scheduled jobs: the backend beside it runs
- * them, and this process ends at once. `AppModule` reads the settings as it is loaded, so after that.
- */
+/** The settings are read, and checked, as the module is loaded: here, so that an error is told. */
 const startApplication = async (): Promise<INestApplicationContext> => {
   try {
-    process.env.SCHEDULED_JOBS_ENABLED = 'false';
-    const { AppModule } = await import('./app.module');
+    const { SeedUpdateCommandModule } =
+      await import('./modules/seed-update/seed-update-command.module');
     // Told to throw: by default it ends the process itself.
-    return await NestFactory.createApplicationContext(AppModule, {
+    return await NestFactory.createApplicationContext(SeedUpdateCommandModule, {
       logger: ['error', 'warn'],
       abortOnError: false,
     });
@@ -43,6 +40,5 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   process.stderr.write(`${messageOf(error)}\n`);
-  // An application that did not start leaves its connection to Redis open: the process would stay.
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -40,7 +40,6 @@ import { ReportLinesModule } from './modules/report-lines/report-lines.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SampleEntriesModule } from './modules/sample-entries/sample-entries.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
-import { SeedUpdateModule } from './modules/seed-update/seed-update.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { UserAdminModule } from './modules/users/user-admin.module';
 import { UsersModule } from './modules/users/users.module';
@@ -126,7 +125,6 @@ import { RedisModule } from './redis/redis.module';
     ProfileModule,
     AuditLogModule,
     SetupModule,
-    SeedUpdateModule,
   ],
 })
 export class AppModule {}

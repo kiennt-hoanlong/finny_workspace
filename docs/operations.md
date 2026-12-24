@@ -354,7 +354,7 @@ Mỗi bước hoặc ghi trọn, hoặc không ghi gì. Gặp lỗi thì lệnh 
 
 | Chữ in ra | Việc cần làm |
 | --- | --- |
-| `LỖI: không khởi động được lệnh` | chưa ghi gì. Thường do Postgres hoặc Redis không chạy: xem `docker ps`, chờ các container chạy lại rồi chạy lại lệnh |
+| `LỖI: không khởi động được lệnh` | chưa ghi gì. Thường do Postgres không chạy: xem `docker ps`, chờ container chạy lại rồi chạy lại lệnh |
 | `Lệnh không hiểu tham số` | chưa ghi gì. Gõ lại đúng lệnh ở bước 1 hoặc bước 3 |
 | `TỔNG KẾT: DỪNG VÌ LỖI` | chạy lại đúng lệnh vừa chạy một lần: lỗi có thể do có người đang lưu cùng dòng đó. Vẫn lỗi thì chép toàn bộ chữ in ra gửi đội phát triển |
 | `service "be" is not running` | backend chưa chạy, lệnh chưa bắt đầu. Xem [mục 2](#2-khi-deploy-hỏng) |

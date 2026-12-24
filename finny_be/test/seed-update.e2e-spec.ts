@@ -1,7 +1,11 @@
 import { EAuditAction, EAuditObjectType, EAuditSource } from '@finny/shared';
+import { INestApplicationContext } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { Prisma, VoucherType } from '@prisma/client';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
+import { PermissionSyncService } from '../src/modules/access-control/permission-sync.service';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { SeedUpdateCommandModule } from '../src/modules/seed-update/seed-update-command.module';
 import { ISeedUpdateStep } from '../src/modules/seed-update/seed-update-step';
 import { SeedUpdateService } from '../src/modules/seed-update/seed-update.service';
 import { SEED_UPDATE_STEPS } from '../src/modules/seed-update/seed-update.steps';
@@ -15,6 +19,8 @@ const CHANGE = 'Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> C
 /** US-12 nhóm 13: `node dist/seed-update.js`, through the function the command calls. */
 describe('The update of the seeded data, run by hand (e2e)', () => {
   let app: ITestApp;
+  /** What the command starts, beside the application that answers people. */
+  let command: INestApplicationContext;
   let service: SeedUpdateService;
   /** As the migration of the voucher types leaves it: put back after each test. */
   let seeded: VoucherType;
@@ -52,7 +58,10 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
 
   beforeAll(async () => {
     app = await startApp();
-    service = app.get(SeedUpdateService);
+    command = await NestFactory.createApplicationContext(SeedUpdateCommandModule, {
+      logger: false,
+    });
+    service = command.get(SeedUpdateService);
     seeded = await app.prisma.voucherType.findUniqueOrThrow({ where: { code: 'PCT' } });
   });
 
@@ -68,7 +77,42 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
 
   afterAll(async () => {
     await resetDatabase(app.prisma);
+    await command.close();
     await app.close();
+  });
+
+  it('E90 starts nothing else: an import of partners that waits stays as it is', async () => {
+    const waiting = await app.prisma.partnerImport.create({
+      data: {
+        fileName: 'doi-tac.xlsx',
+        totalRows: 1,
+        lastRowNumber: 2,
+        rows: { create: { rowNumber: 2, cells: { name: 'Công ty TNHH Bình Minh' } } },
+      },
+      include: { rows: true },
+    });
+    // A start of the backend puts the order back.
+    const { code } = await app.prisma.permission.findFirstOrThrow({ select: { code: true } });
+    await app.prisma.permission.update({ where: { code }, data: { sortOrder: -1 } });
+
+    const other = await NestFactory.createApplicationContext(SeedUpdateCommandModule, {
+      logger: false,
+    });
+    await other.get(SeedUpdateService).run({ runBy: null });
+    // Whatever the start set going ends before this does.
+    await other.close();
+
+    expect(
+      await app.prisma.partnerImport.findUniqueOrThrow({
+        where: { id: waiting.id },
+        include: { rows: true },
+      }),
+    ).toEqual(waiting);
+    expect(await app.prisma.partner.count()).toBe(0);
+    expect(await app.prisma.permission.findUniqueOrThrow({ where: { code } })).toMatchObject({
+      sortOrder: -1,
+    });
+    await app.get(PermissionSyncService).sync();
   });
 
   it('E90 only looks without a name: what would change, and nothing written', async () => {
