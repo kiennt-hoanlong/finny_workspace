@@ -42,7 +42,8 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Nhánh của biểu đồ | #12 Thêm tài khoản con: 4d, 4d1, 4e sau 4d; #13 nhánh 1a; #2 Khóa bước 4c; #3 Mở lại bước 5, 6; #5 Mở năm 5a đến 5j; #8 Ngừng dùng 3a, Xác nhận 2c | Đủ các nhánh trong phạm vi | Các case trên |
 | Trạng thái × thao tác | Lựa chọn chính sách (thêm 24/12/2026, issue #88): năm chưa áp dụng, đã áp dụng chưa có bút toán ghi sổ, đã áp dụng có bút toán ghi sổ × Sửa ở hộp, Áp dụng cho năm, sửa gửi thẳng, áp dụng lần hai | 12/12 ô | H30, H31, E70, E73, E82, R41, R42 |
 | Bảng quyết định | Kiểm lúc Áp dụng: 5a, 5c, 5d, 5e, 5f, 5g × sửa trên màn hình, gửi thẳng, giá trị mang từ năm trước; nhiều vi phạm một lần; dòng cố định, khóa lạ, quy chế của pháp nhân khác, quy chế bị xóa giữa chừng | 10/10 cột | H32, E78, E80, E81, R35 đến R40, R43, R45 |
-| Biên | Ngưỡng tài sản cố định 0, 1, số lẻ; số tháng 0, 1, 36, 37, số lẻ | 8/8 | E79, R38, R39 |
+| Biên | Ngưỡng tài sản cố định 0, 1, số lẻ, 13 và 14 chữ số; số tháng 0, 1, 36, 37, số lẻ | 10/10 | E79, R38, R39, R59 |
+| Phụ thuộc | Mất mạng khi đọc lại lựa chọn đang sửa dở | 1/1 | E99 |
 | Phân vùng | Điều kiện khóa 5b: bút toán Đã ghi sổ, Nháp, Đã hủy; năm khác; pháp nhân khác | 5/5 | H30, E71, E72 |
 | Trạng thái | Giá trị đã sửa chưa áp dụng: giữ trên màn hình, tải lại trang, sửa về giá trị đề xuất, rời qua menu, đổi năm, đổi thẻ | 6/6 | E74 đến E77 |
 | Đồng thời | Sửa lựa chọn cùng lúc bút toán ghi sổ đầu tiên của năm (chờ khóa kỳ; chạy song song); hai lệnh Áp dụng khác giá trị | 3/3 | E83 đến E85 |
@@ -198,6 +199,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | E96 | Bảng 4.15 trường 4 (e2e) | Dự án có bút toán, khách hàng đã gộp. Lần một bỏ trống Khách hàng; lần hai đổi sang Lan Chi | Lần một bị chặn đúng câu của R17. Lần hai lưu được, nhật ký ghi khách hàng trước và sau | PENDING | |
 | E97 | Bảng 4.16 trường 5 (e2e) | Nguồn tiền cũ đang mang "Ngân hàng nước ngoài": một nguồn Đang dùng, một nguồn Ngừng dùng. Mở biểu mẫu Sửa, đổi tên, bấm Lưu; rồi ngừng dùng, dùng lại | Ô Ngân hàng chỉ xem, vẫn hiện "Ngân hàng nước ngoài"; lưu được, ngân hàng và nhật ký không đổi ở ô này; ngừng dùng, dùng lại như thường | PENDING | |
 | E98 | Bảng 4.16 trường 5 (e2e) | Đề nghị thêm nguồn tiền gửi trước khi lên bản mới, mang "Ngân hàng nước ngoài", đang Chờ xác nhận. TGĐ bấm Xác nhận; lần khác bấm Từ chối | Xác nhận được, nguồn tiền sang Đang dùng; từ chối được như thường | PENDING | |
+| E99 | 4.7 bước 3 | Năm chưa áp dụng, đã sửa Ngưỡng trên màn hình. Mất mạng đúng lúc màn hình đọc lại dữ liệu | Bảng lựa chọn còn nguyên giá trị đã sửa; câu mất kết nối chỉ hiện ở phần không đọc lại được | PENDING | |
 | R01 | 4.2 4d | Gửi thẳng lệnh thêm tài khoản con dưới tài khoản đã có bút toán, không kèm cờ xác nhận | Từ chối 409 với mã cần xác nhận, kèm số hiệu cấp trên và tài khoản con; không có tài khoản nào được tạo, không có dòng nhật ký | PENDING | |
 | R02 | 4.2 4d1 | Gửi thẳng lệnh thêm tài khoản con dưới 1121 đang gắn nguồn tiền, kèm cờ xác nhận 4d | Vẫn từ chối bằng mã của 4d1; không tạo tài khoản | PENDING | |
 | R03 | 4.16 Ngừng dùng 3a | Gửi thẳng đề nghị ngừng dùng nguồn tiền còn số dư | Từ chối 409 với mã còn số dư; không có đề nghị, không có tin gửi TGĐ | PENDING | |
@@ -256,3 +258,4 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | R56 | 4.3 5d (issue #97) | Năm đầu từ 01/01/2027 đến 28/02/2027 | Không lưu, câu ngắn hơn 90 ngày gợi ý 31/12/2027 (gợi ý theo quy tắc làm năm tròn 15 tháng) | PENDING | |
 | R57 | Bảng 4.15 trường 4 (e2e) | An Phát đã gộp vào Sao Mai. Gửi thẳng lệnh sửa một dự án khác, chọn An Phát làm khách hàng | Từ chối bằng mã khách hàng không chọn được; dự án không đổi | PENDING | |
 | R58 | Bảng 4.16 trường 5 (e2e) | Gửi thẳng lệnh kiểm và lệnh thêm nguồn tiền mang mã của dòng "Ngân hàng nước ngoài", lần lượt loại Ngân hàng, Ví điện tử, Tiền mặt | Từ chối cả hai lệnh ở mọi loại, lỗi nằm ở ô Ngân hàng; không có nguồn tiền, đề nghị, nhật ký hay thông báo nào được tạo | PENDING | |
+| R59 | Bảng 4.7b dòng 4 (biên) | Sửa Ngưỡng thành 9.999.999.999.999, rồi 10.000.000.000.000. Lần khác gửi thẳng lệnh Áp dụng và lệnh sửa một lựa chọn với số có 14 chữ số, 400 chữ số | 13 chữ số thì nhận. Từ 14 chữ số: không lưu, hiện "Ngưỡng ghi nhận tài sản cố định tối đa 13 ký tự. Hãy rút gọn"; gửi thẳng bị từ chối bằng mã giá trị quá dài, giá trị đã lưu không đổi | PENDING | |
