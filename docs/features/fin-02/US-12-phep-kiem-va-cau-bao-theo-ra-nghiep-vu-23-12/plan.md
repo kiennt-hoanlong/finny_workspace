@@ -91,5 +91,5 @@ Mỗi nhóm là một commit riêng, test xanh sau từng nhóm; nhóm sau khôn
 
 - Backend lên trước hoặc cùng lúc với frontend. Frontend mới cần ở backend: `unsettledAccounts` trong hộp khóa kỳ, `suggestedTypeCount` là số (bản trước trả null), và lệnh Áp dụng cho năm đọc `choices`. Thiếu một trong ba thì màn hình báo lỗi, hoặc giá trị đã sửa không được lưu. Nút Ngừng dùng của nguồn tiền cần thêm lệnh `POST /cash-sources/:id/deactivate/check`: backend cũ trả 404 thì không mở được hộp gửi.
 - Frontend cũ với backend mới: thêm tài khoản con dưới tài khoản đã có bút toán, ngừng dùng tài khoản hoặc nguồn tiền còn số dư thì hiện câu lỗi chung, không lưu gì.
-- Rebase lên develop 767acdc4 (có TASK-1247, TASK-1226) ngày 24/12/2026. Dòng gắn chỉ tiêu (4.5) và dòng nối (4.19) của TASK-1226 không chặn thêm tài khoản con, không chặn ngừng dùng, chỉ chặn xóa: đúng 4.2 ngoại lệ 1c, 3a.
+- Rebase lên develop eca9a302 (có TASK-1247, TASK-1226, TASK-1227) ngày 24/12/2026. Dòng gắn chỉ tiêu (4.5), dòng nối (4.19) và dòng tra tài khoản MISA cũ (4.6) không chặn thêm tài khoản con, không chặn ngừng dùng, chỉ chặn xóa: đúng 4.2 ngoại lệ 1c, 3a và nghiệm thu dòng 13 của 4.6.
 - Không lùi riêng backend về bản trước khi frontend mới đang chạy. Cần lùi thì lùi frontend trước, hoặc lùi cả hai.
