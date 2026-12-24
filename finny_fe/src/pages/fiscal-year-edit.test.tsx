@@ -610,6 +610,27 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       ).toBeInTheDocument();
     });
 
+    it('says at once that another change already waits, and opens no send dialog', async () => {
+      const { db } = await openEdit(FILED);
+      answerUpdate(
+        db,
+        {},
+        { code: EApiErrorCode.ApprovalAlreadyPending, mentions: ['FISCAL_YEAR', '2025'] },
+      );
+      await retype('Ngày phát hành báo cáo tài chính năm', '05042026');
+
+      await save();
+
+      expect(
+        await screen.findByText(
+          'Năm tài chính 2025 đang có yêu cầu chờ xác nhận nên chưa gửi yêu cầu mới được. Hãy chờ kết quả hoặc rút yêu cầu đó',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
+      ).not.toBeInTheDocument();
+    });
+
     it('R30 an empty reason sends nothing', async () => {
       const { bodies, send } = await changeDateAndSave();
 

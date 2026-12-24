@@ -8,7 +8,13 @@ import {
   EPermissionAction,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
-import { AccountingPolicyKey, CompanyRole, OutboxStatus, PeriodLockAction } from '@prisma/client';
+import {
+  AccountingPolicyKey,
+  CompanyRole,
+  OutboxStatus,
+  PeriodLockAction,
+  Prisma,
+} from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
 import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import {
@@ -25,6 +31,7 @@ import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF, composePdf } from './support/documents';
+import { runInOrder } from './support/overlap';
 import {
   accountingPeriodSchema,
   fiscalYearDefaultsSchema,
@@ -902,8 +909,9 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     describe('sent while someone else writes the year', () => {
-      const ROUNDS = 4;
-
+      /** Every write ends with the log: held here, both have read the year and written their part. */
+      const holdLog = (tx: Prisma.TransactionClient) =>
+        tx.$queryRaw`SELECT "id" FROM "audit_log_head" FOR UPDATE`;
       const filledYear = async () => {
         const year = await opened(ktt, calendarYear(2025));
         const reply = await edit(ktt, year.id, {
@@ -912,55 +920,73 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         });
         return fiscalYearSchema.parse(reply.data);
       };
-      const sendChange = (year: { id: string; updatedAt: string }) =>
+      type TYear = Awaited<ReturnType<typeof filledYear>>;
+      const sendChange = (year: TYear) =>
         edit(ktt, year.id, {
           expectedUpdatedAt: year.updatedAt,
           fsIssuedOn: '2026-01-05',
           approvalReason: 'Nộp lại',
         });
-      const countPending = (targetKey: string) =>
-        app.prisma.approvalRequest.count({ where: { targetKey, status: 'PENDING' } });
+      const editNotice = (year: TYear) =>
+        edit(ktt2, year.id, { expectedUpdatedAt: year.updatedAt, taxNoticeNo: '12/TB-HL' });
+      const removeYear = (year: TYear) => remove(ktt2, year.id, year.updatedAt);
+      const stateOf = async ({ id }: TYear) => {
+        const row = await app.prisma.fiscalYear.findUnique({ where: { id } });
+        return {
+          isThere: row !== null,
+          taxNoticeNo: row?.taxNoticeNo ?? null,
+          pending: await app.prisma.approvalRequest.count({
+            where: { targetKey: id, status: 'PENDING' },
+          }),
+        };
+      };
 
-      it('an edit of another field: one of the two is saved, never both', async () => {
+      it.each([
+        ['an edit of another field', editNotice],
+        ['a delete', removeYear],
+      ])('before %s: the change waits, and the year stays as it was', async (_case, write) => {
         const year = await filledYear();
-        let updatedAt = year.updatedAt;
-        for (let round = 0; round < ROUNDS; round += 1) {
-          const taxNoticeNo = `${round}/TB-HL`;
-          const [sent, edited] = await Promise.all([
-            sendChange({ id: year.id, updatedAt }),
-            edit(ktt2, year.id, { expectedUpdatedAt: updatedAt, taxNoticeNo }),
-          ]);
-          const row = await app.prisma.fiscalYear.findUniqueOrThrow({ where: { id: year.id } });
 
-          expect([sent.status, edited.status].sort()).toEqual([200, 409]);
-          expect(await countPending(year.id)).toBe(sent.status === 200 ? 1 : 0);
-          expect(row.taxNoticeNo === taxNoticeNo).toBe(edited.status === 200);
-          expect([EApiErrorCode.FiscalYearChanged, EApiErrorCode.ApprovalTargetLocked]).toContain(
-            sent.status === 200 ? edited.code : sent.code,
-          );
-          await app.prisma.approvalRequest.deleteMany();
-          updatedAt = row.updatedAt.toISOString();
-        }
+        const [sent, refused] = await runInOrder(
+          app,
+          holdLog,
+          () => sendChange(year),
+          () => write(year),
+        );
+
+        expect(sent.status).toBe(200);
+        expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.ApprovalTargetLocked]);
+        expect(await stateOf(year)).toEqual({ isThere: true, taxNoticeNo: null, pending: 1 });
       });
 
-      it('a delete: the year is gone, or the change waits for a year that is there', async () => {
-        for (let round = 0; round < ROUNDS; round += 1) {
-          const year = await filledYear();
-          const [sent, removed] = await Promise.all([
-            sendChange(year),
-            remove(ktt2, year.id, year.updatedAt),
-          ]);
-          const isThere = (await app.prisma.fiscalYear.count({ where: { id: year.id } })) === 1;
+      it('after an edit of another field: nothing waits', async () => {
+        const year = await filledYear();
 
-          expect(sent.status === 200).toBe(isThere);
-          expect(removed.status < 300).toBe(!isThere);
-          expect(await countPending(year.id)).toBe(isThere ? 1 : 0);
-          await app.prisma.approvalRequest.deleteMany();
-          if (isThere) {
-            const left = await remove(ktt, year.id, year.updatedAt);
-            expect(left.status).toBeLessThan(300);
-          }
-        }
+        const [edited, refused] = await runInOrder(
+          app,
+          holdLog,
+          () => editNotice(year),
+          () => sendChange(year),
+        );
+
+        expect(edited.status).toBe(200);
+        expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.FiscalYearChanged]);
+        expect(await stateOf(year)).toEqual({ isThere: true, taxNoticeNo: '12/TB-HL', pending: 0 });
+      });
+
+      it('after a delete: nothing waits for a year that is gone', async () => {
+        const year = await filledYear();
+
+        const [removed, refused] = await runInOrder(
+          app,
+          holdLog,
+          () => removeYear(year),
+          () => sendChange(year),
+        );
+
+        expect(removed.status).toBe(204);
+        expect(refused.code).toBe(EApiErrorCode.FiscalYearRemoved);
+        expect(await stateOf(year)).toEqual({ isThere: false, taxNoticeNo: null, pending: 0 });
       });
     });
 
