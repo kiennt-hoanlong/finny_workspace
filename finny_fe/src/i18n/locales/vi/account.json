@@ -128,6 +128,10 @@
     "exported": "Đã xuất {{count}} tài khoản ra Excel"
   },
   "empty": "Không tìm thấy tài khoản phù hợp. Hãy đổi từ khóa hoặc bộ lọc",
+  "lookup": {
+    "placeholder": "Chọn tài khoản",
+    "empty": "Không có tài khoản phù hợp"
+  },
   "detail": {
     "title": "Chi tiết tài khoản",
     "history": "Lịch sử thay đổi",

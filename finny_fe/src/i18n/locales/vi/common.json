@@ -234,6 +234,7 @@
       "money": "Tiền tệ",
       "costs": "Chi phí",
       "documents": "Chứng từ",
+      "reports": "Báo cáo",
       "partners": "Đối tác"
     },
     "entry": {
@@ -248,7 +249,9 @@
       "numberingRules": "Đánh số chứng từ",
       "partners": "Danh bạ đối tác",
       "sampleEntries": "Nghiệp vụ mẫu",
-      "defaultAccounts": "Tài khoản ngầm định"
+      "defaultAccounts": "Tài khoản ngầm định",
+      "reportLines": "Chỉ tiêu báo cáo",
+      "cashFlowMappings": "Nối lưu chuyển tiền"
     }
   }
 }

@@ -22,6 +22,7 @@ export const SAMPLE_ENTRY_SORT_KEYS = [
   'name',
   'voucherType',
   'expenseItem',
+  'cashFlowTargets',
   'lineCount',
   'origin',
   'status',

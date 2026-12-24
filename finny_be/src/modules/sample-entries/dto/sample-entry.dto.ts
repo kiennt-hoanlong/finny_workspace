@@ -3,6 +3,7 @@ import {
   ECatalogStatusFilter,
   EEntryAmountMethod,
   ESampleEntryOrigin,
+  ICashFlowTarget,
   ISampleEntry,
   ISampleEntryInput,
   ISampleEntryLine,
@@ -36,6 +37,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
+import { CashFlowTargetResponseDto } from '../../cash-flow-mappings/dto/cash-flow-target-response.dto';
 
 /** A field must be sent; `null` says it is empty and skips the checks. */
 const isNotNull = (_object: object, value: unknown): boolean => value !== null;
@@ -188,6 +190,7 @@ export class SampleEntryResponseDto implements ISampleEntry {
   @ApiProperty() isUsed!: boolean;
   @ApiProperty({ enum: ECatalogStatus }) status!: ECatalogStatus;
   @ApiProperty({ type: [SampleEntryLineResponseDto] }) lines!: ISampleEntryLine[];
+  @ApiProperty({ type: [CashFlowTargetResponseDto] }) cashFlowTargets!: ICashFlowTarget[];
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }
 

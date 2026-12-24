@@ -1,0 +1,205 @@
+/* "Danh mục › Nối lưu chuyển tiền" (FIN-02 UC 4.19): the table, "Thử tra" beside it, the form. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+}
+
+/* The separator is decoration: the empty alternative text keeps screen readers off it. */
+.crumb + .crumb::before {
+  display: inline-block;
+  margin-inline-end: var(--mindra-space-1-5);
+  color: var(--mindra-muted-foreground);
+  content: '›' / '';
+}
+
+.crumbLink {
+  color: var(--mindra-primary);
+}
+
+.crumbLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 20rem;
+}
+
+.filter {
+  width: min(12rem, 100%);
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mindra-space-4);
+}
+
+.card {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.list {
+  flex: 3 1 36rem;
+  min-width: 0;
+}
+
+.panel {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.panelForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-4);
+}
+
+.panelActions {
+  display: flex;
+  gap: var(--mindra-space-2);
+}
+
+.result {
+  display: grid;
+  gap: var(--mindra-space-1);
+  margin: 0;
+}
+
+.resultValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  margin: 0;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.cardTitle {
+  margin: 0;
+}
+
+.cardHint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A long text goes on several lines, so the columns after it stay in sight. */
+.wrapped {
+  display: block;
+  min-width: 14rem;
+  max-width: 20rem;
+  white-space: normal;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mindra-space-1);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-8) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+}
+
+.pagination {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.dialog {
+  max-width: 32rem;
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.formFields {
+  display: grid;
+  gap: var(--mindra-space-3);
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: ' *' / '';
+}
+
+.readOnly {
+  background: var(--mindra-muted);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

@@ -14,11 +14,12 @@ import {
 } from '@mindra-ui';
 
 import { useSampleEntryFieldErrors } from '../use-sample-entry-form';
+import { SampleEntryCashFlowField } from './sample-entry-cash-flow';
 import { SampleEntryFormFields } from './sample-entry-form-fields';
 import { SampleEntryLinesEditor } from './sample-entry-lines-editor';
 import styles from './sample-entry.module.css';
 
-import type { ISampleEntryRef } from '@finny/shared';
+import type { ISampleEntry, ISampleEntryRef } from '@finny/shared';
 
 import type { TSampleEntryFormValues } from '../schemas';
 import type { TSampleEntryForm } from '../use-sample-entry-form';
@@ -32,6 +33,8 @@ export interface ISampleEntryChoices {
 interface ISampleEntryFormShellProps {
   title: string;
   form: TSampleEntryForm;
+  /** `null` on "Thêm nghiệp vụ mẫu". */
+  entry: ISampleEntry | null;
   choices: ISampleEntryChoices;
   /** Bảng 4.11a dòng 1: a preloaded or used entry keeps its code (issue #59). */
   isCodeLocked: boolean;
@@ -49,6 +52,7 @@ interface ISampleEntryFormShellProps {
 export const SampleEntryFormShell = ({
   title,
   form,
+  entry,
   choices,
   isCodeLocked,
   isPending,
@@ -82,6 +86,7 @@ export const SampleEntryFormShell = ({
             isCodeLocked={isCodeLocked}
             voucherTypes={choices.voucherTypes}
           />
+          <SampleEntryCashFlowField entry={entry} form={form} />
           <SampleEntryLinesEditor
             accounts={choices.accounts}
             errorText={errorOf('lines')}

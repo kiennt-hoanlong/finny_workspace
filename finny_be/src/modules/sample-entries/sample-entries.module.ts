@@ -3,6 +3,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AccountsModule } from '../accounts/accounts.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { CashFlowMappingLookupModule } from '../cash-flow-mappings/cash-flow-mapping-lookup.module';
 import { ExpenseItemsModule } from '../expense-items/expense-items.module';
 import { VoucherTypesModule } from '../voucher-types/voucher-types.module';
 import { SampleEntriesController } from './sample-entries.controller';
@@ -22,6 +23,7 @@ import { SampleEntryWritesService } from './sample-entry-writes.service';
     forwardRef(() => AccountsModule),
     VoucherTypesModule,
     ExpenseItemsModule,
+    CashFlowMappingLookupModule,
   ],
   controllers: [SampleEntriesController],
   providers: [SampleEntryReadsService, SampleEntryWritesService, SampleEntryStatusService],

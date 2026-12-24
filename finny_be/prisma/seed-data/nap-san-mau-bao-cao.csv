@@ -1,175 +1,175 @@
-﻿Mẫu báo cáo,Thứ tự,Mã số,Tên chỉ tiêu
-B01,1,100,A - TÀI SẢN NGẮN HẠN
-B01,2,110,I. Tiền và các khoản tương đương tiền
-B01,3,111,1. Tiền
-B01,4,112,2. Các khoản tương đương tiền
-B01,5,120,II. Đầu tư tài chính ngắn hạn
-B01,6,121,1. Chứng khoán kinh doanh
-B01,7,122,2. Dự phòng giảm giá chứng khoán kinh doanh (*)
-B01,8,123,3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn
-B01,9,124,4. Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn (*)
-B01,10,125,5. Đầu tư ngắn hạn khác
-B01,11,126,6. Dự phòng tổn thất các khoản đầu tư ngắn hạn khác (*)
-B01,12,130,III. Các khoản phải thu ngắn hạn
-B01,13,131,1. Phải thu ngắn hạn của khách hàng
-B01,14,132,2. Trả trước cho người bán ngắn hạn
-B01,15,133,3. Phải thu nội bộ ngắn hạn
-B01,16,134,4. Phải thu theo tiến độ hợp đồng xây dựng
-B01,17,135,5. Phải thu ngắn hạn khác
-B01,18,136,6. Dự phòng phải thu ngắn hạn khó đòi (*)
-B01,19,137,7. Tài sản thiếu chờ xử lý
-B01,20,140,IV. Hàng tồn kho
-B01,21,141,1. Hàng tồn kho
-B01,22,142,2. Dự phòng giảm giá hàng tồn kho (*)
-B01,23,150,V. Tài sản sinh học ngắn hạn
-B01,24,151,1. Súc vật nuôi lấy sản phẩm một lần ngắn hạn
-B01,25,152,2. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn
-B01,26,153,3. Dự phòng tổn thất tài sản sinh học ngắn hạn (*)
-B01,27,160,VI. Tài sản ngắn hạn khác
-B01,28,161,1. Chi phí chờ phân bổ ngắn hạn
-B01,29,162,2. Thuế GTGT được khấu trừ
-B01,30,163,3. Thuế và các khoản khác phải thu Nhà nước
-B01,31,164,4. Giao dịch mua bán lại trái phiếu Chính phủ
-B01,32,165,5. Tài sản ngắn hạn khác
-B01,33,200,B - TÀI SẢN DÀI HẠN
-B01,34,210,I. Các khoản phải thu dài hạn
-B01,35,211,1. Phải thu dài hạn của khách hàng
-B01,36,212,2. Trả trước cho người bán dài hạn
-B01,37,213,3. Vốn kinh doanh ở đơn vị trực thuộc
-B01,38,214,4. Phải thu nội bộ dài hạn
-B01,39,215,5. Phải thu dài hạn khác
-B01,40,216,6. Dự phòng phải thu dài hạn khó đòi (*)
-B01,41,220,II. Tài sản cố định
-B01,42,221,1. Tài sản cố định hữu hình
-B01,43,222,- Nguyên giá
-B01,44,223,- Giá trị hao mòn lũy kế (*)
-B01,45,224,2. Tài sản cố định thuê tài chính
-B01,46,225,- Nguyên giá
-B01,47,226,- Giá trị hao mòn lũy kế (*)
-B01,48,227,3. Tài sản cố định vô hình
-B01,49,228,- Nguyên giá
-B01,50,229,- Giá trị hao mòn lũy kế (*)
-B01,51,230,III. Tài sản sinh học dài hạn
-B01,52,231,1. Súc vật nuôi cho sản phẩm định kỳ
-B01,53,232,a) Súc vật nuôi cho sản phẩm định kỳ chưa đến giai đoạn trưởng thành
-B01,54,233,b) Súc vật nuôi cho sản phẩm định kỳ đến giai đoạn trưởng thành
-B01,55,234,- Nguyên giá
-B01,56,235,- Giá trị khấu hao lũy kế (*)
-B01,57,236,2. Súc vật nuôi lấy sản phẩm một lần dài hạn
-B01,58,237,3. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn
-B01,59,238,4. Dự phòng tổn thất tài sản sinh học dài hạn (*)
-B01,60,240,IV. Bất động sản đầu tư
-B01,61,241,- Nguyên giá
-B01,62,242,- Giá trị hao mòn lũy kế (*)
-B01,63,250,V. Tài sản dở dang dài hạn
-B01,64,251,"1. Chi phí sản xuất, kinh doanh dở dang dài hạn"
-B01,65,252,2. Chi phí xây dựng cơ bản dở dang
-B01,66,260,VI. Đầu tư tài chính dài hạn
-B01,67,261,1. Đầu tư vào công ty con
-B01,68,262,"2. Đầu tư vào công ty liên doanh, liên kết"
-B01,69,263,3. Đầu tư góp vốn vào đơn vị khác
-B01,70,264,4. Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn (*)
-B01,71,265,5. Đầu tư nắm giữ đến ngày đáo hạn dài hạn
-B01,72,266,6. Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn (*)
-B01,73,270,VII. Tài sản dài hạn khác
-B01,74,271,1. Chi phí chờ phân bổ dài hạn
-B01,75,272,2. Tài sản thuế thu nhập hoãn lại
-B01,76,273,"3. Thiết bị, vật tư, phụ tùng thay thế dài hạn"
-B01,77,274,4. Tài sản dài hạn khác
-B01,78,280,TỔNG CỘNG TÀI SẢN (280 = 100 + 200)
-B01,79,300,C - NỢ PHẢI TRẢ
-B01,80,310,I. Nợ ngắn hạn
-B01,81,311,1. Phải trả người bán ngắn hạn
-B01,82,312,2. Người mua trả tiền trước ngắn hạn
-B01,83,313,"3. Phải trả cổ tức, lợi nhuận"
-B01,84,314,4. Thuế và các khoản phải nộp Nhà nước ngắn hạn
-B01,85,315,5. Phải trả người lao động
-B01,86,316,6. Chi phí phải trả ngắn hạn
-B01,87,317,7. Phải trả nội bộ ngắn hạn
-B01,88,318,8. Phải trả theo tiến độ hợp đồng xây dựng ngắn hạn
-B01,89,319,9. Doanh thu chờ phân bổ ngắn hạn
-B01,90,320,10. Phải trả ngắn hạn khác
-B01,91,321,11. Vay và nợ thuê tài chính ngắn hạn
-B01,92,322,12. Dự phòng phải trả ngắn hạn
-B01,93,323,"13. Quỹ khen thưởng, phúc lợi"
-B01,94,324,14. Quỹ bình ổn giá
-B01,95,325,15. Giao dịch mua bán lại trái phiếu Chính phủ
-B01,96,330,II. Nợ dài hạn
-B01,97,331,1. Phải trả người bán dài hạn
-B01,98,332,2. Người mua trả tiền trước dài hạn
-B01,99,333,3. Thuế và các khoản phải nộp Nhà nước dài hạn
-B01,100,334,4. Chi phí phải trả dài hạn
-B01,101,335,5. Phải trả nội bộ về vốn kinh doanh
-B01,102,336,6. Phải trả nội bộ dài hạn
-B01,103,337,7. Doanh thu chờ phân bổ dài hạn
-B01,104,338,8. Phải trả dài hạn khác
-B01,105,339,9. Vay và nợ thuê tài chính dài hạn
-B01,106,340,10. Trái phiếu chuyển đổi
-B01,107,341,11. Cổ phiếu ưu đãi
-B01,108,342,12. Thuế thu nhập hoãn lại phải trả
-B01,109,343,13. Dự phòng phải trả dài hạn
-B01,110,344,14. Quỹ phát triển khoa học và công nghệ
-B01,111,400,D - VỐN CHỦ SỞ HỮU
-B01,112,411,1. Vốn góp của chủ sở hữu
-B01,113,411a,- Cổ phiếu phổ thông có quyền biểu quyết
-B01,114,411b,- Cổ phiếu ưu đãi
-B01,115,412,2. Thặng dư vốn
-B01,116,413,3. Quyền chọn chuyển đổi trái phiếu
-B01,117,414,4. Vốn khác của chủ sở hữu
-B01,118,415,5. Cổ phiếu mua lại của chính mình (*)
-B01,119,416,6. Chênh lệch đánh giá lại tài sản
-B01,120,417,7. Chênh lệch tỷ giá hối đoái
-B01,121,418,8. Quỹ đầu tư phát triển
-B01,122,419,9. Quỹ khác thuộc vốn chủ sở hữu
-B01,123,420,10. Lợi nhuận sau thuế chưa phân phối
-B01,124,420a,- LNST chưa phân phối lũy kế đến cuối kỳ trước
-B01,125,420b,- LNST chưa phân phối kỳ này
-B01,126,440,TỔNG CỘNG NGUỒN VỐN (440 = 300 + 400)
-B02,1,01,1. Doanh thu bán hàng và cung cấp dịch vụ
-B02,2,02,2. Các khoản giảm trừ doanh thu
-B02,3,10,3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 - 02)
-B02,4,11,4. Giá vốn hàng bán
-B02,5,20,5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (20 = 10 - 11)
-B02,6,21,"6. Lãi/lỗ của hoạt động bán, thanh lý bất động sản đầu tư"
-B02,7,22,7. Doanh thu hoạt động tài chính
-B02,8,23,8. Chi phí tài chính
-B02,9,24,- Trong đó: Chi phí đi vay
-B02,10,25,9. Chi phí bán hàng
-B02,11,26,10. Chi phí quản lý doanh nghiệp
-B02,12,30,11. Lợi nhuận thuần từ hoạt động kinh doanh {30 = 20 + 21 + 22 - (23 + 25 + 26)}
-B02,13,31,12. Thu nhập khác
-B02,14,32,13. Chi phí khác
-B02,15,40,14. Lợi nhuận khác (40 = 31 - 32)
-B02,16,50,15. Tổng lợi nhuận kế toán trước thuế (50 = 30 + 40)
-B02,17,51,16. Chi phí thuế TNDN hiện hành
-B02,18,52,17. Chi phí thuế TNDN hoãn lại
-B02,19,60,18. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 - 51 - 52)
-B02,20,70,19. Lãi cơ bản trên cổ phiếu (*)
-B02,21,71,20. Lãi suy giảm trên cổ phiếu (*)
-B03,1,01,"1. Tiền thu từ bán hàng, cung cấp dịch vụ và doanh thu khác"
-B03,2,02,2. Tiền chi trả cho người cung cấp hàng hóa và dịch vụ
-B03,3,03,3. Tiền chi trả cho người lao động
-B03,4,04,4. Chi phí đi vay đã trả
-B03,5,05,5. Thuế thu nhập doanh nghiệp đã nộp
-B03,6,06,6. Tiền thu khác từ hoạt động kinh doanh
-B03,7,07,7. Tiền chi khác cho hoạt động kinh doanh
-B03,8,20,Lưu chuyển tiền thuần từ hoạt động kinh doanh
-B03,9,21,"1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác"
-B03,10,22,"2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác"
-B03,11,23,"3. Tiền chi cho vay, mua các công cụ nợ của đơn vị khác"
-B03,12,24,"4. Tiền thu hồi cho vay, bán lại các công cụ nợ của đơn vị khác"
-B03,13,25,5. Tiền chi đầu tư góp vốn vào đơn vị khác
-B03,14,26,6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác
-B03,15,27,"7. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia"
-B03,16,30,Lưu chuyển tiền thuần từ hoạt động đầu tư
-B03,17,31,"1. Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu"
-B03,18,32,"2. Tiền trả lại vốn góp cho các chủ sở hữu, mua lại cổ phiếu đã phát hành"
-B03,19,33,3. Tiền thu từ đi vay
-B03,20,34,4. Tiền trả nợ gốc vay
-B03,21,35,5. Tiền trả nợ gốc thuê tài chính
-B03,22,36,"6. Cổ tức, lợi nhuận đã trả cho chủ sở hữu"
-B03,23,40,Lưu chuyển tiền thuần từ hoạt động tài chính
-B03,24,50,Lưu chuyển tiền thuần trong kỳ (50 = 20 + 30 + 40)
-B03,25,60,Tiền và tương đương tiền đầu kỳ
-B03,26,61,Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ
-B03,27,70,Tiền và tương đương tiền cuối kỳ (70 = 50 + 60 + 61)
+﻿Mẫu báo cáo,Thứ tự,Mã số,Tên chỉ tiêu,Dòng tổng,Công thức,Ghi âm,Chỉ tiêu cấp trên
+B01,1,100,A - TÀI SẢN NGẮN HẠN,Có,110 + 120 + 130 + 140 + 150 + 160,Không,""
+B01,2,110,I. Tiền và các khoản tương đương tiền,Có,111 + 112,Không,100
+B01,3,111,1. Tiền,Không,"",Không,110
+B01,4,112,2. Các khoản tương đương tiền,Không,"",Không,110
+B01,5,120,II. Đầu tư tài chính ngắn hạn,Có,121 + 122 + 123 + 124 + 125 + 126,Không,100
+B01,6,121,1. Chứng khoán kinh doanh,Không,"",Không,120
+B01,7,122,2. Dự phòng giảm giá chứng khoán kinh doanh (*),Không,"",Có,120
+B01,8,123,3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn,Không,"",Không,120
+B01,9,124,4. Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn (*),Không,"",Có,120
+B01,10,125,5. Đầu tư ngắn hạn khác,Không,"",Không,120
+B01,11,126,6. Dự phòng tổn thất các khoản đầu tư ngắn hạn khác (*),Không,"",Có,120
+B01,12,130,III. Các khoản phải thu ngắn hạn,Có,131 + 132 + 133 + 134 + 135 + 136 + 137,Không,100
+B01,13,131,1. Phải thu ngắn hạn của khách hàng,Không,"",Không,130
+B01,14,132,2. Trả trước cho người bán ngắn hạn,Không,"",Không,130
+B01,15,133,3. Phải thu nội bộ ngắn hạn,Không,"",Không,130
+B01,16,134,4. Phải thu theo tiến độ hợp đồng xây dựng,Không,"",Không,130
+B01,17,135,5. Phải thu ngắn hạn khác,Không,"",Không,130
+B01,18,136,6. Dự phòng phải thu ngắn hạn khó đòi (*),Không,"",Có,130
+B01,19,137,7. Tài sản thiếu chờ xử lý,Không,"",Không,130
+B01,20,140,IV. Hàng tồn kho,Có,141 + 142,Không,100
+B01,21,141,1. Hàng tồn kho,Không,"",Không,140
+B01,22,142,2. Dự phòng giảm giá hàng tồn kho (*),Không,"",Có,140
+B01,23,150,V. Tài sản sinh học ngắn hạn,Có,151 + 152 + 153,Không,100
+B01,24,151,1. Súc vật nuôi lấy sản phẩm một lần ngắn hạn,Không,"",Không,150
+B01,25,152,2. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn,Không,"",Không,150
+B01,26,153,3. Dự phòng tổn thất tài sản sinh học ngắn hạn (*),Không,"",Có,150
+B01,27,160,VI. Tài sản ngắn hạn khác,Có,161 + 162 + 163 + 164 + 165,Không,100
+B01,28,161,1. Chi phí chờ phân bổ ngắn hạn,Không,"",Không,160
+B01,29,162,2. Thuế GTGT được khấu trừ,Không,"",Không,160
+B01,30,163,3. Thuế và các khoản khác phải thu Nhà nước,Không,"",Không,160
+B01,31,164,4. Giao dịch mua bán lại trái phiếu Chính phủ,Không,"",Không,160
+B01,32,165,5. Tài sản ngắn hạn khác,Không,"",Không,160
+B01,33,200,B - TÀI SẢN DÀI HẠN,Có,210 + 220 + 230 + 240 + 250 + 260 + 270,Không,""
+B01,34,210,I. Các khoản phải thu dài hạn,Có,211 + 212 + 213 + 214 + 215 + 216,Không,200
+B01,35,211,1. Phải thu dài hạn của khách hàng,Không,"",Không,210
+B01,36,212,2. Trả trước cho người bán dài hạn,Không,"",Không,210
+B01,37,213,3. Vốn kinh doanh ở đơn vị trực thuộc,Không,"",Không,210
+B01,38,214,4. Phải thu nội bộ dài hạn,Không,"",Không,210
+B01,39,215,5. Phải thu dài hạn khác,Không,"",Không,210
+B01,40,216,6. Dự phòng phải thu dài hạn khó đòi (*),Không,"",Có,210
+B01,41,220,II. Tài sản cố định,Có,221 + 224 + 227,Không,200
+B01,42,221,1. Tài sản cố định hữu hình,Có,222 + 223,Không,220
+B01,43,222,- Nguyên giá,Không,"",Không,221
+B01,44,223,- Giá trị hao mòn lũy kế (*),Không,"",Có,221
+B01,45,224,2. Tài sản cố định thuê tài chính,Có,225 + 226,Không,220
+B01,46,225,- Nguyên giá,Không,"",Không,224
+B01,47,226,- Giá trị hao mòn lũy kế (*),Không,"",Có,224
+B01,48,227,3. Tài sản cố định vô hình,Có,228 + 229,Không,220
+B01,49,228,- Nguyên giá,Không,"",Không,227
+B01,50,229,- Giá trị hao mòn lũy kế (*),Không,"",Có,227
+B01,51,230,III. Tài sản sinh học dài hạn,Có,231 + 236 + 237 + 238,Không,200
+B01,52,231,1. Súc vật nuôi cho sản phẩm định kỳ,Có,232 + 233,Không,230
+B01,53,232,a) Súc vật nuôi cho sản phẩm định kỳ chưa đến giai đoạn trưởng thành,Không,"",Không,231
+B01,54,233,b) Súc vật nuôi cho sản phẩm định kỳ đến giai đoạn trưởng thành,Có,234 + 235,Không,231
+B01,55,234,- Nguyên giá,Không,"",Không,233
+B01,56,235,- Giá trị khấu hao lũy kế (*),Không,"",Có,233
+B01,57,236,2. Súc vật nuôi lấy sản phẩm một lần dài hạn,Không,"",Không,230
+B01,58,237,3. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn,Không,"",Không,230
+B01,59,238,4. Dự phòng tổn thất tài sản sinh học dài hạn (*),Không,"",Có,230
+B01,60,240,IV. Bất động sản đầu tư,Có,241 + 242,Không,200
+B01,61,241,- Nguyên giá,Không,"",Không,240
+B01,62,242,- Giá trị hao mòn lũy kế (*),Không,"",Có,240
+B01,63,250,V. Tài sản dở dang dài hạn,Có,251 + 252,Không,200
+B01,64,251,"1. Chi phí sản xuất, kinh doanh dở dang dài hạn",Không,"",Không,250
+B01,65,252,2. Chi phí xây dựng cơ bản dở dang,Không,"",Không,250
+B01,66,260,VI. Đầu tư tài chính dài hạn,Có,261 + 262 + 263 + 264 + 265 + 266,Không,200
+B01,67,261,1. Đầu tư vào công ty con,Không,"",Không,260
+B01,68,262,"2. Đầu tư vào công ty liên doanh, liên kết",Không,"",Không,260
+B01,69,263,3. Đầu tư góp vốn vào đơn vị khác,Không,"",Không,260
+B01,70,264,4. Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn (*),Không,"",Có,260
+B01,71,265,5. Đầu tư nắm giữ đến ngày đáo hạn dài hạn,Không,"",Không,260
+B01,72,266,6. Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn (*),Không,"",Có,260
+B01,73,270,VII. Tài sản dài hạn khác,Có,271 + 272 + 273 + 274,Không,200
+B01,74,271,1. Chi phí chờ phân bổ dài hạn,Không,"",Không,270
+B01,75,272,2. Tài sản thuế thu nhập hoãn lại,Không,"",Không,270
+B01,76,273,"3. Thiết bị, vật tư, phụ tùng thay thế dài hạn",Không,"",Không,270
+B01,77,274,4. Tài sản dài hạn khác,Không,"",Không,270
+B01,78,280,TỔNG CỘNG TÀI SẢN (280 = 100 + 200),Có,100 + 200,Không,""
+B01,79,300,C - NỢ PHẢI TRẢ,Có,310 + 330,Không,""
+B01,80,310,I. Nợ ngắn hạn,Có,311 + 312 + 313 + 314 + 315 + 316 + 317 + 318 + 319 + 320 + 321 + 322 + 323 + 324 + 325,Không,300
+B01,81,311,1. Phải trả người bán ngắn hạn,Không,"",Không,310
+B01,82,312,2. Người mua trả tiền trước ngắn hạn,Không,"",Không,310
+B01,83,313,"3. Phải trả cổ tức, lợi nhuận",Không,"",Không,310
+B01,84,314,4. Thuế và các khoản phải nộp Nhà nước ngắn hạn,Không,"",Không,310
+B01,85,315,5. Phải trả người lao động,Không,"",Không,310
+B01,86,316,6. Chi phí phải trả ngắn hạn,Không,"",Không,310
+B01,87,317,7. Phải trả nội bộ ngắn hạn,Không,"",Không,310
+B01,88,318,8. Phải trả theo tiến độ hợp đồng xây dựng ngắn hạn,Không,"",Không,310
+B01,89,319,9. Doanh thu chờ phân bổ ngắn hạn,Không,"",Không,310
+B01,90,320,10. Phải trả ngắn hạn khác,Không,"",Không,310
+B01,91,321,11. Vay và nợ thuê tài chính ngắn hạn,Không,"",Không,310
+B01,92,322,12. Dự phòng phải trả ngắn hạn,Không,"",Không,310
+B01,93,323,"13. Quỹ khen thưởng, phúc lợi",Không,"",Không,310
+B01,94,324,14. Quỹ bình ổn giá,Không,"",Không,310
+B01,95,325,15. Giao dịch mua bán lại trái phiếu Chính phủ,Không,"",Không,310
+B01,96,330,II. Nợ dài hạn,Có,331 + 332 + 333 + 334 + 335 + 336 + 337 + 338 + 339 + 340 + 341 + 342 + 343 + 344,Không,300
+B01,97,331,1. Phải trả người bán dài hạn,Không,"",Không,330
+B01,98,332,2. Người mua trả tiền trước dài hạn,Không,"",Không,330
+B01,99,333,3. Thuế và các khoản phải nộp Nhà nước dài hạn,Không,"",Không,330
+B01,100,334,4. Chi phí phải trả dài hạn,Không,"",Không,330
+B01,101,335,5. Phải trả nội bộ về vốn kinh doanh,Không,"",Không,330
+B01,102,336,6. Phải trả nội bộ dài hạn,Không,"",Không,330
+B01,103,337,7. Doanh thu chờ phân bổ dài hạn,Không,"",Không,330
+B01,104,338,8. Phải trả dài hạn khác,Không,"",Không,330
+B01,105,339,9. Vay và nợ thuê tài chính dài hạn,Không,"",Không,330
+B01,106,340,10. Trái phiếu chuyển đổi,Không,"",Không,330
+B01,107,341,11. Cổ phiếu ưu đãi,Không,"",Không,330
+B01,108,342,12. Thuế thu nhập hoãn lại phải trả,Không,"",Không,330
+B01,109,343,13. Dự phòng phải trả dài hạn,Không,"",Không,330
+B01,110,344,14. Quỹ phát triển khoa học và công nghệ,Không,"",Không,330
+B01,111,400,D - VỐN CHỦ SỞ HỮU,Có,411 + 412 + 413 + 414 + 415 + 416 + 417 + 418 + 419 + 420,Không,""
+B01,112,411,1. Vốn góp của chủ sở hữu,Có,411a + 411b,Không,400
+B01,113,411a,- Cổ phiếu phổ thông có quyền biểu quyết,Không,"",Không,411
+B01,114,411b,- Cổ phiếu ưu đãi,Không,"",Không,411
+B01,115,412,2. Thặng dư vốn,Không,"",Không,400
+B01,116,413,3. Quyền chọn chuyển đổi trái phiếu,Không,"",Không,400
+B01,117,414,4. Vốn khác của chủ sở hữu,Không,"",Không,400
+B01,118,415,5. Cổ phiếu mua lại của chính mình (*),Không,"",Có,400
+B01,119,416,6. Chênh lệch đánh giá lại tài sản,Không,"",Không,400
+B01,120,417,7. Chênh lệch tỷ giá hối đoái,Không,"",Không,400
+B01,121,418,8. Quỹ đầu tư phát triển,Không,"",Không,400
+B01,122,419,9. Quỹ khác thuộc vốn chủ sở hữu,Không,"",Không,400
+B01,123,420,10. Lợi nhuận sau thuế chưa phân phối,Có,420a + 420b,Không,400
+B01,124,420a,- LNST chưa phân phối lũy kế đến cuối kỳ trước,Không,"",Không,420
+B01,125,420b,- LNST chưa phân phối kỳ này,Không,"",Không,420
+B01,126,440,TỔNG CỘNG NGUỒN VỐN (440 = 300 + 400),Có,300 + 400,Không,""
+B02,1,01,1. Doanh thu bán hàng và cung cấp dịch vụ,Không,"",Không,""
+B02,2,02,2. Các khoản giảm trừ doanh thu,Không,"",Không,""
+B02,3,10,3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 - 02),Có,01 - 02,Không,""
+B02,4,11,4. Giá vốn hàng bán,Không,"",Không,""
+B02,5,20,5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (20 = 10 - 11),Có,10 - 11,Không,""
+B02,6,21,"6. Lãi/lỗ của hoạt động bán, thanh lý bất động sản đầu tư",Không,"",Không,""
+B02,7,22,7. Doanh thu hoạt động tài chính,Không,"",Không,""
+B02,8,23,8. Chi phí tài chính,Không,"",Không,""
+B02,9,24,- Trong đó: Chi phí đi vay,Không,"",Không,""
+B02,10,25,9. Chi phí bán hàng,Không,"",Không,""
+B02,11,26,10. Chi phí quản lý doanh nghiệp,Không,"",Không,""
+B02,12,30,11. Lợi nhuận thuần từ hoạt động kinh doanh {30 = 20 + 21 + 22 - (23 + 25 + 26)},Có,20 + 21 + 22 - 23 - 25 - 26,Không,""
+B02,13,31,12. Thu nhập khác,Không,"",Không,""
+B02,14,32,13. Chi phí khác,Không,"",Không,""
+B02,15,40,14. Lợi nhuận khác (40 = 31 - 32),Có,31 - 32,Không,""
+B02,16,50,15. Tổng lợi nhuận kế toán trước thuế (50 = 30 + 40),Có,30 + 40,Không,""
+B02,17,51,16. Chi phí thuế TNDN hiện hành,Không,"",Không,""
+B02,18,52,17. Chi phí thuế TNDN hoãn lại,Không,"",Không,""
+B02,19,60,18. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 - 51 - 52),Có,50 - 51 - 52,Không,""
+B02,20,70,19. Lãi cơ bản trên cổ phiếu (*),Không,"",Không,""
+B02,21,71,20. Lãi suy giảm trên cổ phiếu (*),Không,"",Không,""
+B03,1,01,"1. Tiền thu từ bán hàng, cung cấp dịch vụ và doanh thu khác",Không,"",Không,""
+B03,2,02,2. Tiền chi trả cho người cung cấp hàng hóa và dịch vụ,Không,"",Không,""
+B03,3,03,3. Tiền chi trả cho người lao động,Không,"",Không,""
+B03,4,04,4. Chi phí đi vay đã trả,Không,"",Không,""
+B03,5,05,5. Thuế thu nhập doanh nghiệp đã nộp,Không,"",Không,""
+B03,6,06,6. Tiền thu khác từ hoạt động kinh doanh,Không,"",Không,""
+B03,7,07,7. Tiền chi khác cho hoạt động kinh doanh,Không,"",Không,""
+B03,8,20,Lưu chuyển tiền thuần từ hoạt động kinh doanh,Có,01 + 02 + 03 + 04 + 05 + 06 + 07,Không,""
+B03,9,21,"1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác",Không,"",Không,""
+B03,10,22,"2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác",Không,"",Không,""
+B03,11,23,"3. Tiền chi cho vay, mua các công cụ nợ của đơn vị khác",Không,"",Không,""
+B03,12,24,"4. Tiền thu hồi cho vay, bán lại các công cụ nợ của đơn vị khác",Không,"",Không,""
+B03,13,25,5. Tiền chi đầu tư góp vốn vào đơn vị khác,Không,"",Không,""
+B03,14,26,6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác,Không,"",Không,""
+B03,15,27,"7. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia",Không,"",Không,""
+B03,16,30,Lưu chuyển tiền thuần từ hoạt động đầu tư,Có,21 + 22 + 23 + 24 + 25 + 26 + 27,Không,""
+B03,17,31,"1. Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu",Không,"",Không,""
+B03,18,32,"2. Tiền trả lại vốn góp cho các chủ sở hữu, mua lại cổ phiếu đã phát hành",Không,"",Không,""
+B03,19,33,3. Tiền thu từ đi vay,Không,"",Không,""
+B03,20,34,4. Tiền trả nợ gốc vay,Không,"",Không,""
+B03,21,35,5. Tiền trả nợ gốc thuê tài chính,Không,"",Không,""
+B03,22,36,"6. Cổ tức, lợi nhuận đã trả cho chủ sở hữu",Không,"",Không,""
+B03,23,40,Lưu chuyển tiền thuần từ hoạt động tài chính,Có,31 + 32 + 33 + 34 + 35 + 36,Không,""
+B03,24,50,Lưu chuyển tiền thuần trong kỳ (50 = 20 + 30 + 40),Có,20 + 30 + 40,Không,""
+B03,25,60,Tiền và tương đương tiền đầu kỳ,Không,"",Không,""
+B03,26,61,Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ,Không,"",Không,""
+B03,27,70,Tiền và tương đương tiền cuối kỳ (70 = 50 + 60 + 61),Có,50 + 60 + 61,Không,""

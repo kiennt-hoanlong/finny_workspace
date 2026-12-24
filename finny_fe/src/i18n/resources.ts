@@ -2,6 +2,7 @@ import enAccessReview from './locales/en/access-review.json';
 import enAccount from './locales/en/account.json';
 import enAccountingPolicy from './locales/en/accounting-policy.json';
 import enApproval from './locales/en/approval.json';
+import enCashFlowMapping from './locales/en/cash-flow-mapping.json';
 import enCashFlow from './locales/en/cash-flow.json';
 import enCashSource from './locales/en/cash-source.json';
 import enCommon from './locales/en/common.json';
@@ -22,6 +23,7 @@ import enPayrollImport from './locales/en/payroll-import.json';
 import enProfile from './locales/en/profile.json';
 import enProject from './locales/en/project.json';
 import enReconciliation from './locales/en/reconciliation.json';
+import enReportLine from './locales/en/report-line.json';
 import enRole from './locales/en/role.json';
 import enSampleEntry from './locales/en/sample-entry.json';
 import enUser from './locales/en/user.json';
@@ -30,6 +32,7 @@ import viAccessReview from './locales/vi/access-review.json';
 import viAccount from './locales/vi/account.json';
 import viAccountingPolicy from './locales/vi/accounting-policy.json';
 import viApproval from './locales/vi/approval.json';
+import viCashFlowMapping from './locales/vi/cash-flow-mapping.json';
 import viCashFlow from './locales/vi/cash-flow.json';
 import viCashSource from './locales/vi/cash-source.json';
 import viCommon from './locales/vi/common.json';
@@ -50,6 +53,7 @@ import viPayrollImport from './locales/vi/payroll-import.json';
 import viProfile from './locales/vi/profile.json';
 import viProject from './locales/vi/project.json';
 import viReconciliation from './locales/vi/reconciliation.json';
+import viReportLine from './locales/vi/report-line.json';
 import viRole from './locales/vi/role.json';
 import viSampleEntry from './locales/vi/sample-entry.json';
 import viUser from './locales/vi/user.json';
@@ -87,6 +91,8 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     numberingRule: viNumberingRule,
     sampleEntry: viSampleEntry,
     defaultAccount: viDefaultAccount,
+    reportLine: viReportLine,
+    cashFlowMapping: viCashFlowMapping,
   },
   en: {
     common: enCommon,
@@ -117,5 +123,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     numberingRule: enNumberingRule,
     sampleEntry: enSampleEntry,
     defaultAccount: enDefaultAccount,
+    reportLine: enReportLine,
+    cashFlowMapping: enCashFlowMapping,
   },
 };

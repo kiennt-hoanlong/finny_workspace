@@ -81,7 +81,8 @@ export const composeSampleEntryValues = (row: {
   })),
 });
 
-export const toSampleEntryView = (row: TSampleEntryRow): ISampleEntry => ({
+/** Every field but where the cash lines go, which is read from the mapping of UC 4.19. */
+export const toSampleEntryView = (row: TSampleEntryRow): Omit<ISampleEntry, 'cashFlowTargets'> => ({
   id: row.id,
   code: row.code,
   name: row.name,

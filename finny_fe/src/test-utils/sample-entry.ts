@@ -1,4 +1,4 @@
-import { ECatalogStatus, EEntryAmountMethod } from '@finny/shared';
+import { ECashFlowClassification, ECatalogStatus, EEntryAmountMethod } from '@finny/shared';
 
 import type { ISampleEntry } from '@finny/shared';
 
@@ -28,6 +28,12 @@ export const makeSampleEntry = (overrides: Partial<ISampleEntry> = {}): ISampleE
       creditAccount: { id: 'acc-1111', code: '1111', name: 'Tiền Việt Nam' },
       amountMethod: EEntryAmountMethod.VatAmount,
       description: null,
+    },
+  ],
+  cashFlowTargets: [
+    {
+      classification: ECashFlowClassification.Classified,
+      indicator: { id: 'rl-02', code: '02', name: 'Tiền chi trả cho người cung cấp' },
     },
   ],
   updatedAt: '2026-12-20T08:00:00.000Z',

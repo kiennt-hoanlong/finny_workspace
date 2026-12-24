@@ -99,6 +99,12 @@ Ngoại lệ đã có: migration `add_sessions` xoá cột `users.refreshTokenHa
 
 Không sửa file migration đã merge. Cần đổi thì viết migration mới.
 
+Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
+
+```bash
+docker compose logs postgres 2>&1 | grep 'nap-san-'
+```
+
 ## 6. Các kiểm tra CI liên quan
 
 | Job | Ở đâu | Kiểm gì |

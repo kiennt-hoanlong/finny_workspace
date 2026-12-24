@@ -14,6 +14,7 @@ import {
 
 import { composeRefText, getSampleEntryActions } from '../sample-entry-view';
 import { SAMPLE_ENTRY_SORT_KEYS } from '../search-params';
+import { SampleEntryCashFlowTargets } from './sample-entry-cash-flow';
 import { SampleEntrySortHeader } from './sample-entry-sort-header';
 import styles from './sample-entry.module.css';
 
@@ -43,9 +44,9 @@ const ACTION_KEYS: Record<TSampleEntryAction, string> = {
 };
 
 /**
- * The entries (4.11 bước 1; Figma a5): code, name, voucher type, expense item, number of lines,
- * "Nạp sẵn" or "Tự thêm", status, then "Ngừng dùng" or "Dùng lại" and "Xóa". The code opens the
- * detail, where "Sửa" is.
+ * The entries (4.11 bước 1; Figma a5): code, name, voucher type, expense item, cash flow lines
+ * (issue #55), number of lines, "Nạp sẵn" or "Tự thêm", status, then "Ngừng dùng" or "Dùng lại" and
+ * "Xóa". The code opens the detail, where "Sửa" is.
  */
 export const SampleEntryTable = ({
   rows,
@@ -82,6 +83,9 @@ export const SampleEntryTable = ({
             <GridCell>{row.name}</GridCell>
             <GridCell>{row.voucherType?.name}</GridCell>
             <GridCell>{composeRefText(row.expenseItem)}</GridCell>
+            <GridCell>
+              <SampleEntryCashFlowTargets targets={row.cashFlowTargets} />
+            </GridCell>
             <GridCell type="number">{row.lines.length}</GridCell>
             <GridCell type="status">
               <Badge variant={row.isSeeded ? 'secondary' : 'outline'}>

@@ -16,6 +16,7 @@ import {
 } from '@mindra-ui';
 
 import { composeRefText } from '../sample-entry-view';
+import { SampleEntryCashFlowTargets } from './sample-entry-cash-flow';
 import styles from './sample-entry.module.css';
 
 import type { ISampleEntry } from '@finny/shared';
@@ -68,6 +69,14 @@ export const SampleEntryDetailDialog = ({
             <dd className={styles.factValue}>{value}</dd>
           </div>
         ))}
+        {entry.cashFlowTargets.length > 0 ? (
+          <div className={styles.fact}>
+            <dt className={styles.factLabel}>{t('field.cashFlowTargets')}</dt>
+            <dd className={styles.factValue}>
+              <SampleEntryCashFlowTargets targets={entry.cashFlowTargets} />
+            </dd>
+          </div>
+        ) : null}
         <dt className={styles.factLabel}>{t('column.origin')}</dt>
         <dd className={styles.factValue}>
           <Badge variant="secondary">{t(entry.isSeeded ? 'origin.SEEDED' : 'origin.CUSTOM')}</Badge>

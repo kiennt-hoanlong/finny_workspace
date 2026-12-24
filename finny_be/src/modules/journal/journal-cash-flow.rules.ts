@@ -3,13 +3,8 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
 } from '@finny/shared';
+import { ICashFlowClass, isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { joinAccountCodes, splitIntoPairs } from './journal-pairs.rules';
-
-/** QT-78: the lines of 111, 112 and 113, and of every account under them, are cash lines. */
-const CASH_ACCOUNT_PREFIXES: readonly string[] = ['111', '112', '113'];
-
-export const isCashAccount = (accountCode: string): boolean =>
-  CASH_ACCOUNT_PREFIXES.some((prefix) => accountCode.startsWith(prefix));
 
 /** A line of the entry as far as its cash lines are concerned. Amounts are whole dong. */
 export interface ICashFlowSourceLine {
@@ -69,79 +64,6 @@ export const splitCashFlowParts = (lines: readonly ICashFlowSourceLine[]): ICash
       ];
     })
     .sort((a, b) => a.cashLineNo - b.cashLineNo || a.contraLineNo - b.contraLineNo);
-};
-
-/** A row of the FIN-02 table that ties a contra account to a B03 line (FIN-02 QT-90). */
-export interface ICashFlowMappingRow {
-  id: string;
-  direction: ECashFlowDirection;
-  contraAccountId: string;
-  sampleEntryId: string | null;
-  reportLineId: string | null;
-  isExcluded: boolean;
-  /** What the row says, kept with the cash line since the row itself may be deleted. */
-  label: string | null;
-}
-
-/** Where a part goes on B03, and the row of FIN-02 that sent it there. */
-export interface ICashFlowClass {
-  classification: ECashFlowClassification;
-  /** Set exactly when `classification` is `CLASSIFIED`. */
-  indicatorId: string | null;
-  mappingRowId: string | null;
-  mappingLabel: string | null;
-}
-
-export interface ICashFlowMappingTable {
-  rows: readonly ICashFlowMappingRow[];
-  /** By account id: the account, then the one above it, up to the top of the chart. */
-  chains: ReadonlyMap<string, readonly string[]>;
-}
-
-const UNCLASSIFIED: ICashFlowClass = {
-  classification: ECashFlowClassification.Unclassified,
-  indicatorId: null,
-  mappingRowId: null,
-  mappingLabel: null,
-};
-
-/**
- * Data-design 3.6 step 2 (FIN-02 QT-90 d, L7): the row of the same direction made for the contra
- * account or an account above it, and for the template of the entry or for none. A row made for
- * the template wins; then the row of the account nearest the line. No row: "Chưa phân loại"
- * (FIN-02 QT-92).
- */
-export const classifyCashFlowPart = (
-  part: Pick<ICashFlowPart, 'direction' | 'contraAccountId'>,
-  table: ICashFlowMappingTable,
-  templateId: string | null,
-): ICashFlowClass => {
-  const chain = table.chains.get(part.contraAccountId) ?? [part.contraAccountId];
-  const depthOf = (accountId: string): number => chain.indexOf(accountId);
-  const fitsTemplate = (row: ICashFlowMappingRow): boolean =>
-    row.sampleEntryId === null || row.sampleEntryId === templateId;
-  const [best] = table.rows
-    .filter(
-      (row) =>
-        row.direction === part.direction && depthOf(row.contraAccountId) >= 0 && fitsTemplate(row),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.sampleEntryId !== null) - Number(a.sampleEntryId !== null) ||
-        depthOf(a.contraAccountId) - depthOf(b.contraAccountId),
-    );
-  if (best === undefined) return UNCLASSIFIED;
-  const found = { mappingRowId: best.id, mappingLabel: best.label };
-  if (best.isExcluded) {
-    return { ...found, classification: ECashFlowClassification.Excluded, indicatorId: null };
-  }
-  return best.reportLineId === null
-    ? { ...UNCLASSIFIED, ...found }
-    : {
-        ...found,
-        classification: ECashFlowClassification.Classified,
-        indicatorId: best.reportLineId,
-      };
 };
 
 export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {}

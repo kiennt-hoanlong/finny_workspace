@@ -7,6 +7,7 @@ import { DefaultAccountsModule } from '../default-accounts/default-accounts.modu
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SampleEntriesModule } from '../sample-entries/sample-entries.module';
 import { UsersModule } from '../users/users.module';
+import { AccountChainsModule } from './account-chains.module';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import { AccountLinksService } from './account-links.service';
 import { AccountReadsService } from './account-reads.service';
@@ -23,6 +24,7 @@ import { AccountsController } from './accounts.controller';
     AccessControlModule,
     NotificationsModule,
     AccountingRegulationsModule,
+    AccountChainsModule,
     forwardRef(() => SampleEntriesModule),
     forwardRef(() => DefaultAccountsModule),
   ],
@@ -34,6 +36,6 @@ import { AccountsController } from './accounts.controller';
     AccountControlNoticesService,
     AccountLinksService,
   ],
-  exports: [AccountLinksService],
+  exports: [AccountLinksService, AccountChainsModule],
 })
 export class AccountsModule {}

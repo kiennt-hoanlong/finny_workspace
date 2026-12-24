@@ -101,7 +101,7 @@ interface ISampleEntryFormFieldsProps {
   isCodeLocked: boolean;
 }
 
-/** Bảng 4.11a rows 1 to 6 in the order of Figma a1; row 7 comes with UC 4.19. */
+/** Bảng 4.11a rows 1 to 6 in the order of Figma a1; row 7 is `SampleEntryCashFlowField`. */
 export const SampleEntryFormFields = ({
   form,
   errorOf,

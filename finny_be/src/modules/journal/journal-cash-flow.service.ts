@@ -6,9 +6,9 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { classifyCashFlowPart } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import {
   applyCashFlowChoices,
-  classifyCashFlowPart,
   groupCashFlowParts,
   ICashFlowChoice,
   ICashFlowGroup,

@@ -1,0 +1,114 @@
+{
+  "page": {
+    "title": "Cash flow line mapping",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "current": "Cash flow mapping",
+    "cardTitle": "Mapping",
+    "shared": "Shared by every legal entity"
+  },
+  "filter": {
+    "search": "Search by contra account code",
+    "searchField": "The search box",
+    "direction": "Direction",
+    "indicator": "Line",
+    "all": "All"
+  },
+  "column": {
+    "direction": "Direction",
+    "contraAccount": "Contra account",
+    "sampleEntry": "Sample transaction",
+    "indicator": "Line",
+    "origin": "Source",
+    "updatedBy": "Last changed by",
+    "actions": "Actions"
+  },
+  "direction": {
+    "IN": "Cash in",
+    "OUT": "Cash out"
+  },
+  "target": {
+    "excluded": "Not counted",
+    "unclassified": "Not classified",
+    "indicator": "line {{code}}"
+  },
+  "badge": {
+    "seeded": "Preloaded",
+    "custom": "Added"
+  },
+  "action": {
+    "add": "Add row",
+    "tryOut": "Try a lookup",
+    "lookUp": "Show line",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteRow": "Delete row",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "empty": {
+    "filtered": "No matching row"
+  },
+  "lookup": {
+    "title": "Try a lookup",
+    "hint": "For viewing only, nothing is saved",
+    "result": "Line to be assigned",
+    "matched": "Matching row"
+  },
+  "dialog": {
+    "addTitle": "Add a mapping row",
+    "editTitle": "Edit a mapping row",
+    "description": "Cash lines posted from now on use the new mapping. Cash lines already posted keep their line.",
+    "deleteQuestion": "Delete the mapping row {{row}}?",
+    "deleteConsequence": "Cash lines posted afterwards will use a more general row"
+  },
+  "field": {
+    "direction": "Direction",
+    "directionPlaceholder": "Choose a direction",
+    "contraAccount": "Contra account",
+    "contraAccountHint": "Shared accounts in use only",
+    "sampleEntry": "Sample transaction",
+    "sampleEntryNone": "No sample transaction",
+    "indicator": "Line",
+    "indicatorPlaceholder": "Choose a line"
+  },
+  "notice": {
+    "added": "Added the mapping row {{row}} to {{target}}",
+    "saved": "Changed the row {{row}} to {{target}}",
+    "deleted": "Deleted the mapping row {{row}}"
+  },
+  "pagination": {
+    "total": "{{total}} mapping rows",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page"
+  },
+  "error": {
+    "cut": "{{field}} takes at most {{max}} characters, the rest was cut. Check it again",
+    "connectionLost": "Finny could not be reached. Nothing was saved. Check the network, then press Save again",
+    "WORKING_COMPANY_CHANGED": "You have moved to another legal entity. Open the form again at the one to save in",
+    "required": {
+      "direction": "No direction chosen. Choose Cash in or Cash out",
+      "contraAccountId": "No contra account chosen. Choose an account",
+      "indicatorId": "No Line chosen. Choose a Line"
+    },
+    "CASH_FLOW_MAPPING_TAKEN": "There is already a row {{direction}}, account {{account}}, sample transaction {{entry}}. Edit the existing row",
+    "CASH_FLOW_MAPPING_TAKEN_NO_ENTRY": "There is already a row {{direction}}, account {{account}}, no sample transaction. Edit the existing row",
+    "CASH_FLOW_MAPPING_ACCOUNT_PRIVATE": "Account {{account}} belongs to {{company}} alone. Choose a shared account",
+    "CASH_FLOW_MAPPING_LINE_IS_TOTAL": "Line {{line}} is a total. Choose a detail line",
+    "CASH_FLOW_MAPPING_LINE_NOT_MAPPED": "Line {{line}} takes no mapping row. Choose a detail line",
+    "CASH_FLOW_MAPPING_ENTRY_MISMATCH": "Sample transaction {{entry}} has no cash line with contra account {{account}}. Choose another one or leave it empty",
+    "CASH_FLOW_MAPPING_ACCOUNT_INACTIVE": "Account {{account}} is no longer in use. Choose an account in use",
+    "CASH_FLOW_MAPPING_ENTRY_INACTIVE": "Sample transaction {{entry}} is no longer in use. Choose one in use",
+    "CASH_FLOW_MAPPING_LOCKED": "This item is locked or preloaded, so it cannot be changed. Leave it as it is",
+    "CASH_FLOW_MAPPING_SEEDED": "A preloaded row cannot be deleted. Edit the line of the row",
+    "CASH_FLOW_MAPPING_CHANGED": "The mapping row {{row}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "CASH_FLOW_MAPPING_CHANGED_NO_ROLE": "The mapping row {{row}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "CASH_FLOW_MAPPING_CHANGED_BY_YOU": "You changed the mapping row {{row}} in another browser tab at {{time}}. Reload the page to see the latest version",
+    "CASH_FLOW_MAPPING_REMOVED": "The mapping row {{row}} was deleted by {{name}}, {{role}}, at {{time}}. Reload the page",
+    "CASH_FLOW_MAPPING_REMOVED_NO_ROLE": "The mapping row {{row}} was deleted by {{name}} at {{time}}. Reload the page"
+  }
+}

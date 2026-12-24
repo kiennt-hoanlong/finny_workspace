@@ -1,0 +1,150 @@
+{
+  "page": {
+    "title": "Chỉ tiêu báo cáo",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "linesTitle": "Chỉ tiêu của {{template}}",
+    "shared": "Dùng chung cho mọi pháp nhân"
+  },
+  "template": {
+    "label": "Mẫu báo cáo",
+    "B01": "B01 Báo cáo tình hình tài chính",
+    "B02": "B02 Báo cáo kết quả hoạt động kinh doanh",
+    "B03": "B03 Báo cáo lưu chuyển tiền tệ"
+  },
+  "mapping": {
+    "hint": "Phương pháp trực tiếp. Chỉ tiêu chi tiết lấy theo",
+    "link": "Bảng nối chỉ tiêu lưu chuyển tiền"
+  },
+  "filter": {
+    "search": "Tìm theo mã số, tên chỉ tiêu",
+    "searchField": "Ô tìm",
+    "label": "Lọc chỉ tiêu",
+    "all": "Tất cả",
+    "unassigned": "Chưa có dòng gắn",
+    "total": "Dòng tổng",
+    "negative": "Ghi âm"
+  },
+  "column": {
+    "code": "Mã số",
+    "name": "Chỉ tiêu",
+    "isTotal": "Dòng tổng",
+    "formula": "Công thức",
+    "isNegative": "Ghi âm",
+    "accountCount": "Số dòng tài khoản đã gắn",
+    "account": "Tài khoản",
+    "method": "Cách lấy số",
+    "contraAccount": "Tài khoản đối ứng",
+    "sign": "Dấu",
+    "term": "Kỳ hạn",
+    "origin": "Nguồn",
+    "actions": "Thao tác"
+  },
+  "badge": {
+    "total": "Dòng tổng",
+    "negative": "Ghi âm",
+    "seeded": "Nạp sẵn",
+    "custom": "Tự thêm"
+  },
+  "accounts": {
+    "title": "Dòng gắn tài khoản của chỉ tiêu {{code}}",
+    "empty": "Chỉ tiêu {{code}} chưa có dòng gắn tài khoản",
+    "emptyAdd": "Chỉ tiêu {{code}} chưa có dòng gắn tài khoản. Bấm Thêm dòng để gắn",
+    "openingCash": "Chỉ tiêu 60 lấy Dư Nợ đầu kỳ của các tài khoản gắn vào chỉ tiêu 110 của B01",
+    "formula": "Công thức: {{formula}}",
+    "cashAccounts": "111; 112; 113"
+  },
+  "empty": {
+    "filtered": "Không tìm thấy chỉ tiêu phù hợp. Hãy đổi từ khóa hoặc bộ lọc"
+  },
+  "action": {
+    "add": "Thêm dòng",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "reload": "Tải lại"
+  },
+  "dialog": {
+    "addTitle": "Thêm dòng",
+    "editTitle": "Sửa dòng",
+    "description": "Thay đổi được đưa vào báo cáo ngoại lệ của tháng. Báo cáo tài chính đã lập giữ nguyên số đã lấy.",
+    "deleteQuestion": "Xóa dòng gắn tài khoản {{account}} khỏi chỉ tiêu {{line}}?",
+    "deleteConsequence": "Việc này không hoàn tác được"
+  },
+  "field": {
+    "line": "Chỉ tiêu",
+    "account": "Tài khoản",
+    "accountHint": "Chỉ tài khoản dùng chung Đang dùng",
+    "method": "Cách lấy số",
+    "methodPlaceholder": "Chọn cách lấy số",
+    "contraAccount": "Tài khoản đối ứng",
+    "sign": "Dấu",
+    "signPlaceholder": "Chọn dấu",
+    "term": "Kỳ hạn",
+    "termPlaceholder": "Chọn kỳ hạn",
+    "dualHint": "Tài khoản {{account}} là tài khoản lưỡng tính: chỉ chọn được cách lấy số chi tiết theo đối tác hoặc từng đối tượng"
+  },
+  "method": {
+    "DEBIT_BALANCE": "Dư Nợ",
+    "CREDIT_BALANCE": "Dư Có",
+    "NET_BALANCE": "Số dư thuần",
+    "DEBIT_TURNOVER": "Phát sinh Nợ",
+    "CREDIT_TURNOVER": "Phát sinh Có",
+    "DEBIT_BALANCE_BY_PARTNER": "Tổng dư Nợ chi tiết theo đối tác",
+    "CREDIT_BALANCE_BY_PARTNER": "Tổng dư Có chi tiết theo đối tác",
+    "DEBIT_BALANCE_BY_OBJECT": "Tổng dư Nợ chi tiết từng đối tượng",
+    "CREDIT_BALANCE_BY_OBJECT": "Tổng dư Có chi tiết từng đối tượng",
+    "DEBIT_BALANCE_BY_SUB_ACCOUNT": "Tổng dư Nợ từng tài khoản chi tiết",
+    "CREDIT_BALANCE_BY_SUB_ACCOUNT": "Tổng dư Có từng tài khoản chi tiết",
+    "CASH_FLOW_LINE": "Theo chỉ tiêu lưu chuyển tiền trên dòng tiền",
+    "OPENING_DEBIT_BALANCE": "Dư Nợ đầu kỳ",
+    "OPENING_CREDIT_BALANCE": "Dư Có đầu kỳ",
+    "OPENING_DEBIT_BALANCE_BY_PARTNER": "Tổng dư Nợ đầu kỳ chi tiết theo đối tác",
+    "OPENING_CREDIT_BALANCE_BY_PARTNER": "Tổng dư Có đầu kỳ chi tiết theo đối tác",
+    "DEBIT_TURNOVER_EXCL_CLOSING": "Phát sinh Nợ không kể kết chuyển",
+    "CREDIT_TURNOVER_EXCL_CLOSING": "Phát sinh Có không kể kết chuyển"
+  },
+  "sign": {
+    "PLUS": "Cộng",
+    "MINUS": "Trừ"
+  },
+  "term": {
+    "SHORT": "Ngắn hạn",
+    "LONG": "Dài hạn",
+    "CASH_EQUIVALENT": "Tương đương tiền",
+    "NONE": "Không tách"
+  },
+  "notice": {
+    "added": "Đã thêm dòng gắn tài khoản {{account}} vào chỉ tiêu {{line}} của {{template}}",
+    "saved": "Đã lưu dòng gắn tài khoản {{account}} của chỉ tiêu {{line}}",
+    "deleted": "Đã xóa dòng gắn tài khoản {{account}} khỏi chỉ tiêu {{line}}"
+  },
+  "error": {
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "WORKING_COMPANY_CHANGED": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
+    "required": {
+      "accountId": "Chưa chọn Tài khoản. Hãy chọn Tài khoản",
+      "method": "Chưa chọn Cách lấy số. Hãy chọn Cách lấy số",
+      "sign": "Chưa chọn Dấu. Hãy chọn Dấu",
+      "term": "Chưa chọn Kỳ hạn. Hãy chọn Kỳ hạn"
+    },
+    "REPORT_LINE_ACCOUNT_TAKEN": "Dòng này đã có trong chỉ tiêu. Hãy sửa dòng đã có",
+    "REPORT_LINE_ACCOUNT_METHOD_NOT_ALLOWED": "Tài khoản {{account}} là tài khoản lưỡng tính. Hãy chọn cách lấy số chi tiết theo đối tác hoặc từng đối tượng",
+    "REPORT_LINE_ACCOUNT_CONTRA_NOT_TURNOVER": "Tài khoản đối ứng chỉ dùng với cách lấy số phát sinh. Hãy bỏ tài khoản đối ứng hoặc đổi cách lấy số",
+    "REPORT_LINE_ACCOUNT_TERM_NOT_ALLOWED": "Tài khoản {{account}} không tách kỳ hạn. Hãy chọn Không tách",
+    "REPORT_LINE_ACCOUNT_CASH_EQUIVALENT": "Chỉ tài khoản 1281 chọn được Tương đương tiền. Hãy chọn kỳ hạn khác",
+    "REPORT_LINE_ACCOUNT_PRIVATE": "Tài khoản {{account}} là tài khoản riêng của {{company}}. Hãy chọn tài khoản dùng chung",
+    "REPORT_LINE_ACCOUNT_INACTIVE": "Tài khoản {{account}} đã ngừng dùng. Hãy chọn tài khoản đang dùng",
+    "REPORT_LINE_ACCOUNT_CONTRA_ON_B01": "Tài khoản đối ứng chỉ dùng cho B02, B03. Hãy bỏ tài khoản đối ứng",
+    "REPORT_LINE_ACCOUNT_CASH_FLOW_METHOD": "Cách lấy số Theo chỉ tiêu lưu chuyển tiền trên dòng tiền chỉ dùng cho B03. Hãy chọn cách lấy số khác",
+    "REPORT_LINE_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "REPORT_LINE_ACCOUNT_SEEDED": "Dòng gắn nạp sẵn không xóa được. Hãy sửa dòng này nếu cần đổi cách lấy số",
+    "REPORT_LINE_ACCOUNT_CHANGED": "Dòng gắn tài khoản {{account}} của chỉ tiêu {{line}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "REPORT_LINE_ACCOUNT_CHANGED_NO_ROLE": "Dòng gắn tài khoản {{account}} của chỉ tiêu {{line}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "REPORT_LINE_ACCOUNT_CHANGED_BY_YOU": "Bạn vừa đổi dòng gắn tài khoản {{account}} của chỉ tiêu {{line}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "REPORT_LINE_ACCOUNT_REMOVED": "Dòng gắn tài khoản {{account}} của chỉ tiêu {{line}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "REPORT_LINE_ACCOUNT_REMOVED_NO_ROLE": "Dòng gắn tài khoản {{account}} của chỉ tiêu {{line}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang"
+  }
+}

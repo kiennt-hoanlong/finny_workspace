@@ -2148,7 +2148,7 @@ model ReportLine {
   code       String         @db.VarChar(10)
   name       String
   sortOrder  Int
-  /// The line above this one in the tree; empty until the BA file has the column (database.md mục 6).
+  /// The line above this one in the tree of B01; always empty on B02 and B03 (QT-24 e).
   parentId   String?
   parent     ReportLine?    @relation("ReportLineParent", fields: [parentId], references: [id], onDelete: Restrict)
   isTotal    Boolean        @default(false)
@@ -2176,8 +2176,10 @@ model ReportLineAccount {
   id              String           @id @default(uuid())
   reportLineId    String
   reportLine      ReportLine       @relation(fields: [reportLineId], references: [id], onDelete: Restrict)
-  accountId       String
-  account         Account          @relation("ReportLineAccountAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  /// Empty exactly on the preloaded rows of B03, which read every cash line (QT-91 b): a CHECK in
+  /// migration fin02_report_line_account_optional ties it to the method CASH_FLOW_LINE.
+  accountId       String?
+  account         Account?         @relation("ReportLineAccountAccount", fields: [accountId], references: [id], onDelete: Restrict)
   method          ReportLineMethod
   /// Only with a turnover method (4.5 ngoại lệ 5d).
   contraAccountId String?

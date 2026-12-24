@@ -7,9 +7,16 @@ import {
 
 import { SAMPLE_ENTRY_PAGE_SIZE } from './config';
 
-import type { ISampleEntry, ISampleEntryInput, ISampleEntryRef } from '@finny/shared';
+import type {
+  ICashFlowTarget,
+  ISampleEntry,
+  ISampleEntryCashFlowPreviewInput,
+  ISampleEntryInput,
+  ISampleEntryRef,
+} from '@finny/shared';
+import type { TFunction } from 'i18next';
 
-import type { TSampleEntryFormValues } from './schemas';
+import type { TSampleEntryFormValues, TSampleEntryLineFormValues } from './schemas';
 import type { TSampleEntrySortKey, TSortDirection } from './search-params';
 
 const COLLATOR = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' });
@@ -20,6 +27,8 @@ const SORT_VALUES: Record<TSampleEntrySortKey, (entry: ISampleEntry) => string> 
   name: ({ name }) => name,
   voucherType: ({ voucherType }) => voucherType?.name ?? '',
   expenseItem: ({ expenseItem }) => expenseItem?.code ?? '',
+  cashFlowTargets: ({ cashFlowTargets }) =>
+    cashFlowTargets.map(({ indicator }) => indicator?.code ?? '').join(' '),
   lineCount: ({ lines }) => String(lines.length),
   origin: ({ isSeeded }) => (isSeeded ? '0' : '1'),
   status: ({ status }) => status,
@@ -44,6 +53,25 @@ const clampPage = (page: number, total: number): number =>
 /** A catalogue row or an account as the screen names it: "6427 Chi phí dịch vụ mua ngoài". */
 export const composeRefText = (ref: ISampleEntryRef | null): string =>
   ref ? `${ref.code} ${ref.name}` : '';
+
+/** Bảng 4.11a dòng 7: "02 Tiền chi trả…", "Không tính" or "Chưa phân loại" (issue #71). */
+export const composeCashFlowText = (
+  t: TFunction<'sampleEntry'>,
+  { classification, indicator }: ICashFlowTarget,
+): string => (indicator ? composeRefText(indicator) : t(`cashFlow.${classification}`));
+
+/** What the preview asks: the lines with both accounts chosen; none of them asks nothing. */
+export const composeCashFlowPreviewInput = (
+  sampleEntryId: string | null,
+  lines: readonly Pick<TSampleEntryLineFormValues, 'debitAccountId' | 'creditAccountId'>[],
+): ISampleEntryCashFlowPreviewInput | null => {
+  const complete = lines
+    .filter(
+      ({ debitAccountId, creditAccountId }) => debitAccountId !== '' && creditAccountId !== '',
+    )
+    .map(({ debitAccountId, creditAccountId }) => ({ debitAccountId, creditAccountId }));
+  return complete.length === 0 ? null : { sampleEntryId, lines: complete };
+};
 
 /** The rows of one page, the first page being 1. */
 export const getSampleEntryPage = (rows: readonly ISampleEntry[], page: number): ISampleEntry[] =>

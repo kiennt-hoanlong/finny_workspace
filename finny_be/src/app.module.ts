@@ -18,6 +18,7 @@ import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BanksModule } from './modules/banks/banks.module';
+import { CashFlowMappingsModule } from './modules/cash-flow-mappings/cash-flow-mappings.module';
 import { CashSourcesModule } from './modules/cash-sources/cash-sources.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { ControlSettingsModule } from './modules/control-settings/control-settings.module';
@@ -34,6 +35,7 @@ import { PartnersModule } from './modules/partners/partners.module';
 import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { ReportLinesModule } from './modules/report-lines/report-lines.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SampleEntriesModule } from './modules/sample-entries/sample-entries.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
@@ -102,6 +104,8 @@ import { RedisModule } from './redis/redis.module';
     ProjectsModule,
     SampleEntriesModule,
     DefaultAccountsModule,
+    ReportLinesModule,
+    CashFlowMappingsModule,
     ApprovalsModule,
     CashSourcesModule,
     AccountingRegulationsModule,

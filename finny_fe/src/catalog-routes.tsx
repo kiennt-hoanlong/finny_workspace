@@ -4,6 +4,7 @@ import { FISCAL_YEARS_PATH } from '@/features/fiscal-year';
 import {
   AccountingPoliciesPage,
   AccountsPage,
+  CashFlowMappingsPage,
   CashSourcesPage,
   CurrenciesPage,
   DefaultAccountsPage,
@@ -11,6 +12,7 @@ import {
   FiscalYearPeriodsPage,
   FiscalYearsPage,
   NumberingRulesPage,
+  ReportLinesPage,
   SampleEntriesPage,
   VoucherTypePage,
   VoucherTypesPage,
@@ -36,6 +38,9 @@ export const catalogRoutes: RouteObject[] = [
   // FIN-02 UC 4.11, 4.12.
   { path: APP_PATHS.sampleEntries, element: <SampleEntriesPage /> },
   { path: APP_PATHS.defaultAccounts, element: <DefaultAccountsPage /> },
+  // FIN-02 UC 4.5, 4.19.
+  { path: APP_PATHS.reportLines, element: <ReportLinesPage /> },
+  { path: APP_PATHS.cashFlowMappings, element: <CashFlowMappingsPage /> },
   // FIN-02 UC 4.3: the years, and the periods of one year.
   {
     path: FISCAL_YEARS_PATH,

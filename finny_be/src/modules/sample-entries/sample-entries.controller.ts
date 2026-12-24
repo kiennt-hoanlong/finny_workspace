@@ -1,4 +1,10 @@
-import { EAuditModule, EPermissionAction, ISampleEntry, ISampleEntryNextCode } from '@finny/shared';
+import {
+  EAuditModule,
+  EPermissionAction,
+  ICashFlowTarget,
+  ISampleEntry,
+  ISampleEntryNextCode,
+} from '@finny/shared';
 import {
   Body,
   Controller,
@@ -17,6 +23,8 @@ import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { CashFlowTargetResponseDto } from '../cash-flow-mappings/dto/cash-flow-target-response.dto';
+import { SampleEntryCashFlowPreviewDto } from './dto/sample-entry-cash-flow-preview.dto';
 import {
   SampleEntryInputDto,
   SampleEntryNextCodeResponseDto,
@@ -64,6 +72,15 @@ export class SampleEntriesController {
   @Get('next-code')
   findNextCode(): Promise<ISampleEntryNextCode> {
     return this.reads.findNextCode();
+  }
+
+  /** Bảng 4.11a dòng 7 while the form is filled in; a POST for its lines, it saves nothing. */
+  @ApiEnvelope(CashFlowTargetResponseDto, { isArray: true })
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin02, View)
+  @Post('cash-flow-preview')
+  previewCashFlow(@Body() dto: SampleEntryCashFlowPreviewDto): Promise<ICashFlowTarget[]> {
+    return this.reads.previewCashFlow(dto);
   }
 
   @ApiEnvelope(SampleEntryResponseDto)

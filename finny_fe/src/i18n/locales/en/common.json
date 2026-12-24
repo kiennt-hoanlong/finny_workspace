@@ -234,6 +234,7 @@
       "money": "Money",
       "costs": "Costs",
       "documents": "Documents",
+      "reports": "Reports",
       "partners": "Partners"
     },
     "entry": {
@@ -248,7 +249,9 @@
       "numberingRules": "Document numbering",
       "partners": "Partner directory",
       "sampleEntries": "Sample transactions",
-      "defaultAccounts": "Default accounts"
+      "defaultAccounts": "Default accounts",
+      "reportLines": "Report lines",
+      "cashFlowMappings": "Cash flow mapping"
     }
   }
 }

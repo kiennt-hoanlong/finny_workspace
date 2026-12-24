@@ -585,6 +585,8 @@ export const handlers = [
   http.post('*/cash-flow-lines/bulk-assign', () =>
     HttpResponse.json(bulkAssignCashFlowResultFixture),
   ),
+  // FIN-02 Bảng 4.11a dòng 7: a sample transaction goes to no line of B03 unless a test says so.
+  http.post('*/sample-entries/cash-flow-preview', () => HttpResponse.json([])),
   http.get('*/cash-flow-lines/:id', () => HttpResponse.json(cashFlowLineDetailFixture)),
   http.patch('*/cash-flow-lines/:id', () => HttpResponse.json(updatedCashFlowLineFixture)),
   http.post('*/cash-flow-lines/:id/split', () => HttpResponse.json(splitCashFlowLinesFixture)),

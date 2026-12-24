@@ -120,6 +120,24 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
     ],
   },
   {
+    id: 'reports',
+    titleKey: 'catalog.group.reports',
+    entries: [
+      {
+        id: 'reportLines',
+        labelKey: 'catalog.entry.reportLines',
+        path: APP_PATHS.reportLines,
+        viewModule: EAuditModule.Fin02,
+      },
+      {
+        id: 'cashFlowMappings',
+        labelKey: 'catalog.entry.cashFlowMappings',
+        path: APP_PATHS.cashFlowMappings,
+        viewModule: EAuditModule.Fin02,
+      },
+    ],
+  },
+  {
     id: 'partners',
     titleKey: 'catalog.group.partners',
     entries: [
