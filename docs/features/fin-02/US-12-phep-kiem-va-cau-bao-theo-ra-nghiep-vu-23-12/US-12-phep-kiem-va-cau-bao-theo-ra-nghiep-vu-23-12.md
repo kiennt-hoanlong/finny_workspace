@@ -3,7 +3,7 @@ user_story:
   id: US-12-phep-kiem-va-cau-bao-theo-ra-nghiep-vu-23-12
   group: fin-02
   title: "Cập nhật phép kiểm và câu báo của danh mục kế toán theo rà nghiệp vụ 23/12 (issue #79): phần làm được ngay, không phụ thuộc PR #149, #150"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: "finny-tai-lieu-ba issue #79 (23/12/2026), mục Phải sửa code việc 1, 2, 11, 14 (theo trả lời issue #88 ngày 24/12/2026), 15, 16, 18, 21 (ý a, b), 24 (ý a), 25, 26, 27, 28, 29, 32, 33; docs/r0-fin-02.md bản 4ff10ef: mục 4.2 (bước 1, ngoại lệ 1a, 4d, 4d1, Bảng 4.2 trường 1, 17), 4.3 (bước 5, ngoại lệ 5d, Bảng 4.3 trường 2, 4, 5), 4.4 (Khóa bước 4c, Mở lại bước 6), 4.7 (ngoại lệ 5b), 4.8 (5e, Sửa 1a, Xóa 2b), 4.11 (bước 2, 4a, 4a1), 4.15 (3b, Bảng 4.15 trường 4), 4.16 (3b, 3j, Bảng 4.16 trường 5, Ngừng dùng 3a, Xác nhận 2c), 4.17 (1a); QT-07, QT-09, QT-13 d, QT-15 a, QT-36 a, QT-45 c, QT-48 a, QT-59 g, QT-73 h, QT-76 e, QT-84 f, QT-93 f, j; mục 2.3 dòng 17; Bảng 3.1 dòng 3, 19. Bản chép docs/product/release-0/fin-02 là v1.68, cũ hơn: chỗ khác thì theo repo BA. Đối chiếu ngày 24/12/2026 từ bản 4ff10ef tới 4ce37d6: phần thêm vào của mục 4.2, 4.3, 4.4, 4.7, 4.11, 4.15, 4.16 khớp với code, trừ quét mã độc (chủ dự án đã chốt không làm)"
     sequence: "docs/product/release-0/fin-02/sequences.md#12-thêm-tài-khoản-con, #2-khóa-kỳ, #3-mở-lại-kỳ, #5-mở-năm-tài-chính, #8-sửa-đổi-người-giữ-quỹ-ngừng-dùng-nguồn-tiền, #9-lựa-chọn-chính-sách-kế-toán (vẽ lại 24/12/2026 theo bản 4ce37d6)"
@@ -45,7 +45,7 @@ user_story:
 
 ## Open questions for PO
 
-Không còn câu nào chặn phần đang làm. Chủ dự án đã chốt E1, E2, E8, E9, E10, cách làm M0, và hai điểm của plan: đọc sổ bằng truy vấn chỉ đọc ngoài giao dịch, chấp nhận khe hẹp ở dự án (24/12/2026). Câu hỏi cho BA ở finny-tai-lieu-ba: #82 đến #88 đã có trả lời ngày 24/12/2026; #81, #89, #91, #94 cũng đã có trả lời. #97 (mở năm tài chính: ngày gợi ý, ô hiện câu không mở lùi) chưa có trả lời, không chặn.
+Không còn câu nào chặn phần đang làm. Chủ dự án đã chốt E1, E2, E8, E9, E10, cách làm M0, và hai điểm của plan: đọc sổ bằng truy vấn chỉ đọc ngoài giao dịch, chấp nhận khe hẹp ở dự án (24/12/2026). Câu hỏi cho BA ở finny-tai-lieu-ba: #82 đến #88 đã có trả lời ngày 24/12/2026; #81, #89, #91, #94 cũng đã có trả lời. #97 (mở năm tài chính: ngày gợi ý, ô hiện câu không mở lùi) và #98 (câu báo xóa nhóm hạng mục chi phí, câu báo khi áp dụng chính sách bị lỗi) đã có trả lời ngày 24/12/2026 và đã làm theo (R56, R61, R47). #107 (4111 đã có bút toán, thêm tài khoản con có hỏi câu 4d không) chưa có trả lời, không chặn: code đang hỏi đúng chữ của 4d.
 
 1. **(đã trả lời 24/12/2026) Issue #88: năm chưa bấm Áp dụng cho năm thì sửa ô giá trị ở đâu.**
    Trả lời: sửa ngay trên màn hình bằng hộp Sửa trước khi bấm Áp dụng cho năm; Lưu ở hộp chỉ giữ trên màn hình; Áp dụng kiểm 5a, 5c, 5d, 5e, 5f, 5g cho mọi giá trị đang hiện rồi lưu hết; năm đã có bút toán ghi sổ thì khóa từ lúc lưu; giá trị khác nạp sẵn thì ghi nhật ký, vào báo cáo ngoại lệ, gửi thông báo kiểm soát; rời màn hình khi chưa áp dụng thì hỏi MSG-CHUNG-37. Việc 14 đã thêm lại vào phạm vi; TC H30 đến H32, E70 đến E85, R35 đến R47; nhóm 16 của plan. BA sẽ sửa bước 3 của 4.7 và thêm dòng nghiệm thu.
