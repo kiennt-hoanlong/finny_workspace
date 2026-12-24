@@ -1,7 +1,7 @@
 import { EApprovalRequestKind, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { useWritePermission } from '@/features/access';
+import { usePermission, useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { isApiError } from '@/lib';
 import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
@@ -30,7 +30,7 @@ interface ICashSourceScreenProps {
   renderError: (props: { onRetry: () => void; requestId: string | undefined }) => ReactNode;
 }
 
-const { Fin02 } = EAuditModule;
+const { Fin02, Fin13 } = EAuditModule;
 
 /** The title row, the filters, the list and its dialogs, once the list is here. */
 const CashSourceListView = ({ rows }: { rows: ICashSource[] }) => {
@@ -46,6 +46,7 @@ const CashSourceListView = ({ rows }: { rows: ICashSource[] }) => {
   const canCreate = useWritePermission(Fin02, EPermissionAction.Create);
   const canUpdate = useWritePermission(Fin02, EPermissionAction.Update);
   const canDelete = useWritePermission(Fin02, EPermissionAction.Delete);
+  const canViewLedger = usePermission(Fin13, EPermissionAction.View);
   const isFiltered = Object.keys(query).length > 0;
   // Figma 743:122734: a change of custodian waiting is told under the list, with who keeps it.
   const waitingCustodian = rows.filter(({ pendingKinds }) =>
@@ -77,6 +78,7 @@ const CashSourceListView = ({ rows }: { rows: ICashSource[] }) => {
             <CashSourceTable
               canDelete={canDelete}
               canUpdate={canUpdate}
+              canViewLedger={canViewLedger}
               isBusy={actions.isBusy}
               onAction={actions.handleAction}
               rows={shown}

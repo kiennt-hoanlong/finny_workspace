@@ -51,6 +51,7 @@ const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tr
 interface IRenderOptions {
   rows?: ICashSource[];
   actions?: EPermissionAction[];
+  canViewLedger?: boolean;
   route?: string;
 }
 
@@ -58,6 +59,7 @@ interface IRenderOptions {
 const renderSources = ({
   rows = [TM, VCB],
   actions = [View, Create, Update, Delete],
+  canViewLedger,
   route = ROUTE,
 }: IRenderOptions = {}) => {
   const db = { rows, listSearches: [] as string[] };
@@ -76,7 +78,7 @@ const renderSources = ({
       ]),
     ),
   );
-  renderFin02App({ routes, route, actions });
+  renderFin02App({ routes, route, actions, canViewLedger });
   return db;
 };
 
@@ -281,6 +283,32 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(screen.queryByRole('button', { name: 'Thêm nguồn tiền' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Thao tác khác của / })).not.toBeInTheDocument();
+    });
+
+    it('H110, H111 every row links to the sub-ledger of its source, one out of use too', async () => {
+      const closed = makeCashSource({
+        id: 'cs-old',
+        code: 'OLD-HL',
+        status: ECashSourceStatus.Inactive,
+      });
+      renderSources({ rows: [TM, closed], actions: [View], canViewLedger: true });
+
+      const link = within(await rowOf('TM-HL')).getByRole('link', { name: 'Xem sổ của TM-HL' });
+      expect(link).toHaveTextContent('Xem sổ');
+      expect(link).toHaveAttribute('href', '/ledger/sub-ledger?account=a-1111&cashSource=cs-tm');
+      expect(
+        within(await rowOf('OLD-HL')).getByRole('link', { name: 'Xem sổ của OLD-HL' }),
+      ).toHaveAttribute(
+        'href',
+        `/ledger/sub-ledger?account=${closed.account.id}&cashSource=cs-old`,
+      );
+    });
+
+    it('R114 has no link to the books without View of FIN-13', async () => {
+      renderSources();
+
+      await rowOf('TM-HL');
+      expect(screen.queryByRole('link', { name: /^Xem sổ/ })).not.toBeInTheDocument();
     });
   });
 

@@ -24,6 +24,9 @@
     "search": "Search by document number, description",
     "partner": "Partner",
     "choosePartner": "Choose a partner",
+    "cashSource": "Cash source",
+    "allCashSources": "All",
+    "unlistedCashSource": "Cash source not in the list",
     "partnerCode": "Partner code shown",
     "partnerCodeMode": {
       "current": "Current code",
@@ -110,6 +113,8 @@
     "notFoundTitle": "Account not found",
     "notFoundHint": "The company has no such account. Choose another one.",
     "partyNotFoundTitle": "Account or partner not found",
-    "partyNotFoundHint": "The company has no such account or partner. Choose again in the filters."
+    "partyNotFoundHint": "The company has no such account or partner. Choose again in the filters.",
+    "cashSourceNotFoundTitle": "Account or cash source not found",
+    "cashSourceNotFoundHint": "The company has no such account or cash source. Choose again in the filters."
   }
 }

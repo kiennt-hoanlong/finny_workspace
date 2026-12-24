@@ -83,11 +83,13 @@ export const generalLedgerPath = (query: ILedgerPathQuery): string =>
 export interface ISubLedgerPathQuery extends ILedgerPathQuery {
   /** The id of the partner. */
   partner?: string;
+  /** The id of the cash source. */
+  cashSource?: string;
   /** The id of the line to bring out. */
   line?: string;
 }
 
-/** "Sổ chi tiết" of one account, of one partner when given. */
+/** "Sổ chi tiết" of one account, of one partner or one cash source when given. */
 export const subLedgerPath = (query: ISubLedgerPathQuery): string =>
   withQuery(SUB_LEDGER_PATH, { ...query });
 

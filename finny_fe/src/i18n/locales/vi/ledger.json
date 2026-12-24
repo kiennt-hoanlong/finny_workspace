@@ -24,6 +24,9 @@
     "search": "Tìm theo số chứng từ, diễn giải",
     "partner": "Đối tác",
     "choosePartner": "Chọn đối tác",
+    "cashSource": "Nguồn tiền",
+    "allCashSources": "Tất cả",
+    "unlistedCashSource": "Nguồn tiền không có trong danh sách",
     "partnerCode": "Hiện mã đối tác",
     "partnerCodeMode": {
       "current": "Mã hiện tại",
@@ -110,6 +113,8 @@
     "notFoundTitle": "Không tìm thấy tài khoản",
     "notFoundHint": "Công ty không có tài khoản này. Hãy chọn tài khoản khác.",
     "partyNotFoundTitle": "Không tìm thấy tài khoản hoặc đối tác",
-    "partyNotFoundHint": "Công ty không có tài khoản hoặc đối tác này. Hãy chọn lại ở bộ lọc."
+    "partyNotFoundHint": "Công ty không có tài khoản hoặc đối tác này. Hãy chọn lại ở bộ lọc.",
+    "cashSourceNotFoundTitle": "Không tìm thấy tài khoản hoặc nguồn tiền",
+    "cashSourceNotFoundHint": "Công ty không có tài khoản hoặc nguồn tiền này. Hãy chọn lại ở bộ lọc."
   }
 }

@@ -74,6 +74,7 @@ const ledgerLineSchema = z.object({
 export const accountLedgerSchema = z.object({
   account: ledgerAccountSchema,
   party: ledgerPartySchema.nullable(),
+  fundSource: codedRefSchema.nullable(),
   range: ledgerRangeSchema,
   openingBalance: sidedAmountSchema.nullable(),
   lines: z.array(ledgerLineSchema),

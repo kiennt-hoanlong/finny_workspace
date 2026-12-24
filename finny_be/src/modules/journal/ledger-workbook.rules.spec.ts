@@ -39,6 +39,7 @@ const ledger: IAccountLedger = {
     tracksForeignCurrency: false,
   },
   party: null,
+  fundSource: null,
   range,
   openingBalance: { side: EEntrySide.Credit, amount: 120_000_000 },
   lines: [

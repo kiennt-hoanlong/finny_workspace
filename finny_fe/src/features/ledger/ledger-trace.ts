@@ -12,7 +12,7 @@ const { partnerScope: partnerScopeParam } = accountLedgerSearchParams;
 /** Adds "Theo mã gốc" to the path of a ledger; the scope a ledger opens with is left out. */
 const withPartnerScope = createSerializer({ partnerScope: partnerScopeParam });
 
-/** "Sổ cái": the whole account. "Sổ chi tiết": the account narrowed to one partner. */
+/** "Sổ cái": the whole account. "Sổ chi tiết": the account narrowed to one partner, one cash source. */
 export type TAccountLedgerKind = 'general' | 'sub';
 
 /** The ledger on screen, as its links need it. */
@@ -22,6 +22,8 @@ export interface ILedgerTraceContext {
   /** The partner "Sổ chi tiết" is narrowed to; `null` on "Sổ cái". */
   partnerId: string | null;
   partnerScope: TPartnerScope;
+  /** The cash source it is narrowed to; `null` on "Sổ cái". */
+  cashSourceId: string | null;
   /** The days of the ledger. */
   days: ILedgerDayRange;
 }
@@ -44,15 +46,20 @@ export const getLedgerLinePath = (line: ILedgerLine, context: ILedgerTraceContex
 
 /**
  * The ledger whose closing balance is the opening balance on screen (UC 4.9, 1b): the same
- * account, and partner, read the same way, over the days before.
+ * account, partner and cash source, read the same way, over the days before.
  */
 export const getLedgerOpeningPath = (
-  { kind, accountId, partnerId, partnerScope }: ILedgerTraceContext,
+  { kind, accountId, partnerId, partnerScope, cashSourceId }: ILedgerTraceContext,
   before: ILedgerDayRange,
 ): string =>
   kind === 'sub'
     ? withPartnerScope(
-        subLedgerPath({ account: accountId, partner: partnerId ?? undefined, ...before }),
+        subLedgerPath({
+          account: accountId,
+          partner: partnerId ?? undefined,
+          cashSource: cashSourceId ?? undefined,
+          ...before,
+        }),
         { partnerScope },
       )
     : generalLedgerPath({ account: accountId, ...before });

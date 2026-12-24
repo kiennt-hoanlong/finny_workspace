@@ -145,7 +145,7 @@ describe('parseAsLedgerDay', () => {
 
 describe('toAccountLedgerRequest', () => {
   const DAYS = { from: '2027-01-01', to: '2027-01-31' };
-  const PAYABLES = { account: 'acc-331', partner: 'pt-150' };
+  const PAYABLES = { account: 'acc-331', partner: 'pt-150', cashSource: null };
 
   it('asks for nothing until there is an account and days', () => {
     expect(
@@ -173,5 +173,14 @@ describe('toAccountLedgerRequest', () => {
     expect(
       toAccountLedgerRequest({ ...PAYABLES, q: '', partner: null, partnerScope: 'original' }, DAYS),
     ).toEqual({ accountId: 'acc-331', ...DAYS });
+  });
+
+  it('asks for the lines of one cash source', () => {
+    expect(
+      toAccountLedgerRequest(
+        { ...PAYABLES, q: '', partner: null, partnerScope: 'kept', cashSource: 'fs-vcb' },
+        DAYS,
+      ),
+    ).toEqual({ accountId: 'acc-331', ...DAYS, fundSourceId: 'fs-vcb' });
   });
 });

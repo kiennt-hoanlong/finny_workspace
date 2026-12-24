@@ -4,6 +4,7 @@ import {
   ELedgerPartyKind,
   IAccountLedger,
   IAccountLedgerFilter,
+  ICodedRef,
   ILedgerParty,
   LEDGER_LINES_MAX,
   ON_BOOK_ENTRY_STATUSES,
@@ -102,6 +103,7 @@ export class AccountLedgerService {
         const filter = isAllPay && !canSeePayroll ? withoutPersonalFilters(asked) : asked;
         const partner = await this.findPartner(tx, filter);
         const employee = await this.findEmployee(tx, companyId, filter);
+        const fundSource = await this.findFundSource(tx, companyId, filter);
         const where: TLineWhere = {
           companyId,
           accountId: { in: accountIds },
@@ -136,6 +138,7 @@ export class AccountLedgerService {
         const ledger = {
           account,
           party: partner ?? employee,
+          fundSource,
           range,
           ...composeLedgerRows({
             lines: rows.map((row) => toLedgerSourceLine(row, isOriginalOnly(filter))),
@@ -183,6 +186,25 @@ export class AccountLedgerService {
     }
     const { id, code, fullName } = employee;
     return { kind: ELedgerPartyKind.Employee, id, code, name: fullName };
+  }
+
+  /** One out of use too: its ledger is still read (FIN-02 UC 4.16 bước 1). */
+  private async findFundSource(
+    tx: TTx,
+    companyId: string,
+    { fundSourceId }: IAccountLedgerFilter,
+  ): Promise<ICodedRef | null> {
+    if (fundSourceId === undefined) {
+      return null;
+    }
+    const fundSource = await tx.cashSource.findFirst({
+      where: { id: fundSourceId, companyId },
+      select: CODED_REF_SELECT,
+    });
+    if (fundSource === null) {
+      throw ledgerErrors.notFound('fund source');
+    }
+    return fundSource;
   }
 
   /**

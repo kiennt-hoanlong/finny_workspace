@@ -136,6 +136,9 @@ export class AccountLedgerResponseDto implements IAccountLedger {
   @ApiProperty({ type: LedgerPartyResponseDto, nullable: true })
   party!: LedgerPartyResponseDto | null;
 
+  @ApiProperty({ type: CodedRefResponseDto, nullable: true })
+  fundSource!: CodedRefResponseDto | null;
+
   @ApiProperty({ type: LedgerRangeResponseDto })
   range!: LedgerRangeResponseDto;
 

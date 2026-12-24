@@ -97,9 +97,16 @@ const LEDGER_AMOUNT_HEADERS = ['Nợ', 'Có', 'Số dư'];
 const LEDGER_WIDTHS = [18, 34, 48, 20];
 const AMOUNT_WIDTH = 20;
 
-const composeLedgerTitle = ({ account, party }: IAccountLedger, isNarrowed: boolean): string => {
-  if (party !== null) {
-    return `Sổ chi tiết ${account.code} · ${party.code} ${party.name}`;
+const composeLedgerTitle = (
+  { account, party, fundSource }: IAccountLedger,
+  isNarrowed: boolean,
+): string => {
+  const narrowedTo = [party, fundSource].filter((ref) => ref !== null);
+  if (narrowedTo.length > 0) {
+    return [
+      `Sổ chi tiết ${account.code}`,
+      ...narrowedTo.map(({ code, name }) => `${code} ${name}`),
+    ].join(' · ');
   }
   return `${isNarrowed ? 'Sổ chi tiết' : 'Sổ cái'} tài khoản ${account.code} · ${account.name}`;
 };

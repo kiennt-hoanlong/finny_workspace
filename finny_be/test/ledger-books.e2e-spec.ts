@@ -18,6 +18,7 @@ import {
 import {
   Account,
   AccountingPeriod,
+  CashSourceStatus,
   CompanyRole,
   Employee,
   ExpenseItem,
@@ -603,6 +604,8 @@ describe('Ledger books (e2e)', () => {
 
       const source = await readLedger(bank.id, `${JANUARY}&fundSourceId=${books.vietcombankId}`);
       expect(source.closingBalance).toEqual({ side: Debit, amount: 775 * MILLION });
+      expect(source.fundSource).toMatchObject({ id: books.vietcombankId });
+      expect(partner.fundSource).toBeNull();
 
       const item = await addExpenseItem('CP-TV', 'Chi phí tư vấn');
       await post([
@@ -617,6 +620,21 @@ describe('Ledger books (e2e)', () => {
         totalDebit: 5 * MILLION,
         closingBalance: null,
       });
+    });
+
+    it('reads and exports the ledger of a fund source out of use, under its name', async () => {
+      await postExample();
+      const { bank } = books.accounts;
+      const { code, name } = await app.prisma.cashSource.update({
+        where: { id: books.vietcombankId },
+        data: { status: CashSourceStatus.INACTIVE },
+      });
+      const closed = `accounts/${bank.id}/export?${JANUARY}&fundSourceId=${books.vietcombankId}`;
+      expect((await readLedger(bank.id, closed.split('?')[1])).fundSource).toMatchObject({ code });
+      const { rows } = await exportFile(closed);
+      const label = `${code} ${name}`;
+      expect(rows.flat()).toContain(`Sổ chi tiết ${bank.code} · ${label}`);
+      expect(rows.map((row) => row.slice(0, 2))).toContainEqual(['Nguồn tiền', label]);
     });
 
     it('hides lines by the search without changing a figure', async () => {
@@ -1097,6 +1115,7 @@ describe('Ledger books (e2e)', () => {
         [`accounts/${own.id}?${JANUARY}`, 404],
         [`party-balances?accountId=${own.id}&${periodsOf(january)}`, 404],
         [`accounts/${payable.id}?${JANUARY}&employeeId=${employeeId}`, 404],
+        [`accounts/${payable.id}?${JANUARY}&fundSourceId=${books.vietcombankId}`, 404],
         [`accounts/${payable.id}?${periodsOf(books.january)}`, 400],
         [`trial-balance?${periodsOf(books.january)}`, 400],
       ] as const;

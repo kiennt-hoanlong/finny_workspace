@@ -5,21 +5,26 @@ import { Card } from '@mindra-ui';
 
 import styles from './balances.module.css';
 
+/** What the address asked for besides the account: the backend does not say which is missing. */
+export type TLedgerAskedFor = 'account' | 'party' | 'cashSource';
+
+const TEXT_KEYS = {
+  account: { title: 'ledger.notFoundTitle', hint: 'ledger.notFoundHint' },
+  party: { title: 'ledger.partyNotFoundTitle', hint: 'ledger.partyNotFoundHint' },
+  cashSource: { title: 'ledger.cashSourceNotFoundTitle', hint: 'ledger.cashSourceNotFoundHint' },
+} as const satisfies Record<TLedgerAskedFor, { title: string; hint: string }>;
+
 interface ILedgerNotFoundProps {
-  /** A partner was asked for too: the backend does not say which of the two is missing. */
-  hasPartner?: boolean;
+  askedFor?: TLedgerAskedFor;
 }
 
-/** The address names an account, or a partner, the working company does not have. */
-export const LedgerNotFound = ({ hasPartner = false }: ILedgerNotFoundProps) => {
+/** The address names an account, a partner or a cash source the working company does not have. */
+export const LedgerNotFound = ({ askedFor = 'account' }: ILedgerNotFoundProps) => {
   const { t } = useTranslation('ledger');
+  const { title, hint } = TEXT_KEYS[askedFor];
   return (
     <Card className={styles.card}>
-      <BookEmptyState
-        description={t(hasPartner ? 'ledger.partyNotFoundHint' : 'ledger.notFoundHint')}
-        icon="search"
-        title={t(hasPartner ? 'ledger.partyNotFoundTitle' : 'ledger.notFoundTitle')}
-      />
+      <BookEmptyState description={t(hint)} icon="search" title={t(title)} />
     </Card>
   );
 };
