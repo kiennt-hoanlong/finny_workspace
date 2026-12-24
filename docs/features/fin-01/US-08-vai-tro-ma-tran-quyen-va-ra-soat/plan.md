@@ -93,3 +93,22 @@ Chủ dự án quyết làm luôn bộ lọc của Bảng 3.8 và 4.12 bước 2
 - Thẻ điện thoại vẫn không hiện cách đăng nhập (E35); ô lọc thì có ở mọi cỡ cửa sổ, vì thanh lọc dùng chung.
 - Chưa đối chiếu Figma.
 - Ô lọc này rộng hơn ô Kết quả (class `methodFilter`, 15.75rem): ở độ rộng chung, chữ "Cách đăng nhập: Tài khoản Finny" bị cắt.
+
+## Sửa bug TASK-1311: lượt của tài khoản không còn vai trò (2026-12-24)
+
+Tab Lượt đăng nhập bỏ sót lượt của tài khoản không giữ vai trò ở pháp nhân nào: điều kiện lọc chỉ nhận lượt của người có vai trò trong phạm vi (`findReviewedUserIds`) và lượt không gắn tài khoản (`userId` null), trong khi lượt sai mật khẩu của một tài khoản có thật luôn mang `userId`. Test case: H37 đến H39, E43 đến E49, R22 đến R24.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Test e2e viết trước, chạy đỏ ở H37 đến H39, E44, E46 đến E48 (E43, E45, R22 đến R24 xanh sẵn, giữ làm rào chắn): tài khoản không vai trò Đã khóa và Đang hoạt động, lượt Thành công, gỡ và gán vai trò, 51 lượt qua hai trang, lọc kết hợp, thứ tự, người xem chỉ ở MDR, vai trò chỉ ở pháp nhân ngoài phạm vi | H37 đến H39, E43 đến E48, R22 đến R24 | `finny_be/test/access-review.e2e-spec.ts` |
+| 2 | Service: người có quyền Xem FIN-01 tại pháp nhân gốc thấy thêm lượt của tài khoản không có dòng vai trò nào; sửa comment của class | H37 đến H39, E44, E46 đến E48 | `finny_be/src/modules/access-review/login-attempt-review.service.ts` |
+| 3 | Chữ của lý do `WRONG_PASSWORD` theo QT-06 a: "Sai email hoặc mật khẩu", EN "Wrong email or password"; test frontend viết trước | E49 | `finny_fe/src/i18n/locales/{vi,en}/access-review.json`, `login-attempt-list.test.tsx` |
+| 4 | Chạy lint, prettier, type-check, test của backend và frontend, e2e của backend, i18n:check; kiểm trên app thật H37 đến H39, E43, E49, R22 | mọi case trên | — |
+
+- Vế thêm vào `OR` là bộ lọc quan hệ của Prisma trong chính câu truy vấn (`user: { companyRoles: { none: {} } }`, ra `NOT EXISTS`), đặt cùng chỗ với vế `userId: null` nên chỉ có khi người xem có quyền Xem tại pháp nhân gốc. Không đọc danh sách id về rồi `notIn`. Danh sách và tổng số dùng chung `where` như cũ; các bộ lọc vẫn `AND` với cả khối `OR`.
+- "Không còn vai trò" là không có dòng nào ở `user_company_roles`, tính lúc xem, kể cả pháp nhân ngừng hoạt động (R24, E44, E45).
+- `seesUnknownEmails` gác cả hai loại lượt nên đổi tên cho đúng nghĩa; cách tính giữ nguyên.
+- Không đổi `SessionReviewService`: tab Phiên đăng nhập giữ phạm vi theo 4.12 bước 1 (story, câu hỏi 7).
+- Không đổi schema, migration, index (khóa chính của `user_company_roles` bắt đầu bằng `userId`), `@finny/shared`. Frontend chỉ đổi khóa `attempts.reason.WRONG_PASSWORD` ở hai file locale; khung thông tin của tab và các lý do khác, kể cả "Email không hợp lệ", giữ nguyên (story, câu hỏi 6 và 8).
+- Service này chưa có unit test; phạm vi xem dựa vào database nên kiểm bằng e2e.
+- Bản chép đặc tả ở `docs/product/release-0/fin-01` (4.12 bước 2, biểu đồ 19) chưa có vế "tài khoản không còn vai trò nào"; không sửa tay, chờ chép lại từ finny-tai-lieu-ba.
