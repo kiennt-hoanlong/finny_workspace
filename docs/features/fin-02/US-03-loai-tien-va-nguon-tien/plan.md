@@ -178,8 +178,22 @@ BA đã trả lời (issue ở finny-tai-lieu-ba):
 - Issue #89: thêm tài khoản con không hỏi mật khẩu. Giữ như code (case US-01 E20).
 - Issue #90: mã kiểm tra sổ bằng lần khóa trước thì gửi tin dòng 1, không có nhãn. Giữ như code.
 
-Không làm ở task này: câu 3j, 3b của nguồn tiền, câu trùng mã nghiệp vụ mẫu, tệp nạp sẵn (TASK-1263); liên kết "Xem sổ" và các phần của FIN-13; màn 4.5, 4.6, 4.19 chưa có; mất kết nối lúc lưu (MSG-CHUNG-34) ở các biểu mẫu chưa có câu này; câu mất kết nối khi offline từ trước ở các trang ngoài FIN-02 còn dùng `Skeleton` riêng (`user-loader`, `company-detail-page`, `partner-loader`, `partner-code-change-page`, `partner-merge-suggestion-loader`): các trang này chờ tới khi có mạng, lỗi mạng khi đang đọc vẫn hiện đúng câu.
+Không làm ở task này: câu 3j, 3b của nguồn tiền, câu trùng mã nghiệp vụ mẫu, tệp nạp sẵn (TASK-1263); liên kết "Xem sổ" (làm ở phần 3) và các phần của FIN-13; màn 4.5, 4.6, 4.19 chưa có; mất kết nối lúc lưu (MSG-CHUNG-34) ở các biểu mẫu chưa có câu này; câu mất kết nối khi offline từ trước ở các trang ngoài FIN-02 còn dùng `Skeleton` riêng (`user-loader`, `company-detail-page`, `partner-loader`, `partner-code-change-page`, `partner-merge-suggestion-loader`): các trang này chờ tới khi có mạng, lỗi mạng khi đang đọc vẫn hiện đúng câu.
 
 Chỗ đặc tả chưa rõ, dev tự chọn:
 - Người vừa xác nhận ngừng dùng cũng là người đề nghị đổi người giữ quỹ: dev vẫn gửi tin dòng 28 cho người đó, vì dòng 28 thuộc nhóm Duyệt và chỉ ghi người nhận là người đề nghị đổi.
 - Màn Xác nhận của Tổng giám đốc (FIN-21): lọc "Chờ xác nhận" rồi quyết thì dòng rời danh sách, ô lọc không chuyển theo. QT-93 a là quy tắc của FIN-02 nên không làm ở đây.
+
+## TASK-1247, phần 3: liên kết Xem sổ và tên cột tệp MISA (24/12/2026)
+
+Đặc tả đối chiếu: finny-tai-lieu-ba `docs/r0-fin-02.md` (4.16 bước 1, Bảng 4.18, QT-89 j) và `docs/r0-fin-13.md` (4.7 bước 4, ngoại lệ 4a; 4.9) bản 5faf683. Không có migration.
+
+| # | Việc | TC | Test | File sửa |
+| - | ---- | -- | ---- | -------- |
+| 53 | Mỗi dòng nguồn tiền có liên kết "Xem sổ" mở sổ chi tiết đã lọc nguồn tiền đó, kỳ đang mở; người không có quyền Xem FIN-13 không thấy | H110, H111, R114 | component: `pages/cash-sources-page.test.tsx` | `features/cash-source/components/cash-source-ledger-link.tsx`, `cash-source-table.tsx`, `cash-source-screen.tsx` |
+| 54 | Sổ chi tiết có ô lọc Nguồn tiền, giữ khi mở kỳ trước và khi xuất Excel; kết quả đọc sổ trả thêm `fundSource`, nguồn tiền không có ở pháp nhân thì 404 | H110 đến H113, R115 | unit: `features/ledger/ledger-trace.test.ts`, `search-params.test.ts`; component: `pages/sub-ledger-page.test.tsx`; e2e: `ledger-books.e2e-spec.ts` | `journal/account-ledger.service.ts`, `ledger-export.service.ts`; `features/ledger/*` |
+| 55 | Tệp xuất MISA: cột "Xuất lần đầu ở lần số", trang hai "Thay đổi so với lần xuất trước" (Bảng 4.18) | — | unit: `misa-export-workbook.rules.spec.ts`; e2e: `misa-exports.e2e-spec.ts` | `journal/misa-export-workbook.rules.ts` |
+
+Quyết định:
+- Backend đã lọc sẵn theo `fundSourceId`. Danh sách chọn chỉ có nguồn tiền Đang dùng, nên tên nguồn tiền đang xem lấy từ kết quả đọc sổ (`fundSource`) để nguồn Ngừng dùng vẫn hiện đúng tên.
+- Các phần còn lại của version MISA (chỉ xuất bút toán Đã chốt, sửa ở kỳ đã khóa) thuộc TASK-1249, issue #50 ở finny-tai-lieu-ba.
