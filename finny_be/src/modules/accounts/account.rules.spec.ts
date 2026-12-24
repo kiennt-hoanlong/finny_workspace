@@ -248,12 +248,28 @@ describe('filterAccountTree (UC 4.1 bước 1, 3, 4)', () => {
     expect(ids({ type: EAccountType.Expense })).not.toContain('6428');
   });
 
-  it('H04: each filter keeps only the rows that meet it', () => {
+  it('H04: each filter keeps only the rows that meet it, and their parents', () => {
     expect(ids({ type: EAccountType.Asset })).toEqual(['131', '136', '1388', '13881']);
-    expect(ids({ status: ECatalogStatus.Inactive })).toEqual(['6428']);
+    expect(ids({ status: ECatalogStatus.Inactive })).toEqual(['642', '6428']);
     expect(ids({ isPostable: false })).toEqual(['641', '642', '1388']);
     expect(ids({ postingLocked: true })).toEqual(['136']);
-    expect(ids({ ownOnly: true })).toEqual(['13881']);
+  });
+
+  it('US-12 H27: a filter keeps the parents of a row it finds', () => {
+    expect(ids({ ownOnly: true })).toEqual(['1388', '13881']);
+  });
+
+  it('US-12 E66: a filter with a search keeps only what meets both, and its parents', () => {
+    expect(ids({ ownOnly: true, q: '1388' })).toEqual(['1388', '13881']);
+    expect(ids({ ownOnly: true, q: '6417' })).toEqual([]);
+  });
+
+  it('US-12 E67: no parent is left alone when a filter finds nothing', () => {
+    expect(ids({ ownOnly: true, type: EAccountType.Expense })).toEqual([]);
+  });
+
+  it('US-12 E68: a search of spaces only is no search', () => {
+    expect(ids({ type: EAccountType.Expense, q: '   ' })).toEqual(['641', '6417', '642', '6427']);
   });
 
   it('E04: nothing matches', () => {

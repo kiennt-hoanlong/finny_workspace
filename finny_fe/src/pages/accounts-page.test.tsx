@@ -361,6 +361,47 @@ describe('Hệ thống tài khoản (FIN-02 UC 4.1, 4.2)', () => {
     });
   });
 
+  describe('"Nguồn tiền" among the tracking dimensions (Bảng 4.2 dòng 17)', () => {
+    const cash = makeAccount({
+      id: 'a-1121',
+      code: '1121',
+      name: 'Tiền Việt Nam',
+      parentId: null,
+      level: 1,
+      requiresCashSource: true,
+    });
+
+    it('H28 shows on, and locked, on a child of 1121', async () => {
+      renderAccounts({ chart: [cash] });
+      const detail = await select('1121');
+      await userEvent.click(within(detail).getByRole('button', { name: 'Thêm tài khoản con' }));
+
+      const dialog = await screen.findByRole('dialog');
+      const field = within(dialog).getByRole('switch', { name: 'Nguồn tiền' });
+      expect(field).toBeChecked();
+      expect(field).toBeDisabled();
+    });
+
+    it('E69 shows on the edit of 1121', async () => {
+      renderAccounts({ chart: [cash] });
+      const detail = await select('1121');
+      await userEvent.click(within(detail).getByRole('button', { name: 'Sửa' }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('switch', { name: 'Nguồn tiền' })).toBeInTheDocument();
+    });
+
+    it.each(['Thêm tài khoản con', 'Sửa'])('H28 is not there on "%s" of 6417', async (action) => {
+      renderAccounts();
+      const detail = await select('6417');
+      await userEvent.click(within(detail).getByRole('button', { name: action }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('switch', { name: 'Phòng ban' })).toBeInTheDocument();
+      expect(within(dialog).queryByRole('switch', { name: 'Nguồn tiền' })).not.toBeInTheDocument();
+    });
+  });
+
   describe('editing', () => {
     it('R16 shows the control level read only without "Đổi chính sách"', async () => {
       renderAccounts({ actions: [View, Update] });
