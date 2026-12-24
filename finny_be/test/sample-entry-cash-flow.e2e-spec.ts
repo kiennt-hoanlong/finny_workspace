@@ -113,11 +113,11 @@ describe('FIN-02 UC 4.11: cash flow lines of the sample entries (e2e)', () => {
 
   it('H33, H34, E46, E47 gives each target once, and none without a cash line', async () => {
     const { Excluded, Unclassified } = ECashFlowClassification;
-    await add('NV061', [
+    await add('NV161', [
       ['6427', '1121'],
       ['6421', '1121'],
     ]);
-    await add('NV063', [['121', '1121']]);
+    await add('NV163', [['121', '1121']]);
 
     const targets = await targetsById();
 
@@ -125,12 +125,12 @@ describe('FIN-02 UC 4.11: cash flow lines of the sample entries (e2e)', () => {
     expect(targets.get('NV005')).toEqual(['03']);
     expect(targets.get('NV051')).toEqual(['26']);
     expect(targets.get('NV047')).toEqual([Excluded]);
-    expect(targets.get('NV061')).toEqual(['02', '03']);
-    expect(targets.get('NV063')).toEqual([Unclassified]);
+    expect(targets.get('NV161')).toEqual(['02', '03']);
+    expect(targets.get('NV163')).toEqual([Unclassified]);
   });
 
   it('names the line of B03 as beside its code', async () => {
-    const entry = await add('NV060', [['331', '1121']]);
+    const entry = await add('NV160', [['331', '1121']]);
 
     expect(entry.cashFlowTargets[0]?.indicator).toMatchObject({
       code: '02',
@@ -139,11 +139,11 @@ describe('FIN-02 UC 4.11: cash flow lines of the sample entries (e2e)', () => {
   });
 
   it('H35, E49, E50 follows the mapping, for a stopped entry too', async () => {
-    const entry = await add('NV060', [['331', '1121']]);
+    const entry = await add('NV160', [['331', '1121']]);
     expect(show(entry.cashFlowTargets)).toEqual(['02']);
 
     const mappingId = await addMapping(entry.id);
-    expect((await targetsById()).get('NV060')).toEqual(['21']);
+    expect((await targetsById()).get('NV160')).toEqual(['21']);
     await app.prisma.cashFlowMapping.delete({ where: { id: mappingId } });
     await app.api.post(`/sample-entries/${entry.id}/deactivate`, as());
     const line = await app.prisma.reportLine.findUniqueOrThrow({
@@ -155,7 +155,7 @@ describe('FIN-02 UC 4.11: cash flow lines of the sample entries (e2e)', () => {
     });
 
     const targets = await targetsById();
-    expect([targets.get('NV060'), targets.get('NV012')]).toEqual([['07'], ['07']]);
+    expect([targets.get('NV160'), targets.get('NV012')]).toEqual([['07'], ['07']]);
   });
 
   it('E48, E56 previews the lines being typed, a half typed one left out', async () => {
@@ -171,7 +171,7 @@ describe('FIN-02 UC 4.11: cash flow lines of the sample entries (e2e)', () => {
   });
 
   it('previews an entry being edited with the rows made for it', async () => {
-    const entry = await add('NV060', [['331', '1121']]);
+    const entry = await add('NV160', [['331', '1121']]);
     await addMapping(entry.id);
 
     expect(await preview([['331', '1121']], entry.id)).toEqual(['21']);
@@ -179,18 +179,18 @@ describe('FIN-02 UC 4.11: cash flow lines of the sample entries (e2e)', () => {
   });
 
   it('R54 does not take the field from a save', async () => {
-    const entry = await add('NV060', [['331', '1121']]);
+    const entry = await add('NV160', [['331', '1121']]);
 
     const reply: IReply = await app.api.patch(`/sample-entries/${entry.id}`, {
       ...as(),
       body: {
-        ...(await body('NV060', [['331', '1121']])),
+        ...(await body('NV160', [['331', '1121']])),
         expectedUpdatedAt: entry.updatedAt,
         cashFlowTargets: [{ classification: 'CLASSIFIED', indicator: { code: '21' } }],
       },
     });
 
     expect(reply.status).toBe(400);
-    expect((await targetsById()).get('NV060')).toEqual(['02']);
+    expect((await targetsById()).get('NV160')).toEqual(['02']);
   });
 });
