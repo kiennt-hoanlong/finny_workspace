@@ -93,7 +93,9 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
       expect(screen.getByRole('combobox', { name: 'Kỳ đầu tiên dùng Finny' })).toHaveTextContent(
         'Kỳ 07/2025',
       );
-      expect(field('Chế độ kế toán của version gốc')).toHaveValue('Thông tư 99');
+      expect(field('Chế độ kế toán của version gốc')).toHaveValue(
+        'Thông tư 99 (số liệu nhập bù, quy đổi từ Thông tư 133)',
+      );
       expect(field('Số văn bản thông báo cơ quan thuế')).toHaveValue('12/TB-HL');
       expect(field('Ngày thông báo')).toHaveValue('15/07/2025');
       expect(screen.getByRole('link', { name: 'thong-bao.pdf' })).toHaveAttribute(
@@ -626,23 +628,6 @@ describe('Sửa năm tài chính (FIN-02 UC 4.3 luồng sửa)', () => {
         screen.queryByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' }),
       ).not.toBeInTheDocument();
       expect(bodies).toHaveLength(1);
-    });
-
-    it('R32 keeps the issue date and the file read only while a change waits', async () => {
-      await openEdit({
-        ...FILED,
-        pendingStatementsChange: {
-          requestId: 'r-fs',
-          fsIssuedOn: '2026-04-05',
-          fsFile: null,
-          requesterName: 'Trần Thị Hạnh',
-          canWithdraw: true,
-        },
-      });
-
-      expect(field('Ngày phát hành báo cáo tài chính năm')).toHaveAttribute('readonly');
-      expect(screen.queryByRole('button', { name: 'Gỡ' })).not.toBeInTheDocument();
-      expect(screen.queryByText('Đang chờ Tổng giám đốc xác nhận')).not.toBeInTheDocument();
     });
 
     it('H28 lists a replaced statements file as "Đã thay", still downloadable', async () => {

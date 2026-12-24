@@ -16,7 +16,11 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { getFiscalYearErrorField, getFiscalYearErrorSourceFields } from '../fiscal-year-error-text';
+import {
+  getFiscalYearErrorField,
+  getFiscalYearErrorSourceFields,
+  splitFiscalYearError,
+} from '../fiscal-year-error-text';
 import { dropStatementsWithoutDate } from '../fiscal-year-view';
 import { useFiscalYearErrorText } from '../use-fiscal-year-error-text';
 import { useFiscalYearForm } from '../use-fiscal-year-form';
@@ -97,17 +101,24 @@ export const FiscalYearForm = ({
   const lostFile = getLostFile(save.error);
   const isAnswered = isAskingToConfirm || isAskingApproval || lostFile !== null;
   const refusal = save.error && !isAnswered ? save.error : null;
-  const refusedField = getFiscalYearErrorField(refusal);
+  const refusals = refusal ? splitFiscalYearError(refusal) : [];
+  const wholeYearRefusal = refusals.find((part) => getFiscalYearErrorField(part) === null);
   // A sentence under a field stays while the values it is about are the ones that were refused.
   const refused = save.variables?.values;
-  const isRefusalCurrent = getFiscalYearErrorSourceFields(refusal).every(
-    (name) => refused?.[name] === values[name],
-  );
+  const refusalOf = (name: keyof TFiscalYearFormValues): unknown =>
+    refusals.find(
+      (part) =>
+        getFiscalYearErrorField(part) === name &&
+        getFiscalYearErrorSourceFields(part).every(
+          (source) => refused?.[source] === values[source],
+        ),
+    );
   const errorOf = (name: keyof TFiscalYearFormValues): string | null => {
     const message = errors[name]?.message;
     // A file too large is named (5g, 3e): the field holds the file picked.
     if (message) return t(message, { name: fileNameOf(values[name]) });
-    return refusal && refusedField === name && isRefusalCurrent ? errorText(refusal) : null;
+    const refusedHere = refusalOf(name);
+    return refusedHere ? errorText(refusedHere) : null;
   };
   // No number of periods is promised beside a sentence about the year or its dates.
   const hasSpanError = SPAN_FIELDS.some((name) => errorOf(name) !== null);
@@ -146,12 +157,11 @@ export const FiscalYearForm = ({
               form={form}
               handlers={handlers}
               lostFile={lostFile}
-              rules={rules}
               savedYear={savedYear}
             />
           </div>
-          {refusal && refusedField === null ? (
-            <Callout title={errorText(refusal)} tone="destructive" />
+          {wholeYearRefusal ? (
+            <Callout title={errorText(wholeYearRefusal)} tone="destructive" />
           ) : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">

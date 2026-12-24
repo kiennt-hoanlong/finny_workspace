@@ -16,6 +16,8 @@
     "actions": "Actions"
   },
   "regime": "Circular 99",
+  "regimeConverted": "Circular 99 (figures entered back, converted from Circular 133)",
+  "pendingYear": "Waiting for the CEO to confirm",
   "status": {
     "OPEN": "Open",
     "LOCKED": "Locked"
@@ -133,7 +135,7 @@
     "FISCAL_YEAR_END_MISMATCH": "Year {{year}} does not match the end date {{date}}. Change the year or the end date",
     "FISCAL_YEAR_START_NOT_QUARTER": "The fiscal year must start on the first day of a quarter. Choose 01/01, 01/04, 01/07 or 01/10",
     "FISCAL_YEAR_NOT_TWELVE_MONTHS": "The fiscal year must be exactly 12 months long. Choose the end date {{date}}",
-    "FIRST_FISCAL_YEAR_TOO_LONG": "The first fiscal year is at most 15 months long. Change the end date",
+    "FIRST_FISCAL_YEAR_TOO_LONG": "The first fiscal year must be shorter than 15 months. Change the end date",
     "FIRST_FISCAL_YEAR_TOO_SHORT": "A first year shorter than 90 days must be added to the next year. Choose the end date {{date}}",
     "FIRST_FISCAL_YEAR_END_NOT_QUARTER": "The first fiscal year must end on the last day of a quarter. Choose the end date {{date}}",
     "FISCAL_YEAR_END_NOT_AFTER_START": "The end date must be after the start date. Change the end date",

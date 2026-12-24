@@ -33,11 +33,10 @@ const getDownloadUrl = (
 export const FiscalYearNoticeFields = ({
   form,
   handlers,
-  rules,
   errorOf,
   savedYear,
   lostFile,
-}: IFiscalYearFieldsProps & {
+}: Omit<IFiscalYearFieldsProps, 'rules'> & {
   savedYear: IFiscalYearDetail | undefined;
   /** The file whose upload got no answer: one of the two. */
   lostFile: File | null;
@@ -49,9 +48,8 @@ export const FiscalYearNoticeFields = ({
     'fsIssuedOn',
     'fsFile',
   ]);
-  // The statements are attached with an issue date; neither changes while a change waits (3c).
-  const isPending = rules.isStatementsChangePending;
-  const isFsFileReadOnly = isPending || fsIssuedOn === null;
+  // The statements are attached with an issue date.
+  const isFsFileReadOnly = fsIssuedOn === null;
   const fsFileHint = isFsFileReadOnly ? null : t('hint.file');
 
   return (
@@ -87,7 +85,6 @@ export const FiscalYearNoticeFields = ({
       <FiscalYearDateField
         errorText={errorOf('fsIssuedOn')}
         id="fiscal-year-fs-issued-on"
-        isReadOnly={isPending}
         label={t('field.fsIssuedOn')}
         onBlur={handlers.dropStatementsIfNoDate}
         onChange={(value) => handlers.set('fsIssuedOn', value)}

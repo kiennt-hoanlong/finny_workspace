@@ -26,7 +26,7 @@ const NEXT_YEAR_DEFAULTS = {
 const UNUSUAL_SENTENCE =
   'Năm tài chính đầu tiên khác 12 tháng hoặc không bắt đầu ngày đầu quý chỉ dùng cho doanh nghiệp mới thành lập. Bạn có chắc không?';
 
-type TRefusal = { code: string; mentions?: string[] } | null;
+type TRefusal = { code: string; mentions?: string[]; fieldErrors?: object[] } | null;
 
 /** Answers `POST /fiscal-years`: each call with the next of `answers`, `null` being a 201. */
 const answerCreate = (db: { years: IFiscalYearView[] }, answers: TRefusal[] = []) => {
@@ -184,6 +184,17 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(field('Ngày kết thúc')).toHaveValue('31/12/2025');
     });
 
+    it('H17 a year before 2026 says its figures were converted, on the base version only', async () => {
+      await openForm();
+
+      await retype('Năm', '2025');
+
+      expect(field('Chế độ kế toán của version gốc')).toHaveValue(
+        'Thông tư 99 (số liệu nhập bù, quy đổi từ Thông tư 133)',
+      );
+      expect(field('Chế độ kế toán của version MISA')).toHaveValue('Thông tư 99');
+    });
+
     it('H02 saves the year with the first period chosen, says so and opens its periods', async () => {
       const { db, router } = await openForm();
       const bodies = answerCreate(db);
@@ -325,6 +336,47 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(screen.queryByText(sentence)).not.toBeInTheDocument();
     });
 
+    it('E43 shows a sentence under each field that is wrong, each until its own field changes', async () => {
+      const mismatch =
+        'Năm 2026 không khớp ngày kết thúc 31/03/2027. Hãy sửa năm hoặc ngày kết thúc';
+      const gap =
+        'Năm tài chính phải bắt đầu ngày 01/01/2026, ngay sau ngày kết thúc của năm 2025. Hãy sửa ngày bắt đầu';
+      const { db } = await openForm({ years: [makeFiscalYear()], defaults: NEXT_YEAR_DEFAULTS });
+      const year = { code: EApiErrorCode.FiscalYearEndMismatch, mentions: ['2026', '2027-03-31'] };
+      const startDate = {
+        code: EApiErrorCode.FiscalYearStartNotContiguous,
+        mentions: ['2026-01-01', '2025'],
+      };
+      answerCreate(db, [
+        {
+          ...year,
+          fieldErrors: [
+            { field: 'year', ...year },
+            { field: 'startDate', ...startDate },
+          ],
+        },
+      ]);
+      await retype('Ngày bắt đầu', '01042026');
+      await retype('Ngày kết thúc', '31032027');
+      await save();
+      expect((await screen.findByText(mismatch)).parentElement).toContainElement(field('Năm'));
+      expect(screen.getByText(gap).parentElement).toContainElement(field('Ngày bắt đầu'));
+
+      await retype('Ngày bắt đầu', '01012026');
+
+      expect(screen.queryByText(gap)).not.toBeInTheDocument();
+      expect(screen.getByText(mismatch)).toBeInTheDocument();
+    });
+
+    it('H18 a change of "Năm" keeps the start date, the end twelve months after it', async () => {
+      await openForm({ years: [makeFiscalYear()], defaults: NEXT_YEAR_DEFAULTS });
+
+      await retype('Năm', '2029');
+
+      expect(field('Ngày bắt đầu')).toHaveValue('01/01/2026');
+      expect(field('Ngày kết thúc')).toHaveValue('31/12/2026');
+    });
+
     it('R01 keeps the sentence while a field it is not about changes', async () => {
       const { db } = await openForm({ years: [makeFiscalYear()], defaults: NEXT_YEAR_DEFAULTS });
       answerCreate(db, [{ code: EApiErrorCode.FiscalYearTaken, mentions: ['Hoàn Long', '2026'] }]);
@@ -412,7 +464,7 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
 
       expect(
         await screen.findByText(
-          'Năm tài chính đầu tiên dài tối đa 15 tháng. Hãy sửa ngày kết thúc',
+          'Năm tài chính đầu tiên phải ngắn hơn 15 tháng. Hãy sửa ngày kết thúc',
         ),
       ).toBeInTheDocument();
       expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -427,7 +479,9 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(dialog).toHaveTextContent('sinh 18 kỳ tháng');
 
       await save();
-      await screen.findByText('Năm tài chính đầu tiên dài tối đa 15 tháng. Hãy sửa ngày kết thúc');
+      await screen.findByText(
+        'Năm tài chính đầu tiên phải ngắn hơn 15 tháng. Hãy sửa ngày kết thúc',
+      );
       expect(dialog).not.toHaveTextContent('kỳ tháng Đang mở');
 
       await retype('Ngày kết thúc', '31032027');
@@ -457,6 +511,21 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(await screen.findByText('Chưa nhập Năm. Hãy nhập Năm')).toBeInTheDocument();
       expect(field('Năm')).toHaveAttribute('aria-invalid', 'true');
       expect(bodies).toEqual([]);
+    });
+
+    it('R11 asks for an empty "Năm" and an empty end date at once, each under its field', async () => {
+      await openForm();
+      await retype('Ngày kết thúc', '');
+      await retype('Năm', '');
+
+      await save();
+
+      expect(
+        (await screen.findByText('Chưa nhập Năm. Hãy nhập Năm')).parentElement,
+      ).toContainElement(field('Năm'));
+      expect(
+        screen.getByText('Chưa nhập Ngày kết thúc. Hãy nhập Ngày kết thúc').parentElement,
+      ).toContainElement(field('Ngày kết thúc'));
     });
 
     it('R11 asks for an empty end date by its name', async () => {

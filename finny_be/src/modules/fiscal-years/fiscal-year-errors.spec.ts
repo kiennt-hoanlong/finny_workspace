@@ -14,6 +14,25 @@ describe('fiscal year refusals', () => {
     expect(error.mentions).toEqual(['2027-01-01', '2026']);
   });
 
+  it('bước 5: every field that is wrong goes along, the first one on top', () => {
+    const year = {
+      field: 'year' as const,
+      code: EApiErrorCode.FiscalYearEndMismatch,
+      mentions: ['2030', '2029-03-31'],
+    };
+    const startDate = {
+      field: 'startDate' as const,
+      code: EApiErrorCode.FiscalYearStartNotContiguous,
+      mentions: ['2028-01-01', '2027'],
+    };
+
+    const error = fiscalYearRefusal.fields([year, startDate]);
+
+    expect(error.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect([error.code, error.mentions]).toEqual([year.code, year.mentions]);
+    expect(error.fieldErrors).toEqual([year, startDate]);
+  });
+
   it('4a and a year changed by someone else name the year', () => {
     expect(fiscalYearRefusal.hasData(2027).mentions).toEqual(['2027']);
     expect(

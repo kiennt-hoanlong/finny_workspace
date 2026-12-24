@@ -49,7 +49,10 @@ export interface IApiErrorResponse {
   message: string;
   /** One entry per rejected field, when `code` is `VALIDATION_FAILED`. */
   errors?: string[];
-  /** Every field that breaks a business rule, when `code` is `FIELDS_REJECTED`. */
+  /**
+   * Every field that breaks a business rule, when `code` is `FIELDS_REJECTED`; beside the first one
+   * of them on top, for the year and the dates of a fiscal year (FIN-02 UC 4.3 bước 5).
+   */
   fieldErrors?: IApiFieldError[];
   /**
    * What the message of a refusal quotes (names or codes, in the order shown), for the codes whose

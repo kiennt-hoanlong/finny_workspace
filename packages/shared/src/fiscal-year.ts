@@ -23,7 +23,7 @@ export const TAX_NOTICE_NO_MAX_LENGTH = 50;
 export const FISCAL_YEAR_MIN = 1000;
 export const FISCAL_YEAR_MAX = 9999;
 
-/** QT-13 d: the first year of a company runs from 90 days to 15 months. */
+/** QT-13 d: the first year of a company runs from 90 days to less than 15 months. */
 export const FIRST_FISCAL_YEAR_MIN_DAYS = 90;
 export const FIRST_FISCAL_YEAR_MAX_MONTHS = 15;
 export const FISCAL_YEAR_MONTHS = 12;

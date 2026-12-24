@@ -4,6 +4,7 @@ import {
   composeCreateInput,
   composeUpdateInput,
   dropStatementsWithoutDate,
+  getBaseRegimeKey,
   getDatesForYear,
   getLockedDescriptionKey,
   getMonthlyPeriods,
@@ -73,26 +74,37 @@ describe('getDatesForYear', () => {
     ).toEqual({ startDate: '2025-01-01', endDate: '2025-12-31' });
   });
 
-  it('moves the dates of a later year by as many years', () => {
+  it('H18 keeps the start of a later year, twelve months long', () => {
     expect(
       getDatesForYear(2029, {
         isFirstYear: false,
         year: 2028,
-        startDate: '2027-04-01',
-        endDate: '2028-03-31',
+        startDate: '2028-01-01',
+        endDate: '2028-12-31',
       }),
-    ).toEqual({ startDate: '2028-04-01', endDate: '2029-03-31' });
+    ).toEqual({ startDate: '2028-01-01', endDate: '2028-12-31' });
   });
 
-  it('keeps the last day of February across a leap year', () => {
+  it('gives a later year saved with another length its twelve months', () => {
     expect(
-      getDatesForYear(2028, {
+      getDatesForYear(2030, {
         isFirstYear: false,
-        year: 2027,
-        startDate: '2026-03-01',
-        endDate: '2027-02-28',
+        year: 2028,
+        startDate: '2027-04-01',
+        endDate: '2028-06-30',
       }),
-    ).toEqual({ startDate: '2027-03-01', endDate: '2028-02-29' });
+    ).toEqual({ startDate: '2027-04-01', endDate: '2028-03-31' });
+  });
+});
+
+describe('getBaseRegimeKey (QT-15 a)', () => {
+  it.each([
+    ['2025-01-01', 'regimeConverted'],
+    ['2025-12-31', 'regimeConverted'],
+    ['2026-01-01', 'regime'],
+    [null, 'regime'],
+  ])('E46 a year from %s reads %s', (startDate, key) => {
+    expect(getBaseRegimeKey(startDate)).toBe(key);
   });
 });
 

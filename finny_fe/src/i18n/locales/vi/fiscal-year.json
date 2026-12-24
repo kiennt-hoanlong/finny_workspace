@@ -16,6 +16,8 @@
     "actions": "Thao tác"
   },
   "regime": "Thông tư 99",
+  "regimeConverted": "Thông tư 99 (số liệu nhập bù, quy đổi từ Thông tư 133)",
+  "pendingYear": "Đang chờ Tổng giám đốc xác nhận",
   "status": {
     "OPEN": "Đang mở",
     "LOCKED": "Đã khóa"
@@ -133,7 +135,7 @@
     "FISCAL_YEAR_END_MISMATCH": "Năm {{year}} không khớp ngày kết thúc {{date}}. Hãy sửa năm hoặc ngày kết thúc",
     "FISCAL_YEAR_START_NOT_QUARTER": "Năm tài chính phải bắt đầu ngày đầu quý. Hãy chọn ngày 01/01, 01/04, 01/07 hoặc 01/10",
     "FISCAL_YEAR_NOT_TWELVE_MONTHS": "Năm tài chính phải dài đúng 12 tháng. Hãy chọn ngày kết thúc {{date}}",
-    "FIRST_FISCAL_YEAR_TOO_LONG": "Năm tài chính đầu tiên dài tối đa 15 tháng. Hãy sửa ngày kết thúc",
+    "FIRST_FISCAL_YEAR_TOO_LONG": "Năm tài chính đầu tiên phải ngắn hơn 15 tháng. Hãy sửa ngày kết thúc",
     "FIRST_FISCAL_YEAR_TOO_SHORT": "Năm đầu ngắn hơn 90 ngày phải cộng vào năm sau. Hãy chọn ngày kết thúc {{date}}",
     "FIRST_FISCAL_YEAR_END_NOT_QUARTER": "Năm tài chính đầu tiên phải kết thúc ngày cuối quý. Hãy chọn ngày kết thúc {{date}}",
     "FISCAL_YEAR_END_NOT_AFTER_START": "Ngày kết thúc phải sau ngày bắt đầu. Hãy sửa ngày kết thúc",

@@ -312,7 +312,7 @@ describe('FiscalYearWritesService', () => {
     });
 
     it('E10, H06: an unusual first year is saved only once it is confirmed', async () => {
-      const unusual = { year: 2028, startDate: '2027-01-01', endDate: '2028-03-31' };
+      const unusual = { year: 2027, startDate: '2026-10-15', endDate: '2027-12-31' };
 
       await expect(codeOf(create(unusual))).resolves.toBe(
         EApiErrorCode.FirstFiscalYearConfirmationRequired,
@@ -330,10 +330,10 @@ describe('FiscalYearWritesService', () => {
       await expect(
         codeOf(
           create({
-            year: 2026,
+            year: 2025,
             startDate: '2025-01-01',
-            endDate: '2026-03-31',
-            fsIssuedOn: '2026-03-31',
+            endDate: '2025-09-30',
+            fsIssuedOn: '2025-09-30',
           }),
         ),
       ).resolves.toBe(EApiErrorCode.FsIssuedOnInvalid);
@@ -463,7 +463,7 @@ describe('FiscalYearWritesService', () => {
       const year = db.seed(2025);
 
       await expect(
-        codeOf(update(year.id, { year: 2026, endDate: '2026-03-31', fsIssuedOn: '2026-03-31' })),
+        codeOf(update(year.id, { endDate: '2025-09-30', fsIssuedOn: '2025-09-30' })),
       ).resolves.toBe(EApiErrorCode.FsIssuedOnInvalid);
     });
 
@@ -577,6 +577,28 @@ describe('FiscalYearWritesService', () => {
       await expect(update(year.id, { taxNoticeNo: 'x' })).rejects.toBeInstanceOf(NotFoundException);
       await expect(remove(year.id)).rejects.toBeInstanceOf(NotFoundException);
       expect(db.years).toHaveLength(1);
+    });
+  });
+
+  describe('while a change of the issue date waits for the CEO (QT-93 f)', () => {
+    beforeEach(() => {
+      approvals.findPending.mockResolvedValue([{ id: 'request-1' }]);
+    });
+
+    it('R33: no field of the year is saved', async () => {
+      const year = db.seed(2025);
+
+      await expect(codeOf(update(year.id, { taxNoticeNo: '12/TB-HL' }))).resolves.toBe(
+        EApiErrorCode.ApprovalTargetLocked,
+      );
+      expect(auditLog.record).not.toHaveBeenCalled();
+    });
+
+    it('R34: the year is not deleted', async () => {
+      const year = db.seed(2025);
+
+      await expect(codeOf(remove(year.id))).resolves.toBe(EApiErrorCode.ApprovalTargetLocked);
+      expect(auditLog.record).not.toHaveBeenCalled();
     });
   });
 

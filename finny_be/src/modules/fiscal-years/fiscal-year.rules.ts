@@ -26,6 +26,15 @@ export interface IYearViolation {
   mentions: string[];
 }
 
+/** The fields of the form that make the span of a year, in the order of the form. */
+const SPAN_FIELDS = ['year', 'startDate', 'endDate'] as const;
+type TSpanField = (typeof SPAN_FIELDS)[number];
+
+/** The rule a field of the span breaks: the first one it is checked for (UC 4.3 bước 5). */
+export interface ISpanViolation extends IYearViolation {
+  field: TSpanField;
+}
+
 export interface IPeriodDraft {
   number: number;
   startDate: string;
@@ -83,95 +92,126 @@ export const composeYearDefaults = (
   return { isFirstYear: false, year: yearOf(endDate), startDate, endDate };
 };
 
-/**
- * The end date 5d sends a short first year to: the end of its quarter when that makes 90 days,
- * else a year later, the short year being added to the next one (QT-13 d).
- */
-const suggestEndOfShortYear = ({ startDate, endDate }: IYearSpan): string => {
-  const quarterEnd = quarterEndOnOrAfter(endDate);
-  return lengthInDays(startDate, quarterEnd) >= FIRST_FISCAL_YEAR_MIN_DAYS
-    ? quarterEnd
-    : endAfterMonths(addDays(quarterEnd, 1), FISCAL_YEAR_MONTHS);
-};
+/** 5d: a first year that ends on this day or later is fifteen months long, one too many. */
+const fifteenMonthsEnd = (startDate: string): string =>
+  endAfterMonths(startDate, FIRST_FISCAL_YEAR_MAX_MONTHS);
+
+/** The quarter end 5d names, or the one before it when that would make fifteen months. */
+const keepUnderFifteenMonths = (quarterEnd: string, startDate: string): string =>
+  quarterEnd >= fifteenMonthsEnd(startDate)
+    ? lastOfMonth(addMonths(quarterEnd, -QUARTER_MONTHS))
+    : quarterEnd;
 
 /** 5d: the three refusals of a first year, each with its own message. */
-const findFirstYearViolation = (span: IYearSpan): IYearViolation | null => {
-  const longestEnd = endAfterMonths(span.startDate, FIRST_FISCAL_YEAR_MAX_MONTHS);
-  if (span.endDate > longestEnd) {
+const findFirstYearViolation = ({ startDate, endDate }: IYearSpan): IYearViolation | null => {
+  if (endDate >= fifteenMonthsEnd(startDate)) {
     return violation(EApiErrorCode.FirstFiscalYearTooLong);
   }
-  if (lengthInDays(span.startDate, span.endDate) < FIRST_FISCAL_YEAR_MIN_DAYS) {
-    return violation(EApiErrorCode.FirstFiscalYearTooShort, [suggestEndOfShortYear(span)]);
+  if (lengthInDays(startDate, endDate) < FIRST_FISCAL_YEAR_MIN_DAYS) {
+    // Added to the next year: twelve months after the quarter it starts in (QT-13 d).
+    const suggested = endAfterMonths(
+      addDays(quarterEndOnOrAfter(startDate), 1),
+      FISCAL_YEAR_MONTHS,
+    );
+    return violation(EApiErrorCode.FirstFiscalYearTooShort, [
+      keepUnderFifteenMonths(suggested, startDate),
+    ]);
   }
-  if (!isQuarterEnd(span.endDate)) {
-    const quarterEnd = quarterEndOnOrAfter(span.endDate);
-    const suggested =
-      quarterEnd > longestEnd ? lastOfMonth(addMonths(quarterEnd, -QUARTER_MONTHS)) : quarterEnd;
-    return violation(EApiErrorCode.FirstFiscalYearEndNotQuarter, [suggested]);
-  }
-  return null;
+  return isQuarterEnd(endDate)
+    ? null
+    : violation(EApiErrorCode.FirstFiscalYearEndNotQuarter, [
+        keepUnderFifteenMonths(quarterEndOnOrAfter(endDate), startDate),
+      ]);
 };
 
-/** 5f, then 5e and 5c for a later year, or 5d for the first. */
-const findSpanViolation = (span: IYearSpan, isFirstYear: boolean): IYearViolation | null => {
-  if (span.year !== yearOf(span.endDate)) {
-    return violation(EApiErrorCode.FiscalYearEndMismatch, [span.year, span.endDate]);
-  }
-  if (isFirstYear) {
-    return findFirstYearViolation(span);
-  }
-  if (!isQuarterStart(span.startDate)) {
-    return violation(EApiErrorCode.FiscalYearStartNotQuarter);
-  }
-  return isTwelveMonths(span)
+/** 5f. */
+const findYearMismatch = ({ year, endDate }: IYearSpan): IYearViolation | null =>
+  year === yearOf(endDate) ? null : violation(EApiErrorCode.FiscalYearEndMismatch, [year, endDate]);
+
+/** 5e: every year but the first. */
+const findStartNotQuarter = ({ startDate }: IYearSpan): IYearViolation | null =>
+  isQuarterStart(startDate) ? null : violation(EApiErrorCode.FiscalYearStartNotQuarter);
+
+/** 5c: every year but the first. */
+const findNotTwelveMonths = (span: IYearSpan): IYearViolation | null =>
+  isTwelveMonths(span)
     ? null
     : violation(EApiErrorCode.FiscalYearNotTwelveMonths, [
         endAfterMonths(span.startDate, FISCAL_YEAR_MONTHS),
       ]);
-};
 
-/** Told before any other rule (issue #10). */
+/** 5j. */
 const findEndBeforeStart = ({ startDate, endDate }: IYearSpan): IYearViolation | null =>
   endDate > startDate ? null : violation(EApiErrorCode.FiscalYearEndNotAfterStart);
 
-/** 5a, then the two messages of 5b; `years` are the company's, oldest first. */
-const findPlaceViolation = (
+/** What is wrong with a year among the others of the company, by the field it is told under. */
+type TPlaceViolations = Partial<Record<TSpanField, IYearViolation | null>>;
+
+/**
+ * Bước 5: each field keeps the first rule it breaks, and every field that breaks one is told. The
+ * year is checked for 5a then 5f, the start for 5b then 5e, the end for 5j then 5c or 5d.
+ */
+const composeSpanViolations = (
+  span: IYearSpan,
+  place: TPlaceViolations,
+  isFirstYear: boolean,
+): ISpanViolation[] => {
+  const found: Record<TSpanField, IYearViolation | null> = {
+    year: place.year ?? findYearMismatch(span),
+    startDate: place.startDate ?? (isFirstYear ? null : findStartNotQuarter(span)),
+    endDate:
+      findEndBeforeStart(span) ??
+      place.endDate ??
+      (isFirstYear ? findFirstYearViolation(span) : findNotTwelveMonths(span)),
+  };
+  return SPAN_FIELDS.flatMap((field) => {
+    const broken = found[field];
+    return broken === null ? [] : [{ field, ...broken }];
+  });
+};
+
+/** 5a and the two messages of 5b; `years` are the company's, oldest first. */
+const findOpeningPlace = (
   candidate: IYearSpan,
   years: readonly IYearSpan[],
   companyName: string,
-): IYearViolation | null => {
+): TPlaceViolations => {
   const [first, last] = [years.at(0), years.at(-1)];
-  if (years.some(({ year }) => year === candidate.year)) {
-    return violation(EApiErrorCode.FiscalYearTaken, [companyName, candidate.year]);
-  }
+  // The other message of 5b, about the year: the start is not told the same rule again.
   if (first && candidate.year < first.year) {
-    return violation(EApiErrorCode.FiscalYearBeforeFirst, [
-      companyName,
-      first.year,
-      candidate.year,
-    ]);
+    return {
+      year: violation(EApiErrorCode.FiscalYearBeforeFirst, [
+        companyName,
+        first.year,
+        candidate.year,
+      ]),
+    };
   }
-  if (last && candidate.startDate !== addDays(last.endDate, 1)) {
-    return violation(EApiErrorCode.FiscalYearStartNotContiguous, [
-      addDays(last.endDate, 1),
-      last.year,
-    ]);
-  }
-  return null;
+  return {
+    year: years.some(({ year }) => year === candidate.year)
+      ? violation(EApiErrorCode.FiscalYearTaken, [companyName, candidate.year])
+      : null,
+    startDate:
+      last && candidate.startDate !== addDays(last.endDate, 1)
+        ? violation(EApiErrorCode.FiscalYearStartNotContiguous, [
+            addDays(last.endDate, 1),
+            last.year,
+          ])
+        : null,
+  };
 };
 
-/**
- * Bước 5 of UC 4.3, in the order of its flow chart: 5a, 5b, 5f, then 5e and 5c or 5d. `others`
- * are the years the company has.
- */
-export const findOpeningViolation = (
+/** Bước 5 of UC 4.3 on a new year. `others` are the years the company has. */
+export const findOpeningViolations = (
   candidate: IYearSpan,
   others: readonly IYearSpan[],
   companyName: string,
-): IYearViolation | null =>
-  findEndBeforeStart(candidate) ??
-  findPlaceViolation(candidate, [...others].sort(byStartDate), companyName) ??
-  findSpanViolation(candidate, others.length === 0);
+): ISpanViolation[] =>
+  composeSpanViolations(
+    candidate,
+    findOpeningPlace(candidate, [...others].sort(byStartDate), companyName),
+    others.length === 0,
+  );
 
 /** The years right before and right after the one being changed; `null` for none. */
 export interface IYearNeighbours {
@@ -179,36 +219,40 @@ export interface IYearNeighbours {
   next: IYearSpan | null;
 }
 
-/** 1b, 1a, and 5a against the two years the changed one stands between. */
-const findNeighbourViolation = (
+/** 5a, 1b and 1a against the two years the changed one stands between. */
+const findEditPlace = (
   candidate: IYearSpan,
   { previous, next }: IYearNeighbours,
   companyName: string,
-): IYearViolation | null => {
-  if (previous && candidate.startDate !== addDays(previous.endDate, 1)) {
-    return violation(EApiErrorCode.FiscalYearGapWithPrevious, [candidate.year, previous.year]);
-  }
-  if (next && addDays(candidate.endDate, 1) !== next.startDate) {
-    return violation(EApiErrorCode.FiscalYearGapWithNext, [candidate.year, next.year]);
-  }
-  if (previous?.year === candidate.year || next?.year === candidate.year) {
-    return violation(EApiErrorCode.FiscalYearTaken, [companyName, candidate.year]);
-  }
-  return null;
-};
+): TPlaceViolations => ({
+  year:
+    previous?.year === candidate.year || next?.year === candidate.year
+      ? violation(EApiErrorCode.FiscalYearTaken, [companyName, candidate.year])
+      : null,
+  startDate:
+    previous && candidate.startDate !== addDays(previous.endDate, 1)
+      ? violation(EApiErrorCode.FiscalYearGapWithPrevious, [candidate.year, previous.year])
+      : null,
+  endDate:
+    next && addDays(candidate.endDate, 1) !== next.startDate
+      ? violation(EApiErrorCode.FiscalYearGapWithNext, [candidate.year, next.year])
+      : null,
+});
 
 /**
- * Luồng sửa 1: 1b and 1a first, as its flow chart has them, then the checks of the opening again.
- * A year with none before it is the company's first.
+ * Luồng sửa 1: 1b and 1a, then the checks of the opening again. A year with none before it is the
+ * company's first.
  */
-export const findEditViolation = (
+export const findEditViolations = (
   candidate: IYearSpan,
   neighbours: IYearNeighbours,
   companyName: string,
-): IYearViolation | null =>
-  findEndBeforeStart(candidate) ??
-  findNeighbourViolation(candidate, neighbours, companyName) ??
-  findSpanViolation(candidate, neighbours.previous === null);
+): ISpanViolation[] =>
+  composeSpanViolations(
+    candidate,
+    findEditPlace(candidate, neighbours, companyName),
+    neighbours.previous === null,
+  );
 
 /**
  * 5d, 5e1: a valid first year asks before it is saved unless it is twelve months from the first
