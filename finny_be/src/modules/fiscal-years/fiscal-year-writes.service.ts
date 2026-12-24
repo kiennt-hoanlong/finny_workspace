@@ -606,7 +606,13 @@ export class FiscalYearWritesService {
     context: IAuditContext,
   ): Promise<string[]> {
     if (dto.approvalReason === undefined) {
-      throw fiscalYearRefusal.needsApproval(row.year);
+      // Nobody is asked to type the reason of a change that cannot be sent.
+      const waiting = await this.approvals.findPending(tx, EApprovalTargetType.FiscalYear, [
+        row.id,
+      ]);
+      throw waiting.length > 0
+        ? approvalRefusal.alreadyPending(EApprovalTargetType.FiscalYear, String(row.year))
+        : fiscalYearRefusal.needsApproval(row.year);
     }
     const asked: IStatements = {
       fsIssuedOn: dto.fsIssuedOn ?? saved.fsIssuedOn,

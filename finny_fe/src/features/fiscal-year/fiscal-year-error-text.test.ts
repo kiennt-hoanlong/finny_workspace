@@ -296,6 +296,14 @@ describe('getFiscalYearErrorSourceFields', () => {
     ).toEqual(['year', 'endDate']);
   });
 
+  it.each([
+    EApiErrorCode.FirstFiscalYearTooShort,
+    EApiErrorCode.FirstFiscalYearTooLong,
+    EApiErrorCode.FirstFiscalYearEndNotQuarter,
+  ])('%s names an end day reckoned from the start date: it is about both', (code) => {
+    expect(getFiscalYearErrorSourceFields(refusal(409, code))).toEqual(['endDate', 'startDate']);
+  });
+
   it('a refusal about one field names that field', () => {
     expect(getFiscalYearErrorSourceFields(refusal(409, EApiErrorCode.FiscalYearTaken))).toEqual([
       'year',

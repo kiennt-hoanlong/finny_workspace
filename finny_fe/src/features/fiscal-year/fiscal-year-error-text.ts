@@ -98,6 +98,7 @@ const OTHER_SOURCE_FIELDS: Partial<
   [EApiErrorCode.FiscalYearNotTwelveMonths]: ['startDate'],
   [EApiErrorCode.FirstFiscalYearTooLong]: ['startDate'],
   [EApiErrorCode.FirstFiscalYearTooShort]: ['startDate'],
+  [EApiErrorCode.FirstFiscalYearEndNotQuarter]: ['startDate'],
   [EApiErrorCode.FiscalYearEndNotAfterStart]: ['startDate'],
   [EApiErrorCode.FsIssuedOnInvalid]: ['endDate'],
 };

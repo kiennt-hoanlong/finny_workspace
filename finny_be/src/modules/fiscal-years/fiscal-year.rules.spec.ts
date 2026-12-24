@@ -201,6 +201,13 @@ describe('findOpeningViolations (UC 4.3 bước 5)', () => {
     });
   });
 
+  it('R56 (5d): a year of two months from 01/01/2027 names 31/12/2027, not 14 months', () => {
+    expect(opening(span(2027, '2027-01-01', '2027-02-28'))).toEqual({
+      code: EApiErrorCode.FirstFiscalYearTooShort,
+      mentions: ['2027-12-31'],
+    });
+  });
+
   it('E01 (5d): 90 days, both ends counted, is allowed', () => {
     expect(opening(span(2027, '2027-10-03', '2027-12-31'))).toBeNull();
   });

@@ -680,6 +680,16 @@ describe('FiscalYearWritesService', () => {
       expect(notices.recordIssueDateFilled).not.toHaveBeenCalled();
       expect(files.attach).not.toHaveBeenCalled();
     });
+
+    it('while a change waits, another one is refused for that, before its reason is asked for', async () => {
+      const year = db.seed(2025, { fsIssuedOn: day('2026-03-20') });
+      approvals.findPending.mockResolvedValue([{ id: 'request-1' }]);
+
+      await expect(codeOf(update(year.id, { fsIssuedOn: '2026-03-21' }))).resolves.toBe(
+        EApiErrorCode.ApprovalAlreadyPending,
+      );
+      expect(approvals.submit).not.toHaveBeenCalled();
+    });
   });
 
   describe('the file of a year filled without it (issue #13)', () => {

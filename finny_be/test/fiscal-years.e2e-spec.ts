@@ -896,6 +896,69 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
       expect((await edit(ktt, year.id, notice)).status).toBe(200);
     });
 
+    describe('sent while someone else writes the year', () => {
+      const ROUNDS = 4;
+
+      const filledYear = async () => {
+        const year = await opened(ktt, calendarYear(2025));
+        const reply = await edit(ktt, year.id, {
+          expectedUpdatedAt: year.updatedAt,
+          fsIssuedOn: '2026-01-01',
+        });
+        return fiscalYearSchema.parse(reply.data);
+      };
+      const sendChange = (year: { id: string; updatedAt: string }) =>
+        edit(ktt, year.id, {
+          expectedUpdatedAt: year.updatedAt,
+          fsIssuedOn: '2026-01-05',
+          approvalReason: 'Nộp lại',
+        });
+      const countPending = (targetKey: string) =>
+        app.prisma.approvalRequest.count({ where: { targetKey, status: 'PENDING' } });
+
+      it('an edit of another field: one of the two is saved, never both', async () => {
+        const year = await filledYear();
+        let updatedAt = year.updatedAt;
+        for (let round = 0; round < ROUNDS; round += 1) {
+          const taxNoticeNo = `${round}/TB-HL`;
+          const [sent, edited] = await Promise.all([
+            sendChange({ id: year.id, updatedAt }),
+            edit(ktt2, year.id, { expectedUpdatedAt: updatedAt, taxNoticeNo }),
+          ]);
+          const row = await app.prisma.fiscalYear.findUniqueOrThrow({ where: { id: year.id } });
+
+          expect([sent.status, edited.status].sort()).toEqual([200, 409]);
+          expect(await countPending(year.id)).toBe(sent.status === 200 ? 1 : 0);
+          expect(row.taxNoticeNo === taxNoticeNo).toBe(edited.status === 200);
+          expect([EApiErrorCode.FiscalYearChanged, EApiErrorCode.ApprovalTargetLocked]).toContain(
+            sent.status === 200 ? edited.code : sent.code,
+          );
+          await app.prisma.approvalRequest.deleteMany();
+          updatedAt = row.updatedAt.toISOString();
+        }
+      });
+
+      it('a delete: the year is gone, or the change waits for a year that is there', async () => {
+        for (let round = 0; round < ROUNDS; round += 1) {
+          const year = await filledYear();
+          const [sent, removed] = await Promise.all([
+            sendChange(year),
+            remove(ktt2, year.id, year.updatedAt),
+          ]);
+          const isThere = (await app.prisma.fiscalYear.count({ where: { id: year.id } })) === 1;
+
+          expect(sent.status === 200).toBe(isThere);
+          expect(removed.status < 300).toBe(!isThere);
+          expect(await countPending(year.id)).toBe(isThere ? 1 : 0);
+          await app.prisma.approvalRequest.deleteMany();
+          if (isThere) {
+            const left = await remove(ktt, year.id, year.updatedAt);
+            expect(left.status).toBeLessThan(300);
+          }
+        }
+      });
+    });
+
     it('H29, H30: refused or withdrawn, the year keeps its date', async () => {
       const year = await opened(ktt, calendarYear(2025));
       const filled = fiscalYearSchema.parse(
