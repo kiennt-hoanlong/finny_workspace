@@ -13,6 +13,7 @@
 .filters .account,
 .filters .partner,
 .filters .codeMode,
+.filters .cashSource,
 .filters .day {
   inline-size: 100%;
 }
@@ -155,6 +156,10 @@
 
   .filters .codeMode {
     inline-size: 10.625rem;
+  }
+
+  .filters .cashSource {
+    inline-size: 13.75rem;
   }
 
   .filters .day {

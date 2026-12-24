@@ -8,7 +8,7 @@ const unprocessable = (code: EApiErrorCode, message: string, mentions?: string[]
 /** The refusals of the ledger and of the balance tables (FIN-13 UC 4.7 to 4.9). */
 export const ledgerErrors = {
   /** Also for a record of another company: whether it exists there is not told (FIN-01 QT-08). */
-  notFound: (what: 'account' | 'partner' | 'employee'): NotFoundException =>
+  notFound: (what: 'account' | 'partner' | 'employee' | 'fund source'): NotFoundException =>
     new NotFoundException(`No such ${what} at the working company`),
 
   rangeTooWide: (): AppException =>

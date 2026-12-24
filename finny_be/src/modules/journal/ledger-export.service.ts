@@ -158,8 +158,8 @@ export class LedgerExportService {
     { ledger, filter }: ILedgerBook,
   ): Promise<IFilterLabel[]> {
     const { q, partnerId, partnerScope, employeeId, departmentId } = filter;
-    const { projectId, expenseItemId, fundSourceId } = filter;
-    const [employee, department, project, expenseItem, fundSource] = await Promise.all([
+    const { projectId, expenseItemId } = filter;
+    const [employee, department, project, expenseItem] = await Promise.all([
       employeeId === undefined
         ? null
         : this.prisma.employee.findFirst({
@@ -181,12 +181,6 @@ export class LedgerExportService {
       expenseItemId === undefined
         ? null
         : this.prisma.expenseItem.findUnique({ where: { id: expenseItemId }, select: CODED_REF }),
-      fundSourceId === undefined
-        ? null
-        : this.prisma.cashSource.findFirst({
-            where: { id: fundSourceId, companyId },
-            select: CODED_REF,
-          }),
     ]);
     const partner = partnerId === undefined ? null : ledger.party;
     return [
@@ -196,7 +190,7 @@ export class LedgerExportService {
       ...labelOf('Phòng ban', department),
       ...labelOf('Dự án', project),
       ...labelOf('Hạng mục chi phí', expenseItem),
-      ...labelOf('Nguồn tiền', fundSource),
+      ...labelOf('Nguồn tiền', ledger.fundSource),
       ...(q === undefined || q === '' ? [] : [{ label: 'Tìm kiếm', value: q }]),
     ];
   }

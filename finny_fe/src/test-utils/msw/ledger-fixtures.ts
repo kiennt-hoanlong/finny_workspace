@@ -148,6 +148,7 @@ const stationeryRefundLine = line(entry(2027, 6), {
 export const accountLedgerFixture: IAccountLedger = {
   account: payables,
   party: null,
+  fundSource: null,
   range: january,
   openingBalance: credit(120_000_000),
   lines: [
@@ -183,6 +184,7 @@ export const subLedgerFixture: IAccountLedger = {
 export const emptyAccountLedgerFixture: IAccountLedger = {
   account: foreignDeposits,
   party: null,
+  fundSource: null,
   range: january,
   openingBalance: debit(300_000_000),
   lines: [],
@@ -196,6 +198,7 @@ export const emptyAccountLedgerFixture: IAccountLedger = {
 export const cashLedgerFixture: IAccountLedger = {
   account: cash,
   party: null,
+  fundSource: null,
   range: january,
   openingBalance: debit(50_000_000),
   lines: [
@@ -232,6 +235,7 @@ export const midPeriodAccountLedgerFixture: IAccountLedger = {
 export const firstPeriodAccountLedgerFixture: IAccountLedger = {
   account: cash,
   party: null,
+  fundSource: null,
   range: period('2025-07-01', '2025-07-31', null),
   openingBalance: debit(0),
   lines: [
@@ -258,6 +262,7 @@ const march = period('2027-03-01', '2027-03-31', { from: '2027-02-01', to: '2027
 export const maskedPayrollLedgerFixture: IAccountLedger = {
   account: wages,
   party: null,
+  fundSource: null,
   range: march,
   openingBalance: debit(0),
   lines: [
@@ -511,8 +516,8 @@ const matchesSearch = ({ entry: of, description }: ILedgerLine, text: string): b
   );
 
 /**
- * What the default handler of 5.1 answers: the ledger of the account and of the party asked for,
- * the one that starts on the day asked for when there is one. `q` hides lines and leaves the
+ * What the default handler of 5.1 answers: the ledger of the account, the party and the fund source
+ * asked for, the one that starts on the day asked for when there is one. `q` hides lines and leaves the
  * balances and the totals alone. `null`: an account, or a party of it, the fixtures do not know.
  */
 export const findAccountLedgerFixture = (
@@ -521,7 +526,10 @@ export const findAccountLedgerFixture = (
 ): IAccountLedger | null => {
   const partyId = query.get('partnerId') ?? query.get('employeeId');
   const ofAccount = accountLedgerFixtures.filter(
-    (ledger) => ledger.account.id === accountId && (ledger.party?.id ?? null) === partyId,
+    (ledger) =>
+      ledger.account.id === accountId &&
+      (ledger.party?.id ?? null) === partyId &&
+      (ledger.fundSource?.id ?? null) === query.get('fundSourceId'),
   );
   const from = query.get('from') ?? PERIOD_START[query.get('fromPeriodId') ?? ''];
   const ledger = ofAccount.find(({ range }) => range.from === from) ?? ofAccount[0];

@@ -24,6 +24,8 @@ import {
 
 import { SubLedgerPage } from './sub-ledger-page';
 
+import type { ICodedRef } from '@finny/shared';
+
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 const JANUARY = 'from=2027-01-01&to=2027-01-31';
 const RENT_LINE = 'je-2027-00002-line-1';
@@ -227,5 +229,101 @@ describe('SubLedgerPage', () => {
     renderPage(`?account=acc-331&partner=pt-999&${JANUARY}`);
 
     expect(await screen.findByText('Không tìm thấy tài khoản hoặc đối tác')).toBeInTheDocument();
+  });
+
+  describe('of one cash source (UC 4.7 bước 4, FIN-02 UC 4.16 bước 1)', () => {
+    const OLD = { id: 'fs-old', code: 'OLD-HL', name: 'Tiền gửi cũ' };
+
+    /** Answers the ledger of 331 narrowed to the source asked for; 404 for one it does not know. */
+    const serveSources = (known: ICodedRef[]): (string | null)[] => {
+      const asked: (string | null)[] = [];
+      server.use(
+        http.get('*/ledger/accounts/:accountId', ({ request }) => {
+          const id = new URL(request.url).searchParams.get('fundSourceId');
+          asked.push(id);
+          const fundSource = known.find((source) => source.id === id) ?? null;
+          return id !== null && fundSource === null
+            ? HttpResponse.json(
+                { statusCode: 404, code: EApiErrorCode.NotFound, message: 'x' },
+                { status: 404 },
+              )
+            : HttpResponse.json({ ...subLedgerFixture, party: null, fundSource });
+        }),
+      );
+      return asked;
+    };
+
+    it('H112 opens on the source of the link, one out of use too, and keeps it for the days before', async () => {
+      const asked = serveSources([OLD]);
+      renderPage(`?account=acc-331&cashSource=${OLD.id}&${JANUARY}`);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · OLD-HL' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Nguồn tiền' })).toHaveTextContent(
+        'OLD-HL · Tiền gửi cũ',
+      );
+      expect(asked).toEqual([OLD.id]);
+      expect(
+        within(await rowOf('Số dư đầu kỳ'))
+          .getByRole('link', { name: '0' })
+          .getAttribute('href'),
+      ).toContain(`cashSource=${OLD.id}`);
+    });
+
+    it('H113 "Tất cả" shows the whole account again', async () => {
+      const asked = serveSources([OLD]);
+      renderPage(`?account=acc-331&cashSource=${OLD.id}&${JANUARY}`);
+      await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · OLD-HL' });
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Nguồn tiền' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Tất cả' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: /^Sổ chi tiết tài khoản 331 / }),
+      ).toBeInTheDocument();
+      expect(asked).toEqual([OLD.id, null]);
+    });
+
+    it('forgets the source when another account is chosen: a source has one account', async () => {
+      server.use(
+        http.get('*/accounts', () =>
+          HttpResponse.json([
+            makeAccount({ id: 'acc-331', code: '331', name: 'Phải trả cho người bán' }),
+            makeAccount({ id: 'acc-111', code: '111', name: 'Tiền mặt' }),
+          ]),
+        ),
+      );
+      const asked = serveSources([OLD]);
+      renderPage(`?account=acc-331&cashSource=${OLD.id}&${JANUARY}`);
+      await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · OLD-HL' });
+
+      const account = screen.getByRole('combobox', { name: 'Tài khoản' });
+      await userEvent.clear(account);
+      await userEvent.type(account, '111');
+      await userEvent.click(await screen.findByRole('option', { name: /Tiền mặt/ }));
+
+      await waitFor(() => expect(asked.at(-1)).toBeNull());
+      expect(screen.getByRole('combobox', { name: 'Nguồn tiền' })).toHaveTextContent('Tất cả');
+    });
+
+    it('R115 says so when the company has no such source', async () => {
+      const asked = serveSources([]);
+      renderPage(`?account=acc-331&cashSource=fs-none&${JANUARY}`);
+
+      expect(
+        await screen.findByText('Không tìm thấy tài khoản hoặc nguồn tiền'),
+      ).toBeInTheDocument();
+      const field = screen.getByRole('combobox', { name: 'Nguồn tiền' });
+      expect(field).toHaveTextContent('Nguồn tiền không có trong danh sách');
+
+      // The way out the page names works.
+      await userEvent.click(field);
+      await userEvent.click(await screen.findByRole('option', { name: 'Tất cả' }));
+      expect(
+        await screen.findByRole('heading', { level: 2, name: /^Sổ chi tiết tài khoản 331 / }),
+      ).toBeInTheDocument();
+      expect(asked).toEqual(['fs-none', null]);
+    });
   });
 });

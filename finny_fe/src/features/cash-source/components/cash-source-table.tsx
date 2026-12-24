@@ -6,6 +6,7 @@ import { Badge, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow 
 import { getCashSourceActions, getCashSourceLabels } from '../cash-source-view';
 import { CASH_SOURCE_SORT_KEYS } from '../search-params';
 import { AccountNumberCell } from './account-number-cell';
+import { CashSourceLedgerLink } from './cash-source-ledger-link';
 import { CashSourceRowActions } from './cash-source-row-actions';
 import { CashSourceSortHeader } from './cash-source-sort-header';
 import styles from './cash-source.module.css';
@@ -27,6 +28,8 @@ interface ICashSourceTableProps {
   /** Each button shows with its cell of FIN-02 at an active company (QT-63, QT-16.2). */
   canUpdate: boolean;
   canDelete: boolean;
+  /** "Xem sổ", for View of FIN-13. */
+  canViewLedger: boolean;
   isBusy: boolean;
   onAction: (action: TCashSourceAction, source: ICashSource) => void;
 }
@@ -54,6 +57,7 @@ export const CashSourceTable = ({
   selectedId,
   canUpdate,
   canDelete,
+  canViewLedger,
   isBusy,
   onAction,
 }: ICashSourceTableProps) => {
@@ -101,12 +105,15 @@ export const CashSourceTable = ({
               {row.isMissingFile ? <Badge variant="warning">{t('label.missingFile')}</Badge> : null}
             </GridCell>
             <GridCell>
-              <CashSourceRowActions
-                actions={getCashSourceActions(row, { canUpdate, canDelete })}
-                code={row.code}
-                isBusy={isBusy}
-                onAction={(action) => onAction(action, row)}
-              />
+              <span className={styles.rowActions}>
+                {canViewLedger ? <CashSourceLedgerLink source={row} /> : null}
+                <CashSourceRowActions
+                  actions={getCashSourceActions(row, { canUpdate, canDelete })}
+                  code={row.code}
+                  isBusy={isBusy}
+                  onAction={(action) => onAction(action, row)}
+                />
+              </span>
             </GridCell>
           </GridRow>
         ))}

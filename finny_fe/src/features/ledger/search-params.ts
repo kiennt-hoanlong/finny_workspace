@@ -6,7 +6,7 @@ import type { IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
 
 import type { TAccountLedgerRequest } from './types';
 
-// `fromPeriod`, `toPeriod`, `account`, `partner`, `from`, `to`, `q` and `line` are what the links
+// `fromPeriod`, `toPeriod`, `account`, `partner`, `cashSource`, `from`, `to`, `q` and `line` are what the links
 // of the other screens write: see `partyBalancesPath`, `generalLedgerPath` and `subLedgerPath` of
 // `@/features/journal`. `zero`, `partnerCode` and `partnerScope` only live on their page.
 
@@ -92,7 +92,7 @@ export const parseAsLedgerDay = createParser({
 /**
  * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
  * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as `partnerScope` says,
- * and `line` is the line a trace brought the reader to (UC 4.9 bước 3).
+ * `cashSource` to one cash source, and `line` is the line a trace brought the reader to (UC 4.9 bước 3).
  */
 export const accountLedgerSearchParams = {
   account: parseAsString,
@@ -100,6 +100,7 @@ export const accountLedgerSearchParams = {
   to: parseAsLedgerDay,
   q: parseAsString.withDefault(''),
   partner: parseAsString,
+  cashSource: parseAsString,
   line: parseAsString,
   partnerCode: parseAsStringLiteral(PARTNER_CODE_MODES).withDefault('current'),
   partnerScope: parseAsStringLiteral(PARTNER_SCOPES).withDefault('kept'),
@@ -133,11 +134,12 @@ interface IAccountLedgerAsk {
   partner: string | null;
   /** Says nothing without a partner. */
   partnerScope: TPartnerScope;
+  cashSource: string | null;
 }
 
 /** What `GET /ledger/accounts/:accountId` is asked for. `null` until there is an account. */
 export const toAccountLedgerRequest = (
-  { account, q, partner, partnerScope }: IAccountLedgerAsk,
+  { account, q, partner, partnerScope, cashSource }: IAccountLedgerAsk,
   days: ILedgerDayRange | null,
 ): TAccountLedgerRequest | null => {
   if (!account || !days) return null;
@@ -150,5 +152,6 @@ export const toAccountLedgerRequest = (
     ...(partner && partnerScope === 'original'
       ? { partnerScope: ELedgerPartnerScope.OriginalOnly }
       : {}),
+    ...(cashSource ? { fundSourceId: cashSource } : {}),
   };
 };

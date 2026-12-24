@@ -13,6 +13,7 @@ const GENERAL: ILedgerTraceContext = {
   accountId: 'acc-331',
   partnerId: null,
   partnerScope: 'kept',
+  cashSourceId: null,
   days: DAYS,
 };
 const SUB: ILedgerTraceContext = { ...GENERAL, kind: 'sub', partnerId: 'pt-150' };
@@ -49,6 +50,14 @@ describe('getLedgerOpeningPath', () => {
     );
     expect(getLedgerOpeningPath(SUB, DECEMBER)).toBe(
       '/ledger/sub-ledger?account=acc-331&partner=pt-150&from=2026-12-01&to=2026-12-31',
+    );
+  });
+
+  it('stays on the cash source over the days before', () => {
+    const source = { ...SUB, partnerId: null, cashSourceId: 'fs-vcb' };
+
+    expect(getLedgerOpeningPath(source, DECEMBER)).toBe(
+      '/ledger/sub-ledger?account=acc-331&cashSource=fs-vcb&from=2026-12-01&to=2026-12-31',
     );
   });
 

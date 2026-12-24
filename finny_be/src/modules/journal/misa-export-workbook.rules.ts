@@ -19,7 +19,7 @@ import {
 export type TMisaSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
 
 /** The file is in Vietnamese, the language of the books, whatever language the screen is in. */
-const FIRST_EXPORT = { header: 'Lượt xuất đầu tiên', width: 18 };
+const FIRST_EXPORT = { header: 'Xuất lần đầu ở lần số', width: 24 };
 
 /** The header is the first row: that is where the import of MISA looks for the names. */
 const composeSheet = (
@@ -90,7 +90,7 @@ const CHANGE_LABELS: Readonly<Record<TMisaChange, string>> = {
 
 const composeComparisonSheet = (entries: readonly IMisaComparedEntry[]): TMisaSheet =>
   composeSheet(
-    'So với lượt trước',
+    'Thay đổi so với lần xuất trước',
     COMPARISON_COLUMNS,
     entries.map(({ entry, change }): Row => [
       textCell(entry.entryNumber),

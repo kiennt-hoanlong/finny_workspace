@@ -22,6 +22,8 @@ interface IFin02AppOptions {
   route: string;
   /** The cells of FIN-02 the user holds at the working company. */
   actions?: EPermissionAction[];
+  /** View of FIN-13: the links to the books show. */
+  canViewLedger?: boolean;
   company?: IWorkingCompany;
   isAdministrator?: boolean;
   /** Whether "Xác nhận của Tổng giám đốc" shows (FIN-21 4.9 bước 4). */
@@ -36,6 +38,7 @@ export const renderFin02App = ({
   routes,
   route,
   actions = [View, Create, Update, Delete],
+  canViewLedger = false,
   company = hoanLongFixture,
   isAdministrator = false,
   isApprovalParticipant = false,
@@ -47,7 +50,10 @@ export const renderFin02App = ({
       HttpResponse.json({
         ...sessionUserFixture,
         activeCompany: company,
-        permissions: actions.map((action) => composePermissionCode(EAuditModule.Fin02, action)),
+        permissions: [
+          ...actions.map((action) => composePermissionCode(EAuditModule.Fin02, action)),
+          ...(canViewLedger ? [composePermissionCode(EAuditModule.Fin13, View)] : []),
+        ],
         isAdministrator,
       }),
     ),

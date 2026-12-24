@@ -1,7 +1,7 @@
 import { EJournalEntryStatus } from '@finny/shared';
 import { IMisaEarlierRow, IMisaEntryState, isExportedRow } from './misa-export.rules';
 
-/** The labels of the sheet "So với lượt trước" (QT-89 j). */
+/** The labels of the sheet "Thay đổi so với lần xuất trước" (QT-89 j). */
 export const EMisaChange = {
   Added: 'ADDED',
   Amended: 'AMENDED',

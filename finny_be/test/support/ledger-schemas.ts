@@ -37,6 +37,7 @@ const partySchema = codedRefSchema.extend({ kind: z.enum(ELedgerPartyKind) });
 export const accountLedgerSchema = z.strictObject({
   account: accountSchema,
   party: partySchema.nullable(),
+  fundSource: codedRefSchema.nullable(),
   range: rangeSchema,
   openingBalance: sidedAmountSchema.nullable(),
   lines: z.array(

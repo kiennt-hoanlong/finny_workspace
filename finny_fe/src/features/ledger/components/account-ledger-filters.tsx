@@ -9,6 +9,7 @@ import { cn, Field, FieldLabel } from '@mindra-ui';
 import { PARTNER_CODE_MODES } from '../search-params';
 import styles from './account-ledger.module.css';
 import { FilterSelect } from './balance-filter-fields';
+import { CashSourceFilter } from './cash-source-filter';
 import { LedgerDayFields } from './ledger-day-fields';
 
 import type { ICodedRef, ILedgerDayRange } from '@finny/shared';
@@ -23,6 +24,7 @@ export interface IAccountLedgerPatch {
   partner?: string | null;
   partnerCode?: TPartnerCodeMode;
   partnerScope?: TPartnerScope;
+  cashSource?: string | null;
   from?: string;
   to?: string;
   line?: null;
@@ -37,6 +39,10 @@ interface IAccountLedgerFiltersProps {
   partner: ICodedRef | null;
   partnerCode: TPartnerCodeMode;
   partnerScope: TPartnerScope;
+  cashSourceId: string | null;
+  /** The cash source of the ledger on screen, one out of use too. */
+  cashSource: ICodedRef | null;
+  isLoading: boolean;
   days: ILedgerDayRange;
   onChange: (patch: IAccountLedgerPatch) => void;
 }
@@ -44,7 +50,8 @@ interface IAccountLedgerFiltersProps {
 /**
  * The filter row of a ledger (design 4.7 "Sổ cái không phát sinh", 4.9-03): the search, then the
  * labelled fields. "Sổ chi tiết" adds the partner, with "Theo mã gốc" in its list (UC 4.7, 4d), and
- * which of its codes the rows show.
+ * which of its codes the rows show, then the cash source. A cash source has one account: another
+ * account forgets it.
  */
 export const AccountLedgerFilters = ({
   kind,
@@ -54,6 +61,9 @@ export const AccountLedgerFilters = ({
   partner,
   partnerCode,
   partnerScope,
+  cashSourceId,
+  cashSource,
+  isLoading,
   days,
   onChange,
 }: IAccountLedgerFiltersProps) => {
@@ -75,7 +85,7 @@ export const AccountLedgerFilters = ({
         <AccountPicker
           isClearable
           id={accountFieldId}
-          onValueChange={(id) => change({ account: id })}
+          onValueChange={(id) => change({ account: id, cashSource: null })}
           placeholder={t('filter.chooseAccount')}
           value={accountId}
         />
@@ -108,6 +118,13 @@ export const AccountLedgerFilters = ({
               value: mode,
               text: t(`filter.partnerCodeMode.${mode}`),
             }))}
+          />
+          <CashSourceFilter
+            className={styles.cashSource}
+            isLoading={isLoading}
+            onChange={(id) => change({ cashSource: id })}
+            selected={cashSource}
+            value={cashSourceId}
           />
         </>
       ) : null}

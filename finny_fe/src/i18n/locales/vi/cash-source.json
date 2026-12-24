@@ -80,6 +80,8 @@
     "delete": "Xóa",
     "withdraw": "Rút đề nghị",
     "more": "Thao tác khác của {{code}}",
+    "viewLedger": "Xem sổ",
+    "viewLedgerOf": "Xem sổ của {{code}}",
     "save": "Lưu",
     "cancel": "Hủy",
     "chooseFile": "Chọn tệp",

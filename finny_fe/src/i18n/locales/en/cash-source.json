@@ -80,6 +80,8 @@
     "delete": "Delete",
     "withdraw": "Withdraw request",
     "more": "More actions for {{code}}",
+    "viewLedger": "View ledger",
+    "viewLedgerOf": "View ledger of {{code}}",
     "save": "Save",
     "cancel": "Cancel",
     "chooseFile": "Choose file",

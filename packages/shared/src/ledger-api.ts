@@ -159,6 +159,8 @@ export interface IAccountLedger {
   account: ILedgerAccount;
   /** The partner or the employee the ledger is narrowed to, as its title names it. */
   party: ILedgerParty | null;
+  /** The fund source the ledger is narrowed to, whatever its status. */
+  fundSource: ICodedRef | null;
   range: ILedgerRange;
   /**
    * The balance at the end of the day before `range.from`: of the account, or of the party or the

@@ -74,6 +74,17 @@
   gap: var(--mindra-space-1-5);
 }
 
+.ledgerLink {
+  color: var(--mindra-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ledgerLink:hover,
+.ledgerLink:focus-visible {
+  text-decoration: underline;
+}
+
 .empty {
   margin: 0;
   padding: var(--mindra-space-8) var(--mindra-space-4);

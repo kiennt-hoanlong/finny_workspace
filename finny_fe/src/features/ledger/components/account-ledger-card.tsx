@@ -18,14 +18,19 @@ import type { TFunction } from 'i18next';
 import type { ILedgerTraceContext } from '../ledger-trace';
 import type { TPartnerCodeMode } from '../search-params';
 import type { ILedgerScreenSlots } from './ledger-failure';
+import type { TLedgerAskedFor } from './ledger-not-found';
 
-/** "Sổ cái tài khoản 331 · Phải trả cho người bán", "Sổ chi tiết 331 · DT00150" (design 4.9). */
+/** "Sổ cái tài khoản 331 · Phải trả cho người bán", "Sổ chi tiết 331 · DT00150",
+ * "Sổ chi tiết 1121 · VCB-HL" (design 4.9). */
 const getLedgerTitle = (
-  { account, party }: IAccountLedger,
+  { account, party, fundSource }: IAccountLedger,
   isSub: boolean,
   t: TFunction<'ledger'>,
 ): string => {
-  if (isSub && party) return t('subLedger.cardTitle', { account: account.code, party: party.code });
+  const narrowedTo = [party, fundSource].flatMap((ref) => (ref ? [ref.code] : [])).join(' · ');
+  if (isSub && narrowedTo) {
+    return t('subLedger.cardTitle', { account: account.code, party: narrowedTo });
+  }
   return t(isSub ? 'subLedger.accountTitle' : 'generalLedger.cardTitle', {
     code: account.code,
     name: account.name,
@@ -53,6 +58,11 @@ const getLedgerNote = (
     });
   }
   return days;
+};
+
+const getAskedFor = ({ partnerId, cashSourceId }: ILedgerTraceContext): TLedgerAskedFor => {
+  if (partnerId !== null) return 'party';
+  return cashSourceId === null ? 'account' : 'cashSource';
 };
 
 interface IAccountLedgerCardProps extends ILedgerScreenSlots {
@@ -92,7 +102,7 @@ export const AccountLedgerCard = ({
     }
     // BAD_REQUEST: the id in the address cannot name an account at all.
     if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
-      return <LedgerNotFound hasPartner={context.partnerId !== null} />;
+      return <LedgerNotFound askedFor={getAskedFor(context)} />;
     }
     const handleRetry = (): void => {
       void ledger.refetch();

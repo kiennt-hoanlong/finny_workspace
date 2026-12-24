@@ -54,7 +54,7 @@ const { AccountRuleMissing, AccountMappingUnconfirmed, NoEntries, NothingNew } =
 
 const MAIN = 'Chứng từ nghiệp vụ khác';
 const MANUAL = 'Nhập tay vào MISA';
-const COMPARISON = 'So với lượt trước';
+const COMPARISON = 'Thay đổi so với lần xuất trước';
 /** The columns of the first sheet the tests read, by position. */
 const COLUMN = { entryNumber: 2, description: 4, debit: 5, credit: 6, amount: 7, creditPartner: 9 };
 const FIRST_EXPORT_COLUMN = 10;
