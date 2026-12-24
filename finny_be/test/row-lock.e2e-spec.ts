@@ -227,8 +227,7 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
 
     afterEach(() => small.$disconnect());
 
-    /** `count` writes, each on a row of its own, that ask the books once all of them hold it. */
-    const askTogether = async (count: number) => {
+    const addAccounts = async (count: number): Promise<string[]> => {
       const accounts = await Promise.all(
         Array.from({ length: count }, (_, index) =>
           app.prisma.account.create({
@@ -242,48 +241,127 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
           }),
         ),
       );
-      const allHold = createGate();
-      let holding = 0;
+      return accounts.map(({ id }) => id);
+    };
+
+    const stop = (id: string, askTheBooks: () => Promise<unknown>) =>
+      writeBehindRowLock(small, async (tx) => {
+        await lockRow(tx, 'accounts', id);
+        await askTheBooks();
+        await tx.account.update({ where: { id }, data: { status: 'INACTIVE' } });
+      });
+
+    /** A read of the books that takes so long, on a connection of the small pool. */
+    const readFor = (seconds: number) => () =>
+      small.$queryRaw`SELECT 1 AS "done" FROM pg_sleep(${seconds}::double precision)`;
+
+    const countStopped = (ids: string[]) =>
+      app.prisma.account.count({ where: { id: { in: ids }, status: 'INACTIVE' } });
+
+    const pause = (ms: number) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, ms);
+      });
+
+    const timed = async (work: () => Promise<unknown>): Promise<number> => {
+      const startedAt = Date.now();
+      await work();
+      return Date.now() - startedAt;
+    };
+
+    const expectBusy = (write: Promise<unknown>) =>
+      expect(write).rejects.toMatchObject({ status: 409, code: EApiErrorCode.LedgerBusy });
+
+    it('all go through, one after another, when more are asked at once than the pool holds', async () => {
+      const ids = await addAccounts(POOL_SIZE * 2);
+      let running = 0;
+      let most = 0;
+
       const results = await Promise.allSettled(
-        accounts.map(({ id }) =>
-          writeBehindRowLock(small, async (tx) => {
-            await lockRow(tx, 'accounts', id);
-            holding += 1;
-            if (holding === count) {
-              allHold.open();
-            }
-            await allHold.opened;
-            await usage.findAccountRemainders(small, id);
-            await tx.account.update({ where: { id }, data: { status: 'INACTIVE' } });
+        ids.map((id) =>
+          stop(id, async () => {
+            running += 1;
+            most = Math.max(most, running);
+            await readFor(0.05)();
+            running -= 1;
           }),
         ),
       );
-      const stopped = await app.prisma.account.count({
-        where: { id: { in: accounts.map(({ id }) => id) }, status: 'INACTIVE' },
-      });
-      return { results, stopped };
-    };
 
-    it('all go through while the pool has one connection to spare', async () => {
-      const { results, stopped } = await askTogether(POOL_SIZE - 1);
-
-      expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
-      expect(stopped).toBe(POOL_SIZE - 1);
+      expect(results.map(({ status }) => status)).toEqual(ids.map(() => 'fulfilled'));
+      expect(most).toBe(1);
+      expect(await countStopped(ids)).toBe(ids.length);
     });
 
-    it('answer LEDGER_BUSY and save nothing when they hold the whole pool', async () => {
-      const { results, stopped } = await askTogether(POOL_SIZE);
+    it('leave a connection for an ordinary read, also when they want one row', async () => {
+      const [id = ''] = await addAccounts(1);
+      const presses = Array.from({ length: POOL_SIZE + 2 }, () => stop(id, readFor(0.4)));
 
-      const refusals = results.flatMap((result) =>
-        result.status === 'rejected' ? [result.reason as unknown] : [],
+      const waits = await Promise.all(
+        Array.from({ length: 5 }, async (_, index) => {
+          await pause(100 + index * 300);
+          return timed(() => small.account.count());
+        }),
       );
-      expect(refusals.length).toBeGreaterThan(0);
-      for (const refusal of refusals) {
-        expect(refusal).toMatchObject({ status: 409, code: EApiErrorCode.LedgerBusy });
-      }
-      expect(stopped).toBe(POOL_SIZE - refusals.length);
-      // The pool is whole again.
-      expect(await small.account.count()).toBeGreaterThan(0);
+
+      expect(Math.max(...waits)).toBeLessThan(300);
+      const results = await Promise.allSettled(presses);
+      expect(results.map(({ status }) => status)).toEqual(presses.map(() => 'fulfilled'));
+    });
+
+    it('answer LEDGER_BUSY and save nothing after waiting too long for a turn', async () => {
+      const ids = await addAccounts(2);
+      const [slowId = '', lateId = ''] = ids;
+      const slow = stop(slowId, readFor(5));
+
+      await expectBusy(stop(lateId, readFor(0)));
+
+      await slow;
+      expect(await countStopped(ids)).toBe(1);
+      await stop(lateId, readFor(0));
+      expect(await countStopped(ids)).toBe(2);
+    });
+
+    it('answer LEDGER_BUSY before the frontend server gives up, however slow the books are', async () => {
+      const ids = await addAccounts(2);
+      const [slowId = '', heldId = ''] = ids;
+      const letGo = await holdRows(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "accounts" WHERE "id" = ${heldId} FOR SHARE`,
+      );
+
+      const waits = await Promise.all([
+        timed(() => expectBusy(stop(slowId, readFor(14)))),
+        timed(() => expectBusy(stop(heldId, readFor(0)))),
+        timed(() => expectBusy(stop(heldId, readFor(0)))),
+      ]);
+
+      await letGo();
+      expect(Math.max(...waits)).toBeLessThan(13_500);
+      expect(await countStopped(ids)).toBe(0);
+      await stop(heldId, readFor(0));
+    });
+
+    it('stop on time when the lock is waited for until the last moment', async () => {
+      const [heldId = '', lateId = ''] = await addAccounts(2);
+      const letGo = await holdRows(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "accounts" WHERE "id" = ${heldId} FOR SHARE`,
+      );
+
+      // Its lock is asked for after 6 of the 8 seconds, and is waited for 5 more.
+      const waited = await timed(() =>
+        expectBusy(
+          writeBehindRowLock(small, async (tx) => {
+            await readFor(6)();
+            await lockRow(tx, 'accounts', heldId);
+          }),
+        ),
+      );
+
+      await letGo();
+      expect(waited).toBeLessThan(13_500);
+      await stop(lateId, readFor(0));
     });
   });
 });

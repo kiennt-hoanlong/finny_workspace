@@ -4,11 +4,40 @@ import { Prisma } from '@prisma/client';
 import { AppException } from '../common/exceptions/app.exception';
 import { isLockTimeout, isPoolTimeout, isTransactionTimeout } from './prisma-errors';
 import { PrismaService } from './prisma.service';
+import { TurnQueue, TurnTimeoutError } from './turn-queue';
 
 /** How long the lock is waited for: a posting under way holds the rows its lines name. */
 const LOCK_TIMEOUT_MS = 5_000;
-/** The wait for the lock and the work behind it. */
-const TIMEOUT_MS = 15_000;
+/** How long a write waits for the ones before it in this process. */
+const TURN_TIMEOUT_MS = 3_000;
+/**
+ * From the call to the last moment `work` may still save: its turn, a connection, the lock, the work
+ * and every attempt. A statement of `tx` under way then ends within the 5 seconds of its own wait
+ * for a lock, so the answer comes in 13 seconds at most, before the frontend server gives up
+ * (`BACKEND_TIMEOUT_MS`, 15 seconds).
+ */
+const TOTAL_TIMEOUT_MS = 8_000;
+
+const turns = new TurnQueue(TURN_TIMEOUT_MS);
+
+class OutOfTimeError extends Error {}
+
+/** Throws at `deadline`, which rolls back the transaction `work` runs in. */
+const runUntil = async <T>(deadline: number, work: () => Promise<T>): Promise<T> => {
+  const leftMs = deadline - Date.now();
+  if (leftMs <= 0) {
+    throw new OutOfTimeError();
+  }
+  let timer: NodeJS.Timeout | undefined;
+  const outOfTime = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new OutOfTimeError()), leftMs);
+  });
+  try {
+    return await Promise.race([work(), outOfTime]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 /** The rows of FIN-02 a rule asks the books about before it changes them. */
 const ROW_FOR_UPDATE = {
@@ -31,7 +60,11 @@ export const lockRow = async (
 };
 
 const toBusyError = (error: unknown): unknown =>
-  isLockTimeout(error) || isTransactionTimeout(error) || isPoolTimeout(error)
+  error instanceof TurnTimeoutError ||
+  error instanceof OutOfTimeError ||
+  isLockTimeout(error) ||
+  isTransactionTimeout(error) ||
+  isPoolTimeout(error)
     ? new AppException(
         HttpStatus.CONFLICT,
         EApiErrorCode.LedgerBusy,
@@ -47,15 +80,22 @@ const toBusyError = (error: unknown): unknown =>
  * nothing, and is true until the end: whoever posts to the row waits for the lock, then reads the
  * row again. Everything else, every write above all, goes through `tx`.
  *
- * Each call holds two connections of the pool while it asks. A row held too long, or a pool with no
- * connection left, answers `LEDGER_BUSY`; nothing is saved.
+ * Each call holds two connections of the pool while it asks. A few at once would take the whole pool
+ * and wait for one another while every other request stalls, so a process runs them one by one; who
+ * waits for a turn holds no connection. So `work` never calls this again. Whatever is waited for too
+ * long, a turn, a connection, the row or the books, answers `LEDGER_BUSY`; nothing is saved.
  */
 export const writeBehindRowLock = async <T>(
   prisma: PrismaService,
   work: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> => {
+  const deadline = Date.now() + TOTAL_TIMEOUT_MS;
   try {
-    return await prisma.serializable(work, { timeoutMs: TIMEOUT_MS });
+    return await turns.run(() =>
+      prisma.serializable((tx) => runUntil(deadline, () => work(tx)), {
+        timeoutMs: TOTAL_TIMEOUT_MS,
+      }),
+    );
   } catch (error) {
     throw toBusyError(error);
   }
