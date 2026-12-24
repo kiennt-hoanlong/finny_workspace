@@ -73,10 +73,10 @@ export interface INumberingRow {
 export interface INumberingScreen {
   rows: INumberingRow[];
   /**
-   * 1a: how many voucher types still use their suggestion, while the company has no numbered
-   * entry; `null` once it has one.
+   * 1a: how many voucher types in use still go by their suggestion with no number given by it yet.
+   * Numbers of the entries caught up do not count (QT-73 h).
    */
-  suggestedTypeCount: number | null;
+  suggestedTypeCount: number;
 }
 
 /** Thiết lập, and Đổi từ ngày with its new effective date (Bảng 4.17a). */

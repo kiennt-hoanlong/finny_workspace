@@ -73,7 +73,7 @@ const NumberingRuleView = ({ screen }: { screen: INumberingScreen }) => {
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('page.title')}</h1>
         {company ? <Badge variant="secondary">{company}</Badge> : null}
       </header>
-      {suggestedTypeCount !== null && suggestedTypeCount > 0 ? (
+      {suggestedTypeCount > 0 ? (
         <Callout title={t(`reminder.${version}`, { count: suggestedTypeCount })} tone="info" />
       ) : null}
       <div className={styles.filters}>

@@ -85,6 +85,6 @@ export class NumberingScreenResponseDto implements INumberingScreen {
   @ApiProperty({ type: NumberingRowResponseDto, isArray: true })
   rows!: NumberingRowResponseDto[];
 
-  @ApiProperty({ type: Number, nullable: true, description: '1a' })
-  suggestedTypeCount!: number | null;
+  @ApiProperty({ description: '1a: the types on a suggestion not locked yet' })
+  suggestedTypeCount!: number;
 }

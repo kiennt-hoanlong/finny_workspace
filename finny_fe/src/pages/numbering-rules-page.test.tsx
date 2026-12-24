@@ -98,7 +98,7 @@ const renderNumbering = ({
   company,
 }: IRenderOptions = {}) => {
   const db = {
-    screen: { rows: [GBN, PC, PT, JOURNAL], suggestedTypeCount: null, ...data },
+    screen: { rows: [GBN, PC, PT, JOURNAL], suggestedTypeCount: 0, ...data },
     searches: [] as string[],
   };
   server.use(
@@ -345,6 +345,13 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
           'Còn 4 loại chứng từ đang dùng gợi ý mặc định. Hãy bấm Thiết lập trước chứng từ đầu tiên',
         ),
       ).toBeInTheDocument();
+    });
+
+    it('E52 says nothing once no type is on a suggestion that may still change', async () => {
+      renderNumbering({ screen: { suggestedTypeCount: 0 } });
+
+      await rowOf('Phiếu chi');
+      expect(screen.queryByText(/đang dùng gợi ý mặc định/)).not.toBeInTheDocument();
     });
 
     it('E16 shows View only users no button, and their versions of 1a and 2a', async () => {
