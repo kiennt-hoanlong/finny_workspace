@@ -2,7 +2,7 @@ Last run: PENDING
 Last synced: 2026-12-24
 
 <!-- Mode: Mixed -->
-<!-- Nguồn: finny-tai-lieu-ba issue #79 và docs/r0-fin-02.md bản 4ff10ef (mục 4.1, 4.2, 4.3, 4.4, 4.8, 4.11, 4.15, 4.16, 4.17, 2.3 dòng 17); docs/product/release-0/fin-02/sequences.md#12-thêm-tài-khoản-con, #2-khóa-kỳ, #3-mở-lại-kỳ, #5-mở-năm-tài-chính, #8-sửa-đổi-người-giữ-quỹ-ngừng-dùng-nguồn-tiền, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản -->
+<!-- Nguồn: finny-tai-lieu-ba issue #79 và docs/r0-fin-02.md bản 4ff10ef (mục 4.1, 4.2, 4.3, 4.4, 4.7, 4.8, 4.11, 4.15, 4.16, 4.17, 2.3 dòng 17); trả lời của BA ngày 24/12/2026 ở issue #82, #84, #87, #88; docs/product/release-0/fin-02/sequences.md#12-thêm-tài-khoản-con, #2-khóa-kỳ, #3-mở-lại-kỳ, #5-mở-năm-tài-chính, #8-sửa-đổi-người-giữ-quỹ-ngừng-dùng-nguồn-tiền, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản -->
 
 Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống tài khoản và 56 nghiệp vụ mẫu nạp sẵn của develop; năm 2027 đã mở ở cả hai pháp nhân; Kế toán trưởng (KTT) có đủ quyền FIN-02 và FIN-13, Tổng giám đốc (TGĐ) của từng pháp nhân. Case ghi "(e2e)" chạy bằng test e2e của backend, không có ảnh. "Gửi thẳng" là gọi API không qua màn hình.
 
@@ -31,19 +31,36 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Biên | Ngày kết thúc dự án: trước, bằng ngày bắt đầu | 2/2 | H23, R19 |
 | Bảng quyết định | Hạng mục chi phí Đang dùng: được trừ × mất căn cứ, mất điều kiện hoặc lý do, mất hồ sơ; hạng mục LUONG | 5/5 cột | H24, E60, R20 đến R22 |
 | Phân vùng | Câu 5e và câu Xóa 2b của hạng mục chi phí | 2/2 | R23, R24 |
-| Phân vùng | Migration PCT: còn giá trị nạp sẵn, đã là Có, không có PCT, chạy lại | 4/4 | H25, E61, E62 |
+| Phân vùng | Script cập nhật PCT (trước là migration, đổi 24/12/2026 theo quyết định dữ liệu nạp sẵn làm bằng script): còn giá trị nạp sẵn, đã là Có, không có PCT, chạy lại; chạy thử không ghi; cột khác đã bị người dùng sửa; ghi nhật ký | 7/7 | H25, E61, E62, E90 đến E92 |
+| Phụ thuộc | Lệnh cập nhật: gọi sai tham số, bước lỗi giữa chừng | 2/2 | R53 |
 | Phân vùng | Tệp tải lên: bốn đuôi hợp lệ, đuôi chữ hoa; sai đuôi, không đuôi, đổi đuôi, nội dung loại khác được phép, tệp rỗng, webp và heic; bốn ô; màn hình và gửi thẳng | 10/10 vùng | H26, E63, E64, R25 đến R30 |
 | Phụ thuộc | Tệp quá 20 MB; kho tệp lỗi (hai câu đã có) | 2/2 | R31, R32 |
 | Danh sách | Cây tài khoản: lọc giữ cấp trên, lọc kèm tìm, lọc không ra dòng nào, ô tìm chỉ có khoảng trắng | 4/4 | H27, E66 đến E68 |
 | Phân vùng | Ô Bắt buộc nguồn tiền: tài khoản trong, ngoài nhóm 111, 112; thêm và sửa | 3/3 | H28, E69 |
 | Nhánh của biểu đồ | #12 Thêm tài khoản con: 4d, 4d1, 4e sau 4d; #13 nhánh 1a; #2 Khóa bước 4c; #3 Mở lại bước 5, 6; #5 Mở năm 5a đến 5j; #8 Ngừng dùng 3a, Xác nhận 2c | Đủ các nhánh trong phạm vi | Các case trên |
-| Ngoài phạm vi | Việc 14 (khóa lựa chọn chính sách, 4.7 5b) | — | Chờ issue #88, thêm TC theo append mode |
-| Ngoài phạm vi | Số của tài khoản cấp trên trên sổ, xuất MISA, quy tắc ngoại tệ của dòng tiền, tin Lark lỗi, liên kết Xem sổ của nguồn tiền, quét mã độc | — | Theo `out_of_scope` của story |
+| Trạng thái × thao tác | Lựa chọn chính sách (thêm 24/12/2026, issue #88): năm chưa áp dụng, đã áp dụng chưa có bút toán ghi sổ, đã áp dụng có bút toán ghi sổ × Sửa ở hộp, Áp dụng cho năm, sửa gửi thẳng, áp dụng lần hai | 12/12 ô | H30, H31, E70, E73, E82, R41, R42 |
+| Bảng quyết định | Kiểm lúc Áp dụng: 5a, 5c, 5d, 5e, 5f, 5g × sửa trên màn hình, gửi thẳng, giá trị mang từ năm trước; nhiều vi phạm một lần; dòng cố định, khóa lạ, quy chế của pháp nhân khác, quy chế bị xóa giữa chừng | 10/10 cột | H32, E78, E80, E81, R35 đến R40, R43, R45 |
+| Biên | Ngưỡng tài sản cố định 0, 1, số lẻ; số tháng 0, 1, 36, 37, số lẻ | 8/8 | E79, R38, R39 |
+| Phân vùng | Điều kiện khóa 5b: bút toán Đã ghi sổ, Nháp, Đã hủy; năm khác; pháp nhân khác | 5/5 | H30, E71, E72 |
+| Trạng thái | Giá trị đã sửa chưa áp dụng: giữ trên màn hình, tải lại trang, sửa về giá trị đề xuất, rời qua menu, đổi năm, đổi thẻ | 6/6 | E74 đến E77 |
+| Đồng thời | Sửa lựa chọn cùng lúc bút toán ghi sổ đầu tiên của năm (chờ khóa kỳ; chạy song song); hai lệnh Áp dụng khác giá trị | 3/3 | E83 đến E85 |
+| Phụ thuộc | Chờ khóa kỳ quá hạn; lỗi giữa chừng khi áp dụng | 2/2 | R46, R47 |
+| Quyền | Có Sửa nhưng thiếu Đổi chính sách ở năm chưa áp dụng | 1/1 | R44 |
+| Tương thích | Lệnh Áp dụng không kèm dữ liệu, như frontend bản trước | 1/1 | E82 |
+| Thứ tự câu | Xác nhận ngừng dùng nguồn tiền: người đề nghị bị khóa và nguồn tiền còn số dư (issue #82) | 1/1 | E86 |
+| Phân vùng | Tệp không đọc được (thêm 24/12/2026, issue #87): PDF, JPG, PNG bị cắt cụt hoặc hỏng; tệp lành dễ bị từ chối nhầm (dữ liệu thừa ở cuối, tệp nhỏ nhất, PDF có mật khẩu); màn hình và gửi thẳng | 9/9 vùng | E87 đến E89, R48 đến R52 |
+| Giới hạn đã biết | PDF hỏng ở giữa nhưng còn nguyên phần đầu và phần cuối; JPG hỏng dữ liệu ảnh nhưng còn đủ các dấu | — | Không có case: mức kiểm không thêm thư viện không bắt được, xem plan nhóm 14 |
+| Ngoài phạm vi | Số của tài khoản cấp trên trên sổ, xuất MISA, quy tắc ngoại tệ của dòng tiền, tin Lark lỗi, liên kết Xem sổ của nguồn tiền, quét mã độc (chủ dự án chốt không làm ngày 24/12/2026, issue #87) | — | Theo `out_of_scope` của story |
 | Câu hỏi mở (issue #91) | Dải mã xét dạng nào (NV60, nv060)? | — | Giả định: đúng dạng NV cộng ba chữ số, không phân biệt hoa thường; R15 |
 | Câu hỏi mở (issue #91) | "Dự án đã có bút toán" có tính bút toán Đã hủy không? | — | Giả định: như QT-09 a; E56 |
 | Câu hỏi mở (issue #91) | Nhánh 1a khi nhiều pháp nhân cùng còn số dư; liên kết Xem sổ cho pháp nhân khác | — | Giả định: pháp nhân đang làm việc trước, liên kết chỉ cho pháp nhân đang làm việc; E20 |
 | Câu hỏi mở (issue #91) | Gửi thẳng ô Bắt buộc nguồn tiền cho tài khoản ngoài nhóm 111, 112 | — | Giả định: backend giữ hành vi cũ, không có case |
-| Câu hỏi mở (issue #91) | Nghiệp vụ mẫu tự thêm đã mang mã trong dải (issue #84) | — | Giả định theo đề xuất; E47 |
+| Đã trả lời (issue #84, 24/12/2026) | Nghiệp vụ mẫu tự thêm đã mang mã trong dải | — | BA giữ nguyên như đề xuất: khớp E47, R13, R14; R16 giữ (đổi mã sang mã trong dải vẫn bị chặn) |
+| Câu hỏi mở (chưa tạo issue) | Việc 14: giá trị khác luật mang từ năm trước, không sửa, có gửi thông báo kiểm soát khi áp dụng không | — | Giả định: không gửi thêm; E81 |
+| Câu hỏi mở (chưa tạo issue) | Việc 14: năm đã khóa thì nút Sửa còn hay ẩn | — | Giả định theo ví dụ của BA: còn nút, bấm thì hiện câu 5b; H30, E70 |
+| Câu hỏi mở (chưa tạo issue) | Việc 14: đổi năm, đổi thẻ có tính là rời màn hình không | — | Giả định: có hỏi; E77 |
+| Câu hỏi mở (chưa tạo issue) | Tệp PDF đặt mật khẩu mở có tính là không đọc được không | — | Giả định: vẫn nhận; E89 |
+| Câu hỏi mở (chưa tạo issue) | Câu 2c đứng trước hay sau câu người đề nghị không còn quyền | — | Giả định: sau, theo thứ tự app đang chạy; không có case riêng |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -71,11 +88,14 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | H22 | Bảng 4.15 trường 4 | Dự án DA-2027-01 có khách hàng An Phát và có bút toán. Sửa, đổi sang khách hàng khác, bấm Lưu | Lưu được, hiện câu Đã lưu | PENDING | |
 | H23 | 4.15 3b | Thêm dự án có ngày bắt đầu và ngày kết thúc cùng là 15/03/2027 | Lưu được | PENDING | |
 | H24 | 4.8 Sửa 1a | Hạng mục không được trừ Đang dùng, có căn cứ pháp lý và lý do, không có hồ sơ bắt buộc. Sửa tên, bấm Lưu | Lưu được: không xét hồ sơ | PENDING | |
-| H25 | QT-45 c | Sau migration; HL chưa có quy chế chủ đề Chứng từ. Mở Sửa loại chứng từ PCT, bấm Lưu | Ô Mẫu tự thiết kế là Có; lưu không có cảnh báo thiếu quy chế | PENDING | |
+| H25 | QT-45 c | Sau khi chạy script cập nhật dữ liệu nạp sẵn với `--apply`; HL chưa có quy chế chủ đề Chứng từ. Mở Sửa loại chứng từ PCT, bấm Lưu | Ô Mẫu tự thiết kế là Có; lưu không có cảnh báo thiếu quy chế | PENDING | |
 | H26 | 2.3 dòng 17 | Ở từng ô trong bốn ô tệp (bản chụp thông báo, báo cáo tài chính đã nộp, văn bản đã ký, xác nhận mở tài khoản) chọn lần lượt một tệp PDF, JPG, JPEG, PNG đúng nội dung | Ô nhận tệp, hiện tên tệp; lưu bản ghi thì tệp gắn vào | PENDING | |
 | H27 | 4.1 bước 4 | Cây tài khoản có 64171 riêng của HL. Chọn bộ lọc Chỉ tài khoản riêng | 64171 hiện cùng 6417 và 641 phía trên; hai dòng cấp trên hiện bình thường, không xám | PENDING | |
 | H28 | Bảng 4.2 trường 17 | Mở biểu mẫu thêm tài khoản con dưới 1121; rồi dưới 6427; rồi Sửa 331 | Dưới 1121 có ô Bắt buộc nguồn tiền (bật sẵn, khóa); dưới 6427 và ở 331 không có ô này | PENDING | |
 | H29 | QT-93 f | Năm 2027 của HL có đề nghị sửa ngày phát hành đang chờ TGĐ. Người đề nghị mở danh sách năm, di chuột vào Sửa, Xóa | Hai nút mờ, không ẩn, hiện chữ Đang chờ Tổng giám đốc xác nhận; có nút Rút đề nghị | PENDING | |
+| H30 | 4.7 Lựa chọn bước 3, 5b (issue #88) | HL có bút toán nhập bù đã ghi sổ ngày 03/01/2027, năm 2027 chưa áp dụng. KTT bấm Sửa ở Ngưỡng ghi nhận tài sản cố định, đổi 30.000.000 đ thành 20.000.000 đ, chọn quy chế 01/2027/QC-HL, nhập lý do, bấm Lưu ở hộp; bấm Áp dụng cho năm; rồi bấm Sửa ở một lựa chọn | Sau Lưu ở hộp: hộp đóng, bảng hiện 20.000.000 đ, năm vẫn ghi chưa áp dụng. Sau Áp dụng: hiện "Đã áp dụng lựa chọn chính sách năm 2027 cho Hoàn Long", Ngưỡng 20.000.000 đ, mười lựa chọn còn lại theo giá trị đề xuất. Bấm Sửa: không mở hộp, hiện "Năm 2027 đã có bút toán ghi sổ nên lựa chọn chính sách của năm không đổi được. Hãy khai báo giá trị mới cho năm 2028" | PENDING | |
+| H31 | 4.7 Lựa chọn bước 3, 4 (issue #88) | Năm 2028 của HL đã mở, chưa áp dụng, chưa có bút toán ghi sổ. Không sửa gì, bấm Áp dụng cho năm; rồi bấm Sửa ở Số tháng phân bổ công cụ dụng cụ tối đa, đổi 36 thành 24 kèm quy chế và lý do, bấm Lưu | Áp dụng: lưu 11 giá trị đề xuất, hiện câu Đã áp dụng cho năm 2028. Sửa sau đó: lưu ngay như trước, bảng hiện 24 tháng | PENDING | |
+| H32 | 4.7 Lựa chọn bước 5 (issue #88) | Năm chưa áp dụng. Sửa Ngưỡng thành 20.000.000 đ và Số tháng thành 24, mỗi giá trị đủ quy chế và lý do. Bấm Áp dụng cho năm | Nhật ký có dòng Đổi chính sách cho từng giá trị đã sửa, ghi giá trị trước (đề xuất) và sau; TGĐ và người nhận tin kiểm soát nhận một thông báo cho mỗi lựa chọn khác luật, cùng chữ với thông báo khi sửa năm đã áp dụng | PENDING | |
 | E01 | 4.2 4d | Như H01, bấm Không ở hộp hỏi | Hộp đóng, biểu mẫu còn mở với dữ liệu đã nhập; không có tài khoản 64271 | PENDING | |
 | E02 | QT-09 a | Cấp trên chỉ có một bút toán Nháp. Thêm tài khoản con dùng chung | Vẫn hiện hộp hỏi 4d | PENDING | |
 | E03 | QT-09 a | Cấp trên chỉ có bút toán Đã hủy. Thêm tài khoản con | Không hỏi 4d, lưu ngay | PENDING | |
@@ -136,8 +156,8 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | E58 | Bảng 4.15 trường 4 (e2e) | Dự án có khách hàng, chưa có bút toán. Một giao dịch đang chèn dòng bút toán gắn dự án và chưa kết thúc; gửi lệnh sửa bỏ trống Khách hàng | Lệnh sửa chờ giao dịch kia; giao dịch kia hoàn tất thì lệnh sửa bị từ chối bằng mã đã có bút toán; giao dịch kia hủy thì lệnh sửa lưu được | PENDING | |
 | E59 | Bảng 4.15 trường 4 | Dự án nội bộ (không khách hàng) đã có bút toán. Sửa tên, bấm Lưu | Lưu được | PENDING | |
 | E60 | QT-41 d | Hạng mục LUONG thiếu căn cứ pháp lý. Sửa tên, bấm Lưu | Lưu được | PENDING | |
-| E61 | QT-76 e (e2e) | Database có PCT với ô Mẫu tự thiết kế đã là Có; chạy migration. Lần khác chạy migration hai lần trên database nạp sẵn | Không đổi gì thêm; sau lần đầu PCT là Có, lần hai không đổi dòng nào | PENDING | |
-| E62 | QT-76 e (e2e) | Database không có loại chứng từ mã PCT; chạy migration | Migration xong, không tạo loại chứng từ nào | PENDING | |
+| E61 | QT-76 e (e2e) | Database có PCT với ô Mẫu tự thiết kế đã là Có; chạy script với `--apply`. Lần khác chạy script với `--apply` hai lần trên database nạp sẵn | Không đổi gì thêm; sau lần đầu PCT là Có, lần hai không đổi dòng nào và in PCT đã đúng | PENDING | |
+| E62 | QT-76 e (e2e) | Database không có loại chứng từ mã PCT; chạy script với `--apply` | Script chạy xong, in không tìm thấy PCT, không tạo loại chứng từ nào | PENDING | |
 | E63 | 2.3 dòng 17 | Chọn tệp HOP-DONG.PDF và anh.JPG (đuôi chữ hoa) đúng nội dung | Nhận tệp | PENDING | |
 | E64 | 2.3 dòng 17 | Chọn tệp nội dung PDF nhưng mang đuôi .png | Không nhận, hiện câu tệp không hợp lệ (MSG-CHUNG-27) | PENDING | |
 | E65 | QT-93 f | Như H29: người khác có quyền Sửa xem dòng năm đó; rồi người đề nghị rút đề nghị; lần khác TGĐ từ chối | Người khác không thấy Rút đề nghị, hai nút vẫn mờ. Sau khi rút hoặc sau khi TGĐ quyết: Sửa, Xóa bấm được lại | PENDING | |
@@ -145,6 +165,29 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | E67 | QT-93 j | Lọc Chỉ tài khoản riêng ở pháp nhân chưa có tài khoản riêng | Hiện câu không tìm thấy, không có dòng cấp trên nào | PENDING | |
 | E68 | QT-93 j | Ô tìm của cây tài khoản chỉ có ba khoảng trắng, đang lọc Loại Chi phí | Hiện lại toàn bộ tài khoản khớp bộ lọc, không báo lỗi | PENDING | |
 | E69 | Bảng 4.2 trường 17 | Sửa tài khoản 1121 | Có ô Bắt buộc nguồn tiền | PENDING | |
+| E70 | 4.7 5b | Năm 2027 của HL đã áp dụng và có bút toán ghi sổ. KTT mở Lựa chọn chính sách năm 2027, bấm Sửa lần lượt ở vài lựa chọn | Mọi lựa chọn không phải dòng cố định vẫn có nút Sửa; bấm nút nào cũng không mở hộp, hiện câu 5b. Dòng 1 và dòng 10 không có nút Sửa như cũ | PENDING | |
+| E71 | QT-36 a | Năm 2027 đã áp dụng, chỉ có bút toán Nháp; lần khác chỉ có bút toán Đã hủy. Bấm Sửa một lựa chọn, đổi giá trị hợp lệ, Lưu | Cả hai lần: hộp mở, lưu được, không có câu 5b | PENDING | |
+| E72 | QT-36 a | Năm 2027 của HL đã áp dụng và có bút toán ghi sổ. Năm 2028 của HL đã áp dụng, chưa có bút toán. Năm 2027 của MD đã áp dụng, chưa có bút toán. Bấm Sửa ở từng nơi | Năm 2027 của HL: câu 5b. Năm 2028 của HL và năm 2027 của MD: sửa và lưu được | PENDING | |
+| E73 | 4.7 5b | Năm 2027 đã áp dụng, chưa có bút toán ghi sổ. KTT mở hộp Sửa một lựa chọn và để đó; một bút toán của năm 2027 được ghi sổ; KTT bấm Lưu ở hộp | Không lưu, hiện câu 5b; đóng hộp thì bảng tải lại và mọi nút Sửa đều dẫn tới câu 5b | PENDING | |
+| E74 | Issue #88 mục 1 | Năm chưa áp dụng. Sửa Ngưỡng thành 20.000.000 đ, Lưu ở hộp; tải lại trang và đồng ý rời | Bảng về 30.000.000 đ, năm vẫn chưa áp dụng; không có lựa chọn nào của năm được lưu, nhật ký không có dòng nào | PENDING | |
+| E75 | Issue #88 mục 1 | Năm chưa áp dụng. Sửa Ngưỡng thành 20.000.000 đ rồi sửa lại về 30.000.000 đ như đề xuất; bấm sang mục khác của menu; lần khác bấm Áp dụng cho năm | Rời màn hình không bị hỏi. Áp dụng: lưu 11 giá trị đề xuất, không có dòng nhật ký hay thông báo nào về Ngưỡng | PENDING | |
+| E76 | MSG-CHUNG-37 (issue #88) | Năm chưa áp dụng. Lần một chưa sửa gì, lần hai đã sửa một giá trị và Lưu ở hộp. Bấm sang mục khác của menu | Lần một: rời ngay, không hỏi. Lần hai: hiện "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?" với Ở lại, Vẫn rời đi; Ở lại giữ giá trị đã sửa trên bảng; Vẫn rời đi thì rời, quay lại thấy giá trị đề xuất | PENDING | |
+| E77 | MSG-CHUNG-37 (giả định) | Năm 2027 chưa áp dụng, đã sửa một giá trị. Đổi sang năm 2028 ở ô chọn năm; lần khác bấm sang thẻ Quy chế | Cả hai lần đều hỏi như E76; Ở lại thì vẫn ở năm 2027 với giá trị đã sửa | PENDING | |
+| E78 | 4.7 5d | Năm chưa áp dụng. Sửa Ngưỡng thành 20.000.000 đ, chọn quy chế 02/2027/QC-HL chưa có tệp bản đã ký, nhập lý do, Lưu ở hộp, bấm Áp dụng cho năm | Vẫn lưu, hiện câu Đã áp dụng; lựa chọn hiện nhãn Thiếu tệp và lời nhắc nên đính kèm tệp | PENDING | |
+| E79 | 4.7 5f, 5g (biên) | Năm chưa áp dụng. Sửa Ngưỡng thành 1 đ; Số tháng thành 1, lần khác 36 (đúng luật); đủ quy chế, lý do cho giá trị khác luật. Bấm Áp dụng cho năm | Lưu được cả ba giá trị | PENDING | |
+| E80 | 4.7 bước 3, QT-36 f | Năm 2027 đã áp dụng Ngưỡng 20.000.000 đ kèm quy chế, lý do. Năm 2028 chưa áp dụng đang đề xuất 20.000.000 đ. Sửa về 30.000.000 đ, bỏ quy chế và lý do, Lưu ở hộp, bấm Áp dụng cho năm | Lưu 30.000.000 đ không cần quy chế; nhật ký ghi trước 20.000.000 đ, sau 30.000.000 đ; không có thông báo khác luật cho Ngưỡng | PENDING | |
+| E81 | 4.7 bước 3 (giả định) | Như E80 nhưng không sửa gì ở năm 2028, bấm Áp dụng cho năm | Lưu 20.000.000 đ kèm quy chế, lý do mang từ năm 2027; nhật ký ghi một dòng áp dụng; không gửi thêm thông báo kiểm soát | PENDING | |
+| E82 | Tương thích (e2e) | Năm chưa áp dụng. Gửi thẳng lệnh Áp dụng không có dữ liệu; lần khác (năm khác) với danh sách giá trị rỗng | Cả hai: lưu 11 giá trị đề xuất, trả kết quả và mã lỗi như bản trước | PENDING | |
+| E83 | QT-36 a (e2e) | Năm 2027 đã áp dụng, chưa có bút toán ghi sổ. Một giao dịch ghi sổ bút toán đầu tiên của năm đang giữ kỳ 01/2027 và chưa kết thúc; gửi lệnh sửa một lựa chọn | Lệnh sửa chờ giao dịch kia. Giao dịch kia hoàn tất: lệnh sửa bị từ chối bằng mã năm đã khóa, giá trị và nhật ký không đổi. Giao dịch kia hủy: lệnh sửa lưu được | PENDING | |
+| E84 | QT-36 a (e2e) | Năm đã áp dụng, chưa có bút toán ghi sổ. Chạy cùng lúc nhiều lần (mỗi lần một năm mới): lệnh sửa một lựa chọn và lệnh ghi sổ bút toán đầu tiên của năm | Mỗi lần cả hai lệnh đều kết thúc, bút toán luôn ghi sổ được; lệnh sửa hoặc lưu được, hoặc bị từ chối bằng mã năm đã khóa, không có lỗi nào khác; sau đó mọi lệnh sửa của năm bị từ chối | PENDING | |
+| E85 | 4.7 bước 3 (e2e) | Năm chưa áp dụng. Chạy cùng lúc hai lệnh Áp dụng, một lệnh với Ngưỡng 20.000.000 đ, một lệnh với 25.000.000 đ, cùng đủ quy chế, lý do | Một lệnh lưu, lệnh kia nhận mã năm đã áp dụng; năm có đúng 11 lựa chọn, Ngưỡng là của lệnh lưu được; nhật ký và thông báo chỉ của lệnh đó | PENDING | |
+| E86 | 4.16 Xác nhận 6a, 2c (issue #82) | Đề nghị ngừng dùng nguồn tiền TCB-USD đang chờ. Trước khi TGĐ xác nhận: tài khoản của người đề nghị bị khóa, và một bút toán làm nguồn tiền còn 150,00 USD. TGĐ bấm Xác nhận | Chỉ hiện một câu: câu tài khoản của người đề nghị đang bị khóa; không hiện câu 2c. Đề nghị vẫn Chờ xác nhận. Mở khóa người đề nghị rồi xác nhận lại: hiện câu 2c | PENDING | |
+| E87 | 2.3 dòng 17 | Ở một ô tệp chọn lần lượt: PDF đã lưu nhiều lần (có nhiều dấu kết thúc), PDF có dòng trống sau dấu kết thúc, ảnh JPG từ điện thoại có dữ liệu thêm sau phần ảnh, ảnh PNG có byte thừa sau khối cuối | Cả bốn tệp được nhận | PENDING | |
+| E88 | 2.3 dòng 17 | Chọn tệp PDF một trang trắng nhỏ nhất, ảnh PNG 1×1, ảnh JPG 1×1 | Cả ba tệp được nhận | PENDING | |
+| E89 | 2.3 dòng 17 (issue #94) | Chọn tệp PDF chỉ đặt mật khẩu chặn sửa, chặn in; mở xem không cần mật khẩu | Tệp được nhận | PENDING | |
+| E90 | Script nạp sẵn (e2e) | Database nạp sẵn, PCT còn là Không. Chạy script không có `--apply` | In ra bước `pct-custom-form` sẽ đổi PCT từ Không thành Có; database không đổi gì: PCT vẫn là Không, nhật ký không có dòng mới | PENDING | |
+| E91 | Script nạp sẵn (e2e) | Người dùng đã đổi tên của PCT, ô Mẫu tự thiết kế còn là Không; lần khác người dùng đã tự bật ô này thành Có. Chạy script với `--apply` | Lần một: ô Mẫu tự thiết kế thành Có, tên người dùng đã sửa còn nguyên. Lần hai: dòng giữ nguyên, script in PCT đã là Có và không ghi gì | PENDING | |
+| E92 | Script nạp sẵn (e2e) | Database nạp sẵn. Chạy script với `--apply` và `--run-by "Nguyễn Văn A"` | In kết quả từng bước; nhật ký có một dòng sửa loại chứng từ PCT, giá trị trước Không, sau Có, ghi người chạy lệnh | PENDING | |
 | R01 | 4.2 4d | Gửi thẳng lệnh thêm tài khoản con dưới tài khoản đã có bút toán, không kèm cờ xác nhận | Từ chối 409 với mã cần xác nhận, kèm số hiệu cấp trên và tài khoản con; không có tài khoản nào được tạo, không có dòng nhật ký | PENDING | |
 | R02 | 4.2 4d1 | Gửi thẳng lệnh thêm tài khoản con dưới 1121 đang gắn nguồn tiền, kèm cờ xác nhận 4d | Vẫn từ chối bằng mã của 4d1; không tạo tài khoản | PENDING | |
 | R03 | 4.16 Ngừng dùng 3a | Gửi thẳng đề nghị ngừng dùng nguồn tiền còn số dư | Từ chối 409 với mã còn số dư; không có đề nghị, không có tin gửi TGĐ | PENDING | |
@@ -179,3 +222,25 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | R32 | 4.3 5l | Kho tệp lỗi khi tải một tệp hợp lệ | Câu tải tệp không thành công như cũ; biểu mẫu giữ dữ liệu | PENDING | |
 | R33 | QT-93 f | Năm 2027 có đề nghị sửa ngày phát hành đang chờ. Gửi thẳng lệnh sửa số văn bản thông báo của năm đó | Từ chối bằng mã mục đang chờ xác nhận; năm không đổi | PENDING | |
 | R34 | QT-93 f | Năm có đề nghị đang chờ, chưa có dữ liệu. Gửi thẳng lệnh xóa năm | Từ chối bằng mã mục đang chờ xác nhận; năm còn nguyên | PENDING | |
+| R35 | 4.7 5a | Năm chưa áp dụng. Sửa Ngưỡng thành 20.000.000 đ, không chọn quy chế, bấm Lưu ở hộp. Lần khác gửi thẳng lệnh Áp dụng kèm giá trị đó | Hộp không đóng, hiện câu 5a ở ô quy chế, bảng giữ 30.000.000 đ. Gửi thẳng: từ chối, nêu lựa chọn Ngưỡng và ô quy chế; năm vẫn chưa áp dụng, không lựa chọn nào được lưu | PENDING | |
+| R36 | 4.7 5e | Như R35 nhưng có quy chế, để trống lý do | Hộp hiện "Chưa nhập Lý do. Hãy nhập Lý do". Gửi thẳng: từ chối với mã thiếu lý do của lựa chọn đó; không lưu gì | PENDING | |
+| R37 | 4.7 5c | Năm chưa áp dụng. Sửa một lựa chọn, xóa trống căn cứ pháp lý, bấm Lưu ở hộp. Lần khác gửi thẳng lệnh Áp dụng | Hộp hiện "Chưa nhập căn cứ pháp lý. Hãy nhập số hiệu văn bản và điều khoản". Gửi thẳng: từ chối với mã thiếu căn cứ; không lưu gì | PENDING | |
+| R38 | 4.7 5f (biên) | Năm chưa áp dụng. Sửa Ngưỡng lần lượt thành 0, -1, 20.000.000,5, chữ abc. Lần khác gửi thẳng lệnh Áp dụng với từng giá trị | Mỗi lần hiện "Ngưỡng ghi nhận tài sản cố định phải lớn hơn 0. Hãy nhập lại". Gửi thẳng: từ chối, không lưu gì | PENDING | |
+| R39 | 4.7 5g (biên) | Năm chưa áp dụng. Sửa Số tháng lần lượt thành 0, 37, 12,5. Lần khác gửi thẳng | Mỗi lần hiện "Số tháng phân bổ công cụ dụng cụ tối đa phải từ 1 đến 36. Hãy nhập lại". Gửi thẳng: từ chối, không lưu gì | PENDING | |
+| R40 | 4.7 bước 3 (issue #88 mục 2) | Gửi thẳng lệnh Áp dụng với Ngưỡng 20.000.000 đ thiếu quy chế, Số tháng 37 và một lựa chọn khác hợp lệ | Từ chối một lần, trả vi phạm của cả hai lựa chọn, mỗi vi phạm nêu lựa chọn và ô; không lựa chọn nào được lưu, năm vẫn chưa áp dụng, nhật ký và thông báo không có gì | PENDING | |
+| R41 | 4.7 5b | Năm 2027 đã áp dụng và có bút toán ghi sổ. Gửi thẳng lệnh sửa một lựa chọn với giá trị hợp lệ | Từ chối bằng mã năm đã khóa, kèm năm 2027 và năm 2028; giá trị và nhật ký không đổi; không có thông báo | PENDING | |
+| R42 | 4.7 5b, bước 3 | Năm 2027 đã áp dụng (lần một chưa có, lần hai đã có bút toán ghi sổ). Gửi thẳng lệnh Áp dụng lần nữa kèm giá trị mới | Cả hai lần từ chối bằng mã năm đã áp dụng; các giá trị đã lưu còn nguyên | PENDING | |
+| R43 | 4.7 bước 3, Bảng 4.7b | Năm chưa áp dụng. Gửi thẳng lệnh Áp dụng: lần một đổi giá trị của dòng 1 (cố định); lần hai kèm một khóa lựa chọn không có; lần ba một lựa chọn xuất hiện hai lần; lần bốn quy chế của MD cho năm của HL | Lần một: mã lựa chọn không đổi được. Lần hai, ba: mã dữ liệu không hợp lệ. Lần bốn: mã thiếu quy chế của lựa chọn đó. Không lần nào lưu gì | PENDING | |
+| R44 | 4.7 4a | Người có quyền Sửa nhưng không có Đổi chính sách mở năm chưa áp dụng; rồi gửi thẳng lệnh Áp dụng kèm giá trị | Không có nút Sửa, không có nút Áp dụng cho năm. Gửi thẳng: từ chối 403, nhật ký ghi lần bị từ chối; không lưu gì | PENDING | |
+| R45 | 4.7 5a | Năm chưa áp dụng. Sửa Ngưỡng kèm quy chế 03/2027/QC-HL, Lưu ở hộp. Người khác xóa quy chế đó. Bấm Áp dụng cho năm | Không lưu, dòng Ngưỡng hiện câu 5a; các giá trị đã sửa còn trên bảng, năm vẫn chưa áp dụng | PENDING | |
+| R46 | Khóa kỳ (e2e) | Năm đã áp dụng. Một giao dịch giữ một kỳ của năm quá thời gian chờ khóa; gửi lệnh sửa một lựa chọn | Lệnh trả lỗi sổ đang bận, không đổi gì; gửi lại sau khi giao dịch kia kết thúc thì chạy bình thường | PENDING | |
+| R47 | MSG-CHUNG-36 | Năm chưa áp dụng, đã sửa hai giá trị. Việc ghi bị lỗi giữa chừng khi áp dụng (giả lập lỗi ở bước ghi nhật ký) | Không lựa chọn nào được lưu, năm vẫn chưa áp dụng; màn hình hiện câu lỗi chung nói dữ liệu chưa thay đổi và giữ các giá trị đã sửa | PENDING | |
+| R48 | 2.3 dòng 17 (issue #87) | Ở từng ô trong bốn ô tệp chọn hop-dong.pdf bị cắt mất phần cuối (tải dở, không còn dấu kết thúc tệp) | Không nhận, hiện "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác" (MSG-CHUNG-27); bản ghi không gắn tệp nào | PENDING | |
+| R49 | 2.3 dòng 17 (issue #87) | Chọn tệp .pdf chỉ còn dòng đầu %PDF-1.7; lần khác tệp .pdf có đủ đầu và dấu kết thúc nhưng vị trí bảng tham chiếu ghi ở cuối tệp lớn hơn cỡ tệp | Cả hai không nhận, câu MSG-CHUNG-27 | PENDING | |
+| R50 | 2.3 dòng 17 (issue #87) | Chọn ảnh .jpg bị cắt cụt (mất dấu kết thúc ảnh); lần khác tệp .jpg chỉ có phần đầu, không có khung ảnh | Cả hai không nhận, câu MSG-CHUNG-27 | PENDING | |
+| R51 | 2.3 dòng 17 (issue #87) | Chọn ảnh .png bị cắt cụt (thiếu khối kết thúc); lần khác ảnh .png bị đổi vài byte ở giữa (sai mã kiểm của khối) | Cả hai không nhận, câu MSG-CHUNG-27 | PENDING | |
+| R52 | 2.3 dòng 17 (issue #87) | Gửi thẳng từng tệp hỏng của R48 đến R51 tới ba route tải tệp của năm tài chính, quy chế, nguồn tiền | Từ chối với mã tệp không hợp lệ; không có dòng tệp lưu, kho tệp không nhận gì | PENDING | |
+| R53 | Script nạp sẵn (e2e) | Chạy script với `--apply` mà thiếu `--run-by`; lần khác giả lập bước lỗi giữa chừng sau khi đã ghi một phần | Lần một: dừng, in cách dùng, không ghi gì. Lần hai: bước đó hoàn lại hết, database và nhật ký không đổi, mã thoát khác 0 | PENDING | |
+| R54 | 2.3 dòng 17 (issue #94) | Chọn tệp PDF đặt mật khẩu mở ở từng ô trong bốn ô tệp; lần khác gửi thẳng tới ba route tải tệp | Không nhận, câu MSG-CHUNG-27; gửi thẳng bị từ chối với mã tệp không hợp lệ, kho tệp không nhận gì | PENDING | |
+| R55 | Script nạp sẵn (e2e) | Người dùng đã bật rồi tắt lại ô Mẫu tự thiết kế của PCT. Chạy script với `--apply` | Dòng giữ nguyên là Không, script in dòng người dùng đã sửa | PENDING | |
+| R56 | 4.3 5d (issue #97) | Năm đầu từ 01/01/2027 đến 28/02/2027 | Không lưu, câu ngắn hơn 90 ngày gợi ý 31/12/2027 (gợi ý theo quy tắc làm năm tròn 15 tháng) | PENDING | |

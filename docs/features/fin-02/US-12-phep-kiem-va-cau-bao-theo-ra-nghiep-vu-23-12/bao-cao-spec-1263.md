@@ -221,6 +221,16 @@ Thứ tự bắt buộc: M1, M2, rồi M3 đến M6 (M3 cần 4111 và các tài
 
 Các quyết định của từng migration nằm ở mục E (E3 đến E7); báo cáo không tự chốt.
 
+**Cập nhật 24/12/2026 theo quyết định của chủ dự án: dữ liệu nạp sẵn đổi bằng script chạy tay, không tạo migration dữ liệu mới.**
+
+- Chỉ M1 (thêm ba cột của `accounts`, đổi cấu trúc) còn là migration. Migration nạp sẵn cũ không sửa.
+- M0 (PCT, US-12) và M2 đến M6 (US-13) của bảng trên không tạo thành migration nữa: mỗi dòng thành một bước có tên của lệnh chạy tay `node dist/seed-update.js`. Nội dung đổi dữ liệu, bảng tham chiếu và thứ tự của từng dòng giữ nguyên giá trị phân tích; cột "Tương thích bản backend ngay trước" chỉ còn áp cho M1.
+- Phần xóa 4131, 4132 tách khỏi M2 thành bước riêng (E4): xóa chỉ khi không còn dòng nào trỏ tới ở các bảng của cột "Bảng tham chiếu" dòng M2; còn thì chuyển Ngừng dùng; không tự xóa bút toán; chỉ chạy sau khi FIN-13 xong issue #77 việc 8. Bước M2 còn lại: đổi ba thuộc tính, `balanceNature` của 1381, 1383, 3381, 3387, thêm 4 tài khoản, đổi tám dòng của #79.
+- Thiết kế lệnh đã được chủ dự án duyệt ngày 24/12/2026: tệp `finny_be/src/seed-update.ts` theo mẫu `finny_be/src/setup.ts`; chạy tay, không tự chạy khi deploy; người chạy là người có quyền vào máy chủ dev; mặc định chỉ in ra những gì sẽ đổi, `--apply` mới ghi; mỗi bước một giao dịch; chạy lại không đổi gì thêm; chỉ đổi ô còn đúng giá trị nạp sẵn cũ (khớp cách "sửa theo giá trị" ở trên), dòng người dùng đã sửa thì giữ và in ra; ghi nhật ký; test e2e gọi thẳng cùng hàm; `docs/operations.md` thêm mục hướng dẫn chạy.
+- Thứ tự bước: tài khoản (M2), mẫu báo cáo và dòng gắn (M3), nghiệp vụ mẫu (M4), bảng nối (M5), bảng tra (M6), rồi bước xóa 4131, 4132. Dòng tra 413 ra 413 của M6 chỉ đúng sau bước xóa; đề xuất (chưa chốt): M6 đổi bảy dòng, bước xóa đổi dòng 413 khi xóa được.
+- Database dựng từ migration (CI, test e2e, production lần đầu, dev dựng lại) mang dữ liệu nạp sẵn cũ cho tới khi chạy lệnh với `--apply`: 195 tài khoản còn 4131, 4132; PCT là Không. Sau mọi bước trừ bước xóa: 199 tài khoản, 23 dòng tra chưa có tài khoản Finny; sau bước xóa: 197 và 22. Câu "test e2e phải chạy thêm các migration mới" ở trên đổi thành: test gọi thẳng service của lệnh sau khi nạp SQL cũ.
+- Các điểm cần trả lời trước khi viết các bước của US-13 nằm ở Open questions 3 đến 6 của story US-13, mỗi điểm kèm đề xuất.
+
 ## E. Quyết định cần chủ dự án
 
 | Mã | Quyết định | Lựa chọn | Đề xuất |
@@ -237,6 +247,13 @@ Các quyết định của từng migration nằm ở mục E (E3 đến E7); b�
 | E10 | Việc 28, vế "có mã độc" | (a) Làm kiểm đuôi và nội dung tệp, quét mã độc để lại. (b) Chờ có bộ quét rồi làm cả việc 28 | (a), kèm câu BA-5 |
 | E11 | Các quy tắc tính số báo cáo (việc 3, 4, 7, 8, 9 b, c) | (a) Không làm ở Release 0, ghi vào Việc để lại. (b) Làm thành thư viện tính số chưa có màn hình | (a), kèm câu BA-1 |
 | E12 | Việc 19, 20 (xuất MISA) | (a) Báo người làm FIN-13 nhận. (b) TASK-1263 làm dù code ở module journal | (a) |
+
+**Cập nhật 24/12/2026, quyết định của chủ dự án về dữ liệu:**
+
+- Mọi thay đổi dữ liệu nạp sẵn của TASK-1263 làm bằng script chạy tay, không tạo migration dữ liệu mới: PCT của US-12 (M0), M2 đến M6 của US-13 và việc xóa 4131, 4132. M1 (đổi cấu trúc) vẫn là migration. Migration nạp sẵn cũ không sửa. Thiết kế lệnh `node dist/seed-update.js` đã duyệt (mục D).
+- E4 đã chốt: xóa 4131, 4132 chỉ khi không còn dòng nào trỏ tới, còn thì chuyển Ngừng dùng, không tự xóa bút toán (lựa chọn (a); lựa chọn (c) không được chọn); chỉ chạy sau khi FIN-13 xong issue #77 việc 8 (lựa chọn (ii)). Cách xử lý dữ liệu thử còn trỏ tới hai tài khoản (dựng lại database dev, hoặc xóa tay sau khi sao lưu) chưa được duyệt; trả lời của BA ở issue #85 khớp cả hai hướng.
+- E5 coi như chốt theo thiết kế script, cho dữ liệu chạy bằng script: chỉ đổi ô còn đúng giá trị nạp sẵn cũ, dòng người dùng đã sửa thì giữ và in ra (lựa chọn (a)). Các điểm của E5 nằm ngoài ý đó hỏi lại khi tới US-13: dòng cần thêm mới trùng dòng người dùng đã tự thêm; dòng mới sửa một phần thì đổi từng ô hay giữ cả dòng; bảng tra có dùng thêm `editedById` trống hay không (Open questions 3 của story US-13).
+- E3, E6, E7 vẫn chưa quyết.
 
 ## F. Câu hỏi BA
 
