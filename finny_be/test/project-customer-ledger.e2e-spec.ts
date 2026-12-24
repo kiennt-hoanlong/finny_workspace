@@ -24,7 +24,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
-import { waitForBlocked } from './support/overlap';
+import { holdRows, waitForBlocked } from './support/overlap';
 import { createGate } from './support/reconciliation';
 import { mentionsSchema } from './support/schemas';
 
@@ -248,5 +248,23 @@ describe('The customer of a project with journal entries (e2e)', () => {
       expect(reply.status).toBe(200);
       expect(await customerOf(project.id)).toBeNull();
     }
+  });
+
+  it('an edit that locks no project gives up on time too, when the log is held', async () => {
+    const project = await addProject(null);
+    const letGo = await holdRows(
+      app,
+      (tx) => tx.$queryRaw`SELECT "id" FROM "audit_log_head" FOR UPDATE`,
+    );
+    const startedAt = Date.now();
+
+    const busy = await edit(project.id, { name: 'Tên mới' });
+    const waited = Date.now() - startedAt;
+    await letGo();
+
+    expect([busy.status, busy.code]).toEqual([409, EApiErrorCode.LedgerBusy]);
+    expect(waited).toBeLessThan(13_500);
+    // Its turn was given on.
+    expect((await edit(project.id, { name: 'Tên mới' })).status).toBe(200);
   });
 });

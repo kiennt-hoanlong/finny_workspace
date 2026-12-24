@@ -3,7 +3,12 @@ import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TurnQueue, TurnTimeoutError } from '../common/concurrency/turn-queue';
 import { AppException } from '../common/exceptions/app.exception';
-import { isLockTimeout, isPoolTimeout, isTransactionTimeout } from './prisma-errors';
+import {
+  isLockTimeout,
+  isPoolTimeout,
+  isStatementTimeout,
+  isTransactionTimeout,
+} from './prisma-errors';
 import { PrismaService } from './prisma.service';
 
 /** How long the lock is waited for: a posting under way holds the rows its lines name. */
@@ -49,18 +54,12 @@ const ROW_FOR_UPDATE = {
 
 export type TLockedTable = keyof typeof ROW_FOR_UPDATE;
 
-/** From here on, a row somebody else holds is waited for this long, each time, then given up. */
-export const limitLockWait = async (tx: Prisma.TransactionClient): Promise<void> => {
-  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
-};
-
 /** Holds one row of a catalogue until the transaction ends. A row not there locks nothing. */
 export const lockRow = async (
   tx: Prisma.TransactionClient,
   table: TLockedTable,
   id: string,
 ): Promise<void> => {
-  await limitLockWait(tx);
   await tx.$queryRaw(ROW_FOR_UPDATE[table](id));
 };
 
@@ -68,6 +67,7 @@ const toBusyError = (error: unknown): unknown =>
   error instanceof TurnTimeoutError ||
   error instanceof OutOfTimeError ||
   isLockTimeout(error) ||
+  isStatementTimeout(error) ||
   isTransactionTimeout(error) ||
   isPoolTimeout(error)
     ? new AppException(
@@ -77,13 +77,33 @@ const toBusyError = (error: unknown): unknown =>
       )
     : error;
 
+/** Reads the books as they are now, beside `tx`. It cannot write, and is stopped when time is up. */
+export type TReadBooks = <T>(read: (books: Prisma.TransactionClient) => Promise<T>) => Promise<T>;
+
+/**
+ * A READ COMMITTED transaction of its own, read only: `statement_timeout` holds for it alone, and
+ * the database stops the read at the deadline, so its connection comes back with the turn.
+ */
+const composeReadBooks =
+  (prisma: PrismaService, deadline: number): TReadBooks =>
+  (read) =>
+    prisma.$transaction(
+      async (books) => {
+        const leftMs = Math.max(deadline - Date.now(), 1);
+        await books.$executeRaw`
+          SELECT set_config('transaction_read_only', 'on', true),
+            set_config('statement_timeout', ${String(leftMs)}, true)`;
+        return read(books);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: TOTAL_TIMEOUT_MS },
+    );
+
 /**
  * `prisma.serializable` for a rule that reads the books, then writes a row of FIN-02 (US-12): the
- * one exception to "only `tx` in the callback". `work` calls `lockRow` first (or `limitLockWait`, then
- * locks rows of its own), then asks
- * `CatalogueUsageService` through the PrismaService, OUTSIDE `tx`: the snapshot of `tx` is older
- * than the wait for the lock, so what was posted meanwhile stays unseen in it. That read writes
- * nothing, and is true until the end: whoever posts to the row waits for the lock, then reads the
+ * one exception to "only `tx` in the callback". `work` calls `lockRow` first, or locks rows of its
+ * own, then asks `CatalogueUsageService` through `readBooks`, OUTSIDE `tx`: the snapshot of `tx` is
+ * older than the wait for the lock, so what was posted meanwhile stays unseen in it. That read
+ * cannot write, and is true until the end: whoever posts to the row waits for the lock, then reads the
  * row again. Everything else, every write above all, goes through `tx`.
  *
  * Each call holds two connections of the pool while it asks. A few at once would take the whole pool
@@ -93,14 +113,20 @@ const toBusyError = (error: unknown): unknown =>
  */
 export const writeBehindRowLock = async <T>(
   prisma: PrismaService,
-  work: (tx: Prisma.TransactionClient) => Promise<T>,
+  work: (tx: Prisma.TransactionClient, readBooks: TReadBooks) => Promise<T>,
 ): Promise<T> => {
   const deadline = Date.now() + TOTAL_TIMEOUT_MS;
   try {
     return await turns.run(() =>
-      prisma.serializable((tx) => runUntil(deadline, () => work(tx)), {
-        timeoutMs: TOTAL_TIMEOUT_MS,
-      }),
+      prisma.serializable(
+        (tx) =>
+          runUntil(deadline, async () => {
+            // For every statement: a write waits for more than the row, for the log above all.
+            await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
+            return work(tx, composeReadBooks(prisma, deadline));
+          }),
+        { timeoutMs: TOTAL_TIMEOUT_MS },
+      ),
     );
   } catch (error) {
     throw toBusyError(error);

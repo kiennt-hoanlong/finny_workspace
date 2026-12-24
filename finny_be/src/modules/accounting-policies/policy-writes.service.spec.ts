@@ -33,6 +33,7 @@ describe('PolicyWritesService', () => {
   };
   const prisma = {
     serializable: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
+    $transaction: jest.fn((read: (client: typeof tx) => Promise<unknown>) => read(tx)),
   };
   const reads = {
     findYearRow: jest.fn(),

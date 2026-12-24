@@ -59,7 +59,7 @@ export class PolicyReadsService {
     const stored = await this.findStoredChoices(this.prisma, year.id);
     const isApplied = stored.length > 0;
     const choices = isApplied ? stored : await this.findSuggested(this.prisma, year);
-    const isLocked = isApplied && (await this.hasPostedEntry(year));
+    const isLocked = isApplied && (await this.hasPostedEntry(this.prisma, year));
     return {
       fiscalYearId: year.id,
       year: year.year,
@@ -69,11 +69,11 @@ export class PolicyReadsService {
   }
 
   /**
-   * QT-36 a: once an applied year has an entry on the books, its choices stay. Always read as the
-   * books are now: a write calls it behind the lock of the periods of the year.
+   * QT-36 a: once an applied year has an entry on the books, its choices stay. A write asks it
+   * behind the lock of the periods of the year, through the `readBooks` of `writeBehindRowLock`.
    */
-  hasPostedEntry({ id, companyId }: IPolicyYearRow): Promise<boolean> {
-    return this.catalogueUsage.yearHasPostedEntry(this.prisma, companyId, id);
+  hasPostedEntry(client: TClient, { id, companyId }: IPolicyYearRow): Promise<boolean> {
+    return this.catalogueUsage.yearHasPostedEntry(client, companyId, id);
   }
 
   /** QT-36 f: what the year's documents are worked out with, whoever reads it. */

@@ -14,7 +14,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
-import { lockRow, writeBehindRowLock } from '../../database/row-lock';
+import { lockRow, TReadBooks, writeBehindRowLock } from '../../database/row-lock';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { CatalogueUsageService } from '../journal/catalogue-usage.service';
@@ -135,7 +135,7 @@ export class ProjectWritesService {
     const companyId = workingCompanyOf(user);
     const input = normalise(sent);
     refuseProjectChange(findTextFieldConflict(input, PROJECT_TEXT_CODES));
-    const id = await this.saving(input.code, async (tx) => {
+    const add = async (tx: TClient): Promise<string> => {
       await this.assertChecks(tx, companyId, input, null, NO_PICKS);
       const created = await tx.project.create({
         data: { companyId, ...toColumns(input), status: EProjectStatus.InProgress },
@@ -153,7 +153,8 @@ export class ProjectWritesService {
         ),
       );
       return created.id;
-    });
+    };
+    const id = await this.saving(input.code, () => this.prisma.serializable(add));
     return this.reads.findProject(companyId, id);
   }
 
@@ -167,14 +168,15 @@ export class ProjectWritesService {
     const companyId = workingCompanyOf(user);
     const input = normalise(sent);
     refuseProjectChange(findTextFieldConflict(input, PROJECT_TEXT_CODES));
-    const save = async (tx: TClient): Promise<void> => {
+    const save = async (
+      tx: TClient,
+      askTheBooks: (row: TProjectRow) => Promise<void>,
+    ): Promise<void> => {
       const row = await findProjectRow(tx, companyId, id);
       refuseProjectChange(findProjectClosedLock(row.status, inputOfRow(row), input));
       refuseProjectChange(findProjectCodeLock(toProjectFacts(row), input.code));
       await this.assertChecks(tx, companyId, input, id, row);
-      if (isCustomerCleared(row.customerPartnerId, input.customerPartnerId)) {
-        await this.assertNoEntry(tx, row);
-      }
+      await askTheBooks(row);
       await tx.project.update({ where: { id }, data: toColumns(input) });
       await this.auditLog.record(
         tx,
@@ -188,7 +190,14 @@ export class ProjectWritesService {
         ),
       );
     };
-    await this.saving(input.code, save, input.customerPartnerId === null);
+    await this.saving(input.code, () =>
+      input.customerPartnerId === null
+        ? writeBehindRowLock(this.prisma, (tx, readBooks) =>
+            save(tx, (row) => this.assertMayClearCustomer(tx, readBooks, row)),
+          )
+        : // With a customer the books have nothing to say.
+          this.prisma.serializable((tx) => save(tx, () => Promise.resolve())),
+    );
     return this.reads.findProject(companyId, id);
   }
 
@@ -197,9 +206,16 @@ export class ProjectWritesService {
    * line being written holds the project by its foreign key. A posting that read the project and has
    * not written its line yet does not: FIN-13 locks no project.
    */
-  private async assertNoEntry(tx: TClient, { id, code }: TProjectRow): Promise<void> {
+  private async assertMayClearCustomer(
+    tx: TClient,
+    readBooks: TReadBooks,
+    { id, code, customerPartnerId }: TProjectRow,
+  ): Promise<void> {
+    if (!isCustomerCleared(customerPartnerId, null)) {
+      return;
+    }
     await lockRow(tx, 'projects', id);
-    if (await this.usage.hasLiveEntry(this.prisma, { projectId: id })) {
+    if (await readBooks((books) => this.usage.hasLiveEntry(books, { projectId: id }))) {
       throw projectConflictError(projectCustomerRequired({ code }));
     }
   }
@@ -244,15 +260,9 @@ export class ProjectWritesService {
   }
 
   /** A save the unique index refuses (two at once, E18) is answered as 3a would have. */
-  private async saving<T>(
-    code: string,
-    work: (tx: TClient) => Promise<T>,
-    mayLockRow = false,
-  ): Promise<T> {
+  private async saving<T>(code: string, write: () => Promise<T>): Promise<T> {
     try {
-      return await (mayLockRow
-        ? writeBehindRowLock(this.prisma, work)
-        : this.prisma.serializable(work));
+      return await write();
     } catch (error) {
       if (uniqueViolationFields(error).includes('code')) {
         throw projectConflictError({ code: EApiErrorCode.ProjectCodeTaken, mentions: [code] });

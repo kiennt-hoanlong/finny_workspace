@@ -8,7 +8,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../src/database/prisma.service';
-import { lockRow, writeBehindRowLock } from '../src/database/row-lock';
+import { lockRow, TReadBooks, writeBehindRowLock } from '../src/database/row-lock';
 import { CatalogueUsageService } from '../src/modules/journal/catalogue-usage.service';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -55,9 +55,10 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
 
   /** What "Ngừng dùng" will do (UC 4.2, 1a): refused while something is left on the account. */
   const stopAccount = (accountId: string): Promise<'STOPPED' | 'HAS_BALANCE'> =>
-    writeBehindRowLock(app.prisma, async (tx) => {
+    writeBehindRowLock(app.prisma, async (tx, readBooks) => {
       await lockRow(tx, 'accounts', accountId);
-      if ((await usage.findAccountRemainders(app.prisma, accountId)).length > 0) {
+      const left = await readBooks((books) => usage.findAccountRemainders(books, accountId));
+      if (left.length > 0) {
         return 'HAS_BALANCE';
       }
       await tx.account.update({ where: { id: accountId }, data: { status: 'INACTIVE' } });
@@ -140,11 +141,13 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
     const draft = await saveDraft(consultingLines(books));
     const locked = createGate();
     const goOn = createGate();
-    const stopping = writeBehindRowLock(app.prisma, async (tx) => {
+    const stopping = writeBehindRowLock(app.prisma, async (tx, readBooks) => {
       await lockRow(tx, 'accounts', expense.id);
       locked.open();
       await goOn.opened;
-      expect(await usage.findAccountRemainders(app.prisma, expense.id)).toEqual([]);
+      expect(await readBooks((books) => usage.findAccountRemainders(books, expense.id))).toEqual(
+        [],
+      );
       await tx.account.update({ where: { id: expense.id }, data: { status: 'INACTIVE' } });
     });
     await locked.opened;
@@ -244,19 +247,30 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
       return accounts.map(({ id }) => id);
     };
 
-    const stop = (id: string, askTheBooks: () => Promise<unknown>) =>
-      writeBehindRowLock(small, async (tx) => {
+    const stop = (id: string, askTheBooks: (readBooks: TReadBooks) => Promise<unknown>) =>
+      writeBehindRowLock(small, async (tx, readBooks) => {
         await lockRow(tx, 'accounts', id);
-        await askTheBooks();
+        await askTheBooks(readBooks);
         await tx.account.update({ where: { id }, data: { status: 'INACTIVE' } });
       });
 
     /** A read of the books that takes so long, on a connection of the small pool. */
-    const readFor = (seconds: number) => () =>
-      small.$queryRaw`SELECT 1 AS "done" FROM pg_sleep(${seconds}::double precision)`;
+    const readFor = (seconds: number) => (readBooks: TReadBooks) =>
+      readBooks(
+        (books) => books.$queryRaw`SELECT 1 AS "done" FROM pg_sleep(${seconds}::double precision)`,
+      );
 
     const countStopped = (ids: string[]) =>
       app.prisma.account.count({ where: { id: { in: ids }, status: 'INACTIVE' } });
+
+    /** The slow reads the database still works on. */
+    const countReading = async (): Promise<number> => {
+      const [row] = await app.prisma.$queryRaw<{ reading: number }[]>`
+        SELECT count(*)::integer AS "reading" FROM pg_stat_activity
+        WHERE "datname" = current_database() AND "state" = 'active'
+          AND "query" LIKE '%pg_sleep%' AND "pid" <> pg_backend_pid()`;
+      return row?.reading ?? 0;
+    };
 
     const pause = (ms: number) =>
       new Promise((resolve) => {
@@ -279,10 +293,10 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
 
       const results = await Promise.allSettled(
         ids.map((id) =>
-          stop(id, async () => {
+          stop(id, async (readBooks) => {
             running += 1;
             most = Math.max(most, running);
-            await readFor(0.05)();
+            await readFor(0.05)(readBooks);
             running -= 1;
           }),
         ),
@@ -342,6 +356,27 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
       await stop(heldId, readFor(0));
     });
 
+    it('cannot write through the read of the books', async () => {
+      const [id = ''] = await addAccounts(1);
+
+      await expect(
+        stop(id, (readBooks) =>
+          readBooks((books) => books.account.update({ where: { id }, data: { name: 'X' } })),
+        ),
+      ).rejects.toThrow(/read-only transaction/);
+
+      expect(await countStopped([id])).toBe(0);
+    });
+
+    it('give their second connection back too, once the time is up', async () => {
+      const [id = ''] = await addAccounts(1);
+
+      await expectBusy(stop(id, readFor(14)));
+      await pause(300);
+
+      expect(await countReading()).toBe(0);
+    });
+
     it('stop on time when the lock is waited for until the last moment', async () => {
       const [heldId = '', lateId = ''] = await addAccounts(2);
       const letGo = await holdRows(
@@ -352,8 +387,8 @@ describe('A write of FIN-02 behind the lock of a row the books use (e2e)', () =>
       // Its lock is asked for after 6 of the 8 seconds, and is waited for 5 more.
       const waited = await timed(() =>
         expectBusy(
-          writeBehindRowLock(small, async (tx) => {
-            await readFor(6)();
+          writeBehindRowLock(small, async (tx, readBooks) => {
+            await readFor(6)(readBooks);
             await lockRow(tx, 'accounts', heldId);
           }),
         ),

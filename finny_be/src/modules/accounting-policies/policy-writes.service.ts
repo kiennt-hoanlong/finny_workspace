@@ -20,7 +20,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
-import { limitLockWait, writeBehindRowLock } from '../../database/row-lock';
+import { TReadBooks, writeBehindRowLock } from '../../database/row-lock';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -148,7 +148,7 @@ export class PolicyWritesService {
       throw fieldsRejected(errors);
     }
     const next = toStoredChoice(key, input);
-    const noticeIds = await writeBehindRowLock(this.prisma, async (tx) => {
+    const noticeIds = await writeBehindRowLock(this.prisma, async (tx, readBooks) => {
       const year = await this.reads.findYearRow(tx, companyId, fiscalYearId);
       if (
         next.regulationId &&
@@ -164,7 +164,7 @@ export class PolicyWritesService {
           'Apply the year first',
         );
       }
-      await this.assertNotLocked(tx, year);
+      await this.assertNotLocked(tx, readBooks, year);
       await tx.accountingPolicyChoice.updateMany({
         where: { fiscalYearId, policyKey: key },
         data: {
@@ -202,15 +202,18 @@ export class PolicyWritesService {
   }
 
   /** 5b (QT-36 a). */
-  private async assertNotLocked(tx: TClient, year: IPolicyYearRow): Promise<void> {
-    await limitLockWait(tx);
+  private async assertNotLocked(
+    tx: TClient,
+    readBooks: TReadBooks,
+    year: IPolicyYearRow,
+  ): Promise<void> {
     const periods = await this.ledgerCatalog.readYearPeriods(tx, year.companyId, year.id);
     await this.ledgerCatalog.lockPeriodsForChange(
       tx,
       year.companyId,
       periods.map(({ id }) => id),
     );
-    if (await this.reads.hasPostedEntry(year)) {
+    if (await readBooks((books) => this.reads.hasPostedEntry(books, year))) {
       throw new AppException(
         HttpStatus.CONFLICT,
         EApiErrorCode.PolicyYearLocked,
