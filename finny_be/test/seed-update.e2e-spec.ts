@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { EAuditAction, EAuditObjectType, EAuditSource } from '@finny/shared';
 import { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -13,6 +16,7 @@ import { composeVoucherTypeEntry } from '../src/modules/voucher-types/voucher-ty
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 
+const runScript = promisify(execFile);
 const RUNNER = 'Nguyễn Văn A';
 const CHANGE = 'Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có';
 
@@ -95,13 +99,15 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
     const { code } = await app.prisma.permission.findFirstOrThrow({ select: { code: true } });
     await app.prisma.permission.update({ where: { code }, data: { sortOrder: -1 } });
 
-    const other = await NestFactory.createApplicationContext(SeedUpdateCommandModule, {
-      logger: false,
-    });
-    await other.get(SeedUpdateService).run({ runBy: null });
-    // Whatever the start set going ends before this does.
-    await other.close();
+    // The script itself: what it starts is what is asked here. Whatever that sets going ends with it.
+    const { stdout } = await runScript(process.execPath, [
+      '-r',
+      'ts-node/register/transpile-only',
+      join(__dirname, '../src/seed-update.ts'),
+    ]);
 
+    expect(stdout).toContain('CHẠY THỬ');
+    expect(stdout).toContain(`Sẽ đổi: ${CHANGE}`);
     expect(
       await app.prisma.partnerImport.findUniqueOrThrow({
         where: { id: waiting.id },
@@ -113,7 +119,7 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
       sortOrder: -1,
     });
     await app.get(PermissionSyncService).sync();
-  });
+  }, 60_000);
 
   it('E90 only looks without a name: what would change, and nothing written', async () => {
     const before = await readPct();
