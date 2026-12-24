@@ -9,9 +9,14 @@ import { TurnQueue } from '../common/concurrency/turn-queue';
 export type TPdfProbe = 'OPENED' | 'REFUSED' | 'TOO_HEAVY';
 
 /** A file of 20 MB takes a quarter of a second. */
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 4_000;
 /** How long a file waits for the ones before it: one thread at a time in this process. */
-const TURN_TIMEOUT_MS = 20_000;
+const TURN_TIMEOUT_MS = 4_000;
+/**
+ * The frontend server gives up on the whole upload after 15 seconds (`BACKEND_TIMEOUT_MS`): the rest
+ * of them is for the file to come in and to be stored.
+ */
+export const LONGEST_PROBE_MS = TURN_TIMEOUT_MS + TIMEOUT_MS;
 /** Of the thread. 20 MB of file take some 40 MB. */
 const MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 const MEMORY_CHECK_MS = 25;
@@ -36,6 +41,8 @@ const runWorker = async (
   const worker = new Worker(WORKER_PATH, {
     workerData: { bytes: Uint8Array.from(bytes) },
     resourceLimits: { maxOldGenerationSizeMb: memoryLimitBytes / 1024 / 1024 },
+    // Else it gets those of the process, with its keys, beside the bytes of a stranger.
+    env: {},
     // What the library says of a file goes nowhere: the log is not for it.
     stdout: true,
     stderr: true,

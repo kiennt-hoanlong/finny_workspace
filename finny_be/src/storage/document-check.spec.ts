@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib';
 import { EApiErrorCode } from '@finny/shared';
 import {
   BLANK_PDF,
@@ -25,6 +26,18 @@ const xrefPast = Buffer.from(
   'latin1',
 );
 
+/** `count` chunks of `size` bytes of the kind given, in a PNG that is right otherwise. */
+const pngOf = (name: string, count: number, size: number): Buffer => {
+  const body = Buffer.concat([Buffer.from(name, 'latin1'), Buffer.alloc(size, 7)]);
+  const chunk = Buffer.alloc(size + 12);
+  chunk.writeUInt32BE(size, 0);
+  body.copy(chunk, 4);
+  chunk.writeUInt32BE(crc32(body), size + 8);
+  const headEnd = 8 + 25;
+  const chunks = Buffer.concat(Array.from({ length: count }, () => chunk));
+  return Buffer.concat([PIXEL_PNG.subarray(0, headEnd), chunks, PIXEL_PNG.subarray(headEnd)]);
+};
+
 describe('findDocumentRefusal (FIN-02 mục 2.3 dòng 17)', () => {
   it.each([
     ['H26 a PDF', 'thong-bao.pdf', BLANK_PDF],
@@ -40,6 +53,14 @@ describe('findDocumentRefusal (FIN-02 mục 2.3 dòng 17)', () => {
     ['E89 a PDF only its owner may change', 'a.pdf', OWNER_PASSWORD_PDF],
   ])('takes %s', async (_case, name, bytes) => {
     expect(await findDocumentRefusal(name, bytes)).toBeNull();
+  });
+
+  it('takes a PNG of 20 MB in many small pieces, as cameras and scanners write it', async () => {
+    expect(await findDocumentRefusal('a.png', pngOf('IDAT', 20_000, 1_024))).toBeNull();
+  });
+
+  it('refuses a PNG of more pieces than any program writes: walking them holds the thread', async () => {
+    expect(await findDocumentRefusal('a.png', pngOf('tEXt', 110_000, 0))).toBe(UploadFileInvalid);
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import { Worker } from 'node:worker_threads';
 import {
   BLANK_PDF,
   composeInflatingPdf,
@@ -5,11 +6,35 @@ import {
   OPEN_PASSWORD_PDF,
   OWNER_PASSWORD_PDF,
 } from '../../test/support/documents';
-import { probePdf } from './pdf-probe';
+import { LONGEST_PROBE_MS, probePdf } from './pdf-probe';
+
+jest.mock('node:worker_threads', () => {
+  const actual = jest.requireActual<typeof import('node:worker_threads')>('node:worker_threads');
+  return {
+    ...actual,
+    Worker: jest.fn((...args: ConstructorParameters<typeof Worker>) => new actual.Worker(...args)),
+  };
+});
 
 const MB = 1024 * 1024;
 
+/** What the frontend server waits for the backend, unless told otherwise (its server/env.ts). */
+const FRONTEND_SERVER_WAIT_MS = 15_000;
+
 describe('probePdf', () => {
+  it('leaves the frontend server the time to receive and keep the file', () => {
+    expect(LONGEST_PROBE_MS).toBeLessThanOrEqual(FRONTEND_SERVER_WAIT_MS * 0.6);
+  });
+
+  it('gives the thread none of the settings of the process, its keys above all', async () => {
+    await probePdf(BLANK_PDF);
+
+    expect(Worker).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ env: {} }),
+    );
+  });
+
   it('E88, E89 opens a blank page, and one only its owner may change or print', async () => {
     expect(await probePdf(BLANK_PDF)).toBe('OPENED');
     expect(await probePdf(OWNER_PASSWORD_PDF)).toBe('OPENED');

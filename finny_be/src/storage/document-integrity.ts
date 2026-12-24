@@ -57,6 +57,11 @@ const PNG_HEADER_BYTES = 13;
 /** The length and the name before the data of a chunk, the checksum after it. */
 const PNG_CHUNK_HEAD_BYTES = 8;
 const PNG_CHECKSUM_BYTES = 4;
+/**
+ * Each chunk costs the main thread a little, and one may be empty. A photo of 20 MB in pieces of 1 KB,
+ * smaller than any program writes, has a fifth of these.
+ */
+const PNG_MAX_CHUNKS = 100_000;
 
 /**
  * Whether a PNG has its header with a size, some data and its end, each chunk with the checksum it
@@ -65,7 +70,11 @@ const PNG_CHECKSUM_BYTES = 4;
 export const isPngWhole = (bytes: Buffer): boolean => {
   let at = PNG_SIGNATURE_BYTES;
   let hasData = false;
-  while (at + PNG_CHUNK_HEAD_BYTES + PNG_CHECKSUM_BYTES <= bytes.length) {
+  for (
+    let count = 0;
+    count < PNG_MAX_CHUNKS && at + PNG_CHUNK_HEAD_BYTES + PNG_CHECKSUM_BYTES <= bytes.length;
+    count += 1
+  ) {
     const length = bytes.readUInt32BE(at);
     const name = bytes.toString('latin1', at + 4, at + PNG_CHUNK_HEAD_BYTES);
     const data = at + PNG_CHUNK_HEAD_BYTES;
