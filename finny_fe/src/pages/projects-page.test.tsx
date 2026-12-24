@@ -368,6 +368,34 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       );
     });
 
+    it('H33, E94 takes the partner a merged customer became in the list, the filter and the form', async () => {
+      // The backend answers the partner kept. It may be out of use, so the form does not offer it.
+      const kept = { id: 'p-kept', code: 'KH0099', name: 'Công ty Giữ Lại' };
+      renderProjects([{ ...DA01, customer: kept, isUsed: true }, DA02]);
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch('*/api/backend/projects/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ ...DA01, customer: kept, name: 'Tên mới' });
+        }),
+      );
+      expect(within(await rowOf('DA-2027-01')).getByText('Công ty Giữ Lại')).toBeInTheDocument();
+      await choose('Khách hàng', 'Công ty Giữ Lại');
+      await waitFor(() => expect(codesShown()).toEqual(['DA-2027-01']));
+
+      await runRowAction(await rowOf('DA-2027-01'), 'Sửa');
+      const dialog = screen.getByRole('dialog', { name: 'Sửa dự án DA-2027-01' });
+      expect(within(dialog).getByRole('combobox', { name: 'Khách hàng' })).toHaveTextContent(
+        'Công ty Giữ Lại',
+      );
+      await userEvent.type(within(dialog).getByLabelText(/Tên dự án/), ' 2');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      await waitFor(() =>
+        expect(bodies).toEqual([expect.objectContaining({ customerPartnerId: 'p-kept' })]),
+      );
+    });
+
     it('R17 shows under the customer why a project with entries keeps one', async () => {
       renderProjects([{ ...DA01, isUsed: true }]);
       server.use(

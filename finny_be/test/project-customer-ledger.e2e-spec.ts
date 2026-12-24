@@ -24,6 +24,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { mergeThroughSuggestion } from './support/merge';
 import { holdRows, waitForBlocked } from './support/overlap';
 import { createGate } from './support/reconciliation';
 import { mentionsSchema } from './support/schemas';
@@ -193,6 +194,96 @@ describe('The customer of a project with journal entries (e2e)', () => {
     expect((await edit(other.id, { code: 'DA-2027-02', customerPartnerId: anPhat.id })).code).toBe(
       EApiErrorCode.ProjectCustomerNotSelectable,
     );
+  });
+
+  describe('a customer merged into another partner (issue #79, việc 25, 33)', () => {
+    const projectOf = async (id: string) =>
+      (await app.api.get(`/projects/${id}`, { token: clerk.token })).data;
+    const shown = ({ id, code, name }: Partner) => ({ customer: { id, code, name } });
+    const logOf = (id: string) =>
+      app.prisma.auditLog.findMany({
+        where: { objectId: id, action: EAuditAction.Update },
+        orderBy: { seq: 'asc' },
+      });
+
+    it('H33, E93 shows the partner kept in the list and on the page, however many merges later', async () => {
+      const project = await addProject();
+      const lanChi = await customer('KH-LC', 'Công ty Lan Chi');
+
+      await mergeThroughSuggestion(app, saoMai, anPhat);
+      expect(await projectOf(project.id)).toMatchObject(shown(saoMai));
+
+      await mergeThroughSuggestion(app, lanChi, saoMai);
+      expect(await projectOf(project.id)).toMatchObject(shown(lanChi));
+      const list = await app.api.get('/projects', { token: clerk.token });
+      expect(list.data).toEqual([expect.objectContaining(shown(lanChi))]);
+      // The project itself is left as it was.
+      expect(await customerOf(project.id)).toBe(anPhat.id);
+    });
+
+    it.each([
+      ['active', {}],
+      ['out of use', { status: 'INACTIVE' as const }],
+      ['no longer a customer', { isCustomer: false, isSupplier: true }],
+    ])(
+      'E94 the rest is saved with the partner kept, %s, and the log names no other customer',
+      async (_case, change) => {
+        const project = await addProject();
+        await saveEntry(project.id, true);
+        await mergeThroughSuggestion(app, saoMai, anPhat);
+        await app.prisma.partner.update({ where: { id: saoMai.id }, data: change });
+
+        // The form sends the partner it shows; one opened before the merge sends the one before.
+        const fresh = await edit(project.id, { customerPartnerId: saoMai.id, name: 'Tên mới' });
+        const stale = await edit(project.id, { customerPartnerId: anPhat.id, name: 'Tên khác' });
+
+        expect([fresh.status, stale.status]).toEqual([200, 200]);
+        expect(fresh.data).toMatchObject({ name: 'Tên mới', ...shown(saoMai) });
+        expect(await customerOf(project.id)).toBe(anPhat.id);
+        const lines = await logOf(project.id);
+        expect(lines).toHaveLength(2);
+        for (const { before, after } of lines) {
+          expect(before).toMatchObject({ customerPartnerId: anPhat.id });
+          expect(after).toMatchObject({ customerPartnerId: anPhat.id });
+        }
+      },
+    );
+
+    it('E95 a closed project changes its name with the partner kept', async () => {
+      const project = await addProject();
+      await mergeThroughSuggestion(app, saoMai, anPhat);
+      await app.prisma.project.update({ where: { id: project.id }, data: { status: 'CLOSED' } });
+
+      const renamed = await edit(project.id, { customerPartnerId: saoMai.id, name: 'Tên mới' });
+
+      expect(renamed.status).toBe(200);
+    });
+
+    it('E96 still changes to another customer, and is still not left empty with an entry', async () => {
+      const project = await addProject();
+      await saveEntry(project.id, true);
+      const lanChi = await customer('KH-LC', 'Công ty Lan Chi');
+      await mergeThroughSuggestion(app, saoMai, anPhat);
+
+      await expectKept(await edit(project.id), project);
+      const changed = await edit(project.id, { customerPartnerId: lanChi.id });
+
+      expect(changed.status).toBe(200);
+      expect(await customerOf(project.id)).toBe(lanChi.id);
+      expect((await logOf(project.id))[0]).toMatchObject({
+        before: { customerPartnerId: anPhat.id },
+        after: { customerPartnerId: lanChi.id },
+      });
+    });
+
+    it('R57 the partner merged away is not chosen for another project', async () => {
+      const other = await addProject(null);
+      await mergeThroughSuggestion(app, saoMai, anPhat);
+
+      expect((await edit(other.id, { customerPartnerId: anPhat.id })).code).toBe(
+        EApiErrorCode.ProjectCustomerNotSelectable,
+      );
+    });
   });
 
   it('E59 an internal project with an entry still changes its name', async () => {

@@ -1,4 +1,10 @@
-import { IProject, IProjectCostType, IProjectManager, IProjectSubItem } from '@finny/shared';
+import {
+  IProject,
+  IProjectCostType,
+  IProjectCustomer,
+  IProjectManager,
+  IProjectSubItem,
+} from '@finny/shared';
 import { EmployeeStatus, Prisma, UserStatus } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { ICostTypeFacts, IProjectFacts, ISubItemFacts } from './project.rules';
@@ -9,6 +15,8 @@ const MANAGER_SELECT = {
   status: true,
   employees: { where: { status: EmployeeStatus.ACTIVE }, select: { companyId: true } },
 } satisfies Prisma.UserSelect;
+
+const CUSTOMER_SELECT = { id: true, code: true, name: true } satisfies Prisma.PartnerSelect;
 
 /** The columns of a project, its customer and manager, and whether a journal line names it. */
 export const PROJECT_SELECT = {
@@ -22,7 +30,7 @@ export const PROJECT_SELECT = {
   endDate: true,
   status: true,
   updatedAt: true,
-  customerPartner: { select: { id: true, code: true, name: true } },
+  customerPartner: { select: { ...CUSTOMER_SELECT, mergedInto: { select: CUSTOMER_SELECT } } },
   manager: { select: MANAGER_SELECT },
   _count: { select: { journalEntryLines: true } },
 } satisfies Prisma.ProjectSelect;
@@ -60,6 +68,20 @@ export const SUB_ITEM_SELECT = {
 
 export type TSubItemRow = Prisma.ProjectSubItemGetPayload<{ select: typeof SUB_ITEM_SELECT }>;
 
+/**
+ * Bảng 4.15 dòng 4: the customer a project shows, the partner kept when it was merged since. One
+ * step is enough: a merge moves the partners merged earlier along (FIN-03 QT-13.5).
+ */
+export const toCustomerView = ({
+  customerPartner,
+}: Pick<TProjectRow, 'customerPartner'>): IProjectCustomer | null => {
+  if (!customerPartner) {
+    return null;
+  }
+  const { id, code, name } = customerPartner.mergedInto ?? customerPartner;
+  return { id, code, name };
+};
+
 /** Bảng 4.15 dòng 5: locked, or no longer working at the company of the project. */
 const toManagerView = (
   manager: NonNullable<TProjectRow['manager']>,
@@ -83,7 +105,7 @@ export const toProjectView = (row: TProjectRow): IProject => ({
   id: row.id,
   code: row.code,
   name: row.name,
-  customer: row.customerPartner,
+  customer: toCustomerView(row),
   manager: row.manager && toManagerView(row.manager, row.companyId),
   startDate: row.startDate && fromDateColumn(row.startDate),
   endDate: row.endDate && fromDateColumn(row.endDate),

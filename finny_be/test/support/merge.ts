@@ -11,8 +11,8 @@ import { createPartnerMergeSuggestionResultSchema } from './schemas';
  */
 export const mergeThroughSuggestion = async (
   app: ITestApp,
-  kept: IPartner,
-  merged: IPartner,
+  kept: Pick<IPartner, 'id' | 'code'>,
+  merged: Pick<IPartner, 'id' | 'code'>,
 ): Promise<void> => {
   await allowPartnerDirectory(app);
   const { accessToken: token, companyId } = await registerAt(app, await createCompany(app), [

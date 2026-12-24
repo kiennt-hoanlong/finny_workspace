@@ -34,7 +34,7 @@ import {
   isCustomerCleared,
   projectCustomerRequired,
 } from './project.rules';
-import { TProjectRow, toProjectFacts } from './project.view';
+import { toCustomerView, TProjectRow, toProjectFacts } from './project.view';
 
 type TClient = Prisma.TransactionClient;
 
@@ -105,6 +105,15 @@ const toColumns = (input: ISaveProjectInput) => ({
   endDate: input.endDate === null ? null : toDateColumn(input.endDate),
 });
 
+/**
+ * The form sends back the customer it shows. For one merged since that is the partner kept (Bảng 4.15
+ * dòng 4), which is no change: the project keeps the partner it has, and so does the log.
+ */
+const keepMergedCustomer = (input: ISaveProjectInput, row: TProjectRow): ISaveProjectInput =>
+  input.customerPartnerId !== null && input.customerPartnerId === toCustomerView(row)?.id
+    ? { ...input, customerPartnerId: row.customerPartnerId }
+    : input;
+
 /** The customer and manager the project has before the save: none for a new one. */
 interface ICurrentPicks {
   customerPartnerId: string | null;
@@ -166,13 +175,14 @@ export class ProjectWritesService {
     context: IAuditContext,
   ): Promise<IProject> {
     const companyId = workingCompanyOf(user);
-    const input = normalise(sent);
-    refuseProjectChange(findTextFieldConflict(input, PROJECT_TEXT_CODES));
+    const typed = normalise(sent);
+    refuseProjectChange(findTextFieldConflict(typed, PROJECT_TEXT_CODES));
     const save = async (
       tx: TClient,
       askTheBooks: (row: TProjectRow) => Promise<void>,
     ): Promise<void> => {
       const row = await findProjectRow(tx, companyId, id);
+      const input = keepMergedCustomer(typed, row);
       refuseProjectChange(findProjectClosedLock(row.status, inputOfRow(row), input));
       refuseProjectChange(findProjectCodeLock(toProjectFacts(row), input.code));
       await this.assertChecks(tx, companyId, input, id, row);
@@ -190,8 +200,8 @@ export class ProjectWritesService {
         ),
       );
     };
-    await this.saving(input.code, () =>
-      input.customerPartnerId === null
+    await this.saving(typed.code, () =>
+      typed.customerPartnerId === null
         ? writeBehindRowLock(this.prisma, (tx, readBooks) =>
             save(tx, (row) => this.assertMayClearCustomer(tx, readBooks, row)),
           )
