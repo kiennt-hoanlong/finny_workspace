@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import { getReportLineErrorFields, getReportLineErrorText } from './report-line-error-text';
 
@@ -111,7 +111,7 @@ describe('getReportLineErrorText (UC 4.5)', () => {
   it('R31 says a save that did not reach Finny was not saved (MSG-CHUNG-34)', () => {
     const lost =
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
-    expect(textOf(new TypeError('offline'))).toBe(lost);
+    expect(textOf(new NetworkError())).toBe(lost);
     expect(textOf(refusal(EApiErrorCode.UpstreamUnavailable, [], 502))).toBe(lost);
   });
 
