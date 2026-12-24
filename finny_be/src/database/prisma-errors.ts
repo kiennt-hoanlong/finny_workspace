@@ -74,3 +74,7 @@ export const isLockTimeout = (error: unknown): boolean =>
  */
 export const isTransactionTimeout = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2028';
+
+/** P2024: every connection of the pool stayed taken for longer than `pool_timeout`. */
+export const isPoolTimeout = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2024';

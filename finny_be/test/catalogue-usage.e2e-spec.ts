@@ -1,4 +1,5 @@
 import {
+  EAccountType,
   EExchangeRateType,
   EPermissionAction,
   IJournalEntry,
@@ -177,6 +178,42 @@ describe('Usage of the catalogues by the books (e2e)', () => {
       { ...ofBooks, partnerId: null, balance: 1_000_000, foreignBalance: 0 },
     ]);
     expect(await usage.findAccountRemainders(app.prisma, books.accounts.vat.id)).toEqual([]);
+  });
+
+  it('tells what each account of the kinds asked for still holds at the end of a period', async () => {
+    const { expense, payable } = books.accounts;
+    const revenue = await app.prisma.account.create({
+      data: { code: '5111', name: 'Doanh thu', level: 1, type: 'REVENUE', balanceNature: 'CREDIT' },
+    });
+    const party = { partnerId: books.partners.songHong.id };
+    await postEntry();
+    await postEntry({
+      lines: [lineOf(payable, { debit: 5_000_000 }, party), lineOf(revenue, { credit: 5_000_000 })],
+    });
+    // Carried over in February: nothing is left on the expense from then on.
+    await postEntry({
+      postingDate: '2027-02-03',
+      lines: [
+        lineOf(payable, { debit: 30_000_000 }, party),
+        lineOf(expense, { credit: 30_000_000 }),
+      ],
+    });
+    await createDraft();
+    const heldAt = (day: string, companyId = books.company.id) =>
+      usage.findAccountBalances(app.prisma, {
+        companyId,
+        asOf: day,
+        types: [EAccountType.Revenue, EAccountType.Expense],
+      });
+
+    expect(await heldAt('2027-01-31')).toEqual([
+      { accountId: revenue.id, code: '5111', balance: -5_000_000 },
+      { accountId: expense.id, code: '6427', balance: 30_000_000 },
+    ]);
+    expect(await heldAt('2027-02-28')).toEqual([
+      { accountId: revenue.id, code: '5111', balance: -5_000_000 },
+    ]);
+    expect(await heldAt('2027-02-28', (await createCompany(app)).id)).toEqual([]);
   });
 
   describe('the balance of a fund source (QT-59 g)', () => {

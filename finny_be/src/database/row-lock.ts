@@ -1,0 +1,62 @@
+import { EApiErrorCode } from '@finny/shared';
+import { HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AppException } from '../common/exceptions/app.exception';
+import { isLockTimeout, isPoolTimeout, isTransactionTimeout } from './prisma-errors';
+import { PrismaService } from './prisma.service';
+
+/** How long the lock is waited for: a posting under way holds the rows its lines name. */
+const LOCK_TIMEOUT_MS = 5_000;
+/** The wait for the lock and the work behind it. */
+const TIMEOUT_MS = 15_000;
+
+/** The rows of FIN-02 a rule asks the books about before it changes them. */
+const ROW_FOR_UPDATE = {
+  accounts: (id: string) => Prisma.sql`SELECT "id" FROM "accounts" WHERE "id" = ${id} FOR UPDATE`,
+  cash_sources: (id: string) =>
+    Prisma.sql`SELECT "id" FROM "cash_sources" WHERE "id" = ${id} FOR UPDATE`,
+  projects: (id: string) => Prisma.sql`SELECT "id" FROM "projects" WHERE "id" = ${id} FOR UPDATE`,
+} as const;
+
+export type TLockedTable = keyof typeof ROW_FOR_UPDATE;
+
+/** Holds one row of a catalogue until the transaction ends. A row not there locks nothing. */
+export const lockRow = async (
+  tx: Prisma.TransactionClient,
+  table: TLockedTable,
+  id: string,
+): Promise<void> => {
+  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
+  await tx.$queryRaw(ROW_FOR_UPDATE[table](id));
+};
+
+const toBusyError = (error: unknown): unknown =>
+  isLockTimeout(error) || isTransactionTimeout(error) || isPoolTimeout(error)
+    ? new AppException(
+        HttpStatus.CONFLICT,
+        EApiErrorCode.LedgerBusy,
+        'The books are using this row for too long; nothing was saved',
+      )
+    : error;
+
+/**
+ * `prisma.serializable` for a rule that reads the books, then writes a row of FIN-02 (US-12): the
+ * one exception to "only `tx` in the callback". `work` calls `lockRow` first, then asks
+ * `CatalogueUsageService` through the PrismaService, OUTSIDE `tx`: the snapshot of `tx` is older
+ * than the wait for the lock, so what was posted meanwhile stays unseen in it. That read writes
+ * nothing, and is true until the end: whoever posts to the row waits for the lock, then reads the
+ * row again. Everything else, every write above all, goes through `tx`.
+ *
+ * Each call holds two connections of the pool while it asks. A row held too long, or a pool with no
+ * connection left, answers `LEDGER_BUSY`; nothing is saved.
+ */
+export const writeBehindRowLock = async <T>(
+  prisma: PrismaService,
+  work: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> => {
+  try {
+    return await prisma.serializable(work, { timeoutMs: TIMEOUT_MS });
+  } catch (error) {
+    throw toBusyError(error);
+  }
+};

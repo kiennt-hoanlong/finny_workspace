@@ -75,6 +75,20 @@ describe('PrismaService.serializable', () => {
     expect(work).toHaveBeenCalledWith(tx);
   });
 
+  it('gives each attempt the time asked for', async () => {
+    failWith(collision());
+
+    await settle(service.serializable(work, { timeoutMs: 15_000 }));
+
+    for (const [, options] of transaction.mock.calls) {
+      expect(options).toEqual({
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        timeout: 15_000,
+      });
+    }
+    expect(transaction).toHaveBeenCalledTimes(2);
+  });
+
   it('runs the transaction again when the database aborted it for colliding with another one (P2034)', async () => {
     failWith(collision(), collision());
 

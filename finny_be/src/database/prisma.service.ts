@@ -23,13 +23,18 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    * When two of them collide, Postgres aborts one and it is run again here, with a growing random
    * delay. So `work` may run several times: it must use only `tx`, and do nothing that cannot be
    * undone by a rollback (no mail, no Redis, no slow hashing). An exception thrown by `work` rolls
-   * the transaction back and is passed on without a retry.
+   * the transaction back and is passed on without a retry. `timeoutMs` is for one attempt, when the
+   * 5 seconds of Prisma are too short.
    */
-  async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  async serializable<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+    { timeoutMs }: { timeoutMs?: number } = {},
+  ): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.$transaction(work, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          ...(timeoutMs !== undefined && { timeout: timeoutMs }),
         });
       } catch (error) {
         if (!isSerializationFailure(error) || attempt === MAX_ATTEMPTS) {
