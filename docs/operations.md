@@ -160,6 +160,8 @@ docker compose exec backend node dist/setup.js --data /run/setup-data.json
 
   Với người đã từng đăng nhập, script dừng: trường hợp đó đi theo lệnh khôi phục (QT-48). Bảy tài khoản còn lại thì quản trị viên cấp lại mật khẩu tạm trên màn hình.
 
+**Làm tiếp ngay sau đó:** chạy lệnh cập nhật dữ liệu nạp sẵn ở [mục 13](#13-cập-nhật-dữ-liệu-nạp-sẵn). Database dựng từ migration còn mang một số giá trị nạp sẵn cũ cho tới khi lệnh này chạy với `--apply`.
+
 ## 9. Gửi email thông báo
 
 Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đổi đã lưu, không qua tiến trình nền. Bảng `notification_outbox` là sổ theo dõi từng tin: `PENDING` (chờ gửi), `SENT`, `FAILED`, kèm số lần thử và lỗi cuối.
@@ -270,3 +272,96 @@ Tệp chia thư mục theo loại tệp: khóa có dạng `<loại>/<uuid>`, lo�
 Compose không còn gắn volume `files`, nhưng volume cũ trên máy chủ không tự mất. Xóa nó (`docker volume rm app_files`) khi đã kiểm tệp cũ đọc được từ bucket.
 
 **Chạy backend trên máy dev:** chạy `gcloud auth application-default login` bằng tài khoản có quyền Storage Object User trên bucket, rồi đặt `GCS_BUCKET` và `GCS_PROJECT_ID=finny-hoanlong` trong `.env` của `finny_be`: ở máy dev, thông tin đăng nhập không kèm project. Không dùng bucket của dev cho dữ liệu thử nghiệm lâu dài.
+
+## 13. Cập nhật dữ liệu nạp sẵn
+
+Danh mục nạp sẵn (loại chứng từ, tài khoản...) do migration ghi vào database một lần. Khi đặc tả đổi một giá trị nạp sẵn, giá trị trong database được sửa bằng lệnh `node dist/seed-update.js`. Lệnh này không tự chạy khi deploy: người có quyền vào máy chủ dev chạy tay.
+
+**Khi nào chạy:**
+
+- Sau khi deploy một bản mà mô tả PR ghi "cần chạy cập nhật dữ liệu nạp sẵn". Chờ deploy báo thành công rồi mới chạy.
+- Một lần ở mỗi môi trường mới, ngay sau cài đặt ban đầu ([mục 8](#8-cài-đặt-ban-đầu)).
+
+Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy.
+
+### Bước 1: chạy thử
+
+Vào máy chủ dev bằng tài khoản deploy, rồi chạy hai lệnh sau. Chạy thử chỉ xem, không ghi gì vào database.
+
+```bash
+cd ~/app
+docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/seed-update.js
+```
+
+Kết quả in ra có dạng:
+
+```
+CHẠY THỬ: chỉ xem, không ghi gì vào database.
+
+Bước 1/1: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+  Sẽ đổi: Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có
+
+TỔNG KẾT: sẽ đổi 1 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 0 dòng không tìm thấy. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
+```
+
+### Bước 2: đọc kết quả
+
+Mỗi bước là một thay đổi. Dưới tên bước, mỗi dòng dữ liệu có một trong các nhãn sau. Dòng `TỔNG KẾT` cuối cùng đếm lại tất cả.
+
+| Nhãn | Nghĩa là | Việc cần làm |
+| --- | --- | --- |
+| `Sẽ đổi` | dòng còn giá trị nạp sẵn cũ; bên trái mũi tên là giá trị đang có, bên phải là giá trị mới | sang bước 3 |
+| `Đã đúng` | dòng đã có giá trị mới | không làm gì |
+| `Giữ nguyên` | người dùng đã tự đặt giá trị này trên màn hình, lệnh không ghi đè | xem "Khi có dòng Giữ nguyên" bên dưới |
+| `Không tìm thấy` | database không có dòng này, có thể người dùng đã xóa hoặc đổi mã; lệnh không tạo dòng mới | báo đội phát triển nếu không rõ vì sao mất |
+| `LỖI`, `Chưa chạy` | một bước bị lỗi, các bước sau nó không chạy | xem "Khi lệnh báo lỗi" bên dưới |
+
+Tổng kết ghi `không còn gì để đổi` thì dừng ở đây, không cần bước 3.
+
+### Bước 3: ghi vào database
+
+Sao lưu trước, rồi chạy lại đúng lệnh trên, thêm `--apply` và họ tên của người đang chạy:
+
+```bash
+bash infra/backup-postgres.sh dev pre-seed-update
+docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/seed-update.js --apply --run-by "<họ tên người chạy>"
+```
+
+Các dòng `Sẽ đổi` nay ghi là `Đã đổi`. Mỗi dòng được đổi có một dòng nhật ký truy cập ghi giá trị trước, giá trị sau và họ tên người chạy. Thiếu `--run-by` thì lệnh dừng, in cách dùng và không ghi gì.
+
+### Bước 4: kiểm lại
+
+Chạy thử lần nữa (bước 1). Tổng kết phải ghi `không còn gì để đổi`:
+
+```
+Bước 1/1: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+  Đã đúng: Loại chứng từ PCT, ô Mẫu tự thiết kế đã là Có
+
+TỔNG KẾT: không còn gì để đổi. Giữ nguyên 0 dòng người dùng đã sửa, 1 dòng đã đúng, 0 dòng không tìm thấy.
+```
+
+Còn dòng `Sẽ đổi` thì chép toàn bộ chữ in ra của cả hai lần chạy gửi đội phát triển.
+
+### Khi có dòng Giữ nguyên
+
+Đây không phải lỗi và không cần chạy lại. Lệnh thấy trong nhật ký rằng có người đã tự đặt giá trị đó nên để yên. Chép dòng đó gửi đội phát triển để hỏi Kế toán trưởng: muốn dùng giá trị mới thì Kế toán trưởng sửa trên màn hình (với PCT: Danh mục, Loại chứng từ, Sửa), muốn giữ thì thôi. Không sửa thẳng trong database.
+
+### Khi lệnh báo lỗi
+
+Mỗi bước hoặc ghi trọn, hoặc không ghi gì. Gặp lỗi thì lệnh dừng ngay, và dòng `TỔNG KẾT` nói rõ ba nhóm: bước đã xong (đã ghi, giữ nguyên trong database), bước lỗi (không ghi gì), bước chưa chạy.
+
+**Chạy lại an toàn:** bước đã xong sẽ chỉ báo `Đã đúng`, không bị đổi lần nữa.
+
+| Chữ in ra | Việc cần làm |
+| --- | --- |
+| `LỖI: không khởi động được lệnh` | chưa ghi gì. Thường do Postgres hoặc Redis không chạy: xem `docker ps`, chờ các container chạy lại rồi chạy lại lệnh |
+| `Lệnh không hiểu tham số` | chưa ghi gì. Gõ lại đúng lệnh ở bước 1 hoặc bước 3 |
+| `TỔNG KẾT: DỪNG VÌ LỖI` | chạy lại đúng lệnh vừa chạy một lần: lỗi có thể do có người đang lưu cùng dòng đó. Vẫn lỗi thì chép toàn bộ chữ in ra gửi đội phát triển |
+| `service "be" is not running` | backend chưa chạy, lệnh chưa bắt đầu. Xem [mục 2](#2-khi-deploy-hỏng) |
+| `Cannot find module` có `seed-update.js` | bản đang chạy cũ hơn lệnh này. Deploy bản mới rồi chạy lại |
+
+Không cần khôi phục database khi lệnh báo lỗi. Bản sao lưu `pre-seed-update` chỉ để phòng khi ghi xong mới thấy giá trị mới không đúng.
+
+### Thêm một bước mới (dành cho người viết code)
+
+Viết một tệp trong `finny_be/src/modules/seed-update/steps/`, thêm vào `SEED_UPDATE_STEPS`, và viết test trong `finny_be/test/seed-update.e2e-spec.ts`. Không xóa bước đã chạy: môi trường khác có thể chưa chạy nó.
