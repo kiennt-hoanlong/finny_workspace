@@ -2,7 +2,7 @@ Last run: PENDING
 Last synced: 2026-12-24
 
 <!-- Mode: Mixed -->
-<!-- Nguồn: finny-tai-lieu-ba issue #79 và docs/r0-fin-02.md bản 4ff10ef (mục 4.1, 4.2, 4.3, 4.4, 4.7, 4.8, 4.11, 4.15, 4.16, 4.17, 2.3 dòng 17); trả lời của BA ngày 24/12/2026 ở issue #82, #84, #87, #88; docs/product/release-0/fin-02/sequences.md#12-thêm-tài-khoản-con, #2-khóa-kỳ, #3-mở-lại-kỳ, #5-mở-năm-tài-chính, #8-sửa-đổi-người-giữ-quỹ-ngừng-dùng-nguồn-tiền, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản -->
+<!-- Nguồn: finny-tai-lieu-ba issue #79 và docs/r0-fin-02.md bản 4ff10ef (mục 4.1, 4.2, 4.3, 4.4, 4.7, 4.8, 4.11, 4.15, 4.16, 4.17, 2.3 dòng 17); việc 25, 32, 33 (thêm 24/12/2026) theo Bảng 4.15 trường 4 và Bảng 4.16 trường 5 của bản 16346ba; trả lời của BA ngày 24/12/2026 ở issue #82, #84, #87, #88; docs/product/release-0/fin-02/sequences.md#12-thêm-tài-khoản-con, #2-khóa-kỳ, #3-mở-lại-kỳ, #5-mở-năm-tài-chính, #8-sửa-đổi-người-giữ-quỹ-ngừng-dùng-nguồn-tiền, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản -->
 
 Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống tài khoản và 56 nghiệp vụ mẫu nạp sẵn của develop; năm 2027 đã mở ở cả hai pháp nhân; Kế toán trưởng (KTT) có đủ quyền FIN-02 và FIN-13, Tổng giám đốc (TGĐ) của từng pháp nhân. Case ghi "(e2e)" chạy bằng test e2e của backend, không có ảnh. "Gửi thẳng" là gọi API không qua màn hình.
 
@@ -13,6 +13,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Bảng quyết định | Ngừng dùng nguồn tiền: loại tiền (VND, ngoại tệ) × số dư tiền Việt (0, khác 0) × nguyên tệ (0, khác 0); lúc đề nghị và lúc xác nhận | 6/6 cột | H07, H08, E14 đến E17, R03, R04 |
 | Đồng thời | Xác nhận ngừng dùng nguồn tiền cùng lúc ghi sổ vào nguồn tiền | 1/1 | E18 |
 | Phân vùng | Ô Tài khoản kế toán của nguồn tiền: trống, ngoài nhóm 111, 112 | 2/2 | R05, R06 |
+| Bảng quyết định | Ô Ngân hàng của nguồn tiền, dòng "Ngân hàng nước ngoài" (thêm 24/12/2026, issue #79 việc 32): thêm mới loại Ngân hàng, Ví điện tử; nguồn cũ đang mang dòng này (Đang dùng, Ngừng dùng, Chờ xác nhận); gửi thẳng theo ba loại nguồn | 8/8 cột | H34, E97, E98, R58 |
 | Bảng quyết định | Ngừng dùng tài khoản, nhánh 1a: số dư tổng, theo đối tượng, nguyên tệ × pháp nhân đang làm việc, pháp nhân khác × quyền Xem ở pháp nhân đó × quyền Xem FIN-13 | 9/9 cột | H09 đến H11, E19 đến E25, R07 |
 | Đồng thời | Ngừng dùng tài khoản cùng lúc ghi sổ vào tài khoản | 1/1 | E26 |
 | Phụ thuộc | Chờ khóa dòng quá hạn khi một bút toán đang ghi | 1/1 | R08 |
@@ -27,6 +28,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Biên và phân vùng | Mã nghiệp vụ mẫu: NV103, NV104; trong dải chưa có, trong dải đã có, chữ thường, dạng khác NV; thêm, sửa mã, sửa ô khác | 8/8 | H19, H20, E47 đến E51, R13 đến R16 |
 | Bảng quyết định | Lời nhắc đánh số: có bút toán nhập bù × còn loại dùng gợi ý chưa khóa × quyền Sửa | 5/5 cột | H21, E52 đến E55 |
 | Bảng quyết định | Ô Khách hàng của dự án: có bút toán (ghi sổ, Nháp, Đã hủy, không) × bỏ trống, đổi khách, giữ khách đã Ngừng dùng | 6/6 cột | H22, E56 đến E59, R17, R18 |
+| Bảng quyết định | Dự án có khách hàng Đã gộp (thêm 24/12/2026, issue #79 việc 25, 33): gộp một lần, hai lần; đối tác giữ lại Đang dùng, Ngừng dùng, không còn tư cách Khách hàng; gửi đối tác giữ lại, gửi đối tác cũ, đổi khách khác, bỏ trống; dự án Đã đóng; chọn đối tác đã gộp cho dự án khác | 10/10 cột | H33, E93 đến E96, R57 |
 | Đồng thời | Bỏ trống Khách hàng cùng lúc một dòng bút toán gắn dự án đang được lưu | 1/1 | E58 |
 | Biên | Ngày kết thúc dự án: trước, bằng ngày bắt đầu | 2/2 | H23, R19 |
 | Bảng quyết định | Hạng mục chi phí Đang dùng: được trừ × mất căn cứ, mất điều kiện hoặc lý do, mất hồ sơ; hạng mục LUONG | 5/5 cột | H24, E60, R20 đến R22 |
@@ -96,6 +98,8 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | H30 | 4.7 Lựa chọn bước 3, 5b (issue #88) | HL có bút toán nhập bù đã ghi sổ ngày 03/01/2027, năm 2027 chưa áp dụng. KTT bấm Sửa ở Ngưỡng ghi nhận tài sản cố định, đổi 30.000.000 đ thành 20.000.000 đ, chọn quy chế 01/2027/QC-HL, nhập lý do, bấm Lưu ở hộp; bấm Áp dụng cho năm; rồi bấm Sửa ở một lựa chọn | Sau Lưu ở hộp: hộp đóng, bảng hiện 20.000.000 đ, năm vẫn ghi chưa áp dụng. Sau Áp dụng: hiện "Đã áp dụng lựa chọn chính sách năm 2027 cho Hoàn Long", Ngưỡng 20.000.000 đ, mười lựa chọn còn lại theo giá trị đề xuất. Bấm Sửa: không mở hộp, hiện "Năm 2027 đã có bút toán ghi sổ nên lựa chọn chính sách của năm không đổi được. Hãy khai báo giá trị mới cho năm 2028" | PENDING | |
 | H31 | 4.7 Lựa chọn bước 3, 4 (issue #88) | Năm 2028 của HL đã mở, chưa áp dụng, chưa có bút toán ghi sổ. Không sửa gì, bấm Áp dụng cho năm; rồi bấm Sửa ở Số tháng phân bổ công cụ dụng cụ tối đa, đổi 36 thành 24 kèm quy chế và lý do, bấm Lưu | Áp dụng: lưu 11 giá trị đề xuất, hiện câu Đã áp dụng cho năm 2028. Sửa sau đó: lưu ngay như trước, bảng hiện 24 tháng | PENDING | |
 | H32 | 4.7 Lựa chọn bước 5 (issue #88) | Năm chưa áp dụng. Sửa Ngưỡng thành 20.000.000 đ và Số tháng thành 24, mỗi giá trị đủ quy chế và lý do. Bấm Áp dụng cho năm | Nhật ký có dòng Đổi chính sách cho từng giá trị đã sửa, ghi giá trị trước (đề xuất) và sau; TGĐ và người nhận tin kiểm soát nhận một thông báo cho mỗi lựa chọn khác luật, cùng chữ với thông báo khi sửa năm đã áp dụng | PENDING | |
+| H33 | Bảng 4.15 trường 4 (issue #79 việc 25, 33) | Dự án DA-2027-01 có khách hàng An Phát. Ở danh bạ đối tác gộp An Phát vào Sao Mai. Mở danh sách dự án, lọc Khách hàng, mở biểu mẫu Sửa | Danh sách, bộ lọc và ô Khách hàng của biểu mẫu đều hiện Sao Mai, không còn An Phát | PENDING | |
+| H34 | Bảng 4.16 trường 5 (issue #79 việc 32) | Thêm nguồn tiền loại Ngân hàng, mở ô Ngân hàng, gõ "nước ngoài"; xóa chữ, chọn Vietcombank. Đổi loại sang Ví điện tử | Danh sách không có dòng "Ngân hàng nước ngoài"; chọn được Vietcombank. Ví điện tử: ô Nhà cung cấp ví không gợi ý dòng này, gõ tên vẫn được | PENDING | |
 | E01 | 4.2 4d | Như H01, bấm Không ở hộp hỏi | Hộp đóng, biểu mẫu còn mở với dữ liệu đã nhập; không có tài khoản 64271 | PENDING | |
 | E02 | QT-09 a | Cấp trên chỉ có một bút toán Nháp. Thêm tài khoản con dùng chung | Vẫn hiện hộp hỏi 4d | PENDING | |
 | E03 | QT-09 a | Cấp trên chỉ có bút toán Đã hủy. Thêm tài khoản con | Không hỏi 4d, lưu ngay | PENDING | |
@@ -152,7 +156,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | E54 | QT-73 h | Pháp nhân đã ghi sổ chứng từ đầu tiên của Phiếu chi trên Finny (gợi ý của Phiếu chi đã khóa), 5 loại còn lại chưa | Lời nhắc Còn 5 loại chứng từ | PENDING | |
 | E55 | 4.17 1a | Như H21, người xem không có quyền Sửa | Hiện câu nhờ người có quyền Sửa thiết lập | PENDING | |
 | E56 | Bảng 4.15 trường 4 | Dự án có khách hàng, chỉ có bút toán Đã hủy. Bỏ trống Khách hàng, bấm Lưu. Lần khác: chỉ có bút toán Nháp | Đã hủy: lưu được. Nháp: bị chặn (giả định như QT-09 a) | PENDING | |
-| E57 | Bảng 4.15 trường 4 | Dự án có bút toán, khách hàng đã chọn nay Ngừng dùng. Sửa tên dự án, bấm Lưu | Ô Khách hàng vẫn hiện khách cũ; lưu được | PENDING | |
+| E57 | Bảng 4.15 trường 4 | Dự án có bút toán, khách hàng đã chọn nay Ngừng dùng. Lần khác: nay không còn tư cách Khách hàng (việc 33). Sửa tên dự án, bấm Lưu | Ô Khách hàng vẫn hiện khách cũ; lưu được | PENDING | |
 | E58 | Bảng 4.15 trường 4 (e2e) | Dự án có khách hàng, chưa có bút toán. Một giao dịch đang chèn dòng bút toán gắn dự án và chưa kết thúc; gửi lệnh sửa bỏ trống Khách hàng | Lệnh sửa chờ giao dịch kia; giao dịch kia hoàn tất thì lệnh sửa bị từ chối bằng mã đã có bút toán; giao dịch kia hủy thì lệnh sửa lưu được | PENDING | |
 | E59 | Bảng 4.15 trường 4 | Dự án nội bộ (không khách hàng) đã có bút toán. Sửa tên, bấm Lưu | Lưu được | PENDING | |
 | E60 | QT-41 d | Hạng mục LUONG thiếu căn cứ pháp lý. Sửa tên, bấm Lưu | Lưu được | PENDING | |
@@ -188,6 +192,12 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | E90 | Script nạp sẵn (e2e) | Database nạp sẵn, PCT còn là Không. Chạy script không có `--apply` | In ra bước `pct-custom-form` sẽ đổi PCT từ Không thành Có; database không đổi gì: PCT vẫn là Không, nhật ký không có dòng mới | PENDING | |
 | E91 | Script nạp sẵn (e2e) | Người dùng đã đổi tên của PCT, ô Mẫu tự thiết kế còn là Không; lần khác người dùng đã tự bật ô này thành Có. Chạy script với `--apply` | Lần một: ô Mẫu tự thiết kế thành Có, tên người dùng đã sửa còn nguyên. Lần hai: dòng giữ nguyên, script in PCT đã là Có và không ghi gì | PENDING | |
 | E92 | Script nạp sẵn (e2e) | Database nạp sẵn. Chạy script với `--apply` và `--run-by "Nguyễn Văn A"` | In kết quả từng bước; nhật ký có một dòng sửa loại chứng từ PCT, giá trị trước Không, sau Có, ghi người chạy lệnh | PENDING | |
+| E93 | Bảng 4.15 trường 4 (e2e) | Khách hàng An Phát của dự án được gộp vào Sao Mai, sau đó Sao Mai được gộp vào Lan Chi | Danh sách và trang dự án hiện Lan Chi, đối tác giữ lại cuối cùng; dữ liệu dự án không bị ghi đè | PENDING | |
+| E94 | Bảng 4.15 trường 4 (e2e) | Dự án có bút toán, khách hàng An Phát đã gộp vào Sao Mai; Sao Mai Đang dùng, Ngừng dùng, hoặc không còn tư cách Khách hàng. Sửa tên dự án, bấm Lưu; lần khác lưu từ biểu mẫu mở trước lúc gộp (còn gửi An Phát) | Cả hai lần lưu được, ô Khách hàng hiện Sao Mai; nhật ký chỉ ghi đổi tên, không ghi đổi khách hàng | PENDING | |
+| E95 | Bảng 4.15 trường 4 (e2e) | Dự án Đã đóng có khách hàng đã gộp. Sửa tên, bấm Lưu | Lưu được, không báo dự án đã đóng nên không đổi khách hàng | PENDING | |
+| E96 | Bảng 4.15 trường 4 (e2e) | Dự án có bút toán, khách hàng đã gộp. Lần một bỏ trống Khách hàng; lần hai đổi sang Lan Chi | Lần một bị chặn đúng câu của R17. Lần hai lưu được, nhật ký ghi khách hàng trước và sau | PENDING | |
+| E97 | Bảng 4.16 trường 5 (e2e) | Nguồn tiền cũ đang mang "Ngân hàng nước ngoài": một nguồn Đang dùng, một nguồn Ngừng dùng. Mở biểu mẫu Sửa, đổi tên, bấm Lưu; rồi ngừng dùng, dùng lại | Ô Ngân hàng chỉ xem, vẫn hiện "Ngân hàng nước ngoài"; lưu được, ngân hàng và nhật ký không đổi ở ô này; ngừng dùng, dùng lại như thường | PENDING | |
+| E98 | Bảng 4.16 trường 5 (e2e) | Đề nghị thêm nguồn tiền gửi trước khi lên bản mới, mang "Ngân hàng nước ngoài", đang Chờ xác nhận. TGĐ bấm Xác nhận; lần khác bấm Từ chối | Xác nhận được, nguồn tiền sang Đang dùng; từ chối được như thường | PENDING | |
 | R01 | 4.2 4d | Gửi thẳng lệnh thêm tài khoản con dưới tài khoản đã có bút toán, không kèm cờ xác nhận | Từ chối 409 với mã cần xác nhận, kèm số hiệu cấp trên và tài khoản con; không có tài khoản nào được tạo, không có dòng nhật ký | PENDING | |
 | R02 | 4.2 4d1 | Gửi thẳng lệnh thêm tài khoản con dưới 1121 đang gắn nguồn tiền, kèm cờ xác nhận 4d | Vẫn từ chối bằng mã của 4d1; không tạo tài khoản | PENDING | |
 | R03 | 4.16 Ngừng dùng 3a | Gửi thẳng đề nghị ngừng dùng nguồn tiền còn số dư | Từ chối 409 với mã còn số dư; không có đề nghị, không có tin gửi TGĐ | PENDING | |
@@ -244,3 +254,5 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | R54 | 2.3 dòng 17 (issue #94) | Chọn tệp PDF đặt mật khẩu mở ở từng ô trong bốn ô tệp; lần khác gửi thẳng tới ba route tải tệp | Không nhận, câu MSG-CHUNG-27; gửi thẳng bị từ chối với mã tệp không hợp lệ, kho tệp không nhận gì | PENDING | |
 | R55 | Script nạp sẵn (e2e) | Người dùng đã bật rồi tắt lại ô Mẫu tự thiết kế của PCT. Chạy script với `--apply` | Dòng giữ nguyên là Không, script in dòng người dùng đã sửa | PENDING | |
 | R56 | 4.3 5d (issue #97) | Năm đầu từ 01/01/2027 đến 28/02/2027 | Không lưu, câu ngắn hơn 90 ngày gợi ý 31/12/2027 (gợi ý theo quy tắc làm năm tròn 15 tháng) | PENDING | |
+| R57 | Bảng 4.15 trường 4 (e2e) | An Phát đã gộp vào Sao Mai. Gửi thẳng lệnh sửa một dự án khác, chọn An Phát làm khách hàng | Từ chối bằng mã khách hàng không chọn được; dự án không đổi | PENDING | |
+| R58 | Bảng 4.16 trường 5 (e2e) | Gửi thẳng lệnh kiểm và lệnh thêm nguồn tiền mang mã của dòng "Ngân hàng nước ngoài", lần lượt loại Ngân hàng, Ví điện tử, Tiền mặt | Từ chối cả hai lệnh ở mọi loại, lỗi nằm ở ô Ngân hàng; không có nguồn tiền, đề nghị, nhật ký hay thông báo nào được tạo | PENDING | |
