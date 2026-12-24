@@ -115,7 +115,8 @@ export class CatalogueUsageService {
   /**
    * FIN-02 QT-10: what is left on the account over every day, for each currency and party; nothing
    * when it is all settled. 5.000.000 owed by one customer and to another is two rows, not none.
-   * Of one company, or of all of them for an account they share.
+   * Of one company, or of all of them for an account they share. A partner merged since counts for
+   * the one kept (QT-37), as in `PartnerEntriesService`: what the two owe one another is settled.
    */
   async findAccountRemainders(
     tx: TTx,
@@ -128,11 +129,15 @@ export class CatalogueUsageService {
     // may have begun to ask for a party after its first entries.
     return tx.$queryRaw<IAccountRemainder[]>`
       WITH "party" AS (
-        SELECT "companyId", "currencyCode", "partnerId", "employeeId",
+        SELECT "companyId", "currencyCode", "keptId" AS "partnerId", "employeeId",
           SUM("debit" - "credit") AS "balance",
           SUM("foreignDebit" - "foreignCredit") AS "foreignBalance"
-        FROM "account_party_balances" WHERE "accountId" = ${accountId} ${ofCompany}
-        GROUP BY "companyId", "currencyCode", "partnerId", "employeeId"
+        FROM (
+          SELECT b.*, COALESCE(p."mergedIntoId", b."partnerId") AS "keptId"
+          FROM "account_party_balances" b LEFT JOIN "partners" p ON p."id" = b."partnerId"
+        ) AS "kept"
+        WHERE "accountId" = ${accountId} ${ofCompany}
+        GROUP BY "companyId", "currencyCode", "keptId", "employeeId"
       ), "remainder" AS (
         SELECT * FROM "party"
         UNION ALL

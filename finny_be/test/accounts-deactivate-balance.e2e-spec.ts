@@ -27,6 +27,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { mergeThroughSuggestion } from './support/merge';
 import { holdRows, runInOrder } from './support/overlap';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
@@ -150,6 +151,81 @@ describe('Putting an account with a balance out of use (e2e)', () => {
       code: Party,
       companyName: books.company.name,
       left: { amount: 5_000_000, partyName: 'Công ty Minh An', currency: null },
+    });
+  });
+
+  describe('a partner merged into another (FIN-03 QT-13.4 c, FIN-13 QT-37)', () => {
+    const merge = () => mergeThroughSuggestion(app, books.partners.songHong, books.partners.minhAn);
+
+    it('E100 what the two owe one another is settled once they are one', async () => {
+      await post([
+        lineOf(payable, { debit: 5_000_000 }, minhAn()),
+        lineOf(payable, { credit: 5_000_000 }, songHong()),
+      ]);
+      expect((await deactivate(payable)).code).toBe(EApiErrorCode.AccountHasBalance);
+
+      await merge();
+
+      expect((await deactivate(payable)).status).toBe(200);
+    });
+
+    it('E101 in a foreign currency too', async () => {
+      await app.prisma.account.update({
+        where: { id: payable.id },
+        data: { tracksForeignCurrency: true },
+      });
+      await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
+      const swap = (dollars: string, rate: string, from: object, to: object) => {
+        const rated = {
+          foreignAmount: dollars,
+          lineExchangeRate: rate,
+          rateType: EExchangeRateType.Actual,
+        };
+        return post(
+          [
+            lineOf(payable, { debit: 27_500_000 }, { ...from, ...rated }),
+            lineOf(payable, { credit: 27_500_000 }, { ...to, ...rated }),
+          ],
+          { currencyCode: 'USD', exchangeRate: rate },
+        );
+      };
+      // 100 dollars each way, and not a dong.
+      await swap('1100', '25000', minhAn(), songHong());
+      await swap('1000', '27500', songHong(), minhAn());
+      await expectKept(await deactivate(payable), payable, {
+        code: Currency,
+        companyName: books.company.name,
+        left: { amount: 100, partyName: null, currency: { code: 'USD', decimals: 2 } },
+      });
+
+      await merge();
+
+      expect((await deactivate(payable)).status).toBe(200);
+    });
+
+    it('R60 what is still left is told of the partner kept, in one amount', async () => {
+      const third = await app.prisma.partner.create({
+        data: {
+          code: 'DT-BA',
+          name: 'Công ty Thứ Ba',
+          isSupplier: true,
+          createdById: clerk.userId,
+          updatedById: clerk.userId,
+        },
+      });
+      await post([
+        lineOf(payable, { debit: 8_000_000 }, minhAn()),
+        lineOf(payable, { credit: 5_000_000 }, songHong()),
+        lineOf(payable, { credit: 3_000_000 }, { partnerId: third.id }),
+      ]);
+
+      await merge();
+
+      await expectKept(await deactivate(payable), payable, {
+        code: Party,
+        companyName: books.company.name,
+        left: { amount: 3_000_000, partyName: 'Công ty Sông Hồng', currency: null },
+      });
     });
   });
 

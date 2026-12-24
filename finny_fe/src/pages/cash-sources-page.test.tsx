@@ -950,6 +950,12 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         'Nguồn tiền VCB-HL còn số dư 12.500.000 đ nên chưa ngừng dùng được. Hãy chuyển hết số dư trước',
       ],
       [
+        // Overdrawn: the sign says the source owes, so it stays.
+        'US-12 E103',
+        ['TM-HL', '-12500000', 'VND', '0'],
+        'Nguồn tiền TM-HL còn số dư -12.500.000 đ nên chưa ngừng dùng được. Hãy chuyển hết số dư trước',
+      ],
+      [
         'US-12 H07',
         ['TCB-USD', '150', 'USD', '2'],
         'Nguồn tiền TCB-USD còn số dư nguyên tệ 150,00 USD nên chưa ngừng dùng được. Hãy chuyển hết số dư trước',

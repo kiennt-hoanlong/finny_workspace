@@ -196,6 +196,23 @@ describe('Cash sources and the books (e2e)', () => {
       await expectKept(dollarsId, ['TCB-USD', '3800000', 'VND', '0']);
     });
 
+    it('E102 adds cents exactly: 0,10 and 0,20 in, 0,30 out leave nothing', async () => {
+      await moveDollars('debit', 0.1, 2_500);
+      await moveDollars('debit', 0.2, 5_000);
+      await moveDollars('credit', 0.3, 7_500);
+
+      expect((await checkStop(dollarsId)).status).toBe(204);
+    });
+
+    it('E103 an overdrawn source is refused with the amount below zero', async () => {
+      await post([
+        lineOf(books.accounts.payable, { debit: 12_500_000 }, party()),
+        lineOf(books.accounts.bank, { credit: 12_500_000 }, { fundSourceId: books.vietcombankId }),
+      ]);
+
+      await expectKept(books.vietcombankId, ['VCB', '-12500000', 'VND', '0']);
+    });
+
     it('H08 goes to the CEO once settled, a draft left out', async () => {
       await post(inDong(2_000));
       await post([

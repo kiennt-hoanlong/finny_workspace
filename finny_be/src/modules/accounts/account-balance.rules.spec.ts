@@ -63,6 +63,18 @@ describe('findAccountLeft (UC 4.2 nhánh 1a, QT-10)', () => {
     expect(find(rows)).toMatchObject({ code: Currency, currencyCode: 'USD', amount: 10 });
   });
 
+  it('E102 adds cents exactly: 0,10 and 0,20 against 0,30 leave nothing in all', () => {
+    const cents = (partnerId: string, foreignBalance: number) =>
+      row({ currencyCode: 'USD', partnerId, foreignBalance });
+
+    // Each party still has its own: the largest is told, not what a sum of floats leaves over.
+    expect(find([cents('a', 0.1), cents('b', 0.2), cents('c', -0.3)])).toMatchObject({
+      code: Currency,
+      amount: -0.3,
+    });
+    expect(find([cents('a', 0.1), cents('b', 0.2)])).toMatchObject({ amount: 0.3 });
+  });
+
   it('dong moved between two currencies is settled', () => {
     const rows = [row({ balance: 5_000 }), row({ currencyCode: 'USD', balance: -5_000 })];
 

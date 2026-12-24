@@ -12,8 +12,9 @@ export interface IAccountLeft {
   currencyCode: string | null;
 }
 
+/** The books keep amounts to the hundredth: added as whole hundredths, 0,1 + 0,2 - 0,3 is 0. */
 const sum = (amounts: readonly number[]): number =>
-  amounts.reduce((total, amount) => total + amount, 0);
+  amounts.reduce((total, amount) => total + Math.round(amount * 100), 0) / 100;
 
 const groupBy = (
   rows: readonly IAccountRemainder[],
