@@ -83,7 +83,7 @@ describe('getCompanySettingErrorText', () => {
   it('names the company of the row when it has stopped (409)', () => {
     expect(
       getCompanySettingErrorText(refusal(409, EApiErrorCode.CompanyInactive), 'Mindra', t),
-    ).toBe('Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được');
+    ).toBe('Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại');
   });
 
   it('leaves an inactive working company (403) to the common words', () => {

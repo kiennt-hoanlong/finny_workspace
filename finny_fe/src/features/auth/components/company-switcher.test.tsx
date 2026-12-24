@@ -190,7 +190,9 @@ describe('CompanySwitcher', () => {
     const inactive = { ...mindraFixture, isActive: false };
     renderTopBar({ companies: [hoanLongFixture, inactive], activeCompany: inactive });
     expect(
-      await screen.findByText('Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được'),
+      await screen.findByText(
+        'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText(INACTIVE)).toBeInTheDocument();
   });

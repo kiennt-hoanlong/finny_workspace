@@ -389,7 +389,9 @@ describe('EditUserDialog', () => {
     await save();
 
     expect(
-      await screen.findByText('Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được'),
+      await screen.findByText(
+        'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+      ),
     ).toBeInTheDocument();
   });
 

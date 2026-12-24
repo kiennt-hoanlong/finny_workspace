@@ -137,7 +137,9 @@ describe('AppLayout', () => {
 
     const main = within(screen.getByRole('main'));
     expect(
-      await main.findByText('Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được'),
+      await main.findByText(
+        'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+      ),
     ).toBeInTheDocument();
     expect(main.getByText('page body')).toBeInTheDocument();
   });

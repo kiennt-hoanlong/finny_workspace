@@ -258,7 +258,7 @@ describe('UserDetail', () => {
     await press('Gỡ khóa tạm');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Mindra đang ngừng hoạt động. Bạn chỉ xem được, không ghi được',
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
     );
   });
 
