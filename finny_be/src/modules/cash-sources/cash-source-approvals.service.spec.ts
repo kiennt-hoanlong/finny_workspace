@@ -14,6 +14,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CashSourceApprovalsService } from './cash-source-approvals.service';
+import { CashSourceBalanceService } from './cash-source-balance.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
 import { CashSourceWritesService } from './cash-source-writes.service';
 
@@ -58,6 +59,7 @@ describe('CashSourceApprovalsService: a stop confirmed (4.16 Xác nhận 2d, QT-
     registry,
     { findRow: jest.fn().mockResolvedValue(row) } as unknown as CashSourceReadsService,
     {} as CashSourceWritesService,
+    {} as CashSourceBalanceService,
     {} as PermissionsService,
     approvals as unknown as ApprovalsService,
     auditLog as unknown as AuditLogService,

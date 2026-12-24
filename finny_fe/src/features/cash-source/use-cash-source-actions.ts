@@ -7,7 +7,11 @@ import { useWithdrawApprovalMutation } from '@/features/approval';
 import { useToast } from '@mindra-ui';
 
 import { findRestartRefusal, getRowAfterRemoval } from './cash-source-view';
-import { useRefreshCashSources, useSelectedCashSource } from './hooks';
+import {
+  useCheckDeactivationMutation,
+  useRefreshCashSources,
+  useSelectedCashSource,
+} from './hooks';
 import { useCashSourceErrorText } from './use-cash-source-error-text';
 
 import type { ICashSource } from '@finny/shared';
@@ -53,6 +57,8 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
     });
   });
 
+  const check = useCheckDeactivationMutation();
+
   /** Dùng lại 3a, 3b: told at once, nothing opens. The backend checks again when it is sent. */
   const describeRestartRefusal = (source: ICashSource): string | null => {
     const code = findRestartRefusal(source);
@@ -74,6 +80,14 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
       });
       return;
     }
+    // Ngừng dùng 3a: only the books know what is left. The backend checks again when it is sent.
+    if (action === 'deactivate') {
+      check.mutate(source.id, {
+        onSuccess: () => setDialog({ kind: action, source }),
+        onError: (error) => showToast(errorText(error), 'destructive'),
+      });
+      return;
+    }
     const refusal = action === 'reactivate' ? describeRestartRefusal(source) : null;
     if (refusal) {
       showToast(refusal, 'destructive');
@@ -88,6 +102,6 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
     close: () => setDialog(null),
     finish,
     handleAction,
-    isBusy: withdraw.isPending,
+    isBusy: withdraw.isPending || check.isPending,
   };
 };

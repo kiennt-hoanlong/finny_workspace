@@ -19,6 +19,7 @@ import {
   IChangeCustodianInput,
   ICreateCashSourceInput,
   ISendCashSourceInput,
+  isForeignBank,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { CashSourceStatus, Prisma } from '@prisma/client';
@@ -29,6 +30,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { diffFields } from '../../common/rules/diff-fields';
 import { isForeignKeyViolation, isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { lockRow, TReadBooks, writeBehindRowLock } from '../../database/row-lock';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -38,6 +40,7 @@ import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CashSourceBalanceService } from './cash-source-balance.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
 import {
   composeActionRefusalMentions,
@@ -51,6 +54,9 @@ import {
 import { TCashSourceRow } from './cash-source.view';
 
 type TClient = Prisma.TransactionClient;
+
+/** How a change is run: with the books read in the transaction, or behind the lock of the source. */
+type TTransact = <T>(work: (tx: TClient, readBooks: TReadBooks) => Promise<T>) => Promise<T>;
 
 const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
 
@@ -112,6 +118,7 @@ export class CashSourceWritesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reads: CashSourceReadsService,
+    private readonly balance: CashSourceBalanceService,
     private readonly approvals: ApprovalsService,
     private readonly files: UploadedFilesService,
     private readonly permissions: PermissionsService,
@@ -299,21 +306,43 @@ export class CashSourceWritesService {
     return { source: await this.reads.findOne(user, id), warnings: [] };
   }
 
-  /** Luồng sửa bước 3. The balance of QT-59 g is checked once FIN-13 keeps the books. */
+  /** "Ngừng dùng" pressed: 3a and what waits, before the send dialog opens; nothing is written. */
+  async checkDeactivation(user: IAuthUser, id: string): Promise<void> {
+    const companyId = workingCompanyOf(user);
+    await this.prisma.serializable(async (tx) => {
+      const row = await this.reads.findRow(tx, companyId, id);
+      await this.assertMay(tx, row, ECashSourceAction.Deactivate);
+      await this.assertSettled(tx, (read) => read(tx), row);
+    });
+  }
+
+  /**
+   * Luồng sửa bước 3, once settled (3a, QT-59 g). The source is held while the books are asked: a
+   * posting under way is waited for. The CEO's decision asks again (Xác nhận 2c).
+   */
   async deactivate(
     user: IAuthUser,
     id: string,
     input: IApprovalSendInput,
     context: IAuditContext,
   ): Promise<ICashSourceSaved> {
-    await this.send(user, id, input, context, async (tx, row) => {
-      await this.assertMay(tx, row, ECashSourceAction.Deactivate);
-      return {
-        kind: EApprovalRequestKind.CashSourceDeactivate,
-        changes: [{ field: 'status', before: row.status, after: CashSourceStatus.INACTIVE }],
-        data: {},
-      };
-    });
+    await this.send(
+      user,
+      id,
+      input,
+      context,
+      async (tx, row, readBooks) => {
+        await this.assertMay(tx, row, ECashSourceAction.Deactivate);
+        await lockRow(tx, 'cash_sources', row.id);
+        await this.assertSettled(tx, readBooks, row);
+        return {
+          kind: EApprovalRequestKind.CashSourceDeactivate,
+          changes: [{ field: 'status', before: row.status, after: CashSourceStatus.INACTIVE }],
+          data: {},
+        };
+      },
+      (work) => writeBehindRowLock(this.prisma, work),
+    );
     return { source: await this.reads.findOne(user, id), warnings: [] };
   }
 
@@ -384,20 +413,22 @@ export class CashSourceWritesService {
     prepare: (
       tx: TClient,
       row: TCashSourceRow,
+      readBooks: TReadBooks,
     ) => Promise<{
       kind: EApprovalRequestKind;
       changes: IApprovalChange[];
       data: Record<string, unknown>;
     }>,
+    transact: TTransact = (work) => this.prisma.serializable((tx) => work(tx, (read) => read(tx))),
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
     let noticeIds: string[];
     let code = '';
     try {
-      noticeIds = await this.prisma.serializable(async (tx) => {
+      noticeIds = await transact(async (tx, readBooks) => {
         const row = await this.reads.findRow(tx, companyId, id);
         code = row.code;
-        const { kind, changes, data } = await prepare(tx, row);
+        const { kind, changes, data } = await prepare(tx, row, readBooks);
         return this.approvals.submit(
           tx,
           {
@@ -422,6 +453,24 @@ export class CashSourceWritesService {
       throw error;
     }
     this.notifications.dispatchAll(noticeIds);
+  }
+
+  /** Ngừng dùng 3a. The amount is for whoever may stop the source, View of FIN-13 or not. */
+  private async assertSettled(
+    tx: TClient,
+    readBooks: TReadBooks,
+    row: TCashSourceRow,
+  ): Promise<void> {
+    const left = await this.balance.findLeft(readBooks, row);
+    if (left) {
+      const decimals = await this.balance.findDecimals(tx, left.currencyCode);
+      throw conflict(EApiErrorCode.CashSourceHasBalance, 'The books leave something in it', [
+        row.code,
+        String(left.amount),
+        left.currencyCode,
+        String(decimals),
+      ]);
+    }
   }
 
   private async assertMay(
@@ -471,6 +520,11 @@ export class CashSourceWritesService {
       errors.push(
         fieldError('currencyCode', EApiErrorCode.CashSourceCurrencyUnusable, [input.currencyCode]),
       );
+    }
+    if (!current && input.bankId && !(await this.isBankOffered(tx, input.bankId))) {
+      // Bảng 4.16 dòng 5: the form offers no "Ngân hàng nước ngoài". A source that has it keeps it:
+      // its bank never changes once it is added (QT-59 f).
+      errors.push(fieldError('bankId', EApiErrorCode.CashSourceBankRequired));
     }
     if (!current) {
       const code = input.code.trim();
@@ -542,6 +596,11 @@ export class CashSourceWritesService {
         this.ineligibleError(facts.companyName, facts.isDualRoleAllowed, field),
       ]);
     }
+  }
+
+  private async isBankOffered(tx: TClient, id: string): Promise<boolean> {
+    const bank = await tx.bank.findUnique({ where: { id }, select: { code: true } });
+    return bank !== null && !isForeignBank(bank);
   }
 
   async isCurrencyActive(tx: TClient, code: string): Promise<boolean> {

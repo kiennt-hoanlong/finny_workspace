@@ -22,6 +22,7 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CashSourceBalanceService } from './cash-source-balance.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
 import { CashSourceWritesService, composeCashSourceEntry } from './cash-source-writes.service';
 import { TCashSourceRow } from './cash-source.view';
@@ -35,7 +36,7 @@ const notApplicable = (code: EApiErrorCode, mentions: string[]): AppException =>
 
 /**
  * The four changes of a cash source waiting for the CEO (Bảng 4.9 dòng 1). Each checks again what
- * may have moved since it was sent (QT-37.2): the custodian, the account, the currency.
+ * may have moved since it was sent (QT-37.2): the custodian, the account, the currency, the balance.
  */
 @Injectable()
 export class CashSourceApprovalsService implements OnModuleInit {
@@ -43,6 +44,7 @@ export class CashSourceApprovalsService implements OnModuleInit {
     private readonly registry: ApprovalHandlerRegistry,
     private readonly reads: CashSourceReadsService,
     private readonly writes: CashSourceWritesService,
+    private readonly balance: CashSourceBalanceService,
     private readonly permissions: PermissionsService,
     private readonly approvals: ApprovalsService,
     private readonly auditLog: AuditLogService,
@@ -109,7 +111,8 @@ export class CashSourceApprovalsService implements OnModuleInit {
     );
     this.registry.register(
       this.handler(CashSourceDeactivate, EPermissionAction.Delete, {
-        recheck: (_tx, row) => Promise.resolve(this.statusRefusal(row, CashSourceStatus.ACTIVE)),
+        recheck: async (tx, row) =>
+          this.statusRefusal(row, CashSourceStatus.ACTIVE) ?? (await this.balanceRefusal(tx, row)),
         apply: async (tx, row, context, request) => {
           // QT-59 n, Xác nhận 2d: a stopped source keeps its custodian.
           const expired = await this.approvals.expirePending(tx, {
@@ -221,6 +224,13 @@ export class CashSourceApprovalsService implements OnModuleInit {
       return notApplicable(EApiErrorCode.ApprovalCurrencyInactive, [row.currencyCode]);
     }
     return null;
+  }
+
+  /** Xác nhận 2c (QT-59 g): something was posted to it since the stop was asked for. */
+  private async balanceRefusal(tx: TClient, row: TCashSourceRow): Promise<AppException | null> {
+    return (await this.balance.isSettledForDecision(tx, row))
+      ? null
+      : notApplicable(EApiErrorCode.ApprovalCashSourceHasBalance, [row.code]);
   }
 
   /** FIN-01 mục 6 dòng 12: the source is no longer in the status the change starts from. */

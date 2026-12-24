@@ -26,6 +26,7 @@ const APPROVAL_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
   [EApiErrorCode.ApprovalCustodianIneligible]: ['name', 'company'],
   [EApiErrorCode.ApprovalAccountUnusable]: ['code'],
   [EApiErrorCode.ApprovalCurrencyInactive]: ['code'],
+  [EApiErrorCode.ApprovalCashSourceHasBalance]: ['source'],
   [EApiErrorCode.ApprovalReasonTooLong]: [],
   [EApiErrorCode.ApprovalReasonRequired]: [],
   [EApiErrorCode.ApprovalFileNotAttachable]: [],

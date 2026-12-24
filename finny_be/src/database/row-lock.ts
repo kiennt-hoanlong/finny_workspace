@@ -23,6 +23,10 @@ const TURN_TIMEOUT_MS = 3_000;
  */
 const TOTAL_TIMEOUT_MS = 8_000;
 
+/** The same, for a transaction another service opened, which Prisma ends after 5 seconds. */
+const JOINED_LOCK_TIMEOUT_MS = 2_000;
+const JOINED_TIMEOUT_MS = 3_500;
+
 const turns = new TurnQueue(TURN_TIMEOUT_MS);
 
 class OutOfTimeError extends Error {}
@@ -127,6 +131,35 @@ export const writeBehindRowLock = async <T>(
           }),
         { timeoutMs: TOTAL_TIMEOUT_MS },
       ),
+    );
+  } catch (error) {
+    throw toBusyError(error);
+  }
+};
+
+/**
+ * The same question from inside a transaction another service opened with `prisma.serializable`: a
+ * decision of the CEO checks again before it is applied. The row stays held until that transaction
+ * ends. A turn is taken for the read alone, with one connection held already: decisions are few,
+ * and whoever waits gives up before the transaction does (`LEDGER_BUSY`).
+ */
+export const readBehindRowLock = async <T>(
+  prisma: PrismaService,
+  tx: Prisma.TransactionClient,
+  table: TLockedTable,
+  id: string,
+  read: (books: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> => {
+  const deadline = Date.now() + JOINED_TIMEOUT_MS;
+  try {
+    const [setting] = await tx.$queryRaw<{ before: string }[]>`
+      SELECT current_setting('lock_timeout') AS "before"`;
+    await tx.$executeRaw`
+      SELECT set_config('lock_timeout', ${String(JOINED_LOCK_TIMEOUT_MS)}, true)`;
+    await lockRow(tx, table, id);
+    await tx.$executeRaw`SELECT set_config('lock_timeout', ${setting?.before ?? '0'}, true)`;
+    return await runUntil(deadline, () =>
+      turns.run(() => composeReadBooks(prisma, deadline)(read)),
     );
   } catch (error) {
     throw toBusyError(error);

@@ -3,6 +3,7 @@ import { useQueryStates } from 'nuqs';
 
 import {
   changeCashSourceCustodian,
+  checkCashSourceDeactivation,
   createCashSource,
   deactivateCashSource,
   deleteCashSource,
@@ -57,6 +58,10 @@ export const cashSourceSends = {
   deactivate: deactivateCashSource,
   reactivate: reactivateCashSource,
 };
+
+/** Asked before the send dialog of "Ngừng dùng" opens (3a). */
+export const useCheckDeactivationMutation = () =>
+  useMutation({ mutationFn: checkCashSourceDeactivation });
 
 /** "Xóa" (luồng sửa bước 4); `onDone` once the list is read again. */
 export const useDeleteCashSourceMutation = (onDone: () => void) => {

@@ -185,6 +185,19 @@ export class CashSourcesController {
     return this.writes.changeCustodian(user, id, dto, context);
   }
 
+  /** "Ngừng dùng" pressed: why the send dialog does not open (3a); nothing is written. */
+  @ApiNoContentResponse()
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireAccountingPermission(Fin02, Remove)
+  @Post(':id/deactivate/check')
+  checkDeactivation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<void> {
+    return this.writes.checkDeactivation(user, id);
+  }
+
   @ApiEnvelope(CashSourceSavedResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)

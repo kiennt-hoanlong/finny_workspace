@@ -13,6 +13,7 @@ import {
   findActionRefusal,
   findChangedLockedFields,
   findDraftErrors,
+  findSourceLeft,
   findSourcesKeptByNonCashier,
   ICashSourceDraft,
   isEligibleCustodian,
@@ -331,5 +332,23 @@ describe('composeCodeTakenError (UC 4.16 3a, FIN-21 4.9 1a)', () => {
       code: EApiErrorCode.CashSourceCodeTaken,
       mentions: ['VCB2-HL', 'Hoàn Long'],
     });
+  });
+});
+
+describe('findSourceLeft (QT-59 g, Ngừng dùng 3a)', () => {
+  it.each([
+    ['settled in both', 'USD', 0, 0, null],
+    [
+      'E15 dong of a source in dong',
+      'VND',
+      12_500_000,
+      0,
+      { amount: 12_500_000, currencyCode: 'VND' },
+    ],
+    ['overdrawn', 'VND', -5_000, 0, { amount: -5_000, currencyCode: 'VND' }],
+    ['H07 dollars only', 'USD', 0, 150, { amount: 150, currencyCode: 'USD' }],
+    ['E16 both: the dong', 'USD', 3_800_000, 150, { amount: 3_800_000, currencyCode: 'VND' }],
+  ])('%s', (_case, currencyCode, balance, foreignBalance, left) => {
+    expect(findSourceLeft(currencyCode, { balance, foreignBalance })).toEqual(left);
   });
 });

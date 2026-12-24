@@ -138,6 +138,7 @@
     "APPROVAL_CUSTODIAN_INELIGIBLE": "Cannot approve: {{name}} may no longer keep cash at {{company}}. Reject the request or wait for the requester",
     "APPROVAL_ACCOUNT_UNUSABLE": "Cannot approve: account {{code}} is inactive or no longer postable. Reject the request or wait for the requester",
     "APPROVAL_CURRENCY_INACTIVE": "Cannot approve: currency {{code}} is inactive. Reject the request or wait for the requester",
+    "APPROVAL_CASH_SOURCE_HAS_BALANCE": "Cannot approve: cash source {{source}} still has a balance. Reject the request or wait for the requester to move the whole balance",
     "APPROVAL_REASON_TOO_LONG": "A reason has at most 500 characters. Shorten it",
     "APPROVAL_REASON_REQUIRED": "No Reason entered. Enter a Reason",
     "APPROVAL_FILE_NOT_ATTACHABLE": "The file could not be uploaded. Try again",

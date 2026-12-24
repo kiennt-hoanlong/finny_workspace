@@ -143,7 +143,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
     await account('1122', '112');
     await account('131', null);
     await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
-    bankId = (await app.prisma.bank.findFirstOrThrow({ select: { id: true } })).id;
+    bankId = (await app.prisma.bank.findUniqueOrThrow({ where: { code: 'VCB' } })).id;
     const at = { ip: IP, companyId: group.hoanLong.id };
     ktt = await openSession(app, group.people.chiefAccountant.email, at);
     tgd = await openSession(app, group.people.ceoHoanLong.email, at);

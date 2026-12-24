@@ -714,6 +714,8 @@ export const EApiErrorCode = {
   ApprovalAccountUnusable: 'APPROVAL_ACCOUNT_UNUSABLE',
   /** 6a, issue #21 câu 3. `mentions`: the currency code. */
   ApprovalCurrencyInactive: 'APPROVAL_CURRENCY_INACTIVE',
+  /** Xác nhận 2c (QT-59 g): something came in since the stop was asked for. `mentions`: the source. */
+  ApprovalCashSourceHasBalance: 'APPROVAL_CASH_SOURCE_HAS_BALANCE',
   /** FIN-21 4.9 bước 2: no reason, or only spaces (kiểm thêm #5). */
   ApprovalReasonRequired: 'APPROVAL_REASON_REQUIRED',
   ApprovalReasonTooLong: 'APPROVAL_REASON_TOO_LONG',
@@ -769,6 +771,11 @@ export const EApiErrorCode = {
   CashSourceStatusChanged: 'CASH_SOURCE_STATUS_CHANGED',
   /** Xóa 4a (QT-02). */
   CashSourceInUse: 'CASH_SOURCE_IN_USE',
+  /**
+   * Ngừng dùng 3a (QT-59 g): the books leave something in it. `mentions`: the source, the amount,
+   * its currency and the decimals of that one; dong before what is left in a foreign currency.
+   */
+  CashSourceHasBalance: 'CASH_SOURCE_HAS_BALANCE',
   /** FIN-02 UC 4.7 Quy chế 3a (QT-34 a, MSG-CHUNG-24). `mentions`: the number, the company. */
   RegulationDocumentNoTaken: 'REGULATION_DOCUMENT_NO_TAKEN',
   /** Quy chế 3d. */

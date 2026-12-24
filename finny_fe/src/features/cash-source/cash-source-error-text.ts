@@ -1,7 +1,8 @@
-import { EApiErrorCode } from '@finny/shared';
+import { BASE_CURRENCY_CODE, EApiErrorCode } from '@finny/shared';
 
 import { describePendingTarget, findApprovalErrorText } from '@/features/approval';
-import { getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import { formatVnd, getErrorTextKey, isApiError, pickMentionValues } from '@/lib';
+import { formatVnNumber } from '@mindra-ui';
 
 import type { IApiFieldError } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -63,6 +64,16 @@ const describeIneligibleCustodian = (
     : t('error.custodianDualRole', { company });
 };
 
+/** Ngừng dùng 3a (QT-59 g): what the books leave in the source, in dong or in its own currency. */
+const describeSourceLeft = (mentions: readonly string[], t: TFunction<'cashSource'>): string => {
+  const [source = '', amount = '', currency = '', decimals = ''] = mentions;
+  if (currency === BASE_CURRENCY_CODE) {
+    return t('error.CASH_SOURCE_HAS_BALANCE', { source, amount: formatVnd(Number(amount), t) });
+  }
+  const left = `${formatVnNumber(Number(amount), Number(decimals))} ${currency}`;
+  return t('error.CASH_SOURCE_HAS_BALANCE_FOREIGN', { source, amount: left });
+};
+
 /** The sentence of one wrong field of a refused form (`FIELDS_REJECTED`). */
 export const getCashSourceFieldErrorText = (
   { code, mentions }: IApiFieldError,
@@ -94,6 +105,8 @@ export const getCashSourceErrorText = (
       fields: describeLockedFields(fields, t),
     });
   }
+  if (error.code === EApiErrorCode.CashSourceHasBalance)
+    return describeSourceLeft(error.mentions, t);
   const mentions = CASH_SOURCE_MENTIONS[error.code];
   if (mentions) return t(`error.${error.code}`, pickMentionValues(error, mentions));
   const approvalText = findApprovalErrorText(error, tApproval);
