@@ -21,6 +21,7 @@ const LOGIN_ERROR_BY_CODE: Partial<Record<EApiErrorCode, TLoginErrorKey>> = {
   [EApiErrorCode.LoginLocked]: 'auth.locked',
   [EApiErrorCode.AccountLocked]: 'auth.accountLocked',
   [EApiErrorCode.AccountLockedAdministrator]: 'auth.accountLockedAdministrator',
+  [EApiErrorCode.AccountLockedResigned]: 'auth.accountLockedResigned',
   [EApiErrorCode.TemporaryPasswordExpired]: 'auth.temporaryPasswordExpired',
   [EApiErrorCode.TemporaryPasswordExpiredAdministrator]:
     'auth.temporaryPasswordExpiredAdministrator',

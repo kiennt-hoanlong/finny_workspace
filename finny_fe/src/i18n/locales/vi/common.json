@@ -77,6 +77,7 @@
     "locked": "Tài khoản đang bị khóa tạm đến {{time}}. Hãy thử lại sau",
     "accountLocked": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên",
     "accountLockedAdministrator": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất",
+    "accountLockedResigned": "Tài khoản đã bị khóa vì bạn đã nghỉ việc. Nếu bạn vẫn đang làm, hãy báo bộ phận Nhân sự",
     "temporaryPasswordExpired": "Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại",
     "temporaryPasswordExpiredAdministrator": "Mật khẩu tạm đã hết hạn. Hãy nhờ quản trị viên cấp lại, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất",
     "rateLimited": "Bạn thử quá nhiều lần. Vui lòng thử lại sau.",

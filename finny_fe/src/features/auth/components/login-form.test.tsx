@@ -224,6 +224,12 @@ describe('LoginForm', () => {
       'Tài khoản đã bị khóa. Hãy liên hệ quản trị viên khác, hoặc báo Tổng giám đốc Hoàn Long nếu bạn là quản trị viên duy nhất',
     ],
     [
+      '3d for someone who resigned',
+      EApiErrorCode.AccountLockedResigned,
+      403,
+      'Tài khoản đã bị khóa vì bạn đã nghỉ việc. Nếu bạn vẫn đang làm, hãy báo bộ phận Nhân sự',
+    ],
+    [
       '3e',
       EApiErrorCode.TemporaryPasswordExpired,
       403,

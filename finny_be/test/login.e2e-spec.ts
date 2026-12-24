@@ -416,6 +416,48 @@ describe('FIN-01 UC 4.1: signing in and out', () => {
       // Only the wrong password counts.
       expect((await counterOf(user.email))?.attempts).toBe(1);
     });
+
+    it('tells someone who resigned everywhere why the account is locked (3d, QT-43.4)', async () => {
+      const resigned = await userAtWork({ status: UserStatus.LOCKED });
+      const administrator = await userAtWork({ status: UserStatus.LOCKED });
+      const other = await createCompany(app);
+      for (const user of [resigned, administrator]) {
+        const companyId = user.defaultCompanyId ?? '';
+        await createEmployee(app, user.id, companyId, EmployeeStatus.RESIGNED);
+        await createEmployee(app, user.id, other.id, EmployeeStatus.RESIGNED);
+      }
+      await grantRole(
+        app,
+        administrator.id,
+        administrator.defaultCompanyId ?? '',
+        CompanyRole.COMPANY_ADMIN,
+      );
+
+      const withWrongPassword = await login(resigned.email, { password: WRONG });
+      const reply = await login(resigned.email);
+      const forAdministrator = await login(administrator.email);
+
+      expect(withWrongPassword.code).toBe(EApiErrorCode.InvalidCredentials);
+      expect(reply.status).toBe(403);
+      expect(reply.code).toBe(EApiErrorCode.AccountLockedResigned);
+      expect(forAdministrator.code).toBe(EApiErrorCode.AccountLockedResigned);
+      expect(await attemptsOf(resigned.email)).toMatchObject([
+        { failureReason: LoginFailureReason.WRONG_PASSWORD },
+        { failureReason: LoginFailureReason.ACCOUNT_LOCKED },
+      ]);
+      expect(await app.prisma.session.count()).toBe(0);
+      // Only the wrong password counts.
+      expect((await counterOf(resigned.email))?.attempts).toBe(1);
+    });
+
+    it('does not say so to someone locked who still works at one company', async () => {
+      const user = await userAtWork({ status: UserStatus.LOCKED });
+      const other = await createCompany(app);
+      await createEmployee(app, user.id, user.defaultCompanyId ?? '', EmployeeStatus.RESIGNED);
+      await createEmployee(app, user.id, other.id, EmployeeStatus.ACTIVE);
+
+      expect((await login(user.email)).code).toBe(EApiErrorCode.AccountLocked);
+    });
   });
 
   it('US-08 E29 records every failed login as made with a password, whatever the reason', async () => {

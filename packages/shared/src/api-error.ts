@@ -19,9 +19,10 @@ export const EApiErrorCode = {
   LoginLocked: 'LOGIN_LOCKED',
   /** The wrong password that started the lock; later tries get `LoginLocked`. */
   LoginLockStarted: 'LOGIN_LOCK_STARTED',
-  // The four below are only answered when the password was right, so they reveal nothing.
+  // The five below are only answered when the password was right, so they reveal nothing.
   AccountLocked: 'ACCOUNT_LOCKED',
   AccountLockedAdministrator: 'ACCOUNT_LOCKED_ADMINISTRATOR',
+  AccountLockedResigned: 'ACCOUNT_LOCKED_RESIGNED',
   TemporaryPasswordExpired: 'TEMPORARY_PASSWORD_EXPIRED',
   TemporaryPasswordExpiredAdministrator: 'TEMPORARY_PASSWORD_EXPIRED_ADMINISTRATOR',
   PasswordChangeRequired: 'PASSWORD_CHANGE_REQUIRED',
