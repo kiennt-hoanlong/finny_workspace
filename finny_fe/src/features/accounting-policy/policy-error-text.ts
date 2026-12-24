@@ -36,12 +36,13 @@ export const describeUnlockedAccounts = (
     ? t('error.REGULATION_REFERENCED_BY_ACCOUNTS', { documentNo, account, others })
     : t('error.REGULATION_REFERENCED_BY_ACCOUNT', { documentNo, account });
 
-/** What is said under a field of a policy choice (Lựa chọn bước 5), `name` the choice. */
+/** What is said under a field of a policy choice (Lựa chọn bước 5), `name` the choice, `max` its longest value. */
 export const getPolicyFieldErrorText = (
   code: string,
   name: string,
   t: TFunction<'accountingPolicy'>,
-): string => t(`error.${code}`, { name, max: POLICY_TEXT_MAX_LENGTH });
+  max: number = POLICY_TEXT_MAX_LENGTH,
+): string => t(`error.${code}`, { name, max });
 
 /** What the backend says under a field of the regulation form (Quy chế 3a, 3c, 3d, 3e). */
 export const getRegulationFieldErrorText = (

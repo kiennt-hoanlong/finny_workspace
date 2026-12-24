@@ -106,7 +106,8 @@ export const PolicyYearSection = ({
   const query = usePolicyYearQuery(fiscalYearId);
 
   if (query.isPending) return loading;
-  if (query.isError) {
+  // Read before, the choices stay when reading them again fails, with what was changed on them.
+  if (query.isLoadingError) {
     const requestId = isApiError(query.error) ? query.error.requestId : undefined;
     return renderError({
       onRetry: () => {

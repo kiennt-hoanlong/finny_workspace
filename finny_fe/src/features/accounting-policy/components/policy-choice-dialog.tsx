@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EPolicyValueKind,
   findPolicyDefinition,
+  getPolicyValueMaxLength,
   isPolicyValueAtLaw,
   POLICY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
@@ -105,7 +106,9 @@ export const PolicyChoiceDialog = ({
     if (code === EApiErrorCode.FieldRequired) {
       return t('error.required', { field: t(LABEL_KEYS[field]) });
     }
-    return code ? getPolicyFieldErrorText(code, name, t) : undefined;
+    return code
+      ? getPolicyFieldErrorText(code, name, t, getPolicyValueMaxLength(choice.key))
+      : undefined;
   };
   const refusal =
     error && serverErrors.length === 0 ? findPolicyErrorText(error, t, tCommon) : null;

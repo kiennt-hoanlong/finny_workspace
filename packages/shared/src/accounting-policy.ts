@@ -1,4 +1,5 @@
 import { EApiErrorCode } from './api-error';
+import { JOURNAL_AMOUNT_MAX } from './journal-entry';
 
 /**
  * FIN-02 UC 4.7: the accounting policies the law lets a company choose, one value per fiscal year
@@ -209,16 +210,30 @@ const WHOLE_NUMBER = /^\d+$/;
 
 const isBlank = (value: string | null): boolean => (value ?? '').trim().length === 0;
 
+/** Bảng 4.7b: 500 characters, or for an amount (dòng 4) the 13 digits of the largest one of the books. */
+export const getPolicyValueMaxLength = (key: EAccountingPolicyKey): number =>
+  findPolicyDefinition(key).valueKind === EPolicyValueKind.Amount
+    ? String(JOURNAL_AMOUNT_MAX).length
+    : POLICY_TEXT_MAX_LENGTH;
+
 /**
- * Bảng 4.7b: at most 500 characters. Issue #26: dòng 4 above 0, dòng 5 from 1 to 36, text not
- * empty (5f, 5g).
+ * Not longer than it may be. Issue #26: dòng 4 above 0, dòng 5 from 1 to 36, text not empty (5f,
+ * 5g).
  */
 const findPolicyValueError = (key: EAccountingPolicyKey, raw: string): EApiErrorCode | null => {
-  const value = raw.trim();
-  if (value.length > POLICY_TEXT_MAX_LENGTH) {
+  const { valueKind } = findPolicyDefinition(key);
+  const isNumber = WHOLE_NUMBER.test(raw.trim());
+  // Zeros in front of a number count for nothing.
+  const value =
+    valueKind !== EPolicyValueKind.Text && isNumber
+      ? raw.trim().replace(/^0+(?=\d)/, '')
+      : raw.trim();
+  if (
+    value.length > POLICY_TEXT_MAX_LENGTH ||
+    (isNumber && value.length > getPolicyValueMaxLength(key))
+  ) {
     return EApiErrorCode.PolicyValueTooLong;
   }
-  const { valueKind } = findPolicyDefinition(key);
   if (valueKind === EPolicyValueKind.Text) {
     return value.length === 0 ? EApiErrorCode.FieldRequired : null;
   }

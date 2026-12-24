@@ -15,7 +15,7 @@ import { resetDatabase } from './support/database';
 import { fieldsRejectedSchema } from './support/schemas';
 
 const IP = '203.0.113.142';
-const { SettlementRate, ToolAllocationMaxMonths } = EAccountingPolicyKey;
+const { FixedAssetThreshold, SettlementRate, ToolAllocationMaxMonths } = EAccountingPolicyKey;
 
 const policyYearSchema = z.looseObject({
   fiscalYearId: z.uuid(),
@@ -147,6 +147,41 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     expect((await sendText(500)).map(({ code }) => code)).toEqual([
       EApiErrorCode.PolicyRegulationRequired,
     ]);
+  });
+
+  it('R59 an amount of more than 13 digits is refused by both commands, and nothing is saved', async () => {
+    const huge = {
+      value: '9'.repeat(400),
+      legalBasis: 'TT 45',
+      regulationId: (await regulation(group.hoanLong.id)).id,
+      reason: 'Tài sản lớn',
+    };
+    const refused = await apply(ktt, year2027, {
+      choices: [{ ...huge, key: FixedAssetThreshold }],
+    });
+    await apply(ktt, year2027);
+    const edited = await app.api.patch(`/accounting-policies/${year2027}/${FixedAssetThreshold}`, {
+      ...ktt,
+      ip: IP,
+      body: { ...huge, value: '10000000000000' },
+    });
+
+    expect(fieldsRejectedSchema.parse(refused.body).fieldErrors).toEqual([
+      {
+        field: `choices.${FixedAssetThreshold}.value`,
+        code: EApiErrorCode.PolicyValueTooLong,
+        mentions: [],
+      },
+    ]);
+    expect(fieldsRejectedSchema.parse(edited.body).fieldErrors).toEqual([
+      { field: 'value', code: EApiErrorCode.PolicyValueTooLong, mentions: [] },
+    ]);
+    expect(
+      await app.prisma.accountingPolicyChoice.findFirstOrThrow({
+        where: { fiscalYearId: year2027, policyKey: FixedAssetThreshold },
+        select: { value: true },
+      }),
+    ).toEqual({ value: '30000000' });
   });
 
   it('H14, R22 a value off the law needs a regulation, then tells the CEO', async () => {

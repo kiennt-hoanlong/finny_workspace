@@ -113,6 +113,17 @@ describe('accounting policy rules (FIN-02 UC 4.7, QT-35)', () => {
       expect(findChoiceErrors(SettlementRate, { ...offLaw, value: longest })).toEqual([]);
     });
 
+    it.each([
+      ['13 digits, the most an amount of the books has', '9999999999999', []],
+      ['zeros before it', '00000000000000020000000', []],
+      ['14 digits', '10000000000000', [field('value', EApiErrorCode.PolicyValueTooLong)]],
+      ['400 digits', '9'.repeat(400), [field('value', EApiErrorCode.PolicyValueTooLong)]],
+    ])('R59: an amount of %s', (_case, value, errors) => {
+      const offLaw = { ...atLaw, regulationId: 'qc-1', reason: 'Lý do' };
+
+      expect(findChoiceErrors(FixedAssetThreshold, { ...offLaw, value })).toEqual(errors);
+    });
+
     it('R28: an empty text is a missing value', () => {
       expect(findChoiceErrors(SettlementRate, { ...atLaw, value: ' ' })).toEqual([
         field('value', EApiErrorCode.FieldRequired),

@@ -5,7 +5,7 @@ import {
   isPolicyValueAtLaw,
   POLICY_DEFINITIONS,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 
@@ -348,6 +348,31 @@ describe('Lựa chọn chính sách của một năm (FIN-02 UC 4.7 bước 3 đ
     expect(await within(rowOf(THRESHOLD)).findByText(NO_REGULATION)).toBeInTheDocument();
     expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000 đồng');
     expect(rowOf(MONTHS)).not.toHaveTextContent(NO_REGULATION);
+  });
+
+  it('R59 an amount of more than 13 digits stops the dialog, and the sentence says how many', async () => {
+    await openChoices();
+    const dialog = await openDialog(THRESHOLD);
+    await retype(dialog, 'Giá trị', '10.000.000.000.000');
+    await pressSave(dialog);
+
+    expect(
+      await within(dialog).findByText(`${THRESHOLD} tối đa 13 ký tự. Hãy rút gọn`),
+    ).toBeInTheDocument();
+  });
+
+  it('E99 keeps the values changed on the screen when the choices cannot be read again', async () => {
+    const { queryClient } = await openChoices();
+    await changeThreshold();
+    server.use(
+      http.get('*/api/backend/accounting-policies/:id', () => HttpResponse.error()),
+      http.get('*/api/backend/control-settings', () => HttpResponse.error()),
+    );
+    await act(() => queryClient.invalidateQueries());
+    // The settings below, read again too, say it; the choices are still there to apply.
+    expect(await screen.findByText(/Không kết nối được tới Finny/)).toBeInTheDocument();
+
+    expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000');
   });
 
   it('changes nothing while the year is being applied', async () => {

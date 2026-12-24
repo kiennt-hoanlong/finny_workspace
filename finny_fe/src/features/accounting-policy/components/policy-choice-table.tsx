@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, getPolicyValueMaxLength } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -47,7 +47,7 @@ export const PolicyChoiceTable = ({
       .map((code) =>
         code === EApiErrorCode.FieldRequired
           ? t('error.required', { field: t('policy.form.value') })
-          : getPolicyFieldErrorText(code, t(`policy.name.${key}`), t),
+          : getPolicyFieldErrorText(code, t(`policy.name.${key}`), t, getPolicyValueMaxLength(key)),
       )
       .join('. ');
   const renderAction = ({ key, isFixed }: IAccountingPolicyChoice) => {
