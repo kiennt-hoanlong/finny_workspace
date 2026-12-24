@@ -152,7 +152,7 @@
     "switch": "Switch working company",
     "menuLabel": "Company",
     "inactive": "Inactive",
-    "inactiveNotice": "{{company}} is inactive. You can view its data but not change it",
+    "inactiveNotice": "{{company}} is inactive, so it can only be viewed. Wait until the company is active again",
     "noRole": "You no longer have access to this company. Please choose another one",
     "noScreens": "Your role at {{company}} has no screens in this release yet. You can still use My profile and Link Lark account",
     "unsaved": {

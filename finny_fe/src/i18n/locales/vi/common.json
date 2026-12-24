@@ -152,7 +152,7 @@
     "switch": "Chuyển pháp nhân làm việc",
     "menuLabel": "Pháp nhân",
     "inactive": "Đang ngừng hoạt động",
-    "inactiveNotice": "{{company}} đang ngừng hoạt động. Bạn chỉ xem được, không ghi được",
+    "inactiveNotice": "{{company}} đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại",
     "noRole": "Bạn không còn quyền làm việc ở pháp nhân này. Hãy chọn pháp nhân khác",
     "noScreens": "Vai trò của bạn tại {{company}} chưa có màn hình nào ở bản hiện tại. Bạn vẫn dùng được trang Hồ sơ của tôi và mục Liên kết tài khoản Lark",
     "unsaved": {

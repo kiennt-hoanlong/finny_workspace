@@ -448,7 +448,7 @@ describe('PartnerCompanySettingCard', () => {
     const callout = await within(dialog).findByRole('alert');
     expect(callout).toHaveTextContent('The settings were not saved');
     expect(callout).toHaveTextContent(
-      'Mindra is inactive. You can view its data but not change it',
+      'Mindra is inactive, so it can only be viewed. Wait until the company is active again',
     );
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(payableDays).toHaveValue('60');
