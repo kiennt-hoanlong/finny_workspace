@@ -342,6 +342,32 @@ describe('Danh mục › Dự án (FIN-02 UC 4.15)', () => {
       ]);
     });
 
+    it('E57 keeps a customer the list no longer offers, and sends it with the rest', async () => {
+      const former = { id: 'p-former', code: 'CU', name: 'Công ty Khách Cũ' };
+      renderProjects([{ ...DA01, customer: former, isUsed: true }]);
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch('*/api/backend/projects/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ ...DA01, customer: former, name: 'Tên mới' });
+        }),
+      );
+      await runRowAction(await rowOf('DA-2027-01'), 'Sửa');
+      const dialog = screen.getByRole('dialog', { name: 'Sửa dự án DA-2027-01' });
+      expect(within(dialog).getByRole('combobox', { name: 'Khách hàng' })).toHaveTextContent(
+        'Công ty Khách Cũ',
+      );
+      await userEvent.clear(within(dialog).getByLabelText(/Tên dự án/));
+      await userEvent.type(within(dialog).getByLabelText(/Tên dự án/), 'Tên mới');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          expect.objectContaining({ name: 'Tên mới', customerPartnerId: 'p-former' }),
+        ]),
+      );
+    });
+
     it('R17 shows under the customer why a project with entries keeps one', async () => {
       renderProjects([{ ...DA01, isUsed: true }]);
       server.use(

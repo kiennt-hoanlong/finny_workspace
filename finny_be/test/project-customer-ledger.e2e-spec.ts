@@ -174,15 +174,25 @@ describe('The customer of a project with journal entries (e2e)', () => {
     expect(await customerOf(project.id)).toBe(saoMai.id);
   });
 
-  it('E57 keeps a customer out of use while the rest is edited', async () => {
+  it.each([
+    ['out of use', { status: 'INACTIVE' as const }],
+    ['no longer a customer', { isCustomer: false, isSupplier: true }],
+  ])('E57 keeps a customer %s while the rest is edited', async (_case, change) => {
     const project = await addProject();
     await saveEntry(project.id, true);
-    await app.prisma.partner.update({ where: { id: anPhat.id }, data: { status: 'INACTIVE' } });
+    await app.prisma.partner.update({ where: { id: anPhat.id }, data: change });
 
     const renamed = await edit(project.id, { customerPartnerId: anPhat.id, name: 'Tên mới' });
 
     expect(renamed.status).toBe(200);
     expect(renamed.data).toMatchObject({ name: 'Tên mới', customer: { id: anPhat.id } });
+    // Not offered to another project any more.
+    const other = await app.prisma.project.create({
+      data: { companyId: books.company.id, code: 'DA-2027-02', name: 'Khác' },
+    });
+    expect((await edit(other.id, { code: 'DA-2027-02', customerPartnerId: anPhat.id })).code).toBe(
+      EApiErrorCode.ProjectCustomerNotSelectable,
+    );
   });
 
   it('E59 an internal project with an entry still changes its name', async () => {
