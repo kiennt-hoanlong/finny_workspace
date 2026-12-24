@@ -214,6 +214,8 @@
     "REGULATION_REFERENCED_BY_ACCOUNTS": "Regulation {{documentNo}} is the ground for unlocking account {{account}} and {{others}} more, so it cannot be deleted. Keep this regulation",
     "REGULATION_FIELD_LOCKED": "This item is locked or seeded and cannot change. Keep it as it is",
     "fileTooLarge": "File {{name}} is over 20 MB. Make it smaller or choose another file",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "File {{name}} is of the wrong type. Choose a PDF, JPG, JPEG or PNG file",
+    "UPLOAD_FILE_INVALID": "The file is not valid or holds malware. Choose another file",
     "fileNotStored": "The file was not uploaded. Try again",
     "POLICY_VALUE_TOO_LONG": "{{name}} holds at most {{max}} characters. Shorten it",
     "POLICY_REGULATION_REQUIRED": "A value other than the one by law needs a regulation. Choose the accounting regulation that issued this choice",

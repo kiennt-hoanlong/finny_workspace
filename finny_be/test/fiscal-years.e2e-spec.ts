@@ -24,6 +24,7 @@ import {
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF, composePdf } from './support/documents';
 import {
   accountingPeriodSchema,
   fiscalYearDefaultsSchema,
@@ -571,7 +572,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
 
   describe('files (Bảng 4.3 rows 9, 12)', () => {
     it('H05 a notice is uploaded, attached by its uploader once, and downloaded as a file', async () => {
-      const bytes = Buffer.from('%PDF-1.7 thông báo chế độ kế toán');
+      const bytes = composePdf(['(thong bao che do ke toan)']);
       const file = await uploaded(ktt, 'thong-bao.pdf', bytes);
 
       const year = await opened(ktt, {
@@ -601,7 +602,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('C4 the file of a year of another company is not found', async () => {
-      const file = await uploaded(kttMd, 'thong-bao.pdf', Buffer.from('x'));
+      const file = await uploaded(kttMd, 'thong-bao.pdf', BLANK_PDF);
       const year = await opened(kttMd, { ...calendarYear(2027), taxNoticeFileId: file.id });
 
       const own = await downloadStatus(kttMd, year.id);
@@ -616,7 +617,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     it('C1, C4 the 02:00 job removes only a file no record ever took', async () => {
       const [held, takenOff, ofDeletedYear, neverAttached] = await Promise.all(
         ['giu.pdf', 'da-go.pdf', 'nam-da-xoa.pdf', 'bo-quen.pdf'].map((name) =>
-          uploaded(ktt, name, Buffer.from(name)),
+          uploaded(ktt, name, composePdf([`(${name})`])),
         ),
       );
       const first = await opened(ktt, { ...calendarYear(2025), taxNoticeFileId: takenOff?.id });
@@ -648,7 +649,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('a file someone else uploaded is not attached', async () => {
-      const file = await uploaded(ktt, 'thong-bao.pdf', Buffer.from('x'));
+      const file = await uploaded(ktt, 'thong-bao.pdf', BLANK_PDF);
       const kt = await registerWith(CompanyRole.ACCOUNTANT, [Create, Update]);
 
       const reply = await open(kt, { ...calendarYear(2025), taxNoticeFileId: file.id });
@@ -658,7 +659,11 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     });
 
     it('E06, R10 (5g) 20 MB is kept; one byte more is refused by its own code and nothing is kept', async () => {
-      const atLimit = await upload(ktt, 'vua-du.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES));
+      const missing = UPLOAD_FILE_MAX_BYTES - composePdf([`<< /X () >>`]).length;
+      // The offset of the table takes 7 digits more than in the small file.
+      const largest = composePdf([`<< /X (${'a'.repeat(missing - 5)}) >>`]);
+      expect(largest).toHaveLength(UPLOAD_FILE_MAX_BYTES);
+      const atLimit = await upload(ktt, 'vua-du.pdf', largest);
       const overLimit = await upload(ktt, 'qua-lon.pdf', Buffer.alloc(UPLOAD_FILE_MAX_BYTES + 1));
 
       expect(atLimit.status).toBe(201);
@@ -670,7 +675,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     it('R24 an upload needs Tạo or Sửa: a viewer is refused and it is logged', async () => {
       const viewer = await registerWith(CompanyRole.MANAGER, []);
 
-      const reply = await upload(viewer, 'a.pdf', Buffer.from('x'));
+      const reply = await upload(viewer, 'a.pdf', BLANK_PDF);
 
       expect(reply.status).toBe(403);
       expect(await rejections()).toBe(1);
@@ -683,7 +688,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         ktt,
         '/cash-sources/attachments/upload',
         'a.pdf',
-        Buffer.from('x'),
+        BLANK_PDF,
       );
       const file = { id: uploadedFileSchema.parse(other.data).storedFileId };
 
@@ -700,7 +705,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
     it('H09 a first date with its file is saved and the CEO of the company is told', async () => {
       const kt = await registerWith(CompanyRole.ACCOUNTANT, [Create, Update]);
       const year = await opened(ktt, calendarYear(2025));
-      const file = await uploaded(kt, 'bctc-2025.pdf', Buffer.from('%PDF-1.7 báo cáo'));
+      const file = await uploaded(kt, 'bctc-2025.pdf', BLANK_PDF);
 
       const reply = await edit(kt, year.id, {
         expectedUpdatedAt: year.updatedAt,
@@ -752,7 +757,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
           })
         ).data,
       );
-      const file = await uploaded(ktt, 'bctc-2025.pdf', Buffer.from('x'));
+      const file = await uploaded(ktt, 'bctc-2025.pdf', BLANK_PDF);
       const body = { expectedUpdatedAt: filled.updatedAt };
 
       const cleared = await edit(ktt, year.id, { ...body, fsIssuedOn: null });
@@ -769,7 +774,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
         fsFileId: file.id,
       });
       const attached = fiscalYearSchema.parse(withFile.data);
-      const other = await uploaded(ktt, 'bctc-2025-moi.pdf', Buffer.from('y'));
+      const other = await uploaded(ktt, 'bctc-2025-moi.pdf', composePdf(['(moi)']));
       const replaced = await edit(ktt, year.id, {
         expectedUpdatedAt: attached.updatedAt,
         fsFileId: other.id,
@@ -801,7 +806,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
   describe('a filled issue date or its file through the CEO (ngoại lệ 3c, QT-87 c)', () => {
     it('H27, H28, R32: the change waits with the old values in force; confirmed, the old file stays as replaced', async () => {
       const year = await opened(ktt, calendarYear(2025));
-      const file = await uploaded(ktt, 'bctc-2025.pdf', Buffer.from('x'));
+      const file = await uploaded(ktt, 'bctc-2025.pdf', BLANK_PDF);
       const filled = fiscalYearSchema.parse(
         (
           await edit(ktt, year.id, {
@@ -811,7 +816,7 @@ describe('FIN-02 UC 4.3: fiscal years and periods', () => {
           })
         ).data,
       );
-      const next = await uploaded(ktt, 'bctc-2025-v2.pdf', Buffer.from('y'));
+      const next = await uploaded(ktt, 'bctc-2025-v2.pdf', composePdf(['(moi)']));
 
       const sent = await edit(ktt, year.id, {
         expectedUpdatedAt: filled.updatedAt,

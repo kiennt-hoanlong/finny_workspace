@@ -6,7 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { getLostFile } from '@/features/stored-file';
+import { getLostFile, isRefusedForItself } from '@/features/stored-file';
 import { getFieldErrors } from '@/lib';
 import {
   Button,
@@ -71,8 +71,9 @@ export const RegulationFormDialog = ({
   const save = useSaveRegulationMutation(regulation?.id ?? null, onSaved);
   const isLocked = regulation?.isReferenced === true;
   const serverErrors = getFieldErrors(save.error);
-  const lostFile = getLostFile(save.error);
-  const refusal = save.error && !lostFile && serverErrors.length === 0 ? save.error : null;
+  // Said at the file: one refused for itself, or whose upload got no answer.
+  const isAboutFile = isRefusedForItself(save.error) || getLostFile(save.error) !== null;
+  const refusal = save.error && !isAboutFile && serverErrors.length === 0 ? save.error : null;
   const errorOf = (field: TField): string | undefined => {
     const label = t(`regulation.field.${field}`);
     const own = form.formState.errors[field]?.message;
@@ -160,7 +161,7 @@ export const RegulationFormDialog = ({
               </p>
               <FieldError>{errorOf('content')}</FieldError>
             </Field>
-            <RegulationFileField control={form.control} lostFile={lostFile} />
+            <RegulationFileField control={form.control} refusal={save.error} />
           </div>
           {refusal ? (
             <Callout title={findPolicyErrorText(refusal, t, tCommon)} tone="destructive" />

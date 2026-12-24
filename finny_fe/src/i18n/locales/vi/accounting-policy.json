@@ -214,6 +214,8 @@
     "REGULATION_REFERENCED_BY_ACCOUNTS": "Quy chế {{documentNo}} đang là căn cứ bỏ Khóa ghi sổ của tài khoản {{account}} và {{others}} tài khoản khác nên không xóa được. Hãy giữ quy chế này",
     "REGULATION_FIELD_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
     "fileTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "Tệp {{name}} không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG",
+    "UPLOAD_FILE_INVALID": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
     "fileNotStored": "Tải tệp không thành công. Hãy thử lại",
     "POLICY_VALUE_TOO_LONG": "{{name}} tối đa {{max}} ký tự. Hãy rút gọn",
     "POLICY_REGULATION_REQUIRED": "Giá trị khác mặc định theo luật mà chưa có quy chế. Hãy chọn quy chế hạch toán kế toán đã ban hành lựa chọn này",

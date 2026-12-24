@@ -181,6 +181,8 @@
     "CASH_SOURCE_STATUS_CHANGED": "Someone else just did this. Reload the page",
     "CASH_SOURCE_IN_USE": "The cash source has been used and cannot be deleted. Deactivate it instead",
     "UPLOAD_FILE_TOO_LARGE": "File {{name}} is larger than 20 MB. Make it smaller or choose another file",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "File {{name}} is of the wrong type. Choose a PDF, JPG, JPEG or PNG file",
+    "UPLOAD_FILE_INVALID": "The file is not valid or holds malware. Choose another file",
     "UPLOAD_FILE_NOT_STORED": "The file could not be uploaded. Try again"
   },
   "pagination": {

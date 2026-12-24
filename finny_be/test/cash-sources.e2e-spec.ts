@@ -26,6 +26,7 @@ import {
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF } from './support/documents';
 import { companyDetailSchema, fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 
 const IP = '203.0.113.140';
@@ -405,7 +406,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         ktt,
         '/cash-sources/attachments/upload',
         'xac-nhan.pdf',
-        Buffer.from('%PDF-1.4'),
+        BLANK_PDF,
       );
       const fileId = z.object({ storedFileId: z.uuid() }).parse(upload.data).storedFileId;
       const request = await pendingRequest(
@@ -420,7 +421,7 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       const download = await fetch(`${app.baseUrl}/approvals/${request.id}/files/${fileId}`, {
         headers: { Authorization: `Bearer ${tgd.token}` },
       });
-      expect([download.status, await download.text()]).toEqual([200, '%PDF-1.4']);
+      expect([download.status, await download.text()]).toEqual([200, BLANK_PDF.toString()]);
     });
 
     it('R51 a requester locked meanwhile: not confirmed, still waiting', async () => {

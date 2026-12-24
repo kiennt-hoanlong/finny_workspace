@@ -12,7 +12,7 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { isFileTooLarge, storedFileSchema } from '@/features/stored-file';
+import { isDocumentFile, isFileTooLarge, storedFileSchema } from '@/features/stored-file';
 
 import { toPolicyInputValue } from './format';
 
@@ -96,8 +96,8 @@ const requiredText = (max: number) =>
 
 /**
  * Bảng 4.7a. Dates are YYYY-MM-DD; 3d and 3e are the backend's, where today is the Vietnam day.
- * The file is a picked `File` until saved, then the stored one; a picked file over 20 MB stops
- * "Lưu" (3f), so the regulation is not saved and the file is never sent.
+ * The file is a picked `File` until saved, then the stored one; a picked file over 20 MB (3f), or
+ * no PDF nor photo, stops "Lưu", so the regulation is not saved and the file is never sent.
  */
 export const regulationFormSchema = z.object({
   documentNo: requiredText(REGULATION_DOCUMENT_NO_MAX_LENGTH),
@@ -108,6 +108,10 @@ export const regulationFormSchema = z.object({
   signedFile: z
     .union([z.instanceof(File), storedFileSchema])
     .nullable()
+    .refine(
+      (file) => !(file instanceof File) || isDocumentFile(file),
+      'error.UPLOAD_FILE_TYPE_NOT_ALLOWED',
+    )
     .refine((file) => !(file instanceof File && isFileTooLarge(file)), 'error.fileTooLarge'),
 });
 

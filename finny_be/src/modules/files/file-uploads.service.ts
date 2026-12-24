@@ -8,10 +8,11 @@ import {
   hasPermission,
   IUploadedStoredFile,
 } from '@finny/shared';
-import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { findDocumentRefusal } from '../../storage/document-check';
 import { IUploadedFile, UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -22,6 +23,8 @@ export interface IUploadTarget {
   purpose: EStoredFilePurpose;
   /** `null`: any signed-in user, the route that attaches the file checking its own module. */
   module: EAuditModule | null;
+  /** Only a PDF or a photo that can be opened (FIN-02 mục 2.3 dòng 17). */
+  isDocument?: boolean;
 }
 
 /**
@@ -31,6 +34,8 @@ export interface IUploadTarget {
  */
 @Injectable()
 export class FileUploadsService {
+  private readonly logger = new Logger(FileUploadsService.name);
+
   constructor(
     private readonly files: UploadedFilesService,
     private readonly permissions: PermissionsService,
@@ -50,10 +55,33 @@ export class FileUploadsService {
     if (target.module) {
       await this.assertMayWrite(user, target.module, request);
     }
+    if (target.isDocument) {
+      await this.assertDocument(fileName, file.buffer);
+    }
     return this.files.upload(
       { uploadedById: user.id, companyId: user.activeCompanyId, purpose: target.purpose },
       { fileName, bytes: file.buffer },
     );
+  }
+
+  /** MSG-CHUNG-28, 27: refused before it is kept anywhere. */
+  private async assertDocument(fileName: string, bytes: Buffer): Promise<void> {
+    let refusal: EApiErrorCode | null;
+    try {
+      refusal = await findDocumentRefusal(fileName, bytes);
+    } catch (error) {
+      this.logger.error({ err: error }, 'An uploaded file could not be checked');
+      throw new AppException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        EApiErrorCode.UploadFileNotStored,
+        'The file was not stored',
+      );
+    }
+    if (refusal) {
+      throw new AppException(HttpStatus.BAD_REQUEST, refusal, 'The file is not taken here', {
+        mentions: [fileName],
+      });
+    }
   }
 
   /**

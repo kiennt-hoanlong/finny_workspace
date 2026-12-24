@@ -84,7 +84,7 @@ export class CashSourcesController {
     return this.uploads.upload(
       user,
       file,
-      { purpose: EStoredFilePurpose.CashSourceConfirmation, module: Fin02 },
+      { purpose: EStoredFilePurpose.CashSourceConfirmation, module: Fin02, isDocument: true },
       { context, path },
     );
   }

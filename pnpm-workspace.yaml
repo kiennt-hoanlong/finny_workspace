@@ -14,6 +14,11 @@ allowBuilds:
   msw: false
   prisma: true
 
+# Optional packages that are never installed. pdfjs-dist asks for a native canvas to draw pages; the
+# backend only opens a PDF to see whether it can be read (finny_be/src/storage/pdf-probe.worker.ts).
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
+
 # Versions forced on dependencies of dependencies, to get a security fix their parent does not
 # take yet. Each entry names the advisory and when it can go. `pnpm audit` in CI finds new ones;
 # an advisory with no fixed version goes to `auditConfig.ignoreGhsas` here instead, with the reason.

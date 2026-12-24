@@ -181,6 +181,8 @@
     "CASH_SOURCE_STATUS_CHANGED": "Việc này vừa được người khác làm. Hãy tải lại trang",
     "CASH_SOURCE_IN_USE": "Nguồn tiền đã được dùng nên không xóa được. Hãy ngừng dùng nguồn tiền này",
     "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "Tệp {{name}} không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG",
+    "UPLOAD_FILE_INVALID": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
     "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại"
   },
   "pagination": {

@@ -153,6 +153,8 @@
     "FISCAL_YEAR_REMOVED_NO_ROLE": "Năm tài chính {{year}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
     "fileTooLarge": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
     "UPLOAD_FILE_TOO_LARGE": "Tệp {{name}} lớn hơn 20 MB. Hãy giảm dung lượng hoặc chọn tệp khác",
+    "UPLOAD_FILE_TYPE_NOT_ALLOWED": "Tệp {{name}} không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG",
+    "UPLOAD_FILE_INVALID": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
     "UPLOAD_FILE_NOT_STORED": "Tải tệp không thành công. Hãy thử lại",
     "PERIOD_ALREADY_LOCKED": "Kỳ {{period}} đã khóa. Hãy tải lại trang để xem trạng thái mới",
     "PERIOD_NOT_LOCKED": "Kỳ {{period}} đang mở. Hãy tải lại trang",

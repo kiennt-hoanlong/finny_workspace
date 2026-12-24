@@ -1,10 +1,10 @@
 import { EApiErrorCode } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TurnQueue, TurnTimeoutError } from '../common/concurrency/turn-queue';
 import { AppException } from '../common/exceptions/app.exception';
 import { isLockTimeout, isPoolTimeout, isTransactionTimeout } from './prisma-errors';
 import { PrismaService } from './prisma.service';
-import { TurnQueue, TurnTimeoutError } from './turn-queue';
 
 /** How long the lock is waited for: a posting under way holds the rows its lines name. */
 const LOCK_TIMEOUT_MS = 5_000;

@@ -3,8 +3,10 @@ import { EApiErrorCode, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
 import { ApiError, NetworkError } from '@/lib';
 
 import {
+  findFileRefusal,
   getLostFile,
   getUploadRefusal,
+  isDocumentFile,
   isFileTooLarge,
   UploadConnectionLostError,
 } from './upload-rules';
@@ -19,6 +21,36 @@ describe('isFileTooLarge (FIN-01 mục 6 dòng 4)', () => {
   it('takes 20 MB, not one byte more', () => {
     expect(isFileTooLarge(sized(UPLOAD_FILE_MAX_BYTES))).toBe(false);
     expect(isFileTooLarge(sized(UPLOAD_FILE_MAX_BYTES + 1))).toBe(true);
+  });
+});
+
+describe('isDocumentFile (FIN-02 mục 2.3 dòng 17)', () => {
+  it.each(['a.pdf', 'HOP-DONG.PDF', 'anh.JPG', 'anh.jpeg', 'anh.png'])('takes %s', (name) => {
+    expect(isDocumentFile(new File(['x'], name))).toBe(true);
+  });
+
+  it.each(['bang-ke.docx', 'anh.webp', 'hop-dong', 'pdf', 'a.pdf.exe'])('not %s', (name) => {
+    expect(isDocumentFile(new File(['x'], name))).toBe(false);
+  });
+});
+
+describe('findFileRefusal', () => {
+  const invalid = new ApiError(400, 'x', {
+    code: EApiErrorCode.UploadFileInvalid,
+    mentions: ['a.pdf'],
+  });
+
+  it('is about the field that holds the file refused, no other', () => {
+    expect(findFileRefusal(invalid, new File(['x'], 'a.pdf'))).toBe(
+      EApiErrorCode.UploadFileInvalid,
+    );
+    expect(findFileRefusal(invalid, new File(['x'], 'b.pdf'))).toBeNull();
+    expect(findFileRefusal(invalid, null)).toBeNull();
+  });
+
+  it('is not about a file the store did not keep', () => {
+    const notStored = new ApiError(503, 'x', { code: EApiErrorCode.UploadFileNotStored });
+    expect(findFileRefusal(notStored, new File(['x'], 'a.pdf'))).toBeNull();
   });
 });
 

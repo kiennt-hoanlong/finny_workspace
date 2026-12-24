@@ -11,6 +11,7 @@ import { allow, IGroup, ISession, openSession, setUpGroup } from './support/acto
 import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF, composePdf } from './support/documents';
 import {
   fieldsRejectedSchema,
   mentionsSchema,
@@ -79,7 +80,7 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
   it('FIN-13: a file uploaded for a cash source is not taken as the signed file', async () => {
     const fileId = await uploadRegulationFile(
       'xac-nhan.pdf',
-      Buffer.from('%PDF-cash'),
+      BLANK_PDF,
       '/cash-sources/attachments/upload',
     );
 
@@ -93,7 +94,7 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
   });
 
   it('H02 keeps a regulation with its signed file and logs it', async () => {
-    const fileId = await uploadRegulationFile('quy-che.pdf', Buffer.from('%PDF'));
+    const fileId = await uploadRegulationFile('quy-che.pdf', BLANK_PDF);
 
     const reply = await add(ktt, { signedFileId: fileId });
 
@@ -173,8 +174,8 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
   });
 
   it('H05 a new file keeps the old one listed as replaced, still downloadable', async () => {
-    const first = await uploadRegulationFile('ban-1.pdf', Buffer.from('1'));
-    const second = await uploadRegulationFile('ban-2.pdf', Buffer.from('2'));
+    const first = await uploadRegulationFile('ban-1.pdf', composePdf(['(1)']));
+    const second = await uploadRegulationFile('ban-2.pdf', composePdf(['(2)']));
     const regulation = await added(ktt, { signedFileId: first });
 
     await app.api.patch(`/accounting-regulations/${regulation.id}`, {
@@ -188,10 +189,12 @@ describe('FIN-02 UC 4.7: accounting regulations', () => {
     );
     expect(detail.signedFile?.id).toBe(second);
     expect(detail.replacedFiles.map((file) => file.id)).toEqual([first]);
-    const old = await app.api.get(`/accounting-regulations/${regulation.id}/files/${first}`, {
-      token: ktt.token,
-    });
+    const old = await fetch(
+      `${app.baseUrl}/accounting-regulations/${regulation.id}/files/${first}`,
+      { headers: { Authorization: `Bearer ${ktt.token}` } },
+    );
     expect(old.status).toBe(200);
+    expect(await old.text()).toBe(composePdf(['(1)']).toString());
   });
 
   it('H06, R09 deletes an unreferenced regulation; one an account points at stays (issue #27)', async () => {

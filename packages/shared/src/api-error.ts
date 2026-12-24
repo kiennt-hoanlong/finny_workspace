@@ -711,6 +711,10 @@ export const EApiErrorCode = {
   UploadFileTooLarge: 'UPLOAD_FILE_TOO_LARGE',
   /** The file storage did not keep the file (3m, FIN-21 kiểm thêm #11). */
   UploadFileNotStored: 'UPLOAD_FILE_NOT_STORED',
+  /** MSG-CHUNG-28: the name does not end as one of the files taken (mentions: the name). */
+  UploadFileTypeNotAllowed: 'UPLOAD_FILE_TYPE_NOT_ALLOWED',
+  /** MSG-CHUNG-27: not what its name says, or it cannot be opened. */
+  UploadFileInvalid: 'UPLOAD_FILE_INVALID',
   /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
   AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
   /** FIN-02 UC 4.16 3a (MSG-CHUNG-24). `mentions`: the code, the company. */

@@ -54,6 +54,26 @@ describe('FileUploadsService (FIN-13 model: a route a module, a purpose a route)
     expect(upload).not.toHaveBeenCalled();
   });
 
+  it('R25, R26: a form that takes documents refuses any other file, and keeps nothing', async () => {
+    findHeld.mockResolvedValue(['FIN-02.view', 'FIN-02.create']);
+    const document = { ...confirmation, isDocument: true };
+    const refuse = (originalname: string) =>
+      service
+        .upload(user, { ...file, originalname }, document, request)
+        .catch((error: unknown) => error);
+
+    expect(await refuse('bang-ke.docx')).toMatchObject({
+      status: 400,
+      code: EApiErrorCode.UploadFileTypeNotAllowed,
+      mentions: ['bang-ke.docx'],
+    });
+    expect(await refuse('a.pdf')).toMatchObject({
+      status: 400,
+      code: EApiErrorCode.UploadFileInvalid,
+    });
+    expect(upload).not.toHaveBeenCalled();
+  });
+
   it('asks no cell for a request to the CEO: the send route checks the module', async () => {
     await service.upload(
       user,

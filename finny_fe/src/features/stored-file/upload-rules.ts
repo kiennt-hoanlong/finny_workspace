@@ -1,6 +1,8 @@
-import { EApiErrorCode, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
+import { EApiErrorCode, hasDocumentExtension, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
 
 import { hasErrorCode } from '@/lib';
+
+import type { ApiError } from '@/lib';
 
 /**
  * An upload that got no answer. A class of its own: the save sent after it may lose the connection
@@ -18,6 +20,19 @@ export class UploadConnectionLostError extends Error {
 
 /** FIN-01 mục 6 dòng 4: a file is at most 20 MB; checked before it is sent. */
 export const isFileTooLarge = (file: File): boolean => file.size > UPLOAD_FILE_MAX_BYTES;
+
+/** FIN-02 mục 2.3 dòng 17: a document is a PDF or a photo, by its name; checked before it is sent. */
+export const isDocumentFile = (file: File): boolean => hasDocumentExtension(file.name);
+
+/** The backend read the file and does not take it (MSG-CHUNG-27, 28): another one is needed. */
+export const isRefusedForItself = (error: unknown): error is ApiError =>
+  hasErrorCode(error, EApiErrorCode.UploadFileTypeNotAllowed, EApiErrorCode.UploadFileInvalid);
+
+/** The code to say under the field that holds the file refused; `null` once it holds another. */
+export const findFileRefusal = (error: unknown, held: unknown): EApiErrorCode | null =>
+  isRefusedForItself(error) && held instanceof File && error.mentions[0] === held.name
+    ? error.code
+    : null;
 
 export interface IUploadRefusal {
   kind: 'tooLarge' | 'notStored' | 'connectionLost';

@@ -552,6 +552,38 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(sent).not.toHaveBeenCalled();
     });
 
+    it('R25, R26 takes a PDF or a photo only, and says so under the field', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/attachments/upload', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.UploadFileInvalid, mentions: ['xac-nhan.pdf'] },
+            { status: 400 },
+          ),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      const label = 'Tệp xác nhận mở tài khoản (nên có)';
+      await userEvent.upload(within(dialog).getByLabelText(label), new File(['x'], 'bang-ke.docx'));
+      expect(
+        within(dialog).getByText(
+          'Tệp bang-ke.docx không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG',
+        ),
+      ).toBeInTheDocument();
+
+      await userEvent.upload(
+        within(dialog).getByLabelText(label),
+        new File(['pdf'], 'xac-nhan.pdf'),
+      );
+      await press('Lưu', dialog);
+
+      const sentence = 'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác';
+      expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+      expect(within(dialog).getAllByText(sentence)).toHaveLength(1);
+      expect(within(dialog).getByLabelText('Mã nguồn tiền')).not.toHaveValue('');
+    });
+
     it('R63 the send dialog takes no evidence file over 20 MB and keeps the reason', async () => {
       renderSources();
       server.use(

@@ -4,7 +4,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { getLostFile } from '@/features/stored-file';
+import { findFileRefusal, getLostFile, isRefusedForItself } from '@/features/stored-file';
 import { hasErrorCode } from '@/lib';
 import {
   Button,
@@ -52,14 +52,9 @@ interface IFiscalYearFormProps {
   onSaved: (saved: IFiscalYearDetail, isSent: boolean) => void;
 }
 
-/** The name of the file a field of the form holds, for the sentence of a file too large. */
-const fileNameOf = (value: unknown): string =>
-  typeof value === 'object' &&
-  value !== null &&
-  'fileName' in value &&
-  typeof value.fileName === 'string'
-    ? value.fileName
-    : '';
+/** The file a field of the form holds, for the sentences about it; `null` for any other field. */
+const readFormFile = (value: TFiscalYearFormValues[keyof TFiscalYearFormValues]) =>
+  typeof value === 'object' ? value : null;
 
 /** The fields that make the span of a year, which the line under the title counts periods from. */
 const SPAN_FIELDS = ['year', 'startDate', 'endDate'] as const;
@@ -99,7 +94,9 @@ export const FiscalYearForm = ({
   // 3c: nothing saved; the change goes through the send dialog.
   const isAskingApproval = hasErrorCode(save.error, EApiErrorCode.FsIssueChangeNeedsApproval);
   const lostFile = getLostFile(save.error);
-  const isAnswered = isAskingToConfirm || isAskingApproval || lostFile !== null;
+  // Asked in a dialog, or said at the file.
+  const isAnswered =
+    isAskingToConfirm || isAskingApproval || lostFile !== null || isRefusedForItself(save.error);
   const refusal = save.error && !isAnswered ? save.error : null;
   const refusals = refusal ? splitFiscalYearError(refusal) : [];
   const wholeYearRefusal = refusals.find((part) => getFiscalYearErrorField(part) === null);
@@ -114,9 +111,11 @@ export const FiscalYearForm = ({
         ),
     );
   const errorOf = (name: keyof TFiscalYearFormValues): string | null => {
-    const message = errors[name]?.message;
-    // A file too large is named (5g, 3e): the field holds the file picked.
-    if (message) return t(message, { name: fileNameOf(values[name]) });
+    const held = readFormFile(values[name]);
+    const refusedFile = findFileRefusal(save.error, held?.file);
+    const message = errors[name]?.message ?? (refusedFile ? `error.${refusedFile}` : null);
+    // A file not taken is named (5g, 3e): the field holds the file picked.
+    if (message) return t(message, { name: held?.fileName });
     const refusedHere = refusalOf(name);
     return refusedHere ? errorText(refusedHere) : null;
   };

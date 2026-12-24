@@ -740,6 +740,45 @@ describe('Mở năm tài chính (FIN-02 UC 4.3 luồng chính)', () => {
       expect(bodies).toEqual([]);
     });
 
+    it.each(['Bản chụp thông báo', 'Tệp báo cáo tài chính đã nộp'])(
+      'R25 (MSG-CHUNG-28) "%s" does not take a file of another type, nor sends it',
+      async (label) => {
+        const { db } = await openForm();
+        const bodies = answerCreate(db);
+        const uploads = answerUpload();
+        await userEvent.type(field('Ngày phát hành báo cáo tài chính năm'), '20032027');
+        await userEvent.upload(field(label), new File(['x'], 'bang-ke.docx'));
+
+        await save();
+
+        expect(
+          await screen.findByText(
+            'Tệp bang-ke.docx không đúng loại. Hãy chọn tệp PDF, JPG, JPEG hoặc PNG',
+          ),
+        ).toBeInTheDocument();
+        expect([uploads, bodies]).toEqual([[], []]);
+      },
+    );
+
+    it('R26, R48, R54 (MSG-CHUNG-27) says under its field that a file cannot be opened, until another is picked', async () => {
+      const { db } = await openForm();
+      const bodies = answerCreate(db);
+      answerUpload(400, EApiErrorCode.UploadFileInvalid);
+      await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'thong-bao.pdf'));
+
+      await save();
+
+      const sentence = 'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác';
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.getAllByText(sentence)).toHaveLength(1);
+      expect(bodies).toEqual([]);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Gỡ' }));
+      await userEvent.upload(field('Bản chụp thông báo'), new File(['pdf'], 'ban-khac.pdf'));
+
+      expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    });
+
     it('H10 saves an issue date without its file, with the reminder of 3e', async () => {
       const { db } = await openForm();
       answerCreate(db);

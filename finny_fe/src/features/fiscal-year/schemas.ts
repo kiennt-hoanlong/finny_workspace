@@ -12,6 +12,8 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { isDocumentFile } from '@/features/stored-file';
+
 import type {
   IAccountingPeriodListItem,
   IFiscalYearDefaults,
@@ -214,6 +216,10 @@ const formFileSchema = (tooLargeKey: string) =>
       file: z.instanceof(File).nullable(),
     })
     .nullable()
+    .refine(
+      (value) => !value?.file || isDocumentFile(value.file),
+      'error.UPLOAD_FILE_TYPE_NOT_ALLOWED',
+    )
     .refine((value) => !value?.file || value.file.size <= UPLOAD_FILE_MAX_BYTES, tooLargeKey);
 
 /**

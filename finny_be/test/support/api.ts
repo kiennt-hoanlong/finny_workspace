@@ -33,7 +33,7 @@ const replySchema = z.looseObject({ data: z.unknown().optional(), code: z.string
  */
 export const uploadFile = async (
   baseUrl: string,
-  session: { token: string; companyId?: string },
+  session: { token: string; companyId?: string; ip?: string },
   path: string,
   fileName: string,
   bytes: Buffer,
@@ -45,6 +45,7 @@ export const uploadFile = async (
     headers: {
       Authorization: `Bearer ${session.token}`,
       ...(session.companyId ? { [WORKING_COMPANY_HEADER]: session.companyId } : {}),
+      ...(session.ip ? { 'X-Forwarded-For': session.ip } : {}),
     },
     body,
   });
