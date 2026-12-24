@@ -15,6 +15,8 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Phân vùng | Ô Tài khoản kế toán của nguồn tiền: trống, ngoài nhóm 111, 112 | 2/2 | R05, R06 |
 | Bảng quyết định | Ô Ngân hàng của nguồn tiền, dòng "Ngân hàng nước ngoài" (thêm 24/12/2026, issue #79 việc 32): thêm mới loại Ngân hàng, Ví điện tử; nguồn cũ đang mang dòng này (Đang dùng, Ngừng dùng, Chờ xác nhận); gửi thẳng theo ba loại nguồn | 8/8 cột | H34, E97, E98, R58 |
 | Bảng quyết định | Ngừng dùng tài khoản, nhánh 1a: số dư tổng, theo đối tượng, nguyên tệ × pháp nhân đang làm việc, pháp nhân khác × quyền Xem ở pháp nhân đó × quyền Xem FIN-13 | 9/9 cột | H09 đến H11, E19 đến E25, R07 |
+| Bảng quyết định | Ngừng dùng tài khoản khi đối tượng công nợ đã gộp (thêm 24/12/2026, review đợt 3): gộp xong hết số dư, còn số dư × tiền Việt, nguyên tệ | 3/3 cột | E100, E101, R60 |
+| Biên | Số lẻ nguyên tệ cộng chính xác tới phần trăm | 2/2 | E102 |
 | Đồng thời | Ngừng dùng tài khoản cùng lúc ghi sổ vào tài khoản | 1/1 | E26 |
 | Phụ thuộc | Chờ khóa dòng quá hạn khi một bút toán đang ghi | 1/1 | R08 |
 | Bảng quyết định | Dòng cảnh báo khóa kỳ: kỳ cuối năm × loại tài khoản × số dư khác 0 × ghi thẳng ở cấp trên | 6/6 cột | H12, H13, E27 đến E32 |
@@ -64,6 +66,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Câu hỏi mở (chưa tạo issue) | Việc 14: đổi năm, đổi thẻ có tính là rời màn hình không | — | Giả định: có hỏi; E77 |
 | Đã trả lời (issue #94) | Tệp PDF đặt mật khẩu mở có tính là không đọc được không | — | Có, không nhận (R54); PDF chỉ chặn sửa, chặn in thì nhận (E89) |
 | Câu hỏi mở (chưa tạo issue) | Câu 2c đứng trước hay sau câu người đề nghị không còn quyền | — | Giả định: sau, theo thứ tự app đang chạy; không có case riêng |
+| Giả định | Nguồn tiền bị chi quá: câu 3a ghi số âm hay số dương | — | Ghi số âm, vì dấu trừ cho biết quỹ đang âm; đặc tả chỉ có ví dụ số dương. Câu 1a của tài khoản không ghi dấu, câu theo đối tượng và nguyên tệ ghi dư Nợ hay dư Có; E103 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -200,6 +203,10 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | E97 | Bảng 4.16 trường 5 (e2e) | Nguồn tiền cũ đang mang "Ngân hàng nước ngoài": một nguồn Đang dùng, một nguồn Ngừng dùng. Mở biểu mẫu Sửa, đổi tên, bấm Lưu; rồi ngừng dùng, dùng lại | Ô Ngân hàng chỉ xem, vẫn hiện "Ngân hàng nước ngoài"; lưu được, ngân hàng và nhật ký không đổi ở ô này; ngừng dùng, dùng lại như thường | PENDING | |
 | E98 | Bảng 4.16 trường 5 (e2e) | Đề nghị thêm nguồn tiền gửi trước khi lên bản mới, mang "Ngân hàng nước ngoài", đang Chờ xác nhận. TGĐ bấm Xác nhận; lần khác bấm Từ chối | Xác nhận được, nguồn tiền sang Đang dùng; từ chối được như thường | PENDING | |
 | E99 | 4.7 bước 3 | Năm chưa áp dụng, đã sửa Ngưỡng trên màn hình. Mất mạng đúng lúc màn hình đọc lại dữ liệu | Bảng lựa chọn còn nguyên giá trị đã sửa; câu mất kết nối chỉ hiện ở phần không đọc lại được | PENDING | |
+| E100 | 4.2 1a (e2e; FIN-03 QT-13.4 c, FIN-13 QT-37) | 331 ở HL: Minh An dư Nợ 5.000.000 đ, Sông Hồng dư Có 5.000.000 đ, số dư tổng 0. Bấm Ngừng dùng; gộp Minh An vào Sông Hồng; bấm Ngừng dùng lần nữa | Trước khi gộp: bị chặn, câu số dư theo đối tượng. Sau khi gộp: hai bên tính là một đối tượng, hết số dư, ngừng dùng được | PENDING | |
+| E101 | 4.2 1a (e2e; FIN-13 QT-37) | Như E100 nhưng tiền Việt của mỗi bên bằng 0, Minh An dư Nợ 100 USD, Sông Hồng dư Có 100 USD | Trước khi gộp: bị chặn, câu số dư nguyên tệ. Sau khi gộp: ngừng dùng được | PENDING | |
+| E102 | 4.2 1a, 4.16 3a (biên) | Nguồn tiền USD thu 0,10 và 0,20, chi 0,30. Lần khác: ba đối tượng của một tài khoản dư 0,10; 0,20 và -0,30 USD | Nguồn tiền hết số dư, ngừng dùng được. Tài khoản còn số dư theo từng đối tượng, câu nêu 0,30 USD, không nêu 0,00 USD | PENDING | |
+| E103 | 4.16 3a (giả định) | Nguồn tiền VND bị chi quá, số dư trên sổ -12.500.000 đ. Bấm Ngừng dùng | Không mở hộp gửi, câu 3a ghi "còn số dư -12.500.000 đ" | PENDING | |
 | R01 | 4.2 4d | Gửi thẳng lệnh thêm tài khoản con dưới tài khoản đã có bút toán, không kèm cờ xác nhận | Từ chối 409 với mã cần xác nhận, kèm số hiệu cấp trên và tài khoản con; không có tài khoản nào được tạo, không có dòng nhật ký | PENDING | |
 | R02 | 4.2 4d1 | Gửi thẳng lệnh thêm tài khoản con dưới 1121 đang gắn nguồn tiền, kèm cờ xác nhận 4d | Vẫn từ chối bằng mã của 4d1; không tạo tài khoản | PENDING | |
 | R03 | 4.16 Ngừng dùng 3a | Gửi thẳng đề nghị ngừng dùng nguồn tiền còn số dư | Từ chối 409 với mã còn số dư; không có đề nghị, không có tin gửi TGĐ | PENDING | |
@@ -259,3 +266,4 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | R57 | Bảng 4.15 trường 4 (e2e) | An Phát đã gộp vào Sao Mai. Gửi thẳng lệnh sửa một dự án khác, chọn An Phát làm khách hàng | Từ chối bằng mã khách hàng không chọn được; dự án không đổi | PENDING | |
 | R58 | Bảng 4.16 trường 5 (e2e) | Gửi thẳng lệnh kiểm và lệnh thêm nguồn tiền mang mã của dòng "Ngân hàng nước ngoài", lần lượt loại Ngân hàng, Ví điện tử, Tiền mặt | Từ chối cả hai lệnh ở mọi loại, lỗi nằm ở ô Ngân hàng; không có nguồn tiền, đề nghị, nhật ký hay thông báo nào được tạo | PENDING | |
 | R59 | Bảng 4.7b dòng 4 (biên) | Sửa Ngưỡng thành 9.999.999.999.999, rồi 10.000.000.000.000. Lần khác gửi thẳng lệnh Áp dụng và lệnh sửa một lựa chọn với số có 14 chữ số, 400 chữ số | 13 chữ số thì nhận. Từ 14 chữ số: không lưu, hiện "Ngưỡng ghi nhận tài sản cố định tối đa 13 ký tự. Hãy rút gọn"; gửi thẳng bị từ chối bằng mã giá trị quá dài, giá trị đã lưu không đổi | PENDING | |
+| R60 | 4.2 1a (e2e; FIN-13 QT-37) | 331: Minh An dư Nợ 8.000.000 đ, Sông Hồng dư Có 5.000.000 đ, một đối tác khác dư Có 3.000.000 đ. Gộp Minh An vào Sông Hồng, bấm Ngừng dùng | Vẫn bị chặn, câu nêu đối tác giữ lại: Sông Hồng dư Nợ 3.000.000 đ, không nêu Minh An | PENDING | |
