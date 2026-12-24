@@ -11,8 +11,8 @@ interface IDirectorsInput {
 export interface IPeriodReopenRecipientsInput extends IDirectorsInput {
   /** Whoever the reopening is put to: the opener, or the requester of a confirmed request. */
   openerId: string;
-  /** The named chief accountant of the company (FIN-01 QT-38), when active; `null` for none. */
-  chiefAccountantId: string | null;
+  /** The active holders of the chief accountant role at the company, whoever is named by it. */
+  chiefAccountantIds: readonly string[];
 }
 
 /** The root company first, then the others in the order of their codes; never `companyId`. */
@@ -43,10 +43,10 @@ export const chooseOtherCompanyDirectors = (
 /**
  * Bảng 3.1 dòng 3 (QT-84 f, j): the CEOs of the company but the opener; when the opener is one of
  * them, the CEO of the other company too; a company without a CEO tells the root's (FIN-04 QT-35
- * b). The named chief accountant is added when someone else opened.
+ * b). Every other chief accountant is added.
  */
 export const choosePeriodReopenRecipients = (input: IPeriodReopenRecipientsInput): string[] => {
-  const { companyId, openerId, chiefAccountantId, directorsByCompany, rootCompanyId } = input;
+  const { companyId, openerId, chiefAccountantIds, directorsByCompany, rootCompanyId } = input;
   const own = directorsByCompany.get(companyId) ?? [];
   const isOpenerCeo = own.includes(openerId);
   const ceos = isOpenerCeo
@@ -60,19 +60,18 @@ export const choosePeriodReopenRecipients = (input: IPeriodReopenRecipientsInput
         directorsByCompany,
         rootCompanyId,
       });
-  const chief =
-    chiefAccountantId !== null && chiefAccountantId !== openerId ? [chiefAccountantId] : [];
-  return [...new Set([...ceos, ...chief])];
+  return [...new Set([...ceos, ...chiefAccountantIds.filter((id) => id !== openerId)])];
 };
 
 /**
- * Bảng 3.1 dòng 19: the named chief accountant, unless they reopened it themselves. A company
- * without one tells its CEO instead (Bảng 3.1, chữ đầu tin), never the opener: another CEO of the
- * company, else the CEOs of one other company, the root first (QT-84 j, FIN-04 QT-35 b).
+ * Bảng 3.1 dòng 19: every chief accountant but the opener, so nobody when the opener is the only
+ * one. A company with no active one tells its CEO instead (FIN-04 QT-44 c), never the opener:
+ * another CEO of the company, else the CEOs of one other company, the root first (QT-84 j, FIN-04
+ * QT-35 b).
  */
 export const chooseRelockRecipients = (input: IPeriodReopenRecipientsInput): string[] => {
-  if (input.chiefAccountantId !== null) {
-    return input.chiefAccountantId === input.openerId ? [] : [input.chiefAccountantId];
+  if (input.chiefAccountantIds.length > 0) {
+    return input.chiefAccountantIds.filter((id) => id !== input.openerId);
   }
   const own = (input.directorsByCompany.get(input.companyId) ?? []).filter(
     (id) => id !== input.openerId,

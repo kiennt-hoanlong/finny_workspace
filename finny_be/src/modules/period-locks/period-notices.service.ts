@@ -116,7 +116,7 @@ export class PeriodNoticesService {
   }
 
   /**
-   * A reopening. At once (bước 5, 6): dòng 3, and dòng 19 to the named chief accountant. Confirmed
+   * A reopening. At once (bước 5, 6): dòng 3, and dòng 19 to the chief accountants. Confirmed
    * by a CEO (4a): dòng 27 to the CEO of the other company, never the one who confirmed, and dòng
    * 19; no dòng 3. `openerId` is the requester then.
    */

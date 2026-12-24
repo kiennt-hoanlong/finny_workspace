@@ -803,6 +803,96 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
     });
   });
 
+  describe('who is told of a reopening (Bảng 3.1 dòng 3, 19, QT-84 f)', () => {
+    const chiefAccountant = async (): Promise<ISession> => {
+      const { accessToken, user } = await registerAt(app, books.company, [
+        CompanyRole.CHIEF_ACCOUNTANT,
+      ]);
+      return { token: accessToken, companyId: books.company.id, userId: user.id };
+    };
+    const recipientsOf = async (kind: string) =>
+      (await noticesOf(kind)).flatMap(({ recipientUserIds }) => recipientUserIds).sort();
+    const told = async () => ({
+      control: await recipientsOf('CONTROL_PERIOD_REOPENED'),
+      relock: await recipientsOf('PERIOD_RELOCK_REMINDER'),
+    });
+
+    it('H15, H14: every holder of the chief accountant role but the one who reopens', async () => {
+      const other = await chiefAccountant();
+      await lock(ktt, books.january.id);
+
+      expect((await reopen(ktt, books.january.id)).status).toBe(200);
+
+      expect(await told()).toEqual({
+        control: [tgd.userId, other.userId].sort(),
+        relock: [other.userId],
+      });
+    });
+
+    it('E33: the only holder reopens: the CEO is told, and nobody is reminded', async () => {
+      await lock(ktt, books.january.id);
+
+      await reopen(ktt, books.january.id);
+
+      expect(await told()).toEqual({ control: [tgd.userId], relock: [] });
+    });
+
+    it('E34: the holder of the role, not the one named by the company without the role', async () => {
+      const holder = await chiefAccountant();
+      await lock(ktt, books.january.id);
+      await app.prisma.userCompanyRole.deleteMany({ where: { userId: ktt.userId } });
+
+      await reopen(tgd, books.january.id);
+
+      expect((await told()).relock).toEqual([holder.userId]);
+      expect((await told()).control).not.toContain(ktt.userId);
+    });
+
+    it('E35: never a holder whose account is locked', async () => {
+      const lockedOut = await chiefAccountant();
+      await lock(ktt, books.january.id);
+      await app.prisma.user.update({
+        where: { id: lockedOut.userId },
+        data: { status: 'LOCKED' },
+      });
+
+      await reopen(tgd, books.january.id);
+
+      expect((await told()).relock).toEqual([ktt.userId]);
+    });
+
+    it('FIN-04 QT-44 c: with no active holder left, the CEO is asked to lock it again', async () => {
+      const { accessToken, user } = await registerAt(app, books.company, [CompanyRole.MANAGER]);
+      await allow(app, CompanyRole.MANAGER, [[Fin02, Reopen]]);
+      await lock(ktt, books.january.id);
+      await app.prisma.user.update({ where: { id: ktt.userId }, data: { status: 'LOCKED' } });
+
+      const reply = await reopen(
+        { token: accessToken, companyId: books.company.id, userId: user.id },
+        books.january.id,
+      );
+
+      expect(reply.status).toBe(200);
+      expect(await told()).toEqual({ control: [tgd.userId], relock: [tgd.userId] });
+    });
+
+    it('E36: a confirmed request reminds the other holders, not the one who asked', async () => {
+      const other = await chiefAccountant();
+      await issueStatements();
+      await lock(ktt, books.january.id);
+      await reopen(ktt, books.january.id, 'Nộp lại báo cáo tài chính');
+      const request = await app.prisma.approvalRequest.findFirstOrThrow();
+
+      await app.api.post(`/approvals/${request.id}/approve`, {
+        ...tgd,
+        ip: IP,
+        confirmPassword: PASSWORD,
+      });
+
+      expect((await told()).relock).toEqual([other.userId]);
+    });
+  });
+
   describe('history and "Kiểm tra sổ"', () => {
     it('H25, H26, E32, H37: matches as locked; a line changed in the database is told at every click', async () => {
       const entry = await postInJanuary();
