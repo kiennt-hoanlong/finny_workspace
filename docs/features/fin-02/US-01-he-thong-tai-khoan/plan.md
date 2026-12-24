@@ -40,3 +40,7 @@
 | 14 | Ô Số hiệu dừng ở 20 ký tự, ô Tên và Tên tiếng Anh dừng ở 255; dán quá dài thì cắt và hiện "… tối đa N ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại" dưới ô | #7 câu 2, 3 | `account-form-fields.tsx`, `schemas.ts`, locale |
 | 15 | Thêm con dưới tài khoản Ngừng dùng: câu báo nêu số hiệu cấp trên, cùng chữ với 2a | #7 câu 5 | `account-errors.ts`, `account-error-text.ts`, locale |
 | 16 | Ngừng dùng, Dùng lại khi người khác vừa làm đúng việc đó: "Việc này vừa được người khác làm. Hãy tải lại trang" | #7 câu 6 | locale |
+
+## TASK-1247, phần 2 (24/12/2026)
+
+Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 31 (nhập lại mật khẩu khi đổi mức kiểm soát lập tay; case H28, H29, E18 đến E21, R28 đến R31), việc 35 (câu trùng số hiệu; R27), việc 39 (ô Trạng thái có Tất cả và chuyển theo trạng thái mới; H24, H25, H26, E15, E16, E17, R26), việc 41 (hộp hỏi ngừng dùng, xóa và nhãn lịch sử; H21, H22, H23), việc 45, 46 (chữ pháp nhân; H27, E16, R25), việc 47 (mất kết nối ở component chung; R32 đến R36). H20 chuyển BYPASS, thay bằng H27.

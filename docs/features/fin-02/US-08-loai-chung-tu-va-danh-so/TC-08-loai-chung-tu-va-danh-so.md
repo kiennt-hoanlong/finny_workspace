@@ -1,8 +1,9 @@
-Last run: 2026-12-23
-Last synced: 2026-12-23
+Last run: 2026-12-24 (TASK-1247 phần 2: case mới H40, H41, E32, E33; chạy lại H21, H30, H34, E23). Trước đó: 2026-12-23
+Last synced: 2026-12-24
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng, đồng thời và phần cấp số của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.10, 4.17, QT-43 đến QT-46, QT-70 đến QT-76, QT-93, Bảng 3.1 dòng 25 (bản 61eeb22); sequences.md#19, #20 -->
+<!-- TASK-1247 phần 2 (24/12/2026): thêm H40, H41, E32, E33 (QT-93 a ở màn Đánh số chứng từ); đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản 4ff10ef. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247, phần 2 -->
 
 Dữ liệu dựng sẵn: Hoàn Long (HL), Mindra (MD), Công ty X (CX) đang hoạt động, Công ty Y (CY) ngừng hoạt động; mọi công ty mở năm 2027 (01/01 đến 31/12), HL mở thêm 2028. HL và CX chưa có quy chế chủ đề Chứng từ, MD có. Kế toán trưởng (KTT, Xem, Tạo, Sửa, Xóa FIN-02 ở HL, MD, CY, không có vai trò ở CX); Kế toán (KT, Xem và Sửa FIN-02 ở HL); Quản lý (QL, chỉ Xem ở HL); Tổng giám đốc HL, MD, CX nhận tin ở hộp thư email.
 Loại chứng từ dựng sẵn: Phiếu kế toán nạp sẵn (PKT); Phiếu chi (PC, 10 năm, dùng trực tiếp để ghi sổ, HL đã có bút toán dùng PC); Phiếu thu (PT, 10 năm, chưa dùng); Giấy đề nghị tạm ứng (TU, 5 năm, không dùng trực tiếp để ghi sổ, chưa dùng). Hôm nay là 21/12/2026 trừ khi case ghi "giờ giả".
@@ -40,6 +41,7 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 | Danh sách | Lọc phân hệ, trạng thái, tìm không dấu, không có dòng khớp, sắp theo mã; quy tắc lọc trạng thái, sắp theo tên, dòng Số bút toán cuối | 7/7 | H01, E03, R16, H20, E23 |
 | Hồi quy | FIN-13 không cho chọn loại Ngừng dùng; FIN-13 cấp số theo quy tắc mới; Phiếu kế toán nạp sẵn đúng QT-76 | 3/3 | H13, H28, H08 |
 | Ngoài phạm vi | Báo cáo ngoại lệ (QT-85); kiểm thêm 1 của 4.10 (gỡ tệp); kiểm thêm 1, 2, 3, 5 của 4.17 (cấp số, hủy bút toán, dãy đóng); mẫu in (QT-47); tablet, điện thoại | — | FIN-21, FIN-13 đã có, xem out_of_scope của story |
+| Bảng quyết định (TASK-1247 phần 2) | QT-93 a ở Đánh số chứng từ, ô lọc × việc: Đang dùng gợi ý × Thiết lập (chuyển Đã tự chọn); Đã tự chọn × Xóa (chuyển Đang dùng gợi ý); Tất cả × Thiết lập (giữ); Đã khóa × Đổi từ ngày (giữ) | 4/4 cột | H40, H41, E32, E33 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
@@ -153,6 +155,10 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 | R46 | Phân quyền | Người dùng có vai trò không có ô Xem FIN-02 mở hai màn hình | Trang không có quyền, nhật ký ghi Bị từ chối | PASS | artifacts/R46-buoc-1-khong-quyen-danh-so.png, artifacts/R46-buoc-2-khong-quyen-loai-chung-tu.png |
 | R47 | Số bút toán, QT-75 | API: thiết lập số bút toán với chu kỳ Theo tháng; với số bắt đầu 5 | Không lưu | PASS | |
 | R48 | QT-73 h | KTT bấm Thiết lập ở PT (chưa có quy tắc); API gửi quy tắc đầu tiên hiệu lực 01/03/2027 | Ô Hiệu lực từ ngày chỉ xem, cố định 01/01/2027; lệnh gửi thẳng không lưu, trả NUMBERING_VALUE_FIXED | PASS | artifacts/R48-buoc-1-hieu-luc-co-dinh.png |
+| H40 | QT-93 a, 4.17 bước 6 (TASK-1247 phần 2) | Dựng: PT của HL đang dùng gợi ý, chưa cấp số. KT (có Sửa) chọn ô lọc "Đang dùng gợi ý", bấm Thiết lập ở PT, chọn gợi ý thứ hai, bấm Lưu | Hộp đóng; ô lọc tự chuyển sang "Đã tự chọn"; dòng PT hiện và được chọn sẵn; góc màn hình hiện câu đã thiết lập kèm số đầu tiên sẽ cấp | PASS | artifacts/H40-buoc-1-o-loc-da-tu-chon.png |
+| H41 | QT-93 a, 4.17 Xóa bước 2 (TASK-1247 phần 2) | Tiếp H40 (ô lọc "Đã tự chọn"). KTT bấm Xóa ở quy tắc của PT, rồi Xóa ở hộp hỏi | Ô lọc tự chuyển sang "Đang dùng gợi ý"; dòng PT hiện với gợi ý mặc định và được chọn sẵn; góc màn hình hiện câu đã xóa quy tắc | PASS | artifacts/H41-buoc-1-o-loc-goi-y.png |
+| E32 | QT-93 a (TASK-1247 phần 2) | Dựng: TU của HL đang dùng gợi ý, chưa cấp số. Ô lọc "Tất cả"; KT bấm Thiết lập ở TU, lưu | Ô lọc giữ "Tất cả" (dòng còn khớp); dòng TU được chọn sẵn, trạng thái Đã tự chọn | PASS | artifacts/E32-buoc-1-giu-tat-ca.png |
+| E33 | QT-93 a, Đổi từ ngày bước 4 (TASK-1247 phần 2) | Dựng: quy tắc của PC ở HL đã cấp số (đã khóa). Ô lọc "Đã khóa"; KT bấm Đổi từ ngày ở PC, nhập ngày đầu chu kỳ kế tiếp, xác nhận | Ô lọc giữ "Đã khóa" (dòng vẫn có quy tắc đã khóa); dòng PC được chọn sẵn và hiện cả hai quy tắc | PASS | artifacts/E33-buoc-1-giu-da-khoa.png |
 
 ## Ảnh chụp
 
@@ -200,3 +206,4 @@ Case ghi "API" kiểm bằng lệnh gửi thẳng; "FIN-13" là ghi sổ bút to
 - H37 (chạy lại): sau khi đổi, số bút toán năm 2027 của Mindra giữ nguyên (BT-2027-00013, BT-2027-00014); quy tắc BT cũ hết hiệu lực 31/12/2027.
 - R42 (chạy lại 23/12/2026, theo trả lời của BA ở issue #53): nút Xóa hiện cả ở quy tắc đã khóa, bấm thì hộp "Chưa xóa được quy tắc đánh số Phiếu chi" hiện ngay câu 2a. Dữ liệu: đặt `lockedAt` cho quy tắc PC bằng SQL thay cho ghi sổ; bản không có quyền Sửa kiểm bằng cách tắt ô Sửa FIN-02 của mọi vai trò. Gợi ý đã khóa (PT) và quy tắc chưa khóa (GBN) cũng đã bấm thử. Ảnh của các case khác chụp trước khi có nút này ở dòng đã khóa.
 - R30 (chạy lại 23/12/2026, theo trả lời BA-Q-079 ở issue #62): dán "PC-2027-2027" thì ô không nhận và hiện câu 5h; gõ thì ô dừng ở "PC-2027-202". Dán "PC-2027-00001" thì tách thành các ô thành phần; ô Tiền tố không đổi theo chuỗi dán. Ô Mẫu số gợi ý ở 4.10 dùng chung nên chạy giống vậy. Lệnh gửi thẳng không đổi, không chạy lại.
+- TASK-1247 phần 2, case cũ chạy lại: H21, H30, H34, E23.

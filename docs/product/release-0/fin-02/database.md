@@ -908,7 +908,7 @@ Giá trị enum:
 | `status` | `APPROVED` | Đã xác nhận | Giá trị mới có hiệu lực từ lúc xác nhận |
 | `status` | `REJECTED` | Từ chối | Giá trị mới không bao giờ có hiệu lực |
 | `status` | `WITHDRAWN` | Đã rút | Người đề nghị rút trước khi có quyết định |
-| `status` | `EXPIRED` | Hết hiệu lực | Đề nghị mở lại kỳ bị vô hiệu vì kỳ sau đó đã được khóa (QT-20.3) |
+| `status` | `EXPIRED` | Hết hiệu lực | Đề nghị mở lại kỳ bị vô hiệu vì kỳ sau đó đã được khóa (QT-20.3); đề nghị đổi người giữ quỹ bị vô hiệu vì đề nghị ngừng dùng của cùng nguồn tiền vừa được xác nhận (QT-59 n) |
 
 Dữ liệu minh họa:
 

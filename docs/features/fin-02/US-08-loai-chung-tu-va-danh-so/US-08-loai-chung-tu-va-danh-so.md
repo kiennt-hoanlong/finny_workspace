@@ -5,12 +5,12 @@ user_story:
   title: "Khai báo loại chứng từ, quy định cần đính kèm và quy tắc đánh số chứng từ, số bút toán của từng công ty"
   status: DONE
   sources:
-    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.10, 4.17; QT-43 đến QT-46, QT-70 đến QT-76, QT-93 (bản 61eeb22, 21/12/2026; cập nhật theo bản fb1f16c, 23/12/2026)"
+    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.10, 4.17; QT-43 đến QT-46, QT-70 đến QT-76, QT-93 (bản 61eeb22, 21/12/2026; cập nhật theo bản fb1f16c, 23/12/2026; TASK-1247 phần 2 đối chiếu bản 4ff10ef, 23/12/2026)"
     sequence: "docs/product/release-0/fin-02/sequences.md#19-loại-chứng-từ-và-quy-định-đính-kèm, #20-quy-tắc-đánh-số-chứng-từ"
     database: "docs/product/release-0/fin-02/database.md, đợt 8 (voucher_types, voucher_attachment_rules, numbering_rules đã có)"
     figma: "FIN-02 383:981 (4.10, 11 khung), 383:1111 (4.17, 17 khung)"
-  tasky: TASK-1224
-  in_scope: "UC 4.10 cả hai luồng: danh sách, lọc theo phân hệ (danh mục phân hệ của FIN-01) và trạng thái, tìm không dấu; thêm, sửa loại chứng từ theo Bảng 4.10a; quy định chung, thêm, sửa, xóa quy định riêng; ngừng dùng, dùng lại, xóa; ngoại lệ 3a đến 3i, 5a, Ngừng dùng 1a, Xóa 2a, 2b; kiểm thêm 2 đến 4. Nạp sẵn Phiếu kế toán (QT-76: PKT, phân hệ FIN-13, mẫu tự thiết kế, 10 năm, dùng trực tiếp để ghi sổ, quy định chung). UC 4.17 cả bốn luồng: danh sách quy tắc của công ty kèm dòng Số bút toán, lọc trạng thái, biểu tượng khóa; Thiết lập (chọn gợi ý Bảng 4.17b, đọc số chứng từ gần nhất, gõ mẫu riêng, số ví dụ tính lại); Đổi từ ngày; Xóa quy tắc; Thiết lập số bút toán; ngoại lệ 1a (câu nhắc khi công ty chưa có bút toán), 2a, 3a, 3b, 5a đến 5h, Đổi từ ngày 3a đến 3c, Xóa 2a; kiểm thêm 4. Thông báo kiểm soát khi đổi thời hạn lưu trữ (Bảng 3.1 dòng 25, QT-84 a). Nhãn Thiếu tệp theo ngày đổi quy định (QT-46 e)."
+  tasky: TASK-1224, TASK-1247
+  in_scope: "UC 4.10 cả hai luồng: danh sách, lọc theo phân hệ (danh mục phân hệ của FIN-01) và trạng thái, tìm không dấu; thêm, sửa loại chứng từ theo Bảng 4.10a; quy định chung, thêm, sửa, xóa quy định riêng; ngừng dùng, dùng lại, xóa; ngoại lệ 3a đến 3i, 5a, Ngừng dùng 1a, Xóa 2a, 2b; kiểm thêm 2 đến 4. Nạp sẵn Phiếu kế toán (QT-76: PKT, phân hệ FIN-13, mẫu tự thiết kế, 10 năm, dùng trực tiếp để ghi sổ, quy định chung). UC 4.17 cả bốn luồng: danh sách quy tắc của công ty kèm dòng Số bút toán, lọc trạng thái, biểu tượng khóa; Thiết lập (chọn gợi ý Bảng 4.17b, đọc số chứng từ gần nhất, gõ mẫu riêng, số ví dụ tính lại); Đổi từ ngày; Xóa quy tắc; Thiết lập số bút toán; ngoại lệ 1a (câu nhắc khi công ty chưa có bút toán), 2a, 3a, 3b, 5a đến 5h, Đổi từ ngày 3a đến 3c, Xóa 2a; kiểm thêm 4. Thông báo kiểm soát khi đổi thời hạn lưu trữ (Bảng 3.1 dòng 25, QT-84 a). Nhãn Thiếu tệp theo ngày đổi quy định (QT-46 e). TASK-1247 phần 2 (24/12/2026, đặc tả bản 4ff10ef): ô lọc của màn Đánh số chứng từ chuyển theo trạng thái mới của dòng vừa đổi (QT-93 a)."
   out_of_scope: "Cấp số, bộ đếm, đóng và mở lại dãy số khi khóa kỳ, nhãn Thiếu tệp trên chứng từ, số lương nhập bù: đã có ở FIN-13 (kiểm thêm 1 của 4.10, kiểm thêm 1, 2, 3, 5 của 4.17 kiểm cùng FIN-13). Báo cáo ngoại lệ hằng tháng (QT-85): FIN-21 chưa có, story này chỉ ghi nhật ký đủ để báo cáo đọc sau. Mẫu in chứng từ (QT-47). Bố trí tablet, điện thoại."
   depends_on: [US-04-quy-che-va-chinh-sach-ke-toan (quy chế chủ đề Chứng từ cho 3b, thông báo kiểm soát), US-05-khoa-va-mo-lai-ky, FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan, FIN-13 cấp số chứng từ và số bút toán]
   acceptance_criteria:
@@ -22,6 +22,7 @@ user_story:
     - "Màn hình Đánh số chứng từ của công ty đang chọn: mỗi loại Đang dùng một dòng, dòng Số bút toán ở cuối, trạng thái Đang dùng gợi ý hoặc Đã tự chọn, biểu tượng khóa khi đã cấp số (kể cả gợi ý đã cấp số), lọc trạng thái; công ty chưa có bút toán thì hiện câu nhắc số loại đang dùng gợi ý theo quyền Sửa (bước 1, 1a, 2a, QT-72, QT-73 a)"
     - "Thiết lập quy tắc chưa khóa: chọn một trong ba gợi ý, gõ số chứng từ gần nhất để đọc ra mẫu và đề xuất chu kỳ, số bắt đầu, hoặc gõ mẫu riêng bằng các ô thành phần; số ví dụ tính lại mỗi lần đổi; chặn đúng câu 3a, 5a đến 5h; lưu thì Đã tự chọn, hiện số đầu tiên sẽ cấp, và FIN-13 cấp đúng số theo quy tắc đó; số bút toán chỉ đổi tiền tố, mẫu số, độ dài; quy tắc đầu tiên của một dòng cố định hiệu lực từ 01/01/2027 (bước 2 đến 6, 3a, 3b, 5a đến 5h, Thiết lập số bút toán, QT-70, QT-71, QT-73 h, QT-75)"
     - "Đổi từ ngày ở quy tắc đã khóa: số bắt đầu cố định 1, kiểm xong mới hỏi xác nhận, hộp ghi số đã cấp cuối như Figma, ngày hiệu lực đúng đầu chu kỳ kế tiếp và không trước hôm nay, số đầu tiên không trùng số đã cấp, hỏi xác nhận rồi lưu, quy tắc cũ hết hiệu lực trước ngày đó, hiện cả hai quy tắc; xóa quy tắc chưa dùng có hỏi xác nhận, quy tắc liền trước được bỏ ngày hết hiệu lực hoặc loại về gợi ý mặc định; quy tắc đã dùng không xóa được (Đổi từ ngày bước 1 đến 4, 3a, 3b, 3c, Xóa bước 1, 2, 2a, QT-73, QT-74, kiểm thêm 4)"
+    - "TASK-1247 phần 2: ở màn Đánh số chứng từ, Thiết lập, Xóa quy tắc, Đổi từ ngày xong mà dòng không còn khớp ô lọc trạng thái quy tắc thì ô lọc chuyển sang trạng thái mới của dòng và dòng được chọn sẵn; còn khớp thì giữ bộ lọc (QT-93 a)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -33,11 +34,12 @@ user_story:
       - "Báo cáo ngoại lệ (QT-85) chưa có vì FIN-21 chưa có: ghi nhật ký như các story trước."
       - "Figma chưa thấy khung: thêm loại chứng từ, hộp thêm quy định riêng, hộp xóa loại và xóa quy định riêng; 4.17 ngoại lệ 1a, 2a, 5h, Đổi từ ngày 3a, 3b, 3c, Xóa 2a. Làm theo đặc tả; /plan đã rà từng khung, báo ở issue #53 của finny-tai-lieu-ba (phần chưa vẽ và tám chỗ Figma khác đặc tả) và comment Tasky cho QC."
       - "Nhánh tách từ feature/TASK-1221/khoa-mo-lai-ky (có US-04, US-05, chưa merge)."
-    last_verified: 2026-12-21
+      - "TASK-1247 phần 2: sau khi lưu, màn Đánh số chứng từ chỉ giữ dòng được chọn, ô lọc không đổi nên dòng vừa đổi trạng thái biến khỏi danh sách."
+    last_verified: 2026-12-24
 ```
 
 ## Open questions for PO
 
 None — ready for /plan
 
-Last synced: 2026-12-22
+Last synced: 2026-12-24

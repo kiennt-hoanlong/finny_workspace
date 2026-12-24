@@ -38,3 +38,7 @@
 ## TASK-1247 (23/12/2026)
 
 Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 23 (dòng ghi chú hộp gửi mở lại kỳ, case H40) và việc 28 (dòng ghi chú hộp gửi khi sửa ngày phát hành hoặc thay tệp, case H41).
+
+## TASK-1247, phần 2 (24/12/2026)
+
+Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 29 (khóa lại kỳ theo QT-22 e, issue #54; case H42, H43, H46, E42 đến E44), việc 44 (câu 3f và liên kết; H45), việc 46 (tin dòng 5; H44), việc 48 (mất kết nối lúc tải tệp của năm tài chính; R40), việc 49 (nút Đóng của hộp nhập lại mật khẩu; chạy lại H38, R39).

@@ -3,14 +3,14 @@ user_story:
   id: US-01-he-thong-tai-khoan
   group: fin-02
   title: "Hệ thống tài khoản: xem, tìm, xuất Excel; thêm, sửa, ngừng dùng, dùng lại, xóa tài khoản"
-  status: IN_PROGRESS
+  status: DRAFT
   sources:
-    use_case: "docs/product/release-0/fin-02/uc-4-01-xem-va-tim-he-thong-tai-khoan.md, docs/product/release-0/fin-02/uc-4-02-them-sua-va-ngung-dung-tai-khoan.md"
+    use_case: "docs/product/release-0/fin-02/uc-4-01-xem-va-tim-he-thong-tai-khoan.md, docs/product/release-0/fin-02/uc-4-02-them-sua-va-ngung-dung-tai-khoan.md. TASK-1247 phần 2 đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản 4ff10ef (23/12/2026): mục 2.3, 4.1, 4.2, QT-93, Bảng 3.1 dòng 9; docs/r0-fin-01.md mục 6 dòng 17, 19, mục 7"
     sequence: "docs/product/release-0/fin-02/sequences.md#11-xem-và-xuất-hệ-thống-tài-khoản, #12-thêm-tài-khoản-con, #13-sửa-ngừng-dùng-dùng-lại-và-xóa-tài-khoản"
     database: "docs/product/release-0/fin-02/database.md, đợt 1 (bảng accounts)"
     figma: "383:706, 383:829"
-  tasky: TASK-1155
-  in_scope: "UC 4.1 cả luồng chính và các nhánh 2b, 3a, 4a, 4b, 6a, 6b. UC 4.2: thêm tài khoản con (4a, 4b, 4b1, 4c, 4f, 4g, 5a), sửa (3b, 3c), ngừng dùng (1b), dùng lại (2a), xóa. Bảng accounts, kiểu dùng chung, mã lỗi, API, nạp 195 tài khoản Thông tư 99 từ tệp của BA, menu Danh mục và trang Hệ thống tài khoản. Kiểm ô quyền FIN-02 (Xem, Tạo, Sửa, Xóa, Đổi chính sách, Xuất dữ liệu), ghi nhật ký, gửi thông báo kiểm soát khi đổi mức kiểm soát lập tay."
+  tasky: TASK-1155, TASK-1247
+  in_scope: "UC 4.1 cả luồng chính và các nhánh 2b, 3a, 4a, 4b, 6a, 6b. UC 4.2: thêm tài khoản con (4a, 4b, 4b1, 4c, 4f, 4g, 5a), sửa (3b, 3c), ngừng dùng (1b), dùng lại (2a), xóa. Bảng accounts, kiểu dùng chung, mã lỗi, API, nạp 195 tài khoản Thông tư 99 từ tệp của BA, menu Danh mục và trang Hệ thống tài khoản. Kiểm ô quyền FIN-02 (Xem, Tạo, Sửa, Xóa, Đổi chính sách, Xuất dữ liệu), ghi nhật ký, gửi thông báo kiểm soát khi đổi mức kiểm soát lập tay. TASK-1247 phần 2 (24/12/2026, đặc tả bản 4ff10ef): chữ của hộp hỏi ngừng dùng, xóa, nhãn lịch sử, câu trùng số hiệu, các chỗ ghi pháp nhân; lựa chọn Tất cả ở ô Trạng thái và ô lọc chuyển theo trạng thái mới; nhập lại mật khẩu khi đổi mức kiểm soát lập tay; câu và nút Tải lại khi mất kết nối ở component chung. Kế hoạch ở plan của US-03, mục TASK-1247, phần 2."
   out_of_scope: "Cột Tài khoản MISA, quy tắc chuyển sang MISA trong chi tiết và nhánh 2a của UC 4.1: làm ở story 11 cùng UC 4.6 (BA đưa UC 4.6 trở lại Release 0 ngày 15/12/2026). Cảnh báo thiếu quy chế 4e, bỏ Khóa ghi sổ kèm quy chế căn cứ và nhánh 3a của luồng sửa (US-04, khi có bảng quy chế). Các luật cần bút toán và số dư, chưa làm vì chưa có bút toán, làm tiếp khi FIN-13 có bút toán (danh sách ở mục Việc để lại của docs/features/fin-02/index.md): 4d, khóa ô khi sửa tài khoản đã có bút toán, 1a, xóa bị chặn vì đã có bút toán, liên kết Xem sổ, không chọn được tài khoản khóa ghi sổ hay mức Chặn trên bút toán. Nhánh 1c và phần 'danh mục khác' của 3a: mỗi story sau thêm phần kiểm của danh mục nó tạo."
   depends_on: [FIN-01 US-01-nhat-ky-truy-cap, FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan]
   acceptance_criteria:
@@ -25,6 +25,10 @@ user_story:
     - "Mức kiểm soát lập tay chỉ người có quyền Đổi chính sách đổi được, người khác thấy ô chỉ xem và lệnh gửi thẳng bị từ chối với câu 3c; tài khoản con không đặt được mức lỏng hơn cấp trên; đặt cấp trên chặt hơn thì mọi tài khoản con, cháu đang lỏng hơn nâng theo trong cùng lần lưu, sau hộp xác nhận nêu các tài khoản sẽ nâng (tài khoản riêng của công ty người đổi không có quyền Xem thì chỉ đếm), mỗi tài khoản nâng có dòng lịch sử 'nâng theo'; đổi xong Tổng giám đốc nhận một thông báo kiểm soát mở đầu bằng họ tên và vai trò người đổi, kèm các tài khoản con nâng theo (mỗi Tổng giám đốc thấy số hiệu của công ty mình, đếm phần công ty khác); dữ liệu nạp sẵn có 1121, 131, 3341, 811 ở Nhạy cảm, 6427 ở Tự do (3b, 3c, QT-81, QT-84, kiểm thêm 4.2 #2, #4, issue #5, #6, #14)"
     - "Ngừng dùng bị chặn khi còn tài khoản con Đang dùng; dùng lại bị chặn khi cấp trên đang Ngừng dùng; xóa xong thì cấp trên hết tài khoản con được hạch toán trở lại; mỗi việc ghi nhật ký và hiện đúng câu báo (ngừng dùng bước 1 đến 3, 1b, 2a, QT-02, QT-62)"
     - "Sau khi cài đặt, cây có đủ tài khoản trong tệp nạp sẵn của BA; chạy nạp lại không sinh dòng trùng (system-jobs.md Dữ liệu nạp sẵn, kiểm thêm 4.1 #3)"
+    - "TASK-1247 phần 2: hộp hỏi ngừng dùng và xóa tài khoản, nhãn lịch sử Thêm tài khoản, câu trùng số hiệu có nêu số hiệu, câu pháp nhân ngừng hoạt động và chữ pháp nhân ở hộp nâng mức, tin đổi mức kiểm soát, đầu tệp Excel ghi đúng chữ của đặc tả bản 4ff10ef (QT-93 d, 4b MSG-CHUNG-24, MSG-CHUNG-08, luồng sửa bước 4, Bảng 3.1 dòng 9, 4.1 bước 6)"
+    - "TASK-1247 phần 2: ô Trạng thái của cây có thêm lựa chọn Tất cả, mặc định vẫn Đang dùng; ngừng dùng hoặc dùng lại xong mà dòng không còn khớp ô Trạng thái thì ô chuyển sang trạng thái mới, dòng được chọn sẵn và khung chi tiết còn mở; còn khớp thì giữ bộ lọc (QT-93 a, j)"
+    - "TASK-1247 phần 2: đổi mức kiểm soát lập tay của tài khoản đã có, kể cả nới lỏng và khi có tài khoản con nâng theo, phải nhập lại mật khẩu trước khi lưu; máy chủ kiểm mức của cấp trên (3b), rồi quyền Đổi chính sách (3c), rồi mới kiểm mật khẩu; thiếu hoặc sai mật khẩu thì không lưu, lần sai tính như đăng nhập sai; không đổi mức thì không hỏi (mục 2.3 dòng 13, FIN-01 QT-03b, 3b, 3c)"
+    - "TASK-1247 phần 2: mất kết nối lúc tải màn hình hoặc danh sách thì hiện câu MSG-CHUNG-35 và nút Tải lại, bấm thì đọc lại đúng thứ vừa lỗi; lỗi khác giữ câu và nút cũ; áp cho mọi màn dùng component chung, gồm màn của FIN-01, FIN-03, FIN-13 (mục 2.3, FIN-01 mục 6 dòng 17, MSG-CHUNG-35)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -34,7 +38,10 @@ user_story:
       - "Tệp tài khoản mới của BA có 195 tài khoản (71 cấp 1, 114 cấp 2, 10 cấp 3), 18 cột, đủ 4131, 4132, 5111, 5113, 5211 đến 5213; BA đính ngày 17/12/2026, đã nạp bằng migration."
       - "Thông báo kiểm soát chưa có loại cho việc đổi mức kiểm soát lập tay; báo cáo ngoại lệ hằng tháng chưa có mục của FIN-02."
       - "Figma chưa có khung cho chi tiết tài khoản, xuất Excel, trạng thái không tìm thấy, Dùng lại, hộp xác nhận ngừng dùng và xóa; BA trả lời 16/12/2026: làm theo đặc tả (chi tiết là bảng mở bên phải từ cây, hộp xác nhận chung QT-93, nút Dùng lại cạnh Ngừng dùng, câu báo lấy đúng chữ 4.1)."
-    last_verified: 2026-12-15
+      - "TASK-1247 phần 2: locale account còn chữ trước bản 4ff10ef; ô Trạng thái chưa có Tất cả và lệnh đọc cây chưa nhận trạng thái Tất cả; sau ngừng dùng, dùng lại ô lọc không chuyển theo nên dòng rời cây."
+      - "TASK-1247 phần 2: lệnh sửa tài khoản chỉ hỏi mật khẩu khi bỏ Khóa ghi sổ, đổi mức kiểm soát lập tay lưu thẳng; lỗi trùng số hiệu chưa gửi số hiệu."
+      - "TASK-1247 phần 2: component chung ErrorState không phân biệt mất kết nối với lỗi khác."
+    last_verified: 2026-12-24
 ```
 
 ## Open questions for PO
@@ -76,4 +83,10 @@ user_story:
 11. **(đã trả lời 17/12/2026, đã làm) issue #14 ở finny-tai-lieu-ba: nâng mức theo tài khoản dùng chung có nêu số hiệu tài khoản riêng của công ty khác không.**
     Trả lời: lựa chọn 2. Vẫn nâng mọi công ty; hộp xác nhận và mỗi tin gửi Tổng giám đốc chỉ nêu số hiệu người xem có quyền Xem, tài khoản riêng của công ty khác ghi "và N tài khoản của công ty khác"; nút "Nâng và lưu", "Không". Báo cáo ngoại lệ hằng tháng theo cùng cách khi FIN-02 có báo cáo đó (chưa có, xem gap ở trên). Case H20.
 
-Last synced: 2026-12-17
+12. **(BA đã trả lời, làm ở TASK-1247 phần 2) Issue #81 ở finny-tai-lieu-ba: một lần lưu vừa bỏ Khóa ghi sổ vừa đổi mức kiểm soát lập tay thì hỏi mật khẩu thế nào.**
+    Trả lời: hỏi một lần, với câu của bỏ Khóa ghi sổ; nhập sai hoặc bấm Đóng thì không lưu thay đổi nào. Đúng như code đang làm, thêm case H30, R37.
+
+13. **(BA đã trả lời) Issue #89 ở finny-tai-lieu-ba: thêm tài khoản con với mức kiểm soát chặt hơn cấp trên có phải nhập lại mật khẩu không.**
+    Trả lời: không hỏi, chỉ hỏi khi sửa mức của tài khoản đã có. Đúng như code đang làm (case E20).
+
+Last synced: 2026-12-24

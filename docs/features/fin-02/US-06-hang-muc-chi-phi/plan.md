@@ -41,3 +41,7 @@
 ## TASK-1247 (23/12/2026)
 
 Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 22 (câu 2c của nhóm CP, NS, case R60).
+
+## TASK-1247, phần 2 (24/12/2026)
+
+Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 38 (câu "Còn thiếu lý do không được trừ" ở 4.9 ngoại lệ 2a và Dùng lại 3a; case R61, R62, R63, E30).

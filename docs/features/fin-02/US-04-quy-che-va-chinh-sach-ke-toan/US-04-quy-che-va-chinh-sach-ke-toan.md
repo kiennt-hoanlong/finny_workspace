@@ -5,12 +5,12 @@ user_story:
   title: "Quy chế hạch toán, lựa chọn chính sách kế toán, tham số kiểm soát và lựa chọn của Tổng giám đốc"
   status: DRAFT
   sources:
-    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.7; mục 4.2 nhánh 4e và luồng sửa nhánh 3a; docs/r0-fin-21.md mục 4.9 (bản 31d385b, 18/12/2026). Chữ của TASK-1247 đối chiếu docs/r0-fin-02.md bản fb1f16c, 23/12/2026"
+    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.7; mục 4.2 nhánh 4e và luồng sửa nhánh 3a; docs/r0-fin-21.md mục 4.9 (bản 31d385b, 18/12/2026). Chữ của TASK-1247 đối chiếu docs/r0-fin-02.md bản fb1f16c, 23/12/2026. TASK-1247 phần 2 đối chiếu docs/r0-fin-02.md bản 4ff10ef (23/12/2026)"
     sequence: "docs/product/release-0/fin-02/sequences.md#16-quy-chế-hạch-toán, #9-lựa-chọn-chính-sách-kế-toán, #10-tham-số-kiểm-soát-và-lựa-chọn-của-tổng-giám-đốc, #1-đề-nghị-chờ-tổng-giám-đốc-xác-nhận"
     database: "docs/product/release-0/fin-02/database.md, đợt 4 (accounting_regulations, replaced_files, accounting_policy_choices, company_control_settings); bảng đã tạo 16/12/2026"
     figma: "FIN-02 383:927 (4.7)"
   tasky: TASK-1220, TASK-1247
-  in_scope: "UC 4.7 cả năm luồng. Quy chế: bước 1 đến 3, ngoại lệ Quy chế 3a đến 3g, kiểm thêm 1, 6. Lựa chọn chính sách: bước 1 đến 5, ngoại lệ 1a, 4a, 5a, 5c, 5d, 5e; 11 lựa chọn: 10 dòng của Bảng 4.7b và dòng Hàng về chưa có hóa đơn đặt sau dòng 3 (issue #28); lựa chọn 1 và 10 cố định, không có nút Sửa (issue #26, QT-91 f); dòng 4 nhập số tiền, dòng 5 nhập số nguyên 1 đến 36, các dòng còn lại là chữ tối đa 500 ký tự (issue #26); hàm trả giá trị đang có hiệu lực của một năm cho phân hệ khác, kể cả giá trị đề xuất khi năm chưa áp dụng (QT-36 f). Tham số kiểm soát: bước 1 đến 4, ngoại lệ Tham số 3a, 3b, 4a, 4b, 4c, kiểm thêm 5; loại đề nghị Đổi tham số kiểm soát trên màn hình Xác nhận của Tổng giám đốc của story 3 (FIN-21 UC 4.9). Lựa chọn của Tổng giám đốc: bước 1 đến 3, ngoại lệ 2a, 3a, 3b, kiểm thêm 4; Số ngày nhắc lại thay hằng số 5 ngày ở việc nhắc đề nghị chờ Tổng giám đốc (story 3) và nhắc đổi mã đối tác chờ duyệt (FIN-03 QT-24.2 a, QT-24.4 b). Thông báo kiểm soát của Bảng 3.1 cho đổi lựa chọn khác giá trị nạp sẵn, đổi tham số, đổi lựa chọn của Tổng giám đốc (QT-84 a, b, j). Mục Chính sách kế toán ở trang Lối vào Danh mục. Phần để lại của US-01: hộp cảnh báo thiếu quy chế chủ đề Tài khoản khi thêm tài khoản (UC 4.2 nhánh 4e, QT-12, kiểm thêm 2), bỏ Khóa ghi sổ phải chọn quy chế làm căn cứ (luồng sửa nhánh 3a, QT-11 c, QT-63 f), khóa ngoại accounts.unlockRegulationId; quy chế đang là căn cứ bỏ Khóa ghi sổ được xử lý như quy chế đang được lựa chọn chính sách dẫn chiếu (issue #27). Tám phần Figma chưa vẽ làm theo cách bố trí dev ghi ở issue #28."
+  in_scope: "UC 4.7 cả năm luồng. Quy chế: bước 1 đến 3, ngoại lệ Quy chế 3a đến 3g, kiểm thêm 1, 6. Lựa chọn chính sách: bước 1 đến 5, ngoại lệ 1a, 4a, 5a, 5c, 5d, 5e; 11 lựa chọn: 10 dòng của Bảng 4.7b và dòng Hàng về chưa có hóa đơn đặt sau dòng 3 (issue #28); lựa chọn 1 và 10 cố định, không có nút Sửa (issue #26, QT-91 f); dòng 4 nhập số tiền, dòng 5 nhập số nguyên 1 đến 36, các dòng còn lại là chữ tối đa 500 ký tự (issue #26); hàm trả giá trị đang có hiệu lực của một năm cho phân hệ khác, kể cả giá trị đề xuất khi năm chưa áp dụng (QT-36 f). Tham số kiểm soát: bước 1 đến 4, ngoại lệ Tham số 3a, 3b, 4a, 4b, 4c, kiểm thêm 5; loại đề nghị Đổi tham số kiểm soát trên màn hình Xác nhận của Tổng giám đốc của story 3 (FIN-21 UC 4.9). Lựa chọn của Tổng giám đốc: bước 1 đến 3, ngoại lệ 2a, 3a, 3b, kiểm thêm 4; Số ngày nhắc lại thay hằng số 5 ngày ở việc nhắc đề nghị chờ Tổng giám đốc (story 3) và nhắc đổi mã đối tác chờ duyệt (FIN-03 QT-24.2 a, QT-24.4 b). Thông báo kiểm soát của Bảng 3.1 cho đổi lựa chọn khác giá trị nạp sẵn, đổi tham số, đổi lựa chọn của Tổng giám đốc (QT-84 a, b, j). Mục Chính sách kế toán ở trang Lối vào Danh mục. Phần để lại của US-01: hộp cảnh báo thiếu quy chế chủ đề Tài khoản khi thêm tài khoản (UC 4.2 nhánh 4e, QT-12, kiểm thêm 2), bỏ Khóa ghi sổ phải chọn quy chế làm căn cứ (luồng sửa nhánh 3a, QT-11 c, QT-63 f), khóa ngoại accounts.unlockRegulationId; quy chế đang là căn cứ bỏ Khóa ghi sổ được xử lý như quy chế đang được lựa chọn chính sách dẫn chiếu (issue #27). Tám phần Figma chưa vẽ làm theo cách bố trí dev ghi ở issue #28. TASK-1247 phần 2 (24/12/2026, đặc tả bản 4ff10ef): câu lọc không ra quy chế, nhãn Pháp nhân, câu trùng số văn bản, câu căn cứ bỏ khóa của nhiều tài khoản, ô báo năm chưa áp dụng theo quyền, giới hạn 500 ký tự của lựa chọn kiểu chữ, câu hộp mật khẩu và tin khi bỏ Khóa ghi sổ, mất kết nối lúc tải tệp văn bản đã ký."
   out_of_scope: "Khóa mọi lựa chọn của năm khi năm đã có bút toán ghi sổ (ngoại lệ 5b, QT-36 a): chưa có bút toán, ghi vào mục Việc để lại của index. Báo cáo ngoại lệ hằng tháng (QT-85): story này chỉ ghi nhật ký đủ để báo cáo đọc sau. Nơi dùng hai tham số: hạn khóa kỳ và thông báo quá hạn (QT-86), nhắc điền ngày phát hành mỗi tuần (QT-87 e): story 5. Cảnh báo thiếu quy chế chủ đề Chứng từ (QT-45): story 8. Khóa ô Đổi chính sách cho vai trò Quản trị ở ma trận quyền (kiểm thêm 3): đã có ở FIN-01. Tin Lark: gửi qua email như các tin khác cho tới khi nối Lark. Bố trí tablet, điện thoại."
   depends_on: [US-01-he-thong-tai-khoan, US-02-nam-tai-chinh-va-ky, US-03-loai-tien-va-nguon-tien (bảng đề nghị, hộp gửi chung, màn hình Xác nhận của Tổng giám đốc, kho tệp), FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan, FIN-01 US-04-cai-dat-ban-dau-va-thong-bao]
   acceptance_criteria:
@@ -25,6 +25,10 @@ user_story:
     - "Đề nghị chờ Tổng giám đốc và yêu cầu đổi mã đối tác chờ duyệt được nhắc lại theo Số ngày nhắc lại của công ty của đề nghị, đổi số ngày thì lần nhắc sau theo số mới (Tham số 4b, Bảng 4.7e dòng 2, QT-83 f, FIN-03 QT-24.2 a)"
     - "Thêm tài khoản khi công ty chưa có quy chế chủ đề Tài khoản thì hiện hộp chọn Vẫn lưu hoặc Khai báo quy chế, có quy chế rồi thì không hiện; bỏ Khóa ghi sổ phải chọn quy chế làm căn cứ, tài khoản dùng chung chọn quy chế của Hoàn Long, thiếu thì chặn đúng câu (UC 4.2 nhánh 4e, luồng sửa 3a, QT-11 c, QT-12, QT-63 f, kiểm thêm 2)"
     - "TASK-1247: hộp hỏi xóa quy chế và câu thiếu lý do khi đổi lựa chọn chính sách, khi đổi tham số ghi đúng chữ của đặc tả bản fb1f16c, 23/12/2026, chỉ đổi chữ; dòng ghi chú hộp gửi khi đổi tham số kiểm soát cũng theo bản đó (Quy chế bước 3, 5e, Tham số 3a, QT-93 d, Bảng 3.3 dòng 7)"
+    - "TASK-1247 phần 2: chữ theo đặc tả bản 4ff10ef: câu lọc không ra quy chế, nhãn Pháp nhân ở biểu mẫu quy chế, câu trùng số văn bản nêu số văn bản và pháp nhân, câu quy chế không làm căn cứ được (QT-93 j, Bảng 4.7a dòng 1, Quy chế 3a MSG-CHUNG-24, QT-11 c)"
+    - "TASK-1247 phần 2: quy chế là căn cứ bỏ Khóa ghi sổ của nhiều tài khoản thì câu không xóa được nêu tài khoản số nhỏ nhất và số tài khoản còn lại; người không có quyền Đổi chính sách không thấy câu Bấm Áp dụng cho năm để dùng; ô giá trị kiểu chữ của lựa chọn dừng ở 500 ký tự, dán quá dài thì cắt và báo dưới ô, lệnh gửi thẳng quá dài bị từ chối đúng câu (Quy chế 3b, Lựa chọn 3, Bảng 4.7b, MSG-CHUNG-20, 21)"
+    - "TASK-1247 phần 2: bỏ Khóa ghi sổ: hộp nhập lại mật khẩu ghi câu của việc bỏ khóa ghi sổ; tin gửi Tổng giám đốc không ghi số văn bản quy chế (mục 2.3 dòng 13, Bảng 3.1 dòng 10, issue #30)"
+    - "TASK-1247 phần 2: mất kết nối lúc tải tệp văn bản đã ký thì dưới ô tệp hiện câu MSG-CHUNG-35 và nút Tải lại, bấm thì ô tệp về trống để chọn lại, không tự gửi lại tệp (FIN-01 mục 6 dòng 17)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -37,14 +41,14 @@ user_story:
       - "database.md còn ghi giá trị nạp sẵn cũ của Tỷ giá giao dịch thực tế và Hàng về chưa có hóa đơn; cập nhật theo Bảng 4.7b và issue #28 ở /plan. Enum AccountingPolicyKey đã đủ 11 mã."
       - "Figma 4.7 thiếu tám phần, BA chốt làm ngay theo bố trí dev ghi ở issue #28; hộp sửa tham số trên Figma còn ô Lý do, làm theo đặc tả. Biểu đồ 16 và 10 trong sequences.md đã bổ sung nhánh 3f, 3g và chỗ nhập lý do theo bản đặc tả mới."
       - "TASK-1247: câu hộp hỏi xóa quy chế và hai câu thiếu lý do trong locale accounting-policy còn chữ trước bản fb1f16c; dòng ghi chú hộp gửi khi đổi tham số cũng còn chữ cũ."
-    last_verified: 2026-12-23
+      - "TASK-1247 phần 2: locale accounting-policy còn chữ trước bản 4ff10ef; lỗi trùng số văn bản chưa gửi số văn bản và tên pháp nhân; câu căn cứ bỏ khóa nối mọi số hiệu bằng dấu phẩy; ô báo năm chưa áp dụng hiện đủ ba câu cho mọi người; ô giá trị kiểu chữ chưa giới hạn lúc gõ."
+      - "TASK-1247 phần 2: mẫu tin bỏ Khóa ghi sổ còn ghi số văn bản khi số đúng mẫu (phương án A của issue #30); hộp mật khẩu lúc bỏ khóa hiện câu mặc định."
+    last_verified: 2026-12-24
 ```
 
 ## Open questions for PO
 
-1. **(non-blocking) Issue #30 ở finny-tai-lieu-ba: số văn bản quy chế có gạch chéo có được ghi vào thông báo kiểm soát bỏ Khóa ghi sổ không.**
-   Why it matters: QT-84 d chỉ cho mã gồm chữ, số, gạch nối vào tin, nhưng câu mẫu Bảng 3.1 dòng 10 ghi "01/2027/QC-HL".
-   Best guess: riêng số văn bản dùng mẫu rộng hơn (thêm gạch chéo, dấu chấm, tối đa 50 ký tự); dev làm theo cách này trong lúc chờ.
+None
 
 Đã trả lời:
 
@@ -54,5 +58,9 @@ user_story:
    Trả lời: không xóa được, khóa ba ô khi sửa, sửa thì vào báo cáo ngoại lệ. Câu báo riêng (chữ ở issue); quy chế có cả hai loại dẫn chiếu thì dùng câu 3b trước.
 3. **(đã trả lời 18/12/2026) Issue #28 ở finny-tai-lieu-ba: phần Figma chưa vẽ và chỗ lệch.**
    Trả lời: làm ngay tám phần theo bố trí dev ghi; ô báo năm chưa áp dụng dùng chữ BA sửa. Giữ dòng Hàng về chưa có hóa đơn như Figma (11 lựa chọn; giá trị nạp sẵn và căn cứ ở issue), giá trị nạp sẵn của lựa chọn 1 theo Bảng 4.7b. Hộp sửa tham số khi đang Bật không có ô Lý do; tiêu đề thẻ đếm theo số thật.
+4. **(đã trả lời 18/12/2026, làm ở TASK-1247 phần 2) Issue #30 ở finny-tai-lieu-ba: số văn bản quy chế có được ghi vào thông báo kiểm soát bỏ Khóa ghi sổ không.**
+   Trả lời: chọn B, tin không ghi số văn bản; câu theo Bảng 3.1 dòng 10 của bản 4ff10ef. Code đang theo phương án A, sửa ở việc 32 của [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247, phần 2; case H65 thay H53.
+5. **(đã trả lời 23/12/2026) Issue #76 ở finny-tai-lieu-ba: dòng ghi chú của hộp gửi Tổng giám đốc xác nhận nằm dưới ô Tệp căn cứ, ngay trên hai nút.** App đã đúng (case H62), không phải sửa code.
+6. **(BA đã trả lời, làm ở TASK-1247 phần 2) Issue #81 ở finny-tai-lieu-ba: một lần lưu vừa bỏ Khóa ghi sổ vừa đổi mức kiểm soát lập tay thì hỏi mật khẩu thế nào.** Trả lời: hỏi một lần, với câu của bỏ Khóa ghi sổ; nhập sai hoặc bấm Đóng thì không lưu thay đổi nào. Đúng như code đang làm; case US-01 H30, R37.
 
-Last synced: 2026-12-23
+Last synced: 2026-12-24
