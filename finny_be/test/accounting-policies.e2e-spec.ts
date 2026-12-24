@@ -50,8 +50,12 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     policyYearSchema.parse(
       (await app.api.get(`/accounting-policies/${fiscalYearId}`, { token: session.token })).data,
     );
-  const apply = (session: ISession, fiscalYearId: string): Promise<IReply> =>
-    app.api.post(`/accounting-policies/${fiscalYearId}/apply`, { ...session, ip: IP });
+  const apply = (session: ISession, fiscalYearId: string, body?: object): Promise<IReply> =>
+    app.api.post(`/accounting-policies/${fiscalYearId}/apply`, {
+      ...session,
+      ip: IP,
+      ...(body === undefined ? {} : { body }),
+    });
   const edit = (session: ISession, fiscalYearId: string, body: object): Promise<IReply> =>
     app.api.patch(`/accounting-policies/${fiscalYearId}/${ToolAllocationMaxMonths}`, {
       ...session,
@@ -158,6 +162,127 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     expect(
       await app.prisma.notificationOutbox.count({ where: { kind: 'CONTROL_POLICY_CHANGED' } }),
     ).toBe(1);
+  });
+
+  describe('applying the values of the screen (bước 3, issue #88)', () => {
+    const { FixedAssetThreshold, CashFlowMethod } = EAccountingPolicyKey;
+    const threshold = (regulationId: string | null, value = '20000000') => ({
+      key: FixedAssetThreshold,
+      value,
+      legalBasis: 'Quy chế 03/2027/QC-HL',
+      regulationId,
+      reason: 'Tài sản nhỏ',
+    });
+    const months = (regulationId: string | null, value = '24') => ({
+      ...threshold(regulationId, value),
+      key: ToolAllocationMaxMonths,
+    });
+    const valueOf = async (fiscalYearId: string, key: string) =>
+      (await read(ktt, fiscalYearId)).choices.find((choice) => choice.key === key)?.value;
+    const countNotices = () =>
+      app.prisma.notificationOutbox.count({ where: { kind: 'CONTROL_POLICY_CHANGED' } });
+    const logLines = () => app.prisma.auditLog.count({ where: { action: 'CHANGE_POLICY' } });
+
+    it('H30, H32: saves what is on the screen, a line of the log and a notice for each change', async () => {
+      const ground = await regulation(group.hoanLong.id);
+      const linesBefore = await logLines();
+
+      const reply = await apply(ktt, year2027, {
+        choices: [threshold(ground.id), months(ground.id)],
+      });
+
+      expect(reply.status).toBe(200);
+      expect(await valueOf(year2027, FixedAssetThreshold)).toBe('20000000');
+      expect(await valueOf(year2027, ToolAllocationMaxMonths)).toBe('24');
+      expect((await logLines()) - linesBefore).toBe(3);
+      expect(await countNotices()).toBe(2);
+    });
+
+    it('E81: the next year keeps a value off the law without telling it again', async () => {
+      const ground = await regulation(group.hoanLong.id);
+      await apply(ktt, year2027, { choices: [threshold(ground.id)] });
+      const year2028 = await openYear(group.hoanLong.id, 2028);
+
+      expect((await apply(ktt, year2028, { choices: [threshold(ground.id)] })).status).toBe(200);
+      expect(await valueOf(year2028, FixedAssetThreshold)).toBe('20000000');
+      expect(await countNotices()).toBe(1);
+    });
+
+    it('E82: no body, an empty one and an empty list apply what is suggested', async () => {
+      const others = [
+        await openYear(group.hoanLong.id, 2028),
+        await openYear(group.hoanLong.id, 2029),
+      ];
+
+      const replies = [
+        await apply(ktt, year2027),
+        await apply(ktt, others[0] ?? '', {}),
+        await apply(ktt, others[1] ?? '', { choices: [] }),
+      ];
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200, 200]);
+      expect(await app.prisma.accountingPolicyChoice.count()).toBe(33);
+    });
+
+    it('E85: of two at once with different values, one is saved whole', async () => {
+      const ground = await regulation(group.hoanLong.id);
+
+      const replies = await Promise.all([
+        apply(ktt, year2027, { choices: [threshold(ground.id, '20000000')] }),
+        apply(ktt, year2027, { choices: [threshold(ground.id, '25000000')] }),
+      ]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+      const winner = replies[0]?.status === 200 ? '20000000' : '25000000';
+      expect(await valueOf(year2027, FixedAssetThreshold)).toBe(winner);
+      expect(await countNotices()).toBe(1);
+      expect(await app.prisma.accountingPolicyChoice.count()).toBe(11);
+    });
+
+    it('R35 to R40, R42, R43: refuses every wrong value at once, and nothing is saved', async () => {
+      const ofMindra = await regulation(group.mindra.id);
+      const ground = await regulation(group.hoanLong.id);
+      const linesBefore = await logLines();
+
+      const wrong = await apply(ktt, year2027, {
+        choices: [
+          threshold(null),
+          months(ground.id, '37'),
+          { ...months(ground.id, 'Khi dùng ngay'), key: EAccountingPolicyKey.ToolExpenseAtOnce },
+        ],
+      });
+      const foreign = await apply(ktt, year2027, { choices: [threshold(ofMindra.id)] });
+      const fixed = await apply(ktt, year2027, {
+        choices: [{ ...threshold(ground.id, 'Gián tiếp'), key: CashFlowMethod }],
+      });
+      const unknown = await apply(ktt, year2027, {
+        choices: [{ ...threshold(ground.id), key: 'NOT_A_CHOICE' }],
+      });
+      const twice = await apply(ktt, year2027, {
+        choices: [threshold(ground.id), threshold(ground.id, '25000000')],
+      });
+
+      expect(
+        fieldsRejectedSchema.parse(wrong.body).fieldErrors.map(({ field, code }) => [field, code]),
+      ).toEqual([
+        [`choices.${FixedAssetThreshold}.regulationId`, EApiErrorCode.PolicyRegulationRequired],
+        [`choices.${ToolAllocationMaxMonths}.value`, EApiErrorCode.PolicyMonthsOutOfRange],
+      ]);
+      expect(fieldsRejectedSchema.parse(foreign.body).fieldErrors[0]).toMatchObject({
+        field: `choices.${FixedAssetThreshold}.regulationId`,
+        code: EApiErrorCode.PolicyRegulationRequired,
+      });
+      expect([fixed.status, fixed.code]).toEqual([409, EApiErrorCode.PolicyFixed]);
+      expect([unknown.status, twice.status]).toEqual([400, 400]);
+      expect(await app.prisma.accountingPolicyChoice.count()).toBe(0);
+      expect(await logLines()).toBe(linesBefore);
+      expect(await countNotices()).toBe(0);
+
+      await apply(ktt, year2027);
+      const again = await apply(ktt, year2027, { choices: [threshold(ground.id)] });
+      expect(again.code).toBe(EApiErrorCode.PolicyYearAlreadyApplied);
+      expect(await valueOf(year2027, FixedAssetThreshold)).toBe('30000000');
+    });
   });
 
   it('H12 the next year suggests the values the year before applied', async () => {

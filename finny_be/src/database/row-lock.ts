@@ -49,13 +49,18 @@ const ROW_FOR_UPDATE = {
 
 export type TLockedTable = keyof typeof ROW_FOR_UPDATE;
 
+/** From here on, a row somebody else holds is waited for this long, each time, then given up. */
+export const limitLockWait = async (tx: Prisma.TransactionClient): Promise<void> => {
+  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
+};
+
 /** Holds one row of a catalogue until the transaction ends. A row not there locks nothing. */
 export const lockRow = async (
   tx: Prisma.TransactionClient,
   table: TLockedTable,
   id: string,
 ): Promise<void> => {
-  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
+  await limitLockWait(tx);
   await tx.$queryRaw(ROW_FOR_UPDATE[table](id));
 };
 
@@ -74,7 +79,8 @@ const toBusyError = (error: unknown): unknown =>
 
 /**
  * `prisma.serializable` for a rule that reads the books, then writes a row of FIN-02 (US-12): the
- * one exception to "only `tx` in the callback". `work` calls `lockRow` first, then asks
+ * one exception to "only `tx` in the callback". `work` calls `lockRow` first (or `limitLockWait`, then
+ * locks rows of its own), then asks
  * `CatalogueUsageService` through the PrismaService, OUTSIDE `tx`: the snapshot of `tx` is older
  * than the wait for the lock, so what was posted meanwhile stays unseen in it. That read writes
  * nothing, and is true until the end: whoever posts to the row waits for the lock, then reads the

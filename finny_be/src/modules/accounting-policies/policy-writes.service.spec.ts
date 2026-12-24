@@ -7,6 +7,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { LedgerCatalogService } from '../journal/ledger-catalog.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PolicyReadsService } from './policy-reads.service';
@@ -27,6 +28,7 @@ const stored = {
 
 describe('PolicyWritesService', () => {
   const tx = {
+    $executeRaw: jest.fn(),
     accountingPolicyChoice: { count: jest.fn(), createMany: jest.fn(), updateMany: jest.fn() },
   };
   const prisma = {
@@ -37,7 +39,9 @@ describe('PolicyWritesService', () => {
     findStoredChoice: jest.fn(),
     findSuggested: jest.fn(),
     findYear: jest.fn(),
+    hasPostedEntry: jest.fn(),
   };
+  const ledgerCatalog = { readYearPeriods: jest.fn(), lockPeriodsForChange: jest.fn() };
   const regulations = { isOfCompany: jest.fn() };
   const auditLog = { record: jest.fn() };
   const recipients = { findForCatalogueChange: jest.fn() };
@@ -51,6 +55,7 @@ describe('PolicyWritesService', () => {
     recipients as unknown as ControlRecipientsService,
     notifications as unknown as NotificationsService,
     permissions as unknown as PermissionsService,
+    ledgerCatalog as unknown as LedgerCatalogService,
   );
   const failureOf = async (promise: Promise<unknown>): Promise<AppException | undefined> => {
     try {
@@ -70,6 +75,8 @@ describe('PolicyWritesService', () => {
     reads.findStoredChoice.mockResolvedValue(stored);
     reads.findSuggested.mockResolvedValue(composeSuggestedChoices(null));
     reads.findYear.mockResolvedValue({ fiscalYearId: 'fy-2027' });
+    reads.hasPostedEntry.mockResolvedValue(false);
+    ledgerCatalog.readYearPeriods.mockResolvedValue([{ id: 'p-01' }, { id: 'p-02' }]);
     regulations.isOfCompany.mockResolvedValue(true);
     tx.accountingPolicyChoice.count.mockResolvedValue(0);
     tx.accountingPolicyChoice.updateMany.mockResolvedValue({ count: 1 });
@@ -80,7 +87,7 @@ describe('PolicyWritesService', () => {
 
   describe('apply', () => {
     it('H11: saves the 11 suggested choices of the year and logs it, telling nobody', async () => {
-      await service.apply(user, 'fy-2027', context);
+      await service.apply(user, 'fy-2027', {}, context);
 
       const [[{ data }]] = tx.accountingPolicyChoice.createMany.mock.calls as [
         [{ data: { policyKey: string }[] }],
@@ -93,7 +100,7 @@ describe('PolicyWritesService', () => {
     it('R34: a year applied already is not applied again', async () => {
       tx.accountingPolicyChoice.count.mockResolvedValue(11);
 
-      const failure = await failureOf(service.apply(user, 'fy-2027', context));
+      const failure = await failureOf(service.apply(user, 'fy-2027', {}, context));
 
       expect(failure?.code).toBe(EApiErrorCode.PolicyYearAlreadyApplied);
       expect(tx.accountingPolicyChoice.createMany).not.toHaveBeenCalled();
@@ -104,7 +111,7 @@ describe('PolicyWritesService', () => {
         new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'x' }),
       );
 
-      const failure = await failureOf(service.apply(user, 'fy-2027', context));
+      const failure = await failureOf(service.apply(user, 'fy-2027', {}, context));
 
       expect(failure?.code).toBe(EApiErrorCode.PolicyYearAlreadyApplied);
     });
@@ -114,9 +121,112 @@ describe('PolicyWritesService', () => {
         composeSuggestedChoices([{ ...stored, value: '24', reason: 'x' }]),
       );
 
-      const failure = await failureOf(service.apply(user, 'fy-2027', context));
+      const failure = await failureOf(service.apply(user, 'fy-2027', {}, context));
 
       expect(failure?.code).toBe(EApiErrorCode.PolicyRegulationRequired);
+    });
+  });
+
+  describe('apply with the values on the screen (bước 3)', () => {
+    const { FixedAssetThreshold } = EAccountingPolicyKey;
+    const threshold = {
+      key: FixedAssetThreshold,
+      value: '20000000',
+      legalBasis: 'Quy chế 01/2027/QC-HL',
+      regulationId: 'qc-1',
+      reason: 'Tài sản nhỏ',
+    };
+    const auditEntries = () =>
+      (auditLog.record.mock.calls as [unknown, unknown, { before: unknown; after: unknown }[]][])
+        .flatMap(([, , entries]) => entries)
+        .map(({ before, after }) => ({ before, after }));
+
+    it('H30, H32: keeps what was typed, logs it beside the application and tells the CEO', async () => {
+      await service.apply(user, 'fy-2027', { choices: [threshold] }, context);
+
+      const [[{ data }]] = tx.accountingPolicyChoice.createMany.mock.calls as [
+        [{ data: { policyKey: string; value: string; regulationId: string | null }[] }],
+      ];
+      expect(data).toHaveLength(11);
+      expect(data.find(({ policyKey }) => policyKey === FixedAssetThreshold)).toMatchObject({
+        value: '20000000',
+        regulationId: 'qc-1',
+      });
+      const [applied, changed, ...others] = auditEntries();
+      expect(applied?.before).toBeNull();
+      expect(changed).toMatchObject({
+        before: { key: FixedAssetThreshold, value: '30000000' },
+        after: { key: FixedAssetThreshold, value: '20000000' },
+      });
+      expect(others).toEqual([]);
+      expect(notifications.recordForAll).toHaveBeenCalledTimes(1);
+      expect(notifications.dispatchAll).toHaveBeenCalledWith(['n-1']);
+    });
+
+    it('E81: a value off the law carried from the year before is not told again', async () => {
+      reads.findSuggested.mockResolvedValue(composeSuggestedChoices([threshold]));
+
+      await service.apply(user, 'fy-2027', { choices: [threshold] }, context);
+
+      expect(auditEntries()).toHaveLength(1);
+      expect(notifications.recordForAll).not.toHaveBeenCalled();
+    });
+
+    it('E80: back to the value by law, logged and told to nobody', async () => {
+      reads.findSuggested.mockResolvedValue(composeSuggestedChoices([threshold]));
+
+      await service.apply(
+        user,
+        'fy-2027',
+        { choices: [{ ...threshold, value: '30000000', regulationId: null, reason: null }] },
+        context,
+      );
+
+      expect(auditEntries()[1]).toMatchObject({
+        before: { value: '20000000' },
+        after: { value: '30000000', regulationId: null },
+      });
+      expect(notifications.recordForAll).not.toHaveBeenCalled();
+    });
+
+    it('R40, R43: names every choice and field refused at once, saves nothing', async () => {
+      regulations.isOfCompany.mockImplementation((_tx: unknown, id: string) =>
+        Promise.resolve(id !== 'qc-md'),
+      );
+
+      const failure = await failureOf(
+        service.apply(
+          user,
+          'fy-2027',
+          {
+            choices: [
+              { ...threshold, regulationId: 'qc-md' },
+              { ...stored, value: '37' },
+            ],
+          },
+          context,
+        ),
+      );
+
+      expect(failure?.fieldErrors?.map(({ field, code }) => [field, code])).toEqual([
+        [`choices.${ToolAllocationMaxMonths}.value`, EApiErrorCode.PolicyMonthsOutOfRange],
+        [`choices.${FixedAssetThreshold}.regulationId`, EApiErrorCode.PolicyRegulationRequired],
+      ]);
+      expect(tx.accountingPolicyChoice.createMany).not.toHaveBeenCalled();
+      expect(notifications.recordForAll).not.toHaveBeenCalled();
+    });
+
+    it('R43: dòng 10 sent with another value is refused, sent as it is does nothing', async () => {
+      const cashFlow = composeSuggestedChoices(null).find(({ key }) => key === CashFlowMethod);
+      if (!cashFlow) throw new Error('No such choice');
+
+      const failure = await failureOf(
+        service.apply(user, 'fy-2027', { choices: [{ ...cashFlow, value: 'Gián tiếp' }] }, context),
+      );
+      await service.apply(user, 'fy-2027', { choices: [cashFlow] }, context);
+
+      expect(failure?.code).toBe(EApiErrorCode.PolicyFixed);
+      expect(auditEntries()).toHaveLength(1);
     });
   });
 
@@ -178,6 +288,21 @@ describe('PolicyWritesService', () => {
       );
 
       expect(failure?.code).toBe(EApiErrorCode.PolicyFixed);
+    });
+
+    it('R41 (5b): a year with a posted entry is refused, naming it and the next one', async () => {
+      reads.hasPostedEntry.mockResolvedValue(true);
+
+      const failure = await failureOf(
+        service.update(user, 'fy-2027', ToolAllocationMaxMonths, offLaw, context),
+      );
+
+      expect(failure).toMatchObject({
+        code: EApiErrorCode.PolicyYearLocked,
+        mentions: ['2027', '2028'],
+      });
+      expect(ledgerCatalog.lockPeriodsForChange).toHaveBeenCalledWith(tx, 'hl', ['p-01', 'p-02']);
+      expect(tx.accountingPolicyChoice.updateMany).not.toHaveBeenCalled();
     });
 
     it('R31: a year nobody applied takes no single change', async () => {

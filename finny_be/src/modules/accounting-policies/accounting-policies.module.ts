@@ -3,6 +3,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AccountingRegulationsModule } from '../accounting-regulations/accounting-regulations.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
+import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AccountingPoliciesController } from './accounting-policies.controller';
 import { PolicyReadsService } from './policy-reads.service';
@@ -19,6 +20,7 @@ import { PolicyWritesService } from './policy-writes.service';
     AccessControlModule,
     NotificationsModule,
     AccountingRegulationsModule,
+    JournalModule,
   ],
   controllers: [AccountingPoliciesController],
   providers: [PolicyReadsService, PolicyWritesService],

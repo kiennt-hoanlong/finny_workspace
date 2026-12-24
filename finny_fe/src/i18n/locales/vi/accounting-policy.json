@@ -77,6 +77,8 @@
     "count": "{{count}} lựa chọn · {{locked}} đã khóa",
     "notApplied": "Năm {{year}} chưa áp dụng lựa chọn chính sách. Đang hiện giá trị đề xuất. Bấm Áp dụng cho năm để dùng",
     "notAppliedReadOnly": "Năm {{year}} chưa áp dụng lựa chọn chính sách. Đang hiện giá trị đề xuất",
+    "applyFailed": "Áp dụng lựa chọn chính sách không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "missingFile": "Thiếu tệp",
     "apply": "Áp dụng cho năm",
     "fixed": "Không đổi được",
     "noRight": "Bạn không có quyền đổi chính sách kế toán tại {{company}}. Hãy liên hệ quản trị viên",
@@ -222,6 +224,7 @@
     "POLICY_FIXED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
     "POLICY_YEAR_ALREADY_APPLIED": "Năm này đã áp dụng lựa chọn chính sách. Hãy tải lại trang để xem bản mới nhất",
     "POLICY_YEAR_NOT_APPLIED": "Năm này chưa áp dụng lựa chọn chính sách. Hãy bấm Áp dụng cho năm trước",
+    "POLICY_YEAR_LOCKED": "Năm {{year}} đã có bút toán ghi sổ nên lựa chọn chính sách của năm không đổi được. Hãy khai báo giá trị mới cho năm {{nextYear}}",
     "CONTROL_VALUE_OUT_OF_RANGE": {
       "PERIOD_LOCK_DEADLINE_DAY": "Hạn khóa kỳ phải từ 1 đến 28. Hãy nhập lại",
       "FS_ISSUE_DEADLINE_DAYS": "Hạn điền ngày phát hành báo cáo tài chính phải từ 1 đến 90 ngày. Hãy nhập lại",

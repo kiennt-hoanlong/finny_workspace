@@ -24,7 +24,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { PolicyYearResponseDto, UpdatePolicyChoiceDto } from './dto/policy.dto';
+import { ApplyPolicyYearDto, PolicyYearResponseDto, UpdatePolicyChoiceDto } from './dto/policy.dto';
 import { PolicyReadsService } from './policy-reads.service';
 import { PolicyWritesService } from './policy-writes.service';
 
@@ -68,10 +68,11 @@ export class AccountingPoliciesController {
   @Post(':fiscalYearId/apply')
   apply(
     @Param('fiscalYearId', ParseUUIDPipe) fiscalYearId: string,
+    @Body() dto: ApplyPolicyYearDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IAccountingPolicyYear> {
-    return this.writes.apply(user, fiscalYearId, context);
+    return this.writes.apply(user, fiscalYearId, dto, context);
   }
 
   @ApiEnvelope(PolicyYearResponseDto)

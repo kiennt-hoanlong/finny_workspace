@@ -788,6 +788,8 @@ export const EApiErrorCode = {
   PolicyYearNotApplied: 'POLICY_YEAR_NOT_APPLIED',
   /** "Áp dụng cho năm" a second time. */
   PolicyYearAlreadyApplied: 'POLICY_YEAR_ALREADY_APPLIED',
+  /** 5b (QT-36 a): applied, with an entry posted in the year (mentions: the year, the next one). */
+  PolicyYearLocked: 'POLICY_YEAR_LOCKED',
   /** Tham số 3a. `mentions`: the setting key. */
   ControlValueOutOfRange: 'CONTROL_VALUE_OUT_OF_RANGE',
   /** Tham số 3a, confirmation off: no reason. */

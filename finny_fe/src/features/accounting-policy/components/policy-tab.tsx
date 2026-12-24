@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { usePermission } from '@/features/access';
+import { LeaveFormQuestion } from '@/features/approval';
 import { FISCAL_YEARS_PATH, useFiscalYearListQuery } from '@/features/fiscal-year';
 import { isApiError } from '@/lib';
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { useAccountingPolicyParams } from '../hooks';
+import { useLeaveQuestion } from '../use-leave-question';
 import styles from './accounting-policy.module.css';
 import { ControlSettingsSection } from './control-settings-section';
 import { PolicySections } from './policy-sections';
@@ -28,6 +30,7 @@ export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) =>
   const { t } = useTranslation('accountingPolicy');
   const years = useFiscalYearListQuery({});
   const [params, setParams] = useAccountingPolicyParams();
+  const leaving = useLeaveQuestion();
   const canOpenYear = usePermission(EAuditModule.Fin02, EPermissionAction.Create);
 
   if (years.isPending) return loading;
@@ -43,7 +46,8 @@ export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) =>
   const sorted = [...years.data].sort((a, b) => b.year - a.year);
   const yearId = sorted.find((item) => item.id === params.year)?.id ?? sorted[0]?.id ?? null;
   const handleYear = (event: ChangeEvent<HTMLSelectElement>): void => {
-    void setParams({ year: event.currentTarget.value });
+    const next = event.currentTarget.value;
+    leaving.ask(() => setParams({ year: next }));
   };
 
   return (
@@ -78,6 +82,7 @@ export const PolicyTab = ({ company, loading, renderError }: IPolicyTabProps) =>
           <ControlSettingsSection company={company} loading={loading} renderError={renderError} />
         </>
       )}
+      <LeaveFormQuestion {...leaving.question} />
     </div>
   );
 };

@@ -36,9 +36,9 @@ export const describeUnlockedAccounts = (
     ? t('error.REGULATION_REFERENCED_BY_ACCOUNTS', { documentNo, account, others })
     : t('error.REGULATION_REFERENCED_BY_ACCOUNT', { documentNo, account });
 
-/** What the backend says under a field of a policy choice (Lựa chọn bước 5), `name` the choice. */
+/** What is said under a field of a policy choice (Lựa chọn bước 5), `name` the choice. */
 export const getPolicyFieldErrorText = (
-  code: EApiErrorCode,
+  code: string,
   name: string,
   t: TFunction<'accountingPolicy'>,
 ): string => t(`error.${code}`, { name, max: POLICY_TEXT_MAX_LENGTH });
@@ -70,6 +70,10 @@ export const findPolicyErrorText = (
   if (hasErrorCode(error, EApiErrorCode.ControlValueOutOfRange)) {
     return t(`error.CONTROL_VALUE_OUT_OF_RANGE.${error.mentions[0] ?? ''}`);
   }
+  if (hasErrorCode(error, EApiErrorCode.PolicyYearLocked)) {
+    const [year = '', nextYear = ''] = error.mentions;
+    return t('error.POLICY_YEAR_LOCKED', { year, nextYear });
+  }
   if (hasErrorCode(error, EApiErrorCode.CeoOptionNotCeo)) {
     return t('error.CEO_OPTION_NOT_CEO', { company: error.mentions[0] ?? '' });
   }
@@ -90,4 +94,17 @@ export const findPolicyErrorText = (
   return isApiError(error) && error.fieldErrors.length > 0
     ? t(`error.${error.fieldErrors[0]?.code ?? ''}`)
     : tCommon(getErrorTextKey(error));
+};
+
+/**
+ * "Áp dụng cho năm" that failed. A failure half way undid it all, and says so (MSG-CHUNG-36); one
+ * with no answer from Finny does not know.
+ */
+export const findApplyErrorText = (
+  error: unknown,
+  t: TFunction<'accountingPolicy'>,
+  tCommon: TFunction<'common'>,
+): string => {
+  const text = findPolicyErrorText(error, t, tCommon);
+  return isApiError(error) && text === tCommon('error.unexpected') ? t('policy.applyFailed') : text;
 };

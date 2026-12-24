@@ -32,7 +32,8 @@ export const PolicySections = ({ fiscalYearId, ...props }: IPolicySectionsProps)
   }
   return (
     <>
-      <PolicyYearSection fiscalYearId={fiscalYearId} {...props} />
+      {/* The key drops what was typed for another year. */}
+      <PolicyYearSection key={fiscalYearId} fiscalYearId={fiscalYearId} {...props} />
       <ControlSettingsSection {...props} />
     </>
   );

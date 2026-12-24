@@ -1,4 +1,5 @@
 import {
+  EApiErrorCode,
   EPolicyValueKind,
   findPolicyDefinition,
   isPolicyValueAtLaw,
@@ -27,20 +28,22 @@ import {
 } from '@mindra-ui';
 
 import { formatPolicyValue, toPolicyFormValue, toPolicyInputValue } from '../format';
-import { useRegulationOptionsQuery, useUpdatePolicyChoiceMutation } from '../hooks';
+import { useRegulationOptionsQuery } from '../hooks';
 import { findPolicyErrorText, getPolicyFieldErrorText } from '../policy-error-text';
-import { policyChoiceFormSchema } from '../schemas';
+import { composePolicyChoiceFormSchema, toPolicyChoiceInput } from '../schemas';
 import styles from './accounting-policy.module.css';
 
-import type { IAccountingPolicyChoice } from '@finny/shared';
+import type { IAccountingPolicyChoice, IUpdatePolicyChoiceInput } from '@finny/shared';
 
 import type { TPolicyChoiceFormValues } from '../schemas';
 
 interface IPolicyChoiceDialogProps {
   choice: IAccountingPolicyChoice;
-  fiscalYearId: string;
   year: number;
-  onSaved: () => void;
+  /** Why the last save was refused, and whether one is under way: of an applied year only. */
+  error: unknown;
+  isSaving: boolean;
+  onSave: (input: IUpdatePolicyChoiceInput) => void;
   onCancel: () => void;
 }
 
@@ -67,16 +70,17 @@ const LABEL_KEYS = {
  */
 export const PolicyChoiceDialog = ({
   choice,
-  fiscalYearId,
   year,
-  onSaved,
+  error,
+  isSaving,
+  onSave,
   onCancel,
 }: IPolicyChoiceDialogProps) => {
   const { t } = useTranslation('accountingPolicy');
   const { t: tCommon } = useTranslation('common');
   const regulations = useRegulationOptionsQuery();
   const form = useForm<TPolicyChoiceFormValues>({
-    resolver: zodResolver(policyChoiceFormSchema),
+    resolver: zodResolver(composePolicyChoiceFormSchema(choice.key)),
     defaultValues: {
       value: toPolicyFormValue(choice.key, choice.value),
       legalBasis: choice.legalBasis,
@@ -84,7 +88,6 @@ export const PolicyChoiceDialog = ({
       reason: choice.reason ?? '',
     },
   });
-  const save = useUpdatePolicyChoiceMutation(onSaved);
   const [value, regulationId] = useWatch({
     control: form.control,
     name: ['value', 'regulationId'],
@@ -94,29 +97,20 @@ export const PolicyChoiceDialog = ({
   const isOffLaw = !isPolicyValueAtLaw(choice.key, toPolicyInputValue(choice.key, value));
   const suffixKey = SUFFIX_KEYS[definition.valueKind];
   const chosen = regulations.data?.find((item) => item.id === regulationId);
-  const serverErrors = getFieldErrors(save.error);
+  const serverErrors = getFieldErrors(error);
   const errorOf = (field: TField): string | undefined => {
     const own = form.formState.errors[field]?.message;
-    if (own) {
-      const key = own === 'validation.tooLong' ? 'error.tooLong' : 'error.required';
-      return t(key, { field: t(LABEL_KEYS[field]) });
+    if (own === 'validation.tooLong') return t('error.tooLong', { field: t(LABEL_KEYS[field]) });
+    const code = own ?? serverErrors.find((item) => item.field === field)?.code;
+    if (code === EApiErrorCode.FieldRequired) {
+      return t('error.required', { field: t(LABEL_KEYS[field]) });
     }
-    const server = serverErrors.find((item) => item.field === field);
-    return server ? getPolicyFieldErrorText(server.code, name, t) : undefined;
+    return code ? getPolicyFieldErrorText(code, name, t) : undefined;
   };
   const refusal =
-    save.error && serverErrors.length === 0 ? findPolicyErrorText(save.error, t, tCommon) : null;
+    error && serverErrors.length === 0 ? findPolicyErrorText(error, t, tCommon) : null;
   const handleSave = (values: TPolicyChoiceFormValues): void =>
-    save.mutate({
-      fiscalYearId,
-      key: choice.key,
-      input: {
-        value: toPolicyInputValue(choice.key, values.value),
-        legalBasis: values.legalBasis,
-        regulationId: values.regulationId || null,
-        reason: values.reason.trim() || null,
-      },
-    });
+    onSave(toPolicyChoiceInput(choice.key, values));
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onCancel}>
@@ -182,7 +176,7 @@ export const PolicyChoiceDialog = ({
           <Button onClick={onCancel} type="button" variant="outline">
             {t('action.cancel')}
           </Button>
-          <Button disabled={save.isPending} type="submit">
+          <Button disabled={isSaving} type="submit">
             {t('action.save')}
           </Button>
         </DialogFooter>

@@ -8,30 +8,32 @@ import {
   EPermissionAction,
   findPolicyDefinition,
   IAccountingPolicyYear,
+  IApplyPolicyYearInput,
   isPolicyValueAtLaw,
   IUpdatePolicyChoiceInput,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { limitLockWait, writeBehindRowLock } from '../../database/row-lock';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { LedgerCatalogService } from '../journal/ledger-catalog.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { IApplyPlan, planApply, regulationMissing, toStoredChoice } from './policy-apply.rules';
 import { IPolicyYearRow, PolicyReadsService } from './policy-reads.service';
-import {
-  composeStoredValue,
-  findApplyRefusal,
-  findChoiceErrors,
-  IStoredChoice,
-} from './policy.rules';
+import { findApplyRefusal, findChoiceErrors, IStoredChoice } from './policy.rules';
+
+type TClient = Prisma.TransactionClient;
 
 const CHANGE_POLICY = composePermissionCode(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
 
@@ -67,26 +69,37 @@ export class PolicyWritesService {
     private readonly recipients: ControlRecipientsService,
     private readonly notifications: NotificationsService,
     private readonly permissions: PermissionsService,
+    private readonly ledgerCatalog: LedgerCatalogService,
   ) {}
 
-  /** Lựa chọn bước 3: saves the suggestion; the unique index keeps one of two parallel clicks. */
+  /**
+   * Lựa chọn bước 3: saves the values on the screen, those suggested where none is sent, all of
+   * them or none; the unique index keeps one of two parallel clicks. Entries already posted do not
+   * stand in the way: they lock the choices from here on.
+   */
   async apply(
     user: IAuthUser,
     fiscalYearId: string,
+    input: IApplyPolicyYearInput,
     context: IAuditContext,
   ): Promise<IAccountingPolicyYear> {
     const companyId = workingCompanyOf(user);
+    const sent = input.choices ?? [];
+    let noticeIds: string[];
     try {
-      await this.prisma.serializable(async (tx) => {
+      noticeIds = await this.prisma.serializable(async (tx) => {
         const year = await this.reads.findYearRow(tx, companyId, fiscalYearId);
         if ((await tx.accountingPolicyChoice.count({ where: { fiscalYearId } })) > 0) {
           throw this.alreadyApplied();
         }
-        const choices = await this.reads.findSuggested(tx, year);
-        const refusal = findApplyRefusal(choices);
+        const suggested = await this.reads.findSuggested(tx, year);
+        const refusal = sent.length === 0 ? findApplyRefusal(suggested) : null;
         if (refusal) {
           throw refuse(HttpStatus.BAD_REQUEST, refusal, 'A value off the law has no regulation');
         }
+        const plan = planApply(suggested, sent);
+        await this.assertApplicable(tx, companyId, plan);
+        const { choices, changed } = plan;
         await tx.accountingPolicyChoice.createMany({
           data: choices.map((choice) => ({
             fiscalYearId,
@@ -97,19 +110,28 @@ export class PolicyWritesService {
             reason: choice.reason,
           })),
         });
-        await this.auditLog.record(
-          tx,
-          context,
+        const told: string[] = [];
+        for (const { after } of changed) {
+          told.push(...(await this.tellIfOffLaw(tx, user.id, year, after)));
+        }
+        await this.auditLog.record(tx, context, [
           entry(year, null, { applied: Object.fromEntries(choices.map((c) => [c.key, c.value])) }),
-        );
+          ...changed.map(({ before, after }) => entry(year, { ...before }, { ...after })),
+        ]);
+        return told;
       });
     } catch (error) {
       throw isUniqueViolation(error) ? this.alreadyApplied() : error;
     }
+    this.notifications.dispatchAll(noticeIds);
     return this.reads.findYear(companyId, fiscalYearId);
   }
 
-  /** Lựa chọn bước 4, 5: checks 5a, 5c, 5e, then saves one choice of an applied year. */
+  /**
+   * Lựa chọn bước 4, 5: checks 5a, 5c, 5e, then saves one choice of an applied year. A posting
+   * holds its period FOR SHARE, so the periods of the year are held here before 5b is read: the
+   * entry under way is waited for and seen, the next one waits until the choice is saved.
+   */
   async update(
     user: IAuthUser,
     fiscalYearId: string,
@@ -125,14 +147,8 @@ export class PolicyWritesService {
     if (errors.length > 0) {
       throw fieldsRejected(errors);
     }
-    const next: IStoredChoice = {
-      key,
-      value: composeStoredValue(key, input.value),
-      legalBasis: input.legalBasis.trim(),
-      regulationId: input.regulationId,
-      reason: input.reason?.trim() || null,
-    };
-    const noticeIds = await this.prisma.serializable(async (tx) => {
+    const next = toStoredChoice(key, input);
+    const noticeIds = await writeBehindRowLock(this.prisma, async (tx) => {
       const year = await this.reads.findYearRow(tx, companyId, fiscalYearId);
       if (
         next.regulationId &&
@@ -148,6 +164,7 @@ export class PolicyWritesService {
           'Apply the year first',
         );
       }
+      await this.assertNotLocked(tx, year);
       await tx.accountingPolicyChoice.updateMany({
         where: { fiscalYearId, policyKey: key },
         data: {
@@ -158,26 +175,75 @@ export class PolicyWritesService {
         },
       });
       await this.auditLog.record(tx, context, entry(year, { ...current }, { ...next }));
-      if (isPolicyValueAtLaw(key, next.value)) {
-        return [];
-      }
-      return this.notifications.recordForAll(
-        tx,
-        await this.recipients.findForCatalogueChange(tx, companyId, user.id),
-        {
-          kind: ENotificationKind.PolicyChangedControl,
-          payload: {
-            actor: await this.permissions.composeActorLabel(tx, user.id, companyId, CHANGE_POLICY),
-            at: new Date().toISOString(),
-            policyKey: key,
-            year: year.year,
-            companyName: year.company.name,
-          },
-        },
-      );
+      return this.tellIfOffLaw(tx, user.id, year, next);
     });
     this.notifications.dispatchAll(noticeIds);
     return this.reads.findYear(companyId, fiscalYearId);
+  }
+
+  /** What is wrong with the values sent, all at once; nothing is saved while one is. */
+  private async assertApplicable(
+    tx: TClient,
+    companyId: string,
+    { choices, errors, isFixedChanged }: IApplyPlan,
+  ): Promise<void> {
+    if (isFixedChanged) {
+      throw refuse(HttpStatus.CONFLICT, EApiErrorCode.PolicyFixed, 'This choice never changes');
+    }
+    const refused = [...errors];
+    for (const { key, regulationId } of choices) {
+      if (regulationId && !(await this.regulations.isOfCompany(tx, regulationId, companyId))) {
+        refused.push(regulationMissing(key));
+      }
+    }
+    if (refused.length > 0) {
+      throw fieldsRejected(refused);
+    }
+  }
+
+  /** 5b (QT-36 a). */
+  private async assertNotLocked(tx: TClient, year: IPolicyYearRow): Promise<void> {
+    await limitLockWait(tx);
+    const periods = await this.ledgerCatalog.readYearPeriods(tx, year.companyId, year.id);
+    await this.ledgerCatalog.lockPeriodsForChange(
+      tx,
+      year.companyId,
+      periods.map(({ id }) => id),
+    );
+    if (await this.reads.hasPostedEntry(year)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        EApiErrorCode.PolicyYearLocked,
+        'The year has a posted entry: its choices no longer change',
+        { mentions: [String(year.year), String(year.year + 1)] },
+      );
+    }
+  }
+
+  /** Bảng 3.1 dòng 24: a value off the law is told to the CEO. Answers the notices to send. */
+  private async tellIfOffLaw(
+    tx: TClient,
+    actorId: string,
+    { companyId, year, company }: IPolicyYearRow,
+    { key, value }: IStoredChoice,
+  ): Promise<string[]> {
+    if (isPolicyValueAtLaw(key, value)) {
+      return [];
+    }
+    return this.notifications.recordForAll(
+      tx,
+      await this.recipients.findForCatalogueChange(tx, companyId, actorId),
+      {
+        kind: ENotificationKind.PolicyChangedControl,
+        payload: {
+          actor: await this.permissions.composeActorLabel(tx, actorId, companyId, CHANGE_POLICY),
+          at: new Date().toISOString(),
+          policyKey: key,
+          year,
+          companyName: company.name,
+        },
+      },
+    );
   }
 
   private alreadyApplied(): AppException {

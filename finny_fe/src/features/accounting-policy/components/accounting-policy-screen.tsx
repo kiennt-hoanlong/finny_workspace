@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import { Badge, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@mindra-ui';
 
 import { EPolicyTab } from '../config';
 import { useAccountingPolicyParams } from '../hooks';
+import { useLeaveQuestion } from '../use-leave-question';
 import styles from './accounting-policy.module.css';
 import { PolicyTab } from './policy-tab';
 import { RegulationTab } from './regulation-tab';
@@ -29,9 +31,10 @@ export const AccountingPolicyScreen = ({ loading, renderError }: IAccountingPoli
   const { t } = useTranslation('accountingPolicy');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const [{ tab }, setParams] = useAccountingPolicyParams();
+  const leaving = useLeaveQuestion();
   const handleTab = (value: string): void => {
     if (isPolicyTab(value)) {
-      void setParams({ tab: value });
+      leaving.ask(() => setParams({ tab: value }));
     }
   };
 
@@ -53,6 +56,7 @@ export const AccountingPolicyScreen = ({ loading, renderError }: IAccountingPoli
           <PolicyTab company={company} loading={loading} renderError={renderError} />
         </TabsContent>
       </Tabs>
+      <LeaveFormQuestion {...leaving.question} />
     </div>
   );
 };

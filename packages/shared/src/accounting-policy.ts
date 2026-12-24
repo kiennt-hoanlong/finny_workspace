@@ -1,3 +1,5 @@
+import { EApiErrorCode } from './api-error';
+
 /**
  * FIN-02 UC 4.7: the accounting policies the law lets a company choose, one value per fiscal year
  * (QT-35, Bảng 4.7b, issue #26, #28). The values of `EAccountingPolicyKey` match the Prisma enum
@@ -163,7 +165,7 @@ export interface IAccountingPolicyChoice {
   regulation: { id: string; documentNo: string; isMissingFile: boolean } | null;
   reason: string | null;
   isFixed: boolean;
-  /** QT-36 a: the year has a posted entry (FIN-13); always false until journal entries exist. */
+  /** QT-36 a: the year is applied and has a posted entry, so every choice of it stays (5b). */
   isLocked: boolean;
   isAtLaw: boolean;
 }
@@ -184,6 +186,75 @@ export interface IUpdatePolicyChoiceInput {
   regulationId: string | null;
   reason: string | null;
 }
+
+/** One of the choices on the screen when "Áp dụng cho năm" is pressed. */
+export interface IApplyPolicyChoiceInput extends IUpdatePolicyChoiceInput {
+  key: EAccountingPolicyKey;
+}
+
+/**
+ * Lựa chọn bước 3: the choices as the screen shows them. One left out, or all of them, keeps what
+ * is suggested. A value refused is named `choices.<key>.<field>` in the answer.
+ */
+export interface IApplyPolicyYearInput {
+  choices?: IApplyPolicyChoiceInput[];
+}
+
+export interface IPolicyChoiceError {
+  field: keyof IUpdatePolicyChoiceInput;
+  code: EApiErrorCode;
+}
+
+const WHOLE_NUMBER = /^\d+$/;
+
+const isBlank = (value: string | null): boolean => (value ?? '').trim().length === 0;
+
+/**
+ * Bảng 4.7b: at most 500 characters. Issue #26: dòng 4 above 0, dòng 5 from 1 to 36, text not
+ * empty (5f, 5g).
+ */
+const findPolicyValueError = (key: EAccountingPolicyKey, raw: string): EApiErrorCode | null => {
+  const value = raw.trim();
+  if (value.length > POLICY_TEXT_MAX_LENGTH) {
+    return EApiErrorCode.PolicyValueTooLong;
+  }
+  const { valueKind } = findPolicyDefinition(key);
+  if (valueKind === EPolicyValueKind.Text) {
+    return value.length === 0 ? EApiErrorCode.FieldRequired : null;
+  }
+  const number = WHOLE_NUMBER.test(value) ? Number(value) : Number.NaN;
+  if (valueKind === EPolicyValueKind.Amount) {
+    return number > 0 ? null : EApiErrorCode.PolicyAmountNotPositive;
+  }
+  return number >= 1 && number <= POLICY_MONTHS_MAX ? null : EApiErrorCode.PolicyMonthsOutOfRange;
+};
+
+/**
+ * Lựa chọn 5a, 5c, 5e, 5f, 5g, every field at once, for the dialog and for the save. A value by
+ * law needs neither a regulation nor a reason (QT-35 c, e).
+ */
+export const findPolicyChoiceErrors = (
+  key: EAccountingPolicyKey,
+  input: IUpdatePolicyChoiceInput,
+): IPolicyChoiceError[] => {
+  const valueError = findPolicyValueError(key, input.value);
+  if (valueError) {
+    return [{ field: 'value', code: valueError }];
+  }
+  const errors: IPolicyChoiceError[] = [];
+  if (isBlank(input.legalBasis)) {
+    errors.push({ field: 'legalBasis', code: EApiErrorCode.PolicyLegalBasisRequired });
+  }
+  if (!isPolicyValueAtLaw(key, input.value)) {
+    if (!input.regulationId) {
+      errors.push({ field: 'regulationId', code: EApiErrorCode.PolicyRegulationRequired });
+    }
+    if (isBlank(input.reason)) {
+      errors.push({ field: 'reason', code: EApiErrorCode.PolicyReasonRequired });
+    }
+  }
+  return errors;
+};
 
 /** What other modules read: a number for dòng 4, 5, the text otherwise. */
 export type TPolicyValues = Record<EAccountingPolicyKey, string | number>;
