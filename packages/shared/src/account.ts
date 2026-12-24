@@ -134,6 +134,8 @@ export interface ICreateAccountInput extends Partial<TAccountTracking> {
   postingLocked?: boolean;
   /** Left out: the parent's level. Set only with the "Đổi chính sách" cell (QT-81). */
   manualControlLevel?: EManualControlLevel;
+  /** 4d: "Thêm" was chosen, the parent has entries and takes no new one from now on (QT-09 b). */
+  acknowledgeParentEntries?: boolean;
   /**
    * UC 4.2 nhánh 4e: sent again after the warning, with either button ("Vẫn lưu", "Khai báo quy
    * chế"); without it, a company that has no regulation on accounts gets the warning first.

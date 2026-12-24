@@ -100,6 +100,7 @@
     "close": "Close",
     "confirm": "Confirm",
     "raiseAndSave": "Raise and save",
+    "addAnyway": "Add",
     "no": "No"
   },
   "dialog": {
@@ -109,6 +110,7 @@
     "deactivateBody": "The account can no longer be chosen on a new voucher",
     "deleteTitle": "Delete account {{code}}?",
     "deleteBody": "This cannot be undone",
+    "parentEntriesTitle": "Account {{parent}} has journal entries. Once child account {{child}} is added, {{parent}} takes no new entry; the entries it has stay on {{parent}}. Add it anyway?",
     "raiseTitle_one": "Setting {{code}} to {{level}} raises {{total}} child account ({{list}}) to {{level}}. Continue?",
     "raiseTitle_other": "Setting {{code}} to {{level}} raises {{total}} child accounts ({{list}}) to {{level}}. Continue?",
     "raiseOthers_one": "{{count}} account of another company",
@@ -193,6 +195,8 @@
     "ACCOUNT_EXPORT_EMPTY": "No account to export. Change the filters",
     "ACCOUNT_USED_BY_CASH_SOURCE": "Account {{code}} is used by cash source {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_CASH_SOURCE_COUNT": "Account {{code}} is used by {{count}} cash sources. Change the account or deactivate those first",
+    "ACCOUNT_PARENT_USED_BY_CASH_SOURCE": "Account {{code}} is used by cash source {{sources}}, so it cannot have a child account yet. First delete a source without entries, withdraw a waiting request, or deactivate a source with entries",
+    "ACCOUNT_PARENT_USED_BY_CASH_SOURCE_COUNT": "Account {{code}} is used by {{count}} cash sources, so it cannot have a child account yet. Delete, withdraw or deactivate those first",
     "ACCOUNT_USED_BY_EXPENSE_ITEM": "Account {{code}} is used by expense item {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE": "Account {{code}} belongs to cash source {{sources}}, which waits for the CEO. Wait for the decision or ask the requester to withdraw it",
     "ACCOUNT_USED_BY_PENDING_CASH_SOURCE_COUNT": "Account {{code}} belongs to {{count}} cash sources waiting for the CEO. Wait for the decision or ask the requester to withdraw them",

@@ -16,6 +16,13 @@ export const accountCodeOwnedByCompanyError = (code: string, companyName: string
     companyName,
   ]);
 
+/** 4d (QT-09 b): asked first; nothing saved until "Thêm" sends it again. */
+export const accountParentHasEntriesError = (parentCode: string, code: string): AppException =>
+  conflict(EApiErrorCode.AccountParentHasEntries, 'The parent account has journal entries', [
+    parentCode,
+    code,
+  ]);
+
 /** 4e (QT-12): no regulation on accounts yet; nothing saved until a button is chosen. */
 export const accountRegulationMissingError = (): AppException =>
   conflict(EApiErrorCode.AccountRegulationMissing, 'The company has no regulation on accounts');

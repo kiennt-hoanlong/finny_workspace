@@ -14,8 +14,9 @@ import {
   isLooserControlLevel,
   TAccountTracking,
 } from '@finny/shared';
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -23,6 +24,7 @@ import { diffFields } from '../../common/rules/diff-fields';
 import { collectSubtree } from '../../common/rules/tree';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { lockRow, writeBehindRowLock } from '../../database/row-lock';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
@@ -31,14 +33,18 @@ import {
   PasswordConfirmationService,
 } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { UsersService } from '../users/users.service';
 import { composeAccountEntry, composeRaisedEntry, composeUpdateEntries } from './account-audit';
+import { findParentCashUse } from './account-cash-use.rules';
+import { AccountCashUseService } from './account-cash-use.service';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import {
   accountCodeOwnedByCompanyError,
   accountCodePrefixError,
   accountCodeTakenError,
   accountControlLooserError,
+  accountParentHasEntriesError,
   accountParentNotActiveError,
   accountParentRequiredError,
   accountPolicyChangeDeniedError,
@@ -136,6 +142,8 @@ export class AccountWritesService {
     private readonly users: UsersService,
     private readonly regulations: RegulationReadsService,
     private readonly passwordConfirmation: PasswordConfirmationService,
+    private readonly cashUse: AccountCashUseService,
+    private readonly usage: CatalogueUsageService,
   ) {}
 
   async create(
@@ -145,35 +153,41 @@ export class AccountWritesService {
   ): Promise<IAccountViewRow> {
     const companyId = workingCompanyOf(user);
     const policy = await this.readPolicyRight(user, companyId);
+    const ownerId = dto.scope === EAccountScope.Shared ? null : companyId;
+    const save = async (
+      tx: Prisma.TransactionClient,
+      askTheBooks: (parent: TParentRow) => Promise<void>,
+    ): Promise<string> => {
+      // In the order of the flowchart of UC 4.2: 4a to 4g, 4d1, 4d, 4e.
+      const { data, parent } = await this.composeNewAccount(tx, dto, companyId, policy);
+      if (parent) {
+        await this.assertNoCashSource(tx, parent, ownerId, user);
+        await askTheBooks(parent);
+      }
+      const hasRegulation = await this.regulations.hasTopic(
+        tx,
+        findRegulationCompanyId(ownerId, await this.findRootCompanyId(tx)),
+        ERegulationTopic.Account,
+      );
+      // 4e: warned first; either button sends it again and it is saved (QT-12).
+      if (!hasRegulation && !dto.acknowledgeMissingRegulation) {
+        throw accountRegulationMissingError();
+      }
+      const created = await tx.account.create({ data, select: ACCOUNT_SELECT });
+      // QT-85: only "Vẫn lưu" without a regulation goes in the exception report.
+      const isSavedAnyway = !hasRegulation && dto.isDeclaringRegulation !== true;
+      await this.auditLog.record(
+        tx,
+        context,
+        composeAccountEntry(EAuditAction.Create, created, null, {
+          ...created,
+          ...(isSavedAnyway && { savedWithoutRegulation: true }),
+        }),
+      );
+      return created.id;
+    };
     try {
-      const id = await this.prisma.serializable(async (tx) => {
-        // 4a to 4g first: 4e is the last check of the flowchart of UC 4.2.
-        const data = await this.composeNewAccount(tx, dto, companyId, policy);
-        const hasRegulation = await this.regulations.hasTopic(
-          tx,
-          findRegulationCompanyId(
-            dto.scope === EAccountScope.Shared ? null : companyId,
-            await this.findRootCompanyId(tx),
-          ),
-          ERegulationTopic.Account,
-        );
-        // 4e: warned first; either button sends it again and it is saved (QT-12).
-        if (!hasRegulation && !dto.acknowledgeMissingRegulation) {
-          throw accountRegulationMissingError();
-        }
-        const created = await tx.account.create({ data, select: ACCOUNT_SELECT });
-        // QT-85: only "Vẫn lưu" without a regulation goes in the exception report.
-        const isSavedAnyway = !hasRegulation && dto.isDeclaringRegulation !== true;
-        await this.auditLog.record(
-          tx,
-          context,
-          composeAccountEntry(EAuditAction.Create, created, null, {
-            ...created,
-            ...(isSavedAnyway && { savedWithoutRegulation: true }),
-          }),
-        );
-        return created.id;
-      });
+      const id = await this.saveBehindParent(dto, ownerId, save);
       return await this.reads.findOne(user, id);
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -382,13 +396,65 @@ export class AccountWritesService {
     return root.id;
   }
 
+  /**
+   * 4d (QT-09 b): unless "Thêm" was chosen, the parent is held while the books are asked for its
+   * entries, of the company the child is of or of all for a shared one. A posting under way is
+   * waited for; one that comes later finds the child and is refused.
+   */
+  private saveBehindParent(
+    dto: CreateAccountDto,
+    ownerId: string | null,
+    save: (
+      tx: Prisma.TransactionClient,
+      askTheBooks: (parent: TParentRow) => Promise<void>,
+    ) => Promise<string>,
+  ): Promise<string> {
+    if (!dto.parentId || dto.acknowledgeParentEntries) {
+      return this.prisma.serializable((tx) => save(tx, () => Promise.resolve()));
+    }
+    return writeBehindRowLock(this.prisma, (tx, readBooks) =>
+      save(tx, async (parent) => {
+        await lockRow(tx, 'accounts', parent.id);
+        const hasEntries = await readBooks((books) =>
+          this.usage.hasLiveEntry(books, { accountId: parent.id }, ownerId ?? undefined),
+        );
+        if (hasEntries) {
+          throw accountParentHasEntriesError(parent.code, dto.code);
+        }
+      }),
+    );
+  }
+
+  /** 4d1 (QT-09 c), before 4d: at the company the child is of, or at any for a shared one. */
+  private async assertNoCashSource(
+    tx: Prisma.TransactionClient,
+    parent: TParentRow,
+    ownerId: string | null,
+    user: IAuthUser,
+  ): Promise<void> {
+    const sources = await this.cashUse.findSources(tx, parent.id, ownerId ?? undefined);
+    if (sources.length === 0) {
+      return;
+    }
+    const use = findParentCashUse(
+      parent.code,
+      sources,
+      await this.cashUse.findVisibleCompanies(tx, user.id),
+    );
+    if (use) {
+      throw new AppException(HttpStatus.CONFLICT, use.code, 'A cash source uses the parent', {
+        mentions: use.mentions,
+      });
+    }
+  }
+
   /** The new row, checked in the order of the diagram of UC 4.2: 4b, 4b1, 4c, 4f, 4g, 3b. */
   private async composeNewAccount(
     tx: Prisma.TransactionClient,
     dto: CreateAccountDto,
     companyId: string,
     policy: IPolicyRight,
-  ): Promise<Prisma.AccountUncheckedCreateInput> {
+  ): Promise<{ data: Prisma.AccountUncheckedCreateInput; parent: TParentRow | null }> {
     const isShared = dto.scope === EAccountScope.Shared;
     await this.assertCodeFree(tx, dto.code, isShared ? null : companyId);
     const parent = await this.findParent(tx, dto.parentId, companyId);
@@ -408,7 +474,7 @@ export class AccountWritesService {
     const manualControlLevel = dto.manualControlLevel ?? parentLevel;
     assertNotLooser(manualControlLevel, parent);
     assertPolicyRight(policy, manualControlLevel, parentLevel);
-    return {
+    const data = {
       companyId: isShared ? null : companyId,
       code: dto.code,
       name: dto.name,
@@ -423,6 +489,7 @@ export class AccountWritesService {
       manualControlLevel,
       status: ECatalogStatus.Active,
     };
+    return { data, parent };
   }
 
   /**

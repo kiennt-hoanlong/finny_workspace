@@ -4,9 +4,11 @@ import { AccountingRegulationsModule } from '../accounting-regulations/accountin
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { DefaultAccountsModule } from '../default-accounts/default-accounts.module';
+import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SampleEntriesModule } from '../sample-entries/sample-entries.module';
 import { UsersModule } from '../users/users.module';
+import { AccountCashUseService } from './account-cash-use.service';
 import { AccountChainsModule } from './account-chains.module';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import { AccountLinksService } from './account-links.service';
@@ -26,6 +28,7 @@ import { AccountsController } from './accounts.controller';
     NotificationsModule,
     AccountingRegulationsModule,
     AccountChainsModule,
+    JournalModule,
     forwardRef(() => SampleEntriesModule),
     forwardRef(() => DefaultAccountsModule),
   ],
@@ -34,6 +37,7 @@ import { AccountsController } from './accounts.controller';
     AccountReadsService,
     AccountWritesService,
     AccountStatusService,
+    AccountCashUseService,
     AccountControlNoticesService,
     AccountLinksService,
     AccountUsabilityService,

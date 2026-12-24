@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -10,24 +8,19 @@ import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
 import { hasErrorCode } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
-import {
-  composeCreateInput,
-  getChildFormDefaults,
-  isUnlockingAccount,
-  toAccountFormValues,
-} from '../account-view';
-import { useCreateAccountMutation } from '../hooks';
+import { getChildFormDefaults, isUnlockingAccount, toAccountFormValues } from '../account-view';
+import { useAccountCreateSave } from '../use-account-create-save';
 import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
 import { useAccountCreateForm, useAccountEditForm } from '../use-account-form';
 import { AccountFormFields } from './account-form-fields';
+import { AccountParentEntriesDialog } from './account-parent-entries-dialog';
 import { AccountRaiseDialog } from './account-raise-dialog';
 import { AccountRegulationDialog } from './account-regulation-dialog';
 import styles from './account.module.css';
 
 import type { IAccountView } from '@finny/shared';
 
-import type { TAccountCreateFormInput } from '../schemas';
 import type { TAccountFormApi } from '../use-account-form';
 
 interface IAccountFormProps<TOutput> {
@@ -95,53 +88,32 @@ const AddAccountForm = ({ parent, onClose, onAdded }: IAddAccountFormProps) => {
   const { t } = useTranslation('account');
   const navigate = useNavigate();
   const form = useAccountCreateForm(getChildFormDefaults(parent));
-  const { mutate, isPending, error } = useCreateAccountMutation();
-  const [sent, setSent] = useState<TAccountCreateFormInput | null>(null);
-  // 4e: nothing is saved until one of the two buttons sends it again.
-  const isRegulationMissing = hasErrorCode(error, EApiErrorCode.AccountRegulationMissing);
-  /** `answer` is the 4e button chosen; none on the first "Lưu". */
-  const send = (
-    values: TAccountCreateFormInput,
-    answer: 'saveAnyway' | 'declare' | null,
-    then?: () => void,
-  ) => {
-    setSent(values);
-    mutate(
-      {
-        ...composeCreateInput(values, parent),
-        ...(answer && { acknowledgeMissingRegulation: true }),
-        ...(answer === 'declare' && { isDeclaringRegulation: true }),
-      },
-      {
-        onSuccess: (added) => {
-          onAdded(added);
-          then?.();
-        },
-      },
-    );
-  };
-  const resend = (answer: 'saveAnyway' | 'declare', then?: () => void): void => {
-    if (sent) send(sent, answer, then);
-  };
+  const save = useAccountCreateSave(parent, onAdded);
 
   return (
     <>
       <AccountForm
-        error={isRegulationMissing ? null : error}
+        error={save.error}
         form={form}
         isEdit={false}
-        isPending={isPending}
+        isPending={save.isPending}
         onClose={onClose}
-        onSave={(values) => send(values, null)}
+        onSave={save.submit}
         parent={parent}
         title={t('dialog.addTitle', { code: parent.code })}
       />
+      <AccountParentEntriesDialog
+        childCode={save.entriesQuestion}
+        onClose={save.refuseEntries}
+        onConfirm={save.acceptEntries}
+        parentCode={parent.code}
+      />
       <AccountRegulationDialog
-        isOpen={isRegulationMissing}
-        isPending={isPending}
-        onSaveAnyway={() => resend('saveAnyway')}
+        isOpen={save.isRegulationMissing}
+        isPending={save.isPending}
+        onSaveAnyway={save.saveAnyway}
         onDeclare={() =>
-          resend('declare', () => {
+          save.declareRegulation(() => {
             void navigate(APP_PATHS.accountingPolicies);
           })
         }

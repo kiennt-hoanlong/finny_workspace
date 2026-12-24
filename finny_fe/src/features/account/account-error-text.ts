@@ -40,10 +40,11 @@ const ACCOUNT_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUnlockRegulationInvalid,
 ]);
 
-/** UC 4.2 1c: another catalogue uses the account; the codes follow the account code. */
+/** UC 4.2 1c, 4d1: another catalogue uses the account; the codes follow the account code. */
 const CATALOG_USE_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUsedByCashSource,
   EApiErrorCode.AccountUsedByPendingCashSource,
+  EApiErrorCode.AccountParentUsedByCashSource,
   EApiErrorCode.AccountUsedByExpenseItem,
   EApiErrorCode.AccountUsedBySampleEntry,
   EApiErrorCode.AccountUsedByDefaultAccount,

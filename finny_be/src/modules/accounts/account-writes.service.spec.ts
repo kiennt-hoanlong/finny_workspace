@@ -16,7 +16,9 @@ import { RegulationReadsService } from '../accounting-regulations/regulation-rea
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { PasswordConfirmationService } from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
+import { CatalogueUsageService } from '../journal/catalogue-usage.service';
 import { UsersService } from '../users/users.service';
+import { AccountCashUseService } from './account-cash-use.service';
 import { AccountControlNoticesService } from './account-control-notices.service';
 import { AccountReadsService } from './account-reads.service';
 import { AccountWritesService } from './account-writes.service';
@@ -85,6 +87,8 @@ describe('AccountWritesService.update: the password of a new control level', () 
     { findOne: jest.fn().mockResolvedValue({ name: 'KTT' }) } as unknown as UsersService,
     {} as RegulationReadsService,
     passwordConfirmation as unknown as PasswordConfirmationService,
+    {} as AccountCashUseService,
+    {} as CatalogueUsageService,
   );
   const save = (dto: object, password?: string) =>
     service.update('64171', dto, user, context, password);

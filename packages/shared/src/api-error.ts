@@ -321,6 +321,16 @@ export const EApiErrorCode = {
   AccountInUse: 'ACCOUNT_IN_USE',
   /** 6a of UC 4.1: the filters leave no account to export. */
   AccountExportEmpty: 'ACCOUNT_EXPORT_EMPTY',
+  /**
+   * 4d1 (QT-09 c): the parent keeps its cash sources. `mentions`: the parent's code, then the
+   * sources, or how many there are.
+   */
+  AccountParentUsedByCashSource: 'ACCOUNT_PARENT_USED_BY_CASH_SOURCE',
+  /**
+   * 4d (QT-09 b): the parent has entries; nothing is saved until it is sent again with
+   * `acknowledgeParentEntries`. `mentions`: the parent's code, then the child's.
+   */
+  AccountParentHasEntries: 'ACCOUNT_PARENT_HAS_ENTRIES',
 
   // FIN-13 journal entries. The three that say so carry the whole list of what is wrong in
   // `details`, each an `IJournalIssue`.

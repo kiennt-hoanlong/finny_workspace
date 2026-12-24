@@ -73,6 +73,11 @@ export class CreateAccountDto extends AccountSwitchesDto implements ICreateAccou
   @IsEnum(EManualControlLevel)
   manualControlLevel?: EManualControlLevel;
 
+  @ApiPropertyOptional({ description: 'Sent again after the 4d question was answered "Thêm"' })
+  @OptionalNotNull()
+  @IsBoolean()
+  acknowledgeParentEntries?: boolean;
+
   @ApiPropertyOptional({
     description: 'Sent again after the 4e warning, whichever button was chosen (QT-12)',
   })
