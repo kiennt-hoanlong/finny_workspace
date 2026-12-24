@@ -214,7 +214,7 @@ describe('the first export of an entry (QT-89 j)', () => {
   });
 });
 
-describe('the sheet "So với lượt trước" (QT-89 j, m)', () => {
+describe('the sheet "Thay đổi so với lần xuất trước" (QT-89 j, m)', () => {
   const compare = (
     current: IMisaEntryState[],
     earlier: IMisaEarlierRow[],

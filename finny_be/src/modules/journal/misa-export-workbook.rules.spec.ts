@@ -74,7 +74,7 @@ describe('the file for MISA (FIN-02 QT-89 e, f, j, p)', () => {
     expect(others).toEqual([]);
     expect(vouchers?.sheet).toBe('Chứng từ nghiệp vụ khác');
     expect(vouchers?.data).toEqual([
-      [...MISA_VOUCHER_COLUMNS.map(({ header }) => header), 'Lượt xuất đầu tiên'],
+      [...MISA_VOUCHER_COLUMNS.map(({ header }) => header), 'Xuất lần đầu ở lần số'],
       [
         day('2027-01-12'),
         day('2027-01-10'),
@@ -106,7 +106,7 @@ describe('the file for MISA (FIN-02 QT-89 e, f, j, p)', () => {
     const plan = { main: [], manual: [] };
     const changes = Object.values(EMisaChange).map((change) => ({ entry, change }));
     const [, , comparison] = await readBack(composeMisaSheets(plan, changes));
-    expect(comparison?.sheet).toBe('So với lượt trước');
+    expect(comparison?.sheet).toBe('Thay đổi so với lần xuất trước');
     expect(comparison?.data.map((cells) => cells[2])).toEqual([
       'Thay đổi',
       'Mới',
