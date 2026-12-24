@@ -7,7 +7,7 @@ import {
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import { makeFiscalYear, renderFin02App, server, stubModalDialogs } from '@/test-utils';
 
@@ -348,6 +348,23 @@ describe('Lựa chọn chính sách của một năm (FIN-02 UC 4.7 bước 3 đ
     expect(await within(rowOf(THRESHOLD)).findByText(NO_REGULATION)).toBeInTheDocument();
     expect(rowOf(THRESHOLD)).toHaveTextContent('20.000.000 đồng');
     expect(rowOf(MONTHS)).not.toHaveTextContent(NO_REGULATION);
+  });
+
+  it('changes nothing while the year is being applied', async () => {
+    await openChoices();
+    server.use(
+      http.post('*/api/backend/accounting-policies/:id/apply', async () => {
+        await delay('infinite');
+        return HttpResponse.json(makeYear({ isApplied: true }));
+      }),
+    );
+
+    await pressApply();
+
+    await waitFor(() =>
+      expect(within(rowOf(THRESHOLD)).getByRole('button', { name: 'Sửa' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: 'Áp dụng cho năm' })).toBeDisabled();
   });
 
   it('R47 a save that breaks says nothing changed, and keeps the values', async () => {

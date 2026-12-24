@@ -74,6 +74,7 @@ const PolicyYearCard = ({ company, data }: IPolicyYearCardProps) => {
         applyError={apply.error}
         canChange={canChange}
         choices={choices}
+        isApplying={apply.isPending}
         onEdit={editor.edit}
       />
       {editing ? (

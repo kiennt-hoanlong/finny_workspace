@@ -7,6 +7,7 @@ import {
 import { CompanyRole, OutboxStatus } from '@prisma/client';
 import { z } from 'zod';
 import { PolicyReadsService } from '../src/modules/accounting-policies/policy-reads.service';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
 import { allow, IGroup, ISession, openSession, setUpGroup, waitFor } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -196,6 +197,46 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
       expect(await valueOf(year2027, ToolAllocationMaxMonths)).toBe('24');
       expect((await logLines()) - linesBefore).toBe(3);
       expect(await countNotices()).toBe(2);
+    });
+
+    it('H30: takes the 11 choices as the screen sends them, dòng 1 and 10 among them', async () => {
+      const ground = await regulation(group.hoanLong.id);
+      const shown = (await read(ktt, year2027)).choices.map((choice) => ({
+        key: choice.key,
+        value: choice.value,
+        legalBasis: z.string().parse(choice.legalBasis),
+        regulationId: choice.regulation?.id ?? null,
+        reason: null,
+      }));
+
+      const reply = await apply(ktt, year2027, {
+        choices: shown.map((choice) =>
+          choice.key === FixedAssetThreshold ? threshold(ground.id) : choice,
+        ),
+      });
+
+      expect(shown).toHaveLength(11);
+      expect(reply.status).toBe(200);
+      expect((await read(ktt, year2027)).choices.map(({ key, value }) => [key, value])).toEqual(
+        shown.map(({ key, value }) => [key, key === FixedAssetThreshold ? '20000000' : value]),
+      );
+      expect(await countNotices()).toBe(1);
+    });
+
+    it('R47: the log that fails once the choices are written undoes them, and tells nobody', async () => {
+      const ground = await regulation(group.hoanLong.id);
+      const record = jest
+        .spyOn(app.get(AuditLogService), 'record')
+        .mockRejectedValueOnce(new Error('disk full'));
+
+      const reply = await apply(ktt, year2027, { choices: [threshold(ground.id)] });
+      record.mockRestore();
+
+      expect(reply.status).toBe(500);
+      expect(JSON.stringify(reply.body)).not.toContain('disk full');
+      expect(await app.prisma.accountingPolicyChoice.count()).toBe(0);
+      expect(await countNotices()).toBe(0);
+      expect((await read(ktt, year2027)).isApplied).toBe(false);
     });
 
     it('E81: the next year keeps a value off the law without telling it again', async () => {

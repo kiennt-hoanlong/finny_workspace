@@ -23,6 +23,8 @@ import type { EAccountingPolicyKey, IAccountingPolicyChoice } from '@finny/share
 interface IPolicyChoiceTableProps {
   choices: readonly IAccountingPolicyChoice[];
   canChange: boolean;
+  /** The choices are on their way to be saved: what shows is what is sent. */
+  isApplying: boolean;
   /** What "Áp dụng cho năm" was refused for: said at the row of each choice (R45). */
   applyError: unknown;
   onEdit: (key: EAccountingPolicyKey) => void;
@@ -35,6 +37,7 @@ interface IPolicyChoiceTableProps {
 export const PolicyChoiceTable = ({
   choices,
   canChange,
+  isApplying,
   applyError,
   onEdit,
 }: IPolicyChoiceTableProps) => {
@@ -51,7 +54,7 @@ export const PolicyChoiceTable = ({
     if (isFixed) return <span className="mindra-text-sm-regular">{t('policy.fixed')}</span>;
     if (!canChange) return null;
     return (
-      <Button onClick={() => onEdit(key)} size="sm" variant="ghost">
+      <Button disabled={isApplying} onClick={() => onEdit(key)} size="sm" variant="ghost">
         {t('action.edit')}
       </Button>
     );

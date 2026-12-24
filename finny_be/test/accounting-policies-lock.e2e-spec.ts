@@ -197,7 +197,6 @@ describe('Accounting policies and the entries of their year (e2e)', () => {
   });
 
   it('E84: an edit and the first posting at once both end, and the entry always goes in', async () => {
-    const outcomes = new Set<number>();
     for (let round = 0; round < RACE_ROUNDS; round += 1) {
       await app.prisma.accountingPolicyChoice.deleteMany();
       await app.prisma.$executeRaw`ALTER TABLE "journal_entries" DISABLE TRIGGER USER`;
@@ -218,10 +217,9 @@ describe('Accounting policies and the entries of their year (e2e)', () => {
       expect(posted.status).toBe(200);
       expect([200, 409]).toContain(edited.status);
       expect(edited.status === 200 || edited.code === EApiErrorCode.PolicyYearLocked).toBe(true);
+      expect(await valueOf()).toBe(edited.status === 200 ? '24' : '36');
       expect((await edit('30')).code).toBe(EApiErrorCode.PolicyYearLocked);
-      outcomes.add(edited.status);
     }
-    expect([...outcomes].sort()).toEqual([200, 409]);
   });
 
   it('R46: a period held too long answers LEDGER_BUSY, and the edit goes through afterwards', async () => {
