@@ -20,7 +20,8 @@ interface IAccountSwitchFieldsProps<TOutput> {
 
 /**
  * Bảng 4.2 rows 11 to 19. A dimension the parent tracks shows on and cannot be turned off
- * (QT-08); "Nguồn tiền" shows in the cash groups only (row 17). Turning off a lock already set shows the regulation it rests on (QT-11 c).
+ * (QT-08); "Nguồn tiền" shows in the cash groups only (row 17). Turning off a lock already set shows
+ * the regulation it rests on (QT-11 c).
  */
 export const AccountSwitchFields = <TOutput,>({
   form,

@@ -200,6 +200,19 @@ describe('The update of the seeded data, run by hand (e2e)', () => {
     expect(await logLines()).toHaveLength(1);
   });
 
+  it('R55 keeps a PCT switched on, then off again', async () => {
+    await setPct({ isCustomForm: true });
+    await logEdit({ isCustomForm: false }, { isCustomForm: true });
+    await setPct({ isCustomForm: false });
+    await logEdit({ isCustomForm: true }, { isCustomForm: false });
+
+    expect(await outcomeOf(RUNNER)).toEqual([
+      expect.objectContaining({ status: 'DONE', changed: [], kept: [expect.any(String)] }),
+    ]);
+    expect((await readPct()).isCustomForm).toBe(false);
+    expect(await logLines()).toHaveLength(2);
+  });
+
   it('R53 undoes a step that fails half way, keeps the one before it and runs none after', async () => {
     const failing: ISeedUpdateStep = {
       name: 'failing',

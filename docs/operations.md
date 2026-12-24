@@ -284,6 +284,14 @@ Danh mục nạp sẵn (loại chứng từ, tài khoản...) do migration ghi v
 
 Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy.
 
+**Các lệnh bên dưới viết cho môi trường `dev`**, chạy trong `~/app` trên máy chủ dev. Ở môi trường khác thì thay những phần sau, các bước và kết quả in ra giữ nguyên:
+
+| Môi trường | Lệnh chạy thử | Sao lưu trước khi ghi |
+| --- | --- | --- |
+| `dev` | `docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/seed-update.js` | `bash infra/backup-postgres.sh dev pre-seed-update` |
+| chạy bằng `docker-compose.prod.yml` | `docker compose -f docker-compose.prod.yml exec be node dist/seed-update.js` (chỉ một tệp `.env`, không có `tags.env`) | Postgres nằm ngay trong tệp compose này nên không dùng được `infra/backup-postgres.sh`: `mkdir -p backups && docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U finny -Fc finny > backups/pre-seed-update.dump` |
+| máy của lập trình viên, không có container backend | trong `finny_be`: `pnpm build && node dist/seed-update.js` (đọc `finny_be/.env`) | không cần |
+
 ### Bước 1: chạy thử
 
 Vào máy chủ dev bằng tài khoản deploy, rồi chạy hai lệnh sau. Chạy thử chỉ xem, không ghi gì vào database.
