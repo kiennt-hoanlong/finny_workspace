@@ -46,6 +46,11 @@ const ACCOUNT_LOCKED: TRefusalCodes = [
   EApiErrorCode.AccountLocked,
   EApiErrorCode.AccountLockedAdministrator,
 ];
+/** An administrator reads the same: no one can unlock the account of who resigned (QT-10 f). */
+const ACCOUNT_LOCKED_RESIGNED: TRefusalCodes = [
+  EApiErrorCode.AccountLockedResigned,
+  EApiErrorCode.AccountLockedResigned,
+];
 const TEMPORARY_PASSWORD_EXPIRED: TRefusalCodes = [
   EApiErrorCode.TemporaryPasswordExpired,
   EApiErrorCode.TemporaryPasswordExpiredAdministrator,
@@ -140,7 +145,12 @@ export class AuthService {
     }
 
     if (found.status === UserStatus.LOCKED) {
-      throw await this.refuse(tryContext, LoginFailureReason.ACCOUNT_LOCKED, ACCOUNT_LOCKED);
+      const hasResigned = await this.usersService.hasResigned(found.id);
+      throw await this.refuse(
+        tryContext,
+        LoginFailureReason.ACCOUNT_LOCKED,
+        hasResigned ? ACCOUNT_LOCKED_RESIGNED : ACCOUNT_LOCKED,
+      );
     }
     if (hasExpiredTemporaryPassword(found)) {
       throw await this.refuse(

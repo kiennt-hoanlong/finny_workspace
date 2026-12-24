@@ -17,6 +17,7 @@ export type TLoginErrorKey =
   | 'auth.locked'
   | 'auth.accountLocked'
   | 'auth.accountLockedAdministrator'
+  | 'auth.accountLockedResigned'
   | 'auth.temporaryPasswordExpired'
   | 'auth.temporaryPasswordExpiredAdministrator'
   | 'auth.rateLimited'

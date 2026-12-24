@@ -70,7 +70,7 @@ describe('AuthService', () => {
     $transaction: jest.fn((work: (client: typeof tx) => unknown) => work(tx)),
     serializable: jest.fn((work: (client: typeof tx) => unknown) => work(tx)),
   };
-  const users = { findOne: jest.fn() };
+  const users = { findOne: jest.fn(), hasResigned: jest.fn() };
   const credentials = { findByEmail: jest.fn(), confirmSignIn: jest.fn() };
   const sessions = {
     start: jest.fn(),
@@ -121,6 +121,7 @@ describe('AuthService', () => {
     workingCompany.chooseAtLogin.mockResolvedValue({ activeCompany: company, notice: null });
     workingCompany.findRoleCompanyIds.mockResolvedValue([]);
     workingCompany.isAdministrator.mockResolvedValue(false);
+    users.hasResigned.mockResolvedValue(false);
     permissions.findHeld.mockResolvedValue(['FIN-01.view']);
     notifications.record.mockResolvedValue('notice-1');
     notifications.hasRecent.mockResolvedValue(false);
@@ -317,6 +318,21 @@ describe('AuthService', () => {
 
           expect(attempts.giveBack).toHaveBeenCalledTimes(2);
           expect(recordedReasons()).toEqual([reason, reason]);
+          expect(sessions.start).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([false, true])(
+        'tells someone who resigned that this is why the account is locked (administrator: %s)',
+        async (isAdministrator) => {
+          credentials.findByEmail.mockResolvedValue({ ...account, status: UserStatus.LOCKED });
+          users.hasResigned.mockResolvedValue(true);
+          workingCompany.isAdministrator.mockResolvedValue(isAdministrator);
+
+          await expect(codeOf(login())).resolves.toBe(EApiErrorCode.AccountLockedResigned);
+
+          expect(attempts.giveBack).toHaveBeenCalledTimes(1);
+          expect(recordedReasons()).toEqual([LoginFailureReason.ACCOUNT_LOCKED]);
           expect(sessions.start).not.toHaveBeenCalled();
         },
       );
