@@ -49,7 +49,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Tương thích | Lệnh Áp dụng không kèm dữ liệu, như frontend bản trước | 1/1 | E82 |
 | Thứ tự câu | Xác nhận ngừng dùng nguồn tiền: người đề nghị bị khóa và nguồn tiền còn số dư (issue #82) | 1/1 | E86 |
 | Phân vùng | Tệp không đọc được (thêm 24/12/2026, issue #87): PDF, JPG, PNG bị cắt cụt hoặc hỏng; tệp lành dễ bị từ chối nhầm (dữ liệu thừa ở cuối, tệp nhỏ nhất, PDF có mật khẩu); màn hình và gửi thẳng | 9/9 vùng | E87 đến E89, R48 đến R52 |
-| Giới hạn đã biết | PDF hỏng ở giữa nhưng còn nguyên phần đầu và phần cuối; JPG hỏng dữ liệu ảnh nhưng còn đủ các dấu | — | Không có case: mức kiểm không thêm thư viện không bắt được, xem plan nhóm 14 |
+| Giới hạn đã biết | PDF hỏng từ trang hai trở đi; JPG hỏng dữ liệu ảnh nhưng còn đủ các dấu | — | Không có case: chỉ mở trang đầu của PDF, không giải mã ảnh, xem plan nhóm 14 |
 | Ngoài phạm vi | Số của tài khoản cấp trên trên sổ, xuất MISA, quy tắc ngoại tệ của dòng tiền, tin Lark lỗi, liên kết Xem sổ của nguồn tiền, quét mã độc (chủ dự án chốt không làm ngày 24/12/2026, issue #87) | — | Theo `out_of_scope` của story |
 | Câu hỏi mở (issue #91) | Dải mã xét dạng nào (NV60, nv060)? | — | Giả định: đúng dạng NV cộng ba chữ số, không phân biệt hoa thường; R15 |
 | Câu hỏi mở (issue #91) | "Dự án đã có bút toán" có tính bút toán Đã hủy không? | — | Giả định: như QT-09 a; E56 |
@@ -59,7 +59,7 @@ Dữ liệu chung: hai pháp nhân Hoàn Long (HL) và Mindra (MD), hệ thống
 | Câu hỏi mở (chưa tạo issue) | Việc 14: giá trị khác luật mang từ năm trước, không sửa, có gửi thông báo kiểm soát khi áp dụng không | — | Giả định: không gửi thêm; E81 |
 | Câu hỏi mở (chưa tạo issue) | Việc 14: năm đã khóa thì nút Sửa còn hay ẩn | — | Giả định theo ví dụ của BA: còn nút, bấm thì hiện câu 5b; H30, E70 |
 | Câu hỏi mở (chưa tạo issue) | Việc 14: đổi năm, đổi thẻ có tính là rời màn hình không | — | Giả định: có hỏi; E77 |
-| Câu hỏi mở (chưa tạo issue) | Tệp PDF đặt mật khẩu mở có tính là không đọc được không | — | Giả định: vẫn nhận; E89 |
+| Đã trả lời (issue #94) | Tệp PDF đặt mật khẩu mở có tính là không đọc được không | — | Có, không nhận (R54); PDF chỉ chặn sửa, chặn in thì nhận (E89) |
 | Câu hỏi mở (chưa tạo issue) | Câu 2c đứng trước hay sau câu người đề nghị không còn quyền | — | Giả định: sau, theo thứ tự app đang chạy; không có case riêng |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |

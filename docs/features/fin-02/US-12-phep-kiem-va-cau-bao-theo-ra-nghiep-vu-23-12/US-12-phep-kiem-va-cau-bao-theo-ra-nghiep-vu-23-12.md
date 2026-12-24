@@ -54,7 +54,7 @@ Không còn câu nào chặn phần đang làm. Chủ dự án đã chốt E1, E
    Trả lời: chỉ hiện một câu; xét người đề nghị trước (đang bị khóa), rồi mới tới điều kiện của nguồn tiền. Câu Xác nhận 2c (còn số dư) thuộc nhóm điều kiện của nguồn tiền nên đứng sau câu người đề nghị bị khóa: khớp cách plan đã ghi (phép kiểm 2c chạy sau phép kiểm người đề nghị), thêm case E86. Bảng của BA xếp "người đề nghị không còn quyền" sau các điều kiện của nguồn tiền, còn code đang chạy kiểm nó trước; đây là hành vi có sẵn của phần xác nhận dùng chung, US-12 không đổi.
 4. **(đã quyết 24/12/2026) Issue #87: không quét mã độc ở Release 0.**
    BA chọn có quét mã độc cho mọi ô tệp của FIN-01, 02, 03, 13, 21. Chủ dự án chốt không làm và không tách task; dev đã phản hồi ở issue #87, BA cần thì trả lời lại ở đó. Việc 28 của US-12: sai đuôi hiện MSG-CHUNG-28; đúng đuôi nhưng nội dung không đúng loại hoặc không đọc được hiện MSG-CHUNG-27. Không làm: bước quét, ca PDF có mã độc nhúng, ca dịch vụ quét không trả lời, ca tệp EICAR.
-   "Không đọc được" nằm trong phạm vi, kiểm ở mức khung tệp bằng thứ Node có sẵn, không thêm thư viện (plan, quyết định "Mức kiểm không đọc được"); case E87 đến E89, R48 đến R52. Giới hạn đã biết: PDF hỏng ở giữa nhưng còn nguyên đầu và cuối, JPG hỏng dữ liệu ảnh nhưng còn đủ dấu thì không bắt được; muốn bắt phải thêm thư viện đọc tệp, chưa chốt.
+   "Không đọc được" nằm trong phạm vi, kiểm khung tệp, và với PDF thì mở trang đầu bằng `pdfjs-dist` 6.5.438 trong một worker thread riêng; chủ dự án đồng ý thêm thư viện ngày 24/12/2026 (plan, quyết định "Mức kiểm không đọc được"); case E87 đến E89, R48 đến R52, R54. Giới hạn đã biết: PDF hỏng từ trang hai trở đi, JPG hỏng dữ liệu ảnh nhưng còn đủ dấu thì không bắt được.
 5. **(non-blocking) Issue #91: tám chỗ nhỏ đặc tả chưa nói, tìm thấy khi lập bảng TC. BA đã đồng ý cả tám chỗ (24/12/2026).**
    Why it matters: mỗi giả định gắn với một vài case; BA trả lời khác thì sửa case đó.
    Best guess: như các dòng "Câu hỏi mở" của bảng coverage trong file TC.
@@ -67,7 +67,6 @@ Không còn câu nào chặn phần đang làm. Chủ dự án đã chốt E1, E
 8. **(đã quyết 24/12/2026) Dữ liệu nạp sẵn đổi bằng script chạy tay, không tạo migration dữ liệu mới.**
    Chủ dự án quyết và duyệt thiết kế lệnh `node dist/seed-update.js` (chạy tay, không tự chạy khi deploy; người chạy là người có quyền vào máy chủ dev). Việc 27 (PCT) chuyển từ migration M0 sang bước `pct-custom-form` của lệnh; nhóm 13 của plan đã viết lại. Database chưa chạy lệnh với `--apply` thì PCT vẫn là Không.
 9. **(non-blocking) Issue #94: PDF đặt mật khẩu mở. BA trả lời: không nhận (MSG-CHUNG-27); PDF chỉ chặn sửa, chặn in thì nhận.**
-   Why it matters: gắn với E89; mức kiểm khung tệp không phân biệt được tệp có mật khẩu.
-   Best guess: vẫn nhận, vì tệp nguyên vẹn và hệ thống không mở nội dung tệp.
+   Đã làm theo trả lời: backend mở PDF bằng `pdfjs-dist` 6.5.438 trong worker thread nên phân biệt được hai loại; case R54 (mật khẩu mở) và E89 (chỉ chặn sửa, chặn in).
 
 Last synced: 2026-12-24
