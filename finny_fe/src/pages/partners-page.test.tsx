@@ -59,6 +59,21 @@ const answerExport = (
 const menuItemNames = (): (string | null)[] =>
   screen.getAllByRole('menuitem').map((item) => item.textContent);
 
+describe('PartnersPage without a connection', () => {
+  it('US-01 R35 (FIN-02): says so, and "Reload" reads the partners again', async () => {
+    signInWith(fin03Cells());
+    server.use(http.get('*/partners', () => HttpResponse.error(), { once: true }));
+    renderPage();
+
+    expect(
+      await screen.findByText('Could not connect to Finny. Check the network, then press Reload'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+});
+
 describe('PartnersPage, "Xuất ra Excel"', () => {
   beforeEach(() => {
     signInWith(fin03Cells(EPermissionAction.Export));

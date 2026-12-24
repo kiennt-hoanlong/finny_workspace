@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { UploadReload } from '@/features/stored-file';
 import {
   Button,
   buttonVariants,
@@ -28,6 +29,8 @@ interface IFiscalYearFileFieldProps {
   isReadOnly: boolean;
   errorText: string | null;
   hint: string | null;
+  /** The file whose upload got no answer, of this field or of another. */
+  lostFile: File | null;
   className?: string;
   onChange: (file: File | null) => void;
 }
@@ -44,10 +47,12 @@ export const FiscalYearFileField = ({
   isReadOnly,
   errorText,
   hint,
+  lostFile,
   className,
   onChange,
 }: IFiscalYearFileFieldProps) => {
   const { t } = useTranslation('fiscalYear');
+  const isLost = lostFile !== null && value?.file === lostFile;
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
     onChange(event.currentTarget.files?.[0] ?? null);
@@ -103,13 +108,14 @@ export const FiscalYearFileField = ({
   );
 
   return (
-    <Field className={className} data-invalid={Boolean(errorText)}>
+    <Field className={className} data-invalid={Boolean(errorText) || isLost}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {value ? renderChosen(value) : renderEmpty()}
       {hint && !errorText ? (
         <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{hint}</p>
       ) : null}
       <FieldError>{errorText}</FieldError>
+      {isLost ? <UploadReload inputId={id} onClear={() => onChange(null)} /> : null}
     </Field>
   );
 };

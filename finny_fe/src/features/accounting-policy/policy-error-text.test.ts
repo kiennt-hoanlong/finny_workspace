@@ -3,7 +3,11 @@ import { EApiErrorCode, EApprovalBlockedAction, EApprovalTargetType } from '@fin
 import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
 
-import { findPolicyErrorText } from './policy-error-text';
+import {
+  findPolicyErrorText,
+  getPolicyFieldErrorText,
+  getRegulationFieldErrorText,
+} from './policy-error-text';
 
 const i18n = createI18n('vi');
 const t = i18n.getFixedT('vi', 'accountingPolicy');
@@ -29,5 +33,70 @@ describe('findPolicyErrorText, a parameter waiting for the CEO (FIN-21 4.9 1d)',
     expect(findPolicyErrorText(locked([]), t, tCommon)).toBe(
       'Bản ghi đang chờ Tổng giám đốc xác nhận nên chưa sửa được. Hãy chờ kết quả hoặc rút yêu cầu',
     );
+  });
+});
+
+describe('getRegulationFieldErrorText (Quy chế bước 2)', () => {
+  it('R67 3a names the number and the company (MSG-CHUNG-24)', () => {
+    expect(
+      getRegulationFieldErrorText(
+        {
+          field: 'documentNo',
+          code: EApiErrorCode.RegulationDocumentNoTaken,
+          mentions: ['01/2027/QC-HL', 'Hoàn Long'],
+        },
+        'Số văn bản',
+        t,
+      ),
+    ).toBe('Số văn bản 01/2027/QC-HL đã có ở Hoàn Long. Hãy nhập số văn bản khác');
+  });
+
+  it('3c names the empty field', () => {
+    expect(
+      getRegulationFieldErrorText(
+        { field: 'content', code: EApiErrorCode.FieldRequired, mentions: [] },
+        'Nội dung',
+        t,
+      ),
+    ).toBe('Chưa nhập Nội dung. Hãy nhập đủ các trường bắt buộc');
+  });
+});
+
+describe('a regulation accounts rest on (Quy chế 3b, QT-34 b)', () => {
+  const kept = (mentions: string[]) =>
+    findPolicyErrorText(
+      new ApiError(409, 'refused', {
+        code: EApiErrorCode.RegulationReferencedByAccount,
+        mentions,
+      }),
+      t,
+      tCommon,
+    );
+
+  it('R09 one account', () => {
+    expect(kept(['01/2027/QC-HL', '136'])).toBe(
+      'Quy chế 01/2027/QC-HL đang là căn cứ bỏ Khóa ghi sổ của tài khoản 136 nên không xóa được. Hãy giữ quy chế này',
+    );
+  });
+
+  it('E54, R68 the first account, and how many others', () => {
+    expect(kept(['02/2027/QC-HL', '136', '1'])).toBe(
+      'Quy chế 02/2027/QC-HL đang là căn cứ bỏ Khóa ghi sổ của tài khoản 136 và 1 tài khoản khác nên không xóa được. Hãy giữ quy chế này',
+    );
+    expect(kept(['01/2027/QC-HL', '136', '2'])).toBe(
+      'Quy chế 01/2027/QC-HL đang là căn cứ bỏ Khóa ghi sổ của tài khoản 136 và 2 tài khoản khác nên không xóa được. Hãy giữ quy chế này',
+    );
+  });
+});
+
+describe('getPolicyFieldErrorText (Lựa chọn bước 5)', () => {
+  it('R69 a value sent too long names the choice (MSG-CHUNG-21)', () => {
+    expect(
+      getPolicyFieldErrorText(
+        EApiErrorCode.PolicyValueTooLong,
+        'Tỷ giá ghi sổ khi thu nợ, trả nợ',
+        t,
+      ),
+    ).toBe('Tỷ giá ghi sổ khi thu nợ, trả nợ tối đa 500 ký tự. Hãy rút gọn');
   });
 });

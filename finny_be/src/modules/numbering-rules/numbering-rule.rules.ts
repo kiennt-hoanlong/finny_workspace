@@ -2,13 +2,13 @@ import {
   CATCH_UP_LAST_DAY,
   EApiErrorCode,
   ENumberingChoiceStatus,
-  ENumberingRowFilter,
   ENumberResetCycle,
   findNumberingIssues,
   formatDocumentNumber,
   INumberingFormat,
   INumberingRuleInput,
   INumberingRuleView,
+  pickRuleInForce,
 } from '@finny/shared';
 import { addDays, addMonths, firstOfMonth } from '../../common/rules/calendar';
 import {
@@ -71,32 +71,6 @@ export const composeSuggestionDay = (today: string): string =>
 
 /** `dd/mm/yyyy`, as the messages of 4.17 write a day. */
 export const formatDisplayDay = (day: string): string => day.split('-').toReversed().join('/');
-
-/**
- * The rule the row is in now, among rules latest first: the last one started by today, else the
- * one that starts first.
- */
-export const pickRuleInForce = <TRule extends { effectiveFrom: string | null }>(
-  rules: readonly TRule[],
-  today: string,
-): TRule | undefined =>
-  rules.find(({ effectiveFrom }) => effectiveFrom === null || effectiveFrom <= today) ??
-  rules.at(-1);
-
-/** 4.17 bước 1: the filter on the choice of the rule in force, or on any rule locked. */
-export const matchesRowFilter = (
-  rules: readonly INumberingRuleView[],
-  filter: ENumberingRowFilter,
-  today: string,
-): boolean => {
-  if (filter === ENumberingRowFilter.All) {
-    return true;
-  }
-  if (filter === ENumberingRowFilter.Locked) {
-    return rules.some(({ isLocked }) => isLocked);
-  }
-  return pickRuleInForce(rules, today)?.choiceStatus === filter;
-};
 
 const holdingYear = (years: readonly INumberingYear[], day: string): INumberingYear | null =>
   years.find(({ startDate, endDate }) => startDate <= day && day <= endDate) ?? null;

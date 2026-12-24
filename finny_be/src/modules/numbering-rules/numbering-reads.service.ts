@@ -5,6 +5,7 @@ import {
   ENumberingRowFilter,
   INumberingRow,
   INumberingScreen,
+  matchesRowFilter,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -19,7 +20,6 @@ import {
   composeRuleViews,
   INumberingRowFacts,
   isCatchUpCycle,
-  matchesRowFilter,
 } from './numbering-rule.rules';
 import {
   NUMBERING_RULE_SELECT,

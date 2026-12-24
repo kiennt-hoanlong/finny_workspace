@@ -26,7 +26,10 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
-import { PasswordConfirmationService } from '../auth/password-confirmation.service';
+import {
+  passwordConfirmationRequiredError,
+  PasswordConfirmationService,
+} from '../auth/password-confirmation.service';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
 import { composeAccountEntry, composeRaisedEntry, composeUpdateEntries } from './account-audit';
@@ -106,6 +109,16 @@ const assertPolicyRight = (
   }
 };
 
+/** 3b: a child is never looser than its parent (QT-81). */
+const assertNotLooser = (
+  level: EManualControlLevel,
+  parent: { manualControlLevel: EManualControlLevel } | null,
+): void => {
+  if (parent && isLooserControlLevel(level, parent.manualControlLevel)) {
+    throw accountControlLooserError();
+  }
+};
+
 /**
  * "Thêm tài khoản con" and "Sửa" (FIN-02 UC 4.2). The checks that read other accounts run in
  * the serializable transaction that writes: two requests that would break QT-05 together cannot
@@ -164,7 +177,7 @@ export class AccountWritesService {
       return await this.reads.findOne(user, id);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw accountCodeTakenError();
+        throw accountCodeTakenError(dto.code);
       }
       throw error;
     }
@@ -179,13 +192,11 @@ export class AccountWritesService {
   ): Promise<IAccountViewRow> {
     const companyId = workingCompanyOf(user);
     const policy = await this.readPolicyRight(user, companyId);
-    if (dto.postingLocked === false) {
-      // 3a, then mục 2.3 dòng 13: checked outside the transaction, which may run again.
-      if (!dto.unlockRegulationId) {
-        throw fieldsRejected([
-          fieldError('unlockRegulationId', EApiErrorCode.AccountUnlockRegulationRequired),
-        ]);
-      }
+    const isLevelChangeAsked = await this.checkLevelChange(id, dto, companyId, policy);
+    // Mục 2.3 dòng 13: once for the save, whichever of the two asks for it (issue #81). Outside the
+    // transaction, which may run again: a wrong password must be counted once.
+    const isConfirmed = isLevelChangeAsked || dto.postingLocked === false;
+    if (isConfirmed) {
       await this.passwordConfirmation.confirm(user, confirmPassword, context);
     }
     // Read before the transaction: it calls nothing outside the database it may run again on.
@@ -201,10 +212,13 @@ export class AccountWritesService {
       const lock = await this.decideLock(tx, user, account, dto);
       const parent = await this.findParent(tx, account.parentId, companyId);
       const level = dto.manualControlLevel ?? account.manualControlLevel;
-      if (parent && isLooserControlLevel(level, parent.manualControlLevel)) {
-        throw accountControlLooserError();
-      }
+      const isLevelChanged = level !== account.manualControlLevel;
+      assertNotLooser(level, parent);
       assertPolicyRight(policy, level, account.manualControlLevel);
+      // Someone else changed the level after it was read above: this save would put it back.
+      if (isLevelChanged && !isConfirmed) {
+        throw passwordConfirmationRequiredError();
+      }
       const asked = Object.fromEntries(
         ACCOUNT_TRACKING_FIELDS.map((field) => [field, dto[field] ?? account[field]]),
       );
@@ -219,7 +233,6 @@ export class AccountWritesService {
         ...(lock.kind === 'LOCK' && { unlockRegulationId: null }),
       };
       await tx.account.update({ where: { id }, data: { ...fields, manualControlLevel: level } });
-      const isLevelChanged = level !== account.manualControlLevel;
       const raised = isLevelChanged
         ? await this.raiseChildren(tx, account, level)
         : { accounts: [], entries: [] };
@@ -248,7 +261,6 @@ export class AccountWritesService {
               actorId: user.id,
               actor: await this.permissions.composeActorLabel(tx, user.id, companyId, FIN02_UPDATE),
               accountCode: account.code,
-              regulationNo: lock.regulation.documentNo,
               regulationCompanyName: lock.regulation.companyName,
             })
           : [];
@@ -257,6 +269,43 @@ export class AccountWritesService {
     });
     this.notices.dispatch(noticeIds);
     return this.reads.findOne(user, id);
+  }
+
+  /**
+   * Luồng sửa 3a, 3b, 3c, before the password is asked: a save that would be refused anyway does
+   * not count a wrong one. Answers whether the level sent differs from the stored one; the
+   * transaction reads both again.
+   */
+  private async checkLevelChange(
+    id: string,
+    dto: UpdateAccountDto,
+    companyId: string,
+    policy: IPolicyRight,
+  ): Promise<boolean> {
+    if (dto.postingLocked === false && !dto.unlockRegulationId) {
+      throw fieldsRejected([
+        fieldError('unlockRegulationId', EApiErrorCode.AccountUnlockRegulationRequired),
+      ]);
+    }
+    if (dto.manualControlLevel === undefined) {
+      return false;
+    }
+    const account = await this.prisma.account.findFirst({
+      where: { id, ...visibleAt(companyId) },
+      select: { manualControlLevel: true, parentId: true },
+    });
+    if (!account) {
+      throw new NotFoundException('Account not found');
+    }
+    if (dto.manualControlLevel === account.manualControlLevel) {
+      return false;
+    }
+    assertNotLooser(
+      dto.manualControlLevel,
+      await this.findParent(this.prisma, account.parentId, companyId),
+    );
+    assertPolicyRight(policy, dto.manualControlLevel, account.manualControlLevel);
+    return true;
   }
 
   /**
@@ -291,8 +340,7 @@ export class AccountWritesService {
     account: TAccountRow,
     dto: UpdateAccountDto,
   ): Promise<
-    | { kind: 'NONE' | 'LOCK' }
-    | { kind: 'UNLOCK'; regulation: { id: string; documentNo: string; companyName: string } }
+    { kind: 'NONE' | 'LOCK' } | { kind: 'UNLOCK'; regulation: { id: string; companyName: string } }
   > {
     const decision = decidePostingLock(
       account.postingLocked,
@@ -358,9 +406,7 @@ export class AccountWritesService {
     }
     const parentLevel = parent?.manualControlLevel ?? EManualControlLevel.Free;
     const manualControlLevel = dto.manualControlLevel ?? parentLevel;
-    if (isLooserControlLevel(manualControlLevel, parentLevel)) {
-      throw accountControlLooserError();
-    }
+    assertNotLooser(manualControlLevel, parent);
     assertPolicyRight(policy, manualControlLevel, parentLevel);
     return {
       companyId: isShared ? null : companyId,
@@ -393,7 +439,7 @@ export class AccountWritesService {
       select: { companyId: true, company: { select: { name: true } } },
     });
     if (taken.some((row) => row.companyId === null || row.companyId === companyId)) {
-      throw accountCodeTakenError();
+      throw accountCodeTakenError(code);
     }
     const owner = taken.find((row) => row.company !== null)?.company;
     if (companyId === null && owner) {

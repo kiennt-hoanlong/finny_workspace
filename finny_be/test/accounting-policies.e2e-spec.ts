@@ -14,7 +14,7 @@ import { resetDatabase } from './support/database';
 import { fieldsRejectedSchema } from './support/schemas';
 
 const IP = '203.0.113.142';
-const { ToolAllocationMaxMonths } = EAccountingPolicyKey;
+const { SettlementRate, ToolAllocationMaxMonths } = EAccountingPolicyKey;
 
 const policyYearSchema = z.looseObject({
   fiscalYearId: z.uuid(),
@@ -123,6 +123,25 @@ describe('FIN-02 UC 4.7: accounting policy choices', () => {
     expect(
       await app.prisma.accountingPolicyChoice.count({ where: { fiscalYearId: year2027 } }),
     ).toBe(11);
+  });
+
+  it('R69 a text value over 500 characters is refused by its own code; 500 get past the length', async () => {
+    await apply(ktt, year2027);
+    const sendText = async (length: number) => {
+      const reply = await app.api.patch(`/accounting-policies/${year2027}/${SettlementRate}`, {
+        ...ktt,
+        ip: IP,
+        body: { value: 'a'.repeat(length), legalBasis: 'TT 99', regulationId: null, reason: 'x' },
+      });
+      return fieldsRejectedSchema.parse(reply.body).fieldErrors;
+    };
+
+    expect(await sendText(501)).toEqual([
+      { field: 'value', code: EApiErrorCode.PolicyValueTooLong, mentions: [] },
+    ]);
+    expect((await sendText(500)).map(({ code }) => code)).toEqual([
+      EApiErrorCode.PolicyRegulationRequired,
+    ]);
   });
 
   it('H14, R22 a value off the law needs a regulation, then tells the CEO', async () => {

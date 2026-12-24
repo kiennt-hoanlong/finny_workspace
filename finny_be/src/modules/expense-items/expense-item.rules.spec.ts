@@ -20,7 +20,8 @@ import {
 } from './expense-item.rules';
 
 const { Active, Inactive, NotActivated } = EExpenseItemStatus;
-const { LegalBasis, DeductionCondition, RequiredDocument } = EExpenseItemMissing;
+const { LegalBasis, DeductionCondition, NonDeductibleReason, RequiredDocument } =
+  EExpenseItemMissing;
 
 const group = (overrides: Partial<IExpenseItemFacts> = {}): IExpenseItemFacts => ({
   code: 'VP',
@@ -206,10 +207,18 @@ describe('findMissing (4.9 bước 2, QT-41 b, d)', () => {
     expect(findMissing(item({ isDeductible: false, documents: [] }))).toEqual([]);
   });
 
-  it('R27 a non deductible item still needs its reason', () => {
+  it('R27, R61 a non deductible item still needs its reason, by its own name', () => {
     expect(findMissing(item({ isDeductible: false, deductionCondition: '' }))).toEqual([
-      DeductionCondition,
+      NonDeductibleReason,
     ]);
+  });
+
+  it('R62 a non deductible item lacking both names the basis, then the reason, never a document', () => {
+    expect(
+      findMissing(
+        item({ isDeductible: false, legalBasis: null, deductionCondition: null, documents: [] }),
+      ),
+    ).toEqual([LegalBasis, NonDeductibleReason]);
   });
 });
 

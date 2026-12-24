@@ -23,6 +23,7 @@ const request: IStoredApproval = {
   data: { fsIssuedOn: '2026-04-05', fsFileId: 'file-2' },
   requesterId: 'ktt',
   decidedById: 'tgd',
+  decidedAt: null,
 };
 
 describe('FsIssueDateApprovalHandler (UC 4.3 ngoại lệ 3c, QT-87 c)', () => {

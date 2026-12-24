@@ -49,6 +49,7 @@
   "label": {
     "pendingCustodian": "Custodian change waiting",
     "pendingDeactivate": "Deactivation waiting",
+    "pendingReactivate": "Reactivation waiting",
     "needsCustodianChange": "Custodian to change",
     "missingFile": "File missing"
   },
@@ -64,7 +65,7 @@
   },
   "empty": {
     "none": "{{company}} has no cash source yet. Press Add cash source before posting cash entries",
-    "filtered": "No cash source found. Change the filters"
+    "filtered": "No cash source found. Change the search or the filters"
   },
   "waitingCustodian": {
     "title": "{{code}}: custodian change waiting",
@@ -158,7 +159,7 @@
     "custodianDualRole": "The custodian must hold the Accountant, Chief accountant or Cashier role at {{company}}. Choose someone else",
     "custodianCashierOnly": "The custodian must hold the Cashier role at {{company}}. Choose someone else",
     "workingCompanyChanged": "You switched to another company. Open the form again at the company to save",
-    "CASH_SOURCE_CODE_TAKEN": "This cash source code already exists at this company. Enter another code",
+    "CASH_SOURCE_CODE_TAKEN": "Cash source code {{code}} already exists at {{company}}. Enter another cash source code",
     "CASH_SOURCE_NAME_REQUIRED": "The cash source name is missing. Enter it",
     "CASH_SOURCE_ACCOUNT_REQUIRED": "No accounting account chosen. Choose an account of 111 or 112",
     "CASH_SOURCE_ACCOUNT_NOT_CASH": "A cash source takes an account of group 111 or 112 only. Choose an account of 111 or 112",
@@ -168,7 +169,7 @@
     "CASH_SOURCE_MAX_BALANCE_REQUIRED": "A cash box needs a maximum cash balance above 0. Enter it",
     "CASH_SOURCE_ACCOUNT_NUMBER_TAKEN": "Cash source {{source}} already has this account number. Enter another number",
     "CASH_SOURCE_CURRENCY_UNUSABLE": "Currency {{currency}} is inactive. Choose another currency",
-    "CASH_SOURCE_ACCOUNT_UNUSABLE": "Account {{account}} is inactive or no longer postable. Choose another account",
+    "CASH_SOURCE_ACCOUNT_UNUSABLE": "Account {{account}} cannot be used. Choose an active account of the most detailed level",
     "CASH_SOURCE_FIELD_LOCKED": "The CEO confirmed this cash source, so {{fields}} cannot change. Add a new cash source if needed",
     "CASH_SOURCE_CODE_LOCKED": "A cash source code cannot change. Add a new cash source if another code is needed",
     "CASH_SOURCE_INACTIVE_LOCKED": "Cash source {{source}} is inactive, so only its name can change. Reactivate it to change other fields",

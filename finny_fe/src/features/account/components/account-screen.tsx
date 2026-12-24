@@ -47,7 +47,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
   const { t } = useTranslation('account');
   const company = useSessionQuery().data?.activeCompany;
   const filter = useAccountFilter();
-  const { selected, select } = useSelectedAccount(rows);
+  const { selected, select, selectMoved } = useSelectedAccount(rows);
   const [notice, setNotice] = useState<INotice | null>(null);
   const exporter = useAccountExport();
   const exportNotice = useExportNotice(exporter);
@@ -91,6 +91,7 @@ const AccountTreeView = ({ rows }: { rows: IAccountView[] }) => {
         {selected ? (
           <AccountDetailPanel
             account={selected}
+            onMoved={selectMoved}
             onNotice={(text, tone) => setNotice({ text, tone })}
             onSelect={select}
           />

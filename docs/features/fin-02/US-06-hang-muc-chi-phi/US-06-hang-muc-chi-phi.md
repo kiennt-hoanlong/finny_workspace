@@ -5,12 +5,12 @@ user_story:
   title: "Hạng mục chi phí: xem, tìm, xuất, thêm, sửa, xóa, kích hoạt, ngừng dùng, dùng lại"
   status: DONE
   sources:
-    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.8, 4.9 (bản fe3109e, 22/12/2026; chữ của TASK-1247 đối chiếu bản fb1f16c, 23/12/2026); QT-02, QT-04, QT-38 đến QT-42, QT-63, QT-85, QT-93; mục 4.2 nhánh 1c"
+    use_case: "finny-tai-lieu-ba docs/r0-fin-02.md mục 4.8, 4.9 (bản fe3109e, 22/12/2026; chữ của TASK-1247 đối chiếu bản fb1f16c, 23/12/2026; TASK-1247 phần 2 đối chiếu bản 4ff10ef, 23/12/2026); QT-02, QT-04, QT-38 đến QT-42, QT-63, QT-85, QT-93; mục 4.2 nhánh 1c"
     sequence: "docs/product/release-0/fin-02/sequences.md#17-hạng-mục-chi-phí-thêm-kích-hoạt-ngừng-dùng"
     database: "docs/product/release-0/fin-02/database.md, đợt 6 (expense_items, expense_item_documents); bảng đã tạo 16/12/2026"
     figma: "FIN-02 383:949 (4.8), 383:965 (4.9)"
   tasky: TASK-1222, TASK-1247
-  in_scope: "UC 4.8 cả ba luồng: cây hạng mục, tìm, lọc, Xuất ra Excel (bước 1); thêm (bước 2 đến 6, ngoại lệ 5a đến 5g); sửa (bước 1, 1a, 2c); xóa (bước 2, 2a, 2b, 2c); kiểm thêm 1, 2, 3. UC 4.9 cả hai luồng: kích hoạt (bước 1 đến 3, 2a, 2b), ngừng dùng (bước 1, 1a, 1c), dùng lại (bước 3, 3a, 3b); kiểm thêm 1, 2. Nạp sẵn nhóm CP Chi phí dự án với CP-DUAN và hạng mục LUONG (QT-38 d, e1). Mục Hạng mục chi phí ở trang Lối vào Danh mục. Quy ước 2.3 áp cho biểu mẫu: ô mã chỉ nhận chữ không dấu, chữ số và - _ . (dòng 15), Hủy hoặc Esc khi đã nhập thì hỏi Ở lại, Vẫn rời đi (QT-93 i), hai người sửa cùng lúc thì lệnh sau không lưu (dòng 6). Phần để lại của US-01 cho danh mục này: không ngừng dùng, không xóa tài khoản đang là tài khoản gợi ý của hạng mục chi phí còn Đang dùng (UC 4.2 nhánh 1c)."
+  in_scope: "UC 4.8 cả ba luồng: cây hạng mục, tìm, lọc, Xuất ra Excel (bước 1); thêm (bước 2 đến 6, ngoại lệ 5a đến 5g); sửa (bước 1, 1a, 2c); xóa (bước 2, 2a, 2b, 2c); kiểm thêm 1, 2, 3. UC 4.9 cả hai luồng: kích hoạt (bước 1 đến 3, 2a, 2b), ngừng dùng (bước 1, 1a, 1c), dùng lại (bước 3, 3a, 3b); kiểm thêm 1, 2. Nạp sẵn nhóm CP Chi phí dự án với CP-DUAN và hạng mục LUONG (QT-38 d, e1). Mục Hạng mục chi phí ở trang Lối vào Danh mục. Quy ước 2.3 áp cho biểu mẫu: ô mã chỉ nhận chữ không dấu, chữ số và - _ . (dòng 15), Hủy hoặc Esc khi đã nhập thì hỏi Ở lại, Vẫn rời đi (QT-93 i), hai người sửa cùng lúc thì lệnh sau không lưu (dòng 6). Phần để lại của US-01 cho danh mục này: không ngừng dùng, không xóa tài khoản đang là tài khoản gợi ý của hạng mục chi phí còn Đang dùng (UC 4.2 nhánh 1c). TASK-1247 phần 2 (24/12/2026, đặc tả bản 4ff10ef): câu còn thiếu của hạng mục không được trừ ở 4.9 ngoại lệ 2a và Dùng lại 3a."
   out_of_scope: "Ngừng dùng bước 1b (hộp xác nhận nêu số phiếu chưa ghi sổ): phiếu thuộc FIN-05, chưa làm ở Release 0, bỏ theo quy ước 2 của issue #38, ghi vào Việc để lại. Kiểm thêm của 4.8 cần FIN-05 (chọn hạng mục trên phiếu, điền sẵn hạng mục theo đối tác, nhãn Thiếu tệp, nhãn Không được trừ trên dòng phiếu). Báo cáo ngoại lệ hằng tháng (QT-85, FIN-21): story này chỉ ghi nhật ký đủ để báo cáo đọc sau. Hạng mục con và loại chi phí: story 7. Bố trí tablet, điện thoại."
   depends_on: [US-01-he-thong-tai-khoan, FIN-01 US-03-kiem-quyen-va-chuyen-phap-nhan, FIN-01 US-10-quy-uoc-danh-sach-va-bieu-mau]
   acceptance_criteria:
@@ -23,6 +23,7 @@ user_story:
     - "Người có quyền Xóa ngừng dùng sau hộp hỏi xác nhận và dùng lại không qua hộp hỏi; nhóm còn hạng mục cấp 2 Đang dùng thì không ngừng dùng; dùng lại kiểm lại ba điều kiện và nhóm cha, thiếu thì giữ Ngừng dùng và báo đúng câu; CP-DUAN không ngừng dùng được kể cả gửi thẳng; hạng mục Ngừng dùng và Chưa kích hoạt không có trong ô chọn hạng mục của bút toán FIN-13; sau khi đổi trạng thái, bộ lọc Trạng thái chuyển sang trạng thái mới nếu dòng không còn khớp (QT-93 a, Ngừng dùng bước 1, 1a, 1c, Dùng lại bước 3, 3a, 3b, QT-02 b, QT-63 g, issue #42)"
     - "Nạp sẵn nhóm CP Chi phí dự án với CP-DUAN (Trực tiếp dịch vụ, tài khoản gợi ý 154, Đang dùng) và nhóm NS Chi phí nhân sự (Quản lý, Đang dùng) với LUONG (Quản lý, Đang dùng); nhóm CP, NS và LUONG không sửa mã, không xóa, sửa được tên, thêm được hạng mục khác vào nhóm (issue #41); ngừng dùng hoặc xóa tài khoản đang là tài khoản gợi ý của hạng mục chi phí còn Đang dùng thì chặn đúng câu 1c kèm danh sách hạng mục (QT-38 d, e1, QT-39 d, UC 4.2 nhánh 1c)"
     - "TASK-1247: lệnh gửi thẳng đổi mã hoặc xóa nhóm CP, NS bị từ chối với câu ghi do Finny quản lý, đúng chữ của đặc tả bản fb1f16c, 23/12/2026; chỉ đổi chữ (Sửa, xóa 2c, QT-38 d)"
+    - "TASK-1247 phần 2: kích hoạt hoặc dùng lại hạng mục có Được trừ là Không mà thiếu lý do thì câu ghi Còn thiếu lý do không được trừ, ghép dấu phẩy với mục thiếu khác; khối Điều kiện kích hoạt đánh Còn thiếu đúng dòng Lý do không được trừ (4.9 ngoại lệ 2a, Dùng lại 3a, Bảng 4.8a trường 9, QT-41 b)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -33,7 +34,8 @@ user_story:
       - "database.md ghi CP-DUAN không có nhóm cha, khác QT-38 d (thuộc nhóm CP); cập nhật database.md ở /plan."
       - "Figma vẽ danh sách chỉ có bộ lọc Trạng thái, CP-DUAN ở gốc cây, chưa có nhóm CP, NS và LUONG, và có hộp xác nhận khi Dùng lại: làm theo đặc tả và câu trả lời issue #41, #42 (thêm bộ lọc tính chất, được trừ; hiện hai nhóm CP, NS; dùng lại không hỏi)."
       - "TASK-1247: câu 2c của nhóm CP, NS trong locale expense-item còn ghi do hệ thống quản lý."
-    last_verified: 2026-12-23
+      - "TASK-1247 phần 2: máy chủ trả chung một giá trị thiếu cho điều kiện được trừ và lý do không được trừ, nên hạng mục không được trừ vẫn báo Còn thiếu điều kiện được trừ."
+    last_verified: 2026-12-24
 ```
 
 ## Open questions for PO
@@ -47,4 +49,4 @@ None — ready for /plan
 2. **(đã trả lời 21/12/2026) Issue #42 ở finny-tai-lieu-ba: Dùng lại hạng mục chi phí có hỏi xác nhận như Figma không.**
    Trả lời: không hỏi, làm theo đặc tả; áp giống nhau cho mọi danh mục có nút Dùng lại.
 
-Last synced: 2026-12-23
+Last synced: 2026-12-24

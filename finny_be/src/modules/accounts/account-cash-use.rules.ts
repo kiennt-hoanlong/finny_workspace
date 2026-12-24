@@ -24,11 +24,15 @@ const namesOrCount = (
     ? sources.map((source) => source.code)
     : [String(sources.length)];
 
+/** It waits for the CEO: to be added, or to be used again. */
+const isWaiting = (source: IAccountCashSource): boolean =>
+  source.status === CashSourceStatus.PENDING || source.hasPendingReactivation;
+
 /**
- * UC 4.2 nhánh 1c and issue #19: an account a cash source uses, at any company, is not stopped;
- * one a source waiting for the CEO uses is neither stopped nor deleted. Sources of a company the
- * viewer has no View at are only counted. A deletion with an active source is left to the foreign
- * key, which answers 3a.
+ * UC 4.2 nhánh 1c and 3b, issue #19, QT-60 e. A stop is refused by the active sources, at any
+ * company; with none of those, by the ones waiting for the CEO. A deletion is refused here only
+ * when every source waits (3b): any other source is a use the foreign key answers with 3a, which
+ * comes first. Sources of a company the viewer has no View at are only counted.
  */
 export const findCashSourceUse = (
   accountCode: string,
@@ -36,15 +40,6 @@ export const findCashSourceUse = (
   visibleCompanyIds: ReadonlySet<string>,
   isDeactivation: boolean,
 ): IAccountCashUse | null => {
-  const pending = sources.filter(
-    (source) => source.status === CashSourceStatus.PENDING || source.hasPendingReactivation,
-  );
-  if (pending.length > 0) {
-    return {
-      code: EApiErrorCode.AccountUsedByPendingCashSource,
-      mentions: [accountCode, ...namesOrCount(pending, visibleCompanyIds)],
-    };
-  }
   const active = sources.filter((source) => source.status === CashSourceStatus.ACTIVE);
   if (isDeactivation && active.length > 0) {
     return {
@@ -52,5 +47,12 @@ export const findCashSourceUse = (
       mentions: [accountCode, ...namesOrCount(active, visibleCompanyIds)],
     };
   }
-  return null;
+  const waiting = sources.filter(isWaiting);
+  const isRefused = isDeactivation ? waiting.length > 0 : waiting.length === sources.length;
+  return isRefused && waiting.length > 0
+    ? {
+        code: EApiErrorCode.AccountUsedByPendingCashSource,
+        mentions: [accountCode, ...namesOrCount(waiting, visibleCompanyIds)],
+      }
+    : null;
 };

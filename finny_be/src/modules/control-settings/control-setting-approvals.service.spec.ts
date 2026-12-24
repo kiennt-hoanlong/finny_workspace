@@ -21,6 +21,7 @@ const request: IStoredApproval = {
   data: { key: EControlSettingKey.PeriodLockDeadlineDay, value: 15 },
   requesterId: 'ktt',
   decidedById: 'tgd',
+  decidedAt: null,
 };
 
 describe('ControlSettingApprovalsService', () => {

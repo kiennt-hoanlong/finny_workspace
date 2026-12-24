@@ -1,9 +1,10 @@
-Last run: 2026-12-23 (TASK-1247: case mới R60; chạy lại R44, R46). Trước đó: 2026-12-22 (chạy lại mọi case trên màn hình sau khi trang danh sách, trang chi tiết và biểu mẫu dựng lại theo Figma; case gửi thẳng và đồng thời giữ kết quả 2026-12-21, R57 và E24 chạy lại. Chiều 2026-12-22 chạy lại các case đổi theo đặc tả bản fe3109e: R04, H12, H13, H14, H17, E10, E12, E16, E20, R44, R46 và case mới H27, E25 đến E29, R59)
-Last synced: 2026-12-23
+Last run: 2026-12-24 (TASK-1247 phần 2: case mới E30, R61, R62, R63; chạy lại R24, R27, R39). Trước đó: 2026-12-23 (TASK-1247: case mới R60; chạy lại R44, R46). Trước đó: 2026-12-22 (chạy lại mọi case trên màn hình sau khi trang danh sách, trang chi tiết và biểu mẫu dựng lại theo Figma; case gửi thẳng và đồng thời giữ kết quả 2026-12-21, R57 và E24 chạy lại. Chiều 2026-12-22 chạy lại các case đổi theo đặc tả bản fe3109e: R04, H12, H13, H14, H17, E10, E12, E16, E20, R44, R46 và case mới H27, E25 đến E29, R59)
+Last synced: 2026-12-24
 
 <!-- Mode: Mixed (Browser cho màn hình, Integration cho lệnh gửi thẳng và case đồng thời) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 4.8, 4.9 (bản fe3109e); docs/product/release-0/fin-02/sequences.md#17-hạng-mục-chi-phí-thêm-kích-hoạt-ngừng-dùng; issue #41, #42 -->
 <!-- TASK-1247 (23/12/2026): thêm R60; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản fb1f16c. Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247 -->
+<!-- TASK-1247 phần 2 (24/12/2026): thêm E30, R61 đến R63; chữ đối chiếu finny-tai-lieu-ba docs/r0-fin-02.md bản 4ff10ef (4.9 ngoại lệ 2a, Dùng lại 3a). Kế hoạch: ../US-03-loai-tien-va-nguon-tien/plan.md, mục TASK-1247, phần 2 -->
 
 Dữ liệu dựng sẵn: Kế toán trưởng `claude.test@mindra.vn` tại Hoàn Long (HL) và Mindra (MDR); nhóm VP "Văn phòng" (Quản lý, Đang dùng) có VP-THUE "Thuê văn phòng" (Đang dùng, đủ ba điều kiện, tài khoản gợi ý 6427) và VP-DIEN (Chưa kích hoạt); hạng mục nạp sẵn CP, CP-DUAN, NS, LUONG.
 Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; Xem + Xuất dữ liệu (ô FIN-02 của ma trận quyền).
@@ -41,6 +42,7 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | Ngoài phạm vi | Kiểm thêm FIN-05 của 4.8 (chọn hạng mục trên phiếu, điền sẵn theo đối tác, nhãn Thiếu tệp, nhãn Không được trừ trên dòng phiếu) | — | FIN-05 chưa có |
 | Câu hỏi mở | không có | — | — |
 | Câu chữ (TASK-1247) | Chữ đổi theo đặc tả fb1f16c: câu 2c của nhóm CP, NS ghi do Finny quản lý | 1/1 câu | R60 |
+| Bảng quyết định (TASK-1247 phần 2) | Câu còn thiếu × Được trừ: Có và thiếu điều kiện (R24); Không và thiếu lý do; Không và thiếu cả căn cứ lẫn lý do; Dùng lại khi Không và thiếu lý do; khối Điều kiện kích hoạt của hạng mục không được trừ | 5/5 cột | R24, R61, R62, R63, E30 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
@@ -160,6 +162,10 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 | R58 | Hủy biểu mẫu | Gõ vào một ô của biểu mẫu rồi bấm Hủy | Hỏi "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?", chưa đóng biểu mẫu | PASS | artifacts/R58-buoc-1-hoi-truoc-khi-roi-di.png |
 | R59 | 5d, QT-39 b | Thêm nhóm cấp 1 tính chất Trực tiếp dịch vụ, không chọn yếu tố chi phí | Không lưu, câu 5d | PASS | artifacts/R59-buoc-1-nhom-thieu-yeu-to.png |
 | R60 | Sửa, xóa 2c, QT-38 d (TASK-1247) | API: gửi thẳng xóa nhóm NS; lần khác gửi thẳng đổi mã nhóm CP | Không đổi gì, mã lỗi nêu tên nhóm; câu của mã lỗi: "Hạng mục Chi phí nhân sự do Finny quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác" (nhóm CP: Chi phí dự án); màn hình không có nút nên chữ kiểm ở unit test frontend | PASS |  |
+| E30 | 4.9 bước 2, kiểm thêm 1, QT-41 b (TASK-1247 phần 2) | Dựng: VP-KHONGHD cấp 2, Chưa kích hoạt, Được trừ là Không, có căn cứ pháp lý, chưa có lý do không được trừ. KTT mở trang chi tiết VP-KHONGHD | Khối Điều kiện kích hoạt có hai dòng: Căn cứ pháp lý ghi Đã có, Lý do không được trừ ghi Còn thiếu; không có dòng hồ sơ bắt buộc | PASS | artifacts/E30-buoc-1-dieu-kien-kich-hoat.png |
+| R61 | 4.9 ngoại lệ 2a, QT-41 b (TASK-1247 phần 2) | Dựng như E30. KTT bấm Kích hoạt ở VP-KHONGHD | Giữ Chưa kích hoạt; hiện "Chưa kích hoạt được hạng mục VP-KHONGHD. Còn thiếu lý do không được trừ. Hãy bổ sung rồi kích hoạt lại"; không còn chữ "điều kiện được trừ" | PASS | artifacts/R61-buoc-1-con-thieu-ly-do.png |
+| R62 | 4.9 ngoại lệ 2a (TASK-1247 phần 2) | Dựng: VP-KHONGHD2 cấp 2, Chưa kích hoạt, Được trừ là Không, chưa có căn cứ pháp lý, chưa có lý do. KTT bấm Kích hoạt | Giữ Chưa kích hoạt; hiện "Chưa kích hoạt được hạng mục VP-KHONGHD2. Còn thiếu căn cứ pháp lý, lý do không được trừ. Hãy bổ sung rồi kích hoạt lại"; không nêu hồ sơ bắt buộc | PASS | artifacts/R62-buoc-1-con-thieu-hai-muc.png |
+| R63 | 4.9 Dùng lại 3a (TASK-1247 phần 2) | Dựng: VP-KHONGHD đã kích hoạt rồi Ngừng dùng; KTT sửa hạng mục, xóa trắng ô Lý do không được trừ, lưu (hạng mục Ngừng dùng sửa được). KTT bấm Dùng lại | Giữ Ngừng dùng; hiện "Chưa dùng lại được hạng mục VP-KHONGHD. Còn thiếu lý do không được trừ. Hãy bổ sung rồi bấm Dùng lại" | PASS | artifacts/R63-buoc-1-chua-dung-lai-duoc.png |
 
 ## Ảnh chụp
 
@@ -169,4 +175,6 @@ Vai trò thử quyền ở HL: Chỉ Xem; Xem + Tạo; Xem + Sửa; Xem + Xóa; 
 - artifacts/vai-tro-buoc-2-ke-toan-truong-du-quyen.png: Kế toán trưởng (claude.ktt) thấy đủ nút Thêm, Xuất, Sửa, Kích hoạt, Ngừng dùng, Dùng lại, Xóa.
 - Ảnh chụp ở cửa sổ đầy đủ rộng 1728px (màn hình laptop). Case gửi thẳng, đồng thời, phân quyền qua API (R02, R06 đến R09, R14, R15, R20, R32 đến R37, R41, R42, R44 đến R48, R51 đến R55, E01 đến E05, E19, E21 đến E24, R57, H20, H21) chạy bằng HTTP thật vào backend, không có ảnh.
 
+## Ghi chú kết quả
 
+- TASK-1247 phần 2, case cũ chạy lại theo đặc tả 4ff10ef: R24, R27, R39. R27 ghi câu bằng mã nhánh; chữ mới "Còn thiếu lý do không được trừ" kiểm ở R61.

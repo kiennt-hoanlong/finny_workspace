@@ -55,7 +55,7 @@
     "nameRequired": "Chưa nhập Tên loại tiền. Hãy nhập Tên loại tiền",
     "nameTooLong": "Tên loại tiền tối đa 100 ký tự. Hãy rút gọn",
     "nameCut": "Tên loại tiền tối đa 100 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "CURRENCY_CODE_TAKEN": "Mã loại tiền đã tồn tại. Hãy nhập mã khác",
+    "CURRENCY_CODE_TAKEN": "Mã loại tiền {{code}} đã có. Hãy nhập mã loại tiền khác",
     "CURRENCY_BASE_ONLY_VND": "Đồng tiền hạch toán đã là VND. Hãy bỏ đánh dấu đồng tiền hạch toán",
     "CURRENCY_BASE_FLAG_LOCKED": "Đồng tiền hạch toán luôn là VND. Hãy giữ đánh dấu này",
     "CURRENCY_BASE_CANNOT_DEACTIVATE": "VND là đồng tiền hạch toán nên không ngừng dùng được. Hãy giữ loại tiền này",

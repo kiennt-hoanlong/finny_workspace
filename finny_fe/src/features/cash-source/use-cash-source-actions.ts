@@ -1,13 +1,12 @@
 import { useState } from 'react';
 
-import { EApprovalRequestKind, ECatalogStatus } from '@finny/shared';
+import { EApprovalRequestKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWithdrawApprovalMutation } from '@/features/approval';
-import { useCurrencyListQuery } from '@/features/currency';
 import { useToast } from '@mindra-ui';
 
-import { getRowAfterRemoval } from './cash-source-view';
+import { findRestartRefusal, getRowAfterRemoval } from './cash-source-view';
 import { useRefreshCashSources, useSelectedCashSource } from './hooks';
 import { useCashSourceErrorText } from './use-cash-source-error-text';
 
@@ -34,7 +33,6 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
   const { showToast } = useToast();
   const errorText = useCashSourceErrorText();
   const refresh = useRefreshCashSources();
-  const currencies = useCurrencyListQuery();
   const { select } = useSelectedCashSource();
   const [dialog, setDialog] = useState<TCashSourceDialog | null>(null);
   const [withdrawing, setWithdrawing] = useState<ICashSource | null>(null);
@@ -55,15 +53,16 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
     });
   });
 
-  /** Issue #19, #25 câu 7: no restart while its currency is out of use; nothing opens. */
-  const findRestartRefusal = (source: ICashSource): string | null => {
-    const currency = currencies.data?.find(({ code }) => code === source.currencyCode);
-    return currency?.status === ECatalogStatus.Inactive
-      ? t('error.CASH_SOURCE_REACTIVATE_CURRENCY_INACTIVE', {
+  /** Dùng lại 3a, 3b: told at once, nothing opens. The backend checks again when it is sent. */
+  const describeRestartRefusal = (source: ICashSource): string | null => {
+    const code = findRestartRefusal(source);
+    return code === null
+      ? null
+      : t(`error.${code}`, {
           source: source.code,
           currency: source.currencyCode,
-        })
-      : null;
+          account: source.account.code,
+        });
   };
 
   const handleAction = (action: TCashSourceRowAction, source: ICashSource): void => {
@@ -75,7 +74,7 @@ export const useCashSourceActions = (rows: ICashSource[]) => {
       });
       return;
     }
-    const refusal = action === 'reactivate' ? findRestartRefusal(source) : null;
+    const refusal = action === 'reactivate' ? describeRestartRefusal(source) : null;
     if (refusal) {
       showToast(refusal, 'destructive');
       return;

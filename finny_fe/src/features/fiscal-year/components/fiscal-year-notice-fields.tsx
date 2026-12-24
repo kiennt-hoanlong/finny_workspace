@@ -36,7 +36,12 @@ export const FiscalYearNoticeFields = ({
   rules,
   errorOf,
   savedYear,
-}: IFiscalYearFieldsProps & { savedYear: IFiscalYearDetail | undefined }) => {
+  lostFile,
+}: IFiscalYearFieldsProps & {
+  savedYear: IFiscalYearDetail | undefined;
+  /** The file whose upload got no answer: one of the two. */
+  lostFile: File | null;
+}) => {
   const { t } = useTranslation('fiscalYear');
   const [taxNoticeDate, taxNoticeFile, fsIssuedOn, fsFile] = form.watch([
     'taxNoticeDate',
@@ -75,6 +80,7 @@ export const FiscalYearNoticeFields = ({
         id="fiscal-year-tax-notice-file"
         isReadOnly={false}
         label={t('field.taxNoticeFile')}
+        lostFile={lostFile}
         onChange={(file) => handlers.changeFile('taxNoticeFile', file)}
         value={taxNoticeFile}
       />
@@ -96,6 +102,7 @@ export const FiscalYearNoticeFields = ({
         id="fiscal-year-fs-file"
         isReadOnly={isFsFileReadOnly}
         label={t('field.fsFile')}
+        lostFile={lostFile}
         onChange={(file) => handlers.changeFile('fsFile', file)}
         value={fsFile}
       />

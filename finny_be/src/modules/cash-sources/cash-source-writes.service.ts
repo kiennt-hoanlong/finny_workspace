@@ -178,12 +178,17 @@ export class CashSourceWritesService {
     } catch (error) {
       if (isUniqueViolation(error)) {
         // The winner of the race decides the answer: still waiting is 1a, otherwise 3a.
+        const code = input.code.trim();
         const winner = await this.prisma.cashSource.findUnique({
-          where: { companyId_code: { companyId, code: input.code.trim() } },
+          where: { companyId_code: { companyId, code } },
           select: { status: true },
         });
+        const { name } = await this.prisma.company.findUniqueOrThrow({
+          where: { id: companyId },
+          select: { name: true },
+        });
         throw fieldsRejected([
-          composeCodeTakenError(winner?.status === CashSourceStatus.PENDING, input.code.trim()),
+          composeCodeTakenError(winner?.status === CashSourceStatus.PENDING, code, name),
         ]);
       }
       throw error;
@@ -468,14 +473,14 @@ export class CashSourceWritesService {
       );
     }
     if (!current) {
+      const code = input.code.trim();
       const taken = await tx.cashSource.findUnique({
-        where: { companyId_code: { companyId, code: input.code.trim() } },
-        select: { status: true },
+        where: { companyId_code: { companyId, code } },
+        select: { status: true, company: { select: { name: true } } },
       });
       if (taken) {
-        errors.push(
-          composeCodeTakenError(taken.status === CashSourceStatus.PENDING, input.code.trim()),
-        );
+        const isPending = taken.status === CashSourceStatus.PENDING;
+        errors.push(composeCodeTakenError(isPending, code, taken.company.name));
       }
       const custodian = await this.reads.findCustodianFacts(tx, companyId, input.custodianUserId);
       if (!custodian.isEligible) {

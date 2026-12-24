@@ -245,10 +245,15 @@ export const composeActionRefusalMentions = (
 };
 
 /**
- * 3a, or FIN-21 4.9 1a when the code is a cash source still waiting for the CEO to be created:
- * the latter names it (MSG-CHUNG-09), as every refusal of a record that waits does.
+ * 3a naming the code and the company (MSG-CHUNG-24), or FIN-21 4.9 1a when the code is a cash
+ * source still waiting for the CEO to be created: the latter names it (MSG-CHUNG-09), as every
+ * refusal of a record that waits does.
  */
-export const composeCodeTakenError = (isPending: boolean, code: string): IApiFieldError =>
+export const composeCodeTakenError = (
+  isPending: boolean,
+  code: string,
+  companyName: string,
+): IApiFieldError =>
   isPending
     ? error('code', EApiErrorCode.ApprovalAlreadyPending, [EApprovalTargetType.CashSource, code])
-    : error('code', EApiErrorCode.CashSourceCodeTaken);
+    : error('code', EApiErrorCode.CashSourceCodeTaken, [code, companyName]);

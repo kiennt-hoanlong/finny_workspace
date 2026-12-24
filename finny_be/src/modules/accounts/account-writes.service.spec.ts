@@ -1,0 +1,200 @@
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EManualControlLevel,
+  EPermissionAction,
+} from '@finny/shared';
+import { HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AppException } from '../../common/exceptions/app.exception';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { PrismaService } from '../../database/prisma.service';
+import { PermissionsService } from '../access-control/permissions.service';
+import { RegulationReadsService } from '../accounting-regulations/regulation-reads.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { PasswordConfirmationService } from '../auth/password-confirmation.service';
+import { WorkingCompanyService } from '../auth/working-company.service';
+import { UsersService } from '../users/users.service';
+import { AccountControlNoticesService } from './account-control-notices.service';
+import { AccountReadsService } from './account-reads.service';
+import { AccountWritesService } from './account-writes.service';
+
+const { Free, Sensitive, Blocked } = EManualControlLevel;
+const user = { id: 'ktt', activeCompanyId: 'hl' } as IAuthUser;
+const context = {} as IAuditContext;
+const PASSWORD = 'right-Passw0rd';
+
+const wrongPassword = new AppException(
+  HttpStatus.FORBIDDEN,
+  EApiErrorCode.PasswordConfirmationWrong,
+  'Wrong password',
+);
+
+/** Mục 2.3 dòng 13: a new manual control level is saved only after the caller's own password. */
+describe('AccountWritesService.update: the password of a new control level', () => {
+  const row = (id: string, level: EManualControlLevel, parentId: string | null = null) => ({
+    id,
+    code: id,
+    companyId: null,
+    name: `Tài khoản ${id}`,
+    nameEn: null,
+    parentId,
+    postingLocked: false,
+    unlockRegulationId: null,
+    isForeignMonetaryItem: false,
+    manualControlLevel: level,
+  });
+  /** Levels as the database holds them outside the transaction, then inside it. */
+  let outside: Record<string, EManualControlLevel>;
+  let inside: Record<string, EManualControlLevel>;
+  const finder = (levels: () => Record<string, EManualControlLevel>) =>
+    jest.fn(({ where }: { where: { id: string } }) => {
+      const level = levels()[where.id];
+      return Promise.resolve(
+        level ? row(where.id, level, where.id === '64171' ? '6417' : null) : null,
+      );
+    });
+  const tx = {
+    account: {
+      findFirst: finder(() => inside),
+      findMany: jest.fn().mockResolvedValue([]),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+  };
+  const prisma = {
+    account: { findFirst: finder(() => outside) },
+    serializable: jest.fn((work: (client: Prisma.TransactionClient) => Promise<unknown>) =>
+      work(tx as unknown as Prisma.TransactionClient),
+    ),
+  };
+  const permissions = { findHeld: jest.fn(), findGrantingRoleName: jest.fn() };
+  const passwordConfirmation = { confirm: jest.fn() };
+  const notices = { recordLevelChanged: jest.fn(), dispatch: jest.fn() };
+  const service = new AccountWritesService(
+    prisma as unknown as PrismaService,
+    { findOne: jest.fn().mockResolvedValue({ id: '64171' }) } as unknown as AccountReadsService,
+    permissions as unknown as PermissionsService,
+    {
+      findById: jest.fn().mockResolvedValue({ name: 'Hoàn Long' }),
+    } as unknown as WorkingCompanyService,
+    { record: jest.fn() } as unknown as AuditLogService,
+    notices as unknown as AccountControlNoticesService,
+    { findOne: jest.fn().mockResolvedValue({ name: 'KTT' }) } as unknown as UsersService,
+    {} as RegulationReadsService,
+    passwordConfirmation as unknown as PasswordConfirmationService,
+  );
+  const save = (dto: object, password?: string) =>
+    service.update('64171', dto, user, context, password);
+  const codeOf = async (promise: Promise<unknown>): Promise<EApiErrorCode | undefined> => {
+    const error: unknown = await promise.catch((caught: unknown) => caught);
+    return error instanceof AppException ? error.code : undefined;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    outside = { '6417': Free, '64171': Free };
+    inside = outside;
+    permissions.findHeld.mockResolvedValue(
+      [EPermissionAction.View, EPermissionAction.ChangePolicy].map((action) =>
+        composePermissionCode(EAuditModule.Fin02, action),
+      ),
+    );
+    permissions.findGrantingRoleName.mockResolvedValue('Kế toán trưởng');
+    passwordConfirmation.confirm.mockResolvedValue(undefined);
+    notices.recordLevelChanged.mockResolvedValue([]);
+  });
+
+  it('H28: the password is checked before the transaction that writes the new level', async () => {
+    await save({ manualControlLevel: Sensitive }, PASSWORD);
+
+    expect(passwordConfirmation.confirm).toHaveBeenCalledWith(user, PASSWORD, context);
+    expect(passwordConfirmation.confirm.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.serializable.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(tx.account.update).toHaveBeenCalledWith({
+      where: { id: '64171' },
+      data: expect.objectContaining({ manualControlLevel: Sensitive }) as unknown,
+    });
+  });
+
+  it('E19: a looser level is a change too', async () => {
+    outside = { '6417': Free, '64171': Blocked };
+    inside = outside;
+
+    await save({ manualControlLevel: Free }, PASSWORD);
+
+    expect(passwordConfirmation.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('E18: the level it has already, or none, asks nothing', async () => {
+    await save({ name: 'Đổi tên', manualControlLevel: Free });
+    await save({ name: 'Đổi tên' });
+
+    expect(passwordConfirmation.confirm).not.toHaveBeenCalled();
+    expect(tx.account.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('R29: a wrong password opens no transaction', async () => {
+    passwordConfirmation.confirm.mockRejectedValue(wrongPassword);
+
+    expect(await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'))).toBe(
+      EApiErrorCode.PasswordConfirmationWrong,
+    );
+    expect(prisma.serializable).not.toHaveBeenCalled();
+  });
+
+  it('R30, 3c: without "Đổi chính sách" the password is not even looked at', async () => {
+    permissions.findHeld.mockResolvedValue([]);
+
+    expect(await codeOf(save({ manualControlLevel: Sensitive }, 'wrong'))).toBe(
+      EApiErrorCode.AccountPolicyChangeDenied,
+    );
+    expect(passwordConfirmation.confirm).not.toHaveBeenCalled();
+  });
+
+  it('R31, 3b: looser than the parent is refused before the password', async () => {
+    outside = { '6417': Sensitive, '64171': Sensitive };
+    inside = outside;
+
+    expect(await codeOf(save({ manualControlLevel: Free }, 'wrong'))).toBe(
+      EApiErrorCode.AccountControlLooserThanParent,
+    );
+    expect(passwordConfirmation.confirm).not.toHaveBeenCalled();
+  });
+
+  it('R31, 3b before 3c: looser than the parent and without "Đổi chính sách"', async () => {
+    permissions.findHeld.mockResolvedValue([]);
+    outside = { '6417': Sensitive, '64171': Sensitive };
+    inside = outside;
+
+    expect(await codeOf(save({ manualControlLevel: Free }, 'wrong'))).toBe(
+      EApiErrorCode.AccountControlLooserThanParent,
+    );
+    expect(passwordConfirmation.confirm).not.toHaveBeenCalled();
+  });
+
+  it('E21: a level someone else changed meanwhile is not put back without the password', async () => {
+    outside = { '6417': Free, '64171': Sensitive };
+    inside = { '6417': Free, '64171': Blocked };
+
+    expect(await codeOf(save({ name: 'Đổi tên', manualControlLevel: Sensitive }))).toBe(
+      EApiErrorCode.PasswordConfirmationRequired,
+    );
+    expect(tx.account.update).not.toHaveBeenCalled();
+    expect(notices.recordLevelChanged).not.toHaveBeenCalled();
+  });
+
+  it('issue #81: lifting the posting lock with a new level asks once', async () => {
+    const regulationId = 'e4b1c1d6-0000-4000-8000-000000000001';
+
+    await save(
+      { postingLocked: false, unlockRegulationId: regulationId, manualControlLevel: Sensitive },
+      PASSWORD,
+    );
+
+    expect(passwordConfirmation.confirm).toHaveBeenCalledTimes(1);
+  });
+});

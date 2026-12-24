@@ -90,8 +90,11 @@ export const updateAccount = async ({
 }: IUpdateAccountVariables): Promise<IAccountView> =>
   apiClient(accountPath(id), accountSchema, { method: 'PATCH', body: JSON.stringify(input) });
 
-/** "Sửa" that lifts "Khóa ghi sổ": the same edit, with the caller's password (mục 2.3 dòng 13). */
-export const unlockAccount = async (
+/**
+ * "Sửa" that lifts "Khóa ghi sổ" or changes the control level: the same edit, with the caller's
+ * password (mục 2.3 dòng 13).
+ */
+export const updateAccountWithPassword = async (
   { id, input }: IUpdateAccountVariables,
   password: string,
 ): Promise<IAccountView> =>

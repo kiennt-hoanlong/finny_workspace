@@ -20,7 +20,7 @@ export interface ICashSourceErrorTextContext {
 
 /** The refusals of UC 4.16 and issues #21, #25, with what each quotes in the order of `mentions`. */
 const CASH_SOURCE_MENTIONS: Partial<Record<EApiErrorCode, readonly string[]>> = {
-  [EApiErrorCode.CashSourceCodeTaken]: [],
+  [EApiErrorCode.CashSourceCodeTaken]: ['code', 'company'],
   [EApiErrorCode.CashSourceNameRequired]: [],
   [EApiErrorCode.CashSourceAccountRequired]: [],
   [EApiErrorCode.CashSourceAccountNotCash]: [],

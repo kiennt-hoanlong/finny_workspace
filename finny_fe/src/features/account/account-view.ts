@@ -169,7 +169,7 @@ export const describeHistoryEntry = (
 
 /**
  * Issue #14: the children a raise names, "64171, 64172", with the own accounts of the companies
- * the user does not see only counted: "13881 và 1 tài khoản của công ty khác".
+ * the user does not see only counted: "13881 và 1 tài khoản của pháp nhân khác".
  */
 export const composeRaisedList = (
   { codes, otherCompanyCount }: IAccountRaisePreview,

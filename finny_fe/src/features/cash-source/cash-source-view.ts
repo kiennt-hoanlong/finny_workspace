@@ -1,5 +1,6 @@
 import {
   BASE_CURRENCY_CODE,
+  EApiErrorCode,
   EApprovalRequestKind,
   ECashSourceKind,
   ECashSourceStatus,
@@ -100,9 +101,12 @@ export const getCashSourceActions = (
   };
 };
 
-export type TCashSourceLabel = 'pendingCustodian' | 'pendingDeactivate' | 'needsCustodianChange';
+export type TCashSourceLabel =
+  'pendingCustodian' | 'pendingDeactivate' | 'pendingReactivate' | 'needsCustodianChange';
 
-/** The labels beside the status (UC 4.16 bước 1, QT-59 l): what waits, and a custodian to change. */
+/**
+ * The labels beside the status (UC 4.16 bước 1, QT-59 e, l): what waits, and a custodian to change.
+ */
 export const getCashSourceLabels = (source: ICashSource): TCashSourceLabel[] => [
   ...(source.pendingKinds.includes(EApprovalRequestKind.CashSourceCustodianChange)
     ? (['pendingCustodian'] as const)
@@ -110,8 +114,24 @@ export const getCashSourceLabels = (source: ICashSource): TCashSourceLabel[] => 
   ...(source.pendingKinds.includes(EApprovalRequestKind.CashSourceDeactivate)
     ? (['pendingDeactivate'] as const)
     : []),
+  ...(source.pendingKinds.includes(EApprovalRequestKind.CashSourceReactivate)
+    ? (['pendingReactivate'] as const)
+    : []),
   ...(source.needsCustodianChange ? (['needsCustodianChange'] as const) : []),
 ];
+
+/**
+ * Dùng lại 3a, 3b (QT-59 o): why an inactive source is not sent to be used again. The currency is
+ * told alone when both are out of use, as the backend does; `null` when it may be sent.
+ */
+export const findRestartRefusal = (
+  source: Pick<ICashSource, 'isCurrencyActive' | 'isAccountUsable'>,
+): EApiErrorCode | null => {
+  if (!source.isCurrencyActive) {
+    return EApiErrorCode.CashSourceReactivateCurrencyInactive;
+  }
+  return source.isAccountUsable ? null : EApiErrorCode.CashSourceReactivateAccountUnusable;
+};
 
 /** What the edit form shows read only (Sửa 1a, issues #20, #23). */
 export interface ICashSourceFormRules {

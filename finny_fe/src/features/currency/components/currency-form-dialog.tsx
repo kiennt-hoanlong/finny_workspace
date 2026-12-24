@@ -1,9 +1,10 @@
 import { useState } from 'react';
 
-import { CURRENCY_NAME_MAX_LENGTH } from '@finny/shared';
+import { CURRENCY_NAME_MAX_LENGTH, EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { hasErrorCode } from '@/lib';
 import {
   Button,
   Callout,
@@ -52,9 +53,12 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
   const { errors, isDirty } = form.formState;
   const save = currency ? update : create;
   const isEdit = currency !== null;
+  // MSG-CHUNG-24 is shown under the code, every other refusal at the foot of the form.
+  const isCodeTaken = hasErrorCode(save.error, EApiErrorCode.CurrencyCodeTaken);
   const errorOf = (name: keyof typeof errors): string | undefined => {
     const message = errors[name]?.message;
-    return message ? t(message) : undefined;
+    if (message) return t(message);
+    return name === 'code' && isCodeTaken ? errorText(save.error) : undefined;
   };
 
   const handleSave = ({ code, ...input }: ICreateCurrencyInput): void => {
@@ -129,7 +133,9 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
               {t('field.isBase')}
             </label>
           </div>
-          {save.error ? <Callout title={errorText(save.error)} tone="destructive" /> : null}
+          {save.error && !isCodeTaken ? (
+            <Callout title={errorText(save.error)} tone="destructive" />
+          ) : null}
           <DialogFooter>
             <Button onClick={handleCancel} type="button" variant="outline">
               {t('action.cancel')}

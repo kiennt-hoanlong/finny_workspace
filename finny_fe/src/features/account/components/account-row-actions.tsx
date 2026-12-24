@@ -24,6 +24,8 @@ interface IAccountRowActionsProps {
   /** A sentence of what was done, or why it was refused, shown over the tree. */
   onNotice: (text: string, tone: 'success' | 'destructive') => void;
   onSelect: (id: string | null) => void;
+  /** Its status changed: selected, on a filter that shows it (QT-93 a). */
+  onMoved: (account: IAccountView) => void;
 }
 
 type TOpenDialog = 'add' | 'edit' | 'deactivate' | 'delete' | null;
@@ -40,6 +42,7 @@ export const AccountRowActions = ({
   parent,
   onNotice,
   onSelect,
+  onMoved,
 }: IAccountRowActionsProps) => {
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
@@ -52,8 +55,13 @@ export const AccountRowActions = ({
     onNotice(t(key, { code }), 'success');
     onSelect(selectId);
   };
-  const deactivate = useDeactivateAccountMutation(() => done('notice.deactivated', account.id));
-  const reactivate = useReactivateAccountMutation(() => done('notice.reactivated', account.id));
+  const moved = (key: string, saved: IAccountView): void => {
+    setOpenDialog(null);
+    onNotice(t(key, { code: saved.code }), 'success');
+    onMoved(saved);
+  };
+  const deactivate = useDeactivateAccountMutation((saved) => moved('notice.deactivated', saved));
+  const reactivate = useReactivateAccountMutation((saved) => moved('notice.reactivated', saved));
   const remove = useDeleteAccountMutation(() => done('notice.deleted', account.parentId));
   const isActive = account.status === ECatalogStatus.Active;
   const values = { code: account.code };

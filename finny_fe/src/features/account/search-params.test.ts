@@ -1,4 +1,4 @@
-import { EAccountType, ECatalogStatus } from '@finny/shared';
+import { EAccountType, ECatalogStatus, ECatalogStatusFilter } from '@finny/shared';
 
 import { composeAccountQueryString, toAccountFilter } from './search-params';
 
@@ -15,6 +15,20 @@ describe('toAccountFilter (UC 4.1 bước 3, 4)', () => {
         account: null,
       }),
     ).toEqual({ status: ECatalogStatus.Active });
+  });
+
+  it('H26: "Tất cả" of the status is sent: without a status the API answers active accounts', () => {
+    expect(
+      toAccountFilter({
+        q: '',
+        type: 'all',
+        status: ECatalogStatusFilter.All,
+        isPostable: 'all',
+        postingLocked: 'all',
+        ownOnly: false,
+        account: null,
+      }),
+    ).toEqual({ status: 'ALL' });
   });
 
   it('turns the choices into the filter of the API', () => {

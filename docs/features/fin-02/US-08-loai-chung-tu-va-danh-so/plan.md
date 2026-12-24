@@ -32,3 +32,7 @@
 - Quy tắc đầu tiên của một dòng (loại chứng từ hoặc số bút toán) cố định hiệu lực từ 01/01/2027 (QT-73 h); ngày khác bị từ chối (user chốt 21/12/2026).
 - Mã loại chứng từ duy nhất không phân biệt hoa thường và khoảng trắng hai đầu bằng unique index trên `upper(btrim(code))` (QT-43 a); lệnh sửa loại chạy READ COMMITTED sau `FOR UPDATE` trên dòng loại, FIN-13 giữ dòng loại `FOR SHARE` khi cấp số (review vòng 2, 3).
 - Chi tiết loại chứng từ chỉ xem, nút "Sửa" chuyển sang biểu mẫu (4.10 bước 3); phần đặc tả không bắt buộc thì theo đúng Figma (user chốt 21/12/2026).
+
+## TASK-1247, phần 2 (24/12/2026)
+
+Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 40 (ô lọc của màn Đánh số chứng từ chuyển theo trạng thái mới của dòng, QT-93 a; case H40, H41, E32, E33).

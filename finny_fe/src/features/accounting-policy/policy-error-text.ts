@@ -1,13 +1,13 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, POLICY_TEXT_MAX_LENGTH } from '@finny/shared';
 
 import { describePendingTarget } from '@/features/approval';
 import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
+import type { IApiFieldError } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 /** The codes this feature writes its own sentence for (Quy chế 3a to 3g, 5a to 5e, Tham số 3a). */
 const OWN_CODES = [
-  EApiErrorCode.RegulationDocumentNoTaken,
   EApiErrorCode.RegulationIssuedInFuture,
   EApiErrorCode.RegulationAppliesBeforeIssued,
   EApiErrorCode.RegulationReferencedByPolicy,
@@ -25,6 +25,36 @@ const OWN_CODES = [
 ] as const;
 
 /**
+ * Quy chế 3b (QT-34 b): the regulation accounts were unlocked on, by the first of them and how many
+ * others.
+ */
+export const describeUnlockedAccounts = (
+  { documentNo, account, others }: { documentNo: string; account: string; others: number },
+  t: TFunction<'accountingPolicy'>,
+): string =>
+  others > 0
+    ? t('error.REGULATION_REFERENCED_BY_ACCOUNTS', { documentNo, account, others })
+    : t('error.REGULATION_REFERENCED_BY_ACCOUNT', { documentNo, account });
+
+/** What the backend says under a field of a policy choice (Lựa chọn bước 5), `name` the choice. */
+export const getPolicyFieldErrorText = (
+  code: EApiErrorCode,
+  name: string,
+  t: TFunction<'accountingPolicy'>,
+): string => t(`error.${code}`, { name, max: POLICY_TEXT_MAX_LENGTH });
+
+/** What the backend says under a field of the regulation form (Quy chế 3a, 3c, 3d, 3e). */
+export const getRegulationFieldErrorText = (
+  { code, mentions }: IApiFieldError,
+  label: string,
+  t: TFunction<'accountingPolicy'>,
+): string => {
+  if (code === EApiErrorCode.FieldRequired) return t('error.required', { field: label });
+  const [documentNo, company] = mentions;
+  return t(`error.${code}`, { field: label, documentNo, company });
+};
+
+/**
  * The sentence of a refusal on "Chính sách kế toán": the feature's own codes, then the files of
  * 3f, 3g, then whatever `common:error` says for the rest (timeouts, rights, outages).
  */
@@ -34,8 +64,8 @@ export const findPolicyErrorText = (
   tCommon: TFunction<'common'>,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.RegulationReferencedByAccount)) {
-    const [documentNo = '', accounts = ''] = error.mentions;
-    return t('error.REGULATION_REFERENCED_BY_ACCOUNT', { documentNo, accounts });
+    const [documentNo = '', account = '', others = 0] = error.mentions;
+    return describeUnlockedAccounts({ documentNo, account, others: Number(others) }, t);
   }
   if (hasErrorCode(error, EApiErrorCode.ControlValueOutOfRange)) {
     return t(`error.CONTROL_VALUE_OUT_OF_RANGE.${error.mentions[0] ?? ''}`);

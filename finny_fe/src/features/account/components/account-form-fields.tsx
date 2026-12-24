@@ -20,6 +20,8 @@ interface IAccountFormFieldsProps<TOutput> {
   isEdit: boolean;
   /** Without "Đổi chính sách" the control level is read only (3c). */
   canChangePolicy: boolean;
+  /** 4b, shown under the code. */
+  codeRefusal: string | null;
 }
 
 /** The fields of Bảng 4.2 in its order. A sentence under a field is a key of `account`. */
@@ -29,6 +31,7 @@ export const AccountFormFields = <TOutput,>({
   companyName,
   isEdit,
   canChangePolicy,
+  codeRefusal,
 }: IAccountFormFieldsProps<TOutput>) => {
   const { t } = useTranslation('account');
   const { errors } = form.formState;
@@ -81,7 +84,7 @@ export const AccountFormFields = <TOutput,>({
         <FieldLabel htmlFor="account-level">{t('field.level')}</FieldLabel>
         <Input readOnly className={styles.readOnly} id="account-level" value={level} />
       </Field>
-      <AccountTextFields form={form} isEdit={isEdit} />
+      <AccountTextFields codeRefusal={codeRefusal} form={form} isEdit={isEdit} />
       <Field>
         <FieldLabel className={styles.required} htmlFor="account-type">
           {t('field.type')}

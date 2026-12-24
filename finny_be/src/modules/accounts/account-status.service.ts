@@ -29,6 +29,7 @@ import {
   accountStatusChangedError,
 } from './account-errors';
 import { findExpenseItemUse } from './account-expense-use.rules';
+import { ACCOUNT_OTHER_USES, isAccountUsedElsewhere } from './account-other-use.rules';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
 import { ACCOUNT_SELECT, IAccountViewRow, TAccountRow, visibleAt } from './account.view';
 
@@ -153,11 +154,19 @@ export class AccountStatusService {
       seen.get(user.id) ?? new Set(),
       isDeactivation,
     );
-    if (use) {
-      throw new AppException(HttpStatus.CONFLICT, use.code, 'A cash source uses the account', {
-        mentions: use.mentions,
-      });
+    // 3b is asked after 3a: used anywhere else, the account is not freed by the CEO's decision.
+    if (use && !isDeactivation && (await this.isUsedElsewhere(tx, account.id))) {
+      throw accountInUseError();
     }
+    throwUse(use, 'A cash source uses the account');
+  }
+
+  private async isUsedElsewhere(tx: Prisma.TransactionClient, id: string): Promise<boolean> {
+    const { _count } = await tx.account.findUniqueOrThrow({
+      where: { id },
+      select: { _count: { select: ACCOUNT_OTHER_USES } },
+    });
+    return isAccountUsedElsewhere(_count);
   }
 
   /** UC 4.2 nhánh 1c: the expense items suggesting the account. */

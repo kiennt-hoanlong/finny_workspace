@@ -152,12 +152,16 @@ export class AccountsController {
     return this.writes.create(dto, user, context);
   }
 
-  /** Lifting the posting lock asks for the caller's password (FIN-02 mục 2.3 dòng 13). */
+  /**
+   * Lifting the posting lock, or another manual control level, asks for the caller's password
+   * (FIN-02 mục 2.3 dòng 13).
+   */
   @ApiEnvelope(AccountResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @ApiHeader({
     name: CONFIRM_PASSWORD_HEADER,
-    description: "The caller's own password, URI-encoded, when lifting the posting lock",
+    description:
+      "The caller's own password, URI-encoded, when lifting the posting lock or changing the manual control level",
     required: false,
   })
   @RequireAccountingPermission(Fin02, Update)

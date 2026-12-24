@@ -2,7 +2,7 @@ import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
-import { NotFoundState, PageTitle } from '@/components/common';
+import { ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
 import { PermissionGate, usePermission } from '@/features/access';
 import {
   NEW_VOUCHER_TYPE_SEGMENT,
@@ -10,16 +10,17 @@ import {
   VoucherTypeDetail,
 } from '@/features/voucher-type';
 import { hasErrorCode } from '@/lib';
-import { Skeleton } from '@mindra-ui';
 
 import { AccountingRefusal } from './accounting-refusal';
 import styles from './admin-page.module.css';
+
+const LOADING_ROWS = 3;
 
 /** The type named by the route, once it is here. */
 const VoucherTypeContent = ({ id }: { id: string }) => {
   const { data: type, error, isPending } = useVoucherTypeQuery(id);
 
-  if (isPending) return <Skeleton aria-busy="true" className={styles.skeleton} />;
+  if (isPending) return <ListSkeleton rows={LOADING_ROWS} />;
   // BAD_REQUEST: the id in the URL is not a UUID, so no such type can exist.
   if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
     return <NotFoundState />;

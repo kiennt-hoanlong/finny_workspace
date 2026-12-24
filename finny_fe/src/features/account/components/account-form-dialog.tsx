@@ -56,6 +56,7 @@ const AccountForm = <TOutput,>({
   const errorText = useAccountErrorText();
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
   const canChangePolicy = usePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
+  const isCodeTaken = hasErrorCode(error, EApiErrorCode.AccountCodeTaken);
 
   return (
     <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(onSave)}>
@@ -64,12 +65,13 @@ const AccountForm = <TOutput,>({
       </DialogHeader>
       <AccountFormFields
         canChangePolicy={canChangePolicy}
+        codeRefusal={isCodeTaken ? errorText(error) : null}
         companyName={companyName}
         form={form}
         isEdit={isEdit}
         parent={parent}
       />
-      {error ? <Callout title={errorText(error)} tone="destructive" /> : null}
+      {error && !isCodeTaken ? <Callout title={errorText(error)} tone="destructive" /> : null}
       <DialogFooter>
         <Button onClick={onClose} type="button" variant="outline">
           {t('action.cancel')}
@@ -168,16 +170,15 @@ interface IEditAccountFormProps {
 const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountFormProps) => {
   const { t } = useTranslation('account');
   const form = useAccountEditForm(toAccountFormValues(account));
-  const { submit, raise, confirmRaise, cancelRaise, isPending, error, passwordDialog } =
-    useAccountEditSave(account, onSaved);
+  const save = useAccountEditSave(account, onSaved);
 
   return (
     <>
       <AccountForm
         isEdit
-        error={error}
+        error={save.error}
         form={form}
-        isPending={isPending}
+        isPending={save.isPending}
         onClose={onClose}
         parent={parent}
         title={t('dialog.editTitle', { code: account.code })}
@@ -189,16 +190,19 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
             });
             return;
           }
-          void submit(values);
+          void save.submit(values);
         }}
       />
       <AccountRaiseDialog
         code={account.code}
-        onClose={cancelRaise}
-        onConfirm={confirmRaise}
-        raise={raise}
+        onClose={save.cancelRaise}
+        onConfirm={save.confirmRaise}
+        raise={save.raise}
       />
-      <ConfirmPasswordDialog {...passwordDialog} />
+      <ConfirmPasswordDialog
+        {...save.passwordDialog}
+        description={t(`password.${save.passwordReason}`)}
+      />
     </>
   );
 };

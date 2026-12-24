@@ -1,3 +1,4 @@
+import { ECatalogStatusFilter } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
@@ -43,7 +44,14 @@ export const useSelectedAccount = (rows: readonly IAccountView[]) => {
   const select = (id: string | null): void => {
     void setParams({ [SELECTED_ACCOUNT_PARAM]: id });
   };
-  return { selected: rows.find(({ id }) => id === selectedId), select };
+  /**
+   * An account whose status changed: a filter that would hide it moves to its new status (QT-93 a).
+   */
+  const selectMoved = ({ id, status }: IAccountView): void => {
+    const isShown = params.status === ECatalogStatusFilter.All || params.status === status;
+    void setParams({ [SELECTED_ACCOUNT_PARAM]: id, ...(isShown ? {} : { status }) });
+  };
+  return { selected: rows.find(({ id }) => id === selectedId), select, selectMoved };
 };
 
 /**
@@ -54,14 +62,14 @@ export const useSelectedAccount = (rows: readonly IAccountView[]) => {
  */
 const useAccountWrite = <TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
-  onDone?: () => void,
+  onDone?: (result: TResult) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: accountKeys.all });
-      onDone?.();
+      onDone?.(result);
     },
   });
 };
@@ -70,10 +78,10 @@ export const useCreateAccountMutation = () => useAccountWrite(createAccount);
 
 export const useUpdateAccountMutation = () => useAccountWrite(updateAccount);
 
-export const useDeactivateAccountMutation = (onDone: () => void) =>
+export const useDeactivateAccountMutation = (onDone: (moved: IAccountView) => void) =>
   useAccountWrite(deactivateAccount, onDone);
 
-export const useReactivateAccountMutation = (onDone: () => void) =>
+export const useReactivateAccountMutation = (onDone: (moved: IAccountView) => void) =>
   useAccountWrite(reactivateAccount, onDone);
 
 export const useDeleteAccountMutation = (onDone: () => void) =>

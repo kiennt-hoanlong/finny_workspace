@@ -46,3 +46,7 @@
 ## TASK-1247 (23/12/2026)
 
 Cập nhật chữ theo đặc tả fb1f16c, chỉ đổi chữ. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247: việc 18 (hộp hỏi xóa quy chế, case H61), việc 21 (câu thiếu lý do, case R63, R64, R65) và việc 27 (dòng ghi chú hộp gửi khi đổi tham số, case H62).
+
+## TASK-1247, phần 2 (24/12/2026)
+
+Phần còn lại của issue #48 theo đặc tả 4ff10ef. Kế hoạch chung ở [plan của US-03](../US-03-loai-tien-va-nguon-tien/plan.md), mục "TASK-1247, phần 2": việc 31, 32 (câu hộp mật khẩu và tin khi bỏ Khóa ghi sổ; case H65, thay H53), việc 35 (câu trùng số văn bản; R67), việc 36 (câu căn cứ bỏ khóa của nhiều tài khoản, ô báo năm chưa áp dụng theo quyền, giới hạn 500 ký tự; R68, E54, H64, E55, R69), việc 43 (câu lọc không ra quy chế; E53), việc 45 (nhãn Pháp nhân, câu quy chế không làm căn cứ được; H63, R66), việc 48 (mất kết nối lúc tải tệp văn bản đã ký; R70).

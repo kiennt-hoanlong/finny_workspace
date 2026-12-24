@@ -15,6 +15,7 @@ interface IAccountErrorTextContext {
 
 /** What each refusal quotes, in the order of `mentions`. */
 const MENTION_NAMES: Partial<Record<EApiErrorCode, readonly string[]>> = {
+  [EApiErrorCode.AccountCodeTaken]: ['code'],
   [EApiErrorCode.AccountCodeOwnedByCompany]: ['code', 'company'],
   [EApiErrorCode.AccountCodePrefixMismatch]: ['parent'],
   [EApiErrorCode.AccountSharedUnderOwn]: ['parent', 'company'],

@@ -25,21 +25,28 @@ import {
   findUpdateConflict,
 } from './currency.rules';
 
+/**
+ * A currency any row points to (QT-02 a), FIN-13's draft entries included. Each `some` is an
+ * EXISTS: it stops at the first row of a currency in use. For one used nowhere it reads the whole
+ * table, as `journal_entries` has no index by currency; so the entries, the largest, come last.
+ */
+const IS_USED = {
+  OR: [
+    { cashSources: { some: {} } },
+    { misaMappingRules: { some: {} } },
+    { accountBalances: { some: {} } },
+    { accountPartyBalances: { some: {} } },
+    { journalEntries: { some: {} } },
+  ],
+} satisfies Prisma.CurrencyWhereInput;
+
 const CURRENCY_SELECT = {
   code: true,
   name: true,
   decimals: true,
   isBase: true,
   status: true,
-  _count: { select: { cashSources: true } },
 } satisfies Prisma.CurrencySelect;
-
-type TCurrencyRow = Prisma.CurrencyGetPayload<{ select: typeof CURRENCY_SELECT }>;
-
-const toView = ({ _count, ...row }: TCurrencyRow): ICurrency => ({
-  ...row,
-  isUsed: _count.cashSources > 0,
-});
 
 /** Currencies are shared by the group: a line of the log belongs to no company. */
 const composeEntry = (
@@ -58,8 +65,8 @@ const composeEntry = (
 });
 
 /**
- * "Loại tiền" (FIN-02 UC 4.13, the currency part). A currency is "used" once a cash source points
- * to it (later a journal line too): its decimals are locked and it is never deleted (QT-02).
+ * "Loại tiền" (FIN-02 UC 4.13, the currency part). A currency is "used" once any row points to it:
+ * its decimals are locked (2k) and it is never deleted (2d, QT-02).
  */
 @Injectable()
 export class CurrenciesService {
@@ -73,11 +80,12 @@ export class CurrenciesService {
       select: CURRENCY_SELECT,
       orderBy: { code: 'asc' },
     });
-    return rows.map(toView);
+    const used = await this.findUsedCodes(this.prisma);
+    return rows.map((row) => ({ ...row, isUsed: used.has(row.code) }));
   }
 
   async findOne(code: string): Promise<ICurrency> {
-    return toView(await this.findRow(this.prisma, code));
+    return this.findCurrency(this.prisma, code);
   }
 
   /** 2a is the primary key: two people adding the same code get one row and one 2a (E05). */
@@ -97,7 +105,10 @@ export class CurrenciesService {
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw currencyConflictError({ code: EApiErrorCode.CurrencyCodeTaken, mentions: [] });
+        throw currencyConflictError({
+          code: EApiErrorCode.CurrencyCodeTaken,
+          mentions: [input.code],
+        });
       }
       throw error;
     }
@@ -110,7 +121,7 @@ export class CurrenciesService {
     context: IAuditContext,
   ): Promise<ICurrency> {
     await this.prisma.serializable(async (tx) => {
-      const current = toView(await this.findRow(tx, code));
+      const current = await this.findCurrency(tx, code);
       const refusal = findUpdateConflict(current, current.isUsed, { ...input, code: sentCode });
       if (refusal) {
         throw currencyConflictError(refusal);
@@ -162,7 +173,7 @@ export class CurrenciesService {
   async remove(code: string, context: IAuditContext): Promise<void> {
     try {
       await this.prisma.serializable(async (tx) => {
-        const currency = toView(await this.findRow(tx, code));
+        const currency = await this.findCurrency(tx, code);
         const refusal = findDeleteConflict(currency, currency.isUsed);
         if (refusal) {
           throw currencyConflictError(refusal);
@@ -182,12 +193,32 @@ export class CurrenciesService {
     }
   }
 
-  private async findRow(client: Prisma.TransactionClient, code: string): Promise<TCurrencyRow> {
+  private async findCurrency(client: Prisma.TransactionClient, code: string): Promise<ICurrency> {
+    const row = await this.findRow(client, code);
+    return { ...row, isUsed: (await this.findUsedCodes(client, code)).has(code) };
+  }
+
+  private async findRow(
+    client: Prisma.TransactionClient,
+    code: string,
+  ): Promise<Omit<ICurrency, 'isUsed'>> {
     const row = await client.currency.findUnique({ where: { code }, select: CURRENCY_SELECT });
     if (!row) {
       throw new NotFoundException('Currency not found');
     }
     return row;
+  }
+
+  /** The currencies in use, or only `code` if it is. */
+  private async findUsedCodes(
+    client: Prisma.TransactionClient,
+    code?: string,
+  ): Promise<ReadonlySet<string>> {
+    const used = await client.currency.findMany({
+      where: { ...IS_USED, code },
+      select: { code: true },
+    });
+    return new Set(used.map((currency) => currency.code));
   }
 
   /** The cash sources of the currency, and which inactive ones wait to be used again. */

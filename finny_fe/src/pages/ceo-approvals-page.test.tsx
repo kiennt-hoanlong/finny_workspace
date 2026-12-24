@@ -70,7 +70,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     const rows = await screen.findAllByRole('row');
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       'Thời điểm đề nghị',
-      'Công ty',
+      'Pháp nhân',
       'Loại thay đổi',
       'Bản ghi đích',
       'Người đề nghị',
@@ -149,13 +149,20 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     expect(passwords[0]).not.toBeNull();
   });
 
-  it('R51 keeps both buttons and shows 6a in red when the recheck fails', async () => {
+  it.each([
+    [
+      'R51',
+      EApiErrorCode.ApprovalRequesterInactive,
+      'Không xác nhận được: tài khoản của người đề nghị đang bị khóa. Hãy từ chối yêu cầu',
+    ],
+    [
+      'R110',
+      EApiErrorCode.ApprovalRequesterTemporarilyLocked,
+      'Không xác nhận được: tài khoản của người đề nghị đang bị khóa. Hãy từ chối yêu cầu hoặc chờ người đề nghị xử lý',
+    ],
+  ])('%s keeps both buttons and shows 6a in red: %s', async (_case, code, sentence) => {
     renderApprovals();
-    server.use(
-      http.post('*/api/backend/approvals/:id/approve', () =>
-        refuse(EApiErrorCode.ApprovalRequesterInactive),
-      ),
-    );
+    server.use(http.post('*/api/backend/approvals/:id/approve', () => refuse(code)));
     await openDetail('VCB-HL');
     await press('Xác nhận');
     await press('Xác nhận', screen.getByRole('dialog', { name: 'Xác nhận thay đổi này?' }));
@@ -163,11 +170,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     await userEvent.type(within(password).getByLabelText(/Mật khẩu/), 'Secret123');
     await userEvent.click(within(password).getAllByRole('button').at(-1) as HTMLElement);
 
-    expect(
-      await screen.findByText(
-        'Không xác nhận được: tài khoản của người đề nghị đang bị khóa. Hãy từ chối yêu cầu',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Từ chối' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeInTheDocument();
   });
@@ -255,7 +258,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
 
     expect(
       screen.getByText(
-        'Hoàn Long đang ngừng hoạt động nên chưa xác nhận, từ chối hay rút được yêu cầu. Hãy báo quản trị viên tại Hoàn Long cho công ty hoạt động lại',
+        'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xác nhận' })).not.toBeInTheDocument();

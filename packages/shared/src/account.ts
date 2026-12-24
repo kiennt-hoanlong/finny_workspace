@@ -3,6 +3,7 @@
  * use. Their types match the enums Prisma generates, so a value added on one side only stops the
  * build.
  */
+import type { ECatalogStatusFilter } from './sample-entry';
 
 export const EAccountType = {
   Asset: 'ASSET',
@@ -112,8 +113,10 @@ export interface IAccountView extends TAccountTracking {
 export interface IAccountListFilter {
   q?: string;
   type?: EAccountType;
-  /** Left out: active accounts only (UC 4.1 bước 1). */
-  status?: ECatalogStatus;
+  /**
+   * Left out: active accounts only (UC 4.1 bước 1), as the account choices of other screens ask.
+   */
+  status?: ECatalogStatusFilter;
   isPostable?: boolean;
   postingLocked?: boolean;
   ownOnly?: boolean;

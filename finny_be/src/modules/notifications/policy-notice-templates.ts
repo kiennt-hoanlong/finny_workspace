@@ -56,15 +56,6 @@ export const describeControlChange = (
   after: number,
 ): string => `từ ${describeValue(key, before)} sang ${describeValue(key, after)}`;
 
-/**
- * Issue #30 (phương án A, until BA answers): a regulation number goes in a notice when it is a
- * plain code of letters, digits, "-", "/", "." up to 50 characters; typed text never does.
- */
-const REGULATION_NO_PATTERN = /^[\p{L}\d./-]{1,50}$/u;
-
-export const quoteRegulationNo = (documentNo: string): string | null =>
-  REGULATION_NO_PATTERN.test(documentNo) ? documentNo : null;
-
 const isoMoment = z.iso.datetime();
 
 const unlockedSchema = z.object({
@@ -72,21 +63,18 @@ const unlockedSchema = z.object({
   at: isoMoment,
   accountCode: z.string(),
   isShared: z.boolean(),
-  regulationNo: z.string().nullable(),
   regulationCompanyName: z.string(),
 }) satisfies z.ZodType<IAccountPostingUnlockedNotice>;
 
+/** The regulation is named by its company only: its number is typed text (QT-84 d, issue #30). */
 const composeUnlocked = (
   notice: IAccountPostingUnlockedNotice,
   formatDateTime: (moment: Date) => string,
 ): TMailContent => {
   const account = `${notice.isShared ? 'tài khoản dùng chung' : 'tài khoản'} ${notice.accountCode}`;
-  const ground = notice.regulationNo
-    ? `quy chế hạch toán kế toán ${notice.regulationNo} của ${notice.regulationCompanyName}.`
-    : `một quy chế hạch toán kế toán của ${notice.regulationCompanyName}. Mở Finny để xem.`;
   return {
     subject: CONTROL_SUBJECT,
-    text: `${notice.actor} vừa bỏ Khóa ghi sổ của ${account} lúc ${formatDateTime(new Date(notice.at))}, căn cứ ${ground} ${REVIEW}`,
+    text: `${notice.actor} vừa bỏ Khóa ghi sổ của ${account} lúc ${formatDateTime(new Date(notice.at))}, căn cứ một quy chế hạch toán kế toán của ${notice.regulationCompanyName}. Mở Finny để xem quy chế. ${REVIEW}`,
   };
 };
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { getLostFile } from '@/features/stored-file';
 import { getFieldErrors } from '@/lib';
 import {
   Button,
@@ -63,7 +64,8 @@ export const CashSourceFormShell = ({
   const errorText = useCashSourceErrorText();
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const errorOf = useCashSourceFieldErrors(form.formState.errors, error, t);
-  const refusal = error && getFieldErrors(error).length === 0 ? error : null;
+  const lostFile = getLostFile(error);
+  const refusal = error && !lostFile && getFieldErrors(error).length === 0 ? error : null;
   const fieldsProps = { form, rules, errorOf, source, options };
 
   const handleCancel = (): void => {
@@ -83,7 +85,7 @@ export const CashSourceFormShell = ({
             <CashSourceIdentityFields {...fieldsProps} />
             <CashSourceBankFields {...fieldsProps} />
             <CashSourceMoneyFields {...fieldsProps} />
-            <CashSourceFileField form={form} rules={rules} />
+            <CashSourceFileField form={form} lostFile={lostFile} rules={rules} />
           </div>
           {refusal ? <Callout title={errorText(refusal)} tone="destructive" /> : null}
           <DialogFooter>

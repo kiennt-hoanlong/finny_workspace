@@ -7,6 +7,8 @@ import {
   ENumberResetCycle,
   INumberingRuleInput,
   INumberingRuleView,
+  matchesRowFilter,
+  pickRuleInForce,
 } from '@finny/shared';
 import {
   composeFirstNumber,
@@ -18,8 +20,6 @@ import {
   formatDisplayDay,
   INumberingRowFacts,
   isCatchUpCycle,
-  matchesRowFilter,
-  pickRuleInForce,
   ISuggestionSequence,
   pickKeptSuggestions,
 } from './numbering-rule.rules';

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { I18nProvider } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import { RouteError } from './route-error';
 
@@ -36,6 +36,22 @@ describe('RouteError', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.getByText('Request ID: req-42')).toBeInTheDocument();
+  });
+
+  it('says the connection was lost when no answer came', async () => {
+    renderFailingRoute(new NetworkError());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
+
+  it('does not blame the connection for a bug that broke the render', async () => {
+    renderFailingRoute(new TypeError("Cannot read properties of undefined (reading 'name')"));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(screen.queryByText(/Could not connect to Finny/)).not.toBeInTheDocument();
   });
 
   it('shows no request id for a failure that is not a response', async () => {

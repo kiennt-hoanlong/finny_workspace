@@ -19,7 +19,7 @@
     "actions": "Thao tác"
   },
   "field": {
-    "company": "Công ty",
+    "company": "Pháp nhân",
     "code": "Mã nguồn tiền",
     "name": "Tên nguồn tiền",
     "kind": "Loại nguồn",
@@ -49,6 +49,7 @@
   "label": {
     "pendingCustodian": "Chờ xác nhận đổi người giữ quỹ",
     "pendingDeactivate": "Chờ xác nhận ngừng dùng",
+    "pendingReactivate": "Chờ xác nhận dùng lại",
     "needsCustodianChange": "Cần đổi người giữ quỹ",
     "missingFile": "Thiếu tệp"
   },
@@ -64,7 +65,7 @@
   },
   "empty": {
     "none": "{{company}} chưa có nguồn tiền. Bấm Thêm nguồn tiền để khai báo trước khi ghi bút toán tiền",
-    "filtered": "Không tìm thấy nguồn tiền phù hợp. Hãy đổi bộ lọc"
+    "filtered": "Không tìm thấy nguồn tiền phù hợp. Hãy đổi từ khóa hoặc bộ lọc"
   },
   "waitingCustodian": {
     "title": "{{code}}: Chờ xác nhận đổi người giữ quỹ",
@@ -113,7 +114,7 @@
   },
   "warning": {
     "MISSING_FILE": "Chưa có tệp xác nhận mở tài khoản của ngân hàng. Nên đính kèm tệp",
-    "ACCOUNT_NUMBER_ELSEWHERE": "Số tài khoản này đang dùng ở nguồn tiền của một công ty khác. Hãy kiểm tra lại"
+    "ACCOUNT_NUMBER_ELSEWHERE": "Số tài khoản này đang dùng ở nguồn tiền của một pháp nhân khác. Hãy kiểm tra lại"
   },
   "notice": {
     "sent": {
@@ -157,8 +158,8 @@
     "custodianRequired": "Chưa chọn Người giữ quỹ. Hãy chọn Người giữ quỹ",
     "custodianDualRole": "Người giữ quỹ phải là người dùng đang giữ vai trò Kế toán, Kế toán trưởng hoặc Thủ quỹ tại {{company}}. Hãy chọn người khác",
     "custodianCashierOnly": "Người giữ quỹ phải là người dùng đang giữ vai trò Thủ quỹ tại {{company}}. Hãy chọn người khác",
-    "workingCompanyChanged": "Bạn đã chuyển sang công ty khác. Hãy mở lại biểu mẫu ở công ty cần lưu",
-    "CASH_SOURCE_CODE_TAKEN": "Mã nguồn tiền đã tồn tại ở công ty này. Hãy nhập mã khác",
+    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
+    "CASH_SOURCE_CODE_TAKEN": "Mã nguồn tiền {{code}} đã có ở {{company}}. Hãy nhập mã nguồn tiền khác",
     "CASH_SOURCE_NAME_REQUIRED": "Chưa nhập Tên nguồn tiền. Hãy nhập Tên nguồn tiền",
     "CASH_SOURCE_ACCOUNT_REQUIRED": "Chưa chọn Tài khoản kế toán. Hãy chọn tài khoản 111 hoặc 112",
     "CASH_SOURCE_ACCOUNT_NOT_CASH": "Nguồn tiền chỉ gắn tài khoản thuộc nhóm 111, 112. Hãy chọn tài khoản 111 hoặc 112",
@@ -168,7 +169,7 @@
     "CASH_SOURCE_MAX_BALANCE_REQUIRED": "Quỹ tiền mặt chưa có mức tồn quỹ tối đa lớn hơn 0. Hãy nhập mức tồn quỹ tối đa",
     "CASH_SOURCE_ACCOUNT_NUMBER_TAKEN": "Số tài khoản đã có ở nguồn tiền {{source}}. Hãy nhập số khác",
     "CASH_SOURCE_CURRENCY_UNUSABLE": "Loại tiền {{currency}} đã ngừng dùng. Hãy chọn loại tiền khác",
-    "CASH_SOURCE_ACCOUNT_UNUSABLE": "Tài khoản {{account}} đã ngừng dùng hoặc không còn được hạch toán. Hãy chọn tài khoản khác",
+    "CASH_SOURCE_ACCOUNT_UNUSABLE": "Tài khoản {{account}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
     "CASH_SOURCE_FIELD_LOCKED": "Nguồn tiền đã được Tổng giám đốc xác nhận nên không sửa được {{fields}}. Hãy thêm nguồn tiền mới nếu cần",
     "CASH_SOURCE_CODE_LOCKED": "Mã nguồn tiền không sửa được. Hãy thêm nguồn tiền mới nếu cần mã khác",
     "CASH_SOURCE_INACTIVE_LOCKED": "Nguồn tiền {{source}} đã ngừng dùng nên chỉ sửa được Tên nguồn tiền. Hãy dùng lại nguồn tiền nếu cần sửa ô khác",

@@ -30,6 +30,32 @@ export interface INumberingRuleView {
   sampleNumber: string;
 }
 
+/**
+ * The rule the row is in now, among rules latest first: the last one started by today, else the
+ * one that starts first.
+ */
+export const pickRuleInForce = <TRule extends { effectiveFrom: string | null }>(
+  rules: readonly TRule[],
+  today: string,
+): TRule | undefined =>
+  rules.find(({ effectiveFrom }) => effectiveFrom === null || effectiveFrom <= today) ??
+  rules.at(-1);
+
+/** 4.17 bước 1: the filter on the choice of the rule in force, or on any rule locked. */
+export const matchesRowFilter = (
+  rules: readonly INumberingRuleView[],
+  filter: ENumberingRowFilter,
+  today: string,
+): boolean => {
+  if (filter === ENumberingRowFilter.All) {
+    return true;
+  }
+  if (filter === ENumberingRowFilter.Locked) {
+    return rules.some(({ isLocked }) => isLocked);
+  }
+  return pickRuleInForce(rules, today)?.choiceStatus === filter;
+};
+
 /** A voucher type of the company, or the journal entry numbers (`voucherType` null), last. */
 export interface INumberingRow {
   voucherType: { id: string; code: string; name: string } | null;

@@ -23,6 +23,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { IStoredFileContent, UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { ControlSettingValuesService } from '../control-settings/control-setting-values.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -90,7 +91,7 @@ const REQUEST_SELECT = {
   reason: true,
   evidenceFileIds: true,
   requesterId: true,
-  requester: { select: { id: true, name: true, status: true } },
+  requester: { select: { id: true, name: true, email: true, status: true } },
   status: true,
   decidedById: true,
   decidedBy: { select: { id: true, name: true } },
@@ -118,6 +119,7 @@ const toStored = (row: TRequestRow): IStoredApproval => ({
   data: storedChangesSchema.parse(row.changes).data,
   requesterId: row.requesterId,
   decidedById: row.decidedById,
+  decidedAt: row.decidedAt,
 });
 
 const requestEntry = (
@@ -150,6 +152,7 @@ export class ApprovalsService {
     private readonly notifications: NotificationsService,
     private readonly files: UploadedFilesService,
     private readonly settings: ControlSettingValuesService,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   /** The phrase a notice names a request by: "Thêm nguồn tiền VCB-HL của Hoàn Long". */
@@ -427,16 +430,19 @@ export class ApprovalsService {
   /**
    * 4.9 bước 6: checks everything again (QT-37.2), then in one save applies the change, marks
    * the request confirmed and logs both with one trace. A second click finds it handled (6f).
+   * Of several things that fail, the CEO reads one, the first of (6a, issue #82): the requester's
+   * account, the record itself, the requester's permission.
    */
   async approve(viewer: IAuthUser, id: string, context: IAuditContext): Promise<IApprovalRequest> {
     const noticeIds = await this.prisma.serializable(async (tx) => {
       const row = await this.findDecidable(tx, viewer, id);
       const handler = this.handlers.get(row.kind);
-      await this.assertRequesterStillMay(tx, row, handler.requiredAction);
+      await this.assertRequesterActive(tx, row);
       const refusal = await handler.recheck(tx, toStored(row));
       if (refusal) {
         throw refusal;
       }
+      await this.assertRequesterStillMay(tx, row, handler.requiredAction);
       const decidedAt = await this.markDecided(tx, row, EApprovalRequestStatus.Approved, viewer.id);
       await this.auditLog.record(
         tx,
@@ -450,7 +456,7 @@ export class ApprovalsService {
       );
       const applied = await handler.apply(
         tx,
-        { ...toStored(row), decidedById: viewer.id },
+        { ...toStored(row), decidedById: viewer.id, decidedAt },
         context,
       );
       const told = await this.recordDecided(tx, row, viewer.id, true, decidedAt);
@@ -666,15 +672,26 @@ export class ApprovalsService {
     return row;
   }
 
-  /** 6a: the requester is not locked or gone, and still holds the cell of the change. */
+  /**
+   * 6a: the requester is not gone or locked, nor locked for a while by wrong passwords at any IP
+   * address, which the CEO may wait out.
+   */
+  private async assertRequesterActive(tx: TClient, row: TRequestRow): Promise<void> {
+    if (row.requester.status !== UserStatus.ACTIVE) {
+      throw approvalRefusal.requesterInactive();
+    }
+    const locks = await this.loginAttempts.findLocks(row.requester.email, tx);
+    if (locks.length > 0) {
+      throw approvalRefusal.requesterTemporarilyLocked();
+    }
+  }
+
+  /** 6a: the requester still holds the cell of the change. */
   private async assertRequesterStillMay(
     tx: TClient,
     row: TRequestRow,
     action: Parameters<typeof composePermissionCode>[1],
   ): Promise<void> {
-    if (row.requester.status !== UserStatus.ACTIVE) {
-      throw approvalRefusal.requesterInactive();
-    }
     const held = await this.permissions.findCompaniesWithCell(
       tx,
       [row.requesterId],

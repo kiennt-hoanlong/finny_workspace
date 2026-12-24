@@ -74,18 +74,20 @@ export const ExpenseItemInfoPanel = ({
   );
 };
 
-/** "Điều kiện kích hoạt" (4.9 bước 2): each of the three, present or missing. */
+/**
+ * "Điều kiện kích hoạt" (4.9 bước 2): each of the three, present or missing; two when not
+ * deductible.
+ */
 export const ExpenseItemConditionsPanel = ({ item }: { item: IExpenseItem }) => {
   const { t } = useTranslation('expenseItem');
   const rows = [
     { key: EExpenseItemMissing.LegalBasis, label: t('field.legalBasis') },
-    {
-      key: EExpenseItemMissing.DeductionCondition,
-      label: item.isDeductible ? t('field.deductionCondition') : t('field.nonDeductibleReason'),
-    },
     ...(item.isDeductible
-      ? [{ key: EExpenseItemMissing.RequiredDocument, label: t('detail.atLeastOne') }]
-      : []),
+      ? [
+          { key: EExpenseItemMissing.DeductionCondition, label: t('field.deductionCondition') },
+          { key: EExpenseItemMissing.RequiredDocument, label: t('detail.atLeastOne') },
+        ]
+      : [{ key: EExpenseItemMissing.NonDeductibleReason, label: t('field.nonDeductibleReason') }]),
   ];
 
   return (

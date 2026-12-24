@@ -45,6 +45,7 @@
   "missing": {
     "LEGAL_BASIS": "căn cứ pháp lý",
     "DEDUCTION_CONDITION": "điều kiện được trừ",
+    "NON_DEDUCTIBLE_REASON": "lý do không được trừ",
     "REQUIRED_DOCUMENT": "hồ sơ bắt buộc"
   },
   "badge": {

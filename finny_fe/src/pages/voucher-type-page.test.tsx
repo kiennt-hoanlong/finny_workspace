@@ -1,5 +1,6 @@
 import { EApiErrorCode, ECatalogStatus, EPermissionAction, ERetentionPeriod } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -91,6 +92,24 @@ const fillNewType = async (retention: string | null = '10 năm'): Promise<void> 
 describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () => {
   beforeEach(() => {
     stubModalDialogs();
+  });
+
+  it('US-01 R32: opened offline, says so instead of waiting for ever, and loads once back', async () => {
+    const { db, router } = renderType(null);
+    db.type = PC;
+    await screen.findByLabelText('Mã loại chứng từ');
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => router.navigate(`${LIST}/${PC.id}`));
+
+      expect(
+        await screen.findByText('Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect((await screen.findAllByRole('button', { name: 'Sửa' }))[0]).toBeInTheDocument();
   });
 
   describe('Thêm loại chứng từ', () => {

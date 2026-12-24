@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EApprovalRequestKind,
+  EApprovalTargetType,
   EAuditAction,
   EAuditModule,
   EPermissionAction,
@@ -17,7 +18,8 @@ import {
   IApprovalHandler,
   IStoredApproval,
 } from '../approvals/approval-handlers';
-import { AuditLogService } from '../audit-log/audit-log.service';
+import { ApprovalsService } from '../approvals/approvals.service';
+import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
@@ -42,6 +44,7 @@ export class CashSourceApprovalsService implements OnModuleInit {
     private readonly reads: CashSourceReadsService,
     private readonly writes: CashSourceWritesService,
     private readonly permissions: PermissionsService,
+    private readonly approvals: ApprovalsService,
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationsService,
   ) {}
@@ -107,9 +110,18 @@ export class CashSourceApprovalsService implements OnModuleInit {
     this.registry.register(
       this.handler(CashSourceDeactivate, EPermissionAction.Delete, {
         recheck: (_tx, row) => Promise.resolve(this.statusRefusal(row, CashSourceStatus.ACTIVE)),
-        apply: async (tx, row, context) => {
-          await this.moveStatus(tx, row, CashSourceStatus.INACTIVE, context);
-          return [];
+        apply: async (tx, row, context, request) => {
+          // QT-59 n, Xác nhận 2d: a stopped source keeps its custodian.
+          const expired = await this.approvals.expirePending(tx, {
+            kind: CashSourceCustodianChange,
+            targetType: EApprovalTargetType.CashSource,
+            targetKey: row.id,
+          });
+          const extraEntries = expired ? [expired.auditEntry] : [];
+          await this.moveStatus(tx, row, CashSourceStatus.INACTIVE, context, extraEntries);
+          return expired
+            ? [await this.recordChangeExpired(tx, row, expired.requesterId, request.decidedAt)]
+            : [];
         },
       }),
     );
@@ -223,13 +235,13 @@ export class CashSourceApprovalsService implements OnModuleInit {
     row: TCashSourceRow,
     status: CashSourceStatus,
     context: IAuditContext,
+    extraEntries: readonly IAuditEntry[] = [],
   ): Promise<void> {
     await tx.cashSource.update({ where: { id: row.id }, data: { status } });
-    await this.auditLog.record(
-      tx,
-      context,
+    await this.auditLog.record(tx, context, [
       composeCashSourceEntry(EAuditAction.Update, row, { status: row.status }, { status }),
-    );
+      ...extraEntries,
+    ]);
   }
 
   private async companyName(tx: TClient, companyId: string): Promise<string> {
@@ -264,6 +276,24 @@ export class CashSourceApprovalsService implements OnModuleInit {
         sourceCode: row.code,
         companyName: await this.companyName(tx, row.companyId),
         fromDay: vietnamDayString(new Date()),
+      },
+    });
+  }
+
+  /** FIN-02 Bảng 3.1 dòng 28, with the moment the CEO confirmed the stop. */
+  private async recordChangeExpired(
+    tx: TClient,
+    row: TCashSourceRow,
+    requesterId: string,
+    stoppedAt: Date | null,
+  ): Promise<string> {
+    return this.notifications.record(tx, {
+      recipientUserId: requesterId,
+      kind: ENotificationKind.CashSourceCustodianChangeExpired,
+      payload: {
+        sourceCode: row.code,
+        companyName: await this.companyName(tx, row.companyId),
+        at: (stoppedAt ?? new Date()).toISOString(),
       },
     });
   }

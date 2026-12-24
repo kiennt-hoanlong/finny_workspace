@@ -1,10 +1,17 @@
-import { EApprovalRequestKind, ECashSourceKind, ECashSourceStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EApprovalRequestKind,
+  ECashSourceKind,
+  ECashSourceStatus,
+} from '@finny/shared';
 
 import { makeCashSource } from '@/test-utils';
 
 import {
   clampCashSourcePage,
+  findRestartRefusal,
   getCashSourceActions,
+  getCashSourceLabels,
   getCashSourcePage,
   getRowAfterRemoval,
   resolveCashSourcePage,
@@ -170,5 +177,55 @@ describe('splitCashSourceActions (issue #24 phần 7: one button, the rest in "�
         delete: 'hidden',
       }),
     ).toEqual({ primary: null, menu: [] });
+  });
+});
+
+describe('getCashSourceLabels (QT-59 e)', () => {
+  const { CashSourceCustodianChange, CashSourceDeactivate, CashSourceReactivate } =
+    EApprovalRequestKind;
+
+  it.each([
+    [[CashSourceCustodianChange], ['pendingCustodian']],
+    [[CashSourceDeactivate], ['pendingDeactivate']],
+    [[CashSourceReactivate], ['pendingReactivate']],
+    [
+      [CashSourceDeactivate, CashSourceCustodianChange],
+      ['pendingCustodian', 'pendingDeactivate'],
+    ],
+    [[EApprovalRequestKind.CashSourceCreate], []],
+  ])('H106: %j is labelled %j', (pendingKinds, labels) => {
+    expect(getCashSourceLabels(makeCashSource({ pendingKinds }))).toEqual(labels);
+  });
+});
+
+describe('findRestartRefusal (Dùng lại 3a, 3b, QT-59 o)', () => {
+  it.each([
+    ['a currency and an account in use', true, true, null],
+    [
+      'R51e: the currency is out of use',
+      false,
+      true,
+      EApiErrorCode.CashSourceReactivateCurrencyInactive,
+    ],
+    [
+      'R51f, E102: the account may no longer be posted to',
+      true,
+      false,
+      EApiErrorCode.CashSourceReactivateAccountUnusable,
+    ],
+    [
+      'E103: both, the currency alone is told',
+      false,
+      false,
+      EApiErrorCode.CashSourceReactivateCurrencyInactive,
+    ],
+  ])('%s', (_case, isCurrencyActive, isAccountUsable, refusal) => {
+    const source = makeCashSource({
+      status: ECashSourceStatus.Inactive,
+      isCurrencyActive,
+      isAccountUsable,
+    });
+
+    expect(findRestartRefusal(source)).toBe(refusal);
   });
 });

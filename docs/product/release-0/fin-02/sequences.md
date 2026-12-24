@@ -89,9 +89,14 @@ sequenceDiagram
         F->>L: Tin Lark cho người đề nghị
     else Tổng giám đốc xác nhận
         TGD->>F: Xác nhận trên màn hình của FIN-21
-        F->>F: Giá trị mới có hiệu lực từ lúc xác nhận, ghi nhật ký
-        F->>F: Đưa thay đổi vào báo cáo ngoại lệ của tháng (QT-85)
-        F->>L: Tin Lark về kết quả cho người đề nghị (QT-84 g)
+        F->>F: Kiểm lại, dừng ở điều đầu tiên không đạt:<br/>người đề nghị bị khóa hoặc khóa tạm, bản ghi đích,<br/>quyền của người đề nghị (FIN-21 4.9 6a)
+        alt Kiểm lại không đạt
+            F-->>TGD: Không xác nhận, hiện một câu nêu lý do,<br/>đề nghị vẫn Chờ xác nhận
+        else Kiểm lại đạt
+            F->>F: Giá trị mới có hiệu lực từ lúc xác nhận, ghi nhật ký
+            F->>F: Đưa thay đổi vào báo cáo ngoại lệ của tháng (QT-85)
+            F->>L: Tin Lark về kết quả cho người đề nghị (QT-84 g)
+        end
     end
 ```
 
@@ -147,7 +152,7 @@ sequenceDiagram
                 F->>F: Ghi lịch sử Khóa kỳ kèm mã, ghi nhật ký
                 F-->>U: Báo "Đã khóa kỳ", chọn sẵn dòng kỳ
                 F->>TGD: Thông báo kiểm soát kèm mã kiểm tra sổ (QT-84)
-                Note over F,TGD: Mã khác lần khóa trước thì kèm danh sách<br/>bút toán thêm, sửa, hủy giữa hai lần khóa
+                Note over F,TGD: Khóa lại mà bút toán của chính kỳ được thêm, sửa, hủy<br/>giữa hai lần khóa thì kèm danh sách các bút toán đó.<br/>Mã khác chỉ vì kỳ liền trước đổi thì gửi tin khóa kỳ thường<br/>kèm mã mới.<br/>Sổ bị sửa ngoài Finny thì vẫn báo sổ đã thay đổi, không có danh sách (QT-22 e)
                 opt Mọi kỳ của năm đã khóa (QT-23)
                     F->>F: Chuyển năm sang Đã khóa
                 end
@@ -229,7 +234,7 @@ sequenceDiagram
 
     U->>F: Bấm Lịch sử ở một kỳ
     F-->>U: Các lần khóa, mở lại, mới nhất ở trên: thao tác, người làm, thời điểm, lý do, mã
-    Note over F,U: Dòng Khóa kỳ có mã khác lần khóa liền trước mang nhãn<br/>"Sổ đã thay đổi so với lần khóa trước" (QT-21, QT-22)
+    Note over F,U: Dòng Khóa kỳ có mã khác lần khóa liền trước vì bút toán<br/>của chính kỳ thay đổi mang nhãn "Sổ đã thay đổi so với lần khóa trước".<br/>Mã khác chỉ vì kỳ liền trước đổi thì không có nhãn (QT-21, QT-22 e)
 
     U->>F: Bấm Kiểm tra sổ ở một kỳ Đã khóa
     F->>F: Tính lại mã từ các bút toán đang có của kỳ, so với mã đã lưu (QT-22)
@@ -463,8 +468,13 @@ sequenceDiagram
             F-->>TGD: Không xác nhận được
         else Hợp lệ
             F->>F: Đổi trạng thái, ghi nhật ký
+            opt Xác nhận ngừng dùng khi còn đề nghị Đổi người giữ quỹ đang chờ (2d, QT-59 n)
+                F->>F: Chuyển đề nghị đổi sang Hết hiệu lực, giữ người giữ quỹ cũ
+                F->>U: Tin Lark cho người đề nghị đổi (Bảng 3.1 dòng 28)
+            end
         end
     end
+    Note over U,TGD: Xác nhận đổi người giữ quỹ trước thì đề nghị ngừng dùng vẫn chờ
 
     X->>F: Bấm Xóa
     alt Nguồn tiền đã được dùng (4a)
@@ -693,6 +703,11 @@ sequenceDiagram
     else Đổi mức kiểm soát lập tay mà không có quyền Đổi chính sách (3c)
         F-->>U: Từ chối, không lưu
     else Hợp lệ
+        opt Bỏ Khóa ghi sổ hoặc đổi mức kiểm soát lập tay (mục 2.3 dòng 13)
+            F-->>U: Hỏi lại mật khẩu
+            U->>F: Nhập mật khẩu của mình
+            Note over F,U: Sai mật khẩu hoặc bấm Đóng thì không lưu
+        end
         F->>F: Kiểm như luồng thêm, lưu, ghi nhật ký
         opt Bật chiều theo dõi ở tài khoản cấp trên
             F->>F: Tài khoản con bật theo (QT-08)
@@ -710,6 +725,8 @@ sequenceDiagram
         F-->>X: Không đổi trạng thái
     else Còn danh mục khác Đang dùng đang gắn (1c)
         F-->>X: Không đổi trạng thái, hiện danh sách mục
+    else Đang gắn nguồn tiền chờ Tổng giám đốc xác nhận (1c, QT-60 e; có cả nguồn tiền Đang dùng thì hiện câu của nguồn tiền Đang dùng)
+        F-->>X: Không đổi trạng thái
     else Được phép
         F-->>X: Hỏi xác nhận
         X->>F: Đồng ý
@@ -728,6 +745,8 @@ sequenceDiagram
     X->>F: Bấm Xóa
     alt Đã dùng trong bút toán hoặc danh mục khác (3a)
         F-->>X: Không xóa, hướng dẫn ngừng dùng (QT-02)
+    else Đang gắn nguồn tiền chờ Tổng giám đốc xác nhận (3b, xét sau 3a)
+        F-->>X: Không xóa
     else Chưa dùng
         F-->>X: Hỏi xác nhận
         X->>F: Đồng ý

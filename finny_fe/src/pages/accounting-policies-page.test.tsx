@@ -21,6 +21,8 @@ const ALL = [View, Create, Update, Delete, ChangePolicy];
 const REGULATIONS = '/catalogs/accounting-policies';
 const CHOICES = `${REGULATIONS}?tab=choices`;
 
+const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+
 const makeRegulation = (overrides: Partial<IAccountingRegulation> = {}): IAccountingRegulation => ({
   id: 'qc-1',
   documentNo: '01/2027/QC-HL',
@@ -99,6 +101,55 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     expect(within(row).getByText('Thiếu tệp')).toBeInTheDocument();
   });
 
+  describe('a lost connection on "Lựa chọn chính sách" (MSG-CHUNG-35)', () => {
+    const loseBoth = (): { reads: string[]; restore: () => void } => {
+      const reads: string[] = [];
+      let isLost = true;
+      server.use(
+        http.get('*/api/backend/accounting-policies/:id', () => {
+          reads.push('year');
+          return isLost ? HttpResponse.error() : HttpResponse.json(makeYear(true));
+        }),
+        http.get('*/api/backend/control-settings', () => {
+          reads.push('settings');
+          return isLost ? HttpResponse.error() : HttpResponse.json(makeSettings());
+        }),
+      );
+      return {
+        reads,
+        restore: () => {
+          isLost = false;
+        },
+      };
+    };
+
+    it('says it once for the two parts, and "Tải lại" reads both again', async () => {
+      serve();
+      const { reads, restore } = loseBoth();
+      renderFin02App({ routes, route: CHOICES, actions: ALL });
+
+      expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+      expect(reads.sort()).toEqual(['settings', 'year']);
+      expect(screen.getAllByRole('button', { name: 'Tải lại' })).toHaveLength(1);
+      restore();
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+      expect(await screen.findByText('Tham số kiểm soát')).toBeInTheDocument();
+      expect(screen.queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
+      const again = reads.slice(2);
+      expect(again).toEqual(expect.arrayContaining(['settings', 'year']));
+    });
+
+    it('keeps the part that came when only the other is lost', async () => {
+      serve();
+      server.use(http.get('*/api/backend/control-settings', () => HttpResponse.error()));
+      renderFin02App({ routes, route: CHOICES, actions: ALL });
+
+      expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+    });
+  });
+
   it('E05: a company without regulations is told how to start', async () => {
     serve({ regulations: [] });
     renderFin02App({ routes, route: REGULATIONS, actions: ALL });
@@ -110,22 +161,36 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     ).toBeInTheDocument();
   });
 
-  it('R01 (3a): a number taken is shown under its field and the form stays', async () => {
-    serve({ regulations: [] });
+  it('E53 (QT-93 j): a filter with no match says so in the common words', async () => {
+    serve();
     server.use(
-      http.post('*/api/backend/accounting-regulations', () =>
-        HttpResponse.json(
-          {
-            code: EApiErrorCode.FieldsRejected,
-            message: 'refused',
-            fieldErrors: [
-              { field: 'documentNo', code: EApiErrorCode.RegulationDocumentNoTaken, mentions: [] },
-            ],
-          },
-          { status: 400 },
-        ),
+      http.get('*/api/backend/accounting-regulations', ({ request }) =>
+        HttpResponse.json(new URL(request.url).searchParams.has('topic') ? [] : [makeRegulation()]),
       ),
     );
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+    await screen.findByRole('row', { name: /01\/2027\/QC-HL/ });
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Chủ đề' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Chứng từ' }));
+
+    expect(
+      await screen.findByText('Không tìm thấy quy chế phù hợp. Hãy đổi từ khóa hoặc bộ lọc'),
+    ).toBeInTheDocument();
+  });
+
+  it('H63: the form names the company "Pháp nhân"', async () => {
+    serve();
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy chế' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Pháp nhân')).toHaveValue('Hoàn Long');
+  });
+
+  it('3c: an empty field is named under it and nothing is sent', async () => {
+    serve({ regulations: [] });
     renderFin02App({ routes, route: REGULATIONS, actions: ALL });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Thêm quy chế' }));
@@ -139,6 +204,44 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     expect(
       await within(dialog).findByText('Chưa nhập Ngày ban hành. Hãy nhập đủ các trường bắt buộc'),
     ).toBeInTheDocument();
+  });
+
+  it('R01, R67 (3a): a number taken is shown under its field and the form stays', async () => {
+    serve();
+    server.use(
+      http.patch('*/api/backend/accounting-regulations/:id', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.FieldsRejected,
+            message: 'refused',
+            fieldErrors: [
+              {
+                field: 'documentNo',
+                code: EApiErrorCode.RegulationDocumentNoTaken,
+                mentions: ['02/2027/QC-HL', 'Hoàn Long'],
+              },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+
+    const row = await screen.findByRole('row', { name: /01\/2027\/QC-HL/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    const number = within(dialog).getByLabelText('Số văn bản');
+    await userEvent.clear(number);
+    await userEvent.type(number, '02/2027/QC-HL');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Số văn bản 02/2027/QC-HL đã có ở Hoàn Long. Hãy nhập số văn bản khác',
+      ),
+    ).toBeInTheDocument();
+    expect(number).toHaveValue('02/2027/QC-HL');
   });
 
   it('H05: the signed file goes through the regulation upload route once, then is sent by id', async () => {
@@ -176,6 +279,44 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     await waitFor(() => expect(saved).toHaveLength(2));
     expect(saved[1]).toMatchObject({ signedFileId: 'f-reg' });
     expect(uploads).toBe(1);
+  });
+
+  it('R70 (MSG-CHUNG-35): a file whose upload is lost is asked for again, never sent again by itself', async () => {
+    const saved = vi.fn();
+    let uploads = 0;
+    serve();
+    server.use(
+      http.post('*/api/backend/accounting-regulations/attachments/upload', () => {
+        uploads += 1;
+        return HttpResponse.error();
+      }),
+      http.patch('*/api/backend/accounting-regulations/:id', saved),
+    );
+    renderFin02App({ routes, route: REGULATIONS, actions: ALL });
+    const row = await screen.findByRole('row', { name: /01\/2027\/QC-HL/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Nội dung'), ' mới');
+    await userEvent.upload(
+      within(dialog).getByLabelText('Tệp văn bản đã ký'),
+      new File(['pdf'], 'ban-ky.pdf', { type: 'application/pdf' }),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await within(dialog).findByText(CONNECTION_LOST)).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    const openBox = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tải lại' }));
+
+    expect(openBox.mock.contexts).toEqual([within(dialog).getByLabelText('Tệp văn bản đã ký')]);
+    openBox.mockRestore();
+    expect(within(dialog).queryByText('ban-ky.pdf')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(CONNECTION_LOST)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Nội dung')).toHaveValue(
+      'Mở tài khoản chi tiết 64171 mới',
+    );
+    expect(uploads).toBe(1);
+    expect(saved).not.toHaveBeenCalled();
   });
 
   it('R05 (3f): a file over 20 MB is not taken and "Lưu" keeps the form open', async () => {
@@ -225,6 +366,11 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
       'R09 (issue #27)',
       { isReferenced: true, unlockedAccountCodes: ['4132'] },
       'Quy chế 01/2027/QC-HL đang là căn cứ bỏ Khóa ghi sổ của tài khoản 4132 nên không xóa được. Hãy giữ quy chế này',
+    ],
+    [
+      'R68 (QT-34 b)',
+      { isReferenced: true, unlockedAccountCodes: ['136', '1361', '336'] },
+      'Quy chế 01/2027/QC-HL đang là căn cứ bỏ Khóa ghi sổ của tài khoản 136 và 2 tài khoản khác nên không xóa được. Hãy giữ quy chế này',
     ],
   ])(
     '%s: a referenced regulation is refused without the delete question',
@@ -434,6 +580,47 @@ describe('Chính sách kế toán (FIN-02 UC 4.7)', () => {
     expect(
       await screen.findByText('Đã áp dụng lựa chọn chính sách năm 2027 cho Hoàn Long'),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['"Xem" alone', [View]],
+    ['"Sửa"', [View, Update]],
+  ])(
+    'H64: a year not applied does not tell %s to press a button it has not',
+    async (_case, actions) => {
+      serve({ year: makeYear(false) });
+      renderFin02App({ routes, route: CHOICES, actions });
+
+      expect(
+        await screen.findByText(
+          'Năm 2027 chưa áp dụng lựa chọn chính sách. Đang hiện giá trị đề xuất',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Bấm Áp dụng cho năm/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Áp dụng cho năm' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('E55 (MSG-CHUNG-20): a text value stops at 500 characters; a longer paste is cut and says so', async () => {
+    serve();
+    renderFin02App({ routes, route: CHOICES, actions: ALL });
+
+    const row = await screen.findByRole('row', { name: /^Tỷ giá ghi sổ khi thu nợ, trả nợ/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    const value = within(dialog).getByLabelText('Giá trị');
+    await userEvent.clear(value);
+    await userEvent.click(value);
+    await userEvent.paste('a'.repeat(600));
+
+    expect(value).toHaveValue('a'.repeat(500));
+    expect(
+      within(dialog).getByText(
+        'Tỷ giá ghi sổ khi thu nợ, trả nợ tối đa 500 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(value, 'b');
+    expect(value).toHaveValue('a'.repeat(500));
   });
 
   it('R21 (4a): without "Đổi chính sách" the choices are read only', async () => {

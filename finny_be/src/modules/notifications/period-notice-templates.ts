@@ -27,7 +27,7 @@ const SEE_REASON = 'Mở Finny để xem lý do.';
 const UNMET_LABELS: Partial<Record<EPeriodLockConditionCode, string>> = {
   [EPeriodLockConditionCode.PreviousPeriodsLocked]: 'còn kỳ trước chưa khóa',
   [EPeriodLockConditionCode.NoDraftEntries]: 'còn bút toán nháp',
-  [EPeriodLockConditionCode.ChiefAccountantNamed]: 'công ty chưa khai báo kế toán trưởng',
+  [EPeriodLockConditionCode.ChiefAccountantNamed]: 'pháp nhân chưa khai báo kế toán trưởng',
   [EPeriodLockConditionCode.NoOpenIncident]: 'còn sự cố sửa dữ liệu chưa giải quyết',
 };
 

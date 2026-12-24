@@ -1,4 +1,4 @@
-import { EAccountType, ECatalogStatus } from '@finny/shared';
+import { EAccountType, ECatalogStatusFilter } from '@finny/shared';
 import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import { SELECTED_ACCOUNT_PARAM } from './config';
@@ -19,7 +19,9 @@ export type TAccountFlagFilter = (typeof ACCOUNT_FLAG_FILTERS)[number];
 export const accountPageSearchParams = {
   q: parseAsString.withDefault(''),
   type: parseAsStringLiteral(ACCOUNT_TYPE_FILTERS).withDefault(ACCOUNT_FILTER_ALL),
-  status: parseAsStringLiteral(Object.values(ECatalogStatus)).withDefault(ECatalogStatus.Active),
+  status: parseAsStringLiteral(Object.values(ECatalogStatusFilter)).withDefault(
+    ECatalogStatusFilter.Active,
+  ),
   isPostable: parseAsStringLiteral(ACCOUNT_FLAG_FILTERS).withDefault(ACCOUNT_FILTER_ALL),
   postingLocked: parseAsStringLiteral(ACCOUNT_FLAG_FILTERS).withDefault(ACCOUNT_FILTER_ALL),
   ownOnly: parseAsBoolean.withDefault(false),
@@ -28,7 +30,10 @@ export const accountPageSearchParams = {
 
 export type TAccountPageParams = inferParserType<typeof accountPageSearchParams>;
 
-/** The filter of the API for what the page shows; a filter set to all is left out. */
+/**
+ * The filter of the API for what the page shows; a filter set to all is left out, but for the
+ * status, which the API takes as active accounts only when it is missing.
+ */
 export const toAccountFilter = (params: TAccountPageParams): IAccountListFilter => {
   const q = params.q.trim();
   return {

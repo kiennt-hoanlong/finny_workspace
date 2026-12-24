@@ -23,7 +23,7 @@ export interface ICurrency {
   decimals: number;
   isBase: boolean;
   status: ECatalogStatus;
-  /** A cash source (later a journal line) points to it: the decimals are locked, it is not deleted. */
+  /** Any row points to it, a draft entry included: the decimals are locked, it is not deleted. */
   isUsed: boolean;
 }
 

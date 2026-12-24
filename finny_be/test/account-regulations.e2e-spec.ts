@@ -5,6 +5,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   EBalanceNature,
+  EManualControlLevel,
 } from '@finny/shared';
 import { OutboxStatus } from '@prisma/client';
 import { IGroup, ISession, openSession, PASSWORD, setUpGroup, waitFor } from './support/actors';
@@ -132,8 +133,8 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
     expect((await addChild(ktt, parent.id)).status).toBe(201);
   });
 
-  it('H53 unlocks a shared account on a regulation of Hoàn Long and tells every CEO (dòng 10)', async () => {
-    const locked = await account('4132', { postingLocked: true });
+  it('H65 unlocks a shared account on a regulation of Hoàn Long and tells every CEO (dòng 10)', async () => {
+    const locked = await account('136', { postingLocked: true });
     const ground = await regulation(group.hoanLong.id, '01/2026/QC-HL');
 
     const reply = await unlock(ktt, locked.id, ground.id);
@@ -146,7 +147,12 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
     const notice = await app.prisma.notificationOutbox.findFirstOrThrow({
       where: { kind: 'CONTROL_ACCOUNT_POSTING_UNLOCKED' },
     });
-    expect(notice.payload).toMatchObject({ accountCode: '4132', regulationNo: '01/2026/QC-HL' });
+    expect(notice.payload).toMatchObject({
+      accountCode: '136',
+      regulationCompanyName: group.hoanLong.name,
+    });
+    // QT-84 d, issue #30: a number is typed text, the notice does not carry it.
+    expect(JSON.stringify(notice.payload)).not.toContain('01/2026/QC-HL');
   });
 
   it('R60 (3a) an unlock without a regulation is refused and the account stays locked', async () => {
@@ -205,5 +211,47 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
     });
 
     expect(reply.code).toBe(EApiErrorCode.PasswordConfirmationRequired);
+  });
+
+  it('US-01 R37, H30 (issue #81) one save lifts the lock and changes the level: a wrong password saves neither, one right password saves both', async () => {
+    const locked = await account('4132', { postingLocked: true });
+    const ground = await regulation(group.hoanLong.id, '01/2026/QC-HL');
+    const saveBoth = (confirmPassword: string) =>
+      app.api.patch(`/accounts/${locked.id}`, {
+        ...ktt,
+        ip: IP,
+        confirmPassword,
+        body: {
+          postingLocked: false,
+          unlockRegulationId: ground.id,
+          manualControlLevel: EManualControlLevel.Blocked,
+        },
+      });
+    const stored = () =>
+      app.prisma.account.findUniqueOrThrow({
+        where: { id: locked.id },
+        select: { postingLocked: true, unlockRegulationId: true, manualControlLevel: true },
+      });
+    const before = await stored();
+
+    expect((await saveBoth('wrong-Passw0rd')).code).toBe(EApiErrorCode.PasswordConfirmationWrong);
+    expect(await stored()).toEqual(before);
+    expect(await app.prisma.notificationOutbox.count()).toBe(0);
+
+    expect((await saveBoth(PASSWORD)).status).toBe(200);
+    expect(await stored()).toEqual({
+      postingLocked: false,
+      unlockRegulationId: ground.id,
+      manualControlLevel: EManualControlLevel.Blocked,
+    });
+    // A row for each CEO: a shared account concerns both companies.
+    const told = await app.prisma.notificationOutbox.findMany({
+      distinct: ['kind'],
+      select: { kind: true },
+    });
+    expect(told.map(({ kind }) => kind).sort()).toEqual([
+      'CONTROL_ACCOUNT_LEVEL_CHANGED',
+      'CONTROL_ACCOUNT_POSTING_UNLOCKED',
+    ]);
   });
 });

@@ -43,6 +43,7 @@ describe('RegulationWritesService', () => {
   };
   const prisma = {
     serializable: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
+    company: { findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'Hoàn Long' }) },
   };
   const files = { attach: jest.fn() };
   const auditLog = { record: jest.fn() };
@@ -68,6 +69,7 @@ describe('RegulationWritesService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.company.findUniqueOrThrow.mockResolvedValue({ name: 'Hoàn Long' });
     files.attach.mockResolvedValue(true);
     reads.findRow.mockResolvedValue(row);
     reads.findReferences.mockResolvedValue(noReferences);
@@ -104,16 +106,22 @@ describe('RegulationWritesService', () => {
       expect(prisma.serializable).not.toHaveBeenCalled();
     });
 
-    it('R01, E06 (3a): a number taken in the company, even by a parallel save', async () => {
+    it('R01, R67, E06 (3a): a number taken in the company, even by a parallel save, is named with it', async () => {
       prisma.serializable.mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'x' }),
       );
 
-      const failure = await failureOf(service.create(user, input, context));
+      const failure = await failureOf(
+        service.create(user, { ...input, documentNo: ' 01/2027/QC-HL ' }, context),
+      );
 
       expect(failure?.code).toBe(EApiErrorCode.FieldsRejected);
       expect(failure?.fieldErrors).toEqual([
-        { field: 'documentNo', code: EApiErrorCode.RegulationDocumentNoTaken, mentions: [] },
+        {
+          field: 'documentNo',
+          code: EApiErrorCode.RegulationDocumentNoTaken,
+          mentions: ['01/2027/QC-HL', 'Hoàn Long'],
+        },
       ]);
     });
 

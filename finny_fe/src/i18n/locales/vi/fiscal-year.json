@@ -180,7 +180,7 @@
     "unmetText": {
       "PREVIOUS_PERIODS_LOCKED": "Chưa khóa được kỳ {{period}}: kỳ {{previous}} còn đang mở. Hãy khóa các kỳ trước",
       "NO_DRAFT_ENTRIES": "Kỳ {{period}} còn {{count}} bút toán nháp. Hãy ghi sổ hoặc xóa các bút toán nháp rồi khóa kỳ",
-      "CHIEF_ACCOUNTANT_NAMED": "{{company}} chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở thông tin công ty rồi khóa kỳ",
+      "CHIEF_ACCOUNTANT_NAMED": "{{company}} chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi khóa kỳ",
       "BALANCES_RECONCILED": "Đối soát số dư của {{company}} vừa chạy có {{count}} dòng lệch chưa xử lý. Hãy nhờ Kế toán trưởng xử lý các dòng lệch rồi khóa kỳ",
       "BALANCES_RECONCILED_UNFINISHED": "Đối soát số dư chưa chạy xong nên chưa khóa được kỳ {{period}}. Hãy bấm Khóa kỳ lại sau ít phút",
       "NO_OPEN_INCIDENT": "{{company}} đang có sự cố sửa dữ liệu chưa giải quyết. Hãy chờ Tổng giám đốc xác nhận kết luận rồi khóa kỳ"
@@ -196,7 +196,7 @@
     "failed": "Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
     "unclassifiedNote": "Khóa kỳ thì không sửa được chỉ tiêu nữa. Hãy sửa chỉ tiêu trước khi khóa kỳ",
     "openPeriod": "Mở kỳ {{period}}",
-    "openCompany": "Mở thông tin công ty",
+    "openCompany": "Mở Khai báo pháp nhân",
     "openReconciliation": "Mở kết quả đối soát",
     "openIncident": "Mở sự cố sửa dữ liệu",
     "expiryTitle": "Kỳ {{previous}} đang có đề nghị mở lại chờ Tổng giám đốc xác nhận",

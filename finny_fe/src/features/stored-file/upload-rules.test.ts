@@ -1,8 +1,13 @@
 import { EApiErrorCode, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
 
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
-import { getUploadRefusal, isFileTooLarge } from './upload-rules';
+import {
+  getLostFile,
+  getUploadRefusal,
+  isFileTooLarge,
+  UploadConnectionLostError,
+} from './upload-rules';
 
 const sized = (size: number): File => {
   const file = new File(['x'], 'bctc.pdf');
@@ -27,5 +32,15 @@ describe('getUploadRefusal', () => {
     expect(getUploadRefusal(tooLarge)).toEqual({ kind: 'tooLarge', fileName: 'bctc.pdf' });
     expect(getUploadRefusal(notStored)).toEqual({ kind: 'notStored', fileName: null });
     expect(getUploadRefusal(new Error('other'))).toBeNull();
+  });
+
+  it('tells an upload whose connection was lost from a save whose connection was', () => {
+    const file = new File(['x'], 'bctc.pdf');
+    const lost = new UploadConnectionLostError(file, new NetworkError());
+
+    expect(getUploadRefusal(lost)).toEqual({ kind: 'connectionLost', fileName: 'bctc.pdf' });
+    expect(getLostFile(lost)).toBe(file);
+    expect(getUploadRefusal(new NetworkError())).toBeNull();
+    expect(getLostFile(new NetworkError())).toBeNull();
   });
 });

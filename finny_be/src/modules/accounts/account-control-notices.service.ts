@@ -10,7 +10,6 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
-import { quoteRegulationNo } from '../notifications/policy-notice-templates';
 import { splitRaisedCodes } from './account.rules';
 
 const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
@@ -87,8 +86,8 @@ export class AccountControlNoticesService {
   }
 
   /**
-   * FIN-02 Bảng 3.1 dòng 10: a lifted posting lock, to the same CEOs as row 9. The regulation is
-   * named only when its number is a plain code (QT-84 d, issue #30).
+   * FIN-02 Bảng 3.1 dòng 10: a lifted posting lock, to the same CEOs as row 9. The number of the
+   * regulation stays out of it (QT-84 d, issue #30).
    */
   async recordUnlocked(
     tx: Prisma.TransactionClient,
@@ -97,7 +96,6 @@ export class AccountControlNoticesService {
       actorId: string;
       actor: string;
       accountCode: string;
-      regulationNo: string;
       regulationCompanyName: string;
     },
   ): Promise<string[]> {
@@ -111,7 +109,6 @@ export class AccountControlNoticesService {
           at: new Date().toISOString(),
           accountCode: facts.accountCode,
           isShared: facts.companyId === null,
-          regulationNo: quoteRegulationNo(facts.regulationNo),
           regulationCompanyName: facts.regulationCompanyName,
         },
       },

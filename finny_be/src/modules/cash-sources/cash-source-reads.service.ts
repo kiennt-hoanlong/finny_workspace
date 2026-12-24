@@ -200,6 +200,9 @@ export class CashSourceReadsService {
       select: { userId: true },
     });
     const resignedIds = new Set(resigned.map(({ userId }) => userId));
+    // Once for the whole list: it reads the chart of the company.
+    const postable = rows.length > 0 ? await this.findPostableAccounts(client, companyId) : [];
+    const postableAccountIds = new Set(postable.map(({ id }) => id));
     return rows.map((row) => {
       const mine = pending.filter((request) => request.targetKey === row.id);
       return toCashSourceView(row, {
@@ -207,6 +210,7 @@ export class CashSourceReadsService {
         pendingKinds: mine.map((request) => request.kind),
         withdrawableRequestId: mine.find((request) => request.requesterId === user.id)?.id ?? null,
         isCustodianResigned: resignedIds.has(row.custodianUserId),
+        postableAccountIds,
       });
     });
   }

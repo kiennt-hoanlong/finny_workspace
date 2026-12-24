@@ -210,10 +210,13 @@ export class LoginAttemptsService {
   /**
    * The pairs of this email and an IP address that are locked now, the one ending first on top:
    * while there is one, the account shows "Tạm khóa". The row keeps the end of a lock; its start
-   * is that minus the length every lock has.
+   * is that minus the length every lock has. `client`: the transaction whose decision rests on it.
    */
-  async findLocks(email: string): Promise<IRunningLock[]> {
-    const counters = await this.prisma.loginFailureCounter.findMany({
+  async findLocks(
+    email: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<IRunningLock[]> {
+    const counters = await client.loginFailureCounter.findMany({
       where: { emailHash: LoginAttemptsService.hashEmail(email), lockedUntil: { gt: new Date() } },
       orderBy: [{ lockedUntil: 'asc' }, { ip: 'asc' }],
       select: { ip: true, lockedUntil: true, attempts: true },

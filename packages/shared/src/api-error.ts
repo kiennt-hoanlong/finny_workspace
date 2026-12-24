@@ -290,7 +290,10 @@ export const EApiErrorCode = {
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
-  /** FIN-02 UC 4.2 4b: the code is a shared account, or an own account of the same company. */
+  /**
+   * FIN-02 UC 4.2 4b (MSG-CHUNG-24): the code is a shared account, or an own account of the same
+   * company. `mentions`: the code.
+   */
   AccountCodeTaken: 'ACCOUNT_CODE_TAKEN',
   /** 4b1: a new shared account has the code of a company's own account. `mentions`: code, company. */
   AccountCodeOwnedByCompany: 'ACCOUNT_CODE_OWNED_BY_COMPANY',
@@ -506,7 +509,7 @@ export const EApiErrorCode = {
   FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
   /** UC 4.2 nhánh 1c: a cash source still uses the account (mentions: code, then the sources). */
   AccountUsedByCashSource: 'ACCOUNT_USED_BY_CASH_SOURCE',
-  /** FIN-02 UC 4.13 2a. */
+  /** FIN-02 UC 4.13 2a (MSG-CHUNG-24). `mentions`: the code. */
   CurrencyCodeTaken: 'CURRENCY_CODE_TAKEN',
   /** 2b: only VND is the base currency (QT-52 b). */
   CurrencyBaseOnlyVnd: 'CURRENCY_BASE_ONLY_VND',
@@ -659,6 +662,8 @@ export const EApiErrorCode = {
   ApprovalCompanyInactive: 'APPROVAL_COMPANY_INACTIVE',
   /** Issue #21 câu 7: only the requester withdraws. */
   ApprovalNotRequester: 'APPROVAL_NOT_REQUESTER',
+  /** 6a, issue #82: wrong passwords locked the requester for a while; it can wait for them. */
+  ApprovalRequesterTemporarilyLocked: 'APPROVAL_REQUESTER_TEMPORARILY_LOCKED',
   /** 6a: the requester is locked or gone; the request can only be rejected. */
   ApprovalRequesterInactive: 'APPROVAL_REQUESTER_INACTIVE',
   /**
@@ -684,7 +689,7 @@ export const EApiErrorCode = {
   UploadFileNotStored: 'UPLOAD_FILE_NOT_STORED',
   /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
   AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
-  /** FIN-02 UC 4.16 3a. */
+  /** FIN-02 UC 4.16 3a (MSG-CHUNG-24). `mentions`: the code, the company. */
   CashSourceCodeTaken: 'CASH_SOURCE_CODE_TAKEN',
   /** 3h. */
   CashSourceNameRequired: 'CASH_SOURCE_NAME_REQUIRED',
@@ -724,7 +729,7 @@ export const EApiErrorCode = {
   CashSourceStatusChanged: 'CASH_SOURCE_STATUS_CHANGED',
   /** Xóa 4a (QT-02). */
   CashSourceInUse: 'CASH_SOURCE_IN_USE',
-  /** FIN-02 UC 4.7 Quy chế 3a (QT-34 a). */
+  /** FIN-02 UC 4.7 Quy chế 3a (QT-34 a, MSG-CHUNG-24). `mentions`: the number, the company. */
   RegulationDocumentNoTaken: 'REGULATION_DOCUMENT_NO_TAKEN',
   /** Quy chế 3d. */
   RegulationIssuedInFuture: 'REGULATION_ISSUED_IN_FUTURE',
@@ -732,7 +737,10 @@ export const EApiErrorCode = {
   RegulationAppliesBeforeIssued: 'REGULATION_APPLIES_BEFORE_ISSUED',
   /** Quy chế 3b (QT-34 b). */
   RegulationReferencedByPolicy: 'REGULATION_REFERENCED_BY_POLICY',
-  /** Issue #27. `mentions`: the regulation, then the account codes. */
+  /**
+   * Quy chế 3b (QT-34 b). `mentions`: the regulation, the smallest account code, then how many
+   * other accounts rest on it when there are any.
+   */
   RegulationReferencedByAccount: 'REGULATION_REFERENCED_BY_ACCOUNT',
   /** A signed file this caller did not upload, or one a record already holds. */
   RegulationFileNotAttachable: 'REGULATION_FILE_NOT_ATTACHABLE',
@@ -744,6 +752,8 @@ export const EApiErrorCode = {
   PolicyReasonRequired: 'POLICY_REASON_REQUIRED',
   /** Lựa chọn 5c (QT-35 b). */
   PolicyLegalBasisRequired: 'POLICY_LEGAL_BASIS_REQUIRED',
+  /** Bảng 4.7b (MSG-CHUNG-21): a value over 500 characters, sent around the form. */
+  PolicyValueTooLong: 'POLICY_VALUE_TOO_LONG',
   /** Issue #26: dòng 4 not above 0. */
   PolicyAmountNotPositive: 'POLICY_AMOUNT_NOT_POSITIVE',
   /** Issue #26: dòng 5 outside 1 to 36. */

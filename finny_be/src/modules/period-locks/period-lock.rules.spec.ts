@@ -1,13 +1,16 @@
 import { EApiErrorCode, ELockStatus, EPeriodLockAction } from '@finny/shared';
+import { EPeriodChange } from '../journal/period-changes.rules';
 import {
+  composeLedgerChange,
   composeLockDeadline,
   composePeriodRights,
   composeRelockDeadline,
+  findSealAt,
   findReopenRefusal,
   IReopenFacts,
-  markLedgerChanges,
   monthOf,
   needsReopenApproval,
+  pairRelocks,
 } from './period-lock.rules';
 
 describe('monthOf', () => {
@@ -85,29 +88,96 @@ describe('composeRelockDeadline (QT-86 d)', () => {
   });
 });
 
-describe('markLedgerChanges (Lịch sử bước 2)', () => {
-  const event = (id: string, action: EPeriodLockAction, ledgerHash: string | null) => ({
-    id,
-    action,
-    ledgerHash,
+describe('pairRelocks (Lịch sử bước 2)', () => {
+  const event = (id: string, action: EPeriodLockAction) => ({ id, action });
+
+  it('H43, E42: each lock with the lock right before it; reopenings and the first lock have none', () => {
+    const pairs = pairRelocks([
+      event('l3', EPeriodLockAction.Lock),
+      event('r2', EPeriodLockAction.Reopen),
+      event('l2', EPeriodLockAction.Lock),
+      event('r1', EPeriodLockAction.Reopen),
+      event('l1', EPeriodLockAction.Lock),
+    ]);
+
+    expect(pairs.map(({ lock, previous }) => [lock.id, previous.id])).toEqual([
+      ['l3', 'l2'],
+      ['l2', 'l1'],
+    ]);
+  });
+});
+
+describe('composeLedgerChange (QT-22 e, issue #54)', () => {
+  const previous = {
+    ledgerHash: 'a',
+    occurredAt: new Date('2026-04-01T00:00:00Z'),
+    chainedTo: 'p',
+  };
+  const again = { ledgerHash: 'b', chainedTo: 'p' };
+  const entries = [
+    { entryNumber: 'BT-2025-00003', change: EPeriodChange.Cancelled },
+    { entryNumber: 'BT-2025-00001', change: EPeriodChange.Amended },
+    { entryNumber: 'BT-2025-00009', change: EPeriodChange.Added },
+  ];
+
+  it('H18: the same hash is no change, whatever was amended and amended back', () => {
+    expect(composeLedgerChange(previous, { ...again, ledgerHash: 'a' }, entries)).toBeNull();
   });
 
-  it('H24, E28: only a lock whose hash differs from the lock before it, newest first', () => {
-    const marked = markLedgerChanges([
-      event('l3', EPeriodLockAction.Lock, 'b'),
-      event('r2', EPeriodLockAction.Reopen, null),
-      event('l2', EPeriodLockAction.Lock, 'a'),
-      event('r1', EPeriodLockAction.Reopen, null),
-      event('l1', EPeriodLockAction.Lock, 'a'),
-    ]);
+  it('H42: another hash with no entry of the period changed comes from the period before', () => {
+    expect(composeLedgerChange(previous, { ...again, chainedTo: 'q' }, [])).toBeNull();
+  });
 
-    expect(marked.map(({ id, isLedgerChanged }) => [id, isLedgerChanged])).toEqual([
-      ['l3', true],
-      ['r2', false],
-      ['l2', false],
-      ['r1', false],
-      ['l1', false],
-    ]);
+  it('H16, H17: another hash and entries of the period changed: the entry numbers', () => {
+    expect(composeLedgerChange(previous, { ...again, chainedTo: 'q' }, entries)).toEqual({
+      previousLockedAt: '2026-04-01T00:00:00.000Z',
+      added: ['BT-2025-00009'],
+      amended: ['BT-2025-00001'],
+      cancelled: ['BT-2025-00003'],
+    });
+  });
+
+  it('an entry without a number is not counted', () => {
+    expect(
+      composeLedgerChange(previous, { ...again, chainedTo: 'q' }, [
+        { entryNumber: null, change: EPeriodChange.Added },
+      ]),
+    ).toBeNull();
+  });
+
+  it('H46: another hash on the same hash before it, no entry known to have changed: told, with no list', () => {
+    expect(composeLedgerChange(previous, again, [])).toEqual({
+      previousLockedAt: '2026-04-01T00:00:00.000Z',
+      added: [],
+      amended: [],
+      cancelled: [],
+    });
+  });
+
+  it('the first lock of a period has nothing to differ from', () => {
+    expect(composeLedgerChange(null, again, entries)).toBeNull();
+  });
+});
+
+describe('findSealAt: the hash of a period as the one after it was locked', () => {
+  const sealed = (ledgerHash: string, day: number) => ({
+    ledgerHash,
+    occurredAt: new Date(Date.UTC(2026, 3, day)),
+  });
+  const seals = [sealed('c', 5), sealed('b', 3), sealed('a', 1)];
+
+  it.each([
+    [6, 'c'],
+    [5, 'c'],
+    [4, 'b'],
+    [2, 'a'],
+  ])('on April %i', (day, hash) => {
+    expect(findSealAt(seals, new Date(Date.UTC(2026, 3, day)))).toBe(hash);
+  });
+
+  it('none: never locked on Finny (the first period)', () => {
+    expect(findSealAt([], new Date())).toBeNull();
+    expect(findSealAt(seals, new Date(Date.UTC(2026, 2, 1)))).toBeNull();
   });
 });
 

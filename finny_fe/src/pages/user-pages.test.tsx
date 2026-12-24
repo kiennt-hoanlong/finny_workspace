@@ -87,6 +87,18 @@ describe('user pages', () => {
     await waitFor(() => expect(document.title).toContain('Người dùng'));
   });
 
+  it('US-01 R34 (FIN-02): says the connection was lost, and "Tải lại" reads the users again', async () => {
+    server.use(http.get('*/api/backend/users', () => HttpResponse.error(), { once: true }));
+    renderApp('/system/users', [VIEW]);
+
+    expect(
+      await screen.findByText('Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
   it('leads from "Hệ thống" of the side menu to its overview, and from the tile to the list', async () => {
     const router = renderApp('/', [VIEW]);
     const menu = await screen.findByRole('navigation', { name: 'Menu chính' });

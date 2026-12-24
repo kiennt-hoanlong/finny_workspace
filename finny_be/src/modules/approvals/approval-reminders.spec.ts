@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { ControlSettingValuesService } from '../control-settings/control-setting-values.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ApprovalHandlerRegistry } from './approval-handlers';
@@ -31,6 +32,7 @@ describe('ApprovalsService.remindDue (QT-83 f, Bảng 4.7e dòng 2)', () => {
     notifications as unknown as NotificationsService,
     {} as UploadedFilesService,
     settings as unknown as ControlSettingValuesService,
+    {} as LoginAttemptsService,
   );
 
   beforeEach(() => {

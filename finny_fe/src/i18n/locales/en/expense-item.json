@@ -45,6 +45,7 @@
   "missing": {
     "LEGAL_BASIS": "legal basis",
     "DEDUCTION_CONDITION": "deduction condition",
+    "NON_DEDUCTIBLE_REASON": "reason it is not deductible",
     "REQUIRED_DOCUMENT": "required document"
   },
   "badge": {

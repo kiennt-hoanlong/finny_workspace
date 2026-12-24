@@ -38,7 +38,7 @@ interface IPolicyYearSectionProps extends IAccountingPolicyScreenProps {
 /**
  * Lựa chọn bước 2 to 5: the 11 choices of a year. Until "Áp dụng cho năm" the suggestion shows
  * with the note of issue #28 and no "Sửa"; dòng 1 and 10 never change. Without "Đổi chính sách"
- * the table is read only (4a).
+ * the table is read only (4a), and the note does not name the button they do not have (bước 3).
  */
 export const PolicyYearSection = ({
   company,
@@ -67,6 +67,7 @@ export const PolicyYearSection = ({
     });
   }
   const { year, isApplied, choices } = query.data;
+  const notAppliedKey = canChange ? 'policy.notApplied' : 'policy.notAppliedReadOnly';
   const lockedCount = choices.filter((choice) => choice.isFixed || choice.isLocked).length;
   const renderAction = (choice: IAccountingPolicyChoice) => {
     if (choice.isFixed) return <span className="mindra-text-sm-regular">{t('policy.fixed')}</span>;
@@ -93,7 +94,7 @@ export const PolicyYearSection = ({
           </Button>
         ) : null}
       </div>
-      {isApplied ? null : <Callout title={t('policy.notApplied', { year })} tone="info" />}
+      {isApplied ? null : <Callout title={t(notAppliedKey, { year })} tone="info" />}
       {canChange ? null : <Callout title={t('policy.noRight', { company })} tone="info" />}
       {apply.error ? (
         <Callout title={findPolicyErrorText(apply.error, t, tCommon)} tone="destructive" />

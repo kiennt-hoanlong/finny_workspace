@@ -2,12 +2,13 @@ import { CONFIRM_PASSWORD_HEADER, encodeConfirmPassword, REQUEST_ID_HEADER } fro
 
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
+import { rejectAsNetworkError } from './network-error';
 
 import type { IApiResponse } from '@finny/shared';
 import type { z } from 'zod';
 
 const parseBody = async (response: Response): Promise<unknown> => {
-  const text = await response.text();
+  const text = await response.text().catch(rejectAsNetworkError);
   if (!text) return null;
   try {
     return JSON.parse(text) as unknown;
@@ -51,6 +52,10 @@ export const readResponseAs = async <TSchema extends z.ZodType>(
   if (!parsed.success) throw new ApiContractError(parsed.error);
   return parsed.data;
 };
+
+/** The bytes of a file. */
+export const readBlob = async (response: Response): Promise<Blob> =>
+  response.blob().catch(rejectAsNetworkError);
 
 const decodeFileName = (encoded: string): string | null => {
   try {

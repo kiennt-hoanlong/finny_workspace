@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 import { ApiContractError } from './api-contract-error';
 import { ApiError } from './api-error';
-import { getErrorTextKey } from './error-text';
+import { getErrorTextKey, isConnectionLost } from './error-text';
+import { NetworkError } from './network-error';
 
 const apiError = (status: number, code?: EApiErrorCode): ApiError =>
   new ApiError(status, 'English text for logs', code ? { code } : null);
@@ -23,7 +24,7 @@ describe('getErrorTextKey', () => {
   });
 
   it('says the server could not be reached when fetch got no response at all', () => {
-    expect(getErrorTextKey(new TypeError('Failed to fetch'))).toBe('error.network');
+    expect(getErrorTextKey(new NetworkError())).toBe('error.network');
   });
 
   it.each([
@@ -70,9 +71,21 @@ describe('getErrorTextKey', () => {
     ['a business rule the feature did not map', apiError(409, EApiErrorCode.EmailTaken)],
     ['a server error', apiError(500)],
     ['a response of the wrong shape', contractError()],
+    ['a bug of this app', new TypeError("Cannot read properties of undefined (reading 'name')")],
     ['a request the caller cancelled', new DOMException('cancelled', 'AbortError')],
     ['something that is not an error', 'oops'],
   ])('falls back to the general message for %s', (_case, error) => {
     expect(getErrorTextKey(error)).toBe('error.unexpected');
+  });
+});
+
+describe('isConnectionLost', () => {
+  it.each([
+    ['no answer at all', new NetworkError(), true],
+    ['a backend that could not be reached', apiError(502), true],
+    ['a server error', apiError(500), false],
+    ['a bug of this app', new TypeError('x is not a function'), false],
+  ])('%s', (_case, error, isLost) => {
+    expect(isConnectionLost(error)).toBe(isLost);
   });
 });

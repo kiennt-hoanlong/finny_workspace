@@ -6,6 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { getLostFile } from '@/features/stored-file';
 import { getFieldErrors } from '@/lib';
 import {
   Button,
@@ -25,7 +26,7 @@ import {
 } from '@mindra-ui';
 
 import { useSaveRegulationMutation } from '../hooks';
-import { findPolicyErrorText } from '../policy-error-text';
+import { findPolicyErrorText, getRegulationFieldErrorText } from '../policy-error-text';
 import { regulationFormSchema } from '../schemas';
 import styles from './accounting-policy.module.css';
 import { RegulationFileField } from './regulation-file-field';
@@ -70,14 +71,15 @@ export const RegulationFormDialog = ({
   const save = useSaveRegulationMutation(regulation?.id ?? null, onSaved);
   const isLocked = regulation?.isReferenced === true;
   const serverErrors = getFieldErrors(save.error);
-  const refusal = save.error && serverErrors.length === 0 ? save.error : null;
+  const lostFile = getLostFile(save.error);
+  const refusal = save.error && !lostFile && serverErrors.length === 0 ? save.error : null;
   const errorOf = (field: TField): string | undefined => {
     const label = t(`regulation.field.${field}`);
     const own = form.formState.errors[field]?.message;
     if (own)
       return t(own === 'validation.tooLong' ? 'error.tooLong' : 'error.required', { field: label });
     const server = serverErrors.find((item) => item.field === field);
-    return server ? t(`error.${server.code}`, { field: label }) : undefined;
+    return server ? getRegulationFieldErrorText(server, label, t) : undefined;
   };
   const handleCancel = (): void => {
     if (form.formState.isDirty) setIsAskingToLeave(true);
@@ -158,7 +160,7 @@ export const RegulationFormDialog = ({
               </p>
               <FieldError>{errorOf('content')}</FieldError>
             </Field>
-            <RegulationFileField control={form.control} />
+            <RegulationFileField control={form.control} lostFile={lostFile} />
           </div>
           {refusal ? (
             <Callout title={findPolicyErrorText(refusal, t, tCommon)} tone="destructive" />

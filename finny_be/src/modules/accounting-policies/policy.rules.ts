@@ -7,6 +7,7 @@ import {
   isPolicyValueAtLaw,
   POLICY_DEFINITIONS,
   POLICY_MONTHS_MAX,
+  POLICY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
 
 /** A choice as a row of `accounting_policy_choices` keeps it. */
@@ -28,9 +29,15 @@ const fieldError = (field: keyof IStoredChoice, code: EApiErrorCode): IApiFieldE
 
 const isBlank = (value: string | null): boolean => (value ?? '').trim().length === 0;
 
-/** Issue #26: dòng 4 above 0, dòng 5 from 1 to 36, text not empty. */
+/**
+ * Bảng 4.7b: at most 500 characters. Issue #26: dòng 4 above 0, dòng 5 from 1 to 36, text not
+ * empty.
+ */
 const findValueError = (key: EAccountingPolicyKey, raw: string): EApiErrorCode | null => {
   const value = raw.trim();
+  if (value.length > POLICY_TEXT_MAX_LENGTH) {
+    return EApiErrorCode.PolicyValueTooLong;
+  }
   const { valueKind } = findPolicyDefinition(key);
   if (valueKind === EPolicyValueKind.Text) {
     return value.length === 0 ? EApiErrorCode.FieldRequired : null;

@@ -424,7 +424,7 @@ describe('notification templates', () => {
 
     expect(composeStoredMail(ENotificationKind.AccountControlLevelChanged, notice).text).toBe(
       'Nguyễn Văn A (Kế toán trưởng) vừa đổi mức kiểm soát lập tay của tài khoản dùng chung 1388 ' +
-        'từ Nhạy cảm sang Chặn, kèm 2 tài khoản con nâng theo: 13881 và 1 tài khoản của công ty ' +
+        'từ Nhạy cảm sang Chặn, kèm 2 tài khoản con nâng theo: 13881 và 1 tài khoản của pháp nhân ' +
         'khác, lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
     );
     expect(
@@ -433,7 +433,7 @@ describe('notification templates', () => {
         raisedCodes: [],
         otherCompanyCount: 2,
       }).text,
-    ).toContain('kèm 2 tài khoản con nâng theo: 2 tài khoản của công ty khác, lúc');
+    ).toContain('kèm 2 tài khoản con nâng theo: 2 tài khoản của pháp nhân khác, lúc');
   });
 
   it('words the first issue date of the annual statements as Bảng 3.1 row 26 (H09)', () => {

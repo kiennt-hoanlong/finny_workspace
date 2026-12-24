@@ -183,6 +183,112 @@ describe('Danh mục › Đánh số chứng từ (FIN-02 UC 4.17)', () => {
     stubModalDialogs();
   });
 
+  describe('the filter after a write (QT-93 a)', () => {
+    const PT_CUSTOM: INumberingRow = {
+      ...PT,
+      rules: [
+        makeRule({
+          id: 'r-pt',
+          effectiveFrom: '2027-01-01',
+          choiceStatus: ENumberingChoiceStatus.Custom,
+        }),
+      ],
+    };
+    const PC_CHANGED: INumberingRow = {
+      ...PC,
+      rules: [
+        makeRule({
+          id: 'r-pc-2',
+          prefix: 'PC',
+          effectiveFrom: '2028-01-01',
+          choiceStatus: ENumberingChoiceStatus.Custom,
+        }),
+        ...PC.rules,
+      ],
+    };
+    const filterBox = () => screen.getByRole('combobox', { name: 'Trạng thái' });
+    const chooseFilter = async (name: string) => {
+      await userEvent.click(filterBox());
+      await userEvent.click(await screen.findByRole('option', { name }));
+      await waitFor(() => expect(filterBox()).toHaveTextContent(name));
+    };
+    /** The screen as the backend filters it, one row that a write replaces by `after`. */
+    const renderMoving = (before: INumberingRow, after: INumberingRow) => {
+      const db = renderNumbering();
+      let row = before;
+      server.use(
+        http.get('*/api/backend/numbering-rules', ({ request }) => {
+          const filter = new URL(request.url).searchParams.get('filter') ?? 'ALL';
+          const isShown =
+            filter === 'ALL' ||
+            (filter === 'LOCKED'
+              ? row.rules.some(({ isLocked }) => isLocked)
+              : row.rules.at(-1)?.choiceStatus === filter);
+          return HttpResponse.json({ ...db.screen, rows: isShown ? [row] : [] });
+        }),
+        ...(['put', 'post', 'delete'] as const).map((method) =>
+          http[method]('*/api/backend/numbering-rules/*', ({ request }) => {
+            const isCheck = new URL(request.url).searchParams.get('checkOnly') === 'true';
+            if (!isCheck) row = after;
+            return HttpResponse.json(after);
+          }),
+        ),
+      );
+    };
+    const expectSelected = async (name: string) => {
+      const [row] = await screen.findAllByRole('row', { name: new RegExp(`^${name} `) });
+      expect(row).toHaveAttribute('aria-selected', 'true');
+    };
+
+    it.each([
+      ['H40 goes to "Đã tự chọn" once a rule is set up', 'Đang dùng gợi ý', 'Đã tự chọn'],
+      ['E32 stays on "Tất cả"', 'Tất cả', 'Tất cả'],
+    ])('%s', async (_case, from, to) => {
+      renderMoving(PT, PT_CUSTOM);
+      await rowOf('Phiếu thu');
+      await chooseFilter(from);
+
+      const dialog = await openSetup('Phiếu thu');
+      await within(dialog).findAllByRole('radio');
+      await press('Lưu', dialog);
+
+      expect(await screen.findByText(/^Đã thiết lập đánh số Phiếu thu/)).toBeInTheDocument();
+      await waitFor(() => expect(filterBox()).toHaveTextContent(to));
+      await expectSelected('Phiếu thu');
+    });
+
+    it('H41 goes back to "Đang dùng gợi ý" once the rule is deleted', async () => {
+      renderMoving(PT_CUSTOM, PT);
+      await rowOf('Phiếu thu');
+      await chooseFilter('Đã tự chọn');
+
+      await press('Thao tác khác của Phiếu thu', await rowOf('Phiếu thu'));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
+      await press('Xóa', await screen.findByRole('dialog'));
+
+      expect(await screen.findByText(/^Đã xóa quy tắc đánh số Phiếu thu/)).toBeInTheDocument();
+      await waitFor(() => expect(filterBox()).toHaveTextContent('Đang dùng gợi ý'));
+      await expectSelected('Phiếu thu');
+    });
+
+    it('E33 stays on "Đã khóa" after Đổi từ ngày: the old rule is still locked', async () => {
+      renderMoving(PC, PC_CHANGED);
+      await rowOf('Phiếu chi');
+      await chooseFilter('Đã khóa');
+
+      await press('Đổi từ ngày', await rowOf('Phiếu chi'));
+      const dialog = await screen.findByRole('dialog', { name: 'Đổi từ ngày: Phiếu chi' });
+      await userEvent.type(within(dialog).getByLabelText('Ngày hiệu lực mới'), '01/01/2028');
+      await within(dialog).findAllByRole('radio');
+      await press('Lưu', dialog);
+      await press('Đổi từ ngày', await screen.findByRole('dialog', { name: /^Đổi cách đánh số/ }));
+
+      expect(await screen.findByText(/^Đã đổi cách đánh số Phiếu chi/)).toBeInTheDocument();
+      expect(filterBox()).toHaveTextContent('Đã khóa');
+      await expectSelected('Phiếu chi');
+    });
+  });
+
   describe('the list', () => {
     it('H20 shows the 9 columns of bước 1, the journal row last, the lock', async () => {
       renderNumbering();

@@ -149,6 +149,15 @@ describe('describeHistoryEntry (UC 4.1 bước 5)', () => {
     followedCode: null,
   };
 
+  it('H23: the first line is "Thêm tài khoản"', () => {
+    expect(
+      describeHistoryEntry(
+        { ...entry, change: ERecordHistoryChange.Created, field: null, before: null, after: null },
+        t,
+      ),
+    ).toBe('Thêm tài khoản');
+  });
+
   it('H10: names the field and the levels before and after', () => {
     expect(
       describeHistoryEntry(
@@ -213,13 +222,13 @@ describe('composeRaisedList (issue #14)', () => {
 
   it('names the codes seen, counts the rest', () => {
     expect(composeRaisedList({ codes: ['13881'], otherCompanyCount: 1 }, t)).toBe(
-      '13881 và 1 tài khoản của công ty khác',
+      '13881 và 1 tài khoản của pháp nhân khác',
     );
     expect(composeRaisedList({ codes: ['64171', '64172'], otherCompanyCount: 0 }, t)).toBe(
       '64171, 64172',
     );
     expect(composeRaisedList({ codes: [], otherCompanyCount: 2 }, t)).toBe(
-      '2 tài khoản của công ty khác',
+      '2 tài khoản của pháp nhân khác',
     );
   });
 });

@@ -1,5 +1,4 @@
 import {
-  EApiErrorCode,
   EApprovalRequestKind,
   EApprovalTargetType,
   EAuditAction,
@@ -10,9 +9,8 @@ import {
   EPeriodReopenOutcome,
   IPeriodReopenInput,
 } from '@finny/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
@@ -20,7 +18,10 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
-import { PasswordConfirmationService } from '../auth/password-confirmation.service';
+import {
+  passwordConfirmationRequiredError,
+  PasswordConfirmationService,
+} from '../auth/password-confirmation.service';
 import { ControlSettingValuesService } from '../control-settings/control-setting-values.service';
 import { DocumentSequenceLockService } from '../journal/document-sequence-lock.service';
 import { LedgerCatalogService } from '../journal/ledger-catalog.service';
@@ -59,14 +60,6 @@ export interface IReopenActor {
   reason: string;
   confirmedBy: { id: string; label: string } | null;
 }
-
-/** FIN-01 QT-03b: the same refusal as a route that asks the password up front. */
-const passwordRequired = (): AppException =>
-  new AppException(
-    HttpStatus.FORBIDDEN,
-    EApiErrorCode.PasswordConfirmationRequired,
-    'Confirm with your password',
-  );
 
 const toMonthLabel = (month: string): string => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
@@ -135,7 +128,7 @@ export class PeriodReopenService {
       }
       // Asked for a request a moment ago, it would reopen at once now: without the password.
       if (!isAtOnce) {
-        throw passwordRequired();
+        throw passwordConfirmationRequiredError();
       }
       const written = await this.applyReopen(tx, period, {
         actorId: user.id,

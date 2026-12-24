@@ -1,7 +1,7 @@
 import {
   ACCOUNT_QUERY_MAX_LENGTH,
   EAccountType,
-  ECatalogStatus,
+  ECatalogStatusFilter,
   IAccountListFilter,
 } from '@finny/shared';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -26,10 +26,13 @@ export class AccountQueryDto implements IAccountListFilter {
   @IsEnum(EAccountType)
   type?: EAccountType;
 
-  @ApiPropertyOptional({ enum: ECatalogStatus, description: 'Left out: active accounts only' })
+  @ApiPropertyOptional({
+    enum: ECatalogStatusFilter,
+    description: 'Left out: active accounts only',
+  })
   @IsOptional()
-  @IsEnum(ECatalogStatus)
-  status?: ECatalogStatus;
+  @IsEnum(ECatalogStatusFilter)
+  status?: ECatalogStatusFilter;
 
   @ApiPropertyOptional({ description: '"Được hạch toán" at the working company' })
   @IsOptional()

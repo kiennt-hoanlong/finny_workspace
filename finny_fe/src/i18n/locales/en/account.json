@@ -106,14 +106,18 @@
     "addTitle": "Add a child account of {{code}}",
     "editTitle": "Edit account {{code}}",
     "deactivateTitle": "Deactivate account {{code}}?",
-    "deactivateBody": "An inactive account cannot be chosen on a new entry. You can reactivate it later.",
+    "deactivateBody": "The account can no longer be chosen on a new voucher",
     "deleteTitle": "Delete account {{code}}?",
-    "deleteBody": "A deleted account cannot be restored.",
+    "deleteBody": "This cannot be undone",
     "raiseTitle_one": "Setting {{code}} to {{level}} raises {{total}} child account ({{list}}) to {{level}}. Continue?",
     "raiseTitle_other": "Setting {{code}} to {{level}} raises {{total}} child accounts ({{list}}) to {{level}}. Continue?",
     "raiseOthers_one": "{{count}} account of another company",
     "raiseOthers_other": "{{count}} accounts of other companies",
     "raiseListAnd": "{{codes}} and {{others}}"
+  },
+  "password": {
+    "unlock": "Lifting the posting lock needs your password again. Enter the password you use now",
+    "controlLevel": "Changing the manual entry control needs your password again. Enter the password you use now"
   },
   "notice": {
     "added": "Account {{code}} added",
@@ -133,7 +137,7 @@
     "none": "None yet"
   },
   "history": {
-    "created": "Account created",
+    "created": "Account added",
     "deactivated": "Deactivated",
     "reactivated": "Reactivated",
     "field": {
@@ -171,7 +175,7 @@
     "forbidden": "You do not have permission to do this. Contact your administrator",
     "administrator": "The administrator role neither sees nor edits accounting figures. Ask the chief accountant if you need them",
     "companyInactive": "{{company}} is inactive, so it can only be viewed. Wait until the company is active again",
-    "ACCOUNT_CODE_TAKEN": "This account code already exists. Enter another code",
+    "ACCOUNT_CODE_TAKEN": "Account code {{code}} already exists. Enter another account code",
     "ACCOUNT_CODE_OWNED_BY_COMPANY": "Code {{code}} is an own account of {{company}}. Enter another code",
     "ACCOUNT_PARENT_REQUIRED": "An own account of a company needs a parent account. Choose one",
     "ACCOUNT_CODE_PREFIX_MISMATCH": "A child account code must start with {{parent}}. Enter it again",

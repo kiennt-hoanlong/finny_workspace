@@ -14,6 +14,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { ControlSettingValuesService } from '../control-settings/control-setting-values.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ApprovalHandlerRegistry } from './approval-handlers';
@@ -34,7 +35,7 @@ const requestRow = (overrides: Partial<Record<string, unknown>> = {}) => ({
   reason: 'Nộp lại báo cáo',
   evidenceFileIds: [],
   requesterId: 'ktt',
-  requester: { id: 'ktt', name: 'Nguyễn Văn A', status: 'ACTIVE' },
+  requester: { id: 'ktt', name: 'Nguyễn Văn A', email: 'ktt@mindra.vn', status: 'ACTIVE' },
   status: EApprovalRequestStatus.Pending,
   decidedById: null,
   decidedBy: null,
@@ -66,10 +67,11 @@ describe('ApprovalsService', () => {
     ),
   };
   const registry = new ApprovalHandlerRegistry();
+  const recheck = jest.fn();
   registry.register({
     kind: EApprovalRequestKind.PeriodReopen,
     requiredAction: EPermissionAction.Reopen,
-    recheck: () => Promise.resolve(null),
+    recheck,
     apply: () => Promise.resolve([]),
     discard: () => Promise.resolve(),
     findFileIds: () => Promise.resolve([]),
@@ -81,6 +83,7 @@ describe('ApprovalsService', () => {
     findCompaniesWithCell: jest.fn(),
     findRolesAt: jest.fn(),
   };
+  const loginAttempts = { findLocks: jest.fn() };
   const files = { attach: jest.fn(), findRefs: jest.fn() };
   const notifications = { recordForAll: jest.fn(), dispatchAll: jest.fn() };
   const service = new ApprovalsService(
@@ -91,6 +94,7 @@ describe('ApprovalsService', () => {
     notifications as unknown as NotificationsService,
     files as unknown as UploadedFilesService,
     {} as ControlSettingValuesService,
+    loginAttempts as unknown as LoginAttemptsService,
   );
 
   beforeEach(() => {
@@ -101,6 +105,8 @@ describe('ApprovalsService', () => {
     tx.userCompanyRole.findMany.mockResolvedValue([{ userId: 'tgd', companyId: 'hl' }]);
     tx.companyRoleDefinition.findUnique.mockResolvedValue({ displayName: 'Tổng giám đốc' });
     tx.user.findUniqueOrThrow.mockResolvedValue({ name: 'Nguyễn Văn A' });
+    recheck.mockResolvedValue(null);
+    loginAttempts.findLocks.mockResolvedValue([]);
     files.attach.mockResolvedValue(true);
     files.findRefs.mockResolvedValue([]);
     notifications.recordForAll.mockResolvedValue(['n-1']);
@@ -209,6 +215,50 @@ describe('ApprovalsService', () => {
       ECompanyRole.Accountant,
       'Hoàn Long',
     ]);
+  });
+
+  describe('6a, issue #82: one sentence, the first thing that fails', () => {
+    const LOCK = { ip: '203.0.113.9', lockedUntil: new Date(), lockedAt: new Date() };
+    const unusable = () =>
+      new AppException(409, EApiErrorCode.ApprovalAccountUnusable, 'The account is out of use');
+    const refusalOf = async (status: string, locks: object[], isHeld: boolean) => {
+      tx.approvalRequest.findUnique.mockResolvedValue(
+        requestRow({
+          requester: { id: 'ktt', name: 'Nguyễn Văn A', email: 'ktt@mindra.vn', status },
+        }),
+      );
+      loginAttempts.findLocks.mockResolvedValue(locks);
+      permissions.findCompaniesWithCell.mockResolvedValue(
+        new Map([['ktt', new Set(isHeld ? ['hl'] : [])]]),
+      );
+      permissions.findRolesAt.mockResolvedValue([]);
+      const error: unknown = await service.approve(tgd, 'r-1', context).catch((e: unknown) => e);
+      return (error as AppException).code;
+    };
+
+    beforeEach(() => recheck.mockResolvedValue(unusable()));
+
+    it.each([
+      [
+        'R110 locked for a while',
+        'ACTIVE',
+        [LOCK],
+        EApiErrorCode.ApprovalRequesterTemporarilyLocked,
+      ],
+      ['R111 locked for long', 'LOCKED', [], EApiErrorCode.ApprovalRequesterInactive],
+      ['R111 locked both ways', 'LOCKED', [LOCK], EApiErrorCode.ApprovalRequesterInactive],
+      ['R112 active without the cell', 'ACTIVE', [], EApiErrorCode.ApprovalAccountUnusable],
+    ])('%s', async (_name, status, locks, code) => {
+      await expect(refusalOf(status, locks, false)).resolves.toBe(code);
+    });
+
+    it('the lost permission is said last, when the record itself is right', async () => {
+      recheck.mockResolvedValue(null);
+
+      await expect(refusalOf('ACTIVE', [], false)).resolves.toBe(
+        EApiErrorCode.ApprovalRequesterLacksPermission,
+      );
+    });
   });
 
   it('R22: an expired request is listed to whoever would have decided it, and to nobody else', async () => {

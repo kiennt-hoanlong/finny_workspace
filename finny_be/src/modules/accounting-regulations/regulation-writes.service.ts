@@ -86,7 +86,7 @@ export class RegulationWritesService {
   ): Promise<IAccountingRegulation> {
     const companyId = workingCompanyOf(user);
     this.assertFields(input);
-    return this.withNumberTaken(() =>
+    return this.withNumberTaken(companyId, input.documentNo, () =>
       this.prisma.serializable(async (tx) => {
         await this.attachFile(tx, input.signedFileId, fileOwnerOf(user, companyId));
         const columns = columnsOf(input);
@@ -112,7 +112,7 @@ export class RegulationWritesService {
   ): Promise<IAccountingRegulation> {
     const companyId = workingCompanyOf(user);
     this.assertFields(input);
-    return this.withNumberTaken(() =>
+    return this.withNumberTaken(companyId, input.documentNo, () =>
       this.prisma.serializable(async (tx) => {
         const row = await this.reads.findRow(tx, companyId, id);
         const references = await this.reads.findReferences(tx, id);
@@ -174,12 +174,26 @@ export class RegulationWritesService {
     }
   }
 
-  private async withNumberTaken<T>(save: () => Promise<T>): Promise<T> {
+  /** 3a names the number and the company (MSG-CHUNG-24). */
+  private async withNumberTaken<T>(
+    companyId: string,
+    documentNo: string,
+    save: () => Promise<T>,
+  ): Promise<T> {
     try {
       return await save();
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw fieldsRejected([fieldError('documentNo', EApiErrorCode.RegulationDocumentNoTaken)]);
+        const company = await this.prisma.company.findUniqueOrThrow({
+          where: { id: companyId },
+          select: { name: true },
+        });
+        throw fieldsRejected([
+          fieldError('documentNo', EApiErrorCode.RegulationDocumentNoTaken, [
+            documentNo.trim(),
+            company.name,
+          ]),
+        ]);
       }
       throw error;
     }

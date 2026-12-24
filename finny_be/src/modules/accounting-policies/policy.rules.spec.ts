@@ -3,6 +3,7 @@ import {
   EApiErrorCode,
   isPolicyValueAtLaw,
   POLICY_DEFINITIONS,
+  POLICY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
 import {
   composeStoredValue,
@@ -96,6 +97,20 @@ describe('accounting policy rules (FIN-02 UC 4.7, QT-35)', () => {
           reason: 'Lý do',
         }),
       ).toEqual([]);
+    });
+
+    it('R69: a value over 500 characters is told so, of any kind; 500 pass', () => {
+      const long = '9'.repeat(POLICY_TEXT_MAX_LENGTH + 1);
+      const longest = ` ${'a'.repeat(POLICY_TEXT_MAX_LENGTH)} `;
+      const offLaw = { ...atLaw, regulationId: 'qc-1', reason: 'Lý do' };
+
+      expect(findChoiceErrors(SettlementRate, { ...offLaw, value: long })).toEqual([
+        field('value', EApiErrorCode.PolicyValueTooLong),
+      ]);
+      expect(findChoiceErrors(FixedAssetThreshold, { ...offLaw, value: long })).toEqual([
+        field('value', EApiErrorCode.PolicyValueTooLong),
+      ]);
+      expect(findChoiceErrors(SettlementRate, { ...offLaw, value: longest })).toEqual([]);
     });
 
     it('R28: an empty text is a missing value', () => {

@@ -1,9 +1,9 @@
-import { ECompanyStatus, ELockStatus, IUnclassifiedCash } from '@finny/shared';
+import { ECompanyStatus, ELockStatus, EPeriodLockAction, IUnclassifiedCash } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PeriodLockService as LedgerPeriodLockService } from '../journal/period-lock.service';
 import { ILockConditionFacts } from './lock-conditions.rules';
-import { monthOf } from './period-lock.rules';
+import { ISeal, monthOf } from './period-lock.rules';
 import { PERIOD_SELECT, TPeriodRow, toDayOf } from './period-lock.view';
 
 type TClient = Prisma.TransactionClient;
@@ -73,6 +73,17 @@ export class PeriodFactsService {
       orderBy: { startDate: side === 'previous' ? 'desc' : 'asc' },
       select: PERIOD_SELECT,
     });
+  }
+
+  /** Every hash stored on a period, the newest first, for `findSealAt`. No period: none. */
+  async findSeals(client: TClient, periodId: string | undefined): Promise<ISeal[]> {
+    return periodId === undefined
+      ? []
+      : client.periodLockEvent.findMany({
+          where: { periodId, action: { not: EPeriodLockAction.Reopen } },
+          orderBy: { occurredAt: 'desc' },
+          select: { ledgerHash: true, occurredAt: true },
+        });
   }
 
   /** QT-20.1 a: the period locked last by someone, `YYYY-MM`; `null` while none is. */

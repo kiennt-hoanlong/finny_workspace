@@ -1,5 +1,6 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
@@ -47,6 +48,19 @@ describe('JournalPage', () => {
     ).toBeVisible();
     expect(await screen.findByRole('table')).toBeInTheDocument();
     await waitFor(() => expect(document.title).toContain('Sổ Nhật ký chung'));
+  });
+
+  it('US-01 R36 (FIN-02): says the connection was lost, and "Tải lại" reads the journal again', async () => {
+    signInWith(VIEW, mindraFixture);
+    server.use(http.get('*/general-journal', () => HttpResponse.error(), { once: true }));
+    renderPage();
+
+    expect(
+      await screen.findByText('Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 
   it('warns above the tabs while an incident is open on the books (UC 4.7, 2b)', async () => {

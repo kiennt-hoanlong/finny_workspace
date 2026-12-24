@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import { getAccountErrorText } from './account-error-text';
 
@@ -20,6 +20,18 @@ describe('getAccountErrorText', () => {
     expect(
       textOf(refusal(409, EApiErrorCode.AccountCodeOwnedByCompany, ['13881', 'Hoàn Long'])),
     ).toBe('Số hiệu 13881 đang là tài khoản riêng của Hoàn Long. Hãy nhập số hiệu khác');
+  });
+
+  it('US-04 R66: a regulation the account cannot rest on', () => {
+    expect(textOf(refusal(400, EApiErrorCode.AccountUnlockRegulationInvalid))).toBe(
+      'Quy chế này không làm căn cứ được cho tài khoản. Hãy chọn quy chế của pháp nhân sở hữu tài khoản, của Hoàn Long với tài khoản dùng chung',
+    );
+  });
+
+  it('R27: 4b names the code and never a company (MSG-CHUNG-24)', () => {
+    expect(textOf(refusal(409, EApiErrorCode.AccountCodeTaken, ['11211']))).toBe(
+      'Số hiệu tài khoản 11211 đã có. Hãy nhập số hiệu tài khoản khác',
+    );
   });
 
   it('R10, R11: 4f and 4g name the parent', () => {
@@ -104,7 +116,7 @@ describe('getAccountErrorText', () => {
 
   it('R12: an inactive company is read only', () => {
     expect(textOf(refusal(403, EApiErrorCode.CompanyInactive))).toBe(
-      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ công ty hoạt động lại',
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
     );
   });
 
@@ -118,6 +130,6 @@ describe('getAccountErrorText', () => {
   });
 
   it('anything else: the common sentence of its status', () => {
-    expect(textOf(new TypeError('offline'))).toBe(tCommon('error.network'));
+    expect(textOf(new NetworkError())).toBe(tCommon('error.network'));
   });
 });

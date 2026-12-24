@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { usePasswordConfirmation } from '@/features/auth';
 
 import { composeUpdateInput } from './account-view';
-import { unlockAccount } from './api';
+import { updateAccountWithPassword } from './api';
 import { useUpdateAccountMutation } from './hooks';
 import { accountKeys, accountRaisePreviewOptions } from './queries';
 
@@ -25,9 +25,23 @@ export interface IPendingRaise extends IAccountRaisePreview {
   level: EManualControlLevel;
 }
 
+/** What the password dialog says it is asked for: `password.<value>`. */
+type TPasswordReason = 'unlock' | 'controlLevel';
+
+/**
+ * The change of a save the backend asks the caller's password for (FIN-02 mục 2.3 dòng 13); `null`
+ * for none. One save lifting the lock and changing the level is asked once, as an unlock (issue
+ * #81).
+ */
+const getPasswordReason = (input: IUpdateAccountInput): TPasswordReason | null => {
+  if (input.postingLocked === false) return 'unlock';
+  return input.manualControlLevel === undefined ? null : 'controlLevel';
+};
+
 /**
  * "Sửa": a stricter control level first reads the children it would raise (QT-81 c). None: saved
- * straight away; some: held in `raise` until `confirmRaise`, or dropped by `cancelRaise`.
+ * straight away; some: held in `raise` until `confirmRaise`, or dropped by `cancelRaise`. The
+ * password comes last, once for the whole save.
  */
 export const useAccountEditSave = (
   account: IAccountView,
@@ -38,26 +52,39 @@ export const useAccountEditSave = (
   const [raise, setRaise] = useState<IPendingRaise | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
-  // Lifting the posting lock asks for the caller's password (FIN-02 mục 2.3 dòng 13).
-  const unlock = usePasswordConfirmation({
+  const [passwordReason, setPasswordReason] = useState<TPasswordReason>('controlLevel');
+  const [refusal, setRefusal] = useState<unknown>(null);
+  const confirmation = usePasswordConfirmation({
     mutationFn: async (input: IUpdateAccountInput, password: string) =>
-      unlockAccount({ id: account.id, input }, password),
+      updateAccountWithPassword({ id: account.id, input }, password),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: accountKeys.all });
       onSaved(saved);
+    },
+    // Another password would not help: the form says why.
+    onRefusal: (error) => {
+      setRefusal(error);
+      return true;
     },
   });
 
   const save = (input: IUpdateAccountInput): void => {
     setRaise(null);
-    if (input.postingLocked === false) unlock.ask(input);
-    else update.mutate({ id: account.id, input }, { onSuccess: onSaved });
+    const reason = getPasswordReason(input);
+    if (reason === null) {
+      update.mutate({ id: account.id, input }, { onSuccess: onSaved });
+      return;
+    }
+    setPasswordReason(reason);
+    confirmation.ask(input);
   };
 
   const submit = async (values: TAccountFormInput): Promise<void> => {
     const input = composeUpdateInput(account, values);
     const level = input.manualControlLevel;
     setCheckError(null);
+    setRefusal(null);
+    update.reset();
     if (level === undefined || !isLooserControlLevel(account.manualControlLevel, level)) {
       save(input);
       return;
@@ -80,7 +107,8 @@ export const useAccountEditSave = (
     confirmRaise: () => raise && save(raise.input),
     cancelRaise: () => setRaise(null),
     isPending: update.isPending || isChecking,
-    error: update.error ?? checkError,
-    passwordDialog: unlock.dialog,
+    error: update.error ?? checkError ?? refusal,
+    passwordDialog: confirmation.dialog,
+    passwordReason,
   };
 };

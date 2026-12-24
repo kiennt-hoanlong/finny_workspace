@@ -21,17 +21,14 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { DocumentSequenceLockService } from '../journal/document-sequence-lock.service';
-import {
-  IChangedEntry,
-  PeriodLockService as LedgerPeriodLockService,
-} from '../journal/period-lock.service';
+import { PeriodLockService as LedgerPeriodLockService } from '../journal/period-lock.service';
 import { TPeriodLedgerChange } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { areConditionsMet, composeLockConditions } from './lock-conditions.rules';
 import { PeriodFactsService } from './period-facts.service';
 import { PeriodListService, periodCompanyOf } from './period-list.service';
 import { periodLockRefusal } from './period-lock.errors';
-import { monthOf } from './period-lock.rules';
+import { composeLedgerChange, findSealAt, ISeal, monthOf } from './period-lock.rules';
 import {
   composePeriodEntry,
   composeYearStatusEntry,
@@ -50,21 +47,6 @@ const LOCK_TIMEOUT_MS = 30_000;
 
 const monthOfPeriod = (period: Pick<TPeriodRow, 'startDate'>): string =>
   monthOf(toDayOf(period.startDate));
-
-/** QT-22 e: FIN-13's changes as the notice lists them, entry numbers only. */
-const listChanges = (
-  entries: readonly IChangedEntry[],
-): Omit<TPeriodLedgerChange, 'previousLockedAt'> => {
-  const numbersOf = (change: IChangedEntry['change']): string[] =>
-    entries.flatMap((entry) =>
-      entry.change === change && entry.entryNumber !== null ? [entry.entryNumber] : [],
-    );
-  return {
-    added: numbersOf('ADDED'),
-    amended: numbersOf('AMENDED'),
-    cancelled: numbersOf('CANCELLED'),
-  };
-};
 
 /**
  * "Khóa kỳ" (FIN-02 UC 4.4 luồng khóa), on the protocol of FIN-13's `PeriodLockService`: the
@@ -185,11 +167,10 @@ export class PeriodLockService {
   ): Promise<string[]> {
     const { user, id, input, context, runId } = ask;
     const companyId = periodCompanyOf(user);
-    const at = new Date();
     // First statement: the period is held from here on (FIN-13's protocol).
     const { count } = await tx.accountingPeriod.updateMany({
       where: { id, companyId, status: ELockStatus.Open },
-      data: { status: ELockStatus.Locked, lockedById: user.id, lockedAt: at },
+      data: { status: ELockStatus.Locked, lockedById: user.id, lockedAt: new Date() },
     });
     const period = await this.facts.findOwn(tx, companyId, id);
     const month = monthOfPeriod(period);
@@ -203,13 +184,16 @@ export class PeriodLockService {
     if (!areConditionsMet(conditions)) {
       throw periodLockRefusal.conditionsUnmet(conditions);
     }
+    // The moment of the lock, read only now: an entry the first statement waited for was saved
+    // before it, and so was the lock of the period before, which the conditions have just seen.
+    const at = new Date();
     const previous = await this.facts.findNeighbour(tx, companyId, period, 'previous');
     const waiting = previous ? await this.findWaitingReopen(tx, previous.id) : [];
     if (previous && waiting.length > 0 && input.isExpiryConfirmed !== true) {
       throw periodLockRefusal.expiresReopen(monthOfPeriod(previous), month);
     }
     const ledgerHash = await this.ledgerLocks.computeChecksum(tx, companyId, id);
-    await tx.accountingPeriod.update({ where: { id }, data: { ledgerHash } });
+    await tx.accountingPeriod.update({ where: { id }, data: { ledgerHash, lockedAt: at } });
     const cash = await this.facts.findUnclassifiedCash(tx, companyId, id);
     const lastLock = await tx.periodLockEvent.findFirst({
       where: { periodId: id, action: EPeriodLockAction.Lock },
@@ -248,25 +232,20 @@ export class PeriodLockService {
       ...closed.auditEntries,
     ];
     const base = { companyId, companyName: company.name, period: month };
-    const change: TPeriodLedgerChange | null =
-      lastLock && lastLock.ledgerHash !== ledgerHash
-        ? {
-            previousLockedAt: lastLock.occurredAt.toISOString(),
-            ...listChanges(
-              await this.ledgerLocks.findChangedEntries(tx, companyId, {
-                periodId: id,
-                from: lastLock.occurredAt,
-                to: at,
-              }),
-            ),
-          }
-        : null;
     const noticeIds = await this.notices.recordLocked(tx, {
       ...base,
       actorId: user.id,
       at,
       ledgerHash,
-      change,
+      change:
+        lastLock && lastLock.ledgerHash !== ledgerHash
+          ? await this.findLedgerChange(tx, companyId, lastLock, {
+              periodId: id,
+              previousId: previous?.id,
+              ledgerHash,
+              at,
+            })
+          : null,
     });
     const expired =
       previous && waiting.length > 0
@@ -292,6 +271,25 @@ export class PeriodLockService {
     // Last: it holds the row that numbers the audit log until the transaction ends.
     await this.auditLog.record(tx, context, auditEntries);
     return noticeIds;
+  }
+
+  /** QT-22 e: what changed in the period since `lastLock`, whose hash is another one. */
+  private async findLedgerChange(
+    tx: TClient,
+    companyId: string,
+    lastLock: ISeal,
+    lock: { periodId: string; previousId: string | undefined; ledgerHash: string; at: Date },
+  ): Promise<TPeriodLedgerChange | null> {
+    const seals = await this.facts.findSeals(tx, lock.previousId);
+    return composeLedgerChange(
+      { ...lastLock, chainedTo: findSealAt(seals, lastLock.occurredAt) },
+      { ledgerHash: lock.ledgerHash, chainedTo: findSealAt(seals, lock.at) },
+      await this.ledgerLocks.findChangedEntries(tx, companyId, {
+        periodId: lock.periodId,
+        from: lastLock.occurredAt,
+        to: lock.at,
+      }),
+    );
   }
 
   private findWaitingReopen(client: TClient, periodId: string) {

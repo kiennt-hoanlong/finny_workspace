@@ -1,6 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { isApiError } from './api-error';
+import { NetworkError } from './network-error';
 
 /** Keys of the `common` namespace: what to tell the user about a failure no feature explains. */
 export type TErrorTextKey =
@@ -49,12 +50,11 @@ export const getErrorTextKey = (error: unknown): TErrorTextKey => {
     return TEXT_BY_CODE[error.code] ?? 'error.unexpected';
   }
   if (isNamed(error, 'TimeoutError')) return 'error.timeout';
-  // What fetch rejects with when no response came at all.
-  if (error instanceof TypeError) return 'error.network';
+  if (error instanceof NetworkError) return 'error.network';
   return 'error.unexpected';
 };
 
 /** FIN-02 NFR 7: no answer from Finny, here or behind this app's server; what was typed stays. */
 export const isConnectionLost = (error: unknown): boolean =>
-  error instanceof TypeError ||
+  error instanceof NetworkError ||
   (isApiError(error) && error.code === EApiErrorCode.UpstreamUnavailable);

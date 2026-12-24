@@ -2,6 +2,7 @@ import {
   ACCOUNT_TRACKING_FIELDS,
   ALWAYS_POSTABLE_ACCOUNT_CODE,
   ECatalogStatus,
+  ECatalogStatusFilter,
   EManualControlLevel,
   foldSearchText,
   IAccountListFilter,
@@ -104,8 +105,13 @@ export type TFilterableAccount = Pick<
   | 'isOwn'
 >;
 
+const meetsStatus = (
+  status: ECatalogStatus,
+  filter: ECatalogStatusFilter = ECatalogStatusFilter.Active,
+): boolean => filter === ECatalogStatusFilter.All || status === filter;
+
 const meetsFilters = (account: TFilterableAccount, filter: IAccountListFilter): boolean =>
-  account.status === (filter.status ?? ECatalogStatus.Active) &&
+  meetsStatus(account.status, filter.status) &&
   (filter.type === undefined || account.type === filter.type) &&
   (filter.isPostable === undefined || account.isPostable === filter.isPostable) &&
   (filter.postingLocked === undefined || account.postingLocked === filter.postingLocked) &&
