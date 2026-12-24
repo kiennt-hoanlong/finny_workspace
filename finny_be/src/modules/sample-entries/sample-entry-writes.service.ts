@@ -191,7 +191,7 @@ export class SampleEntryWritesService {
     refuse(
       findSaveConflict({
         code: input.code,
-        isCodeNew: input.code !== current.code,
+        isCodeNew: input.code.toLowerCase() !== current.code?.toLowerCase(),
         name: input.name,
         lines: input.lines,
         isCodeTaken,

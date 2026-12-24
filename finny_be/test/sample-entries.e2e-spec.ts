@@ -324,7 +324,10 @@ describe('FIN-02 UC 4.11: sample entries (e2e)', () => {
     // Added before the range was kept: it keeps its code, and the next one still starts at NV104.
     await app.prisma.sampleEntry.update({ where: { id: own.id }, data: { code: 'NV060' } });
     const old = entryOf(await app.api.get(`/sample-entries/${own.id}`, { token: ktt.token }));
-    expect((await edit(ktt, old, { name: 'Tên mới' })).status).toBe(200);
+    const renamed = await edit(ktt, old, { name: 'Tên mới' });
+    expect(renamed.status).toBe(200);
+    const lowered = await edit(ktt, entryOf(renamed), { code: 'nv060' });
+    expect([lowered.status, entryOf(lowered).code]).toEqual([200, 'nv060']);
     const next = await app.api.get('/sample-entries/next-code', { token: ktt.token });
     expect(next.data).toEqual({ code: 'NV104' });
   });
