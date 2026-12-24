@@ -2,6 +2,7 @@ import {
   ACCOUNT_CODE_MAX_LENGTH,
   ACCOUNT_CODE_PATTERN,
   ACCOUNT_NAME_MAX_LENGTH,
+  EAccountBalanceLeft,
   EAccountScope,
   EAccountType,
   EBalanceNature,
@@ -10,7 +11,12 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import type { IAccountExport, IAccountRaisePreview, IAccountView } from '@finny/shared';
+import type {
+  IAccountBalanceRefusal,
+  IAccountExport,
+  IAccountRaisePreview,
+  IAccountView,
+} from '@finny/shared';
 
 /** Backend responses are external data: parse them against the contract in `@finny/shared`. */
 export const accountSchema = z.object({
@@ -51,6 +57,21 @@ export const accountRaisePreviewSchema = z.object({
   codes: z.array(z.string()),
   otherCompanyCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IAccountRaisePreview>;
+
+/** The `details` of `ACCOUNT_HAS_BALANCE` (UC 4.2 1a). */
+export const accountBalanceRefusalSchema = z.object({
+  code: z.enum(EAccountBalanceLeft),
+  accountId: z.string(),
+  accountCode: z.string(),
+  companyName: z.string().nullable(),
+  left: z
+    .object({
+      amount: z.number(),
+      partyName: z.string().nullable(),
+      currency: z.object({ code: z.string(), decimals: z.number() }).nullable(),
+    })
+    .nullable(),
+}) satisfies z.ZodType<IAccountBalanceRefusal>;
 
 /**
  * The account form of Bảng 4.2, for "Thêm tài khoản con" and "Sửa" (the code, the scope, the

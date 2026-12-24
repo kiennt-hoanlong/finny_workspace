@@ -319,6 +319,8 @@ export const EApiErrorCode = {
   AccountStatusChanged: 'ACCOUNT_STATUS_CHANGED',
   /** 3a: a child account or another catalogue uses it (QT-02). */
   AccountInUse: 'ACCOUNT_IN_USE',
+  /** 1a (QT-10): the books leave something on it. `details`: one `IAccountBalanceRefusal`. */
+  AccountHasBalance: 'ACCOUNT_HAS_BALANCE',
   /** 6a of UC 4.1: the filters leave no account to export. */
   AccountExportEmpty: 'ACCOUNT_EXPORT_EMPTY',
   /**

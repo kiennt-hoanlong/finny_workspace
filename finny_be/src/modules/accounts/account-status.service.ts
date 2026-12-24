@@ -6,10 +6,12 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { isForeignKeyViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { lockRow, writeBehindRowLock } from '../../database/row-lock';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { DefaultAccountReadsService } from '../default-accounts/default-account-reads.service';
 import { SampleEntryReadsService } from '../sample-entries/sample-entry-reads.service';
 import { composeAccountEntry } from './account-audit';
+import { AccountBalanceService } from './account-balance.service';
 import { findCashSourceUse, IAccountCashUse } from './account-cash-use.rules';
 import { AccountCashUseService } from './account-cash-use.service';
 import { findDefaultAccountUse, findSampleEntryUse } from './account-catalog-use.rules';
@@ -33,7 +35,6 @@ const throwUse = (use: IAccountCashUse | null, message: string): void => {
 /**
  * "Ngừng dùng", "Dùng lại" and "Xóa" (FIN-02 UC 4.2), all for the Delete cell. A change of status
  * is one conditional `updateMany`: a second click, or someone first, finds nothing to change.
- * The rules on balances and journal entries (1a, 3a of entries) wait for FIN-13.
  */
 @Injectable()
 export class AccountStatusService {
@@ -42,14 +43,21 @@ export class AccountStatusService {
     private readonly reads: AccountReadsService,
     private readonly auditLog: AuditLogService,
     private readonly cashUse: AccountCashUseService,
+    private readonly balance: AccountBalanceService,
     private readonly sampleEntries: SampleEntryReadsService,
     private readonly defaultAccounts: DefaultAccountReadsService,
   ) {}
 
-  /** 1b: no active child may be left under it. */
+  /**
+   * 1a, 1b, 1c in this order (the diagram of UC 4.2). The account is held while the books are asked:
+   * a posting under way is waited for, one that comes later finds the account out of use.
+   */
   async deactivate(id: string, user: IAuthUser, context: IAuditContext): Promise<IAccountViewRow> {
-    await this.prisma.serializable(async (tx) => {
+    const caller = { userId: user.id, companyId: workingCompanyOf(user) };
+    await writeBehindRowLock(this.prisma, async (tx, readBooks) => {
       const account = await this.findVisible(tx, id, user);
+      await lockRow(tx, 'accounts', id);
+      await this.balance.assertSettled(tx, readBooks, account, caller);
       const activeChildren = await tx.account.count({
         where: { parentId: id, status: ECatalogStatus.Active },
       });

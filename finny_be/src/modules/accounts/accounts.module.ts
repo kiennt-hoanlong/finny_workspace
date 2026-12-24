@@ -8,6 +8,7 @@ import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SampleEntriesModule } from '../sample-entries/sample-entries.module';
 import { UsersModule } from '../users/users.module';
+import { AccountBalanceService } from './account-balance.service';
 import { AccountCashUseService } from './account-cash-use.service';
 import { AccountChainsModule } from './account-chains.module';
 import { AccountControlNoticesService } from './account-control-notices.service';
@@ -38,6 +39,7 @@ import { AccountsController } from './accounts.controller';
     AccountWritesService,
     AccountStatusService,
     AccountCashUseService,
+    AccountBalanceService,
     AccountControlNoticesService,
     AccountLinksService,
     AccountUsabilityService,

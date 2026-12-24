@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, IAccountBalanceRefusal } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
@@ -58,6 +58,15 @@ export const accountPolicyChangeDeniedError = (companyName: string): AppExceptio
     EApiErrorCode.AccountPolicyChangeDenied,
     'Changing the manual control level needs the change policy permission',
     { mentions: [companyName] },
+  );
+
+/** 1a (QT-10): the books leave something on it. */
+export const accountHasBalanceError = (refusal: IAccountBalanceRefusal): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.AccountHasBalance,
+    'The account still has a balance',
+    { details: [refusal] },
   );
 
 /** 1b. */

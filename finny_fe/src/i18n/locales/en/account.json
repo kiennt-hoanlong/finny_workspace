@@ -101,6 +101,7 @@
     "confirm": "Confirm",
     "raiseAndSave": "Raise and save",
     "addAnyway": "Add",
+    "viewLedger": "View ledger",
     "no": "No"
   },
   "dialog": {
@@ -205,6 +206,18 @@
     "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Account {{code}} is used by sample transaction {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Account {{code}} is used by default account {{sources}}. Change the account or deactivate those first",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Account {{code}} is used by {{count}} default accounts. Change the account or deactivate those first"
+  },
+  "balanceLeft": {
+    "debit": "debit",
+    "credit": "credit",
+    "TOTAL": "The account still has a balance of {{amount}} at {{company}}, so it cannot be deactivated yet. Move the balance to another account first",
+    "TOTAL_UNSEEN": "The account still has a balance at {{company}}, so it cannot be deactivated yet. Move the balance to another account first",
+    "PARTY": "Account {{code}} still has a balance by party at {{company}} ({{party}}, {{side}} {{amount}}), so it cannot be deactivated yet. Move the balance to another account first",
+    "PARTY_UNSEEN": "The account still has a balance at {{company}}, so it cannot be deactivated yet. Move the balance to another account first",
+    "CURRENCY": "Account {{code}} still has a foreign currency balance at {{company}} ({{currency}}, {{side}} {{amount}}), so it cannot be deactivated yet. Move the balance to another account first",
+    "CURRENCY_UNSEEN": "Account {{code}} still has a foreign currency balance at {{company}}, so it cannot be deactivated yet. Move the balance to another account first",
+    "OTHER_COMPANY_UNSEEN": "Account {{code}} still has a balance at {{company}}, so it cannot be deactivated yet. Move the balance to another account first",
+    "HIDDEN_COMPANY_UNSEEN": "Account {{code}} still has a balance at another company, so it cannot be deactivated yet. Move the balance to another account first"
   },
   "regulationMissing": {
     "title": "No regulation on accounts",

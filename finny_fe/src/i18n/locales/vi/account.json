@@ -101,6 +101,7 @@
     "confirm": "Xác nhận",
     "raiseAndSave": "Nâng và lưu",
     "addAnyway": "Thêm",
+    "viewLedger": "Xem sổ",
     "no": "Không"
   },
   "dialog": {
@@ -205,6 +206,18 @@
     "ACCOUNT_USED_BY_SAMPLE_ENTRY": "Tài khoản {{code}} đang được dùng ở nghiệp vụ mẫu {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT": "Tài khoản {{code}} đang được dùng ở tài khoản ngầm định {{sources}}. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước",
     "ACCOUNT_USED_BY_DEFAULT_ACCOUNT_COUNT": "Tài khoản {{code}} đang được dùng ở {{count}} tài khoản ngầm định. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước"
+  },
+  "balanceLeft": {
+    "debit": "dư Nợ",
+    "credit": "dư Có",
+    "TOTAL": "Tài khoản còn số dư {{amount}} tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "TOTAL_UNSEEN": "Tài khoản còn số dư tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "PARTY": "Tài khoản {{code}} còn số dư theo đối tượng công nợ tại {{company}} ({{party}} {{side}} {{amount}}) nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "PARTY_UNSEEN": "Tài khoản còn số dư tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "CURRENCY": "Tài khoản {{code}} còn số dư nguyên tệ tại {{company}} ({{currency}} {{side}} {{amount}}) nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "CURRENCY_UNSEEN": "Tài khoản {{code}} còn số dư nguyên tệ tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "OTHER_COMPANY_UNSEEN": "Tài khoản {{code}} còn số dư tại {{company}} nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước",
+    "HIDDEN_COMPANY_UNSEEN": "Tài khoản {{code}} còn số dư ở một pháp nhân khác nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước"
   },
   "regulationMissing": {
     "title": "Chưa có quy chế về tài khoản",

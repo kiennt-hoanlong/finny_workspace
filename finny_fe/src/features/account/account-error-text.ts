@@ -2,6 +2,8 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { getErrorTextKey, isApiError } from '@/lib';
 
+import { describeBalanceLeft, findBalanceRefusal } from './account-balance-text';
+
 import type { TFunction } from 'i18next';
 
 interface IAccountErrorTextContext {
@@ -87,6 +89,8 @@ export const getAccountErrorText = (
   { t, tCommon, companyName, isAdministrator }: IAccountErrorTextContext,
 ): string => {
   if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  const balance = findBalanceRefusal(error);
+  if (balance) return describeBalanceLeft(balance, t);
   if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
   if (ACCOUNT_CODES.has(error.code)) {
     const names = MENTION_NAMES[error.code] ?? [];

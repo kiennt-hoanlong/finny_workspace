@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EAccountBalanceLeft, EApiErrorCode } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -7,7 +7,7 @@ import { makeAccount, renderFin02App, server, stubModalDialogs } from '@/test-ut
 
 import { routes } from '../router';
 
-import type { ICreateAccountInput } from '@finny/shared';
+import type { IAccountBalanceRefusal, ICreateAccountInput } from '@finny/shared';
 
 const PARENT = makeAccount({ id: 'a-6427', code: '6427', name: 'Chi phí', parentId: null });
 const ASKED =
@@ -119,6 +119,115 @@ describe('Hệ thống tài khoản, tài khoản đã có bút toán (FIN-02 UC
 
       expect(await within(form).findByText(text)).toBeInTheDocument();
       expect(screen.queryByText(ASKED)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('putting an account with a balance out of use (1a)', () => {
+    const NEXT = 'nên chưa ngừng dùng được. Hãy chuyển số dư sang tài khoản khác trước';
+    const refuseBalance = (over: Partial<IAccountBalanceRefusal>) =>
+      server.use(
+        http.post('*/api/backend/accounts/:id/deactivate', () =>
+          HttpResponse.json(
+            {
+              code: EApiErrorCode.AccountHasBalance,
+              message: 'refused',
+              details: [
+                {
+                  code: EAccountBalanceLeft.Total,
+                  accountId: 'a-6427',
+                  accountCode: '6427',
+                  companyName: 'Hoàn Long',
+                  left: null,
+                  ...over,
+                },
+              ],
+            },
+            { status: 409 },
+          ),
+        ),
+      );
+    const askToStop = async () => {
+      await press('Ngừng dùng', await renderChart());
+      const dialog = await screen.findByRole('dialog', { name: 'Ngừng dùng tài khoản 6427?' });
+      await press('Ngừng dùng', dialog);
+      return dialog;
+    };
+    const dollars = { code: 'USD', decimals: 2 };
+
+    it.each([
+      [
+        'H10',
+        { left: { amount: 12_500_000, partyName: null, currency: null } },
+        `Tài khoản còn số dư 12.500.000 đ tại Hoàn Long ${NEXT}`,
+      ],
+      [
+        'H10 a credit one',
+        { left: { amount: -12_500_000, partyName: null, currency: null } },
+        `Tài khoản còn số dư 12.500.000 đ tại Hoàn Long ${NEXT}`,
+      ],
+      [
+        'E19',
+        {
+          code: EAccountBalanceLeft.Party,
+          left: { amount: 5_000_000, partyName: 'An Phát', currency: null },
+        },
+        `Tài khoản 6427 còn số dư theo đối tượng công nợ tại Hoàn Long (An Phát dư Nợ 5.000.000 đ) ${NEXT}`,
+      ],
+      [
+        'H09',
+        {
+          code: EAccountBalanceLeft.Currency,
+          left: { amount: 1_000, partyName: null, currency: dollars },
+        },
+        `Tài khoản 6427 còn số dư nguyên tệ tại Hoàn Long (USD dư Nợ 1.000 USD) ${NEXT}`,
+      ],
+      [
+        'H09 with cents, on the credit side',
+        {
+          code: EAccountBalanceLeft.Currency,
+          left: { amount: -20.5, partyName: null, currency: dollars },
+        },
+        `Tài khoản 6427 còn số dư nguyên tệ tại Hoàn Long (USD dư Có 20,50 USD) ${NEXT}`,
+      ],
+    ])('%s says what is left, with a link to the ledger', async (_case, over, text) => {
+      refuseBalance(over);
+      const dialog = await askToStop();
+
+      expect(await within(dialog).findByText(text)).toBeInTheDocument();
+      expect(within(dialog).getByRole('link', { name: 'Xem sổ' })).toHaveAttribute(
+        'href',
+        '/ledger/general-ledger?account=a-6427',
+      );
+    });
+
+    it.each([
+      ['E22', {}, `Tài khoản còn số dư tại Hoàn Long ${NEXT}`],
+      [
+        'E22 of a party',
+        { code: EAccountBalanceLeft.Party },
+        `Tài khoản còn số dư tại Hoàn Long ${NEXT}`,
+      ],
+      [
+        'E22 in a currency',
+        { code: EAccountBalanceLeft.Currency },
+        `Tài khoản 6427 còn số dư nguyên tệ tại Hoàn Long ${NEXT}`,
+      ],
+      [
+        'E20',
+        { code: EAccountBalanceLeft.OtherCompany, companyName: 'Mindra' },
+        `Tài khoản 6427 còn số dư tại Mindra ${NEXT}`,
+      ],
+      [
+        'E21',
+        { code: EAccountBalanceLeft.HiddenCompany, companyName: null },
+        `Tài khoản 6427 còn số dư ở một pháp nhân khác ${NEXT}`,
+      ],
+    ])('%s gives no amount and no link', async (_case, over, text) => {
+      refuseBalance(over);
+      const dialog = await askToStop();
+
+      expect(await within(dialog).findByText(text)).toBeInTheDocument();
+      expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
     });
   });
 });
