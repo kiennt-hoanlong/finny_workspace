@@ -122,7 +122,7 @@ export const periodLockConditionSchema = z.object({
     .optional(),
 }) satisfies z.ZodType<IPeriodLockCondition>;
 
-/** What "Khóa kỳ" opens with (UC 4.4 bước 3, 4, 3i, 4a, 4b). */
+/** What "Khóa kỳ" opens with (UC 4.4 bước 3, 4, 3i, 4a, 4b, 4c). */
 export const periodLockPreviewSchema = z.object({
   periodId: z.string(),
   period: z.string(),
@@ -132,6 +132,9 @@ export const periodLockPreviewSchema = z.object({
   unclassifiedCash: z.object({ count: z.number(), total: z.number() }).nullable(),
   canOpenUnclassifiedCash: z.boolean(),
   expiringReopen: z.object({ requestId: z.string(), period: z.string() }).nullable(),
+  unsettledAccounts: z.array(
+    z.object({ accountId: z.string(), code: z.string(), balance: z.number() }),
+  ),
 }) satisfies z.ZodType<IPeriodLockPreview>;
 
 export const periodReopenResultSchema = z.object({

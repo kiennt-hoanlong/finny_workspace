@@ -18,6 +18,7 @@ import {
   IPeriodLockPreview,
   IPeriodReopenResult,
   IUnclassifiedCash,
+  IUnsettledAccount,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -181,6 +182,17 @@ class ExpiringReopenResponseDto implements IExpiringReopenRequest {
   period!: string;
 }
 
+class UnsettledAccountResponseDto implements IUnsettledAccount {
+  @ApiProperty({ format: 'uuid' })
+  accountId!: string;
+
+  @ApiProperty({ example: '5111' })
+  code!: string;
+
+  @ApiProperty({ description: 'In dong, always positive' })
+  balance!: number;
+}
+
 /** What the "Khóa kỳ" dialog opens with. */
 export class PeriodLockPreviewResponseDto implements IPeriodLockPreview {
   @ApiProperty({ format: 'uuid' })
@@ -206,6 +218,13 @@ export class PeriodLockPreviewResponseDto implements IPeriodLockPreview {
 
   @ApiPropertyOptional({ type: ExpiringReopenResponseDto, nullable: true })
   expiringReopen!: ExpiringReopenResponseDto | null;
+
+  @ApiProperty({
+    type: UnsettledAccountResponseDto,
+    isArray: true,
+    description: '4c: the accounts of income, costs and results left with a balance at year end',
+  })
+  unsettledAccounts!: UnsettledAccountResponseDto[];
 }
 
 export class PeriodReopenResultResponseDto implements IPeriodReopenResult {

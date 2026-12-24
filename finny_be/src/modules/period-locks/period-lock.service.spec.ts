@@ -99,6 +99,7 @@ describe('PeriodLockService (FIN-02 UC 4.4 luồng khóa, on FIN-13 PeriodLockSe
     findConditionFacts: jest.fn(),
     findUnclassifiedCash: jest.fn(),
     findSeals: jest.fn(),
+    findUnsettledAccounts: jest.fn(),
   };
   const approvals = { findPending: jest.fn(), expirePending: jest.fn() };
   const notices = { recordLocked: jest.fn(), recordReopenExpired: jest.fn() };
@@ -397,6 +398,19 @@ describe('PeriodLockService (FIN-02 UC 4.4 luồng khóa, on FIN-13 PeriodLockSe
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
     expect(ledgerLocks.reconcile).toHaveBeenCalledTimes(1);
+  });
+
+  it('4c: the preview alone names the accounts not settled; the lock never asks', async () => {
+    const left = [{ accountId: 'a-5111', code: '5111', balance: 5_000_000 }];
+    facts.findUnsettledAccounts.mockResolvedValue(left);
+
+    const preview = await service.preview(user, 'p-09', context);
+    expect(preview.unsettledAccounts).toEqual(left);
+    expect(preview.areConditionsMet).toBe(true);
+    facts.findUnsettledAccounts.mockClear();
+    await service.lock(user, 'p-09', {}, context);
+
+    expect(facts.findUnsettledAccounts).not.toHaveBeenCalled();
   });
 
   it('3, 3d, 3h: the preview reconciles and reads the conditions with that run', async () => {

@@ -197,6 +197,8 @@
     "reasonTooLong": "The reason is at most 1,000 characters. Please shorten it",
     "failed": "Locking the period failed, nothing changed. Please try again",
     "unclassifiedNote": "Their indicators cannot be changed once the period is locked. Fix the indicators before locking",
+    "unsettledTitle": "Account {{code}} still has a balance of {{balance}} not closed out",
+    "unsettledNote": "Close it out before locking period {{period}}",
     "openPeriod": "Open period {{period}}",
     "openCompany": "Open Companies",
     "openReconciliation": "Open the reconciliation result",

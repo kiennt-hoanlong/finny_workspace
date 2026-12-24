@@ -63,6 +63,7 @@ const makePreview = (overrides: Partial<IPeriodLockPreview> = {}): IPeriodLockPr
   unclassifiedCash: null,
   canOpenUnclassifiedCash: false,
   expiringReopen: null,
+  unsettledAccounts: [],
   ...overrides,
 });
 
@@ -350,6 +351,32 @@ describe('Khóa kỳ (FIN-02 UC 4.4 luồng khóa; Figma 743:99905)', () => {
     expect(
       within(dialog).queryByRole('link', { name: 'Mở danh sách dòng tiền Chưa phân loại' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('H12, E28 warns of each account not settled, below 4b, and still locks', async () => {
+    const { dialog, bodies } = await openLock(
+      makePreview({
+        unclassifiedCash: { count: 2, total: 7_500_000 },
+        unsettledAccounts: [
+          { accountId: 'a-5111', code: '5111', balance: 5_000_000 },
+          { accountId: 'a-6427', code: '6427', balance: 4_000_000 },
+        ],
+      }),
+    );
+
+    const warnings = within(dialog)
+      .getAllByRole('status')
+      .map((box) => box.textContent ?? '');
+    expect(warnings).toEqual([
+      expect.stringContaining('dòng tiền Chưa phân loại') as string,
+      'Tài khoản 5111 còn số dư 5.000.000 đ chưa kết chuyểnHãy kết chuyển trước khi khóa kỳ 08/2025',
+      'Tài khoản 6427 còn số dư 4.000.000 đ chưa kết chuyểnHãy kết chuyển trước khi khóa kỳ 08/2025',
+    ]);
+
+    await pressLock(dialog);
+
+    await screen.findByText('Đã khóa kỳ 08/2025 của Hoàn Long');
+    expect(bodies).toHaveLength(1);
   });
 
   describe('a reopen request of the period before waits (4a; BA on issue #40)', () => {

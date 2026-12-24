@@ -197,6 +197,8 @@
     "reasonTooLong": "Lý do tối đa 1.000 ký tự. Hãy rút gọn",
     "failed": "Khóa kỳ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
     "unclassifiedNote": "Khóa kỳ thì không sửa được chỉ tiêu nữa. Hãy sửa chỉ tiêu trước khi khóa kỳ",
+    "unsettledTitle": "Tài khoản {{code}} còn số dư {{balance}} chưa kết chuyển",
+    "unsettledNote": "Hãy kết chuyển trước khi khóa kỳ {{period}}",
     "openPeriod": "Mở kỳ {{period}}",
     "openCompany": "Mở Khai báo pháp nhân",
     "openReconciliation": "Mở kết quả đối soát",

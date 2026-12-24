@@ -941,6 +941,9 @@ export const periodLockPreviewSchema = z.strictObject({
   unclassifiedCash: z.strictObject({ count: z.number(), total: z.number() }).nullable(),
   canOpenUnclassifiedCash: z.boolean(),
   expiringReopen: z.strictObject({ requestId: z.uuid(), period: z.string() }).nullable(),
+  unsettledAccounts: z.array(
+    z.strictObject({ accountId: z.uuid(), code: z.string(), balance: z.number().positive() }),
+  ),
 }) satisfies z.ZodType<IPeriodLockPreview>;
 
 export const periodReopenResultSchema = z.strictObject({
