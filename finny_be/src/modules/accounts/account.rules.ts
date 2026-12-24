@@ -1,6 +1,7 @@
 import {
   ACCOUNT_TRACKING_FIELDS,
   ALWAYS_POSTABLE_ACCOUNT_CODE,
+  EAccountPostingBlock,
   ECatalogStatus,
   ECatalogStatusFilter,
   EManualControlLevel,
@@ -35,6 +36,28 @@ export const composePostableIds = (
       .filter((a) => a.code === ALWAYS_POSTABLE_ACCOUNT_CODE || !parents.has(a.id))
       .map((a) => a.id),
   );
+};
+
+export interface IPostingBlockCheck {
+  /** "Được hạch toán" at the company: no child seen there, or 4111. */
+  isPostable: boolean;
+  status: ECatalogStatus;
+  postingLocked: boolean;
+}
+
+/** Why no line may be written to an account (UC 4.2, exception 4a): the first reason that holds. */
+export const findAccountPostingBlock = ({
+  isPostable,
+  status,
+  postingLocked,
+}: IPostingBlockCheck): EAccountPostingBlock | null => {
+  if (!isPostable) {
+    return EAccountPostingBlock.NotLeaf;
+  }
+  if (status !== ECatalogStatus.Active) {
+    return EAccountPostingBlock.Inactive;
+  }
+  return postingLocked ? EAccountPostingBlock.PostingLocked : null;
 };
 
 /** QT-05 d: a child's code is its parent's code followed by at least one digit. */

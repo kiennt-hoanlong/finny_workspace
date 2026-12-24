@@ -47,7 +47,7 @@ Cách duyệt thiết kế (từ 15/12/2026): đi theo từng chức năng trong
 | E. Chi phí, chứng từ, định khoản, lượt 1 | `expense_items`, `expense_item_documents`, `projects`, `project_sub_items` | đã duyệt 16/12/2026; còn chờ câu trả lời của BA về hạng mục con |
 | E, lượt 2 | `voucher_types`, `voucher_attachment_rules`, `numbering_rules`, `sample_entries`, `sample_entry_lines`, `default_accounts` (bảng `number_sequences` chuyển sang FIN-13) | đã duyệt 16/12/2026; ô Phân hệ của loại chứng từ chờ BA |
 | F. Tiền | `currencies`, `cash_sources` (bỏ `exchange_rate_banks`, `exchange_rates`, `exchange_rate_imports` theo quyết định 9) | đã trình 16/12/2026; còn chờ xác nhận hai điểm (giữ `minBalance`, `currencies` dùng mã làm khóa chính); mục 4 của hai bảng còn ở dạng cũ |
-| G. Nối tài khoản sang MISA | `misa_accounts`, `misa_mapping_rules` | duyệt tạm 16/12/2026, soát lại khi có đặc tả v1.70 |
+| G. Bảng tra tài khoản MISA cũ | `misa_accounts` (`misa_mapping_rules` không còn dùng ở FIN-02) | duyệt lại 23/12/2026 theo đặc tả bản `d246e9e` |
 | H. Xác nhận của Tổng giám đốc | `approval_requests` | đã duyệt 16/12/2026 |
 
 Đã tạo bảng ngày 16/12/2026: `finny_be/prisma/schema.prisma` và 11 migration `20261216090100_fin02_accounts` đến `20261216091100_fin02_misa_mapping`, mỗi đợt một migration. Các ràng buộc Prisma không diễn đạt được (unique một phần, unique coi `NULL` là trùng, `CHECK`) viết tay ở cuối từng migration. Dữ liệu nạp sẵn chưa có: làm cùng story của từng đợt. Nhóm F tạo theo đề xuất: giữ `minBalance`, `currencies` dùng mã làm khóa chính.
@@ -110,8 +110,8 @@ Cột "Người dùng ghi" nêu quyền cần cho từng thao tác: T là Tạo,
 | `report_lines` | không ai ghi | Đội phát triển nạp sẵn | báo cáo tài chính |
 | `report_line_accounts` | T, S, X | Nạp sẵn | báo cáo tài chính |
 | `cash_flow_mappings` | T thêm dòng; S đổi chỉ tiêu; X xóa dòng tự thêm | Nạp sẵn 84 dòng | FIN-13 (gắn chỉ tiêu cho dòng tiền) |
-| `misa_accounts` | T, S, X | Nạp sẵn theo Thông tư 133 | FIN-13 (nhập, xuất với MISA) |
-| `misa_mapping_rules` | S chọn tài khoản MISA, đổi từ ngày; T thêm quy tắc; X xóa | Nạp sẵn gợi ý; FIN-13 ghi lần dùng đầu | FIN-13 (nhập, xuất với MISA) |
+| `misa_accounts` | S đổi tài khoản Finny của dòng; không thêm, không xóa (QT-27 b) | Nạp sẵn 118 dòng; FIN-13 lưu lựa chọn khi nhập (QT-30 g) | FIN-13 (nhập bút toán nhập bù) |
+| `misa_mapping_rules` | không ai ghi, để trống | | code xuất MISA cũ của FIN-13 |
 
 Cột "Ai đọc" ghi theo các quy tắc FIN-02 có nhắc tới phân hệ đọc; chưa đối chiếu với đặc tả của từng phân hệ đó.
 
@@ -169,6 +169,8 @@ erDiagram
     accounts ||--o{ cash_flow_mappings : "đối ứng"
     sample_entries ||--o{ cash_flow_mappings : ""
 
+    accounts |o--o{ misa_accounts : "tài khoản Finny"
+    users |o--o{ misa_accounts : "người sửa"
     misa_accounts ||--o{ misa_accounts : "cấp trên"
     misa_accounts ||--o{ misa_mapping_rules : "tài khoản MISA"
     accounts ||--o{ misa_mapping_rules : "tài khoản Finny"
@@ -570,7 +572,9 @@ erDiagram
     report_lines ||--o{ cash_flow_mappings : "reportLineId"
 ```
 
-**Nối tài khoản sang MISA (đợt 11)**
+**Bảng tra tài khoản MISA cũ (đợt 11)**
+
+`misa_mapping_rules` là bảng của đặc tả cũ, để trống, chờ FIN-13 thôi đọc.
 
 ```mermaid
 erDiagram
@@ -578,8 +582,15 @@ erDiagram
         text id PK
         text code
         text name
+        text finnyAccountId FK
+        text editedById FK
+        timestamp editedAt
         text parentId FK
         enum status
+    }
+    users {
+        text id PK
+        text name
     }
     misa_mapping_rules {
         text id PK
@@ -626,6 +637,8 @@ erDiagram
     currencies {
         text code PK
     }
+    accounts |o--o{ misa_accounts : "finnyAccountId"
+    users |o--o{ misa_accounts : "editedById"
     misa_accounts ||--o{ misa_accounts : "parentId"
     misa_accounts ||--o{ misa_mapping_rules : "misaAccountId"
     accounts ||--o{ misa_mapping_rules : "accountId"
@@ -654,7 +667,7 @@ Mỗi đợt là một story, đánh số theo thứ tự làm. Đợt sau chỉ
 | 8 | Loại chứng từ và đánh số chứng từ (4.10, 4.17) | `voucher_types`, `voucher_attachment_rules`, `numbering_rules` | 4, 5 |
 | 9 | Nghiệp vụ mẫu và tài khoản ngầm định (4.11, 4.12) | `sample_entries`, `sample_entry_lines`, `default_accounts` | 1, 6, 8 |
 | 10 | Chỉ tiêu báo cáo và bảng nối lưu chuyển tiền (4.5, 4.19) | `report_lines`, `report_line_accounts`, `cash_flow_mappings` | 1, 9 |
-| 11 | Nối tài khoản sang MISA (4.6) | `misa_accounts`, `misa_mapping_rules` | 1, 3, 6, FIN-03 |
+| 11 | Bảng tra tài khoản MISA cũ (4.6) | `misa_accounts` | 1 |
 
 ### Đợt 1: hệ thống tài khoản (4.1, 4.2)
 
@@ -1753,108 +1766,61 @@ Dữ liệu minh họa:
 | INFLOW | 515 | NV051 | B03, 26 | false | true |
 
 
-### Đợt 11: nối tài khoản sang MISA (4.6)
+### Đợt 11: bảng tra tài khoản MISA cũ (4.6)
 
-Đưa trở lại ngày 15/12/2026 theo câu trả lời của BA (quyết định 8). Thiết kế dưới đây dựng từ đặc tả v1.68; BA dẫn đặc tả v1.70 chưa đăng trên tài liệu bàn giao, nên phải soát lại đợt này khi có v1.70 và hai tệp nạp sẵn về MISA (mục 6).
+Soát lại ngày 23/12/2026 ở /plan của story 11 (US-11, TASK-1227), theo đặc tả bản `d246e9e` (22/12/2026) và câu trả lời của BA ở issue #64 đến #68 (23/12/2026). Bản thiết kế v1.68 trước đó (quy tắc chuyển theo điều kiện, gợi ý, Chuyển hoặc Không chuyển) BA đã bỏ ngày 18/12/2026. User duyệt đợt này ngày 23/12/2026, trừ luật phòng hờ của SQL nạp (đã bỏ).
 
-Sổ trên MISA của hai công ty theo Thông tư 133, còn Finny theo Thông tư 99. Hai bảng này cho biết một tài khoản Finny ứng với tài khoản MISA nào. Nơi dùng: nhập bút toán năm 2025, 2026 từ tệp MISA (FIN-13 mục 4.17, đổi tài khoản Thông tư 133 sang Thông tư 99) và xuất Sổ Nhật ký chung sang MISA (FIN-13, QT-89).
+Sổ MISA của hai pháp nhân tới hết năm 2026 theo Thông tư 133, Finny theo Thông tư 99. Bảng tra có một chiều, từ tài khoản MISA cũ sang tài khoản Finny, và chỉ dùng khi nhập bút toán nhập bù từ tệp MISA (FIN-13 mục 4.17). Xuất Sổ Nhật ký chung sang MISA không dùng bảng này (QT-89 c).
 
-**`misa_accounts`** (4.6, thẻ Tài khoản MISA). Dùng chung cả nhóm.
+**`misa_accounts`** (Bảng 4.6). Dùng chung cả nhóm (QT-01 a). Bảng đã có từ migration `20261216091100_fin02_misa_mapping`; đợt này thêm ba cột và nạp 118 dòng.
 
-Dùng để làm gì: Danh mục tài khoản đang mở trên MISA, nạp sẵn theo Thông tư 133. Kế toán thêm, sửa cho khớp với hệ thống tài khoản thật trên MISA (ví dụ 13881 "Tiền đang chuyển" do Kế toán trưởng mở thêm). Quy tắc chuyển chỉ chọn được tài khoản trong danh mục này.
+Dùng để làm gì: Mỗi tài khoản MISA cũ là một dòng tra, tra ra đúng một tài khoản Finny hoặc chưa có (QT-30 a, d). Danh sách nạp sẵn, người dùng không thêm, sửa mã hoặc tên, ngừng dùng, xóa (QT-27 b); chỉ đổi được tài khoản Finny của dòng.
 
-Bước 1, trường cơ bản của một tài khoản MISA:
-
-| Cột | Kiểu | Ghi chú |
-| --- | --- | --- |
-| `code` | text 20 | mã tài khoản MISA; khóa khi tài khoản đã nằm trong quy tắc đã dùng hoặc trong một lượt xuất (QT-27 c) |
-| `name` | text 255 | tên tài khoản |
-| `parentId` | FK `misa_accounts`, trống được | tài khoản cấp trên |
-| `status` | enum | `ACTIVE` (đang dùng), `INACTIVE` (ngừng dùng) |
-
-Bước 2: không có trường thêm. Chức năng 40 (quản lý danh mục) và 38 (ô chọn tài khoản MISA) chỉ dùng các trường cơ bản; khóa mã, chặn xóa và chặn ngừng dùng đều xét qua các quy tắc đang trỏ tới. Không có cột đánh dấu nạp sẵn: không chức năng nào xử lý tài khoản nạp sẵn khác tài khoản tự thêm (chốt 16/12/2026).
-
-Ràng buộc: unique `code` (QT-27 a). Khóa ngoại `Restrict` từ `misa_mapping_rules` chặn xóa tài khoản MISA đã có trong quy tắc (QT-27 b). Ngừng dùng bị chặn khi còn quy tắc đang hiệu lực trỏ tới: kiểm trong `prisma.serializable`.
-
-Giá trị enum:
-
-| Cột | Mã | Nghĩa | Giải thích |
-| --- | --- | --- | --- |
-| `status` | `ACTIVE` | Đang dùng | Chọn được trong ô tài khoản MISA của quy tắc |
-| `status` | `INACTIVE` | Ngừng dùng | Không chọn được ở quy tắc mới; có nút Dùng lại |
-
-Dữ liệu minh họa:
-
-| code | name | parentId | status |
-| --- | --- | --- | --- |
-| 111 | Tiền mặt | trống | ACTIVE |
-| 1111 | Tiền Việt Nam | 111 | ACTIVE |
-| 13881 | Tiền đang chuyển | 1388 | ACTIVE |
-
-**`misa_mapping_rules`** (Bảng 4.6)
-
-Dùng để làm gì: Quy tắc chuyển một tài khoản Finny sang tài khoản MISA. Một tài khoản có một quy tắc ngầm định và có thể thêm quy tắc theo điều kiện (hạng mục chi phí, phòng ban, đối tượng công nợ, loại tiền), xét theo thứ tự. Có quy tắc dùng chung cả nhóm và quy tắc riêng của công ty; quy tắc riêng xét trước. Tài khoản con chưa có quy tắc thì theo tài khoản cấp trên gần nhất có quy tắc (QT-30 g): việc thừa hưởng tính lúc đọc, không lưu dòng.
-
-Bước 1, trường cơ bản của một quy tắc chuyển:
+Bước 1, trường cơ bản (đã có):
 
 | Cột | Kiểu | Ghi chú |
 | --- | --- | --- |
-| `accountId` | FK `accounts` | tài khoản Finny |
-| `transferMode` | enum | `TRANSFER` (chuyển sang MISA), `NO_TRANSFER` (không chuyển) (QT-29) |
-| `misaAccountId` | FK `misa_accounts`, trống được | bắt buộc khi `transferMode` là `TRANSFER` |
-| `effectiveFrom` | date | hiệu lực từ ngày; quy tắc nạp sẵn lấy ngày bắt đầu năm tài chính đầu tiên |
+| `code` | text 20 | mã tài khoản MISA cũ, duy nhất (QT-27 a); nạp sẵn, chỉ xem |
+| `name` | text 255 | tên nạp sẵn, chỉ xem |
+| `updatedAt` | timestamp | đã có; dùng làm mốc "đã đọc" khi hai người sửa cùng lúc (2.3 dòng 6) |
 
-Bước 2, trường thêm vì chức năng:
+Bước 2, ba cột thêm ở đợt này, đều cho phép trống:
 
 | Cột | Kiểu | Chức năng cần | Ghi chú |
 | --- | --- | --- | --- |
-| `companyId` | FK `companies`, trống được | 37. Xem danh sách nối | trống: quy tắc dùng chung; có: quy tắc riêng, xét trước |
-| `suggestedMisaCode` | text 20, trống được | 37; 38 | mã tài khoản MISA gợi ý nạp sẵn; lưu mã, không lưu khóa ngoại, vì gợi ý có thể trỏ tới tài khoản MISA chưa có trong danh mục (ví dụ 13881) |
-| `suggestedTransferMode` | enum, trống được | 37; 38 | cách chuyển gợi ý, cùng mã với `transferMode`; trống: quy tắc không có gợi ý |
-| `choiceStatus` | enum | 37; 38. Chọn tài khoản MISA | `NOT_CHOSEN` (chưa chọn), `USING_SUGGESTION` (đang dùng gợi ý), `CUSTOM` (đã tự chọn) (QT-30 a) |
-| `chosenById`, `chosenAt` | FK `users`, timestamp, trống được | 38 | người chọn và thời điểm chọn (QT-30 f) |
-| `effectiveTo` | date, trống được | 38, đổi từ ngày | hệ thống điền khi quy tắc bị thay bằng quy tắc mới (QT-03) |
-| `firstUsedAt` | timestamp, trống được | 38; 39 | lần đầu quy tắc có trong một lượt xuất hoặc dùng cho bút toán đã vào MISA; có giá trị thì quy tắc bị khóa (QT-32). FIN-13 ghi; giữ cột ở FIN-02 (chốt 16/12/2026) |
-| `isDefault` | boolean | 39. Quy tắc theo điều kiện | quy tắc ngầm định, dùng khi không điều kiện nào khớp (QT-28 c) |
-| `priority` | int | 39 | thứ tự xét, số nhỏ xét trước |
-| `expenseItemId` | FK `expense_items`, trống được | 39 | điều kiện hạng mục chi phí |
-| `departmentId` | FK `departments`, trống được | 39 | điều kiện phòng ban (FIN-01) |
-| `partnerId` | FK `partners`, trống được | 39 | điều kiện đối tượng công nợ (FIN-03) |
-| `currencyCode` | FK `currencies`, trống được | 39 | điều kiện loại tiền |
-| `conditionNote` | text, trống được | 39 | diễn giải điều kiện bằng lời |
+| `finnyAccountId` | FK `accounts`, trống được | xem, sửa dòng tra; FIN-13 tra | tài khoản Finny của dòng; trống là "Chưa có tài khoản Finny" (QT-30 d). Luôn là tài khoản dùng chung (QT-04): service kiểm lúc lưu |
+| `editedById` | FK `users`, trống được | cột Người sửa; MSG-CHUNG-02, 03 | người sửa ở màn 4.6 hoặc người lưu từ FIN-13 4.17 (QT-30 e, g); dòng nạp sẵn chưa ai sửa thì trống |
+| `editedAt` | timestamp, trống được | cột Thời điểm sửa; bộ lọc Đã sửa | bộ lọc Đã sửa là `editedAt` có giá trị |
 
-Chức năng không cần cột riêng: 37 thử quy tắc, thừa hưởng quy tắc của tài khoản cấp trên, cờ "Thiếu mặc định", cảnh báo đích 3388 (đều tính lúc đọc). Chiều ngược khi FIN-13 nhập tệp MISA (FIN-13 QT-74.3) dùng lại các cột trên, thêm index theo `misaAccountId`.
+Ràng buộc thêm ngoài ba cột (user duyệt 23/12/2026):
 
-Ràng buộc:
+- Khóa ngoại `finnyAccountId` tới `accounts`, `Restrict`: xóa tài khoản đang nằm ở một dòng tra bị database chặn, luồng xóa tài khoản trả câu 3a của 4.2 (QT-02 a). Ngừng dùng tài khoản không bị chặn; dòng tra giữ tài khoản đó (QT-30 f).
+- Khóa ngoại `editedById` tới `users`, `Restrict`.
+- `CHECK misa_accounts_edit_check`: `editedById` và `editedAt` cùng trống hoặc cùng có. Viết tay ở cuối migration.
+- Không thêm index: bảng cố định 118 dòng. Không thêm enum. Không thêm cột phiên bản: `updatedAt` đủ làm mốc.
 
-- Unique `(companyId, accountId, expenseItemId, departmentId, partnerId, currencyCode, priority, effectiveFrom)` coi `NULL` là trùng (QT-31 a, c).
-- Mỗi tài khoản, mỗi phạm vi, mỗi ngày hiệu lực chỉ một quy tắc ngầm định: partial unique `(companyId, accountId, effectiveFrom)` với `isDefault = true`, coi `NULL` là trùng (QT-28 c).
-- `CHECK`: quy tắc ngầm định không có điều kiện nào (bước 3b); `TRANSFER` thì phải có `misaAccountId`, trừ khi `choiceStatus` là `NOT_CHOSEN` (4a).
-- Đổi từ ngày (đóng dòng trước, tạo dòng mới, không chồng khoảng ngày) chạy trong `prisma.serializable`, có test e2e.
-
-Giá trị enum:
-
-| Cột | Mã | Nghĩa | Giải thích |
-| --- | --- | --- | --- |
-| `transferMode` | `TRANSFER` | Chuyển sang MISA | Dòng bút toán đổi sang tài khoản MISA đã chọn |
-| `transferMode` | `NO_TRANSFER` | Không chuyển | Cả bút toán có dòng ghi vào tài khoản này không được chuyển; kế toán nhập tay vào MISA (QT-29 c) |
-| `choiceStatus` | `NOT_CHOSEN` | Chưa chọn | Có gợi ý nhưng cần người có quyền Sửa xác nhận; nạp sẵn cho 113, 221, 2414, 3386, 343, 344, 3525, 412, 521 (QT-30 c) |
-| `choiceStatus` | `USING_SUGGESTION` | Đang dùng gợi ý | Lựa chọn trùng gợi ý nạp sẵn, kể cả gợi ý Không chuyển |
-| `choiceStatus` | `CUSTOM` | Đã tự chọn | Người dùng chọn khác gợi ý |
+Cột không còn chức năng nào dùng, giữ nguyên: `parentId`, `status` (dòng nạp sẵn để `parentId` trống, `status` là `ACTIVE`). Bỏ ở một release sau, khi FIN-13 thôi đọc bảng cũ.
 
 Dữ liệu minh họa:
 
-| companyId | accountId | transferMode | misaAccountId | suggestedMisaCode | isDefault | priority | currencyCode | effectiveFrom | choiceStatus |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| trống | 112 | TRANSFER | 1121 | 1121 | true | 1 | trống | 01/07/2025 | USING_SUGGESTION |
-| trống | 112 | TRANSFER | 1122 | 1122 | false | 1 | USD | 01/07/2025 | USING_SUGGESTION |
-| trống | 113 | TRANSFER | trống | 13881 | true | 1 | trống | 01/07/2025 | NOT_CHOSEN |
-| trống | 243 | NO_TRANSFER | trống | trống | true | 1 | trống | 01/07/2025 | USING_SUGGESTION |
-| Mindra | 6417 | TRANSFER | 6421 | 6422 | true | 1 | trống | 01/01/2027 | CUSTOM |
+| code | name | finnyAccountId | editedById | editedAt |
+| --- | --- | --- | --- | --- |
+| 3385 | Bảo hiểm thất nghiệp | 3386 | trống | trống |
+| 334 | Phải trả người lao động | trống | trống | trống |
+| 5118 | Doanh thu khác | 5111 | Kế toán trưởng Hoàn Long | 08/01/2027 09:15 |
 
-Dữ liệu nạp: danh mục tài khoản MISA theo Thông tư 133 và các quy tắc gợi ý theo bảng nối của doanh nghiệp. Chưa có tệp (mục 6).
+Migration, hai tệp, cả hai để bản backend ngay trước đó chạy tiếp được (chỉ thêm cột cho phép trống và thêm dòng):
 
-Phần chờ FIN-13: cột `firstUsedAt` chỉ được ghi khi có lượt xuất hoặc lượt nhập ở FIN-13, nên các luật khóa quy tắc đã dùng (QT-32, 4b, 4c) và khóa mã tài khoản MISA đã dùng (QT-27 c) chưa kiểm được trọn luồng ở đợt này.
+| Migration | Nội dung |
+| --- | --- |
+| `20261223090000_fin02_misa_account_lookup` | ba cột, hai khóa ngoại, một `CHECK` |
+| `20261223090100_fin02_seed_misa_accounts` | 118 tài khoản MISA cũ và tài khoản Finny của 90 dòng; sinh bằng `prisma/generate-misa-account-seed.ts` từ `nap-san-tai-khoan-misa.csv` và cột "Tài khoản MISA cũ (Thông tư 133)" của `nap-san-tai-khoan-tt99.csv` (bản 17 cột), theo QT-30 c và issue #66 (MISA cũ 6422 không lấy tài khoản trùng số hiệu, để trống) |
+
+SQL nạp điền thẳng 118 dòng, `finnyAccountId` nối tới tài khoản dùng chung theo số hiệu: 90 dòng có, 28 dòng trống. Không có luật cho database đã có dữ liệu (user chốt 23/12/2026: lúc nạp sẵn hệ thống chưa có dữ liệu nào phải lo).
+
+**`misa_mapping_rules`**: giữ nguyên, không nạp dòng nào. Code xuất Sổ Nhật ký chung sang MISA của FIN-13 còn đọc bảng này theo đặc tả cũ; bảng đang trống nên 118 dòng mới của `misa_accounts` không đổi kết quả xuất. User chốt không sửa phần đó ở story 11 (xem Việc để lại ở `docs/features/fin-02/index.md`).
+
+Test e2e: lệnh làm rỗng database của bộ test xóa luôn `misa_accounts` (bảng từ nay trỏ tới `users` và `accounts`); test của đợt này tự nạp lại bằng chính SQL của migration nạp.
 
 
 ## 5. Quyết định cần chốt
@@ -1878,15 +1844,14 @@ Năm tệp CSV của BA đã đưa vào `finny_be/prisma/seed-data/`, chép nguy
 
 | Tệp | Số dòng | Cột | Nạp vào |
 | --- | --- | --- | --- |
-| `nap-san-tai-khoan-tt99.csv` | 195 (71 cấp 1, 114 cấp 2, 10 cấp 3; tệp BA đính ngày 17/12/2026) | 18 cột: số hiệu, tên, tên tiếng Anh, tài khoản cấp trên, loại, tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, khóa ghi sổ, mức kiểm soát lập tay, tài khoản MISA gợi ý, trạng thái chọn | `accounts` (16 cột đầu; hai cột MISA dùng ở đợt 11) |
+| `nap-san-tai-khoan-tt99.csv` | 195 (71 cấp 1, 114 cấp 2, 10 cấp 3; tệp bản `d246e9e`, 22/12/2026) | 17 cột: số hiệu, tên, tên tiếng Anh, tài khoản cấp trên, loại, tính chất số dư, bảy chiều theo dõi, khoản mục tiền tệ có gốc ngoại tệ, khóa ghi sổ, mức kiểm soát lập tay, tài khoản MISA cũ (Thông tư 133) | `accounts` (16 cột đầu, giống bản 17/12/2026); cột cuối để tính tài khoản Finny của `misa_accounts` |
+| `nap-san-tai-khoan-misa.csv` | 118 (bản `d246e9e`, 22/12/2026) | số hiệu tài khoản MISA, tên tài khoản MISA | `misa_accounts` |
 | `nap-san-nghiep-vu-mau.csv` | 87 dòng định khoản của 56 nghiệp vụ | mã, tên, loại chứng từ, từ khóa, số thứ tự dòng, tài khoản Nợ, tài khoản Có, cách tính số tiền, diễn giải dòng | `sample_entries`, `sample_entry_lines` |
 | `nap-san-mau-bao-cao.csv` | 174 | mẫu báo cáo, thứ tự, mã số, tên chỉ tiêu, dòng tổng, công thức, ghi âm, chỉ tiêu cấp trên (bản fb1f16c của repo BA, 23/12/2026) | `report_lines` |
 | `nap-san-dong-gan-chi-tieu.csv` | 155 (B01 111, B02 23, B03 21) | mẫu báo cáo, mã số, tài khoản, cách lấy số, tài khoản đối ứng, dấu, kỳ hạn; bản fa60771 của repo BA (23/12/2026, issue #77) | `report_line_accounts` |
 | `nap-san-anh-xa-luu-chuyen-tien.csv` | 84 | chiều, tài khoản đối ứng, nghiệp vụ mẫu, mã chỉ tiêu, tên chỉ tiêu | `cash_flow_mappings` |
 
-Dữ liệu về MISA (đợt 11) chưa có tệp nào: xem dòng 6 của bảng dưới.
-
-Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6 ngày 15/12/2026 trên trang câu hỏi gửi BA; mục 1, 2, 3 và 6 còn chờ BA đính tệp vào tài liệu bàn giao:
+Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6 ngày 15/12/2026 trên trang câu hỏi gửi BA; trạng thái từng mục ở bảng dưới:
 
 | # | Thiếu gì | BA trả lời | Trạng thái |
 | --- | --- | --- | --- |
@@ -1896,7 +1861,7 @@ Còn thiếu. BA đã trả lời năm mục đầu ngày 14/12/2026 và mục 6
 | 4 | Nghiệp vụ mẫu không có hạng mục chi phí và diễn giải chung | Đúng: 56 nghiệp vụ nạp sẵn để trống hai ô này | xong |
 | 5 | Bảng nối lưu chuyển tiền 84 hay 85 dòng | Release 0 nạp 84 dòng trong tệp. Dòng 85 nạp từ Release 2, tài khoản đúng là 332, không phải 338 | xong |
 | 7 | Chỉ tiêu cấp trên của từng chỉ tiêu báo cáo (để hiện cây chỉ tiêu ở 4.5) | Tệp mẫu báo cáo có cột Chỉ tiêu cấp trên; QT-24 e: cây dựng từ cột này, không suy từ công thức | xong: nạp `report_lines.parentId` bằng migration `20261223090100_fin02_seed_report_lines` |
-| 6 | Danh mục tài khoản MISA theo Thông tư 133 và bảng gợi ý nối Thông tư 99 sang Thông tư 133 | 15/12/2026: Finny vẫn nạp sẵn cả hai, như đặc tả v1.70; tệp tài khoản Thông tư 99 giữ hai cột MISA (tài khoản MISA gợi ý, trạng thái chọn). Kiểm cùng ngày: tài liệu bàn giao vẫn là v1.68, tệp tài khoản chỉ có sáu cột, chưa có tệp danh mục tài khoản MISA | chờ đặc tả v1.70 và tệp; chặn đợt 11 |
+| 6 | Danh mục tài khoản MISA theo Thông tư 133 và bảng gợi ý nối Thông tư 99 sang Thông tư 133 | 15/12/2026: Finny vẫn nạp sẵn cả hai, như đặc tả v1.70; tệp tài khoản Thông tư 99 giữ hai cột MISA (tài khoản MISA gợi ý, trạng thái chọn). Kiểm cùng ngày: tài liệu bàn giao vẫn là v1.68, tệp tài khoản chỉ có sáu cột, chưa có tệp danh mục tài khoản MISA | xong 23/12/2026: BA bỏ bảng gợi ý nối, thay bằng bảng tra một chiều; tệp 118 tài khoản và tệp tài khoản 17 cột ở bản `d246e9e` |
 
 Khi BA đính lại tệp: chép vào `finny_be/prisma/seed-data/` rồi sinh một migration mới bằng `prisma/generate-account-seed.ts` (tài khoản) hoặc `prisma/generate-report-seed.ts` (chỉ tiêu, dòng gắn, dòng nối); không sửa migration đã merge.
 

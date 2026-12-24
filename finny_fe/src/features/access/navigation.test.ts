@@ -173,7 +173,7 @@ describe('getVisibleCatalogGroups', () => {
 
   it('H01 keeps the entries whose module the user may view, by group', () => {
     expect(entryIdsFor([view(EAuditModule.Fin02), view(EAuditModule.Fin03)])).toEqual([
-      ['accounts'],
+      ['accounts', 'misaAccounts'],
       ['fiscalYears', 'accountingPolicies'],
       ['currencies', 'cashSources'],
       ['expenseItems', 'projects'],

@@ -44,8 +44,9 @@ Mục đích: thấy thứ tự các bước giữa người dùng, Finny, Tổn
 | 23 | [Nhập tỷ giá, nhập từ tệp, thay dòng sai](#23-nhập-tỷ-giá-nhập-từ-tệp-thay-dòng-sai) | 4.13 | dòng đã dùng không sửa, thay dòng báo Tổng giám đốc |
 | 24 | [Chọn tỷ giá khi lập chứng từ](#24-chọn-tỷ-giá-khi-lập-chứng-từ) | 4.13 | thứ tự chọn ngân hàng và ngày tỷ giá |
 | 25 | [Việc hệ thống tự làm theo lịch](#25-việc-hệ-thống-tự-làm-theo-lịch) | QT-22, QT-86, QT-87 | việc không ai bấm |
+| 26 | [Bảng tra tài khoản MISA cũ](#26-bảng-tra-tài-khoản-misa-cũ) | 4.6 | bảng nạp sẵn chỉ sửa một ô, FIN-13 tra và lưu vào cùng dòng |
 
-Biểu đồ 1 đến 10 là các luồng nhiều người hoặc nhiều nhánh, nên đọc trước. Biểu đồ 11 đến 25 là phần còn lại của FIN-02, để mọi chức năng đều có biểu đồ. Use case 4.18 không có biểu đồ: việc xuất Sổ Nhật ký chung đã chuyển sang FIN-13 mục 4.7.
+Biểu đồ 1 đến 10 là các luồng nhiều người hoặc nhiều nhánh, nên đọc trước. Biểu đồ 11 đến 26 là phần còn lại của FIN-02, để mọi chức năng đều có biểu đồ. Use case 4.18 không có biểu đồ: việc xuất Sổ Nhật ký chung đã chuyển sang FIN-13 mục 4.7.
 
 ## 1. Đề nghị chờ Tổng giám đốc xác nhận
 
@@ -1490,5 +1491,85 @@ sequenceDiagram
         A->>TGD: Báo cáo ngoại lệ hằng tháng
         TGD->>A: Xác nhận đã xem
         Note over F,TGD: Xác nhận đã xem là điều kiện g để khóa kỳ (QT-66), xem biểu đồ 2
+    end
+```
+
+## 26. Bảng tra tài khoản MISA cũ
+
+Bảng dùng chung cả nhóm, một chiều từ tài khoản MISA cũ (Thông tư 133) sang tài khoản Finny (Thông tư 99), chỉ dùng khi nhập dữ liệu cũ năm 2026 (QT-27, QT-30). Vẽ theo bản BA `d246e9e` ngày 22/12/2026, mục 4.6, và câu trả lời của BA ở issue #64 đến #68 (23/12/2026); use case `uc-4-06-noi-tai-khoan-sang-misa.md` cùng thư mục là bản v1.68 đã bị thay. Phần của FIN-13 vẽ theo FIN-13 mục 4.17, ngoại lệ 2e, 2s: màn hình kiểm thuộc FIN-13, FIN-02 chỉ giữ việc tra và lưu.
+
+```mermaid
+%%{init: {"sequence": {"mirrorActors": false}}}%%
+sequenceDiagram
+    actor V as Người có quyền Xem
+    actor U as Người có quyền Sửa
+    actor X as Người có quyền Xuất dữ liệu
+    participant F as Finny
+    participant K as FIN-13, nhập bút toán nhập bù (4.17)
+
+    Note over F: Nạp sẵn lúc cài: 118 tài khoản MISA cũ, tài khoản Finny của từng dòng theo QT-30 c, MISA cũ 6422 để trống (issue #66)
+
+    V->>F: Mở Danh mục, Bảng tra tài khoản MISA cũ
+    F-->>V: Số dòng chưa có tài khoản Finny, mỗi tài khoản MISA cũ một dòng, dòng chưa có tài khoản Finny ở trên cùng (bước 1)
+    V->>F: Gõ từ khóa, chọn Tất cả, Chưa có tài khoản Finny hoặc Đã sửa
+    alt Không có dòng khớp
+        F-->>V: Trạng thái trống (bước 2)
+    else Có dòng khớp
+        F-->>V: Các dòng khớp
+    end
+
+    U->>F: Bấm Sửa ở một dòng, chọn tài khoản Finny, bấm Lưu
+    alt Không có quyền Sửa, gọi thẳng chức năng (3c)
+        F-->>U: Không đổi gì (2.3 dòng 14)
+    else Ô tài khoản Finny để trống (3b)
+        F-->>U: Không lưu, đánh dấu đỏ ô
+    else Tài khoản không có, ngừng dùng, khóa ghi sổ, riêng của một pháp nhân, không phải chi tiết nhất tại pháp nhân đang làm việc (3a, issue #64)
+        F-->>U: Không lưu, gợi ý tài khoản con dùng được có số hiệu nhỏ nhất nếu có (QT-04, QT-07, issue #65)
+    else Dòng tra đã bị đổi kể từ lúc mở hộp (2.3 dòng 6)
+        F-->>U: Không lưu, nêu người đổi và lúc đổi
+    else Hợp lệ
+        F->>F: Lưu tài khoản Finny, người sửa, thời điểm sửa, ghi nhật ký
+        F-->>U: Báo đã đổi dòng tra
+        alt Đang lọc Chưa có tài khoản Finny (issue #67)
+            F-->>U: Giữ bộ lọc, dòng vừa đổi rời danh sách, chọn sẵn dòng liền dưới, không có thì dòng liền trên
+        else Đang lọc Tất cả hoặc Đã sửa
+            F-->>U: Chọn sẵn dòng vừa đổi (QT-93 a)
+        end
+        Note over F: Không vào báo cáo ngoại lệ (QT-30 e)
+    end
+
+    opt Gọi thẳng chức năng thêm, sửa, ngừng dùng, xóa tài khoản MISA cũ
+        F-->>U: Không lưu (QT-27 b, QT-93 h)
+    end
+
+    X->>F: Bấm Xuất ra Excel
+    alt Bộ lọc không còn dòng
+        F-->>X: Không tạo tệp
+    else Lập tệp lỗi (4.1 ngoại lệ 6b)
+        F-->>X: Không tải tệp
+    else Lập tệp xong
+        F-->>X: Tệp gồm dòng đang lọc, đầu tệp ghi pháp nhân, ngày giờ, người xuất
+        F->>F: Ghi nhật ký
+    end
+
+    loop Mỗi dòng của tệp Sổ Nhật ký chung từ MISA
+        K->>F: Tra tài khoản MISA cũ của dòng tại pháp nhân đang nhập
+        alt Dòng tra có tài khoản Finny còn dùng được
+            F-->>K: Tài khoản Finny, đổi thẳng (QT-30 f)
+        else Mã ngoài 118 tài khoản, dòng tra chưa có tài khoản Finny, hoặc tài khoản đã ngừng dùng, khóa ghi sổ, không còn chi tiết nhất
+            F-->>K: Lý do, dòng hiện ở màn hình kiểm để kế toán chọn (FIN-13 2e)
+        end
+    end
+
+    opt Kế toán chọn tài khoản Finny ở màn hình kiểm và giữ ô Lưu vào bảng tra
+        K->>F: Lưu lựa chọn, người có quyền Tạo ở FIN-13 (QT-63 a)
+        alt Tài khoản riêng của một pháp nhân (3d, FIN-13 2s)
+            F-->>K: Không lưu, dòng tra không đổi, FIN-13 hiện nhắc
+        else Tài khoản MISA cũ ngoài 118 tài khoản
+            F-->>K: Không có dòng để lưu
+        else Lưu được
+            F->>F: Ghi tài khoản Finny, người lưu, thời điểm lưu vào dòng tra, ghi nhật ký
+            F-->>K: Đã lưu, lần nhập sau điền sẵn (QT-30 g)
+        end
     end
 ```

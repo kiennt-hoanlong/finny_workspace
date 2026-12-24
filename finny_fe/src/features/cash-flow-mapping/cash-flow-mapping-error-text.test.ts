@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError } from '@/lib';
+import { ApiError, NetworkError } from '@/lib';
 
 import {
   getCashFlowMappingErrorFields,
@@ -120,7 +120,7 @@ describe('getCashFlowMappingErrorText (UC 4.19)', () => {
   it('R31 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
     const lost =
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
-    expect(textOf(new TypeError('Failed to fetch'))).toBe(lost);
+    expect(textOf(new NetworkError())).toBe(lost);
     expect(textOf(refusal(EApiErrorCode.UpstreamUnavailable, [], 502))).toBe(lost);
   });
 

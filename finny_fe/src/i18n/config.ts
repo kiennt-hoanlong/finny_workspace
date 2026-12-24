@@ -30,6 +30,7 @@ export const LIST_NS_I18N = [
   'cashSource',
   'expenseItem',
   'project',
+  'misaAccount',
   'approval',
   'accountingPolicy',
   'voucherType',

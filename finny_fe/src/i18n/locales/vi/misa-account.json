@@ -1,0 +1,79 @@
+{
+  "page": {
+    "title": "Bảng tra tài khoản MISA cũ",
+    "breadcrumb": "Đường dẫn",
+    "catalog": "Danh mục",
+    "missing": "{{count}} dòng chưa có tài khoản Finny",
+    "noneMissing": "Mọi dòng đã có tài khoản Finny"
+  },
+  "column": {
+    "code": "Tài khoản MISA cũ",
+    "name": "Tên tài khoản MISA cũ",
+    "finnyCode": "Tài khoản Finny",
+    "finnyName": "Tên tài khoản Finny",
+    "editedBy": "Người sửa",
+    "editedAt": "Thời điểm sửa",
+    "actions": "Thao tác"
+  },
+  "label": {
+    "missing": "Chưa có tài khoản Finny"
+  },
+  "filter": {
+    "search": "Tìm theo mã hoặc tên tài khoản",
+    "show": "Hiện:",
+    "ALL": "Tất cả",
+    "MISSING": "Chưa có tài khoản Finny",
+    "EDITED": "Đã sửa"
+  },
+  "empty": "Không tìm thấy tài khoản phù hợp. Hãy đổi từ khóa hoặc bộ lọc",
+  "action": {
+    "edit": "Sửa",
+    "editRow": "Sửa dòng tra {{code}}",
+    "export": "Xuất ra Excel",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "reload": "Tải lại"
+  },
+  "dialog": {
+    "title": "Sửa dòng tra tài khoản MISA cũ {{code}}",
+    "account": "Tài khoản Finny",
+    "hint": "Chỉ liệt kê tài khoản dùng chung chi tiết nhất đang dùng",
+    "accountCode": "Số hiệu",
+    "accountName": "Tên tài khoản",
+    "noAccount": "Không tìm thấy tài khoản",
+    "loading": "Đang tải tài khoản…"
+  },
+  "notice": {
+    "saved": "Đã đổi dòng tra tài khoản MISA cũ {{code}} sang tài khoản Finny {{finny}}",
+    "exported": "Đã xuất {{count}} dòng tra ra Excel"
+  },
+  "pagination": {
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng/trang",
+    "total": "Tổng số: {{total}}"
+  },
+  "export": {
+    "sheet": "Bảng tra tài khoản MISA cũ",
+    "company": "Pháp nhân",
+    "exportedAt": "Ngày giờ xuất",
+    "exportedBy": "Người xuất",
+    "fileName": "bang-tra-tai-khoan-misa-cu-{{day}}.xlsx"
+  },
+  "error": {
+    "exportFailed": "Xuất tệp không thành công. Hãy thử lại",
+    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
+    "loadFailed": "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại",
+    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
+    "MISA_ACCOUNT_FINNY_REQUIRED": "Chưa có tài khoản Finny cho dòng {{code}}. Hãy chọn tài khoản Finny",
+    "MISA_ACCOUNT_FINNY_UNUSABLE": "Tài khoản Finny {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+    "MISA_ACCOUNT_FINNY_UNUSABLE_SUBSTITUTE": "Tài khoản Finny {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{substitute}}",
+    "MISA_ACCOUNT_CHANGED": "Dòng tra tài khoản MISA cũ {{code}} đã được {{name}}, {{role}}, đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "MISA_ACCOUNT_CHANGED_NO_ROLE": "Dòng tra tài khoản MISA cũ {{code}} đã được {{name}} đổi lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "MISA_ACCOUNT_CHANGED_BY_YOU": "Bạn vừa đổi dòng tra tài khoản MISA cũ {{code}} ở thẻ trình duyệt khác lúc {{time}}. Hãy tải lại trang để xem bản mới nhất",
+    "MISA_ACCOUNT_LOCKED": "Mục này đã bị khóa hoặc nạp sẵn nên không đổi được. Hãy giữ nguyên",
+    "MISA_ACCOUNT_EXPORT_EMPTY": "Không có dòng tra nào để xuất. Hãy đổi bộ lọc"
+  }
+}

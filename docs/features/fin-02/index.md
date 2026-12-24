@@ -18,7 +18,7 @@ Release 0 gồm 17 use case (4.1 đến 4.13, 4.15, 4.16, 4.17, 4.19), chia 11 s
 | 8 | [US-08-loai-chung-tu-va-danh-so](US-08-loai-chung-tu-va-danh-so/US-08-loai-chung-tu-va-danh-so.md) | TASK-1224, TASK-1247 | UC 4.10, 4.17; nạp sẵn Phiếu kế toán; nhãn Thiếu tệp theo ngày bật quy định (QT-46 e) | 4, 5 | DONE 24/12/2026 (TASK-1247 phần 2, đặc tả 4ff10ef): 4 case mới (H40, H41, E32, E33) PASS; chạy lại 4 case cũ PASS; tổng 114 case (36 HAPPY, 33 EDGE, 45 ERROR): 114 PASS; kế hoạch ở [plan của US-03](US-03-loai-tien-va-nguon-tien/plan.md), mục TASK-1247, phần 2. Trước đó: DONE; [TC](US-08-loai-chung-tu-va-danh-so/TC-08-loai-chung-tu-va-danh-so.md) 32 HAPPY, 30 EDGE, 45 ERROR; release 2026-12-22: 107 PASS; [plan](US-08-loai-chung-tu-va-danh-so/plan.md); issue #53 (Figma); e2e backend chưa chạy; chưa merge |
 | 9 | [US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh](US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh/US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh.md) | TASK-1225 | UC 4.11, 4.12 (trừ điền sẵn tài khoản khi lập chứng từ); nạp sẵn 56 nghiệp vụ mẫu; phần UC 4.2 nhánh 1c cho nghiệp vụ mẫu, tài khoản ngầm định | 1, 6, 8 | DONE; [TC](US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh/TC-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh.md) 24 HAPPY, 32 EDGE, 48 ERROR; release 2026-12-23: 103 PASS, 1 BYPASS (E03); [plan](US-09-nghiep-vu-mau-va-tai-khoan-ngam-dinh/plan.md); issue #55 đến #59 ở finny-tai-lieu-ba |
 | 10 | [US-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien](US-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien/US-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien.md) | TASK-1226 | UC 4.5, 4.19; nạp sẵn 174 chỉ tiêu B01, B02, B03, 155 dòng gắn và 84 dòng nối; cột và ô Chỉ tiêu lưu chuyển tiền của nghiệp vụ mẫu (UC 4.11, issue #55) | 1, 9, FIN-13 | DONE; [TC](US-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien/TC-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien.md) 35 HAPPY, 57 EDGE, 59 ERROR; release 2026-12-23: 151 PASS, chạy lại phần bị ảnh hưởng sau khi tệp dòng gắn đổi thành 155 dòng (issue #77); [plan](US-10-chi-tieu-bao-cao-va-noi-luu-chuyen-tien/plan.md); theo đặc tả bản fb1f16c và trả lời issue #63, #69 đến #74 ở finny-tai-lieu-ba (23/12/2026, đã trả lời đủ); e2e backend 1376 test pass; chưa merge |
-| 11 | Nối tài khoản sang MISA | TASK-1227 | UC 4.6 | 1, 3, 6, FIN-03 | chưa có story; chờ đặc tả v1.70 và tệp nạp sẵn về MISA |
+| 11 | [US-11-bang-tra-tai-khoan-misa-cu](US-11-bang-tra-tai-khoan-misa-cu/US-11-bang-tra-tai-khoan-misa-cu.md) | TASK-1227 | UC 4.6 theo đặc tả bản d246e9e (Bảng tra tài khoản MISA cũ): xem, tìm, lọc, sửa tài khoản Finny của dòng tra, xuất Excel, nạp sẵn 118 dòng; service tra và lưu cho màn nhập FIN-13 4.17 (chỉ backend) | 1 | DONE; [TC](US-11-bang-tra-tai-khoan-misa-cu/TC-11-bang-tra-tai-khoan-misa-cu.md) 22 HAPPY, 46 EDGE, 50 ERROR; release 2026-12-23: 113 PASS, 5 BYPASS (E27 đến E30, E32: user bỏ luật phòng hờ khi nạp sẵn), theo đặc tả bản d246e9e; [plan](US-11-bang-tra-tai-khoan-misa-cu/plan.md); issue #64 đến #68 đã trả lời; e2e backend chạy đủ 23/12/2026; chưa merge |
 
 ## Việc để lại
 
@@ -73,6 +73,17 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | --- | --- |
 | Bảng bộ đếm số chứng từ (trước gọi là `number_sequences`) và hàm cấp số, kể cả tạo quy tắc đang dùng gợi ý ở lần cấp số đầu tiên | UC 4.17 bước 7, QT-73, QT-74 a đến c |
 | Số thứ tự nối tiếp số đã cấp khi quy tắc cũ và mới đều Không đánh lại | QT-73 d |
+| Xuất Sổ Nhật ký chung sang MISA của FIN-13 còn đổi số hiệu tài khoản theo `misa_mapping_rules` (đặc tả cũ). Đặc tả bản d246e9e giữ số hiệu như trên version MISA và không dùng bảng tra. User chốt không sửa ở story 11 (23/12/2026). Khi FIN-13 sửa xong thì bỏ được bảng `misa_mapping_rules` và hai cột `parentId`, `status` của `misa_accounts` | QT-89 c, QT-27 c; UC 4.6 kiểm thêm 14 |
+
+### Chờ màn nhập bút toán nhập bù (FIN-13 4.17)
+
+UC 4.17 của FIN-13 chưa có trên develop (kiểm 23/12/2026). US-11 chỉ làm service tra và lưu ở backend, chưa mở route; các phần dưới đây làm cùng màn nhập.
+
+| Từ story | Việc còn thiếu | Nguồn |
+| --- | --- | --- |
+| US-11 | Màn hình kiểm gọi service tra cho từng dòng của tệp; dòng không tra được thì hiện để kế toán chọn tài khoản Finny, không báo lỗi cả tệp | UC 4.6 mục Cách FIN-13 dùng bảng tra 1, 2, kiểm thêm 4, 13; FIN-13 4.17 ngoại lệ 2e |
+| US-11 | Ô "Lưu vào bảng tra" chọn sẵn, gọi service lưu khi lập bút toán Nháp; câu nhắc khi chọn tài khoản riêng của một pháp nhân; lần nhập sau điền sẵn tài khoản Finny của dòng tra | QT-30 g, UC 4.6 ngoại lệ 3d, kiểm thêm 5 đến 8, 15; FIN-13 4.17 ngoại lệ 2s |
+| US-11 | Nhắc 2i cần biết tài khoản Finny ứng với tài khoản MISA cũ nào (cột "Tài khoản MISA cũ (Thông tư 133)" của tệp tài khoản, kể cả giá trị theo cấp trên). US-11 chỉ dùng cột này để tính dữ liệu nạp sẵn, không lưu vào database | FIN-13 4.17 ngoại lệ 2i, kiểm thêm 18, 26 |
 
 ### Chưa làm theo chốt của user
 
@@ -85,7 +96,6 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | Từ story | Việc còn thiếu | Làm ở |
 | --- | --- | --- |
 | US-01 | Ngừng dùng và xóa bị chặn khi danh mục khác còn dùng tài khoản (UC 4.2 nhánh 1c) | Mỗi story tạo danh mục trỏ tới tài khoản (3, 6, 9, 11). Story 10 không làm phần ngừng dùng: dòng gắn chỉ tiêu và dòng nối không chặn ngừng dùng tài khoản, xóa vẫn chặn bằng câu 3a (BA trả lời issue #72 ở finny-tai-lieu-ba, 23/12/2026) |
-| US-01 | Cột Tài khoản MISA trên cây và trong tệp Excel, giá trị Chưa chọn, Không chuyển (UC 4.1 bước 2, 6, nhánh 2a); các quy tắc chuyển sang MISA trong chi tiết tài khoản (bước 5) | Story 11 |
 
 ### Chờ BA cập nhật đặc tả FIN-02
 

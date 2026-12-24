@@ -640,6 +640,25 @@ export const EApiErrorCode = {
   ProjectSubItemInUse: 'PROJECT_SUB_ITEM_IN_USE',
   /** QT-93 e (mentions: name, status). */
   ProjectSubItemStatusChanged: 'PROJECT_SUB_ITEM_STATUS_CHANGED',
+  // FIN-02 lookup of old MISA accounts (UC 4.6). `mentions` are named on each code.
+  /** 3b, in `fieldErrors` (mentions: the code of the row). */
+  MisaAccountFinnyRequired: 'MISA_ACCOUNT_FINNY_REQUIRED',
+  /**
+   * 3a, in `fieldErrors`. `mentions`: the code chosen, then the account to choose instead when there
+   * is one (issue #65); empty when the working company does not see the account.
+   */
+  MisaAccountFinnyUnusable: 'MISA_ACCOUNT_FINNY_UNUSABLE',
+  /**
+   * MSG-CHUNG-02. `mentions`: the code of the row, who changed it, their role at the working company
+   * (empty when several or none), when (ISO date-time).
+   */
+  MisaAccountChanged: 'MISA_ACCOUNT_CHANGED',
+  /** MSG-CHUNG-03. `mentions`: the code of the row, when (ISO date-time). */
+  MisaAccountChangedByYou: 'MISA_ACCOUNT_CHANGED_BY_YOU',
+  /** QT-27 b, QT-93 h: the list of old MISA accounts is seeded and never changes. */
+  MisaAccountLocked: 'MISA_ACCOUNT_LOCKED',
+  /** Bước 5: no row under the filter. */
+  MisaAccountExportEmpty: 'MISA_ACCOUNT_EXPORT_EMPTY',
   /**
    * FIN-21 4.9 1a: the same change of the record already waits (QT-37.7). `mentions`: the
    * `EApprovalTargetType` of the record, its label (MSG-CHUNG-09).

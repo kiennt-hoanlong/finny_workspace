@@ -33,6 +33,12 @@ export const CATALOG_GROUPS: ICatalogGroup[] = [
         path: APP_PATHS.accounts,
         viewModule: EAuditModule.Fin02,
       },
+      {
+        id: 'misaAccounts',
+        labelKey: 'catalog.entry.misaAccounts',
+        path: APP_PATHS.misaAccounts,
+        viewModule: EAuditModule.Fin02,
+      },
     ],
   },
   {

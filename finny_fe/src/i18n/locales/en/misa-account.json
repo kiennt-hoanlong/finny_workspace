@@ -1,0 +1,79 @@
+{
+  "page": {
+    "title": "Old MISA account lookup",
+    "breadcrumb": "Breadcrumb",
+    "catalog": "Catalogs",
+    "missing": "{{count}} rows without a Finny account",
+    "noneMissing": "Every row has a Finny account"
+  },
+  "column": {
+    "code": "Old MISA account",
+    "name": "Old MISA account name",
+    "finnyCode": "Finny account",
+    "finnyName": "Finny account name",
+    "editedBy": "Changed by",
+    "editedAt": "Changed at",
+    "actions": "Actions"
+  },
+  "label": {
+    "missing": "No Finny account yet"
+  },
+  "filter": {
+    "search": "Search by account code or name",
+    "show": "Show:",
+    "ALL": "All",
+    "MISSING": "No Finny account yet",
+    "EDITED": "Changed"
+  },
+  "empty": "No matching account. Change the search or the filter",
+  "action": {
+    "edit": "Edit",
+    "editRow": "Edit lookup row {{code}}",
+    "export": "Export to Excel",
+    "save": "Save",
+    "cancel": "Cancel",
+    "reload": "Reload"
+  },
+  "dialog": {
+    "title": "Edit lookup row of old MISA account {{code}}",
+    "account": "Finny account",
+    "hint": "Only shared accounts in use without child accounts are listed",
+    "accountCode": "Code",
+    "accountName": "Account name",
+    "noAccount": "No account found",
+    "loading": "Loading accounts…"
+  },
+  "notice": {
+    "saved": "Old MISA account {{code}} now looks up Finny account {{finny}}",
+    "exported": "Exported {{count}} lookup rows to Excel"
+  },
+  "pagination": {
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows/page",
+    "total": "Total: {{total}}"
+  },
+  "export": {
+    "sheet": "Old MISA account lookup",
+    "company": "Company",
+    "exportedAt": "Exported at",
+    "exportedBy": "Exported by",
+    "fileName": "old-misa-account-lookup-{{day}}.xlsx"
+  },
+  "error": {
+    "exportFailed": "The file could not be exported. Try again",
+    "connectionLost": "Cannot reach Finny. Nothing was saved. Check the network, then press Save again",
+    "loadFailed": "Cannot reach Finny. Check the network, then press Reload",
+    "workingCompanyChanged": "You switched to another company. Open the form again at the company to save in",
+    "MISA_ACCOUNT_FINNY_REQUIRED": "Row {{code}} has no Finny account. Choose a Finny account",
+    "MISA_ACCOUNT_FINNY_UNUSABLE": "Finny account {{code}} cannot be used. Choose an account in use without child accounts",
+    "MISA_ACCOUNT_FINNY_UNUSABLE_SUBSTITUTE": "Finny account {{code}} cannot be used. Choose an account in use without child accounts, such as {{substitute}}",
+    "MISA_ACCOUNT_CHANGED": "The lookup row of old MISA account {{code}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "MISA_ACCOUNT_CHANGED_NO_ROLE": "The lookup row of old MISA account {{code}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "MISA_ACCOUNT_CHANGED_BY_YOU": "You just changed the lookup row of old MISA account {{code}} in another browser tab at {{time}}. Reload the page to see the latest version",
+    "MISA_ACCOUNT_LOCKED": "This entry is locked or built in and cannot be changed. Leave it as it is",
+    "MISA_ACCOUNT_EXPORT_EMPTY": "No lookup row to export. Change the filter"
+  }
+}

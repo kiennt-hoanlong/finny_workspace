@@ -239,6 +239,7 @@
     },
     "entry": {
       "accounts": "Chart of accounts",
+      "misaAccounts": "Old MISA account lookup",
       "fiscalYears": "Years and periods",
       "accountingPolicies": "Accounting policies",
       "currencies": "Currencies",

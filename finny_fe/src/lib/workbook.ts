@@ -25,6 +25,16 @@ export const textCell = (text?: string | null): Cell => ({
   format: TEXT_FORMAT,
 });
 
+/** What Excel would read as a formula. */
+const FORMULA_START = /^[=+\-@]/;
+
+/**
+ * A text someone typed, such as a name: one that looks like a formula gets an apostrophe before it,
+ * so Excel never runs it (FIN-02 QT-89 p).
+ */
+export const typedTextCell = (text?: string | null): Cell =>
+  textCell(text && FORMULA_START.test(text) ? `'${text}` : text);
+
 /**
  * Hands the workbook to the browser as a download named `fileName`. Rejects when the file
  * cannot be written: the caller says so.

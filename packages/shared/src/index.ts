@@ -31,6 +31,7 @@ export * from './journal-entry-api';
 export * from './journal-entry-detail';
 export * from './ledger-api';
 export * from './ledger-check';
+export * from './misa-account';
 export * from './misa-export';
 export * from './misa-mapping';
 export * from './numbering';

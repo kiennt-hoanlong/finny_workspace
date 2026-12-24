@@ -107,7 +107,7 @@ const wordOf = <T>(
   return word;
 };
 
-/** The 16 columns the chart reads; the file has two more for the MISA mapping. */
+/** The 16 columns the chart reads; the 17th is for the old MISA accounts (`misa-account-seed.rules`). */
 const CHART_COLUMNS = 16;
 
 const cell = (fields: readonly string[], column: number): string => fields[column]?.trim() ?? '';
@@ -142,7 +142,7 @@ const toAccount = (fields: string[], header: string[]): Omit<ISeedAccount, 'leve
 /**
  * The rows of the file under its header, parents before children. The level comes from the parent
  * chain; a child gets every dimension its parent tracks (QT-08), and `inherited` lists where the
- * file left one off. The two MISA columns belong to the MISA mapping (story 11).
+ * file left one off.
  */
 export const toSeedAccounts = (
   rows: string[][],

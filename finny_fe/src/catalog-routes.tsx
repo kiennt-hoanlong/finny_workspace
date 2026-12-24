@@ -11,6 +11,7 @@ import {
   EXPENSE_CATALOG_ROUTES,
   FiscalYearPeriodsPage,
   FiscalYearsPage,
+  MisaAccountsPage,
   NumberingRulesPage,
   ReportLinesPage,
   SampleEntriesPage,
@@ -24,6 +25,8 @@ import type { RouteObject } from 'react-router';
 export const catalogRoutes: RouteObject[] = [
   // FIN-02 UC 4.1, 4.2.
   { path: ACCOUNTS_PATH, element: <AccountsPage /> },
+  // FIN-02 UC 4.6.
+  { path: APP_PATHS.misaAccounts, element: <MisaAccountsPage /> },
   // FIN-02 UC 4.13, 4.16.
   { path: APP_PATHS.currencies, element: <CurrenciesPage /> },
   { path: APP_PATHS.cashSources, element: <CashSourcesPage /> },
