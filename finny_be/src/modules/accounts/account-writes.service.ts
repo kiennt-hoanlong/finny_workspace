@@ -1,5 +1,6 @@
 import {
   ACCOUNT_TRACKING_FIELDS,
+  ALWAYS_POSTABLE_ACCOUNT_CODE,
   composePermissionCode,
   EAccountScope,
   EApiErrorCode,
@@ -414,6 +415,10 @@ export class AccountWritesService {
     }
     return writeBehindRowLock(this.prisma, (tx, readBooks) =>
       save(tx, async (parent) => {
+        // It takes entries with children too (QT-64), so 4d has nothing to warn about.
+        if (parent.code === ALWAYS_POSTABLE_ACCOUNT_CODE) {
+          return;
+        }
         await lockRow(tx, 'accounts', parent.id);
         const hasEntries = await readBooks((books) =>
           this.usage.hasLiveEntry(books, { accountId: parent.id }, ownerId ?? undefined),

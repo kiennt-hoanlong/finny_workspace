@@ -204,6 +204,56 @@ describe('A child account under an account in use (e2e)', () => {
       );
     });
 
+    /** The contributed capital, credited by a posted entry. */
+    const openCapital = async (code: string, parentId?: string) => {
+      const capital = await app.prisma.account.create({
+        data: {
+          code,
+          name: `Vốn ${code}`,
+          level: parentId ? 2 : 1,
+          type: 'EQUITY',
+          balanceNature: 'CREDIT',
+          parentId,
+        },
+      });
+      const entry = () =>
+        entryOf(books, [
+          lineOf(expense, { debit: 4_000_000 }),
+          lineOf(capital, { credit: 4_000_000 }),
+        ]);
+      const reply = await api.create({ ...entry(), post: true });
+      expect(savedJournalEntrySchema.parse(reply.data).postResult).toMatchObject({ posted: true });
+      return { capital, entry };
+    };
+
+    it('E104 asks nothing under 4111, which still takes entries (issue #107)', async () => {
+      const { capital, entry } = await openCapital('4111');
+
+      const unruled = await add(capital, '41113', { acknowledgeMissingRegulation: undefined });
+      expect(unruled.code).toBe(EApiErrorCode.AccountRegulationMissing);
+      expect((await add(capital, '41113')).status).toBe(201);
+
+      const again = await api.create({ ...entry(), post: true });
+      expect(savedJournalEntrySchema.parse(again.data).postResult).toMatchObject({
+        posted: true,
+        issues: [],
+      });
+    });
+
+    it('E105 still asks under a child of 4111', async () => {
+      const { id } = await app.prisma.account.create({
+        data: { code: '4111', name: 'Vốn góp', level: 1, type: 'EQUITY', balanceNature: 'CREDIT' },
+      });
+      const { capital } = await openCapital('41111', id);
+
+      await expectRefused(
+        await add(capital, '411111'),
+        capital,
+        EApiErrorCode.AccountParentHasEntries,
+        ['41111', '411111'],
+      );
+    });
+
     const holdLog = (tx: Prisma.TransactionClient) =>
       tx.$queryRaw`SELECT "id" FROM "audit_log_head" FOR UPDATE`;
 

@@ -709,7 +709,7 @@ sequenceDiagram
     else Dữ liệu hợp lệ
         F->>S: Hỏi tài khoản cấp trên đã có bút toán chưa, kể cả Nháp, trừ Đã hủy
         Note over F,S: Tài khoản con dùng chung: xét mọi pháp nhân.<br/>Tài khoản con riêng: chỉ xét pháp nhân đó
-        opt Đã có bút toán (4d)
+        opt Đã có bút toán, trừ 4111 vì có tài khoản con vẫn ghi được (4d, QT-64)
             F-->>U: Hỏi "Vẫn thêm?" (QT-09 b)
             alt Chọn Không
                 F-->>U: Ở lại biểu mẫu, không lưu
