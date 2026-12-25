@@ -545,7 +545,10 @@ describe('the working company in the app frame', () => {
     );
     const recordRead = ({ request }: { request: Request }): void => {
       const { pathname } = new URL(request.url);
-      if (isSwitched && request.method === 'GET' && pathname.includes('/partner')) {
+      // The account button of the frame counts what waits for the user at every company, on any page
+      // and without a cell (FIN-01 UC 4.2): not a read of the page left, and never refused.
+      const isFrameRead = pathname.endsWith('/partner-code-changes/waiting-for-me');
+      if (isSwitched && request.method === 'GET' && pathname.includes('/partner') && !isFrameRead) {
         readsAfterSwitch.push(pathname);
       }
     };

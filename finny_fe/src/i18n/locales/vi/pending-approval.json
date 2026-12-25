@@ -1,0 +1,39 @@
+{
+  "title": "Đề nghị chờ tôi duyệt",
+  "count": "{{count}} đề nghị",
+  "description": "Đề nghị đang chờ bạn duyệt theo vai trò của bạn ở từng pháp nhân. Cũ nhất ở trên.",
+  "listTitle": "Đề nghị",
+  "oldestFirst": "Cũ nhất ở trên",
+  "kind": "Loại",
+  "company": "Pháp nhân",
+  "submittedBy": "Người gửi",
+  "submittedAt": "Thời điểm gửi",
+  "daysWaiting": "Số ngày đã chờ",
+  "content": "Nội dung",
+  "hint": "Bấm nội dung của một dòng để mở đề nghị.",
+  "empty": "Không có đề nghị nào chờ bạn duyệt",
+  "filterKind": "Loại",
+  "filterCompany": "Pháp nhân",
+  "menuCount": "Đề nghị chờ tôi duyệt ({{count}})",
+  "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc",
+  "filterAll": "Tất cả",
+  "kindName": {
+    "payroll-account": "Đổi tài khoản nhận lương",
+    "partner-code": "Đổi mã đối tác"
+  },
+  "payrollContent": "{{code}} {{name}}",
+  "codeChangeContent": "{{oldCode}} → {{newCode}} · {{partner}}",
+  "loadFailed": {
+    "payroll-account": "Chưa tải được đề nghị đổi tài khoản nhận lương",
+    "partner-code": "Chưa tải được yêu cầu đổi mã đối tác"
+  },
+  "accountBadge": "{{count}} đề nghị chờ tôi duyệt",
+  "pagination": {
+    "total": "Tổng số: {{total}}",
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối",
+    "pageSize": "Số dòng mỗi trang"
+  }
+}

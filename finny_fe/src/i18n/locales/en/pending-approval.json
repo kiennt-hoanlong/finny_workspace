@@ -1,0 +1,39 @@
+{
+  "title": "Requests waiting for me",
+  "count": "{{count}} requests",
+  "description": "Requests waiting for your approval through your roles at each legal entity. Oldest first.",
+  "listTitle": "Requests",
+  "oldestFirst": "Oldest first",
+  "kind": "Kind",
+  "company": "Legal entity",
+  "submittedBy": "Sent by",
+  "submittedAt": "Sent at",
+  "daysWaiting": "Days waiting",
+  "content": "Content",
+  "hint": "Click the content of a row to open the request.",
+  "empty": "No requests are waiting for you",
+  "filterKind": "Kind",
+  "filterCompany": "Legal entity",
+  "menuCount": "Requests waiting for me ({{count}})",
+  "noMatch": "No rows match the search and filters",
+  "filterAll": "All",
+  "kindName": {
+    "payroll-account": "Payroll account change",
+    "partner-code": "Partner code change"
+  },
+  "payrollContent": "{{code}} {{name}}",
+  "codeChangeContent": "{{oldCode}} → {{newCode}} · {{partner}}",
+  "loadFailed": {
+    "payroll-account": "The payroll account requests could not be loaded",
+    "partner-code": "The partner code change requests could not be loaded"
+  },
+  "accountBadge": "{{count}} requests waiting for me",
+  "pagination": {
+    "total": "Total: {{total}}",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "pageSize": "Rows per page"
+  }
+}

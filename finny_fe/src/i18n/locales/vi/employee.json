@@ -221,25 +221,6 @@
     "password": "Mật khẩu của bạn",
     "passwordHint": "Nhập lại mật khẩu của bạn để xác nhận"
   },
-  "pendingApprovals": {
-    "title": "Đề nghị chờ tôi duyệt",
-    "count": "{{count}} đề nghị",
-    "description": "Đề nghị đang chờ bạn duyệt theo vai trò của bạn ở từng pháp nhân. Cũ nhất ở trên.",
-    "listTitle": "Đề nghị",
-    "oldestFirst": "Cũ nhất ở trên",
-    "kind": "Loại",
-    "company": "Pháp nhân",
-    "submittedBy": "Người gửi",
-    "submittedAt": "Thời điểm gửi",
-    "daysWaiting": "Số ngày đã chờ",
-    "content": "Nội dung",
-    "kindLabel": "Đổi tài khoản nhận lương",
-    "hint": "Bấm một dòng để mở hộp duyệt.",
-    "empty": "Không có đề nghị nào chờ bạn duyệt",
-    "filterKind": "Loại",
-    "filterCompany": "Pháp nhân",
-    "menuCount": "Đề nghị chờ tôi duyệt ({{count}})"
-  },
   "done": {
     "saved": "Đã lưu hồ sơ nhân viên {{code}}",
     "resignationSaved": "Đã lưu ngày nghỉ việc {{date}} của {{code}}",

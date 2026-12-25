@@ -35,6 +35,10 @@ Chỉ sửa `finny_fe`. Không đổi API, quyền, schema, migration. Làm thà
 - **Chữ.** Namespace riêng `pending-approval` vì feature mới không nên đọc namespace của `employee`. Khoá mới ở cả `vi` và `en`: tên hai loại, nội dung dòng đổi mã (mã hiện tại, mã mới), câu lọc không khớp, câu báo từng loại chưa tải được, chữ của ô trang chủ, tên đọc của nút tài khoản khi có số. Câu trống và các khoá đang có chuyển nguyên văn.
 - **Tệp dùng chung và tệp trùng với task khác.** `AppHeaderAvatar` của `mindra-ui` có mặt ở mọi màn hình: số là prop tùy chọn, không truyền thì nút giữ nguyên như hiện nay; nêu rõ trong mô tả PR. TASK-1313 cũng dự kiến sửa `app-layout.tsx`, `features/auth` và locale `common`: chỉ thêm mới, không sắp xếp lại code đang có; PR nào merge sau thì rebase.
 - **Người đã nghỉ việc (dự kiến của TASK-1313).** TASK-1313 sẽ thêm cờ đã nghỉ việc vào phiên và chặn hai API này với người đó. Khung trang chịu được việc bị từ chối (R10): số là `null`, không ném lỗi. Khi cờ có trong `develop`, hook số tổng không gọi hai API nếu phiên mang cờ đó, kèm test; PR nào merge sau thì thêm phần này. Tên và dạng của cờ theo plan của TASK-1313.
+- **Theo Figma (mở lại 2026-12-25).** Dòng đổi mã ghi "DT00131 → DT00210 · Cty Minh An" (mã hiện tại, mã mới, tên đối tác) và là liên kết. Các ô lọc nằm cùng một hàng. "Số ngày đã chờ" căn phải. Nút tài khoản có huy hiệu số đỏ ở góc trên bên phải. Khung 736:362217 cũng vẽ ô trang chủ cho PR 2: tiêu đề "Đề nghị chờ tôi duyệt (2)", dòng "2 đề nghị", dòng tên các loại.
+- **Giao tiếp với khung ô trang chủ (PR 2, dự kiến của TASK-1323, tên có thể đổi).** Feature này viết một hook trả `IHomeTile | null` (`null` khi không có đề nghị); `home-page.tsx` thêm một dòng gọi hook và một phần tử vào `sortHomeTiles([...])` của `@/features/home`. Không đụng bảng ô theo vai trò. Chờ PR khung merge.
+- **Màn hình hẹp (dưới 1280 px)** ẩn hai cột "Người gửi" và "Số ngày đã chờ", giữ nguyên cách hiện của màn hình cũ; các cột còn lại và liên kết vẫn đủ.
+- **Câu gợi ý dưới bảng** đổi thành "Bấm nội dung của một dòng để mở đề nghị", vì dòng đổi mã mở trang yêu cầu chứ không mở hộp duyệt.
 
 ## Nguyên nhân lỗi
 

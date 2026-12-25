@@ -13,7 +13,7 @@ import {
   UserMenu,
   WorkingCompanyNotice,
 } from '@/features/auth';
-import { PendingApprovalsMenuItem } from '@/features/employee';
+import { PendingApprovalsMenuItem, usePendingApprovalCount } from '@/features/pending-approval';
 import { AppHeader, BREAKPOINT_QUERIES, SidebarDrawer, useMediaQuery } from '@mindra-ui';
 
 import styles from './app-layout.module.css';
@@ -27,9 +27,10 @@ import type { TSidebarMode } from '@mindra-ui';
  * working company. Above the page go the notices of the login and of the working company.
  */
 export const AppLayout = () => {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'pendingApproval']);
   const location = useLocation();
   const modules = useSidebarModules();
+  const approvalCount = usePendingApprovalCount();
   const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
   const [chosenMode, setChosenMode] = useState<TSidebarMode>();
@@ -38,6 +39,13 @@ export const AppLayout = () => {
 
   const mode = chosenMode ?? (isDesktop ? 'expanded' : 'collapsed');
   const isDrawerOpen = !isTablet && drawerLocationKey === location.key;
+
+  const approvalBadge = approvalCount
+    ? {
+        count: approvalCount,
+        label: t('accountBadge', { ns: 'pendingApproval', count: approvalCount }),
+      }
+    : undefined;
 
   return (
     <div className={styles.frame}>
@@ -57,7 +65,7 @@ export const AppLayout = () => {
           menuLabel={t('sidebar.open')}
           onMenuClick={isTablet ? undefined : () => setDrawerLocationKey(location.key)}
           account={
-            <UserMenu>
+            <UserMenu badge={approvalBadge}>
               <PendingApprovalsMenuItem />
             </UserMenu>
           }

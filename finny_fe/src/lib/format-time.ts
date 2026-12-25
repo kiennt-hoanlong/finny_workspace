@@ -29,6 +29,13 @@ export const getVnTodayIso = (now = new Date()): string => {
   return `${year}-${month}-${day}`;
 };
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Calendar days in Vietnam time from `moment` to `now`: 1 once its midnight has passed. */
+export const getVnDaysSince = (moment: Date, now = new Date()): number =>
+  // Two ISO days are read as midnights in UTC, so whole days lie between them.
+  (Date.parse(getVnTodayIso(now)) - Date.parse(getVnTodayIso(moment))) / MS_PER_DAY;
+
 /**
  * A moment as the books write it: the day, then the time on the 24-hour clock, in Vietnam time:
  * `05/01/2027 09:00`.
