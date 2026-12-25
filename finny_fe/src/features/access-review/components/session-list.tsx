@@ -1,10 +1,11 @@
+import { ESessionState } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { isApiError } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
 import { formatReviewTime, getEndSessionErrorTextKey } from '../format';
-import { useReviewSessionsQuery, useSessionsParams } from '../hooks';
+import { useReviewSessionsQuery, useSessionsParams, useSessionUserFilter } from '../hooks';
 import { toSessionReviewQuery } from '../search-params';
 import { useEndReviewSession } from '../use-end-review-session';
 import styles from './access-review.module.css';
@@ -23,23 +24,32 @@ import type { IReviewListProps } from '../types';
 export const SessionList = ({ loading, renderError }: IReviewListProps) => {
   const { t } = useTranslation(['accessReview', 'common']);
   const [params, setParams] = useSessionsParams();
-  const query = useReviewSessionsQuery(toSessionReviewQuery(params));
+  const { usersQuery, selectedUser, isAwaitingUsers } = useSessionUserFilter();
+  const query = useReviewSessionsQuery(toSessionReviewQuery(params, selectedUser?.id), {
+    isEnabled: !isAwaitingUsers,
+  });
   const end = useEndReviewSession();
   const labels = useSessionLabels();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
+  // A list waiting for the people fails with them, and tries them again.
+  const neededQuery = isAwaitingUsers ? usersQuery : query;
+  if (neededQuery.isError) {
+    const { error: loadError } = neededQuery;
+    const requestId = isApiError(loadError) ? loadError.requestId : undefined;
     return renderError({
       onRetry: () => {
-        void query.refetch();
+        void neededQuery.refetch();
       },
       requestId,
     });
   }
+  if (isAwaitingUsers || query.data === undefined) return loading;
 
   const { items, meta } = query.data;
+  // An empty list kept from the filter before would be told with the sentence of the new one.
+  if (query.isPlaceholderData && items.length === 0) return loading;
   const { ended, error } = end;
+  const isFiltered = selectedUser !== undefined || params.state !== ESessionState.Open;
 
   return (
     <>
@@ -60,7 +70,9 @@ export const SessionList = ({ loading, renderError }: IReviewListProps) => {
             <SessionCardList onEnd={end.requestEnd} sessions={items} />
           </>
         ) : (
-          <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('sessions.empty')}</p>
+          <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
+            {t(isFiltered ? 'sessions.emptyFiltered' : 'sessions.empty')}
+          </p>
         )}
         <ReviewPagination
           meta={meta}

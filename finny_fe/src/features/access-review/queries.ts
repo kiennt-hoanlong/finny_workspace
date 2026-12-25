@@ -5,6 +5,7 @@ import {
   getAccessReviewFilters,
   getReviewLoginAttempts,
   getReviewSessions,
+  getSessionReviewFilters,
 } from './api';
 
 import type {
@@ -20,6 +21,8 @@ export const accessReviewKeys = {
   filters: () => [...accessReviewKeys.all, 'filters'] as const,
   sessions: () => [...accessReviewKeys.all, 'sessions'] as const,
   sessionList: (query: ISessionReviewQuery) => [...accessReviewKeys.sessions(), query] as const,
+  /** Apart from `sessions()`: ending a session does not read the people again. */
+  sessionFilters: () => [...accessReviewKeys.all, 'session-filters'] as const,
   attempts: (query: ILoginAttemptReviewQuery) =>
     [...accessReviewKeys.all, 'login-attempts', query] as const,
 };
@@ -40,6 +43,11 @@ export const reviewSessionsOptions = (query: ISessionReviewQuery) =>
     queryKey: accessReviewKeys.sessionList(query),
     queryFn: async () => getReviewSessions(query),
   });
+
+export const sessionReviewFiltersOptions = queryOptions({
+  queryKey: accessReviewKeys.sessionFilters(),
+  queryFn: getSessionReviewFilters,
+});
 
 export const reviewLoginAttemptsOptions = (query: ILoginAttemptReviewQuery) =>
   queryOptions({

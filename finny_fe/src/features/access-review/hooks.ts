@@ -8,6 +8,7 @@ import {
   accessReviewOptions,
   reviewLoginAttemptsOptions,
   reviewSessionsOptions,
+  sessionReviewFiltersOptions,
 } from './queries';
 import { accessReviewSearchParams, sessionsSearchParams } from './search-params';
 
@@ -40,8 +41,31 @@ export const usePrintAccessReviewMutation = () =>
 /** Tab, page and filters of the "Phiên đăng nhập" page, kept in the URL. */
 export const useSessionsParams = () => useQueryStates(sessionsSearchParams);
 
-export const useReviewSessionsQuery = (query: ISessionReviewQuery) =>
-  useQuery({ ...reviewSessionsOptions(query), placeholderData: keepPreviousData });
+/**
+ * The person the sessions are filtered by, for the toolbar and the list alike. A `userId` of the
+ * URL that is nobody the viewer may choose counts as no filter, so while the URL has one and the
+ * people are not loaded (`isAwaitingUsers`), what to list is not known yet.
+ */
+export const useSessionUserFilter = () => {
+  const [{ userId }] = useSessionsParams();
+  const usersQuery = useQuery(sessionReviewFiltersOptions);
+  const users = usersQuery.data?.users;
+  return {
+    usersQuery,
+    selectedUser: users?.find(({ id }) => id === userId),
+    isAwaitingUsers: userId !== null && users === undefined,
+  };
+};
+
+export const useReviewSessionsQuery = (
+  query: ISessionReviewQuery,
+  { isEnabled }: { isEnabled: boolean },
+) =>
+  useQuery({
+    ...reviewSessionsOptions(query),
+    enabled: isEnabled,
+    placeholderData: keepPreviousData,
+  });
 
 export const useReviewLoginAttemptsQuery = (query: ILoginAttemptReviewQuery) =>
   useQuery({ ...reviewLoginAttemptsOptions(query), placeholderData: keepPreviousData });

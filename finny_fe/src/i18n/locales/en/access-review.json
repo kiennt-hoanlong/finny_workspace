@@ -65,7 +65,12 @@
     "filter": {
       "all": "All",
       "state": "Status",
-      "stateValue": "Status: {{value}}"
+      "stateValue": "Status: {{value}}",
+      "user": "User",
+      "userValue": "User: {{value}}",
+      "userName": "Full name",
+      "userEmail": "Email",
+      "userEmpty": "No matching user. Try another keyword"
     },
     "column": {
       "user": "User",
@@ -93,6 +98,7 @@
     "summary": "{{company}} · IP {{ip}} · started {{startedAt}} · expires {{endsBy}}",
     "summaryWithoutIp": "{{company}} · started {{startedAt}} · expires {{endsBy}}",
     "empty": "No open sessions",
+    "emptyFiltered": "No rows match the search and filters",
     "end": "End",
     "endMenu": "End the session of {{name}}",
     "endSession": "End this session",

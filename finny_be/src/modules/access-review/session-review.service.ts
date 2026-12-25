@@ -7,6 +7,7 @@ import {
   EPermissionAction,
   ESessionState,
   IReviewSession,
+  ISessionReviewFilters,
   ISessionReviewQuery,
   ISessionsEnded,
   hasPermission,
@@ -59,7 +60,11 @@ export class SessionReviewService {
       this.findReviewedUserIds(user, 'change'),
       this.canEnd(user),
     ]);
-    const { sessions, total } = await this.sessions.findPageOf(userIds, query.state, {
+    // The filter only narrows the scope. Someone out of it gives an empty list, as nobody does: a
+    // refusal would tell that the account exists.
+    const { userId } = query;
+    const askedIds = userId === undefined ? userIds : userIds.filter((id) => id === userId);
+    const { sessions, total } = await this.sessions.findPageOf(askedIds, query.state, {
       skip: (query.page - 1) * query.limit,
       take: query.limit,
     });
@@ -79,6 +84,17 @@ export class SessionReviewService {
       canEnd: canEnd && session.state === ESessionState.Open && endable.includes(session.userId),
     }));
     return new PaginatedResult(items, total, query);
+  }
+
+  /** The people the list can be filtered by: the very ones whose sessions it shows. */
+  async findFilters(user: IAuthUser): Promise<ISessionReviewFilters> {
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: await this.findReviewedUserIds(user) } },
+      select: { id: true, name: true, email: true },
+    });
+    // Sorted here: the collation of the database may put Đ and accented letters after Z.
+    users.sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.email.localeCompare(b.email));
+    return { users };
   }
 
   /** "Kết thúc" on one open session (H28). The caller's own one ends like a logout (K1c). */

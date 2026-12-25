@@ -49,6 +49,9 @@ const renderSessions = (rows: IReviewSession[] = [otherSession, ownSession], sea
   const ended: string[] = [];
   let logouts = 0;
   server.use(
+    http.get('*/api/backend/access-review/sessions/filters', () =>
+      HttpResponse.json({ success: true, data: { users: [] } }),
+    ),
     http.get('*/api/backend/access-review/sessions', ({ request }) => {
       requests.push(new URL(request.url).searchParams);
       return HttpResponse.json(envelope(rows));

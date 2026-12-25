@@ -16,6 +16,7 @@ import type {
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
+  ISessionReviewFilters,
 } from '@finny/shared';
 
 export const accessReviewRowSchema = z.object({
@@ -58,6 +59,10 @@ export const reviewSessionSchema = z.object({
 }) satisfies z.ZodType<IReviewSession>;
 
 export const reviewSessionPageSchema = paginatedSchema(reviewSessionSchema);
+
+export const sessionReviewFiltersSchema = z.object({
+  users: z.array(z.object({ id: z.string(), name: z.string(), email: z.string() })),
+}) satisfies z.ZodType<ISessionReviewFilters>;
 
 export const reviewLoginAttemptSchema = z.object({
   id: z.string(),

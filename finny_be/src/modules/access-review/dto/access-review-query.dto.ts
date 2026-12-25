@@ -66,6 +66,11 @@ export class AccessReviewQueryDto extends ReviewPageQueryDto implements IAccessR
 }
 
 export class SessionReviewQueryDto extends ReviewPageQueryDto implements ISessionReviewQuery {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Only the sessions of this user' })
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+
   @ApiPropertyOptional({ enum: ESessionState, description: 'Left out: every state' })
   @IsOptional()
   @IsEnum(ESessionState)

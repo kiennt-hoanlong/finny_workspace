@@ -7,6 +7,7 @@ import {
   accessReviewPageSchema,
   reviewLoginAttemptPageSchema,
   reviewSessionPageSchema,
+  sessionReviewFiltersSchema,
 } from './schemas';
 
 import type {
@@ -16,6 +17,7 @@ import type {
   ILoginAttemptReviewQuery,
   IReviewLoginAttempt,
   IReviewSession,
+  ISessionReviewFilters,
   ISessionReviewQuery,
 } from '@finny/shared';
 
@@ -63,6 +65,10 @@ export const getReviewSessions = async (
   query: ISessionReviewQuery,
 ): Promise<IPaginatedResponse<IReviewSession>> =>
   apiClient(`/access-review/sessions${toQueryString(query)}`, reviewSessionPageSchema);
+
+/** Everyone whose sessions the viewer sees, for the user filter. */
+export const getSessionReviewFilters = async (): Promise<ISessionReviewFilters> =>
+  apiClient('/access-review/sessions/filters', sessionReviewFiltersSchema);
 
 export const endReviewSession = async (id: string): Promise<void> =>
   apiClient(`/access-review/sessions/${encodeURIComponent(id)}/end`, emptyResponseSchema, {

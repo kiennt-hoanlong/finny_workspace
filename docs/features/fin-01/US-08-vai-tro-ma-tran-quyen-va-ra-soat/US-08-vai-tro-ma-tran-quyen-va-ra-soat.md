@@ -9,9 +9,9 @@ user_story:
     sequence: "docs/product/release-0/fin-01/sequences.md#7-gán-và-gỡ-vai-trò, #8-lưu-ma-trận-quyền, #18-vai-trò-xem-báo-cáo, #19-rà-soát-quyền-phiên-và-lượt-đăng-nhập"
     rules: "FIN-01 QT-02, QT-03b, QT-06, QT-07, QT-10, QT-11, QT-11a, QT-16, QT-24, QT-25, QT-26, QT-27, QT-27a, QT-29 đến QT-34, QT-36, QT-36c, QT-39, QT-40, QT-41, QT-43.4, QT-43.7, QT-45.1, QT-45.3, QT-46; Bảng 3.1, 3.1a, 3.3a, 3.6, 3.8, 4.11 đến 4.11e"
     figma: "382:1183, 382:1199, 382:1215, 382:1231"
-  tasky: TASK-1137, TASK-1236, TASK-1311
+  tasky: TASK-1137, TASK-1236, TASK-1311, TASK-1318
   in_scope: "UC 4.9 gán và gỡ vai trò trên trang chi tiết người dùng (mọi nhánh 3a đến 3i, G1a đến G3a); UC 4.10 ghi chú của vai trò Xem báo cáo trên dòng vai trò; UC 4.11 xem chín vai trò, sửa tên và mô tả, bật tắt ô của ma trận quyền kèm tóm tắt và nhập lại mật khẩu; UC 4.12 bảng rà soát quyền kèm các loại dòng cần chú ý, lọc, in, tab Phiên đăng nhập, tab Lượt đăng nhập, kết thúc một phiên và kết thúc tất cả phiên của một người. Cả backend và frontend, thêm các tab Vai trò và quyền, Rà soát quyền, Phiên đăng nhập vào thanh tab Quản trị."
-  out_of_scope: "Báo cáo ngoại lệ hằng tháng (QT-46 phần báo cáo, việc chạy theo giờ: US-09). Tin Lark cho người giữ vai trò Quản trị khi người giữ quỹ mất điều kiện (G3b, QT-37.3) và dòng cần chú ý 'Người giữ quỹ không còn đủ điều kiện': cần nguồn tiền (FIN-10, Release 1) và Lark (TASK-1149). Số liệu sổ và báo cáo theo QT-26 ở bước 4 của 4.10 (FIN-13, FIN-21). Xóa phiên và lượt đăng nhập theo hạn lưu QT-49 (US-09). Tải tệp căn cứ Được kiêm nhiệm (TASK-1148). Hàng FIN-07 và các phân hệ từ Release 1. Lệnh khôi phục QT-48 (gán vai trò Tổng giám đốc). Các thay đổi của đặc tả sau bản chép local (TASK-1141 đến TASK-1149). Việc ghi lượt Qua Lark (FIN-04)."
+  out_of_scope: "Báo cáo ngoại lệ hằng tháng (QT-46 phần báo cáo, việc chạy theo giờ: US-09). Tin Lark cho người giữ vai trò Quản trị khi người giữ quỹ mất điều kiện (G3b, QT-37.3) và dòng cần chú ý 'Người giữ quỹ không còn đủ điều kiện': cần nguồn tiền (FIN-10, Release 1) và Lark (TASK-1149). Số liệu sổ và báo cáo theo QT-26 ở bước 4 của 4.10 (FIN-13, FIN-21). Xóa phiên và lượt đăng nhập theo hạn lưu QT-49 (US-09). Tải tệp căn cứ Được kiêm nhiệm (TASK-1148). Hàng FIN-07 và các phân hệ từ Release 1. Lệnh khôi phục QT-48 (gán vai trò Tổng giám đốc). Các thay đổi của đặc tả sau bản chép local (TASK-1141 đến TASK-1149). Việc ghi lượt Qua Lark (FIN-04). Bấm tiêu đề cột để sắp xếp (Bảng 3.8 bản mới, QT-29 f): các danh sách của FIN-01 chưa có, US-10 để chờ design; không làm trong TASK-1318, chờ chủ dự án quyết có mở task riêng."
   depends_on: [US-03-kiem-quyen-va-chuyen-phap-nhan, US-04-cai-dat-ban-dau-va-thong-bao, US-06-quan-ly-nguoi-dung, US-07-phap-nhan-va-phong-ban]
   acceptance_criteria:
     - "Gán vai trò (biểu đồ 7, 3a đến 3i): quản trị viên gán một hoặc nhiều vai trò cho người dùng tại một pháp nhân đang hoạt động; vai trò đã gán, cặp luôn bị cấm và Tổng giám đốc hiện mờ; cặp bất kiêm nhiệm bị chặn, trừ cặp được kiêm nhiệm ở pháp nhân có đánh dấu thì hỏi lại; không tự gán cho mình; không gán được khi hồ sơ nhân viên ở pháp nhân đó đã có ngày nghỉ việc; mọi điều kiện được kiểm lại lúc ghi, một vai trò không đạt thì không vai trò nào được gán (QT-25, QT-27, QT-36, QT-43.7, QT-45)"
@@ -22,6 +22,7 @@ user_story:
     - "Sửa vai trò (S1a, S1b): đổi tên và mô tả; tên không trống, không trùng tên vai trò khác hay tên mục menu, không phân biệt hoa thường; đổi tên thì Tổng giám đốc mọi pháp nhân nhận tin kèm tên gốc; không có nút thêm, xóa, tắt vai trò (QT-24)"
     - "Rà soát quyền (biểu đồ 19, bước 1 đến 5, 3a): bảng mỗi dòng một lần gán vai trò trong các pháp nhân người xem có quyền Xem, lọc theo pháp nhân, vai trò, trạng thái tài khoản và 'Chỉ hiện dòng cần chú ý', mở từ số người đang giữ ở 4.11 thì lọc sẵn; các dòng cần chú ý trong phạm vi được đánh dấu đúng ghi chú; bấm dòng mở trang chi tiết người dùng; In theo bộ lọc có ghi nhật ký (QT-02, QT-10, QT-36, QT-36c, QT-43.4, QT-46.6)"
     - "Phiên và lượt đăng nhập (K1a đến K1d, QT-06): tab Phiên đăng nhập và Lượt đăng nhập theo cùng phạm vi người dùng, mới nhất ở trên, 50 dòng một trang; mỗi lượt hiện cách đăng nhập (Tài khoản Finny hoặc Qua Lark) ở cột sau Người dùng, trước Kết quả, lượt ghi trước khi có cột là Tài khoản Finny; lọc lượt theo khoảng ngày, email, cách đăng nhập (Tất cả, Tài khoản Finny, Qua Lark) và kết quả, bộ lọc không mở rộng phạm vi xem; lượt của email không có tài khoản và lượt của tài khoản không còn vai trò ở pháp nhân nào chỉ người có quyền Xem tại Hoàn Long thấy; quản trị viên kết thúc một phiên đang mở hoặc mọi phiên của một người sau khi xác nhận, kết thúc phiên của mình thì như đăng xuất, kết thúc phiên của Tổng giám đốc thì Tổng giám đốc khác nhận tin; người chỉ có quyền Xem và pháp nhân ngừng hoạt động thì không có nút Kết thúc (QT-07, QT-16.2, QT-33, Bảng 3.8)"
+    - "Lọc phiên theo người dùng (TASK-1318; 4.12 luồng xem phiên bước 1): thanh lọc của tab Phiên đăng nhập có ô Người dùng đứng trước ô Trạng thái, mặc định Tất cả; gõ để tìm theo họ tên (không phân biệt dấu, chữ hoa chữ thường) hoặc email rồi chọn một người, hai người trùng họ tên phân biệt được bằng email; chỉ chọn được người trong phạm vi xem của tab, gồm cả chính người xem; danh sách chỉ còn phiên của người đã chọn, đi cùng bộ lọc Trạng thái, lọc trước khi chia trang, đổi lựa chọn thì về trang 1 và lựa chọn nằm trên URL; bộ lọc không mở rộng phạm vi xem: lọc theo người ngoài phạm vi hoặc không có thật đều ra danh sách trống như nhau; danh sách trống khi đang lọc theo người dùng hoặc trạng thái thì hiện câu trống khi lọc của Bảng 3.8, chưa lọc thì giữ câu không có phiên đang mở (QT-33, Bảng 3.8)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
     gaps:
@@ -31,7 +32,8 @@ user_story:
       - "Mẫu thông báo kiểm soát mới có gán vai trò; thiếu gỡ vai trò, lưu ma trận, đổi tên vai trò, kết thúc phiên của Tổng giám đốc"
       - "Frontend: khối vai trò trên trang chi tiết người dùng chỉ đọc; chưa có trang Vai trò và quyền, Rà soát quyền, Phiên đăng nhập"
       - "TASK-1311: danh sách lượt đăng nhập chỉ lấy lượt của người có vai trò trong phạm vi và lượt không gắn tài khoản; thiếu lượt của tài khoản không còn vai trò nào"
-    last_verified: 2026-12-24
+      - "TASK-1318: API danh sách phiên chưa nhận tham số người dùng và chưa có API trả danh sách người để chọn; thanh lọc của tab chỉ có ô Trạng thái; câu danh sách trống chưa tách đang lọc với chưa lọc"
+    last_verified: 2026-12-25
 ```
 
 ## Open questions for PO
@@ -63,4 +65,15 @@ user_story:
 8. **(đã chốt 2026-12-24, issue #106 ở finny-tai-lieu-ba) Lý do "Email không hợp lệ" chưa nằm trong năm lý do của QT-06 a, giữ hay bỏ?**
    Giữ, BA thêm vào QT-06 a. Phần chữ của lý do đầu: màn hình ghi "Sai email hoặc mật khẩu" đúng theo QT-06 a, bản tiếng Anh "Wrong email or password" (E49).
 
-Last synced: 2026-12-24
+9. **(làm theo đặc tả và Figma 2026-12-25, TASK-1318) Tab Phiên đăng nhập có bộ lọc "Người dùng" không, là kiểu ô gì?**
+   Quyết định cũ (plan, mục "Chờ design"): chưa làm, vì API danh sách phiên chưa nhận tham số người dùng. Quyết định mới, theo bug của QC: làm, vì Bảng 3.8 ghi "Lọc theo người dùng, trạng thái" (finny-tai-lieu-ba 5f69317; bản chép ở `docs/product` cũng có vế này) và Figma 736:309331 vẽ ô "Người dùng: Tất cả" đứng trước ô Trạng thái. Đặc tả không nói kiểu ô; dev làm theo Figma: ô chọn một người, BA đã xác nhận (câu hỏi 10). Câu danh sách trống tách đang lọc với chưa lọc theo Bảng 3.8 bản mới; bản chép chưa có vế này và vế "phiên của chính người xem có trong danh sách", không sửa tay bản chép. Số 6 đến 8 của mục này dành cho TASK-1311 (PR #159).
+
+10. **(đã chốt 2026-12-25, issue #111 ở finny-tai-lieu-ba) Ô lọc Người dùng cho gõ để tìm theo họ tên hoặc email, danh sách gợi ý có cột Email: có đúng ý BA không?**
+   Why it matters: Bảng 3.8 chỉ ghi "Lọc theo người dùng", không nói kiểu ô, cách tìm, hay cách phân biệt hai người trùng họ tên. Email hiện trong ô lọc là chữ mới so với đặc tả và Figma (Figma không vẽ lúc danh sách đang mở).
+   Trả lời của BA, đúng như dev đề xuất: ô chọn một người, gõ để tìm theo họ tên (không phân biệt dấu, chữ hoa chữ thường, như quy ước tìm của Bảng 3.8) hoặc email; mỗi dòng gợi ý gồm họ tên và email. Người xem vốn đã thấy email của những người này ở trang người dùng và tab Lượt đăng nhập. Danh sách gồm mọi người trong phạm vi xem của tab, kể cả tài khoản Đã khóa còn vai trò và người chưa có phiên nào.
+
+11. **(đã chốt 2026-12-25, issue #112 ở finny-tai-lieu-ba) Gõ tìm ở ô Người dùng mà không khớp ai thì ô hiện câu gì?**
+   Why it matters: đặc tả và Figma chưa có câu này; chữ hiện cho người dùng phải lấy từ đặc tả.
+   Trả lời của BA, đúng như dev đề xuất (MSG-CHUNG-12): "Không tìm thấy người dùng phù hợp. Hãy thử từ khóa khác", theo mẫu các ô chọn tài khoản, đối tác đã có trong app; bản EN "No matching user. Try another keyword".
+
+Last synced: 2026-12-25

@@ -5,6 +5,7 @@ import {
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
+  ISessionReviewFilters,
   ISessionsEnded,
 } from '@finny/shared';
 import {
@@ -37,6 +38,7 @@ import {
   AccessReviewRowResponseDto,
   ReviewLoginAttemptResponseDto,
   ReviewSessionResponseDto,
+  SessionReviewFiltersResponseDto,
   SessionsEndedResponseDto,
 } from './dto/access-review-response.dto';
 import { LoginAttemptReviewService } from './login-attempt-review.service';
@@ -103,6 +105,13 @@ export class AccessReviewController {
     @Query() query: SessionReviewQueryDto,
   ): Promise<PaginatedResult<IReviewSession>> {
     return this.sessions.findPage(user, query);
+  }
+
+  @ApiEnvelope(SessionReviewFiltersResponseDto)
+  @RequirePermission(Fin01, View)
+  @Get('access-review/sessions/filters')
+  findSessionFilters(@CurrentUser() user: IAuthUser): Promise<ISessionReviewFilters> {
+    return this.sessions.findFilters(user);
   }
 
   @ApiEnvelope(ReviewLoginAttemptResponseDto, { paginated: true })
