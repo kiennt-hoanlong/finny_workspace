@@ -57,6 +57,7 @@ import { decidePostingLock, findRegulationCompanyId } from './account-regulation
 import {
   findRaisedChildren,
   hasParentCodePrefix,
+  inheritReportAttributes,
   inheritTracking,
   splitRaisedCodes,
 } from './account.rules';
@@ -493,6 +494,7 @@ export class AccountWritesService {
       postingLocked: dto.postingLocked === true,
       manualControlLevel,
       status: ECatalogStatus.Active,
+      ...inheritReportAttributes(parent),
     };
     return { data, parent };
   }
