@@ -1,6 +1,6 @@
 # FIN-01 UC 4.5 Khóa và mở khóa người dùng
 
-> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Ngày 2026-12-25 (TASK-1360) cập nhật riêng phần mở khóa tài khoản bị khóa khẩn theo `docs/r0-fin-01.md` của repo `finny-tai-lieu-ba` (commit `5f69317`): bước 3 của luồng khóa khẩn, ngoại lệ M1b và dòng 5 của bảng kiểm thêm. Các phần khác chưa đồng bộ với bản BA đó.
 
 ### 4.5 Khóa và mở khóa người dùng
 
@@ -93,7 +93,7 @@
 
 1. Người làm là Tổng giám đốc đang hoạt động ở bất kỳ pháp nhân nào, ví dụ Tổng giám đốc Hoàn Long hoặc Giám đốc Mindra. Người đó mở trang chi tiết của một người giữ vai trò Quản trị ở bất kỳ pháp nhân nào, bấm "Khóa khẩn". Nút này không phụ thuộc ô quyền (QT-10a). Hộp thoại xác nhận hiện "Khóa khẩn tài khoản Trưởng bộ phận QC? 2 phiên đang mở sẽ bị kết thúc. Trưởng bộ phận QC là quản trị viên duy nhất của Hoàn Long, Mindra; sau khi khóa cần ký văn bản để đội phát triển giao quyền quản trị". Vế sau dấu chấm phẩy chỉ hiện khi người bị khóa đúng là quản trị viên cuối cùng. Người thao tác xác nhận và nhập lại mật khẩu của mình (QT-03b).
 2. Hệ thống khóa tài khoản ngay theo QT-10a, kết thúc mọi phiên, ghi nhật ký truy cập, gửi **email bảo mật** cho chủ tài khoản và thông báo kiểm soát cho Tổng giám đốc của mọi pháp nhân (Bảng 3.3a), rồi hiện câu ở Bảng 3.6. Trang chi tiết giữ nguyên, nhãn đổi thành Đã khóa, nút "Khóa khẩn" biến mất. Không kiểm QT-11.
-3. Tài khoản bị khóa khẩn chỉ **mở lại** được bởi một quản trị viên khác ở luồng mở khóa (bước M1b). Pháp nhân không còn quản trị viên đang hoạt động thì Tổng giám đốc Hoàn Long ký văn bản theo QT-48a để giao quyền cho người khác hoặc mở khóa lại. Không còn quản trị viên đang hoạt động mà cần chặn ngay tài khoản do người bị khóa khẩn tạo hoặc gán vai trò. Khi đó Tổng giám đốc Hoàn Long ký văn bản giao quyền quản trị (QT-48a). Người được giao khóa tài khoản đó ở luồng khóa của 4.5.
+3. Tài khoản bị khóa khẩn chỉ mở khóa được theo văn bản do Tổng giám đốc ký (QT-48a), không mở được trên màn hình (bước M1b). Pháp nhân không còn quản trị viên đang hoạt động thì Tổng giám đốc Hoàn Long ký văn bản theo QT-48a để giao quyền cho người khác. Pháp nhân không còn quản trị viên đang hoạt động mà cần chặn ngay tài khoản do người bị khóa khẩn thêm hoặc gán vai trò thì Tổng giám đốc Hoàn Long ký văn bản giao quyền quản trị (QT-48a). Người được giao khóa tài khoản đó ở luồng khóa của 4.5.
 
 **Luồng ngoại lệ**
 
@@ -106,7 +106,7 @@ Số 1a đến 5a theo bước của luồng khóa; số bắt đầu bằng M t
 5. 2b. Người bị khóa là người giữ vai trò **Tổng giám đốc** đang hoạt động cuối cùng của một hoặc nhiều pháp nhân: hiện "Trưởng bộ phận QC là người giữ vai trò Tổng giám đốc duy nhất của Mindra. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước khi khóa", không khóa (QT-11, QT-45.3).
 6. 5a. Người bị khóa đang đứng tên **kế toán trưởng**, **người đại diện theo pháp luật** của một pháp nhân, **trưởng phòng** của một **phòng ban**, hoặc **người giữ quỹ** của một **nguồn tiền** (FIN-02 QT-80). Khi đó hệ thống vẫn khóa và hiện câu theo từng việc, kèm liên kết tới các bản ghi đó (QT-43.3c). Ví dụ kế toán trưởng: "Người này đang là kế toán trưởng của Mindra. Hãy chọn người khác thay". Với trưởng phòng, câu là "Người này đang là trưởng phòng Bộ phận Kinh doanh của Hoàn Long. Đã báo bộ phận Nhân sự", và hệ thống gửi tin Lark cho người giữ vai trò Nhân sự (Bảng 3.3c). Với người giữ quỹ, hệ thống gửi thêm tin theo QT-37.3d.
 7. M1a. Chủ tài khoản là **người đã nghỉ việc** (QT-43.4): hiện "Người này đã nghỉ việc. Hãy nhờ người giữ vai trò Nhân sự ghi nhận làm việc lại trước", không mở khóa (QT-10). Hồ sơ có ngày làm việc lại chưa tới thì vẫn chặn cho tới ngày đó.
-8. M1b. Tài khoản bị khóa khẩn: mở khóa như mọi tài khoản Đã khóa, bởi một quản trị viên khác người bị khóa. Không còn quản trị viên đang hoạt động nào thì theo QT-48 (QT-10a).
+8. M1b. Tài khoản bị khóa khẩn: không có nút "Mở khóa", chỗ đó hiện chữ xám "Tài khoản này do Tổng giám đốc khóa khẩn. Chỉ mở được theo văn bản của Tổng giám đốc" (QT-10a e, QT-48a).
 9. K1a. Người thao tác không giữ vai trò Tổng giám đốc đang hoạt động ở pháp nhân nào, hoặc tài khoản đang xem không giữ vai trò Quản trị ở pháp nhân nào: không có nút "Khóa khẩn" (QT-10a).
 
 **Kiểm thêm khi nghiệm thu**
@@ -119,6 +119,8 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 2 | Giả định Kế toán trưởng bị khóa, đang đứng tên kế toán trưởng của cả Hoàn Long và Mindra | Quản trị viên xác nhận khóa | Hệ thống vẫn khóa.<br>Hiện "Người này đang là kế toán trưởng của Hoàn Long, kế toán trưởng của Mindra. Hãy chọn người khác thay", kèm liên kết tới hai công ty (bước 5a) |
 | 3 | Giả định công ty X đang ngừng hoạt động. Một người dùng chỉ có vai trò ở X | Quản trị viên khóa, rồi mở khóa tài khoản người đó | Cả hai việc đều làm được, dù mọi việc ghi dữ liệu khác của X bị chặn (QT-16.3) |
 | 4 | Quản trị viên duy nhất tạo một tài khoản phụ, gán vai trò Kế toán, rồi bị khóa khẩn | Tổng giám đốc Hoàn Long ký văn bản giao quyền quản trị cho trưởng bộ phận chiến lược (QT-48a). Người này khóa tài khoản phụ | Tài khoản phụ Đã khóa, mọi phiên của tài khoản đó kết thúc (QT-10).<br>Không ai phải sửa tay trong cơ sở dữ liệu (QT-48) |
+| 5 | Giả định pháp nhân X có hai quản trị viên, Tổng giám đốc Hoàn Long đã khóa khẩn một người. | Quản trị viên còn lại mở trang chi tiết tài khoản bị khóa khẩn. | Không có nút "Mở khóa"; chỗ đó hiện chữ xám "Tài khoản này do Tổng giám đốc khóa khẩn. Chỉ mở được theo văn bản của Tổng giám đốc" (M1b, QT-48a).<br>Tài khoản vẫn Đã khóa, không gửi mật khẩu tạm.<br>Không gửi email, không gửi tin Lark.<br>Không có số liệu. |
+
 **Biểu đồ hoạt động: Khóa người dùng**
 
 ```mermaid

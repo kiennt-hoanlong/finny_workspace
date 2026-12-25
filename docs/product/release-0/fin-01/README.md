@@ -8,6 +8,8 @@ Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ
 
 Ngày 2026-12-25 (TASK-1353) đã chép lại từ bản BA trong repo `finny-tai-lieu-ba` (`docs/r0-fin-01.md` @5f69317) các đoạn về đề nghị đổi tài khoản nhận lương và dấu "Là Bộ phận Nhân sự": xem dòng "Cập nhật 2026-12-25" ở đầu `rules.md`, `overview.md`, `examples-and-nfr.md`, `uc-4-02`, `uc-4-07`, `uc-4-08`; `sequences.md` (biểu đồ 9, 11, 15, 16) và `use-cases.md` đã soát lại theo đó. Từ ngày này bản gốc để đối chiếu là repo BA, không còn là artifact.
 
+Ngày 2026-12-25 (TASK-1360, TASK-1364) cập nhật riêng phần mở khóa tài khoản bị khóa khẩn và lệnh quản trị dựng sẵn theo `docs/r0-fin-01.md` của repo `finny-tai-lieu-ba` (commit `5f69317`): trong `rules.md` là QT-10a e, QT-48, QT-48a, QT-48b, Bảng 3.4, dòng "Lệnh quản trị dựng sẵn" của Bảng 3.3a và Bảng 3.6, ô Mở khóa của tài khoản Đã khóa ở Bảng 3.7 (từng mục đã đồng bộ và chưa đồng bộ ghi ở đầu file đó); trong UC 4.5 là bước 3 của luồng khóa khẩn, ngoại lệ M1b và dòng 5 của bảng kiểm thêm; biểu đồ 6 và khối lệnh quản trị của biểu đồ 20 (`sequences.md`); mục lệnh khôi phục của `system-jobs.md`. Các khác biệt khác so với bản BA đó chưa đồng bộ.
+
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)
 
