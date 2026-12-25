@@ -34,7 +34,7 @@ describe('checkRoleName (FIN-01 UC 4.11, S1b)', () => {
     });
   });
 
-  it('refuses every name of the menus to a role it is not the original name of (R28)', () => {
+  it('refuses every name of the menus to a role it is not the original name of (R36)', () => {
     MENU_ITEM_NAMES.filter((name) => name !== 'Kế toán').forEach((name) => {
       expect(checkCashier(name)).toEqual({
         code: EApiErrorCode.RoleNameIsMenuName,
@@ -43,7 +43,7 @@ describe('checkRoleName (FIN-01 UC 4.11, S1b)', () => {
     });
   });
 
-  it('always takes the original name back, in any case, though the menu has it (E52, E67)', () => {
+  it('always takes the original name back, in any case, though the menu has it (E70, E85)', () => {
     expect(MENU_ITEM_NAMES).toContain('Kế toán');
     expect(checkAccountant('Kế toán', 'Kế toán viên')).toBeNull();
     expect(checkAccountant('KẾ TOÁN', 'Kế toán')).toBeNull();
@@ -60,7 +60,7 @@ describe('checkRoleName (FIN-01 UC 4.11, S1b)', () => {
     ).toEqual({ code: EApiErrorCode.RoleNameTaken, mentions: ['nhân sự'] });
   });
 
-  it('does not check a name that stays as it was (E67, mục 6 dòng 8)', () => {
+  it('does not check a name that stays as it was (E85, mục 6 dòng 8)', () => {
     expect(checkCashier('Nhân viên', 'Nhân viên')).toBeNull();
   });
 });

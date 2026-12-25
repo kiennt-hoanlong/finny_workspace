@@ -1,6 +1,6 @@
 # FIN-01 UC 4.5 Khóa và mở khóa người dùng
 
-> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Ngày 2026-12-25 (TASK-1360) cập nhật riêng phần mở khóa tài khoản bị khóa khẩn theo `docs/r0-fin-01.md` của repo `finny-tai-lieu-ba` (commit `5f69317`): bước 3 của luồng khóa khẩn, ngoại lệ M1b và dòng 5 của bảng kiểm thêm. Các phần khác chưa đồng bộ với bản BA đó.
+> Chép từ đặc tả FIN-01 v2.39 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-10. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây. Ngày 2026-12-25 (TASK-1360) cập nhật riêng phần mở khóa tài khoản bị khóa khẩn theo `docs/r0-fin-01.md` của repo `finny-tai-lieu-ba` (commit `5f69317`): bước 3 của luồng khóa khẩn, ngoại lệ M1b và dòng 5 của bảng kiểm thêm. Các phần khác chưa đồng bộ với bản BA đó. Bước 7 của luồng chính (khóa) chép từ repo `finny-tai-lieu-ba`, `docs/r0-fin-01.md` bản `5f69317` (2026-12-25, TASK-1358); các đoạn khác còn theo v2.39.
 
 ### 4.5 Khóa và mở khóa người dùng
 
@@ -78,6 +78,7 @@
 4. Quản trị viên bấm "Khóa".
 5. Hệ thống kiểm tra lại QT-11 ngay lúc ghi (bước 2a, 2b), khóa tài khoản theo QT-10, xóa khóa tạm và số lần sai (QT-05), ghi **nhật ký truy cập**, hiện "Đã khóa tài khoản Trưởng bộ phận QC, kết thúc 2 phiên đăng nhập". Tài khoản đang Tạm khóa thì khóa bằng tay vẫn làm được và khóa tạm bị xóa (Bảng 3.7). Người bị khóa đang giữ một trong bảy vai trò ở danh sách **Gửi ngay** thì Tổng giám đốc nhận ngay **thông báo kiểm soát**. Đang giữ vai trò Tổng giám đốc thì Tổng giám đốc kia nhận (QT-04, Bảng 3.3a).
 6. Trang chi tiết vẫn hiện **vai trò** và hồ sơ **nhân viên** của người bị khóa (QT-10).
+7. Người có quyền Xem bấm thẻ "Lịch sử thay đổi" ở trang chi tiết để xem các lần sửa, khóa, mở khóa, gán, gỡ vai trò của người này (QT-34, Bảng 3.8).
 
 **Luồng mở khóa**
 

@@ -248,7 +248,7 @@ describe('RolesPage', () => {
     };
     const QUESTION = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
 
-    it('asks on Back; "Ở lại" keeps the words, "Vẫn rời đi" goes back (E59)', async () => {
+    it('asks on Back; "Ở lại" keeps the words, "Vẫn rời đi" goes back (E77)', async () => {
       const { router } = await renderPage();
       await router.navigate('/system/access-review');
       await router.navigate('/system/roles');
@@ -303,7 +303,7 @@ describe('RolesPage', () => {
     expect(await screen.findByRole('table', { name: 'Quản lý' })).toBeInTheDocument();
   });
 
-  it('edits the role on screen, says so, and shows the new name everywhere (H40, H42)', async () => {
+  it('edits the role on screen, says so, and shows the new name everywhere (H46, H48)', async () => {
     let name = 'Kế toán';
     server.use(
       http.patch('*/api/backend/roles/:role', async ({ request }) => {
@@ -338,7 +338,7 @@ describe('RolesPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the cells not saved through an edit and through the history, closed either way (H44, E58)', async () => {
+  it('keeps the cells not saved through an edit and through the history, closed either way (H50, E76)', async () => {
     server.use(
       http.patch('*/api/backend/roles/:role', () => new HttpResponse(null, { status: 204 })),
     );
@@ -533,7 +533,7 @@ describe('RolesPage', () => {
     });
   });
 
-  it('offers the history without "Sửa" to someone who may not edit (R31, R32)', async () => {
+  it('offers the history without "Sửa" to someone who may not edit (R39, R40)', async () => {
     await renderPage(false);
     await selectRole('Kế toán');
     expect(screen.getByRole('button', { name: 'Lịch sử thay đổi' })).toBeInTheDocument();

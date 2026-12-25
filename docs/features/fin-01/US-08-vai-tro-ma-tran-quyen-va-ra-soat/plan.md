@@ -145,3 +145,78 @@ Thay quyết định cũ "Lọc Người dùng ở tab Phiên đăng nhập: ch�
 - PR #159 (TASK-1311) sửa cùng các file story, TC, plan, index, locale và `access-review.e2e-spec.ts`: case của mục này bắt đầu từ H40, E51, R25, số H37 đến H39, E43 đến E50, R22 đến R24 là của PR đó.
 - Khác với bản plan đầu, ghi khi làm: test frontend của ô Người dùng và của câu trống nằm ở file riêng `session-user-filter.test.tsx` thay vì `session-list.test.tsx`, vì cần API giả lọc theo tham số; E61 cần cả trang nên nằm ở `pages/access-review-pages.test.tsx`. Danh sách người xếp ở service bằng `localeCompare('vi')` như bảng Rà soát quyền, không xếp trong SQL, vì collation của database có thể đưa Đ và chữ có dấu ra sau Z.
 - Đối chiếu `.claude/skills/03-work/lessons.md`. L-001: phạm vi xem chặn ở backend (R26, R27, R29 bằng e2e), không chỉ ẩn ở ô chọn. L-002, dòng Tab Phiên đăng nhập của Bảng 3.8: tám cột đã có (H26); lọc trạng thái đã có (`state`); lọc người dùng làm ở đây (`userId` trong DTO, ô trên màn hình, H42 và H41); mặc định Đang mở và bắt đầu mới nhất ở trên đã có (H40, H42). Sắp xếp khi bấm tiêu đề cột (QT-29 f) chưa có và nằm ngoài phạm vi task này. L-003: danh sách phiên chỉ có một loại bản ghi, không áp dụng.
+
+## TASK-1358: nút Sửa vai trò trên màn hình và Lịch sử thay đổi của vai trò (2026-12-25)
+
+Đặc tả: finny-tai-lieu-ba `5f69317`, UC 4.11 bước 7, luồng sửa vai trò, S1a, S1b, Z1a, Bảng 3.6, 3.8, 4.11e, mục 6 dòng 7, 8, 12, 17, 19, 22; FIN-21 UC-03. Test case: H46 đến H52, E69 đến E89, R33 đến R46. Thay mục "Hộp sửa tên, mô tả vai trò … chỉ qua API" ở phần "Chờ design". Lịch sử dùng lại cơ chế đã có; phần dùng chung (kiểu dữ liệu của dòng lịch sử, bảng lịch sử ở frontend) là việc 1 và 6 của [plan US-06](../US-06-quan-ly-nguoi-dung/plan.md), làm trước.
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Shared: `IUpdateRoleInput` thêm `expected` (tên, mô tả đã đọc lúc mở hộp); `MENU_ITEM_NAMES` khớp chữ đang hiện trên app; build lại gói | — | `packages/shared/src/role-admin.ts` |
+| 2 | Quy tắc tên, unit test viết trước: chỉ kiểm khi tên đổi; tên gốc của chính vai trò luôn đặt lại được | E70, E85, R34, R35 | `finny_be/src/modules/roles/role-name.rules.ts` (+spec) |
+| 3 | `PATCH /roles/:role`, e2e viết trước: không đổi gì thì không ghi, không nhật ký, không tin; chạy trong `prisma.serializable`; giá trị đã đọc không khớp thì từ chối kèm người đã đổi và lúc đổi (`StaleRecordService.describeChange`); trùng tên do chỉ mục duy nhất thì kèm tên vai trò đang giữ tên | H47, E69, E71, E72, E74, E75, E76, E86, R41, R45 | `roles/role-definitions.service.ts`, `dto/role-matrix.dto.ts`, `role-admin.errors.ts`, `finny_be/test/roles.e2e-spec.ts` |
+| 4 | `canEdit` của trang vai trò tính cả pháp nhân đang làm việc đang hoạt động | R40 | `roles/role-matrix.service.ts` |
+| 5 | Quy tắc thuần của lịch sử vai trò, unit test viết trước: dòng `ROLE` ra hàng đổi tên, đổi mô tả; dòng `ROLE_PERMISSION` thao tác Sửa ra một hàng mỗi ô (mã ô, trước, sau); ô nạp sẵn, dòng Bị từ chối, dòng không đổi gì không ra hàng | H49, E79 đến E82 | `finny_be/src/modules/audit-log/role-history.rules.ts` (+spec) mới, `record-history.service.ts` |
+| 6 | Route `GET /roles/:role/history` với `@RequirePermission(Fin01, View)`; e2e viết trước | H49, H51, R42 đến R44 | `roles/roles.controller.ts`, `roles/role-definitions.service.ts`, `finny_be/test/roles.e2e-spec.ts` |
+| 7 | Test so `MENU_ITEM_NAMES` với chữ tiếng Việt của menu bên trái, tab Quản trị, trang Danh mục, menu tài khoản | R36 | `finny_fe/src/features/role/menu-names.test.ts` mới |
+| 8 | Feature `role`, phần dữ liệu: `updateRole`, `getRoleHistory`; `roleKeys.history`; `useUpdateRole`, `useRoleHistoryQuery`; schema zod của biểu mẫu (cắt khoảng trắng, bắt buộc, 100, 500); lưu xong làm mới `roleKeys.all` | H46, H48, H52, E78 | `finny_fe/src/features/role/api.ts`, `queries.ts`, `hooks.ts`, `schemas.ts`, `types.ts` |
+| 9 | Hộp sửa vai trò: react-hook-form, hai ô, Hủy và Lưu, câu S1a, S1b dưới ô, Z1a và câu dữ liệu đã đổi trong hộp, hỏi khi rời hộp đã nhập, cắt chữ dán quá dài | H46, H47, E71 đến E73, E75 đến E78, R33 đến R35, R37, R38, R46 | `features/role/use-edit-role.ts` mới, `components/edit-role-dialog.tsx` (+test) mới, `features/role/format.ts` |
+| 10 | Hộp lịch sử của vai trò: bảng dùng chung trong `Dialog`, nút Đóng; nhãn cột Việc (đổi tên, đổi mô tả, hành động và phân hệ của ô), Tắt, Bật | H49 đến H52, E79, E80 | `components/role-history-dialog.tsx` (+test) mới, `features/role/format.ts` |
+| 11 | Nút "Sửa" (chỉ khi `canEdit`) và "Lịch sử thay đổi" ở vai trò đang xem; câu của Bảng 3.6 trên trang; chữ vi, en | H46, H49, H50, E83, E84, R39, R40 | `components/role-actions.tsx` mới, `components/role-list.tsx`, `pages/roles-page.tsx`, `roles-page.test.tsx`, `i18n/locales/{vi,en}/role.json` |
+| 12 | Lint, prettier, type-check, test ở shared, backend, frontend; `i18n:check`; e2e backend; mở app bằng `.claude/bin/pw` ở 1440, 768, 390; chạy lại H17, E21, R18 cũ | mọi case trên | — |
+
+### Cột, bộ lọc, sắp xếp của hộp lịch sử (L-002)
+
+| Loại | Tên | Nguồn | Ghi chú |
+| --- | --- | --- | --- |
+| Cột | Thời điểm | `occurredAt` | giờ Việt Nam |
+| Cột | Người thao tác | `actorName` | `null` thì ghi "Hệ thống" |
+| Cột | Việc | `change`, `field`, `permissionCode` | đổi tên; đổi mô tả; ô quyền ghi hành động và phân hệ bằng chữ đã có ở `role.json` (`action.*`, `module.*`) |
+| Cột | Trước | `before` | tên, mô tả cũ; ô quyền: Tắt hoặc Bật |
+| Cột | Sau | `after` | tên, mô tả mới; ô quyền: Tắt hoặc Bật |
+| Lọc | Từ ngày | tham số `from` | để trống thì mở phía đó |
+| Lọc | Đến ngày | tham số `to` | để trống thì mở phía đó |
+| Sắp xếp | Thời điểm, mới nhất ở trên | `seq` giảm dần | cố định |
+
+Ô của hộp sửa (Bảng 4.11e): Tên vai trò (chữ, bắt buộc, tối đa 100 ký tự, không trùng vai trò khác và tên mục menu, không phân biệt hoa thường); Mô tả (chữ, không bắt buộc, tối đa 500 ký tự).
+
+### Căn cứ trong code
+
+- Ma trận: mỗi ô đã đổi là một dòng riêng, không phải một dòng cho cả lần lưu: `objectType` `ROLE_PERMISSION`, `objectId` là `vai trò:phân hệ.hành động`, `companyId` trống, trước `{ isOn }`, sau `{ isOn }` (`role-matrix.service.ts:171-183`). Ô nạp sẵn lúc cài đặt là dòng `CREATE` cùng dạng khóa, sau `{ role, permissionCode }` (`initial-setup.service.ts:356`). Lần gửi thẳng vi phạm khóa cứng là dòng `REJECTED` trên `ROLE` (`role-matrix.service.ts:124-134`).
+- Sửa vai trò: dòng `ROLE`, `objectId` là mã vai trò, trước và sau `{ displayName, description }` (`role-definitions.service.ts:70-78`).
+- `PATCH /roles/:role` (`roles.controller.ts:112-124`, chỉ quản trị viên tại Hoàn Long): tên trống hoặc chỉ khoảng trắng, tên quá 100, mô tả quá 500 trả 400 `VALIDATION_FAILED`, không có mã riêng cho S1a (`dto/role-matrix.dto.ts:71-85`); trùng vai trò khác trả `ROLE_NAME_TAKEN` kèm tên hiển thị của vai trò đó, trùng mục menu trả `ROLE_NAME_IS_MENU_NAME` kèm tên mục (`role-name.rules.ts:15-26`), so không phân biệt hoa thường và khoảng trắng hai đầu. Màn hình ghép câu S1a, S1b từ mã và tên kèm theo; S1a do biểu mẫu báo trước khi gửi.
+- Thiếu ở máy chủ: lần lưu nào cũng `update` và ghi một dòng nhật ký, kể cả khi không đổi gì (`role-definitions.service.ts:66-78`); không có điều kiện chống ghi đè, người lưu sau thắng (cột `version` chỉ tăng khi lưu ma trận, `schema.prisma:350-352`); trùng tên phát hiện bởi chỉ mục duy nhất thì lời từ chối không kèm tên vai trò (`role-definitions.service.ts:99-102`); tên được kiểm cả khi không đổi (`role-definitions.service.ts:54-65`).
+- `MENU_ITEM_NAMES` viết cứng 22 tên (`packages/shared/src/role-admin.ts:230-253`): có "Tổng hợp" trong khi menu ghi "Kế toán" (`common.json`, `module.ledger`), thiếu "Xác nhận của Tổng giám đốc" và 15 mục của trang Danh mục.
+- `canEdit` chỉ xét vai trò Quản trị tại Hoàn Long (`role-matrix.service.ts:69`), chưa xét pháp nhân đang làm việc ngừng hoạt động.
+- Frontend: `features/role/api.ts` chưa có lời gọi `PATCH`; `role-list.tsx` chưa có nút nào ngoài chọn vai trò và số người đang giữ.
+
+### Quyết định kỹ thuật
+
+- **Tên, mô tả là một bản ghi, ô quyền là bản ghi khác** (câu 10, chủ dự án chốt 2026-12-25, theo đề xuất): chống ghi đè bằng cách so tên và mô tả mà biểu mẫu đã đọc (`expected`) với bản đang lưu, trong giao dịch serializable, không dùng và không tăng `roles.version`. Nhờ vậy sửa tên không làm hỏng lần lưu ma trận đang dở của người khác (E76) và ngược lại; không cần migration. Thứ tự kiểm: nội dung gửi lên giống bản đang lưu thì thành công, không ghi (E69, E86), dù giá trị đã đọc đã cũ; rồi giá trị đã đọc; rồi tên.
+- **Lưu không đổi gì thì trả thành công mà không ghi** (mục 6 dòng 7): không dòng nhật ký rỗng, không tin, không vào báo cáo ngoại lệ. Dòng rỗng đã có từ trước vẫn nằm trong nhật ký, lịch sử bỏ qua vì không trường nào đổi (E81).
+- **Lịch sử chỉ lấy lần sửa**: dòng `ROLE` và dòng `ROLE_PERMISSION` có thao tác Sửa; ô nạp sẵn (thao tác Thêm của lệnh cài đặt) không hiện (câu 9, chủ dự án chốt 2026-12-25, theo đề xuất).
+- **Đọc dòng ô quyền theo tiền tố `vai trò:`**, dùng `escapeLikePattern` vì mã vai trò có dấu gạch dưới, là ký tự đại diện của `LIKE`; không lấy theo danh mục ô hiện tại để ô đã bỏ khỏi danh mục vẫn hiện.
+- **Mỗi ô một hàng**: `permissionCode` mang mã ô, `before` và `after` là bật hay tắt; frontend ghi hành động và phân hệ bằng chữ đã có, mã lạ thì ghi nguyên mã.
+- **Danh sách mục menu vẫn ở `@finny/shared`** để máy chủ so được, kèm một test ở frontend so với chữ của app để hai nơi không lệch nữa (câu 11, chủ dự án chốt 2026-12-25, theo đề xuất).
+- **Giới hạn dòng**: `roles-page.tsx` 174 dòng, chỉ thêm câu báo và truyền `canEdit`, không thêm state của hai hộp; hai nút và hai hộp nằm ở `role-actions.tsx`; biểu mẫu và lệnh lưu ở `use-edit-role.ts` (dưới 150 dòng); `role-list.tsx` 75 dòng nhận thêm chỗ đặt nút; `hooks.ts` 51 dòng thêm hai hook. Nếu `roles-page.tsx` vượt 200 dòng thì chuyển `RoleMatrixScreen` sang `features/role/components`.
+- **Câu thành công** hiện bằng khung báo của trang như câu lưu ma trận đang làm; đặc tả ghi góc màn hình 5 giây (mục 6 dòng 19 a), mindra-ui đã có `toast` nhưng trang này chưa dùng. Giữ cách đang có để không lệch trong cùng trang.
+- **Figma** (đối chiếu 2026-12-25): khung 382:1215 nay có hộp "Sửa vai trò" (1475:273241, 1475:273802) và nút "Lịch sử thay đổi" ở đầu thẻ ma trận (1475:288917). Hai nút đặt ở đầu thẻ ma trận theo khung đó. Khung hộp sửa không vẽ ô Mô tả, vẫn làm theo Bảng 4.11e; hộp lịch sử không có khung, dựng theo hộp của phòng ban (824:15244).
+
+### Nguyên nhân thiếu
+
+- Nút Sửa và hộp sửa: đặc tả đã có từ bản chép `f9768d61` (2026-12-09: luồng sửa vai trò, S1a, S1b, Bảng 4.11e, wireframe có nút Sửa). Máy chủ đã làm; màn hình hoãn theo quyết định của chủ dự án ngày 2026-12-10 vì không có khung Figma, có ghi ở mục "Chờ design" và ghi chú của H17, E21, R18. Không phải sai sót khi code, cũng không phải tài liệu đổi. BA thêm sau: Z1a, mã MSG-CHUNG-14 và câu về khoảng trắng ở S1a, bốn trường hợp của mục 6 dòng 7 (không ghi lần hai khi lưu lại cùng nội dung).
+- Lịch sử của vai trò: làm thiếu so với đặc tả đã có. Bảng 3.8, QT-34 e và ghi chú 4 của Bảng 4.11c đã có ở `f9768d61`; story lúc đó (`5699bbf4`) không nhắc tới lịch sử ở `in_scope` lẫn `out_of_scope`. Bước 7 của UC 4.11 (vị trí nút, hộp có nút Đóng, giữ ô đang chọn) BA thêm sau.
+
+### Câu hỏi đã chốt
+
+Câu 12, 13, 14 của story và câu 5 của US-06: chủ dự án chốt 2026-12-25, theo đề xuất; không hỏi BA.
+
+### Khi làm (2026-12-25)
+
+- Đường đọc lịch sử nằm ở `RoleDefinitionsService.findHistory`: `RoleDirectoryService` là khối vai trò ở trang người dùng, không phải danh mục vai trò.
+- Đổi tên vai trò xong, frontend làm mới mọi query đã đọc: tên vai trò nằm ở danh sách người dùng, ô lọc, trang chi tiết, Rà soát quyền (H48), và feature `role` không import được khóa của feature `user` (vòng import).
+- **`PATCH /roles/:role` chạy trong `prisma.serializable`** (review vòng 1): bước "không đổi gì thì không ghi" là đọc, kiểm rồi ghi; ở mức mặc định, một lần lưu gửi hai lần cùng lúc ghi hai dòng nhật ký và gửi hai tin (E86).
+- **Bản frontend cũ** (trang mở từ trước khi deploy) gửi `PATCH` không có `expected`: máy chủ vẫn lưu, không so, như trước TASK-1358. Lý do: từ chối thì người đang mở trang cũ không lưu được mà câu báo không giải thích được vì sao; khoảng thời gian này ngắn. Màn hình mới luôn gửi `expected`. Deploy máy chủ trước màn hình.
+- **Câu MSG-CHUNG-02 nêu vai trò Quản trị** (tên hiển thị hiện tại): chỉ vai trò này sửa được tên, mô tả vai trò (QT-32). Hàm dùng chung chỉ nêu vai trò khi người đó giữ đúng một vai trò tại pháp nhân đang làm việc nên không dùng phần vai trò của nó.
+- **Danh sách mục menu** gồm 14 mục menu trái, 8 tab Quản trị, 15 mục trang Danh mục, 2 mục menu tài khoản (kể cả "Đăng xuất"). Bỏ "Tổng hợp" vì app không còn. Tên các nhóm ở trang Danh mục và chữ "Quản trị" trên thanh tab là tiêu đề, không phải mục.
+- **Rời trang khi hộp Sửa có chữ chưa lưu** (mục 6 dòng 19 g): react-router chỉ có một blocker một lúc nên blocker của ma trận đọc `hasUnsavedChanges()`, nơi hộp Sửa cũng đăng ký. Ma trận có ô chưa lưu thì hỏi câu của ma trận, không thì hỏi MSG-CHUNG-37. Đường về màn hình đăng nhập không bị chặn: trước đây phiên hết hạn khi ma trận có ô chưa lưu thì câu hỏi rời trang giữ người dùng lại.

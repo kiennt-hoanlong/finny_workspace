@@ -19,7 +19,7 @@ const ACCOUNTANT = roleMatrixPageFixture.roles.find(
   ({ role }) => role === ECompanyRole.Accountant,
 ) as IRoleSummary;
 
-/** What the form of `ACCOUNTANT` opens on, sent back with every save (E57). */
+/** What the form of `ACCOUNTANT` opens on, sent back with every save (E75). */
 const READ = { name: 'Kế toán', description: 'Người làm kế toán' };
 
 const renderActions = (canEdit = true, locale: 'vi' | 'en' = 'vi') => {
@@ -64,7 +64,7 @@ describe('RoleActions', () => {
   beforeEach(stubModalDialogs);
 
   describe('editing (FIN-01 UC 4.11, role edit flow; Figma 1475:273802)', () => {
-    it('opens on the name and the description, saves both, closes and says which role (H40)', async () => {
+    it('opens on the name and the description, saves both, closes and says which role (H46)', async () => {
       const sent = answerSave(accept);
       const saved = renderActions();
       await openEdit();
@@ -80,7 +80,7 @@ describe('RoleActions', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('takes an empty description, and a save that changes nothing (E51, E54)', async () => {
+    it('takes an empty description, and a save that changes nothing (E69, E72)', async () => {
       const sent = answerSave(accept);
       const saved = renderActions();
       await openEdit();
@@ -99,7 +99,7 @@ describe('RoleActions', () => {
     });
 
     it.each(['', '   '])(
-      'asks for the name when it is "%s", sending nothing (S1a, R25)',
+      'asks for the name when it is "%s", sending nothing (S1a, R33)',
       async (name) => {
         const sent = answerSave(accept);
         renderActions();
@@ -117,13 +117,13 @@ describe('RoleActions', () => {
 
     it.each([
       [
-        'of another role (S1b, R26)',
+        'of another role (S1b, R34)',
         EApiErrorCode.RoleNameTaken,
         'Kế toán trưởng',
         'Tên vai trò đã được dùng cho vai trò Kế toán trưởng. Hãy chọn tên khác',
       ],
       [
-        'of a menu item (S1b, R27)',
+        'of a menu item (S1b, R35)',
         EApiErrorCode.RoleNameIsMenuName,
         'Nhân viên',
         'Tên này trùng tên màn hình Nhân viên. Hãy chọn tên khác',
@@ -182,7 +182,7 @@ describe('RoleActions', () => {
         'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
       ],
     ])(
-      'says that the role was changed since by %s, keeping what was typed (E57)',
+      'says that the role was changed since by %s, keeping what was typed (E75)',
       async (_case, code, mentions, text) => {
         answerSave(refuse(code, mentions));
         const saved = renderActions();
@@ -198,12 +198,12 @@ describe('RoleActions', () => {
 
     it.each([
       [
-        'the save broke midway (Z1a, R29)',
+        'the save broke midway (Z1a, R37)',
         refuse(EApiErrorCode.Internal, [], 500),
         'Lưu vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
       ],
       [
-        'the connection was lost (MSG-CHUNG-34, R30)',
+        'the connection was lost (MSG-CHUNG-34, R38)',
         () => HttpResponse.error(),
         'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
       ],
@@ -224,7 +224,7 @@ describe('RoleActions', () => {
       expect(sent).toHaveLength(1);
     });
 
-    it('sends once when "Lưu" is pressed twice (E60)', async () => {
+    it('sends once when "Lưu" is pressed twice (E78)', async () => {
       const sent = answerSave(async () => {
         await delay(50);
         return accept();
@@ -237,7 +237,7 @@ describe('RoleActions', () => {
       expect(sent).toHaveLength(1);
     });
 
-    it('cuts a paste that is too long and says so (E53, E55, MSG-CHUNG-20)', async () => {
+    it('cuts a paste that is too long and says so (E71, E73, MSG-CHUNG-20)', async () => {
       renderActions();
       await openEdit();
       await userEvent.clear(nameBox());
@@ -257,7 +257,7 @@ describe('RoleActions', () => {
       ).toBeInTheDocument();
     });
 
-    it('asks before dropping what was typed, and closes at once when nothing was (E59)', async () => {
+    it('asks before dropping what was typed, and closes at once when nothing was (E77)', async () => {
       const sent = answerSave(accept);
       renderActions();
       await openEdit();
@@ -277,7 +277,7 @@ describe('RoleActions', () => {
       expect(sent).toEqual([]);
     });
 
-    it('asks on Esc as on "Hủy", and "Vẫn rời đi" drops what was typed (E59)', async () => {
+    it('asks on Esc as on "Hủy", and "Vẫn rời đi" drops what was typed (E77)', async () => {
       const sent = answerSave(accept);
       renderActions();
       await openEdit();
@@ -294,7 +294,7 @@ describe('RoleActions', () => {
       expect(sent).toEqual([]);
     });
 
-    it('offers no "Sửa" to someone who may not edit, the history still there (R31, R32)', () => {
+    it('offers no "Sửa" to someone who may not edit, the history still there (R39, R40)', () => {
       renderActions(false);
       expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Lịch sử thay đổi' })).toBeInTheDocument();
@@ -307,7 +307,7 @@ describe('RoleActions', () => {
       return within(await screen.findByRole('dialog', { name: 'Lịch sử thay đổi · Kế toán' }));
     };
 
-    it('tells each edit and each cell switched, off or on, and closes on "Đóng" (H43)', async () => {
+    it('tells each edit and each cell switched, off or on, and closes on "Đóng" (H49)', async () => {
       renderActions(false);
       const dialog = await openHistory();
 
@@ -332,7 +332,7 @@ describe('RoleActions', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('says that a role nobody changed has no change, and is read again when reopened (E61, H46)', async () => {
+    it('says that a role nobody changed has no change, and is read again when reopened (E79, H52)', async () => {
       let reads = 0;
       server.use(
         http.get('*/api/backend/roles/:role/history', () => {
@@ -349,7 +349,7 @@ describe('RoleActions', () => {
       await waitFor(() => expect(reads).toBe(2));
     });
 
-    it('narrows to the days chosen (H45)', async () => {
+    it('narrows to the days chosen (H51)', async () => {
       const queries: string[] = [];
       server.use(
         http.get('*/api/backend/roles/:role/history', ({ request, params }) => {
@@ -370,7 +370,7 @@ describe('RoleActions', () => {
     });
   });
 
-  it('reads in English too (E65)', async () => {
+  it('reads in English too (E83)', async () => {
     answerSave(refuse(EApiErrorCode.RoleNameTaken, ['Accountant']));
     renderActions(true, 'en');
     await press('Edit');

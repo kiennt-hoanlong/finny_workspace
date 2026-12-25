@@ -8,6 +8,8 @@ Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ
 
 Ngày 2026-12-25 (TASK-1360, TASK-1364) cập nhật riêng phần mở khóa tài khoản bị khóa khẩn và lệnh quản trị dựng sẵn theo `docs/r0-fin-01.md` của repo `finny-tai-lieu-ba` (commit `5f69317`): trong `rules.md` là QT-10a e, QT-48, QT-48a, QT-48b, Bảng 3.4, dòng "Lệnh quản trị dựng sẵn" của Bảng 3.3a và Bảng 3.6, ô Mở khóa của tài khoản Đã khóa ở Bảng 3.7 (từng mục đã đồng bộ và chưa đồng bộ ghi ở đầu file đó); trong UC 4.5 là bước 3 của luồng khóa khẩn, ngoại lệ M1b và dòng 5 của bảng kiểm thêm; biểu đồ 6 và khối lệnh quản trị của biểu đồ 20 (`sequences.md`); mục lệnh khôi phục của `system-jobs.md`. Các khác biệt khác so với bản BA đó chưa đồng bộ.
 
+Ngày 2026-12-25 (TASK-1358) đã chép từ repo `finny-tai-lieu-ba`, `docs/r0-fin-01.md` bản `5f69317`, riêng phần Lịch sử thay đổi của người dùng, của vai trò và luồng sửa tên, mô tả vai trò: use case 4.5 bước 7; use case 4.11 bước 7, luồng sửa vai trò, ngoại lệ S1a, S1b, Z1a, Bảng 4.11e; trong `rules.md` ý e của QT-34 và dòng "Lịch sử thay đổi" của Bảng 3.8; biểu đồ 22, 23 trong `sequences.md`. Phần xem lịch sử còn theo FIN-21 UC-03 (`docs/r0-fin-21/03-lich-su-thay-doi.md`, cùng bản), chưa có bản chép ở đây.
+
 - Đặc tả gốc: [tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)
 - Figma: [page FIN-01](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-697), màn hình lối vào [382:700](https://www.figma.com/design/7PUbmoUj7hNky7AcbRKt8d/?node-id=382-700)
 

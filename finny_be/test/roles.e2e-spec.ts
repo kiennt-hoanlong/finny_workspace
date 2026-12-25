@@ -541,7 +541,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       app.prisma.companyRoleDefinition.findUniqueOrThrow({ where: { code: role } });
     const roleLines = () => app.prisma.auditLog.count({ where: { objectType: 'ROLE' } });
 
-    it('H41: a new description alone is logged and told to nobody', async () => {
+    it('H47: a new description alone is logged and told to nobody', async () => {
       const reply = await patch(ECompanyRole.Manager, {
         name: 'Quản lý',
         description: 'Trưởng các bộ phận',
@@ -553,7 +553,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
     });
 
-    it('E51: a save that changes nothing succeeds and writes nothing', async () => {
+    it('E69: a save that changes nothing succeeds and writes nothing', async () => {
       const before = await roleOf(ECompanyRole.Manager);
 
       const reply = await patch(ECompanyRole.Manager, {
@@ -567,7 +567,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
     });
 
-    it('E52, E53, E54: trims, takes the longest texts and an empty description', async () => {
+    it('E70, E71, E72: trims, takes the longest texts and an empty description', async () => {
       const longest = { name: 'T'.repeat(100), description: 'M'.repeat(500) };
       expect((await patch(ECompanyRole.Cashier, longest)).status).toBe(204);
       expect(await roleOf(ECompanyRole.Cashier)).toMatchObject({
@@ -589,7 +589,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toHaveLength(2);
     });
 
-    it('E68: one save sent twice at the same moment is written and told once', async () => {
+    it('E86: one save sent twice at the same moment is written and told once', async () => {
       const directors = [group.people.ceoHoanLong.id, group.people.directorMindra.id].sort();
       // A race: several rounds, so that one lucky order does not pass for the rule.
       for (let round = 1; round <= 5; round += 1) {
@@ -607,7 +607,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       }
     });
 
-    it('R29: a failure at the last write takes the name, the audit line and the notices back', async () => {
+    it('R37: a failure at the last write takes the name, the audit line and the notices back', async () => {
       const before = await roleOf(ECompanyRole.Cashier);
       const notifications = app.get(NotificationsService);
       const record = notifications.record.bind(notifications);
@@ -627,7 +627,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
     });
 
-    it('R37: keeps the new name when the mail server refuses a notice, and does not send it again', async () => {
+    it('R45: keeps the new name when the mail server refuses a notice, and does not send it again', async () => {
       const { ceoHoanLong, directorMindra } = group.people;
       const mail = app.get(MailService);
       const send = mail.send.bind(mail);
@@ -681,7 +681,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       };
       const read = { name: 'Quản lý', description: 'Quản lý cấp phòng ban' };
 
-      it('E57: refuses the later save, naming who changed it and when, and keeps the first', async () => {
+      it('E75: refuses the later save, naming who changed it and when, and keeps the first', async () => {
         const { session: other } = await secondAdministrator();
         const first = { name: read.name, description: 'Trưởng các bộ phận' };
         expect((await patch(ECompanyRole.Manager, { ...first, expected: read })).status).toBe(204);
@@ -711,7 +711,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toEqual([]);
       });
 
-      it('E57: tells the same person that they did it in another tab', async () => {
+      it('E75: tells the same person that they did it in another tab', async () => {
         await patch(ECompanyRole.Manager, { ...read, description: 'Bản một', expected: read });
 
         const refused = await patch(ECompanyRole.Manager, {
@@ -726,7 +726,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         });
       });
 
-      it('E57: of two different saves sent at once, one goes through and the other is told', async () => {
+      it('E75: of two different saves sent at once, one goes through and the other is told', async () => {
         const { session: other } = await secondAdministrator();
 
         const replies = await Promise.all([
@@ -741,7 +741,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         expect(await roleLines()).toBe(1);
       });
 
-      it('E51, E68: the same save sent again succeeds though it read the older values', async () => {
+      it('E69, E86: the same save sent again succeeds though it read the older values', async () => {
         const body = { name: 'Trưởng bộ phận', description: null, expected: read };
 
         const replies = [
@@ -754,7 +754,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         expect(await recipientsOf('CONTROL_ROLE_RENAMED')).toHaveLength(2);
       });
 
-      it('E58: the name and the cells of a role do not stand in each other’s way', async () => {
+      it('E76: the name and the cells of a role do not stand in each other’s way', async () => {
         const { version } = await roleOf(ECompanyRole.Manager);
         const saveCell = (action: EPermissionAction, at: number) =>
           app.api.put(`/roles/${ECompanyRole.Manager}/matrix`, {
@@ -792,7 +792,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       ['the administration tabs', 'Xác nhận của Tổng giám đốc'],
       ['the catalogue page', 'Nguồn tiền'],
       ['the account menu', 'Hồ sơ của tôi'],
-    ])('R28: refuses a name of %s', async (_case, name) => {
+    ])('R36: refuses a name of %s', async (_case, name) => {
       const reply = await patch(ECompanyRole.Cashier, { name, description: null });
       expect(reply.body).toMatchObject({
         code: EApiErrorCode.RoleNameIsMenuName,
@@ -800,7 +800,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       });
     });
 
-    it('E67: takes the original name back though the menu has it, and leaves a kept name unchecked', async () => {
+    it('E85: takes the original name back though the menu has it, and leaves a kept name unchecked', async () => {
       const save = async (role: ECompanyRole, name: string, description: string | null) =>
         (await patch(role, { name, description })).status;
 
@@ -814,7 +814,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await save(ECompanyRole.Cashier, 'Nguồn tiền', 'Mô tả mới')).toBe(204);
     });
 
-    it('E56: two roles renamed to one name at once: one wins, the other is told which role has it', async () => {
+    it('E74: two roles renamed to one name at once: one wins, the other is told which role has it', async () => {
       const name = 'Phụ trách quỹ';
       const replies = await Promise.all([
         patch(ECompanyRole.Cashier, { name, description: null }),
@@ -831,7 +831,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       );
     });
 
-    it('R26, R27: a refused name says whose it is, and nothing is written', async () => {
+    it('R34, R35: a refused name says whose it is, and nothing is written', async () => {
       const taken = await patch(ECompanyRole.Cashier, { name: 'kế toán', description: null });
       const menu = await patch(ECompanyRole.Cashier, { name: 'nhân viên', description: null });
 
@@ -846,7 +846,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await roleLines()).toBe(0);
     });
 
-    it('R33: refuses a name over 100 characters and a description over 500', async () => {
+    it('R41: refuses a name over 100 characters and a description over 500', async () => {
       const replies = [
         await patch(ECompanyRole.Cashier, { name: 'T'.repeat(101), description: null }),
         await patch(ECompanyRole.Cashier, { name: 'Thủ quỹ', description: 'M'.repeat(501) }),
@@ -856,7 +856,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await roleLines()).toBe(0);
     });
 
-    it('R31, R32: only an administrator at the root company, working at an active one, may edit', async () => {
+    it('R39, R40: only an administrator at the root company, working at an active one, may edit', async () => {
       const viewer = await openSession(app, group.people.directorMindra.email);
       const inactive = await createCompany(app, { status: ECompanyStatus.Inactive });
       await grantRole(app, qt.userId, inactive.id, CompanyRole.COMPANY_ADMIN);
@@ -876,7 +876,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect((await roleOf(ECompanyRole.Cashier)).displayName).toBe('Thủ quỹ');
       // No cell could let a director through (QT-31.3): refused as a hard lock.
       expect(await refusalsFor(EAuditRejectionReason.HardLock)).toBe(1);
-      // The history still opens there (R32).
+      // The history still opens there (R40).
       expect((await app.api.get(`/roles/${ECompanyRole.Cashier}/history`, atInactive)).status).toBe(
         200,
       );
@@ -919,7 +919,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       });
     };
 
-    it('H43, E61, E62, E64: the edits of the name, the description and each cell, of this role only', async () => {
+    it('H49, E79, E80, E82: the edits of the name, the description and each cell, of this role only', async () => {
       expect(await rowsOf(ECompanyRole.Accountant)).toEqual([]);
 
       await rename(ECompanyRole.Accountant, 'Kế toán viên', 'Người làm kế toán');
@@ -955,7 +955,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       );
     });
 
-    it('E63: a refused cell and an old edit that changed nothing give no row', async () => {
+    it('E81: a refused cell and an old edit that changed nothing give no row', async () => {
       const refused = await saveCells(ECompanyRole.Ceo, [[Fin13, Post, true]]);
       expect(refused.code).toBe(EApiErrorCode.CellHardLocked);
       const same = { displayName: 'Tổng giám đốc', description: null };
@@ -974,7 +974,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect((await historyOf(ECompanyRole.Ceo)).meta.total).toBe(0);
     });
 
-    it('E70: 41 changes come 20 at a time, the cells of one save split between two pages', async () => {
+    it('E88: 41 changes come 20 at a time, the cells of one save split between two pages', async () => {
       await app.prisma.$transaction(async (tx) => {
         const log = app.get(AuditLogService);
         const context = composeSystemAuditContext(EAuditSource.AdminCommand);
@@ -1020,7 +1020,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(rest[0]?.data[0]?.permissionCode).not.toBeNull();
     });
 
-    it('H45: keeps the days asked for, one side or both', async () => {
+    it('H51: keeps the days asked for, one side or both', async () => {
       await saveCells(ECompanyRole.Manager, [[Fin04, Delete, true]]);
       const day = (offset: number) =>
         new Date(Date.now() + 7 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
@@ -1036,7 +1036,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(await totalOf(`?to=${day(-1)}`)).toBe(0);
     });
 
-    it('R34, R36: refuses whoever has no View cell, an unknown role and a bad query', async () => {
+    it('R42, R44: refuses whoever has no View cell, an unknown role and a bad query', async () => {
       const requester = await openSession(app, group.people.qcHead.email);
 
       const refused = await read(ECompanyRole.Accountant, requester);
@@ -1050,7 +1050,7 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       }
     });
 
-    it('R35: the View cell is read again on every request', async () => {
+    it('R43: the View cell is read again on every request', async () => {
       await allow(app, CompanyRole.ACCOUNTANT, [[Fin01, View]]);
       const chief = group.people.chiefAccountant;
       const open = await openSession(app, chief.email);

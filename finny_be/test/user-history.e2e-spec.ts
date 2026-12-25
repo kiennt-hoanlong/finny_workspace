@@ -156,7 +156,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
   });
 
   describe('what each line shows', () => {
-    it('H27, H28, H30, E11: the creation at the bottom, then every edit, lock and unlock, newest first', async () => {
+    it('H31, H32, H34, E21: the creation at the bottom, then every edit, lock and unlock, newest first', async () => {
       await edit(qc.id, {
         name: 'Trưởng phòng QC',
         phone: '0912 000 111',
@@ -203,7 +203,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect(new Set(data.slice(2, 5).map(({ occurredAt }) => occurredAt)).size).toBe(1);
     });
 
-    it('H28: what the person changed in their own profile names them', async () => {
+    it('H32: what the person changed in their own profile names them', async () => {
       const own = await openSession(app, qc.email, { ip: USER_IP });
       await succeed(
         app.api.patch('/me/profile', {
@@ -222,7 +222,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ]);
     });
 
-    it('H29: a new email is one row, the temporary password issued with it is none', async () => {
+    it('H33: a new email is one row, the temporary password issued with it is none', async () => {
       await app.prisma.user.update({
         where: { id: qc.id },
         data: { mustChangePassword: true, tempPasswordUntil: new Date(Date.now() + 3_600_000) },
@@ -241,7 +241,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect(await totalOf(qt, qc.id)).toBe(before + 1);
     });
 
-    it('H31: an emergency lock is told apart from a lock', async () => {
+    it('H35: an emergency lock is told apart from a lock', async () => {
       await act(xb, admin.id, 'emergency-lock');
 
       expect((await rowsOf(xb, admin.id))[0]).toEqual([
@@ -254,7 +254,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ]);
     });
 
-    it('H32: each role assigned or removed is a row with its company', async () => {
+    it('H36: each role assigned or removed is a row with its company', async () => {
       await assign(qc.id, group.mindra.id, [ECompanyRole.ReportViewer, ECompanyRole.Hr]);
       await succeed(
         app.api.delete(`/users/${qc.id}/company-roles/${group.mindra.id}/${ECompanyRole.Hr}`, {
@@ -291,7 +291,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
         await app.get(ResignationJobService).run(new Date());
       };
 
-      it('E10: the only record: the account is locked and keeps its roles (QT-43.2)', async () => {
+      it('E20: the only record: the account is locked and keeps its roles (QT-43.2)', async () => {
         await resignYesterday();
 
         const rows = await rowsOf(qt, qc.id);
@@ -300,7 +300,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
         expect(rows.some(([change]) => change === ERecordHistoryChange.RoleRemoved)).toBe(false);
       });
 
-      it('E25: another record still working: the roles at the company left are removed', async () => {
+      it('E35: another record still working: the roles at the company left are removed', async () => {
         await createEmployee(app, qc.id, group.hoanLong.id);
         await resignYesterday();
 
@@ -316,7 +316,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       });
     });
 
-    it('E11: whoever adds a company is seen taking its administrator role', async () => {
+    it('E21: whoever adds a company is seen taking its administrator role', async () => {
       await succeed(
         app.api.post('/companies', {
           ...qt,
@@ -344,7 +344,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ]);
     });
 
-    it('E13, E19: a temporary lock, a login, ended sessions, a refusal and an unchanged save are no change', async () => {
+    it('E23, E29: a temporary lock, a login, ended sessions, a refusal and an unchanged save are no change', async () => {
       const before = await totalOf(qt, qc.id);
       await failLogins(qc);
       await openSession(app, qc.email, { ip: '203.0.113.90' });
@@ -365,7 +365,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ]);
     });
 
-    it('R26: no password, temporary password or its end, IP address, device or trace id is answered', async () => {
+    it('R30: no password, temporary password or its end, IP address, device or trace id is answered', async () => {
       app.outbox.length = 0;
       const created = await succeed(
         app.api.post('/users', {
@@ -400,7 +400,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
         'traceId',
       ].forEach((secret) => expect(text).not.toContain(secret));
       expect(await rowsOf(qt, id)).toEqual([
-        // One row each: neither the unlock nor the lock tells its temporary password apart (H30).
+        // One row each: neither the unlock nor the lock tells its temporary password apart (H34).
         [ERecordHistoryChange.Unlocked, null, null, null, null, ADMIN_NAME],
         [ERecordHistoryChange.Locked, null, null, null, null, ADMIN_NAME],
         [ERecordHistoryChange.TemporaryLockRemoved, null, null, null, null, ADMIN_NAME],
@@ -416,7 +416,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ]);
     });
 
-    it('E12: a password the owner changed is a row of theirs, without a value', async () => {
+    it('E22: a password the owner changed is a row of theirs, without a value', async () => {
       const own = await openSession(app, qc.email, { ip: USER_IP });
       await succeed(
         app.api.post('/auth/change-password', {
@@ -438,7 +438,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
   });
 
   describe('names as they are now', () => {
-    it('E16, E24: a renamed role shows its new name with the original one, a company its new short name', async () => {
+    it('E26, E34: a renamed role shows its new name with the original one, a company its new short name', async () => {
       await assign(qc.id, group.mindra.id, [ECompanyRole.Hr]);
       await edit(qc.id, { defaultCompanyId: group.mindra.id });
       await succeed(
@@ -474,7 +474,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
   });
 
   describe('the days and the pages', () => {
-    it('H33, E17: keeps the days asked for, both included, counted in Vietnam time', async () => {
+    it('H37, E27: keeps the days asked for, both included, counted in Vietnam time', async () => {
       const person = await createUser(app);
       await grantRole(app, person.id, group.mindra.id, CompanyRole.REQUESTER);
       const [lateOnFifth, midnightOfSixth, onSeventh] = [
@@ -500,7 +500,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       [20, [20]],
       [21, [20, 1]],
       [41, [20, 20, 1]],
-    ])('E26: %i changes come 20 at a time, newest first', async (count, sizes) => {
+    ])('E36: %i changes come 20 at a time, newest first', async (count, sizes) => {
       const person = await createUser(app);
       await grantRole(app, person.id, group.mindra.id, CompanyRole.REQUESTER);
       const written: string[] = [];
@@ -520,7 +520,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect(pages.every(({ meta }) => meta.total === count)).toBe(true);
     });
 
-    it('E27: a change written between two pages is neither repeated nor makes one skipped', async () => {
+    it('E37: a change written between two pages is neither repeated nor makes one skipped', async () => {
       const person = await createUser(app);
       await grantRole(app, person.id, group.mindra.id, CompanyRole.REQUESTER);
       for (let index = 0; index < 21; index += 1) {
@@ -562,7 +562,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
   });
 
   describe('who sees what (QT-34 e, QT-10a f, L-001)', () => {
-    it('E14: a role at a company the viewer has no View cell at is neither shown nor counted', async () => {
+    it('E24: a role at a company the viewer has no View cell at is neither shown nor counted', async () => {
       await assign(qc.id, group.hoanLong.id, [ECompanyRole.Requester]);
       await edit(qc.id, { name: 'QC mới' });
 
@@ -579,7 +579,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect(seenByDirector.data[0]?.field).toBe(ERecordHistoryField.Name);
     });
 
-    it('E15: an active director opens the history of an administrator elsewhere, without the roles there', async () => {
+    it('E25: an active director opens the history of an administrator elsewhere, without the roles there', async () => {
       const other = z.object({ id: z.string() }).parse(
         (
           await succeed(
@@ -598,7 +598,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ]);
     });
 
-    it('R18: without the View cell of FIN-01 nothing is answered, and the refusal is logged', async () => {
+    it('R22: without the View cell of FIN-01 nothing is answered, and the refusal is logged', async () => {
       const requester = await openSession(app, qc.email, { ip: USER_IP });
 
       const reply = await read(requester, qc.id);
@@ -612,7 +612,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       ).toBe(1);
     });
 
-    it('R19: a director without the cell at the working company opens the page, not the history', async () => {
+    it('R23: a director without the cell at the working company opens the page, not the history', async () => {
       const ceo = group.people.ceoHoanLong;
       await grantRole(app, ceo.id, group.mindra.id, CompanyRole.REQUESTER);
       const atMindra = await openSession(app, ceo.email, {
@@ -624,7 +624,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect((await read(atMindra, admin.id)).status).toBe(403);
     });
 
-    it('R20, R22: an account out of reach is not found, as its page; so is an unknown id', async () => {
+    it('R24, R26: an account out of reach is not found, as its page; so is an unknown id', async () => {
       const elsewhere = group.people.ceoHoanLong.id;
 
       expect((await app.api.get(`/users/${elsewhere}`, { token: xb.token })).status).toBe(404);
@@ -633,7 +633,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect((await read(qt, 'abc')).status).toBe(400);
     });
 
-    it('R21: the cell is read again on every request, in a session already open and in a new one', async () => {
+    it('R25: the cell is read again on every request, in a session already open and in a new one', async () => {
       await allow(app, CompanyRole.ACCOUNTANT, [[EAuditModule.Fin01, EPermissionAction.View]]);
       const chief = group.people.chiefAccountant;
       const open = await openSession(app, chief.email, {
@@ -662,7 +662,7 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
     });
 
     it.each(['?from=05/01/2027', '?to=2027-02-30', '?limit=51', '?page=0', '?upTo=abc'])(
-      'R23: refuses %s',
+      'R27: refuses %s',
       async (query) => {
         const reply = await read(qt, qc.id, query);
 
