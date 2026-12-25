@@ -363,7 +363,7 @@ Các lần chạy trước:
 
 - TASK-1313, cách chạy ngày 2026-12-25: H41 đến H48, E61 đến E66, E68, E69, E76, E77, R41 đến R54 chạy bằng test e2e trên Postgres và Redis thật. H49 đến H56, E67, E70 đến E72, E74, E75, E78 đến E82 chạy trên Chrome thật qua `pw`, máy chủ và database thật; trạng thái hồ sơ đổi thẳng trong database. E70 bỏ cờ khỏi lời đáp và E79 giả lời đáp 429 ngay ở trình duyệt. E71 đọc từ danh sách lời gọi ghi lại ở H49 và H50.
 - R55: bỏ giới hạn riêng của lời báo mở màn hình, dùng giới hạn chung của dự án như mọi route khác (người dùng quyết định ngày 2026-12-25), nên case không còn áp dụng.
-- E73 chỉ chạy bằng test frontend (MSW): khung trang hiện có hai lời đọc nền, chưa có lời đọc `/partner-code-changes/waiting-for-me` của TASK-1319.
+- E73 chỉ chạy bằng test frontend (MSW). Sau khi PR #165 (TASK-1319) merge, khung trang đọc thêm `/partner-code-changes/waiting-for-me`; E71 đến E73 đã phủ cả lời đọc này bằng test frontend.
 - H55 lần đầu thiếu dòng Bị từ chối, vì `GET /users/:id` xét ô quyền trong service. Đã sửa, thêm vào E68 và chạy lại đạt.
 - H16, H27: đăng nhập xong thì vào đúng Hồ sơ của tôi. Kiểm thêm ngoài các bước của case: người này gõ thẳng địa chỉ `/` thì vẫn mở được trang chủ trống, không có dữ liệu nghiệp vụ. Đặc tả ngày 2026-12-22 muốn đưa về Hồ sơ của tôi kèm câu không có quyền; hành vi này có từ trước, nằm ở `out_of_scope` của story.
 

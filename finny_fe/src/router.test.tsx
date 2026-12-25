@@ -21,6 +21,7 @@ import { I18nProvider } from '@/i18n';
 import {
   hoanLongFixture,
   mindraFixture,
+  partnerCodeChangeAtChiefAccountantFixture,
   pendingApprovalFixture,
   roleMatrixPageFixture,
   server,
@@ -907,12 +908,16 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     server.use(
       http.get('*/api/backend/approvals/access', () => HttpResponse.json({ isVisible: true })),
       http.get('*/api/backend/payroll-requests/pending-for-me', () => HttpResponse.json(PENDING)),
+      http.get('*/api/backend/partner-code-changes/waiting-for-me', () =>
+        HttpResponse.json([partnerCodeChangeAtChiefAccountantFixture]),
+      ),
     );
     const { router, queryClient } = renderApp('/');
-    const menu = await openAccountMenu();
-    expect(
-      await within(menu).findByRole('menuitem', { name: 'Đề nghị chờ tôi duyệt (2)' }),
-    ).toBeInTheDocument();
+    const account = await screen.findByRole('button', {
+      name: `${ACCOUNT}, 3 đề nghị chờ tôi duyệt`,
+    });
+    await userEvent.click(account);
+    expect(screen.getByRole('menuitem', { name: /^Đề nghị chờ tôi duyệt/ })).toBeInTheDocument();
     const visited: string[] = [];
     router.subscribe(({ location }) => visited.push(location.pathname));
     const regainFocus = async (): Promise<void> => {
@@ -935,6 +940,8 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
     expect(new Set(refused).size).toBe(refused.length);
     expect(new Set(visited)).toEqual(new Set(['/profile']));
     expect(screen.queryByText(/Đề nghị chờ tôi duyệt/)).not.toBeInTheDocument();
+    // Without the count on the button, too.
+    expect(screen.getByRole('button', { name: ACCOUNT })).toBeInTheDocument();
 
     calls = [];
     await regainFocus();

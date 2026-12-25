@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 
-import { useSessionQuery, useWorkingCompaniesQuery } from '@/features/auth';
+import { useFrameDataEnabled, useSessionQuery, useWorkingCompaniesQuery } from '@/features/auth';
 import { pendingApprovalsOptions, usePendingApprovalsQuery } from '@/features/employee';
 import {
   partnerCodeChangesWaitingForMeOptions,
@@ -34,12 +34,13 @@ const countRequests = (sources: { data?: unknown[] }[]): IRequestCount => {
 /**
  * The requests waiting for the user, of every kind, counted for the frame of every page and the
  * home page (FIN-01 UC 4.1, 4.2). A read that fails or is refused only leaves the total out: the
- * list says what is wrong. Nothing is read for a user the backend refuses, whose temporary
- * password is not changed yet.
+ * list says what is wrong. Nothing is read for a user the backend refuses: someone who resigned
+ * everywhere, or whose temporary password is not changed yet.
  */
 export const usePendingRequestCount = (): IRequestCount => {
   const { data: user } = useSessionQuery();
-  const canRead = user?.mustChangePassword === false;
+  const isFrameDataEnabled = useFrameDataEnabled();
+  const canRead = isFrameDataEnabled && user?.mustChangePassword === false;
   return useQueries({ queries: canRead ? COUNTED_READS : [], combine: countRequests });
 };
 

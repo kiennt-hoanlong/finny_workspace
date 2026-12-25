@@ -280,7 +280,7 @@ BA đã trả lời ngày 2026-12-25 đúng như giả định; bảng này gi�
   2. Gọi qua `apiClient`, không tự gọi `fetch`, để lời từ chối giữa chừng tới được người nghe; không đặt `retry`; nếu đọc theo chu kỳ thì chu kỳ cũng dừng khi hook sai; lỗi của các lời đọc này không hiện thành hộp lỗi ở khung trang.
   3. Với người đã nghỉ việc, menu tài khoản chỉ có Hồ sơ của tôi và Đăng xuất: mục thêm vào menu đi qua `children` của `UserMenu` (đã bị bỏ khi phiên có cờ), hoặc tự xét hook trên.
   4. Route mới ở máy chủ không gắn `@AllowResigned()`; R50 sẽ đỏ nếu gắn. Máy chủ từ chối cả hai lời đọc trên với mã `RESIGNED_PROFILE_ONLY` (R48, R49).
-  5. Nếu TASK-1319 merge trước: nhánh này thêm việc gắn hook vào các lời đọc mới của khung trang và mở rộng E71, E72 cho các địa chỉ đó.
+  5. Nếu TASK-1319 merge trước: nhánh này thêm việc gắn hook vào các lời đọc mới của khung trang và mở rộng E71, E72 cho các địa chỉ đó. Đã làm ngày 2026-12-25: `usePendingRequestCount` xét `useFrameDataEnabled()`.
 - **TASK-1317** (người không có vai trò mở thẳng màn hình khác, về Trang chủ kèm MSG-CHUNG-01) và nội dung Trang chủ: phần này không sửa `home-page.tsx`, `features/access/navigation.ts`, `no-permission-notice.tsx`. Bước xét cờ nghỉ việc ở `RequireAuth` đứng trước mọi bước của TASK-1317.
 - **TASK-1246** (đối chiếu chữ với đặc tả): khóa `auth.notice.resigned` đã sửa ở đây; dòng nhắc cạnh ô Email vẫn thuộc task đó.
 

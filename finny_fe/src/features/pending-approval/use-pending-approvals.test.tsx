@@ -56,11 +56,14 @@ describe('usePendingApprovalCount', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2');
   });
 
-  it('reads nothing while the user still has a temporary password (R12)', async () => {
+  it.each([
+    ['still has a temporary password (R12)', { mustChangePassword: true }],
+    ['resigned everywhere (US-02 E71)', { hasResigned: true, activeCompany: null }],
+  ])('reads nothing while the user %s', async (_case, state) => {
     const read = vi.fn();
     server.use(
       http.get('*/api/backend/auth/me', () =>
-        HttpResponse.json({ ...sessionUserFixture, mustChangePassword: true }),
+        HttpResponse.json({ ...sessionUserFixture, ...state }),
       ),
       ...[PAYROLL_API, CODE_CHANGE_API].map((path) =>
         http.get(path, () => {
