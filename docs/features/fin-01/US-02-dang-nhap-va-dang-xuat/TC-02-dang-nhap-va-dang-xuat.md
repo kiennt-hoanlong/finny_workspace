@@ -6,6 +6,7 @@ Last synced: 2026-12-25
 <!-- Nguồn của phần bổ sung ngày 2026-12-23: repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md mục 4.1 (2a, 3b, 3c, 5b) và 4.2 (2a, 2f), bản ngày 2026-12-22; nguyên văn câu 3b, 2a mới ở acceptance_criteria của story -->
 <!-- Nguồn của phần bổ sung ngày 2026-12-24 (bug TASK-1284): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5faf683: QT-05, QT-05a, QT-05b, Bảng 3.3d (dòng Khóa tạm, dòng 5 lần nhập sai trong 1 giờ), mục 4.1 bước 3a đến 3f và bảng kiểm thêm dòng 3, mục 6 dòng 6; trả lời của BA ngày 2026-12-24 ở issue #99 đến #103 của repo đó, gồm các mục "QC kiểm" -->
 <!-- Nguồn của phần bổ sung ngày 2026-12-25 (TASK-1313): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5f69317: QT-43.4 e, mục 4.1 bước 3 và 5c, Bảng 3.7d (dòng hồ sơ cuối cùng sang Đã nghỉ việc), mục 4.2, QT-04 c, QT-34 h, mục 6 dòng 11; nguyên văn câu 5c ở acceptance_criteria của story; issue #110, #120, #121 của repo đó đã trả lời ngày 2026-12-25 -->
+<!-- Nguồn của phần bổ sung TASK-1317 (ngày 2026-12-25): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5f69317: mục 4.1 bước 5b (vế người không có vai trò), 5a, 5c; mục 6 dòng 11; mục 7.1 dòng MSG-CHUNG-01 (cột Hiện ở đâu); QT-08; QT-33; QT-34 h; QT-46.3 b; mục 4.2; mục 4.9 bước G3a; trả lời của BA ở issue #120, #121 dùng làm căn cứ tương tự -->
 
 Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai trò ở Mindra (pháp nhân mặc định, đang hoạt động). Hai địa chỉ IP1 và IP2. Mốc thời gian (12 giờ, 30 phút, 15 phút) dựng bằng cách đặt lại cột thời gian trong DB test, không chờ thật.
 
@@ -69,6 +70,27 @@ Dữ liệu chung của phần này: N là tài khoản còn mở (không Đã k
 | Không có | Trường nhập mới, danh sách, phụ thuộc bên ngoài (không gửi email, không dùng Redis); cờ đã nghỉ việc đọc trong chính bước kiểm phiên nên database lỗi thì yêu cầu không qua được bước đó | — | — |
 | Ngoài phạm vi | Người không có vai trò mở thẳng màn hình khác, MSG-CHUNG-01 và việc về Trang chủ; nội dung Trang chủ; mục Đề nghị chờ tôi duyệt; Liên kết tài khoản Lark | — | TASK-1317, TASK-1319, FIN-04; xem `out_of_scope` của story |
 | Câu hỏi đã trả lời ngày 2026-12-25 | Mật khẩu tạm và tự đổi mật khẩu, kết thúc phiên (issue #110); ghi Bị từ chối (issue #120); MSG-CHUNG-01 (issue #121) | 3/3 | Câu 13, 14, 15 của story; E66, E67, R45, R46, E68, E76 đến E78, H52 |
+
+Coverage của phần bổ sung TASK-1317 (H61 đến H68, E91 đến E107, R61 đến R68; người không có vai trò ở pháp nhân nào mở thẳng màn hình khác). Mã bắt đầu từ H61, E91, R61: để trống H57 đến H60, E83 đến E90, R56 đến R60 cho phần việc về phiên và nút Back đang làm ở session khác (TASK-1335, TASK-1338, TASK-1339) nếu phần đó thêm case vào tệp này.
+
+Dữ liệu chung của phần này: K là tài khoản Đang hoạt động, không dùng mật khẩu tạm, không có vai trò ở pháp nhân nào và chưa có hồ sơ nhân viên; phiên của K không có pháp nhân đang làm việc. "Trang được mở": Hồ sơ của tôi (/profile) và Đổi mật khẩu (/change-password). "Trang đóng": mọi địa chỉ khác sau đăng nhập. "Bị đưa về": địa chỉ đổi thành /profile và thay luôn mục lịch sử đang đứng, trang đóng không hiện. "Hộp không có quyền": hộp thông báo ghi đúng câu MSG-CHUNG-01, có một nút Đóng. "Lời báo mở màn hình": POST /access/screen-checks; với K máy chủ trả 403 `PERMISSION_DENIED` và ghi một dòng Bị từ chối lý do thiếu quyền. Số lời báo đếm ở danh sách lời gọi của trình duyệt, số dòng Bị từ chối đếm trong nhật ký.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Màn hình đăng nhập, kể cả kèm trang đích; địa chỉ gõ thẳng; liên kết trong ứng dụng; Back và Forward; tải lại trang; khung trang (menu trái, đầu trang, menu tài khoản); máy chủ | 7/7 | H61, E101; H62; H65; E96, E103, E104; H63, E98; H61, E106; R61 đến R63, E107 |
+| Phân vùng | Địa chỉ: trang được mở; Trang chủ; trang cần ô quyền không có cổng quyền riêng; trang cần ô quyền có cổng quyền riêng; trang không cần ô quyền; địa chỉ không có và phân hệ chưa có trang; trang được mở viết khác (chữ hoa, dấu / cuối, kèm tham số); trang đóng viết khác | 8/8 | H65; H64; H62; E91; E92; E93; E94; E95, E91 |
+| Bảng quyết định | Ai mở địa chỉ một trang đóng: không vai trò; không vai trò đang dùng mật khẩu tạm; đã nghỉ việc; có pháp nhân mà thiếu quyền; chỉ còn pháp nhân ngừng hoạt động; khách | 6/6 cột | H62, E102, R67, R65, R66, R68 |
+| Trạng thái × thao tác | Hộp không có quyền (chưa có, đang mở, đã đóng) × (bị đưa về, Đóng, Esc, tải lại, Back và Forward, lấy lại tiêu điểm, mở thẳng lần nữa, đăng nhập, mở trang được mở, đăng xuất, bị giới hạn vì nghỉ việc) | 4/4 chuyển (hiện, Đóng, Esc, mất khi tải lại); 6/6 ô không được tự hiện | H62, H63, E97, E98; E96, E100, E101, H65, E104, E105; mở lần nữa: E99 |
+| Trạng thái × thao tác | Người dùng: có vai trò, bị gỡ vai trò cuối cùng, đăng nhập lại không có pháp nhân | 1/1 | H68, E103 |
+| Trạng thái dùng chung | Dòng Bị từ chối, đúng một dòng mỗi lần mở: giao diện dựng hai lần, cổng quyền của chính trang, lấy lại tiêu điểm, mạng có lại, mở lại nhiều lần | 5/5 | H62, E91, E100, E100, E99 |
+| Phụ thuộc bên ngoài | Máy chủ trả 429, trả 500, không trả lời cho lời báo mở màn hình | 3/3 | R64 |
+| Phân quyền | Route cần ô quyền; chuyển pháp nhân; việc của chính mình không cần ô quyền (hồ sơ, mật khẩu, phiên); danh sách không cần ô quyền; báo cáo ngoại lệ tháng nào nhận dòng Bị từ chối | 5/5 | R61, R63, H66, E107, R62 |
+| Nhánh của đặc tả | 5b vế người không có vai trò; mục 6 dòng 11 vế chưa có pháp nhân; MSG-CHUNG-01 (hộp thông báo, nút Đóng); 5a đứng trước 5b; G3a; 5c và 5b vế pháp nhân ngừng hoạt động không đổi | 6/6 | H61, H62; H62, R62; H62, H63; E102; H68; R67, R66 |
+| Giao diện | Tiếng Anh; cửa sổ rộng 390 và 768 | 2/2 | H67, E106 |
+| Mốc thời gian | Không có mốc mới; phiên của K hết hạn như mọi phiên | — | E07, E08 (cũ) |
+| Không có | Trường nhập mới, danh sách, migration, route mới, thay đổi ở máy chủ, câu chữ ngoài đặc tả | — | — |
+| Ngoài phạm vi | Người có pháp nhân mà thiếu quyền về Trang chủ kèm MSG-CHUNG-01 ở mọi màn hình (mục 6 dòng 11 vế đầu, 4.3 bước 2b); nội dung và ô của Trang chủ; mục Liên kết tài khoản Lark; kiểm lại phiên với máy chủ khi đổi trang, và câu 6a khi bấm Back sau đăng xuất | — | Làm sau; US-12; FIN-04; session TASK-1335, TASK-1338, TASK-1339 (xem `out_of_scope` của story) |
+| Câu hỏi mở | Người không có vai trò đang là người xác nhận hoặc người gửi của một đề nghị có mở được ba trang không cần ô quyền không | — | Câu 16 của story, không chặn; E92 viết theo đề xuất (không mở) |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -246,6 +268,39 @@ Dữ liệu chung của phần này: N là tài khoản còn mở (không Đã k
 | R53 | QT-43.4 e, issue #120 | TASK-1313. Người đã nghỉ việc còn vai trò có đủ mọi ô quyền: gửi lời báo mở màn hình với từng ô trong danh mục quyền, bằng phiên cũ rồi phiên mới | Mọi lần nhận 403 `PERMISSION_DENIED`, không lần nào được nhận, không trả dữ liệu; mỗi lần thêm đúng một dòng Bị từ chối lý do thiếu quyền; phiên không đổi. Trước khi nghỉ, cùng người đó được nhận ở mọi ô | PASS |
 | R54 | NFR 11 | TASK-1313. Người đã nghỉ việc gửi lời báo mở màn hình với ô mà phân hệ không có, phân hệ lạ, đường dẫn có dấu hỏi, đường dẫn không bắt đầu bằng "/", đường dẫn dài hơn 512 ký tự, thân rỗng | Mọi lần nhận 400; không có dòng nhật ký nào | PASS |
 | R55 | NFR 11 | TASK-1313. Một người gửi 31 lời báo mở màn hình trong một phút; ngay sau đó một người khác ở cùng địa chỉ IP gửi một lời báo | Lời báo thứ 31 nhận 429, không thêm dòng nhật ký; người kia được trả lời như thường | BYPASS |
+| H61 | 5b | TASK-1317. Trình duyệt, tiếng Việt: K đăng nhập | Mở Hồ sơ của tôi với câu 5b; không có hộp không có quyền; menu trái không có phân hệ nào; đầu trang không có ô chọn pháp nhân; menu tài khoản chỉ có Hồ sơ của tôi và Đăng xuất, nút tài khoản không kèm số; trình duyệt chỉ đọc phiên và Hồ sơ của tôi, không gọi /approvals/access, /payroll-requests/pending-for-me, /partner-code-changes/waiting-for-me, /auth/companies, /access/screen-checks | PENDING |
+| H62 | 5b, MSG-CHUNG-01 | TASK-1317. K đang ở Hồ sơ của tôi, gõ thẳng địa chỉ trang Người dùng (/system/users) | Bị đưa về Hồ sơ của tôi; hiện một hộp không có quyền; câu 5b vẫn nằm trên trang phía sau hộp; trang Người dùng không hiện và không đọc dữ liệu; gửi đúng một lời báo mở màn hình (FIN-01, ô Xem, đường dẫn /system/users), nhật ký có đúng một dòng Bị từ chối | PENDING |
+| H63 | MSG-CHUNG-01 | TASK-1317. Sau H62, bấm Đóng; rồi tải lại trang | Hộp mất, trang còn câu 5b; sau khi tải lại vẫn ở Hồ sơ của tôi với câu 5b, hộp không hiện lại, không gửi thêm lời báo | PENDING |
+| H64 | 5b | TASK-1317. K gõ thẳng địa chỉ Trang chủ (/) | Bị đưa về Hồ sơ của tôi kèm một hộp không có quyền; Trang chủ không hiện, không đọc vai trò hay đề nghị chờ duyệt; không gửi lời báo mở màn hình, không có dòng Bị từ chối (Trang chủ không cần ô quyền) | PENDING |
+| H65 | UC 4.2 | TASK-1317. K ở Hồ sơ của tôi bấm Đổi mật khẩu, rồi bấm Quay lại Hồ sơ của tôi; sau đó gõ thẳng /change-password | Trang Đổi mật khẩu mở ở cả hai cách, không bị đưa về, không có hộp, không gửi lời báo; quay lại Hồ sơ của tôi như thường | PENDING |
+| H66 | UC 4.2 | TASK-1317. K sửa số điện thoại rồi Lưu; bấm Kết thúc ở một phiên khác của mình; đổi mật khẩu với mật khẩu hiện tại đúng | Cả ba việc làm được như trước khi sửa: số điện thoại được lưu, phiên kia kết thúc, đổi mật khẩu xong thì về màn hình đăng nhập với câu đã đổi mật khẩu | PENDING |
+| H67 | 5b, MSG-CHUNG-01 | TASK-1317. Như H62, giao diện tiếng Anh | Câu 5b và câu trong hộp không có quyền bằng tiếng Anh, cùng nghĩa với bản tiếng Việt; nút của hộp ghi Close | PENDING |
+| H68 | G3a | TASK-1317. L chỉ có một vai trò, ở Hoàn Long, và đang đăng nhập; quản trị viên gỡ vai trò đó; L thao tác tiếp rồi đăng nhập lại | Phiên cũ của L đã kết thúc nên L về màn hình đăng nhập; đăng nhập lại thì có phiên không có pháp nhân, mở Hồ sơ của tôi với câu 5b, không có hộp không có quyền, menu trái không có phân hệ nào | PENDING |
+| E91 | QT-34 h | TASK-1317. K gõ thẳng một trang cần ô quyền có cổng quyền riêng (trang sửa một đối tác), rồi một trang kèm tham số (/ledger/journal?from=2026-12-01) | Mỗi lần bị đưa về kèm một hộp; mỗi lần đúng một lời báo, đúng phân hệ (FIN-03, FIN-13), ô Xem, đường dẫn không kèm phần sau dấu hỏi; cổng quyền của chính trang đó không gửi lời báo thứ hai | PENDING |
+| E92 | 5b | TASK-1317. K lần lượt gõ thẳng ba trang không cần ô quyền: Xác nhận của Tổng giám đốc, Đề nghị chờ tôi duyệt, một yêu cầu đổi mã đối tác | Cả ba lần bị đưa về kèm một hộp; không trang nào hiện hay đọc dữ liệu; không gửi lời báo mở màn hình | PENDING |
+| E93 | 5b | TASK-1317. K gõ thẳng một địa chỉ không có (/khong-co-trang), rồi địa chỉ của một phân hệ chưa có trang (/cash) | Cả hai lần bị đưa về kèm một hộp; không hiện trang Không tìm thấy trang; không gửi lời báo | PENDING |
+| E94 | 5b | TASK-1317. K gõ địa chỉ của trang được mở ở dạng khác: /Profile, /profile/, /profile?x=1, /CHANGE-PASSWORD | Trang mở như thường ở cả bốn lần; không có hộp, không gửi lời báo | PENDING |
+| E95 | QT-34 h | TASK-1317. K gõ địa chỉ trang đóng có chữ hoa: /System/Users | Như H62: bị đưa về, một hộp, đúng một lời báo cho FIN-01 | PENDING |
+| E96 | 5b | TASK-1317. Sau H62 và đã bấm Đóng: K bấm Back, rồi Forward của trình duyệt | Cả hai lần vẫn ở Hồ sơ của tôi; trang Người dùng không hiện lại; không có hộp mới; không gửi thêm lời báo | PENDING |
+| E97 | MSG-CHUNG-01 | TASK-1317. Như H62, hộp đang mở: K bấm phím Esc | Hộp đóng như khi bấm nút Đóng; trang còn câu 5b; hộp không hiện lại | PENDING |
+| E98 | MSG-CHUNG-01 | TASK-1317. Như H62, hộp đang mở và chưa đóng: K tải lại trang | Sau khi tải lại ở Hồ sơ của tôi với câu 5b, hộp không còn; việc tải lại không gửi thêm lời báo | PENDING |
+| E99 | MSG-CHUNG-01, QT-34 h | TASK-1317. Sau H63: K gõ thẳng lại đúng địa chỉ trang Người dùng; đóng hộp; rồi gõ thẳng danh bạ đối tác | Mỗi lần mở là một lần bị đưa về: hộp hiện lại ở mỗi lần, mỗi lần thêm đúng một lời báo; kể cả H62 có ba lời báo và ba dòng Bị từ chối | PENDING |
+| E100 | QT-34 h | TASK-1317. Sau H62: cửa sổ mất rồi lấy lại tiêu điểm ba lần; mạng mất rồi có lại | Không gửi thêm lời báo mở màn hình; hộp đã đóng không hiện lại | PENDING |
+| E101 | 5b | TASK-1317. K chưa đăng nhập, mở liên kết đăng nhập kèm trang đích là trang Người dùng rồi đăng nhập; sau đó mở lại địa chỉ trang đăng nhập khi đang có phiên | Cả hai lần tới Hồ sơ của tôi với câu 5b, không tới trang đích; không có hộp không có quyền; không gửi lời báo | PENDING |
+| E102 | 5a, UC 4.2 1a | TASK-1317. Người không có vai trò đang dùng mật khẩu tạm còn hạn: đăng nhập; rồi gõ thẳng /, /system/users, /profile | Luôn ở trang Đổi mật khẩu với câu 5a như trước khi sửa; không có hộp không có quyền; không gửi lời báo. Đổi mật khẩu xong rồi đăng nhập lại thì như H61 | PENDING |
+| E103 | G3a | TASK-1317. Sau H68, L bấm Back của trình duyệt cho tới địa chỉ một trang đã xem ở phiên trước | Bị đưa về Hồ sơ của tôi kèm một hộp; trang cũ và dữ liệu của phiên trước không hiện lại; trang đó cần ô quyền thì có đúng một lời báo | PENDING |
+| E104 | Đăng xuất | TASK-1317. K bấm Đăng xuất khi đang ở Hồ sơ của tôi, rồi bấm Back | Về màn hình đăng nhập, không có hộp hỏi; bấm Back không hiện lại Hồ sơ của tôi hay dữ liệu của K, không có hộp không có quyền (câu báo ở màn hình đăng nhập lúc này thuộc phần việc về nút Back của session khác) | PENDING |
+| E105 | 5c, issue #121 | TASK-1317. K2 không có vai trò, có một hồ sơ nhân viên Đang làm việc; K2 gõ thẳng trang Người dùng nên hộp đang mở; hồ sơ sang Đã nghỉ việc; K2 đóng hộp rồi bấm Lưu số điện thoại | Yêu cầu bị từ chối vì nghỉ việc; trang chỉ còn câu 5c, không còn câu 5b, không có hộp không có quyền; Hồ sơ của tôi thành chỉ xem | PENDING |
+| E106 | 5b | TASK-1317. Như H61 rồi H62, ở cửa sổ rộng 390 và 768 | Nút menu mở ngăn kéo không có phân hệ nào; hộp không có quyền nằm gọn trong màn hình, đọc được cả câu, nút Đóng bấm được | PENDING |
+| E107 | QT-33, UC 4.2 | TASK-1317. Gọi máy chủ bằng phiên của K: GET /approvals/access, GET /approvals, GET /payroll-requests/pending-for-me, GET /partner-code-changes/waiting-for-me, GET /auth/companies | Máy chủ trả như trước khi sửa: K không tham gia yêu cầu nào, các danh sách rỗng; không có dữ liệu của người khác; không có dòng Bị từ chối (các việc này không cần ô quyền) | PENDING |
+| R61 | QT-08 a, QT-34 h | TASK-1317. Gọi máy chủ bằng phiên của K: GET /users, GET /partners, POST /users | Cả ba nhận 403 `PERMISSION_DENIED`; mỗi lần đúng một dòng Bị từ chối lý do thiếu quyền, không ghi pháp nhân; không trả dữ liệu, không có người dùng mới | PENDING |
+| R62 | mục 6 dòng 11, QT-46.3 b | TASK-1317. Phiên của K gửi một lời báo mở màn hình cho ô Xem của FIN-01; rồi lập báo cáo ngoại lệ của tháng đó | 403 `PERMISSION_DENIED`; đúng một dòng Bị từ chối, đúng đường dẫn và ô quyền, không ghi pháp nhân; lần Bị từ chối có trong báo cáo của Hoàn Long, không có trong báo cáo của Mindra | PENDING |
+| R63 | UC 4.3, QT-08 a | TASK-1317. Phiên của K gọi POST /auth/active-company với một pháp nhân đang hoạt động | Bị từ chối bằng 409 như trước khi sửa; phiên vẫn không có pháp nhân đang làm việc | PENDING |
+| R64 | mục 6 dòng 11 | TASK-1317. Như H62, nhưng máy chủ trả 429 cho lời báo mở màn hình; làm lại với 500; làm lại khi máy chủ không trả lời | Cả ba lần vẫn bị đưa về Hồ sơ của tôi kèm hộp không có quyền; không có hộp lỗi hay câu lỗi nào khác; lời báo không được gửi lại | PENDING |
+| R65 | mục 6 dòng 11 vế đầu | TASK-1317. Kế toán có vai trò ở Hoàn Long, không có ô Xem FIN-01, gõ thẳng /system/users; người giữ vai trò chưa có ô quyền nào (Thủ quỹ) mở Trang chủ và Hồ sơ của tôi | Như trước khi sửa: kế toán ở nguyên địa chỉ, thấy câu không có quyền tại chỗ kèm nút Về trang chủ, không có hộp; Thủ quỹ mở được Trang chủ với câu 6b; menu trái và menu tài khoản của cả hai không đổi | PENDING |
+| R66 | 5b vế đầu, QT-08 b | TASK-1317. Người chỉ còn vai trò ở pháp nhân ngừng hoạt động đăng nhập, mở Trang chủ và một trang mình có ô Xem | Như H15: vào pháp nhân đó để xem, có nhãn ngừng hoạt động và câu 4.3 bước 3c; không bị đưa về Hồ sơ của tôi, không có hộp, không có câu 5b | PENDING |
+| R67 | 5c, issue #121 | TASK-1317. N (đã nghỉ việc, tài khoản còn mở) gõ thẳng /system/users, rồi / | Như H52 và E78: về Hồ sơ của tôi, chỉ có câu 5c; không có hộp không có quyền, không có câu 5b; trang cần ô quyền có đúng một lời báo; /change-password vẫn đóng với N | PENDING |
+| R68 | Chính | TASK-1317. Khách chưa đăng nhập gõ thẳng /system/users | Về màn hình đăng nhập kèm trang đích như trước khi sửa; không có hộp không có quyền, không gửi lời báo | PENDING |
 
 Cách chạy ngày 2026-12-09: các case có màn hình (H01, H03 đến H06, H08, H09, E07, E14, E15, R01 đến R08, R10, R11) chạy trên Chrome thật qua `pw`, với backend và frontend chạy trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case chạy qua HTTP trên Postgres thật trong `finny_be/test/login.e2e-spec.ts`.
 
@@ -308,6 +363,22 @@ Phần bổ sung ngày 2026-12-25 (TASK-1313): 53 case mới, chạy ở `/relea
 | US-09: H35, H43 | Việc 00:00 khóa tài khoản; người đã nghỉ còn tài khoản mở |
 
 Cách kiểm dự kiến: H41 đến H48, E61 đến E66, E68, E69, R41 đến R46, R50 đến R52 là test e2e trên Postgres và Redis thật ở `finny_be/test/resigned-access.e2e-spec.ts`; R47 đến R49, E76, E77 ở `resigned-approvals.e2e-spec.ts`; R53, R54 ở `screen-access.e2e-spec.ts`; H49 đến H56, E67, E70 đến E75, E78 đến E82 có test của frontend (MSW) ở `/work` và chạy lại trên Chrome thật qua `pw` ở `/release`, kèm ảnh.
+
+Phần bổ sung TASK-1317 (2026-12-25): 33 case mới, đều PENDING. Không case cũ nào phải BYPASS. Các case cũ gọi câu báo bằng mã nhánh (H16, H27) giữ nguyên dòng; từ lần chạy tới, câu 5b phải còn sau khi tải lại trang. Ghi chú của H16, H27 ở cuối tệp (gõ thẳng `/` vẫn mở trang chủ trống) là hiện trạng trước TASK-1317; H64 thay cho ghi chú đó.
+
+| Case cũ phải chạy lại ở `/release` của TASK-1317 | Lý do |
+| --- | --- |
+| H16, H27 | Người không có vai trò đăng nhập: câu 5b nay hiện theo phiên |
+| H08, H18, E15 | Mật khẩu tạm vẫn được xét trước nhánh mới |
+| H15, R15 | Người chỉ còn pháp nhân ngừng hoạt động không được rơi vào nhánh mới |
+| H49 đến H53, E67, E71 đến E75, E78 đến E82 | Người đã nghỉ việc: cùng chỗ sửa ở `RequireAuth`, menu, dữ liệu nền; chỉ câu 5c, không có hộp |
+| E70 | Giao diện mới với máy chủ trước TASK-1313: lời đọc phiên không có cờ nghỉ việc nên người đó nay đi theo nhánh 5b sau trang mở đầu; ở trang mở đầu vẫn chỉ có câu 5c |
+| H01, H03, E07, H19 | Đăng nhập, đăng xuất, phiên kết thúc của người có pháp nhân: không đổi |
+| US-03: các case mở trang không có ô quyền (câu không có quyền tại chỗ) | Người có pháp nhân mà thiếu quyền giữ nguyên hành vi |
+| US-05: H02, H04, H07 đến H09 | Hồ sơ của tôi, đổi mật khẩu, kết thúc phiên của người có pháp nhân |
+| US-14: H02, E15, R10 | Mục Đề nghị chờ tôi duyệt và số ở nút tài khoản của người có pháp nhân không đổi |
+
+Cách kiểm dự kiến của TASK-1317: H61 đến H65, H67, E91 đến E106, R64 đến R68 có test của frontend (MSW, dựng hai lần như bản chạy thật) ở `/work` và chạy lại trên Chrome thật qua `pw` ở `/release`, kèm ảnh cho từng case có màn hình; Back, Forward, tải lại và phím Esc bấm thật trên trình duyệt. R61 đến R63, E107 và phần máy chủ của H66, H68 là test e2e trên Postgres và Redis thật ở `finny_be/test/no-role-session.e2e-spec.ts` (tệp mới, chỉ là test giữ hành vi: máy chủ không sửa). Số dòng Bị từ chối của H62, E91, E99 đếm trong nhật ký ở `/release`.
 
 ## Ảnh chụp
 
