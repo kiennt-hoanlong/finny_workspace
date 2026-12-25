@@ -11,7 +11,7 @@ user_story:
     figma: "382:732"
   tasky: TASK-1134, TASK-1144
   in_scope: "Biểu đồ 3 (mọi nhánh, gồm 1a, 2a đến 2e) và biểu đồ 11 trừ khối 'Tài khoản nối với hồ sơ nhân viên': xem hồ sơ, sửa số điện thoại và pháp nhân mặc định (H3a), kết thúc phiên khác của mình. Cả backend và frontend; thay trang đổi mật khẩu tạm của US-02. Bổ sung theo đặc tả v2.39 (TASK-1144): Phần đổi mật khẩu, Hồ sơ của tôi của TASK-1144: nút Đăng xuất trên màn hình đổi mật khẩu lần đầu (4.2, 1a); hộp hỏi lại mật khẩu có nút Hủy giữ dữ liệu (2f); câu khi chưa có hồ sơ nhân viên (H1c)."
-  out_of_scope: "Danh sách mật khẩu phổ biến của QT-03 b: không làm, theo quyết định của chủ dự án ngày 2026-12-09 (lệch đặc tả, cần báo BA). Số CCCD, mã số thuế, số BHXH, tài khoản nhận lương dạng che và các dòng trạng thái đề nghị H1a, H1b (US-09, khi có dữ liệu và đề nghị đổi tài khoản lương). Dòng 'Người giữ quỹ của' (FIN-02). Nhánh 2f hộp hỏi lại mật khẩu (đã làm ở US-03; US-05 chỉ kiểm thêm nút Hủy theo v2.39). Cấp lại mật khẩu tạm và đổi email (US-06). Xem và kết thúc phiên của người khác (US-08). Nút Đăng xuất trên màn hình đổi mật khẩu lần đầu (v2.39, 4.2 bước 1a): hoãn vì Figma chưa vẽ (TASK-1144 ghi chỉ làm nếu Figma có), đã báo chủ dự án ngày 2026-12-10."
+  out_of_scope: "Danh sách mật khẩu phổ biến của QT-03 b: không làm, theo quyết định của chủ dự án ngày 2026-12-09 (lệch đặc tả, cần báo BA). Số CCCD, mã số thuế, số BHXH, tài khoản nhận lương dạng che và các dòng trạng thái đề nghị H1a, H1b (US-09, khi có dữ liệu và đề nghị đổi tài khoản lương). Dòng 'Người giữ quỹ của' (FIN-02). Nhánh 2f hộp hỏi lại mật khẩu (đã làm ở US-03; US-05 chỉ kiểm thêm nút Hủy theo v2.39). Cấp lại mật khẩu tạm và đổi email (US-06). Xem và kết thúc phiên của người khác (US-08). Nút Đăng xuất trên màn hình đổi mật khẩu lần đầu (v2.39, 4.2 bước 1a): hoãn vì Figma chưa vẽ (TASK-1144 ghi chỉ làm nếu Figma có), đã báo chủ dự án ngày 2026-12-10. Chế độ chỉ xem của trang Hồ sơ của tôi cho người đã nghỉ việc mà tài khoản còn mở (QT-43.4 e, đặc tả ngày 2026-12-25, TASK-1313): làm ở US-02, case H51, E66, E67, R41, R45, R46 của TC-02; với người này việc sửa hồ sơ, đổi mật khẩu và kết thúc phiên khác bị máy chủ từ chối, còn các criterion của story này áp dụng cho người chưa nghỉ việc."
   depends_on: [US-02-dang-nhap-va-dang-xuat, US-03-kiem-quyen-va-chuyen-phap-nhan, US-04-cai-dat-ban-dau-va-thong-bao]
   acceptance_criteria:
     - "Đổi mật khẩu thành công thì mật khẩu mới dùng được, trạng thái phải đổi mật khẩu được bỏ, có dòng nhật ký không chứa mật khẩu, chủ tài khoản nhận email bảo mật, mọi phiên kết thúc kể cả phiên đang dùng, và màn hình về trang đăng nhập với câu báo đăng nhập lại (Chính, QT-07 c, QT-46.5)"
@@ -41,4 +41,4 @@ user_story:
    Why it matters: phiên chỉ lưu chuỗi trình duyệt gửi lên.
    Best guess: phân loại đơn giản từ chuỗi đó thành Điện thoại, Máy tính bảng hoặc Máy tính, kèm tên trình duyệt.
 
-Last synced: 2026-12-10
+Last synced: 2026-12-25

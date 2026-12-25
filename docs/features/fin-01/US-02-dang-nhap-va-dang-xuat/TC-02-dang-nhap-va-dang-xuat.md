@@ -1,10 +1,11 @@
 Last run: 2026-12-24
-Last synced: 2026-12-24
+Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md, docs/product/release-0/fin-01/sequences.md#1-đăng-nhập -->
 <!-- Nguồn của phần bổ sung ngày 2026-12-23: repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md mục 4.1 (2a, 3b, 3c, 5b) và 4.2 (2a, 2f), bản ngày 2026-12-22; nguyên văn câu 3b, 2a mới ở acceptance_criteria của story -->
 <!-- Nguồn của phần bổ sung ngày 2026-12-24 (bug TASK-1284): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5faf683: QT-05, QT-05a, QT-05b, Bảng 3.3d (dòng Khóa tạm, dòng 5 lần nhập sai trong 1 giờ), mục 4.1 bước 3a đến 3f và bảng kiểm thêm dòng 3, mục 6 dòng 6; trả lời của BA ngày 2026-12-24 ở issue #99 đến #103 của repo đó, gồm các mục "QC kiểm" -->
+<!-- Nguồn của phần bổ sung ngày 2026-12-25 (TASK-1313): repo anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit 5f69317: QT-43.4 e, mục 4.1 bước 3 và 5c, Bảng 3.7d (dòng hồ sơ cuối cùng sang Đã nghỉ việc), mục 4.2, QT-04 c, QT-34 h, mục 6 dòng 11; nguyên văn câu 5c ở acceptance_criteria của story; issue #110 của repo đó còn chờ trả lời -->
 
 Dữ liệu chung: tài khoản A `qc@mindra.vn` đang hoạt động, có vai trò ở Mindra (pháp nhân mặc định, đang hoạt động). Hai địa chỉ IP1 và IP2. Mốc thời gian (12 giờ, 30 phút, 15 phút) dựng bằng cách đặt lại cột thời gian trong DB test, không chờ thật.
 
@@ -47,6 +48,26 @@ Coverage của phần bổ sung ngày 2026-12-24 (H29 đến H36, E26 đến E54
 | QC kiểm của BA | #99 (3 mục); #100 (1 mục); #101 (3 mục); #102 (1 mục); #103 (3 mục) | 11/11 | H35, E46, E36 và E37; H36 và E41; E48 và E49, E51, E50; E32 và E34; H34 và E35, E35, E40 và E45 |
 | Không đổi | Khóa tạm theo cặp, lượt đăng nhập, câu 3a, 3b, 3c; đếm và khóa tạm ở hai chỗ của QT-05 e | — | Case cũ chạy lại, xem bảng dưới; E51 |
 | Không có | Danh sách mới, phân quyền mới, trường nhập mới, chữ mới trên màn hình, bảng mới | — | Thay đổi chỉ ở máy chủ |
+
+Coverage của phần bổ sung ngày 2026-12-25 (H41 đến H56, E61 đến E75, R41 đến R52; TASK-1313: người đã nghỉ việc mà tài khoản còn mở). Mã bắt đầu từ H41, E61, R41 vì PR #161 (TASK-1284, chưa merge) đã dùng tới H36, E54, R31.
+
+Dữ liệu chung của phần này: N là tài khoản còn mở (không Đã khóa), giữ vai trò Quản trị tại Hoàn Long (pháp nhân mặc định, đang hoạt động), mọi hồ sơ nhân viên nối với N đều Đã nghỉ việc; trạng thái hồ sơ đặt thẳng trong DB test, không chạy bước khóa tài khoản của việc 00:00. Case nào cần vai trò khác (R44, R47 đến R49) thì dùng một người đã nghỉ việc như N nhưng giữ vai trò mà case nêu. "Phiên mới": N đăng nhập sau khi đã nghỉ việc. "Phiên cũ": mở lúc N còn một hồ sơ Đang làm việc, sau đó hồ sơ ấy sang Đã nghỉ việc. "Mã nghỉ việc": máy chủ trả 403 với mã lỗi riêng `RESIGNED_PROFILE_ONLY`, không đổi dữ liệu. "Ba route được phép": GET /auth/me, GET /me/profile, POST /auth/logout.
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Điểm vào | Màn hình đăng nhập; trang Hồ sơ của tôi; khung trang (menu trái, đầu trang, menu tài khoản); địa chỉ gõ thẳng; tải lại trang; mọi route của máy chủ; route công khai | 7/7 | H49, H51, E71, H52, H50, R50, H45 |
+| Bảng quyết định | Ai là người đã nghỉ việc (QT-43.4 a b c): chưa có hồ sơ; còn một hồ sơ Đang làm việc; Đang làm việc ở pháp nhân ngừng hoạt động; mọi hồ sơ Đã nghỉ việc; đã ghi ngày nghỉ việc mà chưa tới 00:00; Đã nghỉ việc có ngày làm việc lại chưa tới; hai hồ sơ lần lượt nghỉ | 7/7 cột | H47, H46, H48, H41, E61, E62, E63 |
+| Bảng quyết định | Loại phiên (mới, cũ) × loại route (được phép, công khai, có ô quyền, không có ô quyền, cần nhập lại mật khẩu) | 10/10 ô | H42, H44, H43, H45, R42, R44, R41, R45 đến R49, R51, R50 |
+| Bảng quyết định | Mật khẩu tạm × đã nghỉ việc: không và không; tạm và không; không và nghỉ; tạm và nghỉ | 4/4 cột | H01 (cũ), H08 (cũ), H41, E66, E67 |
+| Trạng thái × thao tác | Người dùng: Đang làm việc sang Đã nghỉ việc (phiên cũ bị giới hạn); Đã nghỉ việc về Đang làm việc (mở lại); Đã nghỉ việc rồi tài khoản bị khóa. Phiên của N: giữ Đang mở; đổi token; đăng xuất; hết hạn | 3/3 chuyển của người dùng, 4/4 thao tác trên phiên; ô cấm: mọi route ngoài ba route được phép | R44, H55, H46, H56, R52, H44, H45, H43, E69, R50 |
+| Mốc thời gian | 00:00 sau ngày nghỉ việc; ngày làm việc lại; 30 phút không thao tác | 3/3 | E61, E62, E69 |
+| Trạng thái dùng chung | Yêu cầu chạy cùng lúc với việc chuyển trạng thái hồ sơ; hai phiên của một người; nhiều lời từ chối về trình duyệt cùng lúc | 3/3 | E64, E65, E73 |
+| Phân quyền | Người đã nghỉ việc còn vai trò Quản trị và đủ ô quyền; người duyệt, người gửi của ba loại đề nghị; chính dữ liệu của mình (sửa hồ sơ, mật khẩu, phiên khác) | 3/3 | R44, R47 đến R49, R41, R45, R46 |
+| Nhánh của đặc tả | Mục 4.1 bước 3 (qua bước kiểm tài khoản khóa), 5c; Bảng 3.7d dòng nghỉ việc; QT-43.4 e | 4/4 | H41, H49, H44, R50 |
+| Triển khai lệch phiên bản | Giao diện mới với máy chủ bản trước; máy chủ mới với giao diện bản trước | 1/2 | E70; chiều còn lại không kiểm tự động được, xem `plan.md` |
+| Không có | Trường nhập mới, danh sách, phụ thuộc bên ngoài (không gửi email, không dùng Redis); cờ đã nghỉ việc đọc trong chính bước kiểm phiên nên database lỗi thì yêu cầu không qua được bước đó | — | — |
+| Ngoài phạm vi | Người không có vai trò mở thẳng màn hình khác, MSG-CHUNG-01 và việc về Trang chủ; nội dung Trang chủ; mục Đề nghị chờ tôi duyệt; Liên kết tài khoản Lark | — | TASK-1317, TASK-1319, FIN-04; xem `out_of_scope` của story |
+| Câu hỏi mở | Mật khẩu tạm và tự đổi mật khẩu, kết thúc phiên (issue #110); có ghi Bị từ chối không (issue #120); có thêm MSG-CHUNG-01 không (issue #121) | — | Câu 8, 9, 10 của story, không chặn; E66, E67, R45, R46, E68 viết theo giả định |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -171,6 +192,49 @@ Coverage của phần bổ sung ngày 2026-12-24 (H29 đến H36, E26 đến E54
 | R29 | Redis không trả lời | TASK-1284. Redis nhận lệnh nhưng không trả lời; A nhập sai mật khẩu | Yêu cầu kết thúc bằng lỗi hệ thống chung khi hết thời gian chờ của lệnh Redis, không treo; lệnh ghi không được gửi lại | PASS |
 | R30 | QT-05 h, Redis lỗi | TASK-1284. A đã đủ 5 lần sai trong 1 giờ; Redis báo lỗi lúc xóa sau khi quản trị viên cấp lại mật khẩu tạm cho A | Việc cấp lại vẫn thành công và mật khẩu tạm mới dùng được; lỗi được ghi log; lần thử kế tiếp của A vẫn chờ thêm | PASS |
 | R31 | Redis dừng | TASK-1284. Trên stack dev, A đang bị khóa tạm từ IP1; dừng Redis; đăng nhập bằng email của A và bằng một email không có tài khoản; bật lại Redis rồi thử lại | Lúc dừng: hai email nhận cùng một lỗi hệ thống chung, không có phiên nào được tạo. Bật lại: đăng nhập được như thường; cặp A và IP1 vẫn khóa tạm tới đúng giờ cũ | PASS |
+| H41 | Bước 3, 5c | TASK-1313. N đăng nhập đúng mật khẩu (phiên mới) | Đăng nhập được: có phiên Đang mở không có pháp nhân; kết quả đăng nhập và lời đọc phiên ghi đã nghỉ việc, không pháp nhân, không ô quyền nào dù N còn vai trò; lượt thành công và dòng nhật ký Đăng nhập như mọi lần đăng nhập | PENDING |
+| H42 | QT-43.4 e | TASK-1313. Phiên mới của N gọi GET /auth/me và GET /me/profile | Cả hai được nhận; Hồ sơ của tôi trả đủ các khối: tài khoản, hồ sơ nhân viên kèm ngày nghỉ việc, vai trò, dữ liệu cá nhân đã che, phiên đang mở | PENDING |
+| H43 | Đăng xuất | TASK-1313. N đăng xuất ở phiên mới; rồi ở một phiên cũ | Mỗi phiên sang Đã kết thúc với lý do Đăng xuất; yêu cầu kế tiếp bằng phiên đó bị từ chối như phiên đã kết thúc; phiên còn lại của N không đổi | PENDING |
+| H44 | Bảng 3.7d | TASK-1313. Phiên cũ của N, sau khi hồ sơ cuối cùng sang Đã nghỉ việc, gọi GET /auth/me và GET /me/profile | Cả hai được nhận; lời đọc phiên ghi đã nghỉ việc, không pháp nhân, không ô quyền; trong DB phiên vẫn Đang mở (chưa có thời điểm kết thúc) và còn giữ pháp nhân đã chọn; không có dòng nhật ký kết thúc phiên | PENDING |
+| H45 | Bảng 3.7d | TASK-1313. Phiên cũ của N đổi token làm mới sau khi đã nghỉ việc | Nhận cặp token mới; phiên vẫn Đang mở; token mới vẫn chỉ gọi được ba route được phép | PENDING |
+| H46 | QT-23.4 d | TASK-1313. Một hồ sơ của N về Đang làm việc; phiên cũ gọi GET /users rồi GET /auth/me | Yêu cầu ngay sau đó được nhận như trước khi nghỉ; lời đọc phiên không còn ghi đã nghỉ việc, pháp nhân và ô quyền của phiên trở lại; không phải đăng nhập lại | PENDING |
+| H47 | QT-43.4 c | TASK-1313. Người có vai trò, chưa có hồ sơ nhân viên nào: đăng nhập, GET /users, PATCH /me/profile, chuyển pháp nhân | Tất cả được nhận như trước; lời đọc phiên không ghi đã nghỉ việc | PENDING |
+| H48 | QT-43.4 b, QT-16.3 e | TASK-1313. Người có một hồ sơ Đã nghỉ việc ở Hoàn Long và một hồ sơ Đang làm việc ở pháp nhân đang ngừng hoạt động: làm các việc như H47 | Không bị giới hạn: kết quả như H47 | PENDING |
+| H49 | 5c | TASK-1313. Trình duyệt, tiếng Việt: N đăng nhập | Mở trang Hồ sơ của tôi; trên trang có câu 5c bản 25/12 (ghi "pháp nhân"); menu trái không có phân hệ nào; đầu trang không có ô chọn pháp nhân; menu tài khoản chỉ có Hồ sơ của tôi và Đăng xuất | PENDING |
+| H50 | 5c | TASK-1313. Sau H49, tải lại cả trang | Vẫn ở Hồ sơ của tôi; câu 5c vẫn hiện | PENDING |
+| H51 | QT-43.4 e, mục 4.2 | TASK-1313. N xem trang Hồ sơ của tôi khi còn một phiên khác đang mở | Số điện thoại và Pháp nhân mặc định hiện dạng chỉ xem; không có nút Lưu, không có nút Đổi mật khẩu; dòng của phiên khác không có nút Kết thúc; email, họ tên, lần đăng nhập trước, hồ sơ nhân viên, vai trò, dữ liệu cá nhân và nhãn phiên đang dùng hiện như thường | PENDING |
+| H52 | 5c | TASK-1313. N gõ thẳng địa chỉ Trang chủ, trang Đổi mật khẩu, trang Người dùng và một địa chỉ không có | Cả bốn lần đều về Hồ sơ của tôi với câu 5c; trang kia không hiện và không gọi máy chủ | PENDING |
+| H53 | Đăng xuất | TASK-1313. N bấm Đăng xuất ở menu tài khoản | Về màn hình đăng nhập, không có hộp hỏi và không có câu 6a | PENDING |
+| H54 | 5c | TASK-1313. Như H49, giao diện tiếng Anh | Câu 5c tiếng Anh cùng nghĩa với bản tiếng Việt; các phần còn lại như H49 | PENDING |
+| H55 | Bảng 3.7d | TASK-1313. Trình duyệt đang mở trang Người dùng bằng phiên cũ; hồ sơ cuối cùng của N sang Đã nghỉ việc; N bấm mở một người dùng | Màn hình về Hồ sơ của tôi với câu 5c; không về màn hình đăng nhập, không có câu 6a, không có hộp lỗi; menu trái không còn phân hệ; dữ liệu của người dùng kia không hiện | PENDING |
+| H56 | QT-23.4 d | TASK-1313. Sau H55, một hồ sơ của N về Đang làm việc; N tải lại trang | Ứng dụng mở lại với pháp nhân và menu như trước khi nghỉ; không còn câu 5c | PENDING |
+| E61 | QT-43.4 a | TASK-1313. Hồ sơ duy nhất của N còn Đang làm việc, đã ghi ngày nghỉ việc là hôm nay (chưa tới 00:00); gọi GET /users | Chưa bị giới hạn: yêu cầu được nhận | PENDING |
+| E62 | QT-23.4 b | TASK-1313. Mọi hồ sơ của N Đã nghỉ việc, một hồ sơ đã ghi ngày làm việc lại là ngày mai; gọi GET /users | Vẫn bị giới hạn: mã nghỉ việc | PENDING |
+| E63 | QT-43.4 a | TASK-1313. N có hai hồ sơ ở hai pháp nhân, một Đã nghỉ việc và một Đang làm việc; gọi GET /users; rồi hồ sơ thứ hai sang Đã nghỉ việc, gọi lại bằng cùng phiên | Lần đầu được nhận; lần sau nhận mã nghỉ việc | PENDING |
+| E64 | Bảng 3.7d | TASK-1313. Phiên cũ gửi 20 yêu cầu GET /users cùng lúc với việc hồ sơ cuối cùng chuyển Đã nghỉ việc; lặp nhiều lần | Mỗi yêu cầu hoặc được nhận hoặc nhận mã nghỉ việc, không có lỗi hệ thống; mọi yêu cầu gửi sau khi việc chuyển đã lưu đều nhận mã nghỉ việc; phiên vẫn Đang mở | PENDING |
+| E65 | Bảng 3.7d | TASK-1313. N có hai phiên cũ trên hai thiết bị khi hồ sơ cuối cùng sang Đã nghỉ việc | Cả hai phiên cùng bị giới hạn từ yêu cầu kế tiếp; đăng xuất phiên này không kết thúc phiên kia | PENDING |
+| E66 | QT-04 c, issue #110 | TASK-1313. N đang dùng mật khẩu tạm còn hạn: đăng nhập rồi gọi GET /me/profile và POST /auth/change-password | Có phiên; Hồ sơ của tôi được nhận, không bị đòi đổi mật khẩu trước; đổi mật khẩu nhận mã nghỉ việc, mật khẩu tạm giữ nguyên | PENDING |
+| E67 | QT-04 c, issue #110 | TASK-1313. Trình duyệt: N đang dùng mật khẩu tạm còn hạn, đăng nhập; rồi gõ địa chỉ trang Đổi mật khẩu | Mở Hồ sơ của tôi với câu 5c, không mở màn hình đổi mật khẩu và không có câu 5a; gõ địa chỉ trang Đổi mật khẩu cũng về Hồ sơ của tôi | PENDING |
+| E68 | QT-34 h | TASK-1313. N bị từ chối ở một route có ô quyền (GET /users), một route không có ô quyền (PATCH /me/profile) và lời báo mở màn hình (POST /access/screen-checks) | GET /users có đúng một dòng Bị từ chối, lý do thiếu quyền, đúng đường dẫn và ô quyền; hai lời gọi kia không thêm dòng nào; cả ba nhận mã nghỉ việc | PENDING |
+| E69 | QT-07 a | TASK-1313. Phiên của N không có yêu cầu nào trong 31 phút, rồi gọi GET /me/profile | Bị từ chối vì phiên hết hạn như mọi phiên, không phải mã nghỉ việc | PENDING |
+| E70 | Triển khai | TASK-1313. Giao diện bản mới chạy với máy chủ bản trước: lời đọc phiên không có cờ đã nghỉ việc, kết quả đăng nhập có câu báo 5c | Giao diện coi là chưa có cờ và chạy như bản trước: vào Hồ sơ của tôi, câu 5c hiện một lần sau đăng nhập; không báo lỗi sai hợp đồng | PENDING |
+| E71 | 5c | TASK-1313. Trình duyệt: N đăng nhập và ở Hồ sơ của tôi; theo dõi các lời gọi máy chủ | Chỉ có lời đọc phiên và lời đọc Hồ sơ của tôi; không có lời gọi nào tới /approvals/access, /payroll-requests/pending-for-me, /partner-code-changes/waiting-for-me, /auth/companies; không có lời gọi nào bị từ chối | PENDING |
+| E72 | Bảng 3.7d | TASK-1313. Trình duyệt đang mở bằng phiên cũ, menu tài khoản đang ghi "Đề nghị chờ tôi duyệt (2)"; N vừa nghỉ việc; cửa sổ lấy lại tiêu điểm nên khung trang đọc lại dữ liệu nền và bị từ chối | Về Hồ sơ của tôi với câu 5c, không có hộp lỗi; mục và con số đề nghị chờ duyệt không còn hiện; lấy lại tiêu điểm thêm ba lần không phát sinh lời gọi nào nữa tới các địa chỉ ở E71 | PENDING |
+| E73 | Bảng 3.7d | TASK-1313. Như E72, nhưng ba lời đọc dữ liệu nền bị từ chối cùng lúc | Chỉ một lần chuyển về Hồ sơ của tôi; không lặp chuyển hướng, không gọi lại | PENDING |
+| E74 | 5c | TASK-1313. N mở liên kết đăng nhập có kèm trang đích là trang Người dùng rồi đăng nhập; sau đó mở lại địa chỉ trang đăng nhập khi đang có phiên | Cả hai lần đều tới Hồ sơ của tôi, không tới trang đích | PENDING |
+| E75 | 5c | TASK-1313. Sau H52, N bấm Back của trình duyệt | Vẫn ở Hồ sơ của tôi; trang trước đó không hiện lại | PENDING |
+| R41 | QT-43.4 e, mục 4.2 | TASK-1313. Phiên mới của N gọi PATCH /me/profile đổi số điện thoại và pháp nhân mặc định | Mã nghỉ việc; số điện thoại và pháp nhân mặc định không đổi; không có dòng nhật ký | PENDING |
+| R42 | Mục 4.3 | TASK-1313. Phiên mới của N gọi POST /auth/active-company với pháp nhân N còn vai trò; rồi GET /users | Cả hai nhận mã nghỉ việc; phiên vẫn không có pháp nhân | PENDING |
+| R43 | Mục 4.3 | TASK-1313. N gọi GET /auth/companies | Mã nghỉ việc, không trả danh sách pháp nhân | PENDING |
+| R44 | Bảng 3.7d | TASK-1313. Sau khi nghỉ việc, phiên cũ của N (đang làm việc ở Hoàn Long, đủ ô quyền FIN-01) gọi GET /users và POST /users; phiên cũ của một kế toán đã nghỉ việc gọi GET /partners | Cả ba nhận mã nghỉ việc; không có người dùng mới | PENDING |
+| R45 | QT-43.4 e, issue #110 | TASK-1313. N gọi POST /auth/change-password với mật khẩu hiện tại đúng và mật khẩu mới hợp lệ | Mã nghỉ việc; mật khẩu không đổi; các phiên của N không kết thúc; không có email "mật khẩu đã đổi" | PENDING |
+| R46 | QT-43.4 e, issue #110 | TASK-1313. N có hai phiên; ở phiên này gọi DELETE /me/sessions/:id của phiên kia | Mã nghỉ việc; phiên kia vẫn Đang mở; không có dòng nhật ký | PENDING |
+| R47 | QT-43.4 e | TASK-1313. Người đã nghỉ việc là Tổng giám đốc của một yêu cầu gửi Tổng giám đốc đang chờ và là người gửi một yêu cầu khác: gọi GET /approvals/access, GET /approvals, GET /approvals/:id, tải tệp đính kèm, approve, reject, withdraw | Mọi lời gọi nhận mã nghỉ việc; hai yêu cầu giữ nguyên trạng thái | PENDING |
+| R48 | QT-44.7 f | TASK-1313. Người đã nghỉ việc là người xác nhận hợp lệ của một đề nghị tài khoản nhận lương đang chờ và là người gửi một đề nghị khác: gọi pending-for-me, xem đề nghị, mở giấy tờ, approve, reject, withdraw | Mọi lời gọi nhận mã nghỉ việc; hai đề nghị vẫn Chờ xác nhận; không có dòng nhật ký mở hộp thoại hay mở giấy tờ | PENDING |
+| R49 | FIN-03 4.10 | TASK-1313. Người đã nghỉ việc là người duyệt bước đang chờ của một yêu cầu đổi mã đối tác và là người gửi một yêu cầu khác: gọi waiting-for-me, xem yêu cầu, approve, reject, withdraw | Mọi lời gọi nhận mã nghỉ việc; hai yêu cầu giữ nguyên trạng thái; mã đối tác không đổi | PENDING |
+| R50 | QT-43.4 e | TASK-1313. Lấy toàn bộ route từ chính ứng dụng đang chạy, gồm cả route chỉ có trong bộ test; gọi từng route bằng phiên mới, rồi bằng phiên cũ của N | Mọi route nhận mã nghỉ việc, trừ đúng ba route được phép và các route công khai (đăng nhập, đổi token làm mới, kiểm tra sức khỏe); số route đã gọi bằng số route của ứng dụng | PENDING |
+| R51 | QT-03b, QT-05 e | TASK-1313. N gọi một route cần nhập lại mật khẩu, kèm mật khẩu sai, năm lần liên tiếp | Cả năm lần nhận mã nghỉ việc, không phải câu mật khẩu sai; số lần sai của cặp email và IP không tăng, không khóa tạm | PENDING |
+| R52 | 3d | TASK-1313. Tài khoản của N Đã khóa (việc 00:00 đã khóa); N nhập đúng mật khẩu | Như trước: câu 3d dành cho người đã nghỉ việc, lượt thất bại, không có phiên | PENDING |
 
 Cách chạy ngày 2026-12-09: các case có màn hình (H01, H03 đến H06, H08, H09, E07, E14, E15, R01 đến R08, R10, R11) chạy trên Chrome thật qua `pw`, với backend và frontend chạy trên database riêng `finny_release`; ảnh chụp ở `artifacts/`. Mọi case chạy qua HTTP trên Postgres thật trong `finny_be/test/login.e2e-spec.ts`.
 
@@ -217,6 +281,20 @@ Cách chạy ngày 2026-12-24:
 | E01, E03, E04, E06, E23 | Bộ đếm của cặp, gửi cùng lúc, hạn mức một email mỗi giờ nay tính chung hai loại email |
 | R07 đến R11 | Câu 3d, 3e khi mật khẩu đúng; tài khoản Đã khóa không nhận email "nhiều lần nhập sai" |
 | R21, R22 | Màn hình Đổi mật khẩu và hộp hỏi lại mật khẩu: giữ nguyên, không chờ thêm |
+
+Phần bổ sung ngày 2026-12-25 (TASK-1313): 43 case mới, đều PENDING, nên story về DRAFT cho tới lần `/release` kế tiếp. Không case cũ nào phải BYPASS. Các case cũ gọi câu báo bằng mã nhánh (H10, H17) giữ nguyên dòng; từ lần chạy tới, "câu 5c" là câu của bản đặc tả ngày 2026-12-25, ghi "pháp nhân". E66, E67, R45, R46 viết theo giả định của câu hỏi 8 (issue #110); E68 theo giả định của câu hỏi 9. BA trả lời khác thì sửa các case này trước khi chạy.
+
+| Case cũ phải chạy lại | Lý do |
+| --- | --- |
+| H08, E15, H18 | Guard mật khẩu tạm đổi thứ tự với bước xét nghỉ việc; người không nghỉ việc phải như trước |
+| H10, H17 | Người đã nghỉ việc đăng nhập: kết quả có thêm cờ, câu 5c đổi chữ |
+| H11, H16, H27 | Người chưa có hồ sơ, người không có vai trò: không bị ảnh hưởng; câu 5b giữ nguyên |
+| H03, E14 | Đăng xuất là một trong ba route được phép |
+| R07 đến R09 | Đăng nhập khi tài khoản Đã khóa, kể cả câu dành cho người đã nghỉ việc |
+| US-05: H02, H04, H07 đến H09, R08 đến R10 | Hồ sơ của tôi, đổi mật khẩu, kết thúc phiên của người không nghỉ việc phải như trước |
+| US-09: H35, H43 | Việc 00:00 khóa tài khoản; người đã nghỉ còn tài khoản mở |
+
+Cách kiểm dự kiến: H41 đến H48, E61 đến E66, E68, E69, R41 đến R52 là test e2e trên Postgres và Redis thật (`finny_be/test/resigned-access.e2e-spec.ts`); H49 đến H56, E67, E70 đến E75 có test của frontend (MSW) ở `/work` và chạy lại trên Chrome thật qua `pw` ở `/release`, kèm ảnh.
 
 ## Ảnh chụp
 

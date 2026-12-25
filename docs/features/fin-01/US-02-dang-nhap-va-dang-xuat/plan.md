@@ -184,3 +184,105 @@ Chạy tay trên môi trường TEST với hai địa chỉ IP thật: H30, H31 
 - `.claude/rules/security-backend.md` đang ghi bộ đếm đăng nhập ở Postgres; cần thêm dòng cho bộ đếm 1 giờ ở Redis và cách xử lý khi Redis lỗi. File này không nằm trong git của repo nên không thuộc PR; chủ dự án cập nhật ở bộ quy tắc chung.
 - Bản chép đặc tả trong `docs/product` còn ghi 20 lần; chép lại thuộc TASK-1246. BA sẽ sửa QT-05b và Bảng 3.3d theo issue #99 đến #103.
 - Câu hỏi 6 của US-09 (email "20 lần nhập sai trong 1 giờ" thuộc story nào) được trả lời bằng bug này: làm ở US-02.
+
+## TASK-1313: người đã nghỉ việc mà tài khoản còn mở chỉ xem Hồ sơ của tôi và đăng xuất (QT-43.4 e, 5c, Bảng 3.7d)
+
+Đặc tả đối chiếu: `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 5f69317 ngày 2026-12-25: QT-43.4 e; mục 4.1 bước 3 và 5c; Bảng 3.7d dòng "Hồ sơ cuối cùng của chủ phiên sang Đã nghỉ việc"; mục 4.2; QT-04 c; QT-34 h; mục 6 dòng 11. Không migration, không đổi schema. Mã TC của phần này: H41 đến H56, E61 đến E75, R41 đến R52.
+
+Hiện trạng (đọc code và số đo e2e của ngày 2026-12-25): máy chủ chỉ xét "đã nghỉ việc" lúc đăng nhập, khi chọn pháp nhân (`auth.rules.ts`). Sau bước đó không chỗ nào xét lại, nên phiên mở từ trước và các route không cần ô quyền chưa theo QT-43.4 e. Giao diện chỉ hiện câu 5c một lần sau đăng nhập.
+
+### Thiết kế ở máy chủ
+
+1. **Cờ đã nghỉ việc đi cùng người gọi của mỗi yêu cầu.** `SessionsService.findUser` (câu lệnh đã chạy ở mọi yêu cầu có phiên) trả thêm `hasResigned`, tính trong chính câu lệnh đó: người dùng có ít nhất một hồ sơ nhân viên và mọi hồ sơ đều `RESIGNED`. Khi `hasResigned` đúng, `activeCompanyId` trả về là `null` (đúng chữ 5c: phiên không có pháp nhân đang làm việc), còn dòng `sessions` giữ nguyên pháp nhân đã chọn. `IAuthUser` có thêm trường `hasResigned`. Mảnh SQL của điều kiện đặt cạnh `RESIGNED_USER_WHERE` trong `users/active-user.ts` để hai cách viết của cùng một định nghĩa nằm một chỗ. Dạng câu lệnh đã thử trên Postgres 17 với bảng tạm: `CROSS JOIN LATERAL (SELECT COALESCE(bool_and(e."status" = 'RESIGNED'), false) AS "hasResigned" FROM "employees" e WHERE e."userId" = u."id")`, rồi `CASE WHEN r."hasResigned" THEN NULL ELSE s."activeCompanyId" END`.
+2. **Guard mới `ResignedGuard`, mặc định chặn.** Đặt ở `modules/auth/guards`, không truy vấn khi cho qua (chỉ ghi nhật ký khi từ chối route có ô quyền, mục 7): yêu cầu không có người gọi (route `@Public()`) hoặc người gọi chưa nghỉ việc thì cho qua; người đã nghỉ việc chỉ qua khi chính hàm xử lý mang `@AllowResigned()`; còn lại ném `AppException(403, EApiErrorCode.ResignedProfileOnly, ...)`. Guard chỉ đọc metadata của hàm, không đọc của class, và kiểu của decorator là `MethodDecorator`: không mở được cả một controller, route thêm sau này vào controller đã có route được phép vẫn bị chặn.
+3. **Đúng ba route mang `@AllowResigned()`:** `GET /auth/me`, `GET /me/profile`, `POST /auth/logout`. `POST /auth/refresh` là route công khai nên vẫn dùng được, phiên giữ Đang mở (Bảng 3.7d). Không thêm route nào khác nếu chưa có trả lời của BA.
+4. **Thứ tự guard:** giới hạn số yêu cầu, JWT (đọc phiên, có cờ), guard mật khẩu tạm (nhường người đã nghỉ việc), `ResignedGuard`, `AccessGuard`. Đăng ký `ResignedGuard` trong `AuthModule`, ngay trước `AccessGuard`, vì cần `AuditLogService`; PR #161 cũng sửa `auth.module.ts` nên chỉ thêm đúng một dòng. Nhờ đứng trước `AccessGuard`, người đã nghỉ việc bị từ chối trước bước kiểm ô quyền, trước bước kiểm pháp nhân của lệnh ghi và trước bước nhập lại mật khẩu: mật khẩu sai gửi kèm không được đếm (R51). Guard mật khẩu tạm cho người đã nghỉ việc đi qua (`user.hasResigned`), vì `ResignedGuard` chạy ngay sau đó và quyết định; nhờ vậy người đã nghỉ việc đang dùng mật khẩu tạm xem được Hồ sơ của tôi (giả định của issue #110).
+5. **Mã lỗi:** `RESIGNED_PROFILE_ONLY` (403), thêm vào `packages/shared/src/api-error.ts`. Một mã cho mọi route để giao diện nhận ra ngay ở lời từ chối đầu tiên, dù route đó có ô quyền hay không.
+6. **Lời đọc phiên và kết quả đăng nhập:** `ISessionState` có thêm `hasResigned`. Với người đã nghỉ việc, `GET /auth/me` trả `hasResigned: true`, `activeCompany: null`, `permissions: []`, kể cả ở phiên cũ còn giữ pháp nhân; điều này tự có vì `me()` dựng từ `IAuthUser` đã không còn pháp nhân. `isAdministrator` và `mustChangePassword` giữ giá trị thật: đó là dữ kiện về chính người đó, trang Hồ sơ của tôi vốn đã liệt kê vai trò, và không ô quyền nào suy ra từ hai trường này. Kết quả đăng nhập: `hasResigned` lấy từ lựa chọn pháp nhân đã có (`choice.notice?.code === ELoginNotice.Resigned`) trong `openSession()`; `notice` giữ nguyên để giao diện bản trước vẫn hiện câu 5c.
+7. **Nhật ký "Bị từ chối" (QT-34 h): giữ như hiện nay với route có ô quyền.** Hiện người đã nghỉ việc gọi route có ô quyền ở phiên không có pháp nhân thì có một dòng Bị từ chối vì thiếu quyền; chặn sớm hơn không được làm mất dòng này. `ResignedGuard` đọc `PERMISSION_KEY` của route (hàm rồi class, như `AccessGuard`): có thì gọi `AuditLogService.recordRejection` với lý do `MissingPermission` rồi mới từ chối; route không có ô quyền thì từ chối, không ghi. Người này không có ô quyền nào nên lý do thiếu quyền đúng nghĩa. Dòng không ghi pháp nhân vì phiên không có pháp nhân. Đang hỏi BA ở issue #120.
+8. **Chi phí:** không thêm lượt truy vấn nào. Câu lệnh kiểm phiên có thêm một lần tra `employees` theo chỉ mục `employees_userId_idx` (đã có; mỗi người nhiều nhất một hồ sơ ở mỗi pháp nhân). Chưa đo thời gian; kiểm bằng `EXPLAIN` ở `/work`.
+9. **Hai yêu cầu chạy cùng lúc với việc chuyển trạng thái hồ sơ:** cờ được đọc từ dữ liệu đã lưu tại lúc yêu cầu bắt đầu, trong cùng câu lệnh với bước kiểm phiên. Yêu cầu bắt đầu trước khi việc chuyển được lưu thì chạy tới cùng; yêu cầu bắt đầu sau thì bị từ chối. Đó là nghĩa của "từ thao tác kế tiếp" ở Bảng 3.7d, và cùng mức bảo đảm với ô quyền (đọc ở guard, không khóa). Không có trạng thái dùng chung nào được ghi ở bước này nên không cần giao dịch hay khóa. E64 kiểm bằng yêu cầu thật gửi cùng lúc.
+10. **Làm việc lại:** không lưu cờ ở đâu, nên ngay khi một hồ sơ về Đang làm việc (QT-23.4 d, lưu tại chỗ hoặc do việc 00:00) yêu cầu kế tiếp được nhận. Phiên cũ còn giữ pháp nhân nên dùng lại đủ như trước (H46).
+
+### Thiết kế ở giao diện
+
+1. **Cờ của phiên.** `authUserSchema` thêm `hasResigned: z.boolean().default(false)` (máy chủ bản trước không gửi thì là `false`). Mọi quyết định ở giao diện dựa vào cờ này, không dựa vào câu báo của lần đăng nhập.
+2. **Điều hướng.** `RequireAuth`: người đã nghỉ việc ở đường dẫn khác `/profile` thì chuyển về `/profile` (thay thế lịch sử), xét trước bước mật khẩu tạm; vì mọi trang sau đăng nhập, kể cả trang không tìm thấy, nằm dưới `RequireAuth`, một chỗ này đủ cho Trang chủ, `/change-password` và mọi đường dẫn khác. `getLandingPath`: người đã nghỉ việc luôn tới `/profile`, bỏ qua trang đích và bỏ qua mật khẩu tạm. `PasswordChangeGate`: không đưa người đã nghỉ việc sang trang đổi mật khẩu.
+3. **Câu 5c.** `LoginNotice` hiện câu 5c khi phiên có cờ, không cần trạng thái điều hướng, nên còn sau khi tải lại trang; nhánh cũ theo `notice` của lần đăng nhập giữ lại cho máy chủ bản trước và chỉ chạy khi phiên không có cờ (không hiện hai lần). Locale: chỉ sửa khóa `auth.notice.resigned` của `vi/common.json` thành đúng chữ đặc tả ("pháp nhân"); bản `en` đang có đã cùng nghĩa và các khóa cạnh nó dịch "pháp nhân" là "company", nên giữ nguyên. Không thêm khóa mới.
+4. **Khung trang.** Không sửa `pages/app-layout.tsx`. Menu trái: `useSidebarModules` trả danh sách rỗng khi phiên có cờ. Đầu trang: `CompanySwitcher` vốn không hiện và không gọi `/auth/companies` khi phiên không có pháp nhân. Menu tài khoản: `UserMenu` bỏ các mục do feature khác thêm (`children`) khi phiên có cờ, còn Hồ sơ của tôi và Đăng xuất; mục không được dựng nên không gọi máy chủ.
+5. **Dữ liệu nền của khung trang.** Thêm hook `useFrameDataEnabled()` ở `@/features/auth`: đúng khi đã có phiên và phiên không có cờ. Mọi lời đọc mà khung trang gọi cho mọi người đăng nhập lấy `enabled` từ hook này, và khi hook sai thì trả giá trị rỗng, không trả dữ liệu còn trong bộ nhớ đệm. Áp dụng ngay cho `GET /approvals/access` (`useIsApprovalParticipant`).
+6. **Bị giới hạn giữa chừng.** `apiClient` (và hai hàm đọc tệp) báo cho người nghe mới `onResignedProfileOnly` khi máy chủ trả mã `RESIGNED_PROFILE_ONLY`, như đang làm với mã phải đổi mật khẩu. Hook `useResignedSession()` gắn ở `RequireAuth` đánh dấu phiên trong bộ nhớ đệm: `hasResigned: true`, `activeCompany: null`, `permissions: []`. Từ đó: `RequireAuth` chuyển về `/profile`, câu 5c hiện, menu rỗng, các lời đọc nền tắt (`enabled` sai nên không đọc lại khi cửa sổ lấy lại tiêu điểm hay khi gắn lại). Lời từ chối 4xx vốn không được gọi lại (`lib/query-client.ts`). Nhiều lời từ chối cùng lúc chỉ đặt cùng một giá trị nên không lặp. `sessionOptions` giữ `staleTime: Infinity`: không đọc lại phiên ở nền.
+7. **Hồ sơ của tôi chỉ xem: ẩn nút, không để nút mờ.** Số điện thoại và Pháp nhân mặc định hiện như Email và Họ tên (ô chỉ đọc); không có nút Lưu, Đổi mật khẩu, Kết thúc. Căn cứ: mục 6 dòng 11 "nút mà người dùng không có quyền dùng thì không hiện"; mục 4.3 bước 3c cũng ẩn nút ghi khi chỉ xem; câu 5c luôn nằm trên trang đã nêu lý do nên không cần chữ xám giải thích, tức không cần chữ mới ngoài đặc tả.
+
+### Việc theo thứ tự làm (TDD: test của mỗi việc viết trước và phải đỏ)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Kiểu và mã dùng chung: `ISessionState.hasResigned`, `EApiErrorCode.ResignedProfileOnly`; build lại gói | — | `packages/shared/src/auth.ts`, `api-error.ts` |
+| 2 | Viết trước bộ e2e: hàm dựng người N, phiên mới và phiên cũ; hàm đổi trạng thái hồ sơ; các case đọc và bị từ chối. Không sửa `test/support/actors.ts`, `app.ts` (PR #161 đang sửa) | H41 đến H48, E61 đến E63, E65, E66, E68, E69, R41 đến R49, R51, R52 | `finny_be/test/resigned-access.e2e-spec.ts` (mới), `test/support/resigned.ts` (mới), `test/support/schemas.ts` (thêm `hasResigned`) |
+| 3 | Người gọi mang cờ và không có pháp nhân khi đã nghỉ việc, đọc trong câu lệnh kiểm phiên; mảnh SQL cạnh `RESIGNED_USER_WHERE`; thêm trường vào các fixture `IAuthUser` | H44, H46, E61 đến E63 | `modules/users/active-user.ts`, `modules/sessions/sessions.service.ts` (+ spec), `common/interfaces/auth-user.interface.ts`; fixture ở `jwt.strategy.spec.ts`, `access.guard.spec.ts`, `password-confirmation.service.spec.ts`, `audit-context.decorator.spec.ts`, `auth.service.spec.ts` (hai chỗ) |
+| 4 | `@AllowResigned()` và `ResignedGuard`; ghi Bị từ chối ở route có ô quyền; đăng ký ngay trước `AccessGuard`; guard mật khẩu tạm nhường người đã nghỉ việc | R41 đến R49, R51, E66, E68 | `common/decorators/allow-resigned.decorator.ts` (mới), `modules/auth/guards/resigned.guard.ts` (+ spec, mới), `common/guards/temporary-password.guard.ts` (+ spec), `modules/auth/auth.module.ts` |
+| 5 | Gắn `@AllowResigned()` vào ba route | H42, H43, H44, H45 | `modules/auth/auth.controller.ts` (`me`, `logout`), `modules/profile/profile.controller.ts` (`find`) |
+| 6 | Lời đọc phiên và kết quả đăng nhập trả `hasResigned`; khai Swagger. Chỉ sửa `me()` và `openSession()`, không đụng `login()` | H41, H42, H44 | `modules/auth/auth.service.ts` (+ spec), `modules/auth/dto/auth-response.dto.ts` |
+| 7 | Test duyệt toàn bộ route: lấy bảng route của ứng dụng đang chạy (qua `HttpAdapterHost`), không viết tay; tham số đường dẫn thay bằng một UUID; gọi bằng phiên mới và phiên cũ; gọi đăng xuất sau cùng. Bộ test đã gắn sẵn `ProbeController`, là bằng chứng cho route thêm sau này | R50 | `finny_be/test/resigned-access.e2e-spec.ts`, `test/support/resigned.ts` |
+| 8 | Case đồng thời: 20 yêu cầu cùng lúc với việc chuyển trạng thái hồ sơ, lặp nhiều vòng | E64 | `finny_be/test/resigned-access.e2e-spec.ts` |
+| 9 | Chạy cả bộ unit và e2e của backend; chỉ sửa test cũ nào đỏ vì thêm trường | Case cũ chạy lại (bảng ở file TC) | — |
+| 10 | Giao diện: schema phiên, fixture dùng chung; server của frontend chuyển cờ trong kết quả đăng nhập | E70 | `finny_fe/src/features/auth/schemas.ts`, `src/test-utils/msw/fixtures.ts`, `src/test-utils/fin02-app.tsx`, `fiscal-year-app.tsx`, `server/app.test.ts` |
+| 11 | Người nghe mã `RESIGNED_PROFILE_ONLY` ở lớp gọi API; câu chung cho mã này là câu không có quyền | H55, E72, E73 | `finny_fe/src/lib/api-client.ts` (+ test), `lib/index.ts`, `lib/error-text.ts` |
+| 12 | Hook đánh dấu phiên và hook `useFrameDataEnabled` | H55, E71 đến E73 | `features/auth/use-resigned-session.ts` (mới, + test), `features/auth/index.ts` |
+| 13 | Điều hướng: `getLandingPath`, `RequireAuth`, `PasswordChangeGate`, `GuestOnly` | H52, E67, E74, E75 | `features/auth/config.ts` (+ test), `components/require-auth.tsx` (+ test), `components/password-change-gate.tsx`, `components/guest-only.test.tsx` |
+| 14 | Câu 5c theo cờ của phiên; sửa chữ tiếng Việt | H49, H50, H54, E70 | `features/auth/components/login-notice.tsx` (+ test), `src/i18n/locales/vi/common.json` (chỉ khóa `auth.notice.resigned`) |
+| 15 | Khung trang: menu trái rỗng, không gọi `/approvals/access`; menu tài khoản bỏ mục thêm | H49, E71, E72 | `features/access/hooks.ts` (+ test), `features/auth/components/user-menu.tsx` (+ test) |
+| 16 | Hồ sơ của tôi chỉ xem: khối tài khoản dạng chỉ đọc, bảng phiên không có nút Kết thúc, trang không có nút Đổi mật khẩu | H51 | `features/profile/components/profile-account-summary.tsx` (mới), `my-profile.tsx` (+ test), `profile-sessions.tsx`, `pages/profile-page.tsx` |
+| 17 | Test tích hợp qua router với MSW: đăng nhập, tải lại, gõ thẳng địa chỉ, đăng xuất, bị giới hạn giữa chừng, làm việc lại, đếm lời gọi của khung trang | H49, H50, H52, H53, H55, H56, E67, E71 đến E75 | `finny_fe/src/router.test.tsx` |
+| 18 | Lint, prettier, type-check, test của cả hai app, `i18n:check`, e2e của backend | — | — |
+| 19 | Tài liệu: decorator mới ở mục Phân quyền; quy tắc cho người đã nghỉ việc | — | `docs/conventions.md`, `finny_be/README.md` |
+
+### Quyết định kỹ thuật
+
+- **Giữ phiên, không kết thúc.** Bảng 3.7d ghi rõ phiên giữ Đang mở; kết thúc phiên là việc của bước khóa tài khoản (việc 00:00, US-09).
+- **Chặn theo danh sách cho phép, không theo danh sách cấm.** Route mới không cần ai nhớ đánh dấu; R50 làm bộ test đỏ nếu có route thứ tư được mở mà chưa sửa TC.
+- **Không đặt bước xét vào `AccessGuard`.** Guard đó chỉ làm việc khi route có ô quyền hoặc cần nhập lại mật khẩu; các route không có hai thứ này (hồ sơ của mình, đổi mật khẩu, ba loại đề nghị) sẽ không được xét.
+- **Không gọi `UsersService.hasResigned` trong một guard riêng.** Cách đó thêm một truy vấn cho mỗi yêu cầu của mọi người dùng và buộc guard nằm trong `modules/`.
+- **Không thêm cột cờ, không xóa pháp nhân của phiên trong database.** Cả hai phải được cập nhật ở mọi nơi đổi trạng thái hồ sơ (việc 00:00, làm việc lại, ghi nhầm ngày nghỉ việc), dễ lệch, và cột mới cần migration. Tính từ hồ sơ ở mỗi yêu cầu thì luôn đúng và mở lại ngay khi làm việc lại.
+- **Không dùng lại mã `PERMISSION_DENIED`.** Giao diện cần phân biệt để đưa về Hồ sơ của tôi kèm câu 5c, khác đường của người thiếu ô quyền (TASK-1317).
+- **Giao diện đánh dấu phiên tại chỗ, không đọc lại phiên từ máy chủ.** Mã lỗi đã là câu trả lời của máy chủ; đọc lại thêm một lời gọi có thể hỏng và trái lý do `staleTime: Infinity` của phiên.
+- **Không thêm điều kiện nghỉ việc vào `SessionsService.switchCompany`.** Guard đã từ chối trước khi tới đó và người gọi đã không còn pháp nhân; thêm nữa là quy tắc thứ hai phải giữ khớp.
+- **`chooseWorkingCompany` giữ nguyên.** Nó vẫn tự xét hồ sơ lúc đăng nhập; bảng quyết định của file TC (H41, H47, H48, E61 đến E63) chạy qua cả đường đăng nhập và đường từng yêu cầu để hai nơi không lệch nhau.
+
+### Nếu BA trả lời issue #110, #120, #121 khác giả định
+
+| Trả lời | Chỗ phải đổi |
+| --- | --- |
+| Người đã nghỉ việc đang dùng mật khẩu tạm phải đổi mật khẩu trước | Bỏ phần nhường người đã nghỉ việc ở guard mật khẩu tạm; thêm `@AllowResigned()` cho `POST /auth/change-password` (chỉ khi `mustChangePassword`, kiểm ở service); `RequireAuth` và `getLandingPath` xét mật khẩu tạm trước cờ nghỉ việc, cho phép `/change-password`; sửa E66, E67 và danh sách cho phép của R50 |
+| Người đã nghỉ việc được tự đổi mật khẩu | Thêm `@AllowResigned()` cho `POST /auth/change-password`; hiện lại nút Đổi mật khẩu và cho mở `/change-password`; R45 thành case đổi được; sửa R50 |
+| Người đã nghỉ việc được kết thúc phiên khác của mình | Thêm `@AllowResigned()` cho `DELETE /me/sessions/:id`; `ProfileSessions` hiện lại nút Kết thúc; R46 thành case kết thúc được; sửa R50 |
+| Không ghi Bị từ chối, hoặc ghi với mọi route (issue #120) | Bỏ lời gọi `recordRejection` ở `ResignedGuard`, hoặc gọi ở mọi route và thêm lý do mới ở `EAuditRejectionReason` (chỉ là hằng số, không migration); sửa E68 |
+| Cần thêm MSG-CHUNG-01 (issue #121) | Làm bằng cơ chế của TASK-1317 sau khi nhánh đó merge |
+
+### Phối hợp với PR và task khác
+
+- **PR #161 (TASK-1284, chưa merge)** sửa `login()` trong `auth.service.ts`, `auth.service.spec.ts`, `auth.rules.ts`, `auth.module.ts`, `test/support/actors.ts`, `app.ts`, và cùng thêm vào US-02, TC-02, `plan.md`, `index.md`. Phần này chỉ sửa `me()` và `openSession()`, hai fixture ở cuối `auth.service.spec.ts`, chỉ thêm một dòng ở `auth.module.ts`, không sửa `auth.rules.ts`, `login.e2e-spec.ts`, `actors.ts`, `app.ts`. PR nào merge sau thì rebase; ở bốn tệp tài liệu giữ cả hai phần, số case ở `index.md` cộng lại.
+- **TASK-1319 (chưa code)** sẽ sửa `app-layout.tsx`, `user-menu.tsx`, `app-header.tsx` của mindra-ui, `features/employee` và tạo `features/pending-approval`. Phần này không sửa `app-layout.tsx` và chỉ thêm một điều kiện ở `user-menu.tsx`. PR nào merge sau thì rebase. Điều TASK-1319 phải giữ:
+  1. Mọi lời đọc mà khung trang gọi cho mọi người đăng nhập (`GET /payroll-requests/pending-for-me`, `GET /partner-code-changes/waiting-for-me`, và lời đọc tương tự về sau) lấy `enabled` từ `useFrameDataEnabled()` của `@/features/auth`; khi hook sai thì trả 0 đề nghị, không dùng dữ liệu còn trong bộ nhớ đệm, không dựng mục hay con số cạnh tên.
+  2. Gọi qua `apiClient`, không tự gọi `fetch`, để lời từ chối giữa chừng tới được người nghe; không đặt `retry`; nếu đọc theo chu kỳ thì chu kỳ cũng dừng khi hook sai; lỗi của các lời đọc này không hiện thành hộp lỗi ở khung trang.
+  3. Với người đã nghỉ việc, menu tài khoản chỉ có Hồ sơ của tôi và Đăng xuất: mục thêm vào menu đi qua `children` của `UserMenu` (đã bị bỏ khi phiên có cờ), hoặc tự xét hook trên.
+  4. Route mới ở máy chủ không gắn `@AllowResigned()`; R50 sẽ đỏ nếu gắn. Máy chủ từ chối cả hai lời đọc trên với mã `RESIGNED_PROFILE_ONLY` (R48, R49).
+  5. Nếu TASK-1319 merge trước: nhánh này thêm việc gắn hook vào các lời đọc mới của khung trang và mở rộng E71, E72 cho các địa chỉ đó.
+- **TASK-1317** (người không có vai trò mở thẳng màn hình khác, về Trang chủ kèm MSG-CHUNG-01) và nội dung Trang chủ: phần này không sửa `home-page.tsx`, `features/access/navigation.ts`, `no-permission-notice.tsx`. Bước xét cờ nghỉ việc ở `RequireAuth` đứng trước mọi bước của TASK-1317.
+- **TASK-1246** (đối chiếu chữ với đặc tả): khóa `auth.notice.resigned` đã sửa ở đây; dòng nhắc cạnh ô Email vẫn thuộc task đó.
+
+### Triển khai lệch phiên bản
+
+- Không migration: bản backend trước chạy tiếp được trên cùng database; trong lúc còn chạy song song, bản trước xử lý như hiện nay.
+- Máy chủ mới, giao diện bản trước: lời đọc phiên của người đã nghỉ việc không có pháp nhân và ô quyền, nên giao diện bản trước xử lý như người chưa có pháp nhân (đã có sẵn); trường lạ `hasResigned` bị schema bỏ qua; mã lỗi lạ được đọc theo status 403 thành câu không có quyền chung (`lib/api-error.ts`). Không kiểm tự động được, đã đọc code.
+- Giao diện mới, máy chủ bản trước: không có cờ thì coi là `false`, chạy như hiện nay (E70).
+
+### Giới hạn đã biết
+
+- Phiên mở lúc đã nghỉ việc không có pháp nhân. Sau khi làm việc lại, máy chủ nhận yêu cầu ngay, nhưng phiên đó vẫn chưa có pháp nhân như mọi phiên mở lúc chưa có pháp nhân: người dùng đăng nhập lại. Phiên mở từ trước khi nghỉ thì dùng lại đủ sau khi tải lại trang.
+- Trình duyệt đang bị giới hạn không tự biết khi hồ sơ về Đang làm việc: phải tải lại trang hoặc đăng nhập lại (H56).
+- Yêu cầu bị từ chối vẫn tính là thao tác của phiên (mốc 30 phút), như lời từ chối vì mật khẩu tạm.
+- Màn hình rà soát phiên (4.12) vẫn hiện pháp nhân mà phiên cũ đã chọn.
+- Yêu cầu đã qua bước xét trước lúc hồ sơ chuyển trạng thái thì chạy tới cùng (mục 9 của thiết kế).
+- Lời báo mở màn hình (`POST /access/screen-checks`) của người đã nghỉ việc cũng bị từ chối; giao diện mới không gọi nó vì không trang nào khác được dựng.
