@@ -11,6 +11,10 @@ const VIEW = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
 const CREATE = composePermissionCode(EAuditModule.Fin01, EPermissionAction.Create);
 const NO_SCREENS =
   'Vai trò của bạn tại Hoàn Long chưa có màn hình nào ở bản hiện tại. Bạn vẫn dùng được trang Hồ sơ của tôi và mục Liên kết tài khoản Lark';
+const CATALOGS_ONLY =
+  'Ở bản hiện tại bạn xem được danh mục tài khoản và danh mục đối tác. Việc lập phiếu, duyệt phiếu có từ bản sau. Bạn vẫn dùng được Hồ sơ của tôi và Liên kết tài khoản Lark';
+const VIEW_ACCOUNTS = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
+const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 
 const renderScreen = async (
   permissions: string[],
@@ -76,6 +80,18 @@ describe('NoPermissionNotice', () => {
   it('tells a user whose roles open no screen what they can still use (6b)', async () => {
     await renderScreen([]);
     expect(await screen.findByText(NO_SCREENS)).toBeInTheDocument();
+  });
+
+  it('tells a user who may only view the catalogs what comes later (6b)', async () => {
+    await renderScreen([VIEW_ACCOUNTS, VIEW_PARTNERS]);
+    expect(await screen.findByText(CATALOGS_ONLY)).toBeInTheDocument();
+    expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
+  });
+
+  it('keeps the catalogs text from a user who holds any other permission', async () => {
+    await renderScreen([VIEW_ACCOUNTS, VIEW_PARTNERS, VIEW]);
+    await screen.findByText('user list');
+    expect(screen.queryByText(CATALOGS_ONLY)).not.toBeInTheDocument();
   });
 
   it('says nothing to a user with a permission', async () => {

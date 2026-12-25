@@ -156,6 +156,7 @@
     "inactiveNotice": "{{company}} is inactive, so it can only be viewed. Wait until the company is active again",
     "noRole": "You no longer have access to this company. Please choose another one",
     "noScreens": "Your role at {{company}} has no screens in this release yet. You can still use My profile and Link Lark account",
+    "catalogsOnly": "In this release you can view the chart of accounts and the partner directory. Creating and approving vouchers comes in a later release. You can still use My profile and Link Lark account",
     "unsaved": {
       "title": "Unsaved data will be lost. Switch company anyway?",
       "description": "Switching to {{company}} discards your unsaved changes.",
