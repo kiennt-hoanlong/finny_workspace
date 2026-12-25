@@ -34,9 +34,9 @@ import {
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
 import { holdRows, runInOrder } from './support/overlap';
-import { accountSchema } from './support/schemas';
+import { accountSchema, recordHistoryEntrySchema } from './support/schemas';
 import { runMigrations, SEED_MIGRATIONS } from './support/seed-catalogs';
-import { findSetupLines, ISeedUpdateCommand, startSeedUpdate } from './support/seed-update';
+import { findSetupLines, ISeedUpdateCommand, RUNNER, startSeedUpdate } from './support/seed-update';
 
 /** US-13 bước 1a, 1b: what `node dist/seed-update.js` does to the seeded chart of accounts. */
 describe('The seed update of the chart of accounts (e2e)', () => {
@@ -246,6 +246,21 @@ describe('The seed update of the chart of accounts (e2e)', () => {
         before: null,
         after: { code: '215122', name: 'Giá trị khấu hao lũy kế' },
       });
+    });
+
+    it('H04 names who ran the command in the history of an account', async () => {
+      await command.apply(accountChartStep);
+      const session = await openSession(app, group.people.chiefAccountant.email, {
+        ip: '203.0.113.202',
+        companyId: group.hoanLong.id,
+      });
+      const { id } = await byCode('5112');
+
+      const history = await app.api.get(`/accounts/${id}/history`, { token: session.token });
+
+      expect(recordHistoryEntrySchema.array().parse(history.data)).toMatchObject([
+        { actorName: RUNNER },
+      ]);
     });
 
     it('H04 21512 is no longer posted to, on the screen of the chart', async () => {
