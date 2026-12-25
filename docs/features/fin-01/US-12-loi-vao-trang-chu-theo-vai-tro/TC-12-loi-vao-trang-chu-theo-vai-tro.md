@@ -1,4 +1,4 @@
-Last run: 2026-12-25 (PR 3: 8 case mới PASS, chạy lại H01, E04 PASS; case của PR 4, 5 chưa chạy)
+Last run: 2026-12-25 (PR 4: 4 case mới PASS, chạy lại H01, H04, E04 PASS; case của PR 5 chưa chạy)
 Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
@@ -37,8 +37,8 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 | H03 | Bước 6 | PR 2. Nhân sự đang ở danh sách nhân viên bấm mục Tổng quan của menu, rồi tải lại trang | Cả hai lần Trang chủ hiện hai ô như H01 | PASS | artifacts/H03-buoc-2-tai-lai-trang.png |
 | H04 | Bước 6, Xem báo cáo | PR 3. t1324 đăng nhập | Đúng hai ô theo thứ tự Kế toán, Danh mục, mỗi ô chỉ có tên (#123); không có ô Người dùng, Pháp nhân, Kết nối, Nhân viên, Phòng ban, Nhật ký truy cập, Báo cáo ngoại lệ, Bút toán nháp, Đối soát | PASS | artifacts/H04-buoc-1-hai-o-xem-bao-cao.png |
 | H05 | FIN-02 2.3 dòng 16 | PR 3. Xem báo cáo bấm ô Kế toán, quay lại Trang chủ, bấm ô Danh mục | Mở trang Tổng hợp của nhóm Kế toán, rồi trang Lối vào Danh mục | PASS | artifacts/H05-buoc-1-mo-ke-toan.png, artifacts/H05-buoc-2-mo-danh-muc.png |
-| H06 | Bước 6, Quản trị | PR 4. t1316 đăng nhập | Đúng hai ô theo thứ tự Người dùng, Pháp nhân, tên và mô tả như ở trang Hệ thống tổng quan; không có ô Kết nối (chưa có màn hình, #113), Danh mục, Nhân viên, Phòng ban (#114) | PENDING | |
-| H07 | Bước 6, Quản trị | PR 4. Quản trị bấm ô Người dùng, quay lại Trang chủ, bấm ô Pháp nhân | Mở danh sách người dùng, rồi danh sách pháp nhân | PENDING | |
+| H06 | Bước 6, Quản trị | PR 4. t1316 đăng nhập | Đúng hai ô theo thứ tự Người dùng, Pháp nhân, tên và mô tả như ở trang Hệ thống tổng quan; không có ô Kết nối (chưa có màn hình, #113), Danh mục, Nhân viên, Phòng ban (#114) | PASS | artifacts/H06-buoc-1-hai-o-quan-tri.png |
+| H07 | Bước 6, Quản trị | PR 4. Quản trị bấm ô Người dùng, quay lại Trang chủ, bấm ô Pháp nhân | Mở danh sách người dùng, rồi danh sách pháp nhân | PASS | artifacts/H07-buoc-1-mo-nguoi-dung.png, artifacts/H07-buoc-2-mo-phap-nhan.png |
 | H08 | Bước 6, nhiều vai trò | PR 5. t1325 đăng nhập | Đúng bốn ô, mỗi ô một lần, theo thứ tự menu: Bút toán nháp, Đối soát, Phòng ban, Nhân viên; không có ô Kế toán, Danh mục | PENDING | |
 | H09 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân có 3 bút toán Nháp, lượt đối soát gần nhất đã xong và còn 2 dòng chênh lệch chưa xử lý; t1325 mở Trang chủ rồi bấm từng ô kế toán | Ô Bút toán nháp ghi 3 bút toán; ô Đối soát ghi lượt gần nhất và 2 dòng chênh lệch, khớp trang Tổng hợp của nhóm Kế toán; bấm thì mở thẻ Bút toán nháp và đã hủy lọc sẵn Nháp, và Đối soát số dư | PENDING | |
 | H10 | Bước 6, Kế toán | PR 5. Người chỉ giữ Kế toán, rồi người chỉ giữ Kế toán trưởng, mở Trang chủ | Mỗi người thấy đúng hai ô Bút toán nháp, Đối soát; không có Nhân viên, Phòng ban, Danh mục dù vai trò có ô Xem ở đó | PENDING | |
@@ -53,8 +53,8 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 | E09 | FIN-02 2.3 dòng 16 | PR 3. Vai trò Xem báo cáo bị tắt ô Xem FIN-02, còn ô Xem FIN-03; t1324 tải lại trang | Vẫn có ô Danh mục | PASS | artifacts/E09-buoc-1-con-fin-03.png |
 | E10 | FIN-02 2.3 dòng 16 | PR 3. Vai trò Xem báo cáo bị tắt cả ô Xem FIN-02 và FIN-03; t1324 tải lại trang | Không còn ô Danh mục; còn ô Kế toán | PASS | artifacts/E10-buoc-1-tat-ca-hai.png |
 | E11 | 6b | PR 3. Người lập phiếu (có Xem FIN-02, FIN-03, không có dòng ô ở bước 6) mở Trang chủ | Không có ô Danh mục hay ô nào khác | PASS | artifacts/E11-buoc-1-nguoi-lap-phieu.png |
-| E12 | QT-26 | PR 4. Dựng thẳng trong database, vì QT-45.1 không cho gán trên màn hình: người giữ Quản trị ở Mindra và Nhân sự ở Hoàn Long, đang làm việc ở Hoàn Long | Chỉ hai ô Phòng ban, Nhân viên; không có ô Người dùng, Pháp nhân | PENDING | |
-| E13 | Bước 6, nhiều vai trò, #114 | PR 4. Dựng thẳng trong database, vì QT-45.1 không cho gán trên màn hình: người giữ Quản trị và Nhân sự ở cùng một pháp nhân mở Trang chủ | Bốn ô, mỗi ô một lần, theo thứ tự Người dùng, Pháp nhân, Phòng ban, Nhân viên | PENDING | |
+| E12 | QT-26 | PR 4. Dựng thẳng trong database, vì QT-45.1 không cho gán trên màn hình: người giữ Quản trị ở Mindra và Nhân sự ở Hoàn Long, đang làm việc ở Hoàn Long | Chỉ hai ô Phòng ban, Nhân viên; không có ô Người dùng, Pháp nhân | PASS | artifacts/E12-buoc-1-quan-tri-o-phap-nhan-khac.png |
+| E13 | Bước 6, nhiều vai trò, #114 | PR 4. Dựng thẳng trong database, vì QT-45.1 không cho gán trên màn hình: người giữ Quản trị và Nhân sự ở cùng một pháp nhân mở Trang chủ | Bốn ô, mỗi ô một lần, theo thứ tự Người dùng, Pháp nhân, Phòng ban, Nhân viên | PASS | artifacts/E13-buoc-1-bon-o.png |
 | E14 | Bước 6, không trùng | PR 5. Người giữ cả Kế toán và Kế toán trưởng mở Trang chủ | Đúng hai ô Bút toán nháp, Đối soát, mỗi ô một lần | PENDING | |
 | E15 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân chưa có bút toán Nháp và chưa có lượt đối soát nào; Kế toán trưởng mở Trang chủ | Hai ô vẫn hiện: 0 bút toán; chưa có lượt đối soát, 0 dòng chênh lệch | PENDING | |
 | E16 | Figma 736:362217 | PR 5. t1325 mở Trang chủ ở cửa sổ rộng 1440, rồi rộng 390 | Rộng: ba ô một hàng, ô thứ tư xuống hàng sau; hẹp: mỗi hàng một ô; không ô nào bị cắt chữ | PENDING | |
@@ -75,6 +75,7 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 
 ## Ghi chú kết quả
 
+- E12, E13: vai trò gán thẳng trong database của máy phát triển, vì QT-45.1 không cho gán trên màn hình.
 - E08, E09, E10, E19: ô quyền đổi thẳng trong database của máy phát triển rồi trả về như cũ, như E02.
 - E02, E03: ô quyền và trạng thái pháp nhân đổi thẳng trong database của máy phát triển rồi trả về như cũ, không qua màn hình quản trị.
 - E06, R01, R02: chạy bằng test của frontend với máy chủ giả lập, theo ghi chú ở đầu file.

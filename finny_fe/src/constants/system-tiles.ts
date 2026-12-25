@@ -49,6 +49,15 @@ const tile = (
   path,
 });
 
+/** Two of the FIN-01 screens: the home page of Quản trị leads to them as well (BA, issue #114). */
+export const USERS_TILE = tile('users', UsersIcon, EAuditModule.Fin01, APP_PATHS.users);
+export const COMPANIES_TILE = tile(
+  'companies',
+  BuildingIcon,
+  EAuditModule.Fin01,
+  APP_PATHS.companies,
+);
+
 /** The two screens of FIN-01-HR, which the home page of Nhân sự leads to as well. */
 export const DEPARTMENTS_TILE = tile(
   'departments',
@@ -72,8 +81,8 @@ export const SYSTEM_SECTIONS: ISystemSection[] = [
     id: 'access',
     titleKey: 'system.section.access',
     tiles: [
-      tile('users', UsersIcon, EAuditModule.Fin01, APP_PATHS.users),
-      tile('companies', BuildingIcon, EAuditModule.Fin01, APP_PATHS.companies),
+      USERS_TILE,
+      COMPANIES_TILE,
       DEPARTMENTS_TILE,
       EMPLOYEES_TILE,
       tile('roles', LockIcon, EAuditModule.Fin01, APP_PATHS.roles),
