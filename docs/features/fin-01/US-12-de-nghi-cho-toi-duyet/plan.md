@@ -34,3 +34,8 @@ Chỉ sửa `finny_fe`. Không đổi API, quyền, schema, migration. Làm thà
 - **Đường dẫn giữ `/system/payroll-approvals`** và tên trang hiện có: QC và báo cáo lỗi đang dùng đường dẫn này; đổi tên không thuộc lỗi cần sửa.
 - **Chữ.** Namespace riêng `pending-approval` vì feature mới không nên đọc namespace của `employee`. Khoá mới ở cả `vi` và `en`: tên hai loại, nội dung dòng đổi mã (mã hiện tại, mã mới), câu lọc không khớp, câu báo từng loại chưa tải được, chữ của ô trang chủ, tên đọc của nút tài khoản khi có số. Câu trống và các khoá đang có chuyển nguyên văn.
 - **Tệp dùng chung và tệp trùng với task khác.** `AppHeaderAvatar` của `mindra-ui` có mặt ở mọi màn hình: số là prop tùy chọn, không truyền thì nút giữ nguyên như hiện nay; nêu rõ trong mô tả PR. TASK-1313 cũng dự kiến sửa `app-layout.tsx`, `features/auth` và locale `common`: chỉ thêm mới, không sắp xếp lại code đang có; PR nào merge sau thì rebase.
+
+## Nguyên nhân lỗi
+
+- **Danh sách và số ở mục menu thiếu yêu cầu đổi mã: sai sót khi code** (bài học L-003 của `/work`). Đặc tả v2.39 lấy ngày 10/12/2026 (`docs/product/release-0/fin-01`: Bảng 3.8 ở `rules.md`, UC 4.2) đã ghi đủ hai loại. Code ngày 11/12 (`56ea9255`) chỉ đọc đề nghị lương và ghi trong comment là để lại cho story FIN-03, dù API đổi mã đã có từ 10/12 (`f1f38597`); không task nào nhận phần nối vào màn hình.
+- **Ô ở trang chủ và số ở nút tài khoản: tài liệu thay đổi.** UC 4.1 bước 6 của bản 10/12 chỉ ghi "mở trang chủ", UC 4.2 chỉ có số ở mục menu; hai yêu cầu này có trong bản BA hiện hành (ô trang chủ nêu ở issue #31, 18/12/2026).
