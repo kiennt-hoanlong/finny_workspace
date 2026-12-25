@@ -45,6 +45,8 @@ linkStyle default stroke:#3d4a5c,stroke-width:2px
 
 - Hệ thống không tự mở khóa khi người đó làm việc lại; chỉ nhắn quản trị viên mở khóa và gán lại vai trò. QT-23.4a
 
+- Hồ sơ người đã nghỉ trước ngày dùng Finny (01/01/2027): hồ sơ vào thẳng trạng thái Đã nghỉ việc, không thêm tài khoản người dùng, không chạy việc 00:00 của QT-43. Hồ sơ này có ngày làm việc lại thì tới ngày vẫn về Đang làm việc như QT-23.4 (4.8, bảng Kiểm thêm khi nghiệm thu, dòng 43). QT-43.8 (bổ sung ngày 2026-12-25 theo bản BA, TASK-1359)
+
 ##### Việc chạy lúc 02:00: xóa dữ liệu hết hạn lưu
 
 - Nhật ký truy cập và đề nghị đổi tài khoản nhận lương: lưu tới hết năm tài chính chứa ngày của dòng, cộng 10 năm. Ví dụ dòng ghi ngày 15/03/2027, năm tài chính kết thúc 31/12/2027, thì được xóa từ 01/01/2038. QT-49
@@ -54,6 +56,8 @@ linkStyle default stroke:#3d4a5c,stroke-width:2px
 - Xóa nhật ký theo thứ tự: xóa các dòng cũ nhất liền một mạch, dừng ở dòng đầu tiên chưa hết hạn, và lưu số thứ tự, mã kiểm tra của dòng cuối cùng bị xóa để chuỗi còn lại vẫn kiểm tra được. QT-49b
 
 - Xóa trắng dữ liệu cá nhân: sau khi nghỉ việc, CCCD, mã số thuế, số sổ BHXH và tài khoản nhận lương giữ tới hết năm tài chính chứa ngày nghỉ, cộng 10 năm, rồi xóa trắng; giữ mã nhân viên và họ tên. Số tài khoản trong các đề nghị cũ chỉ còn 4 số cuối. Hồ sơ đã có ngày làm việc lại thì không xóa trắng. QT-21b
+
+- Hồ sơ người đã nghỉ trước ngày dùng Finny: hạn xóa trắng tính như QT-21b từ ngày nghỉ việc đã nhập. QT-43.8 d (bổ sung ngày 2026-12-25 theo bản BA, TASK-1359)
 
 ##### Việc chạy lúc 08:00: nhắc đề nghị đổi tài khoản nhận lương
 

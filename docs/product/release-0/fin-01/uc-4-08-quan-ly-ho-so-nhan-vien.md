@@ -2,6 +2,8 @@
 
 > Chép từ đặc tả FIN-01 v2.5 ([tài liệu bàn giao R0](https://claude.ai/artifact/PGmuWENSWmtMtWFcVkxR88)), lấy ngày 2026-12-09. Bản gốc là artifact đó; BA cập nhật thì chép lại, không sửa tay ở đây.
 
+> Ngày 2026-12-25 (TASK-1359) đã cập nhật riêng các đoạn về hồ sơ người đã nghỉ trước khi dùng Finny theo `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 5f69317: mã QT-43.8 ở dòng Quy tắc áp dụng; luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny; ngoại lệ 5a (trừ câu về tài khoản nhận lương), 5b, 5k, 5l; dòng 22, 25, 43 đến 47 của bảng Kiểm thêm khi nghiệm thu; dòng Số CCCD và Trạng thái của Bảng 4.8. Phần còn lại vẫn theo bản cũ.
+
 ### 4.8 Quản lý hồ sơ nhân viên
 
 **Chuẩn tham chiếu:** Bộ luật Lao động 2019 và Luật Bảo vệ **dữ liệu cá nhân** 2025 cho hồ sơ. **COSO**, **bất kiêm nhiệm** cho **tài khoản nhận lương**. **ISO/IEC 27001** cho việc **khóa tài khoản** khi nghỉ việc (mục 2.3, thủ tục 2, 6 và 7).
@@ -17,7 +19,7 @@
 | Mô tả ngắn | Người giữ vai trò Nhân sự khai báo hồ sơ **nhân viên** của từng **pháp nhân** để dùng làm **đối tượng công nợ** **tạm ứng**, lương trên **bút toán**, và ghi nhận khi nhân viên nghỉ việc. Kế toán xem hồ sơ để chọn nhân viên trên **chứng từ**. Đổi tài khoản nhận lương đi qua đề nghị và duyệt. |
 | Điều kiện kích hoạt | Người có quyền Xem ở hàng FIN-01-HR tại **pháp nhân đang làm việc** chọn menu "Quản trị", mục "Nhân viên". <br>Hoặc người duyệt mở đường dẫn trong tin **Lark** hay mục "Đề nghị chờ tôi duyệt". |
 | Điều kiện trước | Người thao tác đã đăng nhập, pháp nhân đang làm việc **đang hoạt động**. Pháp nhân đang làm việc ngừng hoạt động thì chỉ xem (QT-16.2). <br>Với việc ghi hồ sơ, người thao tác giữ vai trò Nhân sự và có ô quyền ở hàng FIN-01-HR tại đó. <br>Với việc duyệt, người duyệt hợp lệ theo QT-44.5. Việc duyệt chạy theo pháp nhân của hồ sơ, không theo pháp nhân đang làm việc (QT-44.7f). |
-| Quy tắc áp dụng | QT-03b, QT-10, QT-11, QT-19, QT-21, QT-21a, QT-21b, QT-21c, QT-22, QT-23, QT-23.1a, QT-31.6, QT-32, QT-33, QT-34, QT-43, QT-43.6, QT-43.7, QT-44, QT-46. |
+| Quy tắc áp dụng | QT-03b, QT-10, QT-11, QT-19, QT-21, QT-21a, QT-21b, QT-21c, QT-22, QT-23, QT-23.1a, QT-31.6, QT-32, QT-33, QT-34, QT-43, QT-43.6, QT-43.7, QT-43.8, QT-44, QT-46. |
 | Kết quả | **Hồ sơ nhân viên** được lưu, chọn được trên **dòng bút toán**. <br>Hoặc **đề nghị đổi tài khoản nhận lương** được quyết định. <br>Hoặc hồ sơ chuyển Đã nghỉ việc. |
 | Kết quả khi không thành công | Hồ sơ, tài khoản nhận lương và đề nghị giữ nguyên. <br>Không gửi email, tin Lark. <br>Câu báo theo luồng ngoại lệ. |
 
@@ -133,15 +135,20 @@
 
 1. Người giữ vai trò Nhân sự bấm "Xóa" trên hồ sơ tạo nhầm. Hệ thống kiểm tra QT-23 rồi hỏi "Xóa hồ sơ NV012 Trưởng bộ phận QC tại Mindra? Việc này không hoàn tác được". Xác nhận thì hệ thống xóa và ghi nhật ký truy cập. Vướng nhiều điều cùng lúc thì hiện mọi câu vướng, mỗi câu một dòng, theo thứ tự X1a đến X1e, giống mục 6, dòng 8.
 
+**Luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny**
+
+1. Người giữ vai trò Nhân sự bấm "Thêm nhân viên", chọn ô "Đã nghỉ trước 01/01/2027". Biểu mẫu có bốn ô bắt buộc: mã nhân viên theo mã đang dùng trên MISA, viết theo quy tắc ký tự của ô mã (mục 6, dòng 22 c), họ và tên, phòng ban, ngày nghỉ việc. Ô Số CCCD không bắt buộc. Ô Tài khoản người dùng ẩn (QT-43.8).
+2. Người đó bấm "Lưu". Hệ thống kiểm tra như bước 5a, 5b, 5d, 5f, 5g, 5k và 5l của luồng thêm mới. Bước 5d và 5g chỉ kiểm khi người nhập có điền số CCCD, mã số thuế hoặc số sổ BHXH. Hệ thống lưu hồ sơ ở trạng thái Đã nghỉ việc, không nối tài khoản, không chạy việc 00:00. Hệ thống hiện "Đã thêm hồ sơ nhân viên NV0019" (Bảng 3.6).
+
 **Luồng ngoại lệ**
 
-Số 5a đến 5k theo bước của luồng thêm mới, cũng dùng cho luồng sửa. Số bắt đầu bằng Đ theo luồng gửi đề nghị. D theo luồng duyệt. N theo luồng ghi nhận nghỉ việc. L theo luồng làm việc lại. X theo luồng xóa.
+Số 5a đến 5l theo bước của luồng thêm mới, cũng dùng cho luồng sửa. Số bắt đầu bằng Đ theo luồng gửi đề nghị. D theo luồng duyệt. N theo luồng ghi nhận nghỉ việc. L theo luồng làm việc lại. X theo luồng xóa.
 
 1. 2a. Người mở màn hình không giữ vai trò Nhân sự tại pháp nhân, hoặc không có ô quyền tương ứng, ví dụ kế toán hay quản trị viên: chỉ xem. Không có các nút ghi hồ sơ (QT-23.1) và ba ô tài khoản nhận lương chỉ xem, kể cả khi còn trống (QT-44.2). Chỗ nút "Thêm nhân viên" và các nút ghi hồ sơ hiện chữ xám "Chỉ người giữ vai trò Nhân sự thêm, sửa được".
 2. 2b. Người không giữ vai trò Nhân sự hoặc không có ô Sửa ở hàng FIN-01-HR tại pháp nhân của hồ sơ: không có các nút đề nghị nhập, đổi, bỏ và rút đề nghị (QT-44.2).
 3. 2c. Người không có quyền Xem ở hàng FIN-01-HR không có mục "Nhân viên", nên không thấy **dữ liệu cá nhân** của ai (QT-21).
-4. 5a. Thiếu mã, họ và tên, phòng ban hoặc số CCCD (trừ khi chỉ ghi, sửa, hủy ngày nghỉ việc hoặc Làm việc lại, QT-21), hoặc nhập tài khoản nhận lương mà thiếu một trong ba thông tin: đánh dấu đỏ trường thiếu, hiện "Chưa nhập Họ và tên. Hãy nhập đủ các trường bắt buộc", không lưu.
-5. 5b. Mã nhân viên đã có trong pháp nhân: hiện "Mã nhân viên đã được dùng trong pháp nhân này. Hãy chọn mã khác", không lưu (QT-21).
+4. 5a. Thiếu mã, họ và tên, phòng ban hoặc số CCCD (trừ khi chỉ ghi, sửa, hủy ngày nghỉ việc hoặc Làm việc lại, QT-21), hoặc nhập tài khoản nhận lương mà thiếu một trong ba thông tin: đánh dấu đỏ trường thiếu, hiện "Chưa nhập Họ và tên. Hãy nhập Họ và tên", không lưu. Hồ sơ ở QT-43.8 còn Đã nghỉ việc thì không kiểm số CCCD.
+5. 5b. Mã nhân viên đã có trong pháp nhân: hiện "Mã nhân viên NV0019 đã có ở Mindra. Hãy nhập mã nhân viên khác" (MSG-CHUNG-24), không lưu (QT-21). Mã nhân viên có ký tự ngoài danh sách: gõ thì ô không nhận ký tự đó; dán chuỗi có dấu cách, chữ có dấu hoặc ký tự ngoài danh sách thì ô đánh dấu đỏ, hiện "Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu (MSG-CHUNG-19). Phần ký tự ngoài danh sách hiện chỉ áp cho luồng thêm hồ sơ người đã nghỉ trước khi dùng Finny (TASK-1359); hồ sơ thường chờ TASK-1288.
 6. 5c. Tài khoản người dùng đã nối với hồ sơ khác trong cùng pháp nhân: hiện "Người dùng này đã có hồ sơ nhân viên NV012 tại pháp nhân này. Hãy chọn người dùng khác", không lưu (QT-21).
 7. 5d. Số **CCCD**, mã số thuế cá nhân hoặc số sổ BHXH đã có ở hồ sơ khác trong cùng pháp nhân: hiện "Số CCCD đã có ở hồ sơ nhân viên NV012. Hãy kiểm tra lại", không lưu (QT-21).
 8. 5e. Số tài khoản không đạt QT-44.1: hiện "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số", không lưu.
@@ -150,39 +157,40 @@ Số 5a đến 5k theo bước của luồng thêm mới, cũng dùng cho luồn
 11. 5h. Tài khoản người dùng chọn để nối đã bị khóa: không có trong danh sách chọn. Nếu yêu cầu vẫn gửi tới, hiện "Tài khoản Trưởng bộ phận QC đã bị khóa. Hãy chọn người khác", không lưu (QT-21).
 12. 5i. Bỏ nối hoặc đổi tài khoản người dùng trái QT-43.7: hiện "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã có ngày nghỉ việc 20/01/2027. Hãy giữ nguyên tài khoản đăng nhập", không lưu. Lý do khác thay vào chỗ lý do. Các lý do khác: người này đã nghỉ việc mà tài khoản còn mở; hồ sơ đã nghỉ việc và đã có tài khoản nhận lương; hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ duyệt (QT-43.7f).
 13. 5j. Số tài khoản nhận lương vừa nhập đang là tài khoản nhận lương của hồ sơ khác không cùng số CCCD, ở bất kỳ pháp nhân nào: hệ thống cảnh báo người giữ vai trò Nhân sự "Số tài khoản này đang là tài khoản nhận lương của NV012. Hãy kiểm tra lại trước khi lưu", cho chọn "Vẫn lưu" hoặc "Sửa lại". Chọn "Vẫn lưu" thì gửi đề nghị, và lần gửi vào báo cáo cuối tháng (QT-44.7b, Bảng 3.3b).
-14. 5k. Ngày vào làm, ngày nghỉ việc hoặc ngày làm việc lại có năm trước 2000 hoặc sau năm sau của năm hiện tại: hiện "Ngày vào làm có năm không hợp lý. Hãy kiểm tra lại năm", không lưu.
-15. Đ1a. Hồ sơ đã có một đề nghị Chờ duyệt: không có nút "Đề nghị nhập", "Đề nghị đổi", "Đề nghị bỏ". Hồ sơ hiện dòng "Chờ duyệt: đổi tài khoản nhận lương", kèm nút "Rút đề nghị" nếu chính mình là người gửi (QT-44.6).
-16. Đ2a. Thiếu Ngân hàng, Số tài khoản, Tên chủ tài khoản hoặc lý do đổi (đề nghị bỏ chỉ cần lý do): đánh dấu đỏ trường thiếu, hiện "Chưa nhập Số tài khoản. Hãy nhập đủ các trường bắt buộc", không gửi.
-17. Đ2b. Số tài khoản không đạt QT-44.1, sau khi đã tự bỏ dấu cách, dấu gạch: hiện "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số", không gửi.
-18. Đ2c. Cả ba thông tin giống tài khoản nhận lương đang dùng (QT-44.2): hiện "Tài khoản nhận lương mới trùng tài khoản nhận lương đang dùng. Hãy kiểm tra lại", không gửi.
-19. Đ2d. Không có người duyệt hợp lệ ở cột Người duyệt của Bảng 3.2: hệ thống vẫn gửi, chốt vai trò duyệt là **Tổng giám đốc** theo QT-44.5 và hiện "Đã gửi đề nghị. Người duyệt là Tổng giám đốc vì không có người duyệt khác". Không có lần nào bị chặn vì thiếu người duyệt.
-20. Đ2e. Trong lúc điền hộp thoại, một đề nghị khác cho cùng hồ sơ vừa được gửi: hiện "Hồ sơ đã có một đề nghị đang chờ duyệt. Hãy chờ kết quả hoặc rút đề nghị đó", không gửi (QT-44.6).
-21. Đ2f. Số tài khoản mới đang là tài khoản nhận lương của hồ sơ khác: cảnh báo như bước 5j, với nút "Vẫn gửi" hoặc "Sửa lại" (QT-44.7b).
-22. Đ2g. Số tài khoản mới trùng số mới của một đề nghị Chờ duyệt khác ở hồ sơ khác số CCCD. Hệ thống cảnh báo "Số tài khoản này đang chờ duyệt cho NV004. Hãy kiểm tra lại trước khi gửi", với nút "Vẫn gửi" và "Sửa lại" (QT-44.7b). Bước 5j cũng kiểm tra trường hợp này khi thêm hồ sơ.
-23. Đ2h. Chưa đính kèm giấy tờ ngân hàng: hiện "Hãy đính kèm giấy tờ ngân hàng của nhân viên trước khi gửi đề nghị", không gửi. Tệp không phải PDF, ảnh hoặc lớn hơn 20 MB: hiện "Tệp giấy tờ ngân hàng không hợp lệ. Hãy tải lên tệp PDF hoặc ảnh, tối đa 20 MB", không gửi (QT-44.2). Bước 5 của luồng thêm mới cũng kiểm tra điều này khi có nhập tài khoản nhận lương.
-24. Đ3a. Bấm "Rút đề nghị" khi đề nghị vừa được quyết định: hiện "Đề nghị không còn chờ duyệt. Hãy tải lại trang để xem kết quả", không đổi gì.
-25. D1a. Người mở đường dẫn hoặc hộp thoại không phải người duyệt hợp lệ theo vai trò đã chốt, ví dụ chính người gửi hoặc chủ hồ sơ: hệ thống không mở hộp thoại duyệt và hiện câu báo không có quyền ở mục 6, dòng 11 (QT-44.5, QT-44.7).
-26. D3a. Bấm "Từ chối" mà không nhập lý do: hiện "Chưa nhập lý do từ chối. Hãy nhập lý do", không lưu.
-27. D3b. Đề nghị vừa được người khác quyết định hoặc vừa được rút: hiện "Đề nghị không còn chờ duyệt. Hãy tải lại trang để xem kết quả", không đổi gì (QT-44.7).
-28. D3c. Pháp nhân của hồ sơ đang ngừng hoạt động: hiện "Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại hoặc báo quản trị viên tại Hoàn Long", không đổi gì; người gửi bấm "Rút đề nghị" cũng nhận câu này (QT-16.2).
-29. D3d. Nhập sai mật khẩu khi bấm "Duyệt": xử lý như 4.2, bước 2f, không duyệt (QT-03b).
-30. D3e. Tài khoản nhận lương đang dùng của hồ sơ đã khác lúc gửi đề nghị: hiện "Tài khoản nhận lương của hồ sơ đã đổi sau khi đề nghị được gửi. Hãy từ chối đề nghị này và nhờ người gửi gửi lại", không duyệt (QT-44.7b).
-31. N1a. Ngày nghỉ việc trước ngày vào làm: hiện "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc", không lưu.
-32. N1b. Hồ sơ Đang làm việc đã có ngày nghỉ việc chưa tới: không có nút "Ghi nhận nghỉ việc"; có nút "Sửa ngày nghỉ việc" và "Hủy nghỉ việc" (QT-43.5).
-33. N1c. Ngày nghỉ việc cách hôm nay hơn 90 ngày, về trước hay về sau: hệ thống cảnh báo "Ngày nghỉ việc 20/01/2027 cách hôm nay hơn 90 ngày. Hãy kiểm tra lại trước khi lưu", cho chọn "Vẫn lưu" hoặc "Sửa lại".
-34. N4a. Hồ sơ đã chuyển Đã nghỉ việc: không có nút "Sửa ngày nghỉ việc", "Hủy nghỉ việc". Người đó quay lại thì dùng "Làm việc lại". Ngày nghỉ việc nhập nhầm thì bấm "Sửa ngày nghỉ ghi nhầm" (QT-43.5).
-35. L1a. Ngày làm việc lại, khi nhập hay sửa, không sau ngày nghỉ việc: hiện "Ngày làm việc lại không sau ngày nghỉ việc 20/01/2027. Hãy nhập ngày sau ngày đó", không lưu (QT-23.4).
-36. L1b. Hồ sơ đã có ngày làm việc lại: không có nút "Làm việc lại" và "Sửa ngày nghỉ ghi nhầm". Có nút "Sửa ngày làm việc lại" và "Hủy làm việc lại" (QT-23.4).
-37. L3a. Đã tới ngày làm việc lại, hồ sơ đã về Đang làm việc: không có nút "Sửa ngày làm việc lại", "Hủy làm việc lại". Muốn nghỉ lại thì ghi nhận nghỉ việc (QT-23.4).
-38. X1a. Hồ sơ đã **phát sinh** bút toán, số dư, **phiếu** hoặc chứng từ: hiện "Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa (QT-23.2).
-39. X1b. Hồ sơ đã có tài khoản nhận lương: hiện "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa (QT-23.2).
-40. X1c. Hồ sơ đã có đề nghị đổi tài khoản nhận lương, ở bất kỳ trạng thái nào: hiện "Hồ sơ đã có đề nghị đổi tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa (QT-23.2).
-41. X1d. Hồ sơ đang là quản lý trực tiếp của hồ sơ khác: hiện "Hồ sơ này đang là quản lý trực tiếp của NV012. Hãy đổi quản lý trực tiếp của các hồ sơ đó trước", không xóa (QT-23.2).
-42. X1e. Hồ sơ đang là **trưởng phòng** của một phòng ban: hiện "Hồ sơ này đang là trưởng phòng của Bộ phận QC. Hãy đổi trưởng phòng của các phòng ban đó trước", không xóa (QT-23.2).
+14. 5k. Ngày vào làm, ngày nghỉ việc hoặc ngày làm việc lại có năm trước 2000 hoặc sau năm sau của năm hiện tại: hiện câu nêu đúng tên ô sai, không lưu. Ví dụ ô Ngày vào làm: "Ngày vào làm có năm không hợp lý. Hãy kiểm tra lại năm"; ô Ngày nghỉ việc: "Ngày nghỉ việc có năm không hợp lý. Hãy kiểm tra lại năm".
+15. 5l. Thêm hồ sơ người đã nghỉ trước khi dùng Finny mà ngày nghỉ việc từ 01/01/2027 trở đi: hiện "Chỉ thêm hồ sơ đã nghỉ việc cho người nghỉ trước 01/01/2027. Hãy thêm như hồ sơ thường rồi ghi nhận nghỉ việc", không lưu (QT-43.8).
+16. Đ1a. Hồ sơ đã có một đề nghị Chờ duyệt: không có nút "Đề nghị nhập", "Đề nghị đổi", "Đề nghị bỏ". Hồ sơ hiện dòng "Chờ duyệt: đổi tài khoản nhận lương", kèm nút "Rút đề nghị" nếu chính mình là người gửi (QT-44.6).
+17. Đ2a. Thiếu Ngân hàng, Số tài khoản, Tên chủ tài khoản hoặc lý do đổi (đề nghị bỏ chỉ cần lý do): đánh dấu đỏ trường thiếu, hiện "Chưa nhập Số tài khoản. Hãy nhập đủ các trường bắt buộc", không gửi.
+18. Đ2b. Số tài khoản không đạt QT-44.1, sau khi đã tự bỏ dấu cách, dấu gạch: hiện "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số", không gửi.
+19. Đ2c. Cả ba thông tin giống tài khoản nhận lương đang dùng (QT-44.2): hiện "Tài khoản nhận lương mới trùng tài khoản nhận lương đang dùng. Hãy kiểm tra lại", không gửi.
+20. Đ2d. Không có người duyệt hợp lệ ở cột Người duyệt của Bảng 3.2: hệ thống vẫn gửi, chốt vai trò duyệt là **Tổng giám đốc** theo QT-44.5 và hiện "Đã gửi đề nghị. Người duyệt là Tổng giám đốc vì không có người duyệt khác". Không có lần nào bị chặn vì thiếu người duyệt.
+21. Đ2e. Trong lúc điền hộp thoại, một đề nghị khác cho cùng hồ sơ vừa được gửi: hiện "Hồ sơ đã có một đề nghị đang chờ duyệt. Hãy chờ kết quả hoặc rút đề nghị đó", không gửi (QT-44.6).
+22. Đ2f. Số tài khoản mới đang là tài khoản nhận lương của hồ sơ khác: cảnh báo như bước 5j, với nút "Vẫn gửi" hoặc "Sửa lại" (QT-44.7b).
+23. Đ2g. Số tài khoản mới trùng số mới của một đề nghị Chờ duyệt khác ở hồ sơ khác số CCCD. Hệ thống cảnh báo "Số tài khoản này đang chờ duyệt cho NV004. Hãy kiểm tra lại trước khi gửi", với nút "Vẫn gửi" và "Sửa lại" (QT-44.7b). Bước 5j cũng kiểm tra trường hợp này khi thêm hồ sơ.
+24. Đ2h. Chưa đính kèm giấy tờ ngân hàng: hiện "Hãy đính kèm giấy tờ ngân hàng của nhân viên trước khi gửi đề nghị", không gửi. Tệp không phải PDF, ảnh hoặc lớn hơn 20 MB: hiện "Tệp giấy tờ ngân hàng không hợp lệ. Hãy tải lên tệp PDF hoặc ảnh, tối đa 20 MB", không gửi (QT-44.2). Bước 5 của luồng thêm mới cũng kiểm tra điều này khi có nhập tài khoản nhận lương.
+25. Đ3a. Bấm "Rút đề nghị" khi đề nghị vừa được quyết định: hiện "Đề nghị không còn chờ duyệt. Hãy tải lại trang để xem kết quả", không đổi gì.
+26. D1a. Người mở đường dẫn hoặc hộp thoại không phải người duyệt hợp lệ theo vai trò đã chốt, ví dụ chính người gửi hoặc chủ hồ sơ: hệ thống không mở hộp thoại duyệt và hiện câu báo không có quyền ở mục 6, dòng 11 (QT-44.5, QT-44.7).
+27. D3a. Bấm "Từ chối" mà không nhập lý do: hiện "Chưa nhập lý do từ chối. Hãy nhập lý do", không lưu.
+28. D3b. Đề nghị vừa được người khác quyết định hoặc vừa được rút: hiện "Đề nghị không còn chờ duyệt. Hãy tải lại trang để xem kết quả", không đổi gì (QT-44.7).
+29. D3c. Pháp nhân của hồ sơ đang ngừng hoạt động: hiện "Pháp nhân đang ngừng hoạt động. Hãy chờ pháp nhân hoạt động lại hoặc báo quản trị viên tại Hoàn Long", không đổi gì; người gửi bấm "Rút đề nghị" cũng nhận câu này (QT-16.2).
+30. D3d. Nhập sai mật khẩu khi bấm "Duyệt": xử lý như 4.2, bước 2f, không duyệt (QT-03b).
+31. D3e. Tài khoản nhận lương đang dùng của hồ sơ đã khác lúc gửi đề nghị: hiện "Tài khoản nhận lương của hồ sơ đã đổi sau khi đề nghị được gửi. Hãy từ chối đề nghị này và nhờ người gửi gửi lại", không duyệt (QT-44.7b).
+32. N1a. Ngày nghỉ việc trước ngày vào làm: hiện "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc", không lưu.
+33. N1b. Hồ sơ Đang làm việc đã có ngày nghỉ việc chưa tới: không có nút "Ghi nhận nghỉ việc"; có nút "Sửa ngày nghỉ việc" và "Hủy nghỉ việc" (QT-43.5).
+34. N1c. Ngày nghỉ việc cách hôm nay hơn 90 ngày, về trước hay về sau: hệ thống cảnh báo "Ngày nghỉ việc 20/01/2027 cách hôm nay hơn 90 ngày. Hãy kiểm tra lại trước khi lưu", cho chọn "Vẫn lưu" hoặc "Sửa lại".
+35. N4a. Hồ sơ đã chuyển Đã nghỉ việc: không có nút "Sửa ngày nghỉ việc", "Hủy nghỉ việc". Người đó quay lại thì dùng "Làm việc lại". Ngày nghỉ việc nhập nhầm thì bấm "Sửa ngày nghỉ ghi nhầm" (QT-43.5).
+36. L1a. Ngày làm việc lại, khi nhập hay sửa, không sau ngày nghỉ việc: hiện "Ngày làm việc lại không sau ngày nghỉ việc 20/01/2027. Hãy nhập ngày sau ngày đó", không lưu (QT-23.4).
+37. L1b. Hồ sơ đã có ngày làm việc lại: không có nút "Làm việc lại" và "Sửa ngày nghỉ ghi nhầm". Có nút "Sửa ngày làm việc lại" và "Hủy làm việc lại" (QT-23.4).
+38. L3a. Đã tới ngày làm việc lại, hồ sơ đã về Đang làm việc: không có nút "Sửa ngày làm việc lại", "Hủy làm việc lại". Muốn nghỉ lại thì ghi nhận nghỉ việc (QT-23.4).
+39. X1a. Hồ sơ đã **phát sinh** bút toán, số dư, **phiếu** hoặc chứng từ: hiện "Nhân viên đã có bút toán, phiếu, chứng từ hoặc số dư nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa (QT-23.2).
+40. X1b. Hồ sơ đã có tài khoản nhận lương: hiện "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa (QT-23.2).
+41. X1c. Hồ sơ đã có đề nghị đổi tài khoản nhận lương, ở bất kỳ trạng thái nào: hiện "Hồ sơ đã có đề nghị đổi tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc", không xóa (QT-23.2).
+42. X1d. Hồ sơ đang là quản lý trực tiếp của hồ sơ khác: hiện "Hồ sơ này đang là quản lý trực tiếp của NV012. Hãy đổi quản lý trực tiếp của các hồ sơ đó trước", không xóa (QT-23.2).
+43. X1e. Hồ sơ đang là **trưởng phòng** của một phòng ban: hiện "Hồ sơ này đang là trưởng phòng của Bộ phận QC. Hãy đổi trưởng phòng của các phòng ban đó trước", không xóa (QT-23.2).
 
 **Kiểm thêm khi nghiệm thu**
 
-Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo phải đúng từng chữ. Bảng dưới chỉ ghi những lần kiểm còn thiếu.
+Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo phải đúng từng chữ. Bảng dưới chỉ ghi những lần kiểm còn thiếu. Dòng 22, 25, 43 đến 47 giữ số của bản BA ngày 2026-12-25 (hồ sơ người đã nghỉ trước khi dùng Finny); các dòng 23, 24, 26 đến 42 của bản đó chưa chép.
 
 | # | Tình huống | Làm gì | Kết quả đúng |
 | --- | --- | --- | --- |
@@ -207,20 +215,27 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 19 | Trưởng bộ phận nhân sự gửi đề nghị đổi cho NV012, kèm tệp Giay-xac-nhan-TK.pdf | Kế toán trưởng mở đề nghị từ tin Lark, bấm "Mở" ở dòng Giấy tờ ngân hàng | Tệp mở được ngay trong hộp thoại duyệt.<br>Nhật ký truy cập có một dòng mở giấy tờ; lần mở vào báo cáo cuối tháng (QT-44.2, Bảng 3.3b) |
 | 20 | Giả định NV012 đóng tài khoản, tạm nhận lương tiền mặt | Gửi đề nghị bỏ kèm giấy xác nhận đóng tài khoản. Kế toán trưởng duyệt | Ba ô tài khoản nhận lương của NV012 để trống.<br>Trưởng bộ phận QC nhận email bảo mật báo tài khoản nhận lương vừa được bỏ (QT-44.2, QT-44.8) |
 | 21 | Giả định NV012 bị ghi nhầm ngày nghỉ việc, hồ sơ đã chuyển Đã nghỉ việc | Bấm "Sửa ngày nghỉ ghi nhầm" | Hộp Làm việc lại mở, ô Ghi nhầm ngày nghỉ việc đã chọn.<br>Lưu xong hồ sơ về Đang làm việc ngay (QT-23.4a) |
+| 22 | Người nghỉ tháng 11/2026 còn được trả 3.000.000 đ lương tháng 11, trên MISA mang mã NV0019. | Trưởng bộ phận nhân sự thêm hồ sơ theo luồng người đã nghỉ trước khi dùng Finny: mã NV0019, họ tên, phòng ban, ngày nghỉ việc 30/11/2026, không nhập số CCCD. | Hồ sơ NV0019 lưu ở trạng thái Đã nghỉ việc, không nối tài khoản, không có tài khoản bị khóa, việc 00:00 không xét hồ sơ này.<br>Hiện "Đã thêm hồ sơ nhân viên NV0019".<br>Không gửi tin Lark nào (QT-43.8). |
+| 25 | Hồ sơ NV0019 của người đã nghỉ trước khi dùng Finny, chưa nối tài khoản nào. | Người giữ vai trò Nhân sự mở hồ sơ NV0019 ở màn hình Nhân viên. | Dưới mục Tài khoản nhận lương hiện chữ xám "NV0019 đã nghỉ việc và không có tài khoản đăng nhập được nên không đổi được tài khoản nhận lương", không có nút đề nghị (QT-44.2 i). Không ai gửi đề nghị cho người khác.<br>Không có email bảo mật, không có thông báo kiểm soát (Bảng 3.3a), không có dòng Lưu ý "chưa có tài khoản" ở hộp xác nhận (QT-44.7b d).<br>Số liệu: 0 đề nghị, 0 email bảo mật, 0 thông báo kiểm soát. |
+| 43 | Hồ sơ NV0019 của người đã nghỉ trước khi dùng Finny, không có số CCCD, có ngày làm việc lại 01/03/2027. | Tới 00:00 ngày 01/03/2027. Người giữ vai trò Nhân sự sửa hồ sơ, không nhập số CCCD, bấm "Lưu". | Hồ sơ về Đang làm việc, hết miễn số CCCD (QT-43.8 g) và hiện ở dòng "Hồ sơ thiếu số CCCD" (4.12). Lần sửa không lưu, hiện "Chưa nhập Số CCCD. Hãy nhập Số CCCD". Trước ngày 01/03/2027 hồ sơ vẫn Đã nghỉ việc và lưu không cần số CCCD. |
+| 44 | Thêm hồ sơ người đã nghỉ trước khi dùng Finny: mã NV0020, họ tên, phòng ban, ngày nghỉ việc 30/11/2026, không điền số CCCD, mã số thuế, số sổ BHXH. | Bấm "Lưu". | Lưu được, bước 5d và 5g không kiểm vì không có số nào được điền. Hiện "Đã thêm hồ sơ nhân viên NV0020". |
+| 45 | Như dòng 44, điền số CCCD 12345. | Bấm "Lưu". | Hiện "Số CCCD không hợp lệ. Hãy nhập đúng 12 chữ số", không lưu (5g). |
+| 46 | Như dòng 44, điền số CCCD đã có ở hồ sơ NV012 của cùng pháp nhân. | Bấm "Lưu". | Hiện "Số CCCD đã có ở hồ sơ nhân viên NV012. Hãy kiểm tra lại", không lưu (5d). |
+| 47 | Như dòng 44, dán vào ô Mã nhân viên chuỗi "NV 0020" (có dấu cách). | Bấm "Lưu". | Ô Mã nhân viên đánh dấu đỏ, hiện "Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu (5b). |
 
 **Bảng 4.8 Dữ liệu nhập của hồ sơ nhân viên**
 
 | STT | Trường dữ liệu | Mô tả | Kiểu, độ dài, định dạng | Bắt buộc | Ví dụ |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Pháp nhân | Cố định theo pháp nhân đang làm việc (QT-21). | Tự điền | Có | Mindra |
-| 2 | Mã nhân viên | Theo QT-21 | Chữ, tối đa 30 ký tự | Có | NV012 |
+| 2 | Mã nhân viên | Theo QT-21. <br>Ở hồ sơ người đã nghỉ trước 01/01/2027 chỉ nhận chữ không dấu, chữ số và các dấu - _ . không có khoảng trắng (mục 6, dòng 22 c). | Chữ, tối đa 30 ký tự | Có | NV012 |
 | 3 | Họ và tên | Hồ sơ đã nối tài khoản: chỉ xem, luôn lấy từ tài khoản người dùng. <br>Hồ sơ chưa nối: người giữ vai trò Nhân sự nhập (QT-21l). | Chữ, tối đa 200 ký tự | Có | Trưởng bộ phận QC |
 | 4 | Tài khoản người dùng | Chọn nếu nhân viên có tài khoản đăng nhập. <br>Theo QT-21. | Chọn từ danh sách tài khoản (QT-21k) | Không | qc@mindra.vn |
 | 5 | Phòng ban | Phòng ban đang dùng, cùng pháp nhân. <br>Mỗi người có đúng một phòng ban ở mỗi pháp nhân (QT-19, QT-22). | Chọn từ **cây phòng ban** | Có | Bộ phận QC |
 | 6 | Chức danh | Chức danh công việc tại pháp nhân | Chữ, tối đa 100 ký tự | Không | Trưởng bộ phận QC |
 | 7 | Quản lý trực tiếp | Một nhân viên khác cùng pháp nhân (QT-22). | Chọn từ danh sách nhân viên | Không | NV001 Giám đốc Mindra |
 | 8 | **Mã số thuế** cá nhân | **Dữ liệu cá nhân** (QT-21). <br>Hiện dạng che (QT-21a). | Số, 10 hoặc 12 chữ số (từ 01/07/2025 số CCCD dùng làm mã số thuế cá nhân). | Không | 8123456789 |
-| 9 | Số CCCD | Dữ liệu cá nhân, theo QT-21. <br>Hiện dạng che (QT-21a). | Số, đúng 12 chữ số | Có | 001190012345 |
+| 9 | Số CCCD | Dữ liệu cá nhân, theo QT-21. <br>Hiện dạng che (QT-21a). | Số, đúng 12 chữ số | Có, trừ hồ sơ ở QT-43.8 còn Đã nghỉ việc | 001190012345 |
 | 10 | Số sổ BHXH | Dữ liệu cá nhân (QT-21). <br>Hiện dạng che (QT-21a). | Số, đúng 10 chữ số | Không | 0123456789 |
 | 11 | Ngân hàng | Chọn từ danh mục ngân hàng. <br>Theo QT-44.1. | Chọn từ danh mục ngân hàng | Khi có số tài khoản | Vietcombank |
 | 12 | Số tài khoản | Theo QT-44.1. <br>Hiện dạng che (QT-21a). <br>Dấu cách, dấu gạch tự bỏ. | Số, 6 đến 20 chữ số | Khi có ngân hàng | 0011009876543 |
@@ -230,7 +245,7 @@ Mỗi dòng luồng ngoại lệ ở trên là một lần kiểm; câu báo ph�
 | 15 | Ngày vào làm | Khi làm việc lại, hệ thống thay bằng ngày làm việc lại (QT-23.4). | Ngày dd/mm/yyyy | Không | 05/01/2027 |
 | 16 | Ngày nghỉ việc | Ngày làm việc cuối cùng, nhập ở luồng ghi nhận nghỉ việc (QT-43). | Ngày dd/mm/yyyy | Không | 20/01/2027 |
 | 16a | Ngày làm việc lại | Chỉ nhập, sửa khi hồ sơ Đã nghỉ việc, ở luồng làm việc lại. <br>Sau ngày nghỉ việc (QT-23.4). | Ngày dd/mm/yyyy | Không | 01/03/2027 |
-| 17 | Trạng thái | Đang làm việc, Đã nghỉ việc (QT-43) | Danh sách cố định | Có | Đang làm việc |
+| 17 | Trạng thái | Hệ thống tự đặt, người nhập không chọn. Hồ sơ mới lưu ở Đang làm việc, trừ hồ sơ người đã nghỉ trước 01/01/2027 lưu ở Đã nghỉ việc (QT-43.8). Chỉ hệ thống đổi theo QT-43 và QT-23.4. | Danh sách cố định | Tự động | Đang làm việc |
 
 **Bảng 4.8b Dữ liệu của đề nghị đổi tài khoản nhận lương**
 

@@ -30,7 +30,7 @@ Mục đích: thấy thứ tự các bước giữa người dùng, Finny và c�
 | 13 | [Thêm pháp nhân](#13-thêm-pháp-nhân) | 4.6 | tạo pháp nhân và tự gán Quản trị trong một giao dịch |
 | 14 | [Sửa, ngừng hoạt động và hoạt động lại pháp nhân](#14-sửa-ngừng-hoạt-động-và-hoạt-động-lại-pháp-nhân) | 4.6 | Được kiêm nhiệm, kế toán trưởng, kết thúc phiên ở pháp nhân |
 | 15 | [Phòng ban](#15-phòng-ban) | 4.7 | điều kiện của trưởng phòng, ngừng dùng và xóa |
-| 16 | [Thêm và sửa hồ sơ nhân viên](#16-thêm-và-sửa-hồ-sơ-nhân-viên) | 4.8 | nối tài khoản, dữ liệu cá nhân, tài khoản lương đi qua đề nghị |
+| 16 | [Thêm và sửa hồ sơ nhân viên](#16-thêm-và-sửa-hồ-sơ-nhân-viên) | 4.8 | nối tài khoản, dữ liệu cá nhân, tài khoản lương đi qua đề nghị, hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8) |
 | 17 | [Làm việc lại và xóa hồ sơ](#17-làm-việc-lại-và-xóa-hồ-sơ) | 4.8 | ngày tương lai, hệ thống không tự mở khóa, điều kiện xóa |
 | 18 | [Vai trò Xem báo cáo](#18-vai-trò-xem-báo-cáo) | 4.10 | phạm vi xem cả pháp nhân |
 | 19 | [Rà soát quyền, phiên và lượt đăng nhập](#19-rà-soát-quyền-phiên-và-lượt-đăng-nhập) | 4.12 | phạm vi người xem được, dòng cần chú ý, in |
@@ -801,6 +801,36 @@ sequenceDiagram
     KTT->>F: Bấm Hiện ở một số đã che
     F->>F: Ghi nhật ký lần xem, đưa vào báo cáo cuối tháng
     F-->>KTT: Hiện đủ số (QT-21a)
+```
+
+### Thêm hồ sơ người đã nghỉ trước khi dùng Finny (QT-43.8)
+
+Bổ sung ngày 2026-12-25 (TASK-1359), dựng từ luồng "thêm hồ sơ người đã nghỉ trước khi dùng Finny" của use case 4.8, ngoại lệ 5a, 5b, 5d, 5f, 5g, 5k, 5l và QT-43.8. Kế toán chọn hồ sơ này trên bút toán ở FIN-13, không vẽ ở đây.
+
+```mermaid
+sequenceDiagram
+    actor NS as Nhân sự
+    participant F as Finny
+
+    NS->>F: Bấm Thêm nhân viên, chọn ô "Đã nghỉ trước 01/01/2027"
+    F-->>NS: Biểu mẫu: mã nhân viên, họ và tên, phòng ban, ngày nghỉ việc bắt buộc.<br/>Số CCCD không bắt buộc. Ô Tài khoản người dùng ẩn
+    NS->>F: Nhập mã đang dùng trên MISA và các ô còn lại, bấm Lưu
+    alt Có ô sai: thiếu (5a), trùng mã hoặc mã có ký tự ngoài danh sách (5b), số trùng (5d) hoặc sai định dạng (5g),<br/>phòng ban, quản lý trực tiếp không hợp lệ (5f), năm không hợp lý (5k), ngày nghỉ việc từ 01/01/2027 (5l)
+        F-->>NS: Báo mọi ô sai cùng một lần, mỗi câu dưới ô của mình, không lưu
+    else Hợp lệ
+        F->>F: Lưu hồ sơ ở trạng thái Đã nghỉ việc, không nối tài khoản
+        F->>F: Ghi nhật ký
+        Note over F: Việc 00:00 của QT-43 không xét hồ sơ này:<br/>không khóa tài khoản, không gỡ vai trò, không gửi tin
+        F-->>NS: Đã thêm hồ sơ nhân viên NV0019
+    end
+
+    opt Sửa hồ sơ khi còn Đã nghỉ việc
+        NS->>F: Mở hồ sơ, bấm Sửa, không nhập số CCCD, bấm Lưu
+        F->>F: Lưu, không đòi số CCCD (QT-43.8 d)
+    end
+    opt Hồ sơ về Đang làm việc (QT-23.4)
+        Note over F: Hết miễn số CCCD (QT-43.8 g): hồ sơ chưa có số hiện ở dòng<br/>"Hồ sơ thiếu số CCCD" (4.12), lần sửa đầu phải nhập số CCCD
+    end
 ```
 
 ## 17. Làm việc lại và xóa hồ sơ
