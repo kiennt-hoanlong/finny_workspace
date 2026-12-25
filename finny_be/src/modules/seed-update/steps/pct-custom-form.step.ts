@@ -1,10 +1,9 @@
 import { EAuditAction, EAuditObjectType } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { composeVoucherTypeEntry } from '../../voucher-types/voucher-type.errors';
-import { ISeedUpdatePlan, ISeedUpdateStep } from '../seed-update-step';
+import { EMPTY_PLAN, ISeedUpdateStep } from '../seed-update-step';
 
 const CODE = 'PCT';
-const NOTHING: ISeedUpdatePlan = { changes: [], kept: [], upToDate: [], missing: [] };
 
 const namesField = (values: Prisma.JsonValue | null): boolean =>
   values !== null &&
@@ -35,17 +34,17 @@ export const pctCustomFormStep: ISeedUpdateStep = {
       SELECT "id", "code", "isCustomForm" FROM "voucher_types"
       WHERE upper(btrim("code"::text)) = ${CODE}`;
     if (type === undefined) {
-      return { ...NOTHING, missing: [`Loại chứng từ ${CODE}`] };
+      return { ...EMPTY_PLAN, missing: [`Loại chứng từ ${CODE}`] };
     }
     const field = `Loại chứng từ ${type.code}, ô Mẫu tự thiết kế`;
     if (type.isCustomForm) {
-      return { ...NOTHING, upToDate: [`${field} đã là Có`] };
+      return { ...EMPTY_PLAN, upToDate: [`${field} đã là Có`] };
     }
     if (await isSetByUser(tx, type.id)) {
-      return { ...NOTHING, kept: [`${field}: người dùng đã tự đặt là Không (theo nhật ký)`] };
+      return { ...EMPTY_PLAN, kept: [`${field}: người dùng đã tự đặt là Không (theo nhật ký)`] };
     }
     return {
-      ...NOTHING,
+      ...EMPTY_PLAN,
       changes: [
         {
           text: `${field}: Không -> Có`,

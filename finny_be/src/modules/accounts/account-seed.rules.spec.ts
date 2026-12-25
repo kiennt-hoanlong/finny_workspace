@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { EAccountType, EBalanceNature, EManualControlLevel } from '@finny/shared';
+import { DEFAULT_ATTRIBUTES, SEEDED_ATTRIBUTES } from '../../testing/report-attributes.fixtures';
 import { composeSeedSql, parseCsv, toSeedAccounts } from './account-seed.rules';
 
 const HEADER =
@@ -168,6 +170,41 @@ describe('account seed (FIN-02 system-jobs Dữ liệu nạp sẵn)', () => {
     expect(composeSeedSql(toSeedAccounts(parseCsv(quoted)).accounts)).toContain(
       "'Phải thu nội bộ ''HL'''",
     );
+  });
+
+  describe('US-13: the three columns the reports read', () => {
+    const read = (file: string): string =>
+      readFileSync(path.join(PRISMA_DIR, 'seed-data', file), 'utf8');
+    const NEW_FILE = '2026-12-23/nap-san-tai-khoan-tt99.csv';
+    const attributesOf = (csv: string) =>
+      toSeedAccounts(parseCsv(csv)).accounts.map(
+        ({ code, termSplit, balanceBySubAccount, dueDateSource }) =>
+          [code, { termSplit, balanceBySubAccount, dueDateSource }] as const,
+      );
+
+    it('H02 reads the 33 accounts that differ from the default', () => {
+      const changed = attributesOf(read(NEW_FILE)).filter(
+        ([, attributes]) => !isDeepStrictEqual(attributes, DEFAULT_ATTRIBUTES),
+      );
+
+      expect(Object.fromEntries(changed)).toEqual(SEEDED_ATTRIBUTES);
+      expect(changed).toHaveLength(33);
+    });
+
+    it('a file without them has the values of the columns', () => {
+      const old = attributesOf(read('nap-san-tai-khoan-tt99.csv'));
+
+      expect(old).toHaveLength(195);
+      old.forEach(([, attributes]) => expect(attributes).toEqual(DEFAULT_ATTRIBUTES));
+    });
+
+    it('R15 refuses a word it does not know, naming the account', () => {
+      const wrong = read(NEW_FILE).replace(',Tách,', ',Tách đôi,');
+
+      expect(() => toSeedAccounts(parseCsv(wrong))).toThrow(
+        /^Account \d+: "Tách đôi" is not a value of Kỳ hạn$/,
+      );
+    });
   });
 
   it('US-11 H15 the 17-column file still gives the merged migration, word for word', () => {

@@ -9,6 +9,8 @@ const step = (over: Partial<ISeedUpdateStepOutcome> = {}): ISeedUpdateStepOutcom
   kept: [],
   upToDate: [],
   missing: [],
+  notes: [],
+  blocked: [],
   error: null,
   ...over,
 });
@@ -65,6 +67,54 @@ describe('composeSeedUpdateReport', () => {
       'TỔNG KẾT: không còn gì để đổi. Giữ nguyên 1 dòng người dùng đã sửa, 1 dòng đã đúng, 1 dòng không tìm thấy.',
     );
     expect(exitCode).toBe(0);
+  });
+
+  it('US-13 prints what to look at under the rows, and counts it apart', () => {
+    const { lines, exitCode } = report({
+      steps: [step({ changed: [CHANGE], notes: ['21512 đã có bút toán'] })],
+    });
+
+    expect(lines).toContain('  Lưu ý: 21512 đã có bút toán');
+    expect(lines.at(-1)).toContain('TỔNG KẾT: sẽ đổi 1 dòng');
+    expect(exitCode).toBe(0);
+  });
+
+  it('US-13 R09, E47 a blocked step says why, the others are counted, and it ends with an error', () => {
+    const steps = [
+      step({
+        name: 'one',
+        status: 'BLOCKED',
+        kept: ['5112'],
+        blocked: ['5118 trùng của Hoàn Long'],
+      }),
+      step({ name: 'two', changed: [CHANGE] }),
+    ];
+    const written = report({ runBy: 'Nguyễn Văn A', steps });
+
+    expect(written.lines).toContain('  Dừng: 5118 trùng của Hoàn Long');
+    expect(written.lines).toContain('  Giữ nguyên: 5112');
+    expect(written.lines).toContain(`  Đã đổi: ${CHANGE}`);
+    expect(written.lines.at(-1)).toBe(
+      'TỔNG KẾT: đã đổi 1 dòng, giữ nguyên 1 dòng người dùng đã sửa, 0 dòng đã đúng, 0 dòng không tìm thấy. Kiểm lại: chạy thử lần nữa, phải báo không còn gì để đổi. CÓ BƯỚC BỊ DỪNG, không ghi gì: one. Xử lý xong lý do ghi ở dòng Dừng rồi chạy lại lệnh này.',
+    );
+    expect(written.exitCode).toBe(1);
+
+    const looked = report({ steps });
+    expect(looked.lines.at(-1)).toContain('CÓ BƯỚC BỊ DỪNG, không ghi gì: one.');
+    expect(looked.exitCode).toBe(1);
+  });
+
+  it('US-13 names a blocked step beside one that fails', () => {
+    const { lines } = report({
+      runBy: 'Nguyễn Văn A',
+      steps: [
+        step({ name: 'one', status: 'BLOCKED', blocked: ['trùng'] }),
+        step({ name: 'two', status: 'FAILED', error: 'mất kết nối' }),
+        step({ name: 'three', status: 'NOT_RUN' }),
+      ],
+    });
+
+    expect(lines.at(-1)).toContain('Bước bị dừng, không ghi gì: one.');
   });
 
   it('R53 a step that fails says which steps are written, which are not, and ends with an error', () => {
