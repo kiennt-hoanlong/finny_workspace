@@ -29,6 +29,7 @@ import type { ILoginNotice } from '@finny/shared';
 const SESSION_ENDED = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.View);
 const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
@@ -264,8 +265,8 @@ describe('login and what follows it', () => {
 
   it('opens the page without a notice when the login has none', async () => {
     beGuest();
-    // With a permission, so that the home page has no "no screens" notice of its own.
-    acceptLoginOf({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] }, null);
+    // With a permission outside the catalogs, so that the home page has no notice of its own (6b).
+    acceptLoginOf({ ...sessionUserFixture, permissions: [VIEW_LEDGER] }, null);
     const { router } = renderApp('/login');
     await logIn();
 

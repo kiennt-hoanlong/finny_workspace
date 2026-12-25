@@ -156,6 +156,7 @@
     "inactiveNotice": "{{company}} đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại",
     "noRole": "Bạn không còn quyền làm việc ở pháp nhân này. Hãy chọn pháp nhân khác",
     "noScreens": "Vai trò của bạn tại {{company}} chưa có màn hình nào ở bản hiện tại. Bạn vẫn dùng được trang Hồ sơ của tôi và mục Liên kết tài khoản Lark",
+    "catalogsOnly": "Ở bản hiện tại bạn xem được danh mục tài khoản và danh mục đối tác. Việc lập phiếu, duyệt phiếu có từ bản sau. Bạn vẫn dùng được Hồ sơ của tôi và Liên kết tài khoản Lark",
     "unsaved": {
       "title": "Dữ liệu chưa lưu sẽ mất. Vẫn chuyển pháp nhân?",
       "description": "Chuyển sang {{company}} sẽ bỏ các thay đổi chưa lưu.",
