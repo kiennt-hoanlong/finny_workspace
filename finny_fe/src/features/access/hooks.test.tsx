@@ -49,8 +49,11 @@ describe('the data of the frame', () => {
     expect(counter.reads).toBe(1);
   });
 
-  it('is neither read nor taken from the cache for someone who resigned (E71, E72)', async () => {
-    const counter = signInAs({ permissions: [], activeCompany: null, hasResigned: true });
+  it.each([
+    ['who resigned (E71, E72)', true],
+    ['without a role at any company (H61)', false],
+  ])('is neither read nor taken from the cache for someone %s', async (_who, hasResigned) => {
+    const counter = signInAs({ permissions: [], activeCompany: null, hasResigned });
     const { queryClient } = renderWithProviders(<Frame />);
     act(() => {
       queryClient.setQueryData(accessKeys.approvals(), { isVisible: true });

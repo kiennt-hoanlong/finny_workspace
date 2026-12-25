@@ -1,6 +1,11 @@
 import { hoanLongFixture } from '@/test-utils';
 
-import { getLandingPath, getSafeRedirectPath } from './config';
+import {
+  getLandingPath,
+  getSafeRedirectPath,
+  isKeptToProfile,
+  isOpenWithoutCompany,
+} from './config';
 
 describe('getSafeRedirectPath', () => {
   it.each(['/catalogs/partners/new', '/catalogs/partners?q=1'])(
@@ -37,5 +42,42 @@ describe('getLandingPath', () => {
     ],
   ])('opens %s', (_what, user, path) => {
     expect(getLandingPath(user, '/catalogs/partners', '/')).toBe(path);
+  });
+});
+
+describe('isOpenWithoutCompany', () => {
+  it.each(['/profile', '/change-password', '/Profile', '/profile/', '/CHANGE-PASSWORD'])(
+    'opens %s, matched as the router matches it (E94)',
+    (pathname) => {
+      expect(isOpenWithoutCompany(pathname)).toBe(true);
+    },
+  );
+
+  it.each([
+    '/',
+    '/system/users',
+    '/System/Users',
+    '/approvals',
+    '/khong-co-trang',
+    '/profile/edit',
+    '/profiles',
+    '/system/profile',
+  ])('closes %s (E95)', (pathname) => {
+    expect(isOpenWithoutCompany(pathname)).toBe(false);
+  });
+});
+
+describe('isKeptToProfile', () => {
+  it.each([
+    ['someone working at a company', { activeCompany: hoanLongFixture, hasResigned: false }, false],
+    [
+      'someone whose company is inactive (R66)',
+      { activeCompany: { ...hoanLongFixture, isActive: false }, hasResigned: false },
+      false,
+    ],
+    ['someone without a role anywhere', { activeCompany: null, hasResigned: false }, true],
+    ['someone who resigned everywhere', { activeCompany: null, hasResigned: true }, true],
+  ])('answers for %s', (_who, user, isKept) => {
+    expect(isKeptToProfile(user)).toBe(isKept);
   });
 });

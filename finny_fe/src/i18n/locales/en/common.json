@@ -130,7 +130,8 @@
   },
   "forbidden": {
     "title": "You do not have permission to do this. Contact your administrator",
-    "back": "Back to home"
+    "back": "Back to home",
+    "close": "Close"
   },
   "validation": {
     "required": "This field is required",

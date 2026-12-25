@@ -6,19 +6,19 @@ import { useLocation } from 'react-router';
 
 import { onResignedProfileOnly } from '@/lib';
 
-import { PROFILE_PATH } from './config';
+import { isKeptToProfile, PROFILE_PATH } from './config';
 import { useSessionQuery } from './hooks';
 import { authKeys, sessionOptions } from './queries';
 
 /**
  * Whether the frame may read its own data, what it asks for whoever is signed in whatever the page:
- * the requests waiting for the user and the like. Not for someone who resigned everywhere, whom the
- * backend refuses all of it (FIN-01 QT-43.4 e). Every such read takes its `enabled` from here, and
- * while this is `false` shows nothing, not even what the cache still holds.
+ * the requests waiting for the user and the like. Not for someone who only has their profile: the
+ * pages it leads to are closed to them (FIN-01 UC 4.1, 5b and 5c). Every such read takes its
+ * `enabled` from here, and while this is `false` shows nothing, not even what the cache still holds.
  */
 export const useFrameDataEnabled = (): boolean => {
   const { data: user } = useSessionQuery();
-  return Boolean(user) && user?.hasResigned === false;
+  return user ? !isKeptToProfile(user) : false;
 };
 
 /**

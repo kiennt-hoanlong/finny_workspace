@@ -118,7 +118,10 @@ describe('UserMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('leaves out what other features add for someone who resigned (H49)', async () => {
+  it.each([
+    ['who resigned (H49)', { hasResigned: true }],
+    ['without a role at any company (H61)', { hasResigned: false, activeCompany: null }],
+  ])('leaves out what other features add for someone %s', async (_who, state) => {
     const added = vi.fn();
     const AddedItem = () => {
       added();
@@ -126,7 +129,7 @@ describe('UserMenu', () => {
     };
     server.use(
       http.get('*/api/backend/auth/me', () =>
-        HttpResponse.json({ ...sessionUserFixture, name: 'Trần An', hasResigned: true }),
+        HttpResponse.json({ ...sessionUserFixture, name: 'Trần An', ...state }),
       ),
     );
     renderWithProviders(

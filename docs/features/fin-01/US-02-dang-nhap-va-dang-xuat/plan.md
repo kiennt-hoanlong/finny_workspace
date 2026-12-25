@@ -302,3 +302,91 @@ BA đã trả lời ngày 2026-12-25 đúng như giả định; bảng này gi�
 - Trình duyệt đang giữ phiên cũ chưa có cờ mà mở một trang không được phép: lời báo mở màn hình nhận `PERMISSION_DENIED` như người đang làm việc, nên trang hiện câu không có quyền; tới lời đọc dữ liệu kế tiếp mới về Hồ sơ của tôi. Không dữ liệu nào hiện ra.
 - Khách gõ địa chỉ một trang cần ô quyền, bị đưa tới màn hình đăng nhập rồi mới đăng nhập: vào thẳng Hồ sơ của tôi, không gửi lời báo (E74). Ví dụ của BA là đăng nhập trước rồi mới gõ địa chỉ.
 - Lời báo của trang tổng quan mà nhiều phân hệ cùng mở được (`/system`, `/catalogs`) ghi phân hệ đầu tiên của mục menu (FIN-01, FIN-02).
+
+## TASK-1317: người không có vai trò ở pháp nhân nào chỉ mở Hồ sơ của tôi; mở thẳng màn hình khác thì về đó kèm MSG-CHUNG-01 (UC 4.1 bước 5b)
+
+Đặc tả đối chiếu: `finny-tai-lieu-ba`, `docs/r0-fin-01.md`, commit 5f69317 ngày 2026-12-25: mục 4.1 bước 5b, 5a, 5c; mục 6 dòng 11; mục 7.1 dòng MSG-CHUNG-01; QT-08; QT-33; QT-34 h; QT-46.3 b; mục 4.2; mục 4.9 bước G3a. Phạm vi người dùng chốt ngày 2026-12-25: chỉ người không có vai trò ở pháp nhân nào. Chỉ frontend đổi. Không migration, không route mới, không sửa code máy chủ (chỉ thêm một tệp e2e giữ hành vi). Mã TC của phần này: H61 đến H68, E91 đến E107, R61 đến R68.
+
+Hiện trạng (đo trên Chrome ngày 2026-12-25 và đọc code sau TASK-1313): người này sau đăng nhập đã vào Hồ sơ của tôi (`getLandingPath`), nhưng gõ địa chỉ khác thì trang đó vẫn được dựng: trang cần ô quyền hiện câu không có quyền tại chỗ kèm nút "Về trang chủ"; Trang chủ, Xác nhận của Tổng giám đốc, Đề nghị chờ tôi duyệt mở được; menu trái còn Tổng quan và các phân hệ chưa có trang; câu 5b chỉ hiện ở trang mà lần đăng nhập mở ra. Máy chủ đã chặn đúng: route cần ô quyền trả 403 và ghi Bị từ chối, chuyển pháp nhân trả 409.
+
+### Thiết kế (dùng lại cơ chế của TASK-1313, không viết bản thứ hai)
+
+1. **Ai thuộc nhánh này.** Phiên có `activeCompany === null` và `hasResigned === false`. Máy chủ chỉ trả phiên như vậy cho người không có vai trò ở pháp nhân nào (`chooseWorkingCompany` trong `auth.rules.ts`: còn vai trò ở bất kỳ pháp nhân nào, kể cả ngừng hoạt động, thì phiên có pháp nhân). Người có pháp nhân không bao giờ đi vào nhánh này.
+2. **Hai hàm thuần ở `features/auth/config.ts`.** `isOpenWithoutCompany(pathname)`: đúng với `/profile` và `/change-password`, so không phân biệt hoa thường và bỏ dấu `/` cuối, như cách router khớp địa chỉ (E94). `isKeptToProfile(user)`: `hasResigned` hoặc không có pháp nhân; khung trang dùng hàm này để thu menu và dữ liệu nền cho cả hai loại người.
+3. **`RequireAuth`: thêm nhánh thứ ba, sau nhánh nghỉ việc và nhánh mật khẩu tạm.** Phiên không có pháp nhân mà địa chỉ không qua `isOpenWithoutCompany` thì trả `refusalReport` cạnh `<Navigate replace to={PROFILE_PATH} />`, đúng cách nhánh nghỉ việc đang làm. Thứ tự các nhánh giữ: chưa đăng nhập, nghỉ việc, mật khẩu tạm, không có pháp nhân. `getLandingPath`, `GuestOnly`, `PasswordChangeGate`, `router.tsx`, `app-layout.tsx` không sửa.
+4. **Hộp MSG-CHUNG-01.** Component mới `NoPermissionDialog` trong `features/auth/components` (`Dialog` của mindra-ui): tiêu đề là khóa có sẵn `forbidden.title` (đúng chữ MSG-CHUNG-01 ở cả hai ngôn ngữ), một nút dùng khóa mới `forbidden.close` ("Đóng", "Close"; chữ "Đóng" theo mục 7.1 và 7.2 điểm 3). `RequireAuth` giữ một state "vừa bị đưa về": đặt lúc trả nhánh ở mục 3 (đặt state ngay trong lúc dựng, như `useResignedSession` đang làm với `limitedAt`), và dựng hộp cạnh `<Outlet />` khi state đúng; bấm Đóng, Esc thì xóa state. Không dùng trạng thái điều hướng, nên tải lại, Back, Forward không làm hộp hiện lại. Hộp không dựng khi `user.hasResigned` (issue #121).
+5. **Câu 5b theo phiên.** `LoginNotice`: sau hai nhánh của câu 5c (theo cờ của phiên, rồi theo `notice` của máy chủ trước TASK-1313), phiên không có pháp nhân thì hiện `auth.notice.noActiveRole`, không cần trạng thái điều hướng. Nhánh theo mã `NoActiveRole` của lần đăng nhập thành thừa, bỏ. Câu nằm ở khung trang nên hiện ở cả hai trang được mở, và còn sau khi tải lại. Chữ ở locale không sửa.
+6. **Khung trang.** `useSidebarModules` trả danh sách rỗng, `UserMenu` bỏ các mục do feature khác thêm, `useFrameDataEnabled` trả sai khi `isKeptToProfile(user)`: menu trái không có mục, menu tài khoản còn Hồ sơ của tôi và Đăng xuất, không có số cạnh nút tài khoản, không gọi `/approvals/access`, `/payroll-requests/pending-for-me`, `/partner-code-changes/waiting-for-me`. `CompanySwitcher` vốn không hiện và không gọi `/auth/companies` khi phiên không có pháp nhân.
+7. **Đúng một dòng Bị từ chối.** `refusalReport` vẫn là `ResignedScreenReport` (không sửa code, chỉ sửa chú thích): tìm phân hệ của địa chỉ bằng `findScreenModule` rồi gọi `useScreenPermission`, tức `screenCheckOptions` (một lần cho mỗi lần mở; không gửi lại khi dựng lại, lấy lại tiêu điểm, mạng có lại hay bị từ chối). Trang bị đưa về trước khi được dựng nên cổng quyền của chính trang không kịp gửi lời báo thứ hai. Trang không cần ô quyền và địa chỉ không có thì không gửi. Máy chủ ghi dòng không có pháp nhân và không có pháp nhân liên quan; việc lập báo cáo tháng đã đưa dòng như vậy vào báo cáo của pháp nhân gốc (`monthly-report-job.service.ts`, QT-46.3 b).
+
+### Các quyết định và căn cứ
+
+| Điều phải quyết | Quyết định | Căn cứ |
+| --- | --- | --- |
+| Địa chỉ còn mở | `/profile` và `/change-password` | 5b "chỉ mở trang Hồ sơ của tôi"; đổi mật khẩu là một luồng của chính UC 4.2, mở bằng nút trên trang đó, và mục 2.1 ghi mọi Người dùng đổi mật khẩu không cần quyền nào (QT-33); 5a và 4.2 bước 1a cần trang này. Đặc tả không cấm nên giữ việc đổi mật khẩu. Mục Liên kết tài khoản Lark (FIN-04) khi có thì thêm vào cùng danh sách |
+| Trang chủ (`/`) | Đóng: về Hồ sơ của tôi kèm hộp; không ghi Bị từ chối | 5b "mở thẳng màn hình khác" không trừ Trang chủ; Trang chủ là trang của pháp nhân đang làm việc (bước 6) mà người này không có; mục 6 dòng 11: người chưa có pháp nhân thì nơi về là Hồ sơ của tôi. Không ghi vì Trang chủ không cần ô quyền (issue #120: chỉ việc cần ô quyền mới tính) |
+| Xác nhận của Tổng giám đốc, Đề nghị chờ tôi duyệt, trang yêu cầu đổi mã đối tác | Đóng như trên; không ghi Bị từ chối | 5b; ba trang không cần ô quyền (`PAGES_WITHOUT_CELL`, tab có `viewModule: null`). Trường hợp người đó là người xác nhận hoặc người gửi: câu 16 của story, không chặn |
+| Địa chỉ không có, phân hệ chưa có trang | Đóng như trên, không hiện trang Không tìm thấy trang, không ghi | 5b "chỉ mở"; một quy tắc theo địa chỉ, không cho biết địa chỉ nào có thật; nút "Về trang chủ" của trang đó dẫn tới trang đóng; cùng cách với người đã nghỉ việc (H52). Đặc tả không nói riêng về địa chỉ không có: đây là suy luận |
+| Mật khẩu tạm | Xét trước: mọi địa chỉ về trang Đổi mật khẩu với câu 5a, không có hộp, không ghi | 5a "rồi mới tới bước 6"; 4.2 bước 1a; QT-04 c |
+| Menu trái | Không có mục nào, kể cả Tổng quan và các phân hệ chưa có trang | 5b; mục 6 dòng 11 "nút mà người dùng không có quyền dùng thì không hiện"; L-004: mục menu nào cũng phải có route mở được |
+| Mục Đề nghị chờ tôi duyệt, số cạnh nút tài khoản | Không hiện, không gọi máy chủ | 5b; UC 4.2: mục chỉ hiện với người giữ vai trò Kế toán trưởng, Tổng giám đốc và với Trưởng bộ phận nhân sự; code hiện chọn người xác nhận đề nghị lương theo vai trò (`approverRole`), nên người không có vai trò không là người xác nhận của đề nghị nào |
+| Dòng Bị từ chối khi gõ thẳng trang cần ô quyền | Đúng một dòng mỗi lần mở, lý do thiếu quyền | Mục 6 dòng 11; QT-34 h; ví dụ của BA ở issue #120; cơ chế ở mục 7 của thiết kế |
+| Câu báo hiện ở đâu, loại nào | Hộp thông báo có nút Đóng, hiện trên Hồ sơ của tôi sau khi đã đưa về | Mục 7.1: cột "Hiện ở đâu" của MSG-CHUNG-01 ghi "Hộp thông báo, hiện sau khi đưa người dùng về... Hồ sơ của tôi"; hộp thông báo "có nút Đóng" (đầu mục 7.1, 7.2 điểm 3); BA gọi là "hộp" ở issue #121 |
+| Có cùng lúc với câu 5b không | Có: câu 5b nằm trên trang, hộp nằm trên cùng | 5b ghi cả hai câu; hai câu cùng chỉ một nơi cần báo là quản trị viên, không trái nhau như trường hợp 5c ở issue #121 |
+| Hộp mất khi nào, có hiện lại không | Mất khi bấm Đóng hoặc Esc, khi tải lại trang, khi đăng xuất. Không hiện lại khi tải lại, Back, Forward, lấy lại tiêu điểm, mở trang được mở. Chỉ hiện lại khi có một lần bị đưa về mới | Mỗi hộp ứng với một lần mở thẳng; state nằm trong bộ nhớ của trang, không nằm trong lịch sử trình duyệt; `Navigate replace` nên Back không gặp lại địa chỉ đã bị từ chối |
+| Bấm mục menu có tính là mở thẳng không | Không có mục nào dẫn tới trang đóng nên không phát sinh. `RequireAuth` xét theo địa chỉ, không theo cách tới: gõ địa chỉ, dấu trang, liên kết trong tin, Back, Forward đều như nhau. Liên kết giữa hai trang được mở không phải lần từ chối | QT-34 h: "chặn lúc chọn trên giao diện, trước khi yêu cầu tới máy chủ, không phải là lần bị từ chối"; mục 6 dòng 11: nút không có quyền thì không hiện; 4.3 bước 2b coi Back tới trang không có quyền là một lần không có quyền |
+| Trang đích sau đăng nhập (`?next=`) | Bỏ qua: vào Hồ sơ của tôi với câu 5b, không có hộp, không ghi Bị từ chối | Bước 5 và 5b: kết quả của lần đăng nhập là "chỉ mở Hồ sơ của tôi" kèm câu 5b; lúc gõ địa chỉ người đó còn là khách; `getLandingPath` đã làm vậy, cùng cách với E74 của TASK-1313 |
+
+### Việc theo thứ tự làm (TDD: test của mỗi việc viết trước và phải đỏ)
+
+| # | Việc | TC | File |
+| - | ---- | -- | ---- |
+| 1 | Hai hàm thuần `isOpenWithoutCompany`, `isKeptToProfile`; test theo bảng giá trị (hoa thường, dấu `/` cuối, địa chỉ lạ, ba loại phiên) | E94, E95 | `finny_fe/src/features/auth/config.ts` (+ `config.test.ts`) |
+| 2 | `NoPermissionDialog`: chữ `forbidden.title`, nút `forbidden.close`, đóng bằng nút và Esc, tiếng Việt và tiếng Anh | H62, H67, E97 | `features/auth/components/no-permission-dialog.tsx` (+ test, mới); `src/i18n/locales/vi/common.json`, `en/common.json` (thêm khóa `forbidden.close`) |
+| 3 | `RequireAuth`: nhánh không có pháp nhân (đưa về bằng REPLACE, dựng `refusalReport` một lần, mở hộp); hai trang được mở; mật khẩu tạm đi trước; người đã nghỉ việc và người có pháp nhân không đổi | H62 đến H65, E92, E93, E96, E98, E99, E102, E105, R65, R67 | `features/auth/components/require-auth.tsx` (+ test) |
+| 4 | Câu 5b theo phiên; bỏ nhánh theo mã `NoActiveRole`; không hiện hai câu | H61, H63, E105 | `features/auth/components/login-notice.tsx` (+ test) |
+| 5 | Khung trang dùng `isKeptToProfile`: dữ liệu nền tắt, menu trái rỗng, menu tài khoản bỏ mục thêm | H61, E106 | `features/auth/use-resigned-session.ts` (hàm `useFrameDataEnabled`), `features/access/hooks.ts` (+ `hooks.test.tsx`), `features/auth/components/user-menu.tsx` (+ test) |
+| 6 | Test tích hợp qua router (MSW, dựng hai lần): nhóm test mới cho người không có vai trò, dùng lại cách đếm lời gọi và lời báo của nhóm người đã nghỉ việc; sửa ba dòng cuối của test E70 (người đó nay bị đưa về từ `/`) | H61 đến H65, H67, H68 (phần màn hình), E91 đến E106, R64 đến R68 | `finny_fe/src/router.test.tsx` |
+| 7 | Test e2e giữ hành vi của máy chủ với phiên không có pháp nhân (xanh ngay, không sửa code máy chủ): route cần ô quyền, lời báo mở màn hình và báo cáo tháng, chuyển pháp nhân, các lời đọc không cần ô quyền, việc của chính mình, gỡ vai trò cuối rồi đăng nhập lại | R61 đến R63, E107, H66, H68 | `finny_be/test/no-role-session.e2e-spec.ts` (mới) |
+| 8 | Chú thích của `ResignedScreenReport` (nay báo cho cả người không có pháp nhân); hai dòng quy tắc khung trang ở mục 4 | — | `features/access/components/resigned-screen-report.tsx` (chỉ chú thích), `docs/conventions.md` |
+| 9 | Lint, prettier, type-check, `test:ci`, `i18n:check` của frontend; e2e của backend: tệp mới và `screen-access`, `access`, `login`, `resigned-access` | Case cũ chạy lại (bảng ở file TC) | — |
+
+### Máy chủ: không sửa
+
+- Route nghiệp vụ nào cũng cần ô quyền tại pháp nhân đang làm việc; phiên không có pháp nhân không có ô nào (`PermissionsService.findHeld` trả rỗng), `AccessGuard` từ chối và ghi Bị từ chối. Chuyển pháp nhân trả 409 vì không có vai trò ở pháp nhân nào. Lời báo mở màn hình đã trả 403 và ghi một dòng cho phiên này.
+- Các route không cần ô quyền là việc của chính người đó (hồ sơ, mật khẩu, phiên của mình) hoặc chỉ trả thứ gắn với người đó (đề nghị chờ mình, yêu cầu mình đã gửi). 5b nói về màn hình được mở, không cấm các việc này như QT-43.4 e cấm người đã nghỉ việc, nên giữ nguyên. Vì vậy không thêm guard kiểu `ResignedGuard`. Việc 7 ghi lại hành vi này bằng test.
+- Không có phiên "mở từ trước" ở trạng thái này: gán hoặc gỡ vai trò kết thúc mọi phiên của người đó (`role-assignments.service.ts`, `role-removals.service.ts`, QT-07 c), nên phiên không có pháp nhân chỉ sinh ra lúc đăng nhập (H68).
+
+### Chỉ dựa vào phiên đang có; điểm sẽ hưởng khi cơ chế kiểm lại phiên merge (L-004)
+
+TASK-1317 không đọc lại phiên, không thêm lời gọi `/auth/me`, không tự xử lý bfcache. Nhánh mới chỉ đọc `useSessionQuery()`. Khi cơ chế dùng chung của session TASK-1335, TASK-1338, TASK-1339 làm mới phiên ở mỗi lần đổi trang, Back, Forward, các điểm sau tự đúng mà không phải sửa phần này:
+
+- Người không có vai trò đang mở Finny thì được gán vai trò (phiên bị kết thúc ở máy chủ): hiện nay tab chỉ biết khi một lời gọi trả 401 (lời đọc Hồ sơ của tôi, hoặc lời báo mở màn hình của trang cần ô quyền); bị đưa về từ Trang chủ hay từ địa chỉ không có thì chưa biết.
+- Người vừa bị gỡ vai trò cuối cùng mà tab còn giữ phiên cũ: như trên, tới lời gọi kế tiếp mới về màn hình đăng nhập.
+- Back sau khi đăng xuất và câu 6a ở màn hình đăng nhập (E104 chỉ kiểm dữ liệu không hiện lại).
+
+Khi rebase lên cơ chế đó, nếu `require-auth.tsx` bị sửa: giữ thứ tự chưa đăng nhập, nghỉ việc, mật khẩu tạm, không có pháp nhân.
+
+### Nếu sau này đổi quyết định ở câu 16
+
+| Trả lời | Chỗ phải đổi |
+| --- | --- |
+| Người xác nhận hoặc người gửi không có vai trò vẫn mở được cả ba trang | Thêm ba địa chỉ vào danh sách của `isOpenWithoutCompany` (trang yêu cầu đổi mã so theo tiền tố); `UserMenu` và `useFrameDataEnabled` chỉ còn xét `hasResigned`; sửa H61, E92 |
+| Chỉ mở Đề nghị chờ tôi duyệt | Thêm một địa chỉ; `UserMenu` và `useFrameDataEnabled` như dòng trên; sửa H61, E92 |
+
+### Phối hợp với PR và task khác
+
+- **PR #170 (TASK-1316, đang mở)** sửa `constants/home-tiles.ts`, `constants/system-tiles.ts`, `features/home/tiles.test.ts`, `pages/home-page.test.tsx` và tài liệu của US-12: không trùng tệp code nào, không trùng mã TC (tệp TC khác). Chỉ `docs/features/fin-01/index.md` cùng bị sửa, ở hai dòng khác nhau.
+- **Session TASK-1335, TASK-1338, TASK-1339** có thể sửa `require-auth.tsx`, `router.tsx`, `app-layout.tsx`, `hooks.ts` của `auth` và thêm case vào tệp TC này. Phần này không sửa `router.tsx`, `app-layout.tsx`, `hooks.ts`; ở `require-auth.tsx` chỉ thêm một nhánh và một state. Mã TC để trống H57 đến H60, E83 đến E90, R56 đến R60 cho phần đó.
+- **Việc đưa người có pháp nhân mà thiếu quyền về Trang chủ (làm sau)**: dùng lại được `NoPermissionDialog` và khóa `forbidden.close`; `ForbiddenState` và các trang đang dùng nó không sửa ở đây.
+- **FIN-04**: khi có trang hoặc mục Liên kết tài khoản Lark, thêm địa chỉ vào `isOpenWithoutCompany` và mục vào menu tài khoản của người không có pháp nhân.
+
+### Giới hạn đã biết
+
+- Mở địa chỉ gốc của ứng dụng (`/`) khi còn phiên thì người này thấy hộp không có quyền, theo đúng chữ 5b (H64). Nếu BA muốn Trang chủ chỉ chuyển thầm về Hồ sơ của tôi thì chỉ đổi một điều kiện ở `RequireAuth` và sửa H64.
+- Hộp nằm trong bộ nhớ của trang: chưa đóng mà tải lại thì hộp mất (E98).
+- Khách gõ địa chỉ một trang cần ô quyền rồi mới đăng nhập: vào thẳng Hồ sơ của tôi, không có dòng Bị từ chối (E101), như E74 của TASK-1313.
+- Lời báo của trang tổng quan mà nhiều phân hệ cùng mở được (`/system`, `/catalogs`) ghi phân hệ đầu tiên của mục menu, như TASK-1313.
+- Trước TASK-1317, gõ thẳng một trang quản trị xét quyền bằng `usePermission` (Người dùng, Pháp nhân, Vai trò và quyền) không có dòng Bị từ chối; với người không có vai trò nay có một dòng. Người có pháp nhân mà thiếu quyền vẫn như cũ, thuộc phần làm sau.
+- Giao diện mới chạy với máy chủ trước TASK-1313 (không gửi `hasResigned`): người đã nghỉ việc đi theo nhánh 5b sau trang mở đầu (E70). Máy chủ đó không còn chạy sau khi PR #168 lên.
+- Tên `ResignedScreenReport` giữ nguyên để không sửa `router.tsx`; đổi tên là việc dọn dẹp, làm khi không còn session nào sửa tệp đó.
