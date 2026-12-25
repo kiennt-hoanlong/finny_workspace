@@ -62,10 +62,12 @@ describe('usePendingApprovalCount', () => {
       http.get('*/api/backend/auth/me', () =>
         HttpResponse.json({ ...sessionUserFixture, mustChangePassword: true }),
       ),
-      http.get(PAYROLL_API, () => {
-        read();
-        return HttpResponse.json({}, { status: 403 });
-      }),
+      ...[PAYROLL_API, CODE_CHANGE_API].map((path) =>
+        http.get(path, () => {
+          read(path);
+          return HttpResponse.json({}, { status: 403 });
+        }),
+      ),
     );
     const { queryClient } = renderCount();
 

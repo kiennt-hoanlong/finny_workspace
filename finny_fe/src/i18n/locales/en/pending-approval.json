@@ -28,6 +28,7 @@
     "partner-code": "The partner code change requests could not be loaded"
   },
   "accountBadge": "{{count}} requests waiting for me",
+  "tileDescription": "Payroll account changes, partner code changes",
   "pagination": {
     "total": "Total: {{total}}",
     "first": "First page",

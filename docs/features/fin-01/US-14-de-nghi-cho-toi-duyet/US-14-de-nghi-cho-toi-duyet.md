@@ -3,7 +3,7 @@ user_story:
   id: US-14-de-nghi-cho-toi-duyet
   group: fin-01
   title: "Đề nghị chờ tôi duyệt gộp cả yêu cầu đổi mã đối tác: danh sách, bộ lọc, số ở menu tài khoản và ô trang chủ"
-  status: IN_PROGRESS
+  status: DONE
   sources:
     use_case: "finny-tai-lieu-ba/docs/r0-fin-01.md @5f69317 (25/12/2026, mới hơn bản chép ở docs/product): dòng 742 (UC 4.2, mô tả ngắn: mục menu, số cạnh tên), dòng 684 (UC 4.1 bước 6: ô trang chủ), dòng 1409 (UC 4.8, luồng xác nhận bước 1)"
     rules: "r0-fin-01.md dòng 642 (Bảng 3.8: cột, lọc, sắp xếp), dòng 622 (chia trang 50), dòng 626 (câu trống), dòng 306 (QT-44.7 b, f); r0-fin-03.md dòng 187 (QT-24.2 f, g), dòng 1205 (UC 4.10 bước 4), dòng 1216 (3d)"

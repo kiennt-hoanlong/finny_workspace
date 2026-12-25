@@ -15,7 +15,7 @@ Chỉ sửa `finny_fe`. Không đổi API, quyền, schema, migration. Làm thà
 | 6 | Mục menu dùng số tổng; `UserMenu` nhận số qua prop do `app-layout.tsx` truyền, `AppHeaderAvatar` hiện huy hiệu số và đọc số trong tên nút | H02, R10 | `components/pending-approvals-menu-item.tsx`, `src/features/auth/components/user-menu.tsx`, `src/mindra-ui/blocks/app-header/app-header.tsx`, `src/pages/app-layout.tsx` |
 | 7 | Dọn `employee`: bỏ hai component cũ, mở `ApprovalDialog` qua cửa của feature. Chữ: namespace mới `pending-approval` ở `vi` và `en`, đăng ký ở `resources.ts`, chuyển các khoá `pendingApprovals.*` khỏi `employee.json`; chạy `pnpm i18n:check` | — | `src/features/employee/components/index.ts`, `src/i18n/locales/{vi,en}/pending-approval.json`, `employee.json`, `src/i18n/resources.ts` |
 | 8 | Trang dùng feature mới, đường dẫn giữ nguyên. Chạy lại test đang có của trang này (`employee-pages.test.tsx`): handler MSW mặc định của API đổi mã trả sẵn 1 dòng, nên danh sách trong các test đó có thêm một dòng đổi mã; sửa test nào vì thế mà sai | H02, H05 | `src/pages/payroll-approvals-page.tsx`, `src/pages/employee-pages.test.tsx`, `src/test-utils/msw/*` |
-| 9 | **PR 2.** Ô "Đề nghị chờ tôi duyệt (N)" trong khung ô của TASK-1312: hiện khi biết có ít nhất một đề nghị, kèm số khi đã đủ hai nguồn | H09, H10, E13, R08, R09 | `src/features/pending-approval/components/pending-approvals-tile.tsx`, `src/pages/home-page.tsx` |
+| 9 | **PR 2.** Ô "Đề nghị chờ tôi duyệt (N)" trong khung ô của TASK-1323: hook trả ô khi biết có ít nhất một đề nghị, kèm số khi đã đủ hai nguồn, trả `null` khi không có | H09, H10, E13, R08, R09 | `src/features/pending-approval/use-pending-approval-tile.ts`, `use-pending-approvals.ts`, `src/pages/home-page.tsx`, `src/pages/payroll-approvals-page.test.tsx` |
 | 10 | Kiểm trên dev bằng tài khoản Tổng giám đốc Hoàn Long theo tình huống của QC, chụp ảnh | H01, H02, H04, H08, H09 | `artifacts/` |
 
 ## Quyết định kỹ thuật
@@ -39,6 +39,7 @@ Chỉ sửa `finny_fe`. Không đổi API, quyền, schema, migration. Làm thà
 - **Giao tiếp với khung ô trang chủ (PR 2, dự kiến của TASK-1323, tên có thể đổi).** Feature này viết một hook trả `IHomeTile | null` (`null` khi không có đề nghị); `home-page.tsx` thêm một dòng gọi hook và một phần tử vào `sortHomeTiles([...])` của `@/features/home`. Không đụng bảng ô theo vai trò. Chờ PR khung merge.
 - **Màn hình hẹp (dưới 1280 px)** ẩn hai cột "Người gửi" và "Số ngày đã chờ", giữ nguyên cách hiện của màn hình cũ; các cột còn lại và liên kết vẫn đủ.
 - **Câu gợi ý dưới bảng** đổi thành "Bấm nội dung của một dòng để mở đề nghị", vì dòng đổi mã mở trang yêu cầu chứ không mở hộp duyệt.
+- **Ô trang chủ chỉ hiện sau khi đọc xong vai trò**, theo khung ô của TASK-1323. Đọc vai trò bị lỗi thì trang chủ hiện báo lỗi kèm nút "Thử lại", chưa có ô nào; số ở nút tài khoản vẫn hiện và menu vẫn dẫn tới danh sách.
 
 ## Nguyên nhân lỗi
 

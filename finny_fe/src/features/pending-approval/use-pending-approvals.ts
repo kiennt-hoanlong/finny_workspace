@@ -15,22 +15,36 @@ import type { IFailedApprovalSource, TPendingApproval } from './types';
 /** The reads behind the count of the frame, one a kind. */
 const COUNTED_READS = [pendingApprovalsOptions, partnerCodeChangesWaitingForMeOptions];
 
-/** `null` until every kind has been read, or when none is asked for: a part of the requests is never counted as all. */
-const countRequests = (sources: { data?: unknown[] }[]): number | null =>
-  sources.length > 0 && sources.every(({ data }) => data !== undefined)
-    ? sources.reduce((count, { data = [] }) => count + data.length, 0)
-    : null;
+interface IRequestCount {
+  /**
+   * `null` until every kind has been read, or when none is asked for: a part of the requests is
+   * never counted as all.
+   */
+  total: number | null;
+  /** Whether something is known to wait, though another kind may not have been read. */
+  isAnyWaiting: boolean;
+}
+
+const countRequests = (sources: { data?: unknown[] }[]): IRequestCount => {
+  const found = sources.reduce((count, { data = [] }) => count + data.length, 0);
+  const isComplete = sources.length > 0 && sources.every(({ data }) => data !== undefined);
+  return { total: isComplete ? found : null, isAnyWaiting: found > 0 };
+};
 
 /**
- * How many requests wait for the user, of every kind, for the frame of every page (FIN-01 UC
- * 4.2). A read that fails or is refused only leaves the count out: the list says what is wrong.
- * Nothing is read for a user the backend refuses, whose temporary password is not changed yet.
+ * The requests waiting for the user, of every kind, counted for the frame of every page and the
+ * home page (FIN-01 UC 4.1, 4.2). A read that fails or is refused only leaves the total out: the
+ * list says what is wrong. Nothing is read for a user the backend refuses, whose temporary
+ * password is not changed yet.
  */
-export const usePendingApprovalCount = (): number | null => {
+export const usePendingRequestCount = (): IRequestCount => {
   const { data: user } = useSessionQuery();
   const canRead = user?.mustChangePassword === false;
   return useQueries({ queries: canRead ? COUNTED_READS : [], combine: countRequests });
 };
+
+/** How many requests wait for the user, for the account button and its menu (FIN-01 UC 4.2). */
+export const usePendingApprovalCount = (): number | null => usePendingRequestCount().total;
 
 interface IPendingApprovals {
   /** The requests read so far; `undefined` until every kind has answered or failed once. */

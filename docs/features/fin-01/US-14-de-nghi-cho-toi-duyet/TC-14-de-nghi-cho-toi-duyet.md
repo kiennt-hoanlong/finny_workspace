@@ -5,7 +5,7 @@ Last synced: 2026-12-25
 <!-- Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md @5f69317 dòng 622, 626, 642 (Bảng 3.8), 684 (UC 4.1 bước 6), 742 (UC 4.2), 306 (QT-44.7); r0-fin-03.md dòng 187 (QT-24.2), 1205, 1216 (UC 4.10) -->
 
 Danh sách mở ở `/system/payroll-approvals`. "API lương" là `GET /payroll-requests/pending-for-me`, "API đổi mã" là `GET /partner-code-changes/waiting-for-me`. Case lỗi, chậm, biên số dòng và mốc giờ chạy bằng test component có giả lập API (MSW) và đồng hồ giả; H01, H02, H04, H08, H09 chạy thêm trên dev với tài khoản Tổng giám đốc Hoàn Long theo tình huống của QC.
-Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; trước đó để PENDING, không đánh BYPASS.
+Case ghi "(PR 2)" thuộc ô trang chủ, làm ở PR thứ hai của TASK-1319.
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
@@ -34,8 +34,8 @@ Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; tr�
 | H06 | Lọc loại | Dữ liệu H03; chọn Loại lần lượt "Đổi mã đối tác", "Đổi tài khoản nhận lương", "Tất cả" | Lần lượt 2 dòng đổi mã, 2 dòng lương, 4 dòng; huy hiệu và menu giữ số 4 | PASS | artifacts/H06-buoc-1-loc-doi-ma.png |
 | H07 | Lọc pháp nhân | Dữ liệu H03; chọn một pháp nhân | Chỉ còn dòng của pháp nhân đó, gồm cả hai loại; mỗi pháp nhân có đúng một lựa chọn trong bộ lọc | PASS | artifacts/H07-buoc-1-loc-phap-nhan.png |
 | H08 | UC 4.10 bước 5 | Như H01; mở dòng đầu, bấm "Duyệt", rồi mở lại danh sách từ menu | Danh sách còn 2 dòng; menu và nút tài khoản ghi 2; không phải tải lại trang | PASS | artifacts/H08-buoc-1-dong-vua-duyet-roi-danh-sach.png |
-| H09 | UC 4.1 bước 6 | (PR 2) Như H01; mở trang chủ | Có ô "Đề nghị chờ tôi duyệt (3)"; bấm thì mở danh sách của H01 | PENDING | |
-| H10 | UC 4.1 bước 6 | (PR 2) Người dùng không có đề nghị nào chờ, hai API trả rỗng; mở trang chủ | Không có ô "Đề nghị chờ tôi duyệt" | PENDING | |
+| H09 | UC 4.1 bước 6 | (PR 2) Như H01; mở trang chủ | Có ô "Đề nghị chờ tôi duyệt (3)"; bấm thì mở danh sách của H01 | PASS | artifacts/H09-buoc-1-o-trang-chu.png, artifacts/H09-buoc-2-bam-o-mo-danh-sach.png |
+| H10 | UC 4.1 bước 6 | (PR 2) Người dùng không có đề nghị nào chờ, hai API trả rỗng; mở trang chủ | Không có ô "Đề nghị chờ tôi duyệt" | PASS | artifacts/H10-buoc-1-khong-co-o.png |
 | E01 | Câu trống | Người giữ vai trò duyệt, hai API đều trả rỗng; mở danh sách và menu | Danh sách hiện câu trống của Bảng 3.8; không có huy hiệu; mục menu và nút tài khoản không kèm số | PASS | artifacts/E01-buoc-1-het-de-nghi.png |
 | E02 | Số ngày | Yêu cầu đổi mã gửi 23:50 ngày 04/01/2027 giờ Việt Nam; xem lúc 00:10 ngày 05/01/2027 | Số ngày đã chờ là 1 | PASS | |
 | E03 | Số ngày | Yêu cầu đổi mã gửi 00:30 ngày 05/01/2027 giờ Việt Nam (17:30 ngày 04/01 UTC); xem lúc 23:00 ngày 05/01/2027 | Số ngày đã chờ là 0, không tính theo ngày UTC | PASS | |
@@ -48,7 +48,7 @@ Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; tr�
 | E10 | Nguồn chậm | API lương đã trả rỗng, API đổi mã chưa trả; rồi API đổi mã trả 3 dòng | Lúc chờ: danh sách hiện khung chờ, không hiện câu trống, menu chưa kèm số. Khi trả xong: như H01 và H02 | PASS | |
 | E11 | UC 4.10 3d | Danh sách đang mở có yêu cầu X; người gửi rút X ở phiên khác; người duyệt bấm dòng X, rồi tải lại danh sách | Trang yêu cầu hiện Đã rút, không có nút "Duyệt"; danh sách tải lại không còn X, các con số giảm 1 | PASS | artifacts/E11-buoc-1-yeu-cau-da-rut.png, artifacts/E11-buoc-2-danh-sach-con-2.png |
 | E12 | Bảng 3.8 | Pháp nhân có tên ngắn, người duyệt giữ vai trò ở đó, có 1 đề nghị lương và 1 yêu cầu đổi mã | Cột Pháp nhân của hai dòng ghi cùng một tên; bộ lọc Pháp nhân có một lựa chọn cho pháp nhân đó | PASS | artifacts/E12-buoc-1-mot-ten-phap-nhan.png |
-| E13 | UC 4.1 bước 6 | (PR 2) Người duyệt có 1 đề nghị lương và 2 yêu cầu đổi mã; mở trang chủ | Ô ghi (3), bằng số ở menu tài khoản | PENDING | |
+| E13 | UC 4.1 bước 6 | (PR 2) Người duyệt có 1 đề nghị lương và 2 yêu cầu đổi mã; mở trang chủ | Ô ghi (3), bằng số ở menu tài khoản | PASS | artifacts/E13-buoc-1-hai-loai.png |
 | E14 | Lọc loại | Dữ liệu H01; mở danh sách với tham số Loại lạ và mã pháp nhân không có trong danh sách trên URL | Hai bộ lọc ở "Tất cả", hiện đủ 3 dòng | PASS | artifacts/E14-buoc-1-tham-so-la.png |
 | E15 | UC 4.2 | Kế toán không giữ vai trò duyệt nào; mở menu tài khoản rồi mở danh sách | Mục menu hiện, không kèm số (ẩn mục là việc ngoài phạm vi); danh sách hiện câu trống; không có câu báo lỗi | PASS | artifacts/E15-buoc-1-nguoi-khong-duyet-danh-sach-rong.png |
 | E16 | Lọc loại | Đang chọn Loại "Đổi tài khoản nhận lương", chỉ còn đúng 1 đề nghị lương và không có yêu cầu đổi mã; duyệt đề nghị đó | Bảng hiện "Không có dòng nào khớp điều kiện tìm, lọc", không hiện câu trống của Bảng 3.8; không con số nào hiện; chọn lại "Tất cả" thì hiện câu trống của Bảng 3.8 (trả lời của BA ở issue #118) | PASS | artifacts/E16-buoc-1-dang-loc-het-de-nghi.png |
@@ -59,16 +59,15 @@ Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; tr�
 | R05 | Nguồn lỗi | API đổi mã không trả lời trong thời gian chờ, API lương trả 2 dòng | Như R01, dòng báo dùng câu hết thời gian chờ chung | PASS | |
 | R06 | Nguồn lỗi | API đổi mã trả một dòng thiếu thời điểm gửi, API lương trả 2 dòng | Như R01; không có dòng đổi mã nào hiện thiếu ô | PASS | |
 | R07 | Nguồn lỗi | Sau R01, API đổi mã trả được 3 dòng; bấm "Thử lại" | Dòng báo biến mất; danh sách có 5 dòng của hai loại; huy hiệu, menu và nút tài khoản ghi 5 | PASS | artifacts/R07-buoc-1-sau-khi-thu-lai.png |
-| R08 | UC 4.1 bước 6 | (PR 2) API lương trả 500, API đổi mã trả 2 dòng; mở trang chủ | Ô hiện, không kèm số; bấm thì mở danh sách có dòng báo như R03 | PENDING | |
-| R09 | UC 4.1 bước 6 | (PR 2) API đổi mã trả 500, API lương trả rỗng; mở trang chủ rồi mở danh sách từ menu | Trang chủ không có ô và không báo lỗi; danh sách báo như R02 | PENDING | |
+| R08 | UC 4.1 bước 6 | (PR 2) API lương trả 500, API đổi mã trả 2 dòng; mở trang chủ | Ô hiện, không kèm số; bấm thì mở danh sách có dòng báo như R03 | PASS | artifacts/R08-buoc-1-o-khong-kem-so.png |
+| R09 | UC 4.1 bước 6 | (PR 2) API đổi mã trả 500, API lương trả rỗng; mở trang chủ rồi mở danh sách từ menu | Trang chủ không có ô và không báo lỗi; danh sách báo như R02 | PASS | artifacts/R09-buoc-1-trang-chu-khong-o.png |
 | R10 | Nguồn lỗi | Hai API trả 403 (người dùng bị từ chối); mở một trang bất kỳ rồi mở menu tài khoản | Khung trang và menu hiện bình thường, không câu báo lỗi, không con số nào hiện; vẫn mở được Hồ sơ của tôi và đăng xuất được | PASS | artifacts/R10-buoc-1-bi-tu-choi.png |
 | R11 | Nguồn lỗi | API đổi mã trả 500, API lương trả 1 dòng; mở hộp duyệt của dòng đó, nhập mật khẩu, rồi API đổi mã được tải lại ngầm (quay lại cửa sổ) và trả 3 dòng | Hộp duyệt vẫn mở, mật khẩu đã nhập còn nguyên; tải xong thì nút tài khoản ghi 4 | PASS | |
 | R12 | UC 4.2 1a, QT-04 | Người dùng đăng nhập bằng mật khẩu tạm, đang ở màn hình đổi mật khẩu | Khung trang không đọc hai API đề nghị; không con số nào hiện; đổi mật khẩu được như thường | PASS | artifacts/R12-buoc-1-mat-khau-tam.png |
 
 ## Ghi chú kết quả
 
-- H09, H10, E13, R08, R09: chưa chạy, thuộc PR 2 (ô trang chủ), chờ khung ô của TASK-1323 vào `develop`.
-- Case có ảnh chạy trên trình duyệt thật với backend, Postgres và Redis thật (dữ liệu dựng theo tình huống của QC). R01, R04, R07, R10 giả câu trả lời lỗi của API ngay trên trình duyệt.
+- Case có ảnh chạy trên trình duyệt thật với backend, Postgres và Redis thật (dữ liệu dựng theo tình huống của QC). R01, R04, R07 đến R10 giả câu trả lời lỗi của API ngay trên trình duyệt.
 - Case PASS không có ảnh (E02 đến E07, E09, E10, R02, R03, R05, R06, R11) chạy bằng test component và test hàm thuần có giả lập API, đồng hồ giả, như ghi ở đầu file.
 - E12: Hoàn Long đặt tên đầy đủ "Công ty CP Hoàn Long", tên ngắn "Hoàn Long"; API đổi mã trả tên đầy đủ, API lương trả tên ngắn, danh sách hiện một tên.
 
@@ -77,3 +76,4 @@ Case ghi "(PR 2)" chỉ chạy được sau khi ô trang chủ vào develop; tr�
 - artifacts/kich-thuoc-390-dien-thoai.png: danh sách ở màn hình điện thoại, hai ô lọc xếp dọc.
 - artifacts/kich-thuoc-390-cuon-ngang.png: bảng cuộn ngang tới cột "Nội dung" ở màn hình điện thoại.
 - artifacts/kich-thuoc-820-may-tinh-bang.png: danh sách ở máy tính bảng.
+- artifacts/kich-thuoc-390-trang-chu.png: ô ở trang chủ trên màn hình điện thoại.

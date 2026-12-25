@@ -642,4 +642,76 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       expect(screen.getByLabelText('Mật khẩu của bạn')).toHaveValue('Passw0rd!');
     });
   });
+
+  describe('the tile of the home page (UC 4.1 bước 6)', () => {
+    const TILE = /^Đề nghị chờ tôi duyệt/;
+    const findTile = async (): Promise<HTMLElement> =>
+      within(await screen.findByRole('main')).findByRole('listitem');
+
+    /** The home page once it has read the roles, and every request of the frame. */
+    const waitForHome = async (queryClient: QueryClient): Promise<HTMLElement> => {
+      await screen.findByRole('heading', { level: 1, name: 'Finny' });
+      await waitFor(() =>
+        expect(queryClient.getQueryState(['profile', 'me'])?.status).toBe('success'),
+      );
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      return screen.getByRole('main');
+    };
+
+    it('counts the code changes waiting for the CEO and opens the list (H09)', async () => {
+      answerCodeChanges(THREE_CODE_CHANGES);
+      const { router } = renderApp('/');
+
+      const link = await screen.findByRole('link', { name: 'Đề nghị chờ tôi duyệt (3)' });
+      expect(await findTile()).toHaveTextContent(
+        /^Đề nghị chờ tôi duyệt \(3\)3 đề nghịĐổi tài khoản nhận lương, đổi mã đối tác$/,
+      );
+      await userEvent.click(link);
+      expect(router.state.location.pathname).toBe(LIST);
+      expect(await readRows()).toHaveLength(3);
+    });
+
+    it('is not there when nothing waits (H10)', async () => {
+      const { queryClient } = renderApp('/');
+
+      const page = await waitForHome(queryClient);
+      expect(within(page).queryByRole('link', { name: TILE })).not.toBeInTheDocument();
+    });
+
+    it('counts both kinds, as the account button does (E13)', async () => {
+      answerPayroll([makePayroll('p1', at(4))]);
+      answerCodeChanges([makeCodeChange('c1', at(5)), makeCodeChange('c2', at(6))]);
+      renderApp('/');
+
+      // Without a number until the second kind is here.
+      expect(await accountButtonOf(3)).toBeInTheDocument();
+      expect(await findTile()).toHaveTextContent(/^Đề nghị chờ tôi duyệt \(3\)3 đề nghị/);
+    });
+
+    it('says no number when a kind is not read, and leads to the list that says why (R08)', async () => {
+      failWith(PAYROLL_API, 500);
+      answerCodeChanges([makeCodeChange('c1', at(5)), makeCodeChange('c2', at(6))]);
+      const { queryClient } = renderApp('/');
+
+      const page = await waitForHome(queryClient);
+      expect(await findTile()).toHaveTextContent(
+        /^Đề nghị chờ tôi duyệtĐổi tài khoản nhận lương, đổi mã đối tác$/,
+      );
+      await userEvent.click(within(page).getByRole('link', { name: TILE }));
+      expect(await screen.findByText(PAYROLL_FAILED)).toBeInTheDocument();
+    });
+
+    it('is not there, with no error, when the kind that is read has nothing (R09)', async () => {
+      failWith(CODE_CHANGE_API, 500);
+      const { queryClient } = renderApp('/');
+
+      const page = await waitForHome(queryClient);
+      expect(within(page).queryByRole('link', { name: TILE })).not.toBeInTheDocument();
+      expect(within(page).queryByRole('alert')).not.toBeInTheDocument();
+      const menu = await openMenu();
+      await userEvent.click(within(menu).getByRole('menuitem', { name: TILE }));
+      expect(await screen.findByText(CODE_CHANGES_FAILED)).toBeInTheDocument();
+      expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
+    });
+  });
 });

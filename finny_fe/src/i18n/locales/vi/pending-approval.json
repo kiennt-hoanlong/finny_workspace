@@ -28,6 +28,7 @@
     "partner-code": "Chưa tải được yêu cầu đổi mã đối tác"
   },
   "accountBadge": "{{count}} đề nghị chờ tôi duyệt",
+  "tileDescription": "Đổi tài khoản nhận lương, đổi mã đối tác",
   "pagination": {
     "total": "Tổng số: {{total}}",
     "first": "Trang đầu",
