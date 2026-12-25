@@ -24,6 +24,12 @@ export const calendarDateOfColumn = (column: Date): string => column.toISOString
 /** `YYYY-MM-DD` as Prisma writes a `@db.Date` column. */
 export const columnOfCalendarDate = (date: string): Date => new Date(toUtcMidnight(date));
 
+/** As a person reads it, `20/01/2027`. */
+export const formatDay = (date: string): string => {
+  const [year, month, day] = date.split('-');
+  return `${day}/${month}/${year}`;
+};
+
 const fromUtcMidnight = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 export const addDays = (date: string, days: number): string =>

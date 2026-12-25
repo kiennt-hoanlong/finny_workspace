@@ -40,7 +40,8 @@ const TABLET_BUTTONS = 2;
  * The actions of the account page and their dialogs (FIN-01 Bảng 3.7). An action shows exactly
  * when the backend says the viewer may use it now (`user.actions`). A desktop shows each as a
  * button (Figma 736:330071); a tablet folds all but the last two into "…" (736:330321); a phone
- * folds them all (736:329265).
+ * folds them all (736:329265). The sentence that stands for "Mở khóa" on an account locked in an
+ * emergency (M1b) is no action: it stays on the page at every width.
  */
 export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) => {
   const { t } = useTranslation('user');
@@ -117,6 +118,11 @@ export const UserActionButtons = ({ user, actions }: IUserActionButtonsProps) =>
   return (
     <>
       <div className={styles.detailControls}>
+        {can.isUnlockByDocumentOnly ? (
+          <p className={cn(styles.unlockNote, 'mindra-text-sm-regular')}>
+            {t('unlock.byDocumentOnly')}
+          </p>
+        ) : null}
         {renderMenu(list, styles.phoneMenu)}
         {renderMenu(folded, styles.tabletMenu)}
         <div aria-label={t('detail.actions')} className={styles.detailActions} role="group">

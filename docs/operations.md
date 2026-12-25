@@ -99,6 +99,29 @@ Ngoại lệ đã có: migration `add_sessions` xoá cột `users.refreshTokenHa
 
 Không sửa file migration đã merge. Cần đổi thì viết migration mới.
 
+### Sau khi quay về bản backend trước `20261225110000_fin01_emergency_lock_flag` rồi lên lại
+
+Cột `users.isEmergencyLocked` cho biết lần khóa hiện tại có phải khóa khẩn của Tổng giám đốc hay không; tài khoản bị khóa khẩn chỉ mở được bằng [lệnh quản trị theo văn bản](#14-lệnh-quản-trị-theo-văn-bản) (FIN-01 QT-10a e). Bản backend trước migration này không biết cột đó: trong lúc nó chạy, một lần khóa khẩn không được đánh dấu, và dấu cũ có thể còn trên tài khoản đã mở hoặc đã khóa lại bằng tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần. Nó tính lại dấu từ nhật ký, chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+```sql
+UPDATE "users" AS u
+SET "isEmergencyLocked" = NOT u."isEmergencyLocked"
+WHERE u."isEmergencyLocked" <> (
+  u."status" = 'LOCKED'
+  AND EXISTS (
+    SELECT 1 FROM "audit_logs" AS a
+    WHERE a."objectType" = 'USER'
+      AND a."objectId" = u."id"
+      AND a."action" = 'EMERGENCY_LOCK'
+      AND a."after" ->> 'lockedAt' = to_char(u."lockedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  )
+);
+```
+
+Mở `psql` trên máy chủ bằng `docker compose -p finny-infra-<env> -f infra/docker-compose.yml --env-file .env exec postgres psql -U finny -d finny`, rồi dán câu lệnh.
+
+### Migration nạp sẵn của FIN-02
+
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
 
 ```bash
@@ -158,7 +181,7 @@ docker compose exec backend node dist/setup.js --data /run/setup-data.json
   - Email mật khẩu tạm không gửi được: mật khẩu cũ đã hết dùng. Sửa cấu hình thư rồi chạy lại lệnh.
   - Thông báo kiểm soát cho Tổng giám đốc không gửi được: mật khẩu tạm đã tới nơi, đừng chạy lại lệnh (chạy lại sẽ thay mật khẩu vừa gửi). Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox`.
 
-  Với người đã từng đăng nhập, script dừng: trường hợp đó đi theo lệnh khôi phục (QT-48). Bảy tài khoản còn lại thì quản trị viên cấp lại mật khẩu tạm trên màn hình.
+  Với người đã từng đăng nhập, script dừng: trường hợp đó đi theo lệnh quản trị theo văn bản (QT-48, [mục 14](#14-lệnh-quản-trị-theo-văn-bản)), nhưng việc cấp lại mật khẩu tạm của lệnh đó chưa làm. Bảy tài khoản còn lại thì quản trị viên cấp lại mật khẩu tạm trên màn hình.
 
 **Làm tiếp ngay sau đó:** chạy lệnh cập nhật dữ liệu nạp sẵn ở [mục 13](#13-cập-nhật-dữ-liệu-nạp-sẵn). Database dựng từ migration còn mang một số giá trị nạp sẵn cũ cho tới khi lệnh này chạy với `--apply`.
 
@@ -437,3 +460,45 @@ Không cần khôi phục database khi lệnh báo lỗi. Bản sao lưu `pre-se
 - Dòng còn đúng mọi giá trị cũ ở các ô cần đổi thì đổi, đã đúng giá trị mới thì thôi, còn lại giữ nguyên cả dòng (`planSeedRow`). Dòng cần thêm phải tự tìm dòng trùng trước. Dòng cần đổi mà chưa đổi được thì đưa vào `pending` kèm lý do, không đưa vào `notes`: tổng kết đếm theo đó.
 - Bước cần giữ một dòng thì chỉ giữ khi `isWriting`, và hỏi sổ qua `readBooks` sau khi đã giữ. Cả bước có 8 giây.
 - Bước `cash-flow-mappings-413` đã viết và test nhưng cố ý chưa nằm trong danh sách: chờ TASK-1306.
+
+## 14. Lệnh quản trị theo văn bản
+
+Lệnh do đội phát triển chạy tay trên máy chủ, theo một văn bản giấy do Tổng giám đốc ký (FIN-01 QT-48, QT-48a, QT-48b, Bảng 3.4). Hiện lệnh làm được **một việc: mở khóa tài khoản quản trị viên** (`--job unlock`). Dùng khi:
+
+- tài khoản bị Tổng giám đốc **khóa khẩn**: đây là cách duy nhất để mở, trên màn hình không có nút Mở khóa;
+- pháp nhân **không còn quản trị viên nào đang hoạt động** để mở khóa trên màn hình, hoặc văn bản ghi những người còn lại quên mật khẩu hay vắng mặt dài.
+
+```bash
+docker compose exec backend node dist/admin-command.js --job unlock \
+  --run-by "Họ tên người chạy lệnh" --signed-by "Họ tên Tổng giám đốc ký" \
+  --document-no "12/2027" --document-date 2027-01-04 \
+  --email quantri@mindra.vn --company MDR
+```
+
+| Tham số | Nhập gì |
+| --- | --- |
+| `--job` | việc cần làm; hiện chỉ có `unlock` |
+| `--run-by`, `--signed-by` | họ tên người chạy lệnh và người ký; không ai trong hai người được trùng họ tên với chủ tài khoản |
+| `--document-no`, `--document-date` | số và ngày văn bản; ngày viết `YYYY-MM-DD` |
+| `--email` | email của người được giao |
+| `--company` | mã pháp nhân ghi trong văn bản; nhiều pháp nhân thì lặp lại tham số |
+| `--admins-unavailable` | chỉ nhập khi văn bản ghi rõ quản trị viên còn lại quên mật khẩu (`forgot-password`) hoặc vắng mặt dài (`long-absence`). Không cần cho tài khoản bị khóa khẩn |
+
+- **Trước khi chạy**, đối chiếu bản giấy: người ký có đúng là Tổng giám đốc theo QT-48a a không. Lệnh không kiểm việc này, chỉ lưu lại họ tên người ký.
+- **Khi xong**, tài khoản về Đang hoạt động, chủ tài khoản nhận mật khẩu tạm mới qua email (hạn 24 giờ), mọi Tổng giám đốc đang hoạt động nhận thông báo, nhật ký ghi người chạy và văn bản. Cửa sổ lệnh không hiện mật khẩu tạm.
+- **Mỗi số văn bản dùng được một lần**, không phân biệt chữ hoa, chữ thường và khoảng trắng. Lệnh dừng thì số đó chưa bị dùng: sửa đầu vào rồi chạy lại cùng số được. Các lần đã chạy xong nằm ở bảng `admin_command_runs`.
+
+| Mã thoát | Nghĩa là | Việc cần làm |
+| --- | --- | --- |
+| 0 | đã mở khóa, mọi email đã gửi | không có |
+| 1 | lệnh dừng, không đổi gì; lý do hiện ở cửa sổ lệnh | sửa đầu vào, hoặc xin văn bản đúng |
+| 2 | **đã mở khóa**, số văn bản đã dùng, nhưng có email không gửi được | xem dòng hiện ra và làm theo hai mục dưới. Không chạy lại cùng số văn bản |
+
+**"Chưa gửi được mật khẩu tạm tới ..."**: tài khoản đã mở, nhưng mật khẩu tạm không tới nơi và không có ở đâu khác; hệ thống không tự gửi lại. Sửa cấu hình thư ([mục 9](#9-gửi-email-thông-báo)), rồi:
+
+- Còn quản trị viên khác đang hoạt động: người đó mở trang chi tiết của tài khoản và bấm **Cấp mật khẩu tạm**.
+- Không còn ai: cần một văn bản mới của Tổng giám đốc. **Giới hạn hiện tại:** việc "cấp lại mật khẩu tạm" của lệnh này chưa làm, và `--job unlock` không chạy được cho tài khoản không còn Đã khóa. Vì vậy phải chờ việc đó được làm; báo đội phát triển ngay.
+
+**"... control notice(s) to the general directors could NOT be mailed"**: chủ tài khoản không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).
+
+Bốn việc còn lại của QT-48a (cấp lại mật khẩu tạm, đổi email, giao quyền quản trị, gán vai trò Tổng giám đốc) chưa có trong lệnh.

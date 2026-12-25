@@ -50,6 +50,8 @@ export const EApiErrorCode = {
   UserLocked: 'USER_LOCKED',
   UserNotLocked: 'USER_NOT_LOCKED',
   UserNotTempLocked: 'USER_NOT_TEMP_LOCKED',
+  /** Locked by a CEO in an emergency: only the administration command unlocks it (FIN-01 QT-10a e). */
+  UserEmergencyLocked: 'USER_EMERGENCY_LOCKED',
   /** Locking would leave a company without its last active administrator or CEO. */
   LastHolder: 'LAST_HOLDER',
   /** The owner has resigned everywhere: HR records a return to work first. */

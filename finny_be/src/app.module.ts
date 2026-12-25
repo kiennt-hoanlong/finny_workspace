@@ -14,6 +14,7 @@ import { AccessReviewModule } from './modules/access-review/access-review.module
 import { AccountingPoliciesModule } from './modules/accounting-policies/accounting-policies.module';
 import { AccountingRegulationsModule } from './modules/accounting-regulations/accounting-regulations.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
+import { AdminCommandModule } from './modules/admin-command/admin-command.module';
 import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -125,6 +126,7 @@ import { RedisModule } from './redis/redis.module';
     ProfileModule,
     AuditLogModule,
     SetupModule,
+    AdminCommandModule,
   ],
 })
 export class AppModule {}

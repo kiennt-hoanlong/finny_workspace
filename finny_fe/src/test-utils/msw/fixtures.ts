@@ -665,6 +665,7 @@ export const userDetailFixture: IUserDetail = {
     canReissuePassword: true,
     canLock: true,
     canUnlock: false,
+    isUnlockByDocumentOnly: false,
     canRemoveTempLock: false,
     canEmergencyLock: false,
     canEndSessions: false,
