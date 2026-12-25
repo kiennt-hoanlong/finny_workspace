@@ -37,6 +37,7 @@ import {
   userListItemSchema,
   userLockResultSchema,
 } from './support/schemas';
+import { TEMP_PASSWORD_TEXT } from './support/temporary-password-mail';
 
 const MAX_ATTEMPTS = Number(process.env.LOGIN_MAX_ATTEMPTS);
 const ADMIN_IP = '203.0.113.70';
@@ -593,6 +594,7 @@ describe('FIN-01 UC 4.5: locking and unlocking users', () => {
         lockedById: null,
         mustChangePassword: true,
       });
+      expect(mailsTo(qc.email, TEMP_PASSWORD_SUBJECT)[0]?.text).toMatch(TEMP_PASSWORD_TEXT);
       const password = mailedPassword(qc.email);
       expect(JSON.stringify(reply.body)).not.toContain(password);
       expect(await countersOf(qc.email)).toEqual([]);

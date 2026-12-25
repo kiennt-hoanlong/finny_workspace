@@ -25,6 +25,7 @@ import { createUser, signIn } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { loginResultSchema } from './support/schemas';
+import { TEMP_PASSWORD_TEXT } from './support/temporary-password-mail';
 
 const SAMPLE: TSetupData = JSON.parse(
   readFileSync(path.resolve(__dirname, '../prisma/setup-data.example.json'), 'utf8'),
@@ -270,9 +271,7 @@ describe('FIN-01 QT-46 and QT-47: the initial setup and the notices it sends', (
       const emails = Object.values(SAMPLE.people).map((person) => person.email);
 
       expect(mails.map((mail) => mail.to).sort()).toEqual([...emails].sort());
-      expect(mails[0]?.text).toMatch(
-        /^Mật khẩu tạm của bạn là \S+, dùng được đến \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}\. Hãy đăng nhập và đổi mật khẩu trước giờ đó$/,
-      );
+      expect(mails[0]?.text).toMatch(TEMP_PASSWORD_TEXT);
       const admin = await userByEmail(ADMIN_EMAIL);
       const hoursLeft = ((admin.tempPasswordUntil?.getTime() ?? 0) - Date.now()) / HOUR;
       expect(hoursLeft).toBeGreaterThan(23.9);

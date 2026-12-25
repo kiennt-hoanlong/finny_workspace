@@ -1,8 +1,10 @@
+import { LOGIN_PATH } from '@finny/shared';
+
 import { APP_PATHS } from '@/constants';
 
 import type { TAuthUser } from './types';
 
-export const LOGIN_PATH = '/login';
+export { LOGIN_PATH };
 export const AFTER_LOGIN_PATH = APP_PATHS.overview;
 export const CHANGE_PASSWORD_PATH = '/change-password';
 export const PROFILE_PATH = '/profile';

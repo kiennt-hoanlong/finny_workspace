@@ -17,10 +17,28 @@ describe('notification templates', () => {
   });
 
   it('words the temporary password mail as Bảng 3.3d does', () => {
-    expect(composeTemporaryPasswordMail('Xk7m2Qp9', AT)).toEqual({
-      subject: 'Finny: mật khẩu tạm',
-      text: 'Mật khẩu tạm của bạn là Xk7m2Qp9, dùng được đến 09:15 05/01/2027. Hãy đăng nhập và đổi mật khẩu trước giờ đó',
-    });
+    expect(composeTemporaryPasswordMail('Xk7m2Qp9', AT, 'https://finny.hoanlong.vn/login')).toEqual(
+      {
+        subject: 'Finny: mật khẩu tạm',
+        text: 'Mật khẩu tạm của bạn là Xk7m2Qp9, dùng được đến 09:15 05/01/2027. Hãy đăng nhập Finny tại https://finny.hoanlong.vn/login và đổi mật khẩu trước giờ đó',
+      },
+    );
+  });
+
+  it('names no address in the temporary password mail when none is set', () => {
+    expect(composeTemporaryPasswordMail('Xk7m2Qp9', AT, null).text).toBe(
+      'Mật khẩu tạm của bạn là Xk7m2Qp9, dùng được đến 09:15 05/01/2027. Hãy đăng nhập và đổi mật khẩu trước giờ đó',
+    );
+  });
+
+  it('writes the login address in the temporary password mail as text, with no link or button', () => {
+    const { html } = toMailMessage(
+      'qc@mindra.vn',
+      composeTemporaryPasswordMail('Xk7m2Qp9', AT, 'https://finny.hoanlong.vn/login'),
+    );
+
+    expect(html).toContain('Hãy đăng nhập Finny tại https://finny.hoanlong.vn/login và đổi');
+    expect(html).not.toMatch(/<a|<button|Mở trong Finny/);
   });
 
   it('words the temporary lock mail as Bảng 3.3d does', () => {

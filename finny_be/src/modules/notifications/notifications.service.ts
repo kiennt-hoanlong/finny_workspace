@@ -1,3 +1,4 @@
+import { LOGIN_PATH } from '@finny/shared';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
@@ -65,6 +66,9 @@ export class NotificationsService implements OnModuleDestroy {
 
   private readonly retryMs: number;
 
+  /** `null` when the address of the web application is not set. */
+  private readonly loginUrl: string | null;
+
   private readonly retries = new Set<NodeJS.Timeout>();
 
   constructor(
@@ -74,6 +78,8 @@ export class NotificationsService implements OnModuleDestroy {
     config: ConfigService<TEnv, true>,
   ) {
     this.retryMs = config.get('NOTIFICATION_RETRY_SECONDS', { infer: true }) * 1000;
+    const webAppUrl = config.get('WEB_APP_URL', { infer: true });
+    this.loginUrl = webAppUrl === '' ? null : `${webAppUrl}${LOGIN_PATH}`;
   }
 
   onModuleDestroy(): void {
@@ -171,7 +177,10 @@ export class NotificationsService implements OnModuleDestroy {
     password,
     validUntil,
   }: ITemporaryPasswordMail): Promise<boolean> {
-    const outcome = await this.send(email, composeTemporaryPasswordMail(password, validUntil));
+    const outcome = await this.send(
+      email,
+      composeTemporaryPasswordMail(password, validUntil, this.loginUrl),
+    );
     await this.prisma.notificationOutbox.create({
       data: {
         kind: ENotificationKind.TemporaryPassword,
