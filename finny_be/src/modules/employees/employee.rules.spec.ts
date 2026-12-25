@@ -52,6 +52,15 @@ describe('checkEmployeeFields (UC 4.8, 5a, 5e, 5g, 5k)', () => {
     ]);
   });
 
+  it('does not ask for the citizen id when the record may go without, but checks one typed', () => {
+    const withoutId = { isCitizenIdRequired: false };
+
+    expect(checkEmployeeFields({ ...valid, citizenId: null }, all, TODAY, withoutId)).toEqual([]);
+    expect(
+      codesOf(checkEmployeeFields({ ...valid, citizenId: '12345' }, all, TODAY, withoutId)),
+    ).toEqual(['citizenId:CITIZEN_ID_INVALID']);
+  });
+
   it('does not ask for a name when an account is linked: it comes from the account (QT-21l)', () => {
     expect(checkEmployeeFields({ ...valid, fullName: '', userId: 'u-1' }, all, TODAY)).toEqual([]);
   });

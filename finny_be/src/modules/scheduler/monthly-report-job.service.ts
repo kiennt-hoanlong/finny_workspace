@@ -4,6 +4,7 @@ import { Prisma, UserStatus } from '@prisma/client';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { RESIGNED_PRIOR_LEAVER_WHERE } from '../employees/prior-leaver.rules';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ACTIVE_USER_WHERE } from '../users/active-user';
@@ -191,7 +192,12 @@ export class MonthlyReportJobService {
         select: { name: true },
       }),
       this.prisma.employee.findMany({
-        where: { companyId, citizenIdHash: null, personalDataErasedAt: null },
+        where: {
+          companyId,
+          citizenIdHash: null,
+          personalDataErasedAt: null,
+          NOT: RESIGNED_PRIOR_LEAVER_WHERE,
+        },
         orderBy: { code: 'asc' },
         select: { code: true, fullName: true },
       }),

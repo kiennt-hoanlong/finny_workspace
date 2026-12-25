@@ -14,14 +14,12 @@ import {
 } from '@mindra-ui';
 
 import { readFieldMessages } from '../format';
-import {
-  useCreateEmployeeMutation,
-  useEmployeeFormOptionsQuery,
-  useUpdateEmployeeMutation,
-} from '../hooks';
+import { useEmployeeFormOptionsQuery } from '../hooks';
 import { employeeFormSchema } from '../schemas';
 import { EmployeeFormFields } from './employee-form-fields';
 import styles from './employee.module.css';
+import { PriorLeaverToggle } from './prior-leaver-toggle';
+import { useEmployeeFormSave } from './use-employee-form-save';
 import { useRefusalText } from './use-refusal-text';
 
 import type { IEmployeeDetail, IEmployeeFormOptions } from '@finny/shared';
@@ -37,6 +35,7 @@ interface IEmployeeFormDialogProps {
 }
 
 const toValues = (employee?: IEmployeeDetail): TEmployeeFormValues => ({
+  isPriorLeaver: false,
   code: employee?.code ?? '',
   fullName: employee?.fullName ?? '',
   userId: employee?.user?.id ?? '',
@@ -47,6 +46,7 @@ const toValues = (employee?: IEmployeeDetail): TEmployeeFormValues => ({
   personalTaxCode: '',
   socialInsuranceNo: '',
   hireDate: employee?.hireDate ?? '',
+  resignationDate: '',
 });
 
 const EmployeeForm = ({
@@ -58,47 +58,15 @@ const EmployeeForm = ({
 }: IEmployeeFormDialogProps & { options: IEmployeeFormOptions }) => {
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
-  const create = useCreateEmployeeMutation();
-  const update = useUpdateEmployeeMutation();
+  const { save, failure, isPending, forgetFailure } = useEmployeeFormSave(employee, onSaved);
   const form = useForm<TEmployeeFormValues, unknown, TEmployeeFormInput>({
     resolver: zodResolver(employeeFormSchema),
     defaultValues: toValues(employee),
   });
-  const failure = create.error ?? update.error;
   const messages = readFieldMessages(failure);
 
-  // An edit leaves a personal number left empty as it is stored (IUpdateEmployeeInput).
-  const keep = (value: string | null): string | null | undefined => value ?? undefined;
-  const handleSave = (input: TEmployeeFormInput): void => {
-    if (employee) {
-      update.mutate(
-        {
-          id: employee.id,
-          input: {
-            fullName: input.fullName,
-            userId: input.userId,
-            departmentId: input.departmentId,
-            jobTitle: input.jobTitle,
-            managerId: input.managerId,
-            citizenId: keep(input.citizenId),
-            personalTaxCode: keep(input.personalTaxCode),
-            socialInsuranceNo: keep(input.socialInsuranceNo),
-            hireDate: input.hireDate,
-            updatedAt: employee.updatedAt,
-          },
-        },
-        { onSuccess: onSaved },
-      );
-      return;
-    }
-    create.mutate(
-      { input: { ...input, payrollAccount: null, acknowledged: [] }, password: '' },
-      { onSuccess: onSaved },
-    );
-  };
-
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(save)}>
       <DialogHeader>
         <DialogTitle>
           {employee ? t('form.editTitle', { code: employee.code }) : t('form.createTitle')}
@@ -106,6 +74,9 @@ const EmployeeForm = ({
         <DialogDescription>{t('form.description', { company: companyName })}</DialogDescription>
       </DialogHeader>
       <div className={styles.dialogBody}>
+        {employee ? null : (
+          <PriorLeaverToggle form={form} isDisabled={isPending} onChanged={forgetFailure} />
+        )}
         <EmployeeFormFields
           form={form}
           isCodeLocked={Boolean(employee)}
@@ -121,7 +92,7 @@ const EmployeeForm = ({
         <Button onClick={onClose} type="button" variant="outline">
           {t('action.cancel')}
         </Button>
-        <Button disabled={create.isPending || update.isPending} type="submit">
+        <Button disabled={isPending} type="submit">
           {t('action.save')}
         </Button>
       </DialogFooter>

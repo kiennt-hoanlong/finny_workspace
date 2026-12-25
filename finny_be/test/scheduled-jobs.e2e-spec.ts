@@ -16,6 +16,7 @@ import { SessionsService } from '../src/modules/sessions/sessions.service';
 import { grantRole, IGroup, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { addPriorLeaver } from './support/prior-leavers';
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -203,6 +204,35 @@ describe('Scheduled jobs (e2e)', () => {
     expect(recipients).not.toContain(admin.id);
   });
 
+  it('leaves the record of a prior leaver as it is, and settles the others (US-09 H55)', async () => {
+    const priorLeaverId = await addPriorLeaver(app, group);
+    const added = await app.prisma.employee.findUniqueOrThrow({ where: { id: priorLeaverId } });
+    const qc = await resignOn('NV012', group.mindra.id, yesterday);
+    app.outbox.length = 0;
+
+    await runMidnight();
+    await runMidnight();
+    await app.get(ResignationJobService).run(new Date(Date.now() + 24 * 60 * 60 * 1000));
+
+    expect(await app.prisma.employee.findUniqueOrThrow({ where: { id: priorLeaverId } })).toEqual(
+      added,
+    );
+    expect(
+      await app.prisma.auditLog.count({
+        where: { source: EAuditSource.Schedule, objectId: priorLeaverId },
+      }),
+    ).toBe(0);
+    const user = await app.prisma.user.findUniqueOrThrow({ where: { id: group.people.qcHead.id } });
+    expect(user.status).toBe(UserStatus.LOCKED);
+    expect(await recordOf('NV012', group.mindra.id)).toMatchObject({
+      id: qc.id,
+      status: EEmployeeStatus.Resigned,
+    });
+    const notices = await app.prisma.notificationOutbox.findMany({ select: { payload: true } });
+    expect(JSON.stringify(notices)).not.toContain(added.code);
+    expect(JSON.stringify(notices)).not.toContain(added.fullName);
+  });
+
   it('removes the oldest audit lines only, and the lines left still check (H45, QT-49b)', async () => {
     const auditLog = app.get(AuditLogService);
     const before = await app.prisma.auditLog.count();
@@ -281,6 +311,65 @@ describe('Scheduled jobs (e2e)', () => {
       citizenIdHash: null,
     });
     expect(erased.personalDataErasedAt).not.toBeNull();
+  });
+
+  it('erases the numbers of a prior leaver by the last working day entered (US-09 E45)', async () => {
+    const pastId = await addPriorLeaver(app, group, {
+      citizenId: '001190012345',
+      personalTaxCode: '8123456789',
+      socialInsuranceNo: '0123456789',
+      resignationDate: `${Number(today.slice(0, 4)) - 11}-11-30`,
+    });
+    const recentId = await addPriorLeaver(app, group, {
+      code: 'NV0020',
+      citizenId: '001190054321',
+    });
+
+    await app.get(RetentionJobService).run(new Date());
+
+    expect(await app.prisma.employee.findUniqueOrThrow({ where: { id: pastId } })).toMatchObject({
+      code: 'NV0019',
+      fullName: 'Hoàng Thị Lụa',
+      citizenId: null,
+      personalTaxCode: null,
+      socialInsuranceNo: null,
+    });
+    expect(
+      await app.prisma.auditLog.count({
+        where: { action: EAuditAction.RetentionPurge, objectId: pastId },
+      }),
+    ).toBe(1);
+    const recent = await app.prisma.employee.findUniqueOrThrow({ where: { id: recentId } });
+    expect(recent.citizenId).not.toBeNull();
+    expect(recent.personalDataErasedAt).toBeNull();
+  });
+
+  it('names an ordinary record without a citizen id in the report, not a prior leaver still resigned (US-09 H58, H59)', async () => {
+    const id = await addPriorLeaver(app, group);
+    const linesOfReport = async (at: Date): Promise<string> => {
+      await app.get(MonthlyReportJobService).run(at);
+      const reports = await app.prisma.notificationOutbox.findMany({
+        where: { kind: 'MONTHLY_REPORT' },
+        select: { payload: true },
+      });
+      await app.prisma.notificationOutbox.deleteMany();
+      await app.prisma.monthlyReportRun.deleteMany();
+      // The line of the record added this month names it too: only the ones to look at count.
+      return reports
+        .flatMap(({ payload }) => (payload as { lines: string[] }).lines)
+        .filter((line) => line.includes('CCCD'))
+        .join('\n');
+    };
+    const nextMonth = new Date(Date.now() + 32 * 24 * 60 * 60 * 1000);
+
+    const whileResigned = await linesOfReport(nextMonth);
+    await app.prisma.employee.update({ where: { id }, data: { rehireDate: day(today) } });
+    await runMidnight();
+    const onceBack = await linesOfReport(nextMonth);
+
+    expect(whileResigned).toContain('NV012');
+    expect(whileResigned).not.toContain('NV0019');
+    expect(onceBack).toContain('NV0019');
   });
 
   it('sends the report of last month once per company, to its director (H48, QT-46.3 f)', async () => {

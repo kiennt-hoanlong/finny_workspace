@@ -142,6 +142,8 @@
     "personalTaxCode": "Mã số thuế cá nhân",
     "socialInsuranceNo": "Số sổ BHXH",
     "hireDate": "Ngày vào làm",
+    "resignationDate": "Ngày nghỉ việc",
+    "isPriorLeaver": "Đã nghỉ trước {{date}}",
     "keepNumber": "Để trống thì giữ số đang lưu"
   },
   "resignation": {
@@ -163,6 +165,7 @@
     "mistakenHint": "Hồ sơ về Đang làm việc ngay và giữ ngày vào làm cũ",
     "lockedAccount": "Tài khoản đăng nhập {{email}} đang khóa. Sau khi lưu, hãy nhờ quản trị viên mở khóa tài khoản.",
     "citizenId": "Số CCCD",
+    "citizenIdErased": "Hồ sơ đã bị xóa trắng số CCCD. Hãy nhập lại số CCCD trước khi cho làm việc lại",
     "cancelTitle": "Hủy làm việc lại",
     "cancelConfirm": "Hủy ngày làm việc lại {{date}} của {{code}}? Hồ sơ giữ Đã nghỉ việc"
   },
@@ -222,6 +225,7 @@
     "passwordHint": "Nhập lại mật khẩu của bạn để xác nhận"
   },
   "done": {
+    "added": "Đã thêm hồ sơ nhân viên {{code}}",
     "saved": "Đã lưu hồ sơ nhân viên {{code}}",
     "resignationSaved": "Đã lưu ngày nghỉ việc {{date}} của {{code}}",
     "resignationCancelled": "Đã hủy ngày nghỉ việc của {{code}}",
@@ -242,8 +246,9 @@
     "PAYROLL_ACCOUNT_PENDING": "Số tài khoản này đang chờ duyệt cho {{code}}. Hãy kiểm tra lại trước khi gửi"
   },
   "error": {
-    "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập đủ các trường bắt buộc",
-    "EMPLOYEE_CODE_TAKEN": "Mã nhân viên đã được dùng trong pháp nhân này. Hãy chọn mã khác",
+    "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập {{label}}",
+    "EMPLOYEE_CODE_TAKEN": "Mã nhân viên {{code}} đã có ở {{company}}. Hãy nhập mã nhân viên khác",
+    "EMPLOYEE_CODE_INVALID": "Mã nhân viên chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
     "EMPLOYEE_USER_TAKEN": "Người dùng này đã có hồ sơ nhân viên {{mention}} tại pháp nhân này. Hãy chọn người dùng khác",
     "EMPLOYEE_NUMBER_TAKEN": "{{label}} đã có ở hồ sơ nhân viên {{mention}}. Hãy kiểm tra lại",
     "CITIZEN_ID_INVALID": "Số CCCD không hợp lệ. Hãy nhập đúng 12 chữ số",
@@ -251,11 +256,13 @@
     "PERSONAL_TAX_CODE_INVALID": "Mã số thuế cá nhân phải có 10 hoặc 12 chữ số. Hãy nhập lại",
     "BANK_ACCOUNT_NO_INVALID": "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số",
     "EMPLOYEE_DATE_YEAR_INVALID": "{{label}} có năm không hợp lý. Hãy kiểm tra lại năm",
+    "PRIOR_LEAVER_DATE_TOO_LATE": "Chỉ thêm hồ sơ đã nghỉ việc cho người nghỉ trước {{adoptionDate}}. Hãy thêm như hồ sơ thường rồi ghi nhận nghỉ việc",
     "EMPLOYEE_MANAGER_SELF": "Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác",
     "EMPLOYEE_MANAGER_NOT_WORKING": "Quản lý trực tiếp {{mention}} không còn làm việc tại pháp nhân này. Hãy chọn người đang làm việc tại đây",
     "EMPLOYEE_DEPARTMENT_UNAVAILABLE": "Phòng ban {{mention}} đang ngừng dùng hoặc không thuộc pháp nhân này. Hãy chọn phòng ban đang dùng của pháp nhân này",
     "USER_LOCKED": "Tài khoản {{mention}} đã bị khóa. Hãy chọn người khác",
     "EMPLOYEE_LINK_HAS_RESIGNATION": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã có ngày nghỉ việc {{mention}}. Hãy giữ nguyên tài khoản đăng nhập",
+    "EMPLOYEE_LINK_RESIGNED_UNLINKED": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và chưa nối tài khoản nào. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "Không đổi được tài khoản đăng nhập của hồ sơ này vì người này đã nghỉ việc mà tài khoản còn mở. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PAYROLL": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và đã có tài khoản nhận lương. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ duyệt. Hãy giữ nguyên tài khoản đăng nhập",

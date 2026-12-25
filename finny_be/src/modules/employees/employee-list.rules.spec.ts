@@ -32,10 +32,11 @@ describe('composeEmployeeListWhere (FIN-01 Bảng 3.8)', () => {
     });
   });
 
-  it('keeps only records without a citizen id for "Thiếu số CCCD"', () => {
+  it('keeps only records without a citizen id for "Thiếu số CCCD", but a resigned prior leaver (QT-43.8 d)', () => {
     expect(composeEmployeeListWhere(companyId, { isMissingCitizenId: true }, null)).toEqual({
       companyId,
       citizenId: null,
+      NOT: { isPriorLeaver: true, status: EEmployeeStatus.Resigned },
     });
   });
 
@@ -77,6 +78,7 @@ describe('composeEmployeeListWhere (FIN-01 Bảng 3.8)', () => {
       resignationDate: { not: null },
       userId: null,
       citizenId: null,
+      NOT: { isPriorLeaver: true, status: EEmployeeStatus.Resigned },
       id: { in: ['a'] },
     });
   });

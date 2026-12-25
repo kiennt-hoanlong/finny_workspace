@@ -37,6 +37,18 @@ export const storeIdentityNumber = (
   [`${field}Hash`]: hasher.hashOrNull(value),
 });
 
+/** Those of the three numbers in `fields`, each as `storeIdentityNumber`; one left out is none. */
+export const storeIdentityNumbers = (
+  fields: readonly TIdentityField[],
+  values: Readonly<Partial<Record<TIdentityField, string | null>>>,
+  cipher: PiiCipherService,
+  hasher: PiiHashService,
+): Record<string, string | null> =>
+  Object.assign(
+    {},
+    ...fields.map((field) => storeIdentityNumber(field, values[field] ?? null, cipher, hasher)),
+  ) as Record<string, string | null>;
+
 /** `YYYY-MM-DD` as a `DATE` column takes it. */
 export const toDateColumn = (day: string | null): Date | null =>
   day === null ? null : new Date(`${day}T00:00:00.000Z`);

@@ -37,6 +37,7 @@ import {
 } from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { findOwnerIds } from './payroll/payroll-request-store';
+import { composeClearedMark } from './prior-leaver.rules';
 
 /** The columns pointing at a record that a concurrent write may fill while it is deleted. */
 const REFERENCES = ['employeeId', 'managerId'] as const;
@@ -54,6 +55,7 @@ const RECORD_SELECT = {
   rehireDate: true,
   personalDataErasedAt: true,
   bankAccountNo: true,
+  isPriorLeaver: true,
   updatedAt: true,
   user: { select: { name: true } },
   company: { select: { name: true, shortName: true } },
@@ -221,12 +223,14 @@ export class EmployeeLifecycleService {
         resignationDate: null,
         rehireDate: null,
         resignationProcessedAt: null,
+        isPriorLeaver: false,
       };
       const data: Prisma.EmployeeUpdateInput = dto.isResignationMistaken
         ? { ...back, ...restored }
         : check.isImmediate
           ? { ...back, hireDate: toDateColumn(dto.date), ...restored }
           : { rehireDate: toDateColumn(dto.date), ...restored };
+      const clearedMark = composeClearedMark(check.isImmediate && record.isPriorLeaver);
       await tx.employee.update({ where: { id }, data });
       await this.auditLog.record(
         tx,
@@ -237,6 +241,7 @@ export class EmployeeLifecycleService {
             resignationDate,
             rehireDate: toCalendarDate(record.rehireDate),
             hireDate: toCalendarDate(record.hireDate),
+            ...clearedMark.before,
           },
           after: {
             status: check.isImmediate ? EEmployeeStatus.Active : record.status,
@@ -246,6 +251,7 @@ export class EmployeeLifecycleService {
               check.isImmediate && !dto.isResignationMistaken
                 ? dto.date
                 : toCalendarDate(record.hireDate),
+            ...clearedMark.after,
             ...(dto.isResignationMistaken ? { resignationMistaken: 'true' } : {}),
             ...(isErased && dto.citizenId ? { citizenId: dto.citizenId } : {}),
           },

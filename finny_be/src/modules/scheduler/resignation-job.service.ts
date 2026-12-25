@@ -17,6 +17,7 @@ import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustodianNoticesService } from '../custodians/custodian-notices.service';
+import { composeClearedMark } from '../employees/prior-leaver.rules';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -105,6 +106,7 @@ export class ResignationJobService {
           rehireDate: true,
           resignationDate: true,
           hireDate: true,
+          isPriorLeaver: true,
         },
       });
       const rehire = dayOf(record.rehireDate);
@@ -119,8 +121,10 @@ export class ResignationJobService {
           resignationDate: null,
           rehireDate: null,
           resignationProcessedAt: null,
+          isPriorLeaver: false,
         },
       });
+      const clearedMark = composeClearedMark(record.isPriorLeaver);
       await this.auditLog.record(
         tx,
         audit,
@@ -132,12 +136,14 @@ export class ResignationJobService {
             hireDate: dayOf(record.hireDate),
             resignationDate: dayOf(record.resignationDate),
             rehireDate: rehire,
+            ...clearedMark.before,
           },
           {
             status: EEmployeeStatus.Active,
             hireDate: rehire,
             resignationDate: null,
             rehireDate: null,
+            ...clearedMark.after,
           },
         ),
       );

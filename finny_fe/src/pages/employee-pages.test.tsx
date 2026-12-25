@@ -3,10 +3,11 @@ import {
   CONFIRM_PASSWORD_HEADER,
   EApiErrorCode,
   EAuditModule,
+  EEmployeeStatus,
   EPermissionAction,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
@@ -265,9 +266,42 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     });
 
     it('shows the sentence of Bảng 3.6 on the record just added (H04)', async () => {
-      renderApp(RECORD, { state: { notice: 'Đã lưu hồ sơ nhân viên NV012' } });
+      server.use(
+        http.post('*/api/backend/employees', () =>
+          HttpResponse.json(employeeDetailFixture, { status: 201 }),
+        ),
+      );
+      const router = renderApp('/system/employees');
+      await press('Thêm nhân viên');
+      await press('Lưu');
 
-      expect(await screen.findByText('Đã lưu hồ sơ nhân viên NV012')).toBeInTheDocument();
+      expect(await screen.findByText('Đã thêm hồ sơ nhân viên NV012')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(RECORD);
+    });
+
+    it('goes to the prior leaver just added, once: Back and Forward add nothing (US-09 H53, E54)', async () => {
+      let adds = 0;
+      server.use(
+        http.post('*/api/backend/employees/prior-leavers', () => {
+          adds += 1;
+          return HttpResponse.json(employeeDetailFixture, { status: 201 });
+        }),
+      );
+      const router = renderApp('/system/employees');
+      await press('Thêm nhân viên');
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: 'Đã nghỉ trước 01/01/2027' }),
+      );
+      await press('Lưu');
+      expect(await screen.findByText('Đã thêm hồ sơ nhân viên NV012')).toBeInTheDocument();
+
+      await act(async () => router.navigate(-1));
+      expect(await screen.findByRole('button', { name: 'Thêm nhân viên' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await act(async () => router.navigate(1));
+
+      expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+      expect(adds).toBe(1);
     });
 
     it('ignores a notice of another shape in the history state', async () => {
@@ -310,6 +344,45 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       expect(router.state.location.pathname).toBe('/system/employees');
     });
 
+    it('says why an erased record needs its citizen id again to work again (R56, L1c)', async () => {
+      renderApp(RECORD, {
+        handlers: [
+          http.get('*/api/backend/employees/:id', () =>
+            HttpResponse.json({
+              ...employeeDetailFixture,
+              status: EEmployeeStatus.Resigned,
+              resignationDate: '2015-11-30',
+              isErased: true,
+              actions: { ...employeeDetailFixture.actions, canRehire: true },
+            }),
+          ),
+          http.post('*/api/backend/employees/:id/rehire', () =>
+            HttpResponse.json(
+              {
+                code: EApiErrorCode.FieldsRejected,
+                fieldErrors: [
+                  { field: 'date', code: EApiErrorCode.FieldRequired, mentions: [] },
+                  { field: 'citizenId', code: EApiErrorCode.FieldRequired, mentions: [] },
+                ],
+              },
+              { status: 400 },
+            ),
+          ),
+        ],
+      });
+      await press('Làm việc lại');
+      await press('Lưu');
+
+      expect(
+        await screen.findByText(
+          'Hồ sơ đã bị xóa trắng số CCCD. Hãy nhập lại số CCCD trước khi cho làm việc lại',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Chưa nhập Ngày làm việc lại. Hãy nhập Ngày làm việc lại'),
+      ).toBeInTheDocument();
+    });
+
     it('fills the name from the account chosen, read only (H05)', async () => {
       renderApp('/system/employees');
       await press('Thêm nhân viên');
@@ -342,7 +415,9 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       await press('Thêm nhân viên');
       await press('Lưu');
 
-      expect(await screen.findByText(/^Chưa nhập Phòng ban\./)).toBeInTheDocument();
+      expect(
+        await screen.findByText('Chưa nhập Phòng ban. Hãy nhập Phòng ban'),
+      ).toBeInTheDocument();
     });
 
     it('tells someone without HR that only HR adds and edits (R01)', async () => {

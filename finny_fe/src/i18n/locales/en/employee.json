@@ -142,6 +142,8 @@
     "personalTaxCode": "Personal tax code",
     "socialInsuranceNo": "Social insurance number",
     "hireDate": "Hire date",
+    "resignationDate": "Resignation date",
+    "isPriorLeaver": "Left before {{date}}",
     "keepNumber": "Leave empty to keep the stored number"
   },
   "resignation": {
@@ -163,6 +165,7 @@
     "mistakenHint": "The record works again at once and keeps its hire date",
     "lockedAccount": "The login account {{email}} is locked. After saving, ask an administrator to unlock it.",
     "citizenId": "Citizen ID",
+    "citizenIdErased": "The citizen ID of this record was erased. Enter it again before the return to work",
     "cancelTitle": "Cancel rehire",
     "cancelConfirm": "Cancel the rehire date {{date}} of {{code}}? The record stays resigned"
   },
@@ -222,6 +225,7 @@
     "passwordHint": "Enter your password again to confirm"
   },
   "done": {
+    "added": "Employee record {{code}} added",
     "saved": "Employee record {{code}} saved",
     "resignationSaved": "Resignation date {{date}} of {{code}} saved",
     "resignationCancelled": "Resignation of {{code}} cancelled",
@@ -242,8 +246,9 @@
     "PAYROLL_ACCOUNT_PENDING": "This account number waits for approval for {{code}}. Check it before sending"
   },
   "error": {
-    "FIELD_REQUIRED": "{{label}} is missing. Fill in every required field",
-    "EMPLOYEE_CODE_TAKEN": "This employee code is already used at this legal entity. Choose another",
+    "FIELD_REQUIRED": "{{label}} is missing. Enter {{label}}",
+    "EMPLOYEE_CODE_TAKEN": "Employee code {{code}} already exists at {{company}}. Enter another employee code",
+    "EMPLOYEE_CODE_INVALID": "Employee code only takes letters without marks, digits and - _ . Enter it again",
     "EMPLOYEE_USER_TAKEN": "This user already has employee record {{mention}} at this legal entity. Choose another user",
     "EMPLOYEE_NUMBER_TAKEN": "{{label}} is already on employee record {{mention}}. Check it again",
     "CITIZEN_ID_INVALID": "The citizen ID is not valid. Enter exactly 12 digits",
@@ -251,11 +256,13 @@
     "PERSONAL_TAX_CODE_INVALID": "The personal tax code has 10 or 12 digits. Enter it again",
     "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Enter 6 to 20 digits",
     "EMPLOYEE_DATE_YEAR_INVALID": "The year of {{label}} is not plausible. Check the year",
+    "PRIOR_LEAVER_DATE_TOO_LATE": "Only someone who left before {{adoptionDate}} gets a resigned record. Add an ordinary record, then record the resignation",
     "EMPLOYEE_MANAGER_SELF": "The manager cannot be this employee. Choose someone else",
     "EMPLOYEE_MANAGER_NOT_WORKING": "Manager {{mention}} no longer works at this legal entity. Choose someone who does",
     "EMPLOYEE_DEPARTMENT_UNAVAILABLE": "Department {{mention}} is inactive or not of this legal entity. Choose an active one of this legal entity",
     "USER_LOCKED": "Account {{mention}} is locked. Choose someone else",
     "EMPLOYEE_LINK_HAS_RESIGNATION": "The login account of this record cannot change because it has the resignation date {{mention}}. Keep the account",
+    "EMPLOYEE_LINK_RESIGNED_UNLINKED": "The login account of this record cannot change because the record resigned and has no account. Keep it as it is",
     "EMPLOYEE_LINK_ACCOUNT_OPEN": "The login account of this record cannot change because the person resigned while the account is open. Keep the account",
     "EMPLOYEE_LINK_HAS_PAYROLL": "The login account of this record cannot change because the record resigned and has a payroll account. Keep the account",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "The login account of this record cannot change because a payroll account request is waiting. Keep the account",

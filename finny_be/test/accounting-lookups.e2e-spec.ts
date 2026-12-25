@@ -3,6 +3,7 @@ import { EmployeeStatus } from '@prisma/client';
 import { IGroup, openSession, setUpGroup } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { addPriorLeaver } from './support/prior-leavers';
 import { accountingLookupsSchema, employeeLookupsSchema } from './support/schemas';
 
 const IP = '203.0.113.131';
@@ -363,6 +364,17 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
         { code: `${OWN}9002`, isResigned: true },
       ]);
       expect(codesOf(await search('zz9002'))).toEqual([`${OWN}9002`]);
+    });
+
+    it('finds a prior leaver by the whole code or the name, never by part of the code (FIN-01 US-09 H60)', async () => {
+      await addPriorLeaver(app, group);
+
+      for (const words of ['NV0019', 'lụa']) {
+        expect(await search(words)).toEqual([
+          expect.objectContaining({ code: 'NV0019', isResigned: true }),
+        ]);
+      }
+      expect(codesOf(await search('NV00'))).not.toContain('NV0019');
     });
 
     it(`answers ${EMPLOYEE_LOOKUP_LIMIT} at most, the first by code`, async () => {

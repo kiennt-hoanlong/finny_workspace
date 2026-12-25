@@ -23,6 +23,7 @@ import type {
   EEmployeePersonalField,
   EPayrollRequestStatus,
   ICreateEmployeeInput,
+  ICreatePriorLeaverInput,
   IEmployeeDetail,
   IEmployeeFormOptions,
   IEmployeeListActions,
@@ -108,6 +109,10 @@ export const createEmployee = async ({
     ...asJson(input),
     ...(password ? { headers: composeConfirmPasswordHeaders(password) } : {}),
   });
+
+/** Someone who left before the group used Finny (QT-43.8): saved resigned, without an account. */
+export const createPriorLeaver = async (input: ICreatePriorLeaverInput): Promise<IEmployeeDetail> =>
+  apiClient('/employees/prior-leavers', employeeDetailSchema, { method: 'POST', ...asJson(input) });
 
 export const updateEmployee = async ({
   id,

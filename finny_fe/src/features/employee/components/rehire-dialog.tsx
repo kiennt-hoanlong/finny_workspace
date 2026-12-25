@@ -1,3 +1,4 @@
+import { EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -72,7 +73,13 @@ export const RehireDialog = ({
       : null;
   };
   const dateError = messageOf('date', t('rehire.date'));
-  const citizenError = messageOf('citizenId', t('rehire.citizenId'));
+  // L1c: an erased number is asked for with its own sentence.
+  const isCitizenIdMissing = messages.some(
+    ({ field, key }) => field === 'citizenId' && key === `error.${EApiErrorCode.FieldRequired}`,
+  );
+  const citizenError = isCitizenIdMissing
+    ? t('rehire.citizenIdErased')
+    : messageOf('citizenId', t('rehire.citizenId'));
   const resignedOn = formatIsoAsVnDate(employee.resignationDate ?? '');
 
   return (
