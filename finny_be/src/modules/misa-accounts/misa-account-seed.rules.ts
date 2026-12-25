@@ -12,11 +12,28 @@ const CODE_COLUMN = 0;
 const PARENT_COLUMN = 3;
 const MISA_COLUMN = 16;
 
-/**
- * QT-30 c: these answer to no old MISA account, nor do their children. An empty cell there does
- * not take the value of the parent.
- */
-const UNMATCHED_CODES = ['2295', '8212', '243', '347', '158', '171', '215', '337', '357', '412'];
+/** What QT-30 c says beside the files: it changed once since the lookup was loaded. */
+export interface IMisaLookupRules {
+  /**
+   * These answer to no old MISA account, nor do their children. An empty cell there does not take
+   * the value of the parent.
+   */
+  unmatchedCodes: readonly string[];
+  /** The Finny account of an old one, whatever the files say. */
+  exceptions: Readonly<Record<string, string>>;
+}
+
+/** As the merged migration `fin02_seed_misa_accounts` was generated: never changed. */
+export const MISA_RULES_SEEDED: IMisaLookupRules = {
+  unmatchedCodes: ['2295', '8212', '243', '347', '158', '171', '215', '337', '357', '412'],
+  exceptions: {},
+};
+
+/** After the review of 23/12/2026. 1368 and 3368 are locked: 1388 and 3388 take their entries. */
+export const MISA_RULES_2026_12_23: IMisaLookupRules = {
+  unmatchedCodes: [...MISA_RULES_SEEDED.unmatchedCodes, '3348', '3523', '521', '82112'],
+  exceptions: { '1368': '1388', '3368': '3388' },
+};
 
 /**
  * Issue #66: 6422 of Circular 133 is the whole group of administrative expenses, 6422 of Circular
@@ -48,22 +65,29 @@ const readChartRow = (row: string[]): IChartRow => {
 };
 
 /** The old MISA accounts a row answers to: its own cell, else the nearest parent's (QT-30 c). */
-const findMisaCodes = (row: IChartRow, chart: ReadonlyMap<string, IChartRow>): string[] => {
+const findMisaCodes = (
+  row: IChartRow,
+  chart: ReadonlyMap<string, IChartRow>,
+  rules: IMisaLookupRules,
+): string[] => {
   if (row.misaCodes.length > 0) return row.misaCodes;
-  if (UNMATCHED_CODES.includes(row.code)) return [];
+  if (rules.unmatchedCodes.includes(row.code)) return [];
   const parent = chart.get(row.parentCode);
-  return parent ? findMisaCodes(parent, chart) : [];
+  return parent ? findMisaCodes(parent, chart, rules) : [];
 };
 
 /** The Finny accounts a line may be posted to (QT-07, QT-64), by the old MISA account. */
-const groupByMisaCode = (rows: readonly IChartRow[]): Map<string, string[]> => {
-  const chart = new Map(rows.map((row) => [row.code, row]));
+const groupByMisaCode = (
+  rows: readonly IChartRow[],
+  chart: ReadonlyMap<string, IChartRow>,
+  rules: IMisaLookupRules,
+): Map<string, string[]> => {
   const parents = new Set(rows.map(({ parentCode }) => parentCode));
   const groups = new Map<string, string[]>();
   rows
     .filter(({ code }) => code === ALWAYS_POSTABLE_ACCOUNT_CODE || !parents.has(code))
     .forEach((row) =>
-      findMisaCodes(row, chart).forEach((misaCode) => {
+      findMisaCodes(row, chart, rules).forEach((misaCode) => {
         groups.set(misaCode, [...(groups.get(misaCode) ?? []), row.code]);
       }),
     );
@@ -84,14 +108,21 @@ const pickFinnyCode = (misaCode: string, candidates: readonly string[]): string 
 export const toSeedMisaAccounts = (
   misaRows: string[][],
   chartRows: string[][],
+  rules: IMisaLookupRules = MISA_RULES_SEEDED,
 ): ISeedMisaAccount[] => {
-  const groups = groupByMisaCode(chartRows.slice(1).map(readChartRow));
+  const rows = chartRows.slice(1).map(readChartRow);
+  const chart = new Map(rows.map((row) => [row.code, row]));
+  Object.values(rules.exceptions).forEach((finnyCode) => {
+    if (!chart.has(finnyCode)) throw new Error(`Account ${finnyCode} is not in the chart file`);
+  });
+  const groups = groupByMisaCode(rows, chart, rules);
   const seen = new Set<string>();
   return misaRows.slice(1).map((row) => {
     const code = cell(row, 0);
     if (seen.has(code)) throw new Error(`MISA account ${code} is written twice`);
     seen.add(code);
-    return { code, name: cell(row, 1), finnyCode: pickFinnyCode(code, groups.get(code) ?? []) };
+    const finnyCode = rules.exceptions[code] ?? pickFinnyCode(code, groups.get(code) ?? []);
+    return { code, name: cell(row, 1), finnyCode };
   });
 };
 
