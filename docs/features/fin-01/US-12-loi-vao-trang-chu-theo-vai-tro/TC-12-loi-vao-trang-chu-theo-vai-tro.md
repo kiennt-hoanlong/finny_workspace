@@ -1,4 +1,4 @@
-Last run: PENDING
+Last run: 2026-12-25 (PR 2: 12 case PASS; case của PR 3 đến 5 chưa chạy)
 Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
@@ -32,9 +32,9 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
-| H01 | Bước 6, Nhân sự | PR 2. t1323 đăng nhập | Trang chủ có đúng hai ô theo thứ tự Phòng ban, Nhân viên, tên và mô tả như ô cùng tên ở trang Hệ thống tổng quan; không có ô khác, không có câu 6b | PENDING | |
-| H02 | Bước 6, Nhân sự | PR 2. Nhân sự bấm ô Nhân viên, quay lại Trang chủ, bấm ô Phòng ban | Mở danh sách nhân viên, rồi danh sách phòng ban của pháp nhân đang làm việc | PENDING | |
-| H03 | Bước 6 | PR 2. Nhân sự đang ở danh sách nhân viên bấm mục Tổng quan của menu, rồi tải lại trang | Cả hai lần Trang chủ hiện hai ô như H01 | PENDING | |
+| H01 | Bước 6, Nhân sự | PR 2. t1323 đăng nhập | Trang chủ có đúng hai ô theo thứ tự Phòng ban, Nhân viên, tên và mô tả như ô cùng tên ở trang Hệ thống tổng quan; không có ô khác, không có câu 6b | PASS | artifacts/H01-buoc-1-hai-o-nhan-su.png |
+| H02 | Bước 6, Nhân sự | PR 2. Nhân sự bấm ô Nhân viên, quay lại Trang chủ, bấm ô Phòng ban | Mở danh sách nhân viên, rồi danh sách phòng ban của pháp nhân đang làm việc | PASS | artifacts/H02-buoc-1-mo-nhan-vien.png, artifacts/H02-buoc-2-mo-phong-ban.png |
+| H03 | Bước 6 | PR 2. Nhân sự đang ở danh sách nhân viên bấm mục Tổng quan của menu, rồi tải lại trang | Cả hai lần Trang chủ hiện hai ô như H01 | PASS | artifacts/H03-buoc-2-tai-lai-trang.png |
 | H04 | Bước 6, Xem báo cáo | PR 3. t1324 đăng nhập | Đúng hai ô theo thứ tự Kế toán, Danh mục; không có ô Người dùng, Pháp nhân, Kết nối, Nhân viên, Phòng ban, Nhật ký truy cập, Báo cáo ngoại lệ, Bút toán nháp, Đối soát | PENDING | |
 | H05 | FIN-02 2.3 dòng 16 | PR 3. Xem báo cáo bấm ô Kế toán, quay lại Trang chủ, bấm ô Danh mục | Mở trang Tổng hợp của nhóm Kế toán, rồi trang Lối vào Danh mục | PENDING | |
 | H06 | Bước 6, Quản trị | PR 4. t1316 đăng nhập | Đúng hai ô theo thứ tự Người dùng, Pháp nhân, tên và mô tả như ở trang Hệ thống tổng quan; không có ô Kết nối (chưa có màn hình, #113), Danh mục, Nhân viên, Phòng ban (#114) | PENDING | |
@@ -42,13 +42,13 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 | H08 | Bước 6, nhiều vai trò | PR 5. t1325 đăng nhập | Đúng bốn ô, mỗi ô một lần, theo thứ tự menu: Bút toán nháp, Đối soát, Phòng ban, Nhân viên; không có ô Kế toán, Danh mục | PENDING | |
 | H09 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân có 3 bút toán Nháp, lượt đối soát gần nhất đã xong và còn 2 dòng chênh lệch chưa xử lý; t1325 mở Trang chủ rồi bấm từng ô kế toán | Ô Bút toán nháp ghi 3 bút toán; ô Đối soát ghi lượt gần nhất và 2 dòng chênh lệch, khớp trang Tổng hợp của nhóm Kế toán; bấm thì mở thẻ Bút toán nháp và đã hủy lọc sẵn Nháp, và Đối soát số dư | PENDING | |
 | H10 | Bước 6, Kế toán | PR 5. Người chỉ giữ Kế toán, rồi người chỉ giữ Kế toán trưởng, mở Trang chủ | Mỗi người thấy đúng hai ô Bút toán nháp, Đối soát; không có Nhân viên, Phòng ban, Danh mục dù vai trò có ô Xem ở đó | PENDING | |
-| E01 | QT-26 | PR 2. Người giữ Nhân sự ở Hoàn Long và Thủ quỹ ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Ở Mindra không có ô nào và hiện câu 6b với tên Mindra; về Hoàn Long hiện lại hai ô; không cần tải lại trang | PENDING | |
-| E02 | Bước 6, ô Xem | PR 2. Quản trị viên tắt ô Xem FIN-01-HR của vai trò Nhân sự; Nhân sự tải lại trang | Không còn ô Nhân viên, Phòng ban | PENDING | |
-| E03 | 4.3, 3c | PR 2. Pháp nhân đang làm việc đang ngừng hoạt động; Nhân sự mở Trang chủ | Hai ô vẫn hiện và mở được màn hình để xem; câu báo 3c như trước | PENDING | |
-| E04 | 6b | PR 2. t0 (Thủ quỹ) đăng nhập | Không có ô nào, không có vùng lưới trống, không báo lỗi; câu 6b nửa đầu như trước | PENDING | |
-| E05 | Bước 6, Tổng giám đốc | PR 2. Tổng giám đốc mở Trang chủ; rồi người giữ Tổng giám đốc và Nhân sự mở Trang chủ | Tổng giám đốc: không có ô nào, trang không lỗi (ô riêng ngoài phạm vi); người giữ thêm Nhân sự: hai ô Phòng ban, Nhân viên | PENDING | |
-| E06 | Bước 6, dòng cuối | PR 2. Test của khung: một nguồn ô ngoài bảng vai trò trả ô có số 2 cho người không giữ vai trò nào có ô; rồi nguồn đó trả không có ô (số bằng 0) | Số 2: ô hiện kèm số, ở vị trí đã khai trong thứ tự chung; số 0: không có ô; bảng ô theo vai trò không phải sửa | PENDING | |
-| E07 | NFR ngôn ngữ | PR 2. Nhân sự đổi sang tiếng Anh ở Trang chủ | Tên và mô tả hai ô bằng tiếng Anh, thứ tự không đổi | PENDING | |
+| E01 | QT-26 | PR 2. Người giữ Nhân sự ở Hoàn Long và Thủ quỹ ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Ở Mindra không có ô nào và hiện câu 6b với tên Mindra; về Hoàn Long hiện lại hai ô; không cần tải lại trang | PASS | artifacts/E01-buoc-1-sang-mindra.png, artifacts/E01-buoc-2-ve-hoan-long.png |
+| E02 | Bước 6, ô Xem | PR 2. Quản trị viên tắt ô Xem FIN-01-HR của vai trò Nhân sự; Nhân sự tải lại trang | Không còn ô Nhân viên, Phòng ban | PASS | artifacts/E02-buoc-1-tat-o-xem.png |
+| E03 | 4.3, 3c | PR 2. Pháp nhân đang làm việc đang ngừng hoạt động; Nhân sự mở Trang chủ | Hai ô vẫn hiện và mở được màn hình để xem; câu báo 3c như trước | PASS | artifacts/E03-buoc-1-phap-nhan-ngung-hoat-dong.png |
+| E04 | 6b | PR 2. t0 (Thủ quỹ) đăng nhập | Không có ô nào, không có vùng lưới trống, không báo lỗi; câu 6b nửa đầu như trước | PASS | artifacts/E04-buoc-1-thu-quy.png |
+| E05 | Bước 6, Tổng giám đốc | PR 2. Tổng giám đốc mở Trang chủ; rồi người giữ Tổng giám đốc và Nhân sự mở Trang chủ | Tổng giám đốc: không có ô nào, trang không lỗi (ô riêng ngoài phạm vi); người giữ thêm Nhân sự: hai ô Phòng ban, Nhân viên | PASS | artifacts/E05-buoc-1-tong-giam-doc.png, artifacts/E05-buoc-2-tong-giam-doc-va-nhan-su.png |
+| E06 | Bước 6, dòng cuối | PR 2. Test của khung: một nguồn ô ngoài bảng vai trò trả ô có số 2 cho người không giữ vai trò nào có ô; rồi nguồn đó trả không có ô (số bằng 0) | Số 2: ô hiện kèm số, ở vị trí đã khai trong thứ tự chung; số 0: không có ô; bảng ô theo vai trò không phải sửa | PASS | |
+| E07 | NFR ngôn ngữ | PR 2. Nhân sự đổi sang tiếng Anh ở Trang chủ | Tên và mô tả hai ô bằng tiếng Anh, thứ tự không đổi | PASS | artifacts/E07-buoc-1-tieng-anh.png |
 | E08 | Bước 6, ô Xem | PR 3. Quản trị viên tắt ô Xem FIN-13 của vai trò Xem báo cáo; t1324 tải lại trang | Chỉ còn ô Danh mục | PENDING | |
 | E09 | FIN-02 2.3 dòng 16 | PR 3. Vai trò Xem báo cáo bị tắt ô Xem FIN-02, còn ô Xem FIN-03; t1324 tải lại trang | Vẫn có ô Danh mục | PENDING | |
 | E10 | FIN-02 2.3 dòng 16 | PR 3. Vai trò Xem báo cáo bị tắt cả ô Xem FIN-02 và FIN-03; t1324 tải lại trang | Không còn ô Danh mục; còn ô Kế toán | PENDING | |
@@ -60,8 +60,19 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 | E16 | Figma 736:362217 | PR 5. t1325 mở Trang chủ ở cửa sổ rộng 1440, rồi rộng 390 | Rộng: ba ô một hàng, ô thứ tư xuống hàng sau; hẹp: mỗi hàng một ô; không ô nào bị cắt chữ | PENDING | |
 | E17 | QT-26 | PR 5. Kế toán trưởng ở hai pháp nhân có số bút toán Nháp khác nhau, chuyển pháp nhân tại Trang chủ | Số trong hai ô đổi theo pháp nhân mới, không cần tải lại trang | PENDING | |
 | E18 | Bước 6, ô Xem | PR 5. Quản trị viên tắt ô Xem FIN-13 của Kế toán trưởng; t1325 tải lại trang | Chỉ còn Phòng ban, Nhân viên; Trang chủ không hỏi số liệu Tổng hợp và không báo lỗi | PENDING | |
-| R01 | Bước 6, phụ thuộc | PR 2. Máy chủ trả lỗi 500 khi Trang chủ của Nhân sự đọc vai trò; máy chủ chạy lại, người dùng bấm Thử lại | Lúc lỗi: báo lỗi chung có nút Thử lại và mã yêu cầu, không hiện ô nào; sau Thử lại: hai ô như H01 | PENDING | |
-| R02 | Bước 6, phụ thuộc | PR 2. Câu trả lời về vai trò của Nhân sự đến chậm 3 giây | Trong lúc chờ hiện khung chờ, không hiện ô và không hiện câu 6b; có trả lời thì hiện hai ô | PENDING | |
+| R01 | Bước 6, phụ thuộc | PR 2. Máy chủ trả lỗi 500 khi Trang chủ của Nhân sự đọc vai trò; máy chủ chạy lại, người dùng bấm Thử lại | Lúc lỗi: báo lỗi chung có nút Thử lại và mã yêu cầu, không hiện ô nào; sau Thử lại: hai ô như H01 | PASS | |
+| R02 | Bước 6, phụ thuộc | PR 2. Câu trả lời về vai trò của Nhân sự đến chậm 3 giây | Trong lúc chờ hiện khung chờ, không hiện ô và không hiện câu 6b; có trả lời thì hiện hai ô | PASS | |
 | R03 | QT-30 a | PR 3. Xem báo cáo gõ thẳng địa chỉ danh sách người dùng, rồi danh sách nhân viên | Cả hai hiện trang từ chối, không lộ dữ liệu; gọi thẳng API của hai danh sách thì nhận 403 | PENDING | |
 | R04 | FIN-13 4.7, phụ thuộc | PR 5. Máy chủ trả lỗi 500 cho số liệu Tổng hợp khi t1325 mở Trang chủ; máy chủ chạy lại, người dùng bấm Thử lại | Lúc lỗi: ô Phòng ban, Nhân viên vẫn hiện; chỗ hai ô kế toán báo lỗi có nút Thử lại, không hiện số 0; sau Thử lại: đủ bốn ô | PENDING | |
 | R05 | QT-33 d | PR 5. Ô Xem FIN-13 của Kế toán trưởng vừa bị tắt, t1325 chưa tải lại trang, bấm mục Tổng quan (máy chủ từ chối số liệu bằng 403) | Không hiện hai ô kế toán, không báo lỗi hệ thống; ô Phòng ban, Nhân viên vẫn hiện | PENDING | |
+
+## Ảnh chụp
+
+- artifacts/truoc-trang-chu-nhan-su.png, artifacts/truoc-trang-chu-xem-bao-cao.png, artifacts/truoc-trang-chu-quan-tri.png, artifacts/truoc-trang-chu-nhan-su-ke-toan-truong.png: Trang chủ trước khi làm story, không có ô nào.
+- artifacts/kich-thuoc-1440.png: cửa sổ rộng 1440, hai ô nằm trên lưới ba cột.
+- artifacts/kich-thuoc-390.png: cửa sổ rộng 390, mỗi hàng một ô.
+
+## Ghi chú kết quả
+
+- E02, E03: ô quyền và trạng thái pháp nhân đổi thẳng trong database của máy phát triển rồi trả về như cũ, không qua màn hình quản trị.
+- E06, R01, R02: chạy bằng test của frontend với máy chủ giả lập, theo ghi chú ở đầu file.

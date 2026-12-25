@@ -41,12 +41,13 @@ Vai trò chưa tới lượt thấy Trang chủ y như hiện nay: không có ô
   - *Đề xuất: đọc vai trò từ `GET /me/profile` đã có* (`roles` theo từng pháp nhân), lọc theo pháp nhân đang làm việc. Không đổi API, bốn PR chỉ frontend. Giá phải trả: Trang chủ thêm một yêu cầu đọc cả hồ sơ, và có trạng thái chờ, lỗi (R01, R02). Nguồn vai trò nằm sau một hook `useWorkingRoles()`: chuyển sang cách thứ hai chỉ sửa hook này.
   - Cả hai cách dùng vai trò vẫn lệch đặc tả khi ma trận bị sửa: bảng vai trò → ô là bảng tĩnh, nên vai trò được bật thêm ô Xem không tự có ô mới (câu hỏi 6 của story); người giữ hai vai trò mà ô Xem của vai trò có dòng ô bị tắt, vai trò kia còn ô Xem đó, thì ô vẫn hiện (vẫn mở được màn hình). Muốn đúng tuyệt đối phải gửi ô quyền theo từng vai trò về trình duyệt; chưa làm.
 - **Một ô hiện khi đủ ba điều kiện**: vai trò có dòng ô đó, phiên có ô Xem của màn hình đích, màn hình đã có. Ô chỉ là lối tắt; quyền vẫn do màn hình đích và máy chủ kiểm (đã có từ US-03, R03 kiểm lại).
+- **Tên kiểu của mã ô là `THomeTileId`**, hằng là `EHomeTileId`: lint của frontend bắt type alias có tiền tố `T`. `HOME_TILE_ORDER` ở PR 2 chỉ có mã đã dùng và `PendingApprovals`; PR 3 đến 5 chèn mã của mình.
 - **Thứ tự ô nằm ở một mảng** `HOME_TILE_ORDER`: Kế toán, Bút toán nháp, Đối soát, Danh mục, Người dùng, Pháp nhân, Phòng ban, Nhân viên, Đề nghị chờ tôi duyệt. BA chốt ở #115: xếp theo thứ tự menu đang có, cả với người giữ nhiều vai trò.
 - **Khai báo một ô có số từ feature khác (TASK-1319)**: feature viết một hook trả `IHomeTile | null` (`null` khi số bằng 0), Trang chủ thêm một dòng. Không đụng bảng ô theo vai trò. Mã `EHomeTileId.PendingApprovals` và vị trí cuối đã khai từ PR 2.
 
   ```tsx
   // constants/home-tiles.ts
-  export interface IHomeTile { id: EHomeTileId; title: string; figure?: string; description?: string; to: string }
+  export interface IHomeTile { id: THomeTileId; title: string; figure?: string; description?: string; to: string }
 
   // features/<feature của TASK-1319>/use-pending-approvals-home-tile.ts
   export const usePendingApprovalsHomeTile = (): IHomeTile | null => {
