@@ -5,12 +5,12 @@
  */
 export type TSeedRowState = 'OLD' | 'NEW' | 'EDITED';
 
-type TCell = string | number | boolean | null;
+export type TSeedCell = string | number | boolean | null;
 
 export const getSeedRowState = <TName extends string>(
-  current: Readonly<Record<NoInfer<TName>, TCell>>,
-  before: Readonly<Record<NoInfer<TName>, TCell>>,
-  after: Readonly<Record<TName, TCell>>,
+  current: Readonly<Record<NoInfer<TName>, TSeedCell>>,
+  before: Readonly<Record<NoInfer<TName>, TSeedCell>>,
+  after: Readonly<Record<TName, TSeedCell>>,
 ): TSeedRowState => {
   const names = Object.keys(after) as TName[];
   if (names.every((name) => current[name] === after[name])) return 'NEW';

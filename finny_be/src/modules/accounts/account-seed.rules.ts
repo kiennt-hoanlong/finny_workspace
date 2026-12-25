@@ -42,7 +42,7 @@ const TYPE_WORDS: Readonly<Record<string, EAccountType>> = {
   'Xác định kết quả kinh doanh': EAccountType.Result,
 };
 
-const BALANCE_WORDS: Readonly<Record<string, EBalanceNature>> = {
+export const BALANCE_WORDS: Readonly<Record<string, EBalanceNature>> = {
   'Dư Nợ': EBalanceNature.Debit,
   'Dư Có': EBalanceNature.Credit,
   'Lưỡng tính': EBalanceNature.Both,
@@ -54,13 +54,13 @@ const CONTROL_WORDS: Readonly<Record<string, EManualControlLevel>> = {
   Chặn: EManualControlLevel.Blocked,
 };
 
-const TERM_SPLIT_WORDS: Readonly<Record<string, EAccountTermSplit>> = {
+export const TERM_SPLIT_WORDS: Readonly<Record<string, EAccountTermSplit>> = {
   'Không tách': EAccountTermSplit.None,
   Tách: EAccountTermSplit.Split,
   'Tách, có Tương đương tiền': EAccountTermSplit.SplitWithCashEquivalent,
 };
 
-const DUE_DATE_WORDS: Readonly<Record<string, EAccountDueDateSource | null>> = {
+export const DUE_DATE_WORDS: Readonly<Record<string, EAccountDueDateSource | null>> = {
   '': null,
   'Hạn thanh toán, tự tính theo số ngày Phải thu': EAccountDueDateSource.PaymentTermReceivable,
   'Hạn thanh toán, tự tính theo số ngày Phải trả': EAccountDueDateSource.PaymentTermPayable,
@@ -74,6 +74,10 @@ const YES_NO: Readonly<Record<string, boolean>> = { Có: true, Không: false };
 
 /** Columns 7 to 13 of the file, in the order of `ACCOUNT_TRACKING_FIELDS`. */
 const FIRST_TRACKING_COLUMN = 6;
+
+/** The word the file writes for `value`: how a value is named to whoever runs the seed update. */
+export const toSeedWord = <T>(words: Readonly<Record<string, T>>, value: T): string =>
+  Object.entries(words).find(([, known]) => known === value)?.[0] ?? String(value);
 
 /** RFC 4180: a quoted field may hold commas, line ends and doubled quotes. */
 export const parseCsv = (text: string): string[][] => {
