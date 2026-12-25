@@ -144,6 +144,7 @@
     "done": "Unlocked the account of {{name}}. The temporary password was sent to {{email}}",
     "notMailed": "Unlocked the account of {{name}}. The temporary password could not be sent to {{email}}. Use Issue temporary password",
     "resigned": "This person has resigned. Ask someone holding the HR role to record their return to work first",
+    "byDocumentOnly": "This account was locked in an emergency by the CEO. It can only be unlocked by a document signed by the CEO",
     "resignation": "Record {{code}} at {{company}}: resigned from {{date}}."
   },
   "removeTempLock": {

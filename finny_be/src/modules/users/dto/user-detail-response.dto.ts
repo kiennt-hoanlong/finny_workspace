@@ -26,6 +26,11 @@ class UserActionsResponseDto implements IUserActions {
   @ApiProperty()
   canUnlock!: boolean;
 
+  @ApiProperty({
+    description: 'Instead of `canUnlock` on an account locked in an emergency (UC 4.5, M1b)',
+  })
+  isUnlockByDocumentOnly!: boolean;
+
   @ApiProperty()
   canRemoveTempLock!: boolean;
 

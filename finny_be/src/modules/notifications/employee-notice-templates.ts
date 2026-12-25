@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formatDay } from '../../common/rules/calendar';
 import { IMailMessage } from '../../mail/mail-transport';
 import {
   ENotificationKind,
@@ -15,12 +16,6 @@ type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
 
 const isoMoment = z.iso.datetime();
 const calendarDay = z.iso.date();
-
-/** `20/01/2027`. */
-export const formatDay = (day: string): string => {
-  const [year, month, date] = day.split('-');
-  return `${date}/${month}/${year}`;
-};
 
 /** The day after a calendar day, `21/01/2027` for `2027-01-20`. */
 const formatNextDay = (day: string): string => {

@@ -36,6 +36,7 @@ const NO_ACTIONS: IUserActions = {
   canReissuePassword: false,
   canLock: false,
   canUnlock: false,
+  isUnlockByDocumentOnly: false,
   canRemoveTempLock: false,
   canEmergencyLock: false,
   canEndSessions: false,
@@ -722,6 +723,75 @@ describe('UserDetail', () => {
         dialog.getByText('Hồ sơ NV021 tại Mindra: nghỉ việc từ 12/01/2027.'),
       ).toBeInTheDocument();
       expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
+    });
+  });
+
+  describe('an account locked in an emergency (M1b, QT-10a e)', () => {
+    const BY_DOCUMENT =
+      'Tài khoản này do Tổng giám đốc khóa khẩn. Chỉ mở được theo văn bản của Tổng giám đốc';
+    const lockedInEmergency = withActions(
+      { canEdit: true, isUnlockByDocumentOnly: true },
+      { status: EUserAccountStatus.Locked },
+    );
+
+    it('says who locked it and what opens it, where "Mở khóa" would be (H27)', async () => {
+      await renderAccount(lockedInEmergency);
+
+      expect(screen.getByText(BY_DOCUMENT)).toBeInTheDocument();
+      expect(actionNames()).toEqual(['Sửa']);
+    });
+
+    it('says so in English too (H29)', async () => {
+      server.use(http.get('*/api/backend/users/:id', () => HttpResponse.json(lockedInEmergency)));
+      renderWithProviders(<AccountPage />, { locale: 'en' });
+
+      expect(
+        await screen.findByText(
+          'This account was locked in an emergency by the CEO. It can only be unlocked by a document signed by the CEO',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the sentence on the page and out of "…", which offers no unlock (E17)', async () => {
+      await renderAccount({
+        ...lockedInEmergency,
+        actions: { ...lockedInEmergency.actions, canEndSessions: true },
+      });
+      const [phone] = screen.getAllByRole('button', { name: 'Thao tác khác' });
+      await userEvent.click(phone as HTMLElement);
+
+      const menu = screen.getByRole('menu');
+      expect(within(menu).queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
+      expect(within(menu).queryByRole('menuitem', { name: 'Mở khóa' })).not.toBeInTheDocument();
+      expect(screen.getByText(BY_DOCUMENT)).toBeInTheDocument();
+    });
+
+    it('does not say it of an account locked by hand (H28), nor to someone who only views (E10)', async () => {
+      const view = await renderAccount(
+        withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }),
+      );
+      expect(screen.queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
+      view.unmount();
+
+      await renderAccount(withActions({}, { status: EUserAccountStatus.Locked }));
+      expect(screen.queryByText(BY_DOCUMENT)).not.toBeInTheDocument();
+    });
+
+    it('closes the dialog of a page opened before the lock, says it changed and reads it again (E11)', async () => {
+      answerAction('unlock', () => refuse(EApiErrorCode.UserEmergencyLocked));
+      const { setAccount } = await renderAccount(
+        withActions({ canUnlock: true }, { status: EUserAccountStatus.Locked }),
+      );
+      await press('Mở khóa');
+      setAccount(lockedInEmergency);
+      await confirmWith('password123', 'Mở khóa');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại',
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await screen.findByText(BY_DOCUMENT)).toBeInTheDocument();
+      expect(actionNames()).toEqual(['Sửa']);
     });
   });
 

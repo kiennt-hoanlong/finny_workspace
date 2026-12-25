@@ -144,6 +144,7 @@
     "done": "Đã mở khóa tài khoản {{name}}. Mật khẩu tạm đã gửi tới {{email}}",
     "notMailed": "Đã mở khóa tài khoản {{name}}. Chưa gửi được mật khẩu tạm tới {{email}}. Hãy bấm Cấp mật khẩu tạm",
     "resigned": "Người này đã nghỉ việc. Hãy nhờ người giữ vai trò Nhân sự ghi nhận làm việc lại trước",
+    "byDocumentOnly": "Tài khoản này do Tổng giám đốc khóa khẩn. Chỉ mở được theo văn bản của Tổng giám đốc",
     "resignation": "Hồ sơ {{code}} tại {{company}}: nghỉ việc từ {{date}}."
   },
   "removeTempLock": {
