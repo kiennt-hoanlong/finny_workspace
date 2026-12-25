@@ -37,7 +37,7 @@ user_story:
 
 ## Open questions for PO
 
-1. **(non-blocking, cần chủ dự án duyệt trước /work) Lấy vai trò tại pháp nhân đang làm việc từ đâu?**
+1. **(đã chốt 25/12/2026, chủ dự án duyệt plan) Lấy vai trò tại pháp nhân đang làm việc từ đâu? Đọc từ GET /me/profile.**
    Why it matters: đặc tả chia ô theo vai trò, còn phiên chỉ có ô quyền; suy từ ô quyền thì sai ngay với ma trận nạp sẵn (xem plan.md, mục Quyết định kỹ thuật).
    Best guess: đọc từ GET /me/profile đã có, không đổi API. Cách thay thế là thêm danh sách vai trò vào phiên: gọn hơn nhưng đổi hợp đồng API và đụng tệp hai session khác đang sửa.
 
@@ -49,11 +49,11 @@ user_story:
 
 5. **(đã trả lời 25/12/2026, cùng issue #115) Thứ tự ô của người giữ nhiều vai trò.** Theo thứ tự menu. Dev áp dụng theo menu bên trái: Kế toán, Bút toán nháp, Đối soát, Danh mục, rồi Người dùng, Pháp nhân, Phòng ban, Nhân viên. TASK-1325 không yêu cầu thứ tự riêng.
 
-6. **(non-blocking, chưa có issue) Vai trò không có dòng ô ở bước 6 (Thủ quỹ, Người lập phiếu, Quản lý) được quản trị viên bật thêm ô Xem thì Trang chủ hiện gì?**
+6. **(non-blocking, issue #122 ở finny-tai-lieu-ba) Vai trò không có dòng ô ở bước 6 (Thủ quỹ, Người lập phiếu, Quản lý) được quản trị viên bật thêm ô Xem thì Trang chủ hiện gì?**
    Why it matters: khi đó câu 6b không còn đúng mà bước 6 không có dòng nào cho vai trò này; Trang chủ sẽ trống như của Tổng giám đốc hiện nay.
    Best guess: không hiện ô nào; người dùng vào màn hình qua menu bên trái.
 
-7. **(non-blocking, chưa có issue) Ô không có số trên Trang chủ hiện những gì, và Trang chủ có khung thông tin pháp nhân như khung 736:362217 không?**
+7. **(non-blocking, issue #123 ở finny-tai-lieu-ba) Ô không có số trên Trang chủ hiện những gì, và Trang chủ có khung thông tin pháp nhân như khung 736:362217 không?**
    Why it matters: Figma chỉ vẽ ô có số; ô Nhân viên, Phòng ban, Người dùng, Pháp nhân, Kế toán, Danh mục chưa có mẫu và chưa có chữ mô tả riêng.
    Best guess: ô dùng lại tên và mô tả đã có ở trang Hệ thống tổng quan; ô Kế toán, Danh mục chỉ có tên; không thêm khung thông tin pháp nhân, giữ tiêu đề Trang chủ hiện có.
 

@@ -35,7 +35,7 @@ Vai trò chưa tới lượt thấy Trang chủ y như hiện nay: không có ô
 
 ## Quyết định kỹ thuật
 
-- **Nguồn vai trò (cần chủ dự án duyệt trước /work).** Phiên chỉ có các ô quyền, còn đặc tả chia ô theo vai trò. Ba cách:
+- **Nguồn vai trò (chủ dự án duyệt ngày 25/12/2026: cách thứ ba).** Phiên chỉ có các ô quyền, còn đặc tả chia ô theo vai trò. Ba cách:
   - *Suy từ ô quyền*: sai ngay với ma trận nạp sẵn. Kế toán trưởng có Xem FIN-01-HR như Nhân sự, nên không phân biệt được Kế toán trưởng với Nhân sự + Kế toán trưởng (TASK-1325). Kế toán và Xem báo cáo cùng có Xem FIN-13 mà ô khác nhau (TASK-1324). Người lập phiếu có Xem FIN-02 như Xem báo cáo mà không có ô Danh mục. Dùng ô ghi (Tạo FIN-13, Tạo FIN-01-HR) để đoán vai trò thì khớp ma trận nạp sẵn nhưng sai khi quản trị viên bật, tắt một ô ghi, và sai với Xem báo cáo + Kế toán. `isAdministrator` là "Quản trị ở pháp nhân bất kỳ", sai cho E12.
   - *Thêm danh sách vai trò vào phiên*: đúng, vai trò và quyền đổi cùng lúc, không thêm yêu cầu. Nhưng đổi hợp đồng API, sửa `packages/shared/src/auth.ts` và `auth.service.ts` mà TASK-1313, TASK-1317 đang sửa (xung đột), PR 2 thành backend lẫn frontend và phải chạy e2e của auth.
   - *Đề xuất: đọc vai trò từ `GET /me/profile` đã có* (`roles` theo từng pháp nhân), lọc theo pháp nhân đang làm việc. Không đổi API, bốn PR chỉ frontend. Giá phải trả: Trang chủ thêm một yêu cầu đọc cả hồ sơ, và có trạng thái chờ, lỗi (R01, R02). Nguồn vai trò nằm sau một hook `useWorkingRoles()`: chuyển sang cách thứ hai chỉ sửa hook này.
@@ -66,4 +66,4 @@ Vai trò chưa tới lượt thấy Trang chủ y như hiện nay: không có ô
 
 ## Câu hỏi đang mở
 
-BA đã trả lời issue #113, #114, #115 ngày 25/12/2026, đều theo đề xuất của dev: ô chưa có màn hình thì không hiện (mọi vai trò), Quản trị chỉ có các ô đã liệt kê, thứ tự theo menu đang có. Còn hai câu chưa có issue (vai trò không có dòng ô được bật thêm ô Xem; ô không có số và khung thông tin pháp nhân), ghi ở story, không chặn việc làm.
+BA đã trả lời issue #113, #114, #115 ngày 25/12/2026, đều theo đề xuất của dev: ô chưa có màn hình thì không hiện (mọi vai trò), Quản trị chỉ có các ô đã liệt kê, thứ tự theo menu đang có. Hai câu còn mở, không chặn việc làm: #122 (vai trò không có dòng ô được bật thêm ô Xem), #123 (ô không có số và khung thông tin pháp nhân).
