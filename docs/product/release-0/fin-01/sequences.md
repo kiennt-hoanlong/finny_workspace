@@ -280,18 +280,23 @@ sequenceDiagram
 
     rect rgba(128,128,128,0.12)
     Note over QT,X: Mở khóa
-    QT->>F: Bấm Mở khóa, nhập lại mật khẩu của mình (QT-03b)
-    alt Chủ tài khoản đã nghỉ việc (M1a)
-        F-->>QT: Không mở, Nhân sự phải ghi nhận làm việc lại trước
-    else Mở được
-        F->>F: Về Đang hoạt động, xóa khóa tạm và số lần sai, ghi nhật ký
-        F->>M: Gửi mật khẩu tạm mới (QT-04)
-        M-->>X: Mật khẩu tạm
+    QT->>F: Mở trang chi tiết của tài khoản Đã khóa
+    alt Tài khoản bị khóa khẩn (M1b)
+        F-->>QT: Không có nút Mở khóa, chỗ đó hiện chữ xám: chỉ mở được theo văn bản của Tổng giám đốc
+    else Không bị khóa khẩn
+        QT->>F: Bấm Mở khóa, nhập lại mật khẩu của mình (QT-03b)
+        alt Chủ tài khoản đã nghỉ việc (M1a)
+            F-->>QT: Không mở, Nhân sự phải ghi nhận làm việc lại trước
+        else Mở được
+            F->>F: Về Đang hoạt động, xóa khóa tạm và số lần sai, ghi nhật ký
+            F->>M: Gửi mật khẩu tạm mới (QT-04)
+            M-->>X: Mật khẩu tạm
+        end
     end
     end
 ```
 
-Tài khoản bị khóa khẩn chỉ mở lại được bởi một quản trị viên khác. Không còn quản trị viên nào thì theo lệnh khôi phục (QT-48). Hệ thống tự khóa khi nghỉ việc ở biểu đồ 10.
+Tài khoản bị khóa khẩn không mở được trên màn hình, kể cả bởi một quản trị viên khác: chỉ mở theo văn bản do Tổng giám đốc ký, bằng lệnh quản trị dựng sẵn (QT-10a e, QT-48, QT-48a). Hệ thống tự khóa khi nghỉ việc ở biểu đồ 10.
 
 ## 7. Gán và gỡ vai trò
 
@@ -959,22 +964,34 @@ sequenceDiagram
     end
 
     rect rgba(128,128,128,0.12)
-    Note over TGD,TGDs: Lệnh khôi phục (QT-48)
-    Note over TGD: Khi mọi quản trị viên của một công ty không đăng nhập được,<br/>hoặc cần gán vai trò Tổng giám đốc
-    TGD->>DEV: Văn bản giấy đã ký: số, ngày, việc, lý do, người được giao
-    DEV->>F: Chạy lệnh, nhập họ tên người chạy, số và ngày văn bản
-    alt Số văn bản đã dùng
-        F-->>DEV: Lệnh dừng
-    else Người chạy là người được giao, hoặc đang giữ vai trò trên Finny
-        F-->>DEV: Lệnh dừng (QT-48b)
+    Note over TGD,TGDs: Lệnh quản trị dựng sẵn (QT-48, Bảng 3.4)
+    Note over TGD: Khi mọi quản trị viên của một pháp nhân không đăng nhập được,<br/>cần gán vai trò Tổng giám đốc, hoặc cần mở khóa tài khoản bị khóa khẩn
+    TGD->>DEV: Văn bản giấy đã ký: số, ngày, việc, lý do, người được giao, các pháp nhân
+    DEV->>F: Chạy lệnh, nhập họ tên người chạy, họ tên người ký, số và ngày văn bản,<br/>việc cần làm, email người được giao, các pháp nhân
+    alt Thiếu thông tin bắt buộc (3a)
+        F-->>DEV: Câu nêu đúng trường thiếu, không đổi gì
+    else Người chạy lệnh hoặc người ký là người được giao (3b)
+        F-->>DEV: Lệnh dừng, không đổi gì (QT-48b b)
+    else Số văn bản đã dùng (3c)
+        F-->>DEV: Lệnh dừng, không đổi gì
+    else Pháp nhân còn quản trị viên đang hoạt động khác và văn bản không ghi người đó quên mật khẩu hay vắng mặt dài (3d)
+        F-->>DEV: Lệnh dừng, hãy nhờ quản trị viên đó làm trên màn hình
+    else Pháp nhân không có trong hệ thống, hoặc người được giao đã nghỉ việc hay đã ghi ngày nghỉ việc (3f)
+        F-->>DEV: Lệnh dừng, không đổi gì
     else Hợp lệ
-        F->>F: Làm một trong năm việc của Bảng 3.4, có hiệu lực ngay
-        F->>F: Ghi nhật ký
+        F->>F: Làm việc ghi trong văn bản trong một lần lưu, có hiệu lực ngay.<br/>Mở khóa: về Đang hoạt động, kết thúc mọi phiên, xóa khóa tạm và số lần sai
+        F->>F: Ghi nhật ký kèm họ tên người chạy, số và ngày văn bản
+        opt Việc có cấp mật khẩu tạm (mở khóa, cấp lại mật khẩu tạm, giao quyền cho người chưa có tài khoản)
+            F->>M: Gửi mật khẩu tạm mới (QT-04)
+        end
         F->>L: Thông báo kiểm soát
         L-->>TGDs: Tin báo ngay
+        F-->>DEV: Câu kết quả theo việc (Bảng 3.4, bước 6)
     end
     end
 ```
+
+Khối lệnh quản trị vẽ lại ngày 2026-12-25 theo Bảng 3.4 của bản BA (commit `5f69317` của repo `finny-tai-lieu-ba`). Các nhánh 3a đến 3d và 3f áp dụng cho việc mở khóa; nhánh 3d không xét khi mở khóa tài khoản bị khóa khẩn (QT-48 d). Ngoại lệ 3e chỉ áp dụng cho giao quyền quản trị và gán vai trò Tổng giám đốc nên không vẽ. Số văn bản chỉ tính là đã dùng khi lệnh làm xong; lệnh dừng vì lỗi thì dùng lại được số đó (QT-48b c).
 
 ## 21. Xóa dữ liệu hết hạn và báo cáo cuối tháng
 
