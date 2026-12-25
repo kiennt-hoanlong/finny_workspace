@@ -35,6 +35,18 @@ const checkLastWorkingDay = (date: string | null): IApiFieldError[] => {
     : [];
 };
 
+/** N1a: the last working day is not before the hire date. A date already refused is not compared. */
+const checkDateOrder = (
+  { hireDate, resignationDate }: IPriorLeaverFieldsInput,
+  refused: IApiFieldError[],
+): IApiFieldError[] =>
+  hireDate &&
+  resignationDate &&
+  resignationDate < hireDate &&
+  !refused.some(({ field }) => field === 'hireDate' || field === 'resignationDate')
+    ? [fieldError('resignationDate', EApiErrorCode.ResignationBeforeHire)]
+    : [];
+
 /** 5b: the characters a code box takes; a blank code is a missing field (5a). */
 const checkCodeCharacters = (code: string): IApiFieldError[] =>
   !code || EMPLOYEE_CODE_PATTERN.test(code)
@@ -43,18 +55,21 @@ const checkCodeCharacters = (code: string): IApiFieldError[] =>
 
 /**
  * The record of someone who left before the group used Finny (UC 4.8, QT-43.8), every broken field
- * at once: 5a without the citizen id, 5b, 5g when a number is filled in, 5k and 5l.
+ * at once: 5a without the citizen id, 5b, 5g when a number is filled in, 5k, 5l and N1a.
  */
 export const checkPriorLeaverFields = (
   input: IPriorLeaverFieldsInput,
   today: string,
-): IApiFieldError[] => [
-  ...checkEmployeeFields({ ...input, userId: null, payrollAccount: null }, () => true, today, {
-    isCitizenIdRequired: false,
-  }),
-  ...checkCodeCharacters(input.code),
-  ...checkLastWorkingDay(input.resignationDate),
-];
+): IApiFieldError[] => {
+  const errors = [
+    ...checkEmployeeFields({ ...input, userId: null, payrollAccount: null }, () => true, today, {
+      isCitizenIdRequired: false,
+    }),
+    ...checkCodeCharacters(input.code),
+    ...checkLastWorkingDay(input.resignationDate),
+  ];
+  return [...errors, ...checkDateOrder(input, errors)];
+};
 
 /**
  * QT-43.8 d, g: a record added as a prior leaver goes without the citizen id, and without an

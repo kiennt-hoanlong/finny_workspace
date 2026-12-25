@@ -53,7 +53,7 @@ export class PriorLeaverWritesService {
     return this.reads.findOne(user, id);
   }
 
-  /** Bước 2: 5a, 5b, 5d, 5f, 5g, 5k and 5l. A field already refused is not looked up. */
+  /** Bước 2: 5a, 5b, 5d, 5f, 5g, 5k, 5l and N1a. A field already refused is not looked up. */
   private async assertValid(
     tx: Prisma.TransactionClient,
     companyId: string,

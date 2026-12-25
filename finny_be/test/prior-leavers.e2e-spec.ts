@@ -303,6 +303,13 @@ describe('Records of prior leavers (e2e)', () => {
       expect(fieldCodes(await add(overrides))).toEqual([expected]);
     });
 
+    it('refuses a last working day before the hire date, and saves nothing (R57, N1a)', async () => {
+      const reply = await add({ hireDate: '2026-12-01', resignationDate: '2026-11-30' });
+
+      expect(fieldCodes(reply)).toEqual(['resignationDate:RESIGNATION_BEFORE_HIRE']);
+      expect(await app.prisma.employee.count({ where: { isPriorLeaver: true } })).toBe(0);
+    });
+
     it('names the code and the company of a code already used, whatever its case (R43)', async () => {
       const reply = await add({ code: 'nv012' });
 

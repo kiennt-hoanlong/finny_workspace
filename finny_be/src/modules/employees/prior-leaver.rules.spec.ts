@@ -57,6 +57,24 @@ describe('checkPriorLeaverFields (UC 4.8, luồng QT-43.8 bước 2)', () => {
     expect(check({ hireDate: '1999-12-31' })).toEqual(['hireDate:EMPLOYEE_DATE_YEAR_INVALID']);
   });
 
+  it.each([
+    ['2026-11-29', []],
+    ['2026-11-30', []],
+    ['2026-12-01', ['resignationDate:RESIGNATION_BEFORE_HIRE']],
+  ])(
+    'answers a hire date of %s for a last working day of 2026-11-30 with %j (R57, N1a)',
+    (hireDate, errors) => {
+      expect(check({ hireDate, resignationDate: '2026-11-30' })).toEqual(errors);
+    },
+  );
+
+  it('does not compare a date already refused (R57)', () => {
+    expect(check({ hireDate: '1999-12-31', resignationDate: '1999-11-30' }).sort()).toEqual([
+      'hireDate:EMPLOYEE_DATE_YEAR_INVALID',
+      'resignationDate:EMPLOYEE_DATE_YEAR_INVALID',
+    ]);
+  });
+
   it('checks the format of a personal number that is filled in (R45)', () => {
     expect(
       check({
