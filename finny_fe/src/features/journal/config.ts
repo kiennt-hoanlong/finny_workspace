@@ -1,6 +1,11 @@
+import { EJournalEntryStatus } from '@finny/shared';
+
 import { APP_PATHS } from '@/constants';
 
 import type { EJournalEntryCopyKind } from '@finny/shared';
+
+/** The backend refuses the books to the user. */
+export const FORBIDDEN_STATUS = 403;
 
 /** The landing page of the "Kế toán" group. */
 export const ACCOUNTING_PATH = APP_PATHS.ledger;
@@ -39,6 +44,11 @@ const withQuery = (path: string, query: Record<string, string | undefined>): str
   );
   return given.length === 0 ? path : `${path}?${new URLSearchParams(given).toString()}`;
 };
+
+/** The tab "Bút toán nháp và đã hủy" with the status "Nháp" chosen (UC 4.7 bước 12). */
+export const DRAFT_ENTRIES_ONLY_PATH = withQuery(JOURNAL_DRAFTS_PATH, {
+  status: EJournalEntryStatus.Draft,
+});
 
 /** The page of one entry, whatever its status. `lineId`: the line to bring out. */
 export const journalEntryPath = (id: string, lineId?: string): string =>

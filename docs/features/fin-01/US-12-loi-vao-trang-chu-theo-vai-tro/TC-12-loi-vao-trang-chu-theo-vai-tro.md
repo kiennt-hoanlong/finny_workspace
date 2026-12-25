@@ -1,4 +1,4 @@
-Last run: 2026-12-25 (PR 4: 4 case mới PASS, chạy lại H01, H04, E04 PASS; case của PR 5 chưa chạy)
+Last run: 2026-12-25 (đủ 34 case PASS; ở PR 5 chạy lại H01, H04, H06, E04)
 Last synced: 2026-12-25
 
 <!-- Mode: Mixed -->
@@ -39,9 +39,9 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 | H05 | FIN-02 2.3 dòng 16 | PR 3. Xem báo cáo bấm ô Kế toán, quay lại Trang chủ, bấm ô Danh mục | Mở trang Tổng hợp của nhóm Kế toán, rồi trang Lối vào Danh mục | PASS | artifacts/H05-buoc-1-mo-ke-toan.png, artifacts/H05-buoc-2-mo-danh-muc.png |
 | H06 | Bước 6, Quản trị | PR 4. t1316 đăng nhập | Đúng hai ô theo thứ tự Người dùng, Pháp nhân, tên và mô tả như ở trang Hệ thống tổng quan; không có ô Kết nối (chưa có màn hình, #113), Danh mục, Nhân viên, Phòng ban (#114) | PASS | artifacts/H06-buoc-1-hai-o-quan-tri.png |
 | H07 | Bước 6, Quản trị | PR 4. Quản trị bấm ô Người dùng, quay lại Trang chủ, bấm ô Pháp nhân | Mở danh sách người dùng, rồi danh sách pháp nhân | PASS | artifacts/H07-buoc-1-mo-nguoi-dung.png, artifacts/H07-buoc-2-mo-phap-nhan.png |
-| H08 | Bước 6, nhiều vai trò | PR 5. t1325 đăng nhập | Đúng bốn ô, mỗi ô một lần, theo thứ tự menu: Bút toán nháp, Đối soát, Phòng ban, Nhân viên; không có ô Kế toán, Danh mục | PENDING | |
-| H09 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân có 3 bút toán Nháp, lượt đối soát gần nhất đã xong và còn 2 dòng chênh lệch chưa xử lý; t1325 mở Trang chủ rồi bấm từng ô kế toán | Ô Bút toán nháp ghi 3 bút toán; ô Đối soát ghi lượt gần nhất và 2 dòng chênh lệch, khớp trang Tổng hợp của nhóm Kế toán; bấm thì mở thẻ Bút toán nháp và đã hủy lọc sẵn Nháp, và Đối soát số dư | PENDING | |
-| H10 | Bước 6, Kế toán | PR 5. Người chỉ giữ Kế toán, rồi người chỉ giữ Kế toán trưởng, mở Trang chủ | Mỗi người thấy đúng hai ô Bút toán nháp, Đối soát; không có Nhân viên, Phòng ban, Danh mục dù vai trò có ô Xem ở đó | PENDING | |
+| H08 | Bước 6, nhiều vai trò | PR 5. t1325 đăng nhập | Đúng bốn ô, mỗi ô một lần, theo thứ tự menu: Bút toán nháp, Đối soát, Phòng ban, Nhân viên; không có ô Kế toán, Danh mục | PASS | artifacts/H08-buoc-1-bon-o.png |
+| H09 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân có 3 bút toán Nháp, lượt đối soát gần nhất đã xong và còn 2 dòng chênh lệch chưa xử lý; t1325 mở Trang chủ rồi bấm từng ô kế toán | Ô Bút toán nháp ghi 3 bút toán; ô Đối soát ghi lượt gần nhất và 2 dòng chênh lệch, khớp trang Tổng hợp của nhóm Kế toán; bấm thì mở thẻ Bút toán nháp và đã hủy lọc sẵn Nháp, và Đối soát số dư | PASS | artifacts/H09-buoc-1-mo-the-nhap.png, artifacts/H09-buoc-2-mo-doi-soat.png, artifacts/H09-buoc-3-trang-tong-hop.png |
+| H10 | Bước 6, Kế toán | PR 5. Người chỉ giữ Kế toán, rồi người chỉ giữ Kế toán trưởng, mở Trang chủ | Mỗi người thấy đúng hai ô Bút toán nháp, Đối soát; không có Nhân viên, Phòng ban, Danh mục dù vai trò có ô Xem ở đó | PASS | artifacts/H10-buoc-1-ke-toan.png, artifacts/H10-buoc-2-ke-toan-truong.png |
 | E01 | QT-26 | PR 2. Người giữ Nhân sự ở Hoàn Long và Thủ quỹ ở Mindra đang ở Trang chủ, chuyển sang Mindra rồi chuyển về | Ở Mindra không có ô nào và hiện câu 6b với tên Mindra; về Hoàn Long hiện lại hai ô; không cần tải lại trang | PASS | artifacts/E01-buoc-1-sang-mindra.png, artifacts/E01-buoc-2-ve-hoan-long.png |
 | E02 | Bước 6, ô Xem | PR 2. Quản trị viên tắt ô Xem FIN-01-HR của vai trò Nhân sự; Nhân sự tải lại trang | Không còn ô Nhân viên, Phòng ban | PASS | artifacts/E02-buoc-1-tat-o-xem.png |
 | E03 | 4.3, 3c | PR 2. Pháp nhân đang làm việc đang ngừng hoạt động; Nhân sự mở Trang chủ | Hai ô vẫn hiện và mở được màn hình để xem; câu báo 3c như trước | PASS | artifacts/E03-buoc-1-phap-nhan-ngung-hoat-dong.png |
@@ -55,17 +55,17 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 | E11 | 6b | PR 3. Người lập phiếu (có Xem FIN-02, FIN-03, không có dòng ô ở bước 6) mở Trang chủ | Không có ô Danh mục hay ô nào khác | PASS | artifacts/E11-buoc-1-nguoi-lap-phieu.png |
 | E12 | QT-26 | PR 4. Dựng thẳng trong database, vì QT-45.1 không cho gán trên màn hình: người giữ Quản trị ở Mindra và Nhân sự ở Hoàn Long, đang làm việc ở Hoàn Long | Chỉ hai ô Phòng ban, Nhân viên; không có ô Người dùng, Pháp nhân | PASS | artifacts/E12-buoc-1-quan-tri-o-phap-nhan-khac.png |
 | E13 | Bước 6, nhiều vai trò, #114 | PR 4. Dựng thẳng trong database, vì QT-45.1 không cho gán trên màn hình: người giữ Quản trị và Nhân sự ở cùng một pháp nhân mở Trang chủ | Bốn ô, mỗi ô một lần, theo thứ tự Người dùng, Pháp nhân, Phòng ban, Nhân viên | PASS | artifacts/E13-buoc-1-bon-o.png |
-| E14 | Bước 6, không trùng | PR 5. Người giữ cả Kế toán và Kế toán trưởng mở Trang chủ | Đúng hai ô Bút toán nháp, Đối soát, mỗi ô một lần | PENDING | |
-| E15 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân chưa có bút toán Nháp và chưa có lượt đối soát nào; Kế toán trưởng mở Trang chủ | Hai ô vẫn hiện: 0 bút toán; chưa có lượt đối soát, 0 dòng chênh lệch | PENDING | |
-| E16 | Figma 736:362217 | PR 5. t1325 mở Trang chủ ở cửa sổ rộng 1440, rồi rộng 390 | Rộng: ba ô một hàng, ô thứ tư xuống hàng sau; hẹp: mỗi hàng một ô; không ô nào bị cắt chữ | PENDING | |
-| E17 | QT-26 | PR 5. Kế toán trưởng ở hai pháp nhân có số bút toán Nháp khác nhau, chuyển pháp nhân tại Trang chủ | Số trong hai ô đổi theo pháp nhân mới, không cần tải lại trang | PENDING | |
-| E18 | Bước 6, ô Xem | PR 5. Quản trị viên tắt ô Xem FIN-13 của Kế toán trưởng; t1325 tải lại trang | Chỉ còn Phòng ban, Nhân viên; Trang chủ không hỏi số liệu Tổng hợp và không báo lỗi | PENDING | |
+| E14 | Bước 6, không trùng | PR 5. Người giữ cả Kế toán và Kế toán trưởng mở Trang chủ | Đúng hai ô Bút toán nháp, Đối soát, mỗi ô một lần | PASS | artifacts/E14-buoc-1-hai-vai-tro.png |
+| E15 | FIN-13 4.7 bước 12 | PR 5. Pháp nhân chưa có bút toán Nháp và chưa có lượt đối soát nào; Kế toán trưởng mở Trang chủ | Hai ô vẫn hiện: 0 bút toán; chưa có lượt đối soát, 0 dòng chênh lệch | PASS | artifacts/E15-buoc-1-chua-co-so-lieu.png |
+| E16 | Figma 736:362217 | PR 5. t1325 mở Trang chủ ở cửa sổ rộng 1440, rồi rộng 390 | Rộng: ba ô một hàng, ô thứ tư xuống hàng sau; hẹp: mỗi hàng một ô; không ô nào bị cắt chữ | PASS | artifacts/E16-buoc-1-rong-1440.png, artifacts/E16-buoc-2-rong-390.png |
+| E17 | QT-26 | PR 5. Kế toán trưởng ở hai pháp nhân có số bút toán Nháp khác nhau, chuyển pháp nhân tại Trang chủ | Số trong hai ô đổi theo pháp nhân mới, không cần tải lại trang | PASS | artifacts/E17-buoc-1-hoan-long.png, artifacts/E17-buoc-2-mindra.png |
+| E18 | Bước 6, ô Xem | PR 5. Quản trị viên tắt ô Xem FIN-13 của Kế toán trưởng; t1325 tải lại trang | Chỉ còn Phòng ban, Nhân viên; Trang chủ không hỏi số liệu Tổng hợp và không báo lỗi | PASS | artifacts/E18-buoc-1-tat-fin-13.png |
 | E19 | #122 | PR 3. Vai trò Quản lý được bật thêm ô Xem FIN-13; Quản lý tải lại trang | Không có ô nào, không có câu 6b; menu có mục Kế toán | PASS | artifacts/E19-buoc-1-quan-ly-them-fin-13.png |
 | R01 | Bước 6, phụ thuộc | PR 2. Máy chủ trả lỗi 500 khi Trang chủ của Nhân sự đọc vai trò; máy chủ chạy lại, người dùng bấm Thử lại | Lúc lỗi: báo lỗi chung có nút Thử lại và mã yêu cầu, không hiện ô nào; sau Thử lại: hai ô như H01 | PASS | |
 | R02 | Bước 6, phụ thuộc | PR 2. Câu trả lời về vai trò của Nhân sự đến chậm 3 giây | Trong lúc chờ hiện khung chờ, không hiện ô và không hiện câu 6b; có trả lời thì hiện hai ô | PASS | |
 | R03 | QT-30 a | PR 3. Xem báo cáo gõ thẳng địa chỉ danh sách người dùng, rồi danh sách nhân viên | Cả hai hiện trang từ chối, không lộ dữ liệu; gọi thẳng API của hai danh sách thì nhận 403 | PASS | artifacts/R03-tu-choi-employees.png, artifacts/R03-tu-choi-users.png |
-| R04 | FIN-13 4.7, phụ thuộc | PR 5. Máy chủ trả lỗi 500 cho số liệu Tổng hợp khi t1325 mở Trang chủ; máy chủ chạy lại, người dùng bấm Thử lại | Lúc lỗi: ô Phòng ban, Nhân viên vẫn hiện; chỗ hai ô kế toán báo lỗi có nút Thử lại, không hiện số 0; sau Thử lại: đủ bốn ô | PENDING | |
-| R05 | QT-33 d | PR 5. Ô Xem FIN-13 của Kế toán trưởng vừa bị tắt, t1325 chưa tải lại trang, bấm mục Tổng quan (máy chủ từ chối số liệu bằng 403) | Không hiện hai ô kế toán, không báo lỗi hệ thống; ô Phòng ban, Nhân viên vẫn hiện | PENDING | |
+| R04 | FIN-13 4.7, phụ thuộc | PR 5. Máy chủ trả lỗi 500 cho số liệu Tổng hợp khi t1325 mở Trang chủ; máy chủ chạy lại, người dùng bấm Thử lại | Lúc lỗi: ô Phòng ban, Nhân viên vẫn hiện; chỗ hai ô kế toán báo lỗi có nút Thử lại, không hiện số 0; sau Thử lại: đủ bốn ô | PASS | |
+| R05 | QT-33 d | PR 5. Ô Xem FIN-13 của Kế toán trưởng vừa bị tắt, t1325 chưa tải lại trang, bấm mục Tổng quan (máy chủ từ chối số liệu bằng 403) | Không hiện hai ô kế toán, không báo lỗi hệ thống; ô Phòng ban, Nhân viên vẫn hiện | PASS | artifacts/R05-buoc-1-bi-tu-choi.png |
 
 ## Ảnh chụp
 
@@ -75,6 +75,10 @@ Case lỗi máy chủ, câu trả lời chậm, và E06 chạy bằng test của
 
 ## Ghi chú kết quả
 
+- H08 đến H10, E14, E16, E17: bút toán, lượt đối soát và dòng chênh lệch nạp thẳng vào database của máy phát triển.
+- E17: ghi lại mọi khung hình trong lúc chuyển, không có khung nào hiện số của pháp nhân cũ dưới tên pháp nhân mới.
+- E18, R05: ô quyền đổi thẳng trong database rồi trả về như cũ. R05 mở từ danh sách nhân viên, Trang chủ chưa đọc số liệu trong 60 giây trước đó; nếu đã đọc thì số cũ còn tới 60 giây, chờ cơ chế dùng chung (L-004).
+- R04: chạy bằng test của frontend với máy chủ giả lập.
 - E12, E13: vai trò gán thẳng trong database của máy phát triển, vì QT-45.1 không cho gán trên màn hình.
 - E08, E09, E10, E19: ô quyền đổi thẳng trong database của máy phát triển rồi trả về như cũ, như E02.
 - E02, E03: ô quyền và trạng thái pháp nhân đổi thẳng trong database của máy phát triển rồi trả về như cũ, không qua màn hình quản trị.

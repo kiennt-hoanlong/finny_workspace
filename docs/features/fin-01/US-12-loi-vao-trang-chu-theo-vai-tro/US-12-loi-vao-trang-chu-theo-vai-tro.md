@@ -3,7 +3,7 @@ user_story:
   id: US-12-loi-vao-trang-chu-theo-vai-tro
   group: fin-01
   title: "Trang chủ: lối vào theo vai trò tại pháp nhân đang làm việc"
-  status: DRAFT
+  status: DONE
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md
     latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, bản 56669d5 (24/12/2026): docs/r0-fin-01.md mục 4.1 bước 6 và ngoại lệ 6b, Bảng 4.11c; docs/r0-fin-13.md mục 4.7 bước 12; docs/r0-fin-02.md mục 2.3 dòng 16. Bản chép ở use_case còn là v2.39 (10/12/2026), bước 6 chỉ ghi 'mở trang chủ'; nội dung theo vai trò có từ bản 4497e79 (đẩy lên ngày 17/12/2026, issue BA #31). BA chốt thêm ở issue #113, #114, #115, #122, #123 ngày 25/12/2026, đặc tả sẽ cập nhật theo"

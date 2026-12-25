@@ -39,8 +39,10 @@ import type { IJournalEntryCopyQuery } from './types';
 /**
  * The figures of the "Kế toán" page. Every screen of the group takes its periods from here:
  * `periods` holds all of them from the first one on Finny, newest first.
+ * Pass `false` where the user may not see them: nothing is asked then.
  */
-export const useAccountingOverviewQuery = () => useQuery(accountingOverviewOptions());
+export const useAccountingOverviewQuery = (isEnabled = true) =>
+  useQuery({ ...accountingOverviewOptions(), enabled: isEnabled });
 
 /** The entry of a page, or of the form that edits a draft; `null` while the address gives no id. */
 export const useJournalEntryQuery = (id: string | null) => useQuery(journalEntryDetailOptions(id));
