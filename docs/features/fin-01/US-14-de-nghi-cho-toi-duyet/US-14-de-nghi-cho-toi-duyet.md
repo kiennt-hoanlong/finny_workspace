@@ -1,6 +1,6 @@
 ```yaml
 user_story:
-  id: US-12-de-nghi-cho-toi-duyet
+  id: US-14-de-nghi-cho-toi-duyet
   group: fin-01
   title: "Đề nghị chờ tôi duyệt gộp cả yêu cầu đổi mã đối tác: danh sách, bộ lọc, số ở menu tài khoản và ô trang chủ"
   status: IN_PROGRESS
