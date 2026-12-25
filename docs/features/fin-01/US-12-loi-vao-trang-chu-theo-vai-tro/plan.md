@@ -11,7 +11,7 @@ Bốn PR nối tiếp, chỉ frontend, không đổi API, schema hay migration. 
 | 3 | 2 | Vai trò tại pháp nhân đang làm việc, đọc từ hồ sơ của tôi, đổi theo khi chuyển pháp nhân | E01, R01, R02 | `features/home/hooks.ts`, `features/home/index.ts` mới |
 | 4 | 2 | Lưới ô và một ô (tiêu đề, dòng số, dòng mô tả; ba cột, một cột khi hẹp) | H01, E07 | `features/home/components/home-tile-grid.tsx`, `.module.css`, test |
 | 5 | 2 | Trang chủ: giữ tiêu đề và câu 6b, thêm lưới ô, khung chờ, báo lỗi có Thử lại | H01–H03, E01, E03, E04, R01, R02 | `pages/home-page.tsx`, `pages/home-page.test.tsx` mới |
-| 6 | 3 · TASK-1324 | Thêm ô Kế toán (Xem FIN-13), ô Danh mục (Xem FIN-02 hoặc FIN-03) và dòng Xem báo cáo | H04, H05, E08–E11, R03 | `constants/home-tiles.ts`, `features/home/tiles.test.ts`, `pages/home-page.test.tsx` |
+| 6 | 3 · TASK-1324 | Thêm ô Kế toán (Xem FIN-13), ô Danh mục (Xem FIN-02 hoặc FIN-03) và dòng Xem báo cáo | H04, H05, E08–E11, E19, R03 | `constants/home-tiles.ts`, `constants/navigation.ts` (chỉ tách hai mục thành hằng số, menu không đổi), `features/home/tiles.ts`, `features/home/hooks.ts`, `features/home/tiles.test.ts`, `pages/home-page.test.tsx` |
 | 7 | 4 · TASK-1316 | Thêm ô Người dùng, Pháp nhân (Xem FIN-01) và dòng Quản trị. Ô Kết nối chưa khai: thêm cùng lúc với màn hình FIN-04 (#113) | H06, H07, E12, E13 | như dòng 6 |
 | 8 | 5 · TASK-1325 | Tách cách dựng hai ô Bút toán nháp, Đối soát khỏi trang Tổng hợp để hai nơi dùng chung; nguồn ô có số cho Trang chủ, chỉ hỏi số liệu khi giữ Kế toán hoặc Kế toán trưởng và có Xem FIN-13 | H09, E15, E17, E18, R04, R05 | `features/journal/components/use-overview-tiles.tsx`, `use-accounting-home-tiles.tsx` mới, `components/index.ts`, `features/journal/hooks.ts` |
 | 9 | 5 | Trang chủ gắn nguồn ô kế toán; kiểm thứ tự và bỏ trùng khi giữ nhiều vai trò; lưới bốn ô | H08, H10, E14, E16, R04, R05 | `pages/home-page.tsx`, `pages/home-page.test.tsx`, `features/home/tiles.test.ts` |
@@ -67,4 +67,4 @@ Vai trò chưa tới lượt thấy Trang chủ y như hiện nay: không có ô
 
 ## Câu hỏi đang mở
 
-BA đã trả lời issue #113, #114, #115 ngày 25/12/2026, đều theo đề xuất của dev: ô chưa có màn hình thì không hiện (mọi vai trò), Quản trị chỉ có các ô đã liệt kê, thứ tự theo menu đang có. Hai câu còn mở, không chặn việc làm: #122 (vai trò không có dòng ô được bật thêm ô Xem), #123 (ô không có số và khung thông tin pháp nhân).
+BA đã trả lời issue #113, #114, #115 ngày 25/12/2026, đều theo đề xuất của dev: ô chưa có màn hình thì không hiện (mọi vai trò), Quản trị chỉ có các ô đã liệt kê, thứ tự theo menu đang có. #122, #123 cũng đã trả lời ngày 25/12/2026, theo đề xuất của dev. Chữ của hai ô kế toán: chủ dự án chốt ngày 25/12/2026 là dùng chữ đang có ở trang Tổng hợp. Không còn câu nào mở.

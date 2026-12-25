@@ -44,6 +44,22 @@ export interface ISidebarModule {
   isForApprovalParticipants?: boolean;
 }
 
+/** The two entries the home page of Xem báo cáo leads to as well. */
+export const LEDGER_MODULE = {
+  id: 'ledger',
+  labelKey: 'module.ledger',
+  path: APP_PATHS.ledger,
+  icon: BookIcon,
+  viewModules: [EAuditModule.Fin13],
+} satisfies ISidebarModule;
+export const CATALOGS_MODULE = {
+  id: 'catalogs',
+  labelKey: 'module.catalogs',
+  path: APP_PATHS.catalogs,
+  icon: ListIcon,
+  viewModules: [EAuditModule.Fin02, EAuditModule.Fin03],
+} satisfies ISidebarModule;
+
 /**
  * Figma "Sidebar" → "Phân hệ", in the order of the design. A module adds its entry here, its
  * path to `APP_PATHS`, its label to `module.*` in every locale and the permission modules of
@@ -70,21 +86,9 @@ export const SIDEBAR_MODULES: ISidebarModule[] = [
   },
   { id: 'payroll', labelKey: 'module.payroll', path: APP_PATHS.payroll, icon: UsersIcon },
   { id: 'tax', labelKey: 'module.tax', path: APP_PATHS.tax, icon: PercentIcon },
-  {
-    id: 'ledger',
-    labelKey: 'module.ledger',
-    path: APP_PATHS.ledger,
-    icon: BookIcon,
-    viewModules: [EAuditModule.Fin13],
-  },
+  LEDGER_MODULE,
   { id: 'reports', labelKey: 'module.reports', path: APP_PATHS.reports, icon: BarChartIcon },
-  {
-    id: 'catalogs',
-    labelKey: 'module.catalogs',
-    path: APP_PATHS.catalogs,
-    icon: ListIcon,
-    viewModules: [EAuditModule.Fin02, EAuditModule.Fin03],
-  },
+  CATALOGS_MODULE,
   {
     id: 'system',
     labelKey: 'module.system',

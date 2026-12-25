@@ -35,7 +35,7 @@ export const useRoleHomeTiles = (roles: readonly ECompanyRole[]): IHomeTile[] =>
     ({ id, titleKey, descriptionKey, path }) => ({
       id,
       title: t(titleKey),
-      description: t(descriptionKey),
+      description: descriptionKey === undefined ? undefined : t(descriptionKey),
       to: path,
     }),
   );

@@ -1,11 +1,17 @@
 import { ECompanyRole } from '@finny/shared';
 
+import { CATALOGS_MODULE, LEDGER_MODULE } from './navigation';
 import { DEPARTMENTS_TILE, EMPLOYEES_TILE } from './system-tiles';
 
+import type { EAuditModule } from '@finny/shared';
+
+import type { ISidebarModule } from './navigation';
 import type { ISystemTile } from './system-tiles';
 
 /** The tiles of the home page (FIN-01 UC 4.1 bước 6). */
 export const EHomeTileId = {
+  Ledger: 'ledger',
+  Catalogs: 'catalogs',
   Departments: 'departments',
   Employees: 'employees',
   /** Handed in by the feature that counts the requests, not by a role. */
@@ -24,16 +30,38 @@ export interface IHomeTile {
   to: string;
 }
 
-/** A tile a role gives: the screen it leads to, in the words of the "Hệ thống" overview. */
-export interface IRoleHomeTile extends Pick<
-  ISystemTile,
-  'titleKey' | 'descriptionKey' | 'viewModule' | 'path'
-> {
+/** A tile a role gives: the screen it leads to, in the words the app already has for it. */
+export interface IRoleHomeTile {
   id: THomeTileId;
+  /** Keys in the `common` namespace. A tile may have a name only (BA, issue #123). */
+  titleKey: ISystemTile['titleKey'] | ISidebarModule['labelKey'];
+  descriptionKey?: ISystemTile['descriptionKey'];
+  /** The tile shows to a user who may View any of these permission modules. */
+  viewModules: readonly EAuditModule[];
+  /** A tile without it is not shown: its screen does not exist yet. */
+  path?: string;
 }
+
+/** The way to a screen of the "Hệ thống" overview, with its name and description there. */
+const systemTile = (
+  id: THomeTileId,
+  { titleKey, descriptionKey, viewModule, path }: ISystemTile,
+): IRoleHomeTile => ({ id, titleKey, descriptionKey, viewModules: [viewModule], path });
+
+/** The way to a module of the side menu, by its name alone. */
+const moduleTile = (
+  id: THomeTileId,
+  {
+    labelKey,
+    viewModules,
+    path,
+  }: Required<Pick<ISidebarModule, 'labelKey' | 'viewModules' | 'path'>>,
+): IRoleHomeTile => ({ id, titleKey: labelKey, viewModules, path });
 
 /** The order of the tiles, that of the menu, whatever roles the user holds (BA, issue #115). */
 export const HOME_TILE_ORDER: readonly THomeTileId[] = [
+  EHomeTileId.Ledger,
+  EHomeTileId.Catalogs,
   EHomeTileId.Departments,
   EHomeTileId.Employees,
   EHomeTileId.PendingApprovals,
@@ -41,8 +69,12 @@ export const HOME_TILE_ORDER: readonly THomeTileId[] = [
 
 /** What each role finds on the home page. A role with no line here has no tile of its own. */
 export const HOME_TILES_BY_ROLE: Partial<Record<ECompanyRole, readonly IRoleHomeTile[]>> = {
+  [ECompanyRole.ReportViewer]: [
+    moduleTile(EHomeTileId.Ledger, LEDGER_MODULE),
+    moduleTile(EHomeTileId.Catalogs, CATALOGS_MODULE),
+  ],
   [ECompanyRole.Hr]: [
-    { ...DEPARTMENTS_TILE, id: EHomeTileId.Departments },
-    { ...EMPLOYEES_TILE, id: EHomeTileId.Employees },
+    systemTile(EHomeTileId.Departments, DEPARTMENTS_TILE),
+    systemTile(EHomeTileId.Employees, EMPLOYEES_TILE),
   ],
 };

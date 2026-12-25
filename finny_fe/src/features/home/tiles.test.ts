@@ -16,6 +16,7 @@ const view = (module: EAuditModule): string =>
 
 const VIEW_ALL = Object.values(EAuditModule).map(view);
 const HR_TILES = [EHomeTileId.Departments, EHomeTileId.Employees];
+const REPORT_VIEWER_TILES = [EHomeTileId.Ledger, EHomeTileId.Catalogs];
 
 const idsOf = (roles: ECompanyRole[], permissions = VIEW_ALL): THomeTileId[] =>
   getRoleHomeTiles(HOME_TILES_BY_ROLE, roles, permissions).map(({ id }) => id);
@@ -25,6 +26,35 @@ const tile = (id: THomeTileId): IHomeTile => ({ id, title: id, to: `/${id}` });
 describe('getRoleHomeTiles', () => {
   it('gives Nhân sự the departments, then the employees (H01)', () => {
     expect(idsOf([ECompanyRole.Hr], [view(EAuditModule.Fin01Hr)])).toEqual(HR_TILES);
+  });
+
+  it('gives Xem báo cáo the accounting, then the catalogs (H04)', () => {
+    expect(idsOf([ECompanyRole.ReportViewer])).toEqual(REPORT_VIEWER_TILES);
+  });
+
+  it.each([
+    {
+      name: 'only the catalogs without View of FIN-13 (E08)',
+      modules: [EAuditModule.Fin02, EAuditModule.Fin03],
+      ids: [EHomeTileId.Catalogs],
+    },
+    {
+      name: 'the catalogs with View of FIN-03 alone (E09)',
+      modules: [EAuditModule.Fin03, EAuditModule.Fin13],
+      ids: REPORT_VIEWER_TILES,
+    },
+    {
+      name: 'the catalogs with View of FIN-02 alone',
+      modules: [EAuditModule.Fin02, EAuditModule.Fin13],
+      ids: REPORT_VIEWER_TILES,
+    },
+    {
+      name: 'no catalogs without View of both (E10)',
+      modules: [EAuditModule.Fin13],
+      ids: [EHomeTileId.Ledger],
+    },
+  ])('gives Xem báo cáo $name', ({ modules, ids }) => {
+    expect(idsOf([ECompanyRole.ReportViewer], modules.map(view))).toEqual(ids);
   });
 
   it('leaves out a tile whose module the user may not view (E02)', () => {
@@ -41,7 +71,7 @@ describe('getRoleHomeTiles', () => {
   });
 
   it.each([ECompanyRole.Cashier, ECompanyRole.Requester, ECompanyRole.Manager, ECompanyRole.Ceo])(
-    'gives %s no tile, whatever they may view (E04, E05)',
+    'gives %s no tile, whatever they may view (E04, E05, E11, E19)',
     (role) => {
       expect(idsOf([role])).toEqual([]);
     },
@@ -61,15 +91,25 @@ describe('getRoleHomeTiles', () => {
 
     expect(tiles.map(({ id }) => id)).toEqual(HR_TILES);
   });
+
+  it('carries no icon over from the overview or the menu: the home page draws none', () => {
+    const tiles = Object.values(HOME_TILES_BY_ROLE).flat();
+
+    expect(tiles.filter((each) => 'icon' in each)).toEqual([]);
+  });
 });
 
 describe('sortHomeTiles', () => {
   it('puts the tiles in the common order, wherever they come from (E06)', () => {
-    const tiles = [EHomeTileId.PendingApprovals, EHomeTileId.Employees, EHomeTileId.Departments];
+    const tiles = [
+      EHomeTileId.PendingApprovals,
+      ...HR_TILES.toReversed(),
+      ...REPORT_VIEWER_TILES.toReversed(),
+    ];
 
     expect(sortHomeTiles(tiles.map(tile)).map(({ id }) => id)).toEqual([
-      EHomeTileId.Departments,
-      EHomeTileId.Employees,
+      ...REPORT_VIEWER_TILES,
+      ...HR_TILES,
       EHomeTileId.PendingApprovals,
     ]);
   });

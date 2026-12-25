@@ -25,7 +25,9 @@ export const getRoleHomeTiles = (
     .filter(
       (tile): tile is TReachableTile =>
         tile.path !== undefined &&
-        hasPermission(permissions, tile.viewModule, EPermissionAction.View),
+        tile.viewModules.some((module) =>
+          hasPermission(permissions, module, EPermissionAction.View),
+        ),
     )
     .filter(({ id }, index, tiles) => tiles.findIndex((tile) => tile.id === id) === index);
 

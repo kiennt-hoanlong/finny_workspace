@@ -22,6 +22,8 @@ import {
   server,
   sessionUserFixture,
   stubViewportWidth,
+  userListItemFixture,
+  userPageFixture,
 } from '@/test-utils';
 import { ToastProvider } from '@mindra-ui';
 
@@ -32,7 +34,11 @@ import type { IDepartmentTree, IProfileRole, IWorkingCompany } from '@finny/shar
 const PROFILE_URL = '*/api/backend/me/profile';
 const VIEW_HR = composePermissionCode(EAuditModule.Fin01Hr, EPermissionAction.View);
 const VIEW_USERS = composePermissionCode(EAuditModule.Fin01, EPermissionAction.View);
+const VIEW_ACCOUNTS = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
+const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.View);
 const HR_TILES = ['Phòng ban', 'Nhân viên'];
+const REPORT_VIEWER_TILES = ['Kế toán', 'Danh mục'];
 const NO_SCREENS = /chưa có màn hình nào ở bản hiện tại/;
 
 const roleAt = (company: IWorkingCompany, role: ECompanyRole): IProfileRole => ({
@@ -218,6 +224,87 @@ describe('home page of Nhân sự (FIN-01 UC 4.1 bước 6)', () => {
   });
 });
 
+describe('home page of Xem báo cáo (FIN-01 UC 4.1 bước 6)', () => {
+  const reportViewer = {
+    roles: [roleAt(hoanLongFixture, ECompanyRole.ReportViewer)],
+    permissions: [VIEW_ACCOUNTS, VIEW_PARTNERS, VIEW_LEDGER],
+  };
+
+  it('shows the accounting, then the catalogs, by name only, and nothing else (H04)', async () => {
+    renderHome(reportViewer);
+
+    await findTiles(REPORT_VIEWER_TILES);
+    const texts = within(page())
+      .getAllByRole('listitem')
+      .map((tile) => tile.textContent);
+    expect(texts).toEqual(REPORT_VIEWER_TILES);
+    expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
+  });
+
+  it('opens the screen of each tile (H05)', async () => {
+    const { router } = renderHome(reportViewer);
+
+    await openTile('Kế toán');
+    expect(router.state.location.pathname).toBe('/ledger');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kế toán' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Bút toán nháp' })).toBeVisible();
+
+    await goHome();
+    await openTile('Danh mục');
+    expect(router.state.location.pathname).toBe('/catalogs');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Danh mục' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Hệ thống tài khoản' })).toBeVisible();
+  });
+
+  it('keeps only the catalogs once View of FIN-13 is taken (E08)', async () => {
+    renderHome({ ...reportViewer, permissions: [VIEW_ACCOUNTS, VIEW_PARTNERS] });
+
+    await findTiles(['Danh mục']);
+  });
+
+  it('keeps the catalogs, which still open, once View of FIN-02 is taken (E09)', async () => {
+    renderHome({ ...reportViewer, permissions: [VIEW_PARTNERS, VIEW_LEDGER] });
+
+    await findTiles(REPORT_VIEWER_TILES);
+    await openTile('Danh mục');
+    expect(await screen.findByRole('link', { name: 'Danh bạ đối tác' })).toBeVisible();
+  });
+
+  it('keeps only the accounting once View of FIN-02 and FIN-03 are taken (E10)', async () => {
+    renderHome({ ...reportViewer, permissions: [VIEW_LEDGER] });
+
+    await findTiles(['Kế toán']);
+  });
+
+  it.each([
+    { path: '/system/users', api: '*/api/backend/users', body: userPageFixture },
+    {
+      path: '/system/employees',
+      api: '*/api/backend/employees',
+      body: {
+        items: [employeeListRowFixture],
+        meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
+      },
+    },
+  ])('is refused at $path, without a read of the list (R03)', async ({ path, api, body }) => {
+    let listReads = 0;
+    renderHome({ ...reportViewer, route: path });
+    server.use(
+      http.get(api, () => {
+        listReads += 1;
+        return HttpResponse.json(body);
+      }),
+    );
+
+    expect(await within(await screen.findByRole('main')).findByRole('alert')).toHaveTextContent(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
+    expect(screen.queryByText(userListItemFixture.name)).not.toBeInTheDocument();
+    expect(screen.queryByText('Đặng Thu Trang')).not.toBeInTheDocument();
+    expect(listReads).toBe(0);
+  });
+});
+
 describe('home page without a tile', () => {
   it('shows none once View of FIN-01-HR is taken from Nhân sự (E02)', async () => {
     const { queryClient } = renderHome({ permissions: [VIEW_USERS] });
@@ -244,6 +331,28 @@ describe('home page without a tile', () => {
     await waitForRoles(queryClient);
     expect(tileTitles()).toEqual([]);
     expect(within(page()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('gives Người lập phiếu no catalogs, though they may view them (E11)', async () => {
+    const { queryClient } = renderHome({
+      roles: [roleAt(hoanLongFixture, ECompanyRole.Requester)],
+      permissions: [VIEW_ACCOUNTS, VIEW_PARTNERS],
+    });
+
+    await waitForRoles(queryClient);
+    expect(tileTitles()).toEqual([]);
+  });
+
+  it('gives Quản lý no tile and no sentence of 6b once View of FIN-13 is added (E19)', async () => {
+    const { queryClient } = renderHome({
+      roles: [roleAt(hoanLongFixture, ECompanyRole.Manager)],
+      permissions: [VIEW_ACCOUNTS, VIEW_PARTNERS, VIEW_LEDGER],
+    });
+
+    await waitForRoles(queryClient);
+    expect(tileTitles()).toEqual([]);
+    expect(screen.queryByText(NO_SCREENS)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kế toán' })).toHaveAttribute('href', '/ledger');
   });
 });
 

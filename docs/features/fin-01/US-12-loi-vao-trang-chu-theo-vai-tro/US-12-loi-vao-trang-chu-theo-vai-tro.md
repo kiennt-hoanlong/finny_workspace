@@ -6,7 +6,7 @@ user_story:
   status: DRAFT
   sources:
     use_case: docs/product/release-0/fin-01/uc-4-01-dang-nhap-va-dang-xuat.md
-    latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, bản 56669d5 (24/12/2026): docs/r0-fin-01.md mục 4.1 bước 6 và ngoại lệ 6b, Bảng 4.11c; docs/r0-fin-13.md mục 4.7 bước 12; docs/r0-fin-02.md mục 2.3 dòng 16. Bản chép ở use_case còn là v2.39 (10/12/2026), bước 6 chỉ ghi 'mở trang chủ'; nội dung theo vai trò có từ bản 4497e79 (đẩy lên ngày 17/12/2026, issue BA #31). BA chốt thêm ở issue #113, #114, #115 ngày 25/12/2026, đặc tả sẽ cập nhật theo"
+    latest_spec: "repo anhdt-mindra/finny-tai-lieu-ba, bản 56669d5 (24/12/2026): docs/r0-fin-01.md mục 4.1 bước 6 và ngoại lệ 6b, Bảng 4.11c; docs/r0-fin-13.md mục 4.7 bước 12; docs/r0-fin-02.md mục 2.3 dòng 16. Bản chép ở use_case còn là v2.39 (10/12/2026), bước 6 chỉ ghi 'mở trang chủ'; nội dung theo vai trò có từ bản 4497e79 (đẩy lên ngày 17/12/2026, issue BA #31). BA chốt thêm ở issue #113, #114, #115, #122, #123 ngày 25/12/2026, đặc tả sẽ cập nhật theo"
     sequence: "docs/product/release-0/fin-01/sequences.md#1-đăng-nhập (bước 'Mở trang chủ của pháp nhân đang làm việc'), #4-chuyển-pháp-nhân-làm-việc"
     rules: "FIN-01 QT-24, QT-26, QT-30 a; UC 4.1 bước 6, 6b; Bảng 4.11c; FIN-13 UC 4.7 bước 12; FIN-02 mục 2.3 dòng 16"
     figma: "736:362217 (khung duy nhất vẽ ô kiểu Trang chủ: lưới 3 cột, ô gồm tiêu đề, dòng số, dòng mô tả; mục menu đang chọn là Tổng hợp của nhóm Kế toán nên chưa chắc là Trang chủ). Không có khung Trang chủ cho Nhân sự, Xem báo cáo, Quản trị; khung gần nhất cho ô dẫn đường: 681:102314 (Hệ thống tổng quan)"
@@ -21,7 +21,7 @@ user_story:
     - "Kế toán, Kế toán trưởng thấy hai ô Bút toán nháp, Đối soát với số của pháp nhân đang làm việc, bấm thì mở đúng nơi như trang Tổng hợp của nhóm Kế toán (bước 6 dòng Kế toán, FIN-13 4.7 bước 12; TASK-1325)"
     - "Người giữ nhiều vai trò thấy ô của mọi vai trò tại pháp nhân đang làm việc, mỗi ô một lần, theo thứ tự menu; chuyển pháp nhân thì ô đổi theo vai trò ở pháp nhân mới (bước 6 dòng nhiều vai trò, QT-26; TASK-1325)"
     - "Một ô chỉ hiện khi vai trò còn ô Xem của màn hình đích và màn hình đó đã có; ô chỉ là lối tắt, quyền vẫn do màn hình đích và máy chủ kiểm (bước 6, QT-26, QT-30 a)"
-    - "Vai trò không có dòng ô ở bước 6 (Thủ quỹ, Người lập phiếu, Quản lý) không thấy ô nào và vẫn thấy câu 6b; chưa lấy được vai trò hoặc số liệu thì Trang chủ báo lỗi có nút thử lại, không hiện ô theo đoán (6b)"
+    - "Vai trò không có dòng ô ở bước 6 (Thủ quỹ, Người lập phiếu, Quản lý) không thấy ô nào và vẫn thấy câu 6b, trừ khi được bật thêm ô Xem ngoài danh mục thì không hiện câu 6b (#122); chưa lấy được vai trò hoặc số liệu thì Trang chủ báo lỗi có nút thử lại, không hiện ô theo đoán (6b)"
     - "Trang chủ nhận thêm một ô có số từ phân hệ khác mà không sửa bảng ô theo vai trò; ô đó ẩn khi số bằng 0 (bước 6 dòng cuối)"
   feasibility:
     verdict: FEASIBLE_WITH_CHANGES
@@ -49,12 +49,10 @@ user_story:
 
 5. **(đã trả lời 25/12/2026, cùng issue #115) Thứ tự ô của người giữ nhiều vai trò.** Theo thứ tự menu. Dev áp dụng theo menu bên trái: Kế toán, Bút toán nháp, Đối soát, Danh mục, rồi Người dùng, Pháp nhân, Phòng ban, Nhân viên. TASK-1325 không yêu cầu thứ tự riêng.
 
-6. **(non-blocking, issue #122 ở finny-tai-lieu-ba) Vai trò không có dòng ô ở bước 6 (Thủ quỹ, Người lập phiếu, Quản lý) được quản trị viên bật thêm ô Xem thì Trang chủ hiện gì?**
-   Why it matters: khi đó câu 6b không còn đúng mà bước 6 không có dòng nào cho vai trò này; Trang chủ sẽ trống như của Tổng giám đốc hiện nay.
-   Best guess: không hiện ô nào; người dùng vào màn hình qua menu bên trái.
+6. **(đã trả lời 25/12/2026) Issue #122 ở finny-tai-lieu-ba: vai trò không có dòng ô được bật thêm ô Xem.** Không có ô và không hiện câu 6b; người dùng mở màn hình qua menu.
 
-7. **(non-blocking, issue #123 ở finny-tai-lieu-ba) Ô không có số trên Trang chủ hiện những gì, và Trang chủ có khung thông tin pháp nhân như khung 736:362217 không?**
-   Why it matters: Figma chỉ vẽ ô có số; ô Nhân viên, Phòng ban, Người dùng, Pháp nhân, Kế toán, Danh mục chưa có mẫu và chưa có chữ mô tả riêng.
-   Best guess: ô dùng lại tên và mô tả đã có ở trang Hệ thống tổng quan; ô Kế toán, Danh mục chỉ có tên; không thêm khung thông tin pháp nhân, giữ tiêu đề Trang chủ hiện có.
+7. **(đã trả lời 25/12/2026) Issue #123 ở finny-tai-lieu-ba: chữ của ô không có số.** Người dùng, Pháp nhân, Phòng ban, Nhân viên dùng tên và mô tả của trang Hệ thống tổng quan; Kế toán, Danh mục chỉ có tên; không có khung thông tin pháp nhân, tiêu đề giữ như hiện nay.
+
+8. **(chủ dự án chốt 25/12/2026, không tạo issue) Chữ của hai ô Bút toán nháp, Đối soát trên Trang chủ.** Dùng chữ đang có ở trang Tổng hợp của nhóm Kế toán, bố cục theo khung 736:362217, không đổi API. Khác khung ở dòng "Cũ nhất dd/mm/yyyy" và "Không có chênh lệch", nên khác câu trả lời của BA ở #123 ("ba ô có số vẫn làm theo khung"); báo BA và QC khi làm TASK-1325.
 
 Last synced: 2026-12-25
